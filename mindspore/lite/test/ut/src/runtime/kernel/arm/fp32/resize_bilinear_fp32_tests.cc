@@ -16,7 +16,7 @@
 #include <vector>
 #include "common/common_test.h"
 #include "mindspore/lite/src/kernel_registry.h"
-#include "mindspore/lite/src/kernel_exec.h"
+#include "mindspore/lite/src/lite_kernel.h"
 #include "mindspore/lite/src/tensor.h"
 #include "nnacl/resize_parameter.h"
 #include "schema/ops_generated.h"
@@ -41,7 +41,7 @@ class TestResizeBilinearFp32 : public mindspore::CommonTest {
   kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, schema::PrimitiveType_Resize};
   lite::InnerContext ctx_ = lite::InnerContext();
   kernel::KernelCreator creator_ = nullptr;
-  kernel::LiteKernel *kernel_ = nullptr;
+  kernel::InnerKernel *kernel_ = nullptr;
 };
 
 void TestResizeBilinearFp32::TearDown() {

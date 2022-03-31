@@ -124,9 +124,9 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/inner_context.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/lite_model.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/kernel_registry.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/inner_kernel.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/lite_kernel.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/kernel_exec.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/kernel_exec_util.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/lite_kernel_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/sub_graph_kernel.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/scheduler.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/lite_session.cc
@@ -174,7 +174,7 @@ endif()
 
 if(BUILD_EXPERIMENT)
     file(GLOB EXPERIMENT_SRC
-            ${CMAKE_CURRENT_SOURCE_DIR}/../experimental/kernel/*.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../experiment/kernel/*.cc
             )
     set(LITE_SRC ${LITE_SRC} ${EXPERIMENT_SRC})
 endif()
@@ -314,9 +314,7 @@ if(MSLITE_ENABLE_V0)
 endif()
 
 if(MSLITE_ENABLE_MINDRT)
-    if(NOT ENABLE_CLOUD_AND_LITE)
-        add_subdirectory(${CORE_DIR}/mindrt mindspore_mindrt)
-    endif()
+    add_subdirectory(${CORE_DIR}/mindrt mindspore_mindrt)
     set(LITE_SRC ${LITE_SRC}
         ${CMAKE_CURRENT_SOURCE_DIR}/lite_mindrt.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/mindrt_executor.cc
@@ -535,8 +533,4 @@ endif()
 if(MSLITE_ENABLE_ACL)
     target_link_libraries(mindspore-lite ascend_kernel_mid)
     target_link_libraries(mindspore-lite_static ascend_kernel_mid)
-endif()
-
-if(ENABLE_CLOUD_AND_LITE)
-    set_target_properties(mindspore-lite PROPERTIES INSTALL_RPATH $ORIGIN)
 endif()

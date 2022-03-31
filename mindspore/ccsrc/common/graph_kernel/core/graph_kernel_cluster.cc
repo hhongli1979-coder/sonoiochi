@@ -98,7 +98,6 @@ std::vector<PrimitivePtr> GraphKernelCluster::GetClusterableOpList() {
     {kGPUDevice, OpLevel_0, prim::kPrimSin},
     {kGPUDevice, OpLevel_0, prim::kPrimStridedSlice},
     {kGPUDevice, OpLevel_1, prim::kPrimCumSum},
-    {kGPUDevice, OpLevel_1, prim::kPrimOneHot},
     // cpu
     {kCPUDevice, OpLevel_0, prim::kPrimLogicalNot},
     {kCPUDevice, OpLevel_0, prim::kPrimMod},

@@ -20,16 +20,16 @@
 #include <vector>
 #include "include/errorcode.h"
 #include "include/context.h"
-#include "src/kernel_exec.h"
+#include "src/lite_kernel.h"
 #include "nnacl/split_parameter.h"
 #include "nnacl/base/split_with_over_lap_base.h"
 
 namespace mindspore::kernel {
-class SplitWithOverlapBaseCPUKernel : public LiteKernel {
+class SplitWithOverlapBaseCPUKernel : public InnerKernel {
  public:
   SplitWithOverlapBaseCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                                 const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
-      : LiteKernel(parameter, inputs, outputs, ctx) {
+      : InnerKernel(parameter, inputs, outputs, ctx) {
     param_ = reinterpret_cast<SplitWithOverlapParameter *>(op_parameter_);
   }
   ~SplitWithOverlapBaseCPUKernel() override = default;

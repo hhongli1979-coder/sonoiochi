@@ -18,7 +18,7 @@
 #include "mindspore/lite/src/runtime/kernel/arm/fp32/l2_norm_fp32.h"
 #include "mindspore/lite/src/runtime/kernel/arm/fp32/non_max_suppression_fp32.h"
 #include "src/kernel_registry.h"
-#include "src/kernel_exec.h"
+#include "src/lite_kernel.h"
 
 namespace mindspore {
 class TestNMSFp32 : public mindspore::CommonTest {
@@ -46,7 +46,7 @@ class TestNMSFp32 : public mindspore::CommonTest {
   kernel::KernelKey desc_ = {kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, schema::PrimitiveType_NonMaxSuppression};
   lite::InnerContext ctx_ = lite::InnerContext();
   kernel::KernelCreator creator_ = nullptr;
-  kernel::LiteKernel *kernel_ = nullptr;
+  kernel::InnerKernel *kernel_ = nullptr;
 };
 
 void TestNMSFp32::TearDown() {

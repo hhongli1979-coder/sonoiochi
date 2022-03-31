@@ -47,7 +47,7 @@ int StridedSliceGradCPUKernel::Prepare() {
     MS_LOG(ERROR) << "Not supported data type: " << input->data_type();
     return RET_ERROR;
   }
-  param_->data_type = ::kNumberTypeFloat32;
+  param_->data_type = kDataTypeFloat;
   return ReSize();
 }
 

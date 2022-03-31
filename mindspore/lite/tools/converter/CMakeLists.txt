@@ -66,17 +66,13 @@ add_subdirectory(quantizer)
 add_subdirectory(registry)
 add_subdirectory(preprocess)
 add_subdirectory(config_parser)
+add_subdirectory(${CORE_DIR} mindspore_core)
 add_subdirectory(micro/coder)
-if(NOT ENABLE_CLOUD_AND_LITE)
-    add_subdirectory(${CORE_DIR} mindspore_core)
-endif()
 
 if(MSLITE_ENABLE_ACL)
     set(MODE_ASCEND_ACL ON)
     include_directories(${TOP_DIR}/graphengine/inc/external)
-    if(NOT ENABLE_CLOUD_AND_LITE)
-        include(${TOP_DIR}/cmake/dependency_graphengine.cmake)
-    endif()
+    include(${TOP_DIR}/cmake/dependency_graphengine.cmake)
     add_subdirectory(adapter/acl)
     link_directories(${ASCEND_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH} ${ASCEND_CANN_RUNTIME_PATH})
 endif()
@@ -115,9 +111,9 @@ set(LITE_SRC ${API_SRC}
         ${SRC_DIR}/tensorlist.cc
         ${SRC_DIR}/kernel_registry.cc
         ${SRC_DIR}/registry/register_kernel_impl.cc
+        ${SRC_DIR}/inner_kernel.cc
         ${SRC_DIR}/lite_kernel.cc
-        ${SRC_DIR}/kernel_exec.cc
-        ${SRC_DIR}/kernel_exec_util.cc
+        ${SRC_DIR}/lite_kernel_util.cc
         ${SRC_DIR}/scheduler.cc
         ${SRC_DIR}/sub_graph_kernel.cc
         ${SRC_DIR}/sub_graph_split.cc
@@ -219,9 +215,6 @@ set_property(SOURCE ${CONVERTER_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=m
 set_property(SOURCE ${CCSRC_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
 set_property(SOURCE ${LITE_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
 
-add_library(converter_runtime_mid OBJECT ${LITE_SRC})
-add_dependencies(converter_runtime_mid fbs_src fbs_inner_src)
-
 add_library(converter_src_mid OBJECT ${CONVERTER_SRC})
 add_dependencies(converter_src_mid fbs_src fbs_inner_src)
 
@@ -232,11 +225,9 @@ target_compile_definitions(converter_src_mid PRIVATE BACKEND_DLL)
 
 add_executable(converter_lite
         main.cc
+        ${LITE_SRC}
         )
 add_dependencies(converter_lite fbs_src fbs_inner_src)
-if(NOT ENABLE_CLOUD_AND_LITE)
-    add_dependencies(converter_lite nnacl_mid)
-endif()
 if((NOT WIN32) AND MSLITE_ENABLE_DPICO_ATC_ADAPTER)
     add_dependencies(converter_lite dpico_atc_adapter)
 endif()
@@ -255,7 +246,6 @@ endif()
 target_link_libraries(converter_lite PRIVATE
         ccsrc_src_mid
         converter_src_mid
-        converter_runtime_mid
         cpu_ops_mid
         nnacl_mid
         cpu_kernel_mid

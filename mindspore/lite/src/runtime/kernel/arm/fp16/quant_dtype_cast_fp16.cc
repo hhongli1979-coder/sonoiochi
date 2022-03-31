@@ -178,10 +178,10 @@ int QuantDTypeCastFp16CPUKernel::Run() {
   return RET_OK;
 }
 
-kernel::LiteKernel *CpuQuantDTypeCastFp16KernelCreator(const std::vector<lite::Tensor *> &inputs,
-                                                       const std::vector<lite::Tensor *> &outputs,
-                                                       OpParameter *opParameter, const lite::Context *ctx,
-                                                       const kernel::KernelKey &desc) {
+kernel::InnerKernel *CpuQuantDTypeCastFp16KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                        const std::vector<lite::Tensor *> &outputs,
+                                                        OpParameter *opParameter, const lite::Context *ctx,
+                                                        const kernel::KernelKey &desc) {
   auto in_tensor = inputs.front();
   auto out_tensor = outputs.front();
   auto param = reinterpret_cast<QuantDTypeCastParameter *>(opParameter);
@@ -216,7 +216,7 @@ kernel::LiteKernel *CpuQuantDTypeCastFp16KernelCreator(const std::vector<lite::T
     return nullptr;
   }
 
-  kernel::LiteKernel *kernel = new (std::nothrow)
+  kernel::InnerKernel *kernel = new (std::nothrow)
     QuantDTypeCastFp16CPUKernel(opParameter, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new QuantDTypeCastFp16CPUKernel fail!";

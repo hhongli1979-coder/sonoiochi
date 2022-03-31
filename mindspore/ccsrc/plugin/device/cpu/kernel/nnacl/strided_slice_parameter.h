@@ -32,7 +32,7 @@ typedef struct StridedSliceParameter {
 
   // other parameter
   int num_axes_;
-  TypeIdC data_type;
+  LiteDataType data_type;
   int begins_mask_;
   int ends_mask_;
   int ellipsisMask_;

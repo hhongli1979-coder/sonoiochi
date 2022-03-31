@@ -92,42 +92,6 @@
 #define MS_CAST_F32_S32(src) _mm_castsi128_ps(src)
 #define MS_DIV128_EPI32(src1, src2) _mm_cvttps_epi32(MS_DIV128_F32(_mm_cvtepi32_ps(src1), _mm_cvtepi32_ps(src2)))
 
-#ifdef ENABLE_AVX  // only enable sse, dont support fma instruction.
-#define MS_FMADD128_F32(src1, src2, src3) _mm_fmadd_ps(src1, src2, src3)
-#define MS_FMSUB128_F32(src1, src2, src3) _mm_fmsub_ps(src1, src2, src3)
-#else
-#define MS_FMADD128_F32(src1, src2, src3) _mm_add_ps(_mm_mul_ps(src1, src2), src3)
-#define MS_FMSUB128_F32(src1, src2, src3) _mm_sub_ps(_mm_mul_ps(src1, src2), src3)
-#endif
-
-#define MS128_INT16_TO_FLOAT16(src) _mm_cvtepi16_ph(src)
-#define MS128_FLOAT16_TO_INT16(src) _mm_cvttph_epi16(src)
-
-#define MS128_INT32_TO_FLOAT16(src) _mm_cvtepi32_ph(src)
-#define MS128_FLOAT16_TO_INT32(src) _mm_cvttph_epi32(src)
-
-#define MS128_INT32_TO_FLOAT32(src) _mm_cvtepi32_ps(src)
-#define MS128_FLOAT32_TO_INT32(src) _mm_cvttps_epi32(src)
-
-#define MS128_INT64_TO_FLOAT32(src) _mm_cvtepi64_ps(src)
-#define MS128_FLOAT32_TO_INT64(src) _mm_cvttps_epi64(src)
-
-#define MS128_INT64_TO_FLOAT16(src) _mm_cvtepi64_ph(src)
-#define MS128_FLOAT16_TO_INT64(src) _mm_cvttph_epi64(src)
-
-#define MS128_INT32_TO_FLOAT64(src) _mm_cvtepi32_pd(src)
-#define MS128_FLOAT64_TO_INT32(src) _mm_cvttpd_epi32(src)
-
-#define MS128_INT64_TO_FLOAT64(src) _mm_cvtepi64_pd(src)
-#define MS128_FLOAT64_TO_INT64(src) _mm_cvttpd_epi64(src)
-
-#define MS128_INT16_TO_INT32(src) _mm128_cvtepi16_epi32(src)
-#define MS128_INT16_TO_INT64(src) _mm128_cvtepi16_epi64(src)
-#define MS128_INT32_TO_INT16(src) _mm128_cvtepi32_epi16(src)
-#define MS128_INT32_TO_INT64(src) _mm128_cvtepi32_epi64(src)
-#define MS128_INT64_TO_INT16(src) _mm128_cvtepi64_epi16(src)
-#define MS128_INT64_TO_INT32(src) _mm128_cvtepi64_epi32(src)
-
 static inline MS_FLOAT32X4 MS_SQRTFX4_F32(MS_FLOAT32X4 src) {
   MS_FLOAT32X4 dst;
   MS_F32X4_GETI(dst, 0) = sqrtf(MS_F32X4_GETI(src, 0));
@@ -141,14 +105,6 @@ static inline float MS_GET_MAX128_F32(__m128 src) {
   float result = MS_F32X4_GETI(src, 0);
   for (int i = 1; i < 4; i++) {  // sse block num : 4
     result = fmaxf(result, MS_F32X4_GETI(src, i));
-  }
-  return result;
-}
-
-static inline float MS_GET_SUM128_F32(__m128 src) {
-  float result = MS_F32X4_GETI(src, 0);
-  for (int i = 1; i < 4; i++) {  // sse block num : 4
-    result = result + MS_F32X4_GETI(src, i);
   }
   return result;
 }

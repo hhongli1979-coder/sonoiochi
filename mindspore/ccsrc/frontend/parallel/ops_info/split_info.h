@@ -46,21 +46,10 @@ class SplitInfo : public OperatorInfo {
   Status InferDevMatrixShape() override;
   Status InferTensorMap() override;
   Status InferAsLossDivisor() override;
-  virtual std::string GetSplitAxisAttrName() const { return AXIS; }
 
  private:
   size_t axis_ = 0;
-};
-
-class SplitVInfo : public SplitInfo {
- public:
-  SplitVInfo(const std::string &operator_name, const Shapes &inputs_shape, const Shapes &outputs_shape,
-             const PrimitiveAttrs &attrs)
-      : SplitInfo(operator_name, inputs_shape, outputs_shape, attrs) {}
-  ~SplitVInfo() override = default;
-
- protected:
-  std::string GetSplitAxisAttrName() const override { return SPLIT_DIM; };
+  size_t output_num_ = 0;
 };
 }  // namespace parallel
 }  // namespace mindspore

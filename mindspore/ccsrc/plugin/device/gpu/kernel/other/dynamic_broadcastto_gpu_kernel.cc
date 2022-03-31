@@ -13,57 +13,57 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "plugin/device/gpu/kernel/arrays/broadcast_to_gpu_kernel.h"
+#include "plugin/device/gpu/kernel/other/dynamic_broadcastto_gpu_kernel.h"
 
 namespace mindspore {
 namespace kernel {
-MS_REG_GPU_KERNEL_ONE(
+MS_REG_GPU_KERNEL_TWO(
   DynamicBroadcastTo,
   KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat64),
-  BroadcastToGpuKernelMod, double)
-MS_REG_GPU_KERNEL_ONE(
+  DynamicBroadcastToGpuKernelMod, double, int64_t)
+MS_REG_GPU_KERNEL_TWO(
   DynamicBroadcastTo,
   KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat32),
-  BroadcastToGpuKernelMod, float)
-MS_REG_GPU_KERNEL_ONE(
+  DynamicBroadcastToGpuKernelMod, float, int64_t)
+MS_REG_GPU_KERNEL_TWO(
   DynamicBroadcastTo,
   KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat16),
-  BroadcastToGpuKernelMod, half)
-MS_REG_GPU_KERNEL_ONE(
+  DynamicBroadcastToGpuKernelMod, half, int64_t)
+MS_REG_GPU_KERNEL_TWO(
   DynamicBroadcastTo,
   KernelAttr().AddInputAttr(kNumberTypeInt16).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt16),
-  BroadcastToGpuKernelMod, int16_t)
-MS_REG_GPU_KERNEL_ONE(
+  DynamicBroadcastToGpuKernelMod, int16_t, int64_t)
+MS_REG_GPU_KERNEL_TWO(
   DynamicBroadcastTo,
   KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt32),
-  BroadcastToGpuKernelMod, int32_t)
-MS_REG_GPU_KERNEL_ONE(
+  DynamicBroadcastToGpuKernelMod, int32_t, int64_t)
+MS_REG_GPU_KERNEL_TWO(
   DynamicBroadcastTo,
   KernelAttr().AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
-  BroadcastToGpuKernelMod, int64_t)
-MS_REG_GPU_KERNEL_ONE(
+  DynamicBroadcastToGpuKernelMod, int64_t, int64_t)
+MS_REG_GPU_KERNEL_TWO(
   DynamicBroadcastTo,
   KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat64),
-  BroadcastToGpuKernelMod, double)
-MS_REG_GPU_KERNEL_ONE(
+  DynamicBroadcastToGpuKernelMod, double, int32_t)
+MS_REG_GPU_KERNEL_TWO(
   DynamicBroadcastTo,
   KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32),
-  BroadcastToGpuKernelMod, float)
-MS_REG_GPU_KERNEL_ONE(
+  DynamicBroadcastToGpuKernelMod, float, int32_t)
+MS_REG_GPU_KERNEL_TWO(
   DynamicBroadcastTo,
   KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat16),
-  BroadcastToGpuKernelMod, half)
-MS_REG_GPU_KERNEL_ONE(
+  DynamicBroadcastToGpuKernelMod, half, int32_t)
+MS_REG_GPU_KERNEL_TWO(
   DynamicBroadcastTo,
   KernelAttr().AddInputAttr(kNumberTypeInt16).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt16),
-  BroadcastToGpuKernelMod, int16_t)
-MS_REG_GPU_KERNEL_ONE(
+  DynamicBroadcastToGpuKernelMod, int16_t, int32_t)
+MS_REG_GPU_KERNEL_TWO(
   DynamicBroadcastTo,
   KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
-  BroadcastToGpuKernelMod, int32_t)
-MS_REG_GPU_KERNEL_ONE(
+  DynamicBroadcastToGpuKernelMod, int32_t, int32_t)
+MS_REG_GPU_KERNEL_TWO(
   DynamicBroadcastTo,
   KernelAttr().AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt64),
-  BroadcastToGpuKernelMod, int64_t)
+  DynamicBroadcastToGpuKernelMod, int64_t, int32_t)
 }  // namespace kernel
 }  // namespace mindspore
