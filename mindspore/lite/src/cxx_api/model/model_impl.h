@@ -28,6 +28,7 @@
 #include "include/api/context.h"
 #include "include/api/cell.h"
 #include "include/lite_session.h"
+#include "src/common/config_file.h"
 #include "src/cxx_api/graph/graph_data.h"
 #include "src/inner_context.h"
 #include "src/lite_session.h"
@@ -124,7 +125,7 @@ class ModelImpl {
   void SetContext(const std::shared_ptr<Context> &context) { context_ = context; }
   void SetConfig(const std::shared_ptr<TrainCfg> cfg) { cfg_ = cfg; }
   Status RunGraph(const MSKernelCallBack &before, const MSKernelCallBack &after);
-  std::map<std::string, TypeId> execution_plan_;
+  std::map<std::string, lite::ExecutionPlanContext> execution_plan_;
   std::map<std::string, std::map<std::string, std::string>> config_info_;
 };
 }  // namespace mindspore
