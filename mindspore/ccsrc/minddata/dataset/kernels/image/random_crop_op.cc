@@ -133,7 +133,7 @@ Status RandomCropOp::ComputeOneItem(const TensorRow &input, TensorRow *output, c
   bool reshape = input[i]->shape().Rank() > 3;
   if (reshape) {
     // reshape
-    TensorShape input_shape = input->shape();
+    TensorShape input_shape = input[i]->shape();
     TensorShape toShape{input_shape[-3], input_shape[-2], input[i]->Size() / (input_shape[-3] * input_shape[-2])};
     RETURN_IF_NOT_OK(input[i]->Reshape(toShape));
 
@@ -148,7 +148,7 @@ Status RandomCropOp::ComputeOneItem(const TensorRow &input, TensorRow *output, c
     RETURN_IF_NOT_OK(Crop(pad_image, &(*output)[i], x, y, crop_width_, crop_height_));
 
     // reshpae back
-    TensorShape output_shape = (*output)->shape();
+    TensorShape output_shape = (*output)[i]->shape();
     auto input_shape_vec = input_shape.AsVector();
     std::vector<dsize_t> shape_vec(input_shape_vec.size(), 0);
     shape_vec.assign(input_shape_vec.begin(), input_shape_vec.end());
@@ -156,7 +156,7 @@ Status RandomCropOp::ComputeOneItem(const TensorRow &input, TensorRow *output, c
     shape_vec[-2] = output_shape[1];
 
     TensorShape output_shape_new{shape_vec};
-    RETURN_IF_NOT_OK((*output)->Reshape(output_shape_new));
+    RETURN_IF_NOT_OK((*output)[i]->Reshape(output_shape_new));
   } else {
     GenRandomXY(&x, &y, padded_image_w, padded_image_h);
     RETURN_IF_NOT_OK(  // error code sent back directly
