@@ -198,7 +198,7 @@ Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
 
       MS_LOG(WARNING) << "output shape: " << output_shape << std::endl;
 
-      std::vector<dsize_t> shape_vec(input_shape.size());
+      std::vector<dsize_t> shape_vec(input_shape.Size());
       shape_vec[-3] = output_shape[0];
       shape_vec[-2] = output_shape[1];
 
