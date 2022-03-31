@@ -171,6 +171,8 @@ Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
       Tensor::CreateFromTensor(input[i], &temp_input);
       TensorShape input_shape = input[i]->shape();
 
+      MS_LOG(WARNING) << "shape.size: " << input_shape.Size() << " shape.rank: " << input_shape.Rank() << std::endl;
+
       MS_LOG(WARNING) << "input shape: " << input_shape << std::endl;
 
       TensorShape toShape{input_shape[-3], input_shape[-2], temp_input->Size() / (input_shape[-3] * input_shape[-2])};
@@ -196,7 +198,7 @@ Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
 
       MS_LOG(WARNING) << "output shape: " << output_shape << std::endl;
 
-      std::vector<dsize_t> shape_vec(input_shape.AsVector());
+      std::vector<dsize_t> shape_vec(input_shape.size());
       shape_vec[-3] = output_shape[0];
       shape_vec[-2] = output_shape[1];
 
