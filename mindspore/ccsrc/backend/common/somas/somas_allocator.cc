@@ -201,12 +201,16 @@ void SomasAllocator::PrintMemBlockInfo() {
   MS_LOG(INFO) << "Memory block info:";
   for (auto &mem_block : this->memory_block_list_) {
     MS_LOG(INFO) << "start: " << mem_block->start_offset_ << ", end: " << mem_block->end_offset_
-                 << ", size: " << mem_block->size_ << ", device start: " << mem_block->device_address_->GetPtr() << ", device end: " << static_cast<void *>(static_cast<uint8_t *>(const_cast<void *>(mem_block->device_address_->GetPtr())) + mem_block->size_);
+                 << ", size: " << mem_block->size_ << ", device start: " << mem_block->device_address_->GetPtr()
+                 << ", device end: "
+                 << static_cast<void *>(
+                      static_cast<uint8_t *>(const_cast<void *>(mem_block->device_address_->GetPtr())) +
+                      mem_block->size_);
   }
 }
 
 void SomasAllocator::MergeBlocks(std::vector<BlockPtr> &block_list, std::stack<BlockPtr> &merged_blocks) const {
-  if(block_list.empty()) {
+  if (block_list.empty()) {
     MS_LOG(INFO) << "No block to merge.";
     return;
   }
