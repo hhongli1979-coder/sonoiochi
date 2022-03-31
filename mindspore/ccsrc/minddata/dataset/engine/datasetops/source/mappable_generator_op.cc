@@ -51,7 +51,7 @@ Status MappableGeneratorOp::LoadTensorRow(row_id_type row_id, TensorRow *row) {
 Status MappableGeneratorOp::PyRowToTensorRow(const py::object &py_data, TensorRow *tensor_row) {
   if (!py::isinstance<py::tuple>(py_data)) {
     return {StatusCode::kMDPyFuncException, __LINE__, __FILE__,
-            "Invalid python function, the 'source' of 'GeneratorDataset' should return a tuple of NumPy arrays, "
+            "Invalid Python function, the 'source' of 'GeneratorDataset' should return a tuple of NumPy arrays, "
             "but got " +
               std::string(py::str(py_data))};
   }
@@ -59,7 +59,7 @@ Status MappableGeneratorOp::PyRowToTensorRow(const py::object &py_data, TensorRo
   // Check if returned number of columns matches with column names
   if (py_row.size() != column_names_.size()) {
     return {StatusCode::kMDPyFuncException, __LINE__, __FILE__,
-            "Invalid python function, the 'source' of 'GeneratorDataset' should return same number of NumPy arrays as "
+            "Invalid Python function, the 'source' of 'GeneratorDataset' should return same number of NumPy arrays as "
             "specified in column_names, the size of column_names is:" +
               std::to_string(column_names_.size()) +
               " and number of returned NumPy array is:" + std::to_string(py_row.size())};
@@ -77,7 +77,7 @@ Status MappableGeneratorOp::PyRowToTensorRow(const py::object &py_data, TensorRo
     if ((!column_types_.empty()) && (column_types_[i] != DataType::DE_UNKNOWN) &&
         (column_types_[i] != tensor->type())) {
       return {StatusCode::kMDPyFuncException, __LINE__, __FILE__,
-              "Invalid python function, type of returned data in 'GeneratorDataset' should be same with "
+              "Invalid Python function, type of returned data in 'GeneratorDataset' should be same with "
               "specified column_types, but the type of returned data: " +
                 std::string(py::str(ret_py_ele)) + ", specified column type: " + column_types_[i].ToString()};
     }

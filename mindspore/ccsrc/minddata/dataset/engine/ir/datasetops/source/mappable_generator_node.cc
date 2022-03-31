@@ -15,7 +15,7 @@
  */
 
 #include "minddata/dataset/engine/ir/datasetops/source/mappable_generator_node.h"
-#include "engine/datasetops/source/mappable_generator_op.h"
+#include "minddata/dataset/engine/datasetops/source/mappable_generator_op.h"
 
 namespace mindspore {
 namespace dataset {

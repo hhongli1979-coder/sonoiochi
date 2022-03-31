@@ -78,11 +78,11 @@ def _generator_fn(generator, num_samples):
 
 def _convert_row(row):
     """
-    Convert Op return value to numpy
+    Convert Op return value to NumPy
     """
     value = []
     if isinstance(row, dict):
-        raise ValueError("Return value in user defined python function should be numpy array, but got dict.")
+        raise ValueError("Return value in user defined Python function should be NumPy array, but got dict.")
 
     # just return a numpy value from generator
     if isinstance(row, np.ndarray):
@@ -96,7 +96,7 @@ def _convert_row(row):
         elif isinstance(x, Tensor):  # got mindspore.Tensor
             value.append(x.asnumpy())
         elif isinstance(x, dict):
-            raise ValueError("Return value in user defined python function should be numpy array, but got dict.")
+            raise ValueError("Return value in user defined Python function should be NumPy array, but got dict.")
         else:
             value.append(np.array(x, copy=False))
     return tuple(value)
@@ -257,7 +257,7 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
             logger.warning(
                 "Input 'source' of 'GeneratorDataset' includes network computing operators like in mindspore.nn, "
                 "mindspore.ops, mindspore.numpy module, etc, which do not support multi-thread compiling, recommend"
-                " to replace it with python implemented operator like numpy etc. 'num_parallel_workers' is set to 1.")
+                " to replace it with Python implemented operator like NumPy etc. 'num_parallel_workers' is set to 1.")
 
         self.python_multiprocessing = python_multiprocessing
         self.process_pool = None
