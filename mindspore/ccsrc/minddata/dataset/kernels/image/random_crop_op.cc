@@ -133,8 +133,8 @@ Status RandomCropOp::ComputeOneItem(const TensorRow &input, TensorRow *output, c
   bool reshape = input[i]->shape().Rank() > 3;
 
   MS_LOG(WARNING) << "reshape: " << reshape << std::endl;
-
-  GenRandomXY(&x, &y, padded_image_w, padded_image_h);
+  x = std::uniform_int_distribution<int>(0, padded_image_w - crop_width_)(rnd_);
+  y = std::uniform_int_distribution<int>(0, padded_image_h - crop_height_)(rnd_);
 
   if (reshape) {
     // reshape
