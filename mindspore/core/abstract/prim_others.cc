@@ -77,8 +77,6 @@ inline void CheckSparseIndicesDtype(const mindspore::TypePtr data_type, const st
 
 namespace mindspore {
 namespace abstract {
-constexpr auto kCSRDenseShape = "dense_shape";
-constexpr auto kCSRAxis = "axis";
 constexpr auto kCSRAvgRows = "csr_avg_rows";
 constexpr auto kIsCSR = "is_csr";
 
@@ -494,7 +492,6 @@ AbstractBasePtr InferImplCSRElementWise(const AnalysisEnginePtr &, const Primiti
   auto nnz_vec = sparse->indices()->shape()->shape();
   auto csr_avg_rows = nnz_vec[0] / dense_shape[0];
   primitive->set_attr(kCSRAvgRows, MakeValue(csr_avg_rows));
-  primitive->set_attr(kCSRDenseShape, MakeValue(sparse_shape));
   primitive->set_attr(kIsCSR, MakeValue(true));
   return ret;
 }
@@ -535,7 +532,6 @@ AbstractBasePtr InferImplCSRMV(const AnalysisEnginePtr &, const PrimitivePtr &pr
   auto nnz_vec = sparse->indices()->shape()->shape();
   auto csr_avg_rows = nnz_vec[kIndexZero] / dense_shape[kIndexZero];
   primitive->set_attr(kCSRAvgRows, MakeValue(csr_avg_rows));
-  primitive->set_attr(kCSRDenseShape, MakeValue(sparse_shape));
   primitive->set_attr(kIsCSR, MakeValue(true));
   return ret;
 }
@@ -572,7 +568,6 @@ AbstractBasePtr InferImplCSRReduceSum(const AnalysisEnginePtr &, const Primitive
       axis_value += dim;
     }
     out_shape[LongToSize(axis_value)] = 1;
-    primitive->set_attr(kCSRAxis, MakeValue(axis_value));
   } else {
     MS_EXCEPTION(ValueError) << "For CSRReduceSum, `axis` should be int32 or int64, but got "
                              << axis->BuildValue()->ToString();
@@ -585,7 +580,6 @@ AbstractBasePtr InferImplCSRReduceSum(const AnalysisEnginePtr &, const Primitive
   auto nnz_vec = sparse->indices()->shape()->shape();
   auto csr_avg_rows = nnz_vec[0] / sparse_shape[0];
   primitive->set_attr(kCSRAvgRows, MakeValue(csr_avg_rows));
-  primitive->set_attr(kCSRDenseShape, MakeValue(sparse_shape));
   primitive->set_attr(kIsCSR, MakeValue(true));
   return ret;
 }

@@ -22,6 +22,8 @@
 #include "utils/anf_utils.h"
 #include "backend/common/optimizer/helper.h"
 #include "include/common/utils/anfalgo.h"
+#include "backend/common/optimizer/const_input_to_attr.h"
+
 
 namespace mindspore {
 namespace opt {
@@ -110,7 +112,7 @@ bool SplitCNode(const AnfNodePtr &node, std::vector<AnfNodePtr> *new_inputs) {
   auto sparse_inputs = cnode->inputs();
   // skip the last input, as it always represents shape, and has already been
   // registered as primitive attribute.
-  for (size_t j = 1; j < sparse_inputs.size() - 1; ++j) {
+  for (size_t j = 1; j < sparse_inputs.size(); ++j) {
     new_inputs->push_back(sparse_inputs[j]);
   }
   return true;
@@ -190,6 +192,9 @@ const AnfNodePtr SparseProcess::Process(const FuncGraphPtr &func_graph, const An
     }
     auto new_node = cnode->func_graph()->NewCNode(new_inputs);
     new_node->set_abstract(node->abstract());
+    if (sparse_op_input_to_attr.find(prim_name) != sparse_op_input_to_attr.end()) {
+      ConstInputToAttr(new_node, sparse_op_input_to_attr.at(prim_name));
+    }
     return new_node;
   }
 

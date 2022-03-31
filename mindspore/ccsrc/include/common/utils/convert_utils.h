@@ -103,7 +103,9 @@ const mindspore::HashSet<std::string> sparse_op_set = {{prim::kSparseTensorDense
                                                        {prim::kCSRGather},
                                                        {prim::kCSR2COO},
                                                        {prim::kCSRDiv}};
-
+// sparse_op_input_to_attr records the input indices which need to be removed to attrs.
+const mindspore::HashMap<std::string, mindspore::HashSet<size_t>> sparse_op_input_to_attr = {
+  {prim::kCSRReduceSum, {3, 4}}, {prim::kCSRMV, {3}}, {prim::kCSRMul, {3}}, {prim::kCSRDiv, {3}}};
 COMMON_EXPORT bool IsAKGSparseOP(const AnfNodePtr &cnode);
 }  // namespace mindspore
 
