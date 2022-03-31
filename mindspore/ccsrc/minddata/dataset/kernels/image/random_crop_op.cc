@@ -148,11 +148,12 @@ Status RandomCropOp::ComputeOneItem(const TensorRow &input, TensorRow *output, c
     MS_LOG(WARNING) << "to shape: " << toShape << std::endl;
 
     RETURN_IF_NOT_OK(input[i]->Reshape(toShape));
-    x = std::uniform_int_distribution<int>(0, padded_image_w - crop_width_)(rnd_);
-    y = std::uniform_int_distribution<int>(0, padded_image_h - crop_height_)(rnd_);
     RETURN_IF_NOT_OK(  // error code sent back directly
       ImagePadding(input[i], &pad_image, &t_pad_top, &t_pad_bottom, &t_pad_left, &t_pad_right, &padded_image_w,
                    &padded_image_h, &crop_further));
+
+    GenRandomXY(&x, &y, &padded_image_w, &padded_image_h);
+
     if (!crop_further) {
       (*output)[i] = pad_image;
     } else {
@@ -181,6 +182,8 @@ Status RandomCropOp::ComputeOneItem(const TensorRow &input, TensorRow *output, c
     RETURN_IF_NOT_OK(  // error code sent back directly
       ImagePadding(input[i], &pad_image, &t_pad_top, &t_pad_bottom, &t_pad_left, &t_pad_right, &padded_image_w,
                    &padded_image_h, &crop_further));
+
+    GenRandomXY(&x, &y, &padded_image_w, &padded_image_h);
 
     if (crop_further) {
       RETURN_IF_NOT_OK(Crop(pad_image, &(*output)[i], x, y, crop_width_, crop_height_));
