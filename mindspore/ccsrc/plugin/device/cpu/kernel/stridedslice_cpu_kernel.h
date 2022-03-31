@@ -79,7 +79,29 @@ class StridedSliceCpuKernelMod : public DeprecatedNativeCpuKernelMod {
   common::Status RunTaskOnOuter(const uint8_t *input_addr, uint8_t *output_addr, int start_pos);
   common::Status RunTaskOnSplitAxis(const uint8_t *input_addr, uint8_t *output_addr, int start_pos);
   void ParseMasks(const CNodePtr &kernel_node);
+  bool RunStridedSliceCalc(const std::vector<kernel::AddressPtr> &inputs,
+                           const std::vector<kernel::AddressPtr> &outputs);
 
+  template <typename T>
+  void StridedSliceCalc(const void *input_addr, void *output_addr) {
+    const auto input_ptr = reinterpret_cast<const T *>(input_addr);
+    auto output_ptr = reinterpret_cast<T *>(output_addr);
+    size_t out_elems_size = output_shape_[0] * out_spaces_[0];
+    auto task = [this, input_ptr, output_ptr](size_t start, size_t end) {
+      for (size_t index = start; index < end; ++index) {
+        size_t input_index = 0;
+        for (size_t i = 0; i < out_spaces_.size(); ++i) {
+          input_index +=
+            ((index / out_spaces_[i] % output_shape_[i]) * slice_param_.strides_[i] + slice_param_.begins_[i]) *
+            in_spaces_[i];
+        }
+        output_ptr[index] = input_ptr[input_index];
+      }
+    };
+    ParallelLaunchAutoSearch(task, out_elems_size, this, &parallel_search_info_);
+  }
+
+ private:
   TypeId dtype_;
   int data_size_{4};
   int split_axis_{-1};
@@ -90,6 +112,8 @@ class StridedSliceCpuKernelMod : public DeprecatedNativeCpuKernelMod {
   ParallelStrategy parallel_strategy_{kOnSplitAxis};
   std::vector<size_t> input_shape_;
   std::vector<size_t> output_shape_;
+  std::vector<size_t> in_spaces_;
+  std::vector<size_t> out_spaces_;
   StridedSliceParameter slice_param_;
 };
 }  // namespace kernel
