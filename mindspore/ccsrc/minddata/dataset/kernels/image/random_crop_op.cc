@@ -201,11 +201,8 @@ Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
       shape_vec.assign(input_shape_vec.begin(), input_shape_vec.end());
 
       const int h_index{-3}, w_index{-2};
-      shape_vec[h_index] = output_shape[0];
-      shape_vec[w_index] = output_shape[1];
-
-      MS_LOG(WARNING) << "h_index: " << h_index << " W_index: " << w_index << " output_shape[0]: " << output_shape[0]
-                      << " shape_vec[h_index]: " << shape_vec[h_index] << std::endl;
+      shape_vec[-3] = output_shape[0];
+      shape_vec[-2] = output_shape[1];
 
       TensorShape output_shape_new{shape_vec};
 
