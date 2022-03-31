@@ -46,9 +46,6 @@ constexpr int kDefaultKernelSpinCount = 3000;
 constexpr int kMinSpinCount = 1;
 constexpr int kDefaultFrequency = 1;
 constexpr float kMaxScale = 1.;
-#ifdef OPERATOR_PARALLELISM
-constexpr size_t MAX_READY_TASK_NR = 4096;
-#endif
 
 /* Thread status */
 constexpr int kThreadBusy = 0;  // busy, the thread is running task
@@ -65,18 +62,17 @@ using Func = std::function<int(void *, int, float, float)>;
 using Content = void *;
 
 typedef struct Task {
-  Task(Func f, Content c) : func(f), content(c) {}
+  Task(Func f, Content c) : func(f), content(c){}
   Func func;
   Content content;
-  std::atomic_int finished{0};
+  std::atomic_int finished{0};//已完成任务数
+  std::atomic_int started{0};//获取任务数
+  int task_num; //🛎总任务数
+  size_t task_id;//task对应的数组位置
   std::atomic_int status{THREAD_OK};  // return status, RET_OK
+  std::atomic_bool vaild=false;
 } Task;
-#ifdef OPERATOR_PARALLELISM
-typedef struct TaskMessage {
-  Task *task;
-  int task_id;
-} TaskMessage;
-#endif
+
 class ThreadPool;
 class Worker {
  public:
@@ -91,7 +87,7 @@ class Worker {
   // whether or not it is idle and marked as held
   bool available();
   // assigns task first before running
-  bool RunLocalKernelTask();
+  virtual  bool RunLocalKernelTask() ;
   // set max spin count before running
   void SetMaxSpinCount(int max_spin_count) { max_spin_count_ = max_spin_count; }
   void InitWorkerMask(const std::vector<int> &core_list, const size_t workers_size);
@@ -110,11 +106,6 @@ class Worker {
 #elif defined(BIND_CORE)
   void set_mask(const cpu_set_t &mask) { mask_ = mask; }
   pthread_t handle() { return thread_.native_handle(); }
-#endif
-#ifdef OPERATOR_PARALLELISM
-  inline TaskMessage *GetTaskMessages() { return task_messages_; }
-  inline void SetTaskMessages(TaskMessage *task_messages) { task_messages_ = task_messages; }
-  inline bool RunQueueWorkTask() const;
 #endif
   bool check_task_nullptr();
   inline bool get_task_free() const { return task_free_; }
@@ -148,9 +139,6 @@ class Worker {
   int max_spin_count_{kMinSpinCount};
   bool task_free_{true};
   ThreadPool *pool_{nullptr};
-#ifdef OPERATOR_PARALLELISM
-  TaskMessage *task_messages_{nullptr};
-#endif
 };
 
 class MS_CORE_API ThreadPool {
@@ -164,7 +152,7 @@ class MS_CORE_API ThreadPool {
   int SetCpuAffinity(BindMode bind_mode);
   int SetProcessAffinity(BindMode bind_mode) const;
 
-  int ParallelLaunch(const Func &func, Content content, int task_num) const;
+  virtual int ParallelLaunch(const Func &func, Content content, int task_num) ;
   void DisableOccupiedActorThread() { occupied_actor_thread_ = false; }
   void SetActorThreadNum(size_t actor_thread_num) { actor_thread_num_ = actor_thread_num; }
   void SetKernelThreadNum(size_t kernel_thread_num) { kernel_thread_num_ = kernel_thread_num; }
@@ -178,44 +166,11 @@ class MS_CORE_API ThreadPool {
   void SetWorkerIdMap();
   const std::unordered_map<std::thread::id, size_t> &GetWorkerIdMap() const { return worker_ids_; }
   float GetServerCpuFrequence() const { return server_cpu_frequence; }
-#ifdef OPERATOR_PARALLELISM
-  inline TaskMessage *PopTaskFromQueue() const {
-#ifdef USE_HQUEUE
-    return task_queue_.Dequeue();
-#else
-    std::lock_guard<std::mutex> _l(task_mutex_);
-    if (task_queue_.empty()) {
-      return nullptr;
-    }
-    auto task_message = task_queue_.front();
-    task_queue_.pop();
-    return task_message;
-#endif
-  }
-  inline void PushTaskToQueue(TaskMessage *task_message) const {
-    if (!task_message) {
-      return;
-    }
-#ifdef USE_HQUEUE
-    while (!task_queue_.Enqueue(task_message)) {
-    }
-#else
-    std::lock_guard<std::mutex> _l(task_mutex_);
-    task_queue_.push(task_message);
-#endif
-  }
-  inline bool RunQueueWorkTask() const {
-    auto task_message = PopTaskFromQueue();
-    if (task_message == nullptr) {
-      return false;
-    }
-    auto task = task_message->task;
-    task_message->task = nullptr;
-    task->status |= task->func(task->content, task_message->task_id, 0, 0);
-    (void)++task->finished;
-    return true;
-  }
-#endif
+
+  std::condition_variable cond_var_;
+  size_t max_worker_num_{0};
+  std::atomic<size_t >last_task_num_{0};
+  std::vector<Task *> tasks_;
 
  protected:
   ThreadPool() = default;
@@ -234,6 +189,9 @@ class MS_CORE_API ThreadPool {
 
   std::mutex pool_mutex_;
   std::vector<Worker *> workers_;
+
+
+
   std::unordered_map<std::thread::id, size_t> worker_ids_;
   CoreAffinity *affinity_{nullptr};
   size_t actor_thread_num_{0};
@@ -242,17 +200,6 @@ class MS_CORE_API ThreadPool {
   int max_spin_count_{kDefaultSpinCount};
   int min_spin_count_{kMinSpinCount};
   float server_cpu_frequence = -1.0f;  // Unit : GHz
-#ifdef OPERATOR_PARALLELISM
-#ifdef USE_HQUEUE
-  mutable HQueue<TaskMessage> task_queue_;
-#else
-  mutable std::mutex task_mutex_;
-  mutable std::queue<TaskMessage *> task_queue_;
-#endif
-#endif
 };
-#ifdef OPERATOR_PARALLELISM
-inline bool Worker::RunQueueWorkTask() const { return pool_->RunQueueWorkTask(); }
-#endif
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_MINDRT_RUNTIME_THREADPOOL_H_
