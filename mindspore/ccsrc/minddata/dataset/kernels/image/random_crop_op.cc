@@ -118,7 +118,7 @@ void RandomCropOp::GenRandomXY(int *x, int *y, const int32_t &padded_image_w, co
   *y = std::uniform_int_distribution<int>(0, padded_image_h - crop_height_)(rnd_);
 }
 
-Status ComputeOneItem(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
+Status RandomCropOp::ComputeOneItem(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
   int x = 0;
   int y = 0;
   std::shared_ptr<Tensor> pad_image = nullptr;
