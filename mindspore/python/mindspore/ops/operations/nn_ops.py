@@ -8804,7 +8804,7 @@ class ApplyKerasMomentum(Primitive):
         ValueError: If the shape size of `lr`, `momentum` is not 0.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> class ApplyKerasMomentumNet(nn.Cell):

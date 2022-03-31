@@ -20,6 +20,7 @@ The optimizer is used to calculate and update the gradients.
 """
 from .optimizer import Optimizer
 from .momentum import Momentum
+from .keras_momentum import KerasMomentum
 from .adam import Adam, AdamWeightDecay, AdamOffload
 from .lamb import Lamb
 from .sgd import SGD
@@ -35,6 +36,6 @@ from .thor import thor
 from .adafactor import AdaFactor
 from .adasum import AdaSumByDeltaWeightWrapCell, AdaSumByGradWrapCell
 
-__all__ = ['Optimizer', 'Momentum', 'LARS', 'Adam', 'AdamWeightDecay', 'LazyAdam', 'AdamOffload',
+__all__ = ['Optimizer', 'Momentum', "KerasMomentum", 'LARS', 'Adam', 'AdamWeightDecay', 'LazyAdam', 'AdamOffload',
            'Lamb', 'SGD', 'ASGD', 'Rprop', 'FTRL', 'RMSProp', 'ProximalAdagrad', 'Adagrad', 'thor', 'AdaFactor',
            'AdaSumByDeltaWeightWrapCell', 'AdaSumByGradWrapCell']
