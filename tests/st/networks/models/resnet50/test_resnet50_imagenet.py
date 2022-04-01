@@ -244,3 +244,4 @@ def test_resnet_imagenet_8p():
     print("End training...")
     assert acc > 0.1
     assert cost < 26
+    
