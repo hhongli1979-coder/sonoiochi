@@ -267,9 +267,9 @@ TEST_F(MindDataTestPipeline, TestCenterCrop) {
   iter->Stop();
 }
 
-///
-///
-///
+/// Feature: Test CenterCrop with [N,H,W,C] inputs.
+/// Description: Use batched dataset as video inputs
+/// Expectation: Correct shape
 TEST_F(MindDataTestPipeline, TestCenterCropBatch) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestCenterCropBatch.";
 
