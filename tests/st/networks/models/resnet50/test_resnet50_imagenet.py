@@ -39,9 +39,9 @@ from tests.st.networks.models.resnet50.src.metric import DistAccuracy, ClassifyC
 from tests.st.networks.models.resnet50.src.CrossEntropySmooth import CrossEntropySmooth
 
 
-MINDSPORE_HCCL_CONFIG_PATH = "/home/wch/mindspore/tests/st/networks/models/resnet50/hccl_8p_01234567_10.90.53.116.json"
-dataset_path = "/data1/wch/ImageNet2012/train/"
-eval_path = "/data1/wch/ImageNet2012/val/"
+MINDSPORE_HCCL_CONFIG_PATH = "/home/workspace/mindspore_config/hccl/rank_table_8p.json"
+dataset_path = "/home/workspace/mindspore_dataset/imagenet/imagenet_original/train"
+eval_path = "/home/workspace/mindspore_dataset/imagenet/imagenet_original/val"
 
 np.random.seed(1)
 ds.config.set_seed(1)
