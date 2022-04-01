@@ -6298,6 +6298,76 @@ class ApplyProximalGradientDescent(Primitive):
         self.add_prim_attr('side_effect_mem', True)
 
 
+class SparseApplyProximalGradientDescent(Primitive):
+    r"""
+    Sparse update `var` as FOBOS algorithm with fixed learning rate.
+
+    .. math::
+        \begin{array}{ll} \\
+            prox_v = var - alpha * grad \\
+            var = \frac{sign(prox_v)}{1 + alpha * l2} * \max(\left| prox_v \right| - alpha * l1, 0)
+        \end{array}
+
+    Args:
+        use_locking (bool): If `True`, updating of the `var` and `accum` tensors will be protected by a lock.
+                            Otherwise the behavior is undefined, but may exhibit less contention. Default: False.
+
+    Inputs:
+        - **var** (Tensor) - Variable tensor to be updated. With float32 or float16 data type.
+          The shape is :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
+        - **alpha** (Union[Number, Tensor]) - Scaling factor, must be a scalar. With float32 or float16 data type.
+        - **l1** (Union[Number, Tensor]) - l1 regularization strength, must be scalar.
+          With float32 or float16 data type.
+        - **l2** (Union[Number, Tensor]) - l2 regularization strength, must be scalar.
+          With float32 or float16 data type.
+        - **grad** (Tensor) - A tensor of the same type as `var` and grad.shape[1:] = var.shape[1:] if var.shape > 1.
+        - **indices** (Tensor) - Gradient indices. Must be one of the following types: int32, int64
+          and indices.shape[0] = grad.shape[0].
+
+    Outputs:
+        - **var** (Tensor) - Tensor, has the same shape and data type as `var`.
+
+    Raises:
+        TypeError: If `use_locking` is not a bool.
+        TypeError: If dtype of `var`, `alpha`, `l1` or `l2` is neither float16 nor float32.
+        TypeError: If `alpha`, `l1` or `l2` is neither a Number nor a Tensor.
+        TypeError: If dtype of `indices` is not int32 or int64.
+        ValueError: If the rank of `indices` is not equal to 1.
+        ValueError: If dimension of `grad` is not equal or greater than 1.
+        ValueError: If shape of `indices` is not same as shape of first dimension of `grad`.
+        ValueError: If shape of `grad` is not same as shape of `var` except first dimension.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> class Net(nn.Cell):
+        ...     def __init__(self, use_locking=False):
+        ...         super(Net, self).__init__()
+        ...         self.sparse_apply_proximal_gradient_descent = ops.SparseApplyProximalGradientDescent(use_locking)
+        ...         self.var = Tensor(np.array([[0.6, 0.4], [0.1, 0.5]]).astype(np.float32))
+        ...     def construct(self, alpha, l1, l2, grad, indices):
+        ...         out = self.sparse_apply_proximal_gradient_descent(self.var, alpha, l1, l2, grad, indices)
+        ...         return out
+        ...
+        >>> net = Net()
+        >>> alpha = Tensor(0.001, mstype.float32)
+        >>> l1 = Tensor(1e-10, mstype.float32)
+        >>> l2 = Tensor(0.001, mstype.float32)
+        >>> grad = Tensor(np.array([[0.3, 0.4], [0.1, 0.2]]).astype(np.float32))
+        >>> indices = Tensor(np.array([0, 1]).astype(np.int32))
+        >>> output = net(alpha, l1, l2, grad, indices)
+        >>> print(output)
+        [[0.5968     0.3959    ]
+         [0.09890001 0.4978    ]]
+    """
+
+    @prim_attr_register
+    def __init__(self, use_locking=False):
+        """Initialize SparseApplyProximalGradientDescent."""
+        validator.check_value_type("use_locking", use_locking, [bool], self.name)
+
+
 class LARSUpdate(PrimitiveWithInfer):
     """
     Conducts LARS (layer-wise adaptive rate scaling) update on the sum of squares of gradient.

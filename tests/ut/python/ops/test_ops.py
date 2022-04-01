@@ -794,6 +794,20 @@ class ApplyProximalGradientDescentNet(nn.Cell):
         return out
 
 
+class SparseApplyProximalGradientDescentNet(nn.Cell):
+    def __init__(self):
+        super(SparseApplyProximalGradientDescentNet, self).__init__()
+        self.sparse_apply_proximal_gradient_descent = P.SparseApplyProximalGradientDescent()
+        self.alpha = 0.001
+        self.l1 = 0.0
+        self.l2 = 0.0
+        self.var = Parameter(Tensor(np.array([[0.6, 0.4], [0.1, 0.5]]).astype(np.float32)), name="var")
+
+    def construct(self, grad, indices):
+        out = self.sparse_apply_proximal_gradient_descent(self.var, self.alpha, self.l1, self.l2, grad, indices)
+        return out
+
+
 class SparseApplyAdagradNet(nn.Cell):
     def __init__(self):
         super(SparseApplyAdagradNet, self).__init__()
@@ -2257,6 +2271,11 @@ test_case_nn_ops = [
     ('ApplyProximalGradientDescent', {
         'block': ApplyProximalGradientDescentNet(),
         'desc_inputs': [[3, 3]],
+        'skip': ['backward']}),
+    ('SparseApplyProximalGradientDescent', {
+        'block': SparseApplyProximalGradientDescentNet(),
+        'desc_inputs': [Tensor(np.array([[0.3, 0.4], [0.1, 0.2]]).astype(np.float32)),
+                        Tensor(np.array([0, 1]).astype(np.int32))],
         'skip': ['backward']}),
     ('Flatten_1', {
         'block': NetForFlatten(),
