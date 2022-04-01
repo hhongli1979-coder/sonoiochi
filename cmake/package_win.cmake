@@ -51,12 +51,6 @@ set(INSTALL_BIN_DIR "bin")
 set(INSTALL_CFG_DIR "config")
 
 set(INSTALL_LIB_DIR ".")
-set(onednn_LIBPATH ${onednn_LIBPATH}/../bin/)
-set(glog_LIBPATH ${glog_LIBPATH}/../bin/)
-set(opencv_LIBPATH ${opencv_LIBPATH}/../bin/)
-set(jpeg_turbo_LIBPATH ${jpeg_turbo_LIBPATH}/../bin/)
-set(sqlite_LIBPATH ${sqlite_LIBPATH}/../bin/)
-set(tinyxml2_LIBPATH ${tinyxml2_LIBPATH}/../bin/)
 
 message("offline debugger does not support windows system temporarily")
 
@@ -80,12 +74,7 @@ install(
 )
 
 if(USE_GLOG)
-  file(GLOB_RECURSE GLOG_LIB_LIST ${glog_LIBPATH}/libmindspore_glog.dll)
-  install(
-    FILES ${GLOG_LIB_LIST}
-    DESTINATION ${INSTALL_LIB_DIR}
-    COMPONENT mindspore
-  )
+  list(APPEND install_libs mindspore::glog)
 endif()
 
 if(ENABLE_MINDDATA)
@@ -96,31 +85,12 @@ if(ENABLE_MINDDATA)
     COMPONENT mindspore
   )
 
-  file(GLOB_RECURSE OPENCV_LIB_LIST
-    ${opencv_LIBPATH}/libopencv_core*
-    ${opencv_LIBPATH}/libopencv_imgcodecs*
-    ${opencv_LIBPATH}/libopencv_imgproc*
-    )
-  install(
-    FILES ${OPENCV_LIB_LIST}
-    DESTINATION ${INSTALL_LIB_DIR}
-    COMPONENT mindspore
-  )
-  file(GLOB_RECURSE TINYXML2_LIB_LIST ${tinyxml2_LIBPATH}/libtinyxml2.dll)
-  install(
-    FILES ${TINYXML2_LIB_LIST}
-    DESTINATION ${INSTALL_LIB_DIR}
-    COMPONENT mindspore
-  )
+  list(APPEND install_libs mindspore::opencv_core mindspore::opencv_imgcodecs mindspore::opencv_imgproc)
+  list(APPEND install_libs mindspore::tinyxml2)
 endif()
 
 if(ENABLE_CPU)
-  file(GLOB_RECURSE DNNL_LIB_LIST ${onednn_LIBPATH}/dnnl.dll)
-  install(
-    FILES ${DNNL_LIB_LIST}
-    DESTINATION ${INSTALL_LIB_DIR}
-    COMPONENT mindspore
-  )
+  list(APPEND install_libs mindspore::dnnl)
   install(
     TARGETS nnacl
     DESTINATION ${INSTALL_LIB_DIR}
@@ -176,13 +146,35 @@ file(GLOB CXX_LIB_LIST ${CXX_DIR}/*.dll)
 string(REPLACE "\\" "/" SystemRoot $ENV{SystemRoot})
 file(GLOB VC_LIB_LIST ${SystemRoot}/System32/msvcp140.dll ${SystemRoot}/System32/vcomp140.dll)
 
-file(GLOB JPEG_LIB_LIST ${jpeg_turbo_LIBPATH}/*.dll)
-file(GLOB SQLITE_LIB_LIST ${sqlite_LIBPATH}/*.dll)
+list(APPEND install_libs mindspore::jpeg_turbo mindspore::turbojpeg mindspore::sqlite)
 install(
-  FILES ${CXX_LIB_LIST} ${JPEG_LIB_LIST} ${SQLITE_LIB_LIST} ${VC_LIB_LIST}
+  FILES ${CXX_LIB_LIST} ${VC_LIB_LIST}
   DESTINATION ${INSTALL_LIB_DIR}
   COMPONENT mindspore
 )
+
+foreach(_lib ${install_libs})
+  # NB: since we are hacking some of the libraries' CMake config files, we need to take some precautions here...
+  get_target_property(_type ${_lib} TYPE)
+  if("${_type}" STREQUAL "UNKNOWN_LIBRARY" OR "${_type}" STREQUAL "INTERFACE_LIBRARY")
+    if("${_type}" STREQUAL "UNKNOWN_LIBRARY")
+      get_library_imported_location(${_lib} filename)
+    else()
+      get_imported_location_from_interface_library(${_lib} filename)
+    endif()
+    file(REAL_PATH "${filename}" filename)
+
+    install(
+      FILES ${filename}
+      DESTINATION ${INSTALL_LIB_DIR}
+      COMPONENT mindspore)
+  else()
+    install(
+      FILES $<TARGET_FILE:${_lib}>
+      DESTINATION ${INSTALL_LIB_DIR}
+      COMPONENT mindspore)
+  endif()
+endforeach()
 
 # set python files
 file(GLOB MS_PY_LIST ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/*.py)

@@ -701,7 +701,7 @@ dump_data_t ParseAttrsFromDumpData(const std::string &dump_path, char *data_ptr,
   (void)std::transform(tensor.original_shape().dim().begin(), tensor.original_shape().dim().end(),
                        std::back_inserter(shape_to), SizeToLong);
   // get size and sub_format
-  size_t data_size = (size_t)tensor.size();
+  size_t data_size = static_cast<size_t>(tensor.size());
   int32_t sub_format = tensor.sub_format();
   return dump_data_t{dump_path, data_ptr, data_type, device_format, shape_d, shape_to, data_size, sub_format, io, slot};
 }

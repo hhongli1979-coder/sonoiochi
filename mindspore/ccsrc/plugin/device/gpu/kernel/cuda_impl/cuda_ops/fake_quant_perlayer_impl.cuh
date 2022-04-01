@@ -26,7 +26,6 @@ CUDA_LIB_EXPORT void CalFakeQuantPerLayer(const float *input, float *output, con
                                           const float *nudge_max, const float *scale, cudaStream_t cuda_stream);
 
 CUDA_LIB_EXPORT void CalFakeQuantPerLayerGrad(const float *input, const float *gradient, float *output, const int size,
-                                              const float *nudge_min, const float *nudge_max,
-                                              cudaStream_t cuda_stream);
+                                              const float *nudge_min, const float *nudge_max, cudaStream_t cuda_stream);
 
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_FAKE_QUANT_PERLAYER_IMPL_CUH_

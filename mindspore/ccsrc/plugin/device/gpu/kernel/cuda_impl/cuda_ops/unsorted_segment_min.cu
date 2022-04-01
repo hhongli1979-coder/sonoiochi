@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/unsorted_segment_min.cuh"
+#include <cuda_fp16.h>
 #include <limits>
-#include "include/cuda_fp16.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/unsorted_segment_min.cuh"
 
 template <typename T>
 __device__ __forceinline__ void max_val_init(T *init_val) {

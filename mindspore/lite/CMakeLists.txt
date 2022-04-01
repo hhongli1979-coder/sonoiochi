@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.12)
+cmake_minimum_required(VERSION 3.17)
 project(Lite)
 
 set(BUILD_LITE "on")
@@ -424,6 +424,19 @@ if(((MSLITE_GPU_BACKEND STREQUAL tensorrt) OR MSLITE_ENABLE_NPU) AND (
     as off and MSLITE_GPU_BACKEND nor can it be configured as tensorrt.")
 endif()
 
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED TRUE)
+
+if(CUDAToolkit_VERSION VERSION_LESS 11.0)
+  set(CMAKE_CUDA_STANDARD 14)
+else()
+  set(CMAKE_CUDA_STANDARD 17)
+endif()
+set(CMAKE_CUDA_STANDARD_REQUIRED TRUE)
+
+set(CMAKE_POSITION_INDEPENDENT_CODE TRUE)
+
+
 if(MSLITE_ENABLE_HIGH_PERFORMANCE)
     add_compile_definitions(ENABLE_HIGH_PERFORMANCE)
 endif()
@@ -471,10 +484,6 @@ endif()
 
 add_compile_definitions(NO_DLIB)
 
-if(NOT MSVC)
-    add_compile_options(-fPIC)
-endif()
-
 if(PLATFORM_ARM64)
     if(TARGET_HIMIX100 OR TARGET_MIX210 OR MACHINE_LINUX_ARM64)
         set(RUNTIME_COMPONENT_NAME "linux-aarch64")
@@ -517,6 +526,7 @@ include_directories(${TOP_DIR}/third_party)
 include_directories(${CMAKE_BINARY_DIR})
 include_directories(${CCSRC_DIR}/minddata/dataset)
 
+set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} "${TOP_DIR}/cmake/modules/")
 include(${TOP_DIR}/cmake/utils.cmake)
 include(${TOP_DIR}/cmake/dependency_utils.cmake)
 include(${TOP_DIR}/cmake/dependency_securec.cmake)

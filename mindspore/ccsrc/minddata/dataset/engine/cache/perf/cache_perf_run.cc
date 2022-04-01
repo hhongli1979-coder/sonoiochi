@@ -28,7 +28,9 @@
 #include <sstream>
 #include "minddata/dataset/util/random.h"
 #include "minddata/dataset/util/services.h"
+#ifdef CACHE_LOCAL_CLIENT
 #include "minddata/dataset/util/sig_handler.h"
+#endif
 
 namespace mindspore {
 namespace dataset {
@@ -491,8 +493,10 @@ Status CachePerfRun::Cleanup() {
 Status CachePerfRun::Run() {
   // Now we bring up TaskManager.
   RETURN_IF_NOT_OK(Services::CreateInstance());
+#ifdef CACHE_LOCAL_CLIENT
   // Handle Control-C
   RegisterHandlers();
+#endif
 
   // Get a session from the server.
   RETURN_IF_NOT_OK(GetSession());

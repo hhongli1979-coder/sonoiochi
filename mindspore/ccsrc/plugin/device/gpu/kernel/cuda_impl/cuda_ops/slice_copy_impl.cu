@@ -15,13 +15,13 @@
  */
 
 #include <cuda_runtime.h>
+#include <cuda_fp16.h>
 #include <stdio.h>
 #include <stdint.h>
 #include <algorithm>
 #include <numeric>
 #include <functional>
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/slice_copy_impl.cuh"
-#include "include/cuda_fp16.h"
 
 namespace {
 constexpr size_t kMaxDim = 8;

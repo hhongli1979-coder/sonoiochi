@@ -29,7 +29,6 @@ set(MICRO_DIR ${TOP_DIR}/mindspore/lite/tools/converter/micro)
 set(MINDSPORE_LITE_TRAIN_LIB_NAME libmindspore-lite-train)
 set(BENCHMARK_TRAIN_NAME benchmark_train)
 set(BENCHMARK_TRAIN_ROOT_DIR ${RUNTIME_PKG_NAME}/tools/benchmark_train)
-file(GLOB JPEGTURBO_LIB_LIST ${jpeg_turbo_LIBPATH}/*.so)
 
 function(__install_white_list_ops)
     install(FILES
@@ -261,7 +260,6 @@ if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
                 ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
         install(FILES ${TOP_DIR}/mindspore/lite/build/minddata/libminddata-lite.a DESTINATION
                 ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${JPEGTURBO_LIB_LIST} DESTINATION ${TURBO_DIR}/lib COMPONENT ${RUNTIME_COMPONENT_NAME})
         install(FILES ${TOP_DIR}/mindspore/lite/build/securec/src/libsecurec.a
                 DESTINATION ${SECUREC_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
     elseif(PLATFORM_ARM32)
@@ -269,7 +267,6 @@ if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
                 ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
         install(FILES ${TOP_DIR}/mindspore/lite/build/minddata/libminddata-lite.a DESTINATION
                 ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${JPEGTURBO_LIB_LIST} DESTINATION ${TURBO_DIR}/lib COMPONENT ${RUNTIME_COMPONENT_NAME})
         install(FILES ${TOP_DIR}/mindspore/lite/build/securec/src/libsecurec.a
                 DESTINATION ${SECUREC_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
     else()
@@ -277,13 +274,17 @@ if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
                 ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
         install(FILES ${TOP_DIR}/mindspore/lite/build/minddata/libminddata-lite.a DESTINATION
                 ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${jpeg_turbo_LIBPATH}/libjpeg.so.62.3.0 DESTINATION ${TURBO_DIR}/lib
-                RENAME libjpeg.so.62 COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${jpeg_turbo_LIBPATH}/libturbojpeg.so.0.2.0 DESTINATION ${TURBO_DIR}/lib
-                RENAME libturbojpeg.so.0 COMPONENT ${RUNTIME_COMPONENT_NAME})
         install(FILES ${TOP_DIR}/mindspore/lite/build/securec/src/libsecurec.a
                 DESTINATION ${SECUREC_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
     endif()
+    install(FILES $<TARGET_FILE:mindspore::jpeg_turbo>
+            DESTINATION ${TURBO_DIR}/lib
+            RENAME $<TARGET_SONAME_FILE_NAME:mindspore::jpeg_turbo>
+            COMPONENT ${RUNTIME_COMPONENT_NAME})
+    install(FILES $<TARGET_FILE:mindspore::turbojpeg>
+            DESTINATION ${TURBO_DIR}/lib
+            RENAME $<TARGET_SONAME_FILE_NAME:mindspore::turbojpeg>
+            COMPONENT ${RUNTIME_COMPONENT_NAME})
 
     # lite_cv header files
     install(DIRECTORY ${TOP_DIR}/mindspore/ccsrc/minddata/dataset/kernels/image/lite_cv
@@ -296,19 +297,22 @@ if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "wrapper")
     if(PLATFORM_ARM64)
         install(FILES ${TOP_DIR}/mindspore/lite/build/minddata/libminddata-lite.so DESTINATION ${RUNTIME_LIB_DIR}
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${JPEGTURBO_LIB_LIST} DESTINATION ${TURBO_DIR}/lib COMPONENT ${RUNTIME_COMPONENT_NAME})
     elseif(PLATFORM_ARM32)
         install(FILES ${TOP_DIR}/mindspore/lite/build/minddata/libminddata-lite.so DESTINATION ${RUNTIME_LIB_DIR}
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${JPEGTURBO_LIB_LIST} DESTINATION ${TURBO_DIR}/lib COMPONENT ${RUNTIME_COMPONENT_NAME})
     else()
         install(FILES ${TOP_DIR}/mindspore/lite/build/minddata/libminddata-lite.so DESTINATION ${RUNTIME_LIB_DIR}
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${jpeg_turbo_LIBPATH}/libjpeg.so.62.3.0 DESTINATION ${TURBO_DIR}/lib RENAME libjpeg.so.62
-                COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${jpeg_turbo_LIBPATH}/libturbojpeg.so.0.2.0 DESTINATION ${TURBO_DIR}/lib RENAME libturbojpeg.so.0
-                COMPONENT ${RUNTIME_COMPONENT_NAME})
     endif()
+
+    install(FILES $<TARGET_FILE:mindspore::jpeg_turbo>
+            DESTINATION ${TURBO_DIR}/lib
+            RENAME $<TARGET_SONAME_FILE_NAME:mindspore::jpeg_turbo>
+            COMPONENT ${RUNTIME_COMPONENT_NAME})
+    install(FILES $<TARGET_FILE:mindspore::turbojpeg>
+            DESTINATION ${TURBO_DIR}/lib
+            RENAME $<TARGET_SONAME_FILE_NAME:mindspore::turbojpeg>
+            COMPONENT ${RUNTIME_COMPONENT_NAME})
 endif()
 
 if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "lite")
@@ -317,25 +321,21 @@ if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "lite")
     if(PLATFORM_ARM64)
         install(FILES ${TOP_DIR}/mindspore/lite/build/minddata/libminddata-lite.so DESTINATION ${RUNTIME_LIB_DIR}
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${TOP_DIR}/third_party/libjpeg-turbo/lib/libjpeg.so DESTINATION ${TURBO_DIR}/lib
-                COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${TOP_DIR}/third_party/libjpeg-turbo/lib/libturbojpeg.so DESTINATION ${TURBO_DIR}/lib
-                COMPONENT ${RUNTIME_COMPONENT_NAME})
     elseif(PLATFORM_ARM32)
         install(FILES ${TOP_DIR}/mindspore/lite/build/minddata/libminddata-lite.so DESTINATION ${RUNTIME_LIB_DIR}
-                COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${TOP_DIR}/third_party/libjpeg-turbo/lib/libjpeg.so DESTINATION ${TURBO_DIR}/lib
-                COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${TOP_DIR}/third_party/libjpeg-turbo/lib/libturbojpeg.so DESTINATION ${TURBO_DIR}/lib
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
     else()
         install(FILES ${TOP_DIR}/mindspore/lite/build/minddata/libminddata-lite.so DESTINATION ${RUNTIME_LIB_DIR}
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${TOP_DIR}/third_party/libjpeg-turbo/lib/libjpeg.so.62.3.0
-                DESTINATION ${TURBO_DIR}/lib RENAME libjpeg.so.62 COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${TOP_DIR}/third_party/libjpeg-turbo/lib/libturbojpeg.so.0.2.0
-                DESTINATION ${TURBO_DIR}/lib RENAME libturbojpeg.so.0 COMPONENT ${RUNTIME_COMPONENT_NAME})
     endif()
+    install(FILES $<TARGET_FILE:mindspore::jpeg_turbo>
+            DESTINATION ${RUNTIME_LIB_DIR}
+            RENAME $<TARGET_SONAME_FILE_NAME:mindspore::jpeg_turbo>
+            COMPONENT ${RUNTIME_COMPONENT_NAME})
+    install(FILES $<TARGET_FILE:mindspore::turbojpeg>
+            DESTINATION ${RUNTIME_LIB_DIR}
+            RENAME $<TARGET_SONAME_FILE_NAME:mindspore::turbojpeg>
+            COMPONENT ${RUNTIME_COMPONENT_NAME})
 endif()
 
 if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "lite_cv")
@@ -517,17 +517,22 @@ if(PLATFORM_ARM64)
                     COMPONENT ${RUNTIME_COMPONENT_NAME})
             install(FILES ${TOP_DIR}/mindspore/lite/build/tools/converter/registry/libmslite_converter_plugin.so
                     DESTINATION ${CONVERTER_ROOT_DIR}/lib COMPONENT ${RUNTIME_COMPONENT_NAME})
-            install(FILES ${glog_LIBPATH}/libglog.so.0.4.0 DESTINATION ${CONVERTER_ROOT_DIR}/lib RENAME libglog.so.0
+            install(FILES $<TARGET_FILE:mindspore::glog>
+                    DESTINATION ${CONVERTER_ROOT_DIR}/lib
+                    RENAME $<TARGET_SONAME_FILE_NAME:mindspore::glog>
                     COMPONENT ${RUNTIME_COMPONENT_NAME})
             install(TARGETS mindspore_core DESTINATION ${CONVERTER_ROOT_DIR}/lib COMPONENT ${RUNTIME_COMPONENT_NAME})
-            install(FILES ${opencv_LIBPATH}/libopencv_core.so.4.5.2
-                    DESTINATION ${CONVERTER_ROOT_DIR}/lib RENAME libopencv_core.so.4.5
+            install(FILES $<TARGET_FILE:mindspore::opencv_core>
+                    DESTINATION ${CONVERTER_ROOT_DIR}/lib
+                    RENAME $<TARGET_SONAME_FILE_NAME:mindspore::opencv_core>
                     COMPONENT ${RUNTIME_COMPONENT_NAME})
-            install(FILES ${opencv_LIBPATH}/libopencv_imgcodecs.so.4.5.2
-                    DESTINATION ${CONVERTER_ROOT_DIR}/lib RENAME libopencv_imgcodecs.so.4.5
+            install(FILES $<TARGET_FILE:mindspore::opencv_imgcodecs>
+                    DESTINATION ${CONVERTER_ROOT_DIR}/lib
+                    RENAME $<TARGET_SONAME_FILE_NAME:mindspore::opencv_imgcodecs>
                     COMPONENT ${RUNTIME_COMPONENT_NAME})
-            install(FILES ${opencv_LIBPATH}/libopencv_imgproc.so.4.5.2
-                    DESTINATION ${CONVERTER_ROOT_DIR}/lib RENAME libopencv_imgproc.so.4.5
+            install(FILES $<TARGET_FILE:mindspore::opencv_imgproc>
+                    DESTINATION ${CONVERTER_ROOT_DIR}/lib
+                    RENAME $<TARGET_SONAME_FILE_NAME:mindspore::opencv_imgproc>
                     COMPONENT ${RUNTIME_COMPONENT_NAME})
 
             if(MSLITE_ENABLE_ACL)
@@ -537,7 +542,9 @@ if(PLATFORM_ARM64)
                 if(MSLITE_ENABLE_RUNTIME_CONVERT)
                     install(FILES ${LITE_ACL_DIR}/mindspore_shared_lib/libmindspore_shared_lib.so
                             DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-                    install(FILES ${glog_LIBPATH}/libglog.so.0.4.0 DESTINATION ${RUNTIME_LIB_DIR} RENAME libglog.so.0
+                    install(FILES $<TARGET_FILE:mindspore::glog>
+                            DESTINATION ${RUNTIME_LIB_DIR}
+                            RENAME $<TARGET_SONAME_FILE_NAME:mindspore::glog>
                             COMPONENT ${RUNTIME_COMPONENT_NAME})
                     install(TARGETS mindspore_core DESTINATION ${CONVERTER_ROOT_DIR}/lib
                             COMPONENT ${RUNTIME_COMPONENT_NAME})
@@ -549,28 +556,23 @@ if(PLATFORM_ARM64)
                             DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
                     install(FILES ${DATA_RECORD_LIB_LIST}
                             DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-                    install(FILES ${jpeg_turbo_LIBPATH}/libjpeg.so.62.3.0
-                            DESTINATION ${RUNTIME_LIB_DIR} RENAME libjpeg.so.62 COMPONENT ${RUNTIME_COMPONENT_NAME})
-                    install(FILES ${jpeg_turbo_LIBPATH}/libturbojpeg.so.0.2.0
-                            DESTINATION ${RUNTIME_LIB_DIR} RENAME libturbojpeg.so.0 COMPONENT ${RUNTIME_COMPONENT_NAME})
-                    install(FILES ${tinyxml2_LIBPATH}/libtinyxml2.so.8.0.0
-                            DESTINATION ${RUNTIME_LIB_DIR} RENAME libtinyxml2.so.8 COMPONENT ${RUNTIME_COMPONENT_NAME})
-                    install(FILES ${icu4c_LIBPATH}/libicuuc.so.69.1
-                            DESTINATION ${RUNTIME_LIB_DIR} RENAME libicuuc.so.69 COMPONENT ${RUNTIME_COMPONENT_NAME})
-                    install(FILES ${icu4c_LIBPATH}/libicudata.so.69.1
-                            DESTINATION ${RUNTIME_LIB_DIR} RENAME libicudata.so.69 COMPONENT ${RUNTIME_COMPONENT_NAME})
-                    install(FILES ${icu4c_LIBPATH}/libicui18n.so.69.1
-                            DESTINATION ${RUNTIME_LIB_DIR} RENAME libicui18n.so.69 COMPONENT ${RUNTIME_COMPONENT_NAME})
-                    install(FILES ${grpc_LIBPATH}/libmindspore_grpc++.so.1.36.1 DESTINATION ${RUNTIME_LIB_DIR}
-                            RENAME libmindspore_grpc++.so.1 COMPONENT ${RUNTIME_COMPONENT_NAME})
-                    install(FILES ${grpc_LIBPATH}/libmindspore_grpc.so.15.0.0 DESTINATION
-                            ${RUNTIME_LIB_DIR} RENAME libmindspore_grpc.so.15 COMPONENT ${RUNTIME_COMPONENT_NAME})
-                    install(FILES ${grpc_LIBPATH}/libmindspore_gpr.so.15.0.0 DESTINATION
-                            ${RUNTIME_LIB_DIR} RENAME libmindspore_gpr.so.15 COMPONENT ${RUNTIME_COMPONENT_NAME})
-                    install(FILES ${grpc_LIBPATH}/libmindspore_upb.so.15.0.0 DESTINATION
-                            ${RUNTIME_LIB_DIR} RENAME libmindspore_upb.so.15 COMPONENT ${RUNTIME_COMPONENT_NAME})
-                    install(FILES ${grpc_LIBPATH}/libmindspore_address_sorting.so.15.0.0 DESTINATION ${RUNTIME_LIB_DIR}
-                            RENAME libmindspore_address_sorting.so.15 COMPONENT ${RUNTIME_COMPONENT_NAME})
+
+                    foreach(_lib mindspore::jpeg_turbo
+                        mindspore::turbojpeg
+                        mindspore::tinyxml2
+                        mindspore::icuuc
+                        mindspore::icudata
+                        mindspore::icui18n
+                        mindspore::grpc++
+                        mindspore::grpc
+                        mindspore::gpr
+                        mindspore::upb
+                        mindspore::address_sorting)
+                      install(FILES $<TARGET_FILE:${_lib}>
+                        DESTINATION ${RUNTIME_LIB_DIR}
+                        RENAME $<TARGET_SONAME_FILE_NAME:${_lib}>
+                        COMPONENT ${RUNTIME_COMPONENT_NAME})
+                    endforeach()
                     ## Public header files for minddata
                     install(
                             FILES ${TOP_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/config.h
@@ -597,21 +599,26 @@ if(PLATFORM_ARM64)
             if(MSLITE_ENABLE_RUNTIME_GLOG)
                 install(DIRECTORY ${glog_LIBPATH}/../include/glog/ DESTINATION ${RUNTIME_INC_DIR}/third_party/glog
                         COMPONENT ${RUNTIME_COMPONENT_NAME} FILES_MATCHING PATTERN "*.h")
-                install(FILES ${glog_LIBPATH}/libglog.so.0.4.0 DESTINATION ${GLOG_DIR} RENAME libglog.so.0
+                install(FILES $<TARGET_FILE:mindspore::glog>
+                        DESTINATION ${GLOG_DIR}
+                        RENAME $<TARGET_SONAME_FILE_NAME:mindspore::glog>
                         COMPONENT ${RUNTIME_COMPONENT_NAME})
             endif()
             if(MSLITE_ENABLE_RUNTIME_CONVERT)
                 install(FILES ${TOP_DIR}/mindspore/lite/build/tools/converter/registry/libmslite_converter_plugin.so
                         DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
 
-                install(FILES ${opencv_LIBPATH}/libopencv_core.so.4.5.2
-                        DESTINATION ${RUNTIME_LIB_DIR} RENAME libopencv_core.so.4.5
+                install(FILES $<TARGET_FILE:mindspore::opencv_core>
+                        DESTINATION ${RUNTIME_LIB_DIR}
+                        RENAME $<TARGET_SONAME_FILE_NAME:mindspore::opencv_core>
                         COMPONENT ${RUNTIME_COMPONENT_NAME})
-                install(FILES ${opencv_LIBPATH}/libopencv_imgcodecs.so.4.5.2
-                        DESTINATION ${RUNTIME_LIB_DIR} RENAME libopencv_imgcodecs.so.4.5
+                install(FILES $<TARGET_FILE:mindspore::opencv_imgcodecs>
+                        DESTINATION ${RUNTIME_LIB_DIR}
+                        RENAME $<TARGET_SONAME_FILE_NAME:mindspore::opencv_imgcodecs>
                         COMPONENT ${RUNTIME_COMPONENT_NAME})
-                install(FILES ${opencv_LIBPATH}/libopencv_imgproc.so.4.5.2
-                        DESTINATION ${RUNTIME_LIB_DIR} RENAME libopencv_imgproc.so.4.5
+                install(FILES $<TARGET_FILE:mindspore::opencv_imgproc>
+                        DESTINATION ${RUNTIME_LIB_DIR}
+                        RENAME $<TARGET_SONAME_FILE_NAME:mindspore::opencv_imgproc>
                         COMPONENT ${RUNTIME_COMPONENT_NAME})
             endif()
         endif()
@@ -623,7 +630,14 @@ if(PLATFORM_ARM64)
                 COMPONENT ${RUNTIME_COMPONENT_NAME} FILES_MATCHING PATTERN "*.so")
         install(DIRECTORY ${TOP_DIR}/mindspore/lite/build/minddata/ DESTINATION ${TEST_CASE_DIR}
                 COMPONENT ${RUNTIME_COMPONENT_NAME} FILES_MATCHING PATTERN "*.so")
-        install(FILES ${JPEGTURBO_LIB_LIST} DESTINATION ${TEST_CASE_DIR})
+        install(FILES $<TARGET_FILE:mindspore::jpeg_turbo>
+                DESTINATION ${TEST_CASE_DIR}
+                RENAME $<TARGET_SONAME_FILE_NAME:mindspore::jpeg_turbo>
+                COMPONENT ${RUNTIME_COMPONENT_NAME})
+        install(FILES $<TARGET_FILE:mindspore::turbojpeg>
+                DESTINATION ${TEST_CASE_DIR}
+                RENAME $<TARGET_SONAME_FILE_NAME:mindspore::turbojpeg>
+                COMPONENT ${RUNTIME_COMPONENT_NAME})
         if(SUPPORT_NPU)
             install(FILES ${DDK_LIB_PATH}/libhiai.so DESTINATION ${TEST_CASE_DIR}
                     COMPONENT ${RUNTIME_COMPONENT_NAME})
@@ -734,12 +748,18 @@ elseif(WIN32)
         install(FILES ${glog_LIBPATH}/../bin/libglog.dll DESTINATION ${CONVERTER_ROOT_DIR}/lib
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
         install(TARGETS mindspore_core DESTINATION ${CONVERTER_ROOT_DIR}/lib COMPONENT ${RUNTIME_COMPONENT_NAME})
-        file(GLOB_RECURSE OPENCV_LIB_LIST
-                ${opencv_LIBPATH}/../bin/libopencv_core*
-                ${opencv_LIBPATH}/../bin/libopencv_imgcodecs*
-                ${opencv_LIBPATH}/../bin/libopencv_imgproc*
-                )
-        install(FILES ${OPENCV_LIB_LIST} DESTINATION ${CONVERTER_ROOT_DIR}/lib COMPONENT ${RUNTIME_COMPONENT_NAME})
+        install(FILES $<TARGET_FILE:mindspore::opencv_core>
+                DESTINATION ${CONVERTER_ROOT_DIR}/lib
+                RENAME $<TARGET_SONAME_FILE_NAME:mindspore::opencv_core>
+                COMPONENT ${RUNTIME_COMPONENT_NAME})
+        install(FILES $<TARGET_FILE:mindspore::opencv_imgcodecs>
+                DESTINATION ${CONVERTER_ROOT_DIR}/lib
+                RENAME $<TARGET_SONAME_FILE_NAME:mindspore::opencv_imgcodecs>
+                COMPONENT ${RUNTIME_COMPONENT_NAME})
+        install(FILES $<TARGET_FILE:mindspore::opencv_imgproc>
+                DESTINATION ${CONVERTER_ROOT_DIR}/lib
+                RENAME $<TARGET_SONAME_FILE_NAME:mindspore::opencv_imgproc>
+                COMPONENT ${RUNTIME_COMPONENT_NAME})
         if(NOT MSVC)
             __install_micro_wrapper()
             __install_micro_codegen()
@@ -886,17 +906,22 @@ else()
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
         install(FILES ${TOP_DIR}/mindspore/lite/build/tools/converter/registry/libmslite_converter_plugin.so
                 DESTINATION ${CONVERTER_ROOT_DIR}/lib COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${glog_LIBPATH}/libglog.so.0.4.0 DESTINATION ${CONVERTER_ROOT_DIR}/lib RENAME libglog.so.0
+        install(FILES $<TARGET_FILE:mindspore::glog>
+                DESTINATION ${CONVERTER_ROOT_DIR}/lib
+                RENAME $<TARGET_SONAME_FILE_NAME:mindspore::glog>
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
         install(TARGETS mindspore_core DESTINATION ${CONVERTER_ROOT_DIR}/lib COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${opencv_LIBPATH}/libopencv_core.so.4.5.2
-                DESTINATION ${CONVERTER_ROOT_DIR}/lib RENAME libopencv_core.so.4.5
+        install(FILES $<TARGET_FILE:mindspore::opencv_core>
+                DESTINATION ${CONVERTER_ROOT_DIR}/lib
+                RENAME $<TARGET_SONAME_FILE_NAME:mindspore::opencv_core>
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${opencv_LIBPATH}/libopencv_imgcodecs.so.4.5.2
-                DESTINATION ${CONVERTER_ROOT_DIR}/lib RENAME libopencv_imgcodecs.so.4.5
+        install(FILES $<TARGET_FILE:mindspore::opencv_imgcodecs>
+                DESTINATION ${CONVERTER_ROOT_DIR}/lib
+                RENAME $<TARGET_SONAME_FILE_NAME:mindspore::opencv_imgcodecs>
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${opencv_LIBPATH}/libopencv_imgproc.so.4.5.2
-                DESTINATION ${CONVERTER_ROOT_DIR}/lib RENAME libopencv_imgproc.so.4.5
+        install(FILES $<TARGET_FILE:mindspore::opencv_imgproc>
+                DESTINATION ${CONVERTER_ROOT_DIR}/lib
+                RENAME $<TARGET_SONAME_FILE_NAME:mindspore::opencv_imgproc>
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
 
         if(MSLITE_ENABLE_ACL)
@@ -906,7 +931,9 @@ else()
             if(MSLITE_ENABLE_RUNTIME_CONVERT)
                 install(FILES ${LITE_ACL_DIR}/mindspore_shared_lib/libmindspore_shared_lib.so
                         DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-                install(FILES ${glog_LIBPATH}/libglog.so.0.4.0 DESTINATION ${RUNTIME_LIB_DIR} RENAME libglog.so.0
+                install(FILES $<TARGET_FILE:mindspore::glog>
+                        DESTINATION ${RUNTIME_LIB_DIR}
+                        RENAME $<TARGET_SONAME_FILE_NAME:mindspore::glog>
                         COMPONENT ${RUNTIME_COMPONENT_NAME})
                 install(TARGETS mindspore_core DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
             endif()
@@ -917,28 +944,23 @@ else()
                         DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
                 install(FILES ${DATA_RECORD_LIB_LIST}
                         DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-                install(FILES ${jpeg_turbo_LIBPATH}/libjpeg.so.62.3.0
-                        DESTINATION ${RUNTIME_LIB_DIR} RENAME libjpeg.so.62 COMPONENT ${RUNTIME_COMPONENT_NAME})
-                install(FILES ${jpeg_turbo_LIBPATH}/libturbojpeg.so.0.2.0
-                        DESTINATION ${RUNTIME_LIB_DIR} RENAME libturbojpeg.so.0 COMPONENT ${RUNTIME_COMPONENT_NAME})
-                install(FILES ${tinyxml2_LIBPATH}/libtinyxml2.so.8.0.0
-                        DESTINATION ${RUNTIME_LIB_DIR} RENAME libtinyxml2.so.8 COMPONENT ${RUNTIME_COMPONENT_NAME})
-                install(FILES ${icu4c_LIBPATH}/libicuuc.so.69.1
-                        DESTINATION ${RUNTIME_LIB_DIR} RENAME libicuuc.so.69 COMPONENT ${RUNTIME_COMPONENT_NAME})
-                install(FILES ${icu4c_LIBPATH}/libicudata.so.69.1
-                        DESTINATION ${RUNTIME_LIB_DIR} RENAME libicudata.so.69 COMPONENT ${RUNTIME_COMPONENT_NAME})
-                install(FILES ${icu4c_LIBPATH}/libicui18n.so.69.1
-                        DESTINATION ${RUNTIME_LIB_DIR} RENAME libicui18n.so.69 COMPONENT ${RUNTIME_COMPONENT_NAME})
-                install(FILES ${grpc_LIBPATH}/libmindspore_grpc++.so.1.36.1 DESTINATION ${RUNTIME_LIB_DIR}
-                        RENAME libmindspore_grpc++.so.1 COMPONENT ${RUNTIME_COMPONENT_NAME})
-                install(FILES ${grpc_LIBPATH}/libmindspore_grpc.so.15.0.0 DESTINATION
-                        ${RUNTIME_LIB_DIR} RENAME libmindspore_grpc.so.15 COMPONENT ${RUNTIME_COMPONENT_NAME})
-                install(FILES ${grpc_LIBPATH}/libmindspore_gpr.so.15.0.0 DESTINATION
-                        ${RUNTIME_LIB_DIR} RENAME libmindspore_gpr.so.15 COMPONENT ${RUNTIME_COMPONENT_NAME})
-                install(FILES ${grpc_LIBPATH}/libmindspore_upb.so.15.0.0 DESTINATION
-                        ${RUNTIME_LIB_DIR} RENAME libmindspore_upb.so.15 COMPONENT ${RUNTIME_COMPONENT_NAME})
-                install(FILES ${grpc_LIBPATH}/libmindspore_address_sorting.so.15.0.0 DESTINATION ${RUNTIME_LIB_DIR}
-                        RENAME libmindspore_address_sorting.so.15 COMPONENT ${RUNTIME_COMPONENT_NAME})
+
+                foreach(_lib mindspore::jpeg_turbo
+                    mindspore::turbojpeg
+                    mindspore::tinyxml2
+                    mindspore::icuuc
+                    mindspore::icudata
+                    mindspore::icui18n
+                    mindspore::grpc++
+                    mindspore::grpc
+                    mindspore::gpr
+                    mindspore::upb
+                    mindspore::address_sorting)
+                  install(FILES $<TARGET_FILE:${_lib}>
+                    DESTINATION ${RUNTIME_LIB_DIR}
+                    RENAME $<TARGET_SONAME_FILE_NAME:${_lib}>
+                    COMPONENT ${RUNTIME_COMPONENT_NAME})
+                endforeach()
                 ## Public header files for minddata
                 install(
                         FILES ${TOP_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/config.h
@@ -965,21 +987,26 @@ else()
         if(MSLITE_ENABLE_RUNTIME_GLOG)
             install(DIRECTORY ${glog_LIBPATH}/../include/glog/ DESTINATION ${RUNTIME_INC_DIR}/third_party/glog
                     COMPONENT ${RUNTIME_COMPONENT_NAME} FILES_MATCHING PATTERN "*.h")
-            install(FILES ${glog_LIBPATH}/libglog.so.0.4.0 DESTINATION ${GLOG_DIR} RENAME libglog.so.0
+            install(FILES $<TARGET_FILE:mindspore::glog>
+                    DESTINATION ${GLOG_DIR}
+                    RENAME $<TARGET_SONAME_FILE_NAME:mindspore::glog>
                     COMPONENT ${RUNTIME_COMPONENT_NAME})
         endif()
         if(MSLITE_ENABLE_RUNTIME_CONVERT)
             install(FILES ${TOP_DIR}/mindspore/lite/build/tools/converter/registry/libmslite_converter_plugin.so
                     DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
 
-            install(FILES ${opencv_LIBPATH}/libopencv_core.so.4.5.2
-                    DESTINATION ${RUNTIME_LIB_DIR} RENAME libopencv_core.so.4.5
+            install(FILES $<TARGET_FILE:mindspore::opencv_core>
+                    DESTINATION ${RUNTIME_LIB_DIR}
+                    RENAME $<TARGET_SONAME_FILE_NAME:mindspore::opencv_core>
                     COMPONENT ${RUNTIME_COMPONENT_NAME})
-            install(FILES ${opencv_LIBPATH}/libopencv_imgcodecs.so.4.5.2
-                    DESTINATION ${RUNTIME_LIB_DIR} RENAME libopencv_imgcodecs.so.4.5
+            install(FILES $<TARGET_FILE:mindspore::opencv_imgcodecs>
+                    DESTINATION ${RUNTIME_LIB_DIR}
+                    RENAME $<TARGET_SONAME_FILE_NAME:mindspore::opencv_imgcodecs>
                     COMPONENT ${RUNTIME_COMPONENT_NAME})
-            install(FILES ${opencv_LIBPATH}/libopencv_imgproc.so.4.5.2
-                    DESTINATION ${RUNTIME_LIB_DIR} RENAME libopencv_imgproc.so.4.5
+            install(FILES $<TARGET_FILE:mindspore::opencv_imgproc>
+                    DESTINATION ${RUNTIME_LIB_DIR}
+                    RENAME $<TARGET_SONAME_FILE_NAME:mindspore::opencv_imgproc>
                     COMPONENT ${RUNTIME_COMPONENT_NAME})
         endif()
         __install_micro_wrapper()

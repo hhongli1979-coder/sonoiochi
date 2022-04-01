@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
+#include <cuda_runtime.h>
 #include <stdio.h>
 #include <stdint.h>
-#include <cuda_runtime.h>
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/layer_norm_impl.cuh"
 
 constexpr int NUM_PER_THREAD_REDUCE = 4;

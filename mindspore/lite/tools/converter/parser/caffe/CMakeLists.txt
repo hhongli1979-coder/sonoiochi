@@ -6,6 +6,9 @@ set_property(SOURCE ${CAFFE_SRC_LIST} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=
 
 add_library(caffe_parser_mid OBJECT ${CAFFE_SRC_LIST})
 
+target_link_libraries(caffe_parser_mid PUBLIC mindspore::flatbuffers
+                                              mindspore::opencv_core
+                                              mindspore::protobuf)
 add_dependencies(caffe_parser_mid proto_mid)
 add_dependencies(caffe_parser_mid fbs_src)
 add_dependencies(caffe_parser_mid fbs_inner_src)

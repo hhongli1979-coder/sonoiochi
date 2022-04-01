@@ -68,6 +68,7 @@ set(INSTALL_BASE_DIR ".")
 set(INSTALL_BIN_DIR "bin")
 set(INSTALL_CFG_DIR "config")
 set(INSTALL_LIB_DIR "lib")
+
 # set package files
 install(
     TARGETS _c_expression
@@ -95,21 +96,11 @@ install(
     COMPONENT mindspore
 )
 
-if(USE_GLOG)
-    install(FILES ${glog_LIBPATH}/libmindspore_glog.so.0.4.0
-      DESTINATION ${INSTALL_LIB_DIR} RENAME libmindspore_glog.so.0 COMPONENT mindspore)
-endif()
+set(install_libs mindspore::event_core mindspore::event_extra mindspore::event_openssl mindspore::event_pthreads)
 
-install(FILES ${libevent_LIBPATH}/libevent-2.1.so.7.0.1
-  DESTINATION ${INSTALL_LIB_DIR} RENAME libevent-2.1.so.7 COMPONENT mindspore)
-install(FILES ${libevent_LIBPATH}/libevent_core-2.1.so.7.0.1
-  DESTINATION ${INSTALL_LIB_DIR} RENAME libevent_core-2.1.so.7 COMPONENT mindspore)
-install(FILES ${libevent_LIBPATH}/libevent_extra-2.1.so.7.0.1
-  DESTINATION ${INSTALL_LIB_DIR} RENAME libevent_extra-2.1.so.7 COMPONENT mindspore)
-install(FILES ${libevent_LIBPATH}/libevent_openssl-2.1.so.7.0.1
-  DESTINATION ${INSTALL_LIB_DIR} RENAME libevent_openssl-2.1.so.7 COMPONENT mindspore)
-install(FILES ${libevent_LIBPATH}/libevent_pthreads-2.1.so.7.0.1
-  DESTINATION ${INSTALL_LIB_DIR} RENAME libevent_pthreads-2.1.so.7 COMPONENT mindspore)
+if(USE_GLOG)
+  list(APPEND install_libs mindspore::glog)
+endif()
 
 if(ENABLE_MINDDATA)
     install(
@@ -125,35 +116,13 @@ if(ENABLE_MINDDATA)
             COMPONENT mindspore
         )
     endif()
-    install(FILES ${opencv_LIBPATH}/libopencv_core.so.4.5.2
-      DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_core.so.4.5 COMPONENT mindspore)
-    install(FILES ${opencv_LIBPATH}/libopencv_imgcodecs.so.4.5.2
-      DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_imgcodecs.so.4.5 COMPONENT mindspore)
-    install(FILES ${opencv_LIBPATH}/libopencv_imgproc.so.4.5.2
-      DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_imgproc.so.4.5 COMPONENT mindspore)
-    install(FILES ${tinyxml2_LIBPATH}/libtinyxml2.so.8.0.0
-      DESTINATION ${INSTALL_LIB_DIR} RENAME libtinyxml2.so.8 COMPONENT mindspore)
-
-    install(FILES ${icu4c_LIBPATH}/libicuuc.so.69.1
-      DESTINATION ${INSTALL_LIB_DIR} RENAME libicuuc.so.69 COMPONENT mindspore)
-    install(FILES ${icu4c_LIBPATH}/libicudata.so.69.1
-      DESTINATION ${INSTALL_LIB_DIR} RENAME libicudata.so.69 COMPONENT mindspore)
-    install(FILES ${icu4c_LIBPATH}/libicui18n.so.69.1
-      DESTINATION ${INSTALL_LIB_DIR} RENAME libicui18n.so.69 COMPONENT mindspore)
+    list(APPEND install_libs mindspore::opencv_core mindspore::opencv_imgcodecs mindspore::opencv_imgproc)
+    list(APPEND install_libs mindspore::tinyxml2)
+    list(APPEND install_libs mindspore::icuuc mindspore::icudata mindspore::icui18n)
 endif()
 
 if(ENABLE_CPU)
-    if(CMAKE_SYSTEM_NAME MATCHES "Linux")
-        install(FILES ${onednn_LIBPATH}/libdnnl.so.2.2
-          DESTINATION ${INSTALL_LIB_DIR} RENAME libdnnl.so.2 COMPONENT mindspore)
-    elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
-        file(GLOB_RECURSE DNNL_LIB_LIST ${onednn_LIBPATH}/libdnnl*${CMAKE_SHARED_LIBRARY_SUFFIX}*)
-        install(
-            FILES ${DNNL_LIB_LIST}
-            DESTINATION ${INSTALL_LIB_DIR}
-            COMPONENT mindspore
-        )
-    endif()
+    list(APPEND install_libs mindspore::dnnl)
     install(
         TARGETS nnacl
         DESTINATION ${INSTALL_LIB_DIR}
@@ -203,8 +172,7 @@ if(ENABLE_GPU)
           COMPONENT mindspore
         )
         if(CMAKE_SYSTEM_NAME MATCHES "Linux")
-            install(FILES ${nccl_LIBPATH}/libnccl.so.2.7.6 DESTINATION ${INSTALL_LIB_DIR}
-                    RENAME libnccl.so.2 COMPONENT mindspore)
+            list(APPEND install_libs mindspore::nccl)
         endif()
     endif()
     install(
@@ -255,17 +223,43 @@ if(ENABLE_D OR ENABLE_ACL)
 endif()
 
 if(MS_BUILD_GRPC)
-    install(FILES ${grpc_LIBPATH}/libmindspore_grpc++.so.1.36.1
-      DESTINATION ${INSTALL_LIB_DIR} RENAME libmindspore_grpc++.so.1 COMPONENT mindspore)
-    install(FILES ${grpc_LIBPATH}/libmindspore_grpc.so.15.0.0
-      DESTINATION ${INSTALL_LIB_DIR} RENAME libmindspore_grpc.so.15 COMPONENT mindspore)
-    install(FILES ${grpc_LIBPATH}/libmindspore_gpr.so.15.0.0
-      DESTINATION ${INSTALL_LIB_DIR} RENAME libmindspore_gpr.so.15 COMPONENT mindspore)
-    install(FILES ${grpc_LIBPATH}/libmindspore_upb.so.15.0.0
-      DESTINATION ${INSTALL_LIB_DIR} RENAME libmindspore_upb.so.15 COMPONENT mindspore)
-    install(FILES ${grpc_LIBPATH}/libmindspore_address_sorting.so.15.0.0
-      DESTINATION ${INSTALL_LIB_DIR} RENAME libmindspore_address_sorting.so.15 COMPONENT mindspore)
+    list(APPEND install_libs mindspore::grpc++ mindspore::grpc mindspore::gpr mindspore::upb mindspore::address_sorting)
 endif()
+
+foreach(_lib ${install_libs})
+  # NB: since we are hacking some of the libraries' CMake config files, we need to take some precautions here...
+  get_target_property(_type ${_lib} TYPE)
+  if("${_type}" STREQUAL "UNKNOWN_LIBRARY" OR "${_type}" STREQUAL "INTERFACE_LIBRARY")
+    if("${_type}" STREQUAL "UNKNOWN_LIBRARY")
+      get_library_imported_location(${_lib} filename)
+    else()
+      get_imported_location_from_interface_library(${_lib} filename)
+    endif()
+    file(REAL_PATH "${filename}" filename)
+
+    # Calculate soname manually
+    if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.20)
+      cmake_path(GET filename FILENAME basename)
+    else()
+      get_filename_component(basename "${filename}" NAME)
+    endif()
+    if(basename MATCHES "(.*\\.so\\.[0-9]+)")
+      set(so_name "${basename}${CMAKE_MATCH_1}")
+    endif()
+
+    install(
+      FILES ${filename}
+      DESTINATION ${INSTALL_LIB_DIR}
+      RENAME ${so_name}
+      COMPONENT mindspore)
+  else()
+    install(
+      FILES $<TARGET_FILE:${_lib}>
+      DESTINATION ${INSTALL_LIB_DIR}
+      RENAME $<TARGET_SONAME_FILE_NAME:${_lib}>
+      COMPONENT mindspore)
+  endif()
+endforeach()
 
 if(CMAKE_SYSTEM_NAME MATCHES "Windows")
     get_filename_component(CXX_DIR ${CMAKE_CXX_COMPILER} PATH)
@@ -389,4 +383,3 @@ install(
     DESTINATION ${INSTALL_CFG_DIR}
     COMPONENT mindspore
 )
-

@@ -230,6 +230,7 @@ file(GLOB PROTO_FILE ""
 ms_protobuf_generate(PROTO_SRCS PROTO_HDRS ${PROTO_FILE})
 
 add_library(proto_mid OBJECT ${PROTO_SRCS})
+target_link_libraries(proto_mid PUBLIC mindspore::protobuf)
 target_compile_options(proto_mid PRIVATE "-Wno-array-bounds")
 target_compile_options(core_proto_obj PRIVATE "-Wno-array-bounds")
 
@@ -247,6 +248,9 @@ add_library(converter_runtime_mid OBJECT ${LITE_SRC})
 add_dependencies(converter_runtime_mid fbs_src fbs_inner_src)
 
 add_library(converter_src_mid OBJECT ${CONVERTER_SRC})
+target_link_libraries(converter_src_mid PUBLIC mindspore::flatbuffers
+  mindspore::opencv_core
+  mindspore::protobuf)
 add_dependencies(converter_src_mid fbs_src fbs_inner_src)
 
 add_library(ccsrc_src_mid OBJECT ${CCSRC_SRC})

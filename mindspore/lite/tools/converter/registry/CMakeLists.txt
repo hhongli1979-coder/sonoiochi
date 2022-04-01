@@ -21,7 +21,7 @@ set(REG_SRC ${CONVERT_REG_SRC}
         )
 set_property(SOURCE ${REG_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
 add_library(mslite_converter_plugin SHARED ${REG_SRC})
-target_link_libraries(mslite_converter_plugin mindspore::glog)
+target_link_libraries(mslite_converter_plugin PUBLIC mindspore::glog mindspore::flatbuffers)
 add_dependencies(mslite_converter_plugin fbs_src)
 add_dependencies(mslite_converter_plugin fbs_inner_src)
 

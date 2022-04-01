@@ -592,7 +592,7 @@ Strategys PrepareStrategy(const std::shared_ptr<Graph> &graph, const std::vector
 void GeneratePartitionedOperatorStrategy(const std::shared_ptr<Graph> &graph,
                                          const std::vector<std::shared_ptr<OperatorInfo>> &ops,
                                          const std::shared_ptr<std::vector<size_t>> &index_list) {
-  for (size_t iter_ops = 0; iter_ops < (size_t)index_list->size(); iter_ops++) {
+  for (size_t iter_ops = 0; iter_ops < static_cast<size_t>(index_list->size()); iter_ops++) {
     Strategys strategies;
     size_t iter_graph = index_list->at(iter_ops);
     if (iter_graph != SIZE_MAX && ops[iter_ops]->type() != GET_NEXT) {
@@ -904,7 +904,7 @@ Dimensions PrepareIncomingOperatorInputStrategy(const std::vector<std::shared_pt
   } else if (ops[incoming_op_index]->type() == EXPAND_DIMS) {
     return PrepareExpandDimsOutputStrategy(ops, incoming_op_index);
   }
-  for (size_t i = 0; i < (size_t)ops[incoming_op_index]->inputs_tensor_info().size(); i++) {
+  for (size_t i = 0; i < static_cast<size_t>(ops[incoming_op_index]->inputs_tensor_info().size()); i++) {
     if (ops[incoming_op_index]->inputs_tensor_info()[i].shape().size() == 0) {
       continue;
     }
@@ -958,7 +958,7 @@ Dimensions ModifyStrategyIfSqueezeIncoming(const std::vector<std::shared_ptr<Ope
     stra_dim_list.erase(it);
   }
 
-  for (size_t i = 0; i < (size_t)stra_dim_list.size(); i++) {
+  for (size_t i = 0; i < static_cast<size_t>(stra_dim_list.size()); i++) {
     s_Squeeze.push_back(s[LongToSize(stra_dim_list[i])]);
   }
   return s_Squeeze;
@@ -1023,7 +1023,7 @@ Dimensions ModifyStrategyIfReduceIncoming(const std::vector<std::shared_ptr<Oper
     axis_list.erase(it);
   }
 
-  for (size_t i = 0; i < (size_t)axis_list.size(); i++) {
+  for (size_t i = 0; i < static_cast<size_t>(axis_list.size()); i++) {
     s_Reduce.push_back(s[LongToSize(axis_list[i])]);
   }
   return s_Reduce;
@@ -1079,7 +1079,7 @@ Dimensions ModifyStrategyIfArgIncoming(const std::vector<std::shared_ptr<Operato
     axis_list.erase(it);
   }
 
-  for (size_t i = 0; i < (size_t)axis_list.size(); i++) {
+  for (size_t i = 0; i < static_cast<size_t>(axis_list.size()); i++) {
     s_Arg.push_back(s[LongToSize(axis_list[i])]);
   }
   return s_Arg;
@@ -1117,7 +1117,7 @@ Strategys GenerateStrategiesFromStrategy(const std::vector<std::shared_ptr<Opera
   }
 
   if (basic_stra.size() == 0) {
-    for (size_t iter_op_inputs = 0; iter_op_inputs < (size_t)ops[iter_ops]->inputs_tensor_info().size();
+    for (size_t iter_op_inputs = 0; iter_op_inputs < static_cast<size_t>(ops[iter_ops]->inputs_tensor_info().size());
          iter_op_inputs++) {
       stra.push_back(basic_stra);
     }
@@ -1262,7 +1262,7 @@ Strategys CheckDivisible(const std::vector<std::shared_ptr<OperatorInfo>> &ops, 
   Strategys stra;
 
   // For all the input tensors.
-  for (size_t iter_op_inputs = 0; iter_op_inputs < (size_t)ops[iter_ops]->inputs_tensor_info().size();
+  for (size_t iter_op_inputs = 0; iter_op_inputs < static_cast<size_t>(ops[iter_ops]->inputs_tensor_info().size());
        iter_op_inputs++) {
     // If input tensor is empty, return strategy as void.
     if (ops[iter_ops]->inputs_tensor_info()[iter_op_inputs].shape().size() == 0) {
@@ -1274,7 +1274,8 @@ Strategys CheckDivisible(const std::vector<std::shared_ptr<OperatorInfo>> &ops, 
     bool modified = false;
 
     // Make sure each tensor's dim shape is greater than 1. If not, push back strategy as 1 instead.
-    for (size_t j = 0; j < (size_t)ops[iter_ops]->inputs_tensor_info()[iter_op_inputs].shape().size(); j++) {
+    for (size_t j = 0; j < static_cast<size_t>(ops[iter_ops]->inputs_tensor_info()[iter_op_inputs].shape().size());
+         j++) {
       if (ops[iter_ops]->inputs_tensor_info()[iter_op_inputs].shape()[j] == 1) {
         tmp_stra[j] = 1;
         modified = true;
@@ -1336,8 +1337,8 @@ Dimensions ModifyStrategyIfSqueezeOutgoing(const std::vector<std::shared_ptr<Ope
   auto axis_list = GetAxisList(ops, SizeToLong(iter_ops));
   size_t s_index = 0;
   size_t axis_list_index = 0;
-  for (size_t i = 0; i < (size_t)(s.size() + axis_list.size()); i++) {
-    if (i == (size_t)axis_list[axis_list_index]) {
+  for (size_t i = 0; i < static_cast<size_t>(s.size() + axis_list.size()); i++) {
+    if (i == static_cast<size_t>(axis_list[axis_list_index])) {
       s_Squeeze.push_back(1);
       axis_list_index++;
     } else {

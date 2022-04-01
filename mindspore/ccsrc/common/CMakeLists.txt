@@ -15,3 +15,5 @@ endif()
 set_property(SOURCE ${_COMMON_ALL_SRC_FILES} PROPERTY COMPILE_DEFINITIONS
   SUBMODULE_ID=mindspore::SubModuleId::SM_COMMON)
 add_library(_mindspore_common_obj OBJECT ${_COMMON_ALL_SRC_FILES})
+target_link_libraries(_mindspore_common_obj PUBLIC mindspore::pybind11_module
+  $<$<BOOL:${USE_GLOG}>:mindspore::glog>)

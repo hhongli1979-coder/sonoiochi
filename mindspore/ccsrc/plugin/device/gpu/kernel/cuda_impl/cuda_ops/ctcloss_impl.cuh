@@ -42,9 +42,8 @@ CUDA_LIB_EXPORT void GenLabelWithBlank(int *label_value, int *label_value_with_b
                                        cudaStream_t stream);
 
 CUDA_LIB_EXPORT void GenLabelValue(int *label_value_sp, const int64_t *label_indices, const int *label_values,
-                                   int *label_squence_length, int *cum_labels_length, int *max_labels_length,
-                                   int size, int blank,
-                                   int batch, cudaStream_t stream);
+                                   int *label_squence_length, int *cum_labels_length, int *max_labels_length, int size,
+                                   int blank, int batch, cudaStream_t stream);
 
 CUDA_LIB_EXPORT void CalculatePreLength(int *label_squence_length, int *precum_labels_length, int *cum_labels_length,
                                         int *max_labels_length, const int64_t *label_indices, int batch, int size,

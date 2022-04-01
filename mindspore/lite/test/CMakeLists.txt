@@ -156,11 +156,12 @@ endif()
 add_executable(lite-test ${TEST_SRC})
 add_dependencies(lite-test fbs_src fbs_inner_src)
 
-target_link_libraries(lite-test mindspore-lite dl mindspore::gtest)
+target_link_libraries(lite-test mindspore-lite dl mindspore::gtest mindspore::gmock)
 
 # test file using gmock
 target_link_libraries(lite-test mindspore::gmock)
 add_library(gmock_tests OBJECT ${TEST_DIR}/st/optimize_allocator_test.cc)
+target_link_libraries(gmock_tests PUBLIC mindspore::flatbuffers)
 add_dependencies(gmock_tests fbs_src fbs_inner_src)
 target_compile_options(gmock_tests PRIVATE -fno-rtti)
 target_link_libraries(lite-test gmock_tests)
@@ -184,6 +185,7 @@ endif()
 
 if(MSLITE_ENABLE_MINDRT)
     add_library(mindrt_test_mid OBJECT ${TEST_DIR}/ut/src/lite_mindrt_test.cc)
+    target_link_libraries(mindrt_test_mid PUBLIC mindspore::flatbuffers)
     add_dependencies(mindrt_test_mid fbs_src fbs_inner_src)
     if("${CMAKE_BUILD_TYPE}" STREQUAL "Release")
         target_compile_options(mindrt_test_mid PRIVATE -fno-rtti)

@@ -9,6 +9,12 @@ add_executable(benchmark_train
         ${CMAKE_CURRENT_SOURCE_DIR}/main.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/net_train.cc
         ${COMMON_SRC})
+target_link_libraries(benchmark_train PRIVATE mindspore::jpeg_turbo mindspore::turbojpeg)
+
+if(MSLITE_ENABLE_CONVERTER OR MSLITE_ENABLE_RUNTIME_GLOG)
+  target_link_libraries(benchmark_train PRIVATE mindspore::glog)
+endif()
+
 if(WIN32)
     add_dependencies(benchmark_train fbs_src mindspore-lite_static mindspore-lite-train_static)
 else()
@@ -17,15 +23,15 @@ endif()
 
 if(PLATFORM_ARM32 OR PLATFORM_ARM64)
     if(SUPPORT_NPU AND ANDROID_STL STREQUAL "c++_static")
-        target_link_libraries(benchmark_train mindspore-lite mindspore-lite-train c++_shared)
+        target_link_libraries(benchmark_train PRIVATE mindspore-lite mindspore-lite-train c++_shared)
     else()
-        target_link_libraries(benchmark_train mindspore-lite mindspore-lite-train)
+        target_link_libraries(benchmark_train PRIVATE mindspore-lite mindspore-lite-train)
     endif()
 else()
     if(WIN32)
-        target_link_libraries(benchmark_train mindspore-lite_static mindspore-lite-train_static pthread cpu_kernel_mid
-                              nnacl_mid)
+        target_link_libraries(benchmark_train PRIVATE mindspore-lite_static mindspore-lite-train_static pthread
+          cpu_kernel_mid nnaclu_mid)
     else()
-        target_link_libraries(benchmark_train mindspore-lite mindspore-lite-train pthread)
+        target_link_libraries(benchmark_train PRIVATE mindspore-lite mindspore-lite-train pthread)
     endif()
 endif()

@@ -17,12 +17,12 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_GPU_QUEUE_COMMON_H_
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_GPU_QUEUE_COMMON_H_
 
+#include <curand.h>
 #include <iostream>
 #include <vector>
 #include <algorithm>
 #include <map>
 #include "utils/log_adapter.h"
-#include "include/curand.h"
 
 namespace mindspore {
 namespace device {

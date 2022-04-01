@@ -133,9 +133,7 @@ int SecretSharing::CheckSum(BIGNUM *sum) const {
     MS_LOG(ERROR) << "new bn object failed";
     ret = -1;
   } else {
-    if (BN_zero(sum) != 1) {
-      ret = -1;
-    }
+    BN_zero_ex(sum);  // Guaranteed not to fail
   }
   return ret;
 }

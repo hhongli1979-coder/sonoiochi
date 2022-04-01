@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <cuda_fp16.h>
 #include <thrust/adjacent_difference.h>
 #include <thrust/copy.h>
 #include <thrust/device_ptr.h>
@@ -23,7 +24,6 @@
 #include <thrust/unique.h>
 #include <algorithm>
 #include "unique_impl.cuh"
-#include "include/cuda_fp16.h"
 
 template <typename T, typename S>
 int CalUnique(const T *input, int num_elements, S *input_index, S *sorted_index, T *output, S *index,

@@ -58,5 +58,5 @@ if(MSLITE_ENABLE_V0)
 endif()
 
 add_library(cpu_ops_mid OBJECT ${OPS_SRC})
+target_link_libraries(cpu_ops_mid PUBLIC mindspore::flatbuffers)
 add_dependencies(cpu_ops_mid fbs_src fbs_inner_src)
-

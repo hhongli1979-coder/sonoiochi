@@ -345,6 +345,7 @@ endif()
 add_subdirectory(runtime/kernel/cpu)
 
 add_library(lite_src_mid OBJECT ${LITE_SRC})
+target_link_libraries(lite_src_mid PUBLIC mindspore::flatbuffers)
 add_dependencies(lite_src_mid fbs_src)
 
 if(MSLITE_ENABLE_ACL)
@@ -450,6 +451,7 @@ endif()
 
 if(SUPPORT_TRAIN)
   add_library(lite_train_src_mid OBJECT ${TRAIN_SRC})
+  target_link_libraries(lite_train_src_mid PUBLIC mindspore::flatbuffers)
   add_dependencies(lite_train_src_mid fbs_src fbs_inner_src)
 
   add_library(mindspore-lite-train SHARED $<TARGET_OBJECTS:lite_train_src_mid>)

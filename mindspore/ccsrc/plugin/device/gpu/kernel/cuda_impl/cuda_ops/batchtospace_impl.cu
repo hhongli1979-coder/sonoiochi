@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 #include <cuda_runtime.h>
+#include <cuda_fp16.h>
 #include "batchtospace_impl.cuh"
-#include "include/cuda_fp16.h"
 
 template <typename T>
 __global__ void BatchToSpace(const size_t size, const T *input, const size_t in, const size_t ih, const size_t iw,

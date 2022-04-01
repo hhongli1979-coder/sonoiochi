@@ -71,7 +71,7 @@ struct npy_format_descriptor<float16> {
     handle ptr = npy_api::get().PyArray_DescrFromType_(NPY_FLOAT16);
     return reinterpret_borrow<pybind11::dtype>(ptr);
   }
-  virtual ~npy_format_descriptor<float16>() {}
+  virtual ~npy_format_descriptor() {}
 };
 
 template <>

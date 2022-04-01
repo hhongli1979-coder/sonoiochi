@@ -19,6 +19,6 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
 
 template <typename T>
-CUDA_LIB_EXPORT void CalSelect(const size_t size, const bool* cond, const T* input_x, const T* input_y, T* output,
+CUDA_LIB_EXPORT void CalSelect(const size_t size, const bool *cond, const T *input_x, const T *input_y, T *output,
                                cudaStream_t cuda_stream);
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_SELECT_IMPL_CUH_
