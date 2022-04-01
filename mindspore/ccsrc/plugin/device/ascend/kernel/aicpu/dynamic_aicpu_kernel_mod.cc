@@ -201,7 +201,8 @@ void DynamicAicpuOpKernelMod::UpdateOp() {
   }
 
   if (unknow_type_ != device::ascend::UnknowShapeOpType::DEPEND_COMPUTE) {
-    MS_LOG(INFO) << "Node " << node->fullname_with_scope() << " update op skip.";
+    MS_LOG(INFO) << "Node " << node->fullname_with_scope() << " update op just doing SyncStream.";
+    AscendKernelMod::UpdateOp();
     return;
   }
   // cppcheck-suppress unreadVariable
