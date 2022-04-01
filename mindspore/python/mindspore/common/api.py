@@ -20,10 +20,10 @@ import sys
 import os
 import time
 import ast
-import inspect
 import importlib
 from collections import OrderedDict
 from functools import wraps
+from inspect import isfunction, isclass
 import numpy as np
 
 from mindspore import context
@@ -212,12 +212,16 @@ class _MindsporeFunctionExecutor:
         self.fn = fn
         self.input_signature = input_signature
         self.obj = None
-        if obj and hasattr(obj, fn.__name__):
-            self.obj = obj
+        self.set_obj(obj)
         self.shard_parent_obj = obj
         self.enable_tuple_broaden = False
         self._graph_executor = GraphExecutor_.get_instance()
         self._create_time = ms_create_time
+
+    def set_obj(self, obj):
+        """set obj attribute"""
+        if isfunction(obj) or hasattr(obj, self.fn.__name__):
+            self.obj = obj
 
     def build_data_init_graph(self, graph_name):
         """Build GE data graph and init graph for the given graph name."""
@@ -274,6 +278,19 @@ class _MindsporeFunctionExecutor:
                             state.set_data(new_tensor, True)
         _pynative_executor.get_top_cell().parameter_layout_dict = obj.parameter_layout_dict
 
+    def generate_name_with_obj(self, name):
+        """If obj is provided, identification of obj will be added."""
+        if isfunction(self.obj):
+            obj_stamp = self.obj.__module__ + "." + self.obj.__name__ + "." + self.obj.__code__.co_filename + \
+                        "." + str(self.obj.__code__.co_firstlineno) + '.' + str(id(self.obj))
+            generate_name = name + '.' + obj_stamp
+        else:
+            if self.obj.__module__ != self.fn.__module__:
+                logger.error(f'`obj` module not equal to `fn` module: {self.obj.__module__}, {self.fn.__module__}')
+            self.obj.__parse_method__ = self.fn.__parse_method__
+            generate_name = name + '.' + str(self.obj.create_time) + '.' + str(id(self.obj))
+        return generate_name
+
     def compile(self, args_list, method_name):
         """Returns pipeline for the given args."""
         # Check whether hook function registered on Cell object.
@@ -301,10 +318,7 @@ class _MindsporeFunctionExecutor:
 
         # Add key with obj
         if self.obj is not None:
-            if self.obj.__module__ != self.fn.__module__:
-                logger.error(f'`obj` module not equal to `fn` module: {self.obj.__module__}, {self.fn.__module__}')
-            self.obj.__parse_method__ = method_name
-            generate_name = generate_name + '.' + str(self.obj.create_time) + '.' + str(id(self.obj))
+            generate_name = self.generate_name_with_obj(generate_name)
         else:
             # Different instance of same class may use same memory(means same obj_id) at diff times.
             # To avoid unexpected phase matched, add create_time to generate_name.
@@ -322,7 +336,7 @@ class _MindsporeFunctionExecutor:
         # If enable compile cache, get the dependency files list and set to graph executor.
         self._set_compile_cache_dep_files()
 
-        if self.obj is None:
+        if self.obj is None or isfunction(self.obj):
             is_compile = self._graph_executor.compile(self.fn, args_list, phase, True)
         else:
             self._graph_executor.set_weights_values(self.obj.parameters_dict())
@@ -341,7 +355,7 @@ class _MindsporeFunctionExecutor:
     @_wrap_func
     def __call__(self, *args):
         args_list = args
-        if self.obj is not None:
+        if self.obj is not None and not isfunction(self.obj):
             args_list = args_list[1:]
 
         if is_pynative_parallel() and not hasattr(self.shard_parent_obj, "keep_input_unchanged"):
@@ -375,7 +389,7 @@ class _MindsporeFunctionExecutor:
         return output
 
 
-def ms_function(fn=None, obj=None, input_signature=None):
+def ms_function(fn=None, input_signature=None):
     """
     Create a callable MindSpore graph from a Python function.
 
@@ -383,7 +397,6 @@ def ms_function(fn=None, obj=None, input_signature=None):
 
     Args:
         fn (Function): The Python function that will be run as a graph. Default: None.
-        obj (Object): The Python object is used to distinguish the compiled function. Default: None.
         input_signature (Tensor): The Tensor which describes the input arguments. The shape and dtype of the Tensor
             will be supplied to this function. If input_signature is specified, each input to `fn` must be a `Tensor`.
             And the input parameters of `fn` cannot accept `**kwargs`. The shape and dtype of actual inputs should
@@ -436,14 +449,9 @@ def ms_function(fn=None, obj=None, input_signature=None):
 
         @wraps(func)
         def staging_specialize(*args):
-            if obj is not None:
-                logger.warning("Obj is no longer in use, and the function's own object has been used to \
-                                distinguish whether it has been compiled.")
             process_obj = None
             if args and not isinstance(args[0], MsTensor) and hasattr(args[0], func.__name__):
                 process_obj = args[0]
-            if process_obj is None and is_pynative_parallel():
-                process_obj = obj
             out = _MindsporeFunctionExecutor(func, ms_create_time, input_signature, process_obj)(*args)
             return out
 
@@ -501,7 +509,7 @@ def ms_class(cls):
     """
 
     # Check if cls is of type class.
-    if not inspect.isclass(cls):
+    if not isclass(cls):
         raise TypeError(f'Decorator ms_class can only be used for class type, but got {cls}.')
     logger.info(f'Found ms_class: {cls}.')
     setattr(cls, '__ms_class__', True)
@@ -509,7 +517,7 @@ def ms_class(cls):
 
 
 def _function_forbid_reuse(func):
-    if not inspect.isfunction(func):
+    if not isfunction(func):
         raise TypeError(f'Decorator _function_forbid_reuse can only be used for function type, but got {func}.')
     setattr(func, '__function_forbid_reuse__', True)
     return func
@@ -932,9 +940,6 @@ class _CellGraphExecutor:
         self._graph_executor.set_queue_name(queue_name)
         return True
 
-    def _build_data_graph(self, obj, phase):
-        self._graph_executor.build_data_graph(obj.parameters_dict(), phase, obj.parameters_broadcast_dict())
-
     def set_queue_name(self, queue_name):
         """
         while a mode use shared dataset with others, need set queue_name which saved in data_set
@@ -942,6 +947,9 @@ class _CellGraphExecutor:
         :return:
         """
         self._graph_executor.set_queue_name(queue_name)
+
+    def _build_data_graph(self, obj, phase):
+        self._graph_executor.build_data_graph(obj.parameters_dict(), phase, obj.parameters_broadcast_dict())
 
     def _set_dataset_mode(self, args_list):
         """set dataset mode."""
