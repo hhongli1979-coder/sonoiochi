@@ -267,6 +267,9 @@ TEST_F(MindDataTestPipeline, TestCenterCrop) {
   iter->Stop();
 }
 
+///
+///
+///
 TEST_F(MindDataTestPipeline, TestCenterCropBatch) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestCenterCropBatch.";
 
@@ -279,14 +282,15 @@ TEST_F(MindDataTestPipeline, TestCenterCropBatch) {
   int32_t repeat_num = 3;
   ds = ds->Repeat(repeat_num);
   EXPECT_NE(ds, nullptr);
-  
+
   // Create a Batch operation on ds, choose batch size 5 to test high dimension input
   int32_t batch_size = 5;
   ds = ds->Batch(batch_size);
   EXPECT_NE(ds, nullptr);
 
   // Create centre crop object with square crop
-  std::shared_ptr<TensorTransform> centre_out1(new vision::CenterCrop({30}));
+  const std::vector<int32_t> crop_size{30};
+  std::shared_ptr<TensorTransform> centre_out1 = std::make_shared<vision::CenterCrop>(crop_size);
   // Note: No need to check for output after calling API class constructor
 
   // Create a Map operation on ds
@@ -1299,25 +1303,25 @@ TEST_F(MindDataTestPipeline, TestConvertColorSuccess3) {
 }
 
 TEST_F(MindDataTestPipeline, TestConvertColorFail) {
-    MS_LOG(INFO) << "Doing MindDataTestPipeline-TestConvertColorFail.";
-    // Create an ImageFolder Dataset
-    std::string folder_path = datasets_root_path_ + "/testPK/data/";
-    std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 1));
-    EXPECT_NE(ds, nullptr);
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestConvertColorFail.";
+  // Create an ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 1));
+  EXPECT_NE(ds, nullptr);
 
-    ConvertMode error_convert_mode = static_cast<ConvertMode>(50);
+  ConvertMode error_convert_mode = static_cast<ConvertMode>(50);
 
-    // Create objects for the tensor ops
-    std::shared_ptr<TensorTransform> resize_op(new vision::Resize({500, 1000}));
-    std::shared_ptr<TensorTransform> convert(new mindspore::dataset::vision::ConvertColor(error_convert_mode));
+  // Create objects for the tensor ops
+  std::shared_ptr<TensorTransform> resize_op(new vision::Resize({500, 1000}));
+  std::shared_ptr<TensorTransform> convert(new mindspore::dataset::vision::ConvertColor(error_convert_mode));
 
-    ds = ds->Map({resize_op, convert});
-    EXPECT_NE(ds, nullptr);
+  ds = ds->Map({resize_op, convert});
+  EXPECT_NE(ds, nullptr);
 
-    // Create an iterator over the result of the above dataset
-    // This will trigger the creation of the Execution Tree and launch it.
-    std::shared_ptr<Iterator> iter = ds->CreateIterator();
-    EXPECT_EQ(iter, nullptr);
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_EQ(iter, nullptr);
 }
 
 /// Feature: AutoAugment
@@ -1364,8 +1368,8 @@ TEST_F(MindDataTestPipeline, TestAutoAugmentInvalidFillValue) {
   std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
   EXPECT_NE(ds, nullptr);
 
-  auto auto_augment_op = vision::AutoAugment(AutoAugmentPolicy::kImageNet,
-                                             InterpolationMode::kNearestNeighbour, {20, 20});
+  auto auto_augment_op =
+    vision::AutoAugment(AutoAugmentPolicy::kImageNet, InterpolationMode::kNearestNeighbour, {20, 20});
 
   ds = ds->Map({auto_augment_op});
   EXPECT_NE(ds, nullptr);
