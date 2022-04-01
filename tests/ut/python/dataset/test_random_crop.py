@@ -566,6 +566,7 @@ def test_random_crop_09_c():
         assert mse == 0
         num_iter += 1
 
+
 def test_random_crop_high_dimensions():
     """
     Feature: Test RandomCrop with [N,H,W,C] inputs.

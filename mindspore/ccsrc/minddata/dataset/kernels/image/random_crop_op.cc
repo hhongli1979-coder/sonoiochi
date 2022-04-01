@@ -120,9 +120,10 @@ void RandomCropOp::GenRandomXY(int *x, int *y, const int32_t &padded_image_w, co
 
 Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
   IO_CHECK_VECTOR(input, output);
-  if (input.size() > 1) {
+  const int hw_rank{2}, valid_rank{1};
+  if (input.size() > valid_rank) {
     for (size_t i = 0; i < input.size() - 1; i++) {
-      if (input[i]->Rank() < 2) {
+      if (input[i]->Rank() < hw_rank) {
         std::string err_msg =
           "RandomCropOp: image shape is not <..., H,W,C> or <H, W>, but got rank:" + std::to_string(input[i]->Rank());
         RETURN_STATUS_UNEXPECTED(err_msg);
