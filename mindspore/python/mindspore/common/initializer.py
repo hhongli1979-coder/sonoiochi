@@ -573,7 +573,7 @@ class VarianceScaling(Initializer):
             raise ValueError("For VarianceScaling initializer, the argument 'mode' must be fan_in, "
                              "fan_out or fan_avg, but got {}.".format(mode))
 
-        if distribution not in ['uniform', 'truncated_normal', 'untruntruncated_normaluncated_normal']:
+        if distribution not in ['uniform', 'truncated_normal', 'untruncated_normal']:
             raise ValueError("For VarianceScaling initializer, the argument 'distribution' must be uniform, "
                              "truncated_norm or untruncated_norm, but got {}.".format(distribution))
 
