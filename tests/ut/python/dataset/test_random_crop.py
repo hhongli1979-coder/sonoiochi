@@ -586,7 +586,7 @@ def test_random_crop_high_dimensions():
     decode_op = c_vision.Decode()
     random_crop_op = c_vision.RandomCrop([32, 32])
     data1 = data1.map(operations=decode_op, input_columns=["image"])
-    data1_batch = data1.batch(batch_size = 2)
+    data1_batch = data1.batch(batch_size=2)
 
     for item in data1_batch.create_dict_iterator(num_epochs=1, output_numpy=True):
         original_channel = item["image"].shape[-1]
@@ -598,7 +598,7 @@ def test_random_crop_high_dimensions():
         assert shape[-3] == 32
         assert shape[-2] == 32
         assert shape[-1] == original_channel
-    
+
 if __name__ == "__main__":
     test_random_crop_01_c()
     test_random_crop_02_c()
@@ -622,4 +622,3 @@ if __name__ == "__main__":
     test_random_crop_comp(True)
     test_random_crop_09_c()
     test_random_crop_high_dimensions()
-    
