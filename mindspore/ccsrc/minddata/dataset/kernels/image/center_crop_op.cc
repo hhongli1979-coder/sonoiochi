@@ -31,11 +31,13 @@ const int32_t CenterCropOp::kDefWidth = 0;
 
 Status CenterrCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
   IO_CHECK(input, output);
+  const int least_rank{2};
   std::string err_msg;
   std::string err_head = "CenterCrop: ";
   dsize_t rank = input->shape().Rank();
-  err_msg +=
-    (rank < 2) ? "image shape is not <N,H,W,C>, <H,W,C> or <H,W>, but got rank: " + std::to_string(rank) + "\t" : "";
+  err_msg += (rank < least_rank)
+               ? "image shape is not <N,H,W,C>, <H,W,C> or <H,W>, but got rank: " + std::to_string(rank) + "\t"
+               : "";
   err_msg += (crop_het_ <= 0 || crop_wid_ <= 0)
                ? "crop size needs to be positive integers, but got crop height:" + std::to_string(crop_het_) +
                    ", crop width: " + std::to_string(crop_wid_) + "\t"
