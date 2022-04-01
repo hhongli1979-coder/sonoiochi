@@ -256,3 +256,4 @@ def test_resnet_thor_imagenet_8p_1():
     print("End training...")
     assert thor_loss < 7
     assert thor_cost < 30
+    
