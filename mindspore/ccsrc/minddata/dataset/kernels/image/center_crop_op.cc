@@ -59,7 +59,7 @@ Status CenterrCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_
                                    std::to_string(input->shape()[0]) + ", " + std::to_string(input->shape()[1]));
 
     if (top > 0 && left > 0) {  // padding only
-      return Pad(input, output, top / +top % pad_const, top / pad_const, left / pad_const + left % pad_const,
+      return Pad(input, output, top / pad_const + top % pad_const, top / pad_const, left / pad_const + left % pad_const,
                  left / pad_const, BorderType::kConstant);
     } else if (top > 0) {
       RETURN_IF_NOT_OK(
