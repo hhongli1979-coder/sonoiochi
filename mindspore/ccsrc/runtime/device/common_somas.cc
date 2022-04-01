@@ -15,6 +15,10 @@
  */
 
 #include "runtime/device/common_somas.h"
+#include <utillity>
+#include <vector>
+#include <map>
+#include <string>
 #include "backend/common/optimizer/helper.h"
 #include "utils/ms_context.h"
 #include "debug/common.h"

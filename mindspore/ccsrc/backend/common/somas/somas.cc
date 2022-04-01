@@ -30,7 +30,7 @@
 #include "plugin/device/ascend/hal/device/ascend_stream_assign.h"
 #endif
 #include "backend/common/optimizer/helper.h"
-#include "debug/common.h"
+#include "include/common/debug/common.h"
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/string_recorder.h"
 #endif
@@ -664,8 +664,7 @@ void Somas::InitCommonNodeInputs(const CNodePtr &kernel) {
   for (size_t i = 0; i < input_tensor_num; i++) {
     auto input_node = kernel->input(i + 1);
     MS_EXCEPTION_IF_NULL(input_node);
-    session::KernelWithIndex prenode_index;
-    prenode_index = common::AnfAlgo::VisitKernelWithReturnType(input_node, 0, skip_nop_node_);
+    session::KernelWithIndex prenode_index = common::AnfAlgo::VisitKernelWithReturnType(input_node, 0, skip_nop_node_);
     if (common::AnfAlgo::CheckPrimitiveType(prenode_index.first, prim::kPrimMakeTuple)) {
       MS_LOG(EXCEPTION) << "Node " << node->scope_full_name_ << "'s input node [" << input_node->DebugString()
                         << "]'s input " << i << " is MakeTuple";
@@ -1254,7 +1253,6 @@ void Somas::ComputeOneTensorConflicts(const std::shared_ptr<SomasTensor> &calc_t
       continue;
     }
 
-    std::vector<size_t> dest_nodes;
     bool reuse = true;
     // check calc_tensor's all consumers is target_tensor's source node's dependency or not
     for (const auto &dst_node_id : calc_tensor->destination_nodes_) {

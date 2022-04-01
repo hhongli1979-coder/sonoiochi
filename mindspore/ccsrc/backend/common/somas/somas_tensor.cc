@@ -15,6 +15,8 @@
 */
 
 #include "backend/common/somas/somas_tensor.h"
+#include <map>
+#include <string>
 
 namespace mindspore {
 namespace somas {

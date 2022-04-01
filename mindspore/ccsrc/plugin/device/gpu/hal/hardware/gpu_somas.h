@@ -17,14 +17,13 @@
 #ifndef MINDSPORE_CCSRC_plugin_DEVICE_GPU_HAL_HARDWARE_GPU_SOMAS_H__
 #define MINDSPORE_CCSRC_plugin_DEVICE_GPU_HAL_HARDWARE_GPU_SOMAS_H__
 
+#include <string>
 #include "backend/common/somas/somas.h"
 
 namespace mindspore {
 namespace device {
 namespace gpu {
-using namespace somas;
-using namespace session;
-class GPUSomas : public Somas {
+class GPUSomas : public mindspore::Somas {
  private:
   bool Initialize() override;
   string GetDeviceName() const override;

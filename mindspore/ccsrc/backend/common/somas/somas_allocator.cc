@@ -15,10 +15,14 @@
 */
 
 #include "backend/common/somas/somas_allocator.h"
+#include <stack>
+#include <algorithm>
+#include <vector>
+#include <memory>
 
 namespace mindspore {
 namespace somas {
-bool SomasAllocator::Allocate(DeviceContext &device_context, std::vector<KernelGraph *> graphs) {
+bool SomasAllocator::Allocate(const DeviceContext &device_context, std::vector<KernelGraph *> graphs) {
   if (graphs.empty()) {
     return true;
   }
@@ -38,7 +42,7 @@ bool SomasAllocator::Allocate(DeviceContext &device_context, std::vector<KernelG
   return true;
 }
 
-bool SomasAllocator::AllocateSingleBlock(DeviceContext &device_context, std::vector<KernelGraph *> graphs) {
+bool SomasAllocator::AllocateSingleBlock(const DeviceContext &device_context, std::vector<KernelGraph *> graphs) {
   uint64_t max_graph_size = 0;
   for (auto &graph : graphs) {
     max_graph_size = std::max(max_graph_size, graph->somas_total_mem_size());
@@ -62,16 +66,17 @@ bool SomasAllocator::AllocateSingleBlock(DeviceContext &device_context, std::vec
   return UpdateTensorDevicePtr(graphs);
 }
 
-bool SomasAllocator::MallocDeviceMemory(DeviceContext &device_context) {
-  std::sort(memory_block_list_.begin(), memory_block_list_.end(), [](MemoryBlockPtr &block1, MemoryBlockPtr &block2) {
-    return (block1->size_ > block2->size_) ||
-           ((block1->size_ == block2->size_) && (block1->start_offset_ < block2->start_offset_));
-  });
+bool SomasAllocator::MallocDeviceMemory(const DeviceContext &device_context) {
+  std::sort(memory_block_list_.begin(), memory_block_list_.end(),
+            [](const MemoryBlockPtr &block1, const MemoryBlockPtr &block2) {
+              return (block1->size_ > block2->size_) ||
+                     ((block1->size_ == block2->size_) && (block1->start_offset_ < block2->start_offset_));
+            });
 
   bool ret = true;
   for (auto &block : memory_block_list_) {
     auto device_addr = device_context.CreateDeviceAddress(nullptr, block->size_, kOpFormat_DEFAULT, kNumberTypeInt8,
-                                                          {static_cast<long>(block->size_)});
+                                                          {static_cast<int64_t>(block->size_)});
     MS_EXCEPTION_IF_NULL(device_addr);
     ret = device_context.AllocateMemory(device_addr.get(), block->size_);
     if (!ret) {
@@ -174,11 +179,11 @@ void *SomasAllocator::GetDevicePtr(int64_t offset) {
   return static_cast<void *>(device_ptr);
 }
 
-bool SomasAllocator::AllocateMultiBlock(DeviceContext &device_context, std::vector<KernelGraph *> graphs) {
+bool SomasAllocator::AllocateMultiBlock(const DeviceContext &device_context, std::vector<KernelGraph *> graphs) {
   std::vector<BlockPtr> block_list;
-  GatherBlocks(graphs, block_list);
+  GatherBlocks(graphs, &block_list);
   std::stack<BlockPtr> merged_blocks;
-  MergeBlocks(block_list, merged_blocks);
+  MergeBlocks(block_list, &merged_blocks);
   while (!merged_blocks.empty()) {
     auto block = merged_blocks.top();
     merged_blocks.pop();
@@ -209,24 +214,24 @@ void SomasAllocator::PrintMemBlockInfo() {
   }
 }
 
-void SomasAllocator::MergeBlocks(std::vector<BlockPtr> &block_list, std::stack<BlockPtr> &merged_blocks) const {
+void SomasAllocator::MergeBlocks(const std::vector<BlockPtr> &block_list, std::stack<BlockPtr> *merged_blocks) const {
   if (block_list.empty()) {
     MS_LOG(INFO) << "No block to merge.";
     return;
   }
 
-  std::sort(block_list.begin(), block_list.end(), [](BlockPtr &block1, BlockPtr &block2) {
+  std::sort(block_list.begin(), block_list.end(), [](const BlockPtr &block1, const BlockPtr &block2) {
     return (block1->start_offset_ < block2->start_offset_) ||
            ((block1->start_offset_ == block2->start_offset_) && (block1->end_offset_ < block2->end_offset_));
   });
   auto first_block = std::make_shared<Block>(block_list[0]->start_offset_, block_list[0]->size_);
-  merged_blocks.push(first_block);
+  merged_blocks->push(first_block);
   for (size_t i = 1; i < block_list.size(); i++) {
-    BlockPtr &top = merged_blocks.top();
+    BlockPtr &top = merged_blocks->top();
     BlockPtr &block = block_list[i];
     if (block->start_offset_ > top->end_offset_) {
       auto block_copy = std::make_shared<Block>(block->start_offset_, block->size_);
-      merged_blocks.push(block_copy);
+      merged_blocks->push(block_copy);
     } else if (block->end_offset_ > top->end_offset_) {
       top->end_offset_ = block->end_offset_;
       top->size_ = top->end_offset_ - top->start_offset_;
@@ -234,7 +239,7 @@ void SomasAllocator::MergeBlocks(std::vector<BlockPtr> &block_list, std::stack<B
   }
 }
 
-void SomasAllocator::GatherBlocks(std::vector<KernelGraph *> &graphs, std::vector<BlockPtr> &block_list) const {
+void SomasAllocator::GatherBlocks(const std::vector<KernelGraph *> &graphs, std::vector<BlockPtr> *block_list) const {
   for (auto &graph : graphs) {
     if (graph->somas_total_mem_size() == 0) {
       continue;
@@ -251,7 +256,7 @@ void SomasAllocator::GatherBlocks(std::vector<KernelGraph *> &graphs, std::vecto
         auto somas_aligned_size = somas_offset_aligned_size.second;
         if (somas_aligned_size > 0) {
           auto block = std::make_shared<Block>(somas_offset, somas_aligned_size);
-          block_list.push_back(block);
+          block_list->push_back(block);
         }
       }
 
@@ -262,7 +267,7 @@ void SomasAllocator::GatherBlocks(std::vector<KernelGraph *> &graphs, std::vecto
         auto somas_aligned_size = somas_offset_aligned_size.second;
         if (somas_aligned_size > 0) {
           auto block = std::make_shared<Block>(somas_offset, somas_aligned_size);
-          block_list.push_back(block);
+          block_list->push_back(block);
         }
       }
     }

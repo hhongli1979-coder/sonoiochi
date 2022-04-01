@@ -15,6 +15,8 @@
  */
 
 #include "plugin/device/gpu/hal/hardware/gpu_somas.h"
+#include <string>
+#include <vector>
 #include "utils/ms_context.h"
 
 namespace mindspore {

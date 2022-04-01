@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/cpu/hal/hardware/cpu_somas.h"
+#include <string>
 #include "utils/ms_context.h"
 
 namespace mindspore {
@@ -37,7 +38,6 @@ bool CPUSomas::GetSkipNopNodeFlag(const session::KernelGraph *graph) const { ret
 bool CPUSomas::InitDevSpecControlTensors(const session::KernelGraph *graph) { return true; }
 
 bool CPUSomas::DevSpecNodeProcess(const session::KernelGraph *graph) { return true; }
-
 }  // namespace cpu
 }  // namespace device
 }  // namespace mindspore

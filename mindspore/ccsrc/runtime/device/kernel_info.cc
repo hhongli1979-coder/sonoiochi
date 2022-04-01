@@ -15,6 +15,7 @@
  */
 
 #include "runtime/device/kernel_info.h"
+#include <utility>
 
 namespace mindspore {
 namespace device {

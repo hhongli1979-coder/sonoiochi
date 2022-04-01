@@ -19,6 +19,7 @@
 
 #include <vector>
 #include <memory>
+#include <utility>
 #include "ir/kernel_info_dev.h"
 #include "kernel/kernel_build_info.h"
 #include "plugin/device/ascend/hal/device/ascend_device_address.h"

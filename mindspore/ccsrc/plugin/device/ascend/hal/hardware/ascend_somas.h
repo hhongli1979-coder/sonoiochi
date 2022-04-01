@@ -17,13 +17,16 @@
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_HAL_HARDWARE_ASCEND_SOMAS_H_
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_HAL_HARDWARE_ASCEND_SOMAS_H_
 
+#include <vector>
+#include <string>
+#include <map>
+#include <utility>
+#include <memory>
 #include "backend/common/somas/somas.h"
 
 namespace mindspore {
 namespace device {
 namespace ascend {
-using namespace somas;
-using namespace session;
 class AscendSomas : public Somas {
  private:
   bool Initialize() override;
@@ -41,7 +44,7 @@ class AscendSomas : public Somas {
   bool DevSpecNodeProcess(const KernelGraph *graph) override;
 
   void InitSomasEventInfos();
-  //  void GetNextOutputProcess(const session::KernelGraph *graph);
+  // void GetNextOutputProcess(const session::KernelGraph *graph);
   void IndependentNodeOutputProcess(const session::KernelGraph *graph);
   void NonTaskSplitProcess(const session::KernelGraph *graph);
 

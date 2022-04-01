@@ -17,13 +17,12 @@
 #ifndef MINDSPORE_CCSRC_plugin_DEVICE_CPU_HAL_HARDWARE_CPU_SOMAS_H__
 #define MINDSPORE_CCSRC_plugin_DEVICE_CPU_HAL_HARDWARE_CPU_SOMAS_H__
 
+#include <string>
 #include "backend/common/somas/somas.h"
 
 namespace mindspore {
 namespace device {
 namespace cpu {
-using namespace somas;
-using namespace session;
 class CPUSomas : public Somas {
  private:
   bool Initialize() override;

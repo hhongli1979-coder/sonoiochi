@@ -17,14 +17,17 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_COMMON_SOMAS_H_
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_COMMON_SOMAS_H_
 
+#include <vector>
+#include <string>
+#include <map>
+#include <utility>
+#include <memory>
 #include "backend/common/somas/somas.h"
 
 namespace mindspore {
 namespace device {
-using namespace somas;
-using namespace session;
 // @todo will delete when old runtime remove
-class CommonSomas : public Somas {
+class CommonSomas : public somas::Somas {
  public:
   const size_t GetTotalMemSize() const { return reused_memory_size_; }
   void set_mem_base_addr(uint8_t *mem_base_addr) { mem_base_addr_ = mem_base_addr; }
@@ -42,14 +45,14 @@ class CommonSomas : public Somas {
   size_t GetCommunicationGapSize() const override;
   size_t GetAlignSize(size_t original_size) const override;
 
-  bool GetDependExecOrderFlag(const KernelGraph *graph) const override;
-  bool GetSkipNopNodeFlag(const KernelGraph *graph) const override;
+  bool GetDependExecOrderFlag(const session::KernelGraph *graph) const override;
+  bool GetSkipNopNodeFlag(const session::KernelGraph *graph) const override;
 
-  std::vector<vector<uint32_t>> GetStreamGroupInfo(const KernelGraph *graph) const override;
-  std::map<std::string, UnReuseType> GetUnReuseNodeType(const KernelGraph *graph) const override;
+  std::vector<vector<uint32_t>> GetStreamGroupInfo(const session::KernelGraph *graph) const override;
+  std::map<std::string, somas::UnReuseType> GetUnReuseNodeType(const session::KernelGraph *graph) const override;
 
-  bool InitDevSpecControlTensors(const KernelGraph *graph) override;
-  bool DevSpecNodeProcess(const KernelGraph *graph) override;
+  bool InitDevSpecControlTensors(const session::KernelGraph *graph) override;
+  bool DevSpecNodeProcess(const session::KernelGraph *graph) override;
 
   void InitSomasEventInfos();
   void IndependentNodeOutputProcess(const session::KernelGraph *graph);

@@ -17,12 +17,15 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_COMMON_SOMAS_SOMAS_ALLOCATOR_H
 #define MINDSPORE_CCSRC_BACKEND_COMMON_SOMAS_SOMAS_ALLOCATOR_H
 
+#include <stack>
+#include <vector>
+#include <map>
+#include <memory>
 #include "backend/common/session/kernel_graph.h"
 #include "runtime/hardware/device_context.h"
 
 namespace mindspore {
 namespace somas {
-using namespace session;
 using DeviceContext = device::DeviceContext;
 struct Block {
   size_t start_offset_;
@@ -52,25 +55,24 @@ class SomasAllocator {
   ~SomasAllocator() {
     memory_block_list_.clear();
     offset_block_map_.clear();
-  };
+  }
 
-  bool Allocate(DeviceContext &device_context, std::vector<KernelGraph *> graphs);
+  bool Allocate(const DeviceContext &device_context, std::vector<KernelGraph *> graphs);
 
  private:
   std::vector<MemoryBlockPtr> memory_block_list_{};
   std::map<int64_t, MemoryBlockPtr> offset_block_map_{};
 
-  bool AllocateSingleBlock(DeviceContext &device_context, std::vector<KernelGraph *> graphs);
-  bool AllocateMultiBlock(DeviceContext &device_context, std::vector<KernelGraph *> graphs);
-  bool MallocDeviceMemory(DeviceContext &device_context);
+  bool AllocateSingleBlock(const DeviceContext &device_context, std::vector<KernelGraph *> graphs);
+  bool AllocateMultiBlock(const DeviceContext &device_context, std::vector<KernelGraph *> graphs);
+  bool MallocDeviceMemory(const DeviceContext &device_context);
   bool UpdateTensorDevicePtr(std::vector<KernelGraph *> graphs);
   bool UpdateTensorDevicePtr(KernelGraph *graph);
   void *GetDevicePtr(int64_t offset);
-  void GatherBlocks(std::vector<KernelGraph *> &graphs, std::vector<BlockPtr> &block_list) const;
-  void MergeBlocks(std::vector<BlockPtr> &block_list, std::stack<BlockPtr> &merged_blocks) const;
+  void GatherBlocks(const std::vector<KernelGraph *> &graphs, std::vector<BlockPtr> *block_list) const;
+  void MergeBlocks(const std::vector<BlockPtr> &block_list, std::stack<BlockPtr> *merged_blocks) const;
   void PrintMemBlockInfo();
 };
-
 }  // namespace somas
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_COMMON_SOMAS_SOMAS_ALLOCATOR_H

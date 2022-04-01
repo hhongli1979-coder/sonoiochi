@@ -15,6 +15,10 @@
  */
 
 #include "plugin/device/ascend/hal/hardware/ascend_somas.h"
+#include <string>
+#include <map>
+#include <utility>
+#include <vector>
 #include "backend/common/optimizer/helper.h"
 #include "utils/ms_context.h"
 

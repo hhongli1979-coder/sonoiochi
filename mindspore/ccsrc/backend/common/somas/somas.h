@@ -35,9 +35,7 @@
 #include "backend/common/session/kernel_graph.h"
 
 namespace mindspore {
-
 namespace somas {
-using namespace session;
 enum UnReuseType { kUnReuseAll, kUnReuseInput, kUnReuseOutput, kUnReuseWorkspace };
 class Somas {
  public:
@@ -47,7 +45,7 @@ class Somas {
   Somas &operator=(const Somas &) = delete;
   ~Somas() = default;
 
-  bool Assign(KernelGraph *graph);
+  bool Assign(session::KernelGraph *graph);
   std::string SomasInfo(bool calc_hash = false) const;
 
  private:
@@ -57,17 +55,17 @@ class Somas {
   virtual size_t GetAlignSize(size_t original_size) const = 0;
   virtual size_t GetCommunicationGapSize() const;
 
-  virtual bool GetEnableCacheFlag(const KernelGraph *graph) const;
-  virtual std::vector<vector<uint32_t>> GetStreamGroupInfo(const KernelGraph *graph) const;
-  virtual bool GetDependExecOrderFlag(const KernelGraph *graph) const = 0;
-  virtual bool GetSkipNopNodeFlag(const KernelGraph *graph) const = 0;
+  virtual bool GetEnableCacheFlag(const session::KernelGraph *graph) const;
+  virtual std::vector<vector<uint32_t>> GetStreamGroupInfo(const session::KernelGraph *graph) const;
+  virtual bool GetDependExecOrderFlag(const session::KernelGraph *graph) const = 0;
+  virtual bool GetSkipNopNodeFlag(const session::KernelGraph *graph) const = 0;
   virtual std::pair<bool, std::string> GetDebugConfig() const;
 
-  virtual std::map<std::string, UnReuseType> GetUnReuseNodeType(const KernelGraph *graph) const;
-  virtual std::map<std::string, UnReuseType> GetUnReuseNodeName(const KernelGraph *graph) const;
+  virtual std::map<std::string, UnReuseType> GetUnReuseNodeType(const session::KernelGraph *graph) const;
+  virtual std::map<std::string, UnReuseType> GetUnReuseNodeName(const session::KernelGraph *graph) const;
 
-  virtual bool InitDevSpecControlTensors(const KernelGraph *graph) = 0;
-  virtual bool DevSpecNodeProcess(const KernelGraph *graph) = 0;
+  virtual bool InitDevSpecControlTensors(const session::KernelGraph *graph) = 0;
+  virtual bool DevSpecNodeProcess(const session::KernelGraph *graph) = 0;
   // end
 
   // SOMAS Configuration
@@ -111,7 +109,7 @@ class Somas {
   // key: contiguous list index with first union tensor; value: contiguous list index with other union tensor
   std::map<size_t, size_t> contiguous_list_with_ref_index_map_;
 
-  bool ConfigSomas(const KernelGraph *graph);
+  bool ConfigSomas(const session::KernelGraph *graph);
 
   // somas model
   bool InitSomasModel(const session::KernelGraph *graph);
@@ -123,8 +121,8 @@ class Somas {
   void InitAtomicCleanInputs(bool enable_fusion_clear, const CNodePtr &kernel);
   SomasParameterPtr GetSomasParameter(const AnfNodePtr &node, size_t index);
   SomasParameterPtr CreateSomasParameter(const AnfNodePtr &node, size_t index);
-  void InitControlTensors(const KernelGraph *graph);
-  bool CommonSpecNodeProcess(const KernelGraph *graph);
+  void InitControlTensors(const session::KernelGraph *graph);
+  bool CommonSpecNodeProcess(const session::KernelGraph *graph);
   SomasStreamPtr GetSomasStream(size_t stream_id) const;
 #ifndef ENABLE_SECURITY
   void SummaryInputProcess(const session::KernelGraph *graph);
@@ -194,7 +192,7 @@ class Somas {
   std::vector<vector<size_t>> contiguous_tensors_list_;
 
   void AddControlTensor(SomasNodePtr from, SomasNodePtr to);
-  void AddControlTensorFromExecOrder(const KernelGraph *graph);
+  void AddControlTensorFromExecOrder(const session::KernelGraph *graph);
   void GraphOutputProcess(const session::KernelGraph *graph);
   void UpdateContiguousTensorList();
 
