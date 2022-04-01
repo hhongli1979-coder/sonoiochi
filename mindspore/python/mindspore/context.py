@@ -181,7 +181,8 @@ class _Context:
                 self.set_backend_policy("vm")
             parallel_mode = _get_auto_parallel_context("parallel_mode")
             if parallel_mode not in (ParallelMode.DATA_PARALLEL, ParallelMode.STAND_ALONE):
-                raise ValueError(f"For 'Context.set_mode',Pynative Only support STAND_ALONE and DATA_PARALLEL for ParallelMode,"
+                raise ValueError(f"For 'Context.set_mode',Pynative Only support STAND_ALONE "
+                                 f"and DATA_PARALLEL for ParallelMode,"
                                  f"but got {parallel_mode.upper()}.")
             self._context_switches.push(True, None)
         elif mode == GRAPH_MODE:

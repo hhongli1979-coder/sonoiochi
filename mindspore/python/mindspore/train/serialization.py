@@ -836,7 +836,8 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
                 continue
             inputs.append(Tensor(np.random.uniform(-1.0, 1.0, size=s).astype(t)))
         if not inputs:
-            raise RuntimeError(f"MindSpore Only supports to parse \"image\" column from dataset now, but given dataset has columns: "
+            raise RuntimeError(f"MindSpore Only supports to parse \"image\" column from dataset now, "
+                               "but given dataset has columns: "
                                + str(columns))
         inputs = tuple(inputs)
     else:

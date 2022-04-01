@@ -411,7 +411,8 @@ class Optimizer(Cell):
             self.dynamic_weight_decay = True
             weight_decay = _WrappedWeightDecay(weight_decay, self.loss_scale)
         else:
-            raise TypeError("For 'Optimizer', the argument 'Weight_decay' should be int, float or Cell.but got {}".format(type(weight_decay)))
+            raise TypeError("For 'Optimizer', the argument 'Weight_decay' should be int, "
+                            "float or Cell.but got {}".format(type(weight_decay)))
         return weight_decay
 
     def _preprocess_single_lr(self, learning_rate):
