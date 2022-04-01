@@ -37,23 +37,6 @@ def test_transformer_encoder_only():
     _cell_graph_executor.compile(model, encoder_input_value, encoder_input_mask)
 
 
-def test_transformer_encoder_log_softmax():
-    with pytest.raises(ValueError):
-        model = Transformer(batch_size=2,
-                            src_seq_length=20,
-                            tgt_seq_length=10,
-                            encoder_layers=2,
-                            decoder_layers=0,
-                            hidden_act='logsoftmax',
-                            hidden_size=64,
-                            ffn_hidden_size=64)
-
-        encoder_input_value = Tensor(np.ones((2, 20, 64)), dtype.float32)
-        encoder_input_mask = Tensor(np.ones((2, 20, 20)), dtype.float16)
-
-        _cell_graph_executor.compile(model, encoder_input_value, encoder_input_mask)
-
-
 def test_transformer_encoder_leakyrelu():
     model = Transformer(batch_size=2,
                         src_seq_length=20,

@@ -98,14 +98,15 @@ class NetWithLossFiveInputs(nn.Cell):
 def run_total_transformer_model_head(e_layer,
                                      d_layer,
                                      arg_parallel_config,
-                                     mode=ParallelMode.SEMI_AUTO_PARALLEL):
+                                     mode=ParallelMode.AUTO_PARALLEL):
     dp = arg_parallel_config.data_parallel
     mp = arg_parallel_config.model_parallel
     pp = arg_parallel_config.pipeline_stage
     if dp * mp * pp != 1:
         set_auto_parallel_context(device_num=8,
                                   full_batch=True,
-                                  global_rank=0, parallel_mode=mode)
+                                  global_rank=0, parallel_mode=mode,
+                                  search_mode="sharding_propagation")
 
     encoder_input_value = Tensor(np.ones((2, 20, 64)), mstype.float32)
     encoder_input_mask = Tensor(np.ones((2, 20, 20)), mstype.float16)
@@ -130,9 +131,15 @@ def run_total_transformer_model_head(e_layer,
 
 
 def test_transformer_model():
+    """
+    Feature: Test Transformer.
+    Description: 3-dim input.
+    Expectation: Successful graph compilation.
+    """
     set_auto_parallel_context(device_num=8, global_rank=0,
                               full_batch=True,
-                              parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+                              parallel_mode=ParallelMode.AUTO_PARALLEL,
+                              search_mode="sharding_propagation")
     net = Transformer(encoder_layers=1,
                       decoder_layers=2,
                       batch_size=2,
@@ -161,9 +168,15 @@ def test_transformer_model():
 
 
 def test_transformer_model_2d_inputs():
+    """
+    Feature: Test Transformer.
+    Description: 2-dim input.
+    Expectation: Successful graph compilation.
+    """
     set_auto_parallel_context(device_num=8, global_rank=0,
                               full_batch=True,
-                              parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+                              parallel_mode=ParallelMode.AUTO_PARALLEL,
+                              search_mode="sharding_propagation")
     net = Transformer(encoder_layers=1,
                       decoder_layers=2,
                       batch_size=2,
@@ -192,9 +205,15 @@ def test_transformer_model_2d_inputs():
 
 
 def test_transformer_model_int64_inputs():
+    """
+    Feature: Test Transformer.
+    Description: int64 input.
+    Expectation: Successful graph compilation.
+    """
     set_auto_parallel_context(device_num=8, global_rank=0,
                               full_batch=True,
-                              parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+                              parallel_mode=ParallelMode.AUTO_PARALLEL,
+                              search_mode="sharding_propagation")
     net = Transformer(encoder_layers=1,
                       decoder_layers=2,
                       batch_size=2,
@@ -224,31 +243,56 @@ def test_transformer_model_int64_inputs():
 
 
 def test_transformer_model_head_parallel_only_encoder():
+    """
+    Feature: Test TransformerEncoder.
+    Description: 3-dim input.
+    Expectation: Successful graph compilation.
+    """
     local_config = TransformerOpParallelConfig(data_parallel=1, model_parallel=8)
     run_total_transformer_model_head(e_layer=2, d_layer=0, arg_parallel_config=local_config)
 
 
 def test_transformer_model_head_parallel():
+    """
+    Feature: Test Transformer.
+    Description: 3-dim input.
+    Expectation: Successful graph compilation.
+    """
     local_config = TransformerOpParallelConfig(data_parallel=1, model_parallel=8)
     run_total_transformer_model_head(e_layer=1, d_layer=1, arg_parallel_config=local_config)
 
 
 def test_transformer_model_head_parallel_decoder():
+    """
+    Feature: Test TransformerDecoder.
+    Description: 3-dim input.
+    Expectation: Successful graph compilation.
+    """
     local_config = TransformerOpParallelConfig(data_parallel=1, model_parallel=8)
     with pytest.raises(ValueError):
         run_total_transformer_model_head(e_layer=0, d_layer=1, arg_parallel_config=local_config)
 
 
 def test_transformer_model_head_stand_alone():
+    """
+    Feature: Test Transformer stand alone.
+    Description: 3-dim input.
+    Expectation: Successful graph compilation.
+    """
     local_config = TransformerOpParallelConfig(data_parallel=1, model_parallel=1)
     run_total_transformer_model_head(e_layer=2, d_layer=2, arg_parallel_config=local_config)
 
 
-def test_transformer_model_auto_parallel_no_support():
+def test_transformer_model_semi_auto_parallel_no_support():
+    """
+    Feature: Test Transformer no support SEMI.
+    Description: 3-dim input.
+    Expectation: Successful graph compilation.
+    """
     local_config = TransformerOpParallelConfig(data_parallel=8, model_parallel=1)
     with pytest.raises(RuntimeError):
         run_total_transformer_model_head(e_layer=2, d_layer=2, arg_parallel_config=local_config,
-                                         mode=ParallelMode.AUTO_PARALLEL)
+                                         mode=ParallelMode.SEMI_AUTO_PARALLEL)
 
 
 def pipeline_single_transformer(grad_accumulation_shard=False):
@@ -260,7 +304,9 @@ def pipeline_single_transformer(grad_accumulation_shard=False):
     set_auto_parallel_context(device_num=64,
                               full_batch=True,
                               pipeline_stages=pipeline_config.pipeline_stage, global_rank=0,
-                              parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+                              parallel_mode=ParallelMode.AUTO_PARALLEL,
+                              search_mode="sharding_propagation")
+    set_algo_parameters(elementwise_op_strategy_follow=False, fully_use_devices=False)
     context.set_auto_parallel_context(parallel_optimizer_config=
                                       {"gradient_accumulation_shard": grad_accumulation_shard})
 
@@ -313,10 +359,16 @@ def test_pipeline_transformer_gradient_shard_false():
 
 
 def test_transformer_wrong_head():
+    """
+    Feature: Test Transformer wrong head.
+    Description: no input.
+    Expectation: Successfully.
+    """
     set_auto_parallel_context(device_num=64,
                               full_batch=True,
                               pipeline_stages=pipeline_config.pipeline_stage, global_rank=0,
-                              parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+                              parallel_mode=ParallelMode.AUTO_PARALLEL,
+                              search_mode="sharding_propagation")
     error_test_config = TransformerOpParallelConfig(data_parallel=1, model_parallel=8, vocab_emb_dp=False)
     with pytest.raises(ValueError):
         net = Transformer(batch_size=4,
@@ -343,6 +395,11 @@ def test_transformer_wrong_head():
 
 
 def test_transformer_wrong_dp_no_error():
+    """
+    Feature: Test Transformer with dp.
+    Description: no input.
+    Expectation: Successfully.
+    """
     set_auto_parallel_context(device_num=64, full_batch=False, parallel_mode=ParallelMode.DATA_PARALLEL,
                               pipeline_stages=pipeline_config.pipeline_stage, global_rank=0)
     check_config = TransformerOpParallelConfig(data_parallel=8, model_parallel=1, vocab_emb_dp=False)
@@ -352,9 +409,15 @@ def test_transformer_wrong_dp_no_error():
     del net
 
 
-def test_transformer_wrong_semi_auto_dp_error():
-    set_auto_parallel_context(device_num=64, full_batch=False, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL,
-                              pipeline_stages=pipeline_config.pipeline_stage, global_rank=0)
+def test_transformer_wrong_auto_dp_error():
+    """
+    Feature: Test Transformer.
+    Description: no input.
+    Expectation: Successfully.
+    """
+    set_auto_parallel_context(device_num=64, full_batch=False, parallel_mode=ParallelMode.AUTO_PARALLEL,
+                              pipeline_stages=pipeline_config.pipeline_stage, global_rank=0,
+                              search_mode="sharding_propagation")
     check_config = TransformerOpParallelConfig(data_parallel=16, model_parallel=1, vocab_emb_dp=False)
     with pytest.raises(ValueError):
         net = Transformer(batch_size=4, src_seq_length=20, tgt_seq_length=10, encoder_layers=2,
@@ -364,6 +427,11 @@ def test_transformer_wrong_semi_auto_dp_error():
 
 
 def test_encoder():
+    """
+    Feature: Test TransformerEncoder.
+    Description: 3-dim input.
+    Expectation: Successful graph compilation.
+    """
     class NetWithLoss(nn.Cell):
         def __init__(self, network):
             super(NetWithLoss, self).__init__()
@@ -376,7 +444,8 @@ def test_encoder():
 
     set_auto_parallel_context(device_num=8,
                               full_batch=True,
-                              global_rank=0, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+                              global_rank=0, parallel_mode=ParallelMode.AUTO_PARALLEL,
+                              search_mode="sharding_propagation")
     net = TransformerEncoder(num_layers=2,
                              batch_size=2,
                              seq_length=16,
@@ -400,6 +469,11 @@ def test_encoder():
 
 
 def test_decoder():
+    """
+    Feature: Test TransformerDecoder.
+    Description: 3-dim input.
+    Expectation: Successful graph compilation.
+    """
     class NetWithLoss(nn.Cell):
         def __init__(self, network):
             super(NetWithLoss, self).__init__()
@@ -412,7 +486,8 @@ def test_decoder():
 
     set_auto_parallel_context(device_num=8,
                               full_batch=True,
-                              global_rank=0, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+                              global_rank=0, parallel_mode=ParallelMode.AUTO_PARALLEL,
+                              search_mode="sharding_propagation")
     net = TransformerDecoder(num_layers=1,
                              batch_size=8,
                              hidden_size=16,
@@ -438,6 +513,11 @@ def test_decoder():
 
 
 def test_vocabembedding_dp_true():
+    """
+    Feature: Test VocabEmbedding.
+    Description: 2-dim input.
+    Expectation: Successful graph compilation.
+    """
     set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
 
     class NetWithLoss(nn.Cell):
@@ -461,6 +541,11 @@ def test_vocabembedding_dp_true():
 
 
 def test_vocabembedding_dp_false():
+    """
+    Feature: Test VocabEmbedding.
+    Description: 2-dim input.
+    Expectation: Successful graph compilation.
+    """
     set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
 
     class NetWithLoss(nn.Cell):
@@ -484,6 +569,11 @@ def test_vocabembedding_dp_false():
 
 
 def test_sparse_attention_parallel_mp():
+    """
+    Feature: Test FixedSparseAttention.
+    Description: 2-dim input.
+    Expectation: Successful graph compilation.
+    """
     set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.AUTO_PARALLEL)
     set_algo_parameters(fully_use_devices=False)
     sparse_attention_config = OpParallelConfig(model_parallel=8)
@@ -503,6 +593,11 @@ def test_sparse_attention_parallel_mp():
 
 
 def test_sparse_attention_parallel_mix():
+    """
+    Feature: Test FixedSparseAttention.
+    Description: 2-dim input.
+    Expectation: Successful graph compilation.
+    """
     set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.AUTO_PARALLEL)
     set_algo_parameters(fully_use_devices=False)
     sparse_attention_config = OpParallelConfig(data_parallel=2, model_parallel=4)
@@ -522,6 +617,11 @@ def test_sparse_attention_parallel_mix():
 
 
 def test_sparse_attention_parallel_mix1():
+    """
+    Feature: Test FixedSparseAttention.
+    Description: 2-dim input.
+    Expectation: Successful graph compilation.
+    """
     set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.AUTO_PARALLEL)
     set_algo_parameters(fully_use_devices=False)
     sparse_attention_config = OpParallelConfig(data_parallel=4, model_parallel=2)
@@ -541,6 +641,11 @@ def test_sparse_attention_parallel_mix1():
 
 
 def test_sparse_attention_parallel_dp():
+    """
+    Feature: Test FixedSparseAttention.
+    Description: 2-dim input.
+    Expectation: Successful graph compilation.
+    """
     set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.AUTO_PARALLEL)
     set_algo_parameters(fully_use_devices=False)
     sparse_attention_config = OpParallelConfig(data_parallel=8, model_parallel=1)
@@ -561,6 +666,11 @@ def test_sparse_attention_parallel_dp():
 
 
 def test_parallel_cross_entroy_loss_semi_auto_parallel():
+    """
+    Feature: Test FixedSparseAttention.
+    Description: 2-dim input.
+    Expectation: Successful graph compilation.
+    """
     set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode=ParallelMode.AUTO_PARALLEL)
 
     class NetWithLoss(nn.Cell):
@@ -587,6 +697,11 @@ def test_parallel_cross_entroy_loss_semi_auto_parallel():
 
 
 def test_transformer_args():
+    """
+    Feature: Test args.
+    Description: no input.
+    Expectation: Successful graph compilation.
+    """
 
     with pytest.raises(TypeError):
         Transformer(hidden_size=10, batch_size=2, ffn_hidden_size=20, src_seq_length=10,
@@ -617,6 +732,11 @@ def test_transformer_args():
 
 
 def test_transformer_parallel_config():
+    """
+    Feature: Test config.
+    Description: no input.
+    Expectation: Successfully.
+    """
     parallel_test_config = TransformerOpParallelConfig(data_parallel=1, model_parallel=3)
 
     with pytest.raises(TypeError):
@@ -658,6 +778,11 @@ def test_transformer_parallel_config():
 
 
 def test_parallel_config():
+    """
+    Feature: Test config.
+    Description: no input.
+    Expectation: Successfully.
+    """
     parallel_test_config = OpParallelConfig(data_parallel=1, model_parallel=3)
 
     with pytest.raises(ValueError):
@@ -673,6 +798,11 @@ def test_parallel_config():
 
 
 def test_embedding_parallel_config():
+    """
+    Feature: Test EmbeddingOpParallelConfig.
+    Description: no input.
+    Expectation: Successfully.
+    """
     parallel_test_config = EmbeddingOpParallelConfig(data_parallel=1, model_parallel=3, vocab_emb_dp=False)
 
     with pytest.raises(ValueError):
