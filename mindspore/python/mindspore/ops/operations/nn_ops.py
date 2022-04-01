@@ -5772,6 +5772,80 @@ class SparseApplyAdagradV2(PrimitiveWithInfer):
         return var_type, accum_type
 
 
+class SparseApplyAdagradDA(Primitive):
+    """
+    Update entries in 'var' and 'accum' according to the proximal adagrad scheme.
+
+    Args:
+        use_locking (bool): If `True`, updating of the `var` and `accum` tensors will be protected by a lock.
+                            Otherwise the behavior is undefined, but may exhibit less contention. Default: False.
+
+    Inputs:
+        - **var** (Tensor) - Weights to be updated. With float32 or float16 data type.
+        - **grad_accum** (Tensor) - The dict of tensor grad_accum. Must have the same shape and dtype as `var`.
+        - **grad_square_accum** (Tensor) - The dict of tensor grad_square_accum.
+          Must have the same shape and dtype as `var`.
+        - **lr** ([Number, Tensor]) - Scaling factor. Must be a scalar. Must have the same dtype as `var`.
+        - **l1** ([Number, Tensor]) -  L1 regularization. Must be a scalar. Must have the same dtype as `lr`.
+        - **l2** ([Number, Tensor]) -  L2 regularization. Must be a scalar. Must have the same dtype as `lr`.
+        - **global_step** ([Number, Tensor]) - Training step number. Must be a scalar. With int32 data type.
+        - **grad** (Tensor) - A tensor of the same type as `var` and grad.shape[1:] = var.shape[1:] if var.shape > 1.
+        - **indices** (Tensor) - Gradient indices. Must be one of the following types: int32, int64
+          and indices.shape[0] = grad.shape[0].
+
+    Outputs:
+        - **var** (Tensor) - Tensor, has the same shape and data type as `var`.
+
+    Raises:
+        TypeError: If `use_locking` is not a bool.
+        TypeError: If `var`, `grad_accum`, `grad_square_accum`, `grad`, `indices` is not a Tensor.
+        TypeError: If `lr`, `l1`, `l2` or `global_step` is neither a Number nor a Tensor.
+        TypeError: If dtype of `grad_accum`, `grad_square_accum`, `grad` is not same as `var`.
+        TypeError: If dtype of `var`, `grad_accum`, `grad_square_accum`, `lr`, `l1`, `l2`
+                   or `grad` is neither float16 nor float32.
+        TypeError: If dtype of `global_step` is not int32.
+        TypeError: If dtype of `indices` is not int32 or int64.
+        ValueError: If shape of `grad_accum`, `grad_square_accum` is not same as `var`.
+        ValueError: If the rank of `indices` is not equal to 1.
+        ValueError: If dimension of `grad` is not equal or greater than 1.
+        ValueError: If shape of `indices` is not same as shape of first dimension of `grad`.
+        ValueError: If shape of `grad` is not same as shape of `var` except first dimension.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> class Net(nn.Cell):
+        ...     def __init__(self, use_locking=False):
+        ...         super(Net, self).__init__()
+        ...         self.sparse_apply_adagrad_da = P.SparseApplyAdagradDA(use_locking)
+        ...         self.var = Tensor(np.array([[0.6, 0.4], [0.1, 0.5]]).astype(np.float32))
+        ...         self.grad_accum = Tensor(np.array([[0.1, 0.3], [0.1, 0.5]]).astype(np.float32))
+        ...         self.grad_square_accum = Tensor(np.array([[0.2, 0.1], [0.1, 0.2]]).astype(np.float32))
+        ...     def construct(self, lr, l1, l2, global_step, grad, indices):
+        ...         out = self.sparse_apply_adagrad_da(self.var, self.grad_accum, self.grad_square_accum,
+        ...                                            lr, l1, l2, global_step, grad, indices)
+        ...         return out
+        ...
+        >>> net = Net()
+        >>> lr = Tensor(0.001, mstype.float32)
+        >>> l1 = Tensor(0.001, mstype.float32)
+        >>> l2 = Tensor(0.001, mstype.float32)
+        >>> global_step = Tensor(2, mstype.int32)
+        >>> grad = Tensor(np.array([[0.3, 0.4], [0.1, 0.2]]).astype(np.float32))
+        >>> indices = Tensor(np.array([0, 1]).astype(np.int32))
+        >>> output = net(lr, l1, l2, global_step, grad, indices)
+        >>> print(output)
+        [[-0.00073787 -0.00136968]
+        [-0.00059669 -0.0014283 ]]
+    """
+
+    @prim_attr_register
+    def __init__(self, use_locking=False):
+        """Initialize SparseApplyAdagradDA"""
+        validator.check_value_type("use_locking", use_locking, [bool], self.name)
+
+
 class ApplyProximalAdagrad(Primitive):
     r"""
     Updates relevant entries according to the proximal adagrad algorithm.

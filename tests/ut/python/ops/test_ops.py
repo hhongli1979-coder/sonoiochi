@@ -1063,6 +1063,20 @@ class ApplyAdagradDANet(nn.Cell):
         return out
 
 
+class SparseApplyAdagradDANet(nn.Cell):
+    def __init__(self):
+        super(SparseApplyAdagradDANet, self).__init__()
+        self.sparse_apply_adagrad_da = P.SparseApplyAdagradDA()
+        self.var = Tensor(np.array([[0.6, 0.4], [0.1, 0.5]]).astype(np.float32))
+        self.grad_accum = Tensor(np.array([[0.1, 0.3], [0.1, 0.5]]).astype(np.float32))
+        self.grad_square_accum = Tensor(np.array([[0.2, 0.1], [0.1, 0.2]]).astype(np.float32))
+
+    def construct(self, lr, l1, l2, global_step, grad, indices):
+        out = self.sparse_apply_adagrad_da(self.var, self.grad_accum, self.grad_square_accum,
+                                           lr, l1, l2, global_step, grad, indices)
+        return out
+
+
 class SparseApplyRMSPropNet(nn.Cell):
     def __init__(self, rho, momentum, epsilon, use_locking=False):
         super(SparseApplyRMSPropNet, self).__init__()
@@ -2472,6 +2486,15 @@ test_case_nn_ops = [
                         Tensor(0.3, mstype.float32),
                         Tensor(np.array([[0.3, 0.2], [0.4, 0.1]]).astype(np.float32))],
         'desc_bprop': [],
+        'skip': ['backward']}),
+    ('SparseApplyAdagradDA', {
+        'block': SparseApplyAdagradDANet(),
+        'desc_inputs': [Tensor(0.001, mstype.float32),
+                        Tensor(0.001, mstype.float32),
+                        Tensor(0.001, mstype.float32),
+                        Tensor(2, mstype.int32),
+                        Tensor(np.array([[0.3, 0.4], [0.1, 0.2]]).astype(np.float32)),
+                        Tensor(np.array([0, 1]).astype(np.int32))],
         'skip': ['backward']}),
     ('SparseApplyRMSProp', {
         'block': SparseApplyRMSPropNet(0.2, 0.01, 1e-6),
