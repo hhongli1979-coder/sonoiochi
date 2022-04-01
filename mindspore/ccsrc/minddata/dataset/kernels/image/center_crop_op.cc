@@ -29,7 +29,7 @@ namespace mindspore {
 namespace dataset {
 const int32_t CenterCropOp::kDefWidth = 0;
 
-Status CenterrCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
+Status CenterCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
   IO_CHECK(input, output);
   const int least_rank{2};
   std::string err_msg;
