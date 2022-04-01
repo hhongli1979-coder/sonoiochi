@@ -836,7 +836,7 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
                 continue
             inputs.append(Tensor(np.random.uniform(-1.0, 1.0, size=s).astype(t)))
         if not inputs:
-            raise RuntimeError(f"Only supports parse \"image\" column from dataset now, given dataset has columns: "
+            raise RuntimeError(f"MindSpore Only supports to parse \"image\" column from dataset now, but given dataset has columns: "
                                + str(columns))
         inputs = tuple(inputs)
     else:
@@ -934,7 +934,7 @@ def _change_file(f, dirname, external_local, is_encrypt, kwargs):
     ori_data_file_name = f.name
     os.chmod(ori_data_file_name, stat.S_IRUSR)
     if os.path.getsize(ori_data_file_name) == 64:
-        raise RuntimeError("The parameter size is exceed 1T,cannot export to the file")
+        raise RuntimeError("The parameter size exceeds 1T,cannot export to the file")
     data_file_name = os.path.join(dirname, external_local)
     return _get_data_file(is_encrypt, kwargs, data_file_name)
 
@@ -1059,8 +1059,8 @@ def _save_mindir_together(net_dict, model, file_name, is_encrypt, **kwargs):
             param_data = net_dict[param_name].data.asnumpy().tobytes()
             param_proto.raw_data = param_data
         else:
-            logger.critical("The parameter %s in the graph should also be defined in the network.", param_name)
-            raise ValueError("The parameter {} in the graph should also be defined in the "
+            logger.critical("The parameter '%s' in the graph should also be defined in the network.", param_name)
+            raise ValueError("The parameter '{}' in the graph should also be defined in the "
                              "network.".format(param_name))
     if not file_name.endswith('.mindir'):
         file_name += ".mindir"
@@ -1087,7 +1087,7 @@ def _save_together(net_dict, model):
         if name in net_dict.keys():
             data_total += sys.getsizeof(net_dict[name].data.asnumpy().tobytes()) / 1024
         else:
-            raise ValueError("The parameter {} in the graph should also be defined in the network."
+            raise ValueError("The parameter '{}' in the graph should also be defined in the network."
                              .format(param_proto.name))
         if data_total > TOTAL_SAVE:
             return False
