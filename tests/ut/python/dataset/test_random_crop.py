@@ -568,8 +568,12 @@ def test_random_crop_09_c():
 
 def test_random_crop_high_dimensions():
     """
-    Test RandomCrop with [N,H,W,C] inputs.
+    Feature: Test RandomCrop with [N,H,W,C] inputs.
+    Description: Use randomly generated tensors and batched dataset as video inputs
+    Expectation: Correct shape
     """
+    logger.info("Test RandomCrop with video inputs.")
+
     # use randomly generated tensor for testing
     video_frames = np.random.randint(0, 255, size=(32, 64, 64, 3), dtype=np.uint8)
     random_crop_op = c_vision.RandomCrop(32)
@@ -591,9 +595,9 @@ def test_random_crop_high_dimensions():
 
     for item in data1_batch.create_dict_iterator(num_epochs=1, output_numpy=True):
         shape = item["image"].shape
-        assert( shape[-3] == 32)
-        assert( shape[-2] == 32)
-        assert( shape[-1] == original_channel)
+        assert shape[-3] == 32
+        assert shape[-2] == 32
+        assert shape[-1] == original_channel
     
 if __name__ == "__main__":
     test_random_crop_01_c()

@@ -419,7 +419,12 @@ TEST_F(MindDataTestPipeline, TestRGB2BGR) {
   iter2->Stop();
 }
 
-TEST_F(MindDataTestPipeline, TestRandomCropHighDimensions){
+/// Feature: Test RandomCropOp with video inputs
+/// Description: Use batched dataset as video inputs
+/// Expectation: Correct shape
+TEST_F(MindDataTestPipeline, TestRandomCropHighDimensions) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandomCrop with video inputs.";
+
   // Create an ImageFolder Dataset
   std::string folder_path = datasets_root_path_ + "/testPK/data/";
   std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 5));
@@ -429,7 +434,7 @@ TEST_F(MindDataTestPipeline, TestRandomCropHighDimensions){
   int32_t repeat_num = 3;
   ds = ds->Repeat(repeat_num);
   EXPECT_NE(ds, nullptr);
-  
+
   // Create a Batch operation on ds, choose batch size 5 to test high dimension input
   int32_t batch_size = 5;
   ds = ds->Batch(batch_size);

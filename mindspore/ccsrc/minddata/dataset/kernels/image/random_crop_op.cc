@@ -150,8 +150,8 @@ Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
     bool crop_further = true;  // whether image needs further cropping based on new size & requirements
 
     const int least_rank{3};
-    if (input[i]->Rank() <= least_rank)  // keep original logic untained
-    {
+    // keep original logic untained
+    if (input[i]->Rank() <= least_rank) {
       RETURN_IF_NOT_OK(  // error code sent back directly
         ImagePadding(input[i], &pad_image, &t_pad_top, &t_pad_bottom, &t_pad_left, &t_pad_right, &padded_image_w,
                      &padded_image_h, &crop_further));
@@ -163,8 +163,7 @@ Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
         GenRandomXY(&x, &y, padded_image_w, padded_image_h);
       }
       RETURN_IF_NOT_OK(Crop(pad_image, &(*output)[i], x, y, crop_width_, crop_height_));
-    } else  // deal with videos
-    {
+    } else {  // deal with videos
       // reshape input to hwc
       TensorPtr temp_input;
       Tensor::CreateFromTensor(input[i], &temp_input);
