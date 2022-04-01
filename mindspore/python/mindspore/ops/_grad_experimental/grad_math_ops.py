@@ -208,6 +208,47 @@ def get_bprop_log_matrix_determinant(self):
 
     return bprop
 
+
+@bprop_getters.register(P.MatrixSolve)
+def get_bprop_matrix_solve(self):
+    """Generate bprop for MatrixSolve"""
+    adjoint = self.adjoint
+    adjoint_a = not adjoint
+    solve_op = P.MatrixSolve(adjoint_a)
+    batchmatmul = P.BatchMatMul(transpose_b=True)
+    matmul = P.MatMul(transpose_b=True)
+    neg = P.Neg()
+    cast = P.Cast()
+    rank = P.Rank()
+
+    def bprop(input_a, input_b, out, dout):
+        out_type = F.dtype(out)
+        if out_type == mstype.float64:
+            out = cast(out, mstype.float32)
+        grad_b = solve_op(input_a, dout)
+        grad_b_type = F.dtype(grad_b)
+        if grad_b_type == mstype.float64:
+            grad_b = cast(grad_b, mstype.float32)
+        matrix_rank = rank(input_a)
+        if adjoint:
+            if matrix_rank > 2:
+                grad_a = batchmatmul(out, grad_b)
+                grad_a = neg(grad_a)
+            else:
+                grad_a = matmul(out, grad_b)
+                grad_a = neg(grad_a)
+        else:
+            if matrix_rank > 2:
+                grad_a = batchmatmul(grad_b, out)
+                grad_a = neg(grad_a)
+            else:
+                grad_a = matmul(grad_b, out)
+                grad_a = neg(grad_a)
+        return grad_a, grad_b
+
+    return bprop
+
+
 @bprop_getters.register(P.CholeskyInverse)
 def get_bprop_cholesky_inverse(self):
     """Grad definition for `CholeskyInverse` operation."""
