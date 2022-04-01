@@ -570,7 +570,6 @@ def test_random_crop_high_dimensions():
     """
     Test RandomCrop with [N,H,W,C] inputs.
     """
-
     # use randomly generated tensor for testing
     video_frames = np.random.randint(0, 255, size=(32, 64, 64, 3), dtype=np.uint8)
     random_crop_op = c_vision.RandomCrop(32)
