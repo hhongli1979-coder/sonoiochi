@@ -282,7 +282,6 @@ TEST_F(MindDataTestPipeline, TestCenterCropBatch) {
   int32_t repeat_num = 3;
   ds = ds->Repeat(repeat_num);
   EXPECT_NE(ds, nullptr);
-
   // Create a Batch operation on ds, choose batch size 5 to test high dimension input
   int32_t batch_size = 5;
   ds = ds->Batch(batch_size);
