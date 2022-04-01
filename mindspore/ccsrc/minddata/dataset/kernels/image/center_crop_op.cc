@@ -44,6 +44,7 @@ Status CenterrCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_
   CHECK_FAIL_RETURN_SYNTAX_ERROR(err_msg.length() == 0, err_head + err_msg);
 
   /* keep original logic untained */
+  const int pad_const{2};
   const int image_rank{3};
   if (rank <= image_rank) {
     int32_t top = crop_het_ - input->shape()[0];  // number of pixels to pad (top and bottom)
@@ -58,18 +59,21 @@ Status CenterrCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_
                                    std::to_string(input->shape()[0]) + ", " + std::to_string(input->shape()[1]));
 
     if (top > 0 && left > 0) {  // padding only
-      return Pad(input, output, top / 2 + top % 2, top / 2, left / 2 + left % 2, left / 2, BorderType::kConstant);
+      return Pad(input, output, top / +top % pad_const, top / pad_const, left / pad_const + left % pad_const,
+                 left / pad_const, BorderType::kConstant);
     } else if (top > 0) {
-      RETURN_IF_NOT_OK(Pad(input, &pad_image, top / 2 + top % 2, top / 2, 0, 0, BorderType::kConstant));
-      return Crop(pad_image, output, (static_cast<int32_t>(pad_image->shape()[1]) - crop_wid_) / 2,
-                  (static_cast<int32_t>(pad_image->shape()[0]) - crop_het_) / 2, crop_wid_, crop_het_);
+      RETURN_IF_NOT_OK(
+        Pad(input, &pad_image, top / pad_const + top % pad_const, top / pad_const, 0, 0, BorderType::kConstant));
+      return Crop(pad_image, output, (static_cast<int32_t>(pad_image->shape()[1]) - crop_wid_) / pad_const,
+                  (static_cast<int32_t>(pad_image->shape()[0]) - crop_het_) / pad_const, crop_wid_, crop_het_);
     } else if (left > 0) {
-      RETURN_IF_NOT_OK(Pad(input, &pad_image, 0, 0, left / 2 + left % 2, left / 2, BorderType::kConstant));
-      return Crop(pad_image, output, (static_cast<int32_t>(pad_image->shape()[1]) - crop_wid_) / 2,
-                  (static_cast<int32_t>(pad_image->shape()[0]) - crop_het_) / 2, crop_wid_, crop_het_);
+      RETURN_IF_NOT_OK(
+        Pad(input, &pad_image, 0, 0, left / pad_const + left % pad_const, left / pad_const, BorderType::kConstant));
+      return Crop(pad_image, output, (static_cast<int32_t>(pad_image->shape()[1]) - crop_wid_) / pad_const,
+                  (static_cast<int32_t>(pad_image->shape()[0]) - crop_het_) / pad_const, crop_wid_, crop_het_);
     }
-    return Crop(input, output, (input->shape()[1] - crop_wid_) / 2, (input->shape()[0] - crop_het_) / 2, crop_wid_,
-                crop_het_);
+    return Crop(input, output, (input->shape()[1] - crop_wid_) / pad_const, (input->shape()[0] - crop_het_) / pad_const,
+                crop_wid_, crop_het_);
   } else {  // deal with videos
     // reshape input to hwc
     TensorPtr temp_input;
@@ -92,19 +96,23 @@ Status CenterrCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_
         std::to_string(temp_input->shape()[0]) + ", " + std::to_string(temp_input->shape()[1]));
 
     if (top > 0 && left > 0) {  // padding only
-      RETURN_IF_NOT_OK(
-        Pad(temp_input, output, top / 2 + top % 2, top / 2, left / 2 + left % 2, left / 2, BorderType::kConstant));
+      RETURN_IF_NOT_OK(Pad(temp_input, output, top / pad_const + top % pad_const, top / pad_const,
+                           left / pad_const + left % pad_const, left / pad_const, BorderType::kConstant));
     } else if (top > 0) {
-      RETURN_IF_NOT_OK(Pad(temp_input, &pad_image, top / 2 + top % 2, top / 2, 0, 0, BorderType::kConstant));
-      RETURN_IF_NOT_OK(Crop(pad_image, output, (static_cast<int32_t>(pad_image->shape()[1]) - crop_wid_) / 2,
-                            (static_cast<int32_t>(pad_image->shape()[0]) - crop_het_) / 2, crop_wid_, crop_het_));
+      RETURN_IF_NOT_OK(
+        Pad(temp_input, &pad_image, top / pad_const + top % pad_const, top / pad_const, 0, 0, BorderType::kConstant));
+      RETURN_IF_NOT_OK(Crop(pad_image, output, (static_cast<int32_t>(pad_image->shape()[1]) - crop_wid_) / pad_const,
+                            (static_cast<int32_t>(pad_image->shape()[0]) - crop_het_) / pad_const, crop_wid_,
+                            crop_het_));
     } else if (left > 0) {
-      RETURN_IF_NOT_OK(Pad(temp_input, &pad_image, 0, 0, left / 2 + left % 2, left / 2, BorderType::kConstant));
-      RETURN_IF_NOT_OK(Crop(pad_image, output, (static_cast<int32_t>(pad_image->shape()[1]) - crop_wid_) / 2,
-                            (static_cast<int32_t>(pad_image->shape()[0]) - crop_het_) / 2, crop_wid_, crop_het_));
+      RETURN_IF_NOT_OK(Pad(temp_input, &pad_image, 0, 0, left / pad_const + left % pad_const, left / pad_const,
+                           BorderType::kConstant));
+      RETURN_IF_NOT_OK(Crop(pad_image, output, (static_cast<int32_t>(pad_image->shape()[1]) - crop_wid_) / pad_const,
+                            (static_cast<int32_t>(pad_image->shape()[0]) - crop_het_) / pad_const, crop_wid_,
+                            crop_het_));
     } else {
-      RETURN_IF_NOT_OK(Crop(temp_input, output, (temp_input->shape()[1] - crop_wid_) / 2,
-                            (temp_input->shape()[0] - crop_het_) / 2, crop_wid_, crop_het_));
+      RETURN_IF_NOT_OK(Crop(temp_input, output, (temp_input->shape()[1] - crop_wid_) / pad_const,
+                            (temp_input->shape()[0] - crop_het_) / pad_const, crop_wid_, crop_het_));
     }
 
     /* reshape output before return, only height and width are changed */
