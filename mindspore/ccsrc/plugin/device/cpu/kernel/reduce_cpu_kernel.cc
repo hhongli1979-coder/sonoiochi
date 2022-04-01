@@ -15,12 +15,14 @@
  */
 
 #include "plugin/device/cpu/kernel/reduce_cpu_kernel.h"
+#include <complex>
 #include <string>
 #include <vector>
 #include <algorithm>
 #include <utility>
 #include <map>
 #include "nnacl/fp32/reduce_fp32.h"
+#include "plugin/device/cpu/hal/device/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
@@ -35,6 +37,9 @@ constexpr auto kReduceMinName = "ReduceMin";
 constexpr auto kReduceProdName = "ReduceProd";
 constexpr auto kReduceAllName = "ReduceAll";
 constexpr auto kReduceAnyName = "ReduceAny";
+
+using complex64 = std::complex<float>;
+using complex128 = std::complex<double>;
 
 template <typename T>
 class ReduceCpuKernelFunc : public CpuKernelFunc {
@@ -110,7 +115,14 @@ void ReduceCpuKernelFunc<T>::InitFunc(const CNodePtr &kernel_node) {
       reduce_type_ = ReduceFuncType::kReduceAnyType;
       reduce_func_ = [](const T *input, size_t pos, T *out) { *out |= input[pos]; };
     } else {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', unsupported reduce operation for bool.";
+      MS_EXCEPTION(TypeError) << "For '" << kernel_name_ << "', unsupported reduce operation for bool.";
+    }
+  } else if constexpr (((std::is_same_v<T, complex64>) || (std::is_same_v<T, complex128>))) {  // NOLINT
+    if (kernel_name_ == prim::kPrimReduceSum->name()) {
+      reduce_type_ = ReduceFuncType::kReduceSumType;
+      reduce_func_ = [](const T *input, size_t pos, T *out) { *out += input[pos]; };
+    } else {
+      MS_EXCEPTION(TypeError) << "For '" << kernel_name_ << "', unsupported reduce operation for complex.";
     }
   } else {
     if (kernel_name_ == prim::kPrimReduceMax->name()) {
@@ -129,7 +141,7 @@ void ReduceCpuKernelFunc<T>::InitFunc(const CNodePtr &kernel_node) {
       reduce_type_ = ReduceFuncType::kReduceProdType;
       reduce_func_ = [](const T *input, size_t pos, T *out) { *out *= input[pos]; };
     } else {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', unsupported reduce operation.";
+      MS_EXCEPTION(TypeError) << "For '" << kernel_name_ << "', unsupported reduce operation.";
     }
   }
 
@@ -273,8 +285,18 @@ static std::map<std::string, std::vector<std::pair<KernelAttr, SpecializeReduceF
   {kReduceSumName,
    {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), SpecializeReduceFunc<float>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), SpecializeReduceFunc<double>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8), SpecializeReduceFunc<int8_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8), SpecializeReduceFunc<uint8_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16), SpecializeReduceFunc<int16_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeUInt16), SpecializeReduceFunc<uint16_t>},
     {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), SpecializeReduceFunc<int32_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32), SpecializeReduceFunc<uint32_t>},
     {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), SpecializeReduceFunc<int64_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64), SpecializeReduceFunc<uint64_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
+     SpecializeReduceFunc<complex64>},
+    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+     SpecializeReduceFunc<complex128>},
     {KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool), SpecializeReduceFunc<bool>}}},
   {kReduceMinName,
    {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), SpecializeReduceFunc<float>},

@@ -39,6 +39,7 @@ class MIND_API ReduceSum : public Reduce {
 };
 abstract::AbstractBasePtr ReduceSumInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                          const std::vector<abstract::AbstractBasePtr> &input_args);
+using PrimReduceSumPtr = std::shared_ptr<ReduceSum>;
 }  // namespace ops
 }  // namespace mindspore
 
