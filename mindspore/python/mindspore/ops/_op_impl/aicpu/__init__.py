@@ -138,3 +138,5 @@ from .priority_replay_buffer import _prb_update_op_cpu
 from .right_shift import _right_shift_aicpu
 from .tril import _tril_aicpu
 from .triu import _triu_aicpu
+from .kldivloss import _kldiv_loss_aicpu
+from .kldivlossgrad import _kldiv_loss_grad_aicpu

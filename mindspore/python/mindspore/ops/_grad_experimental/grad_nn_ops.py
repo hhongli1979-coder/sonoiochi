@@ -96,3 +96,13 @@ def get_bprop_grid_sampler_3d(self):
         return dx, dgrid
 
     return bprop
+
+
+@bprop_getters.register(P.KLDivLoss)
+def get_bprop_kldiv(self):
+    """Generate bprop for KlDivLoss"""
+    input_grad = G.KLDivLossGrad()
+    def bprop(x, target, out, dout):
+        dx = input_grad(dout, x, target)
+        return dx, zeros_like(target)
+    return bprop
