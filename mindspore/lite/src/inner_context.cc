@@ -148,11 +148,7 @@ int InnerContext::Init() {
   }
 
   if (this->allocator == nullptr) {
-#ifdef BFC_MEMORY
-    this->allocator = std::make_shared<DynamicMemAllocator>(node_id_);
-#else
     this->allocator = mindspore::Allocator::Create();
-#endif
     CHECK_NULL_RETURN(this->allocator);
   }
   if (IsNpuEnabled()) {
@@ -411,7 +407,7 @@ void InnerContext::ReplaceLinkInfoSenderWithNewOne(void *new_sender, void *old_s
   }
 }
 
-int ParallelLaunch(const Context *context, const Func &func, Content content, int task_num) {
+int ParallelLaunch(const Context *context, const TaskFunc &func, Content content, int task_num) {
   ThreadPool *pool = static_cast<const lite::InnerContext *>(context)->thread_pool();
   if (pool == nullptr) {
     MS_LOG(ERROR) << "thread pool is nullptr";

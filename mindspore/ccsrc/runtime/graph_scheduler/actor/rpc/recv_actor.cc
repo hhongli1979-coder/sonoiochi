@@ -20,12 +20,14 @@
 #include <utility>
 #include <functional>
 #include <condition_variable>
+#include "distributed/rpc/tcp/constants.h"
 #include "plugin/device/cpu/kernel/rpc/rpc_recv_kernel.h"
 
 namespace mindspore {
 namespace runtime {
 void RecvActor::SetOpcontext(OpContext<DeviceTensor> *const op_context) {
   std::unique_lock<std::mutex> lock(context_mtx_);
+  MS_EXCEPTION_IF_NULL(op_context);
   op_context_ = op_context;
   is_context_valid_ = true;
   context_cv_.notify_all();
@@ -52,7 +54,8 @@ bool RecvActor::StartServer() {
   ip_ = server_->GetIP();
   port_ = server_->GetPort();
   std::string server_url = ip_ + ":" + std::to_string(port_);
-  MS_LOG(INFO) << "Start server for recv actor. Server address: " << server_url;
+  MS_LOG(INFO) << "Start server for recv actor. Server address: " << server_url
+               << ", inter-process edge name: " << inter_process_edge_name_;
 
   // Step 2: Set the message handler of the server.
   server_->SetMessageHandler(std::bind(&RecvActor::HandleMessage, this, std::placeholders::_1));
@@ -71,6 +74,9 @@ bool RecvActor::StartServer() {
 }
 
 void RecvActor::RunOpInterProcessData(const std::shared_ptr<MessageBase> &msg, OpContext<DeviceTensor> *const context) {
+  // Once recv actor is launched, reset the op_context so that the next step's recv will not be launched in advance.
+  ResetOpcontext();
+
   MS_ERROR_IF_NULL_WO_RET_VAL(msg);
   MS_ERROR_IF_NULL_WO_RET_VAL(op_context_);
   auto &sequential_num = context->sequential_num_;
@@ -119,15 +125,26 @@ bool RecvActor::CheckRunningCondition(const OpContext<DeviceTensor> *context) co
   return true;
 }
 
-void RecvActor::HandleMessage(const std::shared_ptr<MessageBase> &msg) {
+void RecvActor::EraseInput(const OpContext<DeviceTensor> *context) {
+  KernelActor::EraseInput(context);
+  if (input_op_inter_process_.count(context->sequential_num_) != 0) {
+    (void)input_op_inter_process_.erase(context->sequential_num_);
+  }
+}
+
+std::shared_ptr<MessageBase> RecvActor::HandleMessage(const std::shared_ptr<MessageBase> &msg) {
   // Block the message handler if the context is invalid.
   std::unique_lock<std::mutex> lock(context_mtx_);
   context_cv_.wait(lock, [this] { return is_context_valid_; });
   lock.unlock();
 
-  MS_ERROR_IF_NULL_WO_RET_VAL(msg);
-  MS_ERROR_IF_NULL_WO_RET_VAL(op_context_);
+  MS_LOG(INFO) << "Rpc actor recv message for inter-process edge: " << inter_process_edge_name_;
+
+  if (msg == nullptr || op_context_ == nullptr) {
+    return distributed::rpc::NULL_MSG;
+  }
   ActorDispatcher::Send(GetAID(), &RecvActor::RunOpInterProcessData, msg, op_context_);
+  return distributed::rpc::NULL_MSG;
 }
 }  // namespace runtime
 }  // namespace mindspore

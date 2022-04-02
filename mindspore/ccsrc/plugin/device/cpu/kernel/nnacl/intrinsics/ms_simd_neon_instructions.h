@@ -58,6 +58,8 @@
 #define MS_MIN128_EPI32 vminq_s32
 #define MS_MUL128_F32(src1, src2) vmulq_f32(src1, src2)
 #define MS_MUL128_EPI32(src1, src2) vmulq_s32(src1, src2)
+#define MS_FMADD128_F32(src1, src2, src3) vmlaq_f32(src3, src1, src2)
+#define MS_FMSUB128_EPI32(src1, src2, src3) vmlsq_s32(src3, src1, src2)
 #ifdef ENABLE_ARM64
 #define MS_DIVQ_F32(src1, src2) vdivq_f32(src1, src2)
 #define MS_DIV128_F32(src1, src2) vdivq_f32(src1, src2)
@@ -102,6 +104,14 @@ static inline float MS_GET_MAX128_F32(MS_FLOAT32X4 src) {
 }
 #endif
 
+static inline float MS_GET_SUM128_F32(MS_FLOAT32X4 src) {
+  float result = MS_F32X4_GETI(src, 0);
+  for (int i = 1; i < 4; i++) {  // neon block num : 4
+    result = result + MS_F32X4_GETI(src, i);
+  }
+  return result;
+}
+
 static inline int32x4_t MS_DIV128_EPI32(int32x4_t src1, int32x4_t src2) {
   int32x4_t result;
   result[0] = src1[0] / src2[0];  // C0 : 0
@@ -110,6 +120,9 @@ static inline int32x4_t MS_DIV128_EPI32(int32x4_t src1, int32x4_t src2) {
   result[3] = src1[3] / src2[3];  // C3 : 3
   return result;
 }
+
+#define MS128_INT32_TO_FLOAT32(src) vcvtq_f32_s32(src)
+#define MS128_FLOAT32_TO_INT32(src) vcvtq_s32_f32(src)
 
 static inline MS_FLOAT32X4 MS_SQRTFX4_F32(MS_FLOAT32X4 src) {
   MS_FLOAT32X4 dst;

@@ -52,6 +52,7 @@
 #else
 #include "distributed/cluster/dummy_cluster_context.h"
 #endif
+#include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
 namespace runtime {
@@ -492,11 +493,13 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
       }
       scheduler_->graph_output_to_actor_.clear();
       scheduler_->copy_actors_.clear();
+      scheduler_->execution_order_running_ = false;
     }
   };
   // cppcheck-suppress unreadVariable
   ScopeCleaner cleaner(this);
-  MS_LOG(INFO) << "Graph(" << graph_compiler_info.name_ << ") transforms actor begin.";
+  MS_LOG(INFO) << "Graph(" << graph_compiler_info.name_
+               << ") transforms actor begin, strategy:" << kGraphExecutionStrategyStr.at(graph_compiler_info.strategy_);
   if (graph_compiler_info.graphs_.size() == 0) {
     MS_LOG(EXCEPTION) << "The number of graphs is zero.";
   }
@@ -504,6 +507,10 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
     MS_LOG(EXCEPTION) << "The number of graphs is not equal to the number of device contexts.";
   }
 
+  if (graph_compiler_info.strategy_ == GraphExecutionStrategy::kPipelineWithExecutionOrder) {
+    execution_order_running_ = true;
+    graph_compiler_info.strategy_ = GraphExecutionStrategy::kPipeline;
+  }
   PersistDeviceTensor(graph_compiler_info);
   const auto &actor_set = Build(graph_compiler_info);
   MS_EXCEPTION_IF_NULL(actor_set);
@@ -761,8 +768,10 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
       std::vector<CNodePtr> communication_nodes;
       const auto &group_name = (parser->IsInited() ? parser->FetchGroupNameByKernelGraph(graph) : default_group_name);
       LinkDataArrowInNonSinkMode(graph, graph_compiler_info, &auto_monad_actors, &communication_nodes);
-      group_name_to_communication_nodes[group_name].insert(group_name_to_communication_nodes[group_name].end(),
-                                                           communication_nodes.begin(), communication_nodes.end());
+      group_name_to_communication_nodes[group_name].first.insert(
+        group_name_to_communication_nodes[group_name].first.end(), communication_nodes.begin(),
+        communication_nodes.end());
+      (void)group_name_to_communication_nodes[group_name].second.emplace_back(graph);
     }
   }
 
@@ -1296,13 +1305,20 @@ void GraphScheduler::LinkDataArrowForInternalParameter(AbstractActor *const, Abs
     kernel_type = actor_pair.first->type_;
   }
 
-  // Update the real input node.
-  MS_EXCEPTION_IF_NULL(to_kernel_with_input_idx.first);
-  if (to_kernel_with_input_idx.first->isa<CNode>()) {
-    auto kernel_mod = AnfAlgo::GetKernelMod(to_kernel_with_input_idx.first->cast<CNodePtr>());
-    MS_EXCEPTION_IF_NULL(kernel_mod);
-    kernel_mod->InsertRealInputNode(real_from_kernel_with_output_idx.first, real_from_kernel_with_output_idx.second,
-                                    to_kernel_with_input_idx.second);
+  // Record the internal parameter of dynamic shape kernel.
+  if (common::AnfAlgo::IsDynamicShape(real_from_kernel_with_output_idx.first)) {
+    AbstractActor *dynamic_shape_actor = nullptr;
+    auto from_update_node = AnfUtils::GetCustomUpdateopNode(real_from_kernel_with_output_idx.first);
+    auto from_infer_node = AnfUtils::GetCustomInferopNode(real_from_kernel_with_output_idx.first);
+    if (from_update_node != nullptr) {
+      dynamic_shape_actor = FetchActor(AnfUtils::GetCustomActorName(from_update_node));
+    } else if (from_infer_node != nullptr) {
+      dynamic_shape_actor = FetchActor(AnfUtils::GetCustomActorName(from_infer_node));
+    } else {
+      dynamic_shape_actor = real_from_actor;
+    }
+    MS_EXCEPTION_IF_NULL(dynamic_shape_actor);
+    dynamic_shape_actor->internal_parameters_[real_from_kernel_with_output_idx.second] = internal_parameter;
   }
 
   if (kKernelTypeToLinkFunc.count(kernel_type) == 0) {
@@ -1416,27 +1432,36 @@ void GraphScheduler::LinkDataArrowForCopyActor(AbstractActor *const from_actor, 
 
     // Set the member output_ of the copy actor.
     if (to_actor->type_ == KernelTransformType::kSuperKernelActor) {
-      copy_actor->output_ = AnfAlgo::GetMutableOutputAddr(to_kernel_with_input_idx.first, 0, false);
+      copy_actor->output_ = AnfAlgo::GetMutableOutputAddr(to_kernel_with_input_idx.first, 0, false).get();
     } else {
       copy_actor->output_ =
-        AnfAlgo::GetPrevNodeMutableOutputAddr(to_kernel_with_input_idx.first, to_kernel_with_input_idx.second, false);
+        AnfAlgo::GetPrevNodeMutableOutputAddr(to_kernel_with_input_idx.first, to_kernel_with_input_idx.second, false)
+          .get();
     }
     MS_EXCEPTION_IF_NULL(copy_actor->output_);
     if (copy_actor->output_->DeviceType() != to_device_context->GetDeviceAddressType()) {
       MS_LOG(EXCEPTION) << "The device type is not equal, output device type:" << copy_actor->output_->DeviceType()
                         << ", to device context type:" << to_device_context->GetDeviceAddressType();
     }
+    copy_actor->is_need_update_output_size_ = common::AnfAlgo::IsDynamicShape(to_kernel_with_input_idx.first);
 
     // Link between from actor and copy actor.
     AddDataArrow(from_actor, copy_actor, from_kernel, from_kernel_with_output_idx.second, 0);
+    // Link control arrow between custom update actor and copy actor if the custom update actor exists.
+    auto custom_update_node = AnfUtils::GetCustomUpdateopNode(from_kernel);
+    if (custom_update_node != nullptr) {
+      auto custom_update_actor = FetchActor(AnfUtils::GetCustomActorName(custom_update_node));
+      MS_EXCEPTION_IF_NULL(custom_update_actor);
+      AddControlArrow(custom_update_actor, copy_actor);
+    }
   }
 
   // If the copy actor already exists, only need link between copy actor and to actor.
   AddDataArrow(copy_actor, to_actor, nullptr, 0, to_kernel_with_input_idx.second);
   if (to_actor->type_ == KernelTransformType::kSuperKernelActor) {
-    UpdateRefCount(copy_actor->output_.get(), true);
+    UpdateRefCount(copy_actor->output_, true);
   } else {
-    UpdateRefCount(copy_actor->output_.get(), false);
+    UpdateRefCount(copy_actor->output_, false);
   }
 }
 
@@ -1629,9 +1654,16 @@ void GraphScheduler::LinkGlobalControlArrow(ActorSet *const actor_set,
                                             const std::vector<AbstractActor *> &auto_monad_actors,
                                             const GraphCompilerInfo &graph_compiler_info) {
   MS_EXCEPTION_IF_NULL(actor_set);
+  // Link the control arrow by the execution order.
+  if (execution_order_running_) {
+    for (auto &graph : graph_compiler_info.graphs_) {
+      LinkControlArrowByExecutionOrder(graph);
+    }
+  }
+
   for (const auto &communication_nodes : communication_node_groups) {
     // Link the control arrows by the communication nodes to ensure communication nodes running order.
-    LinkControlArrowByCommunicationNode(communication_nodes.second, graph_compiler_info);
+    LinkControlArrowByCommunicationNode(communication_nodes.second.first, communication_nodes.second.second);
   }
 
   // Auto monad actor may modify the device tensor store.
@@ -1682,6 +1714,11 @@ void GraphScheduler::LinkControlArrowForCustomActor(ActorSet *const actor_set,
         continue;
       }
 
+      auto to_kernel_type = FetchKernelTransformType(to_node, graph, graph_compiler_info.origin_parameters_order_,
+                                                     graph_compiler_info.strategy_);
+      auto to_actor = FetchActor(to_kernel_type, graph_compiler_info.name_, to_node, graph);
+      MS_EXCEPTION_IF_NULL(to_actor);
+
       AbstractActor *from_actor = nullptr;
       // InternalParameter --> CustomActor.
       if (IsInternalParameter(from_node, graph)) {
@@ -1691,20 +1728,28 @@ void GraphScheduler::LinkControlArrowForCustomActor(ActorSet *const actor_set,
         if (IsSwitchActor(front_output_node) || (graph_output_to_actor_.count(front_output_with_index) == 0)) {
           continue;
         }
-        from_actor = graph_output_to_actor_[front_output_with_index].first;
+        auto real_from_node = graph_output_to_actor_[front_output_with_index].second.first;
+        auto from_update_node = AnfUtils::GetCustomUpdateopNode(real_from_node);
+        auto from_infer_node = AnfUtils::GetCustomInferopNode(real_from_node);
+        if (from_update_node != nullptr) {
+          from_actor = FetchActor(AnfUtils::GetCustomActorName(from_update_node));
+        } else if (from_infer_node != nullptr) {
+          from_actor = FetchActor(AnfUtils::GetCustomActorName(from_infer_node));
+        } else {
+          from_actor = graph_output_to_actor_[front_output_with_index].first;
+        }
+        MS_EXCEPTION_IF_NULL(from_actor);
+        MS_LOG(INFO) << "Custom actor link control arrow by internal parameter, front node: "
+                     << front_output_node->fullname_with_scope() << ", from actor: " << from_actor->GetAID().Name()
+                     << ", to actor: " << to_actor->GetAID().Name();
       } else if (from_node->isa<Parameter>()) {
         continue;
       } else {
         auto from_kernel_type = FetchKernelTransformType(from_node, graph, graph_compiler_info.origin_parameters_order_,
                                                          graph_compiler_info.strategy_);
         from_actor = FetchActor(from_kernel_type, graph_compiler_info.name_, from_node, graph);
+        MS_EXCEPTION_IF_NULL(from_actor);
       }
-      MS_EXCEPTION_IF_NULL(from_actor);
-
-      auto to_kernel_type = FetchKernelTransformType(to_node, graph, graph_compiler_info.origin_parameters_order_,
-                                                     graph_compiler_info.strategy_);
-      auto to_actor = FetchActor(to_kernel_type, graph_compiler_info.name_, to_node, graph);
-      MS_EXCEPTION_IF_NULL(to_actor);
       AddControlArrow(from_actor, to_actor);
     }
   }
@@ -1746,8 +1791,20 @@ void GraphScheduler::LinkControlArrowForCustomActor(ActorSet *const actor_set,
   }
 }
 
+void GraphScheduler::LinkControlArrowByExecutionOrder(const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto &execution_order = graph->execution_order();
+  for (size_t i = 1; i < execution_order.size(); ++i) {
+    auto from_actor = FetchActor(execution_order[i - 1]->fullname_with_scope());
+    auto to_actor = FetchActor(execution_order[i]->fullname_with_scope());
+    if ((from_actor != nullptr) && (to_actor != nullptr)) {
+      AddControlArrow(from_actor, to_actor);
+    }
+  }
+}
+
 void GraphScheduler::LinkControlArrowByCommunicationNode(const std::vector<CNodePtr> &communication_nodes,
-                                                         const GraphCompilerInfo &graph_compiler_info) {
+                                                         const std::vector<KernelGraphPtr> &graphs) {
   const size_t kCommunicationNodesMinNum = 2;
   if (communication_nodes.size() < kCommunicationNodesMinNum) {
     return;
@@ -1764,15 +1821,9 @@ void GraphScheduler::LinkControlArrowByCommunicationNode(const std::vector<CNode
 
   // Ensure all actors execute orderly to optimize the execution performance in the multi device scenario currently.
   // Using the multi stream to optimize the performance in the future.
-  for (auto &graph : graph_compiler_info.graphs_) {
-    MS_EXCEPTION_IF_NULL(graph);
-    auto &execution_order = graph->execution_order();
-    for (size_t i = 1; i < execution_order.size(); ++i) {
-      auto from_actor = FetchActor(execution_order[i - 1]->fullname_with_scope());
-      auto to_actor = FetchActor(execution_order[i]->fullname_with_scope());
-      if ((from_actor != nullptr) && (to_actor != nullptr)) {
-        AddControlArrow(from_actor, to_actor);
-      }
+  if (!execution_order_running_) {
+    for (auto &graph : graphs) {
+      LinkControlArrowByExecutionOrder(graph);
     }
   }
 }
@@ -2250,7 +2301,10 @@ void GraphScheduler::DumpActor(const ActorSet *actor_set, const GraphCompilerInf
   auto first_graph_id = kernel_graphs.front()->graph_id();
   MS_EXCEPTION_IF_NULL(kernel_graphs.back());
   auto last_graph_id = kernel_graphs.back()->graph_id();
-  std::string strategy = (graph_compiler_info.strategy_ == GraphExecutionStrategy::kPipeline) ? "pipeline" : "step";
+  std::string strategy = kGraphExecutionStrategyStr.at(graph_compiler_info.strategy_);
+  if (execution_order_running_) {
+    strategy = "pipeline_with_excution_order";
+  }
   std::string save_name = "actor_set_" + strategy + "_kernel_graph_" + std::to_string(first_graph_id);
   if (last_graph_id != first_graph_id) {
     save_name = save_name + "-" + std::to_string(last_graph_id);

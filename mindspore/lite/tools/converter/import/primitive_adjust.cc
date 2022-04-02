@@ -156,8 +156,6 @@ constexpr auto kNameResizeBilinearGrad = "ResizeBilinearGrad";
 constexpr auto kNameResizeNearestNeighborGrad = "ResizeNearestNeighborGrad";
 constexpr auto kNameStandardNormal = "StandardNormal";
 constexpr auto kNameDynamicShape = "DynamicShape";
-constexpr int kNCHW_H = 2;
-constexpr int kNCHW_W = 3;
 
 std::map<std::string, mindspore::ActivationType> activation_map = {{ops::kNameElu, mindspore::ELU},
                                                                    {ops::kNameGeLU, mindspore::GELU},
@@ -585,6 +583,26 @@ int MoveAttrBatchNorm(const CNodePtr &cnode) {
   value_node->set_value(dst_prim_c);
   return lite::RET_OK;
 }
+
+int MoveAttrMapBatchNormGrad(const CNodePtr &cnode) {
+  MS_ASSERT(cnode != nullptr);
+  auto value_node = cnode->input(0)->cast<ValueNodePtr>();
+  MS_CHECK_TRUE_MSG(value_node != nullptr, RET_NULL_PTR, "value_node is nullptr");
+  auto src_prim = GetValueNode<PrimitivePtr>(value_node);
+  MS_CHECK_TRUE_MSG(src_prim != nullptr, RET_NULL_PTR, "value_node is nullptr");
+  auto dst_prim = std::make_shared<ops::BatchNormGrad>();
+  MS_CHECK_TRUE_MSG(dst_prim != nullptr, RET_NULL_PTR, "dst_prim is nullptr.");
+  auto dst_prim_c = dst_prim->GetPrim();
+  MS_CHECK_TRUE_MSG(dst_prim_c != nullptr, RET_NULL_PTR, "dst_prim_c is nullptr.");
+  dst_prim_c->SetAttrs(src_prim->attrs());
+  auto is_training_attr = src_prim->GetAttr(ops::kIsTraining);
+  if (is_training_attr == nullptr) {
+    MS_LOG(INFO) << "no \"is_training\" attr found in BatchNormGrad, will set it to true by default.";
+    dst_prim->set_is_training(true);
+  }
+  value_node->set_value(dst_prim_c);
+  return lite::RET_OK;
+}
 }  // namespace
 
 bool PrimitiveAdjust::Run(const FuncGraphPtr &func_graphs) {
@@ -615,6 +633,7 @@ bool PrimitiveAdjust::Run(const FuncGraphPtr &func_graphs) {
     i++;
     auto node_list = TopoSort(func_graph->get_return());
     int status = lite::RET_OK;
+    std::set<AnfNodePtr> adjusted_value_node;
     for (auto &node : node_list) {
       if (!utils::isa<CNodePtr>(node)) {
         continue;
@@ -624,11 +643,21 @@ bool PrimitiveAdjust::Run(const FuncGraphPtr &func_graphs) {
       if (cnode->input(0)->cast<CNodePtr>() != nullptr) {
         continue;
       }
-      auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+      auto value_node = cnode->input(0);
+      auto prim = GetValueNode<PrimitivePtr>(value_node);
       if (prim == nullptr) {
         MS_LOG(DEBUG) << "this is a call cnode, which input[0] is fg.";
         continue;
       }
+      if (adjusted_value_node.count(value_node)) {
+        /* For new mindir version, some cnodes share the same value node, so we copy them to avoid processing twice */
+        auto new_prim = MakeValue(prim);
+        auto new_value_node = NewValueNode(new_prim);
+        new_value_node->set_abstract(new_prim->ToAbstract());
+        cnode->set_input(0, new_value_node);
+        continue;
+      }
+      adjusted_value_node.insert(value_node);
       auto name = prim->name();
       auto adjust_func = PrimitiveAdjustRegistry::GetInstance()->GetPrimitiveCreator(name);
       if (adjust_func == nullptr) {
@@ -667,8 +696,8 @@ REGIST_PRIMITIVE_ADJUST(kNameElu, MoveAttrMapActivation)
 REGIST_PRIMITIVE_ADJUST(kNameEluGrad, MoveAttrMapActivationGrad)
 REGIST_PRIMITIVE_ADJUST(kNameExp, MoveAttrMapCommon<ops::ExpFusion>)
 REGIST_PRIMITIVE_ADJUST(kNameFusedBatchNormEx, MoveAttrMapCommon<ops::FusedBatchNorm>)
-REGIST_PRIMITIVE_ADJUST(kNameFusedBatchNormGradEx, MoveAttrMapCommon<ops::BatchNormGrad>)
-REGIST_PRIMITIVE_ADJUST(kNameFusedBatchNormGradCPU, MoveAttrMapCommon<ops::BatchNormGrad>)
+REGIST_PRIMITIVE_ADJUST(kNameFusedBatchNormGradEx, MoveAttrMapBatchNormGrad)
+REGIST_PRIMITIVE_ADJUST(kNameFusedBatchNormGradCPU, MoveAttrMapBatchNormGrad)
 REGIST_PRIMITIVE_ADJUST(kNameGeLU, MoveAttrMapActivation)
 REGIST_PRIMITIVE_ADJUST(kNameGeLUGrad, MoveAttrMapActivationGrad)
 REGIST_PRIMITIVE_ADJUST(kNameHSigmoid, MoveAttrMapActivation)

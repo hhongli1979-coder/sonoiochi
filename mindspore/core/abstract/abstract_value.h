@@ -187,6 +187,10 @@ class MS_CORE_API AbstractBase : public Base {
   /// \return A pointer to the broadened abstract.
   virtual AbstractBasePtr PartialBroaden() const;
 
+  bool value_mutable() const { return value_mutable_; }
+
+  void set_value_mutable(bool value_mutable) { value_mutable_ = value_mutable; }
+
  protected:
   /// \brief Build a value when value is not set.
   ///
@@ -198,6 +202,7 @@ class MS_CORE_API AbstractBase : public Base {
   TypePtr type_;
   BaseShapePtr shape_;
   std::string value_desc_;  // store initial value description for error report
+  bool value_mutable_{false};
 };
 
 /// \brief Class AbstractScalar describes a scalar's type and value.
@@ -1596,7 +1601,8 @@ class MS_CORE_API AbstractCSRTensor : public AbstractUndetermined {
   AbstractBasePtr Clone() const override;
   AbstractBasePtr Broaden() const override;
   AbstractBasePtr BroadenWithShape() const;
-
+  const AbstractTensorPtr GetAbsTensorAt(size_t index) const;
+  const TypeId GetTypeIdAt(size_t index) const;
   std::string ToString() const override;
 
  private:
@@ -1604,6 +1610,10 @@ class MS_CORE_API AbstractCSRTensor : public AbstractUndetermined {
   AbstractTensorPtr indices_;
   AbstractTensorPtr values_;
   AbstractTuplePtr dense_shape_;
+  static constexpr size_t kIndptrIdx = 0;
+  static constexpr size_t kIndicesIdx = 1;
+  static constexpr size_t kValuesIdx = 2;
+  static constexpr size_t kShapeIdx = 3;
 };
 using AbstractCSRTensorPtr = std::shared_ptr<AbstractCSRTensor>;
 

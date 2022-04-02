@@ -421,7 +421,15 @@ class Tensor(Tensor_):
         return Tensor(Tensor_.from_numpy(array))
 
     def assign_value(self, value):
-        """Assign another tensor value to this tensor."""
+        """
+        Assign another tensor value to this tensor.
+
+        Args:
+            value (Tensor): Tensor for assignment.
+
+        Returns:
+            Tensor, Tensor that's been assigned.
+        """
         self.assign_value_cpp(value)
         return self
 
@@ -1032,7 +1040,7 @@ class Tensor(Tensor_):
         Return a copy of the tensor, cast to a specified type.
 
         Args:
-            dtype (Union[:class:`mindspore.dtype`, :class:`numpy.dtype`, str]): Designated tensor dtype, can be in
+            dtype (Union[:class:`mindspore.dtype`, numpy.dtype, str]): Designated tensor dtype, can be in
                 format of :class:`mindspore.dtype.float32` or :class:`numpy.float32` or `float32`.
             copy (bool, optional): By default, astype always returns a newly allocated
                 tensor. If this is set to false, the input tensor is returned instead
@@ -2817,7 +2825,7 @@ class CSRTensor(CSRTensor_):
         Sparse matrix-vector multiplication.
 
         Args:
-            dense_vector (Tensor) - A dense Tensor, its shape must be (csr_tensor.shape[1], 1)
+            dense_vector (Tensor): A dense Tensor, its shape must be (csr_tensor.shape[1], 1)
 
         Returns:
             Tensor.
@@ -2838,7 +2846,7 @@ class CSRTensor(CSRTensor_):
             [[2.]
             [1.]]
         """
-        validator.check_value_type('dense_vector', dense_vector, (Tensor_,), 'Tensor')
+        validator.check_value_type('dense_vector', dense_vector, (Tensor_,), 'CSRTensor.mv')
         return tensor_operator_registry.get("csr_mv")(self, dense_vector)
 
     def sum(self, axis):
@@ -2846,7 +2854,7 @@ class CSRTensor(CSRTensor_):
         Reduces a dimension of a CSRTensor by summing all elements in the dimension.
 
         Args:
-            axis (int) - The dimensions to reduce.
+            axis (int): The dimensions to reduce.
 
         Returns:
             Tensor, the dtype is the same as `CSRTensor.values`.

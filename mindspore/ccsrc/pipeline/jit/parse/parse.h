@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,6 +21,7 @@
 
 #include <limits>
 #include <utility>
+#include <tuple>
 #include <vector>
 #include <string>
 #include <map>
@@ -144,6 +145,8 @@ class Parser {
   FunctionBlockPtr ParsePass(const FunctionBlockPtr &block, const py::object &node);
   // Process raise statement
   FunctionBlockPtr ParseRaise(const FunctionBlockPtr &block, const py::object &node);
+  // Process assert statement
+  FunctionBlockPtr ParseAssert(const FunctionBlockPtr &block, const py::object &node);
 
   // Process the expr and slice node method list
   AnfNodePtr ParseBinOp(const FunctionBlockPtr &block, const py::object &node);
@@ -204,10 +207,12 @@ class Parser {
   std::vector<AnfNodePtr> ParseException(const FunctionBlockPtr &block, const py::list &args, const std::string &name);
   std::vector<AnfNodePtr> ParseRaiseCall(const FunctionBlockPtr &block, const py::object &node);
   void ParseStrInError(const FunctionBlockPtr &block, const py::list &args, std::vector<AnfNodePtr> *str_nodes);
+  FunctionBlockPtr MakeAssertErrorBlock(const FunctionBlockPtr &block, const py::object &node);
 
   // Transform tail call to parallel call.
   void TransformParallelCall();
   void LiftRolledBodyGraphFV();
+  void LiftIfBranchGraphFV();
 
   // If Tensor is present as type, not Tensor(xxx), should not make InterpretNode.
   bool IsTensorType(const AnfNodePtr &node, const std::string &script_text) const;
@@ -305,6 +310,8 @@ class Parser {
   // Return a make tuple for input elements list
   AnfNodePtr GenerateMakeTuple(const FunctionBlockPtr &block, const std::vector<AnfNodePtr> &element_nodes);
 
+  void UpdateBlockPyParams(const FunctionBlockPtr &block, const FunctionBlockPtr &pre_block);
+
   // The shared_ptr will be hold by GraphManager, so just hold a weak ref here.
   static FuncGraphWeakPtr top_func_graph_;
   // Python function id, used to indicate whether two CNodes come from the same Python function
@@ -330,6 +337,8 @@ class Parser {
   // The func graphs to transform tail call ir to independent call ir.
   // Contains: {former_graph, middle_graph}, latter_graph is no need.
   std::vector<std::pair<FunctionBlockPtr, FunctionBlockPtr>> parallel_call_graphs_;
+  // The true branch and false branch call info. of if statement.
+  std::vector<std::tuple<CNodePtr, FunctionBlockPtr, FunctionBlockPtr>> if_branch_calls_;
   // The rolled_body callers info. for later lifting operation.
   std::vector<std::pair<CNodePtr, FunctionBlockPtr>> rolled_body_calls_;
   // Add exception for if parallel transform.

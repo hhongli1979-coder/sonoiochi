@@ -989,7 +989,6 @@ def test_generator_mixed_operator():
     for _ in data1.create_tuple_iterator(num_epochs=1):
         pass
 
-
 if __name__ == "__main__":
     test_generator_0()
     test_generator_1()

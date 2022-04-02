@@ -24,7 +24,6 @@ from collections import Counter
 import numpy as np
 
 from mindspore import log as logger
-from mindspore import context
 from mindspore.common.initializer import Zero
 from .. import signature as sig
 from .._utils import get_broadcast_shape, is_shape_unknown
@@ -521,7 +520,7 @@ class Reshape(PrimitiveWithInfer):
             if len(min_shape) != shape_rank or len(max_shape) != shape_rank:
                 raise RuntimeError("The primitive[Reshape]'s input[shape] min or max value not math the shape rank.")
             for i in range(shape_rank):
-                if min_shape[i] == max_shape[i]:
+                if min_shape[i] == max_shape[i] and min_shape[i] != 1:
                     out_shape[i] = min_shape[i]
         elif is_shape_unknown(x_shp) and "max_shape" in x:
             # when dynamic memory allocation is supported, max_shape can be left out
@@ -3505,10 +3504,6 @@ class StridedSlice(PrimitiveWithInfer):
         """Initialize StridedSlice"""
         self.init_prim_io_names(inputs=['x', 'begin', 'end', 'strides'], outputs=['output'])
 
-        # auto parallel haven't support begin_mask and end_mask
-        if context.get_auto_parallel_context("parallel_mode") in ["semi_auto_parallel", "auto_parallel"]:
-            begin_mask = 0
-            end_mask = 0
         validator.check_non_negative_int(begin_mask, 'begin_mask', self.name)
         validator.check_non_negative_int(end_mask, 'end_mask', self.name)
         validator.check_non_negative_int(ellipsis_mask, 'ellipsis_mask', self.name)
@@ -4163,7 +4158,7 @@ class TensorScatterUpdate(PrimitiveWithInfer):
     """
     Creates a new tensor by updating the positions in `input_x` indicated by
     `indices`, with values from `update`. This operation is almost equivalent to using
-    ScatterNd, except that the updates are applied on `input_x` instead of a zero tensor.
+    :class:`mindspore.ops.ScatterNd` , except that the updates are applied on `input_x` instead of a zero tensor.
 
     `indices` must have rank at least 2, the last axis is the depth of each index
     vectors. For each index vector, there must be a corresponding value in `update`. If
@@ -4265,7 +4260,7 @@ class TensorScatterAdd(PrimitiveWithInfer):
     Creates a new tensor by adding the values from the positions in `input_x` indicated by
     `indices`, with values from `updates`. When multiple values are given for the same
     index, the updated result will be the sum of all values. This operation is almost
-    equivalent to using ScatterNdAdd, except that the updates are applied on output `Tensor`
+    equivalent to using :class:`mindspore.ops.ScatterNdAdd` , except that the updates are applied on output `Tensor`
     instead of input `Parameter`.
 
     The last axis of `indices` is the depth of each index vectors. For each index vector,
@@ -4432,7 +4427,7 @@ class ScatterNdUpdate(Primitive):
           The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
         - **indices** (Tensor) - The index of input tensor, with int32 data type.
         - **updates** (Tensor) - The tensor to be updated to the input tensor, has the same type as input.
-          The shape is `indices_shape[:-1] + x_shape[indices_shape[-1]:]`.
+          The shape is `indices.shape[:-1] + x.shape[indices.shape[-1]:]`.
 
     Outputs:
         Tensor, has the same shape and type as `input_x`.
@@ -4498,7 +4493,7 @@ class ScatterMax(_ScatterOp):
           The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
         - **indices** (Tensor) - The index to do max operation whose data type must be mindspore.int32.
         - **updates** (Tensor) - The tensor that performs the maximum operation with `input_x`,
-          the data type is the same as `input_x`, the shape is `indices_shape + x_shape[1:]`.
+          the data type is the same as `input_x`, the shape is `indices.shape + x.shape[1:]`.
 
     Outputs:
         Tensor, the updated `input_x`, has the same shape and type as `input_x`.
@@ -4506,7 +4501,7 @@ class ScatterMax(_ScatterOp):
     Raises:
         TypeError: If `use_locking` is not a bool.
         TypeError: If `indices` is not an int32.
-        ValueError: If the shape of `updates` is not equal to `indices_shape + x_shape[1:]`.
+        ValueError: If the shape of `updates` is not equal to `indices.shape + x.shape[1:]`.
         RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
                       is required when data type conversion of Parameter is not supported.
 
@@ -4552,7 +4547,7 @@ class ScatterMin(_ScatterOp):
           The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
         - **indices** (Tensor) - The index to do min operation whose data type must be mindspore.int32.
         - **updates** (Tensor) - The tensor doing the min operation with `input_x`,
-          the data type is same as `input_x`, the shape is `indices_shape + x_shape[1:]`.
+          the data type is same as `input_x`, the shape is `indices.shape + x.shape[1:]`.
 
     Outputs:
         Tensor, the updated `input_x`, has the same shape and type as `input_x`.
@@ -4560,7 +4555,7 @@ class ScatterMin(_ScatterOp):
     Raises:
         TypeError: If `use_locking` is not a bool.
         TypeError: If `indices` is not an int32.
-        ValueError: If the shape of `updates` is not equal to `indices_shape + x_shape[1:]`.
+        ValueError: If the shape of `updates` is not equal to `indices.shape + x.shape[1:]`.
         RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
                       is required when data type conversion of Parameter is not supported.
 
@@ -4608,7 +4603,7 @@ class ScatterAdd(_ScatterOpDynamic):
           The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
         - **indices** (Tensor) - The index to do min operation whose data type must be mindspore.int32.
         - **updates** (Tensor) - The tensor doing the min operation with `input_x`,
-          the data type is same as `input_x`, the shape is `indices_shape + x_shape[1:]`.
+          the data type is same as `input_x`, the shape is `indices.shape + x.shape[1:]`.
 
     Outputs:
         Tensor, the updated `input_x`, has the same shape and type as `input_x`.
@@ -4616,7 +4611,7 @@ class ScatterAdd(_ScatterOpDynamic):
     Raises:
         TypeError: If `use_locking` is not a bool.
         TypeError: If `indices` is not an int32.
-        ValueError: If the shape of `updates` is not equal to `indices_shape + x_shape[1:]`.
+        ValueError: If the shape of `updates` is not equal to `indices.shape + x.shape[1:]`.
         RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
                       is required when data type conversion of Parameter is not supported.
 
@@ -4803,6 +4798,71 @@ class ScatterSub(_ScatterOpDynamic):
         self.add_prim_attr('side_effect_mem', True)
 
 
+class Triu(Primitive):
+    """
+    Returns a tensor with elements below the kth diagonal zeroed.
+
+    Args:
+        diagonal (int): The index of diagonal. Default: 0
+
+    Inputs:
+        - **x** (Tensor) -  The input tensor. The data type is Number. (N,∗)
+        where ∗ means, any number of additional dimensions.
+
+    Outputs:
+        - **y** (Tensor) - A tensor has the same shape and data type as input.
+
+    Raises:
+        TypeError: If `diagonal` is not an int.
+        TypeError: If `x` is not an Tensor.
+        ValueError: If length of shape of x is less than 1.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[ 1,  2,  3,  4],
+        ...              [ 5,  6,  7,  8],
+        ...              [10, 11, 12, 13],
+        ...              [14, 15, 16, 17]]))
+        >>> triu = P.Triu()
+        >>> result = triu(x)
+        >>> print(result)
+        [[ 1  2  3  4]
+         [ 0  6  7  8]
+         [ 0  0 12 13]
+         [ 0  0  0 17]]
+        >>> x = Tensor(np.array([[ 1,  2,  3,  4],
+        ...              [ 5,  6,  7,  8],
+        ...              [10, 11, 12, 13],
+        ...              [14, 15, 16, 17]]))
+        >>> triu = P.Triu(diagonal=1)
+        >>> result = triu(x)
+        >>> print(result)
+        [[ 0  2  3  4]
+         [ 0  0  7  8]
+         [ 0  0  0 13]
+         [ 0  0  0  0]]
+        >>> x = Tensor(np.array([[ 1,  2,  3,  4],
+        ...               [ 5,  6,  7,  8],
+        ...               [10, 11, 12, 13],
+        ...               [14, 15, 16, 17]]))
+        >>> triu = P.Triu(diagonal=-1)
+        >>> result = triu(x)
+        >>> print(result)
+        [[ 1  2  3  4]
+         [ 5  6  7  8]
+         [ 0 11 12 13]
+         [ 0  0 16 17]]
+    """
+    @prim_attr_register
+    def __init__(self, diagonal=0):
+        """Initialize Stack"""
+        validator.check_value_type("diagonal", diagonal, [int], self.name)
+        self.diagonal = diagonal
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
+
+
 class ScatterMul(_ScatterOp):
     r"""
     Updates the value of the input tensor through the multiply operation.
@@ -4828,7 +4888,7 @@ class ScatterMul(_ScatterOp):
           The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
         - **indices** (Tensor) - The index to do min operation whose data type must be mindspore.int32.
         - **updates** (Tensor) - The tensor doing the min operation with `input_x`,
-          the data type is same as `input_x`, the shape is `indices_shape + x_shape[1:]`.
+          the data type is same as `input_x`, the shape is `indices.shape + x.shape[1:]`.
 
     Outputs:
         Tensor, the updated `input_x`, has the same shape and type as `input_x`.
@@ -4836,7 +4896,7 @@ class ScatterMul(_ScatterOp):
     Raises:
         TypeError: If `use_locking` is not a bool.
         TypeError: If `indices` is not an int32.
-        ValueError: If the shape of `updates` is not equal to `indices_shape + x_shape[1:]`.
+        ValueError: If the shape of `updates` is not equal to `indices.shape + x.shape[1:]`.
         RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
                       is required when data type conversion of Parameter is not supported.
 
@@ -4931,7 +4991,7 @@ class ScatterDiv(_ScatterOp):
           The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
         - **indices** (Tensor) - The index to do min operation whose data type must be mindspore.int32.
         - **updates** (Tensor) - The tensor doing the min operation with `input_x`,
-          the data type is same as `input_x`, the shape is `indices_shape + x_shape[1:]`.
+          the data type is same as `input_x`, the shape is `indices.shape + x.shape[1:]`.
 
     Outputs:
         Tensor, the updated `input_x`, has the same shape and type as `input_x`.
@@ -4939,7 +4999,7 @@ class ScatterDiv(_ScatterOp):
     Raises:
         TypeError: If `use_locking` is not a bool.
         TypeError: If `indices` is not an int32.
-        ValueError: If the shape of `updates` is not equal to `indices_shape + x_shape[1:]`.
+        ValueError: If the shape of `updates` is not equal to `indices.shape + x.shape[1:]`.
         RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
                       is required when data type conversion of Parameter is not supported.
 
@@ -5039,9 +5099,9 @@ class ScatterNdAdd(Primitive):
         - **input_x** (Parameter) - The target tensor, with data type of Parameter.
           The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
         - **indices** (Tensor) - The index to do min operation whose data type must be mindspore.int32.
-          The rank of indices must be at least 2 and `indices_shape[-1] <= len(shape)`.
+          The rank of indices must be at least 2 and `indices.shape[-1] <= len(shape)`.
         - **updates** (Tensor) - The tensor doing the min operation with `input_x`,
-          the data type is same as `input_x`, the shape is `indices_shape[:-1] + x_shape[indices_shape[-1]:]`.
+          the data type is same as `input_x`, the shape is `indices.shape[:-1] + x.shape[indices.shape[-1]:]`.
 
     Outputs:
         Tensor, the updated `input_x`, has the same shape and type as `input_x`.
@@ -5049,7 +5109,7 @@ class ScatterNdAdd(Primitive):
     Raises:
         TypeError: If `use_locking` is not a bool.
         TypeError: If `indices` is not an int32.
-        ValueError: If the shape of `updates` is not equal to `indices_shape[:-1] + x_shape[indices_shape[-1]:]`.
+        ValueError: If the shape of `updates` is not equal to `indices.shape[:-1] + x.shape[indices.shape[-1]:]`.
         RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
                       is required when data type conversion of Parameter is not supported.
 
@@ -5130,9 +5190,9 @@ class ScatterNdSub(_ScatterNdOp):
         - **input_x** (Parameter) - The target tensor, with data type of Parameter.
           The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
         - **indices** (Tensor) - The index of input tensor, with int32 data type.
-          The rank of indices must be at least 2 and `indices_shape[-1] <= len(shape)`.
+          The rank of indices must be at least 2 and `indices.shape[-1] <= len(shape)`.
         - **updates** (Tensor) - The tensor to be updated to the input tensor, has the same type as input.
-          The shape is `indices_shape[:-1] + x_shape[indices_shape[-1]:]`.
+          The shape is `indices.shape[:-1] + x.shape[indices.shape[-1]:]`.
 
     Outputs:
         Tensor, has the same shape and type as `input_x`.
@@ -5140,7 +5200,7 @@ class ScatterNdSub(_ScatterNdOp):
     Raises:
         TypeError: If `use_locking` is not a bool.
         TypeError: If `indices` is not an int32.
-        ValueError: If the shape of `updates` is not equal to `indices_shape[:-1] + x_shape[indices_shape[-1]:]`.
+        ValueError: If the shape of `updates` is not equal to `indices.shape[:-1] + x.shape[indices.shape[-1]:]`.
         RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
                       is required when data type conversion of Parameter is not supported.
 
@@ -5196,7 +5256,7 @@ class ScatterNonAliasingAdd(Primitive):
         - **input_x** (Parameter) - The target parameter. The data type must be float16, float32 or int32.
         - **indices** (Tensor) - The index to perform the addition operation whose data type must be mindspore.int32.
         - **updates** (Tensor) - The tensor that performs the addition operation with `input_x`,
-          the data type is the same as `input_x`, the shape is `indices_shape[:-1] + x_shape[indices_shape[-1]:]`.
+          the data type is the same as `input_x`, the shape is `indices.shape[:-1] + x.shape[indices.shape[-1]:]`.
 
     Outputs:
         Parameter, the updated `input_x`.
@@ -5204,7 +5264,7 @@ class ScatterNonAliasingAdd(Primitive):
     Raises:
         TypeError: If dtype of `indices` is not int32.
         TypeError: If dtype of `input_x` is not one of float16, float32, int32.
-        ValueError: If the shape of `updates` is not equal to `indices_shape[:-1] + x_shape[indices_shape[-1]:]`.
+        ValueError: If the shape of `updates` is not equal to `indices.shape[:-1] + x.shape[indices.shape[-1]:]`.
         RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
                       is required when data type conversion of Parameter is not supported.
 
@@ -6755,7 +6815,7 @@ class TensorScatterSub(PrimitiveWithInfer):
     Creates a new tensor by subtracting the values from the positions in `input_x` indicated by
     `indices`, with values from `updates`. When multiple values are provided for the same
     index, the result of the update will be to subtract these values respectively. This operation is almost
-    equivalent to using ScatterNdSub, except that the updates are applied on output `Tensor`
+    equivalent to using :class:`mindspore.ops.ScatterNdSub` , except that the updates are applied on output `Tensor`
     instead of input `Parameter`.
 
     The last axis of `indices` is the depth of each index vectors. For each index vector,
@@ -7272,6 +7332,43 @@ class Cummax(Primitive):
         """Initialize Cummax"""
         validator.check_value_type("dim", dim, [int], self.name)
         self.init_prim_io_names(inputs=['x'], outputs=['y', 'indices'])
+
+
+class RightShift(Primitive):
+    r"""
+    Shift the value of each position of the tensor to the right several bits.
+    The inputs are two tensors, dtypes of them must be consistent, and the
+    shapes of them could be broadcast.
+
+    .. math::
+
+        \begin{aligned}
+        &out_{i} =x_{i} >> y_{i}
+        \end{aligned}
+
+    Inputs:
+        - **input_x** (Tensor) - The target tensor, will be shifted to the right
+          by y in element-wise.
+        - **input_y** (Tensor) - The tensor must have the same type as input_x.
+
+    Outputs:
+        - **output** (Tensor) - The output tensor, has the same type as input_x.
+
+    Raises:
+        TypeError: If `input_x` or `input_y` is not tensor.
+        TypeError: If `input_x` and `input_y` could not be broadcast.
+        >>> rightshift = ops.RightShift()
+        >>> input_x = Tensor(np.array([1, 2, 3]).astype(np.uint8))
+        >>> input_y = Tensor(np.array([1, 1, 1]).astype(np.uint8))
+        >>> output = rightshift(input_x, input_y)
+        >>> print(output)
+        [0 1 1]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize RightShift."""
+        self.init_prim_io_names(inputs=['input_x', 'input_y'], outputs=['output'])
 
 
 class Tril(Primitive):

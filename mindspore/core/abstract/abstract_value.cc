@@ -158,7 +158,7 @@ std::string AbstractBase::ToString(bool verbose) const {
 AbstractBasePtr AbstractScalar::Broaden() const {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  if (context->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR)) {
+  if (context->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) || value_mutable()) {
     return AbstractBase::Broaden();
   }
   auto type_id = GetTypeTrack()->type_id();
@@ -1846,6 +1846,36 @@ std::string AbstractCSRTensor::ToString() const {
          << ", indptr: " << indptr_->ToString() << ", indices: " << indices_->ToString() << ", values"
          << values_->ToString() << ", dense_shape: " << dense_shape_->ToString();
   return buffer.str();
+}
+
+const AbstractTensorPtr AbstractCSRTensor::GetAbsTensorAt(size_t index) const {
+  if (index == kIndptrIdx) {
+    return indptr_;
+  } else if (index == kIndicesIdx) {
+    return indices_;
+  } else if (index == kValuesIdx) {
+    return values_;
+  }
+  MS_LOG(EXCEPTION) << "Invalid index: " << index << " for abstract: " << ToString();
+  return nullptr;
+}
+
+const TypeId AbstractCSRTensor::GetTypeIdAt(size_t index) const {
+  if (index == kIndptrIdx) {
+    MS_EXCEPTION_IF_NULL(indptr_);
+    return indptr_->element()->BuildType()->type_id();
+  } else if (index == kIndicesIdx) {
+    MS_EXCEPTION_IF_NULL(indices_);
+    return indices_->element()->BuildType()->type_id();
+  } else if (index == kValuesIdx) {
+    MS_EXCEPTION_IF_NULL(values_);
+    return values_->element()->BuildType()->type_id();
+  } else if (index >= kShapeIdx && index < kShapeIdx + dense_shape_->elements().size()) {
+    MS_EXCEPTION_IF_NULL(dense_shape_);
+    return dense_shape_->elements()[index - kShapeIdx]->BuildType()->type_id();
+  }
+  MS_LOG(EXCEPTION) << "Invalid index: " << index << " for abstract: " << ToString();
+  return kTypeUnknown;
 }
 
 AbstractBasePtr AbstractUMonad::Join(const AbstractBasePtr &other) {

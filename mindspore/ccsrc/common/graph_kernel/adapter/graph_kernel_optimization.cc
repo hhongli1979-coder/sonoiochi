@@ -22,7 +22,7 @@
 
 #include "ir/func_graph.h"
 #include "utils/ms_context.h"
-#include "include/common/utils/context/graph_kernel_flags.h"
+#include "common/graph_kernel/graph_kernel_flags.h"
 #include "common/graph_kernel/add_atomic_clean.h"
 #include "common/graph_kernel/add_stitch_atomic_clean_gpu.h"
 #include "common/graph_kernel/arithmetic_simplify.h"
@@ -81,8 +81,9 @@ PassManagerPtr GraphKernelOptimizer::PreProcess() const {
 
   // Spread the MakeTuple input of UpdateState
   pm->Add(std::make_shared<SpreadUpdateState>(), OptLevel_1);
+
   // Eliminate the common nodes that generated in SpreadUpdateState
-  pm->Add(std::make_shared<CommonSubexpressionElimination>("cse2"), OptLevel_1);
+  pm->Add(std::make_shared<GraphKernelCSE>(), OptLevel_1);
   return pm;
 }
 

@@ -20,7 +20,6 @@
 #include <memory>
 #include <map>
 #include <set>
-#include <utility>
 #include "nlohmann/json.hpp"
 #include "ir/anf.h"
 #include "ir/dtype.h"
@@ -28,7 +27,7 @@
 #include "ir/tensor.h"
 #include "abstract/dshape.h"
 #include "utils/log_adapter.h"
-#include "runtime/device/executor/dynamic_kernel.h"
+#include "abstract/primitive_infer_map.h"
 
 #ifdef _MSC_VER
 #undef OPAQUE
@@ -201,7 +200,6 @@ class KernelMod {
   virtual const std::vector<size_t> &GetWorkspaceSizeList() const { return workspace_size_list_; }
   virtual bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                       const std::vector<AddressPtr> &outputs, void *stream_ptr) = 0;
-  virtual device::DynamicKernelPtr GenDynamicKernel(const CNodePtr &, void *) { return nullptr; }
   virtual std::vector<size_t> GenParameters() { return {}; }
   virtual void ReleaseResource() {}
 
@@ -222,10 +220,6 @@ class KernelMod {
   void SetAtomicCleanNodes(const std::vector<CNodePtr> &atomic_clean_node);
   // set true if need to update output's shape after launch in dynamic_shape, like Unique
   virtual bool IsNeedUpdateOp() { return is_need_updateop_; }
-
-  void InsertRealInputNode(const AnfNodePtr &pre_node, size_t pre_node_out_index, size_t input_index) {
-    real_input_nodes_[input_index] = {pre_node, pre_node_out_index};
-  }
 
  protected:
   void InferShape();
@@ -254,11 +248,6 @@ class KernelMod {
   std::vector<AddressPtr> inputs_addr_;
   std::vector<AddressPtr> workspaces_addr_;
   std::vector<AddressPtr> outputs_addr_;
-
-  // HashMap <input_index, pair<pre_node, pre_node_output_index>> is used to record the real input node to infer the
-  // dynamic shape information of the nodes located at the boundary of the graph partition, such as heterogeneous
-  // scenario and so on.
-  mindspore::HashMap<size_t, std::pair<AnfNodeWeakPtr, size_t>> real_input_nodes_;
 };
 using KernelModPtr = std::shared_ptr<KernelMod>;
 }  // namespace kernel

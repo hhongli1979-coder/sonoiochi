@@ -50,7 +50,7 @@ INIT_OP_NAME = 'Default/InitDataSetQueue'
 
 def _environment_check():
     if c_expression.security.enable_security():
-        raise RuntimeError("Profiler is not supported if compiled with \'-s on\'")
+        raise RuntimeError("Profiler is not supported when MindSpore is compiled with \'-s on\'.")
 
 
 class Profiler:
@@ -299,7 +299,8 @@ class Profiler:
 
         task_sink = os.getenv("GRAPH_OP_RUN")
         if task_sink and task_sink == "1":
-            logger.warning("Profiling is not supported when task is not sink.")
+            logger.warning(f"For '{self.__class__.__name__}', Profiling is not supported if set environment "
+                           f"'GRAPH_OP_RUN' value to 1, which means model training task is not sink.")
 
     def _set_ascend_job_id(self, ascend_job_id):
         """Set output_path for offline parsing performance data."""
@@ -383,25 +384,27 @@ class Profiler:
 
     def _ascend_graph_memory_analyse(self, points):
         """Analyse memory usage info."""
-        if self._profile_memory:
-            try:
-                logger.info("Profiling: analyzing the memory usage info.")
-                self._analyse_memory_usage(points)
-            except (ProfilerIOException, ProfilerFileNotFoundException, ProfilerRawFileException) as err:
-                logger.warning(err.message)
-            finally:
-                pass
+        if not self._profile_memory:
+            return
+        try:
+            logger.info("Profiling: analyzing the memory usage info.")
+            self._analyse_memory_usage(points)
+        except (ProfilerIOException, ProfilerFileNotFoundException, ProfilerRawFileException) as err:
+            logger.warning(err.message)
+        finally:
+            pass
 
     def _ascend_graph_hccl_analyse(self):
         """Analyse hccl profiler info."""
-        if self._profile_communication:
-            try:
-                logger.info("Profiling: analyzing the hccl profiler info.")
-                self._analyse_hccl_info()
-            except (ProfilerIOException, ProfilerFileNotFoundException, ProfilerRawFileException) as err:
-                logger.warning(err.message)
-            finally:
-                pass
+        if not self._profile_communication:
+            return
+        try:
+            logger.info("Profiling: analyzing the hccl profiler info.")
+            self._analyse_hccl_info()
+        except (ProfilerIOException, ProfilerFileNotFoundException, ProfilerRawFileException) as err:
+            logger.warning(err.message)
+        finally:
+            pass
 
     def _ascend_graph_op_analyse(self, source_path):
         """
@@ -550,7 +553,7 @@ class Profiler:
         Raises:
             RuntimeError: If the profiler has already started.
             RuntimeError: If MD profiling has stopped, repeated start action is not supported.
-            RuntimeError: If the start_profile value is set to False.
+            RuntimeError: If the start_profile parameter is not set or is set to True.
 
         Examples:
              >>> class StopAtStep(Callback):
@@ -584,7 +587,8 @@ class Profiler:
                 self._has_started = True
                 self._has_started_twice = True
             else:
-                raise RuntimeError("MD Profiling has finished, repeated start and stop actions are not supported.")
+                raise RuntimeError("MindSpore Profiling has finished, repeated start and stop actions are not "
+                                   "supported.")
         else:
             raise RuntimeError("The profiler has already started. Use profiler.start() only when start_profile value "
                                "is set to False.")
@@ -648,7 +652,8 @@ class Profiler:
         if self._has_started:
             self._has_started = False
         else:
-            raise RuntimeError("The profiler has not started, so can not stop.")
+            raise RuntimeError("The profiler has not started, so can not stop. Please call the start() method "
+                               "before calling the stop() method.")
 
         # No need to stop anything if parse profiling data offline
         if self._is_offline_parser():
@@ -714,8 +719,8 @@ class Profiler:
             pass
 
         logger.warning(
-            '\nThe training and inference process does not support profiler currently, '
-            'only individual training or inference is supported.'
+            '\nThe GPU supports only the training mode or inference mode, '
+            'it does not support train and infer at the same time.'
         )
 
     def _get_step_reduce_op_type(self):

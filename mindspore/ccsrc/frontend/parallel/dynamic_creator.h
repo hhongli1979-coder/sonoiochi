@@ -240,9 +240,19 @@ REGISTER(XdivyInfo);
 REGISTER(XlogyInfo);
 REGISTER(InplaceAddInfo);
 REGISTER(InplaceSubInfo);
+REGISTER(CheckValidInfo);       // has not bprop
+REGISTER(InvertInfo);           // has not bprop
+REGISTER(PopulationCountInfo);  // has not bprop
 REGISTER(CdistInfo);
 REGISTER(L2LossInfo);
 REGISTER(LerpInfo);
+REGISTER(SquaredDifferenceInfo);
+REGISTER(ErfinvInfo);
+REGISTER(MaskedFillInfo);
+REGISTER(SplitVInfo);
+REGISTER(GammaInfo);
+REGISTER(KLDivLossInfo);
+REGISTER(LinSpaceInfo);
 }  // namespace parallel
 }  // namespace mindspore
 

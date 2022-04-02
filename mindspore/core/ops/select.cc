@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <complex>
 #include "ops/select.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
@@ -23,6 +24,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
+using float_complex = std::complex<float>;
+using double_complex = std::complex<double>;
 constexpr auto kSelectCondIndex = 0;
 constexpr auto kSelectXIndex = 1;
 constexpr auto kSelectYIndex = 2;
@@ -73,7 +76,10 @@ abstract::BaseShapePtr SelectInferShape(const PrimitivePtr &primitive, const std
     MS_LOG(ERROR) << "For '" << primitive->name() << "', cond shape :" << input_cond_index->ToString();
     MS_LOG(ERROR) << "For '" << primitive->name() << "', x shape :" << input_x_index->ToString();
     MS_LOG(ERROR) << "For '" << primitive->name() << "', y shape :" << input_y_index->ToString();
-    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', The shape of cond, x and y should be the same.";
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name()
+                             << "', The shape of cond, x and y should be the same, cond shape :"
+                             << input_cond_index->ToString() << ", x shape :" << input_x_index->ToString()
+                             << ", y shape :" << input_y_index->ToString();
   }
   return input_args[1]->BuildShape();
 }
@@ -93,7 +99,7 @@ TypePtr SelectInferType(const PrimitivePtr &prim, const std::vector<AbstractBase
   (void)CheckAndConvertUtils::CheckTensorTypeValid("cond", cond_type, {kBool}, prim_name);
   if (*x_type != *y_type) {
     MS_EXCEPTION(TypeError) << "For '" << prim_name
-                            << "', the x_type must equal to y_type, but got x_type: " << x_type->ToString()
+                            << "', the x_type and y_type must be the same, but got x_type: " << x_type->ToString()
                             << " and y_type: " << y_type->ToString();
   }
   return x_type;
@@ -119,10 +125,6 @@ void SelectInnerInferValue(const PrimitivePtr &prim, const tensor::TensorPtr &co
       SelectImpl<bool>(cond_data, x_tensor->data_c(), y_tensor->data_c(), result_tensor->data_c(), data_size);
       break;
     }
-    case kNumberTypeInt: {
-      SelectImpl<int>(cond_data, x_tensor->data_c(), y_tensor->data_c(), result_tensor->data_c(), data_size);
-      break;
-    }
     case kNumberTypeInt8: {
       SelectImpl<int8_t>(cond_data, x_tensor->data_c(), y_tensor->data_c(), result_tensor->data_c(), data_size);
       break;
@@ -137,10 +139,6 @@ void SelectInnerInferValue(const PrimitivePtr &prim, const tensor::TensorPtr &co
     }
     case kNumberTypeInt64: {
       SelectImpl<int64_t>(cond_data, x_tensor->data_c(), y_tensor->data_c(), result_tensor->data_c(), data_size);
-      break;
-    }
-    case kNumberTypeUInt: {
-      SelectImpl<uint32_t>(cond_data, x_tensor->data_c(), y_tensor->data_c(), result_tensor->data_c(), data_size);
       break;
     }
     case kNumberTypeUInt8: {
@@ -159,10 +157,6 @@ void SelectInnerInferValue(const PrimitivePtr &prim, const tensor::TensorPtr &co
       SelectImpl<uint64_t>(cond_data, x_tensor->data_c(), y_tensor->data_c(), result_tensor->data_c(), data_size);
       break;
     }
-    case kNumberTypeFloat: {
-      SelectImpl<float>(cond_data, x_tensor->data_c(), y_tensor->data_c(), result_tensor->data_c(), data_size);
-      break;
-    }
     case kNumberTypeFloat16: {
       SelectImpl<float16>(cond_data, x_tensor->data_c(), y_tensor->data_c(), result_tensor->data_c(), data_size);
       break;
@@ -173,6 +167,14 @@ void SelectInnerInferValue(const PrimitivePtr &prim, const tensor::TensorPtr &co
     }
     case kNumberTypeFloat64: {
       SelectImpl<double>(cond_data, x_tensor->data_c(), y_tensor->data_c(), result_tensor->data_c(), data_size);
+      break;
+    }
+    case kNumberTypeComplex64: {
+      SelectImpl<float_complex>(cond_data, x_tensor->data_c(), y_tensor->data_c(), result_tensor->data_c(), data_size);
+      break;
+    }
+    case kNumberTypeComplex128: {
+      SelectImpl<double_complex>(cond_data, x_tensor->data_c(), y_tensor->data_c(), result_tensor->data_c(), data_size);
       break;
     }
     default: {

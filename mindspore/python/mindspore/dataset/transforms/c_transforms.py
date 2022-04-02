@@ -124,6 +124,9 @@ class TypeCast(TensorOperation):
     """
     Tensor operation to cast to a given MindSpore data type.
 
+    Note:
+        This operation supports running on Ascend or GPU platforms by Offload.
+
     Args:
         data_type (mindspore.dtype): mindspore.dtype to be cast to.
 
@@ -131,7 +134,7 @@ class TypeCast(TensorOperation):
         TypeError: If `data_type` is not of type bool, int, float or string.
 
     Supported Platforms:
-        ``CPU``
+        ``CPU`` ``Ascend`` ``GPU``
 
     Examples:
         >>> import numpy as np
@@ -202,7 +205,7 @@ class Slice(TensorOperation):
             5.  :py:obj:`Ellipsis`: Slice the whole dimension, same result with `None`.
 
     Raises:
-        TypeError: If `slices` is not of type int, list[int], :py:obj:'slice', :py:obj:'None' or :py:obj:'Ellipsis'.
+        TypeError: If `slices` is not of type int, list[int], :py:obj:`slice`, :py:obj:`None` or :py:obj:`Ellipsis`.
 
     Supported Platforms:
         ``CPU``
@@ -273,7 +276,6 @@ class Mask(TensorOperation):
         operator (Relational): relational operators, it can be any of [Relational.EQ, Relational.NE, Relational.LT,
             Relational.GT, Relational.LE, Relational.GE], take Relational.EQ as example, EQ refers to equal.
         constant (Union[str, int, float, bool]): Constant to be compared to.
-            Constant will be cast to the type of the input tensor.
         dtype (mindspore.dtype, optional): Type of the generated mask. Default: mindspore.dtype.bool\_.
 
     Raises:

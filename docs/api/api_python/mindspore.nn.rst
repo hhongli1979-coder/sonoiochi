@@ -98,7 +98,7 @@ MindSpore中 `mindspore.nn` 接口与上一版本相比，新增、删除和支�
     mindspore.nn.MultiFieldEmbeddingLookup
 
 非线性激活函数层
---------------
+------------------
 
 .. mscnplatformautosummary::
     :toctree: nn
@@ -289,6 +289,8 @@ LearningRateSchedule类
 
 .. mscnplatformautosummary::
     :toctree: nn
+    :nosignatures:
+    :template: classtemplate.rst
 
     mindspore.nn.CosineDecayLR
     mindspore.nn.ExponentialDecayLR
@@ -319,6 +321,8 @@ Dynamic LR函数
     
 .. mscnplatformautosummary::
     :toctree: nn
+    :nosignatures:
+    :template: classtemplate.rst
 
     mindspore.nn.cosine_decay_lr
     mindspore.nn.exponential_decay_lr
@@ -402,6 +406,8 @@ Dynamic LR函数
 
 .. mscnplatformautosummary::
     :toctree: nn
+    :nosignatures:
+    :template: classtemplate.rst
 
     mindspore.nn.Jvp
     mindspore.nn.Vjp
