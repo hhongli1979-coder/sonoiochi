@@ -223,9 +223,7 @@ bool ComplexOpExpander::ExpandJsonInfo(const AnfNodePtr &node, nlohmann::json *k
 bool GraphKernelComplexExpander::Run(const FuncGraphPtr &func_graph) { return DoExpand(func_graph); }
 
 ExpanderPtr GetPyExpander(bool abstract) {
-  if (abstract) {
-    CallbackImplRegister g_graphkernel_callback([]() { return static_cast<Callback *>(new CallbackImpl2()); });
-  }
+  if (abstract) CALLBACK_REGISTER(CallbackImpl2);
   return std::make_shared<PyExpander>();
 }
 }  // namespace mindspore::graphkernel

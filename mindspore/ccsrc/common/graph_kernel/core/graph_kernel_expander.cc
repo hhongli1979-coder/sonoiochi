@@ -29,7 +29,6 @@
 #include "common/graph_kernel/core/graph_kernel_callback.h"
 #include "common/graph_kernel/core/graph_kernel_utils.h"
 #include "common/graph_kernel/adapter/callback_impl.h"
-#include "common/graph_kernel/adapter/graph_kernel_expander_with_py.h"
 
 namespace mindspore::graphkernel {
 void DefaultExpander::GetInputsAndOutputs(const CNodePtr &node, expanders::BaseInfoList &inputs,
@@ -138,15 +137,8 @@ bool GraphKernelExpander::Run(const FuncGraphPtr &func_graph) {
 }
 
 ExpanderPtr GetExpander(bool abstract) {
-  if (abstract) {
-    CallbackImplRegister g_graphkernel_callback([]() { return static_cast<Callback *>(new CallbackImpl2()); });
-  }
+  if (abstract) CALLBACK_REGISTER(CallbackImpl2);
   return std::make_shared<DefaultExpander>();
 }
 
-AnfNodePtr ExpandCNode(const AnfNodePtr &node, bool abstract, bool python) {
-  if (std::getenv("testpy")) python = true;
-  auto expander = python ? GetPyExpander(abstract) : GetExpander(abstract);
-  return expander->Run(node);
-}
 }  // namespace mindspore::graphkernel

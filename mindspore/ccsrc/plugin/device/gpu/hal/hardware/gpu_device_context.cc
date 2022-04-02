@@ -48,7 +48,7 @@
 #endif
 #include "backend/common/pass/optimize_updatestate.h"
 #include "abstract/primitive_infer_map.h"
-#include "common/graph_kernel/core/graph_kernel_expander.h"
+#include "common/graph_kernel/core/expander.h"
 
 namespace mindspore {
 namespace device {
@@ -403,39 +403,13 @@ void GPUDeviceContext::OptimizeSingleOpGraph(const KernelGraphPtr &graph) const 
   RunOpRemoveNopNode(graph);
 }
 
-void GPUDeviceContext::SetOperatorInfo(const KernelGraphPtr &graph) const {
+namespace {
+void UpdateValueNodeToGraph(const KernelGraphPtr &graph) {
   auto mng = graph->manager();
   if (mng == nullptr) {
     mng = Manage(graph, true);
     graph->set_manager(mng);
   }
-  AnfNodeSet cache;
-  bool retry;
-  do {
-    retry = false;
-    auto node_list = graph->execution_order();
-    for (auto &node : node_list) {
-      if (cache.count(node)) continue;
-      bool success = SetKernelInfo(node);
-      if (!success) {
-        auto new_node = graphkernel::ExpandCNode(node);
-        if (!new_node) {
-          MS_LOG(INFO) << "expand failed : " << node->fullname_with_scope();
-        }
-        MS_LOG(INFO) << "expand success: " << node->fullname_with_scope();
-        auto expand_fg = GetValueNode<FuncGraphPtr>(new_node);
-        AnfNodePtrList inp(node->inputs().begin() + 1, node->inputs().end());
-        auto out = InlineClone(expand_fg, graph, inp, node->input(0)->scope());
-        (void)mng->Replace(node, out);
-        graph->SetExecOrderByDefault();
-        retry = true;
-        break;
-      } else {
-        cache.insert(node);
-      }
-    }
-  } while (retry);
-
   auto &value_nodes = graph->graph_value_nodes();
   auto todos = TopoSort(graph->get_return());
   for (auto node : todos) {
@@ -448,6 +422,31 @@ void GPUDeviceContext::SetOperatorInfo(const KernelGraphPtr &graph) const {
       graph->AddValueNodeToGraph(new_node);
     }
   }
+}
+}  // namespace
+
+void GPUDeviceContext::SetOperatorInfo(const KernelGraphPtr &graph) const {
+  AnfNodeSet cache;
+  bool retry;
+  do {
+    retry = false;
+    auto node_list = graph->execution_order();
+    for (auto &node : node_list) {
+      if (cache.count(node)) continue;
+      bool success = SetKernelInfo(node);
+      if (success) {
+        cache.insert(node);
+        continue;
+      }
+      auto expand_fg = graphkernel::ExpandCNode(node);
+      if (!expand_fg) MS_LOG(EXCEPTION) << "select kernel failed and expand failed : " << node->fullname_with_scope();
+      InlineExpandFuncGraph(node, expand_fg);
+      graph->SetExecOrderByDefault();
+      retry = true;
+      break;
+    }
+  } while (retry);
+  UpdateValueNodeToGraph(graph);
 }
 
 void GPUDeviceContext::CreateKernel(const std::vector<CNodePtr> &nodes) const { CreateGPUKernel(nodes); }
