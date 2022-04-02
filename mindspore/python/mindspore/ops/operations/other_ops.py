@@ -609,7 +609,8 @@ class ConfusionMatrix(PrimitiveWithInfer):
 
 class PopulationCount(PrimitiveWithInfer):
     r"""
-    Calculates population count.
+    Computes element-wise population count(a.k.a bitsum, bitcount).
+    For each entry in x, calculates the number of 1 bits in the binary representation of that entry.
 
     Inputs:
         - **input** (Tensor) -  The data type must be int16 or uint16.
