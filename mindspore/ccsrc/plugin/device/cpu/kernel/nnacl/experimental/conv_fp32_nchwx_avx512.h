@@ -17,7 +17,7 @@
 #define MINDSPORE_NNACL_EXPERIMENT_CONV_FP32_AVX512_H_
 #include "nnacl/kernel.h"
 
-int conv2d_prepare_fp32_nchwx_avx512(struct KernelBase *self, ExecEnv *env);
+int conv2d_prepare_fp32_nchwx_avx512(struct KernelBase *self);
 int conv2d_release_fp32_nchwx_avx512(struct KernelBase *self);
 int conv2d_compute_fp32_nchwx_avx512(struct KernelBase *self);
 int conv2d_infershape_fp32_nchwx_avx512(struct KernelBase *self);
