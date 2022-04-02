@@ -181,6 +181,7 @@ class SWAG(nn.Cell):
             n += b
         for _, cell in self.base.cells_and_names():
             self._set_momenta(cell, momenta)
+        self.add_flags_recursive(training=False)
 
     def construct(self, input):
         return self.base(input)
