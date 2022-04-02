@@ -19,6 +19,9 @@
 #include "abstract/primitive_infer_map.h"
 namespace mindspore {
 namespace abstract {
+AbstractBasePtr InferImplFuncIsInstance(const AnalysisEnginePtr &, const PrimitivePtr &,
+                                        const AbstractBasePtrList &args_spec_list);
+
 AbstractBasePtr InferImplTypeof(const AnalysisEnginePtr &, const PrimitivePtr &,
                                 const AbstractBasePtrList &args_spec_list);
 AbstractBasePtr InferImplHasType(const AnalysisEnginePtr &, const PrimitivePtr &primitive,

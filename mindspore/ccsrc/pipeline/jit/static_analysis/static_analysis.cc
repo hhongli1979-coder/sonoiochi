@@ -1089,7 +1089,9 @@ abstract::AbstractBasePtr MakeAbstractClosure(const FuncGraphPtr &func_graph,
   if (temp_context == nullptr) {
     temp_context = abstract::AnalysisContext::DummyContext();
   }
-  return std::make_shared<abstract::FuncGraphAbstractClosure>(func_graph, temp_context, anf_node);
+  auto ret = std::make_shared<abstract::FuncGraphAbstractClosure>(func_graph, temp_context, anf_node);
+  ret->set_mro_str(func_graph->mro_str());
+  return ret;
 }
 
 abstract::AbstractBasePtr MakeAbstractClosure(const MetaFuncGraphPtr &meta_func_graph, const AnfNodePtr &anf_node) {

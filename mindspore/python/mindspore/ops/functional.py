@@ -35,6 +35,8 @@ from .operations import _csr_ops
 from .composite import _Grad, Shard, _Vmap, _TaylorOperation
 from .._c_expression import security
 
+func_isinstance = Primitive('func_isinstance')
+
 typeof = Primitive('typeof')
 hastype = Primitive('hastype')
 cast = P.Cast()

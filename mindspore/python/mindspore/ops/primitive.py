@@ -384,6 +384,10 @@ class Primitive(Primitive_):
         self.add_prim_attr("recompute", mode)
         return self
 
+    def _get_type_mro(self):
+        """Get type mro tuple."""
+        return type(self).mro()
+
 
 class PrimitiveWithCheck(Primitive):
     """

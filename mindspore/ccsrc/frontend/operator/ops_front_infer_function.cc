@@ -184,6 +184,64 @@ AbstractBasePtr BroadcastGradientArgsDiff(const std::vector<ValuePtr> &x_shape, 
   return std::make_shared<AbstractTuple>(elem_list);
 }
 
+AbstractBasePtr InferImplFuncIsInstance(const AnalysisEnginePtr &, const PrimitivePtr &,
+                                        const AbstractBasePtrList &args_spec_list) {
+  if (args_spec_list.size() != 2) {
+    MS_LOG(EXCEPTION) << "The FuncIsInstance operator requires 2 argument, but the size of arguments is "
+                      << args_spec_list.size() << ".";
+  }
+  AbstractBasePtr input_abs = args_spec_list[0];
+  std::string input_mro_str = "";
+  if (input_abs->isa<abstract::FuncGraphAbstractClosure>()) {
+    auto input_abs_func = input_abs->cast<abstract::FuncGraphAbstractClosurePtr>();
+    input_mro_str = input_abs_func->mro_str();
+  } else if (input_abs->isa<abstract::PrimitiveAbstractClosure>()) {
+    auto input_abs_prim = input_abs->cast<abstract::PrimitiveAbstractClosurePtr>();
+    auto input_prim = input_abs_prim->prim();
+    MS_EXCEPTION_IF_NULL(input_prim);
+    if (!input_prim->isa<prim::DoSignaturePrimitive>()) {
+      return std::make_shared<AbstractScalar>(std::make_shared<BoolImm>(false), kBool);
+    }
+    auto input_prim_signature = input_prim->cast<prim::DoSignaturePrimitivePtr>();
+    MS_EXCEPTION_IF_NULL(input_prim_signature);
+    auto function = input_prim_signature->function();
+    MS_EXCEPTION_IF_NULL(function);
+    if (!function->isa<PrimitivePy>()) {
+      return std::make_shared<AbstractScalar>(std::make_shared<BoolImm>(false), kBool);
+    }
+    auto primitive_py_function = function->cast<PrimitivePyPtr>();
+    MS_EXCEPTION_IF_NULL(primitive_py_function);
+    auto function_py = primitive_py_function->GetPyObj();
+    auto get_type_mro_fn = function_py.attr("_get_type_mro");
+    input_mro_str = py::str(get_type_mro_fn());
+  } else {
+    MS_LOG(EXCEPTION) << "The first input to FuncIsInstance operator must be the object of Cell or Primitive but got "
+                      << "abstract: " << input_abs->ToString() << ".";
+  }
+
+  AbstractBasePtr cmp_abs = args_spec_list[1];
+  bool same = false;
+  if (cmp_abs->isa<abstract::AbstractScalar>()) {
+    auto cmp_str = cmp_abs->BuildValue()->ToString();
+    same = (input_mro_str.find(cmp_str) != string::npos);
+  } else if (cmp_abs->isa<abstract::AbstractTuple>()) {
+    auto cmp_abs_tuple = cmp_abs->cast<abstract::AbstractTuplePtr>();
+    const auto &cmp_abs_tuple_elements = cmp_abs_tuple->elements();
+    for (auto element : cmp_abs_tuple_elements) {
+      auto element_str = element->BuildValue()->ToString();
+      if (input_mro_str.find(element_str) != string::npos) {
+        same = true;
+        break;
+      }
+    }
+  } else {
+    MS_LOG(EXCEPTION) << "The second input to FuncIsInstance must be string or tuple of string but got abstract: "
+                      << cmp_abs->ToString() << ".";
+  }
+
+  return std::make_shared<AbstractScalar>(std::make_shared<BoolImm>(same), kBool);
+}
+
 AbstractBasePtr InferImplTypeof(const AnalysisEnginePtr &, const PrimitivePtr &,
                                 const AbstractBasePtrList &args_spec_list) {
   // Inputs: a pointer to an AbstractBase object
@@ -859,6 +917,7 @@ AbstractBasePtr InferImplMakeRecord(const AnalysisEnginePtr &, const PrimitivePt
 }
 
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(TypeOf, prim::kPrimTypeOf, InferImplTypeof, nullptr);
+REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(FuncIsInstance, prim::kPrimFuncIsInstance, InferImplFuncIsInstance, nullptr);
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(HasType, prim::kPrimHasType, InferImplHasType, nullptr);
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(MakeRecord, prim::kPrimMakeRecord, InferImplMakeRecord, nullptr);
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(ListMap, prim::kPrimListMap, InferImplListMap, nullptr);

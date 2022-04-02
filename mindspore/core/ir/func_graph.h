@@ -183,6 +183,9 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   void set_is_bprop(bool is_brop) { is_bprop_ = is_brop; }
   bool is_bprop() const { return is_bprop_; }
 
+  void set_mro_str(const string &mro_str) { mro_str_ = mro_str; }
+  const string &mro_str() { return mro_str_; }
+
   mindspore::HashMap<std::string, ValuePtr> &attrs() { return attrs_; }
   void set_attrs(const mindspore::HashMap<std::string, ValuePtr> &attrs) {
     for (auto &attr : attrs) {
@@ -420,6 +423,8 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   bool is_generated_;
 
   bool is_bprop_;
+
+  std::string mro_str_;
 
   // CNode that calls 'return' primitive.
   // We use shared pointer to manage it.

@@ -597,6 +597,12 @@ FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const std::string &python
     data_converter::SetObjGraphValue(obj_key, func_graph);
   }
 
+  if (py::hasattr(obj, "_get_type_mro")) {
+    auto get_type_mro_fn = obj.attr("_get_type_mro");
+    auto type_mro_str = get_type_mro_fn();
+    func_graph->set_mro_str(py::str(type_mro_str));
+  }
+
   return func_graph;
 }
 
