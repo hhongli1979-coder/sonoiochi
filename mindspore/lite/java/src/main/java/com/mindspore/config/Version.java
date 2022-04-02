@@ -25,13 +25,7 @@ import com.mindspore.lite.NativeLibrary;
  */
 public class Version {
     static {
-        try {
-            NativeLibrary.loadLibs();
-        } catch (Exception e) {
-            System.err.println("Failed to load MindSporLite native library.");
-            e.printStackTrace();
-            throw e;
-        }
+        System.loadLibrary("mindspore-lite-jni");
     }
 
     /**

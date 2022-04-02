@@ -648,6 +648,9 @@ update_submodule()
 
 build_lite_x86_64_aarch64_jar()
 {
+  echo "build_lite_x86_64_aarch64_jar exit now."
+  exit 1
+
   echo "build_lite_x86_64_aarch64_jar start."
   if [[ ! -f ${SERVER_X86_64_PACKAGE_FILE} ]] || [[ ! -f ${SERVER_AARCH64_PACKAGE_FILE} ]]; then
     echo "x86_64_package aarch64_package file not exist."
