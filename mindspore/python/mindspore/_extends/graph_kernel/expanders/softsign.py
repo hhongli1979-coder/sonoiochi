@@ -12,12 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ===========================================================================
-"""generate json desc for reduce_mean"""
+"""generate json desc for Softsign"""
 from ._utils import Expander
 
 
 class Softsign(Expander):
-    """ReduceMean expander"""
+    """Softsign expander"""
 
     def _expand(self, graph_builder):
         x = self.inputs[0]
