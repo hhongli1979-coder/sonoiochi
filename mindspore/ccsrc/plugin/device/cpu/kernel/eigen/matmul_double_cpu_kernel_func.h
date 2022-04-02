@@ -17,20 +17,28 @@
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_EIGEN_MATMUL_DOULE_CPU_KERNEL_FUNC_H_
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_EIGEN_MATMUL_DOULE_CPU_KERNEL_FUNC_H_
 
+#include <complex>
 #include <string>
 #include <vector>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
+#include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
+using complex64 = std::complex<float>;
+using complex128 = std::complex<double>;
+
 class MatmulDoubleCpuKernelFunc : public CpuKernelFunc {
  public:
   MatmulDoubleCpuKernelFunc() = default;
   ~MatmulDoubleCpuKernelFunc() override = default;
 
   void InitFunc(const CNodePtr &kernel_node) override;
+
   bool RunFunc(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                const std::vector<AddressPtr> &outputs) override;
+  template <typename T>
+  void MatMul(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
 
  private:
   size_t a_row_{0};
@@ -42,6 +50,7 @@ class MatmulDoubleCpuKernelFunc : public CpuKernelFunc {
   bool trans_a_{false};
   bool trans_b_{false};
   std::string kernel_name_;
+  TypeId dtype_{kTypeUnknown};
 };
 }  // namespace kernel
 }  // namespace mindspore
