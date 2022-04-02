@@ -135,8 +135,8 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimIsConsant, R{InferImplIsConstant, nullptr, true}},
     {prim::kPrimIsCSRFunc, R{InferImplIsCSRFunc, nullptr, true}},
     // Maths
-    {prim::kPrimAdd, R{ops::AddInfer, nullptr, true}},
-    {prim::kPrimRealDiv, R{ops::RealDivInfer, nullptr, true}},
+    // {prim::kPrimAdd, R{ops::AddInfer, nullptr, true}},
+    // {prim::kPrimRealDiv, R{ops::RealDivInfer, nullptr, true}},
     {prim::kPrimMatMul, R{InferImplMatMul, nullptr, true}},
     {prim::kPrimBatchMatMul, R{InferImplBatchMatMul, nullptr, true}},
     {prim::kPrimMaximumGrad, R{InferImplMinOrMaxGrad, nullptr, true}},

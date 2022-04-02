@@ -24,7 +24,7 @@ FuncGraphPtr ExpandCNode(const AnfNodePtr &node, bool abstract, bool python) {
   auto fg = expander->Run(node);
   auto res = fg ? "success" : "failed";
   MS_LOG(DEBUG) << "Expanding node " << res << " : " << node->fullname_with_scope();
-  return GetValueNode<FuncGraphPtr>(fg);
+  return fg ? GetValueNode<FuncGraphPtr>(fg) : nullptr;
 }
 
 void InlineExpandFuncGraph(const AnfNodePtr &expanding_node, const FuncGraphPtr &expanded_graph) {
