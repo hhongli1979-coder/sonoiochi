@@ -228,9 +228,9 @@ void SomasAllocator::MergeBlocks(std::vector<BlockPtr> *block_list, std::stack<B
   merged_blocks->push(first_block);
   for (size_t i = 1; i < block_list->size(); i++) {
     BlockPtr &top = merged_blocks->top();
-    auto &block = block_list[i];
+    auto &block = (*block_list)[i];
     if (block->start_offset_ > top->end_offset_) {
-      auto block_copy = std::make_shared<Block>(block->start_offset_, block->size_);
+      auto block_copy = std::make_shared<Block>((*block_list)[0]->start_offset_, (*block_list)[0]->size_);
       merged_blocks->push(block_copy);
     } else if (block->end_offset_ > top->end_offset_) {
       top->end_offset_ = block->end_offset_;
