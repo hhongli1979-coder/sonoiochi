@@ -22,8 +22,8 @@ class Softsign(Expander):
 
     def _expand(self, graph_builder):
         x = self.inputs[0]
-        abs = graph_builder.emit('Abs', [x])
+        x_abs = graph_builder.emit('Abs', [x])
         one = graph_builder.value(x.dtype, 1.0)
-        sum_x = graph_builder.emit('Add', [abs, one])
+        sum_x = graph_builder.emit('Add', [x_abs, one])
         result = graph_builder.emit('RealDiv', [x, sum_x])
         return result

@@ -255,5 +255,4 @@ void CallbackImpl2::SetBasicNodeKernelInfo(const AnfNodePtr &node, const std::ve
 }
 
 std::string CallbackImpl2::GetProcessor(const AnfNodePtr &node) { return kernel::GetStrProcessorFromContext(); }
-
 }  // namespace mindspore::graphkernel

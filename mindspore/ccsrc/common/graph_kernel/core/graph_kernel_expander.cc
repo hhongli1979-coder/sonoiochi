@@ -140,5 +140,4 @@ ExpanderPtr GetExpander(const AnfNodePtr &, bool abstract) {
   if (abstract) CALLBACK_REGISTER(CallbackImpl2);
   return std::make_shared<DefaultExpander>();
 }
-
 }  // namespace mindspore::graphkernel
