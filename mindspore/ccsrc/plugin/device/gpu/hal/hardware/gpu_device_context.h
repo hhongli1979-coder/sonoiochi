@@ -58,8 +58,8 @@ class GPUDeviceContext : public DeviceContext {
   // Optimize the single operator graph for PyNative mode.
   void OptimizeSingleOpGraph(const KernelGraphPtr &graph) const override;
 
-  void SetOperatorInfo(const KernelGraphPtr &graph) const ;
-  void SetOperatorInfo(const std::vector<CNodePtr> &nodes) const {};
+  void SetOperatorInfo(const KernelGraphPtr &graph) const;
+  void SetOperatorInfo(const std::vector<CNodePtr> &nodes) const {}
   void CreateKernel(const std::vector<CNodePtr> &nodes) const override;
 
   // Infer kernel shape and update abstract info for dynamic shape kernel.

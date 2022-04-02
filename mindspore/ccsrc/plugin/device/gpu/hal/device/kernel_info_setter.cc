@@ -17,6 +17,7 @@
 #include "plugin/device/gpu/hal/device/kernel_info_setter.h"
 #include <algorithm>
 #include <memory>
+#include <tuple>
 #include <string>
 #include "kernel/common_utils.h"
 #include "plugin/factory/ms_factory.h"

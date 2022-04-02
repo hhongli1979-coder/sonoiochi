@@ -30,9 +30,6 @@ class DefaultExpander : public Expander {
   virtual ~DefaultExpander() = default;
 
  protected:
-  virtual void GetInputsAndOutputs(const CNodePtr &node, expanders::BaseInfoList &inputs,
-                                   expanders::BaseInfoList &outputs);
-  virtual std::string GetProcess(const CNodePtr &node);
   virtual FuncGraphPtr CreateExpandFuncGraph(const CNodePtr &node);
 };
 

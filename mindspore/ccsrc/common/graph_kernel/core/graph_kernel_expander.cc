@@ -31,8 +31,14 @@
 #include "common/graph_kernel/adapter/callback_impl.h"
 
 namespace mindspore::graphkernel {
-void DefaultExpander::GetInputsAndOutputs(const CNodePtr &node, expanders::BaseInfoList &inputs,
-                                          expanders::BaseInfoList &outputs) {
+FuncGraphPtr DefaultExpander::CreateExpandFuncGraph(const CNodePtr &node) {
+  auto expander_ptr = expanders::OpExpanderFactory::Instance().GetExpander(AnfUtils::GetCNodeName(node));
+  if (expander_ptr == nullptr) {
+    MS_LOG(INFO) << "expander not found " << node->fullname_with_scope();
+    return nullptr;
+  }
+  expanders::BaseInfoList inputs(node->size() - 1);
+  expanders::BaseInfoList outputs(AnfUtils::GetOutputTensorNum(node));
   auto cb = Callback::Instance();
   MS_EXCEPTION_IF_NULL(cb);
   for (size_t i = 0; i < inputs.size(); i++) {
@@ -45,25 +51,8 @@ void DefaultExpander::GetInputsAndOutputs(const CNodePtr &node, expanders::BaseI
     outputs[i].type = cb->GetOutputType(node, i);
     outputs[i].format = cb->GetOutputFormat(node, i);
   }
-}
-
-std::string DefaultExpander::GetProcess(const CNodePtr &node) {
-  auto cb = Callback::Instance();
-  MS_EXCEPTION_IF_NULL(cb);
-  return cb->GetProcessor(node);
-}
-
-FuncGraphPtr DefaultExpander::CreateExpandFuncGraph(const CNodePtr &node) {
-  auto expander_ptr = expanders::OpExpanderFactory::Instance().GetExpander(AnfUtils::GetCNodeName(node));
-  if (expander_ptr == nullptr) {
-    MS_LOG(INFO) << "expander not found " << node->fullname_with_scope();
-    return nullptr;
-  }
-  expanders::BaseInfoList inputs(node->size() - 1);
-  expanders::BaseInfoList outputs(AnfUtils::GetOutputTensorNum(node));
-  GetInputsAndOutputs(node, inputs, outputs);
   auto &attrs = GetCNodePrimitive(node)->attrs();
-  auto litegraph = expander_ptr->Run(inputs, outputs, attrs, GetProcess(node));
+  auto litegraph = expander_ptr->Run(inputs, outputs, attrs, cb->GetProcessor(node));
   if (litegraph == nullptr) {
     MS_LOG(INFO) << "undo expanding " << node->fullname_with_scope();
     return nullptr;

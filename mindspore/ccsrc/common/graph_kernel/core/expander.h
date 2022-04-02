@@ -15,6 +15,7 @@
  */
 #ifndef MINDSPORE_CCSRC_COMMON_GRAPH_KERNEL_CORE_EXPANDER_H_
 #define MINDSPORE_CCSRC_COMMON_GRAPH_KERNEL_CORE_EXPANDER_H_
+#include <memory>
 #include "ir/func_graph.h"
 #include "include/common/visible.h"
 

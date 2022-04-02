@@ -244,7 +244,7 @@ TypeId CallbackImpl2::GetInputType(const AnfNodePtr &node, size_t i) {
 
 TypeId CallbackImpl2::GetOutputType(const AnfNodePtr &node, size_t i) {
   return CallbackImpl::GetOutputInferType(node, i);
-};
+}
 
 std::string CallbackImpl2::GetInputFormat(const AnfNodePtr &node, size_t i) { return kOpFormat_DEFAULT; }
 
