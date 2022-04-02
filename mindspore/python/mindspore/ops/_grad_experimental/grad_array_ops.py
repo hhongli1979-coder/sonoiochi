@@ -195,3 +195,31 @@ def get_bprop_tril(self):
         return (dx,)
 
     return bprop
+
+
+@bprop_getters.register(P.Expand)
+def get_bprop_expand(self):
+    """Generate bprop for Expand"""
+
+    reducesum = P.ReduceSum(keep_dims=True)
+    zeroslike = P.ZerosLike()
+
+    def bprop(x, shape, out, dout):
+        reduce_dims = []
+        dshape = zeroslike(dout)
+        dx_shape = dout.shape
+        if dx_shape is None:
+            return dout.sum(), dshape
+        x_shape = x.shape
+        leading_dims = len(dx_shape) - len(x_shape)
+        for i in range(leading_dims):
+            reduce_dims.append(i)
+        for j in range(leading_dims, len(dx_shape)):
+            if x_shape[j-leading_dims] == 1 and dx_shape[j] != 1:
+                reduce_dims.append(j)
+        if reduce_dims:
+            dout = reducesum(dout, reduce_dims)
+        dx = dout.reshape(x_shape) if leading_dims > 0 else dout
+        return dx, dshape
+
+    return bprop
