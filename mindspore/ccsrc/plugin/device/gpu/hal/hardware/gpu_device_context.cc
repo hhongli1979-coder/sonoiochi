@@ -404,15 +404,6 @@ void GPUDeviceContext::OptimizeSingleOpGraph(const KernelGraphPtr &graph) const 
   RunOpRemoveNopNode(graph);
 }
 
-void UpdateValueNodeToGraph(const KernelGraphPtr &graph) {
-  auto optimizer = std::make_shared<opt::GraphOptimizer>();
-  auto pm = std::make_shared<opt::PassManager>();
-  pm->AddPass(std::make_shared<graphkernel::BindValueToGraph>());
-  optimizer->AddPassManager(pm);
-  (void)optimizer->Optimize(graph);
-  graph->SetExecOrderByDefault();
-}
-
 void GPUDeviceContext::SetOperatorInfo(const KernelGraphPtr &graph) const {
   AnfNodeSet cache;
   bool retry;
@@ -434,8 +425,7 @@ void GPUDeviceContext::SetOperatorInfo(const KernelGraphPtr &graph) const {
       break;
     }
   } while (retry);
-
-  UpdateValueNodeToGraph(graph);
+  graphkernel::BindValueToGraph().Run(graph);
 }
 
 void GPUDeviceContext::CreateKernel(const std::vector<CNodePtr> &nodes) const { CreateGPUKernel(nodes); }
