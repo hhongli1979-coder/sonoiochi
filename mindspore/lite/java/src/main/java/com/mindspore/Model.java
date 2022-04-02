@@ -18,7 +18,6 @@ package com.mindspore;
 
 import com.mindspore.config.MSContext;
 import com.mindspore.config.TrainCfg;
-import com.mindspore.lite.NativeLibrary;
 
 import java.nio.MappedByteBuffer;
 import java.util.ArrayList;
@@ -26,13 +25,7 @@ import java.util.List;
 
 public class Model {
     static {
-        try {
-            NativeLibrary.load();
-        } catch (Exception e) {
-            System.err.println("Failed to load MindSporLite native library.");
-            e.printStackTrace();
-            throw e;
-        }
+        System.loadLibrary("mindspore-lite-jni");
     }
 
     private long modelPtr = 0;

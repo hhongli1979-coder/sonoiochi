@@ -16,17 +16,9 @@
 
 package com.mindspore;
 
-import com.mindspore.lite.NativeLibrary;
-
 public class Graph {
     static {
-        try {
-            NativeLibrary.load();
-        } catch (Exception e) {
-            System.err.println("Failed to load MindSporLite native library.");
-            e.printStackTrace();
-            throw e;
-        }
+        System.loadLibrary("mindspore-lite-jni");
     }
 
     private long graphPtr;
