@@ -409,8 +409,8 @@ void UpdateValueNodeToGraph(const KernelGraphPtr &graph) {
   auto pm = std::make_shared<opt::PassManager>();
   pm->AddPass(std::make_shared<graphkernel::BindValueToGraph>());
   optimizer->AddPassManager(pm);
-  (void)optimizer->Optimize(kernel_graph);
-  kernel_graph->SetExecOrderByDefault();
+  (void)optimizer->Optimize(graph);
+  graph->SetExecOrderByDefault();
 }
 
 void GPUDeviceContext::SetOperatorInfo(const KernelGraphPtr &graph) const {
