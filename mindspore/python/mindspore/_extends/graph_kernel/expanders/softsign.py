@@ -13,8 +13,7 @@
 # limitations under the License.
 # ===========================================================================
 """generate json desc for reduce_mean"""
-from mindspore._extends.graph_kernel.model.model import DataFormat as DF
-from ._utils import Expander, ExpanderInfoValidator as VLD
+from ._utils import Expander
 
 
 class Softsign(Expander):
