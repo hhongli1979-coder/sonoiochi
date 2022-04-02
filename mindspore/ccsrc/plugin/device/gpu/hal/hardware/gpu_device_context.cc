@@ -440,7 +440,7 @@ void GPUDeviceContext::SetOperatorInfo(const KernelGraphPtr &graph) const {
       }
       auto expand_fg = graphkernel::ExpandCNode(node);
       if (!expand_fg) MS_LOG(EXCEPTION) << "select kernel failed and expand failed : " << node->fullname_with_scope();
-      InlineExpandFuncGraph(node, expand_fg);
+      graphkernel::InlineExpandFuncGraph(node, expand_fg);
       graph->SetExecOrderByDefault();
       retry = true;
       break;

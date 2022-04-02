@@ -821,7 +821,7 @@ bool UpdatestateDependEliminater::operator()(const FuncGraphPtr &func_graph, con
       if (!expand_fg) {  // expander failed
         continue;
       }
-      InlineExpandFuncGraph(node, expand_fg);
+      graphkernel::InlineExpandFuncGraph(node, expand_fg);
     }
   }
 
