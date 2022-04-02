@@ -76,6 +76,10 @@ def _generator_fn(generator, num_samples):
             yield val
 
 
+def _source_wrapper(source):
+    return lambda idx: _convert_row(source[idx])
+
+
 def _convert_row(row):
     """
     Convert Op return value to NumPy
@@ -87,7 +91,7 @@ def _convert_row(row):
     # just return a numpy value from generator
     if isinstance(row, np.ndarray):
         value.append(np.array(row))
-        return tuple(value,)
+        return tuple(value, )
 
     # convert each column in row into numpy array
     for x in row:
@@ -283,14 +287,15 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
         self.max_rowsize = max_rowsize
 
     def __deepcopy__(self, memodict):
-        return self.__safe_deepcopy__(memodict, exclude=("source", "__transfer_dataset__"))
+        return self.__safe_deepcopy__(memodict,
+                                      exclude=("process_pool", "prepared_source", "source", "__transfer_dataset__"))
 
     def iterator_bootstrap(self):
         if self.is_mappable():
             if self.source_len == -1:
                 raise RuntimeError("Attempt to construct a random access dataset, '__len__' method is required!")
             try:
-                self.prepared_source = (lambda idx: _convert_row(self.source[idx]))
+                self.prepared_source = _source_wrapper(self.source)
                 if self.python_multiprocessing and self.num_parallel_workers > 1:
                     self.__validate_memory_usage()
                     self.process_pool = _PythonMultiprocessing(str(self), self.num_parallel_workers,
