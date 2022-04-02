@@ -91,7 +91,7 @@ def _convert_row(row):
     # just return a numpy value from generator
     if isinstance(row, np.ndarray):
         value.append(np.array(row))
-        return tuple(value, )
+        return tuple(value,)
 
     # convert each column in row into numpy array
     for x in row:
