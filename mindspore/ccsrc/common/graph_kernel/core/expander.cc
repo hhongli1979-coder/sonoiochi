@@ -20,7 +20,7 @@ namespace mindspore::graphkernel {
 FuncGraphPtr ExpandCNode(const AnfNodePtr &node, bool abstract, bool python) {
   if (std::getenv("testpy")) python = true;
   MS_LOG(DEBUG) << "Expanding node: " << node->fullname_with_scope();
-  auto expander = python ? GetPyExpander(abstract) : GetExpander(abstract);
+  auto expander = python ? GetPyExpander(node, abstract) : GetExpander(node, abstract);
   auto fg = expander->Run(node);
   auto res = fg ? "success" : "failed";
   MS_LOG(DEBUG) << "Expanding node " << res << " : " << node->fullname_with_scope();

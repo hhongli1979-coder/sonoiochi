@@ -34,7 +34,6 @@
 
 namespace mindspore::graphkernel {
 ShapeVector CallbackImpl::GetInputShape(const AnfNodePtr &node, size_t i) {
-  std::cout << "i'm 111111" << std::endl;
   auto vec = AnfAlgo::GetInputDeviceShape(node, i);
   ShapeVector ret;
   (void)std::transform(vec.begin(), vec.end(), std::back_inserter(ret), SizeToLong);
@@ -232,7 +231,6 @@ void CallbackImpl::ResetKernelInfo(const AnfNodePtr &node) {
 }
 
 ShapeVector CallbackImpl2::GetInputShape(const AnfNodePtr &node, size_t i) {
-  std::cout << "i'm 222222" << std::endl;
   return CallbackImpl::GetInputInferShape(node, i);
 }
 

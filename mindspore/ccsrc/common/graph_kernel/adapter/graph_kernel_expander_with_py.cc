@@ -222,7 +222,7 @@ bool ComplexOpExpander::ExpandJsonInfo(const AnfNodePtr &node, nlohmann::json *k
 }
 bool GraphKernelComplexExpander::Run(const FuncGraphPtr &func_graph) { return DoExpand(func_graph); }
 
-ExpanderPtr GetPyExpander(bool abstract) {
+ExpanderPtr GetPyExpander(const AnfNodePtr &, bool abstract) {
   if (abstract) CALLBACK_REGISTER(CallbackImpl2);
   return std::make_shared<PyExpander>();
 }

@@ -29,8 +29,8 @@ using ExpanderPtr = std::shared_ptr<Expander>;
 // todo
 // class ExpanderDecorator;
 
-COMMON_EXPORT ExpanderPtr GetExpander(bool abstract = true);
-COMMON_EXPORT ExpanderPtr GetPyExpander(bool abstract = true);  // for debug and decouple with lite
+COMMON_EXPORT ExpanderPtr GetExpander(const AnfNodePtr &, bool abstract = true);
+COMMON_EXPORT ExpanderPtr GetPyExpander(const AnfNodePtr &, bool abstract = true);  // for debug and decouple with lite
 COMMON_EXPORT FuncGraphPtr ExpandCNode(const AnfNodePtr &node, bool abstract = true, bool python = false);
 
 COMMON_EXPORT void InlineExpandFuncGraph(const AnfNodePtr &expanding_node, const FuncGraphPtr &expanded_graph);

@@ -397,7 +397,6 @@ void AnalysisEngine::Clear() {
 }
 
 EvaluatorPtr GetPrimEvaluator(const PrimitivePtr &prim, const AnalysisEnginePtr &engine) {
-    MS_LOG(DEBUG) << "111 (" << prim->name() << ").";
   // Custom Primitive with python infer_shape, infer_type
   MS_EXCEPTION_IF_NULL(prim);
   if (prim->isa<prim::DoSignaturePrimitive>()) {
@@ -409,7 +408,6 @@ EvaluatorPtr GetPrimEvaluator(const PrimitivePtr &prim, const AnalysisEnginePtr 
   if (prim->Hash() == prim::kPrimMixedPrecisionCast->Hash() && prim->name() == prim::kPrimMixedPrecisionCast->name()) {
     return std::make_shared<MixedPrecisionCastEvaluator>(prim);
   }
-    MS_LOG(DEBUG) << "222 (" << prim->name() << ").";
 
   // Find prim infer function in the prim function map return a standard evaluator
   auto eval_impl = GetPrimitiveInferImpl(prim);
@@ -417,7 +415,6 @@ EvaluatorPtr GetPrimEvaluator(const PrimitivePtr &prim, const AnalysisEnginePtr 
       prim->name() != prim::kPrimMakeList->name()) {  // Refactoring infer routine soon.
     return std::make_shared<StandardPrimEvaluator>(prim, eval_impl);
   }
-    MS_LOG(DEBUG) << "333 (" << prim->name() << ").";
 
   // Use python infer function if the infer function not founded in the map return a python evaluator
   EvaluatorPtr evaluator = nullptr;
@@ -440,24 +437,19 @@ EvaluatorPtr GetPrimEvaluator(const PrimitivePtr &prim, const AnalysisEnginePtr 
     return nullptr;
   }
 
-    MS_LOG(DEBUG) << "444 (" << prim->name() << ").";
   // Return a default evaluator
   if (engine == nullptr) {
     // If engine is nullptr, get constructor from default.
     const PrimEvaluatorMap &prim_evaluator_map = GetPrimEvaluatorConstructors();
     auto iter = prim_evaluator_map.find(prim);
-    MS_LOG(DEBUG) << "555 (" << prim->name() << ").";
     if (iter != prim_evaluator_map.end()) {
       evaluator = iter->second;
-    MS_LOG(DEBUG) << "666 (" << prim->name() << ").";
     }
   } else {
-    MS_LOG(DEBUG) << "777 (" << prim->name() << ").";
     // If engine is given, get constructor from engine resource.
     const PrimEvaluatorMap &prim_evaluator_map = engine->PrimConstructors();
     auto iter = prim_evaluator_map.find(prim);
     if (iter != prim_evaluator_map.end()) {
-    MS_LOG(DEBUG) << "888 (" << prim->name() << ").";
       evaluator = iter->second;
     }
   }

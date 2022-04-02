@@ -136,7 +136,7 @@ bool GraphKernelExpander::Run(const FuncGraphPtr &func_graph) {
   return DoExpand(func_graph);
 }
 
-ExpanderPtr GetExpander(bool abstract) {
+ExpanderPtr GetExpander(const AnfNodePtr &, bool abstract) {
   if (abstract) CALLBACK_REGISTER(CallbackImpl2);
   return std::make_shared<DefaultExpander>();
 }
