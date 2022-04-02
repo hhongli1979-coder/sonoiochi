@@ -49,6 +49,7 @@
 #include "backend/common/pass/optimize_updatestate.h"
 #include "abstract/primitive_infer_map.h"
 #include "common/graph_kernel/core/expander.h"
+#include "common/graph_kernel/value_graph_binder.h"
 
 namespace mindspore {
 namespace device {
@@ -403,27 +404,14 @@ void GPUDeviceContext::OptimizeSingleOpGraph(const KernelGraphPtr &graph) const 
   RunOpRemoveNopNode(graph);
 }
 
-namespace {
 void UpdateValueNodeToGraph(const KernelGraphPtr &graph) {
-  auto mng = graph->manager();
-  if (mng == nullptr) {
-    mng = Manage(graph, true);
-    graph->set_manager(mng);
-  }
-  auto &value_nodes = graph->graph_value_nodes();
-  auto todos = TopoSort(graph->get_return());
-  for (auto node : todos) {
-    if (!GetValueNode<tensor::TensorPtr>(node)) {
-      continue;
-    }
-    if (auto vptr = node->cast<ValueNodePtr>(); value_nodes.count(vptr) == 0) {
-      auto new_node = graph->NewValueNode(vptr);
-      mng->Replace(vptr, new_node);
-      graph->AddValueNodeToGraph(new_node);
-    }
-  }
+  auto optimizer = std::make_shared<opt::GraphOptimizer>();
+  auto pm = std::make_shared<opt::PassManager>();
+  pm->AddPass(std::make_shared<graphkernel::BindValueToGraph>());
+  optimizer->AddPassManager(pm);
+  (void)optimizer->Optimize(kernel_graph);
+  kernel_graph->SetExecOrderByDefault();
 }
-}  // namespace
 
 void GPUDeviceContext::SetOperatorInfo(const KernelGraphPtr &graph) const {
   AnfNodeSet cache;
@@ -446,6 +434,7 @@ void GPUDeviceContext::SetOperatorInfo(const KernelGraphPtr &graph) const {
       break;
     }
   } while (retry);
+
   UpdateValueNodeToGraph(graph);
 }
 
