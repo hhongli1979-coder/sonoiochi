@@ -183,7 +183,7 @@ bool SomasAllocator::AllocateMultiBlock(const DeviceContext &device_context, std
   std::vector<BlockPtr> block_list;
   GatherBlocks(graphs, &block_list);
   std::stack<BlockPtr> merged_blocks;
-  MergeBlocks(block_list, &merged_blocks);
+  MergeBlocks(&block_list, &merged_blocks);
   while (!merged_blocks.empty()) {
     auto block = merged_blocks.top();
     merged_blocks.pop();
@@ -214,21 +214,21 @@ void SomasAllocator::PrintMemBlockInfo() {
   }
 }
 
-void SomasAllocator::MergeBlocks(const std::vector<BlockPtr> &block_list, std::stack<BlockPtr> *merged_blocks) const {
-  if (block_list.empty()) {
+void SomasAllocator::MergeBlocks(std::vector<BlockPtr> *block_list, std::stack<BlockPtr> *merged_blocks) const {
+  if (block_list->empty()) {
     MS_LOG(INFO) << "No block to merge.";
     return;
   }
 
-  std::sort(block_list.begin(), block_list.end(), [](const BlockPtr &block1, const BlockPtr &block2) {
+  std::sort(block_list->begin(), block_list->end(), [](const BlockPtr &block1, const BlockPtr &block2) {
     return (block1->start_offset_ < block2->start_offset_) ||
            ((block1->start_offset_ == block2->start_offset_) && (block1->end_offset_ < block2->end_offset_));
   });
-  auto first_block = std::make_shared<Block>(block_list[0]->start_offset_, block_list[0]->size_);
+  auto first_block = std::make_shared<Block>((*block_list)[0]->start_offset_, (*block_list)[0]->size_);
   merged_blocks->push(first_block);
-  for (size_t i = 1; i < block_list.size(); i++) {
+  for (size_t i = 1; i < block_list->size(); i++) {
     BlockPtr &top = merged_blocks->top();
-    BlockPtr &block = block_list[i];
+    auto &block = block_list[i];
     if (block->start_offset_ > top->end_offset_) {
       auto block_copy = std::make_shared<Block>(block->start_offset_, block->size_);
       merged_blocks->push(block_copy);

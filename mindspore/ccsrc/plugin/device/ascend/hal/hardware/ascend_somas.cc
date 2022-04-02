@@ -21,10 +21,15 @@
 #include <vector>
 #include "backend/common/optimizer/helper.h"
 #include "utils/ms_context.h"
+#include "plugin/device/ascend/hal/device/ascend_stream_assign.h"
 
 namespace mindspore {
 namespace device {
 namespace ascend {
+using KernelGraph = session::KernelGraph;
+using UnReuseType = somas::UnReuseType;
+using TensorType = somas::TensorType;
+using LifeLongType = somas::LifeLongType;
 bool AscendSomas::Initialize() { return true; }
 
 std::string AscendSomas::GetDeviceName() const { return "Ascend"; }
@@ -68,7 +73,7 @@ std::vector<vector<uint32_t>> AscendSomas::GetStreamGroupInfo(const KernelGraph 
 
 std::map<std::string, UnReuseType> AscendSomas::GetUnReuseNodeType(const session::KernelGraph *graph) const {
   std::map<std::string, UnReuseType> node_type;
-  node_type[kGetNextOpName] = kUnReuseOutput;
+  node_type[kGetNextOpName] = UnReuseType::kUnReuseOutput;
   return node_type;
 }
 
@@ -89,7 +94,6 @@ void AscendSomas::InitSomasEventInfos() {
     event_map_[event_id] = std::make_pair(send_recv.first, send_recv.second);
   }
 
-  auto tensor_index = tensors_list_.size();
   for (auto &event : event_map_) {
     std::pair<CNodePtr, CNodePtr> send_recv_pair = event.second;
     auto send_iter = nodes_map_.find(send_recv_pair.first.get());
@@ -129,7 +133,7 @@ void AscendSomas::IndependentNodeOutputProcess(const session::KernelGraph *graph
       for (auto &tensor : semi_reuse_output_tensors) {
         MS_EXCEPTION_IF_NULL(tensor);
         total_size += tensor->GetAlignedSize();
-        tensor->lifelong_value_ = kLifeLongGraphEnd;
+        tensor->lifelong_value_ = LifeLongType::kLifeLongGraphEnd;
       }
     }
   }
@@ -151,12 +155,12 @@ void AscendSomas::NonTaskSplitProcess(const session::KernelGraph *graph) {
       }
       auto input_tensor = node->input_tensors_[0];
       MS_EXCEPTION_IF_NULL(input_tensor);
-      input_tensor->type_ = kUnion;
+      input_tensor->type_ = TensorType::kUnion;
       refnode_input_output.push_back(input_tensor->GetId());
 
       for (auto &output_tensor : node->output_tensors_) {
         MS_EXCEPTION_IF_NULL(output_tensor);
-        output_tensor->type_ = kUnion;
+        output_tensor->type_ = TensorType::kUnion;
         refnode_input_output.push_back(output_tensor->GetId());
       }
       union_tensors_list_.push_back(refnode_input_output);

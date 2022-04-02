@@ -27,7 +27,9 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
-class AscendSomas : public Somas {
+using KernelGraph = session::KernelGraph;
+using UnReuseType = somas::UnReuseType;
+class AscendSomas : public somas::Somas {
  private:
   bool Initialize() override;
   string GetDeviceName() const override;

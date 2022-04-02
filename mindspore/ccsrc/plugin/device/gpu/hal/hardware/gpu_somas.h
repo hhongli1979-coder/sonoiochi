@@ -23,7 +23,8 @@
 namespace mindspore {
 namespace device {
 namespace gpu {
-class GPUSomas : public mindspore::Somas {
+using KernelGraph = session::KernelGraph;
+class GPUSomas : public somas::Somas {
  private:
   bool Initialize() override;
   string GetDeviceName() const override;

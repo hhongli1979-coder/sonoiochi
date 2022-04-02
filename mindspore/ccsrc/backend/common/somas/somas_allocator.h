@@ -27,6 +27,7 @@
 namespace mindspore {
 namespace somas {
 using DeviceContext = device::DeviceContext;
+using KernelGraph = session::KernelGraph;
 struct Block {
   size_t start_offset_;
   size_t size_;
@@ -70,7 +71,7 @@ class SomasAllocator {
   bool UpdateTensorDevicePtr(KernelGraph *graph);
   void *GetDevicePtr(int64_t offset);
   void GatherBlocks(const std::vector<KernelGraph *> &graphs, std::vector<BlockPtr> *block_list) const;
-  void MergeBlocks(const std::vector<BlockPtr> &block_list, std::stack<BlockPtr> *merged_blocks) const;
+  void MergeBlocks(std::vector<BlockPtr> *block_list, std::stack<BlockPtr> *merged_blocks) const;
   void PrintMemBlockInfo();
 };
 }  // namespace somas

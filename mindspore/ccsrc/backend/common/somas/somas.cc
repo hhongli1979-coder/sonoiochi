@@ -142,7 +142,7 @@ std::pair<bool, std::string> Somas::GetDebugConfig() const {
   return std::make_pair(enable_save_graphs, save_graphs_path);
 }
 
-std::vector<vector<uint32_t>> Somas::GetStreamGroupInfo(const KernelGraph *graph) const {
+std::vector<vector<uint32_t>> Somas::GetStreamGroupInfo(const session::KernelGraph *graph) const {
   std::vector<vector<uint32_t>> stream_group;
   return stream_group;
 }

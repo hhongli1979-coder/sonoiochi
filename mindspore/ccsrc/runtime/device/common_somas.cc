@@ -15,16 +15,24 @@
  */
 
 #include "runtime/device/common_somas.h"
-#include <utillity>
+#include <utility>
 #include <vector>
 #include <map>
 #include <string>
 #include "backend/common/optimizer/helper.h"
 #include "utils/ms_context.h"
-#include "debug/common.h"
+#include "include/common/debug/common.h"
+#ifdef ENABLE_D
+#include "plugin/device/ascend/hal/device/ascend_stream_assign.h"
+#include "profiler/device/ascend/memory_profiling.h"
+#endif
 
 namespace mindspore {
 namespace device {
+using KernelGraph = session::KernelGraph;
+using UnReuseType = somas::UnReuseType;
+using TensorType = somas::TensorType;
+using LifeLongType = somas::LifeLongType;
 bool CommonSomas::Initialize() { return true; }
 
 std::string CommonSomas::GetDeviceName() const { return "Ascend"; }
@@ -42,7 +50,7 @@ size_t CommonSomas::GetAlignSize(size_t original_size) const {
   return aligned_size;
 }
 
-bool CommonSomas::GetDependExecOrderFlag(const session::KernelGraph *graph) const {
+bool CommonSomas::GetDependExecOrderFlag(const KernelGraph *graph) const {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto task_sink = ms_context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
@@ -53,7 +61,7 @@ bool CommonSomas::GetDependExecOrderFlag(const session::KernelGraph *graph) cons
   }
 }
 
-bool CommonSomas::GetSkipNopNodeFlag(const session::KernelGraph *graph) const {
+bool CommonSomas::GetSkipNopNodeFlag(const KernelGraph *graph) const {
   bool is_all_nop_node = opt::IsAllNopNode(graph);
   return !is_all_nop_node;
 }
@@ -66,13 +74,13 @@ std::vector<vector<uint32_t>> CommonSomas::GetStreamGroupInfo(const KernelGraph 
   return stream_group;
 }
 
-std::map<std::string, UnReuseType> CommonSomas::GetUnReuseNodeType(const session::KernelGraph *graph) const {
+std::map<std::string, UnReuseType> CommonSomas::GetUnReuseNodeType(const KernelGraph *graph) const {
   std::map<std::string, UnReuseType> node_type;
-  node_type[kGetNextOpName] = kUnReuseOutput;
+  node_type[kGetNextOpName] = UnReuseType::kUnReuseOutput;
   return node_type;
 }
 
-bool CommonSomas::InitDevSpecControlTensors(const session::KernelGraph *graph) {
+bool CommonSomas::InitDevSpecControlTensors(const KernelGraph *graph) {
   InitSomasEventInfos();
   return true;
 }
@@ -104,14 +112,14 @@ void CommonSomas::InitSomasEventInfos() {
   MS_LOG(DEBUG) << "Somas InitSomasEventInfos end.";
 }
 
-bool CommonSomas::DevSpecNodeProcess(const session::KernelGraph *graph) {
+bool CommonSomas::DevSpecNodeProcess(const KernelGraph *graph) {
   IndependentNodeOutputProcess(graph);
   NonTaskSplitProcess(graph);
   //  GetNextOutputProcess(graph);
   return true;
 }
 
-void CommonSomas::IndependentNodeOutputProcess(const session::KernelGraph *graph) {
+void CommonSomas::IndependentNodeOutputProcess(const KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_cnodes = graph->execution_order();
   size_t total_size = 0;
@@ -128,7 +136,7 @@ void CommonSomas::IndependentNodeOutputProcess(const session::KernelGraph *graph
       for (auto &tensor : semi_reuse_output_tensors) {
         MS_EXCEPTION_IF_NULL(tensor);
         total_size += tensor->GetAlignedSize();
-        tensor->lifelong_value_ = kLifeLongGraphEnd;
+        tensor->lifelong_value_ = LifeLongType::kLifeLongGraphEnd;
       }
     }
   }
@@ -136,7 +144,7 @@ void CommonSomas::IndependentNodeOutputProcess(const session::KernelGraph *graph
   MS_LOG(INFO) << "Special Tensor total size: Independent Node output " << total_size;
 }
 
-void CommonSomas::NonTaskSplitProcess(const session::KernelGraph *graph) {
+void CommonSomas::NonTaskSplitProcess(const KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_cnodes = graph->execution_order();
   for (const auto &kernel : kernel_cnodes) {
@@ -150,12 +158,12 @@ void CommonSomas::NonTaskSplitProcess(const session::KernelGraph *graph) {
       }
       auto input_tensor = node->input_tensors_[0];
       MS_EXCEPTION_IF_NULL(input_tensor);
-      input_tensor->type_ = kUnion;
+      input_tensor->type_ = TensorType::kUnion;
       refnode_input_output.push_back(input_tensor->GetId());
 
       for (auto &output_tensor : node->output_tensors_) {
         MS_EXCEPTION_IF_NULL(output_tensor);
-        output_tensor->type_ = kUnion;
+        output_tensor->type_ = TensorType::kUnion;
         refnode_input_output.push_back(output_tensor->GetId());
       }
       union_tensors_list_.push_back(refnode_input_output);
@@ -177,14 +185,14 @@ std::string CommonSomas::SomasMemory() const {
     iter->second = num;
   }
 
-  std::map<size_t, std::map<size_t, SomasTensorPtr>> mem_list;
+  std::map<size_t, std::map<size_t, somas::SomasTensorPtr>> mem_list;
 
   for (const auto &output_tensor : tensors_list_) {
     MS_EXCEPTION_IF_NULL(output_tensor);
     size_t key = output_tensor->offset_;
     auto iter = mem_list.find(key);
     if (iter == mem_list.end()) {
-      std::map<size_t, SomasTensorPtr> id_tensor_map;
+      std::map<size_t, somas::SomasTensorPtr> id_tensor_map;
       id_tensor_map[output_tensor->GetId()] = output_tensor;
       mem_list[key] = id_tensor_map;
     } else {
@@ -241,25 +249,25 @@ void CommonSomas::DumpSomasMemoryIR(const string &filename) const {
 #ifndef ENABLE_SECURITY
 void CommonSomas::ConvertToProfilingNode(uint32_t graph_id) const {
 #ifdef ENABLE_D
-  auto graph_node = MemoryProfiling::GetInstance().GetGraphMemoryNode(graph_id);
+  auto graph_node = profiler::ascend::MemoryProfiling::GetInstance().GetGraphMemoryNode(graph_id);
   if (graph_node == nullptr) {
-    graph_node = MemoryProfiling::GetInstance().AddGraphMemoryNode(graph_id);
+    graph_node = profiler::ascend::MemoryProfiling::GetInstance().AddGraphMemoryNode(graph_id);
     MS_LOG(INFO) << "Add graph memory node for dynamic memory profiling, graph id is " << graph_id;
   }
 
   for (const auto &tensor : tensors_list_) {
-    TensorMemory tensor_memory;
+    profiler::ascend::TensorMemory tensor_memory;
     tensor_memory.SetTensorId(tensor->GetId());
     tensor_memory.SetAlignedSize(tensor->GetAlignedSize());
     tensor_memory.SetType(tensor->GetTypeString());
     tensor_memory.SetLifeStart(tensor->lifetime_.start_);
     tensor_memory.SetLifeEnd(tensor->lifetime_.end_);
-    tensor_memory.SetLifeLong(tensor->GetLifelongString);
+    tensor_memory.SetLifeLong(tensor->GetLifelongString());
     graph_node->AddTensorMemory(tensor_memory);
   }
 
   for (const auto &node : nodes_list_) {
-    NodeMemory node_memory;
+    profiler::ascend::NodeMemory node_memory;
     std::string name = GetSplitName(node->scope_full_name_);
     node_memory.SetNodeName(name);
     node_memory.SetNodeId(node->GetId());
