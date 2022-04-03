@@ -817,11 +817,13 @@ bool UpdatestateDependEliminater::operator()(const FuncGraphPtr &func_graph, con
       if (!primitive) {
         continue;
       }
+#if !defined(_WIN32) && !defined(_WIN64)
       auto expand_fg = graphkernel::ExpandCNode(node);
       if (!expand_fg) {  // expander failed
         continue;
       }
       graphkernel::InlineExpandFuncGraph(node, expand_fg);
+#endif
     }
   }
 
