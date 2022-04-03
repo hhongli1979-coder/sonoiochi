@@ -7,7 +7,7 @@ Boost能够自动加速网络，如减少BN/梯度冻结/累积梯度等。
 
 .. py:class:: mindspore.boost.AutoBoost(level="O0", boost_config_dict="")
 
-    MindSpore自动优化算法库。
+    MindSpore自动法库。
 
     **参数：**
 
