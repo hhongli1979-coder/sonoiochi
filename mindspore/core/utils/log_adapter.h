@@ -282,6 +282,29 @@ inline bool IS_OUTPUT_ON(enum MsLogLevel level) noexcept(true) {
           static_cast<int>(level) <= static_cast<int>(mindspore::this_thread_max_log_level));
 }
 
+inline bool IS_USE_DEV_LOG(const std::string &env_var, MsLogLevel threshold) {
+  const char *value = std::getenv(env_var.c_str());
+  if (value == nullptr) {
+    return false;
+  }
+  bool use_dev_log = std::string(value) == "1";
+  return use_dev_log && IS_OUTPUT_ON(threshold);
+}
+
+/**
+ * Keep that development logs alive. [Set The Env ("DEV_LOG==1") When You Need, And Just For Developer]
+ * */
+#define MS_DEV_LOG(level) MS_DEV_LOG_##level
+
+#define MS_DEV_LOG_INFO \
+  MSLOG_IF(mindspore::INFO, IS_USE_DEV_LOG("DEV_LOG", mindspore::INFO), mindspore::NoExceptionType)
+#define MS_DEV_LOG_DEBUG \
+  MSLOG_IF(mindspore::DEBUG, IS_USE_DEV_LOG("DEV_LOG", mindspore::DEBUG), mindspore::NoExceptionType)
+#define MS_DEV_LOG_WARNING \
+  MSLOG_IF(mindspore::WARNING, IS_USE_DEV_LOG("DEV_LOG", mindspore::WARNING), mindspore::NoExceptionType)
+#define MS_DEV_LOG_ERROR \
+  MSLOG_IF(mindspore::ERROR, IS_USE_DEV_LOG("DEV_LOG", mindspore::ERROR), mindspore::NoExceptionType)
+
 #define MS_LOG(level) MS_LOG_##level
 
 #define MS_LOG_DEBUG MSLOG_IF(mindspore::DEBUG, IS_OUTPUT_ON(mindspore::DEBUG), mindspore::NoExceptionType)
