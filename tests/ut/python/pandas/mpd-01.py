@@ -88,7 +88,7 @@ print_title("TC#10: Test one of the checker rule on invalid groupby's \"by\" col
 mdf9 = mdf6.groupby(by='a')
 try:
     mdf9 = mpd.run(mdf9)
-except AttributeError as err:
+except (AttributeError, RuntimeError) as err:
     print("Error msg: {0}".format(err))
 
 
@@ -190,4 +190,115 @@ r1 = r0[['col1']][r0.col1 > 4]
 mpd.explain_detail(r1)
 res = mpd.debug(r1, pr_stats=False, pr_details=True, pr_runtime=True)
 print(res)
+mpd.enable("rwr", Operator.PROJECT, "merge_sel_proj")
+mpd.enable("rwr", Operator.SELECT, "merge_sel_proj")
 
+# Test selection on join
+df1 = mpd.DataFrame({
+    'col11': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+    'col12': [21, 22, 23, 24, 25, 26, 27, 28, 29, 30],
+    'col13': [41, 42, 43, 44, 45, 46, 47, 48, 49, 50],
+    'col14': [61, 62, 63, 64, 65, 66, 67, 68, 69, 70],
+    'col15': [81, 82, 83, 84, 85, 86, 87, 88, 89, 90]
+})
+
+df2 = mpd.DataFrame({
+    'col21': [2, 4, 6, 8, 10],
+    'col22': [0, 23, 27, 25, 21],
+    'col23': [42, 0, 43, 0, 50],
+    'col24': [68, 64, 0, 0, 0],
+    'col25': [0, 0, 0, 0, 89]
+})
+
+print_title("TC#33: Test a selection over inner join")
+r1 = df1.merge(df2, how='inner', left_on='col11', right_on='col21')
+r2 = r1[r1.col12 >= 22][['col13', 'col22']]
+mpd.explain_detail(r2)
+res = mpd.debug(r2, pr_stats=False, pr_details=True)
+print(res)
+
+print_title("TC#34: Test a selection over left join")
+r1 = df1.merge(df2, how='left', left_on='col11', right_on='col21')
+r2 = r1[r1.col12 >= 22][['col13', 'col22']]
+mpd.explain_detail(r2)
+res = mpd.debug(r2, pr_stats=False, pr_details=True)
+print(res)
+
+print_title("TC#35: Test a selection over left join")
+# No rewrite in push_project_under_join
+# Future: convert left join to inner join then push down the pred under the inner join
+r1 = df1.merge(df2, how='left', left_on='col11', right_on='col21')
+r2 = r1[r1.col22 >= 22][['col13', 'col22']]
+mpd.explain_detail(r2)
+res = mpd.debug(r2, pr_stats=False, pr_details=True)
+print(res)
+
+print_title("TC#36: Test a selection over right join")
+r1 = df2.merge(df1, how='right', left_on='col21', right_on='col11')
+r2 = r1[r1.col12 >= 22][['col13', 'col22']]
+mpd.explain_detail(r2)
+res = mpd.debug(r2, pr_stats=False, pr_details=True)
+print(res)
+
+"""
+# Cross join and full outer join have not been implemented in mindspore.pandas
+
+print_title("TC#37: Test a selection over cross join")
+r1 = df2.merge(df1, how='cross')
+r2 = r1[r1.col12 >= 22][['col13', 'col22']]
+mpd.explain_detail(r2)
+res = mpd.debug(r2, pr_stats=False, pr_details=True)
+print(res)
+
+print_title("TC#38: Test a selection over full outer join")
+# No rewrite in push_project_under_join
+r1 = df1.merge(df2, how='outer', left_on='col11', right_on='col21')
+r2 = r1[r1.col12 >= 22][['col13', 'col22']]
+mpd.explain_detail(r2)
+res = mpd.debug(r2, pr_stats=False, pr_details=True)
+print(res)
+"""
+
+# Test selection on groupby
+df = mpd.DataFrame({
+    'col1': [ 3,  1,  4,  4,  1,  2,  3,  2,  1,  4],
+    'col2': [21, 21, 22, 22, 22, 21, 30, 21, 21, 30],
+    'col3': [41, 42, 43, 44, 45, 46, 47, 48, 49, 50],
+    'col4': [61, 62, 63, 64, 65, 66, 67, 68, 69, 70],
+    'col5': [10, 10, 10, 10, 10, 10, 11, 10, 10, 10]
+})
+
+print_title("TC#39: Test a selection over group by and sum")
+r1 = df.groupby(by='col1', as_index=False).sum()
+r2 = r1[r1.col1 < 4]
+mpd.explain_detail(r2)
+res = mpd.debug(r2, pr_stats=False, pr_details=True)
+print(res)
+
+print_title("TC#40: Test a selection over group by and count")
+r1 = df.groupby(by='col1', as_index=False).count()
+r2 = r1[r1.col1 > 1]['col3']
+mpd.explain_detail(r2)
+res = mpd.debug(r2, pr_stats=False, pr_details=True)
+print(res)
+
+print_title("TC#41: Test a selection over group by and size")
+r1 = df.groupby(by='col1', as_index=False).size()
+r2 = r1[r1.col1 != 3]
+mpd.explain_detail(r2)
+res = mpd.debug(r2, pr_stats=False, pr_details=True)
+print(res)
+
+print_title("TC#41: Test a selection over group by and min")
+r1 = df.groupby(by='col2', as_index=False).min()
+r2 = r1[r1.col2 == 30]
+mpd.explain_detail(r2)
+res = mpd.debug(r2, pr_stats=False, pr_details=True)
+print(res)
+
+print_title("TC#41: Test a selection over group by and max")
+r1 = df.groupby(by='col2', as_index=False).max()
+r2 = r1[r1.col2 >= 21][['col1', 'col3', 'col5']]
+mpd.explain_detail(r2)
+res = mpd.debug(r2, pr_stats=False, pr_details=True)
+print(res)
