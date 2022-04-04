@@ -56,7 +56,7 @@ void Server::Initialize(bool use_tcp, bool use_http, uint16_t http_port, const s
   func_graph_ = func_graph;
 
   if (rounds_config.empty()) {
-    MS_LOG(EXCEPTION) << "Rounds are empty.";
+    MS_LOG(EXCEPTION) << "Rounds are empty .";
     return;
   }
   rounds_config_ = rounds_config;
