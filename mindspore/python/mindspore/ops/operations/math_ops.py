@@ -5819,10 +5819,10 @@ class Real(Primitive):
     """
 
     @prim_attr_register
-    def __init__(self):
+    def __init__(self,Tout):
         """Initialize Real"""
         self.init_prim_io_names(inputs=['input'], outputs=['output'])
-        self.add_prim_attr('Tout', 'DT_FLOAT')
+        self.add_prim_attr('Tout', Tout)
         self.add_prim_attr("cust_aicpu", self.name)
 
 
@@ -5854,10 +5854,10 @@ class Complex(Primitive):
     """
 
     @prim_attr_register
-    def __init__(self):
+    def __init__(self,Tout):
         """Initialize Complex"""
         self.init_prim_io_names(inputs=['real', 'imag'], outputs=['output'])
-
+        self.add_prim_attr('Tout', Tout)
         self.add_prim_attr("cust_aicpu", self.name)
 
 
@@ -5887,10 +5887,10 @@ class Imag(Primitive):
     """
 
     @prim_attr_register
-    def __init__(self):
+    def __init__(self,Tout):
         """Initialize Imag"""
         self.init_prim_io_names(inputs=['input'], outputs=['output'])
-        self.add_prim_attr('Tout', 'DT_FLOAT')
+        self.add_prim_attr('Tout', Tout)
         self.add_prim_attr("cust_aicpu", self.name)
 
 
