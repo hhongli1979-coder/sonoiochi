@@ -7564,3 +7564,4 @@ class SegmentProd(Primitive):
         self.add_prim_attr("cust_aicpu", self.name)
         self.init_prim_io_names(inputs=['input_x', 'segment_ids'], outputs=['output'])
         self.set_const_input_indexes([1])
+        

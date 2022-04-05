@@ -25,7 +25,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr SegmentProdInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::ShapePtr SegmentProdInferShape(const PrimitivePtr &primitive,
+                                        const std::vector<AbstractBasePtr> &input_args) {
   auto x_shape_ptr = input_args[0]->BuildShape();
   auto segment_ids_shape_ptr = input_args[1]->BuildShape();
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(x_shape_ptr)[kShape];
