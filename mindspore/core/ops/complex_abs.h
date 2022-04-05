@@ -26,7 +26,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameComplexAbs = "ComplexAbs";
 
-/// \brief Returns a Tensor that is the complexabs part of the input.
+/// \brief Returns a Tensor that is the complex_abs part of the input.
 /// Refer to Python API @ref mindspore.ops.ComplexAbs for more details.
 class MIND_API ComplexAbs : public BaseOperator {
  public:

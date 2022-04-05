@@ -16,7 +16,7 @@
 """ComplexAbs op"""
 from mindspore.ops.op_info_register import op_info_register, AiCPURegOp, DataType
 
-complexabs_op_info = AiCPURegOp("ComplexAbs") \
+complex_abs_op_info = AiCPURegOp("ComplexAbs") \
     .fusion_type("OPAQUE") \
     .attr("Tout", "type")\
     .input(0, " x", "required") \
@@ -25,7 +25,7 @@ complexabs_op_info = AiCPURegOp("ComplexAbs") \
     .dtype_format(DataType.C128_Default, DataType.F64_Default) \
     .get_op_info()
 
-@op_info_register(complexabs_op_info)
-def _complexabs_aicpu():
+@op_info_register(complex_abs_op_info)
+def _complex_abs_aicpu():
     """ComplexAbs aicpu register"""
     return

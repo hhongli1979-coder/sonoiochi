@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ops/complexabs.h"
+#include "ops/complex_abs.h"
 #include <map>
 #include <string>
 #include <set>

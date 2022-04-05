@@ -5876,7 +5876,7 @@ class ComplexAbs(Primitive):
 
     Examples:
         >>> x = Tensor(np.asarray(np.complex(3+4j)), mindspore.complex64)
-        >>> complexabs = ops.ComplexAbs()
+        >>> complex_abs = ops.ComplexAbs()
         >>> output = real(x)
         >>> print(output)
         5
