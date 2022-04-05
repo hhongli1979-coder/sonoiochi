@@ -815,6 +815,55 @@ class Transpose(Primitive):
         """Initialize Transpose"""
         self.init_prim_io_names(inputs=['x', 'perm'], outputs=['output'])
 
+class ConjugateTranspose(Primitive):
+    """
+    Permutes the dimensions of the input tensor according to input permutation.
+
+    For a 1-D array this has no effect, as a conjugate_transposed vector is simply the same vector.
+    To convert a 1-D array into a 2D column vector please refer the class: mindspore.ops.ExpandDims.
+    For a 2-D array, this is a standard matrix conjugate_transpose. For an n-D array, if axes are given,
+    their order indicates how the axes are permuted (see Examples).
+    If axes are not provided and a.shape = (i[0], i[1], ... i[n-2], i[n-1]),
+    then a.conjugate_transpose().shape = (i[n-1], i[n-2], ... i[1], i[0]).
+
+    Inputs:
+        - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        - **input_perm** (tuple[int]) - The permutation to be converted. The elements in `input_perm` are composed of
+          the indexes of each dimension of `input_x`. The length of `input_perm` and the shape of `input_x` must be
+          the same. Only constant value is allowed. Must be in the range [0, rank(input_x)).
+
+    Outputs:
+        Tensor, the type of output tensor is the same as `input_x` and the shape of output tensor is decided by the
+        shape of `input_x` and the value of `Conj(input_perm)`.
+
+    Raises:
+        TypeError: If `input_perm` is not a tuple.
+        ValueError: If length of shape of `input_x` is not equal to length of shape of `input_perm`.
+        ValueError: If the same element exists in `input_perm`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor(np.array([[[1+1j, 2+2j, 3+3j], [4+4j, 5+5j, 6+6j]], [[7+7j, 8+8j, 9+9j], [10+10j, 11+11j, 12+12j]]]), mindspore.complex64)
+        >>> input_perm = (0, 2, 1)
+        >>> conjugate_transpose = ops.ConjugateTranspose()
+        >>> output = conjugate_transpose(input_x, input_perm)
+        >>> print(output)
+        [[[ 1-1j.  4-4j.]
+          [ 2-2j.  5-5j.]
+          [ 3-3j.  6-6j.]]
+         [[ 7-7j. 10-10j.]
+          [ 8-8j. 11-11j.]
+          [ 9-9j. 12-12j.]]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize ConjugateTranspose"""
+        self.init_prim_io_names(inputs=['x', 'perm'], outputs=['output'])
+        self.add_prim_attr("cust_aicpu", self.name)
+
 
 class Unique(Primitive):
     """
