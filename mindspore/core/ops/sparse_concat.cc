@@ -108,11 +108,13 @@ bool Add(int64_t dim1, int64_t dim2, int64_t& out) {
   }
   return true;
 }
-abstract::TupleShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TupleShapePtr SparseConcatInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   int64_t n;
+  int64_t concat_dim_attr_;
   n = GetValue<int64_t>(primitive->GetAttr("N"));
+  concat_dim_attr_ = GetValue<int64_t>(primitive->GetAttr("concat_dim"));
   int64_t output_row_count = 0;
   int64_t output_indice_cols = -1;
   std::vector<int64_t> out_shape = {-2};
@@ -151,7 +153,12 @@ abstract::TupleShapePtr InferShape(const PrimitivePtr &primitive, const std::vec
         MS_EXCEPTION(ValueError) << "failed to call Merge function for shape of output and shape.";
     }
   }
-
+  const int input_rank = output_indice_cols;
+  const int concat_dim =
+      (concat_dim_attr_ < 0) ? input_rank + concat_dim_attr_ : concat_dim_attr_;
+  if(concat_dim < 0 || concat_dim >= input_rank){
+    MS_EXCEPTION(ValueError) << "concat_dim must be ["<<-input_rank<<","<<input_rank<<"),but get"<<concat_dim_attr_;
+  }
   ShapeVector output_indices_vec = {output_row_count, output_indice_cols};
   ShapeVector output_values_vec = {output_row_count};
   ShapeVector output_shape_vec = out_shape;
@@ -169,7 +176,7 @@ abstract::TupleShapePtr InferShape(const PrimitivePtr &primitive, const std::vec
 
 }
 
-TuplePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+TuplePtr SparseConcatInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
@@ -179,10 +186,14 @@ TuplePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> 
   (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, n*3, prim_name);
   auto base_type = input_args[n]->BuildType();
   for (int i = 0; i < n; i++) {
+    auto ind_type = input_args[i]->BuildType();
     auto val_type = input_args[i + n]->BuildType();
+    auto sha_type = input_args[i + 2 * n]->BuildType();
     if (*base_type != *val_type) {
     MS_EXCEPTION(TypeError) << prim_name << "All values type must be same.";
   }
+    CheckAndConvertUtils::CheckTensorTypeValid("indices", ind_type, {kInt64}, prim->name());
+    CheckAndConvertUtils::CheckTensorTypeValid("shapes", sha_type, {kInt64}, prim->name());
   }
   auto type = CheckAndConvertUtils::CheckTensorTypeValid("values", base_type, common_valid_types_with_complex_and_bool, prim->name());
   std::vector<TypePtr> type_tuple;
@@ -192,12 +203,13 @@ TuplePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> 
   return std::make_shared<Tuple>(type_tuple);
 }
 }  // namespace
+MIND_API_BASE_IMPL(SparseConcat, PrimitiveC, BaseOperator);
 
 AbstractBasePtr SparseConcatInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                   const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto infertype = InferType(primitive, input_args);
-  auto infershape = InferShape(primitive, input_args);
+  auto infertype = SparseConcatInferType(primitive, input_args);
+  auto infershape = SparseConcatInferShape(primitive, input_args);
   return abstract::MakeAbstract(infershape, infertype);
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(SparseConcat, prim::kPrimSparseConcat, SparseConcatInfer, nullptr, true);
