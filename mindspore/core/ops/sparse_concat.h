@@ -19,6 +19,8 @@
 #include <vector>
 #include <memory>
 
+#include "ops/base_operator.h"
+#include "mindapi/base/types.h"
 #include "ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
@@ -26,11 +28,10 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameSparseConcat = "SparseConcat";
-class MS_CORE_API SparseConcat : public PrimitiveC {
+class MIND_API SparseConcat : public BaseOperator {
  public:
-  SparseConcat() : PrimitiveC(kNameSparseConcat) { InitIOName({"indices","values","shapes"}, {"y_indices","y_values","y_shape"}); }
-  ~SparseConcat() = default;
-  MS_DECLARE_PARENT(SparseConcat, PrimitiveC);
+  MIND_API_BASE_MEMBER(SparseConcat);
+  SparseConcat() : BaseOperator(kNameSparseConcat) { InitIOName({"indices","values","shapes"}, {"y_indices","y_values","y_shape"}); }
 };
 AbstractBasePtr SparseConcatInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                       const std::vector<AbstractBasePtr> &input_args);
