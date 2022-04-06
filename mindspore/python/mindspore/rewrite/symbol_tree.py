@@ -286,6 +286,19 @@ class SymbolTree:
             return []
         return self._topo_mgr.get_node_users(node_or_name)
 
+    def _is_subtree(self, op, attribute, ast_node):
+        if not op and isinstance(ast_node.value, ast.Call):
+            class_, name_space_, is_custom_define_ = self._namespace.get_symbole_namesapce(ast_node.value.func)
+            attribute["cls"] = class_
+            return True
+        elif attribute and not self._namespace.is_leaf_node(attribute["cls"].__name__):
+            print("subgraph cls name: ", attribute["cls"].__name__)
+            return True
+        else:
+            if attribute:
+                print("leaf cls name: ", attribute["cls"].__name__)
+            return False
+
     def before(self, node_or_name: Union[Node, str]) -> Position:
         """
         Get insert position before 'node_or_name' in source code list.

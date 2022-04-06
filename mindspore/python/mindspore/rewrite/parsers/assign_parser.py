@@ -24,7 +24,6 @@ from ..parser_register import reg_parser
 from ..api.scoped_value import ScopedValue
 from ..symbol_tree_builder import SymbolTreeBuilder
 
-
 class AssignParser(Parser):
     """Parse ast.Assign in construct function to node of SymbolTree."""
 
