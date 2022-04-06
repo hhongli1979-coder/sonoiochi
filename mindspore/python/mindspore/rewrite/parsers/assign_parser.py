@@ -24,7 +24,6 @@ from ..parser_register import reg_parser
 from ..api.scoped_value import ScopedValue
 from ..symbol_tree_builder import SymbolTreeBuilder
 
-
 class AssignParser(Parser):
     """Parse ast.Assign in construct function to node of SymbolTree."""
 
@@ -151,6 +150,19 @@ class AssignParser(Parser):
         return None
 
     @staticmethod
+    def _get_object_attribute(obj):
+        """ Get attribute of a object. """
+        attributes = {}
+        if obj is None:
+            return attributes
+        for k, v in obj.__dict__.items():
+            if k.startswith("_") or k == "weight_init":
+                continue
+            attributes[k] = v
+        attributes["cls"] = obj.__class__
+        return attributes
+
+    @staticmethod
     def _create_kwargs(keywords: [ast.keyword]) -> {str, ScopedValue}:
         """
         Transfer ast.Call keywords to a dict of ScopedValue when creating a symbol tree node.
@@ -165,6 +177,21 @@ class AssignParser(Parser):
         for keyword in keywords:
             results[keyword.arg] = AssignParser._create_scopedvalue(keyword.value)
         return results
+
+    @staticmethod
+    def _get_symbol_attribute(symbol_name, origin_net):
+        attributes = {}
+        var_dict = origin_net.__dict__
+        for key, value in var_dict["_cells"].items():
+            if key == symbol_name:
+                attributes = AssignParser._get_object_attribute(value)
+                return value, attributes
+
+        for key, value in var_dict["_primitives"].items():
+            if key == symbol_name:
+                attributes = AssignParser._get_object_attribute(value)
+                return value, attributes
+        return None, attributes
 
     @staticmethod
     def _convert_ast_call_to_node(ast_node: ast.Call, father_ast_node: ast.Assign, stree: SymbolTree) -> Node:
@@ -196,8 +223,8 @@ class AssignParser(Parser):
         obj = AssignParser._get_symbol_object(func_name, stree.get_origin_network())
         # need check if node is a callmethod, like: x = len(x)
         # need check if node is a callprimitive, like: x = x * 5
-        is_sub_tree = False
-        if is_sub_tree:
+        obj, attributes = AssignParser._get_symbol_attribute(func_name, stree.get_origin_network())
+        if stree.is_subtree(obj, attributes, father_ast_node):
             stb = SymbolTreeBuilder(obj)
             new_stree = stb.build()
             return TreeNode(new_stree, father_ast_node, [target], func, call_args, call_kwargs, func_name,
