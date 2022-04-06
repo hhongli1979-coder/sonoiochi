@@ -435,12 +435,8 @@ class Cell(Cell_):
     def _check_construct_args(self, *inputs, **kwargs):
         """Check the args needed by the function construct"""
         if kwargs:
-<<<<<<< HEAD
-            raise ValueError(f"Expect no kwargs here. maybe you pass wrong arguments, rgs: {inputs}, kwargs: {kwargs}")
-=======
             raise ValueError(f"For _check_construct_args, "
                              "expect no kwargs here. maybe you pass wrong arguments, args: {inputs}, kwargs: {kwargs}")
->>>>>>> 4e71566f54... fix_white_list
         positional_args = 0
         default_args = 0
         for value in inspect.signature(self.construct).parameters.values():
@@ -2113,13 +2109,9 @@ class Cell(Cell_):
 
         for key, _ in kwargs.items():
             if key not in ('mp_comm_recompute', 'parallel_optimizer_comm_recompute', 'recompute_slice_activation'):
-<<<<<<< HEAD
-                raise ValueError("Recompute keyword %s is not recognized!" % key)
-=======
                 raise ValueError("For 'recompute', keyword '%s' is not recognized! "
                                  "the key kwargs must be 'mp_comm_recompute', "
                                  "'parallel_optimizer_comm_recompute', 'recompute_slice_activation'" % key)
->>>>>>> 4e71566f54... fix_white_list
 
     def infer_param_pipeline_stage(self):
         """
@@ -2241,11 +2233,7 @@ class GraphCell(Cell):
 
         params_init = {} if params_init is None else params_init
         if not isinstance(params_init, dict):
-<<<<<<< HEAD
-            raise TypeError(f"The 'params_init' must be a dict, but got {type(params_init)}.")
-=======
             raise TypeError(f"For 'GraphCell',the argument 'params_init' must be a dict,but got {type(params_init)}.")
->>>>>>> 4e71566f54... fix_white_list
         for name, value in params_init.items():
             if not isinstance(name, str) or not isinstance(value, Tensor):
                 raise TypeError("For 'GraphCell', the key of the 'params_init' must be str, "

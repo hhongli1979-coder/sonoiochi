@@ -1062,13 +1062,19 @@ def _save_mindir_together(net_dict, model, file_name, is_encrypt, **kwargs):
             param_proto.raw_data = param_data
         else:
 <<<<<<< HEAD
+<<<<<<< HEAD
             logger.critical("The parameter %s in the graph should also be defined in the network.", param_name)
             raise ValueError("The parameter {} in the graph should also be defined in the "
 =======
+=======
+>>>>>>> 4e71566f54... fix_white_list
             logger.critical("For _save_mindir_together, "
                             "The parameter '%s' in the graph should also be defined in the network.", param_name)
             raise ValueError("For _save_mindir_together, "
                              "The parameter '{}' in the graph should also be defined in the "
+<<<<<<< HEAD
+>>>>>>> 4e71566f54... fix_white_list
+=======
 >>>>>>> 4e71566f54... fix_white_list
                              "network.".format(param_name))
     if not file_name.endswith('.mindir'):
@@ -1097,7 +1103,12 @@ def _save_together(net_dict, model):
             data_total += sys.getsizeof(net_dict[name].data.asnumpy().tobytes()) / 1024
         else:
 <<<<<<< HEAD
+<<<<<<< HEAD
             raise ValueError("The parameter {} in the graph should also be defined in the network."
+=======
+            raise ValueError("For _save_together, "
+                             "The parameter '{}' in the graph should also be defined in the network."
+>>>>>>> 4e71566f54... fix_white_list
 =======
             raise ValueError("For _save_together, "
                              "The parameter '{}' in the graph should also be defined in the network."
