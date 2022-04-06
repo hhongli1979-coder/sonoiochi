@@ -95,6 +95,52 @@ def get_bprop_index_lerp(self):
     return bprop
 
 
+@bprop_getters.register(P.ReduceStd)
+def get_bprop_reduce_std(self):
+    """Grad definition for `ReduceStd` operation."""
+    axis = self.axis
+    axis.sort()
+    keep_dims = self.keep_dims
+    unbiased = self.unbiased
+    expand_dims_op = P.ExpandDims()
+    size_op = P.Size()
+    mul_op = P.Mul()
+    sub_op = P.Sub()
+    div_op = P.Div()
+    add_op = P.Add()
+
+    def bprop(x, out, dout):
+        std_d = dout[0]
+        std = out[0]
+        mean_d = dout[1]
+        mean = out[1]
+        for i, _ in enumerate(axis):
+            if axis[i] < 0:
+                axis[i] = axis[i] + len(x.shape)
+        if not keep_dims and x.shape != ():
+            for i in axis:
+                std_d = expand_dims_op(std_d, i)
+                std = expand_dims_op(std, i)
+                mean_d = expand_dims_op(mean_d, i)
+                mean = expand_dims_op(mean, i)
+        dx = sub_op(x, mean)
+        dx = mul_op(dx, std_d)
+        dx = div_op(dx, std)
+        num = size_op(x)
+        for i, _ in enumerate(x.shape):
+            if i not in axis:
+                num = num / x.shape[i]
+        if unbiased:
+            dx = div_op(dx, num - 1)
+        else:
+            dx = div_op(dx, num)
+        temp = div_op(mean_d, num)
+        dx = add_op(dx, temp)
+        return (dx,)
+
+    return bprop
+
+
 @bprop_getters.register(P.Addcdiv)
 def get_bprop_index_addcdiv(self):
     """Generate bprop for Addcdiv"""

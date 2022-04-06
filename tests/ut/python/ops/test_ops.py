@@ -1762,6 +1762,11 @@ test_case_math_ops = [
         'block': P.Cos(),
         'desc_inputs': [[2, 3]],
         'desc_bprop': [[2, 3]]}),
+    ('ReduceStd', {
+        'block': P.ReduceStd(axis=0, unbiased=True, keep_dims=True),
+        'desc_inputs': [Tensor(np.array([1, 2, 3]).astype(np.float32))],
+        'desc_bprop': [(Tensor(np.array([1]).astype(np.float32)),
+                        Tensor(np.array([1]).astype(np.float32)))]}),
     ('ReduceAll', {
         'block': P.ReduceAll(),
         'desc_const': [1],
