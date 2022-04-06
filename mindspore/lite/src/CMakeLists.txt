@@ -172,10 +172,10 @@ if(MSLITE_ENABLE_CONTROLFLOW)
     set(LITE_SRC ${LITE_SRC} ${CONTROL_FLOW_SRC})
 endif()
 
-if(BUILD_EXPERIMENT)
+if(MSLITE_ENABLE_EXPERIMENT_KERNEL)
     file(GLOB EXPERIMENT_SRC
-            ${CMAKE_CURRENT_SOURCE_DIR}/../experimental/kernel/*.cc
-            )
+        ${CMAKE_CURRENT_SOURCE_DIR}/../experimental/src/exec_env_utils.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../experimental/kernel/*.cc)
     set(LITE_SRC ${LITE_SRC} ${EXPERIMENT_SRC})
 endif()
 
@@ -314,7 +314,9 @@ if(MSLITE_ENABLE_V0)
 endif()
 
 if(MSLITE_ENABLE_MINDRT)
-    add_subdirectory(${CORE_DIR}/mindrt mindspore_mindrt)
+    if(NOT ENABLE_CLOUD_AND_LITE)
+        add_subdirectory(${CORE_DIR}/mindrt mindspore_mindrt)
+    endif()
     set(LITE_SRC ${LITE_SRC}
         ${CMAKE_CURRENT_SOURCE_DIR}/lite_mindrt.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/mindrt_executor.cc
@@ -421,10 +423,6 @@ if(MSLITE_GPU_BACKEND STREQUAL opencl)
     add_subdirectory(runtime/kernel/opencl)
     target_link_libraries(mindspore-lite opencl_kernel_mid)
     target_link_libraries(mindspore-lite_static opencl_kernel_mid)
-elseif(MSLITE_GPU_BACKEND STREQUAL cuda)
-    add_subdirectory(runtime/kernel/cuda)
-    target_link_libraries(mindspore-lite cuda_kernel_mid)
-    target_link_libraries(mindspore-lite_static cuda_kernel_mid)
 endif()
 
 if(SUPPORT_NPU)
@@ -496,6 +494,21 @@ if(MSLITE_ENABLE_RUNTIME_CONVERT)
     endif()
 endif()
 
+if(SUPPORT_CUDA)
+    set(CUDA_PATH $ENV{CUDA_HOME})
+    include_directories(${CCSRC_DIR}/plugin/device/gpu/kernel)
+    set(ENABLE_GPU on)
+    add_definitions(-DENABLE_GPU)
+    set(CUDA_VERSION 11.1)
+    include_directories(${CUDA_PATH})
+    include_directories(${CUDA_PATH}/include)
+    find_package(CUDA)
+    add_subdirectory(runtime/kernel/cuda)
+    list(APPEND CUDA_NVCC_FLAGS -arch=sm_53 --expt-relaxed-constexpr)
+    add_subdirectory(${CCSRC_DIR}/plugin/device/gpu/kernel/cuda_impl/cuda_ops cuda_ops)
+    target_link_libraries(mindspore-lite cuda_lite_kernel_mid cuda_ops mindspore_core)
+endif()
+
 if(MSLITE_ENABLE_RUNTIME_GLOG)
     target_link_libraries(mindspore-lite mindspore::glog)
     target_link_libraries(mindspore-lite_static mindspore::glog)
@@ -533,4 +546,8 @@ endif()
 if(MSLITE_ENABLE_ACL)
     target_link_libraries(mindspore-lite ascend_kernel_mid)
     target_link_libraries(mindspore-lite_static ascend_kernel_mid)
+endif()
+
+if(ENABLE_CLOUD_AND_LITE)
+    set_target_properties(mindspore-lite PROPERTIES INSTALL_RPATH $ORIGIN)
 endif()

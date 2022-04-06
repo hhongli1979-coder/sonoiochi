@@ -17,11 +17,13 @@ import os
 import stat
 import time
 import json
+from google.protobuf.json_format import MessageToJson
 
 from mindspore import log as logger, context
 from mindspore.communication.management import GlobalComm, get_rank, get_group_size
 import mindspore._c_expression as c_expression
 import mindspore._c_dataengine as cde
+from mindspore.train.profiling_parallel_pb2 import ProfilingParallel
 from mindspore.profiler.common.exceptions.exceptions import ProfilerFileNotFoundException, \
     ProfilerIOException, ProfilerException, ProfilerRawFileException
 from mindspore.profiler.common.exceptions.exceptions import ProfilerPathErrorException
@@ -50,7 +52,7 @@ INIT_OP_NAME = 'Default/InitDataSetQueue'
 
 def _environment_check():
     if c_expression.security.enable_security():
-        raise RuntimeError("Profiler is not supported if compiled with \'-s on\'")
+        raise RuntimeError("Profiler is not supported when MindSpore is compiled with \'-s on\'.")
 
 
 class Profiler:
@@ -139,6 +141,7 @@ class Profiler:
         self._job_id_env = None
         self._filt_optype_names = ''
         self._output_path = ''
+        self._rank_size = 0
         _environment_check()
         # get device_id and device_target
         self._get_devid_rankid_and_devtarget()
@@ -156,8 +159,6 @@ class Profiler:
         self._decide_device_target(kwargs)
         if self.start_profile:
             self.start()
-        elif context.get_context("mode") == context.PYNATIVE_MODE:
-            raise RuntimeError("Pynative model does not support conditional collection of performance data.")
 
     def _decide_device_target(self, kwargs):
         """Complete Profiler initialization according to device_target"""
@@ -299,7 +300,8 @@ class Profiler:
 
         task_sink = os.getenv("GRAPH_OP_RUN")
         if task_sink and task_sink == "1":
-            logger.warning("Profiling is not supported when task is not sink.")
+            logger.warning(f"For '{self.__class__.__name__}', Profiling is not supported if set environment "
+                           f"'GRAPH_OP_RUN' value to 1, which means model training task is not sink.")
 
     def _set_ascend_job_id(self, ascend_job_id):
         """Set output_path for offline parsing performance data."""
@@ -531,6 +533,8 @@ class Profiler:
                                    self._dev_id, self._rank_id, is_training_mode_flag)
         logger.info("Profiling: analyzing the operation FLOPs.")
         flops_parser.execute()
+        logger.info("Profiling: analyzing the parallel strategy.")
+        self._analyse_parallel_strategy()
 
     @staticmethod
     def _check_output_path(output_path):
@@ -552,7 +556,7 @@ class Profiler:
         Raises:
             RuntimeError: If the profiler has already started.
             RuntimeError: If MD profiling has stopped, repeated start action is not supported.
-            RuntimeError: If the start_profile value is set to False.
+            RuntimeError: If the start_profile parameter is not set or is set to True.
 
         Examples:
              >>> class StopAtStep(Callback):
@@ -577,6 +581,8 @@ class Profiler:
              >>>     def end(self, run_context):
              ...         self.profiler.analyse()
         """
+        if not self.start_profile and context.get_context("mode") == context.PYNATIVE_MODE:
+            raise RuntimeError("Pynative model does not support conditional collection of performance data.")
 
         self._start_time = int(time.time() * 10000000)
         logger.info("Profiling: start time: %d", self._start_time)
@@ -586,7 +592,8 @@ class Profiler:
                 self._has_started = True
                 self._has_started_twice = True
             else:
-                raise RuntimeError("MD Profiling has finished, repeated start and stop actions are not supported.")
+                raise RuntimeError("MindSpore Profiling has finished, repeated start and stop actions are not "
+                                   "supported.")
         else:
             raise RuntimeError("The profiler has already started. Use profiler.start() only when start_profile value "
                                "is set to False.")
@@ -650,7 +657,8 @@ class Profiler:
         if self._has_started:
             self._has_started = False
         else:
-            raise RuntimeError("The profiler has not started, so can not stop.")
+            raise RuntimeError("The profiler has not started, so can not stop. Please call the start() method "
+                               "before calling the stop() method.")
 
         # No need to stop anything if parse profiling data offline
         if self._is_offline_parser():
@@ -1101,3 +1109,20 @@ class Profiler:
         hccl_parse = HcclParser(hccl_path, self._dev_id, self._rank_id, self._output_path)
         hccl_parse.parse()
         logger.info("Analyse hccl info successfully.")
+
+    def _analyse_parallel_strategy(self):
+        """Analyse parallel strategy from proto binary to json."""
+        binary_file = os.path.join(self._output_path, 'parallel_strategy_pb_{}.bin'.format(self._rank_id))
+        binary_file = validate_and_normalize_path(binary_file)
+        if not os.path.isfile(binary_file):
+            return
+        with open(binary_file, 'rb') as f:
+            data = f.read()
+        parallel = ProfilingParallel()
+        parallel.ParseFromString(data)
+        parallel_json = MessageToJson(parallel)
+
+        json_file = os.path.join(self._output_path, 'parallel_strategy_{}.json'.format(self._rank_id))
+        with os.fdopen(os.open(json_file, os.O_WRONLY | os.O_CREAT, 0o660), 'w') as f:
+            f.write(parallel_json)
+        os.remove(binary_file)

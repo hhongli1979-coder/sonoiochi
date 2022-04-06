@@ -871,6 +871,13 @@ void CheckPyNativeContext() {
   MS_EXCEPTION_IF_NULL(parallel_context);
   const auto &ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+  const auto &parallel_mode = parallel_context->parallel_mode();
+  const auto &search_mode = parallel_context->strategy_search_mode();
+  if (parallel_mode == parallel::kAutoParallel && search_mode != parallel::kShardingPropagation) {
+    MS_LOG(EXCEPTION)
+      << "PyNative only supports Auto_Parallel under search mode of sharding_propagation using shard function, but got "
+      << search_mode;
+  }
 }
 
 py::object GetDstType(const TypeId &type_id) {
@@ -2219,7 +2226,7 @@ py::object ForwardExecutor::RunOpInMs(const OpExecInfoPtr &op_exec_info) {
                                     op_exec_info->abstract,
                                     op_exec_info->is_dynamic_shape,
                                     op_exec_info->is_mixed_precision_cast,
-                                    op_exec_info->lazy_build,
+                                    false,
                                     op_exec_info->next_op_name,
                                     static_cast<int>(op_exec_info->next_input_index),
                                     graph_info,

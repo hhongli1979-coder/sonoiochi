@@ -40,11 +40,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/conv1d_inout_adjust.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/inputs_adjust.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/unify_format.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/import/cast_op_adjust.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/import/mindspore_importer.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/import/primitive_adjust.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/import/mindir_adjust.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/import/mindir_control_flow_adjust.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/import/*.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/adapter/acl/acl_pass.cc
         ${SRC_DIR}/common/quant_utils.cc
         ${SRC_DIR}/common/dynamic_library_loader.cc
@@ -66,13 +62,17 @@ add_subdirectory(quantizer)
 add_subdirectory(registry)
 add_subdirectory(preprocess)
 add_subdirectory(config_parser)
-add_subdirectory(${CORE_DIR} mindspore_core)
 add_subdirectory(micro/coder)
+if(NOT ENABLE_CLOUD_AND_LITE)
+    add_subdirectory(${CORE_DIR} mindspore_core)
+endif()
 
 if(MSLITE_ENABLE_ACL)
     set(MODE_ASCEND_ACL ON)
     include_directories(${TOP_DIR}/graphengine/inc/external)
-    include(${TOP_DIR}/cmake/dependency_graphengine.cmake)
+    if(NOT ENABLE_CLOUD_AND_LITE)
+        include(${TOP_DIR}/cmake/dependency_graphengine.cmake)
+    endif()
     add_subdirectory(adapter/acl)
     link_directories(${ASCEND_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH} ${ASCEND_CANN_RUNTIME_PATH})
 endif()
@@ -133,6 +133,12 @@ if(MSLITE_ENABLE_BFC_MEMORY)
         ${SRC_DIR}/runtime/numa_adapter.cc
         )
 endif()
+
+if(MSLITE_ENABLE_EXPERIMENT_KERNEL)
+    set(LITE_SRC ${LITE_SRC}
+        ${SRC_DIR}/../experimental/src/exec_env_utils.cc)
+endif()
+
 
 if(MSLITE_ENABLE_SHARING_MODEL_WEIGHT)
     set(LITE_SRC
@@ -230,6 +236,9 @@ add_executable(converter_lite
         main.cc
         )
 add_dependencies(converter_lite fbs_src fbs_inner_src)
+if(NOT ENABLE_CLOUD_AND_LITE)
+    add_dependencies(converter_lite nnacl_mid)
+endif()
 if((NOT WIN32) AND MSLITE_ENABLE_DPICO_ATC_ADAPTER)
     add_dependencies(converter_lite dpico_atc_adapter)
 endif()

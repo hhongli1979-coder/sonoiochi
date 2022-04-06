@@ -33,6 +33,7 @@ from .._checkparam import Validator
 from ..common import dtype as mstype
 from ..common.api import _cell_graph_executor, _pynative_executor, _check_all_tensor, cells_compile_cache
 from ..common.parameter import Parameter, ParameterTuple
+from ..common.variable import Variable
 from ..common.tensor import Tensor, CSRTensor, COOTensor
 from ..ops.operations import Cast
 from ..ops.primitive import Primitive
@@ -81,7 +82,7 @@ class Cell(Cell_):
         [Parameter (name=weight, shape=(240, 120, 4, 4), dtype=Float32, requires_grad=True)]
     """
 
-    class CellGuard:
+    class _CellGuard:
         """Detecting whether the cell is a top-level cell with the 'with statement'."""
         def __enter__(self):
             """Enter cell and increase recursion depth count."""
@@ -603,7 +604,7 @@ class Cell(Cell_):
         _pynative_executor.new_graph(self, *args, **kwargs)
         cast_inputs = self.auto_cast_inputs(args)
 
-        with self.CellGuard():
+        with self._CellGuard():
             try:
                 output = self._run_construct(cast_inputs, kwargs)
             except Exception as err:
@@ -968,10 +969,10 @@ class Cell(Cell_):
                 if i.has_init:
                     i.init_data()
                 new_inputs.append(i)
-            elif isinstance(i, COOTensor):
+            elif isinstance(i, (COOTensor, CSRTensor)):
                 new_inputs.append(i)
-            elif isinstance(i, CSRTensor):
-                new_inputs.append(i)
+            elif isinstance(i, Variable):
+                new_inputs.append(i.value)
             elif context.get_context("grad_for_scalar") and isinstance(i, (int, float)):
                 new_inputs.append(i)
             elif hasattr(self, "enable_tuple_broaden") and self.enable_tuple_broaden and isinstance(i, tuple) and \
@@ -1643,6 +1644,12 @@ class Cell(Cell_):
         self._auto_parallel_mode = True
         self.add_flags(auto_parallel=True)
         self._get_construct_inputs_number_and_name()
+
+    def flatten_weights(self):
+        """
+        Reset data for weight parameters so that they are using contiguous memory chunks grouped by data type.
+        """
+        Tensor._flatten_tensors(self.trainable_params())  # pylint: disable=W0212
 
     def _run_forward_pre_hook(self, inputs):
         """

@@ -115,6 +115,8 @@ struct InnerContext : public Context {
 
   int CreateThreadPool();
 
+  void InitExperimentExecEnv();
+
   bool device_and_pkg_support_fp16_ = false;
 
 #ifdef BFC_MEMORY
@@ -127,7 +129,7 @@ struct InnerContext : public Context {
   std::unordered_map<void *, std::set<void *>> link_info_{};
 };
 
-int ParallelLaunch(const Context *context, const Func &func, Content content, int task_num);
+int ParallelLaunch(const Context *context, const TaskFunc &func, Content content, int task_num);
 }  // namespace mindspore::lite
 
 #endif  // MINDSPORE_LITE_SRC_INNER_CONTEXT_H

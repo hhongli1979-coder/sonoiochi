@@ -25,7 +25,7 @@
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "runtime/pynative/op_runtime_info.h"
 #include "include/common/utils/convert_utils.h"
-#include "include/common/utils/context/graph_kernel_flags.h"
+#include "common/graph_kernel/graph_kernel_flags.h"
 #include "utils/ms_context.h"
 #include "ir/tensor.h"
 #include "backend/common/optimizer/helper.h"
@@ -460,6 +460,7 @@ GraphId GraphCompiler::CompileGraph(const FuncGraphPtr &func_graph, const Device
 
   // The graph common optimization.
   opt::BackendCommonOptimization(root_graph);
+  root_graph->SetInputNodes();
 
   auto graph_id = CompileGraphImpl(root_graph, device_context);
 

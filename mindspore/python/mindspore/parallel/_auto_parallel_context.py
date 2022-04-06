@@ -359,8 +359,9 @@ class _AutoParallelContext:
         if run_mode == context.PYNATIVE_MODE and parallel_mode not in (
                 context.ParallelMode.DATA_PARALLEL, context.ParallelMode.STAND_ALONE,
                 context.ParallelMode.AUTO_PARALLEL):
-            raise ValueError(f"Pynative Only support STAND_ALONE, DATA_PARALLEL and AUTO_PARALLEL under shard function"
-                             f"for ParallelMode, "
+            raise ValueError(f"Pynative only supports STAND_ALONE, DATA_PARALLEL and AUTO_PARALLEL using"
+                             f" sharding_propagation under shard function"
+                             f" for ParallelMode, "
                              f"but got {parallel_mode.upper()}.")
         ret = self._context_handle.set_parallel_mode(parallel_mode)
         if ret is False:

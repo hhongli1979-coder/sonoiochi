@@ -130,9 +130,9 @@ def _reset_training_dataset(step):
 class Shuffle(str, Enum):
     """Specify the shuffle mode.
 
-    - GLOBAL: Shuffle both the files and samples.
-    - FILES: Shuffle files only.
-    - INFILE: Shuffle data within each file.
+    - Shuffle.GLOBAL: Shuffle both the files and samples.
+    - Shuffle.FILES: Shuffle files only.
+    - Shuffle.INFILE: Shuffle data within each file.
     """
     GLOBAL: str = "global"
     FILES: str = "files"
@@ -330,6 +330,7 @@ class Dataset:
         self._input_indexs = ()
         self.saved_output_types = None
         self.saved_output_shapes = None
+        self.runtime_context = None
         self.dynamic_setting = [False, None]
         self.saved_min_shapes = None
         self.saved_max_shapes = None
@@ -1573,10 +1574,14 @@ class Dataset:
         """
         if self.saved_output_shapes is None:
             runtime_getter = self._init_tree_getters()
+            # We have a hang problem when two-level pipeline with multiprocessing, we need to extend the life cycle
+            # of runtime_context. We found this hang problem only occur on output_types and output_shapes.
+            self.runtime_context = runtime_getter[1]
             self.saved_output_shapes = runtime_getter[0].GetOutputShapes()
             self.saved_output_types = runtime_getter[0].GetOutputTypes()
             runtime_getter[2].close_pool()
             runtime_getter[2].notify_watchdog()
+            del self.runtime_context
         if self.dynamic_setting[0]:
             self.saved_output_shapes, self.saved_min_shapes, self.saved_max_shapes = self._dynamic_output_shapes()
         return self.saved_output_shapes
@@ -1594,10 +1599,14 @@ class Dataset:
         """
         if self.saved_output_types is None:
             runtime_getter = self._init_tree_getters()
+            # We have a hang problem when two-level pipeline with multiprocessing, we need to extend the life cycle
+            # of runtime_context. We found this hang problem only occur on output_types and output_shapes.
+            self.runtime_context = runtime_getter[1]
             self.saved_output_shapes = runtime_getter[0].GetOutputShapes()
             self.saved_output_types = runtime_getter[0].GetOutputTypes()
             runtime_getter[2].close_pool()
             runtime_getter[2].notify_watchdog()
+            del self.runtime_context
         if self.dynamic_setting[0]:
             self.saved_output_shapes, self.saved_min_shapes, self.saved_max_shapes = self._dynamic_output_shapes()
         return self.saved_output_types
@@ -2159,18 +2168,16 @@ class MappableDataset(SourceDataset):
 
     def add_sampler(self, new_sampler):
         """
-        Add a sampler for current dataset.
+        Add a child sampler for the current dataset.
 
         Args:
-            new_sampler (Sampler): The sampler to be added as the parent sampler for current dataset.
+            new_sampler (Sampler): The child sampler to be added.
 
         Examples:
-            >>> # dataset is an instance object of Dataset
-            >>> # use a DistributedSampler instead
             >>> new_sampler = ds.DistributedSampler(10, 2)
-            >>> dataset.add_sampler(new_sampler)
+            >>> dataset.add_sampler(new_sampler)  # dataset is an instance of Dataset
         """
-        # note: By adding a sampler, the sampled IDs will flow to new_sampler
+        # Note: By adding a sampler, the sampled IDs will flow to the new_sampler
         # after first passing through the current samplers attached to this dataset.
         self.dataset_size = None
         new_sampler.add_child(self.sampler)
@@ -2178,10 +2185,10 @@ class MappableDataset(SourceDataset):
 
     def use_sampler(self, new_sampler):
         """
-        Make the current dataset use the new_sampler provided by other API.
+        Replace the last child sampler of the current dataset, remaining the parent sampler unchanged.
 
         Args:
-            new_sampler (Sampler): The sampler to use for the current dataset.
+            new_sampler (Sampler): The new sampler to replace with.
 
         Examples:
             >>> # dataset is an instance object of Dataset
