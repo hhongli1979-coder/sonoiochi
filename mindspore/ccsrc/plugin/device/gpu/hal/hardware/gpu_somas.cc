@@ -55,7 +55,7 @@ bool GPUSomas::InplaceNodeProcess(const session::KernelGraph *graph) {
       MS_EXCEPTION_IF_NULL(node);
       auto input_tensors = node->input_tensors_;
       auto output_tensors = node->output_tensors_;
-      std::vector<SomasTensorPtr> union_tensors;
+      std::vector<somas::SomasTensorPtr> union_tensors;
       union_tensors.insert(union_tensors.end(), input_tensors.begin(), input_tensors.end());
       union_tensors.insert(union_tensors.end(), output_tensors.begin(), output_tensors.end());
       // check whether the union tensor already in other union tensors
