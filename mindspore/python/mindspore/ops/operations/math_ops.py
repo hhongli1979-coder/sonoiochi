@@ -5452,7 +5452,7 @@ class Invert(Primitive):
 
     .. math::
 
-        out_i = -x_{i}
+        out_i = ~x_{i}
 
     Inputs:
         - **x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
@@ -5472,7 +5472,7 @@ class Invert(Primitive):
         >>> x = Tensor(np.array([25, 4, 13, 9]), mindspore.int16)
         >>> output = invert(x)
         >>> print(output)
-        [-25 -4 -13 -9]
+        [-26 -5 -14 -10]
     """
 
     @prim_attr_register
