@@ -436,7 +436,8 @@ class Optimizer(Cell):
             if learning_rate.ndim == 1 and learning_rate.size < 2:
                 logger.warning("For 'Optimizer', if use `Tensor` type dynamic learning rate, "
                                "please make sure that the number "
-                               "of elements in the tensor is greater than 1.")
+                               "of elements in the tensor is greater than 1, "
+                               "but got {}.".format(learning_rate.size))
             return learning_rate
         if isinstance(learning_rate, LearningRateSchedule):
             return learning_rate
@@ -549,7 +550,8 @@ class Optimizer(Cell):
 
             for key in group_param.keys():
                 if key not in ('params', 'lr', 'weight_decay', 'grad_centralization'):
-                    logger.warning(f"The optimizer cannot parse '{key}' when setting parameter groups.")
+                    logger.warning(f"The optimizer cannot parse '{key}' when setting parameter groups, "
+                                   f"the key should in ('params', 'lr', 'weight_decay', 'grad_centralization')")
 
             for param in group_param['params']:
                 validator.check_value_type("parameter", param, [Parameter], self.cls_name)
