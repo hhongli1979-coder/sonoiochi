@@ -37,7 +37,7 @@ abstract::ShapePtr BiasAddInferShape(const PrimitivePtr &primitive, const std::v
   MS_EXCEPTION_IF_NULL(x);
   MS_EXCEPTION_IF_NULL(bias);
   const int64_t input_num = 2;
-  (void)CheckAndConvertUtils::CheckInteger("arg size", SizeToLong(input_args.size()), kEqual, input_num, prim_name);
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, prim_name);
   auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
   auto input_shape = shape_map[kShape];
   auto min_shape = shape_map[kMinShape];
@@ -51,6 +51,7 @@ abstract::ShapePtr BiasAddInferShape(const PrimitivePtr &primitive, const std::v
   const int64_t x_size = 2;
   (void)CheckAndConvertUtils::CheckInteger("x rank", SizeToLong(input_shape.size()), kGreaterEqual, x_size, prim_name);
   auto data_format_ptr = primitive->GetAttr("format");
+  primitive->AddAttr("data_format", data_format_ptr);
   int64_t data_format = Format::NCHW;
   if (data_format_ptr != nullptr) {
     data_format = CheckAndConvertUtils::GetAndCheckFormat(data_format_ptr);
@@ -84,21 +85,20 @@ TypePtr BiasAddInferType(const PrimitivePtr &prim, const std::vector<AbstractBas
   MS_EXCEPTION_IF_NULL(prim);
   auto prim_name = prim->name();
   const int64_t input_num = 2;
-  (void)CheckAndConvertUtils::CheckInteger("biasadd_infer", SizeToLong(input_args.size()), kEqual, input_num,
-                                           prim_name);
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
-  for (size_t i = 0; i < input_args.size(); i++) {
-    auto x_type = input_args[i]->BuildType();
-    MS_EXCEPTION_IF_NULL(x_type);
-    std::set<TypePtr> valid_x_type = {kTensorType};
-    (void)CheckAndConvertUtils::CheckTensorTypeValid("x_dtype", x_type, valid_x_type, prim_name);
-  }
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, prim_name);
+  std::set<TypePtr> valid_x_type = {common_valid_types_with_complex};
+
+  auto x_type = input_args[0]->BuildType();
+  MS_EXCEPTION_IF_NULL(x_type);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("x_dtype", x_type, valid_x_type, prim_name);
+  auto bias_type = input_args[1]->BuildType();
+  MS_EXCEPTION_IF_NULL(bias_type);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("bias_type", bias_type, valid_x_type, prim_name);
+
   std::map<std::string, TypePtr> types;
   (void)types.emplace("input_x", input_args[0]->BuildType());
   (void)types.emplace("bias", input_args[1]->BuildType());
-  return CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, prim_name);
+  return CheckAndConvertUtils::CheckTensorTypeSame(types, valid_x_type, prim_name);
 }
 }  // namespace
 
