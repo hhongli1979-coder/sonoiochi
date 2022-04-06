@@ -1995,6 +1995,18 @@ test_case_nn_ops = [
         'block': P.MaxPoolWithArgmax(kernel_size=2, strides=2),
         'desc_inputs': [[128, 32, 32, 64]],
         'desc_bprop': [[128, 32, 16, 32], ([128, 32, 16, 32], {'dtype': np.int32})]}),
+    ('FractionalMaxPool3DWithFixedKsize', {
+        'block': P.FractionalMaxPool3DWithFixedKsize(ksize=(1.0, 1.0, 2.0), output_shape=(2, 2, 3)),
+        'desc_inputs': [([1, 1, 4, 4, 7], {'dtype': np.int64}),
+                        ([1, 1, 3], {'dtype': np.float32})],
+        'desc_bprop': [([1, 1, 2, 2, 3], {'dtype': np.int64}),
+                       ([1, 1, 2, 2, 3], {'dtype': np.int64})]}),
+    ('FractionalMaxPool3DGradWithFixedKsize', {
+        'block': G.FractionalMaxPool3DGradWithFixedKsize(),
+        'desc_inputs': [([1, 1, 4, 4, 7], {'dtype': np.int64}),
+                        ([1, 1, 2, 2, 3], {'dtype': np.int64}),
+                        ([1, 1, 2, 2, 3], {'dtype': np.int64})],
+        'skip': ['backward']}),
     ('SoftmaxCrossEntropyWithLogits', {
         'block': P.SoftmaxCrossEntropyWithLogits(),
         'desc_inputs': [[1, 10], [1, 10]],
