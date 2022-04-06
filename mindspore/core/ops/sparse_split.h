@@ -19,21 +19,21 @@
 #include <vector>
 #include <memory>
 
-#include "ops/primitive_c.h"
-#include "abstract/abstract_value.h"
-#include "utils/check_convert_utils.h"
+#include "ops/base_operator.h"
+#include "mindapi/base/types.h"
 
 namespace mindspore {
 namespace ops {
 constexpr auto kNameSparseSplit = "SparseSplit";
-class MS_CORE_API SparseSplit : public PrimitiveC {
+class MIND_API SparseSplit : public BaseOperator {
  public:
-  SparseSplit() : PrimitiveC(kNameSparseSplit) { InitIOName({"split_dim", "indices", "values", "shape"}, {"y_indices","y_values","y_shape"}); }
-  ~SparseSplit() = default;
-  MS_DECLARE_PARENT(SparseSplit, PrimitiveC);
+  MIND_API_BASE_MEMBER(SparseSplit);
+  SparseSplit() : BaseOperator(kNameSparseSplit) {
+    InitIOName({"split_dim", "indices", "values", "shape"}, {"y_indices", "y_values", "y_shape"});
+  }
 };
-AbstractBasePtr SparseSplitInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                      const std::vector<AbstractBasePtr> &input_args);
+abstract::AbstractBasePtr SparseSplitInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                           const std::vector<AbstractBasePtr> &input_args);
 using kSparseSplitPtr = std::shared_ptr<SparseSplit>;
 }  // namespace ops
 }  // namespace mindspore
