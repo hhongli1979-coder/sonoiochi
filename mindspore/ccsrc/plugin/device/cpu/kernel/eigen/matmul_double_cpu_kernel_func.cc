@@ -25,27 +25,9 @@ constexpr size_t kMatMulInputsNum = 2;
 constexpr size_t kMatMulOutputsNum = 1;
 constexpr auto kAMatrixDimNum = 2;
 const size_t kIndexOffset = 2;
-using Eigen::ColMajor;
 using Eigen::Map;
-using Eigen::MatrixBase;
-using Eigen::Ref;
 using Eigen::RowMajor;
-template <int Major>
-using DoubleMatrix = Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Major>;
 }  // namespace
-
-template <typename Derived>
-inline void matmul_b(const MatrixBase<Derived> &A, double *b_addr, double *output_addr, size_t b_row_, size_t b_col_,
-                     size_t out_row_, size_t out_col_, bool trans_b) {
-  Map<DoubleMatrix<RowMajor>> output(output_addr, out_row_, out_col_);
-  if (trans_b) {
-    Map<DoubleMatrix<ColMajor>> b(b_addr, b_col_, b_row_);
-    output.noalias() = A * b;
-  } else {
-    Map<DoubleMatrix<RowMajor>> b(b_addr, b_row_, b_col_);
-    output.noalias() = A * b;
-  }
-}
 
 void MatmulDoubleCpuKernelFunc::InitFunc(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
@@ -65,26 +47,52 @@ void MatmulDoubleCpuKernelFunc::InitFunc(const CNodePtr &kernel_node) {
   b_col_ = b_shape[kDim1];
   out_row_ = out_shape[kDim0];
   out_col_ = out_shape[kDim1];
+  dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
 }
 
 bool MatmulDoubleCpuKernelFunc::RunFunc(const std::vector<kernel::AddressPtr> &inputs,
                                         const std::vector<kernel::AddressPtr> &,
                                         const std::vector<kernel::AddressPtr> &outputs) {
+  if (dtype_ == kNumberTypeInt32) {
+    MatMul<int32_t>(inputs, outputs);
+  } else if (dtype_ == kNumberTypeFloat64) {
+    MatMul<double>(inputs, outputs);
+  } else if (dtype_ == kNumberTypeComplex64) {
+    MatMul<complex64>(inputs, outputs);
+  } else if (dtype_ == kNumberTypeComplex128) {
+    MatMul<complex128>(inputs, outputs);
+  } else {
+    MS_LOG(EXCEPTION) << "Unsupported input data type.";
+  }
+  return true;
+}
+
+template <typename T>
+void MatmulDoubleCpuKernelFunc::MatMul(const std::vector<kernel::AddressPtr> &inputs,
+                                       const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kMatMulInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kMatMulOutputsNum, kernel_name_);
-  const auto a_addr = reinterpret_cast<double *>(inputs[0]->addr);
-  const auto b_addr = reinterpret_cast<double *>(inputs[1]->addr);
-  auto output_addr = reinterpret_cast<double *>(outputs[0]->addr);
+  const auto a_addr = reinterpret_cast<T *>(inputs[0]->addr);
+  const auto b_addr = reinterpret_cast<T *>(inputs[1]->addr);
+  auto output_addr = reinterpret_cast<T *>(outputs[0]->addr);
 
+  using MatrixMap = Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>>;
+  MatrixMap input0(a_addr, a_row_, a_col_);
+  MatrixMap input1(b_addr, b_row_, b_col_);
+  MatrixMap output(output_addr, out_row_, out_col_);
   if (trans_a_) {
-    Map<DoubleMatrix<ColMajor>> A(a_addr, a_col_, a_row_);
-    matmul_b(A, b_addr, output_addr, b_row_, b_col_, out_row_, out_col_, trans_b_);
+    if (trans_b_) {
+      output.noalias() = input0.transpose() * input1.transpose();
+    } else {
+      output.noalias() = input0.transpose() * input1;
+    }
   } else {
-    Map<DoubleMatrix<RowMajor>> A(a_addr, a_row_, a_col_);
-    matmul_b(A, b_addr, output_addr, b_row_, b_col_, out_row_, out_col_, trans_b_);
+    if (trans_b_) {
+      output.noalias() = input0 * input1.transpose();
+    } else {
+      output.noalias() = input0 * input1;
+    }
   }
-
-  return true;
 }
 }  // namespace kernel
 }  // namespace mindspore

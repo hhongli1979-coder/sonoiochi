@@ -1407,6 +1407,7 @@ class MatMul(PrimitiveWithCheck):
     @prim_attr_register
     def __init__(self, transpose_a=False, transpose_b=False):
         """Initialize MatMul."""
+        self.add_prim_attr("cust_aicpu", self.name)
         self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['output'])
         cls_name = self.name
         validator.check_value_type("transpose_a", transpose_a, [bool], cls_name)
@@ -1437,7 +1438,8 @@ class MatMul(PrimitiveWithCheck):
 
     def check_dtype(self, x1, x2):
         args = {"x1": x1, "x2": x2}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.float_type + mstype.int_type, self.name)
+        valid_types = mstype.float_type + mstype.int_type + mstype.complex_type
+        validator.check_tensors_dtypes_same_and_valid(args, valid_types, self.name)
 
 
 class BatchMatMul(MatMul):
