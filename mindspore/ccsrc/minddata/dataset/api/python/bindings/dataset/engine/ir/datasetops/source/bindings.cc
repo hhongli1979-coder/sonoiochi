@@ -69,6 +69,9 @@
 
 // IR leaf nodes disabled for android
 #ifndef ENABLE_ANDROID
+#ifndef _WIN32
+#include "minddata/dataset/engine/ir/datasetops/source/kinetics400_node.h"
+#endif
 #include "minddata/dataset/engine/ir/datasetops/source/kitti_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/lj_speech_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/lsun_node.h"
@@ -395,6 +398,23 @@ PYBIND_REGISTER(IWSLT2016Node, 2, ([](const py::module *m) {
                       return iwslt2016;
                     }));
                 }));
+
+#ifndef _WIN32
+PYBIND_REGISTER(Kinetics400Node, 2, ([](const py::module *m) {
+                  (void)py::class_<Kinetics400Node, DatasetNode, std::shared_ptr<Kinetics400Node>>(
+                    *m, "Kinetics400Node", "to create a Kinetics400Node")
+                    .def(py::init([](const std::string &dataset_dir, int32_t frames_per_clip,
+                                     int32_t step_between_clips, int32_t frame_rate,
+                                     const std::vector<std::string> &extensions, const py::handle &sampler) {
+                      std::set<std::string> extensions_set(extensions.begin(), extensions.end());
+                      auto kinetics400 =
+                        std::make_shared<Kinetics400Node>(dataset_dir, frames_per_clip, step_between_clips, frame_rate,
+                                                          extensions_set, toSamplerObj(sampler), nullptr);
+                      THROW_IF_ERROR(kinetics400->ValidateParams());
+                      return kinetics400;
+                    }));
+                }));
+#endif
 
 PYBIND_REGISTER(IWSLT2017Node, 2, ([](const py::module *m) {
                   (void)py::class_<IWSLT2017Node, DatasetNode, std::shared_ptr<IWSLT2017Node>>(
