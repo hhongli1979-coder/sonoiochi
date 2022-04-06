@@ -2868,7 +2868,7 @@ class RealDiv(_MathBinaryOp):
         return None
 
 
-class Div(_MathBinaryOp):
+class Div(Primitive):
     r"""
     Computes the quotient of dividing the first input tensor by the second input tensor element-wise.
 
@@ -2918,10 +2918,17 @@ class Div(_MathBinaryOp):
         >>> y = Tensor(2, mindspore.int32)
         >>> output = div(x, y)
         >>> print(output)
-        [-2.  2.5  3.]
+        [-2.   2.5  3. ]
         >>> print(output.dtype)
         Float32
     """
+    __mindspore_signature__ = (sig.sig_dtype.T, sig.sig_dtype.T)
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Div"""
+        self.add_prim_attr("cust_aicpu", self.name)
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
     @staticmethod
     def _infer_specified_div_value(x, y):
