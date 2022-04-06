@@ -189,11 +189,13 @@ bool SegmentMeanCPUKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr>
         for (size_t j = start; j < end; ++j) {
           size_t mean_init_addr = input_addr_base + j;
           T1 sum_value = input_x_data_addr[mean_init_addr];
+          int64_t cnt = 0;
           for (size_t k = 1; k < count; ++k) {
             int tmp_addr = mean_init_addr + k * num_compare_per;
             sum_value += input_x_data_addr[tmp_addr];
+            cnt++;
           }
-          output_data_addr[segment_ids_data_addr[count_no] * num_compare_per + j] = sum_value / count;
+          output_data_addr[segment_ids_data_addr[count_no] * num_compare_per + j] = sum_value / cnt;
         }
       };
       if (num_compare_per < kDataSizeThreshold) {
