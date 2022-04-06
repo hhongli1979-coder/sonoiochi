@@ -392,3 +392,4 @@ def test_resnet_imagenet_and_thor_4p():
     # thor
     thor_end(device_num, q2)
     print(1)
+    
