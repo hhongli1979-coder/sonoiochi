@@ -20,7 +20,7 @@ namespace {
 const size_t kSegmentsThreshold = 2 * 1024;
 const size_t kDataSizeThreshold = 2 * 1024;
 
-#define SEGMENTPROD_COMPUTE_CASE(DTYPE, TYPE1, TYPE2)   \
+#define SEGMENTPROD_COMPUTE_CASE(DTYPE, TYPE1, TYPE2)  \
   case (DTYPE): {                                      \
     ret = LaunchKernel<TYPE1, TYPE2>(inputs, outputs); \
     break;                                             \
@@ -79,8 +79,8 @@ std::vector<KernelAttr> SegmentProdCPUKernelMod::GetOpSupport() {
 }
 
 bool SegmentProdCPUKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                    const std::vector<kernel::AddressPtr> &,
-                                    const std::vector<kernel::AddressPtr> &outputs) {
+                                     const std::vector<kernel::AddressPtr> &,
+                                     const std::vector<kernel::AddressPtr> &outputs) {
   bool ret = true;
   switch (segment_ids_dtype_) {
     case kNumberTypeInt32: {
@@ -134,7 +134,7 @@ bool SegmentProdCPUKernelMod::Launch(const std::vector<kernel::AddressPtr> &inpu
 
 template <typename T1, typename T2>
 bool SegmentProdCPUKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
-                                          const std::vector<kernel::AddressPtr> &outputs) {
+                                           const std::vector<kernel::AddressPtr> &outputs) {
   auto input_x_data_addr = reinterpret_cast<T1 *>(inputs[0]->addr);
   auto segment_ids_data_addr = reinterpret_cast<T2 *>(inputs[1]->addr);
   auto output_data_addr = reinterpret_cast<T1 *>(outputs[0]->addr);
