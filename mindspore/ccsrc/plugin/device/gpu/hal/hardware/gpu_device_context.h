@@ -54,7 +54,6 @@ class GPUDeviceContext : public DeviceContext {
 
   void CreateKernel(const std::vector<CNodePtr> &nodes) const override;
 
-  void PreprocessBeforeRunGraph(const KernelGraphPtr &graph) const override;
   // Infer kernel shape and update abstract info for dynamic shape kernel.
   void UpdateDynamicShape(const CNodePtr &kernel) const override;
 
