@@ -74,10 +74,10 @@ from .math_ops import (Abs, ACos, Asin, Asinh, AddN, AccumulateNV2, AssignAdd, A
                        NPUAllocFloatStatus, NPUClearFloatStatus, LinSpace, Einsum,
                        NPUGetFloatStatus, Pow, RealDiv, IsNan, IsInf, IsFinite, FloatStatus,
                        Reciprocal, CumSum, HistogramFixedWidth, SquaredDifference, Xdivy, Xlogy,
-                       Sin, Sqrt, Rsqrt, BesselI0, BesselI1, BesselI0e, BesselI1e, TruncateDiv, TruncateMod, Addcdiv,
-                       Addcmul, Square, Sub, TensorAdd, Add, Sign, Round, SquareSumAll, Atan, Atanh, Cosh, Sinh, Eps,
-                       Tan, MatrixInverse, IndexAdd, Erfinv, Conj, Real, Imag, Complex, Trunc, IsClose, LuSolve,
-                       CholeskyInverse)
+                       Sin, Sqrt, Rsqrt, BesselI0, BesselI1, BesselI0e, BesselI1e, BesselK0, BesselK1, TruncateDiv,
+                       TruncateMod, Addcdiv, Addcmul, Square, Sub, TensorAdd, Add, Sign, Round, SquareSumAll, Atan,
+                       Atanh, Cosh, Sinh, Eps, Tan, MatrixInverse, IndexAdd, Erfinv, Conj, Real, Imag, Complex, Trunc,
+                       IsClose, LuSolve, CholeskyInverse)
 from .nn_ops import (LSTM, SGD, Adam, AdamWeightDecay, FusedSparseAdam, FusedSparseLazyAdam, AdamNoUpdateParam,
                      ApplyMomentum, BatchNorm, BiasAdd, Conv2D, Conv3D, Conv2DTranspose, Conv3DTranspose,
                      DepthwiseConv2dNative,
@@ -462,6 +462,8 @@ __all__ = [
     "BitwiseXor",
     "BesselI0",
     "BesselI1",
+    "BesselK0",
+    "BesselK1",
     "BesselI0e",
     "BesselI1e",
     "Atan",

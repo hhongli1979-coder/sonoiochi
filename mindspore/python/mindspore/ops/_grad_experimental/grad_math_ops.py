@@ -287,6 +287,32 @@ def get_bprop_bessel_i1(self):
     return bprop
 
 
+@bprop_getters.register(P.BesselK0)
+def get_bprop_bessel_k0(self):
+    """Generate bprop for BesselK0"""
+    bessel_k1 = P.BesselK1()
+
+    def bprop(x, out, dout):
+        dx = -dout * bessel_k1(x)
+        return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(P.BesselK1)
+def get_bprop_bessel_k1(self):
+    """Generate bprop for BesselK1"""
+    div = P.Div()
+    bessel_k0 = P.BesselK0()
+
+    def bprop(x, out, dout):
+        dout_dx = -(bessel_k0(x) + div(out, x))
+        dx = dout * dout_dx
+        return (dx,)
+
+    return bprop
+
+
 @bprop_getters.register(P.Asin)
 def get_bprop_asin(self):
     """Grad definition for `Asin` operation."""
