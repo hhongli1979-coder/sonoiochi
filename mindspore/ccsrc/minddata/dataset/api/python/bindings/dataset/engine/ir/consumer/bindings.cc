@@ -173,5 +173,26 @@ PYBIND_REGISTER(PythonDatasetSizeGetter, 1, ([](const py::module *m) {
                       return size;
                     });
                 }));
+
+PYBIND_REGISTER(PythonDynamicShapeGetter, 1, ([](const py::module *m) {
+                  (void)py::class_<PythonDynamicShapeGetter, TreeConsumer, std::shared_ptr<PythonDynamicShapeGetter>>(
+                    *m, "DynamicShapeGetter")
+                    .def(py::init<>())
+                    .def("Init", [](PythonDynamicShapeGetter &self,
+                                    std::shared_ptr<DatasetNode> d) { THROW_IF_ERROR(self.Init(d)); })
+                    .def("GetDynamicShape", [](PythonDynamicShapeGetter &self) {
+                      std::vector<TensorShape> dynamic_shapes = {};
+                      std::vector<TensorShape> min_shapes = {};
+                      std::vector<TensorShape> max_shapes = {};
+
+                      THROW_IF_ERROR(self.GetDynamicInfo(&dynamic_shapes, &min_shapes, &max_shapes));
+
+                      py::list ret;
+                      ret.append(shapesToListOfShape(dynamic_shapes));
+                      ret.append(shapesToListOfShape(min_shapes));
+                      ret.append(shapesToListOfShape(max_shapes));
+                      return ret;
+                    });
+                }));
 }  // namespace dataset
 }  // namespace mindspore

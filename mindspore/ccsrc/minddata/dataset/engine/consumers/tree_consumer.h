@@ -241,6 +241,7 @@ class TreeGetters : public TreeConsumer {
   Status GetNumClasses(int64_t *num_classes);
   Status GetColumnNames(std::vector<std::string> *output);
   Status GetClassIndexing(std::vector<std::pair<std::string, std::vector<int32_t>>> *output_class_indexing);
+
   std::string Name() override { return "TreeGetters"; }
   virtual Status GetRow(TensorRow *row);
 
@@ -284,6 +285,57 @@ class DatasetSizeGetter : public TreeConsumer, public std::enable_shared_from_th
   std::shared_ptr<DatasetNode> root_;
   std::vector<std::shared_ptr<TreeAdapter>> tree_adapters_;  // this is vector to handle different branch of zip
   int64_t dataset_size_;
+};
+
+/// Consumer that is used to get dynamic info in pipeline
+class DynamicShapeGetter : public TreeConsumer, public std::enable_shared_from_this<DynamicShapeGetter> {
+ public:
+  DynamicShapeGetter() = default;
+  ~DynamicShapeGetter() = default;
+  Status Init(std::shared_ptr<DatasetNode> d) override;
+  Status Terminate() override;
+
+  /// \brief Gets the min shape/max shape/dynamic shape in dataset.
+  /// \param[out] dynamic_shapes Dynamic shape of dataset, the dim which is dynamic will be mask as -1.
+  /// \param[out] dynamic_shapes Minimum shape of dataset.
+  /// \param[out] dynamic_shapes Maximum shape of dataset.
+  /// \return Status The status code return
+  Status GetDynamicInfo(std::vector<TensorShape> *dynamic_shapes, std::vector<TensorShape> *min_shapes,
+                        std::vector<TensorShape> *max_shapes);
+
+  /// \brief Return one row in pipeline each time.
+  virtual Status GetRow(const std::shared_ptr<TreeAdapter> &tree_adapter, TensorRow *row);
+
+  /// \brief Name of this Getter.
+  std::string Name() override { return "DynamicShapeGetter"; }
+
+  /// \brief Run over the dataset.
+  /// \param[in] ir_node The node that marks the top most of the sub tree on which we want to iterate
+  /// \return Status The status code return
+  Status DryRun(std::shared_ptr<DatasetNode> ir_node);
+
+  /// \brief Async task to collect min/max shape of pipeline
+  /// \param[in] tree_adapter Target tree_adapter to be get_row.
+  /// \param[in] max_shapes Maximum shape of dataset.
+  /// \param[in] min_shapes Minimum shape of dataset.
+  /// \return Status The status code return
+  Status RunTreeAsync(std::shared_ptr<TreeAdapter> tree_adapter, std::vector<TensorShape> *max_shapes,
+                      std::vector<TensorShape> *min_shapes);
+
+  /// \brief Calculate dynamic shape with max_shapes and min_shapes
+  std::vector<TensorShape> UpdateDynamicShape(const std::vector<TensorShape> &max_shapes,
+                                              const std::vector<TensorShape> &min_shapes);
+
+  /// \brief Update Max Min Shape with current shape
+  void UpdateMaxMinShape(std::vector<TensorShape> *max_shapes, std::vector<TensorShape> *min_shapes,
+                         std::vector<TensorShape> *cur_shapes);
+
+ private:
+  std::shared_ptr<DatasetNode> root_;
+  std::vector<std::shared_ptr<TreeAdapter>> tree_adapters_;
+  std::vector<TensorShape> max_shapes_;
+  std::vector<TensorShape> min_shapes_;
+  std::vector<TensorShape> dynamic_shapes_;
 };
 
 class BuildVocabConsumer : public TreeConsumer {
