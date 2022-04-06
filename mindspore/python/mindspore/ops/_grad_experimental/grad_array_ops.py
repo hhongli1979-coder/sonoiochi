@@ -16,7 +16,6 @@
 """array_ops"""
 
 from ...common import dtype as mstype
-from ...numpy.array_ops import where
 from .._grad.grad_math_ops import binop_grad_common
 from .._grad.grad_base import bprop_getters
 from ..composite.multitype_ops.zeros_like_impl import zeros_like

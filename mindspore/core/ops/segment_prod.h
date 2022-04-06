@@ -26,17 +26,14 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameSegmentProd = "SegmentProd";
 class MIND_API SegmentProd : public BaseOperator {
-public:
-    SegmentProd() :
-        BaseOperator(kNameSegmentProd) {
-        InitIOName({"input_x", "segment_ids"}, {"output"});
-    }
-    MIND_API_BASE_MEMBER(SegmentProd);
+ public:
+  SegmentProd() : BaseOperator(kNameSegmentProd) { InitIOName({"input_x", "segment_ids"}, {"output"}); }
+  MIND_API_BASE_MEMBER(SegmentProd);
 };
 abstract::AbstractBasePtr SegmentProdInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                            const std::vector<AbstractBasePtr> &input_args);
 using PrimSegmentProdPtr = std::shared_ptr<SegmentProd>;
-}
-} // namespace mindspore::ops
+}  // namespace ops
+}  // namespace mindspore
 
-#endif // MINDSPORE_CORE_OPS_SEGMENT_PROD_H_
+#endif  // MINDSPORE_CORE_OPS_SEGMENT_PROD_H_
