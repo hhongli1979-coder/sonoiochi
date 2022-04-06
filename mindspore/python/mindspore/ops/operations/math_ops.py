@@ -5472,7 +5472,7 @@ class Invert(Primitive):
         >>> x = Tensor(np.array([25, 4, 13, 9]), mindspore.int16)
         >>> output = invert(x)
         >>> print(output)
-        [-26 -5 -14 -10]
+        [-25 -4 -13 -9]
     """
 
     @prim_attr_register
