@@ -12,13 +12,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-import random
 import pytest
 import numpy as np
 import mindspore.dataset as ds
 from mindspore import log as logger
 from mindspore.dataset.engine import SamplingStrategy
 from mindspore.dataset.engine import OutputFormat
+from util import RandomBatchedSampler
+from util import GNNGraphDataset
 
 DATASET_FILE = "../data/mindrecord/testGraphData/testdata"
 SOCIAL_DATA_FILE = "../data/mindrecord/testGraphData/sns"
@@ -150,59 +151,13 @@ def test_graphdata_graphinfo():
     assert graph_info['edge_feature_type'] == [1, 2]
 
 
-class RandomBatchedSampler(ds.Sampler):
-    # RandomBatchedSampler generate random sequence without replacement in a batched manner
-    def __init__(self, index_range, num_edges_per_sample):
-        super().__init__()
-        self.index_range = index_range
-        self.num_edges_per_sample = num_edges_per_sample
-
-    def __iter__(self):
-        indices = [i+1 for i in range(self.index_range)]
-        # Reset random seed here if necessary
-        # random.seed(0)
-        random.shuffle(indices)
-        for i in range(0, self.index_range, self.num_edges_per_sample):
-            # Drop reminder
-            if i + self.num_edges_per_sample <= self.index_range:
-                yield indices[i: i + self.num_edges_per_sample]
-
-
-class GNNGraphDataset():
-    def __init__(self, g, batch_num):
-        self.g = g
-        self.batch_num = batch_num
-
-    def __len__(self):
-        # Total sample size of GNN dataset
-        # In this case, the size should be total_num_edges/num_edges_per_sample
-        return self.g.graph_info()['edge_num'][0] // self.batch_num
-
-    def __getitem__(self, index):
-        # index will be a list of indices yielded from RandomBatchedSampler
-        # Fetch edges/nodes/samples/features based on indices
-        nodes = self.g.get_nodes_from_edges(index.astype(np.int32))
-        nodes = nodes[:, 0]
-        neg_nodes = self.g.get_neg_sampled_neighbors(
-            node_list=nodes, neg_neighbor_num=3, neg_neighbor_type=1)
-        nodes_neighbors = self.g.get_sampled_neighbors(node_list=nodes, neighbor_nums=[
-            2, 2], neighbor_types=[2, 1])
-        neg_nodes_neighbors = self.g.get_sampled_neighbors(
-            node_list=neg_nodes[:, 1:].reshape(-1), neighbor_nums=[2, 2], neighbor_types=[2, 2])
-        nodes_neighbors_features = self.g.get_node_feature(
-            node_list=nodes_neighbors, feature_types=[2, 3])
-        neg_neighbors_features = self.g.get_node_feature(
-            node_list=neg_nodes_neighbors, feature_types=[2, 3])
-        return nodes_neighbors, neg_nodes_neighbors, nodes_neighbors_features[0], neg_neighbors_features[1]
-
-
 def test_graphdata_generatordataset():
     """
     Test generator dataset
     """
     logger.info('test generator dataset.\n')
 
-    #reduce memory required by disabling the shm optimization
+    # reduce memory required by disabling the shm optimization
     mem_original = ds.config.get_enable_shared_mem()
     ds.config.set_enable_shared_mem(False)
 
@@ -210,8 +165,10 @@ def test_graphdata_generatordataset():
     batch_num = 2
     edge_num = g.graph_info()['edge_num'][0]
     out_column_names = ["neighbors", "neg_neighbors", "neighbors_features", "neg_neighbors_features"]
-    dataset = ds.GeneratorDataset(source=GNNGraphDataset(g, batch_num), column_names=out_column_names,
-                                  sampler=RandomBatchedSampler(edge_num, batch_num), num_parallel_workers=4)
+    dataset = ds.GeneratorDataset(
+        source=GNNGraphDataset(g, batch_num, sampler=RandomBatchedSampler(edge_num, batch_num)),
+        column_names=out_column_names,
+        num_parallel_workers=4, num_samples=edge_num // batch_num)
     dataset = dataset.repeat(2)
     itr = dataset.create_dict_iterator(num_epochs=1, output_numpy=True)
     i = 0
@@ -224,6 +181,7 @@ def test_graphdata_generatordataset():
     assert i == 40
 
     ds.config.set_enable_shared_mem(mem_original)
+
 
 def test_graphdata_randomwalkdefault():
     """

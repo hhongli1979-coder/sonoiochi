@@ -20,32 +20,31 @@
 
 #include "minddata/dataset/engine/datasetops/repeat_op.h"
 #include "minddata/dataset/engine/datasetops/source/generator_op.h"
+#include "minddata/dataset/engine/datasetops/source/mappable_generator_op.h"
 #include "minddata/dataset/engine/opt/pass.h"
 #include "minddata/dataset/util/status.h"
 
 namespace mindspore {
 namespace dataset {
-GeneratorNode::GeneratorNode(py::function generator_function, const std::vector<std::string> &column_names,
-                             const std::vector<DataType> &column_types, int64_t source_len,
+GeneratorNode::GeneratorNode(py::function generator_function, std::vector<std::string> column_names,
+                             std::vector<DataType> column_types, int64_t source_len,
                              std::shared_ptr<SamplerObj> sampler, uint32_t num_parallel_workers)
     : MappableSourceNode(),
-      generator_function_(generator_function),
-      column_names_(column_names),
-      column_types_(column_types),
-      source_len_(source_len),
+      generator_function_(std::move(generator_function)),
+      column_names_(std::move(column_names)),
+      column_types_(std::move(column_types)),
       sampler_(std::move(sampler)),
       num_parallel_workers_(num_parallel_workers),
-      reset_ancestor_(nullptr) {}
+      source_len_(source_len) {}
 
-GeneratorNode::GeneratorNode(py::function generator_function, const std::shared_ptr<SchemaObj> &schema,
-                             int64_t source_len, std::shared_ptr<SamplerObj> sampler, uint32_t num_parallel_workers)
+GeneratorNode::GeneratorNode(py::function generator_function, std::shared_ptr<SchemaObj> schema, int64_t source_len,
+                             std::shared_ptr<SamplerObj> sampler, uint32_t num_parallel_workers)
     : MappableSourceNode(),
-      generator_function_(generator_function),
-      schema_(schema),
-      source_len_(source_len),
+      generator_function_(std::move(generator_function)),
+      schema_(std::move(schema)),
       sampler_(std::move(sampler)),
       num_parallel_workers_(num_parallel_workers),
-      reset_ancestor_(nullptr) {}
+      source_len_(source_len) {}
 
 std::shared_ptr<DatasetNode> GeneratorNode::Copy() {
   std::shared_ptr<GeneratorNode> node;
@@ -65,7 +64,7 @@ void GeneratorNode::Print(std::ostream &out) const {
 }
 
 Status GeneratorNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_ops) {
-  std::unique_ptr<DataSchema> data_schema = std::make_unique<DataSchema>();
+  auto data_schema = std::make_unique<DataSchema>();
 
   if (schema_ != nullptr) {
     column_names_.clear();
@@ -81,11 +80,8 @@ Status GeneratorNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_
   }
   std::shared_ptr<SamplerRT> sampler_rt = nullptr;
   if (sampler_) RETURN_IF_NOT_OK(sampler_->SamplerBuild(&sampler_rt));
-
-  // GeneratorOp's constructor takes in a prefetch_size, which isn't being set by user nor is it being used by
-  // GeneratorOp internally. Here it is given a zero which is the default in generator builder
-  std::shared_ptr<GeneratorOp> op = std::make_shared<GeneratorOp>(
-    generator_function_, column_names_, column_types_, 0, connector_que_size_, sampler_rt, num_parallel_workers_);
+  auto op = std::make_shared<GeneratorOp>(generator_function_, column_names_, column_types_, connector_que_size_,
+                                          sampler_rt, num_parallel_workers_);
   // set the number of rows from source length
   op->SetNumRows(source_len_);
 
@@ -101,6 +97,7 @@ Status GeneratorNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_
   op->SetTotalRepeats(GetTotalRepeats());
   op->SetNumRepeatsPerEpoch(GetNumRepeatsPerEpoch());
   node_ops->push_back(op);
+
   return Status::OK();
 }
 

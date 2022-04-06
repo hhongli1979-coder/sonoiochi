@@ -52,6 +52,7 @@
 #include "minddata/dataset/engine/ir/datasetops/source/kmnist_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/lfw_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/libri_tts_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/mappable_generator_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/mnist_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/penn_treebank_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/random_node.h"
@@ -477,6 +478,28 @@ PYBIND_REGISTER(LSUNNode, 2, ([](const py::module *m) {
                       return lsun;
                     }));
                 }));
+
+PYBIND_REGISTER(
+  MappableGeneratorNode, 2, ([](const py::module *m) {
+    (void)py::class_<MappableGeneratorNode, DatasetNode, std::shared_ptr<MappableGeneratorNode>>(
+      *m, "MappableGeneratorNode", "to create a MappableGeneratorNode")
+      .def(py::init([](const py::function &generator_function, const std::vector<std::string> &column_names,
+                       const std::vector<DataType> &column_types, int64_t dataset_len, const py::handle &sampler,
+                       uint32_t num_parallel_workers, std::shared_ptr<PythonMultiprocessingRuntime> python_mp) {
+        auto gen = std::make_shared<MappableGeneratorNode>(generator_function, column_names, column_types, dataset_len,
+                                                           toSamplerObj(sampler), num_parallel_workers, python_mp);
+        THROW_IF_ERROR(gen->ValidateParams());
+        return gen;
+      }))
+      .def(py::init([](const py::function &generator_function, const std::shared_ptr<SchemaObj> &schema,
+                       int64_t dataset_len, const py::handle &sampler, uint32_t num_parallel_workers,
+                       std::shared_ptr<PythonMultiprocessingRuntime> python_mp) {
+        auto gen = std::make_shared<MappableGeneratorNode>(generator_function, schema, dataset_len,
+                                                           toSamplerObj(sampler), num_parallel_workers, python_mp);
+        THROW_IF_ERROR(gen->ValidateParams());
+        return gen;
+      }));
+  }));
 
 PYBIND_REGISTER(ManifestNode, 2, ([](const py::module *m) {
                   (void)py::class_<ManifestNode, DatasetNode, std::shared_ptr<ManifestNode>>(*m, "ManifestNode",

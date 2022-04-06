@@ -17,11 +17,11 @@ import os
 import random
 import time
 from multiprocessing import Process
-import numpy as np
 import mindspore.dataset as ds
 from mindspore import log as logger
-from mindspore.dataset.engine import SamplingStrategy
 from mindspore.dataset.engine import OutputFormat
+from util import RandomBatchedSampler
+from util import GNNGraphDataset
 
 DATASET_FILE = "../data/mindrecord/testGraphData/testdata"
 
@@ -34,69 +34,19 @@ def graphdata_startserver(server_port):
     ds.GraphData(DATASET_FILE, 1, 'server', port=server_port)
 
 
-class RandomBatchedSampler(ds.Sampler):
-    # RandomBatchedSampler generate random sequence without replacement in a batched manner
-    def __init__(self, index_range, num_edges_per_sample):
-        super().__init__()
-        self.index_range = index_range
-        self.num_edges_per_sample = num_edges_per_sample
-
-    def __iter__(self):
-        indices = [i+1 for i in range(self.index_range)]
-        # Reset random seed here if necessary
-        # random.seed(0)
-        random.shuffle(indices)
-        for i in range(0, self.index_range, self.num_edges_per_sample):
-            # Drop reminder
-            if i + self.num_edges_per_sample <= self.index_range:
-                yield indices[i: i + self.num_edges_per_sample]
-
-
-class GNNGraphDataset():
-    def __init__(self, g, batch_num):
-        self.g = g
-        self.batch_num = batch_num
-
-    def __len__(self):
-        # Total sample size of GNN dataset
-        # In this case, the size should be total_num_edges/num_edges_per_sample
-        return self.g.graph_info()['edge_num'][0] // self.batch_num
-
-    def __getitem__(self, index):
-        # index will be a list of indices yielded from RandomBatchedSampler
-        # Fetch edges/nodes/samples/features based on indices
-        nodes = self.g.get_nodes_from_edges(index.astype(np.int32))
-        nodes = nodes[:, 0]
-        neg_nodes = self.g.get_neg_sampled_neighbors(
-            node_list=nodes, neg_neighbor_num=3, neg_neighbor_type=1)
-        nodes_neighbors = self.g.get_sampled_neighbors(node_list=nodes, neighbor_nums=[
-            2, 2], neighbor_types=[2, 1], strategy=SamplingStrategy.RANDOM)
-        neg_nodes_neighbors = self.g.get_sampled_neighbors(node_list=neg_nodes[:, 1:].reshape(-1), neighbor_nums=[2, 2],
-                                                           neighbor_types=[2, 1], strategy=SamplingStrategy.EDGE_WEIGHT)
-        nodes_neighbors_features = self.g.get_node_feature(
-            node_list=nodes_neighbors, feature_types=[2, 3])
-        neg_neighbors_features = self.g.get_node_feature(
-            node_list=neg_nodes_neighbors, feature_types=[2, 3])
-        return nodes_neighbors, neg_nodes_neighbors, nodes_neighbors_features[0], neg_neighbors_features[1]
-
-
 def test_graphdata_distributed():
     """
     Test distributed
     """
-    ASAN = os.environ.get('ASAN_OPTIONS')
-    if ASAN:
+    asan = os.environ.get('ASAN_OPTIONS')
+    if asan:
         logger.info("skip the graphdata distributed when asan mode")
         return
-
     logger.info('test distributed.\n')
-
     server_port = random.randint(10000, 60000)
-
     p1 = Process(target=graphdata_startserver, args=(server_port,))
     p1.start()
     time.sleep(5)
-
     g = ds.GraphData(DATASET_FILE, 1, 'client', port=server_port)
     nodes = g.get_all_nodes(1)
     assert nodes.tolist() == [101, 102, 103, 104, 105, 106, 107, 108, 109, 110]
@@ -128,9 +78,10 @@ def test_graphdata_distributed():
     batch_num = 2
     edge_num = g.graph_info()['edge_num'][0]
     out_column_names = ["neighbors", "neg_neighbors", "neighbors_features", "neg_neighbors_features"]
-    dataset = ds.GeneratorDataset(source=GNNGraphDataset(g, batch_num), column_names=out_column_names,
-                                  sampler=RandomBatchedSampler(edge_num, batch_num), num_parallel_workers=4,
-                                  python_multiprocessing=False)
+    dataset = ds.GeneratorDataset(
+        source=GNNGraphDataset(g, batch_num, sampler=RandomBatchedSampler(edge_num, batch_num)),
+        column_names=out_column_names, num_parallel_workers=4,
+        num_samples=edge_num // batch_num, python_multiprocessing=False)
     dataset = dataset.repeat(2)
     itr = dataset.create_dict_iterator(num_epochs=1, output_numpy=True)
     i = 0

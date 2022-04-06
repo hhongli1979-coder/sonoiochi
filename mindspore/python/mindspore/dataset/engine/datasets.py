@@ -378,9 +378,6 @@ class Dataset:
         multiprocess, for get_dataset_size/output_shapes/output_types/get_col_name/num_classes, we need notify_watchdog
         to close watch_dog thread manually.
         """
-        if hasattr(self, 'sample_fn') and self.sample_fn is not None:
-            if self.sample_fn.multi_process:
-                self.sample_fn._abort_watchdog()  # pylint: disable=W0212
         if hasattr(self, 'process_pool') and self.process_pool is not None:
             self.process_pool.abort_watchdog()
         for child in self.children:
@@ -407,10 +404,6 @@ class Dataset:
                 for d in item.children:
                     temp.append(d)
                     op_name[str(d)] = operator_id
-
-                    from mindspore.dataset.engine.datasets_user_defined import GeneratorDataset
-                    if isinstance(d, GeneratorDataset) and d.sample_fn and d.sample_fn.pids:
-                        generator_process[operator_id] = [d.num_parallel_workers, set(d.sample_fn.pids)]
 
             operator_id = operator_id + 1
             return process_name(temp, operator_id)
@@ -2028,7 +2021,7 @@ class TextBaseDataset(Dataset):
             >>> dataset = dataset.build_sentencepiece_vocab(["text"], 5000, 0.9995, SentencePieceModel.UNIGRAM, {})
         """
         if not isinstance(model_type, SentencePieceModel):
-            raise TypeError("Argument model_type with value {0} is not of type SentencePieceModel, but got {1}."\
+            raise TypeError("Argument model_type with value {0} is not of type SentencePieceModel, but got {1}." \
                             .format(model_type, type(model_type)))
         model_type = DE_C_INTER_SENTENCEPIECE_MODE[model_type]
         vocab = cde.SentencePieceVocab()
@@ -2327,35 +2320,6 @@ class BucketBatchByLengthDataset(UnionBaseDataset):
         return cde.BucketBatchByLengthNode(children[0], self.column_names, self.bucket_boundaries,
                                            self.bucket_batch_sizes, self.element_length_function, self.pad_info,
                                            self.pad_to_bucket_boundary, self.drop_remainder)
-
-
-def _check_shm_usage(num_worker, queue_size, max_rowsize, num_queues=1):
-    """
-    Check sufficient shared memory is available for shared memory queues
-    when training in parallel mode.
-    """
-    threshold_ratio = 0.8
-    if platform.system().lower() not in {"windows", "darwin"}:
-        device_num = _get_device_num()
-        # In the cluster, _get_device_num indicates the number of the entire cluster. The maximum number of cards
-        # on the ascend server is 8.
-        if device_num > 1 and context.get_context("device_target") == "Ascend":
-            device_num = min(device_num, 8)
-        shm_estimate_usage = device_num * num_worker * num_queues * \
-                             (queue_size + 2) * max_rowsize * 1024 * 1024
-        try:
-            shm_available = psutil.disk_usage('/dev/shm').free
-            if shm_estimate_usage >= threshold_ratio * shm_available:
-                raise RuntimeError(
-                    "Insufficient shared memory available. Required: {}, Available: {}. "
-                    "The required memory can't exceed 80% of the available shared memory, "
-                    "it's recommended to reduce memory usage by following methods:\n"
-                    "1. reduce value of parameter max_rowsize or num_parallel_workers.\n"
-                    "2. reduce prefetch size by set_prefetch_size().\n"
-                    "3. disable shared memory by set_enable_shared_mem()."
-                    .format(shm_estimate_usage, shm_available))
-        except FileNotFoundError:
-            raise RuntimeError("Expected /dev/shm to exist.")
 
 
 class BatchDataset(UnionBaseDataset):
@@ -2677,7 +2641,6 @@ _ARGS_QUEUE = []
 _RET_QUEUE = []
 _OP_NAME = dict()
 _OP_PROCESS = dict()
-_LOCK = threading.Lock()
 
 
 # Pyfunc worker init function
@@ -2704,14 +2667,13 @@ def _pyfunc_worker_exec(index, qid, *args):
     # Some threads in multiprocess.pool can't process sigint signal,
     # and will occur hang problem, so ctrl+c will pass to parent process.
     signal.signal(signal.SIGINT, signal.SIG_IGN)
-
     if qid != -1:
         # Pass arguments through the Queue instead of directly to remote process
         args = _ARGS_QUEUE[qid].get()
         try:
             r = _GLOBAL_PYFUNC_LIST[index](*args)
         except Exception:
-            return ExceptionHandler(where="in map(or batch) worker and execute python function")
+            return ExceptionHandler(where="in map/batch/generator worker and execute python function")
         if isinstance(r, tuple):
             _RET_QUEUE[qid].put(r)
         else:
@@ -2722,7 +2684,7 @@ def _pyfunc_worker_exec(index, qid, *args):
     try:
         result = _GLOBAL_PYFUNC_LIST[index](*args)
     except Exception:
-        result = ExceptionHandler(where="in map(or batch) worker and execute python function")
+        result = ExceptionHandler(where="in map/batch/generator worker and execute python function")
     return result
 
 
@@ -2741,7 +2703,7 @@ class _PythonCallable:
         self.idx = idx
 
     def __call__(self, *args):
-        if self.pool.is_running() and check_iterator_cleanup() is False:
+        if self.pool and self.pool.is_running() and check_iterator_cleanup() is False:
             try:
                 return self.pool.execute(self.py_callable, self.idx, *args)
             except multiprocessing.TimeoutError:
@@ -2799,9 +2761,37 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
         self.ppid = os.getpid()
         self.hook = None
 
+    @staticmethod
+    def _check_shm_usage(num_worker, queue_size, max_rowsize, num_queues=1):
+        """
+        Check sufficient shared memory is available for shared memory queues
+        when training in parallel mode.
+        """
+        threshold_ratio = 0.8
+        if platform.system().lower() not in {"windows", "darwin"}:
+            device_num = _get_device_num()
+            # In the cluster, _get_device_num indicates the number of the entire cluster. The maximum number of cards
+            # on the ascend server is 8.
+            if device_num > 1 and context.get_context("device_target") == "Ascend":
+                device_num = min(device_num, 8)
+            shm_estimate_usage = device_num * num_worker * num_queues * (queue_size + 2) * max_rowsize * 1024 * 1024
+            try:
+                shm_available = psutil.disk_usage('/dev/shm').free
+                if shm_estimate_usage >= threshold_ratio * shm_available:
+                    raise RuntimeError(
+                        "Insufficient shared memory available. Required: {}, Available: {}. "
+                        "The required memory can't exceed 80% of the available shared memory, "
+                        "it's recommended to reduce memory usage by following methods:\n"
+                        "1. reduce value of parameter max_rowsize or num_parallel_workers.\n"
+                        "2. reduce prefetch size by set_prefetch_size().\n"
+                        "3. disable shared memory by set_enable_shared_mem()."
+                        .format(shm_estimate_usage, shm_available))
+            except FileNotFoundError:
+                raise RuntimeError("Expected /dev/shm to exist.")
+
     def launch(self, op_id=-1):
         self.op_id = op_id
-        logger.info("Launching new Python Multiprocessing pool for Op:" + str(self.op_id))
+        logger.info(f"Launching new Python Multiprocessing Pool for {self.op_name.__class__.__name__}(ID:{self.op_id})")
         self.create_pool()
 
     def create_pool(self):
@@ -2838,7 +2828,7 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
             atexit.register(self.process_pool.close)
 
     def terminate(self):
-        logger.info("Terminating Python Multiprocessing pool for Op:" + str(self.op_id))
+        logger.info(f"Terminating Python Multiprocessing Pool for {self.op_name.__class__.__name__}(ID:{self.op_id})")
         self.close_pool()
         self.abort_watchdog()
         self.delete_shared_memory()
@@ -2870,7 +2860,7 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
         return self.process_pool is not None
 
     def create_shared_memory(self):
-        _check_shm_usage(self.num_parallel_workers, 1, self.max_row_size, 2)
+        self._check_shm_usage(self.num_parallel_workers, 1, self.max_row_size, 2)
         self.arg_q_list = []
         self.res_q_list = []
         self.queues_map = {}
@@ -2884,17 +2874,13 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
         """
         Call this method to delete any shared memory created for this pool.
         """
-        if hasattr(self, 'arg_q_list') and self.arg_q_list is not None:
-            arg_q_list_len = len(self.arg_q_list)
-            for idx in range(arg_q_list_len):
-                del self.arg_q_list[arg_q_list_len - idx - 1]
-            del self.arg_q_list
+        if hasattr(self, 'arg_q_list'):
+            while self.arg_q_list:
+                del self.arg_q_list[-1]
 
-        if hasattr(self, 'res_q_list') and self.res_q_list is not None:
-            res_q_list_len = len(self.res_q_list)
-            for idx in range(res_q_list_len):
-                del self.res_q_list[res_q_list_len - idx - 1]
-            del self.res_q_list
+        if hasattr(self, 'res_q_list'):
+            while self.res_q_list:
+                del self.res_q_list[-1]
 
         #  recreate the lists for next pool creation
         self.arg_q_list = []
@@ -2932,7 +2918,7 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
 
     def _send(self, py_callable, idx, *args):
         """
-        The map/batch operator will use multiprocessing-pool apply_async interface to execute python function
+        The map/batch/generator operator will use multiprocessing-pool apply_async interface to execute python function
         in a sub process, apply_async will release GIL temporarily. For better performance, we use shared memory
         feature and pass shared queue instead of multiprocess args.
         """
@@ -2962,9 +2948,9 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
 
     def _receive(self, result, qid):
         """
-        The map/batch operator will use multiprocessing-pool get interface to sync output data from a sub process,
-        get interface will reacquire GIL. For better performance, we use shared memory feature and get data from
-        shared queue directly.
+        The map/batch/generator operator will use multiprocessing-pool get interface to sync output data from a sub
+        process, get interface will reacquire GIL. For better performance, we use shared memory feature and get data
+        from shared queue directly.
         """
         if self.arg_q_list:
             r = result.get(30)
@@ -2994,7 +2980,7 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
             # waitpid may be failed for some reasons so we ignore this error
             pass
 
-    # Dataset need watch_dog thread to monitoring fork multi-processing,
+    # Dataset need watch_dog thread to monitoring fork multiprocessing,
     # and thread can't be a member function otherwise python won't collect and release resources.
     @staticmethod
     def _watch_dog(eot, workers, pool=None):

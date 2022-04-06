@@ -33,13 +33,7 @@
 namespace mindspore {
 namespace dataset {
 AutoTune::AutoTune(TreeAdapter *tree_adap, ProfilingManager *profiling_mgr)
-    : tree_adapter_(tree_adap),
-      profiling_manager_(profiling_mgr),
-      leaf_op_id_(-1),
-      cur_epoch_(1),
-      mode_(0),
-      skip_bool_(true),
-      last_step_profiled_(0) {
+    : tree_adapter_(tree_adap), profiling_manager_(profiling_mgr) {
   tree_modifier_ = std::make_unique<TreeModifier>(tree_adapter_);
   max_workers_ = GlobalContext::config_manager()->num_cpu_threads();
   step_gap_ = GlobalContext::config_manager()->autotune_interval();

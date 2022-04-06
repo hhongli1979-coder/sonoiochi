@@ -33,12 +33,12 @@ namespace dataset {
 class GeneratorNode : public MappableSourceNode {
  public:
   /// \brief Constructor
-  GeneratorNode(py::function generator_function, const std::vector<std::string> &column_names,
-                const std::vector<DataType> &column_types, int64_t source_len, std::shared_ptr<SamplerObj> sampler,
+  GeneratorNode(py::function generator_function, std::vector<std::string> column_names,
+                std::vector<DataType> column_types, int64_t source_len, std::shared_ptr<SamplerObj> sampler,
                 uint32_t num_parallel_workers);
 
   /// \brief Constructor
-  GeneratorNode(py::function generator_function, const std::shared_ptr<SchemaObj> &schema, int64_t source_len,
+  GeneratorNode(py::function generator_function, std::shared_ptr<SchemaObj> schema, int64_t source_len,
                 std::shared_ptr<SamplerObj> sampler, uint32_t num_parallel_workers);
 
   /// \brief Destructor
@@ -101,12 +101,11 @@ class GeneratorNode : public MappableSourceNode {
   /// \brief Sampler setter
   void SetSampler(std::shared_ptr<SamplerObj> sampler) override { sampler_ = sampler; }
 
- private:
+ protected:
   py::function generator_function_;
   std::vector<std::string> column_names_;
   std::vector<DataType> column_types_;
   std::shared_ptr<SchemaObj> schema_;
-  std::shared_ptr<RepeatNode> reset_ancestor_;  // updated its immediate Repeat/EpochCtrl ancestor in GeneratorNodePass
   std::shared_ptr<SamplerObj> sampler_;
   uint32_t num_parallel_workers_;
   int64_t source_len_;  // Length of the dataset source provided by the user, -1 means it's unknown
@@ -122,6 +121,10 @@ class GeneratorNode : public MappableSourceNode {
   /// \param[out] modified Indicator if the node was modified
   /// \return Status of the node visit
   Status AcceptAfter(IRNodePass *p, bool *const modified) override;
+
+ private:
+  std::shared_ptr<RepeatNode> reset_ancestor_ =
+    nullptr;  // updated its immediate Repeat/EpochCtrl ancestor in GeneratorNodePass
 };
 }  // namespace dataset
 }  // namespace mindspore

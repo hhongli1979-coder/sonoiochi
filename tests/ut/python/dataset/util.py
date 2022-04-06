@@ -17,6 +17,7 @@ import hashlib
 import json
 import os
 import itertools
+import random
 from enum import Enum
 import numpy as np
 import matplotlib.pyplot as plt
@@ -24,6 +25,7 @@ import matplotlib.patches as patches
 import PIL
 # import jsbeautifier
 import mindspore.dataset as ds
+from mindspore.dataset.engine import SamplingStrategy
 from mindspore import log as logger
 
 # These are list of plot title in different visualize modes
@@ -78,6 +80,7 @@ def _compare_to_golden_dict(golden_ref_dir, result_dict, check_pillow_version=Fa
         # Beware: If error, PILLOW version of golden results may be incompatible with current PILLOW version
         np.testing.assert_equal(result_dict, dict(golden_array),
                                 'Items are not equal and problem may be due to PILLOW version incompatibility')
+
 
 def _save_json(filename, parameters, result_dict):
     """
@@ -467,3 +470,51 @@ def dataset_equal_with_function(data_unchanged, data_target, mse_threshold, foo,
         if not equal:
             break
     return equal
+
+
+# A random batched sampler for GNNGraphDataset
+class RandomBatchedSampler(ds.Sampler):
+    # RandomBatchedSampler generate random sequence without replacement in a batched manner
+    def __init__(self, index_range, num_edges_per_sample):
+        super().__init__()
+        self.index_range = index_range
+        self.num_edges_per_sample = num_edges_per_sample
+
+    def __iter__(self):
+        indices = [i + 1 for i in range(self.index_range)]
+        # Reset random seed here if necessary with random.seed(0)
+        random.shuffle(indices)
+        for i in range(0, self.index_range, self.num_edges_per_sample):
+            # Drop reminder
+            if i + self.num_edges_per_sample <= self.index_range:
+                yield indices[i: i + self.num_edges_per_sample]
+
+
+class GNNGraphDataset():
+    def __init__(self, g, batch_num, sampler):
+        self.g = g
+        self.batch_num = batch_num
+        self.indices = list(sampler)
+
+    def __len__(self):
+        # Total sample size of GNN dataset
+        # In this case, the size should be total_num_edges/num_edges_per_sample
+        return self.g.graph_info()['edge_num'][0] // self.batch_num
+
+    def __getitem__(self, index):
+        index = np.array(self.indices[index])
+        # Fetch edges/nodes/samples/features based on indices
+        nodes = self.g.get_nodes_from_edges(index.astype(np.int32))
+        nodes = nodes[:, 0]
+        neg_nodes = self.g.get_neg_sampled_neighbors(
+            node_list=nodes, neg_neighbor_num=3, neg_neighbor_type=1)
+        nodes_neighbors = self.g.get_sampled_neighbors(node_list=nodes, neighbor_nums=[
+            2, 2], neighbor_types=[2, 1], strategy=SamplingStrategy.RANDOM)
+        neg_nodes_neighbors = self.g.get_sampled_neighbors(node_list=neg_nodes[:, 1:].reshape(-1), neighbor_nums=[2, 2],
+                                                           neighbor_types=[2, 1], strategy=SamplingStrategy.EDGE_WEIGHT)
+        nodes_neighbors_features = self.g.get_node_feature(
+            node_list=nodes_neighbors, feature_types=[2, 3])
+        neg_neighbors_features = self.g.get_node_feature(
+            node_list=neg_nodes_neighbors, feature_types=[2, 3])
+        ret_tuple = (nodes_neighbors, neg_nodes_neighbors, nodes_neighbors_features[0], neg_neighbors_features[1])
+        return ret_tuple
