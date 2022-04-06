@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,6 +16,9 @@
 
 #ifndef MINDSPORE_CORE_OPS_SQRT_H_
 #define MINDSPORE_CORE_OPS_SQRT_H_
+#include <vector>
+#include <memory>
+
 #include "ops/base_operator.h"
 #include "mindapi/base/types.h"
 

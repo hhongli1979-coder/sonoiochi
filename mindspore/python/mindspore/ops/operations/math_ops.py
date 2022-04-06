@@ -2136,7 +2136,7 @@ class Rsqrt(Primitive):
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
 
-class Sqrt(PrimitiveWithCheck):
+class Sqrt(Primitive):
     r"""
     Returns square root of a tensor element-wise.
 
