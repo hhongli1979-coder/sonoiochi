@@ -1542,6 +1542,19 @@ class Dataset:
         runtime_context.AssignConsumer(getter)
         return getter, runtime_context, api_tree
 
+    def __init_dynamic_getter(self):
+        """
+        Get pipeline information.
+        """
+        ir_tree, api_tree = self.create_ir_tree()
+
+        runtime_context = cde.PythonRuntimeContext()
+        runtime_context.Init()
+        getter = cde.DynamicShapeGetter()
+        getter.Init(ir_tree)
+        runtime_context.AssignConsumer(getter)
+        return getter, runtime_context, api_tree
+
     def get_col_names(self):
         """
         Return the names of the columns in dataset.
@@ -1572,13 +1585,14 @@ class Dataset:
             >>> output_shapes = dataset.output_shapes()
         """
         if self.saved_output_shapes is None:
-            runtime_getter = self._init_tree_getters()
-            self.saved_output_shapes = runtime_getter[0].GetOutputShapes()
-            self.saved_output_types = runtime_getter[0].GetOutputTypes()
-            runtime_getter[2].close_pool()
-            runtime_getter[2].notify_watchdog()
-        if self.dynamic_setting[0]:
-            self.saved_output_shapes, self.saved_min_shapes, self.saved_max_shapes = self._dynamic_output_shapes()
+            if not self.dynamic_setting[0]:
+                runtime_getter = self._init_tree_getters()
+                self.saved_output_shapes = runtime_getter[0].GetOutputShapes()
+                self.saved_output_types = runtime_getter[0].GetOutputTypes()
+                runtime_getter[2].close_pool()
+                runtime_getter[2].notify_watchdog()
+            else:
+                self.saved_output_shapes, self.saved_min_shapes, self.saved_max_shapes = self._dynamic_output_shapes()
         return self.saved_output_shapes
 
     def output_types(self):
@@ -1639,7 +1653,7 @@ class Dataset:
             >>> dataset = ds.GeneratorDataset(generator1, ["data1", "data2"])
             >>> dataset.set_dynamic_columns(columns={"data1": [16, None, 83], "data2": []})
         """
-        if not isinstance(columns, dict):
+        if columns is not None and not isinstance(columns, dict):
             raise TypeError("Pass a dict to set dynamic shape, example: {\"data1\": [16, None, 256]}")
         self.dynamic_setting[0] = True
         self.dynamic_setting[1] = columns
@@ -1690,14 +1704,22 @@ class Dataset:
         Returns:
             lists, dynamic_shapes, min_shapes, max_shapes of source data.
         """
-        if not self.dynamic_setting[1]:
-            raise RuntimeError("dynamic_columns is not set, call set_dynamic_columns() by final Dataset Op.")
-
         if self.saved_output_shapes is not None and self.saved_min_shapes is not None and \
                 self.saved_max_shapes is not None:
             return self.saved_output_shapes, self.saved_min_shapes, self.saved_max_shapes
 
+        if self.dynamic_setting[1] is not None and not self.dynamic_setting[1]:
+            raise RuntimeError("dynamic_columns is not set, call set_dynamic_columns() by final Dataset Op.")
+
         logger.warning("Calculating dynamic shape of input data, this will take a few minutes...")
+
+        if self.dynamic_setting[1] is None:
+            runtime_getter = self.__init_dynamic_getter()
+            self.saved_output_shapes, self.saved_min_shapes, self.saved_max_shapes = runtime_getter[0].GetDynamicShape()
+            runtime_getter[2].close_pool()
+            runtime_getter[2].notify_watchdog()
+            return self.saved_output_shapes, self.saved_min_shapes, self.saved_max_shapes
+
         # Assume data1 shape is dynamic, data2 shape is fix
         dynamic_columns = self.dynamic_setting[1]
         # ["data1", "data2"]
