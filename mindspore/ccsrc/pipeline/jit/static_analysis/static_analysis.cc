@@ -262,7 +262,9 @@ AbstractBasePtr AnalysisEngine::EvalValueNode(const ValueNodePtr &value_node, co
   MS_EXCEPTION_IF_NULL(value_node);
   auto out = ToAbstract(value_node->value(), conf->context(), conf);
   if (value_node->has_new_value() && out->isa<AbstractTensor>()) {
+    MS_LOG(ERROR) << "broaden:";
     out = out->Broaden();
+    MS_LOG(ERROR) << "broaden finish";
   }
   return out;
 }
@@ -778,8 +780,11 @@ EvalResultPtr AnalysisEngine::ProcessEvalResults(const AbstractBasePtrList &out_
 
   if (out_specs.size() == 1) {
     MS_EXCEPTION_IF_NULL(out_specs[0]);
+    MS_LOG(ERROR) << "broaden:";
     // If only one result derived, then broaden it to avoid wrong constant propagation.
-    return std::make_shared<EvalResult>(out_specs[0]->Broaden(), std::make_shared<AttrValueMap>());
+    auto ret=  std::make_shared<EvalResult>(out_specs[0]->Broaden(), std::make_shared<AttrValueMap>());
+    MS_LOG(ERROR) << "broaden finish";
+    return ret;
   }
   MS_EXCEPTION_IF_NULL(node);
 
@@ -819,7 +824,7 @@ bool NeedWaitForBranches(const AbstractBasePtr &abstract) {
   if (abstract->isa<AbstractSequence>()) {
     auto elements = abstract->cast<AbstractSequencePtr>()->elements();
     if (std::any_of(elements.begin(), elements.end(),
-                    [](const AbstractBasePtr &item) { return item->isa<AbstractFunction>(); })) {
+                    [](const AbstractBasePtr &item) { return NeedWaitForBranches(item); })) {
       return true;
     }
   }
@@ -854,7 +859,9 @@ void ExecEvaluator(EvaluatorPtr eval, AnalysisEnginePtr engine, ConfigPtrList ar
     // Check the branch value to be compatible with the other branch value.
     AnalysisResultCacheMgr::GetInstance().CheckSwitchValueJoinable(out_conf, result->abstract());
     // Broaden the result of switch(c,t,f)()
+    MS_LOG(ERROR) << "broaden:";
     auto broaden_abstract = result->abstract()->Broaden();
+    MS_LOG(ERROR) << "broaden finish";
     // Notify the thread of waiting for branch value and the main thread to continue.
     async_result_branch->set_result(broaden_abstract);
     async_result_main->set_result(broaden_abstract);
@@ -1149,7 +1156,9 @@ AbstractBasePtr ToAbstract(const ValuePtr &value, const AnalysisContextPtr &cont
 AbstractBasePtr FromValueInside(const ValuePtr &value, bool broaden) {
   AbstractBasePtr a = ToAbstract(value, nullptr, nullptr);
   if (broaden) {
+    MS_LOG(ERROR) << "broaden:";
     a = a->Broaden();
+    MS_LOG(ERROR) << "broaden finish";
   }
   return a;
 }

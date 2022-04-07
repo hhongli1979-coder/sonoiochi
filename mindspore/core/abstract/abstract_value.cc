@@ -1280,12 +1280,26 @@ std::string AbstractJTagged::ToString() const {
   return buffer.str();
 }
 
-AbstractRef::AbstractRef(const AbstractBasePtr &ref_key, const AbstractTensorPtr &ref_value)
-    : AbstractTensor(*ref_value), ref_key_(ref_key), ref_key_value_(nullptr) {
+AbstractRef::AbstractRef(const AbstractBasePtr &ref_key, const AbstractTensorPtr &ref_value, const std::string &name,
+                         const RefKeyPtr &ref_key_value)
+    : AbstractTensor(*ref_value), ref_key_(ref_key), ref_key_value_(ref_key_value) {
+  static int id = 0;
   set_type(std::make_shared<RefType>());
+  name_ = name;
   if (ref_key && ref_key->isa<AbstractRefKey>()) {
     ref_key_value_ = ref_key->cast<AbstractRefKeyPtr>()->ref_key_value();
+    MS_LOG(ERROR) << ref_key_value_ << (ref_key_value_ ? ref_key_value_->ToString() : "null");
   }
+  //  if (ref_key_value_ == nullptr) {
+  MS_LOG(ERROR) << "name:" << name << ",id:" << id << ",this:" << this << ",ref_key_value_"
+                << (ref_key_value_ ? ref_key_value_->ToString() : "null");
+  if (id == 62) {
+    MS_LOG(ERROR) << "catched";
+  }
+  MS_LOG(ERROR) << "Null refkey of:" << (ref_key ? ref_key->ToString() : "null")
+                << ",is refkey:" << (ref_key != nullptr ? std::to_string(ref_key->isa<AbstractRefKey>()) : "null");
+  ++id;
+  //  }
 }
 
 TypePtr AbstractRef::BuildType() const {
@@ -1320,14 +1334,10 @@ AbstractBasePtr AbstractRefKey::Join(const AbstractBasePtr &other) {
   }
   auto value_self = GetValueTrack();
   MS_EXCEPTION_IF_NULL(value_self);
-  ValuePtr res_value = ValueJoin(value_self, other->GetValueTrack());
-  if (res_value == value_self) {
-    auto ret = shared_from_base<AbstractBase>();
-    return ret;
+  if (value_self == kAnyValue) {
+    MS_LOG(EXCEPTION) << "Abstract ref value can't be kAnyValue.";
   }
-  auto ret = std::make_shared<AbstractRefKey>();
-  ret->set_value(res_value);
-  return ret;
+  return shared_from_base<AbstractBase>();
 }
 
 AbstractBasePtr AbstractRef::Join(const AbstractBasePtr &other) {
@@ -1350,7 +1360,25 @@ AbstractBasePtr AbstractRef::Join(const AbstractBasePtr &other) {
   MS_EXCEPTION_IF_NULL(ref);
   auto ref_tensor = ref->cast<AbstractTensorPtr>();
   MS_EXCEPTION_IF_NULL(ref_tensor);
-  return std::make_shared<AbstractRef>(ref_key, ref_tensor);
+  return std::make_shared<AbstractRef>(ref_key, ref_tensor, std::string("Join"));
+}
+
+AbstractBasePtr AbstractRef::Broaden() const {
+  // always broaden for ref
+  auto abs_tensor = AbstractTensor::Broaden()->cast<AbstractTensorPtr>();
+  if (abs_tensor == nullptr) {
+    return nullptr;
+  }
+  MS_LOG(ERROR) << "name:" << name_ << ",this:" << this
+                << ",ref_key_value_:" << (ref_key_value_ ? ref_key_value_->ToString() : "null");
+  MS_LOG(ERROR) << "ref key:" << ref_key_->ToString();
+  MS_LOG(ERROR) << "ref_key_value_:" << (ref_key_->cast<AbstractRefKeyPtr>()->ref_key_value() ? ref_key_->cast<AbstractRefKeyPtr>()->ref_key_value()->ToString() : "null");
+  auto ref_key_broaden = ref_key_->Broaden();
+  MS_LOG(ERROR) << "ref key broaden:" << ref_key_broaden->ToString();
+  MS_LOG(ERROR) << ",broaden ref_key_value_:" << (ref_key_broaden->cast<AbstractRefKeyPtr>()->ref_key_value() ? ref_key_broaden->cast<AbstractRefKeyPtr>()->ref_key_value()->ToString() : "null");
+  auto ret =
+    std::make_shared<AbstractRef>(ref_key_broaden, abs_tensor, std::string("AbstractRef::Broaden"), ref_key_value_);
+  return ret;
 }
 
 std::string AbstractRef::ToString() const {

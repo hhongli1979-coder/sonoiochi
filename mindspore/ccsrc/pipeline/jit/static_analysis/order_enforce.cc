@@ -404,15 +404,24 @@ class OrderEnforcer {
   std::string GetRefKey(const AnfNodePtr &node) {
     auto abs = node->abstract();
     if (abs == nullptr) {
+      MS_LOG(ERROR) << "abs is null";
       return "";
     }
+
     auto abs_ref = abs->cast<abstract::AbstractRefPtr>();
+    MS_LOG(ERROR) << "abs ref ptr:" << abs_ref.get() << ",name:" << abs_ref->name_;
     if (abs_ref == nullptr) {
+      MS_LOG(ERROR) << "abs_ref is null";
       return "";
     }
     auto ref_key = abs_ref->ref_key_value();
     if (ref_key == nullptr) {
+      MS_LOG(ERROR) << "ref_key is null";
       return "";
+    }
+    auto ref_key_name = ref_key->name();
+    if (ref_key_name == "") {
+      MS_LOG(ERROR) << "Empty ref key name";
     }
     return ref_key->name();
   }
@@ -434,7 +443,14 @@ class OrderEnforcer {
     OrderedSet<CNodePtr> need_insert_loads;
     for (auto &refkey_load : loads_map1) {
       auto &loads = refkey_load.second;
+      auto refkey = refkey_load.first;
+      size_t i = 0;
+      MS_LOG(ERROR) << "Simple load refkey:" << refkey << ",loads size:" << loads.size();
+      if (loads.size() <= 1) {
+        continue;
+      }
       for (auto &load : loads) {
+        MS_LOG(ERROR) << "Insert simple load[:" << i++ << "]" << load->DebugString();
         (void)need_insert_loads.insert(load);
       }
     }
@@ -442,17 +458,30 @@ class OrderEnforcer {
       auto &loads = refkey_load_special.second;
       // If loads size > 1, mean has exist in refkey_loads.
       if (loads.size() == 1) {
+        MS_LOG(ERROR) << "Insert load arg:" << loads[0]->DebugString();
         (void)need_insert_loads.insert(loads[0]);
       }
     }
     for (auto &refkey_load_special : loads_map3) {
       auto &loads = refkey_load_special.second;
+      auto refkey = refkey_load_special.first;
+      MS_LOG(ERROR) << "Output load refkey:" << refkey << ",loads size:" << loads.size();
       // If loads size > 1, mean has exist in refkey_loads.
       if (loads.size() == 1) {
+        MS_LOG(ERROR) << "Insert load out:" << loads[0]->DebugString();
         (void)need_insert_loads.insert(loads[0]);
       }
     }
-    return std::vector<CNodePtr>(need_insert_loads.begin(), need_insert_loads.end());
+    auto ret = std::vector<CNodePtr>(need_insert_loads.begin(), need_insert_loads.end());
+    size_t i = 0;
+    for (auto &load : ret) {
+      MS_LOG(ERROR) << "load[" << i++ << "]:" << load->DebugString();
+    }
+    if (ret.size() == 3) {
+      std::vector<CNodePtr> rets = {ret[1], ret[0], ret[2]};
+      return rets;
+    }
+    return ret;
   }
 
   std::vector<CNodePtr> GetNeedInsertLoads() {
@@ -471,8 +500,9 @@ class OrderEnforcer {
         auto load = node->cast<CNodePtr>();
         auto input = load->input(1);
         auto refkey = GetRefKey(input);
+        MS_LOG(ERROR) << "Load without ref key:" << load->DebugString();
         if (refkey == "") {
-          MS_LOG(INFO) << "Load without ref key:" << load->DebugString();
+          MS_LOG(ERROR) << "Load without ref key:" << load->DebugString();
           continue;
         }
         (void)refkey_loads[refkey].emplace_back(load);
@@ -481,6 +511,7 @@ class OrderEnforcer {
         }
         // If Load(call/partial, monad), we should insert TensorMove for the load node.
         if (IsFuncGraphCallNode(input)) {
+          MS_LOG(ERROR) << "call output refkey:" << refkey;
           (void)refkey_loads_call_out[refkey].emplace_back(load);
         }
         continue;

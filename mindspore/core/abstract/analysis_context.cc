@@ -163,18 +163,21 @@ bool AnalysisContext::operator==(const AnalysisContext &other) const {
 // The graph called with different shape should not be reused, because the combination of `shape` and `Fill` relies
 // on correct shape to specialize a tensor constant.
 AnalysisContextPtr AnalysisContext::SpecializeKey() const {
+  MS_LOG(ERROR) << "Start";
   AbstractBasePtrList args_broad_shp;
   (void)std::transform(args_spec_list_.begin(), args_spec_list_.end(), std::back_inserter(args_broad_shp),
                        [](const AbstractBasePtr &arg) -> AbstractBasePtr {
                          MS_EXCEPTION_IF_NULL(arg);
+                         size_t i = 0;
                          if (arg->isa<AbstractRef>()) {
-                           MS_LOG(DEBUG) << "refkey broaden";
+                           MS_LOG(ERROR) << "refkey broaden arg[" << i++ << "]" << arg->ToString();
                            return arg->Broaden();
                          }
                          return arg;
                        });
   AnalysisContextPtr context_new = CreateContext(nullptr, func_graph_, args_broad_shp);
   context_new->parent_ = parent_;
+  MS_LOG(ERROR) << "End";
   return context_new;
 }
 

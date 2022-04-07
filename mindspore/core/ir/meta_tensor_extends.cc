@@ -33,7 +33,7 @@ abstract::AbstractBasePtr MetaTensor::ToAbstract() {
     auto param_name = param_info_->name();
     auto ref_key = std::make_shared<RefKey>(param_name);
     auto abs_ref_key = ref_key->ToAbstract();
-    abs_tensor = std::make_shared<abstract::AbstractRef>(abs_ref_key, abs_tensor);
+    abs_tensor = std::make_shared<abstract::AbstractRef>(abs_ref_key, abs_tensor, std::string("meta_tensor_extends.cc"));
   } else {
     abs_tensor->set_value(shared_from_base<MetaTensor>());
   }

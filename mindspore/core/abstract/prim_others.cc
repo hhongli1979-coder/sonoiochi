@@ -188,7 +188,7 @@ AbstractBasePtr InferImplMakeRef(const AnalysisEnginePtr &, const PrimitivePtr &
                       << ".";
   }
   auto tensor = args_spec_list[1]->cast<abstract::AbstractTensorPtr>();
-  return std::make_shared<AbstractRef>(args_spec_list[0], tensor);
+  return std::make_shared<AbstractRef>(args_spec_list[0], tensor, std::string("prim_others.cc"));
 }
 
 AbstractBasePtr InferImplGetRefKey(const AnalysisEnginePtr &, const PrimitivePtr &,

@@ -1305,6 +1305,9 @@ class MS_CORE_API AbstractRefKey final : public AbstractBase {
 
   AbstractBasePtr Clone() const override {
     auto cloned = std::make_shared<AbstractRefKey>();
+    if(GetValueTrack() == nullptr) {
+      MS_LOG(ERROR) << "Set value track null";
+    }
     cloned->set_value(GetValueTrack());
     return cloned;
   }
@@ -1338,7 +1341,7 @@ class MS_CORE_API AbstractRef final : public AbstractTensor {
   ///
   /// \param[in] ref_key The ref key of tensor.
   /// \param[in] ref_value The tensor.
-  AbstractRef(const AbstractBasePtr &ref_key, const AbstractTensorPtr &ref_value);
+  AbstractRef(const AbstractBasePtr &ref_key, const AbstractTensorPtr &ref_value , const std::string &name,const  RefKeyPtr &ref_key_value = nullptr);
 
   /// \brief Destructor of AbstractEllipsis.
   ~AbstractRef() override = default;
@@ -1360,7 +1363,7 @@ class MS_CORE_API AbstractRef final : public AbstractTensor {
     if (abs_tensor == nullptr) {
       return nullptr;
     }
-    return std::make_shared<AbstractRef>(ref_key_->Clone(), abs_tensor);
+    return std::make_shared<AbstractRef>(ref_key_->Clone(), abs_tensor, std::string("abstract_value.h:1363"));
   }
 
   /// \brief Use parent's AbstractTensor::Clone() to clone an abstract.
@@ -1385,18 +1388,13 @@ class MS_CORE_API AbstractRef final : public AbstractTensor {
   /// \return A point to the RefKey.
   inline RefKeyPtr ref_key_value() const { return ref_key_value_; }
 
-  AbstractBasePtr Broaden() const override {
-    // always broaden for ref
-    auto abs_tensor = AbstractTensor::Broaden()->cast<AbstractTensorPtr>();
-    if (abs_tensor == nullptr) {
-      return nullptr;
-    }
-    return std::make_shared<AbstractRef>(ref_key_->Broaden(), abs_tensor);
-  }
+  AbstractBasePtr Broaden() const override;
 
   AbstractBasePtr Join(const AbstractBasePtr &other) override;
 
   AbstractBasePtr PartialBroaden() const override;
+
+  std::string name_;
 
  private:
   AbstractBasePtr ref_key_;
