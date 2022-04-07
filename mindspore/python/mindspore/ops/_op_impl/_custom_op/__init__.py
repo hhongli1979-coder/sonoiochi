@@ -39,3 +39,5 @@ from .matmul_dds_impl import matmul_dds
 from .matmul_dds_grad_impl import matmul_dds_grad
 from .dsd_impl import dsd_matmul
 from .dsd_back_impl import dsdbpropimpl
+from .bessel_k0e import _bessel_k0e_tbe
+from .bessel_k1e import _bessel_k1e_tbe
