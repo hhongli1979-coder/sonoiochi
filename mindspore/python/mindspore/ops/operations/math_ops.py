@@ -1985,6 +1985,12 @@ class Mul(_MathBinaryOp):
         [ 4. 10. 18.]
     """
 
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Mul"""
+        self.add_prim_attr("cust_aicpu", self.name)
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
+
     @staticmethod
     def _infer_specified_mul_value(x, y):
         """Calculate min/max value for output of Mul op"""
