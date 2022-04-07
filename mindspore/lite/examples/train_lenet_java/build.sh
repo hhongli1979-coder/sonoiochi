@@ -19,6 +19,23 @@ display_usage()
     echo -e "\nUsage: build.sh [-r release.tar.gz]\n"
 }
 
+get_package_archname() {
+  case $(uname -m) in
+   x86_64)
+     echo "linux-x64"
+     ;;
+   aarch64)
+     echo "linux-aarch64"
+     ;;
+   armv7l | armv8l)
+     echo "linux-aarch32"
+     ;;
+   *)
+     echo ""
+     ;;
+  esac
+}
+
 checkopts()
 {
   TARBALL=""
@@ -39,13 +56,16 @@ checkopts()
 checkopts "$@"
 
 BASEPATH=$(cd "$(dirname $0)" || exit; pwd)
-get_version() {
-    VERSION_STR=$(cat ${BASEPATH}/../../../../version.txt)
-}
-get_version
-MINDSPORE_FILE_NAME="mindspore-lite-${VERSION_STR}-linux-x64"
+VERSION_STR=$(cat ${BASEPATH}/../../../../version.txt)
+OS_ARCH=$(uname -m)
+ARCH_NAME="$(get_package_archname)"
+if [ -z "${ARCH_NAME}" ]; then
+    echo "not support arch"
+    exit 1
+fi
+MINDSPORE_FILE_NAME="mindspore-lite-${VERSION_STR}-${ARCH_NAME}"
 MINDSPORE_FILE="${MINDSPORE_FILE_NAME}.tar.gz"
-MINDSPORE_LITE_DOWNLOAD_URL="https://ms-release.obs.cn-north-4.myhuaweicloud.com/${VERSION_STR}/MindSpore/lite/release/linux/x86_64/${MINDSPORE_FILE}"
+MINDSPORE_LITE_DOWNLOAD_URL="https://ms-release.obs.cn-north-4.myhuaweicloud.com/${VERSION_STR}/MindSpore/lite/release/linux/${ARCH_NAME}/${MINDSPORE_FILE}"
 
 mkdir -p build/${MINDSPORE_FILE_NAME}
 mkdir -p lib

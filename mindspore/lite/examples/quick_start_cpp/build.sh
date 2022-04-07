@@ -14,26 +14,61 @@
 # limitations under the License.
 # ============================================================================
 
-BASEPATH=$(cd "$(dirname $0)" || exit; pwd)
-get_version() {
-    VERSION_STR=$(cat ${BASEPATH}/../../../../version.txt)
+get_package_archname() {
+  case $(uname -m) in
+   x86_64)
+     echo "linux-x64"
+     ;;
+   aarch64)
+     echo "linux-aarch64"
+     ;;
+   armv7l | armv8l)
+     echo "linux-aarch32"
+     ;;
+   *)
+     echo ""
+     ;;
+  esac
 }
-get_version
+
+BASEPATH=$(cd "$(dirname $0)" || exit; pwd)
+VERSION_STR=$(cat ${BASEPATH}/../../../../version.txt)
+OS_ARCH=$(uname -m)
+ARCH_NAME="$(get_package_archname)"
+if [ -z "${ARCH_NAME}" ]; then
+    echo "not support arch"
+    exit 1
+fi
 MODEL_DOWNLOAD_URL="https://download.mindspore.cn/model_zoo/official/lite/quick_start/mobilenetv2.ms"
-MINDSPORE_FILE_NAME="mindspore-lite-${VERSION_STR}-linux-x64"
+MINDSPORE_FILE_NAME="mindspore-lite-${VERSION_STR}-${ARCH_NAME}"
 MINDSPORE_FILE="${MINDSPORE_FILE_NAME}.tar.gz"
-MINDSPORE_LITE_DOWNLOAD_URL="https://ms-release.obs.cn-north-4.myhuaweicloud.com/${VERSION_STR}/MindSpore/lite/release/linux/x86_64/${MINDSPORE_FILE}"
+MINDSPORE_LITE_DOWNLOAD_URL="https://ms-release.obs.cn-north-4.myhuaweicloud.com/${VERSION_STR}/MindSpore/lite/release/linux/${OS_ARCH}/${MINDSPORE_FILE}"
 
 mkdir -p build
 mkdir -p lib
 mkdir -p model
 if [ ! -e ${BASEPATH}/model/mobilenetv2.ms ]; then
-    wget -c -O ${BASEPATH}/model/mobilenetv2.ms --no-check-certificate ${MODEL_DOWNLOAD_URL}
+    if ! wget -c -O ${BASEPATH}/model/mobilenetv2.ms --no-check-certificate ${MODEL_DOWNLOAD_URL}
+    then
+        echo "download mindspore model failed."
+        exit 1
+    fi
+
 fi
 if [ ! -e ${BASEPATH}/build/${MINDSPORE_FILE} ]; then
-  wget -c -O ${BASEPATH}/build/${MINDSPORE_FILE} --no-check-certificate ${MINDSPORE_LITE_DOWNLOAD_URL}
+   if ! wget -c -O ${BASEPATH}/build/${MINDSPORE_FILE} --no-check-certificate ${MINDSPORE_LITE_DOWNLOAD_URL}
+   then
+       echo "download mindspore lite failed."
+       exit 1
+   fi
 fi
-tar xzvf ${BASEPATH}/build/${MINDSPORE_FILE} -C ${BASEPATH}/build/
+
+if ! tar xzvf ${BASEPATH}/build/${MINDSPORE_FILE} -C ${BASEPATH}/build/
+then
+   echo "extract mindspore lite failed."
+   exit 1
+fi
+
 cp -r ${BASEPATH}/build/${MINDSPORE_FILE_NAME}/runtime/lib/libmindspore-lite.a ${BASEPATH}/lib
 cp -r ${BASEPATH}/build/${MINDSPORE_FILE_NAME}/runtime/include ${BASEPATH}/
 cd ${BASEPATH}/build || exit

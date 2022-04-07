@@ -15,10 +15,7 @@
 # ============================================================================
 
 BASEPATH=$(cd "$(dirname $0)" || exit; pwd)
-get_version() {
-    VERSION_STR=$(cat ${BASEPATH}/../../../../version.txt)
-}
-get_version
+VERSION_STR=$(cat ${BASEPATH}/../../../../version.txt)
 MODEL_DOWNLOAD_URL="https://download.mindspore.cn/model_zoo/official/lite/quick_start/add_extend.ms"
 MODEL_DOWNLOAD_URL2="https://download.mindspore.cn/model_zoo/official/lite/quick_start/add.ms"
 MINDSPORE_FILE_NAME="mindspore-lite-${VERSION_STR}-linux-x64"
