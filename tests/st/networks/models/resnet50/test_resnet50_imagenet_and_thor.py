@@ -292,7 +292,7 @@ def train_process_thor(q, device_id, epoch_size, device_num, enable_hccl):
 
     # train and eval
     print("run_start", device_id)
-    model.train(2, dataset, callbacks=loss_cb,
+    model.train(1, dataset, callbacks=loss_cb,
                 sink_size=dataset.get_dataset_size(), dataset_sink_mode=True)
     time_cost = loss_cb.get_per_step_time()
     loss = loss_cb.get_loss()
@@ -335,11 +335,11 @@ def thor_end(device_num, q):
     for i in range(4, device_num + 4):
         os.system("rm -rf " + str(i))
     print("End training...")
-    assert thor_loss < 7
+    assert thor_loss < 30
     assert thor_cost < 30
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_single
