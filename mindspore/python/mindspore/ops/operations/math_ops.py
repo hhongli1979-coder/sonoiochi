@@ -2491,6 +2491,59 @@ class Expm1(Primitive):
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
 
 
+class Histogram(Primitive):
+    """
+    Computes the histogram of a tensor.
+
+    The elements are sorted into equal width bins between `min` and `max`.
+    If `min` and `max` are both zero, the minimum and maximum values of the data are used.
+
+    Elements lower than min and higher than max are ignored.
+
+    Args:
+        bins (int) : Number of histogram bins, optional. Default value is 100.
+        min (float): An optional float of the lower end of the range (inclusive). Default value is 0.0.
+        max (float): An optional float of the nupper end of the range (inclusive). Default value is 0.0.
+
+    Inputs:
+        - **x** (Tensor) - the input tensor, type support list [
+          mstype.float16, mstype.float32, mstype.int32]
+
+    Outputs:
+        Tensor, the type is int32.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If `x` datetype not in support list.
+        ValueError: If attr value `min` > `max`
+        ValueError: If attr `bins` is negative number
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor([1., 2, 1])
+        >>> op = ops.Histogram(bins=4, min=0, max=3)
+        >>> y = op(x)
+        >>> print(out)
+        [0.,  2.,  1.,  0.]
+    """
+
+    @prim_attr_register
+    def __init__(self, bins=100, min=0.0, max=0.0): # pylint: disable=W0622
+        """Initialize Histogram."""
+        self.add_prim_attr("cust_aicpu", 'HistogramD')
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
+        validator.check('attr [bins]', bins, '', 0, Rel.GT, self.name)
+        validator.check('attr [min]', min, 'attr [max]', max, Rel.LE, self.name)
+        self.bins = int(bins)
+        self.min = float(min)
+        self.max = float(max)
+        self.add_prim_attr('bins', self.bins)
+        self.add_prim_attr('min', self.min)
+        self.add_prim_attr('max', self.max)
+
+
 class HistogramFixedWidth(PrimitiveWithInfer):
     """
     Returns a rank 1 histogram counting the number of entries in values that fall into every bin. The bins are equal
