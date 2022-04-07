@@ -422,6 +422,40 @@ void MSTensor::SetQuantParams(std::vector<QuantParam> quant_params) {
   return std::static_pointer_cast<LiteTensorImpl>(impl_)->SetQuantParams(quant_params);
 }
 
+const std::vector<std::vector<int64_t>> &MSTensor::PadInfo() const {
+  static const std::vector<std::vector<int64_t>> empty{};
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid tensor implement.";
+    return empty;
+  }
+  return std::static_pointer_cast<LiteTensorImpl>(impl_)->PadInfo();
+}
+
+void MSTensor::SetPadInfo(const std::vector<std::vector<int64_t>> &pad_info) {
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid tensor implement.";
+    return;
+  }
+  return std::static_pointer_cast<LiteTensorImpl>(impl_)->SetPadInfo(pad_info);
+}
+
+const std::vector<int64_t> &MSTensor::RawDataShape() const {
+  static const std::vector<int64_t> empty{};
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid tensor implement.";
+    return empty;
+  }
+  return std::static_pointer_cast<LiteTensorImpl>(impl_)->RawDataShape();
+}
+
+void MSTensor::SetRawDataShape(const std::vector<int64_t> &raw_data_shape) {
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid tensor implement.";
+    return;
+  }
+  return std::static_pointer_cast<LiteTensorImpl>(impl_)->SetRawDataShape(raw_data_shape);
+}
+
 Buffer::Buffer() : impl_(std::make_shared<Impl>()) {}
 Buffer::Buffer(const void *data, size_t data_len) : impl_(std::make_shared<Impl>(data, data_len)) {}
 Buffer::~Buffer() = default;
