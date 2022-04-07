@@ -47,7 +47,7 @@ from .array_ops import (Argmax, Argmin, Cast, Concat, Pack, Stack, Unpack, Unsta
                         BatchToSpace, SpaceToBatchND, BatchToSpaceND, BroadcastTo, InplaceUpdate, ReverseSequence,
                         EmbeddingLookup, Unique, GatherD, Identity, Range, MaskedFill, MaskedSelect, SearchSorted,
                         TensorScatterUpdate, TensorScatterMax, TensorScatterMin, TensorScatterAdd, TensorScatterSub,
-                        TensorScatterMul,
+                        TensorScatterMul, SegmentMax, SegmentSum, SegmentMin,
                         ScatterElements, ExtractVolumePatches, LowerBound, UpperBound, Cummax)
 from .comm_ops import (AllGather, AllReduce, NeighborExchange, NeighborExchangeV2, AlltoAll, _AllSwap, ReduceScatter,
                        Broadcast,
@@ -131,6 +131,9 @@ from .sponge_update_ops import (ConstrainForceCycleWithVirial, RefreshUintCrd, L
 __all__ = [
     'unique',
     'HSVToRGB',
+    'SegmentMax',
+    'SegmentMin',
+    'SegmentSum',
     'CeLU',
     'Ger',
     'GridSampler3D',
