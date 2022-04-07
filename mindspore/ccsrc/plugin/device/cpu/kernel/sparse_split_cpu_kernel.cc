@@ -17,8 +17,6 @@
 #include "plugin/device/cpu/kernel/sparse_split_cpu_kernel.h"
 
 #include <iostream>
-#include <vector>
-
 #include <Eigen/Dense>
 #include <unsupported/Eigen/CXX11/Tensor>
 #include <algorithm>
@@ -29,15 +27,8 @@
 namespace mindspore {
 namespace kernel {
 namespace {
-const char *kSparseSplit = "SparseSplit";
-const std::uint32_t SparseSplitInputnum{4};
-const std::int64_t paralled_data_num{2048};
 
-#define SPARSE_SPLIT_COMPUTE_CASE(DTYPE, TYPE)    \
-  case (DTYPE): {                                 \
-    result = LaunchKernel<TYPE>(inputs, outputs); \
-    break;                                        \
-  }
+const std::uint32_t SparseSplitInputnum{4};
 
 static inline int GetSliceIndex(const int dim, const int split_size, const int residual) {
   if (residual == 0) return dim / split_size;
@@ -68,126 +59,137 @@ static inline int GetSliceShape(const int slice_index, const int split_size, con
   }
 }
 
-}  // namespace
-
-bool SparseSplitCpuKernelMod::ValidParam(const CpuKernelContext &ctx) {
-  KERNEL_LOG_DEBUG("SparseSplit Start to execute ValidParam.");
-
-  AttrValue *num_split = ctx.GetAttr("num_split");
-  KERNEL_CHECK_NULLPTR(num_split, KERNEL_STATUS_PARAM_INVALID, "Get attr num_split failed.");
-  num_split_ = num_split->GetInt();
-
-  const uint32_t outputs_num = num_split_ * 3;
-  KERNEL_CHECK_FALSE((ctx.GetOutputsSize() == outputs_num), KERNEL_STATUS_PARAM_INVALID,
-                     "[%s] need [%u] outputs, but got [%u].", ctx.GetOpType().c_str(), outputs_num,
-                     ctx.GetOutputsSize());
-  for (uint32_t i = 0; i < outputs_num; ++i) {
-    Tensor *output = ctx.Output(i);
-    KERNEL_CHECK_NULLPTR(output, KERNEL_STATUS_INNER_ERROR, "[%s] get output[%u] failed.", ctx.GetOpType().c_str(), i);
+std::pair<bool, size_t> DynamicMatchKernelAttr(const KernelAttr &kernel_attr,
+                                               const std::vector<KernelAttr> &kernel_attr_list) {
+  if (kernel_attr.GetAllSame()) {
+    return std::make_pair(false, 0);
   }
-  Tensor *input_0 = ctx.Input(0);
-  KERNEL_CHECK_FALSE(input_0->GetDataType() == DT_INT64, KERNEL_STATUS_PARAM_INVALID,
-                     "Get input_0 type must be int64_t");
-  KERNEL_CHECK_FALSE(input_0->NumElements() == 1, KERNEL_STATUS_PARAM_INVALID, "Get input_0 must be a scalar");
-  split_dim_ = (*reinterpret_cast<int64_t *>(input_0->GetData()));
+  auto input_num = kernel_attr.GetInputSize();
+  auto output_num = kernel_attr.GetOutputSize();
 
-  Tensor *input_1 = ctx.Input(1);
-  KERNEL_CHECK_FALSE(input_1->GetDataType() == DT_INT64, KERNEL_STATUS_PARAM_INVALID,
-                     "Get input_1 type must be int64_t");
-  KERNEL_CHECK_FALSE(IsMatrix(input_1->GetTensorShape()->GetDimSizes()), KERNEL_STATUS_PARAM_INVALID,
-                     "Get input_1 must be a Matrix");
-
-  Tensor *input_2 = ctx.Input(2);
-  KERNEL_CHECK_FALSE(IsVector(input_2->GetTensorShape()->GetDimSizes()), KERNEL_STATUS_PARAM_INVALID,
-                     "Get input_2 must be a Vector");
-
-  Tensor *input_3 = ctx.Input(3);
-  KERNEL_CHECK_FALSE(input_3->GetDataType() == DT_INT64, KERNEL_STATUS_PARAM_INVALID,
-                     "Get input_3 type must be int64_t");
-  KERNEL_CHECK_FALSE(IsVector(input_3->GetTensorShape()->GetDimSizes()), KERNEL_STATUS_PARAM_INVALID,
-                     "Get input_3 must be a Vector");
-
-  return true;
+  for (size_t index = 0; index < kernel_attr_list.size(); ++index) {
+    const auto &cur_kernel_attr = kernel_attr_list[index];
+    auto cur_input_num = cur_kernel_attr.GetInputSize();
+    auto cur_output_num = cur_kernel_attr.GetOutputSize();
+    if (!cur_kernel_attr.GetAllSame() && (input_num % cur_input_num != 0 || output_num % cur_output_num != 0)) {
+      continue;
+    }
+    bool mis_match = false;
+    for (size_t i = 0; i < input_num; ++i) {
+      auto dtype = cur_kernel_attr.GetInputAttr(cur_kernel_attr.GetAllSame() ? 0 : i / cur_input_num).first;
+      auto format = cur_kernel_attr.GetInputAttr(cur_kernel_attr.GetAllSame() ? 0 : i / cur_input_num).second;
+      if (kernel_attr.GetInputAttr(i).first != dtype || kernel_attr.GetInputAttr(i).second != format) {
+        mis_match = true;
+        break;
+      }
+    }
+    if (mis_match) {
+      continue;
+    }
+    for (size_t i = 0; i < output_num; ++i) {
+      auto dtype = cur_kernel_attr.GetOutputAttr(cur_kernel_attr.GetAllSame() ? 0 : i / cur_output_num).first;
+      auto format = cur_kernel_attr.GetOutputAttr(cur_kernel_attr.GetAllSame() ? 0 : i / cur_output_num).second;
+      if (kernel_attr.GetOutputAttr(i).first != dtype || kernel_attr.GetOutputAttr(i).second != format) {
+        mis_match = true;
+        break;
+      }
+    }
+    if (!mis_match) {
+      return std::make_pair(true, index);
+    }
+  }
+  return std::make_pair(false, 0);
 }
+
+}  // namespace
 
 template <typename T>
 bool SparseSplitCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
+                                           const std::vector<AddressPtr> &workspace,
                                            const std::vector<kernel::AddressPtr> &outputs) {
-  const int split_dim = split_dim_;
-  const int num_split = num_split_;
+  const int64_t split_dim = split_dim_;
+  const int64_t num_split = num_split_;
+  const size_t output_num = LongToSize(num_split * 3);
 
-  Tensor *input_indice = ctx.Input(1);
-  Tensor *input_value = ctx.Input(2);
-  Tensor *input_shape = ctx.Input(3);
+  auto in_indices_ptr = reinterpret_cast<int64_t *>(inputs[kIndex1]->addr);
+  auto in_values_ptr = reinterpret_cast<T *>(inputs[kIndex2]->addr);
+  auto in_shape_ptr = reinterpret_cast<int64_t *>(inputs[kIndex3]->addr);
 
-  std::vector<typename TTypes<int64_t>::Matrix> output_indices_t;
-  std::vector<typename TTypes<T>::Vec> output_values_t;
-  std::vector<typename TTypes<int64_t>::Vec> output_shapes_t;
+  const auto in_indices_shape = AnfAlgo::GetInputDeviceShape(node_ptr_, kIndex1);
+  const auto in_values_shape = AnfAlgo::GetInputDeviceShape(node_ptr_, kIndex2);
+  const auto in_shape_shape = AnfAlgo::GetInputDeviceShape(node_ptr_, kIndex3);
+
+  std::vector<Eigen::TensorMap<Eigen::Tensor<int64_t, 2, Eigen::RowMajor, Eigen::DenseIndex>, Eigen::Aligned>>
+    output_indices_t;
+  std::vector<Eigen::TensorMap<Eigen::Tensor<T, 1, Eigen::RowMajor, Eigen::DenseIndex>, Eigen::Aligned>>
+    output_values_t;
+  std::vector<Eigen::TensorMap<Eigen::Tensor<int64_t, 1, Eigen::RowMajor, Eigen::DenseIndex>, Eigen::Aligned>>
+    output_shapes_t;
 
   output_indices_t.reserve(num_split);
   output_values_t.reserve(num_split);
   output_shapes_t.reserve(num_split);
 
-  EigenTensor input_indice_tensor(input_indice, input_indice->GetData());
-  EigenTensor input_value_tensor(input_value, input_value->GetData());
-  EigenTensor input_shape_tensor(input_shape, input_shape->GetData());
+  Eigen::DSizes<Eigen::DenseIndex, 2> in_indices_dsize(in_indices_shape[0], in_indices_shape[1]);
+  Eigen::DSizes<Eigen::DenseIndex, 1> in_values_dsize(in_values_shape[0]);
+  Eigen::DSizes<Eigen::DenseIndex, 1> in_shape_dsize(in_shape_shape[0]);
 
-  auto input_indices_t = input_indice_tensor.matrix<int64_t>();
-  auto input_values_t = input_value_tensor.vec<T>();
-  auto input_shape_t = input_shape_tensor.vec<int64_t>();
+  Eigen::TensorMap<Eigen::Tensor<int64_t, 2, Eigen::RowMajor, Eigen::DenseIndex>, Eigen::Aligned> input_indices_t(
+    in_indices_ptr, in_indices_dsize);
+  Eigen::TensorMap<Eigen::Tensor<T, 1, Eigen::RowMajor, Eigen::DenseIndex>, Eigen::Aligned> input_values_t(
+    in_values_ptr, in_values_dsize);
+  Eigen::TensorMap<Eigen::Tensor<int64_t, 1, Eigen::RowMajor, Eigen::DenseIndex>, Eigen::Aligned> input_shape_t(
+    in_shape_ptr, in_shape_dsize);
 
-  const int num_dim = input_shape->GetTensorShape()->GetDimSize(0);
+  const int num_dim = SizeToInt(in_shape_shape[0]);
   const int split_dim_size = input_shape_t(split_dim);
 
-  KERNEL_CHECK_FALSE(num_split >= 1 && num_split <= split_dim_size, KERNEL_STATUS_PARAM_INVALID,
-                     "Input num_split should be between 1 and the splitting "
-                     "dimension size [%d]",
-                     split_dim_size);
-  KERNEL_CHECK_FALSE(split_dim >= 0 && split_dim < num_dim, KERNEL_STATUS_PARAM_INVALID,
-                     "Input split_dim should be between 0 and rank [%d]", num_dim);
+  MS_EXCEPTION_IF_CHECK_FAIL(num_split >= 1 && num_split <= split_dim_size,
+                             "Input num_split should be between 1 and the splitting dimension size");
+  MS_EXCEPTION_IF_CHECK_FAIL(split_dim >= 0 && split_dim < num_dim,
+                             "Input split_dim should be between 0 and split dimension");
 
   const int split_size = split_dim_size / num_split;
   const int residual = split_dim_size % num_split;
 
-  KERNEL_CHECK_FALSE(split_size > 0, KERNEL_STATUS_PARAM_INVALID, "Split size must be greater than 0");
+  MS_EXCEPTION_IF_CHECK_FAIL(split_size > 0, "Split size must be greater than 0");
 
-  int64_t total = input_indice->GetTensorShape()->GetDimSize(0);
+  size_t total = in_indices_shape[0];
 
   std::vector<int64_t> num_values(num_split, 0);
   std::vector<std::pair<int64_t, int64_t>> values_inserted_in_slice_index(total);
 
-  for (int i = 0; i < input_indice->GetTensorShape()->GetDimSize(0); ++i) {
+  for (size_t i = 0; i < total; ++i) {
     const int dim = input_indices_t(i, split_dim);
-    KERNEL_CHECK_FALSE(dim >= 0, KERNEL_STATUS_PARAM_INVALID, "Split dim  must be greater than or equal to 0");
+    MS_EXCEPTION_IF_CHECK_FAIL(dim >= 0, "Split dim  must be greater than or equal to 0");
     int slice_index = GetSliceIndex(dim, split_size, residual);
     values_inserted_in_slice_index[i] = std::make_pair(slice_index, num_values[slice_index]++);
   }
 
+  std::vector<std::vector<size_t>> infer_shape(output_num);
+  std::vector<TypeId> infer_type(output_num);
+
   for (int i = 0; i < num_split; ++i) {
-    Tensor *output_indice = ctx.Output(i);
-    Tensor *output_value = ctx.Output(num_split_ + i);
-    Tensor *output_shape = ctx.Output(num_split_ * 2 + i);
+    auto out_indices_ptr = reinterpret_cast<int64_t *>(outputs[i]->addr);
+    auto out_values_ptr = reinterpret_cast<T *>(outputs[num_split + i]->addr);
+    auto out_shape_ptr = reinterpret_cast<int64_t *>(outputs[num_split * 2 + i]->addr);
 
-    auto out_indices_shape = output_indice->GetTensorShape();
-    auto out_values_shape = output_value->GetTensorShape();
-    auto out_shape_shape = output_shape->GetTensorShape();
+    Eigen::DSizes<Eigen::DenseIndex, 2> out_indices_dsize(num_values[i], num_dim);
+    Eigen::DSizes<Eigen::DenseIndex, 1> out_values_dsize(num_values[i]);
+    Eigen::DSizes<Eigen::DenseIndex, 1> out_shape_dsize(num_dim);
 
-    out_indices_shape->SetDimSizes({num_values[i], num_dim});
-    out_values_shape->SetDimSizes({num_values[i]});
-    out_shape_shape->SetDimSizes({num_dim});
+    Eigen::TensorMap<Eigen::Tensor<int64_t, 2, Eigen::RowMajor, Eigen::DenseIndex>, Eigen::Aligned> out_indice_mat(
+      out_indices_ptr, out_indices_dsize);
+    Eigen::TensorMap<Eigen::Tensor<T, 1, Eigen::RowMajor, Eigen::DenseIndex>, Eigen::Aligned> out_value_flat(
+      out_values_ptr, out_values_dsize);
+    Eigen::TensorMap<Eigen::Tensor<int64_t, 1, Eigen::RowMajor, Eigen::DenseIndex>, Eigen::Aligned> out_shape_flat(
+      out_shape_ptr, out_shape_dsize);
 
-    EigenTensor out_indice_tensor(output_indice, output_indice->GetData());
-    EigenTensor out_value_tensor(output_value, output_value->GetData());
-    EigenTensor out_shape_tensor(output_shape, output_shape->GetData());
+    infer_shape[i] = {LongToSize(num_values[i]), IntToSize(num_dim)};
+    infer_shape[num_split + i] = {LongToSize(num_values[i])};
+    infer_shape[num_split * 2 + i] = {IntToSize(num_dim)};
 
-    auto out_indice_mat = out_indice_tensor.matrix<int64_t>();
-    auto out_value_flat = out_value_tensor.flat<T>();
-    auto out_shape_flat = out_shape_tensor.flat<int64_t>();
-
-    std::copy(reinterpret_cast<int64_t *>(input_shape->GetData()),
-              reinterpret_cast<int64_t *>(input_shape->GetData()) + input_shape->NumElements(),
-              reinterpret_cast<int64_t *>(output_shape->GetData()));
-
+    std::copy(in_shape_ptr, in_shape_ptr + inputs[kIndex3]->size, out_indices_ptr);
     const int size = GetSliceShape(i, split_size, residual);
     out_shape_flat(split_dim) = size;
 
@@ -195,137 +197,209 @@ bool SparseSplitCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr>
     output_values_t.emplace_back(out_value_flat);
     output_shapes_t.emplace_back(out_shape_flat);
   }
-  auto split_ope = [&](int64_t begin, int64_t end) {
-    for (int64_t i = begin; i < end; ++i) {
-      const int slice_index = values_inserted_in_slice_index[i].first;
-      const int slice_dim = values_inserted_in_slice_index[i].second;
+  for (size_t i = 0; i < output_num; i++) {
+    infer_type[i] = AnfAlgo::GetOutputDeviceDataType(node_ptr_, i);
+  }
+  common::AnfAlgo::SetOutputInferTypeAndShape(infer_type, infer_shape, node_ptr_.get());
+
+    for (size_t i = 0; i < total; ++i) {
+      const int64_t slice_index = values_inserted_in_slice_index[i].first;
+      const int64_t slice_dim = values_inserted_in_slice_index[i].second;
       output_values_t[slice_index](slice_dim) = input_values_t(i);
       for (int j = 0; j < num_dim; ++j) {
         const int64_t original_dim = input_indices_t(i, j);
-        KERNEL_CHECK_FALSE(original_dim >= 0, KERNEL_STATUS_PARAM_INVALID,
-                           "Split original_dim must be greater than or equal to 0");
+        MS_EXCEPTION_IF_CHECK_FAIL(original_dim >= 0, "Split original_dim must be greater than or equal to 0");
         output_indices_t[slice_index](slice_dim, j) =
           (j == split_dim) ? GetDimensionInSlice(original_dim, split_size, residual) : original_dim;
       }
     }
-  };
-  if (total <= paralled_data_num) {
-    split_ope(0, input_indice->GetTensorShape()->GetDimSize(0));
-  } else {
-    bool cores = CpuKernelUtils::GetCPUNum(ctx);
-    int64_t per_unit_size = (total / std::min(std::max(1L, cores - 2L), total));
-    bool ret = CpuKernelUtils::ParallelFor(ctx, total, per_unit_size, split_ope);
-    KERNEL_CHECK_FALSE((ret == true), KERNEL_STATUS_INNER_ERROR, "SparseSplit compute failed.");
-  }
-
   return true;
 }
 
-bool SparseSplitCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs) {
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, SparseSplitInputnum, kDynamicOutput),
-                      "SparseSplit check input and output number failed.");
-  KERNEL_HANDLE_ERROR(ValidParam(ctx), "op sparse split vaild param error");
-  KERNEL_LOG_DEBUG("Start to execute SparseSplit.");
-  auto data_type = ctx.Input(2)->GetDataType();
-  switch (data_type) {
-    case DT_INT8:
-      return DoCompute<int8_t>(ctx);
-    case DT_UINT8:
-      return DoCompute<uint8_t>(ctx);
-    case DT_INT16:
-      return DoCompute<int16_t>(ctx);
-    case DT_UINT16:
-      return DoCompute<uint16_t>(ctx);
-    case DT_INT32:
-      return DoCompute<int32_t>(ctx);
-    case DT_UINT32:
-      return DoCompute<uint32_t>(ctx);
-    case DT_INT64:
-      return DoCompute<int64_t>(ctx);
-    case DT_UINT64:
-      return DoCompute<uint64_t>(ctx);
-    case DT_FLOAT16:
-      return DoCompute<Eigen::half>(ctx);
-    case DT_FLOAT:
-      return DoCompute<float>(ctx);
-    case DT_BOOL:
-      return DoCompute<bool>(ctx);
-    case DT_DOUBLE:
-      return DoCompute<double>(ctx);
-    case DT_COMPLEX64:
-      return DoCompute<std::complex<float>>(ctx);
-    case DT_COMPLEX128:
-      return DoCompute<std::complex<double>>(ctx);
-    default:
-      KERNEL_LOG_ERROR("op kernel data type [%u] not support.", data_type);
-      return KERNEL_STATUS_PARAM_INVALID;
-  }
-  KERNEL_LOG_DEBUG("Execute SparseSplit end.");
-  return true;
+bool SparseSplitCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+                                     const std::vector<AddressPtr> &outputs) {
+  auto in_split_dim_ptr = reinterpret_cast<int64_t *>(inputs[kIndex0]->addr);
+  split_dim_ = (*reinterpret_cast<int64_t *>(in_split_dim_ptr));
+  return kernel_func_(this, inputs, workspace, outputs);
 }
 
 void SparseSplitCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
+  node_ptr_ = kernel_node;
   kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  node_wpt_ = kernel_node;
-  auto x1_dtype = AnfAlgo::GetInputDeviceDataType(kernel_node, kInputX1);
-  auto x2_dtype = AnfAlgo::GetInputDeviceDataType(kernel_node, kInputX2);
-  MS_EXCEPTION_IF_CHECK_FAIL(x1_dtype == x2_dtype, "The type of input x1 must be the same as x2");
-  std::string set_operation_str = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, "set_operation");
-  std::transform(set_operation_str.begin(), set_operation_str.end(), set_operation_str.begin(), ::tolower);
-  validate_indices_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, "validate_indices");
-  if ("a-b" == set_operation_str) {
-    set_operation_ = A_MINUS_B;
-  } else if ("b-a" == set_operation_str) {
-    set_operation_ = B_MINUS_A;
-  } else if ("intersection" == set_operation_str) {
-    set_operation_ = INTERSECTION;
-  } else if ("union" == set_operation_str) {
-    set_operation_ = UNION;
-  } else {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "," << set_operation_str << " is an invalid set_operation.";
+  num_split_ = LongToSize(common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, "num_split"));
+  if (num_split_ == 0) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'num_split' should be positive int, but got 0.";
   }
-}
-std::vector<KernelAttr> SparseSplitCpuKernelMod::GetOpSupport() {
-  static std::vector<KernelAttr> kernel_attr_list = {KernelAttr()
-                                                       .AddInputAttr(kNumberTypeInt8)
-                                                       .AddInputAttr(kNumberTypeInt8)
-                                                       .AddOutputAttr(kNumberTypeInt64)
-                                                       .AddOutputAttr(kNumberTypeInt8)
-                                                       .AddOutputAttr(kNumberTypeInt64),
-                                                     KernelAttr()
-                                                       .AddInputAttr(kNumberTypeInt16)
-                                                       .AddInputAttr(kNumberTypeInt16)
-                                                       .AddOutputAttr(kNumberTypeInt64)
-                                                       .AddOutputAttr(kNumberTypeInt16)
-                                                       .AddOutputAttr(kNumberTypeInt64),
-                                                     KernelAttr()
-                                                       .AddInputAttr(kNumberTypeInt32)
-                                                       .AddInputAttr(kNumberTypeInt32)
-                                                       .AddOutputAttr(kNumberTypeInt64)
-                                                       .AddOutputAttr(kNumberTypeInt32)
-                                                       .AddOutputAttr(kNumberTypeInt64),
-                                                     KernelAttr()
-                                                       .AddInputAttr(kNumberTypeInt64)
-                                                       .AddInputAttr(kNumberTypeInt64)
-                                                       .AddOutputAttr(kNumberTypeInt64)
-                                                       .AddOutputAttr(kNumberTypeInt64)
-                                                       .AddOutputAttr(kNumberTypeInt64),
-                                                     KernelAttr()
-                                                       .AddInputAttr(kNumberTypeUInt8)
-                                                       .AddInputAttr(kNumberTypeUInt8)
-                                                       .AddOutputAttr(kNumberTypeInt64)
-                                                       .AddOutputAttr(kNumberTypeUInt8)
-                                                       .AddOutputAttr(kNumberTypeInt64),
-                                                     KernelAttr()
-                                                       .AddInputAttr(kNumberTypeUInt16)
-                                                       .AddInputAttr(kNumberTypeUInt16)
-                                                       .AddOutputAttr(kNumberTypeInt64)
-                                                       .AddOutputAttr(kNumberTypeUInt16)
-                                                       .AddOutputAttr(kNumberTypeInt64)};
-  return kernel_attr_list;
+
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
+  size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
+  CHECK_KERNEL_INPUTS_NUM(input_num, SparseSplitInputnum, kernel_name_);
+  CHECK_KERNEL_INPUTS_NUM(output_num, LongToSize(num_split_ * 3), kernel_name_);
+
+  const auto in_split_dim_shape = AnfAlgo::GetInputDeviceShape(node_ptr_, kIndex0);
+  const auto in_indices_shape = AnfAlgo::GetInputDeviceShape(node_ptr_, kIndex1);
+  const auto in_values_shape = AnfAlgo::GetInputDeviceShape(node_ptr_, kIndex2);
+  const auto in_shape_shape = AnfAlgo::GetInputDeviceShape(node_ptr_, kIndex3);
+
+  MS_EXCEPTION_IF_CHECK_FAIL(in_split_dim_shape.size() == 1 && in_split_dim_shape[0] == 1,
+                             "Get input_0 must be a scalar");
+  MS_EXCEPTION_IF_CHECK_FAIL(in_indices_shape.size() == 2, "Get input indices must be a Matrix");
+  MS_EXCEPTION_IF_CHECK_FAIL(in_values_shape.size() == 1, "Get input values must be a Vector");
+  MS_EXCEPTION_IF_CHECK_FAIL(in_shape_shape.size() == 1, "Get input shape must be a Vector");
+
+  auto kernel_attr = GetKernelAttrFromNode(kernel_node);
+  std::vector<KernelAttr> support_list;
+  (void)std::transform(
+    func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
+    [](const std::tuple<KernelAttr, SparseSplitFunc, InitIOFunc> &tuple_item) { return std::get<0>(tuple_item); });
+  auto [is_match, index] = DynamicMatchKernelAttr(kernel_attr, support_list);
+  if (!is_match) {
+    MS_LOG(EXCEPTION) << "SparseSplit does not support this kernel data type: " << kernel_attr;
+  }
+  kernel_func_ = std::get<1>(func_list_[index]);
+  const size_t kTwoIdx = 2;
+  init_io_func_ = std::get<kTwoIdx>(func_list_[index]);
 }
 
+template <typename T>
+void SparseSplitCpuKernelMod::InitIOSize(const CNodePtr &kernel_node) {
+  NativeCpuKernelMod::InitInputOutputSize(kernel_node);
+  (void)workspace_size_list_.emplace_back((sizeof(int64_t *) * num_split_));
+  (void)workspace_size_list_.emplace_back((sizeof(T *) * num_split_));
+  (void)workspace_size_list_.emplace_back((sizeof(int64_t *) * num_split_));
+}
+
+std::vector<std::tuple<KernelAttr, SparseSplitCpuKernelMod::SparseSplitFunc, SparseSplitCpuKernelMod::InitIOFunc>>
+  SparseSplitCpuKernelMod::func_list_ = {
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt8)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt8)
+       .AddOutputAttr(kNumberTypeInt64),
+     &SparseSplitCpuKernelMod::LaunchKernel<int8_t>, &SparseSplitCpuKernelMod::InitIOSize<int8_t>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeUInt8)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeUInt8)
+       .AddOutputAttr(kNumberTypeInt64),
+     &SparseSplitCpuKernelMod::LaunchKernel<uint8_t>, &SparseSplitCpuKernelMod::InitIOSize<uint8_t>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt16)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt16)
+       .AddOutputAttr(kNumberTypeInt64),
+     &SparseSplitCpuKernelMod::LaunchKernel<int16_t>, &SparseSplitCpuKernelMod::InitIOSize<int16_t>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeUInt16)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeUInt16)
+       .AddOutputAttr(kNumberTypeInt64),
+     &SparseSplitCpuKernelMod::LaunchKernel<uint16_t>, &SparseSplitCpuKernelMod::InitIOSize<uint16_t>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt32)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt32)
+       .AddOutputAttr(kNumberTypeInt64),
+     &SparseSplitCpuKernelMod::LaunchKernel<int32_t>, &SparseSplitCpuKernelMod::InitIOSize<int32_t>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeUInt32)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeUInt32)
+       .AddOutputAttr(kNumberTypeInt64),
+     &SparseSplitCpuKernelMod::LaunchKernel<uint32_t>, &SparseSplitCpuKernelMod::InitIOSize<uint32_t>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt64),
+     &SparseSplitCpuKernelMod::LaunchKernel<int64_t>, &SparseSplitCpuKernelMod::InitIOSize<int64_t>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeUInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeUInt64)
+       .AddOutputAttr(kNumberTypeInt64),
+     &SparseSplitCpuKernelMod::LaunchKernel<uint64_t>, &SparseSplitCpuKernelMod::InitIOSize<uint64_t>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeFloat16)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeFloat16)
+       .AddOutputAttr(kNumberTypeInt64),
+     &SparseSplitCpuKernelMod::LaunchKernel<Eigen::half>, &SparseSplitCpuKernelMod::InitIOSize<Eigen::half>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeFloat32)
+       .AddOutputAttr(kNumberTypeInt64),
+     &SparseSplitCpuKernelMod::LaunchKernel<float>, &SparseSplitCpuKernelMod::InitIOSize<float>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeFloat64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeFloat64)
+       .AddOutputAttr(kNumberTypeInt64),
+     &SparseSplitCpuKernelMod::LaunchKernel<double>, &SparseSplitCpuKernelMod::InitIOSize<double>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeBool)
+       .AddOutputAttr(kNumberTypeInt64),
+     &SparseSplitCpuKernelMod::LaunchKernel<bool>, &SparseSplitCpuKernelMod::InitIOSize<bool>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeComplex64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeComplex64)
+       .AddOutputAttr(kNumberTypeInt64),
+     &SparseSplitCpuKernelMod::LaunchKernel<std::complex<float>>,
+     &SparseSplitCpuKernelMod::InitIOSize<std::complex<float>>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeComplex128)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeComplex128)
+       .AddOutputAttr(kNumberTypeInt64),
+     &SparseSplitCpuKernelMod::LaunchKernel<std::complex<double>>,
+     &SparseSplitCpuKernelMod::InitIOSize<std::complex<double>>}};
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, SparseSplit, SparseSplitCpuKernelMod);
 
