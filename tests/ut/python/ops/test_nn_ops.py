@@ -216,6 +216,15 @@ class L2NormalizeNet(nn.Cell):
         return out
 
 
+class HingeEmbeddingLossNet(nn.Cell):
+    def __init__(self):
+        super(HingeEmbeddingLossNet, self).__init__()
+        self.hinge_embedding_loss = nn.HingeEmbeddingLoss()
+
+    def construct(self, logits, labels):
+        return self.hinge_embedding_loss(logits, labels)
+
+
 class HistogramSummaryNet(nn.Cell):
     """HistogramSummaryNet definition"""
 
@@ -530,6 +539,11 @@ test_cases = [
     ('L2Normalize', {
         'block': L2NormalizeNet(),
         'desc_inputs': [Tensor(np.array([[1.0, 2, 3], [4.0, 5, 6], [7.0, 8, 9]]), mindspore.float32)],
+    }),
+    ('HingeEmbeddingLoss', {
+        'block': HingeEmbeddingLossNet(),
+        'desc_inputs': [Tensor(np.array([[0.3, 0.7], [0.5, 0.5]]), mindspore.float32),
+                        Tensor(np.array([[-1, 1], [1, -1]]), mindspore.int32)]
     }),
     ('FusedBatchNormGrad', {
         'block': FusedBatchNormGrad(nn.BatchNorm2d(num_features=512, eps=1e-5, momentum=0.1)),
