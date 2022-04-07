@@ -142,3 +142,4 @@ from .right_shift import _right_shift_aicpu
 from .tril import _tril_aicpu
 from .bucketize import _bucketize_aicpu
 from .triu import _triu_aicpu
+from .nth_element import _nth_element_aicpu
