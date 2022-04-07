@@ -57,14 +57,14 @@ class AbstractMutexManager {
 struct CustomActorInfo {
   CustomActorInfo(const AnfUtils::CustomActorCallback &func, const std::string &type_name, const CNodePtr &cnode,
                   bool is_fake = false)
-      : actor_func(func), type_name(type_name), base_cnode_ptr_(cnode), is_fake(is_fake) {}
+      : actor_func(func), type_name(type_name), base_cnode_ptr(cnode), is_fake(is_fake) {}
   ~CustomActorInfo() = default;
 
   // Key for user data.
   constexpr static char key[] = "CustomActor";
   AnfUtils::CustomActorCallback actor_func = {};
   std::string type_name;
-  CNodeWeakPtr base_cnode_ptr_;
+  CNodeWeakPtr base_cnode_ptr;
   bool is_fake{false};  // For infer
 };
 using CustomActorInfoPtr = std::shared_ptr<CustomActorInfo>;
@@ -495,7 +495,7 @@ std::string AnfUtils::GetCustomActorName(const AnfNodePtr &node) {
 
   auto actor_info = node->user_data<CustomActorInfo>();
   MS_EXCEPTION_IF_NULL(actor_info);
-  auto base_node = actor_info->base_cnode_ptr_.lock();
+  auto base_node = actor_info->base_cnode_ptr.lock();
   MS_EXCEPTION_IF_NULL(base_node);
   std::string actor_name = actor_info->type_name + "_of_" + base_node->fullname_with_scope();
   return actor_name;
@@ -509,7 +509,7 @@ CNodePtr AnfUtils::GetCustomActorBaseNode(const AnfNodePtr &node) {
 
   auto actor_info = node->user_data<CustomActorInfo>();
   MS_EXCEPTION_IF_NULL(actor_info);
-  return actor_info->base_cnode_ptr_.lock();
+  return actor_info->base_cnode_ptr.lock();
 }
 
 AnfUtils::CustomActorCallback AnfUtils::GetCustomFunc(const AnfNodePtr &node) {
@@ -554,6 +554,7 @@ void AnfUtils::SetCustomInfoToBaseNode(const AnfNodePtr &base_cnode, const AnfNo
     base_cnode->set_user_data<CNodeCustomInfo>(actor_info);
   }
 }
+
 void AnfUtils::ResetCustomUpdateInfoToBaseNode(const AnfNodePtr &base_cnode, const AnfNodePtr &updateop) {
   MS_EXCEPTION_IF_NULL(base_cnode);
   auto actor_info = base_cnode->user_data<CNodeCustomInfo>();
