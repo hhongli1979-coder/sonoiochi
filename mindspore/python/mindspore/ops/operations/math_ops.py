@@ -363,6 +363,50 @@ class Addcmul(Primitive):
         self.init_prim_io_names(inputs=['input_data', 'x1', 'x2', 'value'], outputs=['y'])
 
 
+class AddV2(Primitive):
+    r"""
+    Adds two input tensors element-wise.
+
+    Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
+    The inputs must be two tensors.
+
+    .. math::
+
+        out_{i} = x_{i} + y_{i}
+
+    Inputs:
+        - **x** (Tensor[Number]) - The input tensor. The dtype of the tensor to be reduced is number.
+           :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+        - **y** (Tensor[Number]) - The input tensor. The dtype of the tensor to be reduced is number.
+           :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+
+    Outputs:
+        Tensor, the shape is the same as inputs,
+        and the data type is the one with higher precision or higher digits among the two inputs.
+
+    Raises:
+        TypeError: If `x` or `y` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> addv2 = ops.AddV2()
+        >>> x = Tensor(np.array([1, 2, 3]).astype(np.int32))
+        >>> y = Tensor(np.array([4, 5, 6]).astype(np.int32))
+        >>> output = addv2(x, y)
+        >>> print(output)
+        [5 7 9]
+    """
+    __mindspore_signature__ = (sig.sig_dtype.T, sig.sig_dtype.T)
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize AddV2"""
+        self.add_prim_attr("cust_aicpu", self.name)
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
+
+
 class TensorAdd(_MathBinaryOp):
     """
     Same as operator Add. TensorAdd will be deprecated in the future.
