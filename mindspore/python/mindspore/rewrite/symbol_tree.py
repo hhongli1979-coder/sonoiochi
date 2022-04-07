@@ -29,6 +29,7 @@ from .api.scoped_value import ScopedValue, ValueType
 from .symbol_tree_dumper import SymbolTreeDumper
 from .topological_manager import TopoManager
 from .namer import TargetNamer, NodeNamer
+from .namespace import Namespace
 
 
 class Position:
@@ -104,6 +105,9 @@ class SymbolTree:
         # tail node is always point to the last node(in source code order) of SymbolTree
         self._tail = None
         self._return: Optional[Node] = None
+
+        self._namespace = Namespace()
+        self._namespace.update_global_namespace(self._origin_network)
 
     def get_ori_cls_name(self) -> str:
         """
@@ -220,7 +224,7 @@ class SymbolTree:
             nodes = []
             for _, v in self._nodes.items():
                 if isinstance(v, TreeNode):
-                    nodes.extend(self.nodes(v.symbol_tree))
+                    nodes.extend(v.symbol_tree.nodes())
                 else:
                     nodes.append(v)
             return nodes
@@ -768,6 +772,20 @@ class SymbolTree:
         """
         cls = self._get_cls_through_file()
         return cls(self._global_vars)
+
+    def is_subtree(self, op, attribute, ast_node):
+        """Determine if a node is a subtree."""
+        if not op and isinstance(ast_node.value, ast.Call):
+            class_, _, _ = self._namespace.get_symbole_namesapce(ast_node.value.func)
+            attribute["cls"] = class_
+            return True
+        if attribute and not self._namespace.is_leaf_node(attribute["cls"].__name__):
+            print("subgraph cls name: ", attribute["cls"].__name__)
+            return True
+
+        if attribute:
+            print("leaf cls name: ", attribute["cls"].__name__)
+        return False
 
     def _unique_targets(self, node: Node):
         """
