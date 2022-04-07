@@ -216,6 +216,15 @@ class L2NormalizeNet(nn.Cell):
         return out
 
 
+class KLDivLossNet(nn.Cell):
+    def __init__(self):
+        super(KLDivLossNet, self).__init__()
+        self.kldiv_loss = nn.KLDivLoss()
+
+    def construct(self, logits, labels):
+        return self.kldiv_loss(logits, labels)
+
+
 class HistogramSummaryNet(nn.Cell):
     """HistogramSummaryNet definition"""
 
@@ -530,6 +539,11 @@ test_cases = [
     ('L2Normalize', {
         'block': L2NormalizeNet(),
         'desc_inputs': [Tensor(np.array([[1.0, 2, 3], [4.0, 5, 6], [7.0, 8, 9]]), mindspore.float32)],
+    }),
+    ('KLDivLoss', {
+        'block': KLDivLossNet(),
+        'desc_inputs': [Tensor(np.array([0.2, 0.7, 0.1]), mindspore.float32),
+                        Tensor(np.array([0, 1, 0]), mindspore.float32)]
     }),
     ('FusedBatchNormGrad', {
         'block': FusedBatchNormGrad(nn.BatchNorm2d(num_features=512, eps=1e-5, momentum=0.1)),
