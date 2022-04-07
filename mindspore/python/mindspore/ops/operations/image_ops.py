@@ -350,6 +350,120 @@ class CropAndResize(Primitive):
         self.is_ge = context.get_context("enable_ge")
 
 
+class ResizeD(Primitive):
+    """
+    Resize image tensor.
+
+    Note:
+        In case that the output shape depends on crop_size, the crop_size must be constant.
+        For now, the backward of the operator only support bilinear method, for other methods, will return 0.
+
+    Args:
+        sizes (list[int], optional): The shape of output about 'new_height, new_width' if 2D, 'new_width' if 1D.
+        scales: (list[float], optional): The value about 'scale_h, scale_w' if 2D, 'scale_w' if 1D.
+        roi (list[int], optional): The RoIs' coordinates are normalized in the coordinate system of the input image.
+            It only takes effect when coordinate_transformation_mode is "tf_crop_and_resize"
+        coordinate_transformation_mode (str, optional):
+            This attribute describes how to transform the coordinate in the resized tensor
+            to the coordinate in the original tensor.
+        cubic_coeff_a (float, optional): The coefficient 'a' used in cubic interpolation.
+        exclude_outside (int, optional): If set to 1,
+            the weight of sampling locations outside the tensor will be set to 0
+            and the weight will be renormalized so that their sum is 1.0.
+        extrapolation_value  (float, optional): An optional float value used extrapolation, if applicable.
+            When coordinate_transformation_mode is "tf_crop_and_resize" and
+            x_original is outside the range [0, length_original - 1],
+            this value is used as the corresponding output value. Default is 0.0.
+        mode (str, optional): An optional string that specifies the sampling method for resizing.
+            It can be "nearest", "linear" or "cubic".
+            Three interpolation modes: nearest (default), linear and cubic. Default: "nearest"
+        nearest_mode (str, optional): Four modes: round_prefer_floor (default, as known as round half down),
+        round_prefer_ceil (str, optional): As known as round half up, floor, ceil. Only used by nearest interpolation.
+
+    Inputs:
+        - **x** (Tensor) - The input image must be a 4-D tensor of shape [batch, channel, image_height, image_width].
+          Types allowed: float16, float32, float64.
+
+    Outputs:
+        A 4-D tensor of shape [num_boxes,  channel, crop_height, crop_width] with type: float32.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> class UpsampleLinear1D(nn.Cell):
+        ...     def __init__(self, size=None, scale_factor=None, align_corners=None):
+        ...         super().__init__()
+        ...         self.size = size
+        ...         self.scale_factor = scale_factor
+        ...         self.align_corners = align_corners
+        ...
+        ...     def construct(self, x):
+        ...         if not isinstance(x, Tensor):
+        ...             raise TypeError(f"For 'UpsampleLinear1D', `x` must be Tensor, get {type(x)}.")
+        ...         if x.ndim != 3:
+        ...             raise ValueError(f"For 'UpsampleLinear1D', `x.ndim` must be 3, get {x.ndim}.")
+        ...         if self.size is None and self.scale_factor is None:
+        ...             raise ValueError(f"For 'UpsampleLinear1D', `size` and `scale_factor` can not both None.")
+        ...         orig_size = x.shape[2]
+        ...         size = int(orig_size * self.scale_factor) if self.size is None else self.size
+        ...         scale_factor = float(size / orig_size) if self.scale_factor is None else self.scale_factor
+        ...         net = P.image_ops.ResizeD(sizes=[size], scales=[scale_factor],
+        ...                                   coordinate_transformation_mode="align_corners"
+        ...                                   if self.align_corners
+        ...                                   else "half_pixel",
+        ...                                   mode="linear")
+        ...         out = net(x.reshape(x.shape[0], x.shape[1], 1, x.shape[2]))
+        ...         return out.reshape(out.shape[0], out.shape[1], out.shape[3])
+        ...
+        >>> x = Tensor([[[[1.0, 2.0, 3.0, 4.0], [5.0, 6.0, 7.0, 8.0]]]])
+        >>> upsample = nn.Upsample(size=(5, 5))
+        >>> out = upsample(x)
+        >>> print(x.asnumpy())
+        [[[[1. 2. 3. 4.]
+           [5. 6. 7. 8.]]]]
+        >>> print(out.asnumpy())
+        [[[[1. 1. 2. 3. 4.]
+           [1. 1. 2. 3. 4.]
+           [1. 1. 2. 3. 4.]
+           [5. 5. 6. 7. 8.]
+           [5. 5. 6. 7. 8.]]]]
+        >>> print(out.shape)
+        (1, 1, 5, 5)
+    """
+    @prim_attr_register
+    def __init__(self, sizes=None, scales=None, roi=None, coordinate_transformation_mode="half_pixel",
+                 cubic_coeff_a=-0.75, exclude_outside=0, extrapolation_value=0.0, mode="nearest",
+                 nearest_mode="round_prefer_floor"):
+        """Initialize ResizeD"""
+        if sizes is None:
+            sizes = [0]
+        if scales is None:
+            scales = [0.0]
+        if roi is None:
+            roi = [0]
+        validator.check_value_type("sizes", sizes, [tuple, list], self.name)
+        validator.check_value_type("scales", scales, [tuple, list], self.name)
+        validator.check_value_type("roi", roi, [tuple, list], self.name)
+        validator.check_string(coordinate_transformation_mode,
+                               ["align_corners", "half_pixel", "tf_crop_and_resize"],
+                               "coordinate_transformation_mode",
+                               self.name)
+        validator.check_value_type("cubic_coeff_a", cubic_coeff_a, [float], self.name)
+        validator.check_value_type("exclude_outside", exclude_outside, [int], self.name)
+        validator.check_value_type("extrapolation_value", extrapolation_value, [float], self.name)
+        validator.check_string(mode, ["nearest", "linear", "cubic"], "mode", self.name)
+        validator.check_string(nearest_mode,
+                               ["round_prefer_floor", "round_prefer_ceil", "floor", "ceil"],
+                               "nearest_mode",
+                               self.name)
+
+        self.init_prim_io_names(inputs=["x"], outputs=["y"])
+
+
 class NonMaxSuppressionV3(Primitive):
     r"""
     Greedily selects a subset of bounding boxes in descending order of score.

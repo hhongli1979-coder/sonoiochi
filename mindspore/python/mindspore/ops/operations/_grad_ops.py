@@ -3681,6 +3681,78 @@ class ResizeBicubicGrad(Primitive):
                 'value': None}
 
 
+class ResizeGradD(Primitive):
+    r"""
+    Computes gradients for ResizeD operation.
+
+    Args:
+        original_size (list[int], optional): The shape of grad output about 'new_height, new_width' if 2D,
+            'new_width' if 1D.
+        scales: (list[float], optional): The value about 'scale_h, scale_w' if 2D, 'scale_w' if 1D.
+        roi (list[int], optional): The RoIs' coordinates are normalized in the coordinate system of the input image.
+            It only takes effect when coordinate_transformation_mode is "tf_crop_and_resize"
+        coordinate_transformation_mode (str, optional):
+            This attribute describes how to transform the coordinate in the resized tensor
+            to the coordinate in the original tensor.
+        cubic_coeff_a (float, optional): The coefficient 'a' used in cubic interpolation.
+        exclude_outside (int, optional): If set to 1,
+            the weight of sampling locations outside the tensor will be set to 0
+            and the weight will be renormalized so that their sum is 1.0.
+        extrapolation_value  (float, optional): An optional float value used extrapolation, if applicable.
+            When coordinate_transformation_mode is "tf_crop_and_resize" and
+            x_original is outside the range [0, length_original - 1],
+            this value is used as the corresponding output value. Default is 0.0.
+        mode (str, optional): An optional string that specifies the sampling method for resizing.
+            It can be "nearest", "linear" or "cubic".
+            Three interpolation modes: nearest (default), linear and cubic. Default: "nearest"
+        nearest_mode (str, optional): Four modes: round_prefer_floor (default, as known as round half down),
+        round_prefer_ceil (str, optional): As known as round half up, floor, ceil. Only used by nearest interpolation.
+
+    Inputs:
+        - **grads** (Tensor) - A Tensor of type float. 4-D with shape
+          [batch, height, width, channels]. The format must be NHWC.
+
+    Outputs:
+        A 4-D Tensor, with the same shape and data type as `original_size`.
+
+    Rasise:
+        TypeError: If `grads` is not allowed.
+        TypeError: If `original_size` is not allowed.
+        ValueError: If `original_size` dim is not 4.
+
+    Supported Platforms:
+        ``Ascend``
+    """
+    @prim_attr_register
+    def __init__(self, original_size=None, roi=None, scales=None, coordinate_transformation_mode="half_pixel",
+                 cubic_coeff_a=-0.75, exclude_outside=0, extrapolation_value=0.0, mode="nearest",
+                 nearest_mode="round_prefer_floor"):
+        """Initialize ResizeGradD"""
+        if original_size is None:
+            original_size = [0]
+        if roi is None:
+            roi = [0]
+        if scales is None:
+            scales = [0.0]
+        validator.check_value_type("original_size", original_size, [tuple, list], self.name)
+        validator.check_value_type("roi", roi, [tuple, list], self.name)
+        validator.check_value_type("scales", scales, [tuple, list], self.name)
+        validator.check_string(coordinate_transformation_mode,
+                               ["align_corners", "half_pixel", "tf_crop_and_resize"],
+                               "coordinate_transformation_mode",
+                               self.name)
+        validator.check_value_type("cubic_coeff_a", cubic_coeff_a, [float], self.name)
+        validator.check_value_type("exclude_outside", exclude_outside, [int], self.name)
+        validator.check_value_type("extrapolation_value", extrapolation_value, [float], self.name)
+        validator.check_string(mode, ["nearest", "linear", "cubic"], "mode", self.name)
+        validator.check_string(nearest_mode,
+                               ["round_prefer_floor", "round_prefer_ceil", "floor", "ceil"],
+                               "nearest_mode",
+                               self.name)
+
+        self.init_prim_io_names(inputs=["grads"], outputs=["y"])
+
+
 class SparseSliceGrad(Primitive):
     r"""
     Computes gradients for SparseSlice operation.

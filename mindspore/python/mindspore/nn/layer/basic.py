@@ -1098,6 +1098,81 @@ class ResizeBilinear(Cell):
         return resize_bilinear(x)
 
 
+class UpsampleLinear1D(Cell):
+    r"""
+    Samples the input tensor to the given size or scale_factor by using one of the upsampling algorithms.
+
+    Args:
+        size (int): New width, the new size of the tensor.
+            One and only one of size and scale_factor can be set to None. Default: None.
+        scale_factor (float): The scale factor of new size of the tensor.
+            The value should be positive integer.
+            One and only one of size and scale_factor can be set to None.
+            Default: None. Currently only None is supported.
+        align_corners (bool): If true, rescale input by `(new\_height - 1) / (height - 1)`, which exactly
+            aligns the corners of data and resized data. If false, rescale by `new\_height / height`.
+            Default: False.
+
+    Inputs:
+        - **x** (Tensor) - Tensor to be resized. Input tensor must be a 3-D tensor with shape
+          `(batch, channels, height, width)`, with data type of float.
+
+    Outputs:
+        Tensor, resized, 3-D, the data type is the same as `x`.
+
+    Raises:
+        TypeError: If `x` is not Tensor.
+        TypeError: If `size` is neither int nor None.
+        TypeError: If `scale_factor` is neither int nor None.
+        TypeError: If `align_corners` is not a bool.
+        TypeError: If dtype of `x` is neither float16 nor float32.
+        ValueError: If `size` and `scale_factor` are both None or not None.
+        ValueError: If shape of `x` or `size` and `mode` are not match.
+        ValueError: If `scale_factor` is less than 0.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor([[[1.0, 2.0, 3.0, 4.0], [5.0, 6.0, 7.0, 8.0]]])
+        >>> upsample = nn.UpsampleLinear1D(size=5)
+        >>> out = upsample(x)
+        >>> print(x.asnumpy())
+        [[[1. 2. 3. 4.]
+          [5. 6. 7. 8.]]]
+        >>> print(out.asnumpy())
+        [[[1. 1. 2. 3. 4.]
+          [5. 5. 6. 7. 8.]]]
+        >>> print(out.shape)
+        (1, 5, 2)
+    """
+
+    def __init__(self, size=None, scale_factor=None, align_corners=None):
+        """Initialize UpsampleLinear1D."""
+        super().__init__()
+        self.size = size
+        self.scale_factor = scale_factor
+        self.align_corners = align_corners
+
+    def construct(self, x):
+        if not isinstance(x, Tensor):
+            raise TypeError(f"For 'UpsampleLinear1D', `x` must be Tensor, get {type(x)}.")
+        if x.ndim != 3:
+            raise ValueError(f"For 'UpsampleLinear1D', `x.ndim` must be 3, get {x.ndim}.")
+        if self.size is None and self.scale_factor is None:
+            raise ValueError(f"For 'UpsampleLinear1D', `size` and `scale_factor` can not both None.")
+        orig_size = x.shape[2]
+        size = int(orig_size * self.scale_factor) if self.size is None else self.size
+        scale_factor = float(size / orig_size) if self.scale_factor is None else self.scale_factor
+        net = P.image_ops.ResizeD(sizes=[size], scales=[scale_factor],
+                                  coordinate_transformation_mode="align_corners"
+                                  if self.align_corners
+                                  else "half_pixel",
+                                  mode="linear")
+        out = net(x.reshape(x.shape[0], x.shape[1], 1, x.shape[2]))
+        return out.reshape(out.shape[0], out.shape[1], out.shape[3])
+
+
 class Unfold(Cell):
     r"""
     Extracts patches from images.

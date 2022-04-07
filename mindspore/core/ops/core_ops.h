@@ -49,6 +49,8 @@ constexpr auto kResizeBilinearV2 = "ResizeBilinearV2";
 constexpr auto kResizeBilinearGrad = "ResizeBilinearGrad";
 constexpr auto kCropAndResize = "CropAndResize";
 constexpr auto kCropAndResizeGradImage = "CropAndResizeGradImage";
+constexpr auto kResizeD = "ResizeD";
+constexpr auto kResizeGradD = "ResizeGradD";
 constexpr auto kScaleAndTranslate = "ScaleAndTranslate";
 constexpr auto kScaleAndTranslateGrad = "ScaleAndTranslateGrad";
 
@@ -757,6 +759,8 @@ GVAR_DEF(PrimitivePtr, kPrimRGBToHSV, std::make_shared<Primitive>("RGBToHSV"));
 GVAR_DEF(PrimitivePtr, kPrimResizeBilinearGrad, std::make_shared<Primitive>(kResizeBilinearGrad));
 GVAR_DEF(PrimitivePtr, kPrimCropAndResize, std::make_shared<Primitive>(kCropAndResize));
 GVAR_DEF(PrimitivePtr, kPrimCropAndResizeGradImage, std::make_shared<Primitive>(kCropAndResizeGradImage));
+GVAR_DEF(PrimitivePtr, kPrimResizeD, std::make_shared<Primitive>(kResizeD));
+GVAR_DEF(PrimitivePtr, kPrimResizeGradD, std::make_shared<Primitive>(kResizeGradD));
 
 // NN
 GVAR_DEF(PrimitivePtr, kPrimFractionalMaxPoolWithFixedKsize,
