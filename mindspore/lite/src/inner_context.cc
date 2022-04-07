@@ -112,7 +112,7 @@ void InnerContext::SetContextDevice(const Context *context) {
 }
 
 void InnerContext::InitExperimentExecEnv() {
-#ifdef MSLITE_ENABLE_EXPERIMENT_KERNEL
+#ifdef MSLITE_ENABLE_EXPERIMENTAL_KERNEL
   GetExecEnv()->allocator = this->allocator.get();
   GetExecEnv()->threadPool = this->thread_pool_;
   GetExecEnv()->alloc = experimental::DefaultAllocatorMalloc;
