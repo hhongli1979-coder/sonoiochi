@@ -216,6 +216,15 @@ class L2NormalizeNet(nn.Cell):
         return out
 
 
+class GaussianNLLLossNet(nn.Cell):
+    def __init__(self):
+        super(GaussianNLLLossNet, self).__init__()
+        self.gaussian_nllloss = nn.GaussianNLLLoss()
+
+    def construct(self, logits, labels, var):
+        return self.gaussian_nllloss(logits, labels, var)
+
+
 class HistogramSummaryNet(nn.Cell):
     """HistogramSummaryNet definition"""
 
@@ -530,6 +539,12 @@ test_cases = [
     ('L2Normalize', {
         'block': L2NormalizeNet(),
         'desc_inputs': [Tensor(np.array([[1.0, 2, 3], [4.0, 5, 6], [7.0, 8, 9]]), mindspore.float32)],
+    }),
+    ('GaussianNLLLoss', {
+        'block': GaussianNLLLossNet(),
+        'desc_inputs': [Tensor(np.array([[0.3, 0.7], [0.5, 0.5]]), mindspore.float32),
+                        Tensor(np.array([[-1, 1], [1, -1]]), mindspore.float32),
+                        Tensor(np.array([[0.4, 0], [0.4, 0]]), mindspore.float32)]
     }),
     ('FusedBatchNormGrad', {
         'block': FusedBatchNormGrad(nn.BatchNorm2d(num_features=512, eps=1e-5, momentum=0.1)),
