@@ -489,7 +489,8 @@ class Model:
                 break
 
     @_save_final_ckpt
-    def _train(self, epoch, train_dataset, callbacks=None, dataset_sink_mode=True, sink_size=-1):
+    def _train(self, epoch, train_dataset, val_dataset=None, val_frequency=1, callbacks=None,
+               verbose=False, dataset_sink_mode=True, val_dataset_sink_mode=True, sink_size=-1):
         """
         Training.
 
@@ -511,6 +512,12 @@ class Model:
         if self._parameter_broadcast:
             self._train_network.set_broadcast_flag()
 
+        if verbose:
+            if not callbacks:
+                callbacks = [ProgbarLogger()]
+            else:
+                callbacks = [ProgbarLogger()] + callbacks
+
         cb_params = _InternalCallbackParam()
         cb_params.train_network = self._train_network
         cb_params.epoch_num = epoch
@@ -518,13 +525,19 @@ class Model:
             cb_params.batch_num = sink_size
         else:
             cb_params.batch_num = train_dataset.get_dataset_size()
-        cb_params.mode = "train"
+        cb_params.mode = "fit" if val_dataset else "train"
         cb_params.loss_fn = self._loss_fn
         cb_params.optimizer = self._optimizer
         cb_params.parallel_mode = self._parallel_mode
         cb_params.device_number = self._device_number
         cb_params.train_dataset = train_dataset
         cb_params.list_callback = self._transform_callbacks(callbacks)
+
+        # add variables related with fit
+        cb_params.eval_dataset = val_dataset
+        cb_params.val_frequency = val_frequency
+        cb_params.val_dataset_sink_mode = val_dataset_sink_mode
+
         if context.get_context("mode") == context.PYNATIVE_MODE:
             cb_params.list_callback.insert(0, _StepSync())
             callbacks = cb_params.list_callback
@@ -769,7 +782,7 @@ class Model:
         cb_params.cur_step_num = 0
         cb_params.dataset_sink_mode = False
         run_context = RunContext(cb_params)
-        list_callback.begin(run_context)
+        list_callback.train_begin(run_context)
         # used to stop training for early stop, such as stopAtTIme or stopATStep
         should_stop = False
         for i in range(epoch):
@@ -777,7 +790,7 @@ class Model:
             self._current_epoch_num = cb_params.cur_epoch_num
             self._current_step_num = 0
 
-            list_callback.epoch_begin(run_context)
+            list_callback.train_epoch_begin(run_context)
 
             for next_element in dataset_helper:
                 len_element = len(next_element)
@@ -790,7 +803,7 @@ class Model:
                 self._current_step_num = int((cb_params.cur_step_num - 1) % cb_params.batch_num + 1)
 
                 cb_params.train_dataset_element = next_element
-                list_callback.step_begin(run_context)
+                list_callback.train_step_begin(run_context)
                 outputs = self._train_network(*next_element)
                 cb_params.net_outputs = outputs
                 if self._loss_scale_manager and self._loss_scale_manager.get_drop_overflow_update():
@@ -798,24 +811,65 @@ class Model:
                     overflow = np.all(overflow.asnumpy())
                     self._loss_scale_manager.update_loss_scale(overflow)
 
-                list_callback.step_end(run_context)
+                list_callback.train_step_end(run_context)
                 if _is_role_pserver() or _is_role_sched():
                     os._exit(0)
                 should_stop = should_stop or run_context.get_stop_requested()
                 if should_stop:
                     break
 
+            # when finished training during every epoch, judge wheter to do validation.
+            if cb_params.eval_dataset and cb_params.cur_epoch_num % cb_params.val_frequency == 0:
+                # val_frequency list is not implemented
+
+                eval_result = self._eval_in_fit(valid_dataset=cb_params.eval_dataset, callbacks=cb_params.list_callback,
+                                        dataset_sink_mode=cb_params.val_dataset_sink_mode)
+                target_items = ["batch_num", "cur_step_num", "net_outputs"]
+                # eval_result.keys():"eval_network", "valid_dataset", "metrics", "batch_num", "cur_step_num", "net_outputs"
+                eval_result = {'eval_' + name: val for name, val in eval_result.items() if name in target_items}
+                cb_params.update(eval_result)
             train_dataset.reset()
 
             # if param is cache enable, flush data from cache to host before epoch end
             self._flush_from_cache(cb_params)
 
-            list_callback.epoch_end(run_context)
+            list_callback.train_epoch_end(run_context)
             should_stop = should_stop or run_context.get_stop_requested()
             if should_stop:
                 break
 
-        list_callback.end(run_context)
+        list_callback.train_end(run_context)
+
+    def _eval_in_fit(self, valid_dataset, callbacks=None, dataset_sink_mode=True):
+
+        # dataset_sink_mode = Validator.check_bool(dataset_sink_mode)
+        # _device_number_check(self._parallel_mode, self._device_number)
+        if not self._metric_fns:
+            raise ValueError("The model argument 'metrics' can not be None or empty, "
+                             "you should set the argument 'metrics' for model.")
+        if isinstance(self._eval_network, nn.GraphCell) and dataset_sink_mode:
+            raise ValueError("Sink mode is currently not supported when evaluating with a GraphCell.")
+
+        cb_params = _InternalCallbackParam()
+        cb_params.eval_network = self._eval_network
+        cb_params.valid_dataset = valid_dataset
+        cb_params.batch_num = valid_dataset.get_dataset_size()
+        # cb_params.mode = "eval"
+        cb_params.cur_step_num = 0
+        # cb_params.list_callback = self._transform_callbacks(callbacks)
+        # cb_params.network = self._network
+
+        self._clear_metrics()
+
+        if context.get_context("device_target") == "CPU" and dataset_sink_mode:
+            dataset_sink_mode = False
+            logger.info("CPU cannot support dataset sink mode currently."
+                        "So the evaluating process will be performed with dataset non-sink mode.")
+
+        with _CallbackManager(callbacks) as list_callback:
+            if dataset_sink_mode:
+                return self._eval_dataset_sink_process(valid_dataset, list_callback, cb_params, return_cb_params=True)
+            return self._eval_process(valid_dataset, list_callback, cb_params, return_cb_params=True)
 
     def train(self, epoch, train_dataset, callbacks=None, dataset_sink_mode=True, sink_size=-1):
         """
@@ -904,6 +958,47 @@ class Model:
                     dataset_sink_mode=dataset_sink_mode,
                     sink_size=sink_size)
 
+    def fit(self, epoch, train_dataset, val_dataset=None, val_frequency=1, callbacks=None,
+            verbose=True, dataset_sink_mode=True, val_dataset_sink_mode=True, sink_size=-1):
+
+        # todo: args检查: dataset_sink_mode check_bool,
+        dataset_sink_mode = Validator.check_bool(dataset_sink_mode)
+        val_dataset_sink_mode = Validator.check_bool(val_dataset_sink_mode)
+
+        if isinstance(self._train_network, nn.GraphCell) and dataset_sink_mode:
+            raise ValueError("Dataset sink mode is currently not supported when training with a GraphCell.")
+
+        if hasattr(train_dataset, '_warmup_epoch') and train_dataset._warmup_epoch != epoch:
+            raise ValueError("when use Model.build to initialize model, the value of parameter `epoch` in Model.build "
+                             "should be equal to value in Model.fit, but got {} and {} separately."
+                             .format(train_dataset._warmup_epoch, epoch))
+
+        if dataset_sink_mode and _is_ps_mode() and not _cache_enable():
+            raise ValueError("Parameter server mode does not support 'data_sink_mode=True'.")
+
+        Validator.check_is_int(sink_size)
+        dataset_size = train_dataset.get_dataset_size()
+        if dataset_size == 0:
+            raise ValueError("There is no valid data in dataset, please check dataset file firstly.")
+        if sink_size == -1:
+            sink_size = dataset_size
+        if sink_size < -1 or sink_size == 0:
+            raise ValueError("For 'Model.fit', The argument 'sink_size' must be -1 or positive, "
+                             "but got {}.".format(sink_size))
+
+        _device_number_check(self._parallel_mode, self._device_number)
+
+
+        self._train(epoch,
+                    train_dataset,
+                    val_dataset,
+                    val_frequency,
+                    callbacks=callbacks,
+                    verbose=verbose,
+                    dataset_sink_mode=dataset_sink_mode,
+                    val_dataset_sink_mode=val_dataset_sink_mode,
+                    sink_size=sink_size)
+
     def build(self, train_dataset=None, valid_dataset=None, sink_size=-1, epoch=1, jit_config=None):
         """
         Build computational graphs and data graphs with the sink mode.
@@ -987,7 +1082,7 @@ class Model:
 
         return metrics
 
-    def _eval_process(self, valid_dataset, list_callback=None, cb_params=None):
+    def _eval_process(self, valid_dataset, list_callback=None, cb_params=None, return_cb_params=False):
         """
         Evaluation. The data would be passed to network directly.
 
@@ -1000,27 +1095,29 @@ class Model:
             Dict, which returns the loss value and metrics values for the model in the test mode.
         """
         run_context = RunContext(cb_params)
-        cb_params.dataset_sink_mode = False
-        list_callback.begin(run_context)
+        # f called in model.eval, define datasink mode property; otherwise in model.fit, already defined
+        if not return_cb_params:
+            cb_params.dataset_sink_mode = False
+        list_callback.eval_begin(run_context)
         dataset_helper, _ = self._exec_preprocess(is_train=False,
                                                   dataset=valid_dataset,
                                                   dataset_sink_mode=False)
-        list_callback.epoch_begin(run_context)
+        list_callback.eval_epoch_begin(run_context)
         for next_element in dataset_helper:
             cb_params.cur_step_num += 1
-            list_callback.step_begin(run_context)
+            list_callback.eval_step_begin(run_context)
             next_element = _transfer_tensor_to_tuple(next_element)
             outputs = self._eval_network(*next_element)
             cb_params.net_outputs = outputs
-            list_callback.step_end(run_context)
+            list_callback.eval_step_end(run_context)
             self._update_metrics(outputs)
 
-        list_callback.epoch_end(run_context)
+        list_callback.eval_epoch_end(run_context)
         valid_dataset.reset()
         metrics = self._get_metrics()
         cb_params.metrics = metrics
-        list_callback.end(run_context)
-        return metrics
+        list_callback.eval_end(run_context)
+        return return cb_params if return_cb_params else metrics
 
     def eval(self, valid_dataset, callbacks=None, dataset_sink_mode=True):
         """

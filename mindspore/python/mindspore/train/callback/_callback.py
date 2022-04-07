@@ -112,7 +112,7 @@ class Callback:
     def __exit__(self, *err):
         """Release resources here if have any."""
 
-    def begin(self, run_context):
+    def train_begin(self, run_context):
         """
         Called once before the network executing.
 
@@ -120,7 +120,7 @@ class Callback:
             run_context (RunContext): Include some information of the model.
         """
 
-    def epoch_begin(self, run_context):
+    def train_epoch_begin(self, run_context):
         """
         Called before each epoch beginning.
 
@@ -128,7 +128,7 @@ class Callback:
             run_context (RunContext): Include some information of the model.
         """
 
-    def epoch_end(self, run_context):
+    def train_epoch_end(self, run_context):
         """
         Called after each epoch finished.
 
@@ -136,7 +136,7 @@ class Callback:
             run_context (RunContext): Include some information of the model.
         """
 
-    def step_begin(self, run_context):
+    def train_step_begin(self, run_context):
         """
         Called before each step beginning.
 
@@ -144,7 +144,7 @@ class Callback:
             run_context (RunContext): Include some information of the model.
         """
 
-    def step_end(self, run_context):
+    def train_step_end(self, run_context):
         """
         Called after each step finished.
 
@@ -152,9 +152,57 @@ class Callback:
             run_context (RunContext): Include some information of the model.
         """
 
-    def end(self, run_context):
+    def train_end(self, run_context):
         """
         Called once after network training.
+
+        Args:
+            run_context (RunContext): Include some information of the model.
+        """
+
+    def eval_begin(self, run_context):
+        """
+        Called once before the network executing.
+
+        Args:
+            run_context (RunContext): Include some information of the model.
+        """
+
+    def eval_epoch_begin(self, run_context):
+        """
+        Called before each epoch beginning.
+
+        Args:
+            run_context (RunContext): Include some information of the model.
+        """
+
+    def eval_epoch_end(self, run_context):
+        """
+        Called after each epoch finished.
+
+        Args:
+            run_context (RunContext): Include some information of the model.
+        """
+
+    def eval_step_begin(self, run_context):
+        """
+        Called before each step beginning.
+
+        Args:
+            run_context (RunContext): Include some information of the model.
+        """
+
+    def eval_step_end(self, run_context):
+        """
+        Called after each step finished.
+
+        Args:
+            run_context (RunContext): Include some information of the model.
+        """
+
+    def eval_end(self, run_context):
+        """
+        Called once after network evaluating.
 
         Args:
             run_context (RunContext): Include some information of the model.
@@ -200,32 +248,61 @@ class CallbackManager(Callback):
     def __exit__(self, *err):
         return self._stack.__exit__(*err)
 
-    def begin(self, run_context):
+    def train_begin(self, run_context):
         """Called once before network training."""
         for cb in self._callbacks:
-            cb.begin(run_context)
+            cb.train_begin(run_context)
 
-    def epoch_begin(self, run_context):
+    def train_epoch_begin(self, run_context):
         """Called before each epoch begin."""
         for cb in self._callbacks:
-            cb.epoch_begin(run_context)
+            cb.train_epoch_begin(run_context)
 
-    def epoch_end(self, run_context):
+    def train_epoch_end(self, run_context):
         """Called after each epoch finished."""
         for cb in self._callbacks:
-            cb.epoch_end(run_context)
+            cb.train_epoch_end(run_context)
 
-    def step_begin(self, run_context):
+    def train_step_begin(self, run_context):
         """Called before each epoch begin."""
         for cb in self._callbacks:
-            cb.step_begin(run_context)
+            cb.train_step_begin(run_context)
 
-    def step_end(self, run_context):
+    def train_step_end(self, run_context):
         """Called after each step finished."""
         for cb in self._callbacks:
-            cb.step_end(run_context)
+            cb.train_step_end(run_context)
 
-    def end(self, run_context):
+    def train_end(self, run_context):
+        """Called once after network training."""
+        for cb in self._callbacks:
+            cb.train_end(run_context)
+    def eval_begin(self, run_context):
+        """Called once before network training."""
+        for cb in self._callbacks:
+            cb.eval_begin(run_context)
+
+    def eval_epoch_begin(self, run_context):
+        """Called before each epoch begin."""
+        for cb in self._callbacks:
+            cb.eval_epoch_begin(run_context)
+
+    def eval_epoch_end(self, run_context):
+        """Called after each epoch finished."""
+        for cb in self._callbacks:
+            cb.eval_epoch_end(run_context)
+
+    def eval_step_begin(self, run_context):
+        """Called before each epoch begin."""
+        for cb in self._callbacks:
+            cb.eval_step_begin(run_context)
+
+    def eval_step_end(self, run_context):
+        """Called after each step finished."""
+        for cb in self._callbacks:
+            cb.eval_step_end(run_context)
+
+    def eval_end(self, run_context):
         """Called once after network training."""
         for cb in self._callbacks:
             cb.end(run_context)
