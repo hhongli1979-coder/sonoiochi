@@ -404,9 +404,6 @@ class OrderEnforcer {
   std::string GetRefKey(const AnfNodePtr &node) {
     auto abs = node->abstract();
     if (abs == nullptr) {
-      if (IsPrimitiveCNode(node, prim::kPrimDepend)) {
-        return GetRefKey(node->cast<CNodePtr>()->input(1));
-      }
       return "";
     }
     auto abs_ref = abs->cast<abstract::AbstractRefPtr>();
@@ -431,39 +428,31 @@ class OrderEnforcer {
     return need_insert_loads;
   }
 
-  std::vector<CNodePtr> GetSpecialLoads(const std::map<std::string, std::vector<CNodePtr>> &loads_map1,
-                                        const std::map<std::string, std::vector<CNodePtr>> &loads_map2,
-                                        const std::map<std::string, std::vector<CNodePtr>> &loads_map3) {
-    std::vector<CNodePtr> need_insert_loads;
+  std::vector<CNodePtr> GetSpecialLoads(const OrderedMap<std::string, std::vector<CNodePtr>> &loads_map1,
+                                        const OrderedMap<std::string, std::vector<CNodePtr>> &loads_map2,
+                                        const OrderedMap<std::string, std::vector<CNodePtr>> &loads_map3) {
+    OrderedSet<CNodePtr> need_insert_loads;
     for (auto &refkey_load : loads_map1) {
       auto &loads = refkey_load.second;
-      if (loads.size() > 1) {
-        (void)std::transform(loads.begin(), loads.end(), std::back_inserter(need_insert_loads),
-                             [](const CNodePtr &load) { return load; });
+      for (auto &load : loads) {
+        (void)need_insert_loads.insert(load);
       }
     }
     for (auto &refkey_load_special : loads_map2) {
       auto &loads = refkey_load_special.second;
       // If loads size > 1, mean has exist in refkey_loads.
       if (loads.size() == 1) {
-        (void)need_insert_loads.emplace_back(loads[0]);
+        (void)need_insert_loads.insert(loads[0]);
       }
     }
     for (auto &refkey_load_special : loads_map3) {
       auto &loads = refkey_load_special.second;
       // If loads size > 1, mean has exist in refkey_loads.
       if (loads.size() == 1) {
-        (void)need_insert_loads.emplace_back(loads[0]);
+        (void)need_insert_loads.insert(loads[0]);
       }
     }
-    return need_insert_loads;
-  }
-
-  bool CheckLoadInput(const AnfNodePtr &input) {
-    return IsPrimitiveCNode(input, prim::kPrimCall) || IsPrimitiveCNode(input, prim::kPrimPartial) ||
-           (input->isa<CNode>() && (IsValueNode<FuncGraph>(input->cast<CNodePtr>()->input(0)) ||
-                                    IsPrimitiveCNode(input->cast<CNodePtr>()->input(0), prim::kPrimSwitch) ||
-                                    IsPrimitiveCNode(input->cast<CNodePtr>()->input(0), prim::kPrimSwitchLayer)));
+    return std::vector<CNodePtr>(need_insert_loads.begin(), need_insert_loads.end());
   }
 
   std::vector<CNodePtr> GetNeedInsertLoads() {
@@ -473,9 +462,9 @@ class OrderEnforcer {
     if (enable_all_load) {
       return GetAllLoads(check_nodes);
     }
-    std::map<std::string, std::vector<CNodePtr>> refkey_loads;
-    std::map<std::string, std::vector<CNodePtr>> refkey_loads_in_call_or_partial;
-    std::map<std::string, std::vector<CNodePtr>> refkey_loads_input_is_call_or_partial;
+    OrderedMap<std::string, std::vector<CNodePtr>> refkey_loads;
+    OrderedMap<std::string, std::vector<CNodePtr>> refkey_loads_arg;
+    OrderedMap<std::string, std::vector<CNodePtr>> refkey_loads_call_out;
     for (auto &node : check_nodes) {
       // Record load refkey
       if (IsPrimitiveCNode(node, prim::kPrimLoad)) {
@@ -488,36 +477,37 @@ class OrderEnforcer {
         }
         (void)refkey_loads[refkey].emplace_back(load);
         while (IsPrimitiveCNode(input, prim::kPrimDepend)) {
-          input = input->cast<CNodePtr>()->input(1);
+          input = input->cast<CNodePtr>()->input(kRealInputIndexInDepend);
         }
         // If Load(call/partial, monad), we should insert TensorMove for the load node.
-        if (CheckLoadInput(input)) {
-          (void)refkey_loads_input_is_call_or_partial[refkey].emplace_back(load);
+        if (IsFuncGraphCallNode(input)) {
+          (void)refkey_loads_call_out[refkey].emplace_back(load);
         }
+        continue;
       }
-      // Find special load which is in call or partial
-      if (!IsPrimitiveCNode(node, prim::kPrimCall) && !IsPrimitiveCNode(node, prim::kPrimPartial) &&
-          !(node->isa<CNode>() && IsValueNode<FuncGraph>(node->cast<CNodePtr>()->input(0)))) {
+      // Find special load which is the arg of call or partial
+      if (!IsPrimitiveCNode(node, prim::kPrimPartial) && !IsFuncGraphCallNode(node)) {
         continue;
       }
       auto cnode = node->cast<CNodePtr>();
       for (size_t index = 1; index < cnode->inputs().size(); ++index) {
         auto input = cnode->input(index);
-        if (IsPrimitiveCNode(input, prim::kPrimLoad)) {
-          auto load = input->cast<CNodePtr>();
-          auto refkey = GetRefKey(load->input(1));
-          if (refkey == "") {
-            MS_LOG(INFO) << "Load without ref key:" << load->DebugString();
-            continue;
-          }
-          if (refkey_loads[refkey].size() > 1) {
-            continue;
-          }
-          (void)refkey_loads_in_call_or_partial[refkey].emplace_back(load);
+        if (!IsPrimitiveCNode(input, prim::kPrimLoad)) {
+          continue;
         }
+        auto load = input->cast<CNodePtr>();
+        auto refkey = GetRefKey(load->input(1));
+        if (refkey == "") {
+          MS_LOG(INFO) << "Load without ref key:" << load->DebugString();
+          continue;
+        }
+        if (refkey_loads[refkey].size() > 1) {
+          continue;
+        }
+        (void)refkey_loads_arg[refkey].emplace_back(load);
       }
     }
-    return GetSpecialLoads(refkey_loads, refkey_loads_in_call_or_partial, refkey_loads_input_is_call_or_partial);
+    return GetSpecialLoads(refkey_loads, refkey_loads_arg, refkey_loads_call_out);
   }
 
   void InsertTensorMoveForLoad(const CNodePtr &node) {
