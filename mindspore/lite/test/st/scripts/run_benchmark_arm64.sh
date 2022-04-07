@@ -20,6 +20,9 @@ function Run_Converter() {
     else
         Convert "${fp32_cfg_file_list[*]}" $models_path $ms_models_path $run_converter_log_file $run_converter_result_file $arm64_fail_not_return
     fi
+    if [[ $? != 0 ]]; then
+        return 1
+    fi
 }
 
 # Run on arm64 platform:
