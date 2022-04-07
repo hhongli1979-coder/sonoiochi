@@ -116,11 +116,13 @@ function Convert() {
         if [ $? = 0 ]; then
             converter_result='converter '${model_type}''${quant_type}' '${model_name}' pass';echo ${converter_result} >> $5
             model_size=`ls ${output_file}.ms  -l|awk -F ' ' '{print $5}'`
-            if [[ -n ${calib_size} ]];then
-              if [ ${model_size} -gt ${calib_size} ]; then
+            if [[ -n ${calib_size} ]];
+              let calib_final_size=${calib_size} + 50
+              if [ ${model_size} -gt ${calib_final_size} ]; then
                 echo "${output_file}.ms " model size is " ${model_size} " and calib size is " ${calib_size}"
                 converter_result='compare_size '${model_type}''${quant_type}' '${output_file##*/}.ms' failed';echo ${converter_result} >> $5
                 if [[ $6 != "ON" ]]; then
+                    wait
                     return 1
                 fi
               else
@@ -130,6 +132,7 @@ function Convert() {
         else
             converter_result='converter '${model_type}''${quant_type}' '${model_name}' failed';echo ${converter_result} >> $5
             if [[ $6 != "ON" ]]; then
+                wait
                 return 1
             fi
         fi

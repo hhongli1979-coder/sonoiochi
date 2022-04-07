@@ -34,6 +34,9 @@ function Run_Converter() {
     # Convert models:
     # $1:cfgFileList; $2:inModelPath; $3:outModelPath; $4:logFile; $5:resultFile;
     Convert "${cfg_file_list[*]}" $models_path $ms_models_path $run_converter_log_file $run_converter_result_file $gpu_fail_not_return
+    if [[ $? != 0 ]]; then
+        return 1
+    fi
 }
 
 # Run on gpu platform:
