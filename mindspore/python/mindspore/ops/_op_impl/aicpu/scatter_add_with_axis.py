@@ -28,6 +28,7 @@ scatter_add_with_axis_op_info = AiCPURegOp("ScatterAddWithAxis") \
     .dtype_format(DataType.F32_Default, DataType.I32_Default, DataType.F32_Default, DataType.F32_Default) \
     .get_op_info()
 
+
 @op_info_register(scatter_add_with_axis_op_info)
 def _scatter_add_with_axis_aicpu():
     """ScatterAddWithAxis AiCPU register"""
