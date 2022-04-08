@@ -77,6 +77,19 @@ def get_bprop_masked_select(self):
     return bprop
 
 
+@bprop_getters.register(P.ScatterAddWithAxis)
+def get_bprop_tensor_scatter_sub(self):
+    """Generate bprop for ScatterAddWithAxis"""
+    gather_nd = P.GatherNd()
+    neg = P.Neg()
+
+    def bprop(x, indices, update, out, dout):
+        update_grad = neg(gather_nd(dout, indices))
+        return dout, zeros_like(indices), update_grad
+
+    return bprop
+
+
 @bprop_getters.register(P.TensorScatterSub)
 def get_bprop_tensor_scatter_sub(self):
     """Generate bprop for TensorScatterSub"""

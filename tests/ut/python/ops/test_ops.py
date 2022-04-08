@@ -3398,6 +3398,11 @@ test_case_other_ops = [
         'desc_inputs': (Tensor(np.array([2], np.int32)),
                         Tensor(np.array([2.0], np.float32))),
         'skip': ['backward']}),
+    ('ScatterAddWithAxis', {
+        'block': ScatterAddWithAxis((6,)),
+        'desc_inputs': (Tensor(np.array([2, 0, 5], np.int32)),
+                        Tensor(np.array([2.0, 3.0, 4.0], np.float32))),
+        'skip': ['backward']}),
     ('ScatterAdd2d', {
         'block': ScatterAdd((3, 4)),
         'desc_inputs': (Tensor(np.array([[0, 1], [1, 2]], np.int32)),
