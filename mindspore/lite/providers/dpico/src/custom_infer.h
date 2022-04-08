@@ -18,7 +18,7 @@
 #include <vector>
 #include <memory>
 #include <string>
-#include "include/kernel_interface.h"
+#include "include/api/kernel_interface.h"
 
 namespace mindspore {
 namespace dpico {

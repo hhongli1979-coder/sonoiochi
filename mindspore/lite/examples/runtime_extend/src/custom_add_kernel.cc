@@ -20,8 +20,8 @@
 #include <vector>
 #include "src/custom_common.h"
 #include "include/errorcode.h"
-#include "include/registry/register_kernel_interface.h"
-#include "include/registry/register_kernel.h"
+#include "include/api/registry/register_kernel_interface.h"
+#include "include/api/registry/register_kernel.h"
 
 namespace mindspore {
 namespace kernel {

@@ -27,7 +27,7 @@
 #ifndef CONTROLFLOW_TENSORLIST_CLIP
 #include "src/tensorlist.h"
 #endif
-#include "include/registry/register_kernel_interface.h"
+#include "include/api/registry/register_kernel_interface.h"
 #include "src/kernel_registry.h"
 
 namespace mindspore {

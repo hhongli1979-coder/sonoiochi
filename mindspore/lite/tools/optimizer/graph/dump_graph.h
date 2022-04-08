@@ -18,7 +18,7 @@
 
 #include "backend/common/optimizer/pass.h"
 #include "tools/converter/export_model.h"
-#include "include/registry/pass_base.h"
+#include "include/api/registry/pass_base.h"
 #include "mindapi/ir/func_graph.h"
 
 namespace mindspore {

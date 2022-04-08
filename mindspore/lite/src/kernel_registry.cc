@@ -18,7 +18,7 @@
 #include <memory>
 #include "include/errorcode.h"
 #ifndef CUSTOM_KERNEL_REGISTRY_CLIP
-#include "include/registry/register_kernel.h"
+#include "include/api/registry/register_kernel.h"
 #endif
 #include "src/ops/populate/populate_register.h"
 #include "src/common/version_manager.h"

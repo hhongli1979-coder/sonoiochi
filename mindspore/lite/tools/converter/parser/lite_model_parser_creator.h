@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_LITE_TOOLS_LITE_MODEL_PARSER_CREATOR_H_
 #define MINDSPORE_LITE_TOOLS_LITE_MODEL_PARSER_CREATOR_H_
 
-#include "include/registry/model_parser.h"
+#include "include/api/registry/model_parser.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "src/common/log_adapter.h"

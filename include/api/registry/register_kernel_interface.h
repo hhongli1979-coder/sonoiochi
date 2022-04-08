@@ -21,7 +21,7 @@
 #include <string>
 #include <vector>
 #include <memory>
-#include "include/kernel_interface.h"
+#include "include/api/kernel_interface.h"
 #include "schema/model_generated.h"
 
 namespace mindspore {

@@ -25,9 +25,9 @@
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
 #include "src/lite_session.h"
-#include "include/registry/register_kernel_interface.h"
-#include "include/registry/register_kernel.h"
-#include "include/registry/opencl_runtime_wrapper.h"
+#include "include/api/registry/register_kernel_interface.h"
+#include "include/api/registry/register_kernel.h"
+#include "include/api/registry/opencl_runtime_wrapper.h"
 #include "include/api/data_type.h"
 
 using mindspore::kernel::Kernel;

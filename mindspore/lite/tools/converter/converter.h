@@ -20,10 +20,10 @@
 #define USE_DEPRECATED_API
 #include <memory>
 #include <string>
-#include "include/registry/model_parser.h"
+#include "include/api/registry/model_parser.h"
 #include "schema/inner/model_generated.h"
 #include "tools/converter/graphdef_transform.h"
-#include "include/registry/model_parser_registry.h"
+#include "include/api/registry/model_parser_registry.h"
 #include "tools/converter/converter_flags.h"
 #include "tools/converter/anf_transform.h"
 #include "tools/converter/converter_context.h"

@@ -16,7 +16,7 @@
 
 #include "parser/caffe/caffe_interp_parser.h"
 #include <memory>
-#include "include/registry/converter_context.h"
+#include "include/api/registry/converter_context.h"
 #include "common/op_attr.h"
 #include "ops/resize.h"
 #include "ops/op_name.h"

@@ -18,7 +18,7 @@
 #include <map>
 #include <string>
 #include "include/api/format.h"
-#include "include/registry/register_kernel_interface.h"
+#include "include/api/registry/register_kernel_interface.h"
 #include "src/common_utils.h"
 
 using mindspore::kernel::KernelInterface;

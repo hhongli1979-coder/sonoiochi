@@ -19,7 +19,7 @@
 
 #include <string>
 #include <vector>
-#include "include/registry/node_parser.h"
+#include "include/api/registry/node_parser.h"
 #include "include/api/dual_abi_helper.h"
 
 namespace mindspore {

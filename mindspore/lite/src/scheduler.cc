@@ -29,7 +29,6 @@
 #include "src/common/graph_util.h"
 #include "src/common/utils.h"
 #include "src/kernel_registry.h"
-#include "include/registry/register_kernel.h"
 #include "src/kernel_exec_util.h"
 #include "src/sub_graph_kernel.h"
 #include "src/ops/populate/populate_register.h"
@@ -54,7 +53,6 @@
 #include "src/runtime/kernel/opencl/opencl_subgraph.h"
 #include "src/runtime/gpu/opencl/opencl_runtime.h"
 #endif
-#include "include/registry/register_kernel_interface.h"
 
 namespace mindspore::lite {
 namespace {

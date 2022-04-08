@@ -17,7 +17,7 @@
 #include "parser/caffe/caffe_reduce_parser.h"
 #include <memory>
 #include <vector>
-#include "include/registry/converter_context.h"
+#include "include/api/registry/converter_context.h"
 #include "ops/fusion/reduce_fusion.h"
 #include "ops/op_name.h"
 

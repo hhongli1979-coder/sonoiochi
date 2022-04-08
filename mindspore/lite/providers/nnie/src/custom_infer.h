@@ -17,7 +17,7 @@
 #define MINDSPORE_LITE_NNACL_CUSTOM_PARAMETER_H_
 #include <vector>
 #include <memory>
-#include "include/kernel_interface.h"
+#include "include/api/kernel_interface.h"
 
 namespace mindspore {
 namespace nnie {

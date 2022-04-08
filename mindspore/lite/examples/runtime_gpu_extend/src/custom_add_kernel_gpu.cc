@@ -21,9 +21,9 @@
 #include <vector>
 #include "src/custom_common.h"
 #include "include/errorcode.h"
-#include "include/registry/register_kernel_interface.h"
-#include "include/registry/register_kernel.h"
-#include "include/registry/opencl_runtime_wrapper.h"
+#include "include/api/registry/register_kernel_interface.h"
+#include "include/api/registry/register_kernel.h"
+#include "include/api/registry/opencl_runtime_wrapper.h"
 #include "src/cl/arithmetic.cl.inc"
 #include "include/api/data_type.h"
 #include "include/schema/ops_generated.h"

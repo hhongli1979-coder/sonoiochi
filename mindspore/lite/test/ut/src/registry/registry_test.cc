@@ -25,8 +25,8 @@
 #include "src/common/log_adapter.h"
 #include "src/lite_session.h"
 #include "src/runtime/inner_allocator.h"
-#include "include/registry/register_kernel_interface.h"
-#include "include/registry/register_kernel.h"
+#include "include/api/registry/register_kernel_interface.h"
+#include "include/api/registry/register_kernel.h"
 
 using mindspore::kernel::Kernel;
 using mindspore::kernel::KernelInterface;

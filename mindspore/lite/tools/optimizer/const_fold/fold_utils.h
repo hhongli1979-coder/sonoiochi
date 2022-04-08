@@ -20,7 +20,7 @@
 #include <memory>
 #include "ir/anf.h"
 #include "include/api/context.h"
-#include "include/registry/converter_context.h"
+#include "include/api/registry/converter_context.h"
 #include "src/inner_context.h"
 
 namespace mindspore {

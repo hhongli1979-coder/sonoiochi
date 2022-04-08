@@ -27,8 +27,8 @@
 #include <set>
 #include <unordered_map>
 #include "securec/include/securec.h"
-#include "include/registry/model_parser.h"
-#include "include/registry/model_parser_registry.h"
+#include "include/api/registry/model_parser.h"
+#include "include/api/registry/model_parser_registry.h"
 #include "tools/converter/parser/onnx/onnx_node_parser_registry.h"
 #ifdef ENABLE_CLOUD_AND_LITE
 #include "proto/lite/onnx.pb.h"

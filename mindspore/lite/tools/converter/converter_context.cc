@@ -16,7 +16,7 @@
 
 #include "tools/converter/converter_context.h"
 #include <vector>
-#include "include/registry/converter_context.h"
+#include "include/api/registry/converter_context.h"
 
 namespace mindspore {
 namespace converter {

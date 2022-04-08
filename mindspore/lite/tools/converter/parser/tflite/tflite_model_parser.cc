@@ -20,7 +20,7 @@
 #include <memory>
 #include <algorithm>
 #include <utility>
-#include "include/registry/node_parser_registry.h"
+#include "include/api/registry/node_parser_registry.h"
 #include "ops/primitive_c.h"
 #include "ir/func_graph.h"
 #include "src/common/file_utils.h"

@@ -24,7 +24,7 @@
 #include "common/infer_util.h"
 #include "utils/log_adapter.h"
 #include "include/errorcode.h"
-#include "include/registry/register_kernel_interface.h"
+#include "include/api/registry/register_kernel_interface.h"
 
 using mindspore::kernel::CustomInterface;
 using mindspore::kernel::KernelInterface;

@@ -24,7 +24,7 @@
 #include "common/infer_util.h"
 #include "include/errorcode.h"
 #include "ops/op_name.h"
-#include "include/registry/register_kernel_interface.h"
+#include "include/api/registry/register_kernel_interface.h"
 
 using mindspore::kernel::KernelInterface;
 using mindspore::lite::RET_ERROR;

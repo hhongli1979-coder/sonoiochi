@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "include/registry/model_parser_registry.h"
+#include "include/api/registry/model_parser_registry.h"
 #include <map>
 #include "src/common/log_adapter.h"
 #include "nnacl/op_base.h"

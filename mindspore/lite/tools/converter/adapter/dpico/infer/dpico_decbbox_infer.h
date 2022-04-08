@@ -18,7 +18,7 @@
 #define DPICO_INFER_DPICO_DECBBOX_INFER_H_
 
 #include <vector>
-#include "include/kernel_interface.h"
+#include "include/api/kernel_interface.h"
 
 namespace mindspore {
 namespace kernel {

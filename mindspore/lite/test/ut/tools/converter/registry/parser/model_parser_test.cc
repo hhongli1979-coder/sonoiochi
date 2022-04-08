@@ -18,7 +18,6 @@
 #include <map>
 #include <vector>
 #include "include/errorcode.h"
-#include "include/registry/model_parser_registry.h"
 #include "mindapi/ir/func_graph.h"
 #include "mindapi/base/shared_ptr.h"
 #include "mindapi/base/type_id.h"

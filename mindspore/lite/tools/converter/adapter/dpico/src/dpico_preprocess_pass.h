@@ -22,7 +22,7 @@
 #include <utility>
 #include <memory>
 #include <map>
-#include "include/registry/pass_base.h"
+#include "include/api/registry/pass_base.h"
 #include "include/errorcode.h"
 
 using mindspore::lite::RET_ERROR;

@@ -32,10 +32,10 @@
 #include "common/op_attr.h"
 #include "checker/op_checker.h"
 #include "src/om_generator.h"
-#include "include/registry/pass_registry.h"
+#include "include/api/registry/pass_registry.h"
 #include "src/data_preprocessor.h"
 #include "src/mapper_config_parser.h"
-#include "include/registry/converter_context.h"
+#include "include/api/registry/converter_context.h"
 #include "src/calib_data_generator.h"
 #include "src/custom_creator.h"
 

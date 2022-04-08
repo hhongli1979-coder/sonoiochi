@@ -20,7 +20,7 @@
 #include <vector>
 #include <unordered_map>
 #include "common/anf_util.h"
-#include "include/registry/converter_context.h"
+#include "include/api/registry/converter_context.h"
 #include "common/op_enum.h"
 #include "ops/resize.h"
 #include "op/resize_operator.h"

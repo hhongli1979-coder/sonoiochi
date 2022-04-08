@@ -19,7 +19,7 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include "include/registry/pass_registry.h"
+#include "include/api/registry/pass_registry.h"
 #include "ops/custom.h"
 #include "ops/fusion/add_fusion.h"
 

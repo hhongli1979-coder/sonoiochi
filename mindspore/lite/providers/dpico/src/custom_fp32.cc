@@ -20,7 +20,7 @@
 #include <iomanip>
 #include <algorithm>
 #include "schema/model_generated.h"
-#include "include/registry/register_kernel.h"
+#include "include/api/registry/register_kernel.h"
 #include "include/api/context.h"
 #include "src/custom_allocator.h"
 

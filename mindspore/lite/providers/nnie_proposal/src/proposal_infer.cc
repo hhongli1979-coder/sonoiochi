@@ -20,7 +20,7 @@
 #include "include/errorcode.h"
 #include "src/proposal.h"
 #include "include/api/format.h"
-#include "include/registry/register_kernel_interface.h"
+#include "include/api/registry/register_kernel_interface.h"
 
 using mindspore::kernel::KernelInterface;
 using mindspore::lite::RET_ERROR;

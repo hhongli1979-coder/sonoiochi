@@ -21,8 +21,8 @@
 #include <memory>
 #include <set>
 #include <unordered_map>
-#include "include/registry/model_parser.h"
-#include "include/registry/model_parser_registry.h"
+#include "include/api/registry/model_parser.h"
+#include "include/api/registry/model_parser_registry.h"
 #ifdef ENABLE_CLOUD_AND_LITE
 #include "proto/lite/caffe.pb.h"
 #else

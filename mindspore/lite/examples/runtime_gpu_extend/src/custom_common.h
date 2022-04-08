@@ -24,7 +24,7 @@
 #include "include/errorcode.h"
 #include "include/ms_tensor.h"
 #include "include/api/data_type.h"
-#include "include/registry/opencl_runtime_wrapper.h"
+#include "include/api/registry/opencl_runtime_wrapper.h"
 
 #define UP_DIV(x, y) (((x) + (y) - (1)) / (y))
 #define C4NUM 4

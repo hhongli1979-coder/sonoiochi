@@ -22,7 +22,7 @@
 #include "common/infer_util.h"
 #include "common/op_enum.h"
 #include "include/errorcode.h"
-#include "include/registry/register_kernel_interface.h"
+#include "include/api/registry/register_kernel_interface.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
