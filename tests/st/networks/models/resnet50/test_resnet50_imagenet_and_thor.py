@@ -319,7 +319,7 @@ def resnet_end(device_num, q):
         os.system("rm -rf " + str(i))
     print("End training...")
     assert acc > 0.1
-    assert cost < 26
+    assert cost < 30
 
 
 def thor_end(device_num, q):
