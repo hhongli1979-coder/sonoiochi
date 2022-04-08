@@ -32,13 +32,22 @@ namespace opt::dynamic_shape {
 namespace {
 constexpr size_t kTupleFirstItemIndex = 0;
 constexpr size_t kFirstDataInputIndex = 1;
-using DependPair = std::pair<AnfNodePtr, AnfNodePtr>;
+using DependPair = std::pair<AnfNodeWeakPtr, AnfNodeWeakPtr>;
 struct DependPairCmp {
   bool operator()(const DependPair &lhs, const DependPair &rhs) const {
-    if (lhs.first != rhs.first) {
-      return lhs.first > rhs.first;
+    auto lhs_fsp = lhs.first.lock();
+    auto rhs_fsp = rhs.first.lock();
+    MS_EXCEPTION_IF_NULL(lhs_fsp);
+    MS_EXCEPTION_IF_NULL(rhs_fsp);
+    if (lhs_fsp != rhs_fsp) {
+      return lhs_fsp > rhs_fsp;
     }
-    return lhs.second > rhs.second;
+
+    auto lhs_ssp = lhs.second.lock();
+    auto rhs_ssp = rhs.second.lock();
+    MS_EXCEPTION_IF_NULL(lhs_ssp);
+    MS_EXCEPTION_IF_NULL(rhs_ssp);
+    return lhs_ssp > rhs_ssp;
   }
 };
 void InsertDepend(const FuncGraphPtr &g, const AnfNodePtr &prev, const AnfNodePtr &next, AnfNodePtrList *depend_nodes) {
@@ -122,14 +131,13 @@ bool LinkInputOp(const FuncGraphPtr &g, const CNodePtr &cnode, AnfNodePtrList *d
       if (prev_custom_nodes.update_node != nullptr) {
         // link prev.update => curr.infer
         InsertDepend(g, prev_custom_nodes.update_node, custom_nodes.infer_node, depend_nodes);
-        changed = true;
       } else {
         // for CPU, its Updateop is in Launch function, so its update_node is set to nullptr, for reduce the time cast
         // of send messages between actors
         // link prev.launch => curr.infer
         InsertDepend(g, prev_node, custom_nodes.infer_node, depend_nodes);
-        changed = true;
       }
+      changed = true;
     }
   }
   return changed;
