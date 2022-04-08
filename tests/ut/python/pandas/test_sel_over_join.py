@@ -306,7 +306,7 @@ def test_sel_over_join(args):
                                 # Check the answer
                                 assert orig_result == run_result.shape
 
-    print("Run the selection/projection performance test")
+    print("Run the selection over join performance test")
 
     rows = args.rows
     columns = args.columns
@@ -402,7 +402,7 @@ if __name__ == "__main__":
     # default is pandas, valid options are {"pd", "ms"}
     parser.add_argument("--mode", default="pd", type=str, help="valid values: pd or ms")
     # default is run_test1, 0 is ms_pd baseline, 2 is run_test2
-    parser.add_argument("--rows", default=N_FACT_ROWS, type=int, help=f"default: {N_FACT_COLS}")
+    parser.add_argument("--rows", default=N_FACT_ROWS, type=int, help=f"default: {N_FACT_ROWS}")
     parser.add_argument("--columns", default=N_DIM_COLS, type=int, help=f"default: {N_DIM_COLS}")
     parser.add_argument("--join_ff", default=1, type=int, help="1: 0.04, 2: 0.10, 3: 1.00, 4: 2.00")
     # valid only when mode="ms"
