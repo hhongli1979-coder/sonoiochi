@@ -23,9 +23,11 @@ using mindspore::MsLogLevel::ERROR;
 
 namespace mindspore {
 namespace mindrecord {
-std::shared_ptr<Schema> Schema::Build(std::string desc, const json &schema) {
+std::shared_ptr<Schema> Schema::Build(std::string desc, const json &schema, Status &schema_log) {
+  Status validate_log;
+  schema_log = Validate(schema, validate_log);
   // validate check
-  if (!Validate(schema)) {
+  if (schema_log.IsError()) {
     return nullptr;
   }
 
@@ -65,18 +67,20 @@ std::vector<std::string> Schema::PopulateBlobFields(json schema) {
   return blob_fields;
 }
 
-bool Schema::ValidateNumberShape(const json &it_value) {
+Status Schema::ValidateNumberShape(const json &it_value) {
   if (it_value.find("shape") == it_value.end()) {
     MS_LOG(ERROR) << "Invalid schema, 'shape' object can not found in " << it_value.dump()
                   << ". Please check the input schema.";
-    return false;
+    RETURN_STATUS_UNEXPECTED("Invalid schema, 'shape' object can not found in " + it_value.dump() +
+                             ". Please check the input schema.");
   }
 
   auto shape = it_value["shape"];
   if (!shape.is_array()) {
     MS_LOG(ERROR) << "Invalid schema, the value of 'shape' should be list format but got: " << it_value["shape"]
                   << ". Please check the input schema.";
-    return false;
+    RETURN_STATUS_UNEXPECTED("Invalid schema, the value of 'shape' should be list format but got: " +
+                             to_string(it_value["shape"]) + ". Please check the input schema.");
   }
 
   int num_negtive_one = 0;
@@ -84,7 +88,8 @@ bool Schema::ValidateNumberShape(const json &it_value) {
     if (i == 0 || i < -1) {
       MS_LOG(ERROR) << "Invalid schema, the element of 'shape' value should be -1 or greater than 0 but got: " << i
                     << ". Please check the input schema.";
-      return false;
+      RETURN_STATUS_UNEXPECTED("Invalid schema, the element of 'shape' value should be -1 or greater than 0 but got: " +
+                               to_string(i) + ". Please check the input schema.");
     }
     if (i == -1) {
       num_negtive_one++;
@@ -94,16 +99,17 @@ bool Schema::ValidateNumberShape(const json &it_value) {
   if (num_negtive_one > 1) {
     MS_LOG(ERROR) << "Invalid schema, only 1 variable dimension(-1) allowed in 'shape' value but got: "
                   << it_value["shape"] << ". Please check the input schema.";
-    return false;
+    RETURN_STATUS_UNEXPECTED("Invalid schema, only 1 variable dimension(-1) allowed in 'shape' value but got: " +
+                             to_string(it_value["shape"]) + ". Please check the input schema.");
   }
 
-  return true;
+  return Status::OK();
 }
 
-bool Schema::Validate(json schema) {
+Status Schema::Validate(json schema, Status validate_log) {
   if (schema.empty()) {
     MS_LOG(ERROR) << "Invalid schema, schema is empty. Please check the input schema.";
-    return false;
+    RETURN_STATUS_UNEXPECTED("Invalid schema, schema is empty. Please check the input schema.");
   }
 
   for (json::iterator it = schema.begin(); it != schema.end(); ++it) {
@@ -111,21 +117,26 @@ bool Schema::Validate(json schema) {
     if (!ValidateFieldName(it.key())) {
       MS_LOG(ERROR) << "Invalid schema, field name: " << it.key()
                     << "is not composed of '0-9' or 'a-z' or 'A-Z' or '_'. Please rename the field name in schema.";
-      return false;
+      RETURN_STATUS_UNEXPECTED(
+        "Invalid schema, field name: " + it.key() +
+        "is not composed of '0-9' or 'a-z' or 'A-Z' or '_'. Please rename the field name in schema.");
     }
 
     json it_value = it.value();
     if (it_value.find("type") == it_value.end()) {
       MS_LOG(ERROR) << "Invalid schema, 'type' object can not found in field " << it_value.dump()
                     << ". Please add the 'type' object for field in schema.";
-      return false;
+      RETURN_STATUS_UNEXPECTED("Invalid schema, 'type' object can not found in field " + it_value.dump() +
+                               ". Please add the 'type' object for field in schema.");
     }
 
     if (kFieldTypeSet.find(it_value["type"]) == kFieldTypeSet.end()) {
       MS_LOG(ERROR) << "Invalid schema, the value of 'type': " << it_value["type"]
                     << " is not supported.\nPlease modify the value of 'type' to 'int32', 'int64', 'float32', "
                        "'float64', 'string', 'bytes' in schema.";
-      return false;
+      RETURN_STATUS_UNEXPECTED("Invalid schema, the value of 'type': " + to_string(it_value["type"]) +
+                               " is not supported.\nPlease modify the value of 'type' to 'int32', 'int64', 'float32', "
+                               "'float64', 'string', 'bytes' in schema.");
     }
 
     if (it_value.size() == kInt1) {
@@ -136,21 +147,25 @@ bool Schema::Validate(json schema) {
       MS_LOG(ERROR)
         << "Invalid schema, no other field can be added when the value of 'type' is 'string' or 'types' but got: "
         << it_value.dump() << ". Please remove other fields in schema.";
-      return false;
+      RETURN_STATUS_UNEXPECTED(
+        "Invalid schema, no other field can be added when the value of 'type' is 'string' or 'types' but got: " +
+        it_value.dump() + ". Please remove other fields in schema.");
     }
 
     if (it_value.size() != kInt2) {
       MS_LOG(ERROR) << "Invalid schema, the fields should be 'type' or 'type' and 'shape' but got: " << it_value.dump()
                     << ". Please check the schema.";
-      return false;
+      RETURN_STATUS_UNEXPECTED("Invalid schema, the fields should be 'type' or 'type' and 'shape' but got: " +
+                               it_value.dump() + ". Please check the schema.");
     }
 
-    if (!ValidateNumberShape(it_value)) {
-      return false;
+    validate_log = ValidateNumberShape(it_value);
+    if (validate_log.IsError()) {
+      RETURN_STATUS_UNEXPECTED(validate_log.ToString());
     }
   }
 
-  return true;
+  return Status::OK();
 }
 
 bool Schema::operator==(const mindrecord::Schema &b) const {

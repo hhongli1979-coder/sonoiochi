@@ -123,7 +123,9 @@ TEST_F(TestShardWriter, TestShardWriterShiftRawPage) {
                                   "max_shape_id":{"type":"int32"},"max_entity_id":{"type":"int32"},
                                   "entity_instances":{"type":"bytes"}})"_json;
 
-  std::shared_ptr<mindrecord::Schema> image_schema = mindrecord::Schema::Build("picture", image_schema_json);
+  Status schema_log;
+  std::shared_ptr<mindrecord::Schema> image_schema =
+    mindrecord::Schema::Build("picture", image_schema_json, schema_log);
   if (image_schema == nullptr) {
     MS_LOG(ERROR) << "Build image schema failed";
     return;
@@ -256,7 +258,9 @@ TEST_F(TestShardWriter, TestShardWriterTrial) {
                                   "max_shape_id":{"type":"int32"},"max_entity_id":{"type":"int32"},
                                   "entity_instances":{"type":"bytes"}})"_json;
 
-  std::shared_ptr<mindrecord::Schema> image_schema = mindrecord::Schema::Build("picture", image_schema_json);
+  Status schema_log;
+  std::shared_ptr<mindrecord::Schema> image_schema =
+    mindrecord::Schema::Build("picture", image_schema_json, schema_log);
   if (image_schema == nullptr) {
     MS_LOG(ERROR) << "Build image schema failed";
     return;
@@ -392,7 +396,9 @@ TEST_F(TestShardWriter, TestShardWriterTrialNoFields) {
   json image_schema_json = R"({"name":{"type":"string"},"size":{"type":"int32"},"type":{"type":"string"},
                                "dataset_id":{"type":"int32"},"creation_time":{"type":"string"}})"_json;
 
-  std::shared_ptr<mindrecord::Schema> image_schema = mindrecord::Schema::Build("picture", image_schema_json);
+  Status schema_log;
+  std::shared_ptr<mindrecord::Schema> image_schema =
+    mindrecord::Schema::Build("picture", image_schema_json, schema_log);
   if (image_schema == nullptr) {
     MS_LOG(ERROR) << "Build image schema failed";
     return;
@@ -526,7 +532,9 @@ TEST_F(TestShardWriter, DataCheck) {
   json image_schema_json = R"({"name":{"type":"string"},"size":{"type":"int32"},"type":{"type":"string"},
                                             "dataset_id":{"type":"int32"},"creation_time":{"type":"string"},
                                             "entity_instances":{"type":"int32","shape":[-1]}})"_json;
-  std::shared_ptr<mindrecord::Schema> image_schema = mindrecord::Schema::Build("picture", image_schema_json);
+  Status schema_log;
+  std::shared_ptr<mindrecord::Schema> image_schema =
+    mindrecord::Schema::Build("picture", image_schema_json, schema_log);
   if (image_schema == nullptr) {
     MS_LOG(ERROR) << "Build image schema failed";
     return;
@@ -627,7 +635,9 @@ TEST_F(TestShardWriter, AllRawDataWrong) {
   json image_schema_json = R"({"name":{"type":"string"},"size":{"type":"int32"},"type":{"type":"string"},
                                             "id":{"type":"int32"},"creation_time":{"type":"string"},
                                             "entity_instances":{"type":"int32","shape":[-1]}})"_json;
-  std::shared_ptr<mindrecord::Schema> image_schema = mindrecord::Schema::Build("picture", image_schema_json);
+  Status schema_log;
+  std::shared_ptr<mindrecord::Schema> image_schema =
+    mindrecord::Schema::Build("picture", image_schema_json, schema_log);
   if (image_schema == nullptr) {
     MS_LOG(ERROR) << "Build image schema failed";
     return;
@@ -700,7 +710,9 @@ TEST_F(TestShardWriter, TestShardReaderStringAndNumberColumnInIndex) {
   // create schema
   json anno_schema_json =
     R"({"file_name": {"type": "string"}, "label": {"type": "int32"}, "data":{"type":"bytes"}})"_json;
-  std::shared_ptr<mindrecord::Schema> anno_schema = mindrecord::Schema::Build("annotation", anno_schema_json);
+  Status schema_log;
+  std::shared_ptr<mindrecord::Schema> anno_schema =
+    mindrecord::Schema::Build("annotation", anno_schema_json, schema_log);
   ASSERT_TRUE(anno_schema != nullptr);
 
   // add schema to shardHeader
@@ -743,7 +755,6 @@ TEST_F(TestShardWriter, TestShardReaderStringAndNumberColumnInIndex) {
   // set shardHeader
   status = fw_init.SetShardHeader(std::make_shared<mindrecord::ShardHeader>(header_data));
   EXPECT_TRUE(status.IsOk());
-
 
   // write raw data
   status = fw_init.WriteRawData(rawdatas, bin_data);
@@ -804,7 +815,9 @@ TEST_F(TestShardWriter, TestShardNoBlob) {
 
   // create schema
   json anno_schema_json = R"({"file_name": {"type": "string"}, "label": {"type": "int32"}})"_json;
-  std::shared_ptr<mindrecord::Schema> anno_schema = mindrecord::Schema::Build("annotation", anno_schema_json);
+  Status schema_log;
+  std::shared_ptr<mindrecord::Schema> anno_schema =
+    mindrecord::Schema::Build("annotation", anno_schema_json, schema_log);
   ASSERT_TRUE(anno_schema != nullptr);
 
   // add schema to shardHeader
@@ -831,7 +844,6 @@ TEST_F(TestShardWriter, TestShardNoBlob) {
   mindrecord::ShardWriter fw_init;
   auto status = fw_init.Open(file_names);
   EXPECT_TRUE(status.IsOk());
-
 
   // set shardHeader
   status = fw_init.SetShardHeader(std::make_shared<mindrecord::ShardHeader>(header_data));
@@ -895,7 +907,9 @@ TEST_F(TestShardWriter, TestShardReaderStringAndNumberNotColumnInIndex) {
   // create schema
   json anno_schema_json =
     R"({"file_name": {"type": "string"}, "label": {"type": "int32"}, "data":{"type":"bytes"}})"_json;
-  std::shared_ptr<mindrecord::Schema> anno_schema = mindrecord::Schema::Build("annotation", anno_schema_json);
+  Status schema_log;
+  std::shared_ptr<mindrecord::Schema> anno_schema =
+    mindrecord::Schema::Build("annotation", anno_schema_json, schema_log);
   ASSERT_TRUE(anno_schema != nullptr);
 
   // add schema to shardHeader
@@ -932,7 +946,6 @@ TEST_F(TestShardWriter, TestShardReaderStringAndNumberNotColumnInIndex) {
   mindrecord::ShardWriter fw_init;
   status = fw_init.Open(file_names);
   EXPECT_TRUE(status.IsOk());
-
 
   // set shardHeader
   status = fw_init.SetShardHeader(std::make_shared<mindrecord::ShardHeader>(header_data));
@@ -1000,7 +1013,9 @@ TEST_F(TestShardWriter, TestShardWriter10Sample40Shard) {
   // create schema
   json anno_schema_json =
     R"({"file_name": {"type": "string"}, "label": {"type": "int32"}, "data":{"type":"bytes"}})"_json;
-  std::shared_ptr<mindrecord::Schema> anno_schema = mindrecord::Schema::Build("annotation", anno_schema_json);
+  Status schema_log;
+  std::shared_ptr<mindrecord::Schema> anno_schema =
+    mindrecord::Schema::Build("annotation", anno_schema_json, schema_log);
   if (anno_schema == nullptr) {
     MS_LOG(ERROR) << "Build annotation schema failed";
     return;
@@ -1094,7 +1109,9 @@ TEST_F(TestShardWriter, TestWriteOpenFileName) {
 
   // create schema
   json anno_schema_json = R"({"file_name": {"type": "string"}, "label": {"type": "int32"}})"_json;
-  std::shared_ptr<mindrecord::Schema> anno_schema = mindrecord::Schema::Build("annotation", anno_schema_json);
+  Status schema_log;
+  std::shared_ptr<mindrecord::Schema> anno_schema =
+    mindrecord::Schema::Build("annotation", anno_schema_json, schema_log);
   if (anno_schema == nullptr) {
     MS_LOG(ERROR) << "Build annotation schema failed";
     return;
@@ -1160,8 +1177,7 @@ TEST_F(TestShardWriter, TestOpenForAppend) {
 /// Description: old mindrecord files exist in output path
 /// Expectation: generated mindrecord files
 TEST_F(TestShardWriter, TestOverWrite) {
-
- MS_LOG(INFO) << common::SafeCStr(FormatInfo("OverWrite imageNet"));
+  MS_LOG(INFO) << common::SafeCStr(FormatInfo("OverWrite imageNet"));
 
   // load binary data
   std::vector<std::vector<uint8_t>> bin_data;
@@ -1178,7 +1194,9 @@ TEST_F(TestShardWriter, TestOverWrite) {
 
   // create schema
   json anno_schema_json = R"({"file_name": {"type": "string"}, "label": {"type": "int32"}})"_json;
-  std::shared_ptr<mindrecord::Schema> anno_schema = mindrecord::Schema::Build("annotation", anno_schema_json);
+  Status schema_log;
+  std::shared_ptr<mindrecord::Schema> anno_schema =
+    mindrecord::Schema::Build("annotation", anno_schema_json, schema_log);
   if (anno_schema == nullptr) {
     MS_LOG(ERROR) << "Build annotation schema failed";
     return;
@@ -1238,7 +1256,6 @@ TEST_F(TestShardWriter, TestOverWrite) {
   for (const auto &oneFile : file_names) {
     remove(common::SafeCStr(oneFile));
   }
-
 }
 
 }  // namespace mindrecord

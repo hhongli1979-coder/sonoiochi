@@ -61,9 +61,11 @@ TEST_F(TestShardHeader, AddIndexFields) {
   std::string desc2 = "this is a test2";
   json schema_content2 = R"({"names": {"type": "string"},
                             "labels": {"type": "array", "items": {"type": "number"}}})"_json;
-  std::shared_ptr<Schema> schema1 = Schema::Build(desc1, schema_content1);
+  Status schema_log1;
+  std::shared_ptr<Schema> schema1 = Schema::Build(desc1, schema_content1, schema_log1);
   ASSERT_NE(schema1, nullptr);
-  std::shared_ptr<Schema> schema2 = Schema::Build(desc2, schema_content2);
+  Status schema_log2;
+  std::shared_ptr<Schema> schema2 = Schema::Build(desc2, schema_content2, schema_log2);
   ASSERT_EQ(schema2, nullptr);
 
   mindrecord::ShardHeader header_data;
@@ -117,7 +119,8 @@ TEST_F(TestShardHeader, AddIndexFields) {
                             "box": {"type": "string"},
                             "label": {"type": "int32", "shape": [-1]}})"_json;
 
-  std::shared_ptr<Schema> schema_new = Schema::Build(desc_new, schemaContent_new);
+  Status schema_log3;
+  std::shared_ptr<Schema> schema_new = Schema::Build(desc_new, schemaContent_new, schema_log3);
   ASSERT_NE(schema_new, nullptr);
 
   mindrecord::ShardHeader header_data_new;

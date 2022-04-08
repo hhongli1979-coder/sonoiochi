@@ -37,7 +37,7 @@ class __attribute__((visibility("default"))) Schema {
   /// \brief obtain the json schema ,its description, its block fields
   /// \param[in] desc the description of the schema
   /// \param[in] schema the schema's json
-  static std::shared_ptr<Schema> Build(std::string desc, const json &schema);
+  static std::shared_ptr<Schema> Build(std::string desc, const json &schema, Status &schema_log);
 
   /// \brief compare two schema to judge if they are equal
   /// \param b another schema to be judged
@@ -66,8 +66,8 @@ class __attribute__((visibility("default"))) Schema {
 
  private:
   Schema() = default;
-  static bool ValidateNumberShape(const json &it_value);
-  static bool Validate(json schema);
+  static Status ValidateNumberShape(const json &it_value);
+  static Status Validate(json schema, Status validate_log);
   static std::vector<std::string> PopulateBlobFields(json schema);
 
   std::string desc_;

@@ -64,37 +64,44 @@ TEST_F(TestShardSchema, BuildSchema) {
   json schema_content = R"({"name": {"type": "string"},
                            "label": {"type": "int32", "shape": [-1]}})"_json;
 
-  std::shared_ptr<Schema> schema = Schema::Build(desc, schema_content);
+  Status schema_log1;
+  std::shared_ptr<Schema> schema = Schema::Build(desc, schema_content, schema_log1);
   ASSERT_NE(schema, nullptr);
   // checkout field name
 
   schema_content["name%"] = R"({"type": "string"})"_json;
-  schema = Schema::Build(desc, schema_content);
+  Status schema_log2;
+  schema = Schema::Build(desc, schema_content, schema_log2);
   ASSERT_EQ(schema, nullptr);
   schema_content.erase("name%");
 
   schema_content["na-me"] = R"({"type": "string"})"_json;
-  schema = Schema::Build(desc, schema_content);
+  Status schema_log3;
+  schema = Schema::Build(desc, schema_content, schema_log3);
   ASSERT_EQ(schema, nullptr);
   schema_content.erase("na-me");
 
   schema_content["name_type.2"] = R"({"type": "string"})"_json;
-  schema = Schema::Build(desc, schema_content);
+  Status schema_log4;
+  schema = Schema::Build(desc, schema_content, schema_log4);
   ASSERT_EQ(schema, nullptr);
   schema_content.erase("name_type.2");
 
   schema_content["3_name"] = R"({"type": "string"})"_json;
-  schema = Schema::Build(desc, schema_content);
+  Status schema_log5;
+  schema = Schema::Build(desc, schema_content, schema_log5);
   ASSERT_NE(schema, nullptr);
   schema_content.erase("3_name");
 
   schema_content["test"] = R"({"type": "test"})"_json;
-  schema = Schema::Build(desc, schema_content);
+  Status schema_log6;
+  schema = Schema::Build(desc, schema_content, schema_log6);
   ASSERT_EQ(schema, nullptr);
   schema_content.erase("test");
 
   schema_content["test"] = R"({"type": "string", "test": "this is for test"})"_json;
-  schema = Schema::Build(desc, schema_content);
+  Status schema_log7;
+  schema = Schema::Build(desc, schema_content, schema_log7);
   ASSERT_EQ(schema, nullptr);
   schema_content.erase("test");
 }
@@ -104,7 +111,8 @@ TEST_F(TestShardSchema, TestFunction) {
   json schema_content = R"({"name": {"type": "string"},
                            "label": {"type": "int32", "shape": [-1]}})"_json;
 
-  std::shared_ptr<Schema> schema = Schema::Build(desc, schema_content);
+  Status schema_log;
+  std::shared_ptr<Schema> schema = Schema::Build(desc, schema_content, schema_log);
   ASSERT_NE(schema, nullptr);
 
   ASSERT_EQ(schema->GetDesc(), desc);

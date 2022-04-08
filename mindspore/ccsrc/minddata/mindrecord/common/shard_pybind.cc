@@ -47,7 +47,8 @@ void BindSchema(py::module *m) {
     .def_static("build",
                 [](const std::string &desc, const pybind11::handle &schema) {
                   json schema_json = nlohmann::detail::ToJsonImpl(schema);
-                  return Schema::Build(std::move(desc), schema_json);
+                  Status schema_log;
+                  return Schema::Build(std::move(desc), schema_json, schema_log);
                 })
     .def("get_desc", &Schema::GetDesc)
     .def("get_schema_content",
