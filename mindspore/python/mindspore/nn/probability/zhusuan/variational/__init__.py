@@ -16,3 +16,4 @@
 """ Variational inference related codes """
 
 from .elbo import ELBO
+from .REINFORCE import REINFORCE

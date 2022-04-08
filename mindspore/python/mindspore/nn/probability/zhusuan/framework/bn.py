@@ -17,79 +17,129 @@
 import mindspore.nn as nn
 
 import mindspore.nn.probability.distribution as msd
+from mindspore import Tensor
 from mindspore.common import dtype as mstype
 from mindspore.ops import operations as P
+from mindspore.ops.primitive import constexpr
+from mindspore.nn.probability.zhusuan.utils import check_type
 
 
 class BayesianNet(nn.Cell):
     """
-    We currently support 3 types of variables: x = observation, z = latent, y = condition.
-    A Bayeisian Network models a generative process for certain variables: p(x,z|y) or p(z|x,y) or p(x|z,y)
+    Each network in Zhusuan is a BayesianNet, which consists of a set of 'stochastic nodes'.
+    Since the current mindspore version does not support storage in __init__(), the nodes
+    must be set as input in related functions.
+
+    Supported Platforms:
+        ``GPU``
     """
 
     def __init__(self):
         super().__init__()
         self.normal_dist = msd.Normal(dtype=mstype.float32)
         self.bernoulli_dist = msd.Bernoulli(dtype=mstype.float32)
-
+        self.fill = P.Fill()
         self.reduce_sum = P.ReduceSum(keep_dims=True)
+        self.reduce_mean = P.ReduceMean(keep_dims=True)
+        self.support_non_tensor_inputs = True
 
-    def normal(self,
-               name,
-               observation=None,
-               mean=None,
-               std=None,
-               seed=0,
-               dtype=mstype.float32,
-               shape=(),
-               reparameterize=True):
-        """ Normal distribution wrapper """
+    def bernoulli(self, name, probs, sample_shape, observed, nodes, reduce_sum=None, reduce_mean=None):
+        """ 
+        Bernoulli distribution wrappered stochastic node.
 
-        if not isinstance(name, str):
-            raise TypeError("The type of `name` should be string")
-
-        if observation is None:
-            if reparameterize:
-                epsilon = self.normal_dist('sample', shape, self.zeros(
-                    mean.shape), self.ones(std.shape))
-                sample = mean + std * epsilon
-            else:
-                sample = self.normal_dist('sample', shape, mean, std)
-        else:
-            sample = observation
-
-        log_prob = self.reduce_sum(self.normal_dist(
-            'log_prob', sample, mean, std), 1)
-        return sample, log_prob
-
-    def bernoulli(self,
-                  name,
-                  observation=None,
-                  probs=None,
-                  seed=0,
-                  dtype=mstype.float32,
-                  shape=()):
-        """ Bernoulli distribution wrapper """
-
-        if not isinstance(name, str):
-            raise TypeError("The type of `name` should be string")
-
-        if observation is None:
-            sample = self.bernoulli_dist('sample', shape, probs)
-        else:
-            sample = observation
-
-        log_prob = self.reduce_sum(
-            self.bernoulli_dist('log_prob', sample, probs), 1)
-        return sample, log_prob
-
-    def construct(self, *inputs, **kwargs):
-        """
-        We currently fix the parameters of the construct function.
         Args:
-            the inputs must consist of 3 variables in order.
-            x: data sample, observation
-            z: latent variable
-            y: conditional information
+            name (str): The name of stochastic node. 
+            probs (Tensor): The probability of that the outcome is 1.
+            sample_shape (tuple): The shape of the sample. 
+            observed (Dict<str,Tensor>): The data sample, observation. When the keys of observation 
+                contains the name, the stochastic node will return the observation instead of sampling.
+            nodes (Dict<str, <Tensor, Tensor>>): The stochastic nodes in context. Each node consists 
+                of two tensors, where the first one is its sample value, and the second one is its likelihood.
+
+        Returns:
+            (Dict<str, <Tensor, Tensor>>, str[]): Nodes and keys.The current stochastic node will be added 
+                into the nodes.
+
+        Raises:
+            TypeError: If type(name) not equals to str
+        """
+
+        check_type('name', name, str)
+
+        if name in observed:
+            node = observed[name]
+        else:
+            node = self.bernoulli_dist('sample', sample_shape, probs)
+
+        logprob = self.bernoulli_dist('log_prob', node, probs)
+        
+        if not reduce_sum is None:
+            logprob = self.reduce_sum(logprob, reduce_sum)
+
+        if not reduce_mean is None:
+            logprob = self.reduce_mean(logprob, reduce_mean)
+
+
+        nodes[name] = (node, logprob)
+        return nodes, nodes.keys()
+
+    def normal(self, name, mean, sd, sample_shape, observed, nodes, \
+            reparameterize=True, reduce_sum=None, reduce_mean=None):
+        """ 
+        Normal distribution wrappered stochastic node.
+
+        Args:
+            name (str): The name of stochastic node. 
+            mean (Tensor): The mean of the Normal distribution.
+            sd (Tensor): The standard deviation of the Normal distribution.
+            sample_shape (tuple): The shape of the sample. 
+            observed (Dict<str,Tensor>): The data sample, observation. When the keys of observation 
+                contains the name, the stochastic node will return the observation instead of sampling.
+            nodes (Dict<str, <Tensor, Tensor>>): The stochastic nodes in context. Each node consists 
+                of two tensors, where the first one is its sample value, and the second one is its likelihood.
+            reparameterize (bool): Whether to use the reparameterization trick. Default: True
+
+        Returns:
+            (Dict<str, <Tensor, Tensor>>, str[]): Nodes and keys.The current stochastic node will be added 
+                into the nodes.
+
+        Raises:
+            TypeError: If type(name) not equals to str
+        """
+
+        check_type('name', name, str)
+
+        if name in observed:
+            node = observed[name]
+        else:
+            if reparameterize:
+                ones = self.fill(mstype.float32, sample_shape, 1.)
+                zeros = self.fill(mstype.float32, sample_shape, 0.)
+                epsilon = self.normal_dist('sample', sample_shape, zeros, ones)
+                node = epsilon * sd + mean
+            else:
+                node = self.normal_dist('sample', sample_shape, mean, sd)
+
+        logprob = self.normal_dist('log_prob', node, mean, sd)
+        if not reduce_sum is None:
+            logprob = self.reduce_sum(logprob,reduce_sum)
+
+        if not reduce_mean is None:
+            logprob = self.reduce_mean(logprob,reduce_mean)
+
+        nodes[name] = (node, logprob)
+        return nodes, nodes.keys()
+
+    def construct(self, observed):
+        """
+        Currently the BayesianNet supports any number of variables, which are storaged
+        in the `nodes` dict.
+
+        Args:
+            observed (Dict<str,Tensor>): The data sample and observations. The related stochastic nodes 
+                will replace the sampling process with the pre-determined observations.
+
+        Returns:
+            (Dict<str, <Tensor, Tensor>>, str[]): Stochastic nodes and keys constructed in the net flow.
         """
         raise NotImplementedError
