@@ -770,6 +770,7 @@ class ReduceSum(_Reduce):
         """Initialize ReduceSum"""
         super(ReduceSum, self).__init__(keep_dims)
         self.__setattr_flag__ = True
+        self.add_prim_attr("cust_aicpu", self.name)
 
     def __infer__(self, input_x, axis):
         return self.do_infer(input_x, axis, mstype.number_type + (mstype.bool_,))
