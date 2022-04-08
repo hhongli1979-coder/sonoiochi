@@ -2386,6 +2386,12 @@ test_case_nn_ops = [
         'desc_inputs': [Tensor([[[[1, 2, 3, 4, 5]]]], mstype.float32), Tensor([[[[1, 2, 3, 4, 5]]]], mstype.float32)],
         'desc_bprop': [Tensor([[[[1, 2, 3, 4, 5]]]], mstype.float32)],
         'skip': ['backward']}),
+    ('ResizeArea', {
+        'block': P.ResizeArea(),
+        'desc_inputs': [Tensor([[[[2], [4], [6], [8]], [[10], [12], [14], [16]]]], mstype.float16),
+                        Tensor([1, 2], mstype.int32)],
+        'desc_bprop': [],
+        'skip': ['backward']}),
     ('ROIAlign', {
         'block': P.ROIAlign(7, 7, 0.03125, 2),
         'desc_inputs': [[2, 256, 192, 320], [1024, 5]],
