@@ -107,7 +107,7 @@ from .other_ops import (Assign, IOU, BoundingBoxDecode, BoundingBoxEncode,
                         PushMetrics, StartFLJob, UpdateModel, GetModel, PyFunc, ExchangeKeys, GetKeys)
 from .random_ops import (RandomChoiceWithMask, StandardNormal, Gamma, Poisson, UniformInt, UniformReal,
                          RandomCategorical, StandardLaplace, Multinomial, UniformCandidateSampler,
-                         LogUniformCandidateSampler)
+                         LogUniformCandidateSampler, ParameterizedTruncatedNormal)
 from .rl_ops import (BufferAppend, BufferGetItem, BufferSample)
 from .sparse_ops import (SparseToDense, SparseTensorDenseMatmul)
 from .sponge_ops import (BondForce, BondEnergy, BondAtomEnergy, BondForceWithAtomEnergy, BondForceWithAtomVirial,
@@ -250,6 +250,7 @@ __all__ = [
     'Inv',
     'Invert',
     'TruncatedNormal',
+    'ParameterizedTruncatedNormal',
     'Fill',
     'Ones',
     'Zeros',

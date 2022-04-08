@@ -2885,6 +2885,14 @@ test_case_other_ops = [
         'block': NonDeterministicInts(dtype=mstype.int32),
         'desc_inputs': [Tensor(np.array([2, 2]), mstype.int32)],
         'skip': ['backward']}),
+    ('ParameterizedTruncatedNormal', {
+        'block': P.ParameterizedTruncatedNormal(seed=1, seed2=2),
+        'desc_inputs': [Tensor(np.array([2, 3]).astype(np.int32)),
+                        Tensor(np.array([0]).astype(np.float32)),
+                        Tensor(np.array([1]).astype(np.float32)),
+                        Tensor(np.array([-100]).astype(np.float32)),
+                        Tensor(np.array([100]).astype(np.float32))],
+        'skip': ['backward']}),
     ('ScalarLog', {
         'block': F.scalar_log,
         'desc_const': [0.0],

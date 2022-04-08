@@ -271,6 +271,71 @@ class Gamma(PrimitiveWithInfer):
         return out
 
 
+class ParameterizedTruncatedNormal(Primitive):
+    r"""
+    Returns a tensor of the specified shape filled with parameterzed truncated normal values.
+
+    The generated values follow a normal distribution.
+
+    .. warning::
+        The value of "shape" must be greater than zero. The output length must be less than 1000000.
+
+    Args:
+        seed (int): An optional int. Defaults to 0. If either `seed` or `seed2` are set to be non-zero,
+            the seed is set by the given seed. Otherwise, it is seeded by a random seed.
+        seed2 (int): An optional int. Defaults to 0. A second seed to avoid seed collision.
+
+    Inputs:
+        - **shape** (Tensor) - The shape of random tensor to be generated. Its type must be one of the following types:
+          mindspore.int32 and mindspore.int64.
+        - **mean** (Tensor) - The shape of random tensor to be generated. Its type must be one of the following types:
+          mindspore.float16, mindspore.float32 and mindspore.float64.
+        - **stdevs** (Tensor) - The shape of random tensor to be generated. Its type must be one of the following types:
+          mindspore.float16, mindspore.float32 and mindspore.float64.
+        - **min** (Tensor) - The shape of random tensor to be generated. Its type must be one of the following types:
+          mindspore.float16, mindspore.float32 and mindspore.float64.
+        - **max** (Tensor) - The shape of random tensor to be generated. Its type must be one of the following types:
+          mindspore.float16, mindspore.float32 and mindspore.float64.
+
+    Outputs:
+        Tensor. Its shape is spcified by the input `shape`. Its type is spcified by `mean`.
+
+    Raises:
+        TypeError: If `shape` is not a Tensor.
+        TypeError: If `mean`,`stdevs`, `min`, `max` and input tensor type are not allowed.
+        ValueError: If `shape` elements are not positive.
+        ValueError: If `shape` has less than 2 elements.
+        ValueError: If `shape` is not a 1-D tensor.
+        ValueError: If the number of elements of output is more than 1000000.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> shape = Tensor(np.array([2, 3]), mstype.int32)
+        >>> mean = Tensor(np.array([0], mstype.float32))
+        >>> stdevs = Tensor(np.array([1], mstype.float32))
+        >>> min = Tensor(np.array([-100], mstype.float32))
+        >>> max = Tensor(np.array([100],  mstype.float32))
+        >>> seed = 1
+        >>> seed2 = 2
+        >>> parameterized_truncated_normal = ops.ParameterizedTruncatedNormal(seed=seed, seed2=seed2)
+        >>> output = parameterized_truncated_normal(shape, mean, stdevs, min, max)
+        >>> print(output)
+        [[-0.54974616 -1.4028727   1.5827523 ]
+         [ 0.25759354 -1.9593946  -1.5078077 ]]
+    """
+
+    @prim_attr_register
+    def __init__(self, seed=0, seed2=0):
+        """Initialize ParameterizedTruncatedNormal"""
+        self.init_prim_io_names(inputs=['shape', 'mean', 'stdevs', 'min', 'max'], outputs=['y'])
+        self.add_prim_attr("max_length", 1000000)
+        Validator.check_value_type('seed', seed, [int], self.name)
+        Validator.check_value_type('seed2', seed2, [int], self.name)
+
+
+
 class Poisson(PrimitiveWithInfer):
     r"""
     Produces random non-negative integer values i, distributed according to discrete probability function:
