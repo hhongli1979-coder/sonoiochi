@@ -29,11 +29,12 @@ constexpr auto kNameScatterAddWithAxis = "ScatterAddWithAxis";
 /// Refer to Python API @ref mindspore.ops.ScatterAddWithAxis for more details.
 class MIND_API ScatterAddWithAxis : public BaseOperator {
  public:
-  MIND_API_BASE_MEMBER(ScatterAddWithAxis);
   /// \brief Constructor.
   ScatterAddWithAxis() : BaseOperator(kNameScatterAddWithAxis) {
-    InitIOName({"input_x", "indices", "update"}, {"output"});
+    InitIOName({"var", "indices", "update"}, {"var"});
   }
+  ~ScatterAddWithAxis() = default;
+  MIND_API_BASE_MEMBER(ScatterAddWithAxis);
   /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.ScatterAddWithAxis for the inputs.
   void Init(const int64_t axis = 0);
   /// \brief Set axis.

@@ -69,16 +69,17 @@ TypePtr ScatterAddWithAxisInferType(const PrimitivePtr &primitive, const std::ve
 }
 }  // namespace
 
-MIND_API_OPERATOR_IMPL(ScatterAddWithAxis, BaseOperator);
 AbstractBasePtr ScatterAddWithAxisInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                         const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  const int64_t input_num = 3;
-  (void)CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, input_num, primitive->name());
+  const int64_t kInputsNum = 3;
+  (void)CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputsNum, primitive->name());
   auto infer_type = ScatterAddWithAxisInferType(primitive, input_args);
   auto infer_shape = ScatterAddWithAxisInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
+
+MIND_API_OPERATOR_IMPL(ScatterAddWithAxis, BaseOperator);
 void ScatterAddWithAxis::Init(const int64_t axis) { this->set_axis(axis); }
 void ScatterAddWithAxis::set_axis(const int64_t axis) { (void)AddAttr(kAxis, api::MakeValue(axis)); }
 int64_t ScatterAddWithAxis::get_axis() const { return GetValue<int64_t>(GetAttr(kAxis)); }

@@ -7081,13 +7081,18 @@ class ScatterAddWithAxis(Primitive):
         >>> print(output)
         [[ 1  2  11  4  13]]
     """
+    __mindspore_signature__ = (
+        sig.make_sig('x', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('indices', dtype=sig.sig_dtype.T1),
+        sig.make_sig('updates', dtype=sig.sig_dtype.T)
+    )
 
     @prim_attr_register
     def __init__(self, axis=0):
         """Initialize ScatterAddWithAxis"""
         validator.check_value_type("axis", axis, [int], self.name)
         self.init_prim_io_names(
-            inputs=['data', 'indices', 'updates'], outputs=['y'])
+            inputs=['var', 'indices', 'updates'], outputs=['var'])
 
 
 class ExtractVolumePatches(Primitive):
