@@ -133,6 +133,16 @@ def get_bprop_split_v(self):
     return bprop
 
 
+@bprop_getters.register(P.IdentityN)
+def get_bprop_identity_n(self):
+    """Generate bprop for IdentityN"""
+
+    def bprop(x, out, dout):
+        return (dout,)
+
+    return bprop
+
+
 @bprop_getters.register(P.ExtractVolumePatches)
 def get_bprop_extract_volume_patches(self):
     """Generate bprop for ExtractVolumePatches"""
