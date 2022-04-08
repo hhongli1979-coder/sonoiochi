@@ -104,10 +104,19 @@ def get_bprop_index_addcdiv(self):
     neg_op = P.Neg()
 
     def bprop(input_data, x1, x2, value, out, dout):
+        res_out = mul_op(value, div_op(x1, x2)) + input_data
+
         dx1 = mul_op(dout, div_op(value, x2))
         dx2 = neg_op(mul_op(mul_op(mul_op(x1, value), pow_op(x2, -2)), dout))
         dvalue = mul_op(dout, div_op(x1, x2))
-        return dout, dx1, dx2, dvalue
+
+        dinput_data, _ = binop_grad_common(input_data, res_out, dout, dout)
+
+        dx1, _ = binop_grad_common(x1, res_out, dx1, dout)
+        dx2, _ = binop_grad_common(x2, res_out, dx2, dout)
+        _, dvalue = binop_grad_common(res_out, value, dout, dvalue)
+
+        return dinput_data, dx1, dx2, dvalue
 
     return bprop
 
