@@ -283,7 +283,7 @@ const CpuDeviceInfo *InnerContext::GetCpuDeviceInfo() const {
 
 bool InnerContext::IsGpuEnabled() const {
 #ifdef SUPPORT_GPU
-  return IsUserSetGpu();
+  return true;
 #else
   return false;
 #endif
