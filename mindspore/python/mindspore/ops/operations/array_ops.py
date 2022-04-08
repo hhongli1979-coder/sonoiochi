@@ -6989,6 +6989,63 @@ class TensorScatterMul(_TensorScatterOp):
         self.init_prim_io_names(inputs=['input_x', 'indices', 'updates'], outputs=['y'])
 
 
+class ListDiff(Primitive):
+    r"""Computes the difference between two lists of numbers.
+
+    Given a list `x` and a list `y`, this operation returns a list `out` that
+    represents all values that are in `x` but not in `y`. The returned list `out`
+    is sorted in the same order that the numbers appear in `x` (duplicates are
+    preserved). This operation also returns a list `idx` that represents the
+    position of each `out` element in `x`. In other words:
+
+    `out[i] = x[idx[i]] for i in [0, 1, ..., len(out) - 1]`
+
+    Args:
+        split_dim (mstype.Type): Optional, must be one of [`mstype.int32`, `mstype.int64`]. Defaults to `mstype.int32`.
+
+    Inputs:
+        - **x**: A `Tensor`. 1-D. Values to keep. type support list [mstype.float16, mstype.float32, mstype.Float,
+          mstype.float64, mstype.double, mstype.uint8, mstype.uint16, mstype.int8, mstype.int16, mstype.int32,
+          mstype.int64]
+        - **y**: A `Tensor`. Must have the same type as `x`. 1-D. Values to remove.
+
+    Outputs:
+        - **out**: A `Tensor`. Has the same type as `x`.
+        - **idx**: A `Tensor` of type `out_idx`.
+
+    Raises:
+        TypeError: If `x` or `y` is not a Tensor.
+        TypeError: If `x` or `y` datetype not in support list.
+        ValueError: If `x` or `y` shape is not 1D.
+        ValueError: If `x` has different data type with `y`
+        ValueError: If attr `out_idx` not in [mstype.int32, mstype.int64]
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.range(1, 7, 1), dtype=mstype.int32) # [1, 2, 3, 4, 5, 6]
+        >>> y = Tensor([1, 3, 5], dtype=mstype.int32)
+        >>> op = ops.ListDiff() # out_idx default is mstype.int32
+        >>> out, idx = op(x, y)
+        >>> print(out)
+        Tensor(shape=(3,), dtype=Int32, value=[2, 4, 6])
+        >>> print(idx)
+        Tensor(shape=(3,), dtype=Int32, value=[1, 3, 5])
+
+    """
+
+    @prim_attr_register
+    def __init__(self, out_idx=mstype.int32):
+        """Initialize SplitV"""
+        self.add_prim_attr("cust_aicpu", self.name)
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['out', 'idx'])
+        validator.check_value_type("maxlen", out_idx, [mstype.Type], self.name)
+        validator.check("out_idx", out_idx, "", [mstype.int32, mstype.int64], Rel.IN, self.name)
+        self.out_idx = out_idx
+        self.add_prim_attr('out_idx', out_idx)
+
+
 class SplitV(Primitive):
     r"""
     Splits the input tensor into num_split tensors along the given dimension.
