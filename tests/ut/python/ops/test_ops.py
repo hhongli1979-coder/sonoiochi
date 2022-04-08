@@ -2140,6 +2140,11 @@ test_case_nn_ops = [
         'desc_const': [4],
         'desc_inputs': [[3, 2, 1, 3], Tensor(np.array([0, 1, 0]).astype(np.int32))],
         'desc_bprop': [[4, 2, 1, 3]]}),
+    ('DataFormatVecPermute', {
+        'block': P.DataFormatVecPermute(),
+        'desc_const': [Tensor(np.array([1, 2, 3, 4]).astype(np.int32))],
+        'desc_inputs': [],
+        'skip': ['backward']}),
     ('DropoutGenMask', {
         'block': P.DropoutGenMask(),
         'desc_const': [(2, 2), Tensor(0.5, mstype.float32)],

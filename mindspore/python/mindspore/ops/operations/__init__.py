@@ -80,7 +80,7 @@ from .math_ops import (Abs, ACos, Asin, Asinh, AddN, AccumulateNV2, AssignAdd, A
                        CholeskyInverse)
 from .nn_ops import (LSTM, SGD, Adam, AdamWeightDecay, FusedSparseAdam, FusedSparseLazyAdam, AdamNoUpdateParam,
                      ApplyMomentum, BatchNorm, BiasAdd, Conv2D, Conv3D, Conv2DTranspose, Conv3DTranspose,
-                     DepthwiseConv2dNative,
+                     DataFormatVecPermute, DepthwiseConv2dNative,
                      DropoutDoMask, Dropout, Dropout2D, Dropout3D, DropoutGenMask, Flatten,
                      InstanceNorm, BNTrainingReduce, BNTrainingUpdate,
                      GeLU, Gelu, FastGeLU, FastGelu, Elu, CeLU,
@@ -424,6 +424,7 @@ __all__ = [
     "SparseApplyAdagrad",
     "SparseApplyAdagradV2",
     "SpaceToDepth",
+    "DataFormatVecPermute",
     "DepthToSpace",
     "Conv2DBackpropInput",
     "ComputeAccidentalHits",
