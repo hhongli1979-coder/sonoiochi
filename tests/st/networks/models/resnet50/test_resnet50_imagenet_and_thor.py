@@ -268,8 +268,8 @@ def train_process_thor(q, device_id, epoch_size, device_num, enable_hccl):
     loss_scale = FixedLossScaleManager(thor_config.loss_scale, drop_overflow_update=False)
 
     # learning rate
-    lr = get_thor_lr(0, 0.05803, 4.04839, 53, 5004, decay_epochs=39)
-    damping = get_thor_damping(0, 0.02714, 0.50036, 70, 5004)
+    lr = get_thor_lr(0, 0.05803, 4.04839, 10, 5004, decay_epochs=39)
+    damping = get_thor_damping(0, 0.02714, 0.50036, 10, 5004)
     # optimizer
     split_indices = [26, 53]
     opt = thor(net, Tensor(lr), Tensor(damping), thor_config.momentum, thor_config.weight_decay, thor_config.loss_scale,
