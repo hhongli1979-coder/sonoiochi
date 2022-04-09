@@ -43,7 +43,11 @@ abstract::ShapePtr ConcatInferShape(const PrimitivePtr &primitive, const std::ve
   MS_EXCEPTION_IF_NULL(element0);
   auto element0_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(element0->BuildShape())[kShape];
   auto element0_rank = element0_shape.size();
+  if (!x_shape_ptr->IsDynamic() && (element0_rank == 0 || element0_shape[0] == 0)) {
+    MS_EXCEPTION(ValueError) << "For " << prim_name << ", input tensor is null!";
+  }
   auto axis_temp = GetValue<int64_t>(primitive->GetAttr(kAxis));
+
   CheckAndConvertUtils::CheckInRange<int64_t>("Concat axis", axis_temp, kIncludeBoth,
                                               {-SizeToLong(element0_rank), SizeToLong(element0_rank) - kOneNum},
                                               prim_name);
