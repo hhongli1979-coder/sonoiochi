@@ -25,10 +25,27 @@ const size_t kDataSizeThreshold = 2 * 1024;
     ret = LaunchKernel<TYPE1, TYPE2>(inputs, outputs); \
     break;                                             \
   }
+
+#define SEGMENTMEAN_COMPUTE_CASE_CP(DTYPE, TYPE1, TYPE2)  \
+  case (DTYPE): {                                         \
+    ret = LaunchKernel_CP<TYPE1, TYPE2>(inputs, outputs); \
+    break;                                                \
+  }
 }  // namespace
 
 namespace mindspore {
 namespace kernel {
+
+template <typename T>
+T ComplexDiv(T sum, size_t num) {
+  T res;
+  auto real = sum.real();
+  auto imag = sum.imag();
+  res.real(real / num);
+  res.imag(imag / num);
+  return res;
+}
+
 void SegmentMeanCPUKernelMod::InitKernel(const CNodePtr &kernel_node) {
   input_x_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
   segment_ids_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
@@ -85,8 +102,8 @@ bool SegmentMeanCPUKernelMod::Launch(const std::vector<kernel::AddressPtr> &inpu
   switch (segment_ids_dtype_) {
     case kNumberTypeInt32: {
       switch (input_x_dtype_) {
-        SEGMENTMEAN_COMPUTE_CASE(kNumberTypeComplex64, std::complex<float>, int32_t)
-        SEGMENTMEAN_COMPUTE_CASE(kNumberTypeComplex128, std::complex<double>, int32_t)
+        SEGMENTMEAN_COMPUTE_CASE_CP(kNumberTypeComplex64, std::complex<float>, int32_t)
+        SEGMENTMEAN_COMPUTE_CASE_CP(kNumberTypeComplex128, std::complex<double>, int32_t)
         SEGMENTMEAN_COMPUTE_CASE(kNumberTypeInt8, int8_t, int32_t)
         SEGMENTMEAN_COMPUTE_CASE(kNumberTypeInt16, int16_t, int32_t)
         SEGMENTMEAN_COMPUTE_CASE(kNumberTypeInt32, int32_t, int32_t)
@@ -106,8 +123,8 @@ bool SegmentMeanCPUKernelMod::Launch(const std::vector<kernel::AddressPtr> &inpu
     }
     case kNumberTypeInt64: {
       switch (input_x_dtype_) {
-        SEGMENTMEAN_COMPUTE_CASE(kNumberTypeComplex64, std::complex<float>, int64_t)
-        SEGMENTMEAN_COMPUTE_CASE(kNumberTypeComplex128, std::complex<double>, int64_t)
+        SEGMENTMEAN_COMPUTE_CASE_CP(kNumberTypeComplex64, std::complex<float>, int64_t)
+        SEGMENTMEAN_COMPUTE_CASE_CP(kNumberTypeComplex128, std::complex<double>, int64_t)
         SEGMENTMEAN_COMPUTE_CASE(kNumberTypeInt8, int8_t, int64_t)
         SEGMENTMEAN_COMPUTE_CASE(kNumberTypeInt16, int16_t, int64_t)
         SEGMENTMEAN_COMPUTE_CASE(kNumberTypeInt32, int32_t, int64_t)
@@ -189,13 +206,11 @@ bool SegmentMeanCPUKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr>
         for (size_t j = start; j < end; ++j) {
           size_t mean_init_addr = input_addr_base + j;
           T1 sum_value = input_x_data_addr[mean_init_addr];
-          int64_t cnt = 0;
           for (size_t k = 1; k < count; ++k) {
             int tmp_addr = mean_init_addr + k * num_compare_per;
             sum_value += input_x_data_addr[tmp_addr];
-            cnt++;
           }
-          output_data_addr[segment_ids_data_addr[count_no] * num_compare_per + j] = sum_value / cnt;
+          output_data_addr[segment_ids_data_addr[count_no] * num_compare_per + j] = sum_value / count;
         }
       };
       if (num_compare_per < kDataSizeThreshold) {
@@ -221,6 +236,101 @@ bool SegmentMeanCPUKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr>
             sum_value += input_x_data_addr[tmp_addr];
           }
           output_data_addr[segment_ids_data_addr[count_no] * num_compare_per + j] = sum_value / count;
+        }
+      }
+    };
+    CPUKernelUtils::ParallelFor(task, num_segments);
+  }
+  return true;
+}
+
+template <typename T1, typename T2>
+bool SegmentMeanCPUKernelMod::LaunchKernel_CP(const std::vector<kernel::AddressPtr> &inputs,
+                                              const std::vector<kernel::AddressPtr> &outputs) {
+  auto input_x_data_addr = reinterpret_cast<T1 *>(inputs[0]->addr);
+  auto segment_ids_data_addr = reinterpret_cast<T2 *>(inputs[1]->addr);
+  auto output_data_addr = reinterpret_cast<T1 *>(outputs[0]->addr);
+  if (segment_ids_data_addr[0] < 0) {
+    MS_EXCEPTION(ValueError) << "The values of segment_ids must be nonnegative. but got " << segment_ids_data_addr[0]
+                             << ".";
+  }
+  std::vector<int64_t> segments;
+  int64_t seg_tmp = 1;
+  for (size_t i = 0; i < segment_ids_num_ - 1; ++i) {
+    if (segment_ids_data_addr[i] > segment_ids_data_addr[i + 1]) {
+      MS_EXCEPTION(ValueError) << "segment_ids must be a tensor with element values sorted in ascending order.";
+    }
+    if (segment_ids_data_addr[i] == segment_ids_data_addr[i + 1]) {
+      seg_tmp++;
+    } else {
+      segments.push_back(seg_tmp);
+      seg_tmp = 1;
+    }
+    const size_t last_loc = 2;
+    if (i == segment_ids_num_ - last_loc) {
+      segments.push_back(seg_tmp);
+    }
+  }
+  size_t max_segments = static_cast<size_t>(segment_ids_data_addr[segment_ids_num_ - 1] + 1);
+  if (max_segments != output_shape_[0]) {
+    if (max_segments > output_shape_[0]) {
+      MS_EXCEPTION(ValueError) << "The number of segments of the segmentation result of segment_ids is too large. "
+                               << "The maximum allowed value is " << output_shape_[0] << ", but got " << max_segments;
+    }
+    std::vector<size_t> shape_update(output_shape_);
+    shape_update[0] = max_segments;
+    common::AnfAlgo::SetOutputInferTypeAndShape({output_dtype_}, {shape_update}, cnode_ptr_.lock().get());
+    output_num_ = CPUKernelUtils::CalcElementNum(shape_update);
+  } else {
+    output_num_ = CPUKernelUtils::CalcElementNum(output_shape_);
+  }
+  for (size_t i = 0; i < output_num_; ++i) {
+    output_data_addr[i] = static_cast<T1>(0);
+  }
+  const size_t num_compare_per = input_x_num_ / input_x_shape_[0];
+  const size_t num_segments = segments.size();
+  if (num_segments < kSegmentsThreshold) {
+    for (size_t i = 0; i < num_segments; ++i) {
+      const size_t count = segments[i];
+      size_t count_no = 0;
+      for (size_t j = 0; j < i; ++j) {
+        count_no += segments[j];
+      }
+      size_t input_addr_base = count_no * num_compare_per;
+      auto task = [&](size_t start, size_t end) {
+        for (size_t j = start; j < end; ++j) {
+          size_t mean_init_addr = input_addr_base + j;
+          T1 sum_value = input_x_data_addr[mean_init_addr];
+          for (size_t k = 1; k < count; ++k) {
+            int tmp_addr = mean_init_addr + k * num_compare_per;
+            sum_value += input_x_data_addr[tmp_addr];
+          }
+          output_data_addr[segment_ids_data_addr[count_no] * num_compare_per + j] = ComplexDiv(sum_value, count);
+        }
+      };
+      if (num_compare_per < kDataSizeThreshold) {
+        task(0, num_compare_per);
+      } else {
+        CPUKernelUtils::ParallelFor(task, num_compare_per);
+      }
+    }
+  } else {
+    auto task = [&](size_t start, size_t end) {
+      for (size_t i = start; i < end; ++i) {
+        const size_t count = segments[i];
+        size_t count_no = 0;
+        for (size_t j = 0; j < i; ++j) {
+          count_no += segments[j];
+        }
+        size_t input_addr_base = count_no * num_compare_per;
+        for (size_t j = 0; j < num_compare_per; ++j) {
+          size_t mean_init_addr = input_addr_base + j;
+          T1 sum_value = input_x_data_addr[mean_init_addr];
+          for (size_t k = 1; k < count; ++k) {
+            int tmp_addr = mean_init_addr + k * num_compare_per;
+            sum_value += input_x_data_addr[tmp_addr];
+          }
+          output_data_addr[segment_ids_data_addr[count_no] * num_compare_per + j] = ComplexDiv(sum_value, count);
         }
       }
     };
