@@ -36,8 +36,10 @@ abstract::TupleShapePtr SparseSplitInferShape(const PrimitivePtr &prim,
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex2]->BuildShape())[kShape];
   auto shape_shape_vec =
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex3]->BuildShape())[kShape];
-  (void)CheckAndConvertUtils::CheckInteger("split_dim's rank'", split_dim_shape_vec.size(), kEqual, 1, prim->name());
-  (void)CheckAndConvertUtils::CheckInteger("split_dim's size", split_dim_shape_vec[0], kEqual, 1, prim->name());
+  (void)CheckAndConvertUtils::CheckInteger("split_dim's rank'", split_dim_shape_vec.size(), kLessEqual, 1, prim->name());
+  if (split_dim_shape_vec.size() == 1) {
+     (void)CheckAndConvertUtils::CheckInteger("split_dim's size", split_dim_shape_vec[0], kEqual, 1, prim->name());
+  }
   (void)CheckAndConvertUtils::CheckInteger("indices' rank'", indices_shape_vec.size(), kEqual, 2, prim->name());
   (void)CheckAndConvertUtils::CheckInteger("values' rank'", values_shape_vec.size(), kEqual, 1, prim->name());
   (void)CheckAndConvertUtils::CheckInteger("shape' rank'", shape_shape_vec.size(), kEqual, 1, prim->name());

@@ -247,7 +247,7 @@ void SparseSplitCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   const auto in_values_shape = AnfAlgo::GetInputDeviceShape(node_ptr_, kIndex2);
   const auto in_shape_shape = AnfAlgo::GetInputDeviceShape(node_ptr_, kIndex3);
 
-  MS_EXCEPTION_IF_CHECK_FAIL(in_split_dim_shape.size() == 1 && in_split_dim_shape[0] == 1,
+  MS_EXCEPTION_IF_CHECK_FAIL((in_split_dim_shape.size() < 1 || (in_split_dim_shape.size() == 1 && in_split_dim_shape[0] == 1)),
                              "Get input_0 must be a scalar");
   MS_EXCEPTION_IF_CHECK_FAIL(in_indices_shape.size() == 2, "Get input indices must be a Matrix");
   MS_EXCEPTION_IF_CHECK_FAIL(in_values_shape.size() == 1, "Get input values must be a Vector");
