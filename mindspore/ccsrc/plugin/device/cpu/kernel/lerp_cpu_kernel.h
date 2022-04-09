@@ -26,7 +26,6 @@ namespace kernel {
 class LerpCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   LerpCpuKernelMod() = default;
-  explicit LerpCpuKernelMod(const std::string &kernel_type) : kernel_type_(kernel_type) {}
   ~LerpCpuKernelMod() override = default;
   void InitKernel(const CNodePtr &kernel_node) override;
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
