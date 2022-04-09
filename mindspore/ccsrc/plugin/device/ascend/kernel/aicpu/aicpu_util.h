@@ -26,7 +26,7 @@
 #include "kernel/kernel.h"
 namespace mindspore {
 namespace kernel {
-constexpr auto kLibAicpuKernelSoName = "libaicpu_kernels.so";
+constexpr auto kLibAicpuKernelSoName = "libcpu_kernels_KLDiv.so";
 constexpr auto kLibCpuKernelSoName = "libcpu_kernels.so";
 constexpr auto kInitDataSetQueue = "InitDataSetQueue";
 constexpr auto kInitData = "InitData";
@@ -48,6 +48,8 @@ constexpr auto kSeed2 = "seed2";
 constexpr auto kTopK = "TopK";
 constexpr auto kTopKV2 = "TopKV2";
 constexpr auto kStack = "Stack";
+constexpr auto kKLDivLoss = "KLDivLoss";
+constexpr auto kKLDivLossGrad = "KLDivLossGrad";
 constexpr auto kStackInit = "StackInit";
 constexpr auto kStackPush = "StackPush";
 constexpr auto kStackPop = "StackPop";
@@ -80,7 +82,7 @@ constexpr auto kPriorityReplayBufferPush = "PriorityReplayBufferPush";
 constexpr auto kPriorityReplayBufferSample = "PriorityReplayBufferSample";
 constexpr auto kPriorityReplayBufferUpdate = "PriorityReplayBufferUpdate";
 const std::set<std::string> kCpuKernelOps{kIdentity,     kMaskedSelect,   kMaskedSelectGrad,   kDynamicStitch,
-                                          kSearchSorted, kResizeBilinear, kResizeBilinearGrad, kScatterElements};
+                                          kSearchSorted, kResizeBilinear, kResizeBilinearGrad, kScatterElements, kKLDivLoss, kKLDivLossGrad};
 const std::set<std::string> kCacheKernelOps{kUpdateCache, kCacheSwapTable,      kSubAndFilter, kPadAndShift, kDropout3D,
                                             kDropout2D,   kNonMaxSuppressionV3, kGetNext,      kInitData,    kPrint};
 const std::set<std::string> kCpuKernelBaseOps{kRandomChoiceWithMask,
@@ -95,6 +97,7 @@ const std::set<std::string> kCpuKernelBaseOps{kRandomChoiceWithMask,
 const std::set<std::string> kDynamicInputOps{
   kPrint,           kPack,           kMeshgrid,      kStackInitOpName,          kStackDestroyOpName,
   kStackPushOpName, kStackPopOpName, kDynamicStitch, kPriorityReplayBufferPush, kPriorityReplayBufferSample};
+const std::map<std::string, std::string> kOpNameToAicpuOpNameMap{{kKLDivLoss, "KLDiv"}, {kKLDivLossGrad, "KlDivLossGrad"}};
 struct AicpuParamHead {
   uint32_t length;         // Total length: include cunstom message
   uint32_t ioAddrNum;      // Input and output address number

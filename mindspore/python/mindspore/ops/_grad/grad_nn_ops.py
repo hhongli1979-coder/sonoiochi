@@ -1203,8 +1203,9 @@ def get_bprop_kl_div_loss(self):
     grad = G.KLDivLossGrad(self.reduction)
 
     def bprop(x, y, out, dout):
-        dx, dy = grad(x, y, dout)
-        return dx, dy
+        dx = grad(dout, x, y)
+        grad_target = zeros_like(y)
+        return dx, grad_target
 
     return bprop
 

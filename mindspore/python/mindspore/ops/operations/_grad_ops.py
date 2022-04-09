@@ -161,21 +161,23 @@ class BiasAddGrad(Primitive):
         self.add_prim_attr('data_format', self.format)
 
 
-class KLDivLossGrad(PrimitiveWithInfer):
+class KLDivLossGrad(Primitive):
     """Computes gradients for `KLDivLoss` operation."""
 
     @prim_attr_register
     def __init__(self, reduction='mean'):
+        self.add_prim_attr("cust_aicpu", "KlDivLossGrad")
+        self.init_prim_io_names(inputs=['grad', 'input', 'target'], outputs=['y'])
         self.reduction = validator.check_string(reduction, ['none', 'mean', 'sum'], 'reduction', self.name)
 
-    def infer_shape(self, x_shape, y_shape, doutput_shape):
-        validator.check('x_shape', x_shape, 'y_shape', y_shape, Rel.EQ, self.name)
-        return x_shape, y_shape
-
-    def infer_dtype(self, x_type, y_type, doutput_type):
-        args = {'x_type': x_type, 'y_type': y_type, 'doutput_type': doutput_type}
-        validator.check_tensors_dtypes_same_and_valid(args, (mstype.float16, mstype.float32), self.name)
-        return x_type, y_type
+#    def infer_shape(self, x_shape, y_shape, doutput_shape):
+#        validator.check('x_shape', x_shape, 'y_shape', y_shape, Rel.EQ, self.name)
+#        return x_shape, y_shape
+#
+#    def infer_dtype(self, x_type, y_type, doutput_type):
+#        args = {'x_type': x_type, 'y_type': y_type, 'doutput_type': doutput_type}
+#        validator.check_tensors_dtypes_same_and_valid(args, (mstype.float16, mstype.float32), self.name)
+#        return x_type, y_type
 
 
 class BinaryCrossEntropyGrad(PrimitiveWithInfer):

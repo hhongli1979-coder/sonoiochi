@@ -5104,20 +5104,7 @@ class KLDivLoss(PrimitiveWithInfer):
     def __init__(self, reduction='mean'):
         """Initialize KLDivLoss."""
         self.reduction = validator.check_string(reduction, ['none', 'mean', 'sum'], 'reduction', self.name)
-
-    def infer_shape(self, x_shape, y_shape):
-        validator.check('x_shape', x_shape, 'y_shape', y_shape, Rel.EQ, self.name)
-        if self.reduction in ('mean', 'sum'):
-            shape = []
-        else:
-            shape = x_shape
-        return shape
-
-    def infer_dtype(self, x_type, y_type):
-        args = {'x': x_type, 'y': y_type}
-        valid_dtypes = (mstype.float16, mstype.float32)
-        validator.check_tensors_dtypes_same_and_valid(args, valid_dtypes, self.name)
-        return x_type
+        self.add_prim_attr("cust_aicpu", "KLDiv")
 
 
 class BinaryCrossEntropy(Primitive):

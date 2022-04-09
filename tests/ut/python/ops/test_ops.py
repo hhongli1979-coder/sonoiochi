@@ -1983,6 +1983,18 @@ test_case_nn_ops = [
         'block': P.Flatten(),
         'desc_inputs': [[128, 32, 32, 64]],
         'desc_bprop': [[128, 65536]]}),
+    ('KLDivLoss_0',{
+        'block': P.KLDivLoss(reduction = "mean"),
+        'desc_inputs':[Tensor(np.array([1, 2, 3, 4]).astype(np.float32)),
+                       Tensor(np.array([1, 2, 3, 4]).astype(np.float32))],
+        'desc_bprop':[Tensor(np.array([1]).astype(np.float32))]}),
+    ('KlDivLossGrad_0',{
+        'block': P.KLDivLossGrad(reduction = "mean"),
+        'desc_inputs':[Tensor(np.array([1, 2, 3, 4]).astype(np.float32)),
+                       Tensor(np.array([1, 2, 3, 4]).astype(np.float32)),
+                       Tensor(np.array([1, 2, 3, 4]).astype(np.float32))],
+        'desc_bprop':[Tensor(np.array([1]).astype(np.float32))],
+        'skip': ['backward']}),
     ('LogSoftmax', {
         'block': P.LogSoftmax(),
         'desc_inputs': [[64, 2]],
