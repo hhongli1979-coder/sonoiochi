@@ -3875,6 +3875,10 @@ class NotEqual(_LogicBinaryOp):
         >>> print(output)
         [False False  True]
     """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize NotEqual"""
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
     def infer_dtype(self, x_dtype, y_dtype):
         return _LogicBinaryOp.do_infer_dtype(x_dtype, y_dtype, mstype.number_type + (mstype.bool_,), self.name)
