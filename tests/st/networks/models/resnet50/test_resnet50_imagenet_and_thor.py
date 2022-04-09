@@ -141,7 +141,7 @@ def train_and_eval(device_id, epoch_size, model, dataset, loss_cb, eval_dataset,
     acc = 0.0
     time_cost = 0.0
     for epoch_idx in range(0, int(epoch_size / eval_interval)):
-        model.train(1, dataset, callbacks=loss_cb)
+        model.train(2, dataset, callbacks=loss_cb)
         eval_start = time.time()
         output = model.eval(eval_dataset)
         eval_cost = (time.time() - eval_start) * 1000
@@ -292,7 +292,7 @@ def train_process_thor(q, device_id, epoch_size, device_num, enable_hccl):
 
     # train and eval
     print("run_start", device_id)
-    model.train(2, dataset, callbacks=loss_cb,
+    model.train(3, dataset, callbacks=loss_cb,
                 sink_size=dataset.get_dataset_size(), dataset_sink_mode=True)
     time_cost = loss_cb.get_per_step_time()
     loss = loss_cb.get_loss()
