@@ -1837,6 +1837,10 @@ test_case_math_ops = [
         'block': P.MatrixInverse(),
         'desc_inputs': [Tensor(np.array([[[-1, -2], [-3, -4]], [[5, 6], [7, 8]]]).astype(np.float32))],
         'desc_bprop': [Tensor(np.array([[[-1, -2], [-3, -4]], [[5, 6], [7, 8]]]).astype(np.float32))]}),
+    ('MatrixPower', {
+        'block': P.MatrixPower(n=2),
+        'desc_inputs': [Tensor(np.array([[[0, 1], [1, 0]]]).astype(np.float32))],
+        'desc_bprop': [Tensor(np.array([[[0, 1], [1, 0]]]).astype(np.float32))]}),
     ('MatrixDeterminant', {
         'block': P.MatrixDeterminant(),
         'desc_inputs': [Tensor(np.array([[[-1, -2], [-3, -4]], [[5, 6], [7, 8]]]).astype(np.float32))],
