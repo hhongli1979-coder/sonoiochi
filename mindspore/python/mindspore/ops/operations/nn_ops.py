@@ -872,42 +872,42 @@ class HSigmoid(Primitive):
 
 class Tanh(Primitive):
     r"""
-    Tanh activation function.
+    Computes hyperbolic tangent of `x` element-wise.
 
-    Computes hyperbolic tangent of input element-wise. The Tanh function is defined as:
+    Given an input tensor, this function computes hyperbolic tangent of every
+    element in the tensor. Input range is `[-inf, inf]` and
+    output range is `[-1,1]`.
 
     .. math::
 
-        tanh(x_i) = \frac{\exp(x_i) - \exp(-x_i)}{\exp(x_i) + \exp(-x_i)} = \frac{\exp(2x_i) - 1}{\exp(2x_i) + 1},
-
-    where :math:`x_i` is an element of the input Tensor.
+        out_i = tanh(x_i)
 
     Inputs:
-        - **input_x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
-          additional dimensions, with float16 or float32 data type.
+        - **x** (Tensor) - The shape of tensor is
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
 
     Outputs:
-        Tensor, with the same type and shape as the `input_x`.
+        Tensor, has the same shape as `x`.
 
     Raises:
-        TypeError: If dtype of `input_x` is neither float16 nor float32.
-        TypeError: If `input_x` is not a Tensor.
+        TypeError: If `x` is not a Tensor.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``  ``CPU``
+        ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
-        >>> input_x = Tensor(np.array([1, 2, 3, 4, 5]), mindspore.float32)
         >>> tanh = ops.Tanh()
-        >>> output = tanh(input_x)
+        >>> x = Tensor(np.array([-5, -0.5, 1, 1.2, 2, 3]), mindspore.float32)
+        >>> output = tanh(x)
         >>> print(output)
-        [0.7615941 0.9640276 0.9950547 0.9993293 0.9999092]
+        [-0.9999092  -0.46211717  0.7615941   0.83365464  0.9640276   0.9950547 ]
     """
 
     @prim_attr_register
     def __init__(self):
         """Initialize Tanh"""
-        self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
+        self.add_prim_attr("cust_aicpu", self.name)
 
 
 class FusedBatchNorm(Primitive):
