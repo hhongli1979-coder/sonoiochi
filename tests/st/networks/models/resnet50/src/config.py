@@ -26,7 +26,7 @@ config = ed({
     "momentum": 0.9,
     "weight_decay": 1e-4,
     "use_nesterov": True,
-    "epoch_size": 90,
+    "epoch_size": 10,
     "pretrained_epoch_size": 1,
     "buffer_size": 1000,
     "image_height": 224,
