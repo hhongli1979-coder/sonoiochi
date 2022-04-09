@@ -100,8 +100,8 @@ abstract::TupleShapePtr SparseSparseMaximumInferShape(const PrimitivePtr &primit
     min_out_value_shape.push_back(x2_indice_shape[0]);
   }
   min_out_indice_shape.push_back(x1_indice_shape[1]);
-  max_out_indice_shape.push_back(x1_indice_shape[1]);
   max_out_indice_shape.push_back(x1_indice_shape[0] + x2_indice_shape[0]);
+  max_out_indice_shape.push_back(x1_indice_shape[1]);
   max_out_value_shape.push_back(x1_indice_shape[0] + x2_indice_shape[0]);
 
   y_indices_shape = std::make_shared<abstract::Shape>(out_indice_shape,min_out_indice_shape,max_out_indice_shape);
