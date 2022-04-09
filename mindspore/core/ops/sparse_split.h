@@ -34,7 +34,6 @@ class MIND_API SparseSplit : public BaseOperator {
 };
 abstract::AbstractBasePtr SparseSplitInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                            const std::vector<AbstractBasePtr> &input_args);
-using kSparseSplitPtr = std::shared_ptr<SparseSplit>;
 }  // namespace ops
 }  // namespace mindspore
 

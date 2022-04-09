@@ -525,6 +525,7 @@ __all__ = [
     "Custom",
     "LuSolve",
     "CholeskyInverse",
+    "SparseSplit",
     "Cummax",
 ]
 
@@ -590,8 +591,7 @@ __sponge__ = [
     "PMEEnergyUpdate",
     "ConstrainForceVirial",
     "ConstrainForce",
-    "Constrain",
-    "SparseSplit"
+    "Constrain"
 ]
 
 __custom__ = [

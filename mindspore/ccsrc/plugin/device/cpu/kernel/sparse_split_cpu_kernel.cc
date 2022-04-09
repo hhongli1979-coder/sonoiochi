@@ -71,13 +71,18 @@ std::pair<bool, size_t> DynamicMatchKernelAttr(const KernelAttr &kernel_attr,
     const auto &cur_kernel_attr = kernel_attr_list[index];
     auto cur_input_num = cur_kernel_attr.GetInputSize();
     auto cur_output_num = cur_kernel_attr.GetOutputSize();
+    if (cur_input_num == 0 || cur_output_num == 0) {
+      continue;
+    }
     if (!cur_kernel_attr.GetAllSame() && (input_num % cur_input_num != 0 || output_num % cur_output_num != 0)) {
       continue;
     }
+    int input_times = input_num / cur_input_num;
+    int output_times = output_num / cur_output_num;
     bool mis_match = false;
     for (size_t i = 0; i < input_num; ++i) {
-      auto dtype = cur_kernel_attr.GetInputAttr(cur_kernel_attr.GetAllSame() ? 0 : i / cur_input_num).first;
-      auto format = cur_kernel_attr.GetInputAttr(cur_kernel_attr.GetAllSame() ? 0 : i / cur_input_num).second;
+      auto dtype = cur_kernel_attr.GetInputAttr(cur_kernel_attr.GetAllSame() ? 0 : i / input_times).first;
+      auto format = cur_kernel_attr.GetInputAttr(cur_kernel_attr.GetAllSame() ? 0 : i / input_times).second;
       if (kernel_attr.GetInputAttr(i).first != dtype || kernel_attr.GetInputAttr(i).second != format) {
         mis_match = true;
         break;
@@ -87,8 +92,8 @@ std::pair<bool, size_t> DynamicMatchKernelAttr(const KernelAttr &kernel_attr,
       continue;
     }
     for (size_t i = 0; i < output_num; ++i) {
-      auto dtype = cur_kernel_attr.GetOutputAttr(cur_kernel_attr.GetAllSame() ? 0 : i / cur_output_num).first;
-      auto format = cur_kernel_attr.GetOutputAttr(cur_kernel_attr.GetAllSame() ? 0 : i / cur_output_num).second;
+      auto dtype = cur_kernel_attr.GetOutputAttr(cur_kernel_attr.GetAllSame() ? 0 : i / output_times).first;
+      auto format = cur_kernel_attr.GetOutputAttr(cur_kernel_attr.GetAllSame() ? 0 : i / output_times).second;
       if (kernel_attr.GetOutputAttr(i).first != dtype || kernel_attr.GetOutputAttr(i).second != format) {
         mis_match = true;
         break;
@@ -202,17 +207,17 @@ bool SparseSplitCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr>
   }
   common::AnfAlgo::SetOutputInferTypeAndShape(infer_type, infer_shape, node_ptr_.get());
 
-    for (size_t i = 0; i < total; ++i) {
-      const int64_t slice_index = values_inserted_in_slice_index[i].first;
-      const int64_t slice_dim = values_inserted_in_slice_index[i].second;
-      output_values_t[slice_index](slice_dim) = input_values_t(i);
-      for (int j = 0; j < num_dim; ++j) {
-        const int64_t original_dim = input_indices_t(i, j);
-        MS_EXCEPTION_IF_CHECK_FAIL(original_dim >= 0, "Split original_dim must be greater than or equal to 0");
-        output_indices_t[slice_index](slice_dim, j) =
-          (j == split_dim) ? GetDimensionInSlice(original_dim, split_size, residual) : original_dim;
-      }
+  for (size_t i = 0; i < total; ++i) {
+    const int64_t slice_index = values_inserted_in_slice_index[i].first;
+    const int64_t slice_dim = values_inserted_in_slice_index[i].second;
+    output_values_t[slice_index](slice_dim) = input_values_t(i);
+    for (int j = 0; j < num_dim; ++j) {
+      const int64_t original_dim = input_indices_t(i, j);
+      MS_EXCEPTION_IF_CHECK_FAIL(original_dim >= 0, "Split original_dim must be greater than or equal to 0");
+      output_indices_t[slice_index](slice_dim, j) =
+        (j == split_dim) ? GetDimensionInSlice(original_dim, split_size, residual) : original_dim;
     }
+  }
   return true;
 }
 
