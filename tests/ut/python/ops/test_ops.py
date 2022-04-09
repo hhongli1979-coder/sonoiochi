@@ -2988,6 +2988,12 @@ test_case_other_ops = [
         'desc_inputs': (Tensor(np.array([[2], [3], [4], [5]], np.int32)),
                         Tensor(np.array([2.0, 3.0, 4.0, 8.0], np.float32))),
         'skip': ['backward']}),
+    ('ScatterNdMin', {
+        'block': P.ScatterNdMin(),
+        'desc_inputs': (Tensor(np.array([[-2., -7., 0.], [-9., 0., 1.], [0., -3., -8.]]), mstype.float32),
+                        Tensor(np.array([[0, 2], [1, 1], [2, 0]]), mstype.int32),
+                        Tensor(np.array([-6., -5., -4.]), mstype.float32)),
+        'skip': ['backward']}),
     ('ScatterNdSub', {
         'block': ScatterNdAdd((8,)),
         'desc_inputs': (Tensor(np.array([[2], [3], [4], [5]], np.int32)),
