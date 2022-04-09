@@ -21,7 +21,33 @@
 
 namespace mindspore {
 namespace ops {
+namespace {
+abstract::ShapePtr MaxPoolGradInferShape(const PrimitivePtr &primitive,
+                                         const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto x = input_args[0]->BuildShape();
+  MS_EXCEPTION_IF_NULL(x);
+  auto x_shape = x->cast<abstract::ShapePtr>();
+  MS_EXCEPTION_IF_NULL(x_shape);
+  return x_shape;
+}
+
+TypePtr MaxPoolGradInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  auto x_dtype = input_args[0]->BuildType();
+  MS_EXCEPTION_IF_NULL(x_dtype);
+  return x_dtype;
+}
+}  // namespace
+AbstractBasePtr MaxPoolGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                 const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  const int64_t input_num = 3;
+  CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, input_num, primitive->name());
+  auto infer_type = MaxPoolGradInferType(primitive, input_args);
+  auto infer_shape = MaxPoolGradInferShape(primitive, input_args);
+  return abstract::MakeAbstract(infer_shape, infer_type);
+}
 MIND_API_BASE_IMPL(MaxPoolGrad, PrimitiveC, PoolGrad);
-REGISTER_PRIMITIVE_C(kNameMaxPoolGrad, MaxPoolGrad);
+REGISTER_PRIMITIVE_EVAL_IMPL(MaxPoolGrad, prim::kPrimMaxPoolGrad, MaxPoolGradInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
