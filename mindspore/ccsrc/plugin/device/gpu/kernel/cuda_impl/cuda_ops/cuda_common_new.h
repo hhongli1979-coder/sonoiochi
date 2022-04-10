@@ -43,7 +43,7 @@ class CudaCommonNew {
   void set_check_sm(const bool &flag) { check_sm_ = flag; }
   bool check_sm() const { return check_sm_; }
 
-  static CudaCommonNew &GetInstance(const uint32_t device_id);
+  CudaCommonNew &GetInstance(const uint32_t device_id);
 
  private:
   explicit CudaCommonNew(const uint32_t device_id);
