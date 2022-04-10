@@ -45,15 +45,14 @@ class DepthToSpaceFwdKernelMod : public NativeGpuKernelMod {
     size_t size = input_size_ / sizeof(T);
 
     // call cuda kernel
-    CalDepthToSpace(size, input, in_, ic_, ih_, iw_, on_, oc_, oh_, ow_, block_size_, output,
-                    device_id_, reinterpret_cast<cudaStream_t>(stream_ptr));
+    CalDepthToSpace(size, input, in_, ic_, ih_, iw_, on_, oc_, oh_, ow_, block_size_, output, device_id_,
+                    reinterpret_cast<cudaStream_t>(stream_ptr));
     return true;
   }
 
   bool Init(const BaseOperatorPtr &primtivec_ptr, const std::vector<KernelTensorPtr> &inputs,
-                    const std::vector<KernelTensorPtr> &outputs) override {
+            const std::vector<KernelTensorPtr> &outputs) override {
     ResetResource();
-    //auto kernel_ptr = std::dynamic_pointer_cast<ops::DepthToSpace>(primtivec_ptr);
     auto kernel_ptr = std::make_shared<ops::DepthToSpace>(primtivec_ptr->GetPrim());
     auto kernel_name = kernel_ptr->name();
     block_size_ = kernel_ptr->get_block_size();
