@@ -48,8 +48,8 @@ class CudaCommonNew {
  private:
   explicit CudaCommonNew(const uint32_t device_id);
   ~CudaCommonNew() = default;
-  CudaCommonNew(const CudaCommonNew &) = delete;
-  CudaCommonNew &operator=(const CudaCommonNew &) = delete;
+  // CudaCommonNew(const CudaCommonNew &) = delete;
+  // CudaCommonNew &operator=(const CudaCommonNew &) = delete;
 
   int max_blocks_;
   int threads_per_block_;
