@@ -19,14 +19,14 @@ from easydict import EasyDict as ed
 
 config = ed({
     "class_num": 1001,
-    "batch_size": 32,
+    "batch_size": 64,
     "eval_interval": 1,
     "eval_batch_size": 50,
     "loss_scale": 1024,
     "momentum": 0.9,
     "weight_decay": 1e-4,
     "use_nesterov": True,
-    "epoch_size": 90,
+    "epoch_size": 10,
     "pretrained_epoch_size": 1,
     "buffer_size": 1000,
     "image_height": 224,

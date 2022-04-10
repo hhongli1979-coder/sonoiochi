@@ -141,7 +141,7 @@ def train_and_eval(device_id, epoch_size, model, dataset, loss_cb, eval_dataset,
     acc = 0.0
     time_cost = 0.0
     for epoch_idx in range(0, int(epoch_size / eval_interval)):
-        model.train(1, dataset, callbacks=loss_cb)
+        model.train(2, dataset, callbacks=loss_cb)
         eval_start = time.time()
         output = model.eval(eval_dataset)
         eval_cost = (time.time() - eval_start) * 1000
@@ -268,8 +268,8 @@ def train_process_thor(q, device_id, epoch_size, device_num, enable_hccl):
     loss_scale = FixedLossScaleManager(thor_config.loss_scale, drop_overflow_update=False)
 
     # learning rate
-    lr = get_thor_lr(0, 0.05803, 4.04839, 53, 5004, decay_epochs=39)
-    damping = get_thor_damping(0, 0.02714, 0.50036, 70, 5004)
+    lr = get_thor_lr(0, 0.05803, 4.04839, 10, 5004, decay_epochs=39)
+    damping = get_thor_damping(0, 0.02714, 0.50036, 10, 5004)
     # optimizer
     split_indices = [26, 53]
     opt = thor(net, Tensor(lr), Tensor(damping), thor_config.momentum, thor_config.weight_decay, thor_config.loss_scale,
@@ -292,7 +292,7 @@ def train_process_thor(q, device_id, epoch_size, device_num, enable_hccl):
 
     # train and eval
     print("run_start", device_id)
-    model.train(2, dataset, callbacks=loss_cb,
+    model.train(3, dataset, callbacks=loss_cb,
                 sink_size=dataset.get_dataset_size(), dataset_sink_mode=True)
     time_cost = loss_cb.get_per_step_time()
     loss = loss_cb.get_loss()
@@ -319,7 +319,7 @@ def resnet_end(device_num, q):
         os.system("rm -rf " + str(i))
     print("End training...")
     assert acc > 0.1
-    assert cost < 26
+    assert cost < 30
 
 
 def thor_end(device_num, q):
@@ -339,7 +339,7 @@ def thor_end(device_num, q):
     assert thor_cost < 30
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_single
