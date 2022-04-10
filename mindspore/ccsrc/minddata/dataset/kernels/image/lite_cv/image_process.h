@@ -356,7 +356,7 @@ bool WarpAffineBilinear(const LiteMat &src, LiteMat &dst, const LiteMat &M, int 
 /// \brief affine image by linear.
 /// \param[in] src Input image data.
 /// \param[in] dst Output image data.
-/// \param[in] M Transformation matrix
+/// \param[in] M Transformation matrix.
 /// \param[in] dst_w The width of the output image.
 /// \param[in] dst_h The height of the output image.
 /// \param[in] borderType Edge processing type.
