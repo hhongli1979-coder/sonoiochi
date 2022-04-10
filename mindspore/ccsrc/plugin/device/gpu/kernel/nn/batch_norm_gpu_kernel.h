@@ -17,19 +17,20 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_NN_BATCH_NORM_GPU_KERNEL_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_NN_BATCH_NORM_GPU_KERNEL_H_
 
+#include <memory>
 #include <string>
 #include <vector>
+#include "mindspore/core/ops/batch_norm.h"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/kernel_constants.h"
 #include "include/common/utils/utils.h"
-
 namespace mindspore {
 namespace kernel {
 constexpr size_t CUDNN_BATCHNORM_OPS_BN_ADD_ACTIVATION_INPUT_NUM = 6;
 constexpr size_t NO_CUDNN_BATCHNORM_OPS_BN_ADD_ACTIVATION_INPUT_NUM = 5;
 template <typename T>
-class BatchNormGpuKernelMod : public DeprecatedNativeGpuKernelMod {
+class BatchNormGpuKernelMod : public NativeGpuKernelMod {
  public:
   BatchNormGpuKernelMod() { ResetResource(); }
   ~BatchNormGpuKernelMod() override { DestroyResource(); }
@@ -60,27 +61,27 @@ class BatchNormGpuKernelMod : public DeprecatedNativeGpuKernelMod {
       auto reserve_addr = GetPossiblyNullDeviceAddress<float>(outputs, 2);
       auto save_mean = GetDeviceAddress<float>(outputs, 3);
       auto save_variance = GetDeviceAddress<float>(outputs, 4);
-      CHECK_CUDNN_RET_WITH_EXCEPT(
-        kernel_node_,
+      CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
         cudnnBatchNormalizationForwardTrainingEx(
           handle_, mode_, bn_ops_, &alpha, &beta, x_desc_, x, z_desc_, z, y_desc_, y, scale_bias_mean_var_desc_, scale,
           bias, exp_avg_factor_, running_mean, running_variance, epsilon_, save_mean, save_variance, activation_desc_,
           workspace_addr, workspace_size_, reserve_addr, reserve_size_),
         "Kernel launch failed");
     } else {
-      CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_,
-                                  cudnnBatchNormalizationForwardInference(
-                                    handle_, mode_, &alpha, &beta, x_desc_, x, y_desc_, y, scale_bias_mean_var_desc_,
-                                    scale, bias, running_mean, running_variance, epsilon_),
-                                  "Kernel launch failed");
+      CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
+        cudnnBatchNormalizationForwardInference(handle_, mode_, &alpha, &beta, x_desc_, x, y_desc_, y,
+                                                scale_bias_mean_var_desc_, scale, bias, running_mean, running_variance,
+                                                epsilon_),
+        "Kernel launch failed");
     }
     return true;
   }
 
-  bool Init(const CNodePtr &kernel_node) override {
-    kernel_node_ = kernel_node;
-    MS_EXCEPTION_IF_NULL(kernel_node);
-    std::string kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
+  bool Init(const BaseOperatorPtr &primtivec_ptr, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override {
+    // auto kernel_ptr = std::dynamic_pointer_cast<ops::BatchNorm>(primtivec_ptr);
+    auto kernel_ptr = std::make_shared<ops::BatchNorm>(primtivec_ptr->GetPrim());
+    std::string kernel_name = kernel_ptr->name();
     if (kernel_name == kBatchNorm) {
       bn_ops_ = CUDNN_BATCHNORM_OPS_BN;
     } else if (kernel_name == kBatchNormWithActivation) {
@@ -88,33 +89,38 @@ class BatchNormGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     } else if (kernel_name == kBatchNormWithAddAndActivation) {
       bn_ops_ = CUDNN_BATCHNORM_OPS_BN_ADD_ACTIVATION;
     } else {
-      MS_LOG(EXCEPTION) << "Only support these kernel names: " << kBatchNorm << ", " << kBatchNormWithActivation << ", "
-                        << kBatchNormWithAddAndActivation << ", but got " << kernel_name;
+      MS_LOG(ERROR) << "Only support these kernel names: " << kBatchNorm << ", " << kBatchNormWithActivation << ", "
+                    << kBatchNormWithAddAndActivation << ", but got " << kernel_name;
+      return false;
     }
 
     InitResource();
-    is_train_ = GetAttr<bool>(kernel_node, "is_training");
-    epsilon_ = GetAttr<float>(kernel_node, "epsilon");
-    exp_avg_factor_ = GetAttr<float>(kernel_node, "momentum");
+    is_train_ = kernel_ptr->get_is_training();
+    epsilon_ = kernel_ptr->get_epsilon();
+    exp_avg_factor_ = kernel_ptr->get_momentum();
 
-    cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(AnfAlgo::GetInputDeviceDataType(kernel_node, 0)));
-    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
+    if (!GetCudnnDataType(TypeIdLabel(inputs[0]->GetDtype()), &cudnn_data_type_)) {
+      return false;
+    }
+    size_t input_num = inputs.size();
     if (bn_ops_ == CUDNN_BATCHNORM_OPS_BN_ADD_ACTIVATION) {
       if (input_num != CUDNN_BATCHNORM_OPS_BN_ADD_ACTIVATION_INPUT_NUM) {
-        MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be "
-                          << CUDNN_BATCHNORM_OPS_BN_ADD_ACTIVATION_INPUT_NUM << ", but got " << input_num;
+        MS_LOG(ERROR) << "For '" << kernel_name << "', the number of inputs should be "
+                      << CUDNN_BATCHNORM_OPS_BN_ADD_ACTIVATION_INPUT_NUM << ", but got " << input_num;
+        return false;
       }
     } else {
       if (input_num != NO_CUDNN_BATCHNORM_OPS_BN_ADD_ACTIVATION_INPUT_NUM) {
-        MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be "
-                          << NO_CUDNN_BATCHNORM_OPS_BN_ADD_ACTIVATION_INPUT_NUM << ", but got " << input_num;
+        MS_LOG(ERROR) << "For '" << kernel_name << "', the number of inputs should be "
+                      << NO_CUDNN_BATCHNORM_OPS_BN_ADD_ACTIVATION_INPUT_NUM << ", but got " << input_num;
+        return false;
       }
     }
 
-    auto shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+    auto shape = inputs[0]->GetShapeVector();
     if (shape.size() != 4 && shape.size() != 2) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of input should be 2 or 4, but got "
-                        << shape.size();
+      MS_LOG(ERROR) << "For '" << kernel_name << "', the dimension of input should be 2 or 4, but got " << shape.size();
+      return false;
     }
     is_null_input_ = CHECK_SHAPE_NULL(shape, kernel_name, "input");
     if (is_null_input_) {
@@ -130,12 +136,14 @@ class BatchNormGpuKernelMod : public DeprecatedNativeGpuKernelMod {
       mode_ = CUDNN_BATCHNORM_SPATIAL;
     }
 
-    auto format = AnfAlgo::GetInputFormat(kernel_node, 0);
-    auto format_attr = GetAttr<std::string>(kernel_node, "format");
-    if (format_attr == kOpFormat_NHWC) {
-      format = kOpFormat_NHWC;
+    auto format = inputs[0]->GetFormat();
+    auto format_attr = kernel_ptr->get_format();
+    if (format_attr == Format::NHWC) {
+      format = Format::NHWC;
     }
-    CheckTensorSize({shape});
+    if (!CheckTensorSize({shape})) {
+      return false;
+    }
     SetTensorDescriptor(format, shape);
     InitSizeLists();
     return true;
@@ -167,60 +175,57 @@ class BatchNormGpuKernelMod : public DeprecatedNativeGpuKernelMod {
   }
 
   void DestroyResource() noexcept override {
-    CHECK_CUDNN_RET_WITH_ERROR(kernel_node_, cudnnDestroyTensorDescriptor(x_desc_), "Destroy x desc failed");
-    CHECK_CUDNN_RET_WITH_ERROR(kernel_node_, cudnnDestroyTensorDescriptor(y_desc_), "Destroy y desc failed");
-    CHECK_CUDNN_RET_WITH_ERROR(kernel_node_, cudnnDestroyTensorDescriptor(scale_bias_mean_var_desc_),
-                               "Destroy para desc failed");
+    CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnDestroyTensorDescriptor(x_desc_), "Destroy x desc failed");
+    CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnDestroyTensorDescriptor(y_desc_), "Destroy y desc failed");
+    CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnDestroyTensorDescriptor(scale_bias_mean_var_desc_),
+                                        "Destroy para desc failed");
     if (bn_ops_ == CUDNN_BATCHNORM_OPS_BN_ADD_ACTIVATION) {
-      CHECK_CUDNN_RET_WITH_ERROR(kernel_node_, cudnnDestroyTensorDescriptor(z_desc_), "Destroy z desc failed");
+      CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnDestroyTensorDescriptor(z_desc_), "Destroy z desc failed");
     }
 
     if (bn_ops_ != CUDNN_BATCHNORM_OPS_BN) {
-      CHECK_CUDNN_RET_WITH_ERROR(kernel_node_, cudnnDestroyActivationDescriptor(activation_desc_),
-                                 "Destroy activation descriptor failed");
+      CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnDestroyActivationDescriptor(activation_desc_),
+                                          "Destroy activation descriptor failed");
     }
   }
 
  protected:
   void InitResource() override {
     handle_ = device::gpu::GPUDeviceManager::GetInstance().GetCudnnHandle();
-    CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_, cudnnCreateTensorDescriptor(&x_desc_), "Create x desc failed");
-    CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_, cudnnCreateTensorDescriptor(&y_desc_), "Create y desc failed");
+    CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnCreateTensorDescriptor(&x_desc_), "Create x desc failed");
+    CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnCreateTensorDescriptor(&y_desc_), "Create y desc failed");
     if (bn_ops_ == CUDNN_BATCHNORM_OPS_BN_ADD_ACTIVATION) {
-      CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_, cudnnCreateTensorDescriptor(&z_desc_), "Create z desc failed");
+      CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnCreateTensorDescriptor(&z_desc_), "Create z desc failed");
     }
-    CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_, cudnnCreateTensorDescriptor(&scale_bias_mean_var_desc_),
-                                "Create para desc failed");
+    CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnCreateTensorDescriptor(&scale_bias_mean_var_desc_),
+                                        "Create para desc failed");
 
     if (bn_ops_ != CUDNN_BATCHNORM_OPS_BN) {
-      CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_, cudnnCreateActivationDescriptor(&activation_desc_),
-                                  "Create activation descriptor failed");
+      CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnCreateActivationDescriptor(&activation_desc_),
+                                          "Create activation descriptor failed");
     }
   }
 
   void InitSizeLists() override {
     if (!is_null_input_) {
-      CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_, cudnnGetTensorSizeInBytes(x_desc_, &input_x_size_),
-                                  "Get input x size failed");
-      CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_, cudnnGetTensorSizeInBytes(scale_bias_mean_var_desc_, &para_size_),
-                                  "Get para size failed");
-      CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_, cudnnGetTensorSizeInBytes(y_desc_, &output_size_),
-                                  "Get output size failed");
+      CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnGetTensorSizeInBytes(x_desc_, &input_x_size_),
+                                          "Get input x size failed");
+      CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnGetTensorSizeInBytes(scale_bias_mean_var_desc_, &para_size_),
+                                          "Get para size failed");
+      CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnGetTensorSizeInBytes(y_desc_, &output_size_), "Get output size failed");
       if (bn_ops_ == CUDNN_BATCHNORM_OPS_BN_ADD_ACTIVATION) {
-        CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_, cudnnGetTensorSizeInBytes(z_desc_, &input_z_size_),
-                                    "Get input z size failed");
+        CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnGetTensorSizeInBytes(z_desc_, &input_z_size_),
+                                            "Get input z size failed");
       }
 
-      CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_,
-                                  cudnnGetBatchNormalizationForwardTrainingExWorkspaceSize(
-                                    handle_, mode_, bn_ops_, x_desc_, z_desc_, y_desc_, scale_bias_mean_var_desc_,
-                                    activation_desc_, &workspace_size_),
-                                  "cudnnGetBatchNormalizationForwardTrainingExWorkspaceSize failed");
+      CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnGetBatchNormalizationForwardTrainingExWorkspaceSize(
+                                            handle_, mode_, bn_ops_, x_desc_, z_desc_, y_desc_,
+                                            scale_bias_mean_var_desc_, activation_desc_, &workspace_size_),
+                                          "cudnnGetBatchNormalizationForwardTrainingExWorkspaceSize failed");
 
-      CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_,
-                                  cudnnGetBatchNormalizationTrainingExReserveSpaceSize(
-                                    handle_, mode_, bn_ops_, activation_desc_, x_desc_, &reserve_size_),
-                                  "Get reserve size failed");
+      CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnGetBatchNormalizationTrainingExReserveSpaceSize(
+                                            handle_, mode_, bn_ops_, activation_desc_, x_desc_, &reserve_size_),
+                                          "Get reserve size failed");
     }
 
     input_size_list_.push_back(input_x_size_);  // input x
@@ -242,7 +247,7 @@ class BatchNormGpuKernelMod : public DeprecatedNativeGpuKernelMod {
   }
 
  private:
-  void SetTensorDescriptor(const std::string &format, const std::vector<size_t> &shape) {
+  void SetTensorDescriptor(const mindspore::Format &format, const std::vector<size_t> &shape) {
     cudnnTensorFormat_t cudnn_format;
     int batch, channel, height, width;
     if (shape.size() == 2) {
@@ -251,7 +256,7 @@ class BatchNormGpuKernelMod : public DeprecatedNativeGpuKernelMod {
       height = 1;
       width = 1;
       cudnn_format = CUDNN_TENSOR_NCHW;
-    } else if (format == kOpFormat_NHWC) {
+    } else if (format == Format::NHWC) {
       batch = SizeToInt(shape[0]);
       height = SizeToInt(shape[1]);
       width = SizeToInt(shape[2]);
@@ -264,29 +269,26 @@ class BatchNormGpuKernelMod : public DeprecatedNativeGpuKernelMod {
       width = SizeToInt(shape[3]);
       cudnn_format = CUDNN_TENSOR_NCHW;
     }
-    CHECK_CUDNN_RET_WITH_EXCEPT(
-      kernel_node_, cudnnSetTensor4dDescriptor(x_desc_, cudnn_format, cudnn_data_type_, batch, channel, height, width),
+    CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
+      cudnnSetTensor4dDescriptor(x_desc_, cudnn_format, cudnn_data_type_, batch, channel, height, width),
       "Set x desc failed");
 
-    CHECK_CUDNN_RET_WITH_EXCEPT(
-      kernel_node_, cudnnSetTensor4dDescriptor(y_desc_, cudnn_format, cudnn_data_type_, batch, channel, height, width),
+    CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
+      cudnnSetTensor4dDescriptor(y_desc_, cudnn_format, cudnn_data_type_, batch, channel, height, width),
       "Set y desc failed");
 
     if (bn_ops_ == CUDNN_BATCHNORM_OPS_BN_ADD_ACTIVATION) {
-      CHECK_CUDNN_RET_WITH_EXCEPT(
-        kernel_node_,
+      CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
         cudnnSetTensor4dDescriptor(z_desc_, cudnn_format, cudnn_data_type_, batch, channel, height, width),
         "Set z desc failed");
     }
 
-    CHECK_CUDNN_RET_WITH_EXCEPT(
-      kernel_node_,
+    CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
       cudnnSetTensor4dDescriptor(scale_bias_mean_var_desc_, CUDNN_TENSOR_NCHW, CUDNN_DATA_FLOAT, 1, channel, 1, 1),
       "Set para desc failed");
 
     if (bn_ops_ != CUDNN_BATCHNORM_OPS_BN) {
-      CHECK_CUDNN_RET_WITH_EXCEPT(
-        kernel_node_,
+      CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
         cudnnSetActivationDescriptor(activation_desc_, CUDNN_ACTIVATION_RELU, CUDNN_NOT_PROPAGATE_NAN, 0.0),
         "cudnnSetActivationDescriptor failed");
     }

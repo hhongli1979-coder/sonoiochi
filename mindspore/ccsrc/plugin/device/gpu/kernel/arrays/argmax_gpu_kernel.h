@@ -19,13 +19,15 @@
 
 #include <vector>
 #include <string>
+#include <memory>
+#include "mindspore/core/ops/arg_max.h"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/argmax_impl.cuh"
 namespace mindspore {
 namespace kernel {
 template <typename T, typename S>
-class ArgmaxGpuKernelMod : public DeprecatedNativeGpuKernelMod {
+class ArgmaxGpuKernelMod : public NativeGpuKernelMod {
  public:
   ArgmaxGpuKernelMod()
       : input_size_(0),
@@ -38,35 +40,37 @@ class ArgmaxGpuKernelMod : public DeprecatedNativeGpuKernelMod {
         kernel_name_("Argmax") {}
   ~ArgmaxGpuKernelMod() override = default;
 
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
+  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
     if (is_null_input_) {
       return true;
     }
     T *input = GetDeviceAddress<T>(inputs, 0);
     S *output = GetDeviceAddress<S>(outputs, 0);
-    MS_EXCEPTION_IF_NULL(input);
-    MS_EXCEPTION_IF_NULL(output);
-    CalArgmax(input, bound_, outer_size_, inner_size_, output, reinterpret_cast<cudaStream_t>(stream_ptr));
+
+    CalArgmax(input, bound_, outer_size_, inner_size_, output, device_id_, reinterpret_cast<cudaStream_t>(stream_ptr));
     return true;
   }
 
-  bool Init(const CNodePtr &kernel_node) override {
-    kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-    kernel_node_ = kernel_node;
-    auto shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    auto output_shape = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
+  bool Init(const BaseOperatorPtr &primtivec_ptr, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override {
+    // auto kernel_ptr = std::dynamic_pointer_cast<ops::ArgMax>(primtivec_ptr);
+    auto kernel_ptr = std::make_shared<ops::ArgMax>(primtivec_ptr->GetPrim());
+    kernel_name_ = kernel_ptr->name();
+    auto shape = inputs[0]->GetShapeVector();
+    auto output_shape = outputs[0]->GetShapeVector();
     is_null_input_ =
       CHECK_SHAPE_NULL(shape, kernel_name_, "input") || CHECK_SHAPE_NULL(output_shape, kernel_name_, "output");
     if (is_null_input_) {
       InitSizeLists();
       return true;
     }
-    int64_t dims = shape.size();
-    int64_t axis = GetAttr<int64_t>(kernel_node, "axis");
+    int64_t dims = static_cast<int64_t>(shape.size());
+    int64_t axis = kernel_ptr->get_axis();
     if (axis < -dims || axis >= dims) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'axis' should be in the range [-" << dims << "," << dims
-                        << "), but got " << axis;
+      MS_LOG(ERROR) << "For '" << kernel_name_ << "', the 'axis' should be in the range [-" << dims << "," << dims
+                    << "), but got " << axis;
+      return false;
     }
 
     if (axis < 0) {
@@ -82,8 +86,9 @@ class ArgmaxGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     }
     bound_ = static_cast<S>(shape[axis]);
     if (shape[axis] != static_cast<size_t>(bound_)) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the value of shape[axis] should be "
-                        << static_cast<size_t>(bound_) << ", but got " << shape[axis];
+      MS_LOG(ERROR) << "For '" << kernel_name_ << "', the value of shape[axis] should be "
+                    << static_cast<size_t>(bound_) << ", but got " << shape[axis];
+      return false;
     }
     outer_size_ = 1;
     for (int64_t i = axis - 1; i >= 0; i--) {
@@ -98,7 +103,7 @@ class ArgmaxGpuKernelMod : public DeprecatedNativeGpuKernelMod {
   }
 
  protected:
-  void InitSizeLists() override {
+  void InitSizeLists() {
     input_size_list_.push_back(input_size_);
     output_size_list_.push_back(output_size_);
   }
