@@ -116,8 +116,8 @@ from .sponge_ops import (BondForce, BondEnergy, BondAtomEnergy, BondForceWithAto
                          LJForce, LJEnergy, LJForceWithPMEDirectForce, PMEExcludedForce, PMEEnergy, Dihedral14LJForce,
                          Dihedral14LJForceWithDirectCF, Dihedral14LJEnergy, Dihedral14LJCFForceWithAtomEnergy,
                          Dihedral14LJAtomEnergy, Dihedral14CFEnergy, Dihedral14CFAtomEnergy,
-                         MDTemperature, MDIterationLeapFrogLiujian,
-                         CrdToUintCrd, MDIterationSetupRandState, TransferCrd, FFT3D, IFFT3D, NeighborListUpdate)
+                         MDTemperature, MDIterationLeapFrogLiujian, CrdToUintCrd, MDIterationSetupRandState,
+                         TransferCrd, FFT3D, IFFT3D, FFTWithSize, NeighborListUpdate)
 from .sponge_update_ops import (ConstrainForceCycleWithVirial, RefreshUintCrd, LastCrdToDr, RefreshCrdVel,
                                 CalculateNowrapCrd, RefreshBoxmapTimes, Totalc6get, CrdToUintCrdQuarter,
                                 MDIterationLeapFrogLiujianWithMaxVel, GetCenterOfMass, MapCenterOfMass,
@@ -549,6 +549,7 @@ __sponge__ = [
     'LJEnergy',
     'PMEExcludedForce',
     'PMEEnergy',
+    'FFTWithSize',
     "Dihedral14LJForce",
     "Dihedral14LJEnergy",
     "Dihedral14LJForceWithDirectCF",
