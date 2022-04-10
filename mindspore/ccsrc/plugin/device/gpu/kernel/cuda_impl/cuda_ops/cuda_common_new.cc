@@ -20,8 +20,8 @@
 namespace mindspore {
 namespace device {
 namespace gpu {
-CudaCommonNew CudaCommonNew::GetInstance(const uint32_t device_id) {
-  CudaCommonNew instance(device_id);
+CudaCommonNew &CudaCommonNew::GetInstance(const uint32_t device_id) {
+  static CudaCommonNew instance(device_id);
   return instance;
 }
 

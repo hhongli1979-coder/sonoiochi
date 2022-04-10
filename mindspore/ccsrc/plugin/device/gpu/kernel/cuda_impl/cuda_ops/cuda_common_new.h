@@ -43,13 +43,13 @@ class CudaCommonNew {
   void set_check_sm(const bool &flag) { check_sm_ = flag; }
   bool check_sm() const { return check_sm_; }
 
-  CudaCommonNew GetInstance(const uint32_t device_id);
+  static CudaCommonNew &GetInstance(const uint32_t device_id);
 
  private:
   explicit CudaCommonNew(const uint32_t device_id);
   ~CudaCommonNew() = default;
-  // CudaCommonNew(const CudaCommonNew &) = delete;
-  // CudaCommonNew &operator=(const CudaCommonNew &) = delete;
+  CudaCommonNew(const CudaCommonNew &) = delete;
+  CudaCommonNew &operator=(const CudaCommonNew &) = delete;
 
   int max_blocks_;
   int threads_per_block_;
