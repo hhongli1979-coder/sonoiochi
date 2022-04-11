@@ -38,7 +38,7 @@ class SegmentMeanCPUKernelMod : public NativeCpuKernelMod {
   bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
 
   template <typename T1, typename T2>
-  bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
+  bool LaunchKernel_CP(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
 
  protected:
   std::vector<KernelAttr> GetOpSupport() override;
