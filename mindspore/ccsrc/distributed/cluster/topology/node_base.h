@@ -38,6 +38,8 @@ class NodeBase {
   // Release the resources hold in this node.
   virtual bool Finalize() = 0;
 
+  std::string node_id() const { return node_id_; }
+
  protected:
   // Each node process has a unique node id which is immutable during the life cycle of this node.
   // The node id is used for identify authentication during networking and process recovery.
