@@ -1608,6 +1608,10 @@ test_case_math_ops = [
         'block': P.Div(),
         'desc_inputs': [[4, 5], [2, 3, 4, 5]],
         'desc_bprop': [[2, 3, 4, 5]]}),
+    ('DivNoNan', {
+        'block': P.DivNoNan(),
+        'desc_inputs': [[2, 3, 4, 5], [2, 3, 4, 5]],
+        'desc_bprop': [[2, 3, 4, 5]]}),
     ('Equal', {
         'block': P.Equal(),
         'desc_inputs': [[3, 4, 5], [4, 5]],
