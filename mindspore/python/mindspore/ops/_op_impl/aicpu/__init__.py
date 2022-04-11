@@ -13,6 +13,7 @@
 # limitations under the License.
 
 """aicpu ops"""
+from .sparseaddmm import _sparse_addmm_aicpu
 from .fractional_max_pool import _fractional_max_pool_aicpu
 from .fractional_max_pool_grad import _fractional_max_pool_grad_aicpu
 from .hsv_to_rgb import _hsv_to_rgb_aicpu
