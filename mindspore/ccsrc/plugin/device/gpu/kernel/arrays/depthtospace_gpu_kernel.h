@@ -17,7 +17,9 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_DEPTHTOSPACE_KERNEL_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_DEPTHTOSPACE_KERNEL_H_
 
+#include <memory>
 #include <vector>
+#include "mindspore/core/ops/depth_to_space.h"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/depthtospace_impl.cuh"
@@ -25,7 +27,7 @@
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class DepthToSpaceFwdKernelMod : public DeprecatedNativeGpuKernelMod {
+class DepthToSpaceFwdKernelMod : public NativeGpuKernelMod {
  public:
   DepthToSpaceFwdKernelMod() { ResetResource(); }
   ~DepthToSpaceFwdKernelMod() = default;
@@ -43,31 +45,35 @@ class DepthToSpaceFwdKernelMod : public DeprecatedNativeGpuKernelMod {
     size_t size = input_size_ / sizeof(T);
 
     // call cuda kernel
-    CalDepthToSpace(size, input, in_, ic_, ih_, iw_, on_, oc_, oh_, ow_, block_size_, output,
+    CalDepthToSpace(size, input, in_, ic_, ih_, iw_, on_, oc_, oh_, ow_, block_size_, output, device_id_,
                     reinterpret_cast<cudaStream_t>(stream_ptr));
     return true;
   }
 
-  bool Init(const CNodePtr &kernel_node) override {
-    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
-    kernel_node_ = kernel_node;
-    block_size_ = static_cast<int64_t>(GetAttr<int64_t>(kernel_node, "block_size"));
+  bool Init(const BaseOperatorPtr &primtivec_ptr, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override {
+    ResetResource();
+    auto kernel_ptr = std::make_shared<ops::DepthToSpace>(primtivec_ptr->GetPrim());
+    auto kernel_name = kernel_ptr->name();
+    block_size_ = kernel_ptr->get_block_size();
     if (block_size_ < 2) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the 'block_size' cannot be less than 2, but got "
-                        << block_size_;
+      MS_LOG(ERROR) << "For '" << kernel_name << "', the 'block_size' cannot be less than 2, but got " << block_size_;
+      return false;
     }
     // check input num and output num
-    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
+    size_t input_num = inputs.size();
     if (input_num != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be 1, but got " << input_num;
+      MS_LOG(ERROR) << "For '" << kernel_name << "', the number of inputs should be 1, but got " << input_num;
+      return false;
     }
 
-    size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
+    size_t output_num = outputs.size();
     if (output_num != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs should be 1, but got " << output_num;
+      MS_LOG(ERROR) << "For '" << kernel_name << "', the number of outputs should be 1, but got " << output_num;
+      return false;
     }
     // check input_shape
-    auto input_shape = AnfAlgo::GetInputDeviceShapeAdaptively(kernel_node, 0);
+    auto input_shape = inputs[0]->GetShapeVector();
     is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name, "input");
     if (is_null_input_) {
       InitSizeLists();
@@ -75,8 +81,9 @@ class DepthToSpaceFwdKernelMod : public DeprecatedNativeGpuKernelMod {
     }
     shape_size_ = input_shape.size();
     if (shape_size_ != DEPTHTOSPACE_BUFFER_DIMENSION) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of input should be "
-                        << DEPTHTOSPACE_BUFFER_DIMENSION << ", but got " << shape_size_;
+      MS_LOG(ERROR) << "For '" << kernel_name << "', the dimension of input should be " << DEPTHTOSPACE_BUFFER_DIMENSION
+                    << ", but got " << shape_size_;
+      return false;
     }
     // get input and out put information
     input_size_ = 1;
@@ -95,13 +102,17 @@ class DepthToSpaceFwdKernelMod : public DeprecatedNativeGpuKernelMod {
     oc_ = ic_ / block_size_ / block_size_;
     oh_ = ih_ * block_size_;
     ow_ = iw_ * block_size_;
-
-    // Private members Initialize
     InitSizeLists();
     return true;
   }
 
-  void ResetResource() noexcept override {
+ protected:
+  void InitSizeLists() override {
+    input_size_list_.push_back(input_size_);
+    output_size_list_.push_back(output_size_);
+    return;
+  }
+  void ResetResource() override {
     shape_size_ = 0;
     input_size_ = 0;
     output_size_ = 0;
@@ -115,17 +126,9 @@ class DepthToSpaceFwdKernelMod : public DeprecatedNativeGpuKernelMod {
     oh_ = 0;
     ow_ = 0;
     is_null_input_ = false;
-
     input_size_list_.clear();
     output_size_list_.clear();
     workspace_size_list_.clear();
-  }
-
- protected:
-  void InitSizeLists() override {
-    input_size_list_.push_back(input_size_);
-    output_size_list_.push_back(output_size_);
-    return;
   }
 
  private:
