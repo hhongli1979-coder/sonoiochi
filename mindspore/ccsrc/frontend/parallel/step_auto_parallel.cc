@@ -444,6 +444,82 @@ void AddUsersUniqueIdWhenSharingParameter(
   }
 }
 
+std::map<std::string, size_t> cnode_inputs_depth_;
+static size_t GetInputDepthRec(const mindspore::CNodePtr &cnode, const size_t &curr_depth) {
+  auto curr_cnode = cnode;
+  bool bool_result_cnode = (curr_cnode == nullptr) || (!IsValueNode<Primitive>(curr_cnode->input(0)));
+  if (bool_result_cnode) {
+    return curr_depth;
+  }
+  ValueNodePtr prim_anf_node = curr_cnode->input(0)->cast<ValueNodePtr>();
+  PrimitivePtr prim = prim_anf_node->value()->cast<PrimitivePtr>();
+  if (prim->name() == VIRTUAL_DATA_SET) {
+    return curr_depth;
+  }
+  while ((prim->name() == prim::kTupleGetItem) || (prim->name() == DEPEND)) {
+    if (prim->name() == prim::kTupleGetItem) {
+      curr_cnode = curr_cnode->input(1)->cast<CNodePtr>();
+      bool bool_result_tuple = (curr_cnode == nullptr) || (!IsValueNode<Primitive>(curr_cnode->input(0)));
+      if (bool_result_tuple) {
+        return curr_depth;
+      }
+      prim_anf_node = curr_cnode->input(0)->cast<ValueNodePtr>();
+      prim = prim_anf_node->value()->cast<PrimitivePtr>();
+    } else if (prim->name() == DEPEND) {
+      curr_cnode = curr_cnode->input(1)->cast<CNodePtr>();
+      bool bool_result_depend = (curr_cnode == nullptr) || (!IsValueNode<Primitive>(curr_cnode->input(0)));
+      if (bool_result_depend) {
+        return curr_depth;
+      }
+      prim_anf_node = curr_cnode->input(0)->cast<ValueNodePtr>();
+      prim = prim_anf_node->value()->cast<PrimitivePtr>();
+    }
+  }
+  if (cnode_inputs_depth_.find(cnode->UniqueId()) != cnode_inputs_depth_.end()) {
+    return curr_depth + cnode_inputs_depth_[cnode->UniqueId()];
+  }
+  auto &inputs = cnode->inputs();
+  if (inputs.size() <= 1) {
+    return curr_depth;
+  }
+  size_t res = curr_depth;
+  for (size_t i = 1; i< inputs.size(); ++i) {
+    auto prev_cnode = inputs[i]->cast<CNodePtr>();
+    size_t sub_depth = GetInputDepthRec(prev_cnode, curr_depth + 1);
+    if (sub_depth > res) {
+      res = sub_depth;
+    }
+  }
+  if (cnode_inputs_depth_.find(cnode->UniqueId()) == cnode_inputs_depth_.end()) {
+    (void)cnode_inputs_depth_.emplace(cnode->UniqueId(), res);
+  }
+  return res;
+}
+
+static std::vector<std::string> FindMasterInput(const mindspore::CNodePtr &cnode) {
+  auto &inputs = cnode->inputs();
+  std::vector<std::string> name_inputs;
+  if (inputs.size() <= 1) {
+    return name_inputs;
+  }
+  name_inputs.push_back(cnode->UniqueId());
+  ValueNodePtr prim_anf_node = inputs[0]->cast<ValueNodePtr>();
+  PrimitivePtr prim = GetValueNode<PrimitivePtr>(prim_anf_node);
+  size_t max_depth = 1;
+  size_t res = 1;
+  for (size_t i = 1; i< inputs.size(); ++i) {
+    auto prev_cnode = inputs[i]->cast<CNodePtr>();
+    size_t curr_depth = GetInputDepthRec(prev_cnode, 1);
+    if (curr_depth > max_depth) {
+      max_depth = curr_depth;
+      res = i;
+    }
+  }
+  (void)cnode_inputs_depth_.emplace(cnode->UniqueId(), max_depth);
+  name_inputs.push_back(inputs[res]->UniqueId());
+  return name_inputs;
+}
+
 // Using CNode's UniqueIds to construct nodes
 Status ConstructCostGraphNodesByUniqueId(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &) {
   MS_LOG(INFO) << "Constructing nodes for cost graph begins.";
@@ -512,6 +588,7 @@ Status ConstructCostGraphNodesByUniqueId(const std::vector<AnfNodePtr> &all_node
       operator_info->set_type(prim->name());
       operator_info->set_last_node_flag(is_last_nodes);
       std::vector<std::string> inputs_tensor_name = ExtractInputsTensorName(cnode);
+      std::vector<std::string> master_input_name = FindMasterInput(cnode);
 
       entire_costgraph->AddOperator(operator_info);
       cnode->set_user_data<OperatorInfo>(operator_info);
@@ -527,6 +604,7 @@ Status ConstructCostGraphNodesByUniqueId(const std::vector<AnfNodePtr> &all_node
       }
       // Needed by rec_parser
       entire_costgraph->add_inputs_tensor_name(inputs_tensor_name);
+      entire_costgraph->add_master_input_name(master_input_name);
     } else {
       // Two CNODEs' UniqueIds should not be equal
       MS_LOG(EXCEPTION) << "The CNode with UniqueId: " << cnode->UniqueId()
@@ -634,6 +712,7 @@ Status ConstructCostGraphNodesByUniqueIdTC(const std::vector<AnfNodePtr> &all_no
       operator_info->set_type(prim->name());
       operator_info->set_last_node_flag(is_last_nodes);
       std::vector<std::string> inputs_tensor_name = ExtractInputsTensorName(cnode);
+      std::vector<std::string> master_input_name = FindMasterInput(cnode);
 
       entire_costgraph->AddOperator(operator_info);
       cnode->set_user_data<OperatorInfo>(operator_info);
@@ -649,6 +728,7 @@ Status ConstructCostGraphNodesByUniqueIdTC(const std::vector<AnfNodePtr> &all_no
       }
       // Needed by rec_parser
       entire_costgraph->add_inputs_tensor_name(inputs_tensor_name);
+      entire_costgraph->add_master_input_name(master_input_name);
     } else {
       SetOperatorToCNode(search_cnode->second, prim, cnode);
     }

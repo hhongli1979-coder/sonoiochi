@@ -190,6 +190,10 @@ class CostGraph {
   void set_inputs_tensor_name_list(const std::vector<std::vector<std::string>> &inputs_tensor_name_list) {
     inputs_tensor_name_list_ = inputs_tensor_name_list;
   }
+  void add_master_input_name(const std::vector<std::string> &master_input_name) {
+    master_input_name_list_.push_back(master_input_name);
+  }
+  const std::vector<std::vector<std::string>> get_master_input_name_list() const { return master_input_name_list_; }
   // Needed by rec_parser 2
   void add_param_users_uniqueid(const std::vector<std::string> &param_users_uniqueid) {
     param_users_uniqueid_list_.push_back(param_users_uniqueid);
@@ -212,6 +216,7 @@ class CostGraph {
   void MarkCriticalOpsAndEdges(const std::map<OperatorInfoPtr, int64_t> &);
   // Needed by rec_parser
   std::vector<std::vector<std::string>> inputs_tensor_name_list_;
+  std::vector<std::vector<std::string>> master_input_name_list_;
   // Needed by rec_parser 2
   std::vector<std::vector<std::string>> param_users_uniqueid_list_;
   std::map<std::string, std::string> tuple_getitem_list_;
