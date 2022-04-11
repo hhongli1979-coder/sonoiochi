@@ -24,7 +24,7 @@
 
 namespace mindspore {
 namespace kernel {
-class SegmentMeanCPUKernelMod : public NativeCpuKernelMod {
+class SegmentMeanCPUKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   SegmentMeanCPUKernelMod() = default;
   ~SegmentMeanCPUKernelMod() override = default;
