@@ -2863,13 +2863,13 @@ test_case_array_ops = [
         'desc_brop': [Tensor(np.random.rand(5, 6, 6), mstype.float32)]
     }),
     ('SegmentMean', {
-        'block': P.SegmentSum(),
+        'block': P.SegmentMean(),
         'desc_inputs': [Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.int8),
                         Tensor([0, 0, 2], mstype.int64)],
         'desc_bprop': [Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.int8)],
     }),
     ('SegmentProd', {
-        'block': P.SegmentSum(),
+        'block': P.SegmentProd(),
         'desc_inputs': [Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.int8),
                         Tensor([0, 0, 2], mstype.int64)],
         'desc_bprop': [Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.int8)],
