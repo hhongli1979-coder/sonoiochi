@@ -104,6 +104,7 @@ void GatherNdCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   }
 
   kernel_func_ = func_list_[index].second;
+  node_wpt_ = kernel_node;
 }
 
 template <typename T>
