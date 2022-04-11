@@ -865,6 +865,15 @@ def test_series_ops():
         s = module.Series([1, 2, 3, 5])
         return s
 
+    def create_other_series(s):
+        return [-2, 4, 3, 5]
+
+    def create_other_series_2(s):
+        if isinstance(s, pd.Series):
+            return pd.Series([2, 2, 1, 6])
+        elif isinstance(s, ms_pd.Series):
+            return ms_pd.Series([2, 2, 1, 6])
+
     def test_series_eq(s):
         return s == 5
 
@@ -882,6 +891,30 @@ def test_series_ops():
 
     def test_series_le(s):
         return s <= 5
+
+    def test_series_eq_array(s):
+        other = create_other_series(s)
+        return s == other
+
+    def test_series_ne_array(s):
+        other = create_other_series_2(s)
+        return s != other
+
+    def test_series_gt_array(s):
+        other = create_other_series_2(s)
+        return s > other
+
+    def test_series_ge_array(s):
+        other = create_other_series(s)
+        return s >= other
+
+    def test_series_lt_array(s):
+        other = create_other_series(s)
+        return s < other
+
+    def test_series_le_array(s):
+        other = create_other_series_2(s)
+        return s <= other
 
     def test_series_apply(s):
         return s.apply(operator.sub, args=(3,))
@@ -906,6 +939,12 @@ def test_series_ops():
     TESTUTIL.compare(test_series_ge, create_input_series)
     TESTUTIL.compare(test_series_lt, create_input_series)
     TESTUTIL.compare(test_series_le, create_input_series)
+    TESTUTIL.compare(test_series_eq_array, create_input_series)
+    TESTUTIL.compare(test_series_ne_array, create_input_series)
+    TESTUTIL.compare(test_series_gt_array, create_input_series)
+    TESTUTIL.compare(test_series_ge_array, create_input_series)
+    TESTUTIL.compare(test_series_lt_array, create_input_series)
+    TESTUTIL.compare(test_series_le_array, create_input_series)
     TESTUTIL.compare(test_series_apply, create_input_series)
     TESTUTIL.compare(test_series_filter, create_input_series)
     TESTUTIL.compare(test_series_index, create_input_series)

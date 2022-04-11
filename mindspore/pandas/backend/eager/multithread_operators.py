@@ -37,11 +37,26 @@ def map(partitions, map_func, pass_coord = False):
 
 def injective_map(partitions, cond_partitions, other, func, is_scalar):
     lrows, lcols = partitions.shape
-    if lcols > 1 and cond_partitions.shape[1] ==1:
+    output_partitions = np.ndarray(partitions.shape, dtype=object)
+    if cond_partitions is None:
+        # func.__call__(df, other)
+        with concurrent.futures.ThreadPoolExecutor() as executor:
+            if is_scalar:
+                future_parts = {executor.submit(partitions[i, j].apply, func, other) : (i, j)
+                                for i in range(lrows) for j in range(lcols)}
+            else:
+                future_parts = {executor.submit(partitions[i, j].apply, func, other[i][j].data) : (i, j)
+                                for i in range(lrows) for j in range(lcols)}
+            for future in concurrent.futures.as_completed(future_parts):
+                output_part = future.result()
+                output_partitions[output_part.coord] = output_part
+        return output_partitions
+
+    # func.__call__(df, cond, other)
+    if lcols > 1 and cond_partitions.shape[1] == 1:
         is_broadcast = True
     else:
         is_broadcast = False
-    output_partitions = np.ndarray(partitions.shape, dtype=object)
     with concurrent.futures.ThreadPoolExecutor() as executor:
         if is_scalar:
             if is_broadcast:

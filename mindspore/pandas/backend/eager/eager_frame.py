@@ -228,10 +228,14 @@ class EagerFrame(BaseFrame):
         return EagerFrame(output_partitions)
 
     def injective_map(self, cond, other, func, is_scalar=False):
-        if is_scalar:
-            output_partitions = self.ops.injective_map(self.partitions, cond.partitions, other, func, is_scalar)
+        if cond is None:
+            cond_partitions = None
         else:
-            output_partitions = self.ops.injective_map(self.partitions, cond.partitions, other.partitions, func, is_scalar)
+            cond_partitions = cond.partitions
+        if is_scalar:
+            output_partitions = self.ops.injective_map(self.partitions, cond_partitions, other, func, is_scalar)
+        else:
+            output_partitions = self.ops.injective_map(self.partitions, cond_partitions, other.partitions, func, is_scalar)
         return EagerFrame(output_partitions)
 
     def reduce(self, reduce_func, axis=0):

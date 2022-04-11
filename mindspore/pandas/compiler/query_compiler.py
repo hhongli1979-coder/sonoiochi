@@ -1182,10 +1182,13 @@ class QueryCompiler:
         return type(input_dataframe)(frame)
 
     @classmethod
-    def series_comp_op(cls, input, func, other, level=None, fill_value=None, axis=0):
-        # Using numpy's comparison operator
-        res = eval('input.values.__' + func + '__(other)')
-        return mpd.Series(res)
+    def series_comp_op(cls, input, func, other, scalar_other, level=None, fill_value=None, axis=0):
+        map_func = ff.series_comparison(func=func, level=level, fill_value=fill_value, axis=axis)
+        if scalar_other:
+            frame = input.backend_frame.injective_map(None, other, map_func, scalar_other)
+        else:
+            frame = input.backend_frame.injective_map(None, other.backend_frame, map_func, scalar_other)
+        return mpd.Series(backend_frame=frame)
 
     @classmethod
     def where(cls, df, cond, other, inplace, axis, level, errors, try_cast):

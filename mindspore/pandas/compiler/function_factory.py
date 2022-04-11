@@ -77,6 +77,10 @@ class FunctionFactory:
                                **kwargs)
 
     @classmethod
+    def series_comparison(cls, func, level, fill_value, axis, *args, **kwargs):
+        return cls.ff_.Series_Comparison(func=func, level=level, fill_value=fill_value, axis=axis, *args, **kwargs)
+
+    @classmethod
     def cumsum(cls, axis=0, skipna=True, *args, **kwargs):
         return cls.ff_.CumSum(axis=axis, skipna=skipna, *args, **kwargs)
 
