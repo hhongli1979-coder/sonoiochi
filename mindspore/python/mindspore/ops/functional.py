@@ -228,6 +228,7 @@ partial = P.Partial()
 # depend: mount a node to another node
 depend = P.Depend()
 identity = P.identity()
+population_count = P.PopulationCount()
 
 
 @constexpr
