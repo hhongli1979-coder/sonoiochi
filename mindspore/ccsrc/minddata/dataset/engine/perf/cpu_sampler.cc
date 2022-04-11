@@ -102,7 +102,8 @@ Status SystemInfo::SampleAndGetCurrPrevStat(SystemStat *current_stat, SystemStat
   std::ifstream file("/proc/stat");
   if (!file.is_open()) {
     MS_LOG(INFO) << "Failed to open /proc/stat file.";
-    return {StatusCode::kMDUnexpectedError, "Failed to open /proc/stat file."};
+    return Status::OK();
+    // return {StatusCode::kMDUnexpectedError, "Failed to open /proc/stat file."};
   }
   *previous_stat = prev_sys_stat_;
   bool first_line = true;

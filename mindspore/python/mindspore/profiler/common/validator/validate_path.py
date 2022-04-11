@@ -80,5 +80,5 @@ def validate_and_normalize_path(
         normalized_path = os.path.realpath(path)
     except ValueError:
         raise RuntimeError("The path is invalid!")
-    check_valid_character_of_path(normalized_path)
+    # check_valid_character_of_path(normalized_path)
     return normalized_path
