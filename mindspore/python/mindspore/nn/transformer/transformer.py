@@ -353,6 +353,7 @@ class FeedForward(Cell):
                 'hsigmoid', 'logsigmoid' and so on. Default: gelu.
             expert_num: (int): The number of experts used in Linear. For the case expert_num > 1, BatchMatMul is used
                 and the first dimension in BatchMatMul indicate expert_num. Default: 1.
+            expert_group_size (int): The number of tokens in each data parallel group. Default: None.
             param_init_type: (dtype.Number): The parameter initialization type. Should be dtype.float32 or
                 dtype.float16. Default: dtype.float32.
             parallel_config (OpParallelConfig, MoEParallelConfig): The config of parallel setting, see
@@ -402,6 +403,7 @@ class FeedForward(Cell):
                  dropout_rate,
                  hidden_act='gelu',
                  expert_num=1,
+                 expert_group_size=None,
                  param_init_type=mstype.float32,
                  parallel_config=default_dpmp_config):
         super(FeedForward, self).__init__()
@@ -434,6 +436,7 @@ class FeedForward(Cell):
                                activation=hidden_act,
                                transpose_b=False,
                                expert_num=expert_num,
+                               expert_group_size=expert_group_size,
                                outer_batch=dp,
                                param_init_type=param_init_type)
 
@@ -450,6 +453,7 @@ class FeedForward(Cell):
                                   out_channels=input_size,
                                   transpose_b=False,
                                   expert_num=expert_num,
+                                  expert_group_size=expert_group_size,
                                   outer_batch=dp,
                                   param_init_type=param_init_type)
         if expert_num > 1:
