@@ -1471,3 +1471,100 @@ class FocalLoss(LossBase):
             loss = (-1 * weight * labelss * log_probability).mean(axis=-1)
 
         return self.get_loss(loss)
+
+@constexpr
+def _check_axis_and_shape(bbox_g, bbox_d, prime_name=None):
+    '''Internal function, used to check whether the channels or shape of logits and labels meets the requirements.'''
+    msg_prefix = f'For \'{prime_name}\', the' if prime_name else "The"
+    if bbox_g != 4:
+        raise ValueError(f"{msg_prefix} 'bbox_g'.shape[1] must equal to 4, but got {bbox_g}.")
+    if bbox_d != 4:
+        raise ValueError(f"{msg_prefix} 'bbox_d'.shape[1] must equal to 4, but got {bbox_d}.")
+    if bbox_g != bbox_d:
+        raise ValueError(f"{msg_prefix} 'bbox_g'.shape[1] must be equal to 'bbox_d'.shape[1]: {bbox_d}, "
+                         f"but got {bbox_g}.")
+
+class IoULoss(LossBase):
+    r"""
+    The loss function proposed in this paper ``IoU Loss for 2D/3D Object Detection`` improves the effect of
+    image object detection. It is a loss function to implement the effect of IoU result during training and
+    eliminate the performance gap between training and testing.
+    If you want to learn more, please refer to the paper.
+    `IoU Loss for 2D/3D Object Detection <https://arxiv.org/pdf/1908.03851.pdf>`_. The function is shown as follows:
+
+    .. warning::
+        This is an experimental prototype that is subject to change and/or deletion.
+
+    .. math::
+        IoULoss(bbox_g, bbox_d) = 1 - \frac{bbox_g\cap bbox_d}{bbox_g\cup bbox_d}
+
+    Args:
+        threeD_flag (bool): Flag of input shape. The optional values are "false" and "true". Default: "false"
+        reduction (str): Type of reduction to be applied to loss. The optional values are "mean", "sum", and "none".
+            Default: "mean".
+
+    Inputs:
+        - **bbox_g** (Tensor) - Tensor of shape should be :math:`(B, C)`.
+            Sorry for that this function only supports axis-aligned rectangle now. So :math:`C` should be 4 or 6.
+            If the shape is :math:`(B, 4)`, it means that it's a 2D rectangle. Its values are sorted as top left x,
+            top left y, bottom right x, bottom right y.
+        - **bbox_d** (Tensor) - Tensor of shape should be :math:`(B, C)`.
+            Sorry for that this function only supports axis-aligned rectangle now. So :math:`C` should be 4 or 6.
+            If the shape is :math:`(B, 4)`, it means that it's a 2D rectangle. Its values are sorted as top left x,
+            top left y, bottom right x, bottom right y.
+            And :math:`W` should be the same as bbox_g.
+    Outputs:
+        Tensor or Scalar, if `reduction` is "none", its shape is the same as math:`(B, 1)`.
+        Otherwise, a scalar value will be returned.
+
+    Raises:
+        TypeError: If `bbox_g` is not a Tensor.
+        TypeError: If `bbox_d` is not a Tensor.
+        ValueError: If `bbox_g` dim is different from `bbox_d`.
+        ValueError: If `bbox_g` channel is not 4 or 6 and `bbox_g` shape is different from `bbox_d`.
+        ValueError: If `reduction` is not one of 'none', 'mean', 'sum'.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Example:
+        >>> bbox_g = Tensor([0.5, 0.9, 0.8, 1.4],mindspore.float32)
+        >>> bbox_d = Tensor([0.5, 0.9, 0.8, 1.4],mindspore.float32)
+        >>> IoUloss = nn.IoUloss()
+        >>> output = IoUloss(bbox_g, bbox_d)
+        >>> print(output)
+        0.0
+
+        >>> bbox_g = Tensor([[0.5, 0.9, 0.8, 1.4],[1.5, 2.6, 11.8, 7.2]],mindspore.float32)
+        >>> bbox_d = Tensor([[0.5, 0.9, 0.8, 1.4],[2.0, 3.0, 15.2, 8.0]],mindspore.float32)
+        >>> output = IoUloss(bbox_g, bbox_d)
+        >>> print(output)
+        0.2150374
+    """
+
+    def __init__(self, reduction='mean'):
+        """Initialize IoULoss."""
+        super(IoULoss, self).__init__(reduction=reduction)
+        self.expand_dims = P.ExpandDims()
+        self.max = P.Maximum()
+        self.min = P.Minimum()
+
+    def construct(self, bbox_g, bbox_d):
+        _check_is_tensor('bbox_g', bbox_g, self.cls_name)
+        _check_is_tensor('bbox_d', bbox_d, self.cls_name)
+        if bbox_g.ndim == 1:
+            bbox_g = self.expand_dims(bbox_g, 0)
+        if bbox_d.ndim == 1:
+            bbox_d = self.expand_dims(bbox_d, 0)
+        _check_axis_and_shape(bbox_g.shape[1], bbox_d.shape[1], self.cls_name)
+
+        x1_g, y1_g, x2_g, y2_g = bbox_g[:, 0], bbox_g[:, 1], bbox_g[:, 2], bbox_g[:, 3]
+        x1_d, y1_d, x2_d, y2_d = bbox_d[:, 0], bbox_d[:, 1], bbox_d[:, 2], bbox_d[:, 3]
+
+        area_g = (x2_g - x1_g) * (y2_g - y1_g)
+        area_d = (x2_d - x1_d) * (y2_d - y1_d)
+        area_o = (self.min(x2_g, x2_d)-self.max(x1_g, x1_d))*(self.min(y2_g, y2_d)-self.max(y1_g, y1_d))
+
+        loss = 1 - (area_o)/(area_g + area_d - area_o)
+
+        return self.get_loss(loss)
