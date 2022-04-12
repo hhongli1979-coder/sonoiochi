@@ -461,7 +461,7 @@ EvalResultPtr TrivialPrimEvaluator::Run(AnalysisEnginePtr engine, const ConfigPt
                          // Broaden the ref_key, while infer python prim for cache
                          if (is_py_eval && abstract->isa<AbstractRef>()) {
                            auto abs_ref = abstract->cast<AbstractRefPtr>();
-                           abstract = std::make_shared<AbstractRef>(abs_ref->ref_key()->Broaden(), abs_ref, std::string("evaluator.cc"));
+                           abstract = std::make_shared<AbstractRef>(abs_ref, std::string("evaluator.cc"), abs_ref->ref_key_value());
                          }
                          return abstract;
                        });

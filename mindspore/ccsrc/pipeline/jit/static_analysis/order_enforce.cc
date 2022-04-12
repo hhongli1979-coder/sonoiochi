@@ -404,26 +404,20 @@ class OrderEnforcer {
   std::string GetRefKey(const AnfNodePtr &node) {
     auto abs = node->abstract();
     if (abs == nullptr) {
-      MS_LOG(ERROR) << "abs is null";
-      return "";
+      MS_LOG(EXCEPTION) << "Null abstract of node:" << node->DebugString();
     }
 
     auto abs_ref = abs->cast<abstract::AbstractRefPtr>();
-    MS_LOG(ERROR) << "abs ref ptr:" << abs_ref.get() << ",name:" << abs_ref->name_;
     if (abs_ref == nullptr) {
-      MS_LOG(ERROR) << "abs_ref is null";
+      MS_LOG(DEBUG) << "abs_ref is null, node:" << node->DebugString();
       return "";
     }
-    auto ref_key = abs_ref->ref_key_value();
-    if (ref_key == nullptr) {
-      MS_LOG(ERROR) << "ref_key is null";
-      return "";
-    }
-    auto ref_key_name = ref_key->name();
-    if (ref_key_name == "") {
-      MS_LOG(ERROR) << "Empty ref key name";
-    }
-    return ref_key->name();
+    auto ref_key_value = abs_ref->ref_key_value();
+    MS_EXCEPTION_IF_NULL(ref_key_value);
+    ref_key_value = ref_key_value->cast<RefKeyPtr>();
+    MS_EXCEPTION_IF_NULL(ref_key_value);
+    auto ref_key_name = ref_key_value->name();
+    return ref_key_name;
   }
 
   std::vector<CNodePtr> GetAllLoads(const AnfNodePtrList &check_nodes) {

@@ -1457,19 +1457,19 @@ class RefToEmbedEvaluator : public SymbolicPrimEvaluator {
       MS_LOG(ERROR) << "The first parameter of RefToEmbed should be Ref, but " << abs->ToString();
       return nullptr;
     }
-    auto key_abs = ref_abs->ref_key();
-    if (key_abs == nullptr) {
-      MS_LOG(ERROR) << "RefToEmbed input Ref key is nullptr.";
-      return nullptr;
-    }
-    auto key_value = key_abs->BuildValue();
-    if (key_value == nullptr) {
-      MS_LOG(ERROR) << "RefToEmbed input Ref key value is nullptr.";
-      return nullptr;
-    }
+//    auto key_abs = ref_abs->ref_key();
+//    if (key_abs == nullptr) {
+//      MS_LOG(ERROR) << "RefToEmbed input Ref key is nullptr.";
+//      return nullptr;
+//    }
+//    auto key_value = key_abs->BuildValue();
+//    if (key_value == nullptr) {
+//      MS_LOG(ERROR) << "RefToEmbed input Ref key value is nullptr.";
+//      return nullptr;
+//    }
     // Check if the input of RefEmbed is a weight parameter, if not, don't create the
     // specific SymbolicKey.
-    // Notes: when different weight parameter have same type and shape passed as parameter to same funcgraph
+    // Notes: when different weight parameter have same type and shape shape_0_1_equalpassed as parameter to same funcgraph
     // which has RefToEmbed CNode, that funcgraph will not be specialized to different funcgraph, so the
     // RefToEmbed CNode in that funcgraph also should not be evaluated to specific SymbolicKey.
     // Only after that funcgrpah is inlined, the RefToEmbed CNode should be evaluated to specific SymbolicKey.
@@ -1479,7 +1479,8 @@ class RefToEmbedEvaluator : public SymbolicPrimEvaluator {
       MS_EXCEPTION_IF_NULL(param);
       ifEmbedIsWeight = param->has_default();
     }
-    auto refkey = key_value->cast<RefKeyPtr>();
+//    auto refkey = key_value->cast<RefKeyPtr>();
+    auto refkey = ref_abs->ref_key_value()->cast<RefKeyPtr>();
     if (refkey == nullptr || !ifEmbedIsWeight) {
       auto ret = std::make_shared<AbstractScalar>(type);
       auto ref_value = ref_abs->ref();

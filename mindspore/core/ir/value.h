@@ -433,7 +433,7 @@ IMM_TRAITS(StringImmPtr, std::string)
 IMM_TRAITS(StringImmPtr, const char *)
 
 /// \brief RefKey defines a Named class whose type is Ref.
-class MS_CORE_API RefKey : public Named {
+class MS_CORE_API RefKey : public Named{
  public:
   /// \brief Constructor of RefKey.
   ///
@@ -464,6 +464,7 @@ class MS_CORE_API RefKey : public Named {
   }
 };
 using RefKeyPtr = std::shared_ptr<RefKey>;
+GVAR_DEF(RefKeyPtr, kAnyKeyValue, std::make_shared<RefKey>(""));
 
 /// \brief AnyValue defines a Value class which can be any Value type.
 class MS_CORE_API AnyValue : public Value {

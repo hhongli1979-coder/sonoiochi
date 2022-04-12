@@ -188,7 +188,12 @@ AbstractBasePtr InferImplMakeRef(const AnalysisEnginePtr &, const PrimitivePtr &
                       << ".";
   }
   auto tensor = args_spec_list[1]->cast<abstract::AbstractTensorPtr>();
-  return std::make_shared<AbstractRef>(args_spec_list[0], tensor, std::string("prim_others.cc"));
+  auto ref_key_value = args_spec_list[0]->GetValueTrack();
+  MS_EXCEPTION_IF_NULL(ref_key_value);
+  if(!ref_key_value->isa<RefKey>()) {
+    MS_LOG(EXCEPTION) << "input0 of make_ref should be a RefKey, but got:" << ref_key_value->ToString();
+  }
+  return std::make_shared<AbstractRef>(tensor, std::string("prim_others.cc"), ref_key_value->cast<RefKeyPtr>());
 }
 
 AbstractBasePtr InferImplGetRefKey(const AnalysisEnginePtr &, const PrimitivePtr &,

@@ -414,8 +414,7 @@ abstract::AbstractTensorPtr MSANFModelParser::GetAbsTensorFromTensorProto(const 
   auto tensor_info = std::make_shared<abstract::AbstractTensor>(TypeIdToType(iter->second), tensor_shape);
   if (tensor_proto.has_ref_key()) {
     auto ref_key = std::make_shared<RefKey>(tensor_proto.ref_key());
-    auto abs_ref_key = ref_key->ToAbstract();
-    auto abs_ref = std::make_shared<abstract::AbstractRef>(abs_ref_key, tensor_info, std::string("anf_model_parser.cc"));
+    auto abs_ref = std::make_shared<abstract::AbstractRef>(tensor_info, std::string("anf_model_parser.cc"), ref_key);
     return abs_ref;
   }
   return tensor_info;
