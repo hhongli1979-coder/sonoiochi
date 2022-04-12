@@ -64,10 +64,11 @@ class Pipeline {
 // A function pipeline.
 class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
  public:
+  GraphExecutorPy() = default;
   static std::shared_ptr<GraphExecutorPy> GetInstance() {
     std::lock_guard<std::mutex> i_lock(instance_lock_);
     if (executor_ == nullptr) {
-      executor_ = std::shared_ptr<GraphExecutorPy>(new (std::nothrow) GraphExecutorPy());
+      executor_ = std::make_shared<GraphExecutorPy>();
     }
     return executor_;
   }
@@ -135,7 +136,6 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   py::object GenerateArgumentsKey(const py::tuple &args, bool enable_tuple_broaden = false);
 
  private:
-  GraphExecutorPy();
   void GetWeightInfo(const CNodePtr &root_node, const AnfNodePtr &weight_node,
                      std::map<std::string, std::pair<PrimitivePyAdapterPtr, std::string>> *fake_quant_table);
   void GetGeBackendPolicy() const;

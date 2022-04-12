@@ -42,10 +42,10 @@ enum Phase { PREAD, OPT };
 
 class PyPassManager {
  protected:
-  PyPassManager();
   static PyPassManagerPtr global_instance;
 
  public:
+  PyPassManager();
   // Singletons should not be cloneable and assignable
   PyPassManager(const PyPassManager &other) = delete;
   void operator=(const PyPassManager &) = delete;

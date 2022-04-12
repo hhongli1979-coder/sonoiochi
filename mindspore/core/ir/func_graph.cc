@@ -18,9 +18,9 @@
 
 #include "ir/func_graph.h"
 
+#include <algorithm>
 #include "utils/trace_base.h"
 #include "ir/manager.h"
-#include "utils/flags.h"
 #include "utils/ordered_set.h"
 #include "utils/convert_utils_base.h"
 #include "abstract/abstract_function.h"

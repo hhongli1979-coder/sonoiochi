@@ -37,7 +37,7 @@ PassGroupPtr PyPassManager::GetPassGroup(Phase phase) {
 
 PyPassManagerPtr PyPassManager::GetInstance() {
   if (global_instance == nullptr) {
-    global_instance = std::shared_ptr<PyPassManager>(new (std::nothrow) PyPassManager());
+    global_instance = std::make_shared<PyPassManager>();
   }
   return global_instance;
 }

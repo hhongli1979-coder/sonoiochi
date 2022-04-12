@@ -167,8 +167,8 @@ void LogWriter::operator^(const LogStream &stream) const {
 }
 #endif
 
-static std::string GetEnv(const std::string &envvar) {
-  const char *value = ::getenv(envvar.c_str());
+static inline std::string GetEnv(const std::string &envvar) {
+  const char *value = std::getenv(envvar.c_str());
 
   if (value == nullptr) {
     return std::string();
