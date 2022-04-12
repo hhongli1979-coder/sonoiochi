@@ -747,12 +747,19 @@ void KernelRuntime::UpdateFFTSNodeWorkspace(const session::KernelGraph &graph) {
     }
     auto sub_graph = AnfAlgo::GetNodeAttr<KernelGraphPtr>(node, kAttrFftsGraph);
     MS_EXCEPTION_IF_NULL(sub_graph);
-    auto &execution_order = sub_graph->execution_order();
+    const auto &execution_order = sub_graph->execution_order();
 
     //TODO Ref node and communication op
     size_t total_size = 0;
     for (const auto &sub_node : execution_order) {
       MS_EXCEPTION_IF_NULL(sub_node);
+
+      // skip phonthy concat.
+      if (AnfAlgo::IsPhonyNode(sub_node)) {
+        AnfAlgo::SetNodeAttr(kAttrNonTask, MakeValue(true), sub_node);
+        continue;
+      }
+
       auto kernel_mod = AnfAlgo::GetKernelMod(sub_node);
       MS_EXCEPTION_IF_NULL(kernel_mod);
   
@@ -819,6 +826,74 @@ void KernelRuntime::AssignFFTSNodeInputMem(MemType type, const AnfNodePtr &node,
   }
 }
 
+void KernelRuntime::AssignFFTSPhonyNodeMem(const CNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  size_t input_num = AnfAlgo::GetInputTensorNum(node);
+  uint8_t *start_concat_addr = nullptr;
+  size_t concat_size = 0;
+  for (size_t i = 0; i < input_num; ++i) {
+    auto input_node_with_index = AnfAlgo::GetPrevNodeOutput(node, i, true);
+    auto input_node = input_node_with_index.first;
+    MS_EXCEPTION_IF_NULL(input_node);
+    if (!AnfAlgo::OutputAddrExist(input_node, input_node_with_index.second)) {
+      MS_LOG(EXCEPTION) << "Phony node's input:" << input_node->DebugString() << " should assign memory before"
+                        << " current node" << node->DebugString();
+      return;
+    }
+    auto input_address = AnfAlgo::GetMutableOutputAddr(input_node, input_node_with_index.second);
+    uint8_t *process_address = reinterpret_cast<uint8_t *>(const_cast<void *>(input_address->GetPtr()));
+    if (IsPrimitiveCNode(node, prim::kPrimPhonySplit)) {
+      //phony_split 1->N
+      if (input_num > 1) {
+        MS_LOG(EXCEPTION) << "Phony split node's input number should be 1.";
+        return;
+      }
+
+      auto index_list = AnfAlgo::GetNodeAttr<std::vector<size_t>>(node, kAttrSplitInfoIndex);
+      auto size_list = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(node, kAttrSplitInfoSize);
+      auto offset_list = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(node, kAttrSplitInfoOffset);
+      size_t output_num = AnfAlgo::GetOutputTensorNum(node);
+      if (output_num != index_list.size()) {
+        MS_LOG(EXCEPTION) << "Phony split node's output number should be " << output_num
+                          << ", but got " << index_list.size();
+        return;
+      }
+
+      for (size_t k = 0; k < index_list.size(); ++k) {
+        auto output_idx = index_list[k];
+        auto output_size = size_list[k];
+        auto output_offset = offset_list[k];
+        std::string output_format = AnfAlgo::GetOutputFormat(node, output_idx);
+        auto output_type = AnfAlgo::GetOutputDeviceDataType(node, output_idx);
+        auto address = CreateDeviceAddress(nullptr, output_size, output_format, output_type, {node, output_idx});
+        MS_EXCEPTION_IF_NULL(address);
+        address->set_ptr(process_address + output_offset);
+        AnfAlgo::SetOutputAddr(address, output_idx, node.get());
+        MS_LOG(INFO) << "Process phony split memory done.";
+      }
+    } else if (IsPrimitiveCNode(node, prim::kPrimPhonyConcat)) {
+      //phony_concat N->1
+      //if phony concat, start addr is first node addr, size is all node size sum.
+      if (start_concat_addr == nullptr || process_address < start_concat_addr) {
+        start_concat_addr = process_address;
+      }
+      concat_size += input_address->size_;
+      MS_LOG(INFO) << "Process phony concat memory done.";
+    } else {
+      MS_LOG(EXCEPTION) << "Phony node is phony_concat or phony_split, but get" << node->DebugString();
+    }
+  }
+
+  if (IsPrimitiveCNode(node, prim::kPrimPhonyConcat)) {
+    std::string output_format = AnfAlgo::GetOutputFormat(node, 0);
+    auto output_type = AnfAlgo::GetOutputDeviceDataType(node, 0);
+    auto address = CreateDeviceAddress(nullptr, concat_size, output_format, output_type, {node, 0});
+    MS_EXCEPTION_IF_NULL(address);
+    address->set_ptr(start_concat_addr);
+    AnfAlgo::SetOutputAddr(address, 0, node.get());
+  }
+}
+
 void KernelRuntime::AssignFFTSNodeSubGraphMem(const KernelGraphPtr &graph,
                                               const uint8_t *ptr) {
   //TODO Ref Node
@@ -827,8 +902,9 @@ void KernelRuntime::AssignFFTSNodeSubGraphMem(const KernelGraphPtr &graph,
   auto local_ptr = const_cast<uint8_t *>(ptr);
   std::vector<CNodePtr> compute_nodes;
   for (auto &node : execution_order) {
-    if (AnfAlgo::IsCommunicationOp(node)) {
-      for (size_t i = 0; i < node->inputs().size(); i++) {
+    if (AnfAlgo::IsCommunicationOp(node) ||
+        (AnfAlgo::IsPhonyNode(node) && IsPrimitiveCNode(node, prim::kPrimPhonyConcat))) {
+      for (size_t i = 0; i < node->inputs().size() - 1; i++) {
         auto input_node_with_index = AnfAlgo::GetPrevNodeOutput(node, i, true);
         auto input_node = input_node_with_index.first;
         MS_EXCEPTION_IF_NULL(input_node);
@@ -840,6 +916,9 @@ void KernelRuntime::AssignFFTSNodeSubGraphMem(const KernelGraphPtr &graph,
         address->set_ptr(local_ptr);
         local_ptr += address->size();
       }
+      if (AnfAlgo::IsPhonyNode(node)) {
+        compute_nodes.emplace_back(node);
+      }
     } else {
       compute_nodes.emplace_back(node);
     }
@@ -847,9 +926,15 @@ void KernelRuntime::AssignFFTSNodeSubGraphMem(const KernelGraphPtr &graph,
 
   for (const auto &kernel : compute_nodes) {
     MS_EXCEPTION_IF_NULL(kernel);
+
+    // if phonthy concat or phonthy split node, need update it's input address.
+    if (AnfAlgo::IsPhonyNode(kernel)) {
+      AssignFFTSPhonyNodeMem(kernel);
+      continue;
+    }
+
     auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
     MS_EXCEPTION_IF_NULL(kernel_mod);
-  
     auto output_sizes = kernel_mod->GetOutputSizeList();
     for (size_t i = 0; i < output_sizes.size(); ++i) {
       if (NodeOutputDeviceAddressExist(kernel, i)) {

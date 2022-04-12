@@ -23,6 +23,7 @@
 #include "backend/common/session/ascend_auto_monad.h"
 #include "common/graph_kernel/graph_kernel_flags.h"
 #include "plugin/device/ascend/hal/device/kernel_select_ascend.h"
+#include "plugin/device/ascend/optimizer/ffts/ffts_utils.h"
 #include "runtime/device/kernel_adjust.h"
 
 #ifndef ENABLE_SECURITY
@@ -132,6 +133,18 @@ void AscendGraphOptimization::OptimizeExecutionOrder(const KernelGraphPtr &graph
 
   // set ffts graph execution order
   AnfAlgo::SetFFTSExecOrder(execution_order);
+
+  for (const auto &node : execution_order) {
+    if (AnfAlgo::GetCNodeName(node) == kFFTSOpName) {
+      auto ffts_graph = AnfAlgo::GetNodeAttr<KernelGraphPtr>(node, kAttrFftsGraph);
+      MS_EXCEPTION_IF_NULL(ffts_graph);
+      for (const auto &node : ffts_graph->execution_order()) {
+        if (node->isa<CNode>() && IsPrimitiveCNode(node->cast<CNodePtr>(), prim::kPrimPhonySplit)) {
+          opt::AssignPhonySplitAttr(node);
+        }
+      }
+    }
+  }
 
   device::KernelAdjust::GetInstance().InsertOverflowCheckOperations(NOT_NULL(graph));
 
