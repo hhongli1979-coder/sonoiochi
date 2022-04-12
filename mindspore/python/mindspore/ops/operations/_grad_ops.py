@@ -2400,3 +2400,12 @@ class FractionalMaxPoolGrad(Primitive):
                                         "row_pooling_sequence", "col_pooling_sequence"],
                                 outputs=["y"])
         validator.check_value_type("overlapping", overlapping, [bool], self.name)
+
+
+class AdaptiveMaxPool3dGrad(Primitive):
+    """Computes gradients for AdaptiveMaxPool3d operation."""
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize AdaptiveMaxPool3d"""
+        self.add_prim_attr("cust_aicpu", self.name)
