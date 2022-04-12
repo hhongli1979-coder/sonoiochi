@@ -25,6 +25,8 @@
 
 namespace mindspore {
 namespace opt {
+using KernelWithIndex = std::pair<AnfNodePtr, size_t>;
+
 enum ThreadMode : uint32_t {
   NONE = 0,
   AUTO,
@@ -72,6 +74,12 @@ std::string ThreadSliceInfoDebugString(const ThreadSliceInfo &slice_info);
 void SetThreadSliceInfoToNode(const AnfNodePtr &node, const ThreadSliceInfo &slice_info);
 
 bool GetThreadSliceInfoFromNode(const AnfNodePtr &node, ThreadSliceInfo *slice_info);
+
+void GetPhonySplitOutputNode(const AnfNodePtr &node, std::vector<KernelWithIndex> *split_node_list);
+
+void GetPhonySplitOutputInfo(const AnfNodePtr &node, std::vector<std::tuple<size_t, int64_t, int64_t>> *split_info);
+
+void AssignPhonySplitAttr(const AnfNodePtr &node);
 }  // namespace opt
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_FFTS_UTILS_H_

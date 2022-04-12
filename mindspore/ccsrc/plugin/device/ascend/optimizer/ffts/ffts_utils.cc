@@ -102,5 +102,81 @@ bool GetThreadSliceInfoFromNode(const AnfNodePtr &node, ThreadSliceInfo *slice_i
   }
   return true;
 }
+
+void GetPhonySplitOutputNode(const AnfNodePtr &node, std::vector<KernelWithIndex> *split_node_list) {
+  MS_EXCEPTION_IF_NULL(node->func_graph());
+  MS_EXCEPTION_IF_NULL(node->func_graph()->manager());
+  auto manager = node->func_graph()->manager();
+  std::string ori_node_name;
+  for (const auto &user : manager->node_users()[node]) {
+    if (IsPrimitiveCNode(user.first, prim::kPrimTupleGetItem)) {
+      GetPhonySplitOutputNode(user.first, split_node_list);
+      continue;
+    }
+    ThreadSliceInfo thread_slice_info;
+    if (GetThreadSliceInfoFromNode(user.first, &thread_slice_info)) {
+      auto input_node = user.first->cast<CNodePtr>()->input(user.second);
+      auto phony_node = AnfAlgo::VisitKernelWithReturnType(input_node, 0);
+      if (phony_node.first->isa<CNode>() &&
+          IsPrimitiveCNode(phony_node.first->cast<CNodePtr>(), prim::kPrimPhonySplit)) {
+        (void)split_node_list->emplace_back(std::make_pair(user.first, phony_node.second));
+      }
+    }
+  }
+}
+
+void GetPhonySplitOutputInfo(const AnfNodePtr &node, std::vector<std::tuple<size_t, int64_t, int64_t>> *split_info) {
+  std::vector<KernelWithIndex> split_node_list;
+  GetPhonySplitOutputNode(node, &split_node_list);
+  std::string ori_node_name;
+  for (const auto &split_node : split_node_list) {
+    ThreadSliceInfo thread_slice_info;
+    if (GetThreadSliceInfoFromNode(split_node.first, &thread_slice_info)) {
+      if (ori_node_name.empty()) {
+        ori_node_name = thread_slice_info.orig_node;
+      }
+      if (ori_node_name != thread_slice_info.orig_node) {
+        MS_LOG(EXCEPTION) << "Error split!";
+        return;
+      }
+
+      //TODO index is split node's input index, current set N dim.
+      size_t index = 0;
+      if (thread_slice_info.input_tensor_slices.empty() || index >= thread_slice_info.input_tensor_slices.size()) {
+        MS_LOG(EXCEPTION) << "Error thread_slice_info!";
+        return;
+      }
+
+      //current only support slice batch dim.
+      const auto &input_shape = thread_slice_info.input_tensor_slices[index];
+      std::vector<int64_t> dim_size;
+      (void)std::transform(input_shape.begin(), input_shape.end(), std::back_inserter(dim_size),
+                           [](const std::pair<size_t, size_t> &input) {
+                             return static_cast<int64_t>(input.second) - static_cast<int64_t>(input.first);
+                             });
+      int64_t output_size = std::accumulate(dim_size.begin() + 1, dim_size.end(), 1, std::multiplies<int64_t>());
+      int64_t offset = output_size * input_shape[0].first;
+      output_size = output_size * dim_size[0];
+      split_info->emplace_back(std::make_tuple(split_node.second, output_size, offset));
+    }
+  }
+}
+
+void AssignPhonySplitAttr(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  std::vector<std::tuple<size_t, int64_t, int64_t>> split_info;
+  GetPhonySplitOutputInfo(node, &split_info);
+  std::vector<size_t> index_list;
+  std::vector<int64_t> size_list;
+  std::vector<int64_t> offset_list;
+  for (const auto &info : split_info) {
+    index_list.emplace_back(std::get<0>(info));
+    size_list.emplace_back(std::get<1>(info));
+    offset_list.emplace_back(std::get<2>(info));
+  }
+  AnfAlgo::SetNodeAttr(kAttrSplitInfoIndex, MakeValue(index_list), node);
+  AnfAlgo::SetNodeAttr(kAttrSplitInfoSize, MakeValue(size_list), node);
+  AnfAlgo::SetNodeAttr(kAttrSplitInfoOffset, MakeValue(offset_list), node);
+}
 }  // namespace opt
 }  // namespace mindspore
