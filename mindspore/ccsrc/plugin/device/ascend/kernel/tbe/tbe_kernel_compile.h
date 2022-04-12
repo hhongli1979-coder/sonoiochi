@@ -77,6 +77,7 @@ class TbeKernelCompileManager {
   std::string TbeOpSelectFormat(const CNodePtr &node);
   // pre build
   void TbePreBuild(const KernelGraphPtr &kernel_graph);
+  void TbeGenSplitInfo(const KernelGraphPtr &kernel_graph);
   // single op compile
   void TbeSingleOpCompile(const std::vector<CNodePtr> &anf_nodes);
   // fusion op compile

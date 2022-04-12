@@ -32,6 +32,7 @@
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_mod.h"
 #include "plugin/device/ascend/kernel/tbe/dynamic_tbe_kernel_mod.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_convert_utils.h"
+#include "plugin/device/ascend/kernel/tbe/slice_util/op_slice_util.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/kernel_build_client.h"
@@ -731,6 +732,21 @@ void TbeKernelCompileManager::TbePreBuild(const KernelGraphPtr &kernel_graph) {
   cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);
   MS_LOG(INFO) << "Kernel PreBuild run in " << cost << " us.";
   MS_LOG(INFO) << "Single op pre build end.";
+}
+
+void TbeKernelCompileManager::TbeGenSplitInfo(const KernelGraphPtr &kernel_graph) {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  MS_LOG(INFO) << "Generation op slice info start.";
+  std::vector<CNodePtr> node_list;
+  GetAllTbeNodes(kernel_graph, &node_list);
+  if (node_list.empty()) {
+    return;
+  }
+  for (const auto &node : node_list) {
+    // TODO(xulei): get SlicePattern from op info
+    auto slice_pattern = static_cast<SlicePattern>(atoi(common::GetEnv("SLICE_PATTERN").c_str()));
+    OpSliceUtil::SetOpSliceInfo(node, slice_pattern, true);
+  }
 }
 
 void TbeKernelCompileManager::TbeSingleOpCompile(const std::vector<CNodePtr> &node_list) {

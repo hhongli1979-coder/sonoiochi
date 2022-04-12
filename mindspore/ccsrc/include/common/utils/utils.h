@@ -567,6 +567,7 @@ constexpr auto kAttrReuseCommunication = "reuse_communication_node";
 constexpr auto kAttrPrecisionFlag = "precision_flag";
 constexpr auto kAttrGraphInputIdx = "graph_input_idx";
 constexpr auto kAttrFftsGraph = "ffts_graph";
+constexpr auto kAttrOpSliceInfo = "_op_slice_info";
 
 // TODO(dsj): for ms_function running in graph_mode. should be delete later
 constexpr auto kAttrMSFunction = "ms_function_graph";
