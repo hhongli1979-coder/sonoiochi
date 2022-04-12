@@ -43,6 +43,8 @@ constexpr uint32_t kDeviceNumOfServer = 8;
 constexpr uint32_t kDeviceNumThreshold = 1024;
 const char kDefaultGroup[] = "__default_group";
 constexpr auto kAttrStreamID = "stream_id";
+constexpr auto kEnableAllReduceTrailingOpt = "MS_DEV_ENABLE_ALL_REDUCE_TRAILING_OPT";
+constexpr auto kEnableStr = "1";
 
 constexpr uint32_t kHcomSecondaryStreamNum = 3;
 constexpr uint32_t kMaxCommonNodeNumPerStream = 350;
@@ -276,7 +278,9 @@ void AscendStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &graph_ptr) 
   SetLoopSink();
   GetMaxStreamTaskNum();
   ReorderIndependentOrders(graph_ptr);
-  TrailingTimeOptimizationByReorder(graph_ptr);
+  if (common::GetEnv(kEnableAllReduceTrailingOpt) == kEnableStr) {
+    TrailingTimeOptimizationByReorder(graph_ptr);
+  }
 
   AssignAllNodesStream(graph_ptr);
   UpdateAtomicAddrCleanStreamId(graph_ptr);
