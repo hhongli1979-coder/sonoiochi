@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -58,7 +58,7 @@ from .control_ops import GeSwitch, Merge
 from .custom_ops import (Custom)
 from .debug_ops import (ImageSummary, InsertGradientOf, HookBackward, ScalarSummary,
                         TensorSummary, HistogramSummary, Print, Assert)
-from .image_ops import (CropAndResize, NonMaxSuppressionV3, HSVToRGB)
+from .image_ops import (AdjustSaturation, CropAndResize, NonMaxSuppressionV3, HSVToRGB)
 from .inner_ops import (ScalarCast, Randperm, NoRepeatNGram, LambApplyOptimizerAssign, LambApplyWeightAssign,
                         MakeRefKey,
                         FusedWeightScaleApplyMomentum, FusedCastAdamWeightDecay, FusedAdaFactor,
@@ -140,6 +140,7 @@ __all__ = [
     'EditDistance',
     'CropAndResize',
     'Add',
+    'AdjustSaturation',
     'TensorAdd',
     'Argmax',
     'Argmin',

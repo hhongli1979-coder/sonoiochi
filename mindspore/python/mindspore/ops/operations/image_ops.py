@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -19,6 +19,62 @@ from ..._checkparam import Validator as validator
 from ..._checkparam import Rel
 from ...common import dtype as mstype
 from ..primitive import PrimitiveWithInfer, prim_attr_register, Primitive
+
+
+class AdjustSaturation(Primitive):
+    """
+    Adjust saturation of RGB images.
+
+    Note:
+        This is a convenience method that converts RGB images to float representation, converts them to HSV,
+        adds an offset to the saturation channel, converts back to RGB and then back to the original data type.
+        If several adjustments are chained it is advisable to minimize the number of redundant conversions.
+
+    Args:
+        image(float): RGB image or images. The image saturation is adjusted by converting the images to HSV and
+            multiplying the saturation (S) channel by `scale` and clipping. The images are then
+            converted back to RGB.
+        scale(float): Factor to multiply the saturation by.
+
+    inputs:
+        - **image** (Tensor): Images to adjust. Must be one of the following types: float16, float32.
+           At least 3-D.The last dimension is interpreted as channels, and must be three.
+        - **scale** (Tensor): A float scale to add to the saturation. A Tensor of type float32. Must be 0-D.
+
+    Output:
+        Adjusted image(s), same shape and dtype as `image`.
+
+    Raises:
+        TypeError: If any iput is not Tensor.
+        TypeError: If the type of `image` is not one of the following dtype: float16, float32.
+        TypeError: If the type of `scale` is not float32.
+        ValueError: If the shape of `image` is not greater than 3 dimensions or the last dimension of 'image' is not 3.
+
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+      >>> x = Tensor([[[1.0, 2.0, 3.0],
+      ...       [4.0, 5.0, 6.0]],
+      ...     [[7.0, 8.0, 9.0],
+      ...       [10.0, 11.0, 12.0]]])
+      >>> scale = Tensor(float(0.5))
+      >>> adjustsaturation = ops.AdjustSaturation()
+      >>> output = adjustsaturation(x, scale)
+      >>> print(output)
+             [[[ 2.         2.4999998  3.       ]
+          [ 5.         5.5        6.       ]]
+         [[ 8.         8.5        9.       ]
+          [11.        11.5       12.       ]]]
+
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize AdjustSaturation"""
+        self.init_prim_io_names(inputs=['images', 'scale'], outputs=['y'])
+        self.add_prim_attr("cust_aicpu", self.name)
 
 
 class CropAndResize(PrimitiveWithInfer):

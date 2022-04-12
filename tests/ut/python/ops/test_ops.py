@@ -2865,6 +2865,14 @@ test_case_array_ops = [
 ]
 
 test_case_image_ops = [
+    ('AdjustSaturation', {
+        'block': P.AdjustSaturation(),
+        'desc_inputs': [Tensor([[[1.0, 2.0, 3.0],
+                                 [4.0, 5.0, 6.0]],
+                                [[7.0, 8.0, 9.0],
+                                 [10.0, 11.0, 12.0]]]),
+                        Tensor(0.5, mstype.float32)],
+        'skip': ['backward']}),
     ('NonMaxSuppressionV3', {
         'block': P.NonMaxSuppressionV3(),
         'desc_inputs': [Tensor(np.array([[20, 5, 200, 100],
