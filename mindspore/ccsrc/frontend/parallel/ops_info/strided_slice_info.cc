@@ -97,6 +97,12 @@ Status StridedSliceInfo::GetAttrs() {
     return FAILED;
   }
 
+  auto prim = GetCNodePrimitive(cnode_);
+  if (prim->HasAttr("skip_redistribution")) {
+    skip_redistribution_ = GetValue<bool>(prim->GetAttr("skip_redistribution"));
+    MS_LOG(INFO) << "====skip redistribution: " << skip_redistribution_;
+  }
+
   return SUCCESS;
 }
 
@@ -139,7 +145,7 @@ Status StridedSliceInfo::CheckStrategy(const StrategyPtr &strategy) {
 
   for (size_t i = 0; i < begin_.size(); ++i) {
     bool no_fully_fetch = ((begin_[i] != 0) || (end_[i] < inputs_shape_[0][i]));
-    if (no_fully_fetch && (strategy_value[i] != 1)) {
+    if (no_fully_fetch && (strategy_value[i] != 1) && !skip_redistribution_) {
       MS_LOG(ERROR) << name_ << "When a dimension is not fully fetched, the dimension can not be split now";
       return FAILED;
     }
@@ -178,7 +184,30 @@ Status StridedSliceInfo::InferTensorMap() {
   return SUCCESS;
 }
 
+Status StridedSliceInfo::ChangeCNodeBeginEnd() {
+  if (!skip_redistribution_) {
+    return SUCCESS;
+  }
+  auto shard_size = strategy_->GetInputDim()[0];
+  auto begin_new = begin_;
+  auto end_new = end_;
+  for (size_t i = 0; i < shard_size.size(); ++i) {
+    begin_new[i] = begin_new[i] / shard_size[i];
+    end_new[i] = end_new[i] / shard_size[i];
+  }
+  auto begin_new_value = MakeValue(begin_new);
+  auto end_new_value = MakeValue(end_new);
+  auto new_begin_value_node = std::make_shared<ValueNode>(begin_new_value);
+  auto new_end_value_node = std::make_shared<ValueNode>(end_new_value);
+  cnode_->set_input(2, new_begin_value_node);
+  cnode_->set_input(3, new_end_value_node);
+  return SUCCESS;
+}
+
 Status StridedSliceInfo::InferMirrorOps() {
+  if (ChangeCNodeBeginEnd() != SUCCESS) {
+    return FAILED;
+  }
   mirror_ops_.clear();
   if (inputs_tensor_map_.empty()) {
     MS_LOG(ERROR) << name_ << ": The inputs tensor map is empty";

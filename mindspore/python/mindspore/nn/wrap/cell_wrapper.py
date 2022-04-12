@@ -510,6 +510,7 @@ class MicroBatchInterleaved(Cell):
         for _ in range(interleave_num):
             interleave_data = _MicroBatch(interleave_num)
             interleave_data.strided_slice.add_prim_attr("strided_slice_flag", True)
+            interleave_data.strided_slice.add_prim_attr("skip_redistribution", True)
             self.interleave_inputs.append(interleave_data)
 
     def construct(self, *inputs):
