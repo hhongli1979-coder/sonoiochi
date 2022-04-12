@@ -29,9 +29,7 @@ option(ENABLE_FAST_HASH_TABLE "Enable use fast hash table instead of std ones" O
 option(USE_LLVM "use llvm" OFF)
 option(USE_MS_THREADPOOL_FOR_DNNL "use ms threadpool for onednn ops" ON)
 
-if(NOT CMAKE_SYSTEM_NAME MATCHES "Linux")
-    set(USE_MS_THREADPOOL_FOR_DNNL OFF)
-endif()
+set(USE_MS_THREADPOOL_FOR_DNNL OFF)
 
 if(NOT ENABLE_D AND NOT ENABLE_TESTCASES AND NOT ENABLE_ACL)
     set(ENABLE_GLIBCXX ON)
