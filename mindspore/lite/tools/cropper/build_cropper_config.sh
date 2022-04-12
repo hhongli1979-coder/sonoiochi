@@ -20,7 +20,7 @@ CPU_TRAIN_MAPPING_OUTPUT_FILE=${CROPPER_OUTPUT_DIR}/cropper_mapping_cpu_train.cf
 [ -n "${CPU_TRAIN_MAPPING_OUTPUT_FILE}" ] && rm -f ${CPU_TRAIN_MAPPING_OUTPUT_FILE}
 
 ops_list=()
-DEFINE_STR="-DENABLE_ANDROID -DENABLE_ARM -DENABLE_ARM64 -DENABLE_NEON -DNO_DLIB -DUSE_ANDROID_LOG -DANDROID -DENABLE_FP16"
+DEFINE_STR="-DENABLE_ANDROID -DENABLE_ARM -DENABLE_ARM64 -DENABLE_NEON -DNO_DLIB -DUSE_ANDROID_LOG -DANDROID -DENABLE_FP16 -DMSLITE_ENABLE_EXPERIMENTAL_KERNEL"
 # get the flatbuffers path
 if [ ${MSLIBS_CACHE_PATH} ]; then
   FLATBUFFERS_LIST=()
@@ -170,6 +170,8 @@ getCommonFile() {
     mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/infer/infer.h
     mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/tensor_c.h
     mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/errorcode.h
+    mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/fp32/pack_fp32.h
+    mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/fp32/matmul_fp32.h
   )
   all_files_h=("${include_h[@]}" "${regist_include_h[@]}" "${src_files_h[@]}" "${common_files_h[@]}"
                "${runtime_files_h[@]}" "${others_files_h[@]}"
@@ -212,6 +214,8 @@ getCommonFile() {
     mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/infer/shape_fusion_infer.c
     mindspore/lite/src/runtime/kernel/arm/fp32/shape_fusion_fp32.cc
     mindspore/core/utils/status.cc
+    mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/fp32/pack_fp32.c
+    mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/fp32/matmul_fp32.c
   )
   # save train files
   train_files=()
