@@ -206,7 +206,8 @@ def connect_network_with_dataset(network, dataset_helper):
         network = aux.__sink_network__
     else:
         if not context.get_context("enable_ge") and context.get_context("device_target") in ("Ascend", "GPU"):
-            network = offload.check_add_offload_sink_mode(dataset, dataset_helper, network)
+            if dataset.__transfer_dataset__.check_offload_state():
+                network = offload.check_add_offload_sink_mode(dataset, dataset_helper, network)
             network = _generate_network_with_dataset(network, dataset_helper, queue_name)
             aux.__sink_network__ = network
 
