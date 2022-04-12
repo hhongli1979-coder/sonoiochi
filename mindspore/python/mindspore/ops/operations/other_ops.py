@@ -212,6 +212,105 @@ class BoundingBoxDecode(Primitive):
             validator.check_equal_int(len(max_shape), 2, "max_shape len", self.name)
 
 
+class SampleDistortedBoundingBoxV2(Primitive):
+    r"""
+    Generate a single randomly distorted bounding box for an image.
+
+    Args:
+    seed (int): If either seed or seed2 are set to non-zero, the random number generator is seeded by the given seed.
+                Otherwise, it is seeded by a random seed.
+    seed2 (int): A second seed to avoid seed collision.
+    aspect_ratio_range (list[float]): The cropped area of the image must have an aspect ratio = width / height
+                                      within this range.
+    area_range (list[float]): The cropped area of the image must contain a fraction of the supplied image within this
+                              range.
+    max_attempts (int): Number of attempts at generating a cropped region of the image of the specified constraints.
+                        After max_attempts failures, return the entire image.
+    use_image_if_no_bounding_boxes (bool): Controls behavior if no bounding boxes supplied.
+                                           If true, assume an implicit bounding box covering the whole input.
+                                           If false, raise an error.
+
+    Inputs:
+        - **image_size** (Tensor) - 1-D, containing [height, width, channels].
+        - **bounding_boxes** (Tensor) - 3-D with shape [batch, N, 4].
+                                        describing the N bounding boxes associated with the image.
+        - **min_object_covered** (Tensor) - The cropped area of the image must contain at least this fraction of
+                                            any bounding box supplied. The value of this parameter should be
+                                            non-negative. In the case of 0, the cropped area does not need to
+                                            overlap any of the bounding boxes supplied.
+
+    Outputs:
+        - **begin** (Tensor) - 1-D, containing [offset_height, offset_width, 0].
+        - **size** (Tensor) - 1-D, containing [target_height, target_width, -1].
+        - **bboxes** (Tensor) - 3-D with shape [1, 1, 4] containing the distorted bounding box.
+
+    Raises:
+        TypeError: If `image_size` is not a Tensor.
+        TypeError: If `bounding_boxes` is not a Tensor.
+        TypeError: If `min_object_covered` is not a Tensor.
+        TypeError: If `seed` is not an int.
+        TypeError: If `seed2` is not an int.
+        TypeError: If `aspect_ratio_range` is not a list or a tuple with type float.
+        TypeError: If `area_range` is not a list or a tuple with type float.
+        TypeError: If `max_attempts` is not an int.
+        TypeError: If `use_image_if_no_bounding_boxes' is not a bool.
+        ValueError: If the dimension of `image_size` is not 1.
+        ValueError: If the elements of `image_size` is not 3.
+        ValueError: If the dimension of `bounding_boxes` is not 3.
+        ValueError: If the elements of each bounding box in `bounding_boxes` is not 4.
+        ValueError: If the dimension of `min_object_covered` is not 1.
+        ValueError: If the elements of `min_object_covered` is not 1.
+        ValueError: If the elements of `aspect_ratio_range` list or tuple is not 2.
+        ValueError: If the values of `aspect_ratio_range` is not non-negative.
+        ValueError: If the second value of `aspect_ratio_range` is less than the first one.
+        ValueError: If the elements of `area_range` list or tuple is not 2.
+        ValueError: If the values of `area_range` is out of range [0, 1].
+        ValueError: If the second value of `area_range` is less than the first one.
+        ValueError: If the value of `max_attempts` is not positive.
+        RuntimeError: If the values of `image_size` is not positive.
+        RuntimeError: If the values of `bounding_boxes` is out of range [0, 1].
+        RuntimeError: If the `bounding_boxes` cannot make up a bounding boxes.
+        RuntimeError: If the value of `min_object_covered` is out of range [0, 1].
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> image_size = Tensor([640, 480, 3], mindspore.int32)
+        >>> bounding_boxes = Tensor([[[0.38, 0.17, 0.95, 0.40]]], mindspore.float32)
+        >>> min_object_covered = Tensor([0.8], mindspore.float32)
+        >>> sample_distorted_bounding_box_v2 = \
+        ...   ops.SampleDistortedBoundingBoxV2(seed=1, seed2=1, aspect_ratio_range=(0.9, 1.1),
+        ...                                    area_range=(0.1,1.0), max_attempts=100,
+        ...                                    use_image_if_no_bounding_boxes=false)
+        >>> output = sample_distorted_bounding_box_v2(image_size, bounding_boxes, sample_distorted_bounding_box_v2)
+        >>> print(output)
+        (Tensor(shape=[3], dtype=Int32, value= [139,   0,   0]),
+         Tensor(shape=[3], dtype=Int32, value= [472, 475,  -1]),
+         Tensor(shape=[1, 1, 4], dtype=Float32, \
+                value=[[[ 2.17187494e-01,  0.00000000e+00,  9.54687476e-01,  9.89583313e-01]]]))
+
+    """
+
+    @prim_attr_register
+    def __init__(self, seed=0, seed2=0, \
+                  aspect_ratio_range=(0.75, 1.33), \
+                  area_range=(0.05, 1.0), \
+                  max_attempts=100, \
+                  use_image_if_no_bounding_boxes=False):
+        self.add_prim_attr("cust_aicpu", self.name)
+        validator.check_is_int(seed, "seed", self.name)
+        validator.check_is_int(seed2, "seed2", self.name)
+        validator.check_value_type("aspect_ratio_range", aspect_ratio_range, [list, tuple], self.name)
+        validator.check_value_type("area_range", area_range, [list, tuple], self.name)
+        validator.check_positive_int(max_attempts, "max_attempts", self.name)
+        validator.check_bool(use_image_if_no_bounding_boxes, "use_image_if_no_bounding_boxes", self.name)
+        for i, value in enumerate(aspect_ratio_range):
+            validator.check_value_type("aspect_ratio_range[%d]" % i, value, [float], self.name)
+        for i, value in enumerate(area_range):
+            validator.check_value_type("area_range[%d]" % i, value, [float], self.name)
+
+
 class CheckValid(PrimitiveWithInfer):
     """
     Checks bounding box.
