@@ -406,7 +406,7 @@ OptPassGroupMap GetOptPassesAfterCconv(const opt::irpass::OptimizeIRPassLib &irp
 
 OptPassGroupMap GetOptPassesTransformGraph(const opt::irpass::OptimizeIRPassLib &irpass) {
   opt::OptPassConfig d_1 = opt::OptPassConfig({
-    irpass.call_graph_tuple_transform_,
+    //irpass.call_graph_tuple_transform_,
     irpass.tuple_list_get_item_eliminator_,
     irpass.tuple_list_get_item_const_eliminator_,
     irpass.tuple_list_set_item_eliminator_,
