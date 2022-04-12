@@ -13,30 +13,55 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifdef SHARING_MODEL_WEIGHT
 #include "src/pack_weight_manager.h"
 namespace mindspore::lite {
-namespace {
-constexpr size_t kMemAliginSize = 64;
-
-size_t RoundMemSize(size_t size) { return (size + kMemAliginSize - 1) & (~(kMemAliginSize - 1)); }
-}  // namespace
 PackWeightManager *PackWeightManager::GetInstance() {
   static PackWeightManager instance;
   return &instance;
 }
 
-STATUS PackWeightManager::InitWeightManagerByBuf(const char *model_buf) {
-  MS_CHECK_TRUE_RET(model_buf != nullptr, RET_ERROR);
-  if (buf_model_weight_.find(model_buf) == buf_model_weight_.end()) {
-    auto *model_const_weight = new (std::nothrow) ModelConstWeight();
-    if (model_const_weight == nullptr) {
-      MS_LOG(ERROR) << "model_const_weight is nullptr.";
-      return RET_ERROR;
-    }
-    buf_model_weight_[model_buf] = model_const_weight;
+STATUS PackWeightManager::InitWeightManagerByBuf(const char *model_buf, size_t model_size, int numa_id,
+                                                 const std::shared_ptr<Allocator> &alloc) {
+  MS_CHECK_TRUE_MSG(model_buf != nullptr, RET_ERROR, "model buf is nullptr in pack weight manager.");
+  save_allocators_.insert(std::make_pair(alloc, numa_id));
+  if (use_allocators_.find(numa_id) != use_allocators_.end()) {
+    MS_LOG(DEBUG) << "same numa id, use same const weight.";
+    return RET_OK;
   }
+  if (numa_model_buf_.find(numa_id) != numa_model_buf_.end()) {
+    MS_LOG(DEBUG) << "same numa id, use same model buf.";
+    return RET_OK;
+  }
+  // model buf and weight use same allocator, create in weight pack manager
+  auto allocator = std::make_shared<DynamicMemAllocator>(numa_id);
+  if (allocator == nullptr) {
+    MS_LOG(ERROR) << "allocator is nullptr in pack weight manager.";
+    return RET_ERROR;
+  }
+  auto new_model_buf = static_cast<char *>(allocator->Malloc(model_size));
+  if (new_model_buf == nullptr) {
+    MS_LOG(ERROR) << "new model buf is nullptr in pack weight manager.";
+    return RET_ERROR;
+  }
+  memcpy(new_model_buf, model_buf, model_size);
+  numa_model_buf_.insert(std::make_pair(numa_id, new_model_buf));
+  use_allocators_.insert(std::make_pair(numa_id, allocator));
+  auto *model_const_weight = new (std::nothrow) ModelConstWeight();
+  if (model_const_weight == nullptr) {
+    MS_LOG(ERROR) << "model const weight is nullptr.";
+    return RET_ERROR;
+  }
+  model_const_weight->numa_id = numa_id;
+  buf_model_weight_[new_model_buf] = model_const_weight;
   return RET_OK;
+}
+
+char *PackWeightManager::GetNumaModelBuf(int numa_id) {
+  if (numa_model_buf_.find(numa_id) == numa_model_buf_.end()) {
+    MS_LOG(ERROR) << "can not find numa id in saved model buf.";
+    return nullptr;
+  }
+  return numa_model_buf_[numa_id];
 }
 
 void PackWeightManager::InitWeightManagerByPath(const std::string &model_path, const char *model_buf) {
@@ -52,8 +77,8 @@ void PackWeightManager::InitWeightManagerByPath(const std::string &model_path, c
 }
 
 STATUS PackWeightManager::StoreLiteModel(const char *model_buf, const Model *model) {
-  MS_CHECK_TRUE_RET(model_buf != nullptr, RET_ERROR);
-  MS_CHECK_TRUE_RET(model != nullptr, RET_ERROR);
+  MS_CHECK_TRUE_MSG(model_buf != nullptr, RET_ERROR, "model buf is nullptr in packed weight");
+  MS_CHECK_TRUE_MSG(model != nullptr, RET_ERROR, "model is nullptr in packed weight");
   for (auto &item : path_model_buf_) {
     auto &model_bufs = item.second;
     auto path = item.first;
@@ -64,7 +89,7 @@ STATUS PackWeightManager::StoreLiteModel(const char *model_buf, const Model *mod
   }
   {
     if (buf_model_weight_.find(model_buf) == buf_model_weight_.end()) {
-      MS_LOG(ERROR) << "set model failed.";
+      MS_LOG(ERROR) << "store model failed.";
       return RET_ERROR;
     }
     buf_model_weight_[model_buf]->lite_models.push_back(model);
@@ -106,7 +131,8 @@ void *PackWeightManager::GetTensorData(const LiteModel *model, const SchemaTenso
 }
 
 std::pair<PackStatus, void *> PackWeightManager::FindPackedTensor(ModelConstWeight *weight, const Tensor *tensor,
-                                                                  const size_t size) {
+                                                                  const size_t size,
+                                                                  const std::shared_ptr<Allocator> &allocator) {
   std::unique_lock<std::mutex> weight_lock(mtx_weight_);
   MS_CHECK_TRUE_RET(tensor != nullptr, std::make_pair(MALLOC, nullptr));
   auto &packed_weights = weight->packed_weight;
@@ -118,16 +144,12 @@ std::pair<PackStatus, void *> PackWeightManager::FindPackedTensor(ModelConstWeig
     return std::make_pair(PACKED, tensor->data());
   } else if (weight->origin_data_index.find(tensor->data()) != weight->origin_data_index.end()) {
     auto origin_index = weight->origin_data_index[tensor->data()];
-    void *data = nullptr;
-#ifdef _WIN32
-    data = _aligned_malloc(allocate_size, kMemAlginSize);
-#else
-    auto ret = posix_memalign(&data, kMemAliginSize, size);
-    if (ret != 0) {
-      MS_LOG(ERROR) << "posix_memalign failed.";
+    if (save_allocators_.find(allocator) == save_allocators_.end()) {
+      MS_LOG(ERROR) << "kernel use allocator not find in origin allocator.";
       return std::make_pair(MALLOC, nullptr);
     }
-#endif
+    int numa_id = save_allocators_[allocator];
+    void *data = use_allocators_[numa_id]->Malloc(size);
     weight->packed_data.insert(data);
     packed_weights.insert(std::make_pair(origin_index, data));
     return std::make_pair(NOTPACK, packed_weights.at(origin_index));
@@ -135,19 +157,19 @@ std::pair<PackStatus, void *> PackWeightManager::FindPackedTensor(ModelConstWeig
   return std::make_pair(MALLOC, nullptr);
 }
 
-std::pair<PackStatus, void *> PackWeightManager::GetPackedTensor(const Tensor *tensor, const size_t size) {
+std::pair<PackStatus, void *> PackWeightManager::GetPackedTensor(const Tensor *tensor, const size_t size,
+                                                                 const std::shared_ptr<Allocator> &allocator) {
   MS_CHECK_TRUE_RET(tensor != nullptr, std::make_pair(MALLOC, nullptr));
-  auto round_size = RoundMemSize(size);
   for (auto &item : path_model_weight_) {
     auto &model_weight = item.second;
-    auto packed_tensor_pair = FindPackedTensor(model_weight, tensor, round_size);
+    auto packed_tensor_pair = FindPackedTensor(model_weight, tensor, size, allocator);
     if (packed_tensor_pair.second != nullptr) {
       return packed_tensor_pair;
     }
   }
   for (auto &item : buf_model_weight_) {
     auto &model_weight = item.second;
-    auto packed_tensor_pair = FindPackedTensor(model_weight, tensor, round_size);
+    auto packed_tensor_pair = FindPackedTensor(model_weight, tensor, size, allocator);
     if (packed_tensor_pair.second != nullptr) {
       return packed_tensor_pair;
     }
@@ -176,14 +198,11 @@ void PackWeightManager::DeleteSavedModelPtr(LiteModel *delete_model) {
 }
 
 void PackWeightManager::FreePackedWeight(ModelConstWeight *weight) {
-  for (auto &&packed_data : weight->packed_data) {
+  for (auto &packed_data : weight->packed_data) {
+    int numa_id = weight->numa_id;
     auto data = const_cast<void *>(packed_data);
     if (data != nullptr) {
-#ifdef _WIN32
-      _aligned_free(data);
-#else
-      free(data);
-#endif
+      use_allocators_[numa_id]->Free(data);
       data = nullptr;
     }
   }
@@ -196,6 +215,7 @@ void PackWeightManager::FreePackedWeight(ModelConstWeight *weight) {
 }
 
 PackWeightManager::~PackWeightManager() {
+  // free packed weight
   for (auto &item : path_model_weight_) {
     FreePackedWeight(item.second);
   }
@@ -204,6 +224,13 @@ PackWeightManager::~PackWeightManager() {
     FreePackedWeight(item.second);
   }
   buf_model_weight_.clear();
+  // free model buf
+  for (auto &item : numa_model_buf_) {
+    int numa_id = item.first;
+    auto &model_buf = item.second;
+    auto &allocator = use_allocators_[numa_id];
+    allocator->Free(model_buf);
+  }
+  use_allocators_.clear();
 }
 }  // namespace mindspore::lite
-#endif
