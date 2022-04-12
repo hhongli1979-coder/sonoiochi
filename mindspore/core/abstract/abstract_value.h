@@ -1286,7 +1286,7 @@ using AbstractEllipsisPtr = std::shared_ptr<AbstractEllipsis>;
 class MS_CORE_API AbstractRefKey final : public AbstractBase {
  public:
   /// \brief Constructor of AbstractRefKey.
-  AbstractRefKey() : AbstractBase(), ref_key_value_(nullptr) { set_type(std::make_shared<RefKeyType>()); }
+  AbstractRefKey() : AbstractBase() { set_type(std::make_shared<RefKeyType>()); }
 
   /// \brief Destructor of AbstractRefKey.
   ~AbstractRefKey() override = default;
@@ -1309,25 +1309,14 @@ class MS_CORE_API AbstractRefKey final : public AbstractBase {
     return cloned;
   }
 
-  inline void set_value(const ValuePtr &value) {
-    AbstractBase::set_value(value);
-    if (value != nullptr) {
-      ref_key_value_ = value->cast<RefKeyPtr>();
-    }
-  }
-
   /// \brief Get the ref key.
   ///
   /// \param[in] The pointer to RefKey.
-  RefKeyPtr ref_key_value() const { return ref_key_value_; }
+  RefKeyPtr ref_key_value() const;
 
   AbstractBasePtr Join(const AbstractBasePtr &other) override;
 
   std::string ToString() const override;
-
- private:
-  // cache for ref_key after build value, when value is null, return nullptr.
-  RefKeyPtr ref_key_value_{nullptr};
 };
 using AbstractRefKeyPtr = std::shared_ptr<AbstractRefKey>;
 

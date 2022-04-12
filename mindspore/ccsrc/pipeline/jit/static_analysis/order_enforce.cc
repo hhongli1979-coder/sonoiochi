@@ -459,11 +459,12 @@ class OrderEnforcer {
     return need_insert_loads;
   }
 
-  bool CheckLoadInput(const AnfNodePtr &input) {
-    return IsPrimitiveCNode(input, prim::kPrimCall) || IsPrimitiveCNode(input, prim::kPrimPartial) ||
-           (input->isa<CNode>() && (IsValueNode<FuncGraph>(input->cast<CNodePtr>()->input(0)) ||
-                                    IsPrimitiveCNode(input->cast<CNodePtr>()->input(0), prim::kPrimSwitch) ||
-                                    IsPrimitiveCNode(input->cast<CNodePtr>()->input(0), prim::kPrimSwitchLayer)));
+  bool IsFuncGraphCall(const AnfNodePtr &input) {
+    if (!input->isa<CNode>()) {
+      return false;
+    }
+    auto input0 = input->cast<CNodePtr>()->input(0);
+    return !IsValueNode<Primitive>(input0);
   }
 
   std::vector<CNodePtr> GetNeedInsertLoads() {
@@ -477,27 +478,31 @@ class OrderEnforcer {
     std::map<std::string, std::vector<CNodePtr>> refkey_loads_in_call_or_partial;
     std::map<std::string, std::vector<CNodePtr>> refkey_loads_input_is_call_or_partial;
     for (auto &node : check_nodes) {
+      if (IsFuncGraphCall(node) && node->abstract() != nullptr && node->abstract()->isa<abstract::AbstractRef>()) {
+        MS_LOG(EXCEPTION) << "'AbstractRef' type join are not supported now.Please check the 'AbstractRef' type "
+                             "variables in true branch and false branch, and don't use these variables in outer "
+                             "scope behind. "
+                          << "Call node:" << node->DebugString();
+      }
       // Record load refkey
       if (IsPrimitiveCNode(node, prim::kPrimLoad)) {
         auto load = node->cast<CNodePtr>();
         auto input = load->input(1);
         auto refkey = GetRefKey(input);
         if (refkey == "") {
-          MS_LOG(INFO) << "Load without ref key:" << load->DebugString();
-          continue;
+          MS_LOG(EXCEPTION) << "Load without ref key:" << load->DebugString();
         }
         (void)refkey_loads[refkey].emplace_back(load);
         while (IsPrimitiveCNode(input, prim::kPrimDepend)) {
           input = input->cast<CNodePtr>()->input(1);
         }
         // If Load(call/partial, monad), we should insert TensorMove for the load node.
-        if (CheckLoadInput(input)) {
+        if (IsFuncGraphCall(input)) {
           (void)refkey_loads_input_is_call_or_partial[refkey].emplace_back(load);
         }
       }
       // Find special load which is in call or partial
-      if (!IsPrimitiveCNode(node, prim::kPrimCall) && !IsPrimitiveCNode(node, prim::kPrimPartial) &&
-          !(node->isa<CNode>() && IsValueNode<FuncGraph>(node->cast<CNodePtr>()->input(0)))) {
+      if (!IsFuncGraphCall(node) && !IsPrimitiveCNode(node, prim::kPrimPartial)) {
         continue;
       }
       auto cnode = node->cast<CNodePtr>();
@@ -507,7 +512,7 @@ class OrderEnforcer {
           auto load = input->cast<CNodePtr>();
           auto refkey = GetRefKey(load->input(1));
           if (refkey == "") {
-            MS_LOG(INFO) << "Load without ref key:" << load->DebugString();
+            MS_LOG(EXCEPTION) << "Load without ref key:" << load->DebugString();
             continue;
           }
           if (refkey_loads[refkey].size() > 1) {

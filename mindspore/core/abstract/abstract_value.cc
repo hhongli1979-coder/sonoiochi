@@ -1410,6 +1410,13 @@ bool AbstractRefKey::operator==(const AbstractBase &other) const {
   return *this == static_cast<const AbstractRefKey &>(other);
 }
 
+RefKeyPtr AbstractRefKey::ref_key_value() const {
+  auto value = GetValueTrack();
+  MS_EXCEPTION_IF_NULL(value);
+  auto ref_key = value->cast<RefKeyPtr>();
+  return ref_key;
+}
+
 std::string AbstractRefKey::ToString() const {
   std::ostringstream buffer;
   buffer << type_name();
