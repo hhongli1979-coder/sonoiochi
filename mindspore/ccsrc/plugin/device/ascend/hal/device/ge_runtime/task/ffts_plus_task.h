@@ -29,7 +29,7 @@ class FftsPlusTask : public TaskRepeater<FftsPlusTaskInfo> {
 
   void Distribute() override;
 
-  void *Args() override { return task_params_base_; }
+  void *Args() const override { return task_params_base_; }
   std::string task_name() const override { return task_info_->op_name(); }
 
  private:

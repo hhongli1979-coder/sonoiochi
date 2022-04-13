@@ -731,43 +731,42 @@ void KernelRuntime::UpdateFFTSNodeWorkspace(const session::KernelGraph &graph) {
   auto &execution_nodes = graph.execution_order();
   std::vector<CNodePtr> ffts_nodes;
   for (auto &node : execution_nodes) {
-    if (AnfAlgo::GetCNodeName(node) == kFFTSOpName) {
+    if (common::AnfAlgo::GetCNodeName(node) == kFFTSOpName) {
       ffts_nodes.emplace_back(node);
     }
   }
-  
+
   if (ffts_nodes.empty()) {
     return;
   }
-  
-  for (const auto& node : ffts_nodes) {
-    if (!AnfAlgo::HasNodeAttr(kAttrFftsGraph, node)) {
+
+  for (const auto &node : ffts_nodes) {
+    if (!common::AnfAlgo::HasNodeAttr(kAttrFftsGraph, node)) {
       MS_LOG(EXCEPTION) << "Current FFTS Node is invalid. Node info:" << node->DebugString();
       return;
     }
-    auto sub_graph = AnfAlgo::GetNodeAttr<KernelGraphPtr>(node, kAttrFftsGraph);
+    auto sub_graph = common::AnfAlgo::GetNodeAttr<KernelGraphPtr>(node, kAttrFftsGraph);
     MS_EXCEPTION_IF_NULL(sub_graph);
     const auto &execution_order = sub_graph->execution_order();
 
-    //TODO Ref node and communication op
+    // TODO Ref node and communication op
     size_t total_size = 0;
     for (const auto &sub_node : execution_order) {
       MS_EXCEPTION_IF_NULL(sub_node);
 
       // skip phonthy concat.
-      if (AnfAlgo::IsPhonyNode(sub_node)) {
-        AnfAlgo::SetNodeAttr(kAttrNonTask, MakeValue(true), sub_node);
+      if (common::AnfAlgo::IsPhonyNode(sub_node)) {
+        common::AnfAlgo::SetNodeAttr(kAttrNonTask, MakeValue(true), sub_node);
         continue;
       }
 
       auto kernel_mod = AnfAlgo::GetKernelMod(sub_node);
       MS_EXCEPTION_IF_NULL(kernel_mod);
-  
+
       auto output_sizes = kernel_mod->GetOutputSizeList();
       for (size_t i = 0; i < output_sizes.size(); ++i) {
         if (NodeOutputDeviceAddressExist(sub_node, i)) {
-          MS_LOG(INFO) << "Already malloc node output:" << sub_node->DebugString()
-                       << " with index " << i;
+          MS_LOG(INFO) << "Already malloc node output:" << sub_node->DebugString() << " with index " << i;
           continue;
         }
         total_size += output_sizes[i];
@@ -776,8 +775,7 @@ void KernelRuntime::UpdateFFTSNodeWorkspace(const session::KernelGraph &graph) {
       auto workspace_sizes = kernel_mod->GetWorkspaceSizeList();
       for (size_t i = 0; i < workspace_sizes.size(); ++i) {
         if (AnfAlgo::WorkspaceAddrExist(sub_node, i)) {
-          MS_LOG(INFO) << "Already malloc node workspace:" << sub_node->DebugString()
-                       << " with index " << i;
+          MS_LOG(INFO) << "Already malloc node workspace:" << sub_node->DebugString() << " with index " << i;
           continue;
         }
         total_size += workspace_sizes[i];
@@ -800,13 +798,13 @@ void KernelRuntime::AssignFFTSNodeInputMem(MemType type, const AnfNodePtr &node,
     MS_LOG(INFO) << "sub_graph's input:" << n->DebugString();
   }
 
-  size_t input_num = AnfAlgo::GetInputTensorNum(node);
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
   if (input_nodes.size() != input_num) {
     MS_LOG(EXCEPTION) << "ERROR input number with " << input_nodes.size() << " and " << input_num;
     return;
   }
   for (size_t i = 0; i < input_num; ++i) {
-    auto input_node_with_index = AnfAlgo::GetPrevNodeOutput(node, i, true);
+    auto input_node_with_index = common::AnfAlgo::GetPrevNodeOutput(node, i, true);
     auto input_node = input_node_with_index.first;
     MS_EXCEPTION_IF_NULL(input_node);
     if (AnfAlgo::OutputAddrExist(input_node, input_node_with_index.second)) {
@@ -828,11 +826,11 @@ void KernelRuntime::AssignFFTSNodeInputMem(MemType type, const AnfNodePtr &node,
 
 void KernelRuntime::AssignFFTSPhonyNodeMem(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-  size_t input_num = AnfAlgo::GetInputTensorNum(node);
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
   uint8_t *start_concat_addr = nullptr;
   size_t concat_size = 0;
   for (size_t i = 0; i < input_num; ++i) {
-    auto input_node_with_index = AnfAlgo::GetPrevNodeOutput(node, i, true);
+    auto input_node_with_index = common::AnfAlgo::GetPrevNodeOutput(node, i, true);
     auto input_node = input_node_with_index.first;
     MS_EXCEPTION_IF_NULL(input_node);
     if (!AnfAlgo::OutputAddrExist(input_node, input_node_with_index.second)) {
@@ -843,19 +841,19 @@ void KernelRuntime::AssignFFTSPhonyNodeMem(const CNodePtr &node) {
     auto input_address = AnfAlgo::GetMutableOutputAddr(input_node, input_node_with_index.second);
     uint8_t *process_address = reinterpret_cast<uint8_t *>(const_cast<void *>(input_address->GetPtr()));
     if (IsPrimitiveCNode(node, prim::kPrimPhonySplit)) {
-      //phony_split 1->N
+      // phony_split 1->N
       if (input_num > 1) {
         MS_LOG(EXCEPTION) << "Phony split node's input number should be 1.";
         return;
       }
 
-      auto index_list = AnfAlgo::GetNodeAttr<std::vector<size_t>>(node, kAttrSplitInfoIndex);
-      auto size_list = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(node, kAttrSplitInfoSize);
-      auto offset_list = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(node, kAttrSplitInfoOffset);
-      size_t output_num = AnfAlgo::GetOutputTensorNum(node);
+      auto index_list = common::AnfAlgo::GetNodeAttr<std::vector<size_t>>(node, kAttrSplitInfoIndex);
+      auto size_list = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(node, kAttrSplitInfoSize);
+      auto offset_list = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(node, kAttrSplitInfoOffset);
+      size_t output_num = common::AnfAlgo::GetOutputTensorNum(node);
       if (output_num != index_list.size()) {
-        MS_LOG(EXCEPTION) << "Phony split node's output number should be " << output_num
-                          << ", but got " << index_list.size();
+        MS_LOG(EXCEPTION) << "Phony split node's output number should be " << output_num << ", but got "
+                          << index_list.size();
         return;
       }
 
@@ -872,8 +870,8 @@ void KernelRuntime::AssignFFTSPhonyNodeMem(const CNodePtr &node) {
         MS_LOG(INFO) << "Process phony split memory done.";
       }
     } else if (IsPrimitiveCNode(node, prim::kPrimPhonyConcat)) {
-      //phony_concat N->1
-      //if phony concat, start addr is first node addr, size is all node size sum.
+      // phony_concat N->1
+      // if phony concat, start addr is first node addr, size is all node size sum.
       if (start_concat_addr == nullptr || process_address < start_concat_addr) {
         start_concat_addr = process_address;
       }
@@ -894,18 +892,17 @@ void KernelRuntime::AssignFFTSPhonyNodeMem(const CNodePtr &node) {
   }
 }
 
-void KernelRuntime::AssignFFTSNodeSubGraphMem(const KernelGraphPtr &graph,
-                                              const uint8_t *ptr) {
-  //TODO Ref Node
-  //TODO Concat
+void KernelRuntime::AssignFFTSNodeSubGraphMem(const KernelGraphPtr &graph, const uint8_t *ptr) {
+  // TODO Ref Node
+  // TODO Concat
   auto &execution_order = graph->execution_order();
   auto local_ptr = const_cast<uint8_t *>(ptr);
   std::vector<CNodePtr> compute_nodes;
   for (auto &node : execution_order) {
-    if (AnfAlgo::IsCommunicationOp(node) ||
-        (AnfAlgo::IsPhonyNode(node) && IsPrimitiveCNode(node, prim::kPrimPhonyConcat))) {
+    if (common::AnfAlgo::IsCommunicationOp(node) ||
+        (common::AnfAlgo::IsPhonyNode(node) && IsPrimitiveCNode(node, prim::kPrimPhonyConcat))) {
       for (size_t i = 0; i < node->inputs().size() - 1; i++) {
-        auto input_node_with_index = AnfAlgo::GetPrevNodeOutput(node, i, true);
+        auto input_node_with_index = common::AnfAlgo::GetPrevNodeOutput(node, i, true);
         auto input_node = input_node_with_index.first;
         MS_EXCEPTION_IF_NULL(input_node);
         if (AnfAlgo::OutputAddrExist(input_node, input_node_with_index.second)) {
@@ -916,7 +913,7 @@ void KernelRuntime::AssignFFTSNodeSubGraphMem(const KernelGraphPtr &graph,
         address->set_ptr(local_ptr);
         local_ptr += address->size();
       }
-      if (AnfAlgo::IsPhonyNode(node)) {
+      if (common::AnfAlgo::IsPhonyNode(node)) {
         compute_nodes.emplace_back(node);
       }
     } else {
@@ -928,7 +925,7 @@ void KernelRuntime::AssignFFTSNodeSubGraphMem(const KernelGraphPtr &graph,
     MS_EXCEPTION_IF_NULL(kernel);
 
     // if phonthy concat or phonthy split node, need update it's input address.
-    if (AnfAlgo::IsPhonyNode(kernel)) {
+    if (common::AnfAlgo::IsPhonyNode(kernel)) {
       AssignFFTSPhonyNodeMem(kernel);
       continue;
     }
@@ -938,8 +935,7 @@ void KernelRuntime::AssignFFTSNodeSubGraphMem(const KernelGraphPtr &graph,
     auto output_sizes = kernel_mod->GetOutputSizeList();
     for (size_t i = 0; i < output_sizes.size(); ++i) {
       if (NodeOutputDeviceAddressExist(kernel, i)) {
-        MS_LOG(INFO) << "Already malloc node output:" << kernel->DebugString()
-                     << " with index " << i;
+        MS_LOG(INFO) << "Already malloc node output:" << kernel->DebugString() << " with index " << i;
         continue;
       }
       std::string output_format = AnfAlgo::GetOutputFormat(kernel, i);
@@ -955,8 +951,7 @@ void KernelRuntime::AssignFFTSNodeSubGraphMem(const KernelGraphPtr &graph,
     auto workspace_sizes = kernel_mod->GetWorkspaceSizeList();
     for (size_t i = 0; i < workspace_sizes.size(); ++i) {
       if (AnfAlgo::WorkspaceAddrExist(kernel, i)) {
-        MS_LOG(INFO) << "Already malloc node workspace:" << kernel->DebugString()
-                     << " with index " << i;
+        MS_LOG(INFO) << "Already malloc node workspace:" << kernel->DebugString() << " with index " << i;
         continue;
       }
       auto address = CreateDeviceAddress(nullptr, workspace_sizes[i], "", kTypeUnknown);
@@ -973,18 +968,18 @@ void KernelRuntime::AssignFFTSNodeOutputMem(const AnfNodePtr &node, const Kernel
   auto kernel_mod = AnfAlgo::GetKernelMod(node);
   MS_EXCEPTION_IF_NULL(kernel_mod);
 
-  auto output_nodes = AnfAlgo::GetAllOutput(sub_graph->output(), {prim::kPrimTupleGetItem});
+  auto output_nodes = common::AnfAlgo::GetAllOutput(sub_graph->output(), {prim::kPrimTupleGetItem});
   for (auto n : output_nodes) {
     MS_LOG(INFO) << "sub_graph's output:" << n->DebugString();
   }
 
   size_t output_index = 0;
   for (const auto &output_node : output_nodes) {
-    auto is_skip = !opt::IsNopNode(output_node) || AnfAlgo::IsNeedSkipNopOpAddr(output_node);
-    auto kernel_with_index = AnfAlgo::VisitKernelWithReturnType(output_node, 0, is_skip);
+    auto is_skip = !opt::IsNopNode(output_node) || common::AnfAlgo::IsNeedSkipNopOpAddr(output_node);
+    auto kernel_with_index = common::AnfAlgo::VisitKernelWithReturnType(output_node, 0, is_skip);
     MS_EXCEPTION_IF_NULL(kernel_with_index.first);
-    MS_LOG(INFO) << "sub_graph's real output:" << kernel_with_index.first->DebugString()
-                 << "and index " << kernel_with_index.second;
+    MS_LOG(INFO) << "sub_graph's real output:" << kernel_with_index.first->DebugString() << "and index "
+                 << kernel_with_index.second;
     if (!kernel_with_index.first->isa<CNode>() || !AnfUtils::IsRealKernel(kernel_with_index.first)) {
       output_index++;
       MS_LOG(WARNING) << "!!! output isn't same.";
@@ -1004,11 +999,11 @@ void KernelRuntime::AssignFFTSNodeMem(MemType type, const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(cnode);
 
   // Get FFTS Node subgraph
-  if (!AnfAlgo::HasNodeAttr(kAttrFftsGraph, cnode)) {
+  if (!common::AnfAlgo::HasNodeAttr(kAttrFftsGraph, cnode)) {
     MS_LOG(EXCEPTION) << "Current FFTS Node is invalid. Node info:" << node->DebugString();
     return;
   }
-  auto sub_graph = AnfAlgo::GetNodeAttr<KernelGraphPtr>(node, kAttrFftsGraph);
+  auto sub_graph = common::AnfAlgo::GetNodeAttr<KernelGraphPtr>(node, kAttrFftsGraph);
   MS_EXCEPTION_IF_NULL(sub_graph);
 
   // Malloc FFTS Node workspace
@@ -1397,7 +1392,7 @@ void KernelRuntime::AssignDynamicMemory(const session::KernelGraph &graph) {
     MS_LOG(INFO) << "Disable Memory Reuse when e2e dump is enable and dump mode is set to dump all kernels";
   }
 
-  //Set FFTS Node subgraph's total memory as workspace size.
+  // Set FFTS Node subgraph's total memory as workspace size.
   UpdateFFTSNodeWorkspace(graph);
 
   if (is_enable_mem_reuse) {
@@ -1414,7 +1409,7 @@ void KernelRuntime::AssignDynamicMemory(const session::KernelGraph &graph) {
     if (common::AnfAlgo::IsCommunicationOp(node)) {
       // skip if the memory is already allocated
       AssignCommunicationNodeMem(mem_type, node);
-    } else if (AnfAlgo::GetCNodeName(node) == kFFTSOpName) {
+    } else if (common::AnfAlgo::GetCNodeName(node) == kFFTSOpName) {
       AssignFFTSNodeMem(mem_type, node);
     } else {
       compute_nodes.emplace_back(node);
