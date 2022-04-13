@@ -169,6 +169,7 @@ def test_if_after_if_in_for_02():
     control_flow_if_after_if_in_for(IfAfterIfInForNet2, x, expect1, expect2)
 
 
+@pytest.mark.skip(reason="Not support AbstractRef output join")
 @pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
