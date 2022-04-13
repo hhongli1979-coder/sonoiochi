@@ -198,6 +198,8 @@ class COMMON_EXPORT AnfAlgo {
   static bool IsControlOpExecInBackend(const AnfNodePtr &node);
 
   static bool IsNodeInputContainMonad(const AnfNodePtr &node);
+  // Check if node is Phony node
+  static bool IsPhonyNode(const CNodePtr &node);
   // Check if node is non-task op.
   static bool IsNonTaskOp(const CNodePtr &node);
   // Check if node has none input after IR fusion.

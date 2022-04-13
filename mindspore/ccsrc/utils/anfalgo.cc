@@ -1508,9 +1508,17 @@ bool AnfAlgo::IsNodeInputContainMonad(const AnfNodePtr &node) {
   return false;
 }
 
-bool AnfAlgo::IsNonTaskOp(const CNodePtr &node) {
+bool AnfAlgo::IsPhonyNode(const CNodePtr &node) {
   auto op_name = GetCNodeName(node);
-  return (op_name == kSplitOpName || op_name == kSplitVOpName) && AnfAlgo::HasNodeAttr(kAttrNonTask, node);
+  return (op_name == kPhonyConcatOpName || op_name == kPhonySplitOpName);
+}
+
+bool AnfAlgo::IsNonTaskOp(const CNodePtr &node) {
+  const std::set<std::string> non_task_opset = {kSplitOpName, kSplitVOpName, kPhonyConcatOpName, kPhonySplitOpName};
+  auto op_name = GetCNodeName(node);
+  return non_task_opset.find(op_name) != non_task_opset.end() && AnfAlgo::HasNodeAttr(kAttrNonTask, node);
+  return (non_task_opset.find(op_name) != non_task_opset.end() || IsPhonyNode(node)) &&
+         AnfAlgo::HasNodeAttr(kAttrNonTask, node);
 }
 
 bool AnfAlgo::IsNoneInput(const AnfNodePtr &node, size_t index) {
