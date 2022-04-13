@@ -46,8 +46,12 @@ def injective_map(partitions, cond_partitions, other, func, is_scalar):
                 future_parts = {executor.submit(partitions[i, j].apply, func, other) : (i, j)
                                 for i in range(lrows) for j in range(lcols)}
             else:
-                future_parts = {executor.submit(partitions[i, j].apply, func, other[i][j].data) : (i, j)
-                                for i in range(lrows) for j in range(lcols)}
+                if lcols > 1 and other.shape[1] == 1:
+                    future_parts = {executor.submit(partitions[i, j].apply, func, other[j][0].get()) : (i, j)
+                                    for i in range(lrows) for j in range(lcols)}
+                else:
+                    future_parts = {executor.submit(partitions[i, j].apply, func, other[i][j].get()) : (i, j)
+                                    for i in range(lrows) for j in range(lcols)}
             for future in concurrent.futures.as_completed(future_parts):
                 output_part = future.result()
                 output_partitions[output_part.coord] = output_part

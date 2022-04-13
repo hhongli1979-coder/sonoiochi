@@ -1632,6 +1632,102 @@ def test_reset_index():
     TESTUTIL.compare(test_reset_index_default, create_fn=TESTUTIL.create_df_small)
     TESTUTIL.compare(test_reset_index_drop_false, create_fn=TESTUTIL.create_df_small)
 
+def test_dataframe_comp_ops():
+    def create_input_df(module):
+        np.random.seed(100)
+        return module.DataFrame(np.random.randint(10, size=(100,100)))
+
+    def create_other_df():
+        np.random.seed(200)
+        return np.random.randint(10, size=(100,100))
+
+    def create_other_df_2(df):
+        np.random.seed(200)
+        if isinstance(df, pd.DataFrame):
+            return pd.DataFrame(np.random.randint(10, size=(100,100)))
+        elif isinstance(df, ms_pd.DataFrame):
+            return ms_pd.DataFrame(np.random.randint(10, size=(100,100)))
+
+    def create_other_series():
+        np.random.seed(200)
+        return np.random.randint(10, size=(100,))
+
+    def create_other_series_2(df):
+        np.random.seed(200)
+        if isinstance(df, pd.DataFrame):
+            return pd.Series(np.random.randint(10, size=(100)))
+        elif isinstance(df, ms_pd.DataFrame):
+            return ms_pd.Series(np.random.randint(10, size=(100)))
+
+    def test_df_eq(df):
+        return df == 5
+
+    def test_df_ne(df):
+        return df != 4
+
+    def test_df_gt(df):
+        return df > 1
+
+    def test_df_ge(df):
+        return df >= 1
+
+    def test_df_lt(df):
+        return df < 9
+
+    def test_df_le(df):
+        return df <= 5
+
+    def test_df_eq_array(df):
+        other = create_other_df()
+        return df == other
+
+    def test_df_ne_array(df):
+        other = create_other_df_2(df)
+        return df != other
+
+    def test_df_gt_array(df):
+        other = create_other_series()
+        return df > other
+
+    def test_df_ge_array(df):
+        other = create_other_df()
+        return df >= other
+
+    def test_df_lt_array(df):
+        other = create_other_series_2(df)
+        return df < other
+
+    def test_df_le_array(df):
+        other = create_other_df_2(df)
+        return df <= other
+
+    def test_df_equal(df):
+        other = create_other_df()
+        return df.equals(other)
+
+    def test_df_equal_2(df):
+        return df.equals(df)
+
+    def test_df_equal_series(df):
+        other = create_other_series()
+        return df.equals(other)
+
+    TESTUTIL.compare(test_df_eq, create_input_df)
+    TESTUTIL.compare(test_df_ne, create_input_df)
+    TESTUTIL.compare(test_df_gt, create_input_df)
+    TESTUTIL.compare(test_df_ge, create_input_df)
+    TESTUTIL.compare(test_df_lt, create_input_df)
+    TESTUTIL.compare(test_df_le, create_input_df)
+    TESTUTIL.compare(test_df_eq_array, create_input_df)
+    TESTUTIL.compare(test_df_ne_array, create_input_df)
+    TESTUTIL.compare(test_df_gt_array, create_input_df)
+    TESTUTIL.compare(test_df_ge_array, create_input_df)
+    TESTUTIL.compare(test_df_lt_array, create_input_df)
+    TESTUTIL.compare(test_df_le_array, create_input_df)
+    TESTUTIL.compare(test_df_equal, create_input_df)
+    TESTUTIL.compare(test_df_equal_2, create_input_df)
+    TESTUTIL.compare(test_df_equal_series, create_input_df)
+
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
@@ -1718,3 +1814,4 @@ if __name__ == "__main__":
     test_reset_index()
     test_iterrows()
     test_math_operations()
+    test_dataframe_comp_ops()

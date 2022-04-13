@@ -673,6 +673,81 @@ class DataFrame(PlanOpMixin):
         else:
             return masked_dataframe
 
+    def _comp_op(self, func, other, axis, level=None):
+        if axis != 0 and axis != 'columns':
+            raise NotImplementedError(f"argument axis {axis} is not supported yet.")
+        if level is not None:
+            raise NotImplementedError(f"argument level {level} is not supported yet.")
+        if (
+            func == 'eq' or
+            func == 'le' or
+            func == 'lt' or
+            func == 'ge' or
+            func == 'gt' or
+            func == 'ne'
+        ):
+            if isinstance(other, np.ndarray):
+                if len(other.shape) > 1:
+                    _other = mpd.DataFrame(other)
+                else:
+                    _other = mpd.Series(other)
+                return self._qc.df_comp_op(self, func, _other, False, axis, level)
+            elif isinstance(other, pandas.Series):
+                other_series = mpd.Series(other)
+                return self._qc.df_comp_op(self, func, other_series, False, axis, level)
+            elif isinstance(other, pandas.DataFrame):
+                other_df = DataFrame(other)
+                return self._qc.df_comp_op(self, func, other_df, False, axis, level)
+            elif isinstance(other, DataFrame) or isinstance(other, mpd.Series):
+                return self._qc.df_comp_op(self, func, other, False, axis, level)
+            elif is_scalar(other):
+                return self._qc.df_comp_op(self, func, other, True, axis, level)
+            else:
+                raise TypeError(f"argument other of type {type(other)} is not supported.")
+        else:
+            raise ValueError(f"argument func {func} is not supported.")
+
+    def eq(self, other, axis='columns', level=None):
+        return self._comp_op('eq', other, axis, level)
+
+    def __eq__(self, other):
+        return self._comp_op('eq', other, 0, None)
+
+    def le(self, other, axis='columns', level=None):
+        return self._comp_op('le', other, axis, level)
+
+    def __le__(self, other):
+        return self._comp_op('le', other, 0, None)
+
+    def lt(self, other, axis='columns', level=None):
+        return self._comp_op('lt', other, axis, level)
+
+    def __lt__(self, other):
+        return self._comp_op('lt', other, 0, None)
+
+    def ge(self, other, axis='columns', level=None):
+        return self._comp_op('ge', other, axis, level)
+
+    def __ge__(self, other):
+        return self._comp_op('ge', other, 0, None)
+
+    def gt(self, other, axis='columns', level=None):
+        return self._comp_op('gt', other, axis, level)
+
+    def __gt__(self, other):
+        return self._comp_op('gt', other, 0, None)
+
+    def ne(self, other, axis='columns', level=None):
+        return self._comp_op('ne', other, axis, level)
+
+    def __ne__(self, other):
+        return self._comp_op('ne', other, 0, None)
+
+    def equals(self, other):
+        equal = self._comp_op('eq', other, 0, None).all(axis=None)
+        # Convert numpy.bool to python bool
+        return bool(equal)
+
     def combine(self, other, func, fill_value=None, overwrite=True):
         '''
         Align the two dataframes' columns first

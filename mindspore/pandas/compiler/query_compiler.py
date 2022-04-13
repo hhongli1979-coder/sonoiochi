@@ -1317,6 +1317,29 @@ class QueryCompiler:
         return mpd.Series(backend_frame=frame)
 
     @classmethod
+    def df_comp_op(cls, input, func, other, scalar_other, axis=0, level=None):
+        map_func = ff.df_comparison(func=func, level=level, axis=axis)
+        if scalar_other:
+            frame = input.backend_frame.injective_map(None, other, map_func, scalar_other)
+        else:
+            df_row_split_points = input.backend_frame.get_axis_split_points(axis=0)
+            other_row_split_points = other.backend_frame.get_axis_split_points(axis=0)
+            if not np.array_equal(df_row_split_points, other_row_split_points):
+                other_ = other.backend_frame.axis_repartition(axis=0, by='split_pos', by_data=df_row_split_points)
+            else:
+                other_ = other.backend_frame
+
+            # Special case: if both are dataframes, the backend partitions may also contain column misalignment 
+            if isinstance(input, mpd.DataFrame) and isinstance(other, mpd.DataFrame):
+                df_col_split_points = input.backend_frame.get_axis_split_points(axis=1)
+                other_col_split_points = other.backend_frame.get_axis_split_points(axis=1)
+                if not np.array_equal(df_col_split_points, other_col_split_points):
+                    other_ = other_.axis_repartition(axis=1, by='split_pos', by_data=df_col_split_points)                
+            frame = input.backend_frame.injective_map(None, other_, map_func, scalar_other)
+
+        return mpd.DataFrame(backend_frame=frame)
+
+    @classmethod
     def where(cls, df, cond, other, inplace, axis, level, errors, try_cast):
         df_shape = df.backend_frame.partition_shape
         df_row_split_points = df.backend_frame.get_axis_split_points(axis=0)
