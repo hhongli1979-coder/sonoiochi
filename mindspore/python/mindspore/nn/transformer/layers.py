@@ -33,6 +33,7 @@ from mindspore.ops import functional as F
 from mindspore._checkparam import Validator
 from mindspore.ops.primitive import constexpr
 from .op_parallel_config import default_dpmp_config, OpParallelConfig
+from mindspore.parallel._utils import _get_parallel_mode, _get_search_mode
 
 __all__ = [
     "FixedSparseAttention"
@@ -303,6 +304,7 @@ class _Linear(Cell):
             used and the first dimension in BatchMatMul indicate expert_num. Default: 1.
         outer_batch (int): The replication number of experts. The replication is effective only when MoE is applied.
             Default: 1.
+        expert_group_size (int):
         compute_dtype (dtype.Number): The computation type. Default: mstype.float16
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(*, in\_channels)`. The `in_channels` in `Args` should be equal
@@ -346,11 +348,17 @@ class _Linear(Cell):
                  transpose_b=True,
                  expert_num=1,
                  outer_batch=1,
+                 expert_group_size=None,
                  param_init_type=mstype.float32,
                  compute_dtype=mstype.float16):
         super(_Linear, self).__init__()
         self.in_channels = in_channels
         self.out_channels = out_channels
+        self.expert_group_size = expert_group_size
+        self.use_expert_group_size = _get_parallel_mode() is "auto_parallel" and \
+                                _get_search_mode() is not "sharding_propagation"
+        if self.use_expert_group_size is True and self.expert_group_size is None:
+            raise ValueError("'expert_group_size' should be configured in MoEConfig.")
         if isinstance(weight_init, Tensor) and (weight_init.ndim != 2 or weight_init.shape[0] != out_channels or \
                     weight_init.shape[1] != in_channels):
             raise ValueError("The shape of parameter 'weight_init' is error, please check shape of 'weight_init'.")
@@ -383,7 +391,10 @@ class _Linear(Cell):
         out_shape = P.Shape()(x)[:-1] + (self.out_channels,)
         x = P.Reshape()(x, (-1, self.in_channels))
         if self.expert_flag:
-            x = P.Reshape()(x, (self.outer_batch, self.expert_num, -1, self.in_channels))
+            if self.use_expert_group_size is False:
+                x = P.Reshape()(x, (self.outer_batch, self.expert_num, -1, self.in_channels))
+            else:
+                x = P.Reshape()(x, (-1, self.expert_num, self.expert_group_size, self.in_channels))
         weight = self.cast(self.weight, self.dtype)
         x = self.matmul(x, weight)
         if self.has_bias:
