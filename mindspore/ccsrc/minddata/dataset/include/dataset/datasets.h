@@ -3171,6 +3171,121 @@ inline std::shared_ptr<IWSLT2017Dataset> MS_API IWSLT2017(const std::string &dat
                                             shard_id, cache);
 }
 
+/// \class Kinetics400Dataset.
+/// \brief A source dataset for reading and parsing Kinetics400 dataset.
+class MS_API Kinetics400Dataset : public Dataset {
+ public:
+  /// \brief Constructor of Kinetics400Dataset.
+  /// \param[in] dataset_dir Path to the root directory that contains the dataset.
+  /// \param[in] frames_per_clip Number of frames in a clip.
+  /// \param[in] step_between_clips Number of frames between each clip.
+  /// \param[in] frame_rate Video frame rate.
+  /// \param[in] extensions Video extension.
+  /// \param[in] sampler Shared pointer to a sampler object used to choose samples from the dataset.
+  /// \param[in] cache Tensor cache to use.
+  Kinetics400Dataset(const std::vector<char> &dataset_dir, int32_t frames_per_clip, int32_t step_between_clips,
+                     int32_t frame_rate, const std::set<std::vector<char>> &extensions,
+                     const std::shared_ptr<Sampler> &sampler, const std::shared_ptr<DatasetCache> &cache);
+
+  /// \brief Constructor of Kinetics400Dataset.
+  /// \param[in] dataset_dir Path to the root directory that contains the dataset.
+  /// \param[in] frames_per_clip Number of frames in a clip.
+  /// \param[in] step_between_clips Number of frames between each clip.
+  /// \param[in] frame_rate Video frame rate.
+  /// \param[in] extensions Video extension.
+  /// \param[in] sampler Sampler object used to choose samples from the dataset.
+  /// \param[in] cache Tensor cache to use.
+  Kinetics400Dataset(const std::vector<char> &dataset_dir, int32_t frames_per_clip, int32_t step_between_clips,
+                     int32_t frame_rate, const std::set<std::vector<char>> &extensions, const Sampler *sampler,
+                     const std::shared_ptr<DatasetCache> &cache);
+
+  /// \brief Constructor of Kinetics400Dataset.
+  /// \param[in] dataset_dir Path to the root directory that contains the dataset.
+  /// \param[in] frames_per_clip Number of frames in a clip.
+  /// \param[in] step_between_clips Number of frames between each clip.
+  /// \param[in] frame_rate Video frame rate.
+  /// \param[in] extensions Video extension.
+  /// \param[in] sampler Tells Kinetics400Op what to read.
+  /// \param[in] cache Tensor cache to use.
+  Kinetics400Dataset(const std::vector<char> &dataset_dir, int32_t frames_per_clip, int32_t step_between_clips,
+                     int32_t frame_rate, const std::set<std::vector<char>> &extensions,
+                     const std::reference_wrapper<Sampler> &sampler, const std::shared_ptr<DatasetCache> &cache);
+
+  /// \brief Destructor of Kinetics400Dataset.
+  ~Kinetics400Dataset() = default;
+};
+
+/// \brief Function to create a Kinetics400Dataset.
+/// \param[in] dataset_dir Path to the root directory that contains the dataset.
+/// \param[in] frames_per_clip Number of frames in a clip.
+/// \param[in] step_between_clips Number of frames between each clip (Default = 1).
+/// \param[in] frame_rate Video frame rate (Default = 0).
+/// \param[in] extensions Video extension (Default = {".avi", ".mp4"}).
+/// \param[in] sampler Shared pointer to a sampler object used to choose samples from the dataset. If sampler is not
+///     given, a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler()).
+/// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
+/// \return Shared pointer to the Kinetics400Dataset.
+/// \par Example
+/// \code
+///      /* Define dataset path and MindData object */
+///      std::string folder_path = "/path/to/kinetics400_dataset_directory";
+///      std::shared_ptr<Dataset> ds = Kinetics400(folder_path, 7, 0, 3, {".mp4"},
+///                                                std::make_shared<SequentialSampler>(0, 6));
+///
+///      /* Create iterator to read dataset */
+///      std::shared_ptr<Iterator> iter = ds->CreateIterator();
+///      std::unordered_map<std::string, mindspore::MSTensor> row;
+///      iter->GetNextRow(&row);
+///
+///      auto video = row["video"];
+///      auto audio = row["audio"];
+///      auto label = row["label"];
+/// \endcode
+inline std::shared_ptr<Kinetics400Dataset> MS_API
+Kinetics400(const std::string &dataset_dir, int32_t frames_per_clip, int32_t step_between_clips = 1,
+            int32_t frame_rate = 0, const std::set<std::string> &extensions = {".avi", ".mp4"},
+            const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
+            const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<Kinetics400Dataset>(StringToChar(dataset_dir), frames_per_clip, step_between_clips,
+                                              frame_rate, SetStringToChar(extensions), sampler, cache);
+}
+
+/// \brief Function to create a Kinetics400Dataset.
+/// \param[in] dataset_dir Path to the root directory that contains the dataset.
+/// \param[in] frames_per_clip Number of frames in a clip.
+/// \param[in] step_between_clips Number of frames between each clip.
+/// \param[in] frame_rate Video frame rate.
+/// \param[in] extensions Video extension.
+/// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
+/// \return Shared pointer to the Kinetics400Dataset.
+inline std::shared_ptr<Kinetics400Dataset> MS_API Kinetics400(const std::string &dataset_dir, int32_t frames_per_clip,
+                                                              int32_t step_between_clips, int32_t frame_rate,
+                                                              const std::set<std::string> &extensions,
+                                                              const Sampler *sampler,
+                                                              const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<Kinetics400Dataset>(StringToChar(dataset_dir), frames_per_clip, step_between_clips,
+                                              frame_rate, SetStringToChar(extensions), sampler, cache);
+}
+
+/// \brief Function to create a Kinetics400Dataset.
+/// \param[in] dataset_dir Path to the root directory that contains the dataset.
+/// \param[in] frames_per_clip Number of frames in a clip.
+/// \param[in] step_between_clips Number of frames between each clip.
+/// \param[in] frame_rate Video frame rate.
+/// \param[in] extensions Video extension.
+/// \param[in] sampler Sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
+/// \return Shared pointer to the Kinetics400Dataset.
+inline std::shared_ptr<Kinetics400Dataset> MS_API Kinetics400(const std::string &dataset_dir, int32_t frames_per_clip,
+                                                              int32_t step_between_clips, int32_t frame_rate,
+                                                              const std::set<std::string> &extensions,
+                                                              const std::reference_wrapper<Sampler> &sampler,
+                                                              const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<Kinetics400Dataset>(StringToChar(dataset_dir), frames_per_clip, step_between_clips,
+                                              frame_rate, SetStringToChar(extensions), sampler, cache);
+}
+
 /// \class KITTIDataset
 /// \brief A source dataset that reads KITTI images and labels.
 class MS_API KITTIDataset : public Dataset {

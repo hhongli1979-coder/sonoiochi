@@ -102,6 +102,7 @@ constexpr char kImageFolderNode[] = "ImageFolderDataset";
 constexpr char kIMDBNode[] = "IMDBDataset";
 constexpr char kIWSLT2016Node[] = "IWSLT2016Dataset";
 constexpr char kIWSLT2017Node[] = "IWSLT2017Dataset";
+constexpr char kKinetics400Node[] = "Kinetics400Dataset";
 constexpr char kKITTINode[] = "KITTIDataset";
 constexpr char kKMnistNode[] = "KMnistDataset";
 constexpr char kLFWNode[] = "LFWDataset";

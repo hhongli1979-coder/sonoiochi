@@ -28,7 +28,7 @@ from ..core.validator_helpers import parse_user_args, type_check, type_check_lis
     INT32_MAX, check_valid_detype, check_dir, check_file, check_sampler_shuffle_shard_options, \
     validate_dataset_param_value, check_padding_options, check_gnn_list_or_ndarray, check_gnn_list_of_pair_or_ndarray, \
     check_num_parallel_workers, check_columns, check_pos_int32, check_valid_str, check_dataset_num_shards_shard_id, \
-    check_valid_list_tuple
+    check_valid_list_tuple, check_non_negative_int32
 
 from . import datasets
 from . import samplers
@@ -2868,6 +2868,49 @@ def check_obsminddataset(method):
             raise ValueError("server should be a str that starts with http:// or https://, but got {}.".format(server))
 
         check_sampler_shuffle_shard_options(param_dict)
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_kinetics400_dataset(method):
+    """ A wrapper that wraps a parameter checker around the original Dataset(Kinetics400Dataset)."""
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        _, param_dict = parse_user_args(method, *args, **kwargs)
+
+        nreq_param_int = [
+            'num_samples', 'num_parallel_workers', 'num_shards', 'shard_id', 'frames_per_clip', 'step_between_clips',
+            'frame_rate'
+        ]
+        nreq_param_bool = ['shuffle']
+
+        validate_dataset_param_value(nreq_param_int, param_dict, int)
+        validate_dataset_param_value(nreq_param_bool, param_dict, bool)
+
+        dataset_dir = param_dict.get('dataset_dir')
+        check_dir(dataset_dir)
+
+        frames_per_clip = param_dict.get('frames_per_clip')
+        check_pos_int32(frames_per_clip, arg_name="frames_per_clip")
+        step_between_clips = param_dict.get('step_between_clips')
+        check_pos_int32(step_between_clips, arg_name="step_between_clips")
+
+        frame_rate = param_dict.get('frame_rate')
+        if frame_rate is not None:
+            check_non_negative_int32(frame_rate, arg_name="frame_rate")
+
+        extensions = param_dict.get('extensions')
+        if extensions is not None:
+            type_check(extensions, (list, tuple), "extensions")
+            for extension in extensions:
+                type_check(extension, (str,), "extensions")
+
+        check_sampler_shuffle_shard_options(param_dict)
+
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
 
         return method(self, *args, **kwargs)
 
