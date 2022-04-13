@@ -206,7 +206,7 @@ def connect_network_with_dataset(network, dataset_helper):
         network = aux.__sink_network__
     else:
         if not context.get_context("enable_ge") and context.get_context("device_target") in ("Ascend", "GPU"):
-            network = offload.check_add_offload_sink_mode(dataset, dataset_helper, network)
+            network = offload.check_add_offload_sink_mode(dataset, dataset_helper.get_col_names(), network)
             network = _generate_network_with_dataset(network, dataset_helper, queue_name)
             aux.__sink_network__ = network
 
@@ -303,6 +303,10 @@ class DatasetHelper:
         """
         return self.iter.types_shapes()
 
+    def get_col_names(self):
+        '''Return the column names of the dataset.'''
+        return self.iter.get_col_names()
+
     def sink_size(self):
         """
         Get sink_size for each iteration.
@@ -389,6 +393,7 @@ class _DatasetIter:
         self.continue_send = dataset.__transfer_dataset__.continue_send
         self.get_data_info = dataset.__transfer_dataset__.get_data_info
         self.dynamic_min_max_shapes = dataset.dynamic_min_max_shapes
+        self.col_names = dataset.get_col_names()
         self.dataset_types, self.dataset_shapes = _get_types_and_shapes(dataset)
         if hasattr(dataset.__transfer_dataset__, "_reset"):
             self._reset = dataset.__transfer_dataset__._reset  # pylint: disable=W0212
@@ -402,6 +407,10 @@ class _DatasetIter:
             raise StopIteration()
         self.index += 1
         return self.op()
+
+    def get_col_names(self):
+        '''Return the column names of the dataset.'''
+        return self.col_names
 
     def types_shapes(self):
         """
