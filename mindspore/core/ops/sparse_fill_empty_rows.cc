@@ -29,13 +29,6 @@
 
 namespace mindspore {
 namespace ops {
-// v1.0
-/*
-MIND_API_BASE_IMPL(SparseFillEmptyRows, PrimitiveC, BaseOperator);
-REGISTER_PRIMITIVE_C(kNameSparseFillEmptyRows, SparseFillEmptyRows);
-*/
-// v2.0
-///*
 namespace {
 void CheckSparseFillEmptyRowsInputs(const std::vector<AbstractBasePtr> &input_args, const std::string &op_name) {
   const int64_t input_num = 4;
@@ -119,14 +112,11 @@ abstract::TupleShapePtr SparseFillEmptyRowsInferShape(const PrimitivePtr &primit
 
   ShapeVector out_indices_shape = {-1,indice_shape[1]};
   ShapeVector out_values_shape = {-1};
-  //ShapeVector out_empty_row_indicator_shape = {max_rows};
   ShapeVector out_reverse_index_map_shape = {-1};
   ShapeVector min_out_indices_shape = {};
   ShapeVector max_out_indices_shape = {};
   ShapeVector min_out_values_shape = {};
   ShapeVector max_out_values_shape = {};
-  //ShapeVector min_out_empty_row_indicator_shape = {};
-  //ShapeVector max_out_empty_row_indicator_shape = {};
   ShapeVector min_out_reverse_index_map_shape = {};
   ShapeVector max_out_reverse_index_map_shape = {};
 
@@ -176,10 +166,6 @@ TypePtr SparseFillEmptyRowsInferType(const PrimitivePtr &primitive, const std::v
                                                    op_name);
   auto type2 = CheckAndConvertUtils::CheckTensorTypeValid("default_value", input_args[3]->BuildType(), common_valid_types,
                                                    op_name);
-   //if (type != type2){
-   //  MS_EXCEPTION(ValueError) << "For SparseFillEmptyRows input value type must be same but got "
-   //                            << type << " and " << type2;
-   //}
   return std::make_shared<Tuple>(std::vector<TypePtr>{kInt64, type, kBool, kInt64});
 }
 }  // namespace
@@ -192,7 +178,7 @@ AbstractBasePtr SparseFillEmptyRowsInfer(const abstract::AnalysisEnginePtr &, co
                                 SparseFillEmptyRowsInferType(primitive, input_args));
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(SparseFillEmptyRows, prim::kPrimSparseFillEmptyRows, SparseFillEmptyRowsInfer, nullptr, true);
-//*/
+
 }  // namespace ops
 }  // namespace mindspore
 
