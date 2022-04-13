@@ -2398,5 +2398,12 @@ class FractionalMaxPoolGrad(Primitive):
     def  __init__(self, overlapping=False):
         self.init_prim_io_names(inputs=["orig_input", "orig_output", "out_backprop",
                                         "row_pooling_sequence", "col_pooling_sequence"],
+class FractionalAvgPoolGrad(Primitive):
+    """Initialize FractionalAvgPoolGrad."""
+
+    @prim_attr_register
+    def  __init__(self, overlapping=False):
+        self.init_prim_io_names(inputs=["orig_input_tensor_shape", "out_backprop", "row_pooling_sequence",
+                                        "col_pooling_sequence"],
                                 outputs=["y"])
         validator.check_value_type("overlapping", overlapping, [bool], self.name)
