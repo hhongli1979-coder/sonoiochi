@@ -334,7 +334,7 @@ class GradOperation(GradOperation_):
         self.get_all = get_all
         self.get_by_list = get_by_list
         self.sens_param = sens_param
-        GradOperation_.__init__(self, 'grad', get_all, get_by_list, sens_param, False)
+        GradOperation_.__init__(self, 'grad', get_all, get_by_list, sens_param, False, False)
         self.grad_fn = None
         self.fn = None
         self.pynative_ = False
@@ -437,7 +437,7 @@ class _Grad(GradOperation_):
     A higher-order function which is used to generate the gradient function by position for the input function.
     """
 
-    def __init__(self, get_by_list=False, sens_param=False, get_by_position=False):
+    def __init__(self, get_by_list=False, sens_param=False, get_by_position=False, has_aux=False):
         """Initialize _Grad."""
         if not isinstance(get_by_position, bool):
             raise TypeError(f"For '_Grad', the 'get_by_position' should be bool, "
@@ -448,10 +448,14 @@ class _Grad(GradOperation_):
         if not isinstance(sens_param, bool):
             raise TypeError(f"For '_Grad', the 'sens_param' should be bool, "
                             f"but got {type(sens_param).__name__}")
+        if not isinstance(has_aux, bool):
+            raise TypeError(f"For '_Grad', the 'has_aux' should be bool, "
+                            f"but got {type(has_aux).__name__}")
         self.get_by_position = get_by_position
         self.get_by_list = get_by_list
         self.sens_param = sens_param
-        GradOperation_.__init__(self, 'grad', False, get_by_list, sens_param, get_by_position)
+        self.has_aux = has_aux
+        GradOperation_.__init__(self, 'grad', False, get_by_list, sens_param, get_by_position, has_aux)
         self.grad_fn = None
         self.fn = None
         self.pynative_ = False
@@ -460,7 +464,7 @@ class _Grad(GradOperation_):
     def __call__(self, fn, weights=None, grad_position=0):
         if self.grad_fn is not None and self.fn == fn and self.grad_position == grad_position:
             return self.grad_fn
-        grad_ = _Grad(self.get_by_list, self.sens_param, self.get_by_position)
+        grad_ = _Grad(self.get_by_list, self.sens_param, self.get_by_position, self.has_aux)
         # If calling Grad in GRAPH_MODE or calling Grad in ms_function, do grad in GRAPH_MODE
         # If calling Grad in pure PYNATIVE_MODE do grad in PYNATIVE_MODE
         #   In pure PYNATIVE_MODE the out layer after_grad just used to set pynative flag for inner GradOperation.

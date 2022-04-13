@@ -631,14 +631,80 @@ FuncGraphPtr Tail::GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) 
   }
   return GenerateGradFuncGraph(tuple_arg);
 }
+namespace {
+FuncGraphPtr GetBranchGraph(const AnfNodePtr &node) {
+  auto fg = GetValueNode<FuncGraphPtr>(node);
+  if (fg != nullptr) {
+    return fg;
+  }
+  if (IsPrimitiveCNode(node, kPrimPartial)) {
+    auto partial_cnode = node->cast<CNodePtr>();
+    auto partial_fg = GetValueNode<FuncGraphPtr>(partial_cnode->input(1));
+    MS_EXCEPTION_IF_NULL(partial_fg);
+    return partial_fg;
+  }
+  MS_LOG(EXCEPTION) << "The branch inputs of switch should be FuncGraph or Partial, but it is " << node->DebugString();
+}
+
+void StopGradientForAuxOutput(const FuncGraphPtr &func_graph) {
+  auto output_cnode = dyn_cast<CNode>(func_graph->output());
+  if (output_cnode == nullptr) {
+    MS_LOG(EXCEPTION)
+      << "Expected the forward function or Cell with aux output to return a two-element tuple, but got: "
+      << func_graph->output()->DebugString() << ".\n"
+      << trace::GetDebugInfo(func_graph->debug_info());
+  }
+  auto input0 = output_cnode->input(0);
+  // Return make_tuple.
+  if (IsPrimitive(input0, prim::kPrimMakeTuple)) {
+    constexpr size_t expected_input_size = 3;
+    if (output_cnode->inputs().size() != expected_input_size) {
+      MS_LOG(EXCEPTION)
+        << "Expected the forward function or Cell with aux output to return a two-element tuple, but got"
+        << output_cnode->inputs().size() - 1 << " outputs.\n"
+        << trace::GetDebugInfo(func_graph->debug_info());
+    }
+    auto stop_grad_node = func_graph->NewCNodeInOrder(
+      {NewValueNode(prim::kPrimStopGradient), output_cnode->input(expected_input_size - 1)});
+    output_cnode->set_input(expected_input_size - 1, stop_grad_node);
+    return;
+  }
+  // Return call graph.
+  auto call_graph = GetValueNode<FuncGraphPtr>(input0);
+  if (call_graph != nullptr) {
+    StopGradientForAuxOutput(call_graph);
+    return;
+  }
+  // Return call switch.
+  if (IsPrimitiveCNode(input0, kPrimSwitch)) {
+    auto switch_cnode = input0->cast<CNodePtr>();
+    StopGradientForAuxOutput(GetBranchGraph(switch_cnode->input(kSwitchTrueBranchIndex)));
+    StopGradientForAuxOutput(GetBranchGraph(switch_cnode->input(kSwitchFalseBranchIndex)));
+  }
+  MS_LOG(EXCEPTION) << "Expected the forward function or Cell with aux output to return a two-element tuple, but got: "
+                    << output_cnode->DebugString() << ".\n"
+                    << trace::GetDebugInfo(func_graph->debug_info());
+}
+
+AnfNodePtr CreateOutputsWithAux(const FuncGraphPtr &k_child, const AnfNodePtr &gradient, const AnfNodePtr &f_app,
+                                bool has_aux) {
+  if (!has_aux) {
+    return gradient;
+  }
+  auto aux_output =
+    k_child->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), f_app, NewValueNode(static_cast<int64_t>(1))});
+  return k_child->NewCNodeInOrder({NewValueNode(kPrimMakeTuple), gradient, aux_output});
+}
+}  // namespace
 
 GradOperation::GradOperation(const std::string &name, bool get_all, bool get_by_list, bool sens_param,
-                             bool get_by_position)
+                             bool get_by_position, bool has_aux)
     : MetaFuncGraph(name),
       get_all_(get_all),
       get_by_list_(get_by_list),
       sens_param_(sens_param),
-      get_by_position_(get_by_position) {
+      get_by_position_(get_by_position),
+      has_aux_(has_aux) {
   if (get_by_position) {
     signatures_ =
       // def grad(func:read, weight_list:ref, position_list:ref):
@@ -709,7 +775,7 @@ void GradOperation::GradByParameter(const FuncGraphPtr &k_child, const AnfNodePt
   if (get_by_position_) {
     TailPtr tail_grad_by_position = std::make_shared<Tail>("tail_grad_by_position", kGradByPosition);
     inputs_bprop = k_child->NewCNodeInOrder({NewValueNode(tail_grad_by_position), b_app, position});
-    k_child->set_output(inputs_bprop);
+    k_child->set_output(CreateOutputsWithAux(k_child, inputs_bprop, f_app, has_aux_));
     return;
   }
   if (get_all_) {
@@ -719,19 +785,20 @@ void GradOperation::GradByParameter(const FuncGraphPtr &k_child, const AnfNodePt
 
   // Gradients wrt inputs and parameters
   if (fv_bprop != nullptr && inputs_bprop != nullptr) {
-    k_child->set_output(k_child->NewCNodeInOrder({NewValueNode(kPrimMakeTuple), inputs_bprop, fv_bprop}));
+    auto make_tuple = k_child->NewCNodeInOrder({NewValueNode(kPrimMakeTuple), inputs_bprop, fv_bprop});
+    k_child->set_output(CreateOutputsWithAux(k_child, make_tuple, f_app, has_aux_));
     return;
   }
 
   // Gradients wrt parameters
   if (fv_bprop != nullptr) {
-    k_child->set_output(fv_bprop);
+    k_child->set_output(CreateOutputsWithAux(k_child, fv_bprop, f_app, has_aux_));
     return;
   }
 
   // Gradients wrt inputs
   if (inputs_bprop != nullptr) {
-    k_child->set_output(inputs_bprop);
+    k_child->set_output(CreateOutputsWithAux(k_child, inputs_bprop, f_app, has_aux_));
     return;
   }
   // Gradients wrt first input.
@@ -739,7 +806,8 @@ void GradOperation::GradByParameter(const FuncGraphPtr &k_child, const AnfNodePt
   // so obtain first input grad by setting tail_type of Tail to kGradFirst.
   TailPtr tail_grad_first = std::make_shared<Tail>("tail_grad_first", kGradFirst);
   tail_grad_first->set_enable_tuple_grad_first(enable_tuple_grad);
-  k_child->set_output(k_child->NewCNodeInOrder({NewValueNode(tail_grad_first), b_app}));
+  auto tail_grad_first_cnode = k_child->NewCNodeInOrder({NewValueNode(tail_grad_first), b_app});
+  k_child->set_output(CreateOutputsWithAux(k_child, tail_grad_first_cnode, f_app, has_aux_));
 }
 
 namespace {
@@ -790,6 +858,9 @@ FuncGraphPtr GradOperation::GenerateFuncGraph(const AbstractBasePtrList &args_sp
 
   FuncGraphPtr forward_graph = real_fn->func_graph();
   MS_EXCEPTION_IF_NULL(forward_graph);
+  if (has_aux_) {
+    StopGradientForAuxOutput(forward_graph);
+  }
   forward_graph->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, true);
 
   // Check if primal func graph has the primitive returned sparse result in its bprop().

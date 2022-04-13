@@ -188,11 +188,12 @@ def _convert_grad_position_type(grad_position):
     return grad_position
 
 
-grad_by_position = _Grad(get_by_list=False, sens_param=False, get_by_position=True)
-grad_by_position_with_sens = _Grad(get_by_list=False, sens_param=True, get_by_position=True)
+@constexpr
+def _get_grad_op(sens_param, has_aux):
+    return _Grad(get_by_list=False, sens_param=sens_param, get_by_position=True, has_aux=has_aux)
 
 
-def grad(fn, grad_position=0, sens_param=False):
+def grad(fn, grad_position=0, sens_param=False, has_aux=False):
     r"""
     A wrapper function to generate the gradient function for the input function.
 
@@ -232,9 +233,7 @@ def grad(fn, grad_position=0, sens_param=False):
          [-3.00000000e+00,  8.00000000e+00]]))
     """
     grad_position = _convert_grad_position_type(grad_position)
-    if sens_param:
-        return grad_by_position_with_sens(fn, None, grad_position)
-    return grad_by_position(fn, None, grad_position)
+    return _get_grad_op(sens_param, has_aux)(fn, None, grad_position)
 
 
 def _trans_jet_inputs(primals_item, series_item):
