@@ -88,8 +88,20 @@ bool Shape::operator==(const BaseShape &other) const {
   if (tid() != other.tid()) {
     return false;
   }
+
   Shape other_shape = static_cast<const Shape &>(other);
-  if (shape_ != other_shape.shape_) {
+  bool shape_0_1_equal = false;
+  // lengths of two shapes are not same, join failed
+  if (shape().size() != other_shape.shape().size()) {
+    // special case: shape(1), shape() -> shape(1)
+    if (shape().size() == 1 && shape()[0] == 1 && other_shape.shape().empty()) {
+      shape_0_1_equal = true;
+    }
+    if (other_shape.shape().size() == 1 && other_shape.shape()[0] == 1 && shape().empty()) {
+      shape_0_1_equal = true;
+    }
+  }
+  if (shape_ != other_shape.shape_ && !shape_0_1_equal) {
     return false;
   }
   if (!IsDynamic() || !other_shape.IsDynamic()) {
