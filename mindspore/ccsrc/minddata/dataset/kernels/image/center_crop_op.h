@@ -45,6 +45,8 @@ class CenterCropOp : public TensorOp {
  private:
   int32_t crop_het_;
   int32_t crop_wid_;
+
+  Status CenterCropOp::CenterCropImg(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output);
 };
 }  // namespace dataset
 }  // namespace mindspore
