@@ -117,7 +117,7 @@ class DeprecatedNativeGpuKernelMod : public NativeGpuKernelMod {
 
   void SetGpuRefMapToKernelInfo(const CNodePtr &apply_kernel);
   bool IsDynamicShape() { return common::AnfAlgo::IsDynamicShape(kernel_node_.lock()); }
-  void InitOp(const std::shared_ptr<InitOpArgs> &args) override;
+  bool InitOp(const std::shared_ptr<InitOpArgs> &args) override;
   enum KernelModType GetKernelModType() const override { return KernelModType::DeprecatedNativeGpuKernelMod; }
 
  protected:
