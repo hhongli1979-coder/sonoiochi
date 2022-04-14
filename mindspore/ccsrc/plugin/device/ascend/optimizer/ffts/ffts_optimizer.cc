@@ -76,28 +76,26 @@ void SetThreadSliceInfoForSliceNodes(const CNodePtr &node, const std::vector<Anf
   size_t node_hash;
   if (hash_graph->GetNodeHashValue(node, &node_hash) && knowledge_lib->GetNodeInfo(node_hash, &node_info)) {
     ThreadSliceInfo thread_slice_info;
+    // set basic info
     thread_slice_info.thread_mode = node_info.ffts_mode;
     thread_slice_info.thread_scope_id = node_info.scope_id;
-    thread_slice_info.is_input_node_in_scope = false;
-    thread_slice_info.is_output_node_in_scope = false;
     thread_slice_info.is_first_node = is_first_node;
     thread_slice_info.is_last_node = false;
     thread_slice_info.orig_node = node->fullname_with_scope();
     thread_slice_info.slice_num = slice_info->slice_num();
     thread_slice_info.window_size = node_info.window_size;
-    size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
-    for (size_t i = 0; i < input_num; ++i) {
-      thread_slice_info.orig_input_shape.push_back(common::AnfAlgo::GetPrevNodeOutputInferShape(node, i));
-    }
-    size_t output_num = common::AnfAlgo::GetOutputTensorNum(node);
-    for (size_t i = 0; i < output_num; ++i) {
-      thread_slice_info.orig_output_shape.push_back(common::AnfAlgo::GetOutputInferShape(node, i));
-    }
 
+    // set input and output info
+    size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
+    size_t output_num = common::AnfAlgo::GetOutputTensorNum(node);
+    thread_slice_info.input_shapes.emplace({});
+    thread_slice_info.output_shapes.emplace({});
+    thread_slice_info.input_tensor_slices.emplace({});
+    thread_slice_info.output_tensor_slices.emplace({});
     for (size_t slice_idx = 0; slice_idx < slice_nodes.size(); ++slice_idx) {
       thread_slice_info.slice_id = slice_idx;
-      // set input_tensor_slices
-      thread_slice_info.input_tensor_slices.clear();
+      // set input shape and tensor slice
+      thread_slice_info.input_tensor_slices[0].clear();
       for (size_t input_idx = 0; input_idx < input_num; ++input_idx) {
         auto in_tensor_slice_info = slice_info->GetInputTensorSlice(input_idx);
         const auto &input_shape = in_tensor_slice_info->GetShapeBySliceIdx(slice_idx);
@@ -106,10 +104,11 @@ void SetThreadSliceInfoForSliceNodes(const CNodePtr &node, const std::vector<Anf
         for (size_t dim = 0; dim < input_shape.size(); ++dim) {
           in_tensor_slice.emplace_back(input_shape_start.at(dim), input_shape_start.at(dim) + input_shape.at(dim));
         }
-        thread_slice_info.input_tensor_slices.push_back(std::move(in_tensor_slice));
+        thread_slice_info.input_shapes[0].push_back(std::move(input_shape));
+        thread_slice_info.input_tensor_slices[0].push_back(std::move(in_tensor_slice));
       }
-      // set output_tensor_slices
-      thread_slice_info.output_tensor_slices.clear();
+      // set output shape and tensor slice
+      thread_slice_info.output_tensor_slices[0].clear();
       for (size_t output_idx = 0; output_idx < output_num; ++output_idx) {
         auto out_tensor_slice_info = slice_info->GetOutputTensorSlice(output_idx);
         const auto &output_shape = out_tensor_slice_info->GetShapeBySliceIdx(slice_idx);
@@ -118,7 +117,8 @@ void SetThreadSliceInfoForSliceNodes(const CNodePtr &node, const std::vector<Anf
         for (size_t dim = 0; dim < output_shape.size(); ++dim) {
           out_tensor_slice.emplace_back(output_shape_start.at(dim), output_shape_start.at(dim) + output_shape.at(dim));
         }
-        thread_slice_info.output_tensor_slices.push_back(std::move(out_tensor_slice));
+        thread_slice_info.output_shapes[0].push_back(std::move(output_shape));
+        thread_slice_info.output_tensor_slices[0].push_back(std::move(out_tensor_slice));
       }
       // set ThreadSliceInfo and ThreadScopeId attr
       SetThreadSliceInfoToNode(slice_nodes[slice_idx], thread_slice_info);
