@@ -32,15 +32,14 @@ class FftsPlusKernelMod : public AscendKernelMod {
   explicit FftsPlusKernelMod(const AnfNodePtr &anf_node_ptr) : AscendKernelMod(anf_node_ptr) {}
   ~FftsPlusKernelMod() override = default;
 
-  void SetInputSizeList(const std::vector<size_t> &size_list) { input_size_list_ = size_list; }
-  void SetOutputSizeList(const std::vector<size_t> &size_list) { output_size_list_ = size_list; }
-  void SetWorkspaceSizeList(const std::vector<size_t> &size_list) { workspace_size_list_ = size_list; }
+  void SetInputSizeList(const std::vector<size_t> &size_list) override { input_size_list_ = size_list; }
+  void SetOutputSizeList(const std::vector<size_t> &size_list) override { output_size_list_ = size_list; }
+  void SetWorkspaceSizeList(const std::vector<size_t> &size_list) override { workspace_size_list_ = size_list; }
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
   std::vector<TaskInfoPtr> GenTask(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspaces,
                                    const std::vector<AddressPtr> &outputs, uint32_t stream_id) override;
-  device::DynamicKernelPtr GenDynamicKernel(const CNodePtr &cnode_ptr, void *stream_ptr) override;
 
  protected:
 };
