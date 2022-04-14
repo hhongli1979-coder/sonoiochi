@@ -26,6 +26,7 @@
 #include "frontend/optimizer/optimizer_caller.h"
 #include "frontend/optimizer/anf_visitor.h"
 #include "ir/pattern_matcher.h"
+#include "common/graph_kernel/core/expander.h"
 
 namespace mindspore::opt::irpass {
 namespace {
@@ -801,6 +802,31 @@ AnfNodePtr UpdatestatePureNodeEliminater::operator()(const OptimizerPtr &, const
 //    out = x_user(x)
 //    u2 = u_user(u0)
 bool UpdatestateDependEliminater::operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &optimizer) {
+  // debug code, will be removed
+  if (std::getenv("testfe")) {
+    auto mng = optimizer->manager();
+    AnfNodePtr return_node = func_graph->get_return();
+    MS_EXCEPTION_IF_NULL(return_node);
+    std::vector<AnfNodePtr> all_nodes2 = TopoSort(return_node);
+    for (auto &node : all_nodes2) {
+      MS_EXCEPTION_IF_NULL(node);
+      if (!node->isa<CNode>()) {
+        continue;
+      }
+      auto primitive = GetCNodePrimitive(node);
+      if (!primitive) {
+        continue;
+      }
+#if !defined(_WIN32) && !defined(_WIN64)
+      auto expand_fg = graphkernel::ExpandCNode(node);
+      if (!expand_fg) {  // expander failed
+        continue;
+      }
+      graphkernel::InlineExpandFuncGraph(node, expand_fg);
+#endif
+    }
+  }
+
   // Filter nodes that do not match UpdateState(u, Depend).
   auto filter = [](const AnfNodePtr &node) {
     if (IsPrimitiveCNode(node, prim::kPrimUpdateState)) {

@@ -17,6 +17,7 @@
 #include "plugin/device/gpu/hal/device/kernel_info_setter.h"
 #include <algorithm>
 #include <memory>
+#include <tuple>
 #include <string>
 #include "kernel/common_utils.h"
 #include "plugin/factory/ms_factory.h"
@@ -406,7 +407,7 @@ void SetGraphKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &func_gr
     MS_EXCEPTION_IF_NULL(anf_node);
     auto cnode = anf_node->cast<CNodePtr>();
     cnode->set_kernel_info(std::make_shared<device::KernelInfo>());
-    SetKernelInfo(cnode, KernelType::AKG_KERNEL);
+    (void)SetKernelInfo(cnode, KernelType::AKG_KERNEL);
   }
 
   // set graph kernel node kernel info.
@@ -492,13 +493,13 @@ void FormatTransformChecker::CheckSupportFormatTransform(const std::shared_ptr<s
   format_transform_ = false;
 }
 
-void SetKernelInfo(const CNodePtr &kernel_node, KernelType kernel_type) {
+bool SetKernelInfo(const CNodePtr &kernel_node, KernelType kernel_type) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   if (common::AnfAlgo::IsGraphKernel(kernel_node)) {
     auto func_graph = common::AnfAlgo::GetCNodeFuncGraphPtr(kernel_node);
     MS_EXCEPTION_IF_NULL(func_graph);
     SetGraphKernelInfo(kernel_node, func_graph);
-    return;
+    return true;
   }
   std::vector<std::string> inputs_format;
   std::vector<TypeId> inputs_type;
@@ -569,13 +570,14 @@ void SetKernelInfo(const CNodePtr &kernel_node, KernelType kernel_type) {
     result = SelectAkgKernel(kernel_node, builder->Build());
   }
   if (!result && (!common::AnfAlgo::IsControlOpExecInBackend(kernel_node))) {
-    PrintUnsupportedTypeException(kernel_node, inputs_type, outputs_type, kernel_type);
-    return;
+    // PrintUnsupportedTypeException(kernel_node, inputs_type, outputs_type, kernel_type);
+    return false;
   }
   builder->SetKernelType(kernel_type);
   builder->SetProcessor(kernel::Processor::CUDA);
   AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), kernel_node.get());
   SetTensorDeviceInfo(*(builder->Build()), kernel_node, input_reduce_index);
+  return true;
 }
 }  // namespace gpu
 }  // namespace device

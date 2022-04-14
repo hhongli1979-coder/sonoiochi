@@ -27,7 +27,7 @@
 
 namespace mindspore::graphkernel {
 // register the callback object
-GRAPH_KERNEL_CALLBACK_REGISTER(CallbackImpl);
+CALLBACK_REGISTER(CallbackImpl);
 
 KernelWithIndex GetPrevNodeOutput(const AnfNodePtr &anf_node, size_t i) {
   MS_EXCEPTION_IF_NULL(anf_node);
