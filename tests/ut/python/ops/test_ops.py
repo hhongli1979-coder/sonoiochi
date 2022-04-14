@@ -2965,6 +2965,16 @@ test_case_array_ops = [
 ]
 
 test_case_image_ops = [
+    ('AdjustHue', {
+        'block': P.AdjustHue(),
+        'desc_inputs': [Tensor(np.array([[[1, 2, 3],
+                                          [4, 5, 6]],
+                                         [[7, 8, 9],
+                                          [10, 11, 12]],
+                                         [[13, 14, 15],
+                                          [16, 17, 18]]]).astype(np.float32)),
+                        Tensor(0.2, mstype.float32)],
+        'skip': ['backward']}),
     ('NonMaxSuppressionV3', {
         'block': P.NonMaxSuppressionV3(),
         'desc_inputs': [Tensor(np.array([[20, 5, 200, 100],
