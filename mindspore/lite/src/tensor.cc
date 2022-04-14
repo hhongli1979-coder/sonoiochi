@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,6 +19,9 @@
 #include <string>
 #include <utility>
 #include <algorithm>
+#ifdef ENABLE_FP16
+#include <arm_neon.h>
+#endif
 #include "schema/ops_types_generated.h"
 #include "securec/include/securec.h"
 #include "include/errorcode.h"
@@ -316,9 +319,11 @@ std::string Tensor::ToString() const {
     case kNumberTypeFloat32: {
       oss << DataToString<float>(data_, this->ElementsNum());
     } break;
+#ifdef ENABLE_FP16
     case kNumberTypeFloat16: {
-      oss << DataToString<int16_t>(data_, this->ElementsNum());
+      oss << DataToString<float16_t>(data_, this->ElementsNum());
     } break;
+#endif
     case kNumberTypeInt32: {
       oss << DataToString<int32_t>(data_, this->ElementsNum());
     } break;
