@@ -34,6 +34,7 @@ from mindspore.ops.operations.math_ops import Bucketize
 from mindspore.ops.operations import nn_ops as nps
 from mindspore.ops.operations.array_ops import Tril
 from mindspore.ops.operations.random_ops import NonDeterministicInts
+from mindspore.ops.operations.sparse_ops import Sspaddmm
 from mindspore.ops.operations.array_ops import Triu
 from mindspore.ops.operations.array_ops import MatrixDiagV3
 from mindspore.ops.operations.array_ops import MatrixDiagPartV3
@@ -2984,6 +2985,18 @@ test_case_other_ops = [
     ('NonDeterministicInts', {
         'block': NonDeterministicInts(dtype=mstype.int32),
         'desc_inputs': [Tensor(np.array([2, 2]), mstype.int32)],
+        'skip': ['backward']}),
+    ('Sspaddmm', {
+        'block': Sspaddmm(),
+        'desc_inputs': [Tensor(np.array([[0, 1], [0, 1]]).astype(np.int64)),
+                        Tensor(np.array([1, 2]).astype(np.int32)),
+                        Tensor(np.array([3, 3]).astype(np.int64)),
+                        Tensor(np.array([[0, 1], [2, 2]]).astype(np.int64)),
+                        Tensor(np.array([3, 4]).astype(np.int32)),
+                        Tensor(np.array([3, 3]).astype(np.int64)),
+                        Tensor(np.array([[1, 2, 3], [1, 3, 2], [3, 2, 1]]).astype(np.int32)),
+                        Tensor(np.array(1).astype(np.int32)),
+                        Tensor(np.array(1).astype(np.int32))],
         'skip': ['backward']}),
     ('ScalarLog', {
         'block': F.scalar_log,
