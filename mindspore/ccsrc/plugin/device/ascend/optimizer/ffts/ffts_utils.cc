@@ -39,9 +39,6 @@ void to_json(nlohmann::json &json, const OpCut &value) {
 void from_json(const nlohmann::json &json, ThreadSliceInfo &value) {
   json.at("thread_mode").get_to(value.thread_mode);
   json.at("thread_scope_id").get_to(value.thread_scope_id);
-  // json.at("node_num_in_scope").get_to(value.node_num_in_scope);
-  json.at("is_input_node_in_scope").get_to(value.is_input_node_in_scope);
-  json.at("is_output_node_in_scope").get_to(value.is_output_node_in_scope);
   json.at("is_first_node").get_to(value.is_first_node);
   json.at("is_last_node").get_to(value.is_last_node);
   json.at("orig_node").get_to(value.orig_node);
@@ -49,8 +46,8 @@ void from_json(const nlohmann::json &json, ThreadSliceInfo &value) {
   json.at("window_size").get_to(value.window_size);
   json.at("slice_id").get_to(value.slice_id);
   json.at("cut_type").get_to(value.cut_type);
-  json.at("orig_input_shape").get_to(value.orig_input_shape);
-  json.at("orig_output_shape").get_to(value.orig_output_shape);
+  json.at("input_shapes").get_to(value.input_shapes);
+  json.at("output_shapes").get_to(value.output_shapes);
   json.at("input_tensor_slices").get_to(value.input_tensor_slices);
   json.at("output_tensor_slices").get_to(value.output_tensor_slices);
   json.at("dependencies").get_to(value.dependencies);
@@ -59,9 +56,6 @@ void from_json(const nlohmann::json &json, ThreadSliceInfo &value) {
 void to_json(nlohmann::json &json, const ThreadSliceInfo &value) {
   json = nlohmann::json{{"thread_mode", value.thread_mode},
                         {"thread_scope_id", value.thread_scope_id},
-                        // {"node_num_in_scope", value.node_num_in_scope},
-                        {"is_input_node_in_scope", value.is_input_node_in_scope},
-                        {"is_output_node_in_scope", value.is_output_node_in_scope},
                         {"is_first_node", value.is_first_node},
                         {"is_last_node", value.is_last_node},
                         {"orig_node", value.orig_node},
@@ -69,8 +63,8 @@ void to_json(nlohmann::json &json, const ThreadSliceInfo &value) {
                         {"window_size", value.window_size},
                         {"slice_id", value.slice_id},
                         {"cut_type", value.cut_type},
-                        {"orig_input_shape", value.orig_input_shape},
-                        {"orig_output_shape", value.orig_output_shape},
+                        {"input_shapes", value.input_shapes},
+                        {"output_shapes", value.output_shapes},
                         {"input_tensor_slices", value.input_tensor_slices},
                         {"output_tensor_slices", value.output_tensor_slices},
                         {"dependencies", value.dependencies}};
@@ -143,13 +137,13 @@ void GetPhonySplitOutputInfo(const AnfNodePtr &node, std::vector<std::tuple<size
 
       // TODO index is split node's input index, current set N dim.
       size_t index = 0;
-      if (thread_slice_info.input_tensor_slices.empty() || index >= thread_slice_info.input_tensor_slices.size()) {
+      if (thread_slice_info.input_tensor_slices.empty() || index > thread_slice_info.input_tensor_slices[0].size()) {
         MS_LOG(EXCEPTION) << "Error thread_slice_info!";
         return;
       }
 
       // current only support slice batch dim.
-      const auto &input_shape = thread_slice_info.input_tensor_slices[index];
+      const auto &input_shape = thread_slice_info.input_tensor_slices[0][index];
       std::vector<int64_t> dim_size;
       (void)std::transform(input_shape.begin(), input_shape.end(), std::back_inserter(dim_size),
                            [](const std::pair<size_t, size_t> &input) {

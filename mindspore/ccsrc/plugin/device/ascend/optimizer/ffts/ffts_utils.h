@@ -40,22 +40,21 @@ struct OpCut {
 };
 
 struct ThreadSliceInfo {
-  uint32_t thread_mode;
+  uint32_t thread_mode = NONE;
   uint32_t thread_scope_id;
-  // size_t node_num_in_scope;
-  bool is_input_node_in_scope;
-  bool is_output_node_in_scope;
-  bool is_first_node;     // whether is the first node of slice cluster, means the input node is not sliced
-  bool is_last_node;      // whether is the last node of slice cluster, means the output node is not sliced
+  bool is_first_node = false;     // whether is the first node of slice cluster, means the input node is not sliced
+  bool is_last_node = false;      // whether is the last node of slice cluster, means the output node is not sliced
   std::string orig_node;  // fullname of original node
-  size_t slice_num;       // total slice size
+  size_t slice_num = 1;       // total slice size
   uint32_t window_size;   // window size
   size_t slice_id;        // slice index of sliced nodes
   std::vector<OpCut> cut_type;
-  std::vector<std::vector<size_t>> orig_input_shape;                         // input shapes of orig node
-  std::vector<std::vector<size_t>> orig_output_shape;                        // output shapes of orig node
-  std::vector<std::vector<std::pair<size_t, size_t>>> input_tensor_slices;   // input tensor slice of sliced nodes
-  std::vector<std::vector<std::pair<size_t, size_t>>> output_tensor_slices;  // output tensor slice of sliced nodes
+  std::vector<std::vector<std::vector<size_t>>> input_shapes;   // input shapes of sliced nodes
+  std::vector<std::vector<std::vector<size_t>>> output_shapes;  // output shapes of sliced nodes
+  // input tensor slice of sliced nodes
+  std::vector<std::vector<std::vector<std::pair<size_t, size_t>>>> input_tensor_slices;
+  // output tensor slice of sliced nodes
+  std::vector<std::vector<std::vector<std::pair<size_t, size_t>>>> output_tensor_slices;
   // control dependencies, vector size of slice_num : vector size of input_control_num : {input_node_name,
   // input_node_sliceidx}
   std::vector<std::vector<std::pair<std::string, size_t>>> dependencies;
