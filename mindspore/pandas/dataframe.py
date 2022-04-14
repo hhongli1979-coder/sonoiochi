@@ -623,6 +623,37 @@ class DataFrame(PlanOpMixin):
         output_dataframe = self._qc.cumprod(self, axis=axis, skipna=skipna, **kwargs)
         return output_dataframe
 
+    def append(
+            self,
+            other,
+            ignore_index=False,
+            verify_integrity=False,
+            sort=False,
+    ):
+        if not isinstance(other, DataFrame):
+            raise TypeError(f"Can only merge DataFrame objects, a {type(other)} was passed")
+        
+        if not isinstance(ignore_index, bool):
+            raise TypeError(f"ignore_index has to be a boolean value, got {type(ignore_index)}")
+        elif ignore_index is None:
+            ignore_index = False
+
+        if verify_integrity is None:
+            verify_integrity = False
+
+        if not isinstance(sort, bool):
+            raise TypeError(f"sort has to be a boolean value, got {type(sort)}")
+        elif sort is None:
+            sort = False
+        
+        return self._qc.append(
+            input_dataframe=self,
+            other=other,
+            ignore_index=ignore_index,
+            verify_integrity=verify_integrity,
+            sort=sort,
+        )
+
     def merge(
             self,
             right,

@@ -171,6 +171,26 @@ def test_rename():
     TESTUTIL.compare(test_rename_fn_axis0, TESTUTIL.create_df_range_float)
     TESTUTIL.compare(test_rename_fn_axis1, TESTUTIL.create_df_range_float)
 
+def test_append():
+
+    def test_append_fn(df):
+        df = df.append(df)
+        return df
+    def test_append_ignore_index(df):
+        df = df.append(df, ignore_index=True)
+        return df
+    def test_append_verify_integrity(df):
+        df = df.append(df, verify_integrity=True)
+        return df
+    def test_append_sort(df):
+        df = df.append(df, sort=True)
+        return df
+
+    TESTUTIL.compare(test_append_fn, TESTUTIL.create_df_range_float)
+    TESTUTIL.compare(test_append_ignore_index, TESTUTIL.create_df_range_float)
+    TESTUTIL.compare(test_append_verify_integrity, TESTUTIL.create_df_range_float)
+    TESTUTIL.compare(test_append_sort, TESTUTIL.create_df_range_float)
+
 def test_concat():
     def test_concat_axis0(module):
         df1 = TESTUTIL.default_create_fn(module)
@@ -1450,6 +1470,7 @@ if __name__ == "__main__":
     test_properties()
     test_mean()
     test_fillna()
+    test_append()
     test_concat()
     test_isna()
     test_std()

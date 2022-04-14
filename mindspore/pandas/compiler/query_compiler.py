@@ -464,6 +464,24 @@ class QueryCompiler:
             return mpd.DataFrame(frame)
 
     @classmethod
+    def append(cls,input_dataframe, other, ignore_index=False, verify_integrity=False, sort=False, **kwargs):
+        append_df = input_dataframe.backend_frame.append(other.backend_frame, ignore_index=ignore_index, verify_integrity=verify_integrity, sort=sort, **kwargs)
+        output_df = mpd.DataFrame(append_df)
+        if ignore_index or sort:
+            resetindex_df = cls.reset_index(output_df, drop=True)
+            output_df = resetindex_df
+        elif verify_integrity:
+            list_input = list(input_dataframe.index)
+            list_other = list(other.index)
+            for i in range(len(list_input)):
+                for j in range(len(list_other)):
+                    if list_input[i] == list_other[j]:
+                        raise ValueError(f"creating index with duplicates.")
+        if sort:
+            output_df = resetindex_df.sort_index(axis=1)
+        return output_df
+
+    @classmethod
     def merge(cls, **kwargs):
         how = kwargs.get('how')
         on = kwargs.get('on')
