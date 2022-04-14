@@ -569,9 +569,9 @@ def test_random_crop_09_c():
 
 def test_random_crop_high_dimensions():
     """
-    Feature: Test RandomCrop with [N,H,W,C] inputs.
+    Feature: RandomCrop
     Description: Use randomly generated tensors and batched dataset as video inputs
-    Expectation: Correct shape
+    Expectation: The cropped image should in correct shape
     """
     logger.info("Test RandomCrop with video inputs.")
 

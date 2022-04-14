@@ -419,9 +419,9 @@ TEST_F(MindDataTestPipeline, TestRGB2BGR) {
   iter2->Stop();
 }
 
-/// Feature: Test RandomCropOp with video inputs
+/// Feature: RandomCrop
 /// Description: Use batched dataset as video inputs
-/// Expectation: Correct shape
+/// Expectation:  The log should print correct shape
 TEST_F(MindDataTestPipeline, TestRandomCropHighDimensions) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandomCrop with video inputs.";
 
