@@ -19,8 +19,8 @@
 #include <algorithm>
 #include "runtime/rt.h"
 #include "utils/ms_context.h"
-#include "debug/anf_ir_dump.h"
-#include "debug/dump_proto.h"
+#include "include/common/debug/anf_ir_dump.h"
+#include "include/common/debug/dump_proto.h"
 #include "plugin/device/ascend/hal/device/ge_runtime/task_info.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_mod.h"
 #include "plugin/device/ascend/kernel/ffts/ffts_plus_utils.h"
@@ -37,9 +37,9 @@ std::vector<TaskInfoPtr> FftsPlusManualMod::GenTask(const std::vector<AddressPtr
   auto anf_node = anf_node_.lock();
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_LOG(INFO) << "ffts plus node: " << anf_node->fullname_with_scope() << " ("
-               << AnfAlgo::GetCNodePrimitive(anf_node)->name() << ")";
+               << common::AnfAlgo::GetCNodePrimitive(anf_node)->name() << ")";
 
-  KernelGraphPtr ffts_graph = AnfAlgo::GetNodeAttr<KernelGraphPtr>(anf_node, kAttrFftsGraph);
+  KernelGraphPtr ffts_graph = common::AnfAlgo::GetNodeAttr<KernelGraphPtr>(anf_node, kAttrFftsGraph);
   MS_EXCEPTION_IF_NULL(ffts_graph);
   DumpFftsGraph(ffts_graph);
 
@@ -94,7 +94,7 @@ void FftsPlusManualMod::GenTstCtxIds(const KernelGraphPtr &ffts_graph, vector<CN
   for (size_t node_idx = 0; node_idx < exec_nodes.size(); ++node_idx) {
     auto &node = exec_nodes[node_idx];
     MS_EXCEPTION_IF_NULL(node);
-    if (!AnfAlgo::IsNonTaskOp(node)) {
+    if (!common::AnfAlgo::IsNonTaskOp(node)) {
       thread_subtask_nods.emplace_back(node);
       node_ctx_map_[node] = node_idx;
       MS_LOG(DEBUG) << "ffts plus thread subtask " << node_idx << ": " << node->fullname_with_scope();
@@ -115,7 +115,7 @@ void FftsPlusManualMod::GetPredecessors(const KernelGraphPtr &ffts_graph,
     MS_EXCEPTION_IF_NULL(cnode);
 
     MS_LOG(DEBUG) << "node in ffts plus graph: " << node->fullname_with_scope() << " ("
-                  << AnfAlgo::GetCNodePrimitive(node)->name() << ")";
+                  << common::AnfAlgo::GetCNodePrimitive(node)->name() << ")";
     std::string inputs_str;
     for (const auto &input : cnode->inputs()) {
       inputs_str += " " + input->fullname_with_scope();
@@ -125,7 +125,7 @@ void FftsPlusManualMod::GetPredecessors(const KernelGraphPtr &ffts_graph,
     std::set<AnfNodePtr> pred_nodes;
     size_t input_num = cnode->size() - 1;
     for (size_t input_idx = 0; input_idx < input_num; ++input_idx) {
-      AnfNodePtr pred_node = AnfAlgo::GetInputNode(cnode, input_idx);
+      AnfNodePtr pred_node = common::AnfAlgo::GetInputNode(cnode, input_idx);
       MS_EXCEPTION_IF_NULL(pred_node);
 
       if (node_ctx_map_.find(pred_node) != node_ctx_map_.end()) {
