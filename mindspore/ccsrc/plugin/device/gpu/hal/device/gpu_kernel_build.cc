@@ -112,10 +112,14 @@ void CreateGPUKernel(const std::vector<CNodePtr> &kernels) {
         MS_EXCEPTION_IF_NULL(ms_context);
         auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
         gpu_kernel_mod->SetDevicedId(device_id);
-        auto [base_operator, input_tensors, output_tensors] = kernel::GetArgsFromCNode(kernel);
-        if (!gpu_kernel_mod->Init(base_operator, input_tensors, output_tensors)) {
+        auto init_op_args = std::make_shared<InitOpArgs>();
+        auto [init_op_args->base_operator, init_op_args->input_tensors, init_op_args->output_tensors] =
+          kernel::GetArgsFromCNode(kernel);
+        if (!gpu_kernel_mod->Init(init_op_args->base_operator, init_op_args->input_tensors,
+                                  init_op_args->output_tensors)) {
           MS_LOG(EXCEPTION) << "Initialize gpu kernel op[" << kernel->fullname_with_scope() << "] failed.";
         }
+        gpu_kernel_mod->InitOp(init_op_args);
         session::AnfRuntimeAlgorithm::SetKernelMod(gpu_kernel_mod, kernel.get());
       }
     }
