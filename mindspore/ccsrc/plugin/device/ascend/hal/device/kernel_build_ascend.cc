@@ -79,14 +79,14 @@ static bool KernelBuildParallelCompile(const std::vector<CNodePtr> &kernels) {
     auto anf_node = todos.front();
     todos.pop_front();
     MS_EXCEPTION_IF_NULL(anf_node);
-    if (!AnfUtils::IsRealKernel(anf_node) || AnfAlgo::IsNonTaskOp(anf_node)) {
+    if (!AnfUtils::IsRealKernel(anf_node) || common::AnfAlgo::IsNonTaskOp(anf_node)) {
       continue;
     }
     if (AnfAlgo::GetKernelMod(anf_node) != nullptr) {
       continue;
     }
-    if (AnfAlgo::GetCNodeName(anf_node) == kFFTSOpName) {
-      auto ffts_graph = AnfAlgo::GetNodeAttr<KernelGraphPtr>(anf_node, kAttrFftsGraph);
+    if (common::AnfAlgo::GetCNodeName(anf_node) == kFFTSOpName) {
+      auto ffts_graph = common::AnfAlgo::GetNodeAttr<KernelGraphPtr>(anf_node, kAttrFftsGraph);
       auto exe_nodes = ffts_graph->execution_order();
       todos.insert(todos.end(), exe_nodes.begin(), exe_nodes.end());
     }

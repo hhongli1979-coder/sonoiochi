@@ -20,7 +20,7 @@
 #include <algorithm>
 #include <nlohmann/json.hpp>
 #include "base/core_ops.h"
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 #include "utils/anf_utils.h"
 #include "utils/ms_context.h"
 #include "kernel/kernel.h"
@@ -29,7 +29,7 @@
 #include "plugin/device/ascend/optimizer/ffts/ffts_utils.h"
 #include "plugin/device/ascend/optimizer/ffts/ffts_knowledge_lib_manager.h"
 #include "plugin/device/ascend/optimizer/ffts/hash_graph.h"
-#include "debug/anf_ir_dump.h"
+#include "include/common/debug/anf_ir_dump.h"
 
 namespace mindspore {
 namespace opt {
@@ -60,7 +60,7 @@ void GetNodesBuildInfo(const AnfNodePtrList &nodes, std::vector<std::string> *fo
 
   for (const auto &node : nodes) {
     MS_EXCEPTION_IF_NULL(node);
-    auto node_with_idx = AnfAlgo::VisitKernel(node, 0);
+    auto node_with_idx = common::AnfAlgo::VisitKernel(node, 0);
     auto build_info = AnfAlgo::GetSelectKernelBuildInfo(node_with_idx.first);
     MS_EXCEPTION_IF_NULL(build_info);
     formats->push_back(build_info->GetOutputFormat(node_with_idx.second));
@@ -85,13 +85,13 @@ void SetThreadSliceInfoForSliceNodes(const CNodePtr &node, const std::vector<Anf
     thread_slice_info.orig_node = node->fullname_with_scope();
     thread_slice_info.slice_num = slice_info->slice_num();
     thread_slice_info.window_size = node_info.window_size;
-    size_t input_num = AnfAlgo::GetInputTensorNum(node);
+    size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
     for (size_t i = 0; i < input_num; ++i) {
-      thread_slice_info.orig_input_shape.push_back(AnfAlgo::GetPrevNodeOutputInferShape(node, i));
+      thread_slice_info.orig_input_shape.push_back(common::AnfAlgo::GetPrevNodeOutputInferShape(node, i));
     }
-    size_t output_num = AnfAlgo::GetOutputTensorNum(node);
+    size_t output_num = common::AnfAlgo::GetOutputTensorNum(node);
     for (size_t i = 0; i < output_num; ++i) {
-      thread_slice_info.orig_output_shape.push_back(AnfAlgo::GetOutputInferShape(node, i));
+      thread_slice_info.orig_output_shape.push_back(common::AnfAlgo::GetOutputInferShape(node, i));
     }
 
     for (size_t slice_idx = 0; slice_idx < slice_nodes.size(); ++slice_idx) {
@@ -122,7 +122,7 @@ void SetThreadSliceInfoForSliceNodes(const CNodePtr &node, const std::vector<Anf
       }
       // set ThreadSliceInfo and ThreadScopeId attr
       SetThreadSliceInfoToNode(slice_nodes[slice_idx], thread_slice_info);
-      AnfAlgo::SetNodeAttr(kAttrThreadScopeId, MakeValue(node_info.scope_id), slice_nodes[slice_idx]);
+      common::AnfAlgo::SetNodeAttr(kAttrThreadScopeId, MakeValue(node_info.scope_id), slice_nodes[slice_idx]);
       MS_LOG(INFO) << "Set thread slice info for node[" << slice_nodes[slice_idx]->fullname_with_scope()
                    << "] with value: " << ThreadSliceInfoDebugString(thread_slice_info);
     }
@@ -137,18 +137,18 @@ void SetAbstractAndScopeForSliceNode(const CNodePtr &orig_node, const AnfNodePtr
   MS_EXCEPTION_IF_NULL(orig_node->scope());
   // set scope
   auto orig_scope_name = orig_node->scope()->name();
-  auto node_name = AnfAlgo::GetCNodeName(orig_node);
+  auto node_name = common::AnfAlgo::GetCNodeName(orig_node);
   std::string new_scope_name = orig_scope_name + "/" + node_name + "-slice" + std::to_string(slice_idx);
   slice_node->set_scope(std::make_shared<Scope>(new_scope_name));
   // set abstract
-  size_t output_num = AnfAlgo::GetOutputTensorNum(orig_node);
+  size_t output_num = common::AnfAlgo::GetOutputTensorNum(orig_node);
   std::vector<TypeId> types;
   std::vector<std::vector<size_t>> shapes;
   for (size_t i = 0; i < output_num; ++i) {
-    types.push_back(AnfAlgo::GetOutputInferDataType(orig_node, i));
+    types.push_back(common::AnfAlgo::GetOutputInferDataType(orig_node, i));
     shapes.push_back(slice_info->GetOutputShape(i, slice_idx));
   }
-  AnfAlgo::SetOutputInferTypeAndShape(types, shapes, slice_node.get());
+  common::AnfAlgo::SetOutputInferTypeAndShape(types, shapes, slice_node.get());
 }
 
 void SetAbstractAndScopeForPhonySplit(const AnfNodePtr &orig_node, const AnfNodePtr &phony_split, size_t output_idx,
@@ -159,23 +159,23 @@ void SetAbstractAndScopeForPhonySplit(const AnfNodePtr &orig_node, const AnfNode
   MS_EXCEPTION_IF_NULL(orig_node->scope());
   // set scope
   auto orig_scope_name = orig_node->scope()->name();
-  auto node_name = AnfAlgo::GetCNodeName(orig_node);
+  auto node_name = common::AnfAlgo::GetCNodeName(orig_node);
   std::string new_scope_name = orig_scope_name + "/" + node_name + "-phonysplit";
   phony_split->set_scope(std::make_shared<Scope>(new_scope_name));
   // set abstract
-  std::vector<TypeId> output_types(slice_num, AnfAlgo::GetOutputInferDataType(orig_node, output_idx));
+  std::vector<TypeId> output_types(slice_num, common::AnfAlgo::GetOutputInferDataType(orig_node, output_idx));
   std::vector<std::vector<size_t>> output_shapes;
   for (size_t slice_idx = 0; slice_idx < slice_num; ++slice_idx) {
     output_shapes.push_back(tensor_slice_info->GetShapeBySliceIdx(slice_idx));
   }
-  AnfAlgo::SetOutputInferTypeAndShape(output_types, output_shapes, phony_split.get());
-  AnfAlgo::SetNodeAttr(kAttrNonTask, MakeValue(true), phony_split);
+  common::AnfAlgo::SetOutputInferTypeAndShape(output_types, output_shapes, phony_split.get());
+  common::AnfAlgo::SetNodeAttr(kAttrNonTask, MakeValue(true), phony_split);
 }
 
 void SetKernelInfoForPhonySplit(const AnfNodePtr &phony_split, const AnfNodePtr &input, size_t slice_num) {
   MS_EXCEPTION_IF_NULL(phony_split);
-  auto node_with_idx = AnfAlgo::VisitKernel(input, 0);
-  auto build_info = AnfAlgo::GetSelectKernelBuildInfo(node_with_idx.first);
+  auto node_with_idx = common::AnfAlgo::VisitKernel(input, 0);
+  auto build_info = common::AnfAlgo::GetSelectKernelBuildInfo(node_with_idx.first);
   MS_EXCEPTION_IF_NULL(build_info);
   auto input_format = build_info->GetOutputFormat(node_with_idx.second);
   auto input_device_type = build_info->GetOutputDeviceType(node_with_idx.second);
@@ -197,13 +197,14 @@ void SetAbstractAndScopeForPhonyConcat(const AnfNodePtr &orig_node, const AnfNod
   MS_EXCEPTION_IF_NULL(orig_node->scope());
   // set scope
   auto orig_scope_name = orig_node->scope()->name();
-  auto node_name = AnfAlgo::GetCNodeName(orig_node);
+  auto node_name = common::AnfAlgo::GetCNodeName(orig_node);
   std::string new_scope_name = orig_scope_name + "/" + node_name + "-phonyconcat";
   phony_concat->set_scope(std::make_shared<Scope>(new_scope_name));
   // set abstract
-  AnfAlgo::SetOutputInferTypeAndShape({AnfAlgo::GetOutputInferDataType(orig_node, output_idx)},
-                                      {AnfAlgo::GetOutputInferShape(orig_node, output_idx)}, phony_concat.get());
-  AnfAlgo::SetNodeAttr(kAttrNonTask, MakeValue(true), phony_concat);
+  common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetOutputInferDataType(orig_node, output_idx)},
+                                              {common::AnfAlgo::GetOutputInferShape(orig_node, output_idx)},
+                                              phony_concat.get());
+  common::AnfAlgo::SetNodeAttr(kAttrNonTask, MakeValue(true), phony_concat);
 }
 
 void SetKernelInfoForPhonyConcat(const AnfNodePtr &phony_concat, const std::vector<AnfNodePtr> &inputs) {
@@ -275,7 +276,7 @@ AnfNodePtr CreateSubGraphInputNode(const KernelGraphPtr &sub_graph, const AnfNod
   auto input_node = sub_graph->NewCNode({NewValueNode(std::make_shared<Primitive>(kSubGraphInputOpName))});
   MS_EXCEPTION_IF_NULL(input_node);
   input_node->set_abstract(orig_node->abstract());
-  AnfAlgo::SetNodeAttr(kAttrGraphInputIdx, MakeValue(input_idx), input_node);
+  common::AnfAlgo::SetNodeAttr(kAttrGraphInputIdx, MakeValue(input_idx), input_node);
   return input_node;
 }
 
@@ -289,11 +290,11 @@ AnfNodePtr RefSubGraphNodeInput(const AnfNodePtr &input_node, const KernelGraphP
     return nullptr;
   }
 
-  auto real_input = AnfAlgo::VisitKernel(input_node, 0);
+  auto real_input = common::AnfAlgo::VisitKernel(input_node, 0);
   if (orig_subgraph_node_map->find(input_node) != orig_subgraph_node_map->end()) {
     return orig_subgraph_node_map->at(input_node);
   } else if (orig_subgraph_node_map->find(real_input.first) != orig_subgraph_node_map->end()) {
-    if (AnfAlgo::IsTupleOutput(real_input.first)) {
+    if (common::AnfAlgo::IsTupleOutput(real_input.first)) {
       (*orig_subgraph_node_map)[input_node] =
         CreatTupleGetItemNode(sub_graph, (*orig_subgraph_node_map)[real_input.first], real_input.second);
     } else {
@@ -345,11 +346,11 @@ void GetShapeSlice(const std::vector<size_t> &shape, size_t axis, size_t cut_val
 
 std::pair<std::vector<ShapeSliceInfo>, std::vector<ShapeSliceInfo>> InferNodeShapeStub(const CNodePtr &node,
                                                                                        size_t axis, size_t cut_value) {
-  auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(node, 0);
+  auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(node, 0);
   ShapeSliceInfo input_shape_slice;
   GetShapeSlice(input_shape, axis, cut_value, &input_shape_slice);
 
-  auto output_shape = AnfAlgo::GetOutputInferShape(node, 0);
+  auto output_shape = common::AnfAlgo::GetOutputInferShape(node, 0);
   ShapeSliceInfo output_shape_slice;
   GetShapeSlice(output_shape, axis, cut_value, &output_shape_slice);
 
@@ -395,7 +396,7 @@ AnfNodePtr CreatePhonyConcat(const KernelWithIndex &real_input, const KernelGrap
       SetThreadSliceInfoToNode(node, thread_slice_info);
     }
   });
-  AnfAlgo::SetNodeAttr(kAttrThreadScopeId, MakeValue(innode_slice_info->scope_id()), phony_concat);
+  common::AnfAlgo::SetNodeAttr(kAttrThreadScopeId, MakeValue(innode_slice_info->scope_id()), phony_concat);
   return phony_concat;
 }
 
@@ -407,7 +408,7 @@ AnfNodePtrList CreatePhonySplitWithGetItemList(const KernelWithIndex &real_input
   MS_EXCEPTION_IF_NULL(phony_split);
   SetAbstractAndScopeForPhonySplit(real_input.first, phony_split, real_input.second, tensor_slice_info, slice_num);
   SetKernelInfoForPhonySplit(phony_split, input, slice_num);
-  AnfAlgo::SetNodeAttr(kAttrThreadScopeId, MakeValue(scope_id), phony_split);
+  common::AnfAlgo::SetNodeAttr(kAttrThreadScopeId, MakeValue(scope_id), phony_split);
   AnfNodePtrList get_item_list;
   CreateMultipleOutputsOfAnfNode(graph, phony_split, slice_num, &get_item_list);
   return get_item_list;
@@ -416,10 +417,10 @@ AnfNodePtrList CreatePhonySplitWithGetItemList(const KernelWithIndex &real_input
 bool FFTSOptimizer::GetInputSliceNodes(const CNodePtr &node, const KernelGraphPtr &graph, size_t slice_num,
                                        const NodeSliceInfoPtr &slice_info,
                                        std::vector<AnfNodePtrList> *input_slice_nodes) {
-  size_t input_num = AnfAlgo::GetInputTensorNum(node);
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
   bool is_first_node = false;
   for (size_t input_idx = 0; input_idx < input_num; ++input_idx) {
-    auto real_input = AnfAlgo::VisitKernel(node->input(input_idx + 1), 0);
+    auto real_input = common::AnfAlgo::VisitKernel(node->input(input_idx + 1), 0);
     // parameter not sliced. TODO: if parameter need to slice
     if (!AnfUtils::IsRealCNodeKernel(real_input.first)) {
       (void)input_slice_nodes->emplace_back(slice_num, real_input.first);
@@ -468,7 +469,7 @@ void FFTSOptimizer::KernelSelectForSliceNode(const CNodePtr &orig_node, const CN
   // process trans op format
   const std::set<std::string> trans_op_set{kTransDataOpName, kTransDataRNNOpName, kTransposeOpName,
                                            kTransposeNODOpName};
-  auto node_name = AnfAlgo::GetCNodeName(orig_node);
+  auto node_name = common::AnfAlgo::GetCNodeName(orig_node);
   if (trans_op_set.count(node_name) != 0) {
     auto ori_build_info = AnfAlgo::GetSelectKernelBuildInfo(slice_node);
     MS_EXCEPTION_IF_NULL(ori_build_info);
@@ -587,8 +588,8 @@ mindspore::HashMap<int64_t, AnfNodePtrList> FFTSOptimizer::GetScopeNodes(const F
       continue;
     }
     auto cnode = node->cast<CNodePtr>();
-    if (AnfAlgo::HasNodeAttr(kAttrThreadScopeId, cnode)) {
-      auto id = AnfAlgo::GetNodeAttr<uint32_t>(cnode, kAttrThreadScopeId);
+    if (common::AnfAlgo::HasNodeAttr(kAttrThreadScopeId, cnode)) {
+      auto id = common::AnfAlgo::GetNodeAttr<uint32_t>(cnode, kAttrThreadScopeId);
       scope_nodes[id].push_back(cnode);
     }
   }
@@ -636,12 +637,12 @@ AnfNodePtrList FFTSOptimizer::GetScopeNodesOrigOutputList(const KernelGraphPtr &
   AnfNodePtrList orig_outputs;
   for (size_t node_idx = 0; node_idx < scope_nodes.size(); ++node_idx) {
     const auto &node = scope_nodes[node_idx];
-    if (AnfAlgo::GetOutputTensorNum(node) == 1) {
+    if (common::AnfAlgo::GetOutputTensorNum(node) == 1) {
       auto use_nodes = manager->node_users()[node];
       for (auto use_node : use_nodes) {
         // Do not think of updatestate as real output,
         // Ensuring normal fusion requires eliminating the node of the updatestate
-        if (AnfAlgo::CheckPrimitiveType(use_node.first, prim::kPrimUpdateState)) {
+        if (common::AnfAlgo::CheckPrimitiveType(use_node.first, prim::kPrimUpdateState)) {
           auto new_updatestate = RemoveNodeFromUpdateState(orig_graph, node, use_node.first);
           (void)manager->Replace(use_node.first, new_updatestate);
           continue;
@@ -656,12 +657,12 @@ AnfNodePtrList FFTSOptimizer::GetScopeNodesOrigOutputList(const KernelGraphPtr &
       std::vector<AnfNodePtr> output_getitem_nodes;
       auto use_nodes = manager->node_users()[node];
       for (auto &use_node : use_nodes) {
-        if (AnfAlgo::CheckPrimitiveType(use_node.first, prim::kPrimUpdateState)) {
+        if (common::AnfAlgo::CheckPrimitiveType(use_node.first, prim::kPrimUpdateState)) {
           auto new_updatestate = RemoveNodeFromUpdateState(orig_graph, node, use_node.first);
           (void)manager->Replace(use_node.first, new_updatestate);
           continue;
         }
-        if (AnfAlgo::CheckPrimitiveType(use_node.first, prim::kPrimTupleGetItem)) {
+        if (common::AnfAlgo::CheckPrimitiveType(use_node.first, prim::kPrimTupleGetItem)) {
           (void)output_getitem_nodes.emplace_back(use_node.first);
         }
       }
@@ -718,9 +719,9 @@ AnfNodePtr FFTSOptimizer::CreateFFTSOp(const FuncGraphPtr &orig_graph, const Fun
   auto ffts_node = orig_graph->NewCNode(ffts_inputs);
   MS_EXCEPTION_IF_NULL(ffts_node);
   ffts_node->set_abstract(sub_graph->output()->abstract());
-  AnfAlgo::SetNodeAttr(kAttrThreadMode, MakeValue(uint32_t(ThreadMode::MANUAL)), ffts_node);
-  AnfAlgo::SetNodeAttr(kAttrThreadScopeId, MakeValue(scope_id), ffts_node);
-  AnfAlgo::SetNodeAttr(kAttrFftsGraph, MakeValue(sub_graph), ffts_node);
+  common::AnfAlgo::SetNodeAttr(kAttrThreadMode, MakeValue(uint32_t(ThreadMode::MANUAL)), ffts_node);
+  common::AnfAlgo::SetNodeAttr(kAttrThreadScopeId, MakeValue(scope_id), ffts_node);
+  common::AnfAlgo::SetNodeAttr(kAttrFftsGraph, MakeValue(sub_graph), ffts_node);
   SetKernelBuildInfoForNode(ffts_node, orig_inputs, orig_outputs);
   return ffts_node;
 }
@@ -762,15 +763,15 @@ void FFTSOptimizer::AddScopeIdForConvReluStub(const KernelGraphPtr &orig_graph) 
     if (!node->isa<CNode>()) {
       continue;
     }
-    auto node_name = AnfAlgo::GetCNodeName(node);
+    auto node_name = common::AnfAlgo::GetCNodeName(node);
     if (node_name == "ReLU" || node_name == kReluV2OpName) {
       auto cnode = node->cast<CNodePtr>();
       auto input_node = cnode->input(1);
-      if (AnfAlgo::GetCNodeName(input_node) == kConv2DOpName) {
-        AnfAlgo::SetNodeAttr(kAttrThreadMode, MakeValue(uint32_t(ThreadMode::MANUAL)), node);
-        AnfAlgo::SetNodeAttr(kAttrThreadMode, MakeValue(uint32_t(ThreadMode::MANUAL)), input_node);
-        AnfAlgo::SetNodeAttr(kAttrThreadScopeId, MakeValue(scope_id), node);
-        AnfAlgo::SetNodeAttr(kAttrThreadScopeId, MakeValue(scope_id), input_node);
+      if (common::AnfAlgo::GetCNodeName(input_node) == kConv2DOpName) {
+        common::AnfAlgo::SetNodeAttr(kAttrThreadMode, MakeValue(uint32_t(ThreadMode::MANUAL)), node);
+        common::AnfAlgo::SetNodeAttr(kAttrThreadMode, MakeValue(uint32_t(ThreadMode::MANUAL)), input_node);
+        common::AnfAlgo::SetNodeAttr(kAttrThreadScopeId, MakeValue(scope_id), node);
+        common::AnfAlgo::SetNodeAttr(kAttrThreadScopeId, MakeValue(scope_id), input_node);
         ++scope_id;
       }
     }
@@ -782,8 +783,8 @@ void FFTSOptimizer::AddScopeIdForAllStub(const KernelGraphPtr &orig_graph) {
   auto node_list = TopoSort(orig_graph->get_return());
   for (const auto &node : node_list) {
     if (AnfUtils::IsRealCNodeKernel(node) && !IsPrimitiveCNode(node, prim::kPrimReturn)) {
-      AnfAlgo::SetNodeAttr(kAttrThreadMode, MakeValue(uint32_t(ThreadMode::MANUAL)), node);
-      AnfAlgo::SetNodeAttr(kAttrThreadScopeId, MakeValue(scope_id), node);
+      common::AnfAlgo::SetNodeAttr(kAttrThreadMode, MakeValue(uint32_t(ThreadMode::MANUAL)), node);
+      common::AnfAlgo::SetNodeAttr(kAttrThreadScopeId, MakeValue(scope_id), node);
     }
   }
 }

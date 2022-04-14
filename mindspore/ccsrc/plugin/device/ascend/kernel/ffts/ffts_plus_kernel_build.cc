@@ -28,11 +28,12 @@
 #include "backend/common/session/kernel_graph.h"
 #include "kernel/common_utils.h"
 #include "kernel/oplib/oplib.h"
+#include "include/common/utils/anfalgo.h"
 
 namespace mindspore {
 namespace kernel {
 bool SetFFTSIOIputSize(const std::shared_ptr<AnfNode> &anf_node, const size_t &input_num,
-                   std::vector<size_t> *input_size_list) {
+                       std::vector<size_t> *input_size_list) {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(input_size_list);
   for (size_t i = 0; i < input_num; i++) {
@@ -66,13 +67,14 @@ bool SetFFTSIOIputSize(const std::shared_ptr<AnfNode> &anf_node, const size_t &i
   return true;
 }
 
-bool SetFFTSNodeSize(const std::shared_ptr<AnfNode> &anf_node, const std::shared_ptr<FftsPlusKernelMod> &kernel_mod_ptr) {
+bool SetFFTSNodeSize(const std::shared_ptr<AnfNode> &anf_node,
+                     const std::shared_ptr<FftsPlusKernelMod> &kernel_mod_ptr) {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
   std::vector<size_t> input_size_list;
   std::vector<size_t> output_size_list;
-  size_t input_num = AnfAlgo::GetInputTensorNum(anf_node);
-  size_t output_num = AnfAlgo::GetOutputTensorNum(anf_node);
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(anf_node);
+  size_t output_num = common::AnfAlgo::GetOutputTensorNum(anf_node);
 
   if (!SetFFTSIOIputSize(anf_node, input_num, &input_size_list)) {
     return false;
@@ -96,7 +98,7 @@ bool SetFFTSNodeSize(const std::shared_ptr<AnfNode> &anf_node, const std::shared
 
 KernelModPtr FftsPlusOpBuild(const AnfNodePtr &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
-  std::string op_name = AnfAlgo::GetCNodeName(anf_node);
+  std::string op_name = common::AnfAlgo::GetCNodeName(anf_node);
   MS_LOG(INFO) << "FftsPlus op [" << op_name << "]";
   auto kernel_mod = std::make_shared<FftsPlusManualMod>(anf_node);
   if (kernel_mod == nullptr) {

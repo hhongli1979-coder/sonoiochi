@@ -975,7 +975,7 @@ void KernelRuntime::AssignFFTSNodeOutputMem(const AnfNodePtr &node, const Kernel
 
   size_t output_index = 0;
   for (const auto &output_node : output_nodes) {
-    auto is_skip = !opt::IsNopNode(output_node) || common::AnfAlgo::IsNeedSkipNopOpAddr(output_node);
+    auto is_skip = !common::AnfAlgo::IsNopNode(output_node) || common::AnfAlgo::IsNeedSkipNopOpAddr(output_node);
     auto kernel_with_index = common::AnfAlgo::VisitKernelWithReturnType(output_node, 0, is_skip);
     MS_EXCEPTION_IF_NULL(kernel_with_index.first);
     MS_LOG(INFO) << "sub_graph's real output:" << kernel_with_index.first->DebugString() << "and index "
