@@ -396,6 +396,19 @@ def get_bprop_div_no_nan(self):
 
     return bprop
 
+@bprop_getters.register(P.MulNoNan)
+def get_bprop_div_no_nan(self):
+    """Grad definition for `MulNoNan` operation."""
+    mul_no_nan_op = P.MulNoNan()
+    mul_op = P.Mul()
+
+    def bprop(x, y, out, dout):
+        bc_x = mul_no_nan_op(dout, y)
+        bc_y = mul_op(bc_x, out)
+        return binop_grad_common(x, y, bc_x, bc_y)
+
+    return bprop
+
 
 @bprop_getters.register(P.Xdivy)
 def get_bprop_xdivy(self):

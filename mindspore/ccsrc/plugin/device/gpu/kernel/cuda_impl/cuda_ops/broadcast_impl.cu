@@ -249,6 +249,64 @@ struct DivNoNanFunc<half2> {
   }
 };
 
+// MulNoNan 
+template <typename T>
+struct DivNoNanFunc {
+  // default T is float
+  __device__ __host__ __forceinline__ T operator()(const T &lhs, const T &rhs) {
+    return rhs < kFloatEplison && rhs > -kFloatEplison ? 0.0 : (lhs * rhs);
+  }
+};
+
+template <>
+struct MulNoNanFunc<int> {
+  // default T is float
+  __device__ __host__ __forceinline__ int operator()(const int &lhs, const int &rhs) {
+    return rhs == 0 || rhs == 0 ? 0 : (lhs * rhs);
+  }
+};
+
+template <>
+struct MulNoNanFunc<float> {
+  // default T is float
+  __device__ __host__ __forceinline__ float operator()(const float &lhs, const float &rhs) {
+    return rhs < kFloatEplison && rhs > -kFloatEplison ? 0.0 : (lhs / rhs);
+  }
+};
+
+template <>
+struct MulNoNanFunc<half> {
+  __device__ __host__ __forceinline__ half operator()(const half &lhs, const half &rhs) {
+    if (rhs < (0.00007) && __half2float(rhs) > -0.00007) {
+      return static_cast<half>(0.0);
+    }
+    return __float2half_rn(__half2float(lhs) * __half2float(rhs));
+  }
+};
+template <>
+struct MulNoNanFunc<double> {
+  // default T is float
+  __device__ __host__ __forceinline__ double operator()(const double &lhs, const double &rhs) {
+    return rhs == 0 || rhs == 0 ? 0.0 : (lhs * rhs);
+  }
+};
+
+template <>
+struct MulNoNanFunc<half2> {
+  __device__ __host__ __forceinline__ half2 operator()(const half2 &lhs, const half2 &rhs) {
+    float2 l = __half22float2(lhs);
+    float2 r = __half22float2(rhs);
+    if ((r.x < kFloatEplison && r.x > -kFloatEplison) || (r.y < kFloatEplison && r.y > -kFloatEplison)) {
+      l.x = 0.0;
+      l.y = 0.0;
+    } else {
+      l.x = l.x / r.x;
+      l.y = l.y / r.y;
+    }
+    return __float22half2_rn(l);
+  }
+};
+
 // convert to float to fix accuracy issue
 template <typename T>
 struct FloorDivFunc {
@@ -641,6 +699,8 @@ void ElewiseArithKernel(const int &nums, enum BroadcastOpType op, const T *x0, c
       return ElewiseArithKernel<T, FloorModFunc<T>><<<(nums + 255) / 256, 256, 0, stream>>>(nums, x0, x1, y);
     case BROADCAST_TYPE_ATAN2:
       return ElewiseArithKernel<T, Atan2Func<T>><<<(nums + 255) / 256, 256, 0, stream>>>(nums, x0, x1, y);
+    case BROADCAST_TYPE_MULNONAN:
+      return ElewiseArithKernel<T,MulNoNanFunc<T>><<<(nums + 255) / 256, 256, 0, stream>>>(nums, x0, x1, y);
     default:
       break;
   }
@@ -1006,6 +1066,11 @@ void BroadcastArith(const std::vector<size_t> &x0_dims, const std::vector<size_t
         x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
         x1_dims[2], x1_dims[3], x1_dims[4], x1_dims[5], x1_dims[6], y_dims[0], y_dims[1], y_dims[2], y_dims[3],
         y_dims[4], y_dims[5], y_dims[6], x0, x1, y);
+    case BROADCAST_TYPE_MULNONAN:
+      return BroadcastArithKernel<T, MulNoNanFunc<T>><<<(size + 255) / 256, 256, 0, stream>>>(
+        x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
+        x1_dims[2], x1_dims[3], x1_dims[4], x1_dims[5], x1_dims[6], y_dims[0], y_dims[1], y_dims[2], y_dims[3],
+        y_dims[4], y_dims[5], y_dims[6], x0, x1, y);
     case BROADCAST_TYPE_SQUARED_DIFFERENCE:
       return BroadcastArithKernel<T, SquaredDifferenceFunc<T>><<<(size + 255) / 256, 256, 0, stream>>>(
         x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
@@ -1036,8 +1101,6 @@ void BroadcastArith(const std::vector<size_t> &x0_dims, const std::vector<size_t
         x0_dims[0], x0_dims[1], x0_dims[2], x0_dims[3], x0_dims[4], x0_dims[5], x0_dims[6], x1_dims[0], x1_dims[1],
         x1_dims[2], x1_dims[3], x1_dims[4], x1_dims[5], x1_dims[6], y_dims[0], y_dims[1], y_dims[2], y_dims[3],
         y_dims[4], y_dims[5], y_dims[6], x0, x1, y);
-    default:
-      break;
   }
 }
 
