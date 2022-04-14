@@ -27,10 +27,10 @@
 #include "plugin/device/ascend/kernel/tbe/tbe_dynaminc_shape_util.h"
 #include "utils/ms_context.h"
 #include "runtime/dev.h"
-#include "utils/ms_utils.h"
 #include "include/common/utils/json_operation_utils.h"
 #include "include/common/utils/convert_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_json/tbe_json_utils.h"
+#include "kernel/oplib/super_bar.h"
 
 namespace mindspore::kernel {
 namespace {
@@ -305,36 +305,45 @@ void TbeJsonCreator::GenAttrsJson(const AnfNodePtr &anf_node, const OpInfoPtr &o
   std::string op_name = common::AnfAlgo::GetCNodeName(anf_node);
   auto primitive = common::AnfAlgo::GetCNodePrimitive(anf_node);
   MS_EXCEPTION_IF_NULL(primitive);
+  auto op_info_name = op_info->op_name();
   for (const auto &attr_ptr : attrs_ptr) {
-    std::string attr_name = attr_ptr->name();
+    auto op_attr_name = attr_ptr->name();
+    auto attr_name = SuperBar::GetSBNodeAttr(op_info_name, op_attr_name);
     nlohmann::json attr_obj;
     attr_obj[kJName] = attr_name;
-    if (primitive->GetAttr(attr_name) != nullptr) {
+    // step1: has attr value
+    if (primitive->GetAttr(attr_name)) {
       if (!ParseAttrValue(attr_ptr->type(), primitive->GetAttr(attr_name), &attr_obj)) {
         MS_LOG(EXCEPTION) << "op [ " << op_info->op_name() << " ]'s attr [ " << attr_name << " ] generates failed";
       }
       attr_obj[kJValid] = true;
-    } else {
-      auto default_value = attr_ptr->default_value();
-      if (!default_value.empty()) {
-        if (!ParseAttrDefaultValue(attr_ptr->type(), default_value, &attr_obj)) {
-          MS_LOG(EXCEPTION) << "op [ " << op_info->op_name() << " ]'s default attr [ " << attr_name
-                            << " ] generates failed";
-        }
-        attr_obj[kJValid] = true;
-      } else {
-        MS_LOG(INFO) << "op " << op_name << "'s attr \"" << attr_name << "\" should have a default value.";
-        if (!op_info->impl_path().empty() && attr_ptr->param_type() == kJParamRequred) {
-          MS_LOG(EXCEPTION) << "Op name: " << op_info->op_name() << " attr: " << attr_name
-                            << " is required, but not set.";
-        } else {
-          attr_obj[kJValid] = false;
-        }
-      }
+      (*attrs_json).push_back(attr_obj);
+      continue;
     }
+    // step2: doesn't have attr value
+    auto default_value = attr_ptr->default_value();
+    if (!attr_ptr->has_default_value()) {
+      default_value = SuperBar::GetSBNodeAttrDefaultValue(op_info_name, op_attr_name);
+    }
+    if (!default_value.empty()) {
+      if (!ParseAttrDefaultValue(attr_ptr->type(), default_value, &attr_obj)) {
+        MS_LOG(EXCEPTION) << "op [ " << op_info->op_name() << " ]'s default attr [ " << attr_name
+                          << " ] generates failed";
+      }
+      attr_obj[kJValid] = true;
+      (*attrs_json).push_back(attr_obj);
+      continue;
+    }
+    // step3: print
+    if (attr_ptr->param_type() == kRequired) {
+      MS_LOG(EXCEPTION) << "Op name: " << op_info->op_name() << " attr: " << attr_name << ", is required, but not set.";
+    } else {
+      MS_LOG(WARNING) << "Op name: " << op_info->op_name() << " attr: " << attr_name << ", full_name"
+                      << anf_node->fullname_with_scope() << ", type: " << attr_ptr->param_type() << " not set.";
+    }
+    attr_obj[kJValid] = false;
     (*attrs_json).push_back(attr_obj);
   }
-
   if (!AttrsJsonPostProcessing(anf_node, op_info, attrs_json)) {
     MS_LOG(EXCEPTION) << "PostProcessing node attr error, node: " << anf_node->fullname_with_scope();
   }

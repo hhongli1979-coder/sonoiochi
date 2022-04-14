@@ -75,6 +75,8 @@ class TbeKernelCompileManager {
   bool TbeOpCheckSupported(const CNodePtr &node);
   // kernel select
   std::string TbeOpSelectFormat(const CNodePtr &node);
+  // get_op_support_info
+  std::string GetOpInfo(const CNodePtr &node);
   // pre build
   void TbePreBuild(const KernelGraphPtr &kernel_graph);
   void TbeGenSplitInfo(const KernelGraphPtr &kernel_graph);

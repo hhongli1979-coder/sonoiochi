@@ -39,6 +39,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/kernel_build_client.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_kernel_load.h"
+#include "kernel/oplib/op_info_utils.h"
 #ifndef ENABLE_SECURITY
 #include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
 #include "plugin/device/ascend/hal/device/profiling/profiling_utils.h"
@@ -329,6 +330,14 @@ bool AscendKernelRuntime::Init() {
   if (initialized_) {
     SetCurrentContext();
     return true;
+  }
+  const int kSocVersionLen = 50;
+  char soc_version[kSocVersionLen] = {0};
+  if (rtGetSocVersion(soc_version, kSocVersionLen) != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "GetSocVersion failed.";
+  }
+  if (!mindspore::kernel::OpInfoUtils::GenerateOpInfos(soc_version)) {
+    MS_LOG(EXCEPTION) << "Load op info form json config failed, version: " << soc_version;
   }
   const auto error_manager_ret = ErrorManager::GetInstance().Init();
   if (error_manager_ret != 0) {

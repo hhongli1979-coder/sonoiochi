@@ -693,11 +693,13 @@ constexpr auto kOpFormat_NDHWC = "NDHWC";
 constexpr auto kOpFormat_NCDHW = "NCDHW";
 constexpr auto kOpFormat_DHWNC = "DHWNC";
 constexpr auto kOpFormat_DHWCN = "DHWCN";
+constexpr auto kOpFormat_CHWN = "CHWN";
 constexpr auto kOpFormat_NDC1HWC0 = "NDC1HWC0";
 constexpr auto kOpFormat_FRACTAL_Z_3D = "FRACTAL_Z_3D";
 constexpr auto kOpFormat_FRACTAL_ZN_LSTM = "FRACTAL_ZN_LSTM";
 constexpr auto kOpFormat_FRACTAL_ZN_RNN = "FRACTAL_ZN_RNN";
 constexpr auto kOpFormat_ND_RNN_BIAS = "ND_RNN_BIAS";
+constexpr auto kOpFormat_NULL = "NULL";
 
 const std::set<std::string> kOpFormatList = {kOpFormat_DEFAULT,
                                              kOpFormat_NC1KHKWHWC0,
@@ -719,7 +721,8 @@ const std::set<std::string> kOpFormatList = {kOpFormat_DEFAULT,
                                              kOpFormat_NCDHW,
                                              kOpFormat_FRACTAL_Z_3D,
                                              kOpFormat_DHWNC,
-                                             kOpFormat_DHWCN};
+                                             kOpFormat_DHWCN,
+                                             kOpFormat_CHWN};
 
 constexpr auto kSliceStart = "start";
 constexpr auto kSliceStop = "stop";

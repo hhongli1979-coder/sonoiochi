@@ -20,7 +20,8 @@ from enum import Enum
 
 from .tbe_adapter import tbe_initialize, get_auto_tune_support_op_list, tbe_finalize, check_support, select_op_format, \
     parallel_pre_compile_op, do_fuzz_build_tbe_op, before_build_process, build_single_pre_op, sync_fusion_env, \
-    parallel_compile_fusion_op, rl_tune_single_op, rl_tune_fusion_op, ga_tune, get_finish_tasks, get_prebuild_output
+    parallel_compile_fusion_op, rl_tune_single_op, rl_tune_fusion_op, ga_tune, get_finish_tasks, get_prebuild_output, \
+    get_op_info
 from .tbe_helper import check_job_json, get_compute_op_list, get_func_names
 from .tbe_job import TbeJob, JobStatus, JobType
 
@@ -34,6 +35,7 @@ class TbeJobManager:
             JobType.FINALIZE_JOB: self.finalize_handler,
             JobType.CHECK_JOB: self.check_support_handler,
             JobType.SELECT_JOB: self.select_format_handler,
+            JobType.GET_OP_INFO_JOB: self.get_op_info_format_handler,
             JobType.PRECOMPILE_JOB: self.pre_compile_handler,
             JobType.COMPILE_JOB: self.compile_handler,
             JobType.FUSION_COMPILE_JOB: self.compile_handler,
@@ -175,6 +177,14 @@ class TbeJobManager:
         res = select_op_format(job)
         if not res:
             job.error("Process SelectFormat Job failed, job json string:{}".format(job.json_string))
+            return self.add_to_finished_jobs(job, JobStatus.JOB_FAILED)
+        return self.add_to_finished_jobs(job, JobStatus.JOB_SUCCESS)
+
+    def get_op_info_format_handler(self, job: TbeJob):
+        """ Select Format job handler """
+        res = get_op_info(job)
+        if not res:
+            job.error("Process get op info Job failed, job json string:{}".format(job.json_string))
             return self.add_to_finished_jobs(job, JobStatus.JOB_FAILED)
         return self.add_to_finished_jobs(job, JobStatus.JOB_SUCCESS)
 

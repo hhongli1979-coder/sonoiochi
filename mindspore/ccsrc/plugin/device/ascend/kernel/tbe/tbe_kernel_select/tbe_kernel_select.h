@@ -61,7 +61,8 @@ class TbeKernelSelect {
   // op select(dynamic)
   void CreateNewOpInfo(const mindspore::kernel::OpInfo &op_info, mindspore::kernel::OpInfo *op_info_new);
   static void CreateNewOpIOInfo(const OpIOInfo &op_io_info, const std::vector<std::string> &support_dtype,
-                                const std::vector<std::string> &support_format, OpIOInfo *op_io_info_new);
+                                const std::vector<std::string> &support_format,
+                                const std::vector<std::string> &support_unknown_format, OpIOInfo *op_io_info_new);
   static std::vector<std::string> SplitStrToVec(const std::string &op_select_json_item);
   std::string OpSelectFormat();
 
