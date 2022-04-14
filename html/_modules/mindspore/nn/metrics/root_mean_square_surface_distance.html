@@ -1,0 +1,415 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.nn.metrics.root_mean_square_surface_distance &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../../" src="../../../../_static/documentation_options.js"></script>
+        <script src="../../../../_static/jquery.js"></script>
+        <script src="../../../../_static/underscore.js"></script>
+        <script src="../../../../_static/doctools.js"></script>
+        <script src="../../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../../index.html">Module code</a> &raquo;</li>
+        
+          <li><a href="../metrics.html">mindspore.nn.metrics</a> &raquo;</li>
+        
+      <li>mindspore.nn.metrics.root_mean_square_surface_distance</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.nn.metrics.root_mean_square_surface_distance</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2021 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ============================================================================</span>
+<span class="sd">&quot;&quot;&quot;RootMeanSquareSurfaceDistance.&quot;&quot;&quot;</span>
+<span class="kn">from</span> <span class="nn">scipy.ndimage</span> <span class="kn">import</span> <span class="n">morphology</span>
+<span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+<span class="kn">from</span> <span class="nn">mindspore._checkparam</span> <span class="kn">import</span> <span class="n">Validator</span> <span class="k">as</span> <span class="n">validator</span>
+<span class="kn">from</span> <span class="nn">.metric</span> <span class="kn">import</span> <span class="n">Metric</span><span class="p">,</span> <span class="n">rearrange_inputs</span>
+
+
+<div class="viewcode-block" id="RootMeanSquareDistance"><a class="viewcode-back" href="../../../../api_python/nn/mindspore.nn.RootMeanSquareDistance.html#mindspore.nn.RootMeanSquareDistance">[docs]</a><span class="k">class</span> <span class="nc">RootMeanSquareDistance</span><span class="p">(</span><span class="n">Metric</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Computes the Root Mean Square Surface Distance from `y_pred` to `y` under the default setting.</span>
+
+<span class="sd">    Given two sets A and B, S(A) denotes the set of surface voxels of A. The shortest distance of an</span>
+<span class="sd">    arbitrary voxel v to S(A) is defined as:</span>
+
+<span class="sd">    .. math::</span>
+<span class="sd">        {\text{dis}}\left (v, S(A)\right ) = \underset{s_{A}  \in S(A)}{\text{min }}\rVert v - s_{A} \rVert</span>
+
+<span class="sd">    The Root Mean Square Surface Distance from set(B) to set(A) is:</span>
+
+<span class="sd">    .. math::</span>
+<span class="sd">        RmsSurDis(B \rightarrow A) = \sqrt{\frac{\sum_{s_{B}  \in S(B)}^{} {\text{dis}^2  \left ( s_{B}, S(A)</span>
+<span class="sd">        \right )} }{\left | S(B) \right |}}</span>
+
+<span class="sd">    Where the \|\|\*\|\| denotes a distance measure. \|\*\| denotes the number of elements.</span>
+
+<span class="sd">    The Root Mean Square Surface Distance from set(B) to set(A) and from set(A) to set(B) is:</span>
+
+<span class="sd">    .. math::</span>
+<span class="sd">        RmsSurDis(A \leftrightarrow B) = \sqrt{\frac{\sum_{s_{A}  \in S(A)}^{} {\text{dis}  \left ( s_{A},</span>
+<span class="sd">        S(B) \right ) ^{2}} + \sum_{s_{B} \in S(B)}^{} {\text{dis}  \left ( s_{B}, S(A) \right ) ^{2}}}{\left | S(A)</span>
+<span class="sd">        \right | + \left | S(B) \right |}}</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        distance_metric (string):  Three measurement methods are supported:</span>
+<span class="sd">                &quot;euclidean&quot;, &quot;chessboard&quot; or &quot;taxicab&quot;. Default: &quot;euclidean&quot;.</span>
+<span class="sd">        symmetric (bool):  Whether to calculate the symmetric average root mean square distance between</span>
+<span class="sd">                y_pred and y. If False, only calculates :math:`RmsSurDis(y_pred, y)` surface distance,</span>
+<span class="sd">                otherwise, the mean of  distance from `y_pred` to `y` and from `y` to `y_pred`, i.e.</span>
+<span class="sd">                :math:`RmsSurDis(y_pred \leftrightarrow y)` will be returned. Default: False.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import nn, Tensor</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; x = Tensor(np.array([[3, 0, 1], [1, 3, 0], [1, 0, 2]]))</span>
+<span class="sd">        &gt;&gt;&gt; y = Tensor(np.array([[0, 2, 1], [1, 2, 1], [0, 0, 1]]))</span>
+<span class="sd">        &gt;&gt;&gt; metric = nn.RootMeanSquareDistance(symmetric=False, distance_metric=&quot;euclidean&quot;)</span>
+<span class="sd">        &gt;&gt;&gt; metric.clear()</span>
+<span class="sd">        &gt;&gt;&gt; metric.update(x, y, 0)</span>
+<span class="sd">        &gt;&gt;&gt; root_mean_square_distance = metric.eval()</span>
+<span class="sd">        &gt;&gt;&gt; print(root_mean_square_distance)</span>
+<span class="sd">        1.0000000000000002</span>
+
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">symmetric</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">distance_metric</span><span class="o">=</span><span class="s2">&quot;euclidean&quot;</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">(</span><span class="n">RootMeanSquareDistance</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">distance_metric_list</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;euclidean&quot;</span><span class="p">,</span> <span class="s2">&quot;chessboard&quot;</span><span class="p">,</span> <span class="s2">&quot;taxicab&quot;</span><span class="p">]</span>
+        <span class="n">distance_metric</span> <span class="o">=</span> <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;distance_metric&quot;</span><span class="p">,</span> <span class="n">distance_metric</span><span class="p">,</span> <span class="p">[</span><span class="nb">str</span><span class="p">])</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">distance_metric</span> <span class="o">=</span> <span class="n">validator</span><span class="o">.</span><span class="n">check_string</span><span class="p">(</span><span class="n">distance_metric</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">distance_metric_list</span><span class="p">,</span> <span class="s2">&quot;distance_metric&quot;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">symmetric</span> <span class="o">=</span> <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;symmetric&quot;</span><span class="p">,</span> <span class="n">symmetric</span><span class="p">,</span> <span class="p">[</span><span class="nb">bool</span><span class="p">])</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_y_pred_edges</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_is_update</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_y_edges</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="k">def</span> <span class="nf">_get_surface_distance</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">y_pred_edges</span><span class="p">,</span> <span class="n">y_edges</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Calculate the surface distances from `y_pred_edges` to `y_edges`.</span>
+
+<span class="sd">         Args:</span>
+<span class="sd">            y_pred_edges (np.ndarray): the edge of the predictions.</span>
+<span class="sd">            y_edges (np.ndarray): the edge of the ground truth.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">y_pred_edges</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([])</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">y_edges</span><span class="p">):</span>
+            <span class="n">dis</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">y_edges</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">distance_metric</span> <span class="o">==</span> <span class="s2">&quot;euclidean&quot;</span><span class="p">:</span>
+                <span class="n">dis</span> <span class="o">=</span> <span class="n">morphology</span><span class="o">.</span><span class="n">distance_transform_edt</span><span class="p">(</span><span class="o">~</span><span class="n">y_edges</span><span class="p">)</span>
+            <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">distance_metric</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">distance_metric_list</span><span class="p">[</span><span class="o">-</span><span class="mi">2</span><span class="p">:]:</span>
+                <span class="n">dis</span> <span class="o">=</span> <span class="n">morphology</span><span class="o">.</span><span class="n">distance_transform_cdt</span><span class="p">(</span><span class="o">~</span><span class="n">y_edges</span><span class="p">,</span> <span class="n">metric</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">distance_metric</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">dis</span><span class="p">[</span><span class="n">y_pred_edges</span><span class="p">]</span>
+
+<div class="viewcode-block" id="RootMeanSquareDistance.clear"><a class="viewcode-back" href="../../../../api_python/nn/mindspore.nn.RootMeanSquareDistance.html#mindspore.nn.RootMeanSquareDistance.clear">[docs]</a>    <span class="k">def</span> <span class="nf">clear</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Clears the internal evaluation result.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_y_pred_edges</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_y_edges</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_is_update</span> <span class="o">=</span> <span class="kc">False</span></div>
+
+<div class="viewcode-block" id="RootMeanSquareDistance.update"><a class="viewcode-back" href="../../../../api_python/nn/mindspore.nn.RootMeanSquareDistance.html#mindspore.nn.RootMeanSquareDistance.update">[docs]</a>    <span class="nd">@rearrange_inputs</span>
+    <span class="k">def</span> <span class="nf">update</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">inputs</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Updates the internal evaluation result &#39;y_pred&#39;, &#39;y&#39; and &#39;label_idx&#39;.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            inputs: Input &#39;y_pred&#39;, &#39;y&#39; and &#39;label_idx&#39;. &#39;y_pred&#39; and &#39;y&#39; are `Tensor`, list or numpy.ndarray.</span>
+<span class="sd">                    &#39;y_pred&#39; is the predicted binary image. &#39;y&#39; is the actual binary image. &#39;label_idx&#39;, the data</span>
+<span class="sd">                    type of `label_idx` is int.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            ValueError: If the number of the inputs is not 3.</span>
+<span class="sd">            TypeError: If the data type of label_idx is not int or float.</span>
+<span class="sd">            ValueError: If the value of label_idx is not in y_pred or y.</span>
+<span class="sd">            ValueError: If y_pred and y have different shapes.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">inputs</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">3</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;For &#39;RootMeanSquareDistance.update&#39;, it needs 3 inputs&quot;</span>
+                             <span class="s2">&quot;(predicted value, true value, label index), but got </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">inputs</span><span class="p">)))</span>
+        <span class="n">y_pred</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_convert_data</span><span class="p">(</span><span class="n">inputs</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+        <span class="n">y</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_convert_data</span><span class="p">(</span><span class="n">inputs</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+        <span class="n">label_idx</span> <span class="o">=</span> <span class="n">inputs</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">label_idx</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">)):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;For &#39;RootMeanSquareDistance.update&#39;, the label index (input[2]) must be int or float, &quot;</span>
+                            <span class="s2">&quot;but got label index type: </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">label_idx</span><span class="p">)))</span>
+        <span class="k">if</span> <span class="n">label_idx</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">y_pred</span> <span class="ow">and</span> <span class="n">label_idx</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">y</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;For &#39;RootMeanSquareDistance.update&#39;, the label index (input[2]) &quot;</span>
+                             <span class="s2">&quot;should be in predicted value (input[0]) or true value (input[1]), &quot;</span>
+                             <span class="s2">&quot;but </span><span class="si">{}</span><span class="s2"> is not.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">label_idx</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">y_pred</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">y_pred</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="n">y</span><span class="o">.</span><span class="n">shape</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;For &#39;RootMeanSquareDistance.update&#39;, the size of predicted value (input[0]) &quot;</span>
+                             <span class="s2">&quot;and true value (input[1]) should be greater than 0, in addition to that, &quot;</span>
+                             <span class="s2">&quot;predicted value and true value should have the same shape, &quot;</span>
+                             <span class="s2">&quot;but got predicted value size: </span><span class="si">{}</span><span class="s2">, shape: </span><span class="si">{}</span><span class="s2">, true value size: </span><span class="si">{}</span><span class="s2">, shape: </span><span class="si">{}</span><span class="s2">. &quot;</span>
+                             <span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">y_pred</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="n">y_pred</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">y</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="n">y</span><span class="o">.</span><span class="n">shape</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">y_pred</span><span class="o">.</span><span class="n">dtype</span> <span class="o">!=</span> <span class="nb">bool</span><span class="p">:</span>
+            <span class="n">y_pred</span> <span class="o">=</span> <span class="n">y_pred</span> <span class="o">==</span> <span class="n">label_idx</span>
+        <span class="k">if</span> <span class="n">y</span><span class="o">.</span><span class="n">dtype</span> <span class="o">!=</span> <span class="nb">bool</span><span class="p">:</span>
+            <span class="n">y</span> <span class="o">=</span> <span class="n">y</span> <span class="o">==</span> <span class="n">label_idx</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_y_pred_edges</span> <span class="o">=</span> <span class="n">morphology</span><span class="o">.</span><span class="n">binary_erosion</span><span class="p">(</span><span class="n">y_pred</span><span class="p">)</span> <span class="o">^</span> <span class="n">y_pred</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_y_edges</span> <span class="o">=</span> <span class="n">morphology</span><span class="o">.</span><span class="n">binary_erosion</span><span class="p">(</span><span class="n">y</span><span class="p">)</span> <span class="o">^</span> <span class="n">y</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_is_update</span> <span class="o">=</span> <span class="kc">True</span></div>
+
+<div class="viewcode-block" id="RootMeanSquareDistance.eval"><a class="viewcode-back" href="../../../../api_python/nn/mindspore.nn.RootMeanSquareDistance.html#mindspore.nn.RootMeanSquareDistance.eval">[docs]</a>    <span class="k">def</span> <span class="nf">eval</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Calculate Root Mean Square Distance.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">             numpy.float64, root mean square surface distance.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            RuntimeError: If the update method is not called first, an error will be reported.</span>
+
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_is_update</span> <span class="ow">is</span> <span class="kc">False</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Please call the &#39;update&#39; method before calling &#39;eval&#39; method.&quot;</span><span class="p">)</span>
+
+        <span class="n">residual_mean_square_distance</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_surface_distance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_y_pred_edges</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_y_edges</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">residual_mean_square_distance</span><span class="o">.</span><span class="n">shape</span> <span class="o">==</span> <span class="p">(</span><span class="mi">0</span><span class="p">,):</span>
+            <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span>
+
+        <span class="n">rms_surface_distance</span> <span class="o">=</span> <span class="p">(</span><span class="n">residual_mean_square_distance</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">symmetric</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">rms_surface_distance</span>
+
+        <span class="n">contrary_residual_mean_square_distance</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_surface_distance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_y_edges</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_y_pred_edges</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">contrary_residual_mean_square_distance</span><span class="o">.</span><span class="n">shape</span> <span class="o">==</span> <span class="p">(</span><span class="mi">0</span><span class="p">,):</span>
+            <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span>
+
+        <span class="n">contrary_rms_surface_distance</span> <span class="o">=</span> <span class="p">(</span><span class="n">contrary_residual_mean_square_distance</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+
+        <span class="n">rms_distance</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">((</span><span class="n">rms_surface_distance</span><span class="p">,</span> <span class="n">contrary_rms_surface_distance</span><span class="p">)))</span>
+        <span class="k">return</span> <span class="n">rms_distance</span></div></div>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

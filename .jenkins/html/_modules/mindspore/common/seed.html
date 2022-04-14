@@ -1,0 +1,491 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.common.seed &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../" src="../../../_static/documentation_options.js"></script>
+        <script src="../../../_static/jquery.js"></script>
+        <script src="../../../_static/underscore.js"></script>
+        <script src="../../../_static/doctools.js"></script>
+        <script src="../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.common.seed</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.common.seed</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2020-2021 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ============================================================================</span>
+<span class="sd">&quot;&quot;&quot;Provide random seed api.&quot;&quot;&quot;</span>
+<span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+<span class="kn">from</span> <span class="nn">mindspore._checkparam</span> <span class="kn">import</span> <span class="n">Validator</span>
+
+<span class="c1"># constants</span>
+<span class="n">DEFAULT_GRAPH_SEED</span> <span class="o">=</span> <span class="mi">87654321</span>
+<span class="n">_MAXINT32</span> <span class="o">=</span> <span class="mi">2</span><span class="o">**</span><span class="mi">31</span> <span class="o">-</span> <span class="mi">1</span>
+<span class="n">keyConstant</span> <span class="o">=</span> <span class="p">[</span><span class="mi">3528531795</span><span class="p">,</span> <span class="mi">2654435769</span><span class="p">,</span> <span class="mi">3449720151</span><span class="p">,</span> <span class="mi">3144134277</span><span class="p">]</span>
+
+<span class="c1"># set global RNG seed</span>
+<span class="n">_GLOBAL_SEED</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="n">_KERNEL_SEED</span> <span class="o">=</span> <span class="p">{}</span>
+
+
+<span class="k">def</span> <span class="nf">_reset_op_seed</span><span class="p">():</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Reset op seeds in the kernel&#39;s dictionary.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">for</span> <span class="p">(</span><span class="n">kernel_name</span><span class="p">,</span> <span class="n">op_seed</span><span class="p">)</span> <span class="ow">in</span> <span class="n">_KERNEL_SEED</span><span class="p">:</span>
+        <span class="n">_KERNEL_SEED</span><span class="p">[(</span><span class="n">kernel_name</span><span class="p">,</span> <span class="n">op_seed</span><span class="p">)]</span> <span class="o">=</span> <span class="n">op_seed</span>
+
+
+<div class="viewcode-block" id="set_seed"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.set_seed.html#mindspore.set_seed">[docs]</a><span class="k">def</span> <span class="nf">set_seed</span><span class="p">(</span><span class="n">seed</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Set global seed.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        The global seed is used by numpy.random, mindspore.common.Initializer, mindspore.ops.composite.random_ops and</span>
+<span class="sd">        mindspore.nn.probability.distribution.</span>
+
+<span class="sd">        If global seed is not set, these packages will use their own default seed independently, numpy.random and</span>
+<span class="sd">        mindspore.common.Initializer will choose a random seed, mindspore.ops.composite.random_ops and</span>
+<span class="sd">        mindspore.nn.probability.distribution will use zero.</span>
+
+<span class="sd">        Seed set by numpy.random.seed() only used by numpy.random, while seed set by this API will also used by</span>
+<span class="sd">        numpy.random, so just set all seed by this API is recommended.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        seed (int): The seed to be set.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: If seed is invalid (&lt; 0).</span>
+<span class="sd">        TypeError: If seed isn&#39;t an int.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt; import mindspore.ops as ops</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import Tensor, set_seed, Parameter</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore.common.initializer import initializer</span>
+<span class="sd">        &gt;&gt;&gt; import mindspore as ms</span>
+<span class="sd">        &gt;&gt;&gt; # Note: (1) Please make sure the code is running in PYNATIVE MODE;</span>
+<span class="sd">        &gt;&gt;&gt; # (2) Because Composite-level ops need parameters to be Tensors, for below examples,</span>
+<span class="sd">        &gt;&gt;&gt; # when using ops.uniform operator, minval and maxval are initialised as:</span>
+<span class="sd">        &gt;&gt;&gt; minval = Tensor(1.0, ms.float32)</span>
+<span class="sd">        &gt;&gt;&gt; maxval = Tensor(2.0, ms.float32)</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; # 1. If global seed is not set, numpy.random and initializer will choose a random seed:</span>
+<span class="sd">        &gt;&gt;&gt; np_1 = np.random.normal(0, 1, [1]).astype(np.float32) # A1</span>
+<span class="sd">        &gt;&gt;&gt; np_1 = np.random.normal(0, 1, [1]).astype(np.float32) # A2</span>
+<span class="sd">        &gt;&gt;&gt; w1 = Parameter(initializer(&quot;uniform&quot;, [2, 2], ms.float32), name=&quot;w1&quot;) # W1</span>
+<span class="sd">        &gt;&gt;&gt; w1 = Parameter(initializer(&quot;uniform&quot;, [2, 2], ms.float32), name=&quot;w1&quot;) # W2</span>
+<span class="sd">        &gt;&gt;&gt; # Rerun the program will get different results:</span>
+<span class="sd">        &gt;&gt;&gt; np_1 = np.random.normal(0, 1, [1]).astype(np.float32) # A3</span>
+<span class="sd">        &gt;&gt;&gt; np_1 = np.random.normal(0, 1, [1]).astype(np.float32) # A4</span>
+<span class="sd">        &gt;&gt;&gt; w1 = Parameter(initializer(&quot;uniform&quot;, [2, 2], ms.float32), name=&quot;w1&quot;) # W3</span>
+<span class="sd">        &gt;&gt;&gt; w1 = Parameter(initializer(&quot;uniform&quot;, [2, 2], ms.float32), name=&quot;w1&quot;) # W4</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; # 2. If global seed is set, numpy.random and initializer will use it:</span>
+<span class="sd">        &gt;&gt;&gt; set_seed(1234)</span>
+<span class="sd">        &gt;&gt;&gt; np_1 = np.random.normal(0, 1, [1]).astype(np.float32) # A1</span>
+<span class="sd">        &gt;&gt;&gt; np_1 = np.random.normal(0, 1, [1]).astype(np.float32) # A2</span>
+<span class="sd">        &gt;&gt;&gt; w1 = Parameter(initializer(&quot;uniform&quot;, [2, 2], ms.float32), name=&quot;w1&quot;) # W1</span>
+<span class="sd">        &gt;&gt;&gt; w1 = Parameter(initializer(&quot;uniform&quot;, [2, 2], ms.float32), name=&quot;w1&quot;) # W2</span>
+<span class="sd">        &gt;&gt;&gt; # Rerun the program will get the same results:</span>
+<span class="sd">        &gt;&gt;&gt; set_seed(1234)</span>
+<span class="sd">        &gt;&gt;&gt; np_1 = np.random.normal(0, 1, [1]).astype(np.float32) # A1</span>
+<span class="sd">        &gt;&gt;&gt; np_1 = np.random.normal(0, 1, [1]).astype(np.float32) # A2</span>
+<span class="sd">        &gt;&gt;&gt; w1 = Parameter(initializer(&quot;uniform&quot;, [2, 2], ms.float32), name=&quot;w1&quot;) # W1</span>
+<span class="sd">        &gt;&gt;&gt; w1 = Parameter(initializer(&quot;uniform&quot;, [2, 2], ms.float32), name=&quot;w1&quot;) # W2</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; # 3. If neither global seed nor op seed is set, mindspore.ops.composite.random_ops and</span>
+<span class="sd">        &gt;&gt;&gt; # mindspore.nn.probability.distribution will choose a random seed:</span>
+<span class="sd">        &gt;&gt;&gt; c1 = ops.uniform((1, 4), minval, maxval) # C1</span>
+<span class="sd">        &gt;&gt;&gt; c2 = ops.uniform((1, 4), minval, maxval) # C2</span>
+<span class="sd">        &gt;&gt;&gt; # Rerun the program will get different results:</span>
+<span class="sd">        &gt;&gt;&gt; c1 = ops.uniform((1, 4), minval, maxval) # C3</span>
+<span class="sd">        &gt;&gt;&gt; c2 = ops.uniform((1, 4), minval, maxval) # C4</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; # 4. If global seed is set, but op seed is not set, mindspore.ops.composite.random_ops and</span>
+<span class="sd">        &gt;&gt;&gt; # mindspore.nn.probability.distribution will calculate a seed according to global seed and</span>
+<span class="sd">        &gt;&gt;&gt; # default op seed. Each call will change the default op seed, thus each call get different</span>
+<span class="sd">        &gt;&gt;&gt; # results.</span>
+<span class="sd">        &gt;&gt;&gt; set_seed(1234)</span>
+<span class="sd">        &gt;&gt;&gt; c1 = ops.uniform((1, 4), minval, maxval) # C1</span>
+<span class="sd">        &gt;&gt;&gt; c2 = ops.uniform((1, 4), minval, maxval) # C2</span>
+<span class="sd">        &gt;&gt;&gt; # Rerun the program will get the same results:</span>
+<span class="sd">        &gt;&gt;&gt; set_seed(1234)</span>
+<span class="sd">        &gt;&gt;&gt; c1 = ops.uniform((1, 4), minval, maxval) # C1</span>
+<span class="sd">        &gt;&gt;&gt; c2 = ops.uniform((1, 4), minval, maxval) # C2</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; # 5. If both global seed and op seed are set, mindspore.ops.composite.random_ops and</span>
+<span class="sd">        &gt;&gt;&gt; # mindspore.nn.probability.distribution will calculate a seed according to global seed and</span>
+<span class="sd">        &gt;&gt;&gt; # op seed counter. Each call will change the op seed counter, thus each call get different</span>
+<span class="sd">        &gt;&gt;&gt; # results.</span>
+<span class="sd">        &gt;&gt;&gt; set_seed(1234)</span>
+<span class="sd">        &gt;&gt;&gt; c1 = ops.uniform((1, 4), minval, maxval, seed=2) # C1</span>
+<span class="sd">        &gt;&gt;&gt; c2 = ops.uniform((1, 4), minval, maxval, seed=2) # C2</span>
+<span class="sd">        &gt;&gt;&gt; # Rerun the program will get the same results:</span>
+<span class="sd">        &gt;&gt;&gt; set_seed(1234)</span>
+<span class="sd">        &gt;&gt;&gt; c1 = ops.uniform((1, 4), minval, maxval, seed=2) # C1</span>
+<span class="sd">        &gt;&gt;&gt; c2 = ops.uniform((1, 4), minval, maxval, seed=2) # C2</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; # 6. If op seed is set but global seed is not set, 0 will be used as global seed. Then</span>
+<span class="sd">        &gt;&gt;&gt; # mindspore.ops.composite.random_ops and mindspore.nn.probability.distribution act as in</span>
+<span class="sd">        &gt;&gt;&gt; # condition 5.</span>
+<span class="sd">        &gt;&gt;&gt; c1 = ops.uniform((1, 4), minval, maxval, seed=2) # C1</span>
+<span class="sd">        &gt;&gt;&gt; c2 = ops.uniform((1, 4), minval, maxval, seed=2) # C2</span>
+<span class="sd">        &gt;&gt;&gt; # Rerun the program will get the different results:</span>
+<span class="sd">        &gt;&gt;&gt; c1 = ops.uniform((1, 4), minval, maxval, seed=2) # C1</span>
+<span class="sd">        &gt;&gt;&gt; c2 = ops.uniform((1, 4), minval, maxval, seed=2) # C2</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; # 7. Recall set_seed() in the program will reset numpy seed and op seed counter of</span>
+<span class="sd">        &gt;&gt;&gt; # mindspore.ops.composite.random_ops and mindspore.nn.probability.distribution.</span>
+<span class="sd">        &gt;&gt;&gt; set_seed(1234)</span>
+<span class="sd">        &gt;&gt;&gt; np_1 = np.random.normal(0, 1, [1]).astype(np.float32) # A1</span>
+<span class="sd">        &gt;&gt;&gt; c1 = ops.uniform((1, 4), minval, maxval, seed=2) # C1</span>
+<span class="sd">        &gt;&gt;&gt; set_seed(1234)</span>
+<span class="sd">        &gt;&gt;&gt; np_2 = np.random.normal(0, 1, [1]).astype(np.float32) # still get A1</span>
+<span class="sd">        &gt;&gt;&gt; c2 = ops.uniform((1, 4), minval, maxval, seed=2) # still get C1</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">seed</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;The argument &#39;seed&#39; must be type of int, but got </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">seed</span><span class="p">)))</span>
+    <span class="n">Validator</span><span class="o">.</span><span class="n">check_non_negative_int</span><span class="p">(</span><span class="n">seed</span><span class="p">,</span> <span class="s2">&quot;seed&quot;</span><span class="p">,</span> <span class="s2">&quot;global_seed&quot;</span><span class="p">)</span>
+    <span class="kn">import</span> <span class="nn">mindspore.dataset</span> <span class="k">as</span> <span class="nn">de</span>
+    <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">seed</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+    <span class="n">de</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">set_seed</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+    <span class="n">_reset_op_seed</span><span class="p">()</span>
+    <span class="k">global</span> <span class="n">_GLOBAL_SEED</span>
+    <span class="n">_GLOBAL_SEED</span> <span class="o">=</span> <span class="n">seed</span></div>
+
+
+<div class="viewcode-block" id="get_seed"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.get_seed.html#mindspore.get_seed">[docs]</a><span class="k">def</span> <span class="nf">get_seed</span><span class="p">():</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Get global seed.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Integer. The global seed.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">_GLOBAL_SEED</span></div>
+
+
+<span class="k">def</span> <span class="nf">_truncate_seed</span><span class="p">(</span><span class="n">seed</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Truncate the seed with MAXINT32.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        seed (int): The seed to be truncated.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Integer. The seed with MAXINT32.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">seed</span> <span class="o">%</span> <span class="n">_MAXINT32</span>
+
+
+<span class="k">def</span> <span class="nf">_update_seeds</span><span class="p">(</span><span class="n">op_seed</span><span class="p">,</span> <span class="n">kernel_name</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Update the seed every time when the op seed is called.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        op_seed (int): The op seed to be updated.</span>
+<span class="sd">        kernel_name (string): The random op kernel.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">global</span> <span class="n">_KERNEL_SEED</span>
+    <span class="k">if</span> <span class="n">op_seed</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">_KERNEL_SEED</span><span class="p">[(</span><span class="n">kernel_name</span><span class="p">,</span> <span class="n">op_seed</span><span class="p">)]</span> <span class="o">=</span> <span class="n">_KERNEL_SEED</span><span class="p">[(</span><span class="n">kernel_name</span><span class="p">,</span> <span class="n">op_seed</span><span class="p">)]</span> <span class="o">+</span> <span class="p">(</span><span class="n">keyConstant</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">^</span> <span class="n">keyConstant</span><span class="p">[</span><span class="mi">2</span><span class="p">])</span>
+
+
+<span class="k">def</span> <span class="nf">_get_op_seed</span><span class="p">(</span><span class="n">op_seed</span><span class="p">,</span> <span class="n">kernel_name</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Get op seed which is relating to the specific kernel.</span>
+<span class="sd">    If the seed does not exist, add it into the kernel&#39;s dictionary.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        op_seed (int): The op seed to be updated.</span>
+<span class="sd">        kernel_name (string): The random op kernel.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="p">(</span><span class="n">kernel_name</span><span class="p">,</span> <span class="n">op_seed</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_KERNEL_SEED</span><span class="p">:</span>
+        <span class="n">_KERNEL_SEED</span><span class="p">[(</span><span class="n">kernel_name</span><span class="p">,</span> <span class="n">op_seed</span><span class="p">)]</span> <span class="o">=</span> <span class="n">op_seed</span>
+    <span class="k">return</span> <span class="n">_KERNEL_SEED</span><span class="p">[(</span><span class="n">kernel_name</span><span class="p">,</span> <span class="n">op_seed</span><span class="p">)]</span>
+
+
+<span class="k">def</span> <span class="nf">_get_global_and_op_seed</span><span class="p">():</span>
+    <span class="sd">&quot;&quot;&quot;Get global_seed and op_seed.&quot;&quot;&quot;</span>
+    <span class="n">global_seed</span> <span class="o">=</span> <span class="n">get_seed</span><span class="p">()</span>
+    <span class="n">op_seed</span> <span class="o">=</span> <span class="n">get_seed</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">global_seed</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">global_seed</span> <span class="o">=</span> <span class="n">DEFAULT_GRAPH_SEED</span>
+    <span class="k">elif</span> <span class="n">global_seed</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">global_seed</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="k">if</span> <span class="n">op_seed</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">op_seed</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="n">Validator</span><span class="o">.</span><span class="n">check_non_negative_int</span><span class="p">(</span><span class="n">op_seed</span><span class="p">,</span> <span class="s2">&quot;seed&quot;</span><span class="p">,</span> <span class="s2">&quot;init&quot;</span><span class="p">)</span>
+    <span class="n">temp_seed</span> <span class="o">=</span> <span class="n">_get_op_seed</span><span class="p">(</span><span class="n">op_seed</span><span class="p">,</span> <span class="s2">&quot;init&quot;</span><span class="p">)</span>
+    <span class="n">seeds</span> <span class="o">=</span> <span class="n">_truncate_seed</span><span class="p">(</span><span class="n">global_seed</span><span class="p">),</span> <span class="n">_truncate_seed</span><span class="p">(</span><span class="n">temp_seed</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">seeds</span>
+
+
+<span class="k">def</span> <span class="nf">_get_graph_seed</span><span class="p">(</span><span class="n">op_seed</span><span class="p">,</span> <span class="n">kernel_name</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Get the graph-level seed.</span>
+<span class="sd">    Graph-level seed is used as a global variable, that can be used in different ops in case op-level seed is not set.</span>
+<span class="sd">    If op-level seed is 0, use graph-level seed; if graph-level seed is also 0, the system would generate a</span>
+<span class="sd">    random seed.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        For each seed, either op-seed or graph-seed, a random sequence will be generated relating to this seed.</span>
+<span class="sd">        So, the state of the seed regarding to this op should be recorded.</span>
+<span class="sd">        A simple illustration should be:</span>
+<span class="sd">          If a random op is called twice within one program, the two results should be different:</span>
+<span class="sd">          minval = Tensor(1.0, mstype.float32)</span>
+<span class="sd">          maxval = Tensor(2.0, mstype.float32)</span>
+<span class="sd">          print(C.uniform((1, 4), minval, maxval, seed=1))  # generates &#39;A1&#39;</span>
+<span class="sd">          print(C.uniform((1, 4), minval, maxval, seed=1))  # generates &#39;A2&#39;</span>
+<span class="sd">          If the same program runs again, it repeat the results:</span>
+<span class="sd">          print(C.uniform((1, 4), minval, maxval, seed=1))  # generates &#39;A1&#39;</span>
+<span class="sd">          print(C.uniform((1, 4), minval, maxval, seed=1))  # generates &#39;A2&#39;</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Integer. The current graph-level seed.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; print(_get_graph_seed(0, &#39;normal&#39;))</span>
+<span class="sd">        (0, 0)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">global_seed</span> <span class="o">=</span> <span class="n">get_seed</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">global_seed</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">global_seed</span> <span class="o">=</span> <span class="n">DEFAULT_GRAPH_SEED</span>
+    <span class="k">elif</span> <span class="n">global_seed</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">global_seed</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="k">if</span> <span class="n">op_seed</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">op_seed</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="c1"># neither global seed or op seed is set, return (0, 0) to let kernel choose random seed.</span>
+    <span class="k">if</span> <span class="n">global_seed</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">op_seed</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">seeds</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_non_negative_int</span><span class="p">(</span><span class="n">op_seed</span><span class="p">,</span> <span class="s2">&quot;seed&quot;</span><span class="p">,</span> <span class="n">kernel_name</span><span class="p">)</span>
+        <span class="n">temp_seed</span> <span class="o">=</span> <span class="n">_get_op_seed</span><span class="p">(</span><span class="n">op_seed</span><span class="p">,</span> <span class="n">kernel_name</span><span class="p">)</span>
+        <span class="n">seeds</span> <span class="o">=</span> <span class="n">_truncate_seed</span><span class="p">(</span><span class="n">global_seed</span><span class="p">),</span> <span class="n">_truncate_seed</span><span class="p">(</span><span class="n">temp_seed</span><span class="p">)</span>
+        <span class="n">_update_seeds</span><span class="p">(</span><span class="n">op_seed</span><span class="p">,</span> <span class="n">kernel_name</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">seeds</span>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

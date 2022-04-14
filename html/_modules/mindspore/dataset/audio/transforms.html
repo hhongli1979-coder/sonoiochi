@@ -1,0 +1,1874 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.dataset.audio.transforms &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../../" src="../../../../_static/documentation_options.js"></script>
+        <script src="../../../../_static/jquery.js"></script>
+        <script src="../../../../_static/underscore.js"></script>
+        <script src="../../../../_static/doctools.js"></script>
+        <script src="../../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.dataset.audio.transforms</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.dataset.audio.transforms</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2021-2022 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ==============================================================================</span>
+<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">The module audio.transforms is inherited from _c_dataengine and is</span>
+<span class="sd">implemented based on C++. It&#39;s a high performance module to process</span>
+<span class="sd">audio. Users can apply suitable augmentations on audio data to improve</span>
+<span class="sd">their training models.</span>
+<span class="sd">&quot;&quot;&quot;</span>
+
+<span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+
+<span class="kn">import</span> <span class="nn">mindspore._c_dataengine</span> <span class="k">as</span> <span class="nn">cde</span>
+<span class="kn">from</span> <span class="nn">..transforms.c_transforms</span> <span class="kn">import</span> <span class="n">TensorOperation</span>
+<span class="kn">from</span> <span class="nn">.utils</span> <span class="kn">import</span> <span class="n">BorderType</span><span class="p">,</span> <span class="n">DensityFunction</span><span class="p">,</span> <span class="n">FadeShape</span><span class="p">,</span> <span class="n">GainType</span><span class="p">,</span> <span class="n">Interpolation</span><span class="p">,</span> <span class="n">MelType</span><span class="p">,</span> <span class="n">Modulation</span><span class="p">,</span> <span class="n">NormType</span><span class="p">,</span> \
+    <span class="n">ScaleType</span><span class="p">,</span> <span class="n">WindowType</span>
+<span class="kn">from</span> <span class="nn">.validators</span> <span class="kn">import</span> <span class="n">check_allpass_biquad</span><span class="p">,</span> <span class="n">check_amplitude_to_db</span><span class="p">,</span> <span class="n">check_band_biquad</span><span class="p">,</span> <span class="n">check_bandpass_biquad</span><span class="p">,</span> \
+    <span class="n">check_bandreject_biquad</span><span class="p">,</span> <span class="n">check_bass_biquad</span><span class="p">,</span> <span class="n">check_biquad</span><span class="p">,</span> <span class="n">check_complex_norm</span><span class="p">,</span> <span class="n">check_compute_deltas</span><span class="p">,</span> \
+    <span class="n">check_contrast</span><span class="p">,</span> <span class="n">check_db_to_amplitude</span><span class="p">,</span> <span class="n">check_dc_shift</span><span class="p">,</span> <span class="n">check_deemph_biquad</span><span class="p">,</span> <span class="n">check_detect_pitch_frequency</span><span class="p">,</span> \
+    <span class="n">check_dither</span><span class="p">,</span> <span class="n">check_equalizer_biquad</span><span class="p">,</span> <span class="n">check_fade</span><span class="p">,</span> <span class="n">check_flanger</span><span class="p">,</span> <span class="n">check_gain</span><span class="p">,</span> <span class="n">check_highpass_biquad</span><span class="p">,</span> \
+    <span class="n">check_lfilter</span><span class="p">,</span> <span class="n">check_lowpass_biquad</span><span class="p">,</span> <span class="n">check_magphase</span><span class="p">,</span> <span class="n">check_mask_along_axis</span><span class="p">,</span> <span class="n">check_mask_along_axis_iid</span><span class="p">,</span> \
+    <span class="n">check_masking</span><span class="p">,</span> <span class="n">check_mel_scale</span><span class="p">,</span> <span class="n">check_mu_law_coding</span><span class="p">,</span> <span class="n">check_overdrive</span><span class="p">,</span> <span class="n">check_phase_vocoder</span><span class="p">,</span> <span class="n">check_phaser</span><span class="p">,</span> \
+    <span class="n">check_riaa_biquad</span><span class="p">,</span> <span class="n">check_sliding_window_cmn</span><span class="p">,</span> <span class="n">check_spectral_centroid</span><span class="p">,</span> <span class="n">check_spectrogram</span><span class="p">,</span> <span class="n">check_time_stretch</span><span class="p">,</span> \
+    <span class="n">check_treble_biquad</span><span class="p">,</span> <span class="n">check_vol</span>
+
+
+<span class="k">class</span> <span class="nc">AudioTensorOperation</span><span class="p">(</span><span class="n">TensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Base class of Audio Tensor Ops.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">input_tensor_list</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">tensor</span> <span class="ow">in</span> <span class="n">input_tensor_list</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">tensor</span><span class="p">,</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,)):</span>
+                <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;Input should be NumPy audio, got </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">tensor</span><span class="p">)))</span>
+        <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__call__</span><span class="p">(</span><span class="o">*</span><span class="n">input_tensor_list</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">&quot;AudioTensorOperation has to implement parse() method.&quot;</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="AllpassBiquad"><a class="viewcode-back" href="../../../../api_python/dataset_audio/mindspore.dataset.audio.transforms.AllpassBiquad.html#mindspore.dataset.audio.transforms.AllpassBiquad">[docs]</a><span class="k">class</span> <span class="nc">AllpassBiquad</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Design two-pole all-pass filter with central frequency and bandwidth for audio waveform.</span>
+
+<span class="sd">    An all-pass filter changes the audio&#39;s frequency to phase relationship without changing</span>
+<span class="sd">    its frequency to amplitude relationship. The system function is:</span>
+
+<span class="sd">    .. math::</span>
+<span class="sd">        H(s) = \frac{s^2 - \frac{s}{Q} + 1}{s^2 + \frac{s}{Q} + 1}</span>
+
+<span class="sd">    Similar to `SoX &lt;http://sox.sourceforge.net/sox.html&gt;`_ implementation.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        The dimension of the audio waveform to be processed needs to be (..., time).</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        sample_rate (int): Sampling rate (in Hz), which can&#39;t be zero.</span>
+<span class="sd">        central_freq (float): Central frequency (in Hz).</span>
+<span class="sd">        Q (float, optional): `Quality factor &lt;https://en.wikipedia.org/wiki/Q_factor&gt;`_ ,</span>
+<span class="sd">            in range of (0, 1]. Default: 0.707.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `sample_rate` is not of type integer.</span>
+<span class="sd">        ValueError: If `sample_rate` is 0.</span>
+<span class="sd">        TypeError: If `central_freq` is not of type float.</span>
+<span class="sd">        TypeError: If `Q` is not of type float.</span>
+<span class="sd">        ValueError: If `Q` is not in range of (0, 1].</span>
+<span class="sd">        RuntimeError: If input tensor is not in shape of &lt;..., time&gt;.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.array([[2.716064453125e-03, 6.34765625e-03], [9.246826171875e-03, 1.0894775390625e-02]])</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.AllpassBiquad(44100, 200.0)]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_allpass_biquad</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sample_rate</span><span class="p">,</span> <span class="n">central_freq</span><span class="p">,</span> <span class="n">Q</span><span class="o">=</span><span class="mf">0.707</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span> <span class="o">=</span> <span class="n">sample_rate</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">central_freq</span> <span class="o">=</span> <span class="n">central_freq</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">Q</span> <span class="o">=</span> <span class="n">Q</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">AllpassBiquadOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">central_freq</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">Q</span><span class="p">)</span></div>
+
+
+<span class="n">DE_C_SCALE_TYPE</span> <span class="o">=</span> <span class="p">{</span><span class="n">ScaleType</span><span class="o">.</span><span class="n">POWER</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">ScaleType</span><span class="o">.</span><span class="n">DE_SCALE_TYPE_POWER</span><span class="p">,</span>
+                   <span class="n">ScaleType</span><span class="o">.</span><span class="n">MAGNITUDE</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">ScaleType</span><span class="o">.</span><span class="n">DE_SCALE_TYPE_MAGNITUDE</span><span class="p">}</span>
+
+
+<div class="viewcode-block" id="AmplitudeToDB"><a class="viewcode-back" href="../../../../api_python/dataset_audio/mindspore.dataset.audio.transforms.AmplitudeToDB.html#mindspore.dataset.audio.transforms.AmplitudeToDB">[docs]</a><span class="k">class</span> <span class="nc">AmplitudeToDB</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Turn the input audio waveform from the amplitude/power scale to decibel scale.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        The dimension of the audio waveform to be processed needs to be (..., freq, time).</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        stype (ScaleType, optional): Scale of the input waveform, which can be</span>
+<span class="sd">            ScaleType.POWER or ScaleType.MAGNITUDE. Default: ScaleType.POWER.</span>
+<span class="sd">        ref_value (float, optional): Multiplier reference value for generating</span>
+<span class="sd">            `db_multiplier`. Default: 1.0. The formula is</span>
+
+<span class="sd">            :math:`\text{db_multiplier} = Log10(max(\text{ref_value}, amin))`.</span>
+
+<span class="sd">        amin (float, optional): Lower bound to clamp the input waveform, which must</span>
+<span class="sd">            be greater than zero. Default: 1e-10.</span>
+<span class="sd">        top_db (float, optional): Minimum cut-off decibels, which must be non-negative. Default: 80.0.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `stype` is not of type :class:`mindspore.dataset.audio.utils.ScaleType`.</span>
+<span class="sd">        TypeError: If `ref_value` is not of type float.</span>
+<span class="sd">        ValueError: If `ref_value` is not a positive number.</span>
+<span class="sd">        TypeError: If `amin` is not of type float.</span>
+<span class="sd">        ValueError: If `amin` is not a positive number.</span>
+<span class="sd">        TypeError: If `top_db` is not of type float.</span>
+<span class="sd">        ValueError: If `top_db` is not a positive number.</span>
+<span class="sd">        RuntimeError: If input tensor is not in shape of &lt;..., freq, time&gt;.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore.dataset.audio import ScaleType</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.random.random([1, 400 // 2 + 1, 30])</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.AmplitudeToDB(stype=ScaleType.POWER)]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_amplitude_to_db</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">stype</span><span class="o">=</span><span class="n">ScaleType</span><span class="o">.</span><span class="n">POWER</span><span class="p">,</span> <span class="n">ref_value</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">amin</span><span class="o">=</span><span class="mf">1e-10</span><span class="p">,</span> <span class="n">top_db</span><span class="o">=</span><span class="mf">80.0</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">stype</span> <span class="o">=</span> <span class="n">stype</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">ref_value</span> <span class="o">=</span> <span class="n">ref_value</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">amin</span> <span class="o">=</span> <span class="n">amin</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">top_db</span> <span class="o">=</span> <span class="n">top_db</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">AmplitudeToDBOperation</span><span class="p">(</span><span class="n">DE_C_SCALE_TYPE</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">stype</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">ref_value</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">amin</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">top_db</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Angle"><a class="viewcode-back" href="../../../../api_python/dataset_audio/mindspore.dataset.audio.transforms.Angle.html#mindspore.dataset.audio.transforms.Angle">[docs]</a><span class="k">class</span> <span class="nc">Angle</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Calculate the angle of complex number sequence.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        The dimension of the audio waveform to be processed needs to be (..., complex=2).</span>
+<span class="sd">        The first dimension represents the real part while the second represents the imaginary.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        RuntimeError: If input tensor is not in shape of &lt;..., complex=2&gt;.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.array([[1.43, 5.434], [23.54, 89.38]])</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.Angle()]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">AngleOperation</span><span class="p">()</span></div>
+
+
+<div class="viewcode-block" id="BandBiquad"><a class="viewcode-back" href="../../../../api_python/dataset_audio/mindspore.dataset.audio.transforms.BandBiquad.html#mindspore.dataset.audio.transforms.BandBiquad">[docs]</a><span class="k">class</span> <span class="nc">BandBiquad</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Design two-pole band-pass filter for audio waveform.</span>
+
+<span class="sd">    The frequency response drops logarithmically around the center frequency. The</span>
+<span class="sd">    bandwidth gives the slope of the drop. The frequencies at band edge will be</span>
+<span class="sd">    half of their original amplitudes.</span>
+
+<span class="sd">    Similar to `SoX &lt;http://sox.sourceforge.net/sox.html&gt;`_ implementation.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        The dimension of the audio waveform to be processed needs to be (..., time).</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        sample_rate (int): Sampling rate (in Hz), which can&#39;t be zero.</span>
+<span class="sd">        central_freq (float): Central frequency (in Hz).</span>
+<span class="sd">        Q (float, optional): `Quality factor &lt;https://en.wikipedia.org/wiki/Q_factor&gt;`_ ,</span>
+<span class="sd">            in range of (0, 1]. Default: 0.707.</span>
+<span class="sd">        noise (bool, optional) : If True, uses the alternate mode for un-pitched audio (e.g. percussion).</span>
+<span class="sd">            If False, uses mode oriented to pitched audio, i.e. voice, singing, or instrumental music. Default: False.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `sample_rate` is not of type integer.</span>
+<span class="sd">        ValueError: If `sample_rate` is 0.</span>
+<span class="sd">        TypeError: If `central_freq` is not of type float.</span>
+<span class="sd">        TypeError: If `Q` is not of type float.</span>
+<span class="sd">        ValueError: If `Q` is not in range of (0, 1].</span>
+<span class="sd">        TypeError: If `noise` is not of type bool.</span>
+<span class="sd">        RuntimeError: If input tensor is not in shape of &lt;..., time&gt;.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.array([[2.716064453125e-03, 6.34765625e-03], [9.246826171875e-03, 1.0894775390625e-02]])</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.BandBiquad(44100, 200.0)]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_band_biquad</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sample_rate</span><span class="p">,</span> <span class="n">central_freq</span><span class="p">,</span> <span class="n">Q</span><span class="o">=</span><span class="mf">0.707</span><span class="p">,</span> <span class="n">noise</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span> <span class="o">=</span> <span class="n">sample_rate</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">central_freq</span> <span class="o">=</span> <span class="n">central_freq</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">Q</span> <span class="o">=</span> <span class="n">Q</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">noise</span> <span class="o">=</span> <span class="n">noise</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">BandBiquadOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">central_freq</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">Q</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">noise</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="BandpassBiquad"><a class="viewcode-back" href="../../../../api_python/dataset_audio/mindspore.dataset.audio.transforms.BandpassBiquad.html#mindspore.dataset.audio.transforms.BandpassBiquad">[docs]</a><span class="k">class</span> <span class="nc">BandpassBiquad</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Design two-pole Butterworth band-pass filter for audio waveform.</span>
+
+<span class="sd">    The frequency response of the Butterworth filter is maximally flat (i.e. has no ripples)</span>
+<span class="sd">    in the passband and rolls off towards zero in the stopband.</span>
+
+<span class="sd">    The system function of Butterworth band-pass filter is:</span>
+
+<span class="sd">    .. math::</span>
+<span class="sd">        H(s) = \begin{cases}</span>
+<span class="sd">            \frac{s}{s^2 + \frac{s}{Q} + 1}, &amp;\text{if const_skirt_gain=True}; \cr</span>
+<span class="sd">            \frac{\frac{s}{Q}}{s^2 + \frac{s}{Q} + 1}, &amp;\text{if const_skirt_gain=False}.</span>
+<span class="sd">        \end{cases}</span>
+
+<span class="sd">    Similar to `SoX &lt;http://sox.sourceforge.net/sox.html&gt;`_ implementation.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        The dimension of the audio waveform to be processed needs to be (..., time).</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        sample_rate (int): Sampling rate (in Hz), which can&#39;t be zero.</span>
+<span class="sd">        central_freq (float): Central frequency (in Hz).</span>
+<span class="sd">        Q (float, optional): `Quality factor &lt;https://en.wikipedia.org/wiki/Q_factor&gt;`_ ,</span>
+<span class="sd">            in range of (0, 1]. Default: 0.707.</span>
+<span class="sd">        const_skirt_gain (bool, optional) : If True, uses a constant skirt gain (peak gain = Q);</span>
+<span class="sd">            If False, uses a constant 0dB peak gain. Default: False.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `sample_rate` is not of type integer.</span>
+<span class="sd">        ValueError: If `sample_rate` is 0.</span>
+<span class="sd">        TypeError: If `central_freq` is not of type float.</span>
+<span class="sd">        TypeError: If `Q` is not of type float.</span>
+<span class="sd">        ValueError: If `Q` is not in range of (0, 1].</span>
+<span class="sd">        TypeError: If `const_skirt_gain` is not of type bool.</span>
+<span class="sd">        RuntimeError: If input tensor is not in shape of &lt;..., time&gt;.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.array([[2.716064453125e-03, 6.34765625e-03], [9.246826171875e-03, 1.0894775390625e-02]])</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.BandpassBiquad(44100, 200.0)]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_bandpass_biquad</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sample_rate</span><span class="p">,</span> <span class="n">central_freq</span><span class="p">,</span> <span class="n">Q</span><span class="o">=</span><span class="mf">0.707</span><span class="p">,</span> <span class="n">const_skirt_gain</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span> <span class="o">=</span> <span class="n">sample_rate</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">central_freq</span> <span class="o">=</span> <span class="n">central_freq</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">Q</span> <span class="o">=</span> <span class="n">Q</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">const_skirt_gain</span> <span class="o">=</span> <span class="n">const_skirt_gain</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">BandpassBiquadOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">central_freq</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">Q</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">const_skirt_gain</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="BandrejectBiquad"><a class="viewcode-back" href="../../../../api_python/dataset_audio/mindspore.dataset.audio.transforms.BandrejectBiquad.html#mindspore.dataset.audio.transforms.BandrejectBiquad">[docs]</a><span class="k">class</span> <span class="nc">BandrejectBiquad</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Design two-pole Butterworth band-reject filter for audio waveform.</span>
+
+<span class="sd">    The frequency response of the Butterworth filter is maximally flat (i.e. has no ripples)</span>
+<span class="sd">    in the passband and rolls off towards zero in the stopband.</span>
+
+<span class="sd">    The system function of Butterworth band-reject filter is:</span>
+
+<span class="sd">    .. math::</span>
+<span class="sd">        H(s) = \frac{s^2 + 1}{s^2 + \frac{s}{Q} + 1}</span>
+
+<span class="sd">    Similar to `SoX &lt;http://sox.sourceforge.net/sox.html&gt;`_ implementation.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        The dimension of the audio waveform to be processed needs to be (..., time).</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        sample_rate (int): Sampling rate (in Hz), which can&#39;t be zero.</span>
+<span class="sd">        central_freq (float): Central frequency (in Hz).</span>
+<span class="sd">        Q (float, optional): `Quality factor &lt;https://en.wikipedia.org/wiki/Q_factor&gt;`_ ,</span>
+<span class="sd">            in range of (0, 1]. Default: 0.707.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `sample_rate` is not of type integer.</span>
+<span class="sd">        ValueError: If `sample_rate` is 0.</span>
+<span class="sd">        TypeError: If `central_freq` is not of type float.</span>
+<span class="sd">        TypeError: If `Q` is not of type float.</span>
+<span class="sd">        ValueError: If `Q` is not in range of (0, 1].</span>
+<span class="sd">        RuntimeError: If input tensor is not in shape of &lt;..., time&gt;.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.array([[2.716064453125e-03, 6.34765625e-03],[9.246826171875e-03, 1.0894775390625e-02]])</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.BandrejectBiquad(44100, 200.0)]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_bandreject_biquad</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sample_rate</span><span class="p">,</span> <span class="n">central_freq</span><span class="p">,</span> <span class="n">Q</span><span class="o">=</span><span class="mf">0.707</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span> <span class="o">=</span> <span class="n">sample_rate</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">central_freq</span> <span class="o">=</span> <span class="n">central_freq</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">Q</span> <span class="o">=</span> <span class="n">Q</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">BandrejectBiquadOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">central_freq</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">Q</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="BassBiquad"><a class="viewcode-back" href="../../../../api_python/dataset_audio/mindspore.dataset.audio.transforms.BassBiquad.html#mindspore.dataset.audio.transforms.BassBiquad">[docs]</a><span class="k">class</span> <span class="nc">BassBiquad</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Design a bass tone-control effect, also known as two-pole low-shelf filter for audio waveform.</span>
+
+<span class="sd">    A low-shelf filter passes all frequencies, but increase or reduces frequencies below the shelf</span>
+<span class="sd">    frequency by specified amount. The system function is:</span>
+
+<span class="sd">    .. math::</span>
+<span class="sd">        H(s) = A\frac{s^2 + \frac{\sqrt{A}}{Q}s + A}{As^2 + \frac{\sqrt{A}}{Q}s + 1}</span>
+
+<span class="sd">    Similar to `SoX &lt;http://sox.sourceforge.net/sox.html&gt;`_ implementation.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        The dimension of the audio waveform to be processed needs to be (..., time).</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        sample_rate (int): Sampling rate (in Hz), which can&#39;t be zero.</span>
+<span class="sd">        gain (float): Desired gain at the boost (or attenuation) in dB.</span>
+<span class="sd">        central_freq (float, optional): Central frequency (in Hz). Default: 100.0.</span>
+<span class="sd">        Q (float, optional): `Quality factor &lt;https://en.wikipedia.org/wiki/Q_factor&gt;`_ ,</span>
+<span class="sd">            in range of (0, 1]. Default: 0.707.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `sample_rate` is not of type integer.</span>
+<span class="sd">        ValueError: If `sample_rate` is 0.</span>
+<span class="sd">        TypeError: If `gain` is not of type float.</span>
+<span class="sd">        TypeError: If `central_freq` is not of type float.</span>
+<span class="sd">        TypeError: If `Q` is not of type float.</span>
+<span class="sd">        ValueError: If `Q` is not in range of (0, 1].</span>
+<span class="sd">        RuntimeError: If input tensor is not in shape of &lt;..., time&gt;.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.array([[2.716064453125e-03, 6.34765625e-03], [9.246826171875e-03, 1.0894775390625e-02]])</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.BassBiquad(44100, 100.0)]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_bass_biquad</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sample_rate</span><span class="p">,</span> <span class="n">gain</span><span class="p">,</span> <span class="n">central_freq</span><span class="o">=</span><span class="mf">100.0</span><span class="p">,</span> <span class="n">Q</span><span class="o">=</span><span class="mf">0.707</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span> <span class="o">=</span> <span class="n">sample_rate</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">gain</span> <span class="o">=</span> <span class="n">gain</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">central_freq</span> <span class="o">=</span> <span class="n">central_freq</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">Q</span> <span class="o">=</span> <span class="n">Q</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">BassBiquadOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">gain</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">central_freq</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">Q</span><span class="p">)</span></div>
+
+
+<span class="k">class</span> <span class="nc">Biquad</span><span class="p">(</span><span class="n">TensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Perform a biquad filter of input audio.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        b0 (float): Numerator coefficient of current input, x[n].</span>
+<span class="sd">        b1 (float): Numerator coefficient of input one time step ago x[n-1].</span>
+<span class="sd">        b2 (float): Numerator coefficient of input two time steps ago x[n-2].</span>
+<span class="sd">        a0 (float): Denominator coefficient of current output y[n], the value can&#39;t be zero, typically 1.</span>
+<span class="sd">        a1 (float): Denominator coefficient of current output y[n-1].</span>
+<span class="sd">        a2 (float): Denominator coefficient of current output y[n-2].</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.array([[2.716064453125e-03, 6.34765625e-03], [9.246826171875e-03, 1.0894775390625e-02]])</span>
+<span class="sd">        &gt;&gt;&gt; biquad_op = audio.Biquad(0.01, 0.02, 0.13, 1, 0.12, 0.3)</span>
+<span class="sd">        &gt;&gt;&gt; waveform_filtered = biquad_op(waveform)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_biquad</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">b0</span><span class="p">,</span> <span class="n">b1</span><span class="p">,</span> <span class="n">b2</span><span class="p">,</span> <span class="n">a0</span><span class="p">,</span> <span class="n">a1</span><span class="p">,</span> <span class="n">a2</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">b0</span> <span class="o">=</span> <span class="n">b0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">b1</span> <span class="o">=</span> <span class="n">b1</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">b2</span> <span class="o">=</span> <span class="n">b2</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">a0</span> <span class="o">=</span> <span class="n">a0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">a1</span> <span class="o">=</span> <span class="n">a1</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">a2</span> <span class="o">=</span> <span class="n">a2</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">BiquadOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">b0</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">b1</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">b2</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">a0</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">a1</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">a2</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="ComplexNorm"><a class="viewcode-back" href="../../../../api_python/dataset_audio/mindspore.dataset.audio.transforms.ComplexNorm.html#mindspore.dataset.audio.transforms.ComplexNorm">[docs]</a><span class="k">class</span> <span class="nc">ComplexNorm</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Compute the norm of complex number sequence.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        The dimension of the audio waveform to be processed needs to be (..., complex=2).</span>
+<span class="sd">        The first dimension represents the real part while the second represents the imaginary.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        power (float, optional): Power of the norm, which must be non-negative. Default: 1.0.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `power` is not of type float.</span>
+<span class="sd">        ValueError: If `power` is a negative number.</span>
+<span class="sd">        RuntimeError: If input tensor is not in shape of &lt;..., complex=2&gt;.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.random.random([2, 4, 2])</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.ComplexNorm()]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_complex_norm</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">power</span><span class="o">=</span><span class="mf">1.0</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">power</span> <span class="o">=</span> <span class="n">power</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">ComplexNormOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">power</span><span class="p">)</span></div>
+
+
+<span class="n">DE_C_BORDER_TYPE</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="n">BorderType</span><span class="o">.</span><span class="n">CONSTANT</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">BorderType</span><span class="o">.</span><span class="n">DE_BORDER_CONSTANT</span><span class="p">,</span>
+    <span class="n">BorderType</span><span class="o">.</span><span class="n">EDGE</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">BorderType</span><span class="o">.</span><span class="n">DE_BORDER_EDGE</span><span class="p">,</span>
+    <span class="n">BorderType</span><span class="o">.</span><span class="n">REFLECT</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">BorderType</span><span class="o">.</span><span class="n">DE_BORDER_REFLECT</span><span class="p">,</span>
+    <span class="n">BorderType</span><span class="o">.</span><span class="n">SYMMETRIC</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">BorderType</span><span class="o">.</span><span class="n">DE_BORDER_SYMMETRIC</span><span class="p">,</span>
+<span class="p">}</span>
+
+
+<span class="k">class</span> <span class="nc">ComputeDeltas</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Compute delta coefficients of a spectrogram.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        win_length (int): The window length used for computing delta, must be no less than 3 (default=5).</span>
+<span class="sd">        pad_mode (BorderType): Mode parameter passed to padding (default=BorderType.EDGE).It can be any of</span>
+<span class="sd">            [BorderType.CONSTANT, BorderType.EDGE, BorderType.REFLECT, BordBorderTypeer.SYMMETRIC].</span>
+
+<span class="sd">            - BorderType.CONSTANT, means it fills the border with constant values.</span>
+
+<span class="sd">            - BorderType.EDGE, means it pads with the last value on the edge.</span>
+
+<span class="sd">            - BorderType.REFLECT, means it reflects the values on the edge omitting the last</span>
+<span class="sd">              value of edge.</span>
+
+<span class="sd">            - BorderType.SYMMETRIC, means it reflects the values on the edge repeating the last</span>
+<span class="sd">              value of edge.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore.dataset.audio import BorderType</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.random.random([1, 400//2+1, 30])</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.ComputeDeltas(win_length=7, pad_mode = BorderType.EDGE)]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_compute_deltas</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">win_length</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">pad_mode</span><span class="o">=</span><span class="n">BorderType</span><span class="o">.</span><span class="n">EDGE</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">win_len</span> <span class="o">=</span> <span class="n">win_length</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">pad_mode</span> <span class="o">=</span> <span class="n">pad_mode</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">ComputeDeltasOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">win_len</span><span class="p">,</span> <span class="n">DE_C_BORDER_TYPE</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">pad_mode</span><span class="p">])</span>
+
+
+<div class="viewcode-block" id="Contrast"><a class="viewcode-back" href="../../../../api_python/dataset_audio/mindspore.dataset.audio.transforms.Contrast.html#mindspore.dataset.audio.transforms.Contrast">[docs]</a><span class="k">class</span> <span class="nc">Contrast</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Apply contrast effect for audio waveform.</span>
+
+<span class="sd">    Comparable with compression, this effect modifies an audio signal to make it sound louder.</span>
+
+<span class="sd">    Similar to `SoX &lt;http://sox.sourceforge.net/sox.html&gt;`_ implementation.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        The dimension of the audio waveform to be processed needs to be (..., time).</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        enhancement_amount (float, optional): Controls the amount of the enhancement,</span>
+<span class="sd">            in range of [0, 100]. Default: 75.0. Note that `enhancement_amount` equal</span>
+<span class="sd">            to 0 still gives a significant contrast enhancement.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `enhancement_amount` is not of type float.</span>
+<span class="sd">        ValueError: If `enhancement_amount` is not in range [0, 100].</span>
+<span class="sd">        RuntimeError: If input tensor is not in shape of &lt;..., time&gt;.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.array([[2.716064453125e-03, 6.34765625e-03], [9.246826171875e-03, 1.0894775390625e-02]])</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.Contrast()]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_contrast</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">enhancement_amount</span><span class="o">=</span><span class="mf">75.0</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">enhancement_amount</span> <span class="o">=</span> <span class="n">enhancement_amount</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">ContrastOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">enhancement_amount</span><span class="p">)</span></div>
+
+
+<span class="k">class</span> <span class="nc">DBToAmplitude</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Turn a waveform from the decibel scale to the power/amplitude scale.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        ref (float): Reference which the output will be scaled by.</span>
+<span class="sd">        power (float): If power equals 1, will compute DB to power. If 0.5, will compute DB to amplitude.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.array([[2.716064453125e-03, 6.34765625e-03], [9.246826171875e-03, 1.0894775390625e-02]])</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.DBToAmplitude(0.5, 0.5)]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_db_to_amplitude</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">power</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">ref</span> <span class="o">=</span> <span class="n">ref</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">power</span> <span class="o">=</span> <span class="n">power</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">DBToAmplitudeOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ref</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">power</span><span class="p">)</span>
+
+
+<span class="k">class</span> <span class="nc">DCShift</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Apply a DC shift to the audio.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        shift (float): The amount to shift the audio, the value must be in the range [-2.0, 2.0].</span>
+<span class="sd">        limiter_gain (float, optional): Used only on peaks to prevent clipping,</span>
+<span class="sd">            the value should be much less than 1, such as 0.05 or 0.02.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.array([0.60, 0.97, -1.04, -1.26, 0.97, 0.91, 0.48, 0.93])</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.DCShift(0.5, 0.02)]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_dc_shift</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">shift</span><span class="p">,</span> <span class="n">limiter_gain</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">shift</span> <span class="o">=</span> <span class="n">shift</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">limiter_gain</span> <span class="o">=</span> <span class="n">limiter_gain</span> <span class="k">if</span> <span class="n">limiter_gain</span> <span class="k">else</span> <span class="n">shift</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">DCShiftOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">shift</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">limiter_gain</span><span class="p">)</span>
+
+
+<span class="k">class</span> <span class="nc">DeemphBiquad</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Design two-pole deemph filter for audio waveform of dimension of (..., time).</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        sample_rate (int): sampling rate of the waveform, e.g. 44100 (Hz),</span>
+<span class="sd">            the value must be 44100 or 48000.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.array([[2.716064453125e-03, 6.34765625e-03], [9.246826171875e-03, 1.0894775390625e-02]])</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.DeemphBiquad(44100)]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_deemph_biquad</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sample_rate</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span> <span class="o">=</span> <span class="n">sample_rate</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">DeemphBiquadOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span><span class="p">)</span>
+
+
+<span class="k">class</span> <span class="nc">DetectPitchFrequency</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Detect pitch frequency.</span>
+
+<span class="sd">    It is implemented using normalized cross-correlation function and median smoothing.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        sample_rate (int): Sampling rate of the waveform, e.g. 44100 (Hz), the value can&#39;t be zero.</span>
+<span class="sd">        frame_time (float, optional): Duration of a frame, the value must be greater than zero (default=0.01).</span>
+<span class="sd">        win_length (int, optional): The window length for median smoothing (in number of frames), the value must be</span>
+<span class="sd">            greater than zero (default=30).</span>
+<span class="sd">        freq_low (int, optional): Lowest frequency that can be detected (Hz), the value must be greater than zero</span>
+<span class="sd">            (default=85).</span>
+<span class="sd">        freq_high (int, optional): Highest frequency that can be detected (Hz), the value must be greater than zero</span>
+<span class="sd">            (default=3400).</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.array([[0.716064e-03, 5.347656e-03, 6.246826e-03, 2.089477e-02, 7.138305e-02],</span>
+<span class="sd">        ...                      [4.156616e-02, 1.394653e-02, 3.550292e-02, 0.614379e-02, 3.840209e-02]])</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.DetectPitchFrequency(30, 0.1, 3, 5, 25)]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_detect_pitch_frequency</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sample_rate</span><span class="p">,</span> <span class="n">frame_time</span><span class="o">=</span><span class="mf">0.01</span><span class="p">,</span> <span class="n">win_length</span><span class="o">=</span><span class="mi">30</span><span class="p">,</span> <span class="n">freq_low</span><span class="o">=</span><span class="mi">85</span><span class="p">,</span> <span class="n">freq_high</span><span class="o">=</span><span class="mi">3400</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span> <span class="o">=</span> <span class="n">sample_rate</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">frame_time</span> <span class="o">=</span> <span class="n">frame_time</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">win_length</span> <span class="o">=</span> <span class="n">win_length</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">freq_low</span> <span class="o">=</span> <span class="n">freq_low</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">freq_high</span> <span class="o">=</span> <span class="n">freq_high</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">DetectPitchFrequencyOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">frame_time</span><span class="p">,</span>
+                                                 <span class="bp">self</span><span class="o">.</span><span class="n">win_length</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">freq_low</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">freq_high</span><span class="p">)</span>
+
+
+<span class="n">DE_C_DENSITY_FUNCTION</span> <span class="o">=</span> <span class="p">{</span><span class="n">DensityFunction</span><span class="o">.</span><span class="n">TPDF</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">DensityFunction</span><span class="o">.</span><span class="n">DE_DENSITY_FUNCTION_TPDF</span><span class="p">,</span>
+                         <span class="n">DensityFunction</span><span class="o">.</span><span class="n">RPDF</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">DensityFunction</span><span class="o">.</span><span class="n">DE_DENSITY_FUNCTION_RPDF</span><span class="p">,</span>
+                         <span class="n">DensityFunction</span><span class="o">.</span><span class="n">GPDF</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">DensityFunction</span><span class="o">.</span><span class="n">DE_DENSITY_FUNCTION_GPDF</span><span class="p">}</span>
+
+
+<span class="k">class</span> <span class="nc">Dither</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Dither increases the perceived dynamic range of audio stored at a</span>
+<span class="sd">    particular bit-depth by eliminating nonlinear truncation distortion.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        density_function (DensityFunction, optional): The density function of a continuous</span>
+<span class="sd">            random variable. Can be one of DensityFunction.TPDF (Triangular Probability Density Function),</span>
+<span class="sd">            DensityFunction.RPDF (Rectangular Probability Density Function) or</span>
+<span class="sd">            DensityFunction.GPDF (Gaussian Probability Density Function)</span>
+<span class="sd">            (default=DensityFunction.TPDF).</span>
+<span class="sd">        noise_shaping (bool, optional): A filtering process that shapes the spectral</span>
+<span class="sd">            energy of quantisation error (default=False).</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.array([[1, 2, 3], [4, 5, 6]])</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.Dither()]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_dither</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">density_function</span><span class="o">=</span><span class="n">DensityFunction</span><span class="o">.</span><span class="n">TPDF</span><span class="p">,</span> <span class="n">noise_shaping</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">density_function</span> <span class="o">=</span> <span class="n">density_function</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">noise_shaping</span> <span class="o">=</span> <span class="n">noise_shaping</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">DitherOperation</span><span class="p">(</span><span class="n">DE_C_DENSITY_FUNCTION</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">density_function</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">noise_shaping</span><span class="p">)</span>
+
+
+<span class="k">class</span> <span class="nc">EqualizerBiquad</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Design biquad equalizer filter and perform filtering. Similar to SoX implementation.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        sample_rate (int): Sampling rate of the waveform, e.g. 44100 (Hz), the value can&#39;t be zero.</span>
+<span class="sd">        center_freq (float): Central frequency (in Hz).</span>
+<span class="sd">        gain (float): Desired gain at the boost (or attenuation) in dB.</span>
+<span class="sd">        Q (float, optional): https://en.wikipedia.org/wiki/Q_factor, range: (0, 1] (default=0.707).</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.array([[2.716064453125e-03, 6.34765625e-03], [9.246826171875e-03, 1.0894775390625e-02]])</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.EqualizerBiquad(44100, 1500, 5.5, 0.7)]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_equalizer_biquad</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sample_rate</span><span class="p">,</span> <span class="n">center_freq</span><span class="p">,</span> <span class="n">gain</span><span class="p">,</span> <span class="n">Q</span><span class="o">=</span><span class="mf">0.707</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span> <span class="o">=</span> <span class="n">sample_rate</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">center_freq</span> <span class="o">=</span> <span class="n">center_freq</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">gain</span> <span class="o">=</span> <span class="n">gain</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">Q</span> <span class="o">=</span> <span class="n">Q</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">EqualizerBiquadOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">center_freq</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">gain</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">Q</span><span class="p">)</span>
+
+
+<span class="n">DE_C_FADE_SHAPE</span> <span class="o">=</span> <span class="p">{</span><span class="n">FadeShape</span><span class="o">.</span><span class="n">QUARTER_SINE</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">FadeShape</span><span class="o">.</span><span class="n">DE_FADE_SHAPE_QUARTER_SINE</span><span class="p">,</span>
+                   <span class="n">FadeShape</span><span class="o">.</span><span class="n">HALF_SINE</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">FadeShape</span><span class="o">.</span><span class="n">DE_FADE_SHAPE_HALF_SINE</span><span class="p">,</span>
+                   <span class="n">FadeShape</span><span class="o">.</span><span class="n">LINEAR</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">FadeShape</span><span class="o">.</span><span class="n">DE_FADE_SHAPE_LINEAR</span><span class="p">,</span>
+                   <span class="n">FadeShape</span><span class="o">.</span><span class="n">LOGARITHMIC</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">FadeShape</span><span class="o">.</span><span class="n">DE_FADE_SHAPE_LOGARITHMIC</span><span class="p">,</span>
+                   <span class="n">FadeShape</span><span class="o">.</span><span class="n">EXPONENTIAL</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">FadeShape</span><span class="o">.</span><span class="n">DE_FADE_SHAPE_EXPONENTIAL</span><span class="p">}</span>
+
+
+<span class="k">class</span> <span class="nc">Fade</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Add a fade in and/or fade out to an waveform.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        fade_in_len (int, optional): Length of fade-in (time frames), which must be non-negative (default=0).</span>
+<span class="sd">        fade_out_len (int, optional): Length of fade-out (time frames), which must be non-negative (default=0).</span>
+<span class="sd">        fade_shape (FadeShape, optional): Shape of fade (default=FadeShape.LINEAR). Can be one of</span>
+<span class="sd">            FadeShape.QUARTER_SINE, FadeShape.HALF_SINE, FadeShape.LINEAR, FadeShape.LOGARITHMIC or</span>
+<span class="sd">            FadeShape.EXPONENTIAL.</span>
+
+<span class="sd">            -FadeShape.QUARTER_SINE, means it tend to 0 in an quarter sin function.</span>
+
+<span class="sd">            -FadeShape.HALF_SINE, means it tend to 0 in an half sin function.</span>
+
+<span class="sd">            -FadeShape.LINEAR, means it linear to 0.</span>
+
+<span class="sd">            -FadeShape.LOGARITHMIC, means it tend to 0 in an logrithmic function.</span>
+
+<span class="sd">            -FadeShape.EXPONENTIAL, means it tend to 0 in an exponential function.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        RuntimeError: If fade_in_len exceeds waveform length.</span>
+<span class="sd">        RuntimeError: If fade_out_len exceeds waveform length.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore.dataset.audio import FadeShape</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.array([[2.716064453125e-03, 6.34765625e-03, 9.246826171875e-03, 1.0894775390625e-02]])</span>
+<span class="sd">        &gt;&gt;&gt; dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.Fade(fade_in_len=3, fade_out_len=2, fade_shape=FadeShape.LINEAR)]</span>
+<span class="sd">        &gt;&gt;&gt; dataset = dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_fade</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">fade_in_len</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">fade_out_len</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">fade_shape</span><span class="o">=</span><span class="n">FadeShape</span><span class="o">.</span><span class="n">LINEAR</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">fade_in_len</span> <span class="o">=</span> <span class="n">fade_in_len</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">fade_out_len</span> <span class="o">=</span> <span class="n">fade_out_len</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">fade_shape</span> <span class="o">=</span> <span class="n">fade_shape</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">FadeOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">fade_in_len</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">fade_out_len</span><span class="p">,</span> <span class="n">DE_C_FADE_SHAPE</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">fade_shape</span><span class="p">])</span>
+
+
+<span class="n">DE_C_MODULATION</span> <span class="o">=</span> <span class="p">{</span><span class="n">Modulation</span><span class="o">.</span><span class="n">SINUSOIDAL</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">Modulation</span><span class="o">.</span><span class="n">DE_MODULATION_SINUSOIDAL</span><span class="p">,</span>
+                   <span class="n">Modulation</span><span class="o">.</span><span class="n">TRIANGULAR</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">Modulation</span><span class="o">.</span><span class="n">DE_MODULATION_TRIANGULAR</span><span class="p">}</span>
+
+<span class="n">DE_C_INTERPOLATION</span> <span class="o">=</span> <span class="p">{</span><span class="n">Interpolation</span><span class="o">.</span><span class="n">LINEAR</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">Interpolation</span><span class="o">.</span><span class="n">DE_INTERPOLATION_LINEAR</span><span class="p">,</span>
+                      <span class="n">Interpolation</span><span class="o">.</span><span class="n">QUADRATIC</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">Interpolation</span><span class="o">.</span><span class="n">DE_INTERPOLATION_QUADRATIC</span><span class="p">}</span>
+
+
+<span class="k">class</span> <span class="nc">Flanger</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Apply a flanger effect to the audio.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        sample_rate (int): Sampling rate of the waveform, e.g. 44100 (Hz).</span>
+<span class="sd">        delay (float, optional): Desired delay in milliseconds (ms), range: [0, 30] (default=0.0).</span>
+<span class="sd">        depth (float, optional): Desired delay depth in milliseconds (ms), range: [0, 10] (default=2.0).</span>
+<span class="sd">        regen (float, optional): Desired regen (feedback gain) in dB, range: [-95, 95] (default=0.0).</span>
+<span class="sd">        width (float, optional): Desired width (delay gain) in dB, range: [0, 100] (default=71.0).</span>
+<span class="sd">        speed (float, optional): Modulation speed in Hz, range: [0.1, 10] (default=0.5).</span>
+<span class="sd">        phase (float, optional): Percentage phase-shift for multi-channel, range: [0, 100] (default=25.0).</span>
+<span class="sd">        modulation (Modulation, optional): Modulation of the input tensor (default=Modulation.SINUSOIDAL).</span>
+<span class="sd">            It can be one of Modulation.SINUSOIDAL or Modulation.TRIANGULAR.</span>
+<span class="sd">        interpolation (Interpolation, optional): Interpolation of the input tensor (default=Interpolation.LINEAR).</span>
+<span class="sd">            It can be one of Interpolation.LINEAR or Interpolation.QUADRATIC.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.array([[2.716064453125e-03, 6.34765625e-03], [9.246826171875e-03, 1.0894775390625e-02]])</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.Flanger(44100)]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_flanger</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sample_rate</span><span class="p">,</span> <span class="n">delay</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">depth</span><span class="o">=</span><span class="mf">2.0</span><span class="p">,</span> <span class="n">regen</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">width</span><span class="o">=</span><span class="mf">71.0</span><span class="p">,</span> <span class="n">speed</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span>
+                 <span class="n">phase</span><span class="o">=</span><span class="mf">25.0</span><span class="p">,</span> <span class="n">modulation</span><span class="o">=</span><span class="n">Modulation</span><span class="o">.</span><span class="n">SINUSOIDAL</span><span class="p">,</span> <span class="n">interpolation</span><span class="o">=</span><span class="n">Interpolation</span><span class="o">.</span><span class="n">LINEAR</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span> <span class="o">=</span> <span class="n">sample_rate</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">delay</span> <span class="o">=</span> <span class="n">delay</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">depth</span> <span class="o">=</span> <span class="n">depth</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">regen</span> <span class="o">=</span> <span class="n">regen</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">width</span> <span class="o">=</span> <span class="n">width</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">speed</span> <span class="o">=</span> <span class="n">speed</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">phase</span> <span class="o">=</span> <span class="n">phase</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">modulation</span> <span class="o">=</span> <span class="n">modulation</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">interpolation</span> <span class="o">=</span> <span class="n">interpolation</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">FlangerOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">delay</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">depth</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">regen</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">width</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">speed</span><span class="p">,</span>
+                                    <span class="bp">self</span><span class="o">.</span><span class="n">phase</span><span class="p">,</span> <span class="n">DE_C_MODULATION</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">modulation</span><span class="p">],</span>
+                                    <span class="n">DE_C_INTERPOLATION</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">interpolation</span><span class="p">])</span>
+
+
+<div class="viewcode-block" id="FrequencyMasking"><a class="viewcode-back" href="../../../../api_python/dataset_audio/mindspore.dataset.audio.transforms.FrequencyMasking.html#mindspore.dataset.audio.transforms.FrequencyMasking">[docs]</a><span class="k">class</span> <span class="nc">FrequencyMasking</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Apply masking to a spectrogram in the frequency domain.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        The dimension of the audio waveform to be processed needs to be (..., freq, time).</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        iid_masks (bool, optional): Whether to apply different masks to each example/channel. Default: False.</span>
+<span class="sd">        freq_mask_param (int, optional): When `iid_masks` is True, length of the mask will be uniformly sampled</span>
+<span class="sd">            from [0, freq_mask_param]; When `iid_masks` is False, directly use it as length of the mask.</span>
+<span class="sd">            The value should be in range of [0, freq_length], where `freq_length` is the length of audio waveform</span>
+<span class="sd">            in frequency domain. Default: 0.</span>
+<span class="sd">        mask_start (int): Starting point to apply mask, only works when `iid_masks` is True. The value should</span>
+<span class="sd">            be in range of [0, freq_length - freq_mask_param], where `freq_length` is the length of audio waveform</span>
+<span class="sd">            in frequency domain. Default: 0.</span>
+<span class="sd">        mask_value (float, optional): Value to assign to the masked columns. Default: 0.0.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `iid_masks` is not of type bool.</span>
+<span class="sd">        TypeError: If `freq_mask_param` is not of type integer.</span>
+<span class="sd">        ValueError: If `freq_mask_param` is greater than the length of audio waveform in frequency domain.</span>
+<span class="sd">        TypeError: If `mask_start` is not of type integer.</span>
+<span class="sd">        ValueError: If `mask_start` is a negative number.</span>
+<span class="sd">        TypeError: If `mask_value` is not of type float.</span>
+<span class="sd">        ValueError: If `mask_value` is a negative number.</span>
+<span class="sd">        RuntimeError: If input tensor is not in shape of &lt;..., freq, time&gt;.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.random.random([1, 3, 2])</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.FrequencyMasking(freq_mask_param=1)]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+
+<span class="sd">    .. image:: frequency_masking_original.png</span>
+
+<span class="sd">    .. image:: frequency_masking.png</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_masking</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">iid_masks</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">freq_mask_param</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">mask_start</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">mask_value</span><span class="o">=</span><span class="mf">0.0</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">iid_masks</span> <span class="o">=</span> <span class="n">iid_masks</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">frequency_mask_param</span> <span class="o">=</span> <span class="n">freq_mask_param</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">mask_start</span> <span class="o">=</span> <span class="n">mask_start</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">mask_value</span> <span class="o">=</span> <span class="n">mask_value</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">FrequencyMaskingOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">iid_masks</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">frequency_mask_param</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">mask_start</span><span class="p">,</span>
+                                             <span class="bp">self</span><span class="o">.</span><span class="n">mask_value</span><span class="p">)</span></div>
+
+
+<span class="k">class</span> <span class="nc">Gain</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Apply amplification or attenuation to the whole waveform.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        gain_db (float): Gain adjustment in decibels (dB) (default=1.0).</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.array([[2.716064453125e-03, 6.34765625e-03], [9.246826171875e-03, 1.0894775390625e-02]])</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.Gain(1.2)]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_gain</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">gain_db</span><span class="o">=</span><span class="mf">1.0</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">gain_db</span> <span class="o">=</span> <span class="n">gain_db</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">GainOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">gain_db</span><span class="p">)</span>
+
+
+<span class="k">class</span> <span class="nc">HighpassBiquad</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Design biquad highpass filter and perform filtering. Similar to SoX implementation.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        sample_rate (int): Sampling rate of the waveform, e.g. 44100 (Hz), the value can&#39;t be zero.</span>
+<span class="sd">        cutoff_freq (float): Filter cutoff frequency (in Hz).</span>
+<span class="sd">        Q (float, optional): Quality factor, https://en.wikipedia.org/wiki/Q_factor, range: (0, 1] (default=0.707).</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.array([[2.716064453125e-03, 6.34765625e-03], [9.246826171875e-03, 1.0894775390625e-02]])</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.HighpassBiquad(44100, 1500, 0.7)]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_highpass_biquad</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sample_rate</span><span class="p">,</span> <span class="n">cutoff_freq</span><span class="p">,</span> <span class="n">Q</span><span class="o">=</span><span class="mf">0.707</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span> <span class="o">=</span> <span class="n">sample_rate</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">cutoff_freq</span> <span class="o">=</span> <span class="n">cutoff_freq</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">Q</span> <span class="o">=</span> <span class="n">Q</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">HighpassBiquadOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cutoff_freq</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">Q</span><span class="p">)</span>
+
+
+<span class="k">class</span> <span class="nc">LFilter</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Design two-pole filter for audio waveform of dimension of (..., time).</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        a_coeffs (sequence): denominator coefficients of difference equation of dimension of (n_order + 1).</span>
+<span class="sd">            Lower delays coefficients are first, e.g. [a0, a1, a2, ...].</span>
+<span class="sd">            Must be same size as b_coeffs (pad with 0&#39;s as necessary).</span>
+<span class="sd">        b_coeffs (sequence): numerator coefficients of difference equation of dimension of (n_order + 1).</span>
+<span class="sd">            Lower delays coefficients are first, e.g. [b0, b1, b2, ...].</span>
+<span class="sd">            Must be same size as a_coeffs (pad with 0&#39;s as necessary).</span>
+<span class="sd">        clamp (bool, optional): If True, clamp the output signal to be in the range [-1, 1] (default=True).</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.array([[2.716064453125e-03, 6.34765625e-03], [9.246826171875e-03, 1.0894775390625e-02]])</span>
+<span class="sd">        &gt;&gt;&gt; a_coeffs = [0.1, 0.2, 0.3]</span>
+<span class="sd">        &gt;&gt;&gt; b_coeffs = [0.1, 0.2, 0.3]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.LFilter(a_coeffs, b_coeffs)]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_lfilter</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">a_coeffs</span><span class="p">,</span> <span class="n">b_coeffs</span><span class="p">,</span> <span class="n">clamp</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">a_coeffs</span> <span class="o">=</span> <span class="n">a_coeffs</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">b_coeffs</span> <span class="o">=</span> <span class="n">b_coeffs</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">clamp</span> <span class="o">=</span> <span class="n">clamp</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">LFilterOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">a_coeffs</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">b_coeffs</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">clamp</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="LowpassBiquad"><a class="viewcode-back" href="../../../../api_python/dataset_audio/mindspore.dataset.audio.transforms.LowpassBiquad.html#mindspore.dataset.audio.transforms.LowpassBiquad">[docs]</a><span class="k">class</span> <span class="nc">LowpassBiquad</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Design two-pole low-pass filter for audio waveform.</span>
+
+<span class="sd">    A low-pass filter passes frequencies lower than a selected cutoff frequency</span>
+<span class="sd">    but attenuates frequencies higher than it. The system function is:</span>
+
+<span class="sd">    .. math::</span>
+<span class="sd">        H(s) = \frac{1}{s^2 + \frac{s}{Q} + 1}</span>
+
+<span class="sd">    Similar to `SoX &lt;http://sox.sourceforge.net/sox.html&gt;`_ implementation.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        The dimension of the audio waveform to be processed needs to be (..., time).</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        sample_rate (int): Sampling rate (in Hz), which can&#39;t be zero.</span>
+<span class="sd">        cutoff_freq (float): Filter cutoff frequency (in Hz).</span>
+<span class="sd">        Q (float, optional): `Quality factor &lt;https://en.wikipedia.org/wiki/Q_factor&gt;`_ ,</span>
+<span class="sd">            in range of (0, 1]. Default: 0.707.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `sample_rate` is not of type integer.</span>
+<span class="sd">        ValueError: If `sample_rate` is 0.</span>
+<span class="sd">        TypeError: If `cutoff_freq` is not of type float.</span>
+<span class="sd">        TypeError: If `Q` is not of type float.</span>
+<span class="sd">        ValueError: If `Q` is not in range of (0, 1].</span>
+<span class="sd">        RuntimeError: If input tensor is not in shape of &lt;..., time&gt;.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.array([[0.8236, 0.2049, 0.3335], [0.5933, 0.9911, 0.2482],</span>
+<span class="sd">        ...                      [0.3007, 0.9054, 0.7598], [0.5394, 0.2842, 0.5634], [0.6363, 0.2226, 0.2288]])</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.LowpassBiquad(4000, 1500, 0.7)]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_lowpass_biquad</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sample_rate</span><span class="p">,</span> <span class="n">cutoff_freq</span><span class="p">,</span> <span class="n">Q</span><span class="o">=</span><span class="mf">0.707</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span> <span class="o">=</span> <span class="n">sample_rate</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">cutoff_freq</span> <span class="o">=</span> <span class="n">cutoff_freq</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">Q</span> <span class="o">=</span> <span class="n">Q</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">LowpassBiquadOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cutoff_freq</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">Q</span><span class="p">)</span></div>
+
+
+<span class="k">class</span> <span class="nc">Magphase</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Separate a complex-valued spectrogram with shape (..., 2) into its magnitude and phase.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        power (float): Power of the norm, which must be non-negative (default=1.0).</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.random.random([2, 4, 2])</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.Magphase()]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_magphase</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">power</span><span class="o">=</span><span class="mf">1.0</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">power</span> <span class="o">=</span> <span class="n">power</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">MagphaseOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">power</span><span class="p">)</span>
+
+
+<span class="k">class</span> <span class="nc">MaskAlongAxis</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Apply a mask along `axis`. Mask will be applied from indices `[mask_start, mask_start + mask_width)`.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        mask_start (int): Starting position of the mask, which must be non negative.</span>
+<span class="sd">        mask_width (int): The width of the mask, which must be non negative.</span>
+<span class="sd">        mask_value (float): Value to assign to the masked columns.</span>
+<span class="sd">        axis (int): Axis to apply masking on (1 for frequency and 2 for time).</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.random.random([1, 20, 20])</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.MaskAlongAxis(0, 10, 0.5, 1)]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_mask_along_axis</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">mask_start</span><span class="p">,</span> <span class="n">mask_width</span><span class="p">,</span> <span class="n">mask_value</span><span class="p">,</span> <span class="n">axis</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">mask_start</span> <span class="o">=</span> <span class="n">mask_start</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">mask_width</span> <span class="o">=</span> <span class="n">mask_width</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">mask_value</span> <span class="o">=</span> <span class="n">mask_value</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">axis</span> <span class="o">=</span> <span class="n">axis</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">MaskAlongAxisOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">mask_start</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">mask_width</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">mask_value</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">axis</span><span class="p">)</span>
+
+
+<span class="k">class</span> <span class="nc">MaskAlongAxisIID</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Apply a mask along `axis`. Mask will be applied from indices `[mask_start, mask_start + mask_width)`, where</span>
+<span class="sd">    `mask_width` is sampled from `uniform[0, mask_param]`, and `mask_start` from `uniform[0, max_length - mask_width]`,</span>
+<span class="sd">    `max_length` is the number of columns of the specified axis of the spectrogram.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        mask_param (int): Number of columns to be masked, will be uniformly sampled from</span>
+<span class="sd">            [0, mask_param], must be non negative.</span>
+<span class="sd">        mask_value (float): Value to assign to the masked columns.</span>
+<span class="sd">        axis (int): Axis to apply masking on (1 for frequency and 2 for time).</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform= np.random.random([1, 20, 20])</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.MaskAlongAxisIID(5, 0.5, 2)]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_mask_along_axis_iid</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">mask_param</span><span class="p">,</span> <span class="n">mask_value</span><span class="p">,</span> <span class="n">axis</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">mask_param</span> <span class="o">=</span> <span class="n">mask_param</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">mask_value</span> <span class="o">=</span> <span class="n">mask_value</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">axis</span> <span class="o">=</span> <span class="n">axis</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">MaskAlongAxisIIDOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">mask_param</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">mask_value</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">axis</span><span class="p">)</span>
+
+
+<span class="n">DE_C_MEL_TYPE</span> <span class="o">=</span> <span class="p">{</span><span class="n">MelType</span><span class="o">.</span><span class="n">SLANEY</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">MelType</span><span class="o">.</span><span class="n">DE_MEL_TYPE_SLANEY</span><span class="p">,</span>
+                 <span class="n">MelType</span><span class="o">.</span><span class="n">HTK</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">MelType</span><span class="o">.</span><span class="n">DE_MEL_TYPE_HTK</span><span class="p">}</span>
+
+<span class="n">DE_C_NORM_TYPE</span> <span class="o">=</span> <span class="p">{</span><span class="n">NormType</span><span class="o">.</span><span class="n">NONE</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">NormType</span><span class="o">.</span><span class="n">DE_NORM_TYPE_NONE</span><span class="p">,</span>
+                  <span class="n">NormType</span><span class="o">.</span><span class="n">SLANEY</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">NormType</span><span class="o">.</span><span class="n">DE_NORM_TYPE_SLANEY</span><span class="p">}</span>
+
+
+<span class="k">class</span> <span class="nc">MelScale</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Convert normal STFT to STFT at the Mel scale.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        n_mels (int, optional): Number of mel filterbanks (default=128).</span>
+<span class="sd">        sample_rate (int, optional): Sample rate of audio signal (default=16000).</span>
+<span class="sd">        f_min (float, optional): Minimum frequency (default=0).</span>
+<span class="sd">        f_max (float, optional): Maximum frequency (default=None, will be set to sample_rate // 2).</span>
+<span class="sd">        n_stft (int, optional): Number of bins in STFT (default=201).</span>
+<span class="sd">        norm (NormType, optional): Type of norm, value should be NormType.SLANEY or NormType::NONE.</span>
+<span class="sd">            If norm is NormType.SLANEY, divide the triangular mel weight by the width of the mel band.</span>
+<span class="sd">            (default=NormType.NONE).</span>
+<span class="sd">        mel_type (MelType, optional): Type to use, value should be MelType.SLANEY or MelType.HTK (default=MelType.HTK).</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.array([[0.8236, 0.2049, 0.3335], [0.5933, 0.9911, 0.2482],</span>
+<span class="sd">        ...                      [0.3007, 0.9054, 0.7598], [0.5394, 0.2842, 0.5634], [0.6363, 0.2226, 0.2288]])</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.MelScale(4000, 1500, 0.7)]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_mel_scale</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">n_mels</span><span class="o">=</span><span class="mi">128</span><span class="p">,</span> <span class="n">sample_rate</span><span class="o">=</span><span class="mi">16000</span><span class="p">,</span> <span class="n">f_min</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">f_max</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">n_stft</span><span class="o">=</span><span class="mi">201</span><span class="p">,</span> <span class="n">norm</span><span class="o">=</span><span class="n">NormType</span><span class="o">.</span><span class="n">NONE</span><span class="p">,</span>
+                 <span class="n">mel_type</span><span class="o">=</span><span class="n">MelType</span><span class="o">.</span><span class="n">HTK</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">n_mels</span> <span class="o">=</span> <span class="n">n_mels</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span> <span class="o">=</span> <span class="n">sample_rate</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">f_min</span> <span class="o">=</span> <span class="n">f_min</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">f_max</span> <span class="o">=</span> <span class="n">f_max</span> <span class="k">if</span> <span class="n">f_max</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">sample_rate</span> <span class="o">//</span> <span class="mi">2</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">n_stft</span> <span class="o">=</span> <span class="n">n_stft</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">norm</span> <span class="o">=</span> <span class="n">norm</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">mel_type</span> <span class="o">=</span> <span class="n">mel_type</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">MelScaleOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n_mels</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">f_min</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">f_max</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_stft</span><span class="p">,</span>
+                                     <span class="n">DE_C_NORM_TYPE</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">norm</span><span class="p">],</span> <span class="n">DE_C_MEL_TYPE</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">mel_type</span><span class="p">])</span>
+
+
+<span class="k">class</span> <span class="nc">MuLawDecoding</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Decode mu-law encoded signal.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        quantization_channels (int): Number of channels, which must be positive (Default: 256).</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.random.random([1, 3, 4])</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.MuLawDecoding()]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_mu_law_coding</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">quantization_channels</span><span class="o">=</span><span class="mi">256</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">quantization_channels</span> <span class="o">=</span> <span class="n">quantization_channels</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">MuLawDecodingOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">quantization_channels</span><span class="p">)</span>
+
+
+<span class="k">class</span> <span class="nc">MuLawEncoding</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Encode signal based on mu-law companding.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        quantization_channels (int): Number of channels, which must be positive (Default: 256).</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.random.random([1, 3, 4])</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.MuLawEncoding()]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_mu_law_coding</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">quantization_channels</span><span class="o">=</span><span class="mi">256</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">quantization_channels</span> <span class="o">=</span> <span class="n">quantization_channels</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">MuLawEncodingOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">quantization_channels</span><span class="p">)</span>
+
+
+<span class="k">class</span> <span class="nc">Overdrive</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Apply overdrive on input audio.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        gain (float): Desired gain at the boost (or attenuation) in dB, in range of [0, 100] (default=20.0).</span>
+<span class="sd">        color (float): Controls the amount of even harmonic content in the over-driven output,</span>
+<span class="sd">            in range of [0, 100] (default=20.0).</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.array([[1, 2, 3], [4, 5, 6]], dtype=np.float32)</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.Overdrive()]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_overdrive</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">gain</span><span class="o">=</span><span class="mf">20.0</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="mf">20.0</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">gain</span> <span class="o">=</span> <span class="n">gain</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">color</span> <span class="o">=</span> <span class="n">color</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">OverdriveOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">gain</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">color</span><span class="p">)</span>
+
+
+<span class="k">class</span> <span class="nc">Phaser</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Apply a phasing effect to the audio.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        sample_rate (int): Sampling rate of the waveform, e.g. 44100 (Hz).</span>
+<span class="sd">        gain_in (float): Desired input gain at the boost (or attenuation) in dB.</span>
+<span class="sd">            Allowed range of values is [0, 1] (default=0.4).</span>
+<span class="sd">        gain_out (float): Desired output gain at the boost (or attenuation) in dB.</span>
+<span class="sd">            Allowed range of values is [0, 1e9] (default=0.74).</span>
+<span class="sd">        delay_ms (float): Desired delay in milli seconds. Allowed range of values is [0, 5] (default=3.0).</span>
+<span class="sd">        decay (float): Desired decay relative to gain-in. Allowed range of values is [0, 0.99] (default=0.4).</span>
+<span class="sd">        mod_speed (float): Modulation speed in Hz. Allowed range of values is [0.1, 2] (default=0.5).</span>
+<span class="sd">        sinusoidal (bool): If True, use sinusoidal modulation (preferable for multiple instruments).</span>
+<span class="sd">            If False, use triangular modulation (gives single instruments a sharper</span>
+<span class="sd">            phasing effect) (default=True).</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.array([[1, 2, 3], [4, 5, 6]], dtype=np.float32)</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.Phaser(44100)]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_phaser</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sample_rate</span><span class="p">,</span> <span class="n">gain_in</span><span class="o">=</span><span class="mf">0.4</span><span class="p">,</span> <span class="n">gain_out</span><span class="o">=</span><span class="mf">0.74</span><span class="p">,</span>
+                 <span class="n">delay_ms</span><span class="o">=</span><span class="mf">3.0</span><span class="p">,</span> <span class="n">decay</span><span class="o">=</span><span class="mf">0.4</span><span class="p">,</span> <span class="n">mod_speed</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">sinusoidal</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">decay</span> <span class="o">=</span> <span class="n">decay</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">delay_ms</span> <span class="o">=</span> <span class="n">delay_ms</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">gain_in</span> <span class="o">=</span> <span class="n">gain_in</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">gain_out</span> <span class="o">=</span> <span class="n">gain_out</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">mod_speed</span> <span class="o">=</span> <span class="n">mod_speed</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span> <span class="o">=</span> <span class="n">sample_rate</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sinusoidal</span> <span class="o">=</span> <span class="n">sinusoidal</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">PhaserOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">gain_in</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">gain_out</span><span class="p">,</span>
+                                   <span class="bp">self</span><span class="o">.</span><span class="n">delay_ms</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">decay</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">mod_speed</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">sinusoidal</span><span class="p">)</span>
+
+
+<span class="k">class</span> <span class="nc">PhaseVocoder</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Given a STFT tensor, speed up in time without modifying pitch by a factor of rate.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        rate (float): Speed-up factor.</span>
+<span class="sd">        phase_advance (numpy.ndarray): Expected phase advance in each bin in shape of (freq, 1).</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.random.randn(2, 44, 10, 2)</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; phase_advance = np.random.randn(44, 1)</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.PhaseVocoder(rate=2, phase_advance=phase_advance)]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_phase_vocoder</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rate</span><span class="p">,</span> <span class="n">phase_advance</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">rate</span> <span class="o">=</span> <span class="n">rate</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">phase_advance</span> <span class="o">=</span> <span class="n">cde</span><span class="o">.</span><span class="n">Tensor</span><span class="p">(</span><span class="n">phase_advance</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">PhaseVocoderOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">rate</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">phase_advance</span><span class="p">)</span>
+
+
+<span class="k">class</span> <span class="nc">RiaaBiquad</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Apply RIAA vinyl playback equalization. Similar to SoX implementation.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        sample_rate (int): sampling rate of the waveform, e.g. 44100 (Hz),</span>
+<span class="sd">            can only be one of 44100, 48000, 88200, 96000.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.array([[1, 2, 3], [4, 5, 6]], dtype=np.float64)</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.RiaaBiquad(44100)]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_riaa_biquad</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sample_rate</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span> <span class="o">=</span> <span class="n">sample_rate</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">RiaaBiquadOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span><span class="p">)</span>
+
+
+<span class="k">class</span> <span class="nc">SlidingWindowCmn</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Apply sliding-window cepstral mean (and optionally variance) normalization per utterance.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        cmn_window (int, optional): Window in frames for running average CMN computation (default=600).</span>
+<span class="sd">        min_cmn_window (int, optional): Minimum CMN window used at start of decoding (adds latency only at start).</span>
+<span class="sd">            Only applicable if center is False, ignored if center is True (default=100).</span>
+<span class="sd">        center (bool, optional): If True, use a window centered on the current frame. If False, window is</span>
+<span class="sd">            to the left. (default=False).</span>
+<span class="sd">        norm_vars (bool, optional): If True, normalize variance to one. (default=False).</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.array([[[1, 2, 3], [4, 5, 6]]], dtype=np.float64)</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.SlidingWindowCmn()]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_sliding_window_cmn</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cmn_window</span><span class="o">=</span><span class="mi">600</span><span class="p">,</span> <span class="n">min_cmn_window</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span> <span class="n">center</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">norm_vars</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">cmn_window</span> <span class="o">=</span> <span class="n">cmn_window</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">min_cmn_window</span> <span class="o">=</span> <span class="n">min_cmn_window</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">center</span> <span class="o">=</span> <span class="n">center</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">norm_vars</span> <span class="o">=</span> <span class="n">norm_vars</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">SlidingWindowCmnOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cmn_window</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">min_cmn_window</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">center</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">norm_vars</span><span class="p">)</span>
+
+
+<span class="n">DE_C_WINDOW_TYPE</span> <span class="o">=</span> <span class="p">{</span><span class="n">WindowType</span><span class="o">.</span><span class="n">BARTLETT</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">WindowType</span><span class="o">.</span><span class="n">DE_WINDOW_TYPE_BARTLETT</span><span class="p">,</span>
+                    <span class="n">WindowType</span><span class="o">.</span><span class="n">BLACKMAN</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">WindowType</span><span class="o">.</span><span class="n">DE_WINDOW_TYPE_BLACKMAN</span><span class="p">,</span>
+                    <span class="n">WindowType</span><span class="o">.</span><span class="n">HAMMING</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">WindowType</span><span class="o">.</span><span class="n">DE_WINDOW_TYPE_HAMMING</span><span class="p">,</span>
+                    <span class="n">WindowType</span><span class="o">.</span><span class="n">HANN</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">WindowType</span><span class="o">.</span><span class="n">DE_WINDOW_TYPE_HANN</span><span class="p">,</span>
+                    <span class="n">WindowType</span><span class="o">.</span><span class="n">KAISER</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">WindowType</span><span class="o">.</span><span class="n">DE_WINDOW_TYPE_KAISER</span><span class="p">}</span>
+
+
+<span class="k">class</span> <span class="nc">SpectralCentroid</span><span class="p">(</span><span class="n">TensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Create a spectral centroid from an audio signal.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        sample_rate (int): Sampling rate of the waveform, e.g. 44100 (Hz).</span>
+<span class="sd">        n_fft (int, optional): Size of FFT, creates n_fft // 2 + 1 bins (default=400).</span>
+<span class="sd">        win_length (int, optional): Window size (default=None, will use n_fft).</span>
+<span class="sd">        hop_length (int, optional): Length of hop between STFT windows (default=None, will use win_length // 2).</span>
+<span class="sd">        pad (int, optional): Two sided padding of signal (default=0).</span>
+<span class="sd">        window (WindowType, optional): Window function that is applied/multiplied to each frame/window,</span>
+<span class="sd">            which can be WindowType.BARTLETT, WindowType.BLACKMAN, WindowType.HAMMING, WindowType.HANN</span>
+<span class="sd">            or WindowType.KAISER (default=WindowType.HANN).</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.random.random([5, 10, 20])</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.SpectralCentroid(44100)]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_spectral_centroid</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sample_rate</span><span class="p">,</span> <span class="n">n_fft</span><span class="o">=</span><span class="mi">400</span><span class="p">,</span> <span class="n">win_length</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">hop_length</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">pad</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">window</span><span class="o">=</span><span class="n">WindowType</span><span class="o">.</span><span class="n">HANN</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span> <span class="o">=</span> <span class="n">sample_rate</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">pad</span> <span class="o">=</span> <span class="n">pad</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">window</span> <span class="o">=</span> <span class="n">window</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">n_fft</span> <span class="o">=</span> <span class="n">n_fft</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">win_length</span> <span class="o">=</span> <span class="n">win_length</span> <span class="k">if</span> <span class="n">win_length</span> <span class="k">else</span> <span class="n">n_fft</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">hop_length</span> <span class="o">=</span> <span class="n">hop_length</span> <span class="k">if</span> <span class="n">hop_length</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">win_length</span> <span class="o">//</span> <span class="mi">2</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">SpectralCentroidOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_fft</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">win_length</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">hop_length</span><span class="p">,</span>
+                                             <span class="bp">self</span><span class="o">.</span><span class="n">pad</span><span class="p">,</span> <span class="n">DE_C_WINDOW_TYPE</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">window</span><span class="p">])</span>
+
+
+<span class="k">class</span> <span class="nc">Spectrogram</span><span class="p">(</span><span class="n">TensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Create a spectrogram from an audio signal.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        n_fft (int, optional): Size of FFT, creates n_fft // 2 + 1 bins (default=400).</span>
+<span class="sd">        win_length (int, optional): Window size (default=None, will use n_fft).</span>
+<span class="sd">        hop_length (int, optional): Length of hop between STFT windows (default=None, will use win_length // 2).</span>
+<span class="sd">        pad (int): Two sided padding of signal (default=0).</span>
+<span class="sd">        window (WindowType, optional): Window function that is applied/multiplied to each frame/window,</span>
+<span class="sd">            which can be WindowType.BARTLETT, WindowType.BLACKMAN, WindowType.HAMMING, WindowType.HANN</span>
+<span class="sd">            or WindowType.KAISER (default=WindowType.HANN). Currently kaiser window is not supported on macOS.</span>
+<span class="sd">        power (float, optional): Exponent for the magnitude spectrogram, which must be greater</span>
+<span class="sd">            than or equal to 0, e.g., 1 for energy, 2 for power, etc. (default=2.0).</span>
+<span class="sd">        normalized (bool, optional): Whether to normalize by magnitude after stft (default=False).</span>
+<span class="sd">        center (bool, optional): Whether to pad waveform on both sides (default=True).</span>
+<span class="sd">        pad_mode (BorderType, optional): Controls the padding method used when center is True,</span>
+<span class="sd">            which can be BorderType.REFLECT, BorderType.CONSTANT, BorderType.EDGE, BorderType.SYMMETRIC</span>
+<span class="sd">            (default=BorderType.REFLECT).</span>
+<span class="sd">        onesided (bool, optional): Controls whether to return half of results to avoid redundancy (default=True).</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.random.random([5, 10, 20])</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.Spectrogram()]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_spectrogram</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">n_fft</span><span class="o">=</span><span class="mi">400</span><span class="p">,</span> <span class="n">win_length</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">hop_length</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">pad</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">window</span><span class="o">=</span><span class="n">WindowType</span><span class="o">.</span><span class="n">HANN</span><span class="p">,</span> <span class="n">power</span><span class="o">=</span><span class="mf">2.0</span><span class="p">,</span>
+                 <span class="n">normalized</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">center</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">pad_mode</span><span class="o">=</span><span class="n">BorderType</span><span class="o">.</span><span class="n">REFLECT</span><span class="p">,</span> <span class="n">onesided</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">n_fft</span> <span class="o">=</span> <span class="n">n_fft</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">win_length</span> <span class="o">=</span> <span class="n">win_length</span> <span class="k">if</span> <span class="n">win_length</span> <span class="k">else</span> <span class="n">n_fft</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">hop_length</span> <span class="o">=</span> <span class="n">hop_length</span> <span class="k">if</span> <span class="n">hop_length</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">win_length</span> <span class="o">//</span> <span class="mi">2</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">pad</span> <span class="o">=</span> <span class="n">pad</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">window</span> <span class="o">=</span> <span class="n">window</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">power</span> <span class="o">=</span> <span class="n">power</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">normalized</span> <span class="o">=</span> <span class="n">normalized</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">center</span> <span class="o">=</span> <span class="n">center</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">pad_mode</span> <span class="o">=</span> <span class="n">pad_mode</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">onesided</span> <span class="o">=</span> <span class="n">onesided</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">SpectrogramOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n_fft</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">win_length</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">hop_length</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">pad</span><span class="p">,</span>
+                                        <span class="n">DE_C_WINDOW_TYPE</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">window</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">power</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">normalized</span><span class="p">,</span>
+                                        <span class="bp">self</span><span class="o">.</span><span class="n">center</span><span class="p">,</span> <span class="n">DE_C_BORDER_TYPE</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">pad_mode</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">onesided</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="TimeMasking"><a class="viewcode-back" href="../../../../api_python/dataset_audio/mindspore.dataset.audio.transforms.TimeMasking.html#mindspore.dataset.audio.transforms.TimeMasking">[docs]</a><span class="k">class</span> <span class="nc">TimeMasking</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Apply masking to a spectrogram in the time domain.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        The dimension of the audio waveform to be processed needs to be (..., freq, time).</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        iid_masks (bool, optional): Whether to apply different masks to each example/channel. Default: False.</span>
+<span class="sd">        time_mask_param (int): When `iid_masks` is True, length of the mask will be uniformly sampled</span>
+<span class="sd">            from [0, time_mask_param]; When `iid_masks` is False, directly use it as length of the mask.</span>
+<span class="sd">            The value should be in range of [0, time_length], where `time_length` is the length of audio waveform</span>
+<span class="sd">            in time domain. Default: 0.</span>
+<span class="sd">        mask_start (int): Starting point to apply mask, only works when `iid_masks` is True. The value should</span>
+<span class="sd">            be in range of [0, time_length - time_mask_param], where `time_length` is the length of audio waveform</span>
+<span class="sd">            in time domain. Default: 0.</span>
+<span class="sd">        mask_value (float, optional): Value to assign to the masked columns. Default: 0.0.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `iid_masks` is not of type bool.</span>
+<span class="sd">        TypeError: If `time_mask_param` is not of type integer.</span>
+<span class="sd">        ValueError: If `time_mask_param` is greater than the length of audio waveform in time domain.</span>
+<span class="sd">        TypeError: If `mask_start` is not of type integer.</span>
+<span class="sd">        ValueError: If `mask_start` a negative number.</span>
+<span class="sd">        TypeError: If `mask_value` is not of type float.</span>
+<span class="sd">        ValueError: If `mask_value` is a negative number.</span>
+<span class="sd">        RuntimeError: If input tensor is not in shape of &lt;..., freq, time&gt;.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.random.random([1, 3, 2])</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.TimeMasking(time_mask_param=1)]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+
+<span class="sd">    .. image:: time_masking_original.png</span>
+
+<span class="sd">    .. image:: time_masking.png</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_masking</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">iid_masks</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">time_mask_param</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">mask_start</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">mask_value</span><span class="o">=</span><span class="mf">0.0</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">iid_masks</span> <span class="o">=</span> <span class="n">iid_masks</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">time_mask_param</span> <span class="o">=</span> <span class="n">time_mask_param</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">mask_start</span> <span class="o">=</span> <span class="n">mask_start</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">mask_value</span> <span class="o">=</span> <span class="n">mask_value</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">TimeMaskingOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">iid_masks</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_mask_param</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">mask_start</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">mask_value</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="TimeStretch"><a class="viewcode-back" href="../../../../api_python/dataset_audio/mindspore.dataset.audio.transforms.TimeStretch.html#mindspore.dataset.audio.transforms.TimeStretch">[docs]</a><span class="k">class</span> <span class="nc">TimeStretch</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Stretch Short Time Fourier Transform (STFT) in time without modifying pitch for a given rate.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        The dimension of the audio waveform to be processed needs to be (..., freq, time, complex=2).</span>
+<span class="sd">        The first dimension represents the real part while the second represents the imaginary.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        hop_length (int, optional): Length of hop between STFT windows, i.e. the number of samples</span>
+<span class="sd">            between consecutive frames. Default: None, will use `n_freq - 1`.</span>
+<span class="sd">        n_freq (int, optional): Number of filter banks from STFT. Default: 201.</span>
+<span class="sd">        fixed_rate (float, optional): Rate to speed up or slow down by. Default: None, will keep</span>
+<span class="sd">            the original rate.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `hop_length` is not of type integer.</span>
+<span class="sd">        ValueError: If `hop_length` is not a positive number.</span>
+<span class="sd">        TypeError: If `n_freq` is not of type integer.</span>
+<span class="sd">        ValueError: If `n_freq` is not a positive number.</span>
+<span class="sd">        TypeError: If `fixed_rate` is not of type float.</span>
+<span class="sd">        ValueError: If `fixed_rate` is not a positive number.</span>
+<span class="sd">        RuntimeError: If input tensor is not in shape of &lt;..., freq, num_frame, complex=2&gt;.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.random.random([1, 30])</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.TimeStretch()]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+
+<span class="sd">    .. image:: time_stretch_rate1.5.png</span>
+
+<span class="sd">    .. image:: time_stretch_original.png</span>
+
+<span class="sd">    .. image:: time_stretch_rate0.8.png</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_time_stretch</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">hop_length</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">n_freq</span><span class="o">=</span><span class="mi">201</span><span class="p">,</span> <span class="n">fixed_rate</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">n_freq</span> <span class="o">=</span> <span class="n">n_freq</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">fixed_rate</span> <span class="o">=</span> <span class="n">fixed_rate</span>
+
+        <span class="n">n_fft</span> <span class="o">=</span> <span class="p">(</span><span class="n">n_freq</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="mi">2</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">hop_length</span> <span class="o">=</span> <span class="n">hop_length</span> <span class="k">if</span> <span class="n">hop_length</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">n_fft</span> <span class="o">//</span> <span class="mi">2</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">fixed_rate</span> <span class="o">=</span> <span class="n">fixed_rate</span> <span class="k">if</span> <span class="n">fixed_rate</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mi">1</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">TimeStretchOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">hop_length</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_freq</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">fixed_rate</span><span class="p">)</span></div>
+
+
+<span class="k">class</span> <span class="nc">TrebleBiquad</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Design a treble tone-control effect. Similar to SoX implementation.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        sample_rate (int): Sampling rate of the waveform, e.g. 44100 (Hz), the value can&#39;t be zero.</span>
+<span class="sd">        gain (float): Desired gain at the boost (or attenuation) in dB.</span>
+<span class="sd">        central_freq (float, optional): Central frequency (in Hz) (default=3000).</span>
+<span class="sd">        Q(float, optional): Quality factor, https://en.wikipedia.org/wiki/Q_factor, range: (0, 1] (default=0.707).</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.array([[1, 2, 3], [4, 5, 6]], dtype=np.float64)</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.TrebleBiquad(44100, 200.0)]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_treble_biquad</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sample_rate</span><span class="p">,</span> <span class="n">gain</span><span class="p">,</span> <span class="n">central_freq</span><span class="o">=</span><span class="mi">3000</span><span class="p">,</span> <span class="n">Q</span><span class="o">=</span><span class="mf">0.707</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span> <span class="o">=</span> <span class="n">sample_rate</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">gain</span> <span class="o">=</span> <span class="n">gain</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">central_freq</span> <span class="o">=</span> <span class="n">central_freq</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">Q</span> <span class="o">=</span> <span class="n">Q</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">TrebleBiquadOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sample_rate</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">gain</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">central_freq</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">Q</span><span class="p">)</span>
+
+
+<span class="n">DE_C_GAIN_TYPE</span> <span class="o">=</span> <span class="p">{</span><span class="n">GainType</span><span class="o">.</span><span class="n">AMPLITUDE</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">GainType</span><span class="o">.</span><span class="n">DE_GAIN_TYPE_AMPLITUDE</span><span class="p">,</span>
+                  <span class="n">GainType</span><span class="o">.</span><span class="n">POWER</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">GainType</span><span class="o">.</span><span class="n">DE_GAIN_TYPE_POWER</span><span class="p">,</span>
+                  <span class="n">GainType</span><span class="o">.</span><span class="n">DB</span><span class="p">:</span> <span class="n">cde</span><span class="o">.</span><span class="n">GainType</span><span class="o">.</span><span class="n">DE_GAIN_TYPE_DB</span><span class="p">}</span>
+
+
+<span class="k">class</span> <span class="nc">Vol</span><span class="p">(</span><span class="n">AudioTensorOperation</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Apply amplification or attenuation to the whole waveform.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        gain (float): Value of gain adjustment.</span>
+<span class="sd">            If gain_type = amplitude, gain stands for nonnegative amplitude ratio.</span>
+<span class="sd">            If gain_type = power, gain stands for power.</span>
+<span class="sd">            If gain_type = db, gain stands for decibels.</span>
+<span class="sd">        gain_type (GainType, optional): Type of gain, contains the following three enumeration values</span>
+<span class="sd">            GainType.AMPLITUDE, GainType.POWER and GainType.DB (default=GainType.AMPLITUDE).</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore.dataset.audio import GainType</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; waveform = np.random.random([20, 30])</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=[&quot;audio&quot;])</span>
+<span class="sd">        &gt;&gt;&gt; transforms = [audio.Vol(gain=10, gain_type=GainType.DB)]</span>
+<span class="sd">        &gt;&gt;&gt; numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=[&quot;audio&quot;])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_vol</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">gain</span><span class="p">,</span> <span class="n">gain_type</span><span class="o">=</span><span class="n">GainType</span><span class="o">.</span><span class="n">AMPLITUDE</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">gain</span> <span class="o">=</span> <span class="n">gain</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">gain_type</span> <span class="o">=</span> <span class="n">gain_type</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">cde</span><span class="o">.</span><span class="n">VolOperation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">gain</span><span class="p">,</span> <span class="n">DE_C_GAIN_TYPE</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">gain_type</span><span class="p">])</span>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

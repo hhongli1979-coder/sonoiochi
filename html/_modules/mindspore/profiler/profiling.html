@@ -1,0 +1,1323 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.profiler.profiling &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../" src="../../../_static/documentation_options.js"></script>
+        <script src="../../../_static/jquery.js"></script>
+        <script src="../../../_static/underscore.js"></script>
+        <script src="../../../_static/doctools.js"></script>
+        <script src="../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.profiler.profiling</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.profiler.profiling</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2020-2021 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ============================================================================</span>
+<span class="sd">&quot;&quot;&quot;Profiling api file.&quot;&quot;&quot;</span>
+<span class="kn">import</span> <span class="nn">os</span>
+<span class="kn">import</span> <span class="nn">stat</span>
+<span class="kn">import</span> <span class="nn">time</span>
+<span class="kn">import</span> <span class="nn">json</span>
+<span class="kn">from</span> <span class="nn">enum</span> <span class="kn">import</span> <span class="n">Enum</span>
+
+<span class="kn">from</span> <span class="nn">mindspore.nn.cell</span> <span class="kn">import</span> <span class="n">Cell</span>
+<span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">log</span> <span class="k">as</span> <span class="n">logger</span><span class="p">,</span> <span class="n">context</span>
+<span class="kn">from</span> <span class="nn">mindspore.communication.management</span> <span class="kn">import</span> <span class="n">GlobalComm</span><span class="p">,</span> <span class="n">get_rank</span><span class="p">,</span> <span class="n">get_group_size</span>
+<span class="kn">import</span> <span class="nn">mindspore._c_expression</span> <span class="k">as</span> <span class="nn">c_expression</span>
+<span class="kn">import</span> <span class="nn">mindspore._c_dataengine</span> <span class="k">as</span> <span class="nn">cde</span>
+<span class="kn">from</span> <span class="nn">mindspore.profiler.common.exceptions.exceptions</span> <span class="kn">import</span> <span class="n">ProfilerFileNotFoundException</span><span class="p">,</span> \
+    <span class="n">ProfilerIOException</span><span class="p">,</span> <span class="n">ProfilerException</span><span class="p">,</span> <span class="n">ProfilerRawFileException</span>
+<span class="kn">from</span> <span class="nn">mindspore.profiler.common.exceptions.exceptions</span> <span class="kn">import</span> <span class="n">ProfilerPathErrorException</span>
+<span class="kn">from</span> <span class="nn">mindspore.profiler.common.exceptions.exceptions</span> <span class="kn">import</span> <span class="n">ProfilerDirNotFoundException</span>
+<span class="kn">from</span> <span class="nn">mindspore.profiler.common.util</span> <span class="kn">import</span> <span class="n">get_file_path</span><span class="p">,</span> <span class="n">fwrite_format</span>
+<span class="kn">from</span> <span class="nn">mindspore.profiler.common.validator.validate_path</span> <span class="kn">import</span> \
+    <span class="n">validate_and_normalize_path</span>
+<span class="kn">from</span> <span class="nn">mindspore.profiler.parser.aicpu_data_parser</span> <span class="kn">import</span> <span class="n">DataPreProcessParser</span>
+<span class="kn">from</span> <span class="nn">mindspore.profiler.parser.framework_parser</span> <span class="kn">import</span> <span class="n">FrameworkParser</span>
+<span class="kn">from</span> <span class="nn">mindspore.profiler.parser.hwts_log_parser</span> <span class="kn">import</span> <span class="n">HWTSLogParser</span>
+<span class="kn">from</span> <span class="nn">mindspore.profiler.parser.integrator</span> <span class="kn">import</span> <span class="n">Integrator</span>
+<span class="kn">from</span> <span class="nn">mindspore.profiler.parser.integrator</span> <span class="kn">import</span> <span class="n">GpuTimelineGenerator</span><span class="p">,</span> <span class="n">CpuTimelineGenerator</span><span class="p">,</span> <span class="n">AscendTimelineGenerator</span>
+<span class="kn">from</span> <span class="nn">mindspore.profiler.parser.memory_usage_parser</span> <span class="kn">import</span> <span class="n">MemoryUsageParser</span>
+<span class="kn">from</span> <span class="nn">mindspore.profiler.parser.minddata_parser</span> <span class="kn">import</span> <span class="n">MinddataParser</span>
+<span class="kn">from</span> <span class="nn">mindspore.profiler.parser.minddata_analyzer</span> <span class="kn">import</span> <span class="n">MinddataProfilingAnalyzer</span>
+<span class="kn">from</span> <span class="nn">mindspore.profiler.parser.flops_parser</span> <span class="kn">import</span> <span class="n">FlopsParser</span>
+<span class="kn">from</span> <span class="nn">mindspore.profiler.parser.minddata_pipeline_parser</span> <span class="kn">import</span> \
+    <span class="n">MinddataPipelineParser</span>
+<span class="kn">from</span> <span class="nn">mindspore.profiler.parser.optime_parser</span> <span class="kn">import</span> <span class="n">OPComputeTimeParser</span>
+<span class="kn">from</span> <span class="nn">mindspore.profiler.parser.step_trace_parser</span> <span class="kn">import</span> <span class="n">GpuStepTraceParser</span><span class="p">,</span> <span class="n">AscendStepTraceParser</span>
+<span class="kn">from</span> <span class="nn">mindspore.profiler.parser.hccl_parser</span> <span class="kn">import</span> <span class="n">HcclParser</span>
+<span class="kn">from</span> <span class="nn">mindspore.profiler.parser.op_intermediate_parser</span> <span class="kn">import</span> <span class="n">OPIntermediateParser</span>
+
+<span class="n">INIT_OP_NAME</span> <span class="o">=</span> <span class="s1">&#39;Default/InitDataSetQueue&#39;</span>
+
+
+<span class="k">def</span> <span class="nf">deprecated</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">version</span><span class="p">):</span>
+    <span class="n">msg</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;The </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> is deprecated from MindSpore </span><span class="si">{</span><span class="n">version</span><span class="si">}</span><span class="s2"> and will be removed in a future version.&quot;</span>
+    <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+
+
+<span class="k">def</span> <span class="nf">_environment_check</span><span class="p">():</span>
+    <span class="k">if</span> <span class="n">c_expression</span><span class="o">.</span><span class="n">security</span><span class="o">.</span><span class="n">enable_security</span><span class="p">():</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Profiler is not supported if compiled with </span><span class="se">\&#39;</span><span class="s2">-s on</span><span class="se">\&#39;</span><span class="s2">&quot;</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="ProfileOption"><a class="viewcode-back" href="../../../api_python/mindspore.profiler.html#mindspore.profiler.ProfileOption">[docs]</a><span class="k">class</span> <span class="nc">ProfileOption</span><span class="p">(</span><span class="n">Enum</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;This Class is deprecated. Profile Option Enum which be used in Profiler.profile.&quot;&quot;&quot;</span>
+    <span class="n">trainable_parameters</span> <span class="o">=</span> <span class="mi">0</span></div>
+
+
+<div class="viewcode-block" id="Profiler"><a class="viewcode-back" href="../../../api_python/mindspore.profiler.html#mindspore.profiler.Profiler">[docs]</a><span class="k">class</span> <span class="nc">Profiler</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Performance profiling API.</span>
+
+<span class="sd">    This API enables MindSpore users to profile the performance of neural network.</span>
+<span class="sd">    Profiler supports Ascend and GPU, both of them are used in the same way,</span>
+<span class="sd">    but only output_path in args works on GPU. And it can only be initialized once.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        output_path (str): Output data path.</span>
+<span class="sd">        optypes_not_deal (str): This parameter is deprecated. (Ascend only) Op type names, determine the data of</span>
+<span class="sd">            which optype should be collected and analysed, will deal with all op if null.</span>
+<span class="sd">            Different op types should be separated by comma.</span>
+<span class="sd">        ascend_job_id (str): This parameter is deprecated. (Ascend only) The directory where the profiling files</span>
+<span class="sd">            to be parsed are located. This parameter is used to support offline parsing.</span>
+<span class="sd">        profile_communication (bool): Whether to collect communication performance data in a multi devices training,</span>
+<span class="sd">            collect when True. Default is False. Setting this parameter has no effect during single device training.</span>
+<span class="sd">        profile_memory (bool): Whether to collect tensor memory data, collect when True. Default is False.</span>
+<span class="sd">        start_profile (bool): The start_profile parameter controls whether to enable or disable performance data</span>
+<span class="sd">            collection based on conditions. The default value is True.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        RuntimeError: If ascend_job_id is transferred with data that does not match the current MindSpore version.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import nn, context</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import Model</span>
+<span class="sd">        &gt;&gt;&gt; import mindspore.dataset as ds</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore.profiler import Profiler</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; class Net(nn.Cell):</span>
+<span class="sd">        ...     def __init__(self):</span>
+<span class="sd">        ...         super(Net, self).__init__()</span>
+<span class="sd">        ...         self.fc = nn.Dense(2,2)</span>
+<span class="sd">        ...     def construct(self, x):</span>
+<span class="sd">        ...         return self.fc(x)</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; def generator():</span>
+<span class="sd">        ...     for i in range(2):</span>
+<span class="sd">        ...         yield (np.ones([2, 2]).astype(np.float32), np.ones([2]).astype(np.int32))</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; def train(net):</span>
+<span class="sd">        ...     optimizer = nn.Momentum(net.trainable_params(), 1, 0.9)</span>
+<span class="sd">        ...     loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True)</span>
+<span class="sd">        ...     data = ds.GeneratorDataset(generator, [&quot;data&quot;, &quot;label&quot;])</span>
+<span class="sd">        ...     model = Model(net, loss, optimizer)</span>
+<span class="sd">        ...     model.train(1, data)</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; if __name__ == &#39;__main__&#39;:</span>
+<span class="sd">        ...     # If the device_target is GPU, set the device_target to &quot;GPU&quot;</span>
+<span class="sd">        ...     context.set_context(mode=context.GRAPH_MODE, device_target=&quot;Ascend&quot;)</span>
+<span class="sd">        ...</span>
+<span class="sd">        ...     # Init Profiler</span>
+<span class="sd">        ...     # Note that the Profiler should be initialized after context.set_context and before model.train</span>
+<span class="sd">        ...     # If you are running in parallel mode on Ascend, the Profiler should be initialized before HCCL</span>
+<span class="sd">        ...     # initialized.</span>
+<span class="sd">        ...     profiler = Profiler()</span>
+<span class="sd">        ...</span>
+<span class="sd">        ...     # Train Model</span>
+<span class="sd">        ...     net = Net()</span>
+<span class="sd">        ...     train(net)</span>
+<span class="sd">        ...</span>
+<span class="sd">        ...     # Profiler end</span>
+<span class="sd">        ...     profiler.analyse()</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="n">_hwts_output_filename_target</span> <span class="o">=</span> <span class="s2">&quot;output_format_data_hwts_&quot;</span>
+    <span class="n">_opcompute_output_filename_target</span> <span class="o">=</span> <span class="s2">&quot;output_op_compute_time_&quot;</span>
+    <span class="n">_aicpu_op_output_filename_target</span> <span class="o">=</span> <span class="s2">&quot;output_data_preprocess_aicpu_&quot;</span>
+    <span class="n">_has_analysed</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="n">_has_initialized</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="n">_ascend_profiling_options</span> <span class="o">=</span> <span class="p">{}</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">Profiler</span><span class="o">.</span><span class="n">_has_initialized</span><span class="p">:</span>
+            <span class="n">msg</span> <span class="o">=</span> <span class="s2">&quot;Do not init twice in the profiler.&quot;</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+        <span class="n">Profiler</span><span class="o">.</span><span class="n">_has_initialized</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="n">_environment_check</span><span class="p">()</span>
+        <span class="c1"># get device_id and device_target</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_get_devid_rankid_and_devtarget</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_get_output_path</span><span class="p">(</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_profile_communication</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_has_started</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_has_started_twice</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">start_profile</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_profile_memory</span> <span class="o">=</span> <span class="kc">False</span>
+
+        <span class="c1"># Setup and start MindData Profiling</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_md_profiler</span> <span class="o">=</span> <span class="n">cde</span><span class="o">.</span><span class="n">GlobalContext</span><span class="o">.</span><span class="n">profiling_manager</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_md_profiler</span><span class="o">.</span><span class="n">init</span><span class="p">()</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device_target</span><span class="p">:</span>
+            <span class="n">cpu_profiler</span> <span class="o">=</span> <span class="n">c_expression</span><span class="o">.</span><span class="n">CPUProfiler</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_cpu_profiler</span> <span class="o">=</span> <span class="n">cpu_profiler</span><span class="o">.</span><span class="n">get_instance</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_cpu_profiler</span><span class="o">.</span><span class="n">init</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device_target</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device_target</span> <span class="o">==</span> <span class="s2">&quot;CPU&quot;</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">start_profile</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;start_profile&quot;</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">start_profile</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&#39;, the parameter start_profile must be bool, &quot;</span>
+                                <span class="sa">f</span><span class="s2">&quot;but got type </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">start_profile</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device_target</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device_target</span> <span class="o">==</span> <span class="s2">&quot;GPU&quot;</span><span class="p">:</span>
+            <span class="n">gpu_profiler</span> <span class="o">=</span> <span class="n">c_expression</span><span class="o">.</span><span class="n">GPUProfiler</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_gpu_profiler</span> <span class="o">=</span> <span class="n">gpu_profiler</span><span class="o">.</span><span class="n">get_instance</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_gpu_profiler</span><span class="o">.</span><span class="n">init</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">GlobalComm</span><span class="o">.</span><span class="n">WORLD_COMM_GROUP</span> <span class="o">==</span> <span class="s2">&quot;nccl_world_group&quot;</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_dev_id</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">get_rank</span><span class="p">())</span>
+            <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s1">&#39;DEVICE_ID&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dev_id</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_parse_parameter_for_gpu</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+
+        <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device_target</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device_target</span> <span class="o">==</span> <span class="s2">&quot;Ascend&quot;</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_init_time</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="o">*</span> <span class="mi">10000000</span><span class="p">)</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Profiling: profiling init time: </span><span class="si">%d</span><span class="s2">&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_init_time</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_parse_parameter_for_ascend</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+            <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s1">&#39;DEVICE_ID&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dev_id</span>
+
+            <span class="bp">self</span><span class="o">.</span><span class="n">_ascend_profiling_options</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_construct_profiling_options</span><span class="p">())</span>
+            <span class="c1"># Characters longer than 2048 are ignored, resulting in profiling option resolution errors</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_ascend_profiling_options</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">2048</span><span class="p">:</span>
+                <span class="n">msg</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&#39;, the environment parameter length exceeds &quot;</span> \
+                      <span class="sa">f</span><span class="s2">&quot;the limit (2048), please input valid parameters.&quot;</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">critical</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">start_profile</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">_construct_profiling_options</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Construct profiling options to determine which profiling data should be collected.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">profile_memory</span> <span class="o">=</span> <span class="s2">&quot;off&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_profile_memory</span><span class="p">:</span>
+            <span class="n">profile_memory</span> <span class="o">=</span> <span class="s2">&quot;on&quot;</span>
+        <span class="n">profiler_communication</span> <span class="o">=</span> <span class="s2">&quot;off&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_profile_communication</span><span class="p">:</span>
+            <span class="n">profiler_communication</span> <span class="o">=</span> <span class="s2">&quot;on&quot;</span>
+
+        <span class="n">fp_point</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;PROFILING_FP_START&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">)</span>
+        <span class="n">bp_point</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;PROFILING_BP_END&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">)</span>
+
+        <span class="n">profiling_options</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">&quot;output&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span>
+            <span class="s2">&quot;fp_point&quot;</span><span class="p">:</span> <span class="n">fp_point</span><span class="p">,</span>
+            <span class="s2">&quot;bp_point&quot;</span><span class="p">:</span> <span class="n">bp_point</span><span class="p">,</span>
+            <span class="s2">&quot;training_trace&quot;</span><span class="p">:</span> <span class="s2">&quot;on&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;task_trace&quot;</span><span class="p">:</span> <span class="s2">&quot;on&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;aic_metrics&quot;</span><span class="p">:</span> <span class="s2">&quot;ArithmeticUtilization&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;aicpu&quot;</span><span class="p">:</span> <span class="s2">&quot;on&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;profile_memory&quot;</span><span class="p">:</span> <span class="n">profile_memory</span><span class="p">,</span>
+            <span class="s2">&quot;hccl&quot;</span><span class="p">:</span> <span class="n">profiler_communication</span>
+        <span class="p">}</span>
+
+        <span class="k">return</span> <span class="n">profiling_options</span>
+
+    <span class="k">def</span> <span class="nf">_parse_parameter_for_gpu</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Parse parameter in Proflier when the device target is GPU.&quot;&quot;&quot;</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">start_profile</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;start_profile&quot;</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">start_profile</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&#39;, the parameter start_profile must be bool, &quot;</span>
+                            <span class="sa">f</span><span class="s2">&quot;but got type </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">start_profile</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_profile_communication</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;profile_communication&quot;</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_profile_communication</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&#39;, the parameter profile_communication must be bool, &quot;</span>
+                            <span class="sa">f</span><span class="s2">&quot;but got type </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_profile_communication</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_profile_communication</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;The parameter profile_communication is not supported on GPU currently.&quot;</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_profile_memory</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;profile_memory&quot;</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_profile_memory</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&#39;, the parameter _profile_memory must be bool, &quot;</span>
+                            <span class="sa">f</span><span class="s2">&quot;but got type </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_profile_memory</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_profile_memory</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;The parameter profile_memory is not supported on GPU currently.&quot;</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_parse_parameter_for_ascend</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Parse parameter in Proflier when the device target is Ascend.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="s1">&#39;optypes_not_deal&#39;</span> <span class="ow">in</span> <span class="n">kwargs</span><span class="p">:</span>
+            <span class="n">deprecated</span><span class="p">(</span><span class="s1">&#39;optypes_not_deal&#39;</span><span class="p">,</span> <span class="s1">&#39;1.6&#39;</span><span class="p">)</span>
+        <span class="n">optypes_not_deal</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;optypes_not_deal&quot;</span><span class="p">,</span> <span class="s2">&quot;Variable&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">optypes_not_deal</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&#39;, the parameter optypes_not_deal &quot;</span>
+                            <span class="sa">f</span><span class="s2">&quot;must be str, but got type </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">optypes_not_deal</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_filt_optype_names</span> <span class="o">=</span> <span class="n">optypes_not_deal</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;,&quot;</span><span class="p">)</span> <span class="k">if</span> <span class="n">optypes_not_deal</span> <span class="k">else</span> <span class="p">[]</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_ascend_job_id</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;ascend_job_id&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ascend_job_id</span><span class="p">:</span>
+            <span class="n">deprecated</span><span class="p">(</span><span class="s1">&#39;ascend_job_id&#39;</span><span class="p">,</span> <span class="s1">&#39;1.6&#39;</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_ascend_job_id</span> <span class="o">=</span> <span class="n">validate_and_normalize_path</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_ascend_job_id</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_ascend_job_id</span><span class="p">):</span>
+                <span class="n">msg</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;Invalid ascend_job_id: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_ascend_job_id</span><span class="si">}</span><span class="s2">, Please pass the absolute path of the JOB dir&quot;</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">critical</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_ascend_job_id</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">start_profile</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;start_profile&quot;</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">start_profile</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&#39;, the parameter start_profile must be bool, &quot;</span>
+                            <span class="sa">f</span><span class="s2">&quot;but got type </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">start_profile</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_profile_communication</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;profile_communication&quot;</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_profile_communication</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&#39;, the parameter profile_communication must be bool, &quot;</span>
+                            <span class="sa">f</span><span class="s2">&quot;but got type </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_profile_communication</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_profile_communication</span><span class="p">:</span>
+            <span class="n">hccl_option</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;output&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="s2">&quot;task_trace&quot;</span><span class="p">:</span> <span class="s2">&quot;on&quot;</span><span class="p">}</span>
+            <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s1">&#39;PROFILING_OPTIONS&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">hccl_option</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">start_profile</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&#39;, the parameter profile_communication can &quot;</span>
+                                   <span class="sa">f</span><span class="s2">&quot;not be True while starting profiler in the process of training.&quot;</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_profile_memory</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;profile_memory&quot;</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_profile_memory</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&#39;, the parameter profile_memory must be bool, &quot;</span>
+                            <span class="sa">f</span><span class="s2">&quot;but got type &#39;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_profile_memory</span><span class="p">)</span><span class="si">}</span><span class="s2">&#39;&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">kwargs</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;There are invalid params which don&#39;t work.&quot;</span><span class="p">)</span>
+
+        <span class="n">task_sink</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="s2">&quot;GRAPH_OP_RUN&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">task_sink</span> <span class="ow">and</span> <span class="n">task_sink</span> <span class="o">==</span> <span class="s2">&quot;1&quot;</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;Profiling is not supported when task is not sink.&quot;</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_is_offline_parser</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Return whether offline parser or online parser.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device_target</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device_target</span> <span class="o">==</span> <span class="s2">&quot;Ascend&quot;</span><span class="p">:</span>
+            <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_ascend_job_id</span><span class="p">)</span>
+        <span class="k">return</span> <span class="kc">False</span>
+
+<div class="viewcode-block" id="Profiler.analyse"><a class="viewcode-back" href="../../../api_python/mindspore.profiler.html#mindspore.profiler.Profiler.analyse">[docs]</a>    <span class="k">def</span> <span class="nf">analyse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Collect and analyse performance data, called after training or during training. The example shows above.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">Profiler</span><span class="o">.</span><span class="n">_has_analysed</span><span class="p">:</span>
+            <span class="n">msg</span> <span class="o">=</span> <span class="s2">&quot;Do not analyze twice in the profiler.&quot;</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+        <span class="n">Profiler</span><span class="o">.</span><span class="n">_has_analysed</span> <span class="o">=</span> <span class="kc">True</span>
+
+        <span class="n">_environment_check</span><span class="p">()</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_cpu_profiler</span><span class="o">.</span><span class="n">stop</span><span class="p">()</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device_target</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device_target</span> <span class="o">==</span> <span class="s2">&quot;CPU&quot;</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_cpu_analyse</span><span class="p">()</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device_target</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device_target</span> <span class="o">==</span> <span class="s2">&quot;GPU&quot;</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_gpu_analyse</span><span class="p">()</span>
+
+        <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device_target</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device_target</span> <span class="o">==</span> <span class="s2">&quot;Ascend&quot;</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_ascend_analyse</span><span class="p">()</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Profiling: all the data have been analyzed.&quot;</span><span class="p">)</span></div>
+
+    <span class="k">def</span> <span class="nf">_ascend_pynative_analyse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Collect and analyse ascend pynative model performance data.&quot;&quot;&quot;</span>
+        <span class="n">op_intermediate_parser</span> <span class="o">=</span> <span class="n">OPIntermediateParser</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rank_id</span><span class="p">)</span>
+        <span class="n">op_intermediate_parser</span><span class="o">.</span><span class="n">parser_pynative_op_type</span><span class="p">()</span>
+        <span class="n">op_intermediate_parser</span><span class="o">.</span><span class="n">parser_pynative_op_intermediate_detail</span><span class="p">()</span>
+
+        <span class="n">job_id</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_profiling_job_id</span><span class="p">()</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Profiling: job id is </span><span class="si">%s</span><span class="s2"> &quot;</span><span class="p">,</span> <span class="n">job_id</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_output_path</span><span class="p">(</span><span class="n">output_path</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">)</span>
+        <span class="n">source_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="n">job_id</span><span class="p">)</span>
+        <span class="n">MinddataParser</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="n">source_path</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rank_id</span><span class="p">)</span>
+
+        <span class="n">timeline_analyser</span> <span class="o">=</span> <span class="n">AscendTimelineGenerator</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dev_id</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rank_id</span><span class="p">,</span>
+                                                    <span class="bp">self</span><span class="o">.</span><span class="n">_rank_size</span><span class="p">)</span>
+        <span class="n">timeline_analyser</span><span class="o">.</span><span class="n">init_pynative_timeline</span><span class="p">()</span>
+        <span class="n">size_limit</span> <span class="o">=</span> <span class="mi">100</span> <span class="o">*</span> <span class="mi">1024</span> <span class="o">*</span> <span class="mi">1024</span>  <span class="c1"># 100MB</span>
+        <span class="n">timeline_analyser</span><span class="o">.</span><span class="n">write_timeline</span><span class="p">(</span><span class="n">size_limit</span><span class="p">)</span>
+        <span class="n">timeline_analyser</span><span class="o">.</span><span class="n">write_timeline_summary</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">_ascend_analyse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Collect and analyse ascend performance data.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_rank_size</span> <span class="o">=</span> <span class="mi">1</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_profile_communication</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">GlobalComm</span><span class="o">.</span><span class="n">INITED</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_profile_communication</span> <span class="o">=</span> <span class="kc">False</span>
+
+        <span class="k">if</span> <span class="n">GlobalComm</span><span class="o">.</span><span class="n">INITED</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_rank_size</span> <span class="o">=</span> <span class="n">get_group_size</span><span class="p">()</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_has_started</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">stop</span><span class="p">()</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;No need to stop profiler because profiler has been stopped.&quot;</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;mode&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="n">context</span><span class="o">.</span><span class="n">PYNATIVE_MODE</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_ascend_pynative_analyse</span><span class="p">()</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_ascend_graph_analyse</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">_ascend_graph_op_analyse</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">source_path</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Ascend graph model hwts analyse.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            list[obj]: The list is: framework_parser, aicpu_data_parser, optime_parser, op_task_dict</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="c1"># parse hwts.log.data.45.dev file, and get task profiling data</span>
+        <span class="n">hwts_output_filename</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_hwts_output_filename_target</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rank_id</span> <span class="o">+</span> <span class="s2">&quot;.txt&quot;</span>
+        <span class="n">hwts_output_filename</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="n">hwts_output_filename</span><span class="p">)</span>
+        <span class="n">source_path</span> <span class="o">=</span> <span class="n">validate_and_normalize_path</span><span class="p">(</span><span class="n">source_path</span><span class="p">)</span>
+        <span class="n">hwts_output_filename</span> <span class="o">=</span> <span class="n">validate_and_normalize_path</span><span class="p">(</span><span class="n">hwts_output_filename</span><span class="p">)</span>
+        <span class="n">hwtslog_parser</span> <span class="o">=</span> <span class="n">HWTSLogParser</span><span class="p">(</span><span class="n">source_path</span><span class="p">,</span> <span class="n">hwts_output_filename</span><span class="p">)</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Profiling: analyzing hwts data.&quot;</span><span class="p">)</span>
+        <span class="n">hwtslog_parser</span><span class="o">.</span><span class="n">execute</span><span class="p">()</span>
+
+        <span class="c1"># parse Framework file, and get the relation of op and tasks</span>
+        <span class="n">framework_parser</span> <span class="o">=</span> <span class="n">FrameworkParser</span><span class="p">(</span><span class="n">source_path</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rank_id</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">)</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Profiling: analyzing framework data.&quot;</span><span class="p">)</span>
+        <span class="n">framework_parser</span><span class="o">.</span><span class="n">parse</span><span class="p">()</span>
+        <span class="n">op_task_dict</span> <span class="o">=</span> <span class="n">framework_parser</span><span class="o">.</span><span class="n">to_task_id_full_op_name_dict</span><span class="p">()</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">op_task_dict</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s1">&#39;Profiling: fail to parse framework files.&#39;</span><span class="p">)</span>
+
+        <span class="c1"># get op compute time from hwts data and framework data, write output_op_compute_time.txt</span>
+        <span class="n">opcompute_output_filename</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_opcompute_output_filename_target</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rank_id</span> <span class="o">+</span> <span class="s2">&quot;.txt&quot;</span>
+        <span class="n">opcompute_output_filename</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="n">opcompute_output_filename</span><span class="p">)</span>
+        <span class="n">opcompute_output_filename</span> <span class="o">=</span> <span class="n">validate_and_normalize_path</span><span class="p">(</span><span class="n">opcompute_output_filename</span><span class="p">)</span>
+        <span class="n">optime_parser</span> <span class="o">=</span> <span class="n">OPComputeTimeParser</span><span class="p">(</span>
+            <span class="n">hwts_output_filename</span><span class="p">,</span> <span class="n">opcompute_output_filename</span><span class="p">,</span>
+            <span class="n">op_task_dict</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rank_id</span>
+        <span class="p">)</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Profiling: analyzing the operation compute time.&quot;</span><span class="p">)</span>
+        <span class="n">optime_parser</span><span class="o">.</span><span class="n">execute</span><span class="p">()</span>
+
+        <span class="c1"># parse DATA_PREPROCESS.dev.AICPU file, write output_data_preprocess_aicpu_x.txt</span>
+        <span class="n">output_data_preprocess_aicpu</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_aicpu_op_output_filename_target</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rank_id</span> <span class="o">+</span> <span class="s2">&quot;.txt&quot;</span>
+        <span class="n">output_data_preprocess_aicpu</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="n">output_data_preprocess_aicpu</span><span class="p">)</span>
+        <span class="n">output_data_preprocess_aicpu</span> <span class="o">=</span> <span class="n">validate_and_normalize_path</span><span class="p">(</span><span class="n">output_data_preprocess_aicpu</span><span class="p">)</span>
+        <span class="n">aicpu_data_parser</span> <span class="o">=</span> <span class="n">DataPreProcessParser</span><span class="p">(</span><span class="n">source_path</span><span class="p">,</span> <span class="n">output_data_preprocess_aicpu</span><span class="p">,</span> <span class="n">op_task_dict</span><span class="p">)</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Profiling: analyzing the data preprocess data.&quot;</span><span class="p">)</span>
+        <span class="n">aicpu_data_parser</span><span class="o">.</span><span class="n">execute</span><span class="p">()</span>
+
+        <span class="k">return</span> <span class="p">[</span><span class="n">framework_parser</span><span class="p">,</span> <span class="n">aicpu_data_parser</span><span class="p">,</span> <span class="n">optime_parser</span><span class="p">,</span> <span class="n">op_task_dict</span><span class="p">]</span>
+
+    <span class="k">def</span> <span class="nf">_ascend_graph_minddata_analyse</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">source_path</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Analyse mindadata for ascend graph model.&quot;&quot;&quot;</span>
+        <span class="c1"># Parsing minddata AICPU profiling</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Profiling: analyzing the minddata AICPU data.&quot;</span><span class="p">)</span>
+        <span class="n">MinddataParser</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="n">source_path</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rank_id</span><span class="p">)</span>
+
+        <span class="c1"># parse minddata pipeline operator and queue</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">pipeline_parser</span> <span class="o">=</span> <span class="n">MinddataPipelineParser</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rank_id</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">)</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Profiling: analyzing the minddata pipeline operator and queue.&quot;</span><span class="p">)</span>
+            <span class="n">pipeline_parser</span><span class="o">.</span><span class="n">parse</span><span class="p">()</span>
+        <span class="k">except</span> <span class="n">ProfilerException</span> <span class="k">as</span> <span class="n">err</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="n">err</span><span class="o">.</span><span class="n">message</span><span class="p">)</span>
+
+        <span class="c1"># Analyze minddata information</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">md_analyzer</span> <span class="o">=</span> <span class="n">MinddataProfilingAnalyzer</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rank_id</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">)</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Profiling: analyzing the minddata information.&quot;</span><span class="p">)</span>
+            <span class="n">md_analyzer</span><span class="o">.</span><span class="n">analyze</span><span class="p">()</span>
+        <span class="k">except</span> <span class="n">ProfilerException</span> <span class="k">as</span> <span class="n">err</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="n">err</span><span class="o">.</span><span class="n">message</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_ascend_graph_analyse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Ascend graph mode analyse.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_ascend_profiler</span><span class="o">.</span><span class="n">finalize</span><span class="p">()</span>
+
+        <span class="n">job_id</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_profiling_job_id</span><span class="p">()</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Profiling: job id is </span><span class="si">%s</span><span class="s2"> &quot;</span><span class="p">,</span> <span class="n">job_id</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_output_path</span><span class="p">(</span><span class="n">output_path</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">)</span>
+        <span class="n">source_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="n">job_id</span><span class="p">)</span>
+        <span class="n">op_parser_obj</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ascend_graph_op_analyse</span><span class="p">(</span><span class="n">source_path</span><span class="p">)</span>
+        <span class="n">framework_parser</span> <span class="o">=</span> <span class="n">op_parser_obj</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">aicpu_data_parser</span> <span class="o">=</span> <span class="n">op_parser_obj</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+        <span class="n">optime_parser</span> <span class="o">=</span> <span class="n">op_parser_obj</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
+        <span class="n">op_task_dict</span> <span class="o">=</span> <span class="n">op_parser_obj</span><span class="p">[</span><span class="mi">3</span><span class="p">]</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_ascend_graph_minddata_analyse</span><span class="p">(</span><span class="n">source_path</span><span class="p">)</span>
+
+        <span class="c1"># analyse op compute time info</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Profiling: analyzing the operation compute time.&quot;</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_analyser_op_info</span><span class="p">()</span>
+        <span class="k">except</span> <span class="n">ProfilerException</span> <span class="k">as</span> <span class="n">err</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="n">err</span><span class="o">.</span><span class="n">message</span><span class="p">)</span>
+
+        <span class="c1"># analyse step trace info</span>
+        <span class="n">points</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">is_training_mode_flag</span> <span class="o">=</span> <span class="kc">False</span>
+
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Profiling: analyzing the step trace data.&quot;</span><span class="p">)</span>
+            <span class="n">points</span><span class="p">,</span> <span class="n">is_training_mode_flag</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_analyse_step_trace</span><span class="p">(</span><span class="n">source_path</span><span class="p">,</span> <span class="n">framework_parser</span><span class="p">)</span>
+        <span class="k">except</span> <span class="n">ProfilerException</span> <span class="k">as</span> <span class="n">err</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="n">err</span><span class="o">.</span><span class="n">message</span><span class="p">)</span>
+
+        <span class="c1"># analyse timeline info</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Profiling: analyzing the timeline data.&quot;</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_analyse_timeline</span><span class="p">(</span><span class="n">aicpu_data_parser</span><span class="p">,</span> <span class="n">optime_parser</span><span class="p">,</span> <span class="n">source_path</span><span class="p">)</span>
+        <span class="k">except</span> <span class="p">(</span><span class="n">ProfilerIOException</span><span class="p">,</span> <span class="n">ProfilerFileNotFoundException</span><span class="p">,</span> <span class="ne">RuntimeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">err</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s1">&#39;Fail to write timeline data: </span><span class="si">%s</span><span class="s1">&#39;</span><span class="p">,</span> <span class="n">err</span><span class="p">)</span>
+
+        <span class="c1"># analyse memory usage info</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_profile_memory</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Profiling: analyzing the memory usage info.&quot;</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_analyse_memory_usage</span><span class="p">(</span><span class="n">points</span><span class="p">)</span>
+            <span class="k">except</span> <span class="p">(</span><span class="n">ProfilerIOException</span><span class="p">,</span> <span class="n">ProfilerFileNotFoundException</span><span class="p">,</span> <span class="n">ProfilerRawFileException</span><span class="p">)</span> <span class="k">as</span> <span class="n">err</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="n">err</span><span class="o">.</span><span class="n">message</span><span class="p">)</span>
+
+        <span class="c1"># analyse hccl profiler info</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_profile_communication</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Profiling: analyzing the hccl profiler info.&quot;</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_analyse_hccl_info</span><span class="p">()</span>
+            <span class="k">except</span> <span class="p">(</span><span class="n">ProfilerIOException</span><span class="p">,</span> <span class="n">ProfilerFileNotFoundException</span><span class="p">,</span> <span class="n">ProfilerRawFileException</span><span class="p">)</span> <span class="k">as</span> <span class="n">err</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="n">err</span><span class="o">.</span><span class="n">message</span><span class="p">)</span>
+
+        <span class="c1"># get op FLOPs from aicore.data.x.slice.0 file, and compute FLOPS, write output_op_flops_x.txt</span>
+        <span class="n">flops_parser</span> <span class="o">=</span> <span class="n">FlopsParser</span><span class="p">(</span><span class="n">source_path</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="n">op_task_dict</span><span class="p">,</span>
+                                   <span class="bp">self</span><span class="o">.</span><span class="n">_dev_id</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rank_id</span><span class="p">,</span> <span class="n">is_training_mode_flag</span><span class="p">)</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Profiling: analyzing the operation FLOPs.&quot;</span><span class="p">)</span>
+        <span class="n">flops_parser</span><span class="o">.</span><span class="n">execute</span><span class="p">()</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span> <span class="nf">_check_output_path</span><span class="p">(</span><span class="n">output_path</span><span class="p">):</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">output_path</span> <span class="o">=</span> <span class="n">validate_and_normalize_path</span><span class="p">(</span><span class="n">output_path</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">RuntimeError</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ProfilerPathErrorException</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;profiling data output path </span><span class="si">{</span><span class="n">output_path</span><span class="si">}</span><span class="s1"> is invalid.&#39;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isdir</span><span class="p">(</span><span class="n">output_path</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">ProfilerDirNotFoundException</span><span class="p">(</span><span class="n">output_path</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">output_path</span>
+
+<div class="viewcode-block" id="Profiler.start"><a class="viewcode-back" href="../../../api_python/mindspore.profiler.html#mindspore.profiler.Profiler.start">[docs]</a>    <span class="k">def</span> <span class="nf">start</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Used for Ascend, GPU, start profiling. Profiling can be turned on based on step and epoch.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            RuntimeError: If the profiler has already started.</span>
+<span class="sd">            RuntimeError: If MD profiling has stopped, repeated start action is not supported.</span>
+<span class="sd">            RuntimeError: If the start_profile value is set to False.</span>
+
+<span class="sd">        Examples:</span>
+<span class="sd">             &gt;&gt;&gt; class StopAtStep(Callback):</span>
+<span class="sd">             &gt;&gt;&gt;     def __init__(self, start_step, stop_step):</span>
+<span class="sd">             ...         super(StopAtStep, self).__init__()</span>
+<span class="sd">             ...         self.start_step = start_step</span>
+<span class="sd">             ...         self.stop_step = stop_step</span>
+<span class="sd">             ...         self.profiler = Profiler(start_profile=False)</span>
+<span class="sd">             ...</span>
+<span class="sd">             &gt;&gt;&gt;     def step_begin(self, run_context):</span>
+<span class="sd">             ...         cb_params = run_context.original_args()</span>
+<span class="sd">             ...         step_num = cb_params.cur_step_num</span>
+<span class="sd">             ...         if step_num == self.start_step:</span>
+<span class="sd">             ...             self.profiler.start()</span>
+<span class="sd">             ...</span>
+<span class="sd">             &gt;&gt;&gt;     def step_end(self, run_context):</span>
+<span class="sd">             ...         cb_params = run_context.original_args()</span>
+<span class="sd">             ...         step_num = cb_params.cur_step_num</span>
+<span class="sd">             ...         if step_num == self.stop_step:</span>
+<span class="sd">             ...             self.profiler.stop()</span>
+<span class="sd">             ...</span>
+<span class="sd">             &gt;&gt;&gt;     def end(self, run_context):</span>
+<span class="sd">             ...         self.profiler.analyse()</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_start_time</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="o">*</span> <span class="mi">10000000</span><span class="p">)</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Profiling: start time: </span><span class="si">%d</span><span class="s2">&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_start_time</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_has_started</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_has_started_twice</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_has_started</span> <span class="o">=</span> <span class="kc">True</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_has_started_twice</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;MD Profiling has finished, repeated start and stop actions are not supported.&quot;</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;The profiler has already started. Use profiler.start() only when start_profile value &quot;</span>
+                               <span class="s2">&quot;is set to False.&quot;</span><span class="p">)</span>
+
+        <span class="c1"># No need to start anything if parse profiling data offline</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_is_offline_parser</span><span class="p">():</span>
+            <span class="k">return</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_md_profiler</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_cpu_profiler</span><span class="o">.</span><span class="n">step_profiling_enable</span><span class="p">(</span><span class="kc">True</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device_target</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device_target</span> <span class="o">==</span> <span class="s2">&quot;GPU&quot;</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_gpu_profiler</span><span class="o">.</span><span class="n">step_profiling_enable</span><span class="p">(</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device_target</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device_target</span> <span class="o">==</span> <span class="s2">&quot;Ascend&quot;</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;mode&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="n">context</span><span class="o">.</span><span class="n">PYNATIVE_MODE</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_ascend_pynative_start</span><span class="p">()</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_ascend_graph_start</span><span class="p">()</span></div>
+
+    <span class="k">def</span> <span class="nf">_ascend_pynative_start</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Ascend pynative mode start profiling.&quot;&quot;&quot;</span>
+        <span class="n">pynative_profiler</span> <span class="o">=</span> <span class="n">c_expression</span><span class="o">.</span><span class="n">PynativeProfiler</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_pynative_profiler</span> <span class="o">=</span> <span class="n">pynative_profiler</span><span class="o">.</span><span class="n">get_instance</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_pynative_profiler</span><span class="o">.</span><span class="n">init</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_ascend_profiler</span> <span class="o">=</span> <span class="n">c_expression</span><span class="o">.</span><span class="n">AscendProfiler</span><span class="o">.</span><span class="n">get_instance</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_ascend_profiler</span><span class="o">.</span><span class="n">init</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_dev_id</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ascend_profiling_options</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_ascend_profiler</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">_ascend_graph_start</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Ascend graph mode start profiling.&quot;&quot;&quot;</span>
+        <span class="c1"># use context interface to open profiling, for the new mindspore version(after 2020.5.21)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_ascend_profiler</span> <span class="o">=</span> <span class="n">c_expression</span><span class="o">.</span><span class="n">AscendProfiler</span><span class="o">.</span><span class="n">get_instance</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_ascend_profiler</span><span class="o">.</span><span class="n">init</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_dev_id</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ascend_profiling_options</span><span class="p">)</span>
+        <span class="n">base_profiling_container_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="s2">&quot;container&quot;</span><span class="p">)</span>
+        <span class="n">container_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">base_profiling_container_path</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dev_id</span><span class="p">)</span>
+        <span class="n">data_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">container_path</span><span class="p">,</span> <span class="s2">&quot;data&quot;</span><span class="p">)</span>
+        <span class="n">data_path</span> <span class="o">=</span> <span class="n">validate_and_normalize_path</span><span class="p">(</span><span class="n">data_path</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">data_path</span><span class="p">):</span>
+            <span class="n">os</span><span class="o">.</span><span class="n">makedirs</span><span class="p">(</span><span class="n">data_path</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+        <span class="c1"># add job id env through user input later</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_job_id_env</span> <span class="o">=</span> <span class="mi">0</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_ascend_profiler</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
+
+<div class="viewcode-block" id="Profiler.stop"><a class="viewcode-back" href="../../../api_python/mindspore.profiler.html#mindspore.profiler.Profiler.stop">[docs]</a>    <span class="k">def</span> <span class="nf">stop</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Used for Ascend, GPU, stop profiling. Profiling can be turned off based on step and epoch.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            RuntimeError: If the profiler has not started, this function is disabled.</span>
+
+<span class="sd">        Examples:</span>
+<span class="sd">             &gt;&gt;&gt; class StopAtEpoch(Callback):</span>
+<span class="sd">             &gt;&gt;&gt;     def __init__(self, start_epoch, stop_epoch):</span>
+<span class="sd">             ...         super(StopAtEpoch, self).__init__()</span>
+<span class="sd">             ...         self.start_epoch = start_epoch</span>
+<span class="sd">             ...         self.stop_epoch = stop_epoch</span>
+<span class="sd">             ...         self.profiler = Profiler(start_profile=False)</span>
+<span class="sd">             ...</span>
+<span class="sd">             &gt;&gt;&gt;     def epoch_begin(self, run_context):</span>
+<span class="sd">             ...         cb_params = run_context.original_args()</span>
+<span class="sd">             ...         epoch_num = cb_params.cur_epoch_num</span>
+<span class="sd">             ...         if epoch_num == self.start_epoch:</span>
+<span class="sd">             ...             self.profiler.start()</span>
+<span class="sd">             ...</span>
+<span class="sd">             &gt;&gt;&gt;     def epoch_end(self, run_context):</span>
+<span class="sd">             ...         cb_params = run_context.original_args()</span>
+<span class="sd">             ...         epoch_num = cb_params.cur_epoch_num</span>
+<span class="sd">             ...         if epoch_num == self.stop_epoch:</span>
+<span class="sd">             ...             self.profiler.stop()</span>
+<span class="sd">             ...</span>
+<span class="sd">             &gt;&gt;&gt;     def end(self, run_context):</span>
+<span class="sd">             ...         self.profiler.analyse()</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_has_started</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_has_started</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;The profiler has not started, so can not stop.&quot;</span><span class="p">)</span>
+
+        <span class="c1"># No need to stop anything if parse profiling data offline</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_is_offline_parser</span><span class="p">():</span>
+            <span class="k">return</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_md_profiler</span><span class="o">.</span><span class="n">stop</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_md_profiler</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device_target</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device_target</span> <span class="o">==</span> <span class="s2">&quot;GPU&quot;</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_gpu_profiler</span><span class="o">.</span><span class="n">stop</span><span class="p">()</span>
+        <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device_target</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device_target</span> <span class="o">==</span> <span class="s2">&quot;Ascend&quot;</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;mode&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="n">context</span><span class="o">.</span><span class="n">PYNATIVE_MODE</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_pynative_profiler</span><span class="o">.</span><span class="n">stop</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_ascend_profiler</span><span class="o">.</span><span class="n">stop</span><span class="p">()</span>
+
+            <span class="bp">self</span><span class="o">.</span><span class="n">_stop_time</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="o">*</span> <span class="mi">10000000</span><span class="p">)</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Profiling: stop time: </span><span class="si">%d</span><span class="s2">&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_stop_time</span><span class="p">)</span></div>
+
+    <span class="k">def</span> <span class="nf">_gpu_analyse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Collect and analyse gpu performance data.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_dev_id</span> <span class="o">=</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;device_id&quot;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_rank_size</span> <span class="o">=</span> <span class="mi">1</span>
+        <span class="k">if</span> <span class="n">GlobalComm</span><span class="o">.</span><span class="n">WORLD_COMM_GROUP</span> <span class="o">==</span> <span class="s2">&quot;nccl_world_group&quot;</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_dev_id</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">get_rank</span><span class="p">())</span>
+
+        <span class="k">if</span> <span class="n">GlobalComm</span><span class="o">.</span><span class="n">INITED</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_rank_size</span> <span class="o">=</span> <span class="n">get_group_size</span><span class="p">()</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_has_started</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">stop</span><span class="p">()</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;No need to stop profiler because profiler has been stopped.&quot;</span><span class="p">)</span>
+
+        <span class="n">reduce_op_type</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_step_reduce_op_type</span><span class="p">()</span>
+        <span class="n">timeline_generator</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_generate_timeline</span><span class="p">(</span><span class="n">reduce_op_type</span><span class="p">)</span>
+
+        <span class="c1"># parse minddata pipeline operator and queue for GPU</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">pipeline_parser</span> <span class="o">=</span> <span class="n">MinddataPipelineParser</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dev_id</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">)</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Profiling: analyzing the minddata pipeline operator and queue for GPU.&quot;</span><span class="p">)</span>
+            <span class="n">pipeline_parser</span><span class="o">.</span><span class="n">parse</span><span class="p">()</span>
+        <span class="k">except</span> <span class="n">ProfilerException</span> <span class="k">as</span> <span class="n">err</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="n">err</span><span class="o">.</span><span class="n">message</span><span class="p">)</span>
+
+        <span class="c1"># Analyze minddata information</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">md_analyzer</span> <span class="o">=</span> <span class="n">MinddataProfilingAnalyzer</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dev_id</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">)</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Profiling: analyzing the minddata information.&quot;</span><span class="p">)</span>
+            <span class="n">md_analyzer</span><span class="o">.</span><span class="n">analyze</span><span class="p">()</span>
+        <span class="k">except</span> <span class="n">ProfilerException</span> <span class="k">as</span> <span class="n">err</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="n">err</span><span class="o">.</span><span class="n">message</span><span class="p">)</span>
+
+        <span class="c1"># analyse step trace info</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Profiling: analyzing the step trace info.&quot;</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_analyse_step_trace</span><span class="p">(</span>
+                <span class="n">is_training_mode_flag</span><span class="o">=</span><span class="n">timeline_generator</span><span class="o">.</span><span class="n">check_op_name</span><span class="p">(</span><span class="s1">&#39;Gradients&#39;</span><span class="p">),</span>
+                <span class="n">is_gpu_kernel_async_launch_flag</span><span class="o">=</span><span class="n">timeline_generator</span><span class="o">.</span><span class="n">is_gpu_kernel_async_launch</span><span class="p">()</span>
+            <span class="p">)</span>
+        <span class="k">except</span> <span class="n">ProfilerException</span> <span class="k">as</span> <span class="n">err</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="n">err</span><span class="o">.</span><span class="n">message</span><span class="p">)</span>
+
+        <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+            <span class="s1">&#39;</span><span class="se">\n</span><span class="s1">The training and inference process does not support profiler currently, &#39;</span>
+            <span class="s1">&#39;only individual training or inference is supported.&#39;</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_get_step_reduce_op_type</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Gets all communication operator names.&quot;&quot;&quot;</span>
+
+        <span class="n">step_trace_original_filename</span> <span class="o">=</span> <span class="sa">f</span><span class="s1">&#39;step_trace_profiling_</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_dev_id</span><span class="si">}</span><span class="s1">.txt&#39;</span>
+        <span class="n">step_trace_file_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="n">step_trace_original_filename</span><span class="p">)</span>
+        <span class="n">step_trace_file_path</span> <span class="o">=</span> <span class="n">validate_and_normalize_path</span><span class="p">(</span><span class="n">step_trace_file_path</span><span class="p">)</span>
+        <span class="n">reduce_op_type</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">step_trace_file_path</span><span class="p">,</span> <span class="s1">&#39;r&#39;</span><span class="p">)</span> <span class="k">as</span> <span class="n">f_obj</span><span class="p">:</span>
+            <span class="n">one_step_info</span> <span class="o">=</span> <span class="n">f_obj</span><span class="o">.</span><span class="n">readline</span><span class="p">()</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+            <span class="c1"># The communication operator starts at index 4.</span>
+            <span class="k">for</span> <span class="n">reduce_item</span> <span class="ow">in</span> <span class="n">one_step_info</span><span class="p">[</span><span class="mi">4</span><span class="p">:]:</span>
+                <span class="n">reduce_op_type</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">reduce_item</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s1">&#39;,&#39;</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s1">&#39;/&#39;</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+        <span class="k">return</span> <span class="n">reduce_op_type</span>
+
+    <span class="k">def</span> <span class="nf">_cpu_analyse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Collect and analyse cpu performance data.&quot;&quot;&quot;</span>
+
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">size_limit</span> <span class="o">=</span> <span class="mi">100</span> <span class="o">*</span> <span class="mi">1024</span> <span class="o">*</span> <span class="mi">1024</span>  <span class="c1"># 100MB</span>
+            <span class="n">timeline_generator</span> <span class="o">=</span> <span class="n">CpuTimelineGenerator</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+            <span class="n">timeline_generator</span><span class="o">.</span><span class="n">init_timeline</span><span class="p">()</span>
+            <span class="n">timeline_generator</span><span class="o">.</span><span class="n">write_timeline</span><span class="p">(</span><span class="n">size_limit</span><span class="p">)</span>
+            <span class="n">timeline_generator</span><span class="o">.</span><span class="n">write_timeline_summary</span><span class="p">()</span>
+            <span class="k">return</span> <span class="n">timeline_generator</span>
+        <span class="k">except</span> <span class="p">(</span><span class="n">ProfilerIOException</span><span class="p">,</span> <span class="n">ProfilerFileNotFoundException</span><span class="p">,</span> <span class="ne">RuntimeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">err</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s1">&#39;Fail to write timeline data: </span><span class="si">%s</span><span class="s1">&#39;</span><span class="p">,</span> <span class="n">err</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s1">&#39;Fail to write timeline data.&#39;</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_analyse_step_trace</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">source_path</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">framework_parser</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">is_training_mode_flag</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                            <span class="n">is_gpu_kernel_async_launch_flag</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Analyse step trace data and save the result.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            source_path (str): The directory that contains the step trace original data.</span>
+<span class="sd">            framework_parser (FrameworkParser): The framework parse instance.</span>
+<span class="sd">            is_training_mode_flag (bool): Whether in training mode or not.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Begin to parse step trace.&quot;</span><span class="p">)</span>
+        <span class="c1"># construct output path</span>
+        <span class="n">dev_id</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rank_id</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device_target</span> <span class="o">==</span> <span class="s2">&quot;Ascend&quot;</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dev_id</span>
+        <span class="n">step_trace_intermediate_file_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s1">&#39;step_trace_raw_</span><span class="si">{</span><span class="n">dev_id</span><span class="si">}</span><span class="s1">_detail_time.csv&#39;</span>
+        <span class="p">)</span>
+        <span class="n">point_info_file_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s1">&#39;step_trace_point_info_</span><span class="si">{</span><span class="n">dev_id</span><span class="si">}</span><span class="s1">.json&#39;</span>
+        <span class="p">)</span>
+        <span class="n">step_trace_intermediate_file_path</span> <span class="o">=</span> <span class="n">validate_and_normalize_path</span><span class="p">(</span><span class="n">step_trace_intermediate_file_path</span><span class="p">)</span>
+        <span class="n">point_info_file_path</span> <span class="o">=</span> <span class="n">validate_and_normalize_path</span><span class="p">(</span><span class="n">point_info_file_path</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device_target</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device_target</span> <span class="o">==</span> <span class="s1">&#39;GPU&#39;</span><span class="p">:</span>
+            <span class="n">input_file_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="sa">f</span><span class="s1">&#39;step_trace_profiling_</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_dev_id</span><span class="si">}</span><span class="s1">.txt&#39;</span><span class="p">)</span>
+            <span class="n">input_file_path</span> <span class="o">=</span> <span class="n">validate_and_normalize_path</span><span class="p">(</span><span class="n">input_file_path</span><span class="p">)</span>
+            <span class="n">parser</span> <span class="o">=</span> <span class="n">GpuStepTraceParser</span><span class="p">(</span><span class="n">input_dir</span><span class="o">=</span><span class="n">input_file_path</span><span class="p">,</span>
+                                        <span class="n">output_file_path</span><span class="o">=</span><span class="n">step_trace_intermediate_file_path</span><span class="p">,</span>
+                                        <span class="n">is_training_mode</span><span class="o">=</span><span class="n">is_training_mode_flag</span><span class="p">,</span>
+                                        <span class="n">is_gpu_kernel_async_launch</span><span class="o">=</span><span class="n">is_gpu_kernel_async_launch_flag</span><span class="p">)</span>
+            <span class="n">parser</span><span class="o">.</span><span class="n">parse_and_save</span><span class="p">()</span>
+            <span class="n">point_info</span> <span class="o">=</span> <span class="n">parser</span><span class="o">.</span><span class="n">record_point_info</span><span class="p">(</span><span class="n">point_info_file_path</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="c1"># whether keep the first step</span>
+            <span class="n">skip_first_step_flag</span> <span class="o">=</span> <span class="n">framework_parser</span><span class="o">.</span><span class="n">check_op_name</span><span class="p">(</span><span class="n">INIT_OP_NAME</span><span class="p">)</span>
+            <span class="n">point_info</span> <span class="o">=</span> <span class="n">framework_parser</span><span class="o">.</span><span class="n">point_info</span>
+            <span class="c1"># recognize inference or training mode</span>
+            <span class="n">is_training_mode_flag</span> <span class="o">=</span> <span class="n">framework_parser</span><span class="o">.</span><span class="n">check_op_name</span><span class="p">(</span><span class="s2">&quot;Gradients&quot;</span><span class="p">)</span>
+            <span class="c1"># parser the step trace files and save the result to disk</span>
+            <span class="n">source_path</span> <span class="o">=</span> <span class="n">validate_and_normalize_path</span><span class="p">(</span><span class="n">source_path</span><span class="p">)</span>
+            <span class="n">parser</span> <span class="o">=</span> <span class="n">AscendStepTraceParser</span><span class="p">(</span><span class="n">input_dir</span><span class="o">=</span><span class="n">source_path</span><span class="p">,</span>
+                                           <span class="n">output_file_path</span><span class="o">=</span><span class="n">step_trace_intermediate_file_path</span><span class="p">,</span>
+                                           <span class="n">skip_first_step</span><span class="o">=</span><span class="n">skip_first_step_flag</span><span class="p">,</span>
+                                           <span class="n">is_training_mode</span><span class="o">=</span><span class="n">is_training_mode_flag</span><span class="p">)</span>
+            <span class="n">parser</span><span class="o">.</span><span class="n">set_task_id_op_name_dict</span><span class="p">(</span><span class="n">framework_parser</span><span class="o">.</span><span class="n">to_task_id_full_op_name_dict</span><span class="p">())</span>
+            <span class="n">parser</span><span class="o">.</span><span class="n">parse_and_save</span><span class="p">()</span>
+            <span class="n">point_info</span> <span class="o">=</span> <span class="n">parser</span><span class="o">.</span><span class="n">record_point_info</span><span class="p">(</span><span class="n">point_info_file_path</span><span class="p">)</span>
+        <span class="c1"># print parser result</span>
+        <span class="n">parser</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Finish saving the intermediate result: </span><span class="si">%s</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">step_trace_intermediate_file_path</span><span class="p">)</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;The point info is: </span><span class="si">%s</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">point_info</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">point_info</span><span class="p">,</span> <span class="n">is_training_mode_flag</span>
+
+    <span class="k">def</span> <span class="nf">_analyse_timeline</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">aicpu_parser</span><span class="p">,</span> <span class="n">optime_parser</span><span class="p">,</span> <span class="n">source_path</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Analyse and parse timeline info.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            aicpu_parser (DataPreProcessParser): The parser instance for AI CPU operator</span>
+<span class="sd">                execution time calculation.</span>
+<span class="sd">            optime_parser (OPComputeTimeParserParser): The parser instance for AI Core</span>
+<span class="sd">                operator execution time calculation.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">timeline_analyser</span> <span class="o">=</span> <span class="n">AscendTimelineGenerator</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dev_id</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rank_id</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rank_size</span><span class="p">)</span>
+        <span class="c1"># Get framework info</span>
+        <span class="n">integrator</span> <span class="o">=</span> <span class="n">Integrator</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rank_id</span><span class="p">)</span>
+        <span class="n">aicore_detail_data</span> <span class="o">=</span> <span class="n">integrator</span><span class="o">.</span><span class="n">get_aicore_detail_data</span><span class="p">()</span>
+        <span class="n">aicore_detail_data_size</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">aicore_detail_data</span><span class="p">)</span>
+        <span class="n">col_names</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;op_name&#39;</span><span class="p">,</span> <span class="s1">&#39;op_type&#39;</span><span class="p">,</span> <span class="s1">&#39;avg_execution_time&#39;</span><span class="p">,</span> <span class="s1">&#39;subgraph&#39;</span><span class="p">,</span>
+                     <span class="s1">&#39;full_op_name&#39;</span><span class="p">,</span> <span class="s1">&#39;op_info&#39;</span><span class="p">]</span>
+        <span class="n">framework_info</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s1">&#39;col_name&#39;</span><span class="p">:</span> <span class="n">col_names</span><span class="p">,</span>
+            <span class="s1">&#39;object&#39;</span><span class="p">:</span> <span class="n">aicore_detail_data</span><span class="p">,</span>
+            <span class="s1">&#39;size&#39;</span><span class="p">:</span> <span class="n">aicore_detail_data_size</span>
+        <span class="p">}</span>
+
+        <span class="n">all_reduce_info</span> <span class="o">=</span> <span class="n">integrator</span><span class="o">.</span><span class="n">query_for_all_reduce</span><span class="p">()</span>
+
+        <span class="c1"># Get timeline info</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s1">&#39;Start writing timeline info...&#39;</span><span class="p">)</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s1">&#39;Warm Prompt: It could take a few minutes if you are training &#39;</span>
+                    <span class="s1">&#39;with a complex network or more than 10 steps.&#39;</span><span class="p">)</span>
+        <span class="c1"># Add info into timeline, such as AI CPU, AllReduce, framework info.</span>
+        <span class="n">aicpu_info</span> <span class="o">=</span> <span class="n">aicpu_parser</span><span class="o">.</span><span class="n">query_aicpu_data</span><span class="p">()</span>
+        <span class="n">min_cycle_counter</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">aicpu_parser</span><span class="o">.</span><span class="n">min_cycle_counter</span><span class="p">,</span> <span class="n">optime_parser</span><span class="o">.</span><span class="n">min_cycle_counter</span><span class="p">)</span>
+        <span class="n">timeline_analyser</span><span class="o">.</span><span class="n">init_timeline</span><span class="p">(</span><span class="n">all_reduce_info</span><span class="p">,</span> <span class="n">framework_info</span><span class="p">,</span> <span class="n">aicpu_info</span><span class="p">,</span>
+                                        <span class="n">min_cycle_counter</span><span class="p">,</span> <span class="n">source_path</span><span class="p">)</span>
+        <span class="n">size_limit</span> <span class="o">=</span> <span class="mi">100</span> <span class="o">*</span> <span class="mi">1024</span> <span class="o">*</span> <span class="mi">1024</span>  <span class="c1"># 100MB</span>
+        <span class="n">timeline_analyser</span><span class="o">.</span><span class="n">write_timeline</span><span class="p">(</span><span class="n">size_limit</span><span class="p">)</span>
+        <span class="n">timeline_analyser</span><span class="o">.</span><span class="n">write_timeline_summary</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">_generate_timeline</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">reduce_op_type</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Used for gpu, generate timeline info, write to json format file.&quot;&quot;&quot;</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">size_limit</span> <span class="o">=</span> <span class="mi">100</span> <span class="o">*</span> <span class="mi">1024</span> <span class="o">*</span> <span class="mi">1024</span>  <span class="c1"># 100MB</span>
+            <span class="n">timeline_generator</span> <span class="o">=</span> <span class="n">GpuTimelineGenerator</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dev_id</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rank_size</span><span class="p">)</span>
+            <span class="n">timeline_generator</span><span class="o">.</span><span class="n">init_timeline</span><span class="p">(</span><span class="n">reduce_op_type</span><span class="p">)</span>
+            <span class="n">timeline_generator</span><span class="o">.</span><span class="n">write_timeline</span><span class="p">(</span><span class="n">size_limit</span><span class="p">)</span>
+            <span class="n">timeline_generator</span><span class="o">.</span><span class="n">write_timeline_summary</span><span class="p">()</span>
+            <span class="k">return</span> <span class="n">timeline_generator</span>
+        <span class="k">except</span> <span class="p">(</span><span class="n">ProfilerIOException</span><span class="p">,</span> <span class="n">ProfilerFileNotFoundException</span><span class="p">,</span> <span class="ne">RuntimeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">err</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s1">&#39;Fail to write timeline data: </span><span class="si">%s</span><span class="s1">&#39;</span><span class="p">,</span> <span class="n">err</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s1">&#39;Fail to write timeline data.&#39;</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_analyse_memory_usage</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">points</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Analyse memory usage data.&quot;&quot;&quot;</span>
+        <span class="n">integrator</span> <span class="o">=</span> <span class="n">Integrator</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rank_id</span><span class="p">)</span>
+        <span class="n">aicore_detail_data</span> <span class="o">=</span> <span class="n">integrator</span><span class="o">.</span><span class="n">get_aicore_detail_data</span><span class="p">()</span>
+        <span class="n">memory_parser</span> <span class="o">=</span> <span class="n">MemoryUsageParser</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rank_id</span><span class="p">)</span>
+        <span class="n">memory_parser</span><span class="o">.</span><span class="n">init_memory_usage_info</span><span class="p">(</span><span class="n">aicore_detail_data</span><span class="p">,</span> <span class="n">points</span><span class="p">)</span>
+        <span class="n">memory_parser</span><span class="o">.</span><span class="n">write_memory_files</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">_get_profiling_job_id</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Get profiling job id, which was generated by ada service.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            str, profiling job id.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_is_offline_parser</span><span class="p">():</span>
+            <span class="c1"># The self._ascend_job_id directory like &quot;/../PROF***&quot; or &quot;/../JOB***&quot;.</span>
+            <span class="n">job_id</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ascend_job_id</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s1">&#39;/&#39;</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s1">&#39;/&#39;</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+            <span class="k">if</span> <span class="n">job_id</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">&#39;PROF&#39;</span><span class="p">):</span>
+                <span class="n">device_dir</span> <span class="o">=</span> <span class="p">[</span><span class="nb">dir</span> <span class="k">for</span> <span class="nb">dir</span> <span class="ow">in</span> <span class="n">os</span><span class="o">.</span><span class="n">listdir</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_ascend_job_id</span><span class="p">)</span> <span class="k">if</span> <span class="nb">dir</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">&#39;device&#39;</span><span class="p">)]</span>
+                <span class="k">return</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">job_id</span><span class="p">,</span> <span class="n">device_dir</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+            <span class="k">return</span> <span class="n">job_id</span>
+
+        <span class="n">job_id</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span>
+        <span class="n">job_dirs</span> <span class="o">=</span> <span class="nb">filter</span><span class="p">(</span><span class="k">lambda</span> <span class="n">item</span><span class="p">:</span> <span class="n">item</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">&#39;JOB&#39;</span><span class="p">)</span> <span class="ow">or</span> <span class="n">item</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">&#39;PROF&#39;</span><span class="p">)</span> <span class="ow">and</span> \
+                                       <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isdir</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="n">item</span><span class="p">)),</span>
+                          <span class="n">os</span><span class="o">.</span><span class="n">listdir</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">))</span>
+        <span class="n">sorted_job_dirs</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">job_dirs</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">getmtime</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="n">x</span><span class="p">)),</span>
+                                 <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+        <span class="k">for</span> <span class="n">dir_name</span> <span class="ow">in</span> <span class="n">sorted_job_dirs</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">dir_name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">&#39;PROF&#39;</span><span class="p">):</span>
+                <span class="n">prof_dir</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="n">dir_name</span><span class="p">)</span>
+                <span class="n">device_dir</span> <span class="o">=</span> <span class="p">[</span><span class="nb">dir</span> <span class="k">for</span> <span class="nb">dir</span> <span class="ow">in</span> <span class="n">os</span><span class="o">.</span><span class="n">listdir</span><span class="p">(</span><span class="n">prof_dir</span><span class="p">)</span> \
+                              <span class="k">if</span> <span class="nb">dir</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">&#39;device&#39;</span><span class="p">)</span> <span class="ow">and</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isdir</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">prof_dir</span><span class="p">,</span> <span class="nb">dir</span><span class="p">))]</span>
+                <span class="n">job_dir</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="n">dir_name</span><span class="p">,</span> <span class="n">device_dir</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">job_dir</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="n">dir_name</span><span class="p">)</span>
+
+            <span class="n">host_start_file_path</span> <span class="o">=</span> <span class="n">get_file_path</span><span class="p">(</span><span class="n">job_dir</span><span class="p">,</span> <span class="s2">&quot;host_start.log&quot;</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">host_start_file_path</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;Find profiling job path </span><span class="si">%s</span><span class="s2">, but host_start.log not exist, &quot;</span>
+                               <span class="s2">&quot;profiler will ignore this job dir.&quot;</span><span class="p">,</span> <span class="n">job_dir</span><span class="p">)</span>
+                <span class="k">continue</span>
+
+            <span class="n">training_device_id</span> <span class="o">=</span> <span class="n">host_start_file_path</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s1">&#39;.&#39;</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dev_id</span> <span class="o">!=</span> <span class="n">training_device_id</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;Find profiling find job path </span><span class="si">%s</span><span class="s2">, but not current training device id. &quot;</span>
+                               <span class="s2">&quot;Current training device id </span><span class="si">%s</span><span class="s2">, but job path device id: </span><span class="si">%s</span><span class="s2">, &quot;</span>
+                               <span class="s2">&quot;profiler will ignore this job dir.&quot;</span><span class="p">,</span> <span class="n">job_dir</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dev_id</span><span class="p">,</span> <span class="n">training_device_id</span><span class="p">)</span>
+                <span class="k">continue</span>
+
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">listdir</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">job_dir</span><span class="p">,</span> <span class="s1">&#39;data&#39;</span><span class="p">)):</span>
+                <span class="k">continue</span>
+
+            <span class="n">job_start_time</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parse_host_start_log</span><span class="p">(</span><span class="n">host_start_file_path</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">job_start_time</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;Find profiling job path </span><span class="si">%s</span><span class="s2">, but fail to get job start info, &quot;</span>
+                               <span class="s2">&quot;profiler will ignore this job dir.&quot;</span><span class="p">,</span> <span class="n">job_start_time</span><span class="p">)</span>
+                <span class="k">continue</span>
+
+            <span class="k">if</span> <span class="nb">int</span><span class="p">(</span><span class="n">job_start_time</span><span class="p">)</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">_start_time</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;Find profiling job path </span><span class="si">%s</span><span class="s2">, but start_time(</span><span class="si">%d</span><span class="s2">) is earlier than this training &quot;</span>
+                               <span class="s2">&quot;start_time(</span><span class="si">%d</span><span class="s2">), profiler will ignore this job dir.&quot;</span><span class="p">,</span>
+                               <span class="n">job_dir</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">job_start_time</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">_start_time</span><span class="p">)</span>
+                <span class="k">continue</span>
+
+            <span class="k">if</span> <span class="n">dir_name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">&#39;PROF&#39;</span><span class="p">):</span>
+                <span class="n">job_id</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">dir_name</span><span class="p">,</span> <span class="n">device_dir</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">job_id</span> <span class="o">=</span> <span class="n">dir_name</span>
+            <span class="k">break</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">job_id</span><span class="p">:</span>
+            <span class="n">msg</span> <span class="o">=</span> <span class="s2">&quot;Fail to get profiling job, output path is </span><span class="si">{}</span><span class="s2">, &quot;</span> \
+                  <span class="s2">&quot;please check whether job dir or prof dir(name startswith JOB or PROF) in output path &quot;</span> \
+                  <span class="s2">&quot;was generated, or may be the device id from job dir dismatch the &quot;</span> \
+                  <span class="s2">&quot;device_id in current process.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">job_id</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span> <span class="nf">_parse_host_start_log</span><span class="p">(</span><span class="n">input_file</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Parse host start log file, get the start time of the job.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">             input_file (str): The file path of the host start log file.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            str, job start time.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+
+        <span class="n">job_start_time</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span>
+        <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">input_file</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">f</span><span class="o">.</span><span class="n">readlines</span><span class="p">():</span>
+                <span class="k">if</span> <span class="s2">&quot;clock_realtime&quot;</span> <span class="ow">in</span> <span class="n">line</span><span class="p">:</span>
+                    <span class="c1"># 16 means the first digit of the timestamp, len(line)-3 means the last.</span>
+                    <span class="n">job_start_time</span> <span class="o">=</span> <span class="n">line</span><span class="p">[</span><span class="mi">16</span><span class="p">:</span><span class="nb">len</span><span class="p">(</span><span class="n">line</span><span class="p">)</span> <span class="o">-</span> <span class="mi">3</span><span class="p">]</span>
+
+        <span class="k">return</span> <span class="n">job_start_time</span>
+
+    <span class="k">def</span> <span class="nf">_analyser_op_info</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Analyse the operator information.&quot;&quot;&quot;</span>
+        <span class="n">integrator</span> <span class="o">=</span> <span class="n">Integrator</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rank_id</span><span class="p">)</span>
+        <span class="n">integrator</span><span class="o">.</span><span class="n">integrate</span><span class="p">()</span>
+
+        <span class="n">aicore_type_result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_query_op_type_info</span><span class="p">()</span>
+        <span class="n">detail_file_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span>
+            <span class="s1">&#39;output_op_compute_time_detail_</span><span class="si">{}</span><span class="s1">.txt&#39;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_rank_id</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="n">fwrite_format</span><span class="p">(</span><span class="n">detail_file_path</span><span class="p">,</span> <span class="n">data_source</span><span class="o">=</span><span class="s1">&#39;title:op compute time&#39;</span><span class="p">)</span>
+        <span class="n">display_names</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="s1">&#39;optype_name&#39;</span><span class="p">,</span> <span class="s1">&#39;compute_time(ms, per-step)&#39;</span><span class="p">,</span>
+            <span class="s1">&#39;called_times(per-step)&#39;</span><span class="p">,</span> <span class="s1">&#39;percent&#39;</span>
+        <span class="p">]</span>
+        <span class="n">fwrite_format</span><span class="p">(</span><span class="n">detail_file_path</span><span class="p">,</span> <span class="n">data_source</span><span class="o">=</span><span class="s2">&quot; &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">display_names</span><span class="p">),</span> <span class="n">is_print</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">fwrite_format</span><span class="p">(</span><span class="n">detail_file_path</span><span class="p">,</span> <span class="n">data_source</span><span class="o">=</span><span class="n">aicore_type_result</span><span class="p">,</span> <span class="n">is_print</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+        <span class="n">op_type_order</span> <span class="o">=</span> <span class="p">[</span><span class="n">item</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">aicore_type_result</span><span class="p">]</span>
+        <span class="n">aicore_detail_result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_query_op_detail_info</span><span class="p">(</span><span class="n">op_type_order</span><span class="p">)</span>
+
+        <span class="n">fwrite_format</span><span class="p">(</span><span class="n">detail_file_path</span><span class="p">,</span> <span class="n">data_source</span><span class="o">=</span><span class="s1">&#39;&#39;</span><span class="p">,</span> <span class="n">is_print</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">fwrite_format</span><span class="p">(</span><span class="n">detail_file_path</span><span class="p">,</span> <span class="n">data_source</span><span class="o">=</span><span class="s1">&#39;Detail:&#39;</span><span class="p">,</span> <span class="n">is_print</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">fwrite_format</span><span class="p">(</span><span class="n">detail_file_path</span><span class="p">,</span> <span class="n">data_source</span><span class="o">=</span><span class="s2">&quot; &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">aicore_detail_result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;col_name_detail&#39;</span><span class="p">)),</span>
+                      <span class="n">is_print</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">fwrite_format</span><span class="p">(</span><span class="n">detail_file_path</span><span class="p">,</span> <span class="n">data_source</span><span class="o">=</span><span class="n">aicore_detail_result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;object&#39;</span><span class="p">),</span> <span class="n">is_print</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_query_op_type_info</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Query AICORE operator type information.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            list[list], the AICORE operator type and execution time information.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">integrator</span> <span class="o">=</span> <span class="n">Integrator</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rank_id</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">integrator</span><span class="o">.</span><span class="n">get_aicore_data</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">_query_op_detail_info</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">op_type_order</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Query AICORE operator detail information.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            op_type_order(list): The name of the op type in order.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            dict, the AICORE operator detail information.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+
+        <span class="n">op_type_condition</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_filt_optype_names</span><span class="p">:</span>
+            <span class="n">op_type_condition</span><span class="p">[</span><span class="s1">&#39;not_in&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_filt_optype_names</span>
+
+        <span class="n">filter_condition</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s1">&#39;op_type&#39;</span><span class="p">:</span> <span class="n">op_type_condition</span><span class="p">,</span>
+            <span class="s1">&#39;is_display_detail&#39;</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="p">}</span>
+        <span class="n">integrator</span> <span class="o">=</span> <span class="n">Integrator</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rank_id</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">integrator</span><span class="o">.</span><span class="n">query_and_sort_by_op_type</span><span class="p">(</span><span class="n">filter_condition</span><span class="p">,</span> <span class="n">op_type_order</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_get_devid_rankid_and_devtarget</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Get device id and rank id and target of this training.&quot;&quot;&quot;</span>
+
+        <span class="n">device_target</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span>
+        <span class="n">dev_id</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span>
+        <span class="n">rank_id</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">dev_id</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;device_id&quot;</span><span class="p">))</span>
+            <span class="n">device_target</span> <span class="o">=</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;device_target&quot;</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">err</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">&quot;Profiling: fail to get context, </span><span class="si">%s</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">err</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">dev_id</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">dev_id</span><span class="o">.</span><span class="n">isdigit</span><span class="p">():</span>
+            <span class="n">dev_id</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="s1">&#39;DEVICE_ID&#39;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">dev_id</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">dev_id</span><span class="o">.</span><span class="n">isdigit</span><span class="p">():</span>
+            <span class="n">dev_id</span> <span class="o">=</span> <span class="s2">&quot;0&quot;</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;Fail to get DEVICE_ID, use 0 instead.&quot;</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">device_target</span> <span class="ow">and</span> <span class="n">device_target</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">&quot;Ascend&quot;</span><span class="p">,</span> <span class="s2">&quot;GPU&quot;</span><span class="p">,</span> <span class="s2">&quot;CPU&quot;</span><span class="p">]:</span>
+            <span class="n">msg</span> <span class="o">=</span> <span class="s2">&quot;Profiling: unsupported backend: </span><span class="si">%s</span><span class="s2">&quot;</span> <span class="o">%</span> <span class="n">device_target</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+
+        <span class="n">rank_id</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="s2">&quot;RANK_ID&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">rank_id</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">rank_id</span><span class="o">.</span><span class="n">isdigit</span><span class="p">():</span>
+            <span class="n">rank_id</span> <span class="o">=</span> <span class="s2">&quot;0&quot;</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&#39;, fail to get RANK_ID from environment, &quot;</span>
+                           <span class="sa">f</span><span class="s2">&quot;use 0 instead.&quot;</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_dev_id</span> <span class="o">=</span> <span class="n">dev_id</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_device_target</span> <span class="o">=</span> <span class="n">device_target</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_rank_id</span> <span class="o">=</span> <span class="n">rank_id</span>
+
+    <span class="k">def</span> <span class="nf">_get_output_path</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">kwargs</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Get output path of profiling data.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="s2">&quot;MS_DIAGNOSTIC_DATA_PATH&quot;</span><span class="p">)</span> <span class="ow">and</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;output_path&quot;</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;Both parameter output_path and environment variable MS_DIAGNOSTIC_DATA_PATH&quot;</span>
+                           <span class="s2">&quot; have values set, and the profiling data saving path is the value set &quot;</span>
+                           <span class="s2">&quot;in parameter output_path&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;output_path&quot;</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="s2">&quot;output_path&quot;</span> <span class="ow">in</span> <span class="n">kwargs</span><span class="p">:</span>
+                <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;output_path&quot;</span><span class="p">)</span>
+            <span class="c1"># Environment variables are mainly set for the convenience of cloud profiler.</span>
+            <span class="n">output_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="s2">&quot;MS_DIAGNOSTIC_DATA_PATH&quot;</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">output_path</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span> <span class="o">=</span> <span class="n">validate_and_normalize_path</span><span class="p">(</span><span class="n">output_path</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">output_path</span> <span class="o">=</span> <span class="s2">&quot;data&quot;</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span> <span class="o">=</span> <span class="n">validate_and_normalize_path</span><span class="p">(</span><span class="n">output_path</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">output_path</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;output_path&quot;</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span> <span class="o">=</span> <span class="n">validate_and_normalize_path</span><span class="p">(</span><span class="n">output_path</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="s2">&quot;profiler&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">):</span>
+            <span class="n">os</span><span class="o">.</span><span class="n">makedirs</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="n">os</span><span class="o">.</span><span class="n">chmod</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="n">stat</span><span class="o">.</span><span class="n">S_IRUSR</span> <span class="o">|</span> <span class="n">stat</span><span class="o">.</span><span class="n">S_IWUSR</span> <span class="o">|</span> <span class="n">stat</span><span class="o">.</span><span class="n">S_IXUSR</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;The target dir already exists. &quot;</span>
+                           <span class="s2">&quot;There may be some old profiling data, and they will be rewritten in the end.&quot;</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_analyse_hccl_info</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Analyse hccl info.&quot;&quot;&quot;</span>
+        <span class="n">hccl_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="s2">&quot;hccl_info_</span><span class="si">{}</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_rank_id</span><span class="p">))</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">hccl_path</span><span class="p">):</span>
+            <span class="n">os</span><span class="o">.</span><span class="n">makedirs</span><span class="p">(</span><span class="n">hccl_path</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="n">os</span><span class="o">.</span><span class="n">chmod</span><span class="p">(</span><span class="n">hccl_path</span><span class="p">,</span> <span class="n">stat</span><span class="o">.</span><span class="n">S_IRUSR</span> <span class="o">|</span> <span class="n">stat</span><span class="o">.</span><span class="n">S_IWUSR</span> <span class="o">|</span> <span class="n">stat</span><span class="o">.</span><span class="n">S_IXUSR</span><span class="p">)</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Start call the interface HCCLParseOP parsing hccl info...&quot;</span><span class="p">)</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s1">&#39;Warm Prompt: It could take a few minutes if you are training &#39;</span>
+                    <span class="s1">&#39;with a complex network or more than 10 steps.&#39;</span><span class="p">)</span>
+        <span class="c1"># Call the interface HCCLParseOP parsing hccl info.</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="kn">from</span> <span class="nn">hccl_parser.entry</span> <span class="kn">import</span> <span class="n">hccl_parse_op</span>
+            <span class="n">hccl_parse_op</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_dev_id</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">,</span> <span class="n">hccl_path</span><span class="p">,</span> <span class="n">op_type</span><span class="o">=</span><span class="s1">&#39;all&#39;</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">err</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">critical</span><span class="p">(</span><span class="s2">&quot;</span><span class="si">%s</span><span class="s2">,please check if the hccl_parser-</span><span class="si">{version}</span><span class="s2">-py3-none-any.whl is installed.&quot;</span>
+                            <span class="s2">&quot;The hccl_parser-</span><span class="si">{version}</span><span class="s2">-py3-none-any.whl package is usually located &quot;</span>
+                            <span class="s2">&quot;in the /usr/local/Ascend/tools Directory&quot;</span><span class="p">,</span> <span class="n">err</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span><span class="n">err</span><span class="p">)</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Parse hccl info successfully.&quot;</span><span class="p">)</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Start analyse hccl info.&quot;</span><span class="p">)</span>
+        <span class="n">hccl_parse</span> <span class="o">=</span> <span class="n">HcclParser</span><span class="p">(</span><span class="n">hccl_path</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dev_id</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rank_id</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_output_path</span><span class="p">)</span>
+        <span class="n">hccl_parse</span><span class="o">.</span><span class="n">parse</span><span class="p">()</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Analyse hccl info successfully.&quot;</span><span class="p">)</span>
+
+<div class="viewcode-block" id="Profiler.profile"><a class="viewcode-back" href="../../../api_python/mindspore.profiler.html#mindspore.profiler.Profiler.profile">[docs]</a>    <span class="nd">@staticmethod</span>
+    <span class="k">def</span> <span class="nf">profile</span><span class="p">(</span><span class="n">network</span><span class="p">,</span> <span class="n">profile_option</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get the number of trainable parameters in the training network.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            network (Cell): The training network.</span>
+<span class="sd">            profile_option (ProfileOption): The profile option.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            dict, the key is the option name, the value is the result of option.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">deprecated</span><span class="p">(</span><span class="s1">&#39;profile&#39;</span><span class="p">,</span> <span class="s1">&#39;1.6&#39;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">profile_option</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;The parameter profile_option must pass a value using ProfileOption.&quot;</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">profile_option</span> <span class="o">==</span> <span class="n">ProfileOption</span><span class="o">.</span><span class="n">trainable_parameters</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">network</span><span class="p">,</span> <span class="n">Cell</span><span class="p">):</span>
+                <span class="n">msg</span> <span class="o">=</span> <span class="s2">&quot;Profiling: The network should be an object of nn.Cell&quot;</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+            <span class="n">param_nums</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">network</span><span class="o">.</span><span class="n">parameters_dict</span><span class="p">())</span>
+            <span class="n">result</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;trainable_parameters&quot;</span><span class="p">:</span> <span class="n">param_nums</span><span class="p">}</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;profile_option value must be ProfileOption.trainable_parameters&quot;</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">result</span></div></div>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

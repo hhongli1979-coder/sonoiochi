@@ -1,0 +1,392 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.nn.metrics &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../" src="../../../_static/documentation_options.js"></script>
+        <script src="../../../_static/jquery.js"></script>
+        <script src="../../../_static/underscore.js"></script>
+        <script src="../../../_static/doctools.js"></script>
+        <script src="../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.nn.metrics</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.nn.metrics</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2020-2021 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ============================================================================</span>
+<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">Metrics.</span>
+
+<span class="sd">Functions to measure the performance of the machine learning models</span>
+<span class="sd">on the evaluation dataset. It&#39;s used to choose the best model.</span>
+<span class="sd">&quot;&quot;&quot;</span>
+<span class="kn">from</span> <span class="nn">.accuracy</span> <span class="kn">import</span> <span class="n">Accuracy</span>
+<span class="kn">from</span> <span class="nn">.hausdorff_distance</span> <span class="kn">import</span> <span class="n">HausdorffDistance</span>
+<span class="kn">from</span> <span class="nn">.error</span> <span class="kn">import</span> <span class="n">MAE</span><span class="p">,</span> <span class="n">MSE</span>
+<span class="kn">from</span> <span class="nn">.metric</span> <span class="kn">import</span> <span class="n">Metric</span><span class="p">,</span> <span class="n">rearrange_inputs</span>
+<span class="kn">from</span> <span class="nn">.precision</span> <span class="kn">import</span> <span class="n">Precision</span>
+<span class="kn">from</span> <span class="nn">.recall</span> <span class="kn">import</span> <span class="n">Recall</span>
+<span class="kn">from</span> <span class="nn">.fbeta</span> <span class="kn">import</span> <span class="n">Fbeta</span><span class="p">,</span> <span class="n">F1</span>
+<span class="kn">from</span> <span class="nn">.dice</span> <span class="kn">import</span> <span class="n">Dice</span>
+<span class="kn">from</span> <span class="nn">.roc</span> <span class="kn">import</span> <span class="n">ROC</span>
+<span class="kn">from</span> <span class="nn">.auc</span> <span class="kn">import</span> <span class="n">auc</span>
+<span class="kn">from</span> <span class="nn">.topk</span> <span class="kn">import</span> <span class="n">TopKCategoricalAccuracy</span><span class="p">,</span> <span class="n">Top1CategoricalAccuracy</span><span class="p">,</span> <span class="n">Top5CategoricalAccuracy</span>
+<span class="kn">from</span> <span class="nn">.loss</span> <span class="kn">import</span> <span class="n">Loss</span>
+<span class="kn">from</span> <span class="nn">.mean_surface_distance</span> <span class="kn">import</span> <span class="n">MeanSurfaceDistance</span>
+<span class="kn">from</span> <span class="nn">.root_mean_square_surface_distance</span> <span class="kn">import</span> <span class="n">RootMeanSquareDistance</span>
+<span class="kn">from</span> <span class="nn">.bleu_score</span> <span class="kn">import</span> <span class="n">BleuScore</span>
+<span class="kn">from</span> <span class="nn">.cosine_similarity</span> <span class="kn">import</span> <span class="n">CosineSimilarity</span>
+<span class="kn">from</span> <span class="nn">.occlusion_sensitivity</span> <span class="kn">import</span> <span class="n">OcclusionSensitivity</span>
+<span class="kn">from</span> <span class="nn">.perplexity</span> <span class="kn">import</span> <span class="n">Perplexity</span>
+<span class="kn">from</span> <span class="nn">.confusion_matrix</span> <span class="kn">import</span> <span class="n">ConfusionMatrixMetric</span><span class="p">,</span> <span class="n">ConfusionMatrix</span>
+
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">&quot;names&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;get_metric_fn&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;Accuracy&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;MAE&quot;</span><span class="p">,</span> <span class="s2">&quot;MSE&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;Metric&quot;</span><span class="p">,</span> <span class="s2">&quot;rearrange_inputs&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;Precision&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;HausdorffDistance&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;Recall&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;Fbeta&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;BleuScore&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;CosineSimilarity&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;OcclusionSensitivity&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;F1&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;Dice&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;ROC&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;auc&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;TopKCategoricalAccuracy&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;Top1CategoricalAccuracy&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;Top5CategoricalAccuracy&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;Loss&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;MeanSurfaceDistance&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;RootMeanSquareDistance&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;Perplexity&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;ConfusionMatrix&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;ConfusionMatrixMetric&quot;</span><span class="p">,</span>
+<span class="p">]</span>
+
+<span class="n">__factory__</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s1">&#39;accuracy&#39;</span><span class="p">:</span> <span class="n">Accuracy</span><span class="p">,</span>
+    <span class="s1">&#39;acc&#39;</span><span class="p">:</span> <span class="n">Accuracy</span><span class="p">,</span>
+    <span class="s1">&#39;precision&#39;</span><span class="p">:</span> <span class="n">Precision</span><span class="p">,</span>
+    <span class="s1">&#39;recall&#39;</span><span class="p">:</span> <span class="n">Recall</span><span class="p">,</span>
+    <span class="s1">&#39;F1&#39;</span><span class="p">:</span> <span class="n">F1</span><span class="p">,</span>
+    <span class="s1">&#39;dice&#39;</span><span class="p">:</span> <span class="n">Dice</span><span class="p">,</span>
+    <span class="s1">&#39;roc&#39;</span><span class="p">:</span> <span class="n">ROC</span><span class="p">,</span>
+    <span class="s1">&#39;auc&#39;</span><span class="p">:</span> <span class="n">auc</span><span class="p">,</span>
+    <span class="s1">&#39;bleu_score&#39;</span><span class="p">:</span> <span class="n">BleuScore</span><span class="p">,</span>
+    <span class="s1">&#39;cosine_similarity&#39;</span><span class="p">:</span> <span class="n">CosineSimilarity</span><span class="p">,</span>
+    <span class="s1">&#39;occlusion_sensitivity&#39;</span><span class="p">:</span> <span class="n">OcclusionSensitivity</span><span class="p">,</span>
+    <span class="s1">&#39;topk&#39;</span><span class="p">:</span> <span class="n">TopKCategoricalAccuracy</span><span class="p">,</span>
+    <span class="s1">&#39;hausdorff_distance&#39;</span><span class="p">:</span> <span class="n">HausdorffDistance</span><span class="p">,</span>
+    <span class="s1">&#39;top_1_accuracy&#39;</span><span class="p">:</span> <span class="n">Top1CategoricalAccuracy</span><span class="p">,</span>
+    <span class="s1">&#39;top_5_accuracy&#39;</span><span class="p">:</span> <span class="n">Top5CategoricalAccuracy</span><span class="p">,</span>
+    <span class="s1">&#39;mae&#39;</span><span class="p">:</span> <span class="n">MAE</span><span class="p">,</span>
+    <span class="s1">&#39;mse&#39;</span><span class="p">:</span> <span class="n">MSE</span><span class="p">,</span>
+    <span class="s1">&#39;loss&#39;</span><span class="p">:</span> <span class="n">Loss</span><span class="p">,</span>
+    <span class="s1">&#39;mean_surface_distance&#39;</span><span class="p">:</span> <span class="n">MeanSurfaceDistance</span><span class="p">,</span>
+    <span class="s1">&#39;root_mean_square_distance&#39;</span><span class="p">:</span> <span class="n">RootMeanSquareDistance</span><span class="p">,</span>
+    <span class="s1">&#39;perplexity&#39;</span><span class="p">:</span> <span class="n">Perplexity</span><span class="p">,</span>
+    <span class="s1">&#39;confusion_matrix&#39;</span><span class="p">:</span> <span class="n">ConfusionMatrix</span><span class="p">,</span>
+    <span class="s1">&#39;confusion_matrix_metric&#39;</span><span class="p">:</span> <span class="n">ConfusionMatrixMetric</span><span class="p">,</span>
+<span class="p">}</span>
+
+
+<div class="viewcode-block" id="names"><a class="viewcode-back" href="../../../api_python/nn/mindspore.nn.names.html#mindspore.nn.names">[docs]</a><span class="k">def</span> <span class="nf">names</span><span class="p">():</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Gets all names of the metric methods.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        List, the name list of metric methods.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">__factory__</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span></div>
+
+
+<div class="viewcode-block" id="get_metric_fn"><a class="viewcode-back" href="../../../api_python/nn/mindspore.nn.get_metric_fn.html#mindspore.nn.get_metric_fn">[docs]</a><span class="k">def</span> <span class="nf">get_metric_fn</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Gets the metric method based on the input name.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        name (str): The name of metric method. Names can be obtained by `mindspore.nn.names` .</span>
+<span class="sd">            object for the currently supported metrics.</span>
+<span class="sd">        args: Arguments for the metric function.</span>
+<span class="sd">        kwargs: Keyword arguments for the metric function.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Metric object, class instance of the metric method.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import nn</span>
+<span class="sd">        &gt;&gt;&gt; metric = nn.get_metric_fn(&#39;precision&#39;, eval_type=&#39;classification&#39;)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">__factory__</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;get_metric_fn&#39;, unsupported metric </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">, please refer to official website &quot;</span>
+                       <span class="sa">f</span><span class="s2">&quot;for more details about supported metrics.&quot;</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">__factory__</span><span class="p">[</span><span class="n">name</span><span class="p">](</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
+
+
+<span class="k">def</span> <span class="nf">get_metrics</span><span class="p">(</span><span class="n">metrics</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Get metrics used in evaluation.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        metrics (Union[dict, set]): Dict or set of metrics to be evaluated by the model during training and</span>
+<span class="sd">                                    testing. eg: {&#39;accuracy&#39;, &#39;recall&#39;}.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        dict, the key is metric name, the value is class instance of metric method.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If the type of argument &#39;metrics&#39; is not None, dict or set.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">metrics</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">metrics</span>
+
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">metrics</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">metric</span> <span class="ow">in</span> <span class="n">metrics</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">metric</span><span class="p">,</span> <span class="n">Metric</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;get_metrics&#39;, if &#39;metrics&#39; is dict, the key in &#39;metrics&#39; must be string and &quot;</span>
+                                <span class="sa">f</span><span class="s2">&quot;value in &#39;metrics&#39; must be Metric, but got key:</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="si">}</span><span class="s2">, value:</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">metric</span><span class="p">)</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">metrics</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">metrics</span><span class="p">,</span> <span class="nb">set</span><span class="p">):</span>
+        <span class="n">out_metrics</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">metrics</span><span class="p">:</span>
+            <span class="n">out_metrics</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">get_metric_fn</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">out_metrics</span>
+
+    <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;For &#39;get_metrics&#39;, the argument &#39;metrics&#39; should be None, dict or set, &quot;</span>
+                    <span class="s2">&quot;but got </span><span class="si">{}</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">metrics</span><span class="p">))</span>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

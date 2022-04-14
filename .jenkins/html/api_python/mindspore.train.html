@@ -1,0 +1,1555 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.train &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../" src="../_static/documentation_options.js"></script>
+        <script src="../_static/jquery.js"></script>
+        <script src="../_static/underscore.js"></script>
+        <script src="../_static/doctools.js"></script>
+        <script src="../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="mindspore.boost (experimental)" href="mindspore.boost.html" />
+    <link rel="prev" title="mindspore.scipy.sparse.linalg.gmres" href="scipy/mindspore.scipy.sparse.linalg.gmres.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">mindspore.train</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#module-mindspore.train.summary">mindspore.train.summary</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#module-mindspore.train.callback">mindspore.train.callback</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#module-mindspore.train.train_thor">mindspore.train.train_thor</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+      <li>mindspore.train</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+          
+            <a href="../_sources/api_python/mindspore.train.rst.txt" rel="nofollow"> View page source</a>
+          
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <div class="section" id="mindspore-train">
+<h1>mindspore.train<a class="headerlink" href="#mindspore-train" title="Permalink to this headline">¶</a></h1>
+<div class="section" id="module-mindspore.train.summary">
+<span id="mindspore-train-summary"></span><h2>mindspore.train.summary<a class="headerlink" href="#module-mindspore.train.summary" title="Permalink to this headline">¶</a></h2>
+<p>Summary related classes and functions. User can use SummaryRecord to dump the summary data, the summary is a series of
+operations to collect data for analysis and visualization.</p>
+<dl class="class">
+<dt id="mindspore.train.summary.SummaryRecord">
+<em class="property">class </em><code class="sig-prename descclassname">mindspore.train.summary.</code><code class="sig-name descname">SummaryRecord</code><span class="sig-paren">(</span><em class="sig-param">log_dir</em>, <em class="sig-param">file_prefix=&quot;events&quot;</em>, <em class="sig-param">file_suffix=&quot;_MS&quot;</em>, <em class="sig-param">network=None</em>, <em class="sig-param">max_file_size=None</em>, <em class="sig-param">raise_exception=False</em>, <em class="sig-param">export_options=None</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/summary/summary_record.html#SummaryRecord"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.summary.SummaryRecord" title="Permalink to this definition">¶</a></dt>
+<dd><p>SummaryRecord is used to record the summary data and lineage data.</p>
+<p>The API will create a summary file and lineage files lazily in a given directory and writes data to them.
+It writes the data to files by executing the ‘record’ method. In addition to recording the data bubbled up from
+the network by defining the summary operators, SummaryRecord also supports to record extra data which
+can be added by calling add_value.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<ol class="arabic simple">
+<li><p>Make sure to close the SummaryRecord at the end, otherwise the process will not exit.
+Please see the Example section below to learn how to close properly in two ways.</p></li>
+<li><p>Only one SummaryRecord instance is allowed at a time, otherwise it will cause data writing problems.</p></li>
+<li><p>SummaryRecord only supports Linux systems.</p></li>
+<li><p>The Summary is not supported when compile source with <cite>-s on</cite> option.</p></li>
+</ol>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>log_dir</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a>) – The log_dir is a directory location to save the summary.</p></li>
+<li><p><strong>file_prefix</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a>) – The prefix of file. Default: “events”.</p></li>
+<li><p><strong>file_suffix</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a>) – The suffix of file. Default: “_MS”.</p></li>
+<li><p><strong>network</strong> (<a class="reference internal" href="nn/mindspore.nn.Cell.html#mindspore.nn.Cell" title="mindspore.nn.Cell"><em>Cell</em></a>) – Obtain a pipeline through network for saving graph summary. Default: None.</p></li>
+<li><p><strong>max_file_size</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a><em>, </em><em>optional</em>) – The maximum size of each file that can be written to disk (in bytes).
+For example, to write not larger than 4GB, specify <cite>max_file_size=4*1024**3</cite>.
+Default: None, which means no limit.</p></li>
+<li><p><strong>raise_exception</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#bool" title="(in Python v3.8)"><em>bool</em></a><em>, </em><em>optional</em>) – Sets whether to throw an exception when a RuntimeError or OSError exception
+occurs in recording data. Default: False, this means that error logs are printed and no exception is thrown.</p></li>
+<li><p><strong>export_options</strong> (<em>Union</em><em>[</em><a class="reference external" href="https://docs.python.org/library/constants.html#None" title="(in Python v3.8)"><em>None</em></a><em>, </em><a class="reference external" href="https://docs.python.org/library/stdtypes.html#dict" title="(in Python v3.8)"><em>dict</em></a><em>]</em>) – <p>Perform custom operations on the export data.
+Note that the size of export files is not limited by the max_file_size.
+You can customize the export data with a dictionary. For example, you can set {‘tensor_format’: ‘npy’}
+to export tensor as npy file. The data that supports control is shown below. Default: None, it means that
+the data is not exported.</p>
+<ul>
+<li><p>tensor_format (Union[str, None]): Customize the export tensor format. Supports [“npy”, None].
+Default: None, it means that the tensor is not exported.</p>
+<ul>
+<li><p>npy: export tensor as npy file.</p></li>
+</ul>
+</li>
+</ul>
+</p></li>
+</ul>
+</dd>
+<dt class="field-even">Raises</dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#TypeError" title="(in Python v3.8)"><strong>TypeError</strong></a> – <cite>max_file_size</cite> is not int or <cite>file_prefix</cite> and <cite>file_suffix</cite> is not string.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#ValueError" title="(in Python v3.8)"><strong>ValueError</strong></a> – The Summary is not supported, please without <cite>-s on</cite> and recompile source.</p></li>
+</ul>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.train.summary</span> <span class="kn">import</span> <span class="n">SummaryRecord</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s1">&#39;__main__&#39;</span><span class="p">:</span>
+<span class="gp">... </span>    <span class="c1"># use in with statement to auto close</span>
+<span class="gp">... </span>    <span class="k">with</span> <span class="n">SummaryRecord</span><span class="p">(</span><span class="n">log_dir</span><span class="o">=</span><span class="s2">&quot;./summary_dir&quot;</span><span class="p">)</span> <span class="k">as</span> <span class="n">summary_record</span><span class="p">:</span>
+<span class="gp">... </span>        <span class="k">pass</span>
+<span class="gp">...</span>
+<span class="gp">... </span>    <span class="c1"># use in try .. finally .. to ensure closing</span>
+<span class="gp">... </span>    <span class="k">try</span><span class="p">:</span>
+<span class="gp">... </span>        <span class="n">summary_record</span> <span class="o">=</span> <span class="n">SummaryRecord</span><span class="p">(</span><span class="n">log_dir</span><span class="o">=</span><span class="s2">&quot;./summary_dir&quot;</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="k">finally</span><span class="p">:</span>
+<span class="gp">... </span>        <span class="n">summary_record</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+</pre></div>
+</div>
+<dl class="method">
+<dt id="mindspore.train.summary.SummaryRecord.add_value">
+<code class="sig-name descname">add_value</code><span class="sig-paren">(</span><em class="sig-param">plugin</em>, <em class="sig-param">name</em>, <em class="sig-param">value</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/summary/summary_record.html#SummaryRecord.add_value"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.summary.SummaryRecord.add_value" title="Permalink to this definition">¶</a></dt>
+<dd><p>Add value to be recorded later.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>plugin</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a>) – <p>The plugin of the value.</p>
+<ul>
+<li><p>graph: the value is a computational graph.</p></li>
+<li><p>scalar: the value is a scalar.</p></li>
+<li><p>image: the value is an image.</p></li>
+<li><p>tensor: the value is a tensor.</p></li>
+<li><p>histogram: the value is a histogram.</p></li>
+<li><p>train_lineage: the value is a lineage data for the training phase.</p></li>
+<li><p>eval_lineage: the value is a lineage data for the evaluation phase.</p></li>
+<li><p>dataset_graph: the value is a dataset graph.</p></li>
+<li><p>custom_lineage_data: the value is a customized lineage data.</p></li>
+<li><p>LANDSCAPE: the value is a landscape.</p></li>
+</ul>
+</p></li>
+<li><p><strong>name</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a>) – The value of the name.</p></li>
+<li><p><strong>(</strong><strong>Union</strong><strong>[</strong><strong>Tensor</strong><strong>, </strong><strong>GraphProto</strong><strong>, </strong><strong>TrainLineage</strong><strong>, </strong><strong>EvaluationLineage</strong><strong>, </strong><strong>DatasetGraph</strong><strong>, </strong><strong>UserDefinedInfo</strong><strong>,</strong> (<em>value</em>) – <p>LossLandscape]): The value to store.</p>
+<ul>
+<li><p>The data type of value should be ‘GraphProto’ (see <a class="reference external" href="https://gitee.com/mindspore/mindspore/blob/master/mindspore/ccsrc/utils/anf_ir.proto">mindspore/ccsrc/anf_ir.proto</a>) object
+when the plugin is ‘graph’.</p></li>
+<li><p>The data type of value should be ‘Tensor’ object when the plugin is ‘scalar’, ‘image’, ‘tensor’
+or ‘histogram’.</p></li>
+<li><p>The data type of value should be a ‘TrainLineage’ object when the plugin is ‘train_lineage’,
+see <a class="reference external" href="https://gitee.com/mindspore/mindspore/blob/master/mindspore/ccsrc/utils/lineage.proto">mindspore/ccsrc/lineage.proto</a>.</p></li>
+<li><p>The data type of value should be a ‘EvaluationLineage’ object when the plugin is ‘eval_lineage’,
+see <a class="reference external" href="https://gitee.com/mindspore/mindspore/blob/master/mindspore/ccsrc/utils/lineage.proto">mindspore/ccsrc/lineage.proto</a>.</p></li>
+<li><p>The data type of value should be a ‘DatasetGraph’ object when the plugin is ‘dataset_graph’,
+see <a class="reference external" href="https://gitee.com/mindspore/mindspore/blob/master/mindspore/ccsrc/utils/lineage.proto">mindspore/ccsrc/lineage.proto</a>.</p></li>
+<li><p>The data type of value should be a ‘UserDefinedInfo’ object when the plugin is ‘custom_lineage_data’,
+see <a class="reference external" href="https://gitee.com/mindspore/mindspore/blob/master/mindspore/ccsrc/utils/lineage.proto">mindspore/ccsrc/lineage.proto</a>.</p></li>
+<li><p>The data type of value should be a ‘LossLandscape’ object when the plugin is ‘LANDSCAPE’,
+see <a class="reference external" href="https://gitee.com/mindspore/mindspore/blob/master/mindspore/ccsrc/utils/summary.proto">mindspore/ccsrc/summary.proto</a>.</p></li>
+</ul>
+</p></li>
+</ul>
+</dd>
+<dt class="field-even">Raises</dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#ValueError" title="(in Python v3.8)"><strong>ValueError</strong></a> – <cite>plugin</cite> is not in the optional value.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#TypeError" title="(in Python v3.8)"><strong>TypeError</strong></a> – <cite>name</cite> is not non-empty string, or the data type of value is not ‘Tensor’ object when the plugin
+    is ‘scalar’, ‘image’, ‘tensor’ or ‘histogram’.</p></li>
+</ul>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">Tensor</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.train.summary</span> <span class="kn">import</span> <span class="n">SummaryRecord</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s1">&#39;__main__&#39;</span><span class="p">:</span>
+<span class="gp">... </span>    <span class="k">with</span> <span class="n">SummaryRecord</span><span class="p">(</span><span class="n">log_dir</span><span class="o">=</span><span class="s2">&quot;./summary_dir&quot;</span><span class="p">,</span> <span class="n">file_prefix</span><span class="o">=</span><span class="s2">&quot;xx_&quot;</span><span class="p">,</span> <span class="n">file_suffix</span><span class="o">=</span><span class="s2">&quot;_yy&quot;</span><span class="p">)</span> <span class="k">as</span> <span class="n">summary_record</span><span class="p">:</span>
+<span class="gp">... </span>        <span class="n">summary_record</span><span class="o">.</span><span class="n">add_value</span><span class="p">(</span><span class="s1">&#39;scalar&#39;</span><span class="p">,</span> <span class="s1">&#39;loss&#39;</span><span class="p">,</span> <span class="n">Tensor</span><span class="p">(</span><span class="mf">0.1</span><span class="p">))</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.train.summary.SummaryRecord.close">
+<code class="sig-name descname">close</code><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/summary/summary_record.html#SummaryRecord.close"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.summary.SummaryRecord.close" title="Permalink to this definition">¶</a></dt>
+<dd><p>Flush the buffer and write files to disk and close summary records. Please use the statement to autoclose.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.train.summary</span> <span class="kn">import</span> <span class="n">SummaryRecord</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s1">&#39;__main__&#39;</span><span class="p">:</span>
+<span class="gp">... </span>    <span class="k">try</span><span class="p">:</span>
+<span class="gp">... </span>        <span class="n">summary_record</span> <span class="o">=</span> <span class="n">SummaryRecord</span><span class="p">(</span><span class="n">log_dir</span><span class="o">=</span><span class="s2">&quot;./summary_dir&quot;</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="k">finally</span><span class="p">:</span>
+<span class="gp">... </span>        <span class="n">summary_record</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.train.summary.SummaryRecord.flush">
+<code class="sig-name descname">flush</code><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/summary/summary_record.html#SummaryRecord.flush"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.summary.SummaryRecord.flush" title="Permalink to this definition">¶</a></dt>
+<dd><p>Flush the buffer and write files to disk.</p>
+<p>Call it to make sure that all pending events have been written to disk.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.train.summary</span> <span class="kn">import</span> <span class="n">SummaryRecord</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s1">&#39;__main__&#39;</span><span class="p">:</span>
+<span class="gp">... </span>    <span class="k">with</span> <span class="n">SummaryRecord</span><span class="p">(</span><span class="n">log_dir</span><span class="o">=</span><span class="s2">&quot;./summary_dir&quot;</span><span class="p">,</span> <span class="n">file_prefix</span><span class="o">=</span><span class="s2">&quot;xx_&quot;</span><span class="p">,</span> <span class="n">file_suffix</span><span class="o">=</span><span class="s2">&quot;_yy&quot;</span><span class="p">)</span> <span class="k">as</span> <span class="n">summary_record</span><span class="p">:</span>
+<span class="gp">... </span>        <span class="n">summary_record</span><span class="o">.</span><span class="n">flush</span><span class="p">()</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.train.summary.SummaryRecord.log_dir">
+<em class="property">property </em><code class="sig-name descname">log_dir</code><a class="headerlink" href="#mindspore.train.summary.SummaryRecord.log_dir" title="Permalink to this definition">¶</a></dt>
+<dd><p>Get the full path of the log file.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns</dt>
+<dd class="field-odd"><p>str, the full path of log file.</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.train.summary</span> <span class="kn">import</span> <span class="n">SummaryRecord</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s1">&#39;__main__&#39;</span><span class="p">:</span>
+<span class="gp">... </span>    <span class="k">with</span> <span class="n">SummaryRecord</span><span class="p">(</span><span class="n">log_dir</span><span class="o">=</span><span class="s2">&quot;./summary_dir&quot;</span><span class="p">,</span> <span class="n">file_prefix</span><span class="o">=</span><span class="s2">&quot;xx_&quot;</span><span class="p">,</span> <span class="n">file_suffix</span><span class="o">=</span><span class="s2">&quot;_yy&quot;</span><span class="p">)</span> <span class="k">as</span> <span class="n">summary_record</span><span class="p">:</span>
+<span class="gp">... </span>        <span class="n">log_dir</span> <span class="o">=</span> <span class="n">summary_record</span><span class="o">.</span><span class="n">log_dir</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.train.summary.SummaryRecord.record">
+<code class="sig-name descname">record</code><span class="sig-paren">(</span><em class="sig-param">step</em>, <em class="sig-param">train_network=None</em>, <em class="sig-param">plugin_filter=None</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/summary/summary_record.html#SummaryRecord.record"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.summary.SummaryRecord.record" title="Permalink to this definition">¶</a></dt>
+<dd><p>Record the summary.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>step</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a>) – Represents training step number.</p></li>
+<li><p><strong>train_network</strong> (<a class="reference internal" href="nn/mindspore.nn.Cell.html#mindspore.nn.Cell" title="mindspore.nn.Cell"><em>Cell</em></a>) – The spare network for saving graph.
+Default: None, it means just do not save the graph summary when the original network graph is None.</p></li>
+<li><p><strong>plugin_filter</strong> (<em>Optional</em><em>[</em><em>Callable</em><em>[</em><em>[</em><a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a><em>]</em><em>, </em><a class="reference external" href="https://docs.python.org/library/functions.html#bool" title="(in Python v3.8)"><em>bool</em></a><em>]</em><em>]</em>) – The filter function,                 which is used to filter out which plugin should be written. Default: None.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns</dt>
+<dd class="field-even"><p>bool, whether the record process is successful or not.</p>
+</dd>
+<dt class="field-odd">Raises</dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#TypeError" title="(in Python v3.8)"><strong>TypeError</strong></a> – <cite>step</cite> is not int，or <cite>train_network</cite> is not <a class="reference external" href="https://www.mindspore.cn/docs/api/en/master/api_python/nn/mindspore.nn.Cell.html#mindspore-nn-cell">mindspore.nn.Cell</a> 。</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.train.summary</span> <span class="kn">import</span> <span class="n">SummaryRecord</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s1">&#39;__main__&#39;</span><span class="p">:</span>
+<span class="gp">... </span>    <span class="k">with</span> <span class="n">SummaryRecord</span><span class="p">(</span><span class="n">log_dir</span><span class="o">=</span><span class="s2">&quot;./summary_dir&quot;</span><span class="p">,</span> <span class="n">file_prefix</span><span class="o">=</span><span class="s2">&quot;xx_&quot;</span><span class="p">,</span> <span class="n">file_suffix</span><span class="o">=</span><span class="s2">&quot;_yy&quot;</span><span class="p">)</span> <span class="k">as</span> <span class="n">summary_record</span><span class="p">:</span>
+<span class="gp">... </span>        <span class="n">result</span> <span class="o">=</span> <span class="n">summary_record</span><span class="o">.</span><span class="n">record</span><span class="p">(</span><span class="n">step</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+<span class="gp">... </span>        <span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
+<span class="gp">...</span>
+<span class="go">True</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.train.summary.SummaryRecord.set_mode">
+<code class="sig-name descname">set_mode</code><span class="sig-paren">(</span><em class="sig-param">mode</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/summary/summary_record.html#SummaryRecord.set_mode"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.summary.SummaryRecord.set_mode" title="Permalink to this definition">¶</a></dt>
+<dd><p>Set the model running phase. Different phases affect data recording.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>mode</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a>) – <p>The mode to be set, which should be ‘train’ or ‘eval’. When the mode is ‘eval’,
+summary_record will not record the data of summary operators.</p>
+<ul class="simple">
+<li><p>train：the model running phase is train mode.</p></li>
+<li><p>eval：the model running phase is eval mode，When the mode is ‘eval’,
+summary_record will not record the data of summary operators.</p></li>
+</ul>
+</p>
+</dd>
+<dt class="field-even">Raises</dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#ValueError" title="(in Python v3.8)"><strong>ValueError</strong></a> – <cite>mode</cite> is not in the optional value.</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.train.summary</span> <span class="kn">import</span> <span class="n">SummaryRecord</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s1">&#39;__main__&#39;</span><span class="p">:</span>
+<span class="gp">... </span>    <span class="k">with</span> <span class="n">SummaryRecord</span><span class="p">(</span><span class="n">log_dir</span><span class="o">=</span><span class="s2">&quot;./summary_dir&quot;</span><span class="p">,</span> <span class="n">file_prefix</span><span class="o">=</span><span class="s2">&quot;xx_&quot;</span><span class="p">,</span> <span class="n">file_suffix</span><span class="o">=</span><span class="s2">&quot;_yy&quot;</span><span class="p">)</span> <span class="k">as</span> <span class="n">summary_record</span><span class="p">:</span>
+<span class="gp">... </span>        <span class="n">summary_record</span><span class="o">.</span><span class="n">set_mode</span><span class="p">(</span><span class="s1">&#39;eval&#39;</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+</dd></dl>
+
+</div>
+<div class="section" id="module-mindspore.train.callback">
+<span id="mindspore-train-callback"></span><h2>mindspore.train.callback<a class="headerlink" href="#module-mindspore.train.callback" title="Permalink to this headline">¶</a></h2>
+<p>Callback related classes and functions.</p>
+<dl class="class">
+<dt id="mindspore.train.callback.Callback">
+<em class="property">class </em><code class="sig-prename descclassname">mindspore.train.callback.</code><code class="sig-name descname">Callback</code><a class="reference internal" href="../_modules/mindspore/train/callback/_callback.html#Callback"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.callback.Callback" title="Permalink to this definition">¶</a></dt>
+<dd><p>Abstract base class used to build a callback class. Callbacks are context managers
+which will be entered and exited when passing into the Model.
+You can use this mechanism to do some custom operations.</p>
+<p>Callback function can perform some operations before and after step or epoch.
+To create a custom callback, subclass Callback and override the method associated
+with the stage of interest. For details of Callback fusion, please check
+<a class="reference external" href="https://www.mindspore.cn/docs/programming_guide/zh-CN/master/custom_debugging_info.html">Callback</a>.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">Model</span><span class="p">,</span> <span class="n">nn</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.train.callback</span> <span class="kn">import</span> <span class="n">Callback</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">dataset</span> <span class="k">as</span> <span class="n">ds</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">class</span> <span class="nc">Print_info</span><span class="p">(</span><span class="n">Callback</span><span class="p">):</span>
+<span class="gp">... </span>    <span class="k">def</span> <span class="nf">step_end</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">run_context</span><span class="p">):</span>
+<span class="gp">... </span>        <span class="n">cb_params</span> <span class="o">=</span> <span class="n">run_context</span><span class="o">.</span><span class="n">original_args</span><span class="p">()</span>
+<span class="gp">... </span>        <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;step_num: &quot;</span><span class="p">,</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">cur_step_num</span><span class="p">)</span>
+<span class="go">&gt;&gt;&gt;</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">print_cb</span> <span class="o">=</span> <span class="n">Print_info</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;x&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">64</span><span class="p">,</span> <span class="mi">10</span><span class="p">)),</span> <span class="s2">&quot;y&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">randint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="p">(</span><span class="mi">64</span><span class="p">,))}</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">dataset</span> <span class="o">=</span> <span class="n">ds</span><span class="o">.</span><span class="n">NumpySlicesDataset</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">)</span><span class="o">.</span><span class="n">batch</span><span class="p">(</span><span class="mi">32</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">net</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Dense</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">5</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">loss</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">SoftmaxCrossEntropyWithLogits</span><span class="p">(</span><span class="n">sparse</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">reduction</span><span class="o">=</span><span class="s1">&#39;mean&#39;</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">optim</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Momentum</span><span class="p">(</span><span class="n">net</span><span class="o">.</span><span class="n">trainable_params</span><span class="p">(),</span> <span class="mf">0.01</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">Model</span><span class="p">(</span><span class="n">net</span><span class="p">,</span> <span class="n">loss_fn</span><span class="o">=</span><span class="n">loss</span><span class="p">,</span> <span class="n">optimizer</span><span class="o">=</span><span class="n">optim</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">train</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">dataset</span><span class="p">,</span> <span class="n">callbacks</span><span class="o">=</span><span class="n">print_cb</span><span class="p">)</span>
+<span class="go">step_num: 2</span>
+</pre></div>
+</div>
+<dl class="method">
+<dt id="mindspore.train.callback.Callback.begin">
+<code class="sig-name descname">begin</code><span class="sig-paren">(</span><em class="sig-param">run_context</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/callback/_callback.html#Callback.begin"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.callback.Callback.begin" title="Permalink to this definition">¶</a></dt>
+<dd><p>Called once before the network executing.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>run_context</strong> (<a class="reference internal" href="#mindspore.train.callback.RunContext" title="mindspore.train.callback.RunContext"><em>RunContext</em></a>) – Include some information of the model.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.train.callback.Callback.end">
+<code class="sig-name descname">end</code><span class="sig-paren">(</span><em class="sig-param">run_context</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/callback/_callback.html#Callback.end"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.callback.Callback.end" title="Permalink to this definition">¶</a></dt>
+<dd><p>Called once after network training.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>run_context</strong> (<a class="reference internal" href="#mindspore.train.callback.RunContext" title="mindspore.train.callback.RunContext"><em>RunContext</em></a>) – Include some information of the model.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.train.callback.Callback.epoch_begin">
+<code class="sig-name descname">epoch_begin</code><span class="sig-paren">(</span><em class="sig-param">run_context</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/callback/_callback.html#Callback.epoch_begin"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.callback.Callback.epoch_begin" title="Permalink to this definition">¶</a></dt>
+<dd><p>Called before each epoch beginning.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>run_context</strong> (<a class="reference internal" href="#mindspore.train.callback.RunContext" title="mindspore.train.callback.RunContext"><em>RunContext</em></a>) – Include some information of the model.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.train.callback.Callback.epoch_end">
+<code class="sig-name descname">epoch_end</code><span class="sig-paren">(</span><em class="sig-param">run_context</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/callback/_callback.html#Callback.epoch_end"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.callback.Callback.epoch_end" title="Permalink to this definition">¶</a></dt>
+<dd><p>Called after each epoch finished.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>run_context</strong> (<a class="reference internal" href="#mindspore.train.callback.RunContext" title="mindspore.train.callback.RunContext"><em>RunContext</em></a>) – Include some information of the model.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.train.callback.Callback.step_begin">
+<code class="sig-name descname">step_begin</code><span class="sig-paren">(</span><em class="sig-param">run_context</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/callback/_callback.html#Callback.step_begin"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.callback.Callback.step_begin" title="Permalink to this definition">¶</a></dt>
+<dd><p>Called before each step beginning.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>run_context</strong> (<a class="reference internal" href="#mindspore.train.callback.RunContext" title="mindspore.train.callback.RunContext"><em>RunContext</em></a>) – Include some information of the model.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.train.callback.Callback.step_end">
+<code class="sig-name descname">step_end</code><span class="sig-paren">(</span><em class="sig-param">run_context</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/callback/_callback.html#Callback.step_end"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.callback.Callback.step_end" title="Permalink to this definition">¶</a></dt>
+<dd><p>Called after each step finished.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>run_context</strong> (<a class="reference internal" href="#mindspore.train.callback.RunContext" title="mindspore.train.callback.RunContext"><em>RunContext</em></a>) – Include some information of the model.</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="class">
+<dt id="mindspore.train.callback.LossMonitor">
+<em class="property">class </em><code class="sig-prename descclassname">mindspore.train.callback.</code><code class="sig-name descname">LossMonitor</code><span class="sig-paren">(</span><em class="sig-param">per_print_times=1</em>, <em class="sig-param">has_trained_epoch=0</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/callback/_loss_monitor.html#LossMonitor"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.callback.LossMonitor" title="Permalink to this definition">¶</a></dt>
+<dd><p>Monitor the loss in training.</p>
+<p>If the loss is NAN or INF, it will terminate training.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>If per_print_times is 0, do not print loss.
+Parameter <cite>has_trained_epoch</cite> use for failure recovery scenarios.</p>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>per_print_times</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a>) – How many steps to print once loss. During sink mode, it will print loss in the
+nearest step. Default: 1.</p></li>
+<li><p><strong>has_trained_epoch</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a>) – How many epochs has trained. If this parameter is set, LossMonitor will monitor the
+loss after has_trained_epoch’s epoch. Default: 0.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Raises</dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#ValueError" title="(in Python v3.8)"><strong>ValueError</strong></a> – If per_print_times is not an integer or less than zero.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#ValueError" title="(in Python v3.8)"><strong>ValueError</strong></a> – If has_trained_epoch is not an integer or less than zero.</p></li>
+</ul>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">Model</span><span class="p">,</span> <span class="n">nn</span>
+<span class="go">&gt;&gt;&gt;</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">net</span> <span class="o">=</span> <span class="n">LeNet5</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">loss</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">SoftmaxCrossEntropyWithLogits</span><span class="p">(</span><span class="n">sparse</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">reduction</span><span class="o">=</span><span class="s1">&#39;mean&#39;</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">optim</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Momentum</span><span class="p">(</span><span class="n">net</span><span class="o">.</span><span class="n">trainable_params</span><span class="p">(),</span> <span class="mf">0.01</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">Model</span><span class="p">(</span><span class="n">net</span><span class="p">,</span> <span class="n">loss_fn</span><span class="o">=</span><span class="n">loss</span><span class="p">,</span> <span class="n">optimizer</span><span class="o">=</span><span class="n">optim</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data_path</span> <span class="o">=</span> <span class="s1">&#39;./MNIST_Data&#39;</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">dataset</span> <span class="o">=</span> <span class="n">create_dataset</span><span class="p">(</span><span class="n">data_path</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">loss_monitor</span> <span class="o">=</span> <span class="n">LossMonitor</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">train</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="n">dataset</span><span class="p">,</span> <span class="n">callbacks</span><span class="o">=</span><span class="n">loss_monitor</span><span class="p">)</span>
+</pre></div>
+</div>
+<dl class="method">
+<dt id="mindspore.train.callback.LossMonitor.step_end">
+<code class="sig-name descname">step_end</code><span class="sig-paren">(</span><em class="sig-param">run_context</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/callback/_loss_monitor.html#LossMonitor.step_end"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.callback.LossMonitor.step_end" title="Permalink to this definition">¶</a></dt>
+<dd><p>Print training loss at the end of step.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>run_context</strong> (<a class="reference internal" href="#mindspore.train.callback.RunContext" title="mindspore.train.callback.RunContext"><em>RunContext</em></a>) – Include some information of the model.</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="class">
+<dt id="mindspore.train.callback.TimeMonitor">
+<em class="property">class </em><code class="sig-prename descclassname">mindspore.train.callback.</code><code class="sig-name descname">TimeMonitor</code><span class="sig-paren">(</span><em class="sig-param">data_size=None</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/callback/_time_monitor.html#TimeMonitor"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.callback.TimeMonitor" title="Permalink to this definition">¶</a></dt>
+<dd><p>Monitor the time in training.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>data_size</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a>) – How many steps are the intervals between print information each time.
+if the program get <cite>batch_num</cite> during training, <cite>data_size</cite> will be set to <cite>batch_num</cite>,
+otherwise <cite>data_size</cite> will be used. Default: None.</p>
+</dd>
+<dt class="field-even">Raises</dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#ValueError" title="(in Python v3.8)"><strong>ValueError</strong></a> – If data_size is not positive int.</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">Model</span><span class="p">,</span> <span class="n">nn</span>
+<span class="go">&gt;&gt;&gt;</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">net</span> <span class="o">=</span> <span class="n">LeNet5</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">loss</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">SoftmaxCrossEntropyWithLogits</span><span class="p">(</span><span class="n">sparse</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">reduction</span><span class="o">=</span><span class="s1">&#39;mean&#39;</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">optim</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Momentum</span><span class="p">(</span><span class="n">net</span><span class="o">.</span><span class="n">trainable_params</span><span class="p">(),</span> <span class="mf">0.01</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">Model</span><span class="p">(</span><span class="n">net</span><span class="p">,</span> <span class="n">loss_fn</span><span class="o">=</span><span class="n">loss</span><span class="p">,</span> <span class="n">optimizer</span><span class="o">=</span><span class="n">optim</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data_path</span> <span class="o">=</span> <span class="s1">&#39;./MNIST_Data&#39;</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">dataset</span> <span class="o">=</span> <span class="n">create_dataset</span><span class="p">(</span><span class="n">data_path</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">time_monitor</span> <span class="o">=</span> <span class="n">TimeMonitor</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">train</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="n">dataset</span><span class="p">,</span> <span class="n">callbacks</span><span class="o">=</span><span class="n">time_monitor</span><span class="p">)</span>
+</pre></div>
+</div>
+<dl class="method">
+<dt id="mindspore.train.callback.TimeMonitor.epoch_begin">
+<code class="sig-name descname">epoch_begin</code><span class="sig-paren">(</span><em class="sig-param">run_context</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/callback/_time_monitor.html#TimeMonitor.epoch_begin"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.callback.TimeMonitor.epoch_begin" title="Permalink to this definition">¶</a></dt>
+<dd><p>Record time at the beginning of epoch.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>run_context</strong> (<a class="reference internal" href="#mindspore.train.callback.RunContext" title="mindspore.train.callback.RunContext"><em>RunContext</em></a>) – Context of the process running.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.train.callback.TimeMonitor.epoch_end">
+<code class="sig-name descname">epoch_end</code><span class="sig-paren">(</span><em class="sig-param">run_context</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/callback/_time_monitor.html#TimeMonitor.epoch_end"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.callback.TimeMonitor.epoch_end" title="Permalink to this definition">¶</a></dt>
+<dd><p>Print process cost time at the end of epoch.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>run_context</strong> (<a class="reference internal" href="#mindspore.train.callback.RunContext" title="mindspore.train.callback.RunContext"><em>RunContext</em></a>) – Context of the process running.</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="class">
+<dt id="mindspore.train.callback.ModelCheckpoint">
+<em class="property">class </em><code class="sig-prename descclassname">mindspore.train.callback.</code><code class="sig-name descname">ModelCheckpoint</code><span class="sig-paren">(</span><em class="sig-param">prefix=&quot;CKP&quot;</em>, <em class="sig-param">directory=None</em>, <em class="sig-param">config=None</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/callback/_checkpoint.html#ModelCheckpoint"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.callback.ModelCheckpoint" title="Permalink to this definition">¶</a></dt>
+<dd><p>The checkpoint callback class.</p>
+<p>It is called to combine with train process and save the model and network parameters after training.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>In the distributed training scenario, please specify different directories for each training process
+to save the checkpoint file. Otherwise, the training may fail.
+If this callback is used in the <cite>model</cite> function, the checkpoint file will saved
+parameters of the optimizer by default.</p>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>prefix</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a>) – The prefix name of checkpoint files. Default: “CKP”.</p></li>
+<li><p><strong>directory</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a>) – The path of the folder which will be saved in the checkpoint file.
+By default, the file is saved in the current directory. Default: None.</p></li>
+<li><p><strong>config</strong> (<a class="reference internal" href="#mindspore.train.callback.CheckpointConfig" title="mindspore.train.callback.CheckpointConfig"><em>CheckpointConfig</em></a>) – Checkpoint strategy configuration. Default: None.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Raises</dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#ValueError" title="(in Python v3.8)"><strong>ValueError</strong></a> – If <cite>prefix</cite> is not str or contains the ‘/’ character.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#ValueError" title="(in Python v3.8)"><strong>ValueError</strong></a> – If <cite>directory</cite> is not str.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#TypeError" title="(in Python v3.8)"><strong>TypeError</strong></a> – If the config is not CheckpointConfig type.</p></li>
+</ul>
+</dd>
+</dl>
+<dl class="method">
+<dt id="mindspore.train.callback.ModelCheckpoint.end">
+<code class="sig-name descname">end</code><span class="sig-paren">(</span><em class="sig-param">run_context</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/callback/_checkpoint.html#ModelCheckpoint.end"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.callback.ModelCheckpoint.end" title="Permalink to this definition">¶</a></dt>
+<dd><p>Save the last checkpoint after training finished.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>run_context</strong> (<a class="reference internal" href="#mindspore.train.callback.RunContext" title="mindspore.train.callback.RunContext"><em>RunContext</em></a>) – Context of the train running.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.train.callback.ModelCheckpoint.latest_ckpt_file_name">
+<em class="property">property </em><code class="sig-name descname">latest_ckpt_file_name</code><a class="headerlink" href="#mindspore.train.callback.ModelCheckpoint.latest_ckpt_file_name" title="Permalink to this definition">¶</a></dt>
+<dd><p>Return the latest checkpoint path and file name.</p>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.train.callback.ModelCheckpoint.step_end">
+<code class="sig-name descname">step_end</code><span class="sig-paren">(</span><em class="sig-param">run_context</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/callback/_checkpoint.html#ModelCheckpoint.step_end"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.callback.ModelCheckpoint.step_end" title="Permalink to this definition">¶</a></dt>
+<dd><p>Save the checkpoint at the end of step.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>run_context</strong> (<a class="reference internal" href="#mindspore.train.callback.RunContext" title="mindspore.train.callback.RunContext"><em>RunContext</em></a>) – Context of the train running.</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="class">
+<dt id="mindspore.train.callback.SummaryCollector">
+<em class="property">class </em><code class="sig-prename descclassname">mindspore.train.callback.</code><code class="sig-name descname">SummaryCollector</code><span class="sig-paren">(</span><em class="sig-param">summary_dir</em>, <em class="sig-param">collect_freq=10</em>, <em class="sig-param">collect_specified_data=None</em>, <em class="sig-param">keep_default_action=True</em>, <em class="sig-param">custom_lineage_data=None</em>, <em class="sig-param">collect_tensor_freq=None</em>, <em class="sig-param">max_file_size=None</em>, <em class="sig-param">export_options=None</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/callback/_summary_collector.html#SummaryCollector"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.callback.SummaryCollector" title="Permalink to this definition">¶</a></dt>
+<dd><p>SummaryCollector can help you to collect some common information.</p>
+<p>It can help you to collect loss, learning late, computational graph and so on.
+SummaryCollector also enables the summary operator to collect data to summary files.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<ol class="arabic simple">
+<li><p>Multiple SummaryCollector instances in callback list are not allowed.</p></li>
+<li><p>Not all information is collected at the training phase or at the eval phase.</p></li>
+<li><p>SummaryCollector always record the data collected by the summary operator.</p></li>
+<li><p>SummaryCollector only supports Linux systems.</p></li>
+<li><p>The Summary is not supported when compile source with <cite>-s on</cite> option.</p></li>
+</ol>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>summary_dir</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a>) – The collected data will be persisted to this directory.
+If the directory does not exist, it will be created automatically.</p></li>
+<li><p><strong>collect_freq</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a>) – Set the frequency of data collection, it should be greater than zero,
+and the unit is <cite>step</cite>. If a frequency is set, we will collect data
+when (current steps % freq) equals to 0, and the first step will be collected at any time.
+It is important to note that if the data sink mode is used, the unit will become the <cite>epoch</cite>.
+It is not recommended to collect data too frequently, which can affect performance. Default: 10.</p></li>
+<li><p><strong>collect_specified_data</strong> (<em>Union</em><em>[</em><a class="reference external" href="https://docs.python.org/library/constants.html#None" title="(in Python v3.8)"><em>None</em></a><em>, </em><a class="reference external" href="https://docs.python.org/library/stdtypes.html#dict" title="(in Python v3.8)"><em>dict</em></a><em>]</em>) – <p>Perform custom operations on the collected data.
+By default, if set to None, all data is collected as the default behavior.
+You can customize the collected data with a dictionary.
+For example, you can set {‘collect_metric’: False} to control not collecting metrics.
+The data that supports control is shown below. Default: None.</p>
+<ul>
+<li><p>collect_metric (bool): Whether to collect training metrics, currently only the loss is collected.
+The first output will be treated as the loss and it will be averaged. Default: True.</p></li>
+<li><p>collect_graph (bool): Whether to collect the computational graph. Currently, only
+training computational graph is collected. Default: True.</p></li>
+<li><p>collect_train_lineage (bool): Whether to collect lineage data for the training phase,
+this field will be displayed on the <a class="reference external" href="https://www.mindspore.cn/mindinsight/docs/en/master/lineage_and_scalars_comparison.html">lineage page</a>
+of MindInsight. Default: True.</p></li>
+<li><p>collect_eval_lineage (bool): Whether to collect lineage data for the evaluation phase,
+this field will be displayed on the lineage page of MindInsight. Default: True.</p></li>
+<li><p>collect_input_data (bool): Whether to collect dataset for each training.
+Currently only image data is supported.
+If there are multiple columns of data in the dataset, the first column should be image data.
+Default: True.</p></li>
+<li><p>collect_dataset_graph (bool): Whether to collect dataset graph for the training phase. Default: True.</p></li>
+<li><p>histogram_regular (Union[str, None]): Collect weight and bias for parameter distribution page
+and displayed in MindInsight. This field allows regular strings to control which parameters to collect.
+It is not recommended to collect too many parameters at once, as it can affect performance.
+Note that if you collect too many parameters and run out of memory, the training will fail.
+Default: None, it means only the first five parameters are collected.</p></li>
+<li><p>collect_landscape (Union[dict,None]): Collect the parameters needed to create the loss landscape.</p>
+<ul>
+<li><p>landscape_size (int): Specify the image resolution of the generated loss landscape.
+For example, if it is set to 128, the resolution of the landscape is 128 * 128.
+The calculation time increases with the increase of resolution.
+Default: 40. Optional values: between 3 and 256.</p></li>
+<li><p>unit (str): Specify the interval strength of the training process. Default: “step”.
+Optional: epoch/step.</p></li>
+<li><p>create_landscape (dict): Select how to create loss landscape.
+Training process loss landscape(train) and training result loss landscape(result).
+Default: {“train”: True, “result”: True}. Optional: True/False.</p></li>
+<li><p>num_samples (int): The size of the dataset used to create the loss landscape.
+For example, in image dataset, You can set num_samples is 128,
+which means that 128 images are used to create loss landscape.
+Default: 128.</p></li>
+<li><p>intervals (List[List[int]]): Specifies the interval
+in which the loss landscape. For example: If the user wants to
+create loss landscape of two training processes, they are 1-5 epoch
+and 6-10 epoch respectively. They anc set [[1, 2, 3, 4, 5], [6, 7, 8, 9, 10]].
+Note: Each interval have at least three epochs.</p></li>
+</ul>
+</li>
+</ul>
+</p></li>
+<li><p><strong>keep_default_action</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#bool" title="(in Python v3.8)"><em>bool</em></a>) – This field affects the collection behavior of the ‘collect_specified_data’ field.
+True: it means that after specified data is set, non-specified data is collected as the default behavior.
+False: it means that after specified data is set, only the specified data is collected,
+and the others are not collected. Default: True.</p></li>
+<li><p><strong>custom_lineage_data</strong> (<em>Union</em><em>[</em><a class="reference external" href="https://docs.python.org/library/stdtypes.html#dict" title="(in Python v3.8)"><em>dict</em></a><em>, </em><a class="reference external" href="https://docs.python.org/library/constants.html#None" title="(in Python v3.8)"><em>None</em></a><em>]</em>) – Allows you to customize the data and present it on the MingInsight
+lineage page. In the custom data, the type of the key supports str, and the type of value supports str, int
+and float. Default: None, it means there is no custom data.</p></li>
+<li><p><strong>collect_tensor_freq</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a><em>]</em>) – The same semantics as the <cite>collect_freq</cite>, but controls TensorSummary only.
+Because TensorSummary data is too large to be compared with other summary data, this parameter is used to
+reduce its collection. By default, The maximum number of steps for collecting TensorSummary data is 20,
+but it will not exceed the number of steps for collecting other summary data.
+For example, given <cite>collect_freq=10</cite>, when the total steps is 600, TensorSummary will be collected 20 steps,
+while other summary data 61 steps,
+but when the total steps is 20, both TensorSummary and other summary will be collected 3 steps.
+Also note that when in parallel mode, the total steps will be split evenly, which will
+affect the number of steps TensorSummary will be collected.
+Default: None, which means to follow the behavior as described above.</p></li>
+<li><p><strong>max_file_size</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a><em>]</em>) – The maximum size in bytes of each file that can be written to the disk.
+For example, to write not larger than 4GB, specify <cite>max_file_size=4*1024**3</cite>.
+Default: None, which means no limit.</p></li>
+<li><p><strong>export_options</strong> (<em>Union</em><em>[</em><a class="reference external" href="https://docs.python.org/library/constants.html#None" title="(in Python v3.8)"><em>None</em></a><em>, </em><a class="reference external" href="https://docs.python.org/library/stdtypes.html#dict" title="(in Python v3.8)"><em>dict</em></a><em>]</em>) – <p>Perform custom operations on the export data.
+Note that the size of export files is not limited by the max_file_size.
+You can customize the export data with a dictionary. For example, you can set {‘tensor_format’: ‘npy’}
+to export tensor as npy file. The data that supports control is shown below.
+Default: None, it means that the data is not exported.</p>
+<ul>
+<li><p>tensor_format (Union[str, None]): Customize the export tensor format. Supports [“npy”, None].
+Default: None, it means that the tensor is not exported.</p>
+<ul>
+<li><p>npy: export tensor as npy file.</p></li>
+</ul>
+</li>
+</ul>
+</p></li>
+</ul>
+</dd>
+<dt class="field-even">Raises</dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#ValueError" title="(in Python v3.8)"><strong>ValueError</strong></a> – The Summary is not supported, please without <cite>-s on</cite> and recompile source.</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span> <span class="nn">mindspore.nn</span> <span class="k">as</span> <span class="nn">nn</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">context</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.train.callback</span> <span class="kn">import</span> <span class="n">SummaryCollector</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">Model</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.nn</span> <span class="kn">import</span> <span class="n">Accuracy</span>
+<span class="go">&gt;&gt;&gt;</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s1">&#39;__main__&#39;</span><span class="p">:</span>
+<span class="gp">... </span>    <span class="c1"># If the device_target is GPU, set the device_target to &quot;GPU&quot;</span>
+<span class="gp">... </span>    <span class="n">context</span><span class="o">.</span><span class="n">set_context</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="n">context</span><span class="o">.</span><span class="n">GRAPH_MODE</span><span class="p">,</span> <span class="n">device_target</span><span class="o">=</span><span class="s2">&quot;Ascend&quot;</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="n">mnist_dataset_dir</span> <span class="o">=</span> <span class="s1">&#39;/path/to/mnist_dataset_directory&#39;</span>
+<span class="gp">... </span>    <span class="c1"># The detail of create_dataset method shown in model_zoo.official.cv.lenet.src.dataset.py</span>
+<span class="gp">... </span>    <span class="n">ds_train</span> <span class="o">=</span> <span class="n">create_dataset</span><span class="p">(</span><span class="n">mnist_dataset_dir</span><span class="p">,</span> <span class="mi">32</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="c1"># The detail of LeNet5 shown in model_zoo.official.cv.lenet.src.lenet.py</span>
+<span class="gp">... </span>    <span class="n">network</span> <span class="o">=</span> <span class="n">LeNet5</span><span class="p">(</span><span class="mi">10</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="n">net_loss</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">SoftmaxCrossEntropyWithLogits</span><span class="p">(</span><span class="n">sparse</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">reduction</span><span class="o">=</span><span class="s2">&quot;mean&quot;</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="n">net_opt</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Momentum</span><span class="p">(</span><span class="n">network</span><span class="o">.</span><span class="n">trainable_params</span><span class="p">(),</span> <span class="mf">0.01</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="n">model</span> <span class="o">=</span> <span class="n">Model</span><span class="p">(</span><span class="n">network</span><span class="p">,</span> <span class="n">net_loss</span><span class="p">,</span> <span class="n">net_opt</span><span class="p">,</span> <span class="n">metrics</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;Accuracy&quot;</span><span class="p">:</span> <span class="n">Accuracy</span><span class="p">()},</span> <span class="n">amp_level</span><span class="o">=</span><span class="s2">&quot;O2&quot;</span><span class="p">)</span>
+<span class="gp">...</span>
+<span class="gp">... </span>    <span class="c1"># Simple usage:</span>
+<span class="gp">... </span>    <span class="n">summary_collector</span> <span class="o">=</span> <span class="n">SummaryCollector</span><span class="p">(</span><span class="n">summary_dir</span><span class="o">=</span><span class="s1">&#39;./summary_dir&#39;</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="n">model</span><span class="o">.</span><span class="n">train</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">ds_train</span><span class="p">,</span> <span class="n">callbacks</span><span class="o">=</span><span class="p">[</span><span class="n">summary_collector</span><span class="p">],</span> <span class="n">dataset_sink_mode</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="gp">...</span>
+<span class="gp">... </span>    <span class="c1"># Do not collect metric and collect the first layer parameter, others are collected by default</span>
+<span class="gp">... </span>    <span class="n">specified</span><span class="o">=</span><span class="p">{</span><span class="s1">&#39;collect_metric&#39;</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s1">&#39;histogram_regular&#39;</span><span class="p">:</span> <span class="s1">&#39;^conv1.*&#39;</span><span class="p">}</span>
+<span class="gp">... </span>    <span class="n">summary_collector</span> <span class="o">=</span> <span class="n">SummaryCollector</span><span class="p">(</span><span class="n">summary_dir</span><span class="o">=</span><span class="s1">&#39;./summary_dir&#39;</span><span class="p">,</span> <span class="n">collect_specified_data</span><span class="o">=</span><span class="n">specified</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="n">model</span><span class="o">.</span><span class="n">train</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">ds_train</span><span class="p">,</span> <span class="n">callbacks</span><span class="o">=</span><span class="p">[</span><span class="n">summary_collector</span><span class="p">],</span> <span class="n">dataset_sink_mode</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="class">
+<dt id="mindspore.train.callback.CheckpointConfig">
+<em class="property">class </em><code class="sig-prename descclassname">mindspore.train.callback.</code><code class="sig-name descname">CheckpointConfig</code><span class="sig-paren">(</span><em class="sig-param">save_checkpoint_steps=1</em>, <em class="sig-param">save_checkpoint_seconds=0</em>, <em class="sig-param">keep_checkpoint_max=5</em>, <em class="sig-param">keep_checkpoint_per_n_minutes=0</em>, <em class="sig-param">integrated_save=True</em>, <em class="sig-param">async_save=False</em>, <em class="sig-param">saved_network=None</em>, <em class="sig-param">append_info=None</em>, <em class="sig-param">enc_key=None</em>, <em class="sig-param">enc_mode=&quot;AES-GCM&quot;</em>, <em class="sig-param">exception_save=False</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/callback/_checkpoint.html#CheckpointConfig"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.callback.CheckpointConfig" title="Permalink to this definition">¶</a></dt>
+<dd><p>The configuration of model checkpoint.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>During the training process, if dataset is transmitted through the data channel,
+It is suggested to set ‘save_checkpoint_steps’ to an integer multiple of loop_size.
+Otherwise, the time to save the checkpoint may be biased.
+It is recommended to set only one save strategy and one keep strategy at the same time.
+If both <cite>save_checkpoint_steps</cite> and <cite>save_checkpoint_seconds</cite> are set,
+<cite>save_checkpoint_seconds</cite> will be invalid.
+If both <cite>keep_checkpoint_max</cite> and <cite>keep_checkpoint_per_n_minutes</cite> are set,
+<cite>keep_checkpoint_per_n_minutes</cite> will be invalid.</p>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>save_checkpoint_steps</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a>) – Steps to save checkpoint. Default: 1.</p></li>
+<li><p><strong>save_checkpoint_seconds</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a>) – Seconds to save checkpoint.
+Can’t be used with save_checkpoint_steps at the same time. Default: 0.</p></li>
+<li><p><strong>keep_checkpoint_max</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a>) – Maximum number of checkpoint files can be saved. Default: 5.</p></li>
+<li><p><strong>keep_checkpoint_per_n_minutes</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a>) – Save the checkpoint file every <cite>keep_checkpoint_per_n_minutes</cite> minutes.
+Can’t be used with keep_checkpoint_max at the same time. Default: 0.</p></li>
+<li><p><strong>integrated_save</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#bool" title="(in Python v3.8)"><em>bool</em></a>) – Whether to merge and save the split Tensor in the automatic parallel scenario.
+Integrated save function is only supported in automatic parallel scene, not supported
+in manual parallel. Default: True.</p></li>
+<li><p><strong>async_save</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#bool" title="(in Python v3.8)"><em>bool</em></a>) – Whether asynchronous execution saves the checkpoint to a file. Default: False.</p></li>
+<li><p><strong>saved_network</strong> (<a class="reference internal" href="nn/mindspore.nn.Cell.html#mindspore.nn.Cell" title="mindspore.nn.Cell"><em>Cell</em></a>) – Network to be saved in checkpoint file. If the saved_network has no relation
+with the network in training, the initial value of saved_network will be saved. Default: None.</p></li>
+<li><p><strong>append_info</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#list" title="(in Python v3.8)"><em>list</em></a>) – The information save to checkpoint file. Support “epoch_num”, “step_num” and dict.
+The key of dict must be str, the value of dict must be one of int float and bool. Default: None.</p></li>
+<li><p><strong>enc_key</strong> (<em>Union</em><em>[</em><a class="reference external" href="https://docs.python.org/library/constants.html#None" title="(in Python v3.8)"><em>None</em></a><em>, </em><a class="reference external" href="https://docs.python.org/library/stdtypes.html#bytes" title="(in Python v3.8)"><em>bytes</em></a><em>]</em>) – Byte type key used for encryption. If the value is None, the encryption
+is not required. Default: None.</p></li>
+<li><p><strong>enc_mode</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a>) – This parameter is valid only when enc_key is not set to None. Specifies the encryption
+mode, currently supports ‘AES-GCM’ and ‘AES-CBC’. Default: ‘AES-GCM’.</p></li>
+<li><p><strong>exception_save</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#bool" title="(in Python v3.8)"><em>bool</em></a>) – Whether to save the current checkpoint when an exception occurs. Default: False.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Raises</dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#ValueError" title="(in Python v3.8)"><strong>ValueError</strong></a> – If input parameter is not the correct type.</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">Model</span><span class="p">,</span> <span class="n">nn</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.train.callback</span> <span class="kn">import</span> <span class="n">ModelCheckpoint</span><span class="p">,</span> <span class="n">CheckpointConfig</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.common.initializer</span> <span class="kn">import</span> <span class="n">Normal</span>
+<span class="go">&gt;&gt;&gt;</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">class</span> <span class="nc">LeNet5</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Cell</span><span class="p">):</span>
+<span class="gp">... </span>    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">num_class</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">num_channel</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
+<span class="gp">... </span>        <span class="nb">super</span><span class="p">(</span><span class="n">LeNet5</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+<span class="gp">... </span>        <span class="bp">self</span><span class="o">.</span><span class="n">conv1</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Conv2d</span><span class="p">(</span><span class="n">num_channel</span><span class="p">,</span> <span class="mi">6</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="n">pad_mode</span><span class="o">=</span><span class="s1">&#39;valid&#39;</span><span class="p">)</span>
+<span class="gp">... </span>        <span class="bp">self</span><span class="o">.</span><span class="n">conv2</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Conv2d</span><span class="p">(</span><span class="mi">6</span><span class="p">,</span> <span class="mi">16</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="n">pad_mode</span><span class="o">=</span><span class="s1">&#39;valid&#39;</span><span class="p">)</span>
+<span class="gp">... </span>        <span class="bp">self</span><span class="o">.</span><span class="n">fc1</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Dense</span><span class="p">(</span><span class="mi">16</span> <span class="o">*</span> <span class="mi">5</span> <span class="o">*</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">120</span><span class="p">,</span> <span class="n">weight_init</span><span class="o">=</span><span class="n">Normal</span><span class="p">(</span><span class="mf">0.02</span><span class="p">))</span>
+<span class="gp">... </span>        <span class="bp">self</span><span class="o">.</span><span class="n">fc2</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Dense</span><span class="p">(</span><span class="mi">120</span><span class="p">,</span> <span class="mi">84</span><span class="p">,</span> <span class="n">weight_init</span><span class="o">=</span><span class="n">Normal</span><span class="p">(</span><span class="mf">0.02</span><span class="p">))</span>
+<span class="gp">... </span>        <span class="bp">self</span><span class="o">.</span><span class="n">fc3</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Dense</span><span class="p">(</span><span class="mi">84</span><span class="p">,</span> <span class="n">num_class</span><span class="p">,</span> <span class="n">weight_init</span><span class="o">=</span><span class="n">Normal</span><span class="p">(</span><span class="mf">0.02</span><span class="p">))</span>
+<span class="gp">... </span>        <span class="bp">self</span><span class="o">.</span><span class="n">relu</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">ReLU</span><span class="p">()</span>
+<span class="gp">... </span>        <span class="bp">self</span><span class="o">.</span><span class="n">max_pool2d</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">MaxPool2d</span><span class="p">(</span><span class="n">kernel_size</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">stride</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+<span class="gp">... </span>        <span class="bp">self</span><span class="o">.</span><span class="n">flatten</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Flatten</span><span class="p">()</span>
+<span class="gp">...</span>
+<span class="gp">... </span>    <span class="k">def</span> <span class="nf">construct</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
+<span class="gp">... </span>        <span class="n">x</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_pool2d</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">relu</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">conv1</span><span class="p">(</span><span class="n">x</span><span class="p">)))</span>
+<span class="gp">... </span>        <span class="n">x</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_pool2d</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">relu</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">conv2</span><span class="p">(</span><span class="n">x</span><span class="p">)))</span>
+<span class="gp">... </span>        <span class="n">x</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">flatten</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+<span class="gp">... </span>        <span class="n">x</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">relu</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">fc1</span><span class="p">(</span><span class="n">x</span><span class="p">))</span>
+<span class="gp">... </span>        <span class="n">x</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">relu</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">fc2</span><span class="p">(</span><span class="n">x</span><span class="p">))</span>
+<span class="gp">... </span>        <span class="n">x</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fc3</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+<span class="gp">... </span>        <span class="k">return</span> <span class="n">x</span>
+<span class="go">&gt;&gt;&gt;</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">net</span> <span class="o">=</span> <span class="n">LeNet5</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">loss</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">SoftmaxCrossEntropyWithLogits</span><span class="p">(</span><span class="n">sparse</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">reduction</span><span class="o">=</span><span class="s1">&#39;mean&#39;</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">optim</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Momentum</span><span class="p">(</span><span class="n">net</span><span class="o">.</span><span class="n">trainable_params</span><span class="p">(),</span> <span class="mf">0.01</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">Model</span><span class="p">(</span><span class="n">net</span><span class="p">,</span> <span class="n">loss_fn</span><span class="o">=</span><span class="n">loss</span><span class="p">,</span> <span class="n">optimizer</span><span class="o">=</span><span class="n">optim</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data_path</span> <span class="o">=</span> <span class="s1">&#39;./MNIST_Data&#39;</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">dataset</span> <span class="o">=</span> <span class="n">create_dataset</span><span class="p">(</span><span class="n">data_path</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">config</span> <span class="o">=</span> <span class="n">CheckpointConfig</span><span class="p">(</span><span class="n">saved_network</span><span class="o">=</span><span class="n">net</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">ckpoint_cb</span> <span class="o">=</span> <span class="n">ModelCheckpoint</span><span class="p">(</span><span class="n">prefix</span><span class="o">=</span><span class="s1">&#39;LeNet5&#39;</span><span class="p">,</span> <span class="n">directory</span><span class="o">=</span><span class="s1">&#39;./checkpoint&#39;</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">train</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="n">dataset</span><span class="p">,</span> <span class="n">callbacks</span><span class="o">=</span><span class="n">ckpoint_cb</span><span class="p">)</span>
+</pre></div>
+</div>
+<dl class="method">
+<dt id="mindspore.train.callback.CheckpointConfig.append_dict">
+<em class="property">property </em><code class="sig-name descname">append_dict</code><a class="headerlink" href="#mindspore.train.callback.CheckpointConfig.append_dict" title="Permalink to this definition">¶</a></dt>
+<dd><p>Get the value of information dict saved to checkpoint file.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns</dt>
+<dd class="field-odd"><p>Dict, the information saved to checkpoint file.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.train.callback.CheckpointConfig.async_save">
+<em class="property">property </em><code class="sig-name descname">async_save</code><a class="headerlink" href="#mindspore.train.callback.CheckpointConfig.async_save" title="Permalink to this definition">¶</a></dt>
+<dd><p>Get the value of whether asynchronous execution saves the checkpoint to a file.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns</dt>
+<dd class="field-odd"><p>Bool, whether asynchronous execution saves the checkpoint to a file.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.train.callback.CheckpointConfig.enc_key">
+<em class="property">property </em><code class="sig-name descname">enc_key</code><a class="headerlink" href="#mindspore.train.callback.CheckpointConfig.enc_key" title="Permalink to this definition">¶</a></dt>
+<dd><p>Get the value of byte type key used for encryption.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns</dt>
+<dd class="field-odd"><p>(None, bytes), byte type key used for encryption.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.train.callback.CheckpointConfig.enc_mode">
+<em class="property">property </em><code class="sig-name descname">enc_mode</code><a class="headerlink" href="#mindspore.train.callback.CheckpointConfig.enc_mode" title="Permalink to this definition">¶</a></dt>
+<dd><p>Get the value of the encryption mode.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns</dt>
+<dd class="field-odd"><p>str, encryption mode.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.train.callback.CheckpointConfig.get_checkpoint_policy">
+<code class="sig-name descname">get_checkpoint_policy</code><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/callback/_checkpoint.html#CheckpointConfig.get_checkpoint_policy"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.callback.CheckpointConfig.get_checkpoint_policy" title="Permalink to this definition">¶</a></dt>
+<dd><p>Get the policy of checkpoint.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns</dt>
+<dd class="field-odd"><p>Dict, the information of checkpoint policy.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.train.callback.CheckpointConfig.integrated_save">
+<em class="property">property </em><code class="sig-name descname">integrated_save</code><a class="headerlink" href="#mindspore.train.callback.CheckpointConfig.integrated_save" title="Permalink to this definition">¶</a></dt>
+<dd><p>Get the value of whether to merge and save the split Tensor in the automatic parallel scenario.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns</dt>
+<dd class="field-odd"><p>Bool, whether to merge and save the split Tensor in the automatic parallel scenario.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.train.callback.CheckpointConfig.keep_checkpoint_max">
+<em class="property">property </em><code class="sig-name descname">keep_checkpoint_max</code><a class="headerlink" href="#mindspore.train.callback.CheckpointConfig.keep_checkpoint_max" title="Permalink to this definition">¶</a></dt>
+<dd><p>Get the value of maximum number of checkpoint files can be saved.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns</dt>
+<dd class="field-odd"><p>Int, Maximum number of checkpoint files can be saved.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.train.callback.CheckpointConfig.keep_checkpoint_per_n_minutes">
+<em class="property">property </em><code class="sig-name descname">keep_checkpoint_per_n_minutes</code><a class="headerlink" href="#mindspore.train.callback.CheckpointConfig.keep_checkpoint_per_n_minutes" title="Permalink to this definition">¶</a></dt>
+<dd><p>Get the value of save the checkpoint file every n minutes.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns</dt>
+<dd class="field-odd"><p>Int, save the checkpoint file every n minutes.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.train.callback.CheckpointConfig.save_checkpoint_seconds">
+<em class="property">property </em><code class="sig-name descname">save_checkpoint_seconds</code><a class="headerlink" href="#mindspore.train.callback.CheckpointConfig.save_checkpoint_seconds" title="Permalink to this definition">¶</a></dt>
+<dd><p>Get the value of _save_checkpoint_seconds.</p>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.train.callback.CheckpointConfig.save_checkpoint_steps">
+<em class="property">property </em><code class="sig-name descname">save_checkpoint_steps</code><a class="headerlink" href="#mindspore.train.callback.CheckpointConfig.save_checkpoint_steps" title="Permalink to this definition">¶</a></dt>
+<dd><p>Get the value of steps to save checkpoint.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns</dt>
+<dd class="field-odd"><p>Int, steps to save checkpoint.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.train.callback.CheckpointConfig.saved_network">
+<em class="property">property </em><code class="sig-name descname">saved_network</code><a class="headerlink" href="#mindspore.train.callback.CheckpointConfig.saved_network" title="Permalink to this definition">¶</a></dt>
+<dd><p>Get the value of network to be saved in checkpoint file.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns</dt>
+<dd class="field-odd"><p>Cell, network to be saved in checkpoint file.</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="class">
+<dt id="mindspore.train.callback.RunContext">
+<em class="property">class </em><code class="sig-prename descclassname">mindspore.train.callback.</code><code class="sig-name descname">RunContext</code><span class="sig-paren">(</span><em class="sig-param">original_args</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/callback/_callback.html#RunContext"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.callback.RunContext" title="Permalink to this definition">¶</a></dt>
+<dd><p>Provide information about the model.</p>
+<p>Provide information about original request to model function.
+Callback objects can stop the loop by calling request_stop() of run_context.
+This class needs to be used with <a class="reference internal" href="#mindspore.train.callback.Callback" title="mindspore.train.callback.Callback"><code class="xref py py-class docutils literal notranslate"><span class="pre">mindspore.train.callback.Callback</span></code></a>.
+For details of Callback fusion, please check
+<a class="reference external" href="https://www.mindspore.cn/docs/programming_guide/zh-CN/master/custom_debugging_info.html">Callback</a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>original_args</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#dict" title="(in Python v3.8)"><em>dict</em></a>) – Holding the related information of model.</p>
+</dd>
+</dl>
+<dl class="method">
+<dt id="mindspore.train.callback.RunContext.get_stop_requested">
+<code class="sig-name descname">get_stop_requested</code><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/callback/_callback.html#RunContext.get_stop_requested"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.callback.RunContext.get_stop_requested" title="Permalink to this definition">¶</a></dt>
+<dd><p>Return whether a stop is requested or not.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns</dt>
+<dd class="field-odd"><p>bool, if true, model.train() stops iterations.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.train.callback.RunContext.original_args">
+<code class="sig-name descname">original_args</code><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/callback/_callback.html#RunContext.original_args"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.callback.RunContext.original_args" title="Permalink to this definition">¶</a></dt>
+<dd><p>Get the _original_args object.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns</dt>
+<dd class="field-odd"><p>Dict, an object that holds the original arguments of model.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.train.callback.RunContext.request_stop">
+<code class="sig-name descname">request_stop</code><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/callback/_callback.html#RunContext.request_stop"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.callback.RunContext.request_stop" title="Permalink to this definition">¶</a></dt>
+<dd><p>Set stop requirement during training.</p>
+<p>Callbacks can use this function to request stop of iterations.
+model.train() checks whether this is called or not.</p>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="class">
+<dt id="mindspore.train.callback.LearningRateScheduler">
+<em class="property">class </em><code class="sig-prename descclassname">mindspore.train.callback.</code><code class="sig-name descname">LearningRateScheduler</code><span class="sig-paren">(</span><em class="sig-param">learning_rate_function</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/callback/_lr_scheduler_callback.html#LearningRateScheduler"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.callback.LearningRateScheduler" title="Permalink to this definition">¶</a></dt>
+<dd><p>Change the learning_rate during training.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>learning_rate_function</strong> (<em>Function</em>) – The function about how to change the learning rate during training.</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">Model</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.train.callback</span> <span class="kn">import</span> <span class="n">LearningRateScheduler</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span> <span class="nn">mindspore.nn</span> <span class="k">as</span> <span class="nn">nn</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">dataset</span> <span class="k">as</span> <span class="n">ds</span>
+<span class="gp">...</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">def</span> <span class="nf">learning_rate_function</span><span class="p">(</span><span class="n">lr</span><span class="p">,</span> <span class="n">cur_step_num</span><span class="p">):</span>
+<span class="gp">... </span>    <span class="k">if</span> <span class="n">cur_step_num</span><span class="o">%</span><span class="mi">1000</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+<span class="gp">... </span>        <span class="n">lr</span> <span class="o">=</span> <span class="n">lr</span><span class="o">*</span><span class="mf">0.1</span>
+<span class="gp">... </span>    <span class="k">return</span> <span class="n">lr</span>
+<span class="gp">...</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">lr</span> <span class="o">=</span> <span class="mf">0.1</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">momentum</span> <span class="o">=</span> <span class="mf">0.9</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">net</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Dense</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">5</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">loss</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">SoftmaxCrossEntropyWithLogits</span><span class="p">(</span><span class="n">sparse</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">reduction</span><span class="o">=</span><span class="s1">&#39;mean&#39;</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">optim</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Momentum</span><span class="p">(</span><span class="n">net</span><span class="o">.</span><span class="n">trainable_params</span><span class="p">(),</span> <span class="n">learning_rate</span><span class="o">=</span><span class="n">lr</span><span class="p">,</span> <span class="n">momentum</span><span class="o">=</span><span class="n">momentum</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">Model</span><span class="p">(</span><span class="n">net</span><span class="p">,</span> <span class="n">loss_fn</span><span class="o">=</span><span class="n">loss</span><span class="p">,</span> <span class="n">optimizer</span><span class="o">=</span><span class="n">optim</span><span class="p">)</span>
+<span class="gp">...</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;x&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">64</span><span class="p">,</span> <span class="mi">10</span><span class="p">)),</span> <span class="s2">&quot;y&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">randint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="p">(</span><span class="mi">64</span><span class="p">,))}</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">dataset</span> <span class="o">=</span> <span class="n">ds</span><span class="o">.</span><span class="n">NumpySlicesDataset</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">)</span><span class="o">.</span><span class="n">batch</span><span class="p">(</span><span class="mi">32</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">train</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">dataset</span><span class="p">,</span> <span class="n">callbacks</span><span class="o">=</span><span class="p">[</span><span class="n">LearningRateScheduler</span><span class="p">(</span><span class="n">learning_rate_function</span><span class="p">)],</span>
+<span class="gp">... </span>            <span class="n">dataset_sink_mode</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</pre></div>
+</div>
+<dl class="method">
+<dt id="mindspore.train.callback.LearningRateScheduler.step_end">
+<code class="sig-name descname">step_end</code><span class="sig-paren">(</span><em class="sig-param">run_context</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/callback/_lr_scheduler_callback.html#LearningRateScheduler.step_end"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.callback.LearningRateScheduler.step_end" title="Permalink to this definition">¶</a></dt>
+<dd><p>Change the learning_rate at the end of step.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>run_context</strong> (<a class="reference internal" href="#mindspore.train.callback.RunContext" title="mindspore.train.callback.RunContext"><em>RunContext</em></a>) – Include some information of the model.</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="class">
+<dt id="mindspore.train.callback.SummaryLandscape">
+<em class="property">class </em><code class="sig-prename descclassname">mindspore.train.callback.</code><code class="sig-name descname">SummaryLandscape</code><span class="sig-paren">(</span><em class="sig-param">summary_dir</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/callback/_landscape.html#SummaryLandscape"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.callback.SummaryLandscape" title="Permalink to this definition">¶</a></dt>
+<dd><p>SummaryLandscape can help you to collect loss landscape information.
+It can create landscape in PCA direction or random direction by calculating loss.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<ol class="arabic simple">
+<li><p>SummaryLandscape only supports Linux systems.</p></li>
+</ol>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>summary_dir</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a>) – The path of summary is used to save the model weight,
+metadata and other data required to create landscape.</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span> <span class="nn">mindspore.nn</span> <span class="k">as</span> <span class="nn">nn</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">context</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.train.callback</span> <span class="kn">import</span> <span class="n">SummaryCollector</span><span class="p">,</span> <span class="n">SummaryLandscape</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">Model</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.nn</span> <span class="kn">import</span> <span class="n">Loss</span><span class="p">,</span> <span class="n">Accuracy</span>
+<span class="go">&gt;&gt;&gt;</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s1">&#39;__main__&#39;</span><span class="p">:</span>
+<span class="gp">... </span>    <span class="c1"># If the device_target is Ascend, set the device_target to &quot;Ascend&quot;</span>
+<span class="gp">... </span>    <span class="n">context</span><span class="o">.</span><span class="n">set_context</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="n">context</span><span class="o">.</span><span class="n">GRAPH_MODE</span><span class="p">,</span> <span class="n">device_target</span><span class="o">=</span><span class="s2">&quot;GPU&quot;</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="n">mnist_dataset_dir</span> <span class="o">=</span> <span class="s1">&#39;/path/to/mnist_dataset_directory&#39;</span>
+<span class="gp">... </span>    <span class="c1"># The detail of create_dataset method shown in model_zoo.official.cv.lenet.src.dataset.py</span>
+<span class="gp">... </span>    <span class="n">ds_train</span> <span class="o">=</span> <span class="n">create_dataset</span><span class="p">(</span><span class="n">mnist_dataset_dir</span><span class="p">,</span> <span class="mi">32</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="c1"># The detail of LeNet5 shown in model_zoo.official.cv.lenet.src.lenet.py</span>
+<span class="gp">... </span>    <span class="n">network</span> <span class="o">=</span> <span class="n">LeNet5</span><span class="p">(</span><span class="mi">10</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="n">net_loss</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">SoftmaxCrossEntropyWithLogits</span><span class="p">(</span><span class="n">sparse</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">reduction</span><span class="o">=</span><span class="s2">&quot;mean&quot;</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="n">net_opt</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Momentum</span><span class="p">(</span><span class="n">network</span><span class="o">.</span><span class="n">trainable_params</span><span class="p">(),</span> <span class="mf">0.01</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="n">model</span> <span class="o">=</span> <span class="n">Model</span><span class="p">(</span><span class="n">network</span><span class="p">,</span> <span class="n">net_loss</span><span class="p">,</span> <span class="n">net_opt</span><span class="p">,</span> <span class="n">metrics</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;Accuracy&quot;</span><span class="p">:</span> <span class="n">Accuracy</span><span class="p">()})</span>
+<span class="gp">... </span>    <span class="c1"># Simple usage for collect landscape information:</span>
+<span class="gp">... </span>    <span class="n">interval_1</span> <span class="o">=</span> <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">5</span><span class="p">]</span>
+<span class="gp">... </span>    <span class="n">summary_collector</span> <span class="o">=</span> <span class="n">SummaryCollector</span><span class="p">(</span><span class="n">summary_dir</span><span class="o">=</span><span class="s1">&#39;./summary/lenet_interval_1&#39;</span><span class="p">,</span>
+<span class="gp">... </span>                                         <span class="n">collect_specified_data</span><span class="o">=</span><span class="p">{</span><span class="s1">&#39;collect_landscape&#39;</span><span class="p">:{</span><span class="s2">&quot;landscape_size&quot;</span><span class="p">:</span> <span class="mi">4</span><span class="p">,</span>
+<span class="gp">... </span>                                                                                       <span class="s2">&quot;unit&quot;</span><span class="p">:</span> <span class="s2">&quot;step&quot;</span><span class="p">,</span>
+<span class="gp">... </span>                                                                         <span class="s2">&quot;create_landscape&quot;</span><span class="p">:{</span><span class="s2">&quot;train&quot;</span><span class="p">:</span><span class="kc">True</span><span class="p">,</span>
+<span class="gp">... </span>                                                                                            <span class="s2">&quot;result&quot;</span><span class="p">:</span><span class="kc">False</span><span class="p">},</span>
+<span class="gp">... </span>                                                                         <span class="s2">&quot;num_samples&quot;</span><span class="p">:</span> <span class="mi">2048</span><span class="p">,</span>
+<span class="gp">... </span>                                                                         <span class="s2">&quot;intervals&quot;</span><span class="p">:</span> <span class="p">[</span><span class="n">interval_1</span><span class="p">]}</span>
+<span class="gp">... </span>                                                                   <span class="p">})</span>
+<span class="gp">... </span>    <span class="n">model</span><span class="o">.</span><span class="n">train</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">ds_train</span><span class="p">,</span> <span class="n">callbacks</span><span class="o">=</span><span class="p">[</span><span class="n">summary_collector</span><span class="p">],</span> <span class="n">dataset_sink_mode</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="gp">...</span>
+<span class="gp">... </span>    <span class="c1"># Simple usage for visualization landscape:</span>
+<span class="gp">... </span>    <span class="k">def</span> <span class="nf">callback_fn</span><span class="p">():</span>
+<span class="gp">... </span>        <span class="n">network</span> <span class="o">=</span> <span class="n">LeNet5</span><span class="p">(</span><span class="mi">10</span><span class="p">)</span>
+<span class="gp">... </span>        <span class="n">net_loss</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">SoftmaxCrossEntropyWithLogits</span><span class="p">(</span><span class="n">sparse</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">reduction</span><span class="o">=</span><span class="s2">&quot;mean&quot;</span><span class="p">)</span>
+<span class="gp">... </span>        <span class="n">metrics</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;Loss&quot;</span><span class="p">:</span> <span class="n">Loss</span><span class="p">()}</span>
+<span class="gp">... </span>        <span class="n">model</span> <span class="o">=</span> <span class="n">Model</span><span class="p">(</span><span class="n">network</span><span class="p">,</span> <span class="n">net_loss</span><span class="p">,</span> <span class="n">metrics</span><span class="o">=</span><span class="n">metrics</span><span class="p">)</span>
+<span class="gp">... </span>        <span class="n">mnist_dataset_dir</span> <span class="o">=</span> <span class="s1">&#39;/path/to/mnist_dataset_directory&#39;</span>
+<span class="gp">... </span>        <span class="n">ds_eval</span> <span class="o">=</span> <span class="n">create_dataset</span><span class="p">(</span><span class="n">mnist_dataset_dir</span><span class="p">,</span> <span class="mi">32</span><span class="p">)</span>
+<span class="gp">... </span>        <span class="k">return</span> <span class="n">model</span><span class="p">,</span> <span class="n">network</span><span class="p">,</span> <span class="n">ds_eval</span><span class="p">,</span> <span class="n">metrics</span>
+<span class="gp">...</span>
+<span class="gp">... </span>    <span class="n">summary_landscape</span> <span class="o">=</span> <span class="n">SummaryLandscape</span><span class="p">(</span><span class="s1">&#39;./summary/lenet_interval_1&#39;</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="c1"># parameters of collect_landscape can be modified or unchanged</span>
+<span class="gp">... </span>    <span class="n">summary_landscape</span><span class="o">.</span><span class="n">gen_landscapes_with_multi_process</span><span class="p">(</span><span class="n">callback_fn</span><span class="p">,</span>
+<span class="gp">... </span>                                                       <span class="n">collect_landscape</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;landscape_size&quot;</span><span class="p">:</span> <span class="mi">4</span><span class="p">,</span>
+<span class="gp">... </span>                                                                        <span class="s2">&quot;create_landscape&quot;</span><span class="p">:{</span><span class="s2">&quot;train&quot;</span><span class="p">:</span><span class="kc">False</span><span class="p">,</span>
+<span class="gp">... </span>                                                                                           <span class="s2">&quot;result&quot;</span><span class="p">:</span><span class="kc">False</span><span class="p">},</span>
+<span class="gp">... </span>                                                                         <span class="s2">&quot;num_samples&quot;</span><span class="p">:</span> <span class="mi">2048</span><span class="p">,</span>
+<span class="gp">... </span>                                                                         <span class="s2">&quot;intervals&quot;</span><span class="p">:</span> <span class="p">[</span><span class="n">interval_1</span><span class="p">]},</span>
+<span class="gp">... </span>                                                        <span class="n">device_ids</span><span class="o">=</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+</pre></div>
+</div>
+<dl class="method">
+<dt id="mindspore.train.callback.SummaryLandscape.clean_ckpt">
+<code class="sig-name descname">clean_ckpt</code><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/callback/_landscape.html#SummaryLandscape.clean_ckpt"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.callback.SummaryLandscape.clean_ckpt" title="Permalink to this definition">¶</a></dt>
+<dd><p>Clean the checkpoint.</p>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.train.callback.SummaryLandscape.gen_landscapes_with_multi_process">
+<code class="sig-name descname">gen_landscapes_with_multi_process</code><span class="sig-paren">(</span><em class="sig-param">callback_fn</em>, <em class="sig-param">collect_landscape=None</em>, <em class="sig-param">device_ids=None</em>, <em class="sig-param">output=None</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/callback/_landscape.html#SummaryLandscape.gen_landscapes_with_multi_process"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.callback.SummaryLandscape.gen_landscapes_with_multi_process" title="Permalink to this definition">¶</a></dt>
+<dd><p>Use the multi process to generate landscape.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>callback_fn</strong> (<em>python function</em>) – <p>A python function object. User needs to write a function,
+it has no input, and the return requirements are as follows.</p>
+<ul>
+<li><p>mindspore.train.Model: User’s model object.</p></li>
+<li><p>mindspore.nn.Cell: User’s network object.</p></li>
+<li><p>mindspore.dataset: User’s dataset object for create loss landscape.</p></li>
+<li><p>mindspore.nn.Metrics: User’s metrics object.</p></li>
+</ul>
+</p></li>
+<li><p><strong>collect_landscape</strong> (<em>Union</em><em>[</em><a class="reference external" href="https://docs.python.org/library/stdtypes.html#dict" title="(in Python v3.8)"><em>dict</em></a><em>, </em><a class="reference external" href="https://docs.python.org/library/constants.html#None" title="(in Python v3.8)"><em>None</em></a><em>]</em>) – <p>The meaning of the parameters
+when creating loss landscape is consistent with the fields
+with the same name in SummaryCollector. The purpose of setting here
+is to allow users to freely modify creating parameters. Default: None.</p>
+<ul>
+<li><p>landscape_size (int): Specify the image resolution of the generated loss landscape.
+For example, if it is set to 128, the resolution of the landscape is 128 * 128.
+The calculation time increases with the increase of resolution.
+Default: 40. Optional values: between 3 and 256.</p></li>
+<li><p>create_landscape (dict): Select how to create loss landscape.
+Training process loss landscape(train) and training result loss landscape(result).
+Default: {“train”: True, “result”: True}. Optional: True/False.</p></li>
+<li><p>num_samples (int): The size of the dataset used to create the loss landscape.
+For example, in image dataset, You can set num_samples is 2048,
+which means that 2048 images are used to create loss landscape.
+Default: 2048.</p></li>
+<li><p>intervals (List[List[int]): Specifies the interval
+in which the loss landscape. For example: If the user wants to
+create loss landscape of two training processes, they are 1-5 epoch
+and 6-10 epoch respectively. They can set [[1, 2, 3, 4, 5], [6, 7, 8, 9, 10]].
+Note: Each interval have at least three epochs.</p></li>
+</ul>
+</p></li>
+<li><p><strong>device_ids</strong> (<em>List</em><em>(</em><a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a><em>)</em>) – Specifies which devices are used to create loss landscape.
+For example: [0, 1] refers to creating loss landscape with device 0 and device 1.
+Default: None.</p></li>
+<li><p><strong>output</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a>) – Specifies the path to save the loss landscape.
+Default: None. The default save path is the same as the summary file.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="class">
+<dt id="mindspore.train.callback.FederatedLearningManager">
+<em class="property">class </em><code class="sig-prename descclassname">mindspore.train.callback.</code><code class="sig-name descname">FederatedLearningManager</code><span class="sig-paren">(</span><em class="sig-param">model</em>, <em class="sig-param">sync_frequency</em>, <em class="sig-param">sync_type=&quot;fixed&quot;</em>, <em class="sig-param">**kwargs</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/callback/_fl_manager.html#FederatedLearningManager"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.callback.FederatedLearningManager" title="Permalink to this definition">¶</a></dt>
+<dd><p>Manage Federated Learning during training.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>model</strong> (<a class="reference internal" href="nn/mindspore.nn.Cell.html#mindspore.nn.Cell" title="mindspore.nn.Cell"><em>nn.Cell</em></a>) – A training model.</p></li>
+<li><p><strong>sync_frequency</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a>) – Synchronization frequency of parameters in Federated Learning.
+Note that in dataset sink mode, the unit of the frequency is the number of epochs.
+Otherwise, the unit of the frequency is the number of steps.</p></li>
+<li><p><strong>sync_type</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a>) – <p>Parameter synchronization type in Federated Learning.
+Supports [“fixed”, “adaptive”]. Default: “fixed”.</p>
+<ul>
+<li><p>fixed: The frequency of parameter synchronization is fixed.</p></li>
+<li><p>adaptive: The frequency of parameter synchronization changes adaptively.</p></li>
+</ul>
+</p></li>
+</ul>
+</dd>
+</dl>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>This is an experimental prototype that is subject to change.</p>
+</div>
+<dl class="method">
+<dt id="mindspore.train.callback.FederatedLearningManager.step_end">
+<code class="sig-name descname">step_end</code><span class="sig-paren">(</span><em class="sig-param">run_context</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/callback/_fl_manager.html#FederatedLearningManager.step_end"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.callback.FederatedLearningManager.step_end" title="Permalink to this definition">¶</a></dt>
+<dd><p>Synchronization parameters at the end of step. If sync_type is “adaptive”, the synchronous frequency is
+adaptively adjusted here.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>run_context</strong> (<a class="reference internal" href="#mindspore.train.callback.RunContext" title="mindspore.train.callback.RunContext"><em>RunContext</em></a>) – Include some information of the model.</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="class">
+<dt id="mindspore.train.callback.History">
+<em class="property">class </em><code class="sig-prename descclassname">mindspore.train.callback.</code><code class="sig-name descname">History</code><a class="reference internal" href="../_modules/mindspore/train/callback/_history.html#History"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.callback.History" title="Permalink to this definition">¶</a></dt>
+<dd><p>Records the network outputs information into a <cite>History</cite> object.</p>
+<p>The network outputs information will be the loss value if not custimizing the train network or eval network;
+if the custimized network returns a <cite>Tensor</cite> or <cite>numpy.ndarray</cite>, the mean value of network output
+will be recorded, if the custimized network returns a <cite>tuple</cite> or <cite>list</cite>, the first element of network
+outputs will be recorded.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Normally used in <cite>mindspore.Model.train</cite>.</p>
+</div>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span> <span class="nn">mindspore.dataset</span> <span class="k">as</span> <span class="nn">ds</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.train.callback</span> <span class="kn">import</span> <span class="n">History</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">Model</span><span class="p">,</span> <span class="n">nn</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;x&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">64</span><span class="p">,</span> <span class="mi">10</span><span class="p">)),</span> <span class="s2">&quot;y&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">randint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="p">(</span><span class="mi">64</span><span class="p">,))}</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">train_dataset</span> <span class="o">=</span> <span class="n">ds</span><span class="o">.</span><span class="n">NumpySlicesDataset</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">)</span><span class="o">.</span><span class="n">batch</span><span class="p">(</span><span class="mi">32</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">net</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Dense</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">5</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">crit</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">SoftmaxCrossEntropyWithLogits</span><span class="p">(</span><span class="n">sparse</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">reduction</span><span class="o">=</span><span class="s1">&#39;mean&#39;</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">opt</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Momentum</span><span class="p">(</span><span class="n">net</span><span class="o">.</span><span class="n">trainable_params</span><span class="p">(),</span> <span class="mf">0.01</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">history_cb</span> <span class="o">=</span> <span class="n">History</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">Model</span><span class="p">(</span><span class="n">network</span><span class="o">=</span><span class="n">net</span><span class="p">,</span> <span class="n">optimizer</span><span class="o">=</span><span class="n">opt</span><span class="p">,</span> <span class="n">loss_fn</span><span class="o">=</span><span class="n">crit</span><span class="p">,</span> <span class="n">metrics</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;recall&quot;</span><span class="p">})</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">train</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="n">train_dataset</span><span class="p">,</span> <span class="n">callbacks</span><span class="o">=</span><span class="p">[</span><span class="n">history_cb</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">history_cb</span><span class="o">.</span><span class="n">epoch</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">history_cb</span><span class="o">.</span><span class="n">history</span><span class="p">)</span>
+<span class="go">{&#39;epoch&#39;: [1, 2]}</span>
+<span class="go">{&#39;net_output&#39;: [1.607877, 1.6033841]}</span>
+</pre></div>
+</div>
+<dl class="method">
+<dt id="mindspore.train.callback.History.begin">
+<code class="sig-name descname">begin</code><span class="sig-paren">(</span><em class="sig-param">run_context</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/callback/_history.html#History.begin"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.callback.History.begin" title="Permalink to this definition">¶</a></dt>
+<dd><p>Initialize the <cite>epoch</cite> property at the begin of training.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>run_context</strong> (<a class="reference internal" href="#mindspore.train.callback.RunContext" title="mindspore.train.callback.RunContext"><em>RunContext</em></a>) – Context of the <cite>mindspore.Model.{train | eval}</cite>.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.train.callback.History.epoch_end">
+<code class="sig-name descname">epoch_end</code><span class="sig-paren">(</span><em class="sig-param">run_context</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/callback/_history.html#History.epoch_end"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.callback.History.epoch_end" title="Permalink to this definition">¶</a></dt>
+<dd><p>Records the first element of network outputs at the end of epoch.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>run_context</strong> (<a class="reference internal" href="#mindspore.train.callback.RunContext" title="mindspore.train.callback.RunContext"><em>RunContext</em></a>) – Context of the <cite>mindspore.Model.{train | eval}</cite>.</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="class">
+<dt id="mindspore.train.callback.LambdaCallback">
+<em class="property">class </em><code class="sig-prename descclassname">mindspore.train.callback.</code><code class="sig-name descname">LambdaCallback</code><span class="sig-paren">(</span><em class="sig-param">epoch_begin=None</em>, <em class="sig-param">epoch_end=None</em>, <em class="sig-param">step_begin=None</em>, <em class="sig-param">step_end=None</em>, <em class="sig-param">begin=None</em>, <em class="sig-param">end=None</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/callback/_lambda_callback.html#LambdaCallback"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.callback.LambdaCallback" title="Permalink to this definition">¶</a></dt>
+<dd><p>Callback for creating simple, custom callbacks.</p>
+<p>This callback is constructed with anonymous functions that will be called
+at the appropriate time (during <cite>mindspore.Model.{train | eval}</cite>).</p>
+<p>Note that each stage of callbacks expects one positional arguments: <cite>run_context</cite>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>epoch_begin</strong> (<em>Function</em>) – called at the beginning of every epoch.</p></li>
+<li><p><strong>epoch_end</strong> (<em>Function</em>) – called at the end of every epoch.</p></li>
+<li><p><strong>step_begin</strong> (<em>Function</em>) – called at the beginning of every batch.</p></li>
+<li><p><strong>step_end</strong> (<em>Function</em>) – called at the end of every batch.</p></li>
+<li><p><strong>begin</strong> (<em>Function</em>) – called at the beginning of model train/eval.</p></li>
+<li><p><strong>end</strong> (<em>Function</em>) – called at the end of model train/eval.</p></li>
+</ul>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span> <span class="nn">mindspore.dataset</span> <span class="k">as</span> <span class="nn">ds</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.train.callback</span> <span class="kn">import</span> <span class="n">LambdaCallback</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">Model</span><span class="p">,</span> <span class="n">nn</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;x&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">64</span><span class="p">,</span> <span class="mi">10</span><span class="p">)),</span> <span class="s2">&quot;y&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">randint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="p">(</span><span class="mi">64</span><span class="p">,))}</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">train_dataset</span> <span class="o">=</span> <span class="n">ds</span><span class="o">.</span><span class="n">NumpySlicesDataset</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">)</span><span class="o">.</span><span class="n">batch</span><span class="p">(</span><span class="mi">32</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">net</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Dense</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">5</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">crit</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">SoftmaxCrossEntropyWithLogits</span><span class="p">(</span><span class="n">sparse</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">reduction</span><span class="o">=</span><span class="s1">&#39;mean&#39;</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">opt</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Momentum</span><span class="p">(</span><span class="n">net</span><span class="o">.</span><span class="n">trainable_params</span><span class="p">(),</span> <span class="mf">0.01</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">lambda_callback</span> <span class="o">=</span> <span class="n">LambdaCallback</span><span class="p">(</span><span class="n">epoch_end</span><span class="o">=</span>
+<span class="gp">... </span><span class="k">lambda</span> <span class="n">run_context</span><span class="p">:</span> <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;loss: &quot;</span><span class="p">,</span> <span class="n">run_context</span><span class="o">.</span><span class="n">original_args</span><span class="p">()</span><span class="o">.</span><span class="n">net_outputs</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">Model</span><span class="p">(</span><span class="n">network</span><span class="o">=</span><span class="n">net</span><span class="p">,</span> <span class="n">optimizer</span><span class="o">=</span><span class="n">opt</span><span class="p">,</span> <span class="n">loss_fn</span><span class="o">=</span><span class="n">crit</span><span class="p">,</span> <span class="n">metrics</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;recall&quot;</span><span class="p">})</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">train</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="n">train_dataset</span><span class="p">,</span> <span class="n">callbacks</span><span class="o">=</span><span class="p">[</span><span class="n">lambda_callback</span><span class="p">])</span>
+<span class="go">loss: 1.6127687</span>
+<span class="go">loss: 1.6106578</span>
+</pre></div>
+</div>
+</dd></dl>
+
+</div>
+<div class="section" id="module-mindspore.train.train_thor">
+<span id="mindspore-train-train-thor"></span><h2>mindspore.train.train_thor<a class="headerlink" href="#module-mindspore.train.train_thor" title="Permalink to this headline">¶</a></h2>
+<p>convert to second order related classes and functions.</p>
+<dl class="class">
+<dt id="mindspore.train.train_thor.ConvertNetUtils">
+<em class="property">class </em><code class="sig-prename descclassname">mindspore.train.train_thor.</code><code class="sig-name descname">ConvertNetUtils</code><a class="reference internal" href="../_modules/mindspore/train/train_thor/convert_utils.html#ConvertNetUtils"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.train_thor.ConvertNetUtils" title="Permalink to this definition">¶</a></dt>
+<dd><p>Convert net to thor layer net</p>
+<dl class="method">
+<dt id="mindspore.train.train_thor.ConvertNetUtils.convert_to_thor_net">
+<code class="sig-name descname">convert_to_thor_net</code><span class="sig-paren">(</span><em class="sig-param">net</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/train_thor/convert_utils.html#ConvertNetUtils.convert_to_thor_net"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.train_thor.ConvertNetUtils.convert_to_thor_net" title="Permalink to this definition">¶</a></dt>
+<dd><p>This interface is used to convert a network to thor layer network, in order to calculate and store the
+second-order information matrix.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>This interface is automatically called by the second-order optimizer thor.</p>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>net</strong> (<a class="reference internal" href="nn/mindspore.nn.Cell.html#mindspore.nn.Cell" title="mindspore.nn.Cell"><em>Cell</em></a>) – Network to be trained by the second-order optimizer thor.</p>
+</dd>
+</dl>
+<dl class="simple">
+<dt>Supported Platforms:</dt><dd><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code></p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">ConvertNetUtils</span><span class="p">()</span><span class="o">.</span><span class="n">convert_to_thor_net</span><span class="p">(</span><span class="n">net</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="class">
+<dt id="mindspore.train.train_thor.ConvertModelUtils">
+<em class="property">class </em><code class="sig-prename descclassname">mindspore.train.train_thor.</code><code class="sig-name descname">ConvertModelUtils</code><a class="reference internal" href="../_modules/mindspore/train/train_thor/convert_utils.html#ConvertModelUtils"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.train_thor.ConvertModelUtils" title="Permalink to this definition">¶</a></dt>
+<dd><p>Convert model to thor model.</p>
+<dl class="method">
+<dt id="mindspore.train.train_thor.ConvertModelUtils.convert_to_thor_model">
+<em class="property">static </em><code class="sig-name descname">convert_to_thor_model</code><span class="sig-paren">(</span><em class="sig-param">model</em>, <em class="sig-param">network</em>, <em class="sig-param">loss_fn=None</em>, <em class="sig-param">optimizer=None</em>, <em class="sig-param">metrics=None</em>, <em class="sig-param">amp_level=&quot;O0&quot;</em>, <em class="sig-param">loss_scale_manager=None</em>, <em class="sig-param">keep_batchnorm_fp32=False</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/train/train_thor/convert_utils.html#ConvertModelUtils.convert_to_thor_model"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.train.train_thor.ConvertModelUtils.convert_to_thor_model" title="Permalink to this definition">¶</a></dt>
+<dd><p>This interface is used to convert model to thor model.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>model</strong> (<em>Object</em>) – High-Level API for Training.
+<cite>Model</cite> groups layers into an object with training features.</p></li>
+<li><p><strong>network</strong> (<a class="reference internal" href="nn/mindspore.nn.Cell.html#mindspore.nn.Cell" title="mindspore.nn.Cell"><em>Cell</em></a>) – A training network.</p></li>
+<li><p><strong>loss_fn</strong> (<a class="reference internal" href="nn/mindspore.nn.Cell.html#mindspore.nn.Cell" title="mindspore.nn.Cell"><em>Cell</em></a>) – Objective function. Default: None.</p></li>
+<li><p><strong>optimizer</strong> (<a class="reference internal" href="nn/mindspore.nn.Cell.html#mindspore.nn.Cell" title="mindspore.nn.Cell"><em>Cell</em></a>) – Optimizer used to updating the weights. Default: None.</p></li>
+<li><p><strong>metrics</strong> (<em>Union</em><em>[</em><a class="reference external" href="https://docs.python.org/library/stdtypes.html#dict" title="(in Python v3.8)"><em>dict</em></a><em>, </em><a class="reference external" href="https://docs.python.org/library/stdtypes.html#set" title="(in Python v3.8)"><em>set</em></a><em>]</em>) – A Dictionary or a set of metrics to be evaluated by the model during
+training. eg: {‘accuracy’, ‘recall’}. Default: None.</p></li>
+<li><p><strong>amp_level</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a>) – <p>Level for mixed precision training. Supports [“O0”, “O2”, “O3”, “auto”]. Default: “O0”.</p>
+<ul>
+<li><p>O0: Do not change.</p></li>
+<li><p>O2: Cast network to float16, keep batchnorm run in float32, using dynamic loss scale.</p></li>
+<li><p>O3: Cast network to float16, with additional property ‘keep_batchnorm_fp32=False’.</p></li>
+<li><p>auto: Set level to recommended level in different devices. O2 is recommended on GPU, O3 is
+recommended on Ascend. The recommended level is based on the expert experience, cannot
+always generalize. User should specify the level for special network.</p></li>
+</ul>
+</p></li>
+<li><p><strong>loss_scale_manager</strong> (<em>Union</em><em>[</em><a class="reference external" href="https://docs.python.org/library/constants.html#None" title="(in Python v3.8)"><em>None</em></a><em>, </em><a class="reference internal" href="mindspore/mindspore.LossScaleManager.html#mindspore.LossScaleManager" title="mindspore.LossScaleManager"><em>LossScaleManager</em></a><em>]</em>) – If it is None, the loss would not be scaled.
+Otherwise, scale the loss by LossScaleManager and optimizer can not be None. It is a key argument.
+e.g. Use <cite>loss_scale_manager=None</cite> to set the value.</p></li>
+<li><p><strong>keep_batchnorm_fp32</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#bool" title="(in Python v3.8)"><em>bool</em></a>) – Keep Batchnorm running in <cite>float32</cite>. If True, the level setting before
+will be overwritten. Default: False.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns</dt>
+<dd class="field-even"><p><dl class="simple">
+<dt>High-Level API for Training.</dt><dd><p><cite>Model</cite> groups layers into an object with training features.</p>
+</dd>
+</dl>
+</p>
+</dd>
+<dt class="field-odd">Return type</dt>
+<dd class="field-odd"><p>model (Object)</p>
+</dd>
+</dl>
+<dl class="simple">
+<dt>Supported Platforms:</dt><dd><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code></p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">nn</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">Tensor</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.nn</span> <span class="kn">import</span> <span class="n">thor</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">Model</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">FixedLossScaleManager</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.train.callback</span> <span class="kn">import</span> <span class="n">LossMonitor</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.train.train_thor</span> <span class="kn">import</span> <span class="n">ConvertModelUtils</span>
+<span class="go">&gt;&gt;&gt;</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">net</span> <span class="o">=</span> <span class="n">Net</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">dataset</span> <span class="o">=</span> <span class="n">create_dataset</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">temp</span> <span class="o">=</span> <span class="n">Tensor</span><span class="p">([</span><span class="mf">4e-4</span><span class="p">,</span> <span class="mf">1e-4</span><span class="p">,</span> <span class="mf">1e-5</span><span class="p">,</span> <span class="mf">1e-5</span><span class="p">],</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">opt</span> <span class="o">=</span> <span class="n">thor</span><span class="p">(</span><span class="n">net</span><span class="p">,</span> <span class="n">learning_rate</span><span class="o">=</span><span class="n">temp</span><span class="p">,</span> <span class="n">damping</span><span class="o">=</span><span class="n">temp</span><span class="p">,</span> <span class="n">momentum</span><span class="o">=</span><span class="mf">0.9</span><span class="p">,</span> <span class="n">loss_scale</span><span class="o">=</span><span class="mi">128</span><span class="p">,</span> <span class="n">frequency</span><span class="o">=</span><span class="mi">4</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">loss</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">SoftmaxCrossEntropyWithLogits</span><span class="p">(</span><span class="n">sparse</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">reduction</span><span class="o">=</span><span class="s1">&#39;mean&#39;</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">loss_scale</span> <span class="o">=</span> <span class="n">FixedLossScaleManager</span><span class="p">(</span><span class="mi">128</span><span class="p">,</span> <span class="n">drop_overflow_update</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">Model</span><span class="p">(</span><span class="n">net</span><span class="p">,</span> <span class="n">loss_fn</span><span class="o">=</span><span class="n">loss</span><span class="p">,</span> <span class="n">optimizer</span><span class="o">=</span><span class="n">opt</span><span class="p">,</span> <span class="n">loss_scale_manager</span><span class="o">=</span><span class="n">loss_scale</span><span class="p">,</span> <span class="n">metrics</span><span class="o">=</span><span class="p">{</span><span class="s1">&#39;acc&#39;</span><span class="p">},</span>
+<span class="gp">... </span>              <span class="n">amp_level</span><span class="o">=</span><span class="s2">&quot;O2&quot;</span><span class="p">,</span> <span class="n">keep_batchnorm_fp32</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">ConvertModelUtils</span><span class="o">.</span><span class="n">convert_to_thor_model</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span> <span class="n">network</span><span class="o">=</span><span class="n">net</span><span class="p">,</span> <span class="n">loss_fn</span><span class="o">=</span><span class="n">loss</span><span class="p">,</span> <span class="n">optimizer</span><span class="o">=</span><span class="n">opt</span><span class="p">,</span>
+<span class="gp">... </span>                                                <span class="n">loss_scale_manager</span><span class="o">=</span><span class="n">loss_scale</span><span class="p">,</span> <span class="n">metrics</span><span class="o">=</span><span class="p">{</span><span class="s1">&#39;acc&#39;</span><span class="p">},</span>
+<span class="gp">... </span>                                                <span class="n">amp_level</span><span class="o">=</span><span class="s2">&quot;O2&quot;</span><span class="p">,</span> <span class="n">keep_batchnorm_fp32</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">loss_cb</span> <span class="o">=</span> <span class="n">LossMonitor</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span><span class="o">.</span><span class="n">train</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">dataset</span><span class="p">,</span> <span class="n">callbacks</span><span class="o">=</span><span class="n">loss_cb</span><span class="p">,</span> <span class="n">sink_size</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">dataset_sink_mode</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+</dd></dl>
+
+</div>
+</div>
+
+
+           </div>
+           
+          </div>
+          <footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="footer navigation">
+        <a href="mindspore.boost.html" class="btn btn-neutral float-right" title="mindspore.boost (experimental)" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="scipy/mindspore.scipy.sparse.linalg.gmres.html" class="btn btn-neutral float-left" title="mindspore.scipy.sparse.linalg.gmres" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

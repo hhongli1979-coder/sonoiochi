@@ -1,0 +1,397 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.mindrecord.mindpage &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../" src="../../../_static/documentation_options.js"></script>
+        <script src="../../../_static/jquery.js"></script>
+        <script src="../../../_static/underscore.js"></script>
+        <script src="../../../_static/doctools.js"></script>
+        <script src="../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.mindrecord.mindpage</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.mindrecord.mindpage</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2019-2021 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ==============================================================================</span>
+<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">This module is to support reading page from MindRecord.</span>
+<span class="sd">&quot;&quot;&quot;</span>
+
+<span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">log</span> <span class="k">as</span> <span class="n">logger</span>
+<span class="kn">from</span> <span class="nn">.shardsegment</span> <span class="kn">import</span> <span class="n">ShardSegment</span>
+<span class="kn">from</span> <span class="nn">.shardutils</span> <span class="kn">import</span> <span class="n">check_parameter</span>
+<span class="kn">from</span> <span class="nn">.common.exceptions</span> <span class="kn">import</span> <span class="n">ParamValueError</span><span class="p">,</span> <span class="n">ParamTypeError</span><span class="p">,</span> <span class="n">MRMDefineCategoryError</span>
+
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;MindPage&#39;</span><span class="p">]</span>
+
+
+<div class="viewcode-block" id="MindPage"><a class="viewcode-back" href="../../../api_python/mindspore.mindrecord.html#mindspore.mindrecord.MindPage">[docs]</a><span class="k">class</span> <span class="nc">MindPage</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Class to read MindRecord files in pagination.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        file_name (str): One of MindRecord files or a file list.</span>
+<span class="sd">        num_consumer(int, optional): The number of reader workers which load data. Default: 4.</span>
+<span class="sd">            It should not be smaller than 1 or larger than the number of processor cores.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ParamValueError: If `file_name`, `num_consumer` or columns is invalid.</span>
+<span class="sd">        MRMInitSegmentError: If failed to initialize ShardSegment.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="nd">@check_parameter</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">file_name</span><span class="p">,</span> <span class="n">num_consumer</span><span class="o">=</span><span class="mi">4</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_segment</span> <span class="o">=</span> <span class="n">ShardSegment</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_segment</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">file_name</span><span class="p">,</span> <span class="n">num_consumer</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_category_field</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_candidate_fields</span> <span class="o">=</span> <span class="p">[</span><span class="n">field</span><span class="p">[:</span><span class="n">field</span><span class="o">.</span><span class="n">rfind</span><span class="p">(</span><span class="s1">&#39;_&#39;</span><span class="p">)]</span> <span class="k">for</span> <span class="n">field</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_segment</span><span class="o">.</span><span class="n">get_category_fields</span><span class="p">()]</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span> <span class="nf">candidate_fields</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Return candidate category fields.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            list[str], by which data could be grouped.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_candidate_fields</span>
+
+<div class="viewcode-block" id="MindPage.get_category_fields"><a class="viewcode-back" href="../../../api_python/mindspore.mindrecord.html#mindspore.mindrecord.MindPage.get_category_fields">[docs]</a>    <span class="k">def</span> <span class="nf">get_category_fields</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Return candidate category fields.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            list[str], by which data could be grouped.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;WARN_DEPRECATED: The usage of get_category_fields is deprecated.&quot;</span>
+                       <span class="s2">&quot; Please use candidate_fields&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">candidate_fields</span></div>
+
+<div class="viewcode-block" id="MindPage.set_category_field"><a class="viewcode-back" href="../../../api_python/mindspore.mindrecord.html#mindspore.mindrecord.MindPage.set_category_field">[docs]</a>    <span class="k">def</span> <span class="nf">set_category_field</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">category_field</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Set category field for reading.</span>
+
+<span class="sd">        Note:</span>
+<span class="sd">            Should be a candidate category field.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            category_field (str): String of category field name.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            MSRStatus, SUCCESS or FAILED.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;WARN_DEPRECATED: The usage of set_category_field is deprecated.&quot;</span>
+                       <span class="s2">&quot; Please use category_field&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">category_field</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">category_field</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">ParamTypeError</span><span class="p">(</span><span class="s1">&#39;category_fields&#39;</span><span class="p">,</span> <span class="s1">&#39;str&#39;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">category_field</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_candidate_fields</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">MRMDefineCategoryError</span><span class="p">(</span><span class="s2">&quot;Field &#39;</span><span class="si">{}</span><span class="s2">&#39; is not a candidate category field.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">category_field</span><span class="p">))</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_segment</span><span class="o">.</span><span class="n">set_category_field</span><span class="p">(</span><span class="n">category_field</span><span class="p">)</span></div>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span> <span class="nf">category_field</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Getter function for category fields.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            list[str], by which data could be grouped.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_category_field</span>
+
+    <span class="nd">@category_field</span><span class="o">.</span><span class="n">setter</span>
+    <span class="k">def</span> <span class="nf">category_field</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">category_field</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Setter function for category field.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            MSRStatus, SUCCESS or FAILED.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">category_field</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">category_field</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">ParamTypeError</span><span class="p">(</span><span class="s1">&#39;category_fields&#39;</span><span class="p">,</span> <span class="s1">&#39;str&#39;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">category_field</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_candidate_fields</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">MRMDefineCategoryError</span><span class="p">(</span><span class="s2">&quot;Field &#39;</span><span class="si">{}</span><span class="s2">&#39; is not a candidate category field.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">category_field</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_category_field</span> <span class="o">=</span> <span class="n">category_field</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_segment</span><span class="o">.</span><span class="n">set_category_field</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_category_field</span><span class="p">)</span>
+
+<div class="viewcode-block" id="MindPage.read_category_info"><a class="viewcode-back" href="../../../api_python/mindspore.mindrecord.html#mindspore.mindrecord.MindPage.read_category_info">[docs]</a>    <span class="k">def</span> <span class="nf">read_category_info</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Return category information when data is grouped by indicated category field.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            str, description of group information.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            MRMReadCategoryInfoError: If failed to read category information.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_segment</span><span class="o">.</span><span class="n">read_category_info</span><span class="p">()</span></div>
+
+<div class="viewcode-block" id="MindPage.read_at_page_by_id"><a class="viewcode-back" href="../../../api_python/mindspore.mindrecord.html#mindspore.mindrecord.MindPage.read_at_page_by_id">[docs]</a>    <span class="k">def</span> <span class="nf">read_at_page_by_id</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">category_id</span><span class="p">,</span> <span class="n">page</span><span class="p">,</span> <span class="n">num_row</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Query by category id in pagination.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">             category_id (int): Category id, referred to the return of `read_category_info`.</span>
+<span class="sd">             page (int): Index of page.</span>
+<span class="sd">             num_row (int): Number of rows in a page.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            list[dict], data queried by category id.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            ParamValueError: If any parameter is invalid.</span>
+<span class="sd">            MRMFetchDataError: If failed to fetch data by category.</span>
+<span class="sd">            MRMUnsupportedSchemaError: If schema is invalid.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">category_id</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span> <span class="ow">or</span> <span class="n">category_id</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ParamValueError</span><span class="p">(</span><span class="s2">&quot;Category id should be int and greater than or equal to 0.&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">page</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span> <span class="ow">or</span> <span class="n">page</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ParamValueError</span><span class="p">(</span><span class="s2">&quot;Page should be int and greater than or equal to 0.&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">num_row</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span> <span class="ow">or</span> <span class="n">num_row</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ParamValueError</span><span class="p">(</span><span class="s2">&quot;num_row should be int and greater than 0.&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_segment</span><span class="o">.</span><span class="n">read_at_page_by_id</span><span class="p">(</span><span class="n">category_id</span><span class="p">,</span> <span class="n">page</span><span class="p">,</span> <span class="n">num_row</span><span class="p">)</span></div>
+
+<div class="viewcode-block" id="MindPage.read_at_page_by_name"><a class="viewcode-back" href="../../../api_python/mindspore.mindrecord.html#mindspore.mindrecord.MindPage.read_at_page_by_name">[docs]</a>    <span class="k">def</span> <span class="nf">read_at_page_by_name</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">category_name</span><span class="p">,</span> <span class="n">page</span><span class="p">,</span> <span class="n">num_row</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Query by category name in pagination.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            category_name (str): String of category field&#39;s value,</span>
+<span class="sd">                referred to the return of `read_category_info`.</span>
+<span class="sd">            page (int): Index of page.</span>
+<span class="sd">            num_row (int): Number of row in a page.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            list[dict], data queried by category name.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">category_name</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">ParamValueError</span><span class="p">(</span><span class="s2">&quot;Category name should be str.&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">page</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span> <span class="ow">or</span> <span class="n">page</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ParamValueError</span><span class="p">(</span><span class="s2">&quot;Page should be int and greater than or equal to 0.&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">num_row</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span> <span class="ow">or</span> <span class="n">num_row</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ParamValueError</span><span class="p">(</span><span class="s2">&quot;num_row should be int and greater than 0.&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_segment</span><span class="o">.</span><span class="n">read_at_page_by_name</span><span class="p">(</span><span class="n">category_name</span><span class="p">,</span> <span class="n">page</span><span class="p">,</span> <span class="n">num_row</span><span class="p">)</span></div></div>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

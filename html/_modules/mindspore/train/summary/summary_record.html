@@ -1,0 +1,699 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.train.summary.summary_record &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../../" src="../../../../_static/documentation_options.js"></script>
+        <script src="../../../../_static/jquery.js"></script>
+        <script src="../../../../_static/underscore.js"></script>
+        <script src="../../../../_static/doctools.js"></script>
+        <script src="../../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.train.summary.summary_record</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.train.summary.summary_record</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2020-2022 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ============================================================================</span>
+<span class="sd">&quot;&quot;&quot;Record the summary event.&quot;&quot;&quot;</span>
+<span class="kn">import</span> <span class="nn">atexit</span>
+<span class="kn">import</span> <span class="nn">os</span>
+<span class="kn">import</span> <span class="nn">re</span>
+<span class="kn">import</span> <span class="nn">threading</span>
+<span class="kn">import</span> <span class="nn">time</span>
+<span class="kn">from</span> <span class="nn">collections</span> <span class="kn">import</span> <span class="n">defaultdict</span>
+
+<span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">log</span> <span class="k">as</span> <span class="n">logger</span>
+<span class="kn">from</span> <span class="nn">mindspore.nn</span> <span class="kn">import</span> <span class="n">Cell</span>
+
+<span class="kn">from</span> <span class="nn">..._c_expression</span> <span class="kn">import</span> <span class="n">Tensor</span><span class="p">,</span> <span class="n">security</span>
+<span class="kn">from</span> <span class="nn">..._checkparam</span> <span class="kn">import</span> <span class="n">Validator</span>
+<span class="kn">from</span> <span class="nn">...common.api</span> <span class="kn">import</span> <span class="n">_cell_graph_executor</span>
+<span class="kn">from</span> <span class="nn">.._utils</span> <span class="kn">import</span> <span class="n">_check_lineage_value</span><span class="p">,</span> <span class="n">_check_to_numpy</span><span class="p">,</span> <span class="n">_make_directory</span><span class="p">,</span> <span class="n">check_value_type</span>
+<span class="kn">from</span> <span class="nn">._summary_adapter</span> <span class="kn">import</span> <span class="n">get_event_file_name</span><span class="p">,</span> <span class="n">package_graph_event</span>
+<span class="kn">from</span> <span class="nn">._writer_pool</span> <span class="kn">import</span> <span class="n">WriterPool</span>
+<span class="kn">from</span> <span class="nn">.enums</span> <span class="kn">import</span> <span class="n">PluginEnum</span>
+
+<span class="c1"># for the moment, this lock is for caution&#39;s sake,</span>
+<span class="c1"># there are actually no any concurrences happening.</span>
+<span class="n">_summary_lock</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">Lock</span><span class="p">()</span>
+<span class="c1"># cache the summary data</span>
+<span class="n">_summary_tensor_cache</span> <span class="o">=</span> <span class="p">{}</span>
+<span class="n">_DEFAULT_EXPORT_OPTIONS</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s1">&#39;tensor_format&#39;</span><span class="p">:</span> <span class="p">{</span><span class="s1">&#39;npy&#39;</span><span class="p">,</span> <span class="kc">None</span><span class="p">},</span>
+<span class="p">}</span>
+
+
+<span class="k">def</span> <span class="nf">_cache_summary_tensor_data</span><span class="p">(</span><span class="n">summary</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Get the time of ms.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">         summary (list): [{&quot;name&quot;: tag_name, &quot;data&quot;: tensor}, {&quot;name&quot;: tag_name, &quot;data&quot;: tensor},...].</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">with</span> <span class="n">_summary_lock</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">summary</span><span class="p">:</span>
+            <span class="n">_summary_tensor_cache</span><span class="p">[</span><span class="n">item</span><span class="p">[</span><span class="s1">&#39;name&#39;</span><span class="p">]]</span> <span class="o">=</span> <span class="n">item</span><span class="p">[</span><span class="s1">&#39;data&#39;</span><span class="p">]</span>
+        <span class="k">return</span> <span class="kc">True</span>
+
+
+<span class="k">def</span> <span class="nf">_get_summary_tensor_data</span><span class="p">():</span>
+    <span class="k">global</span> <span class="n">_summary_tensor_cache</span>
+    <span class="k">with</span> <span class="n">_summary_lock</span><span class="p">:</span>
+        <span class="n">data</span> <span class="o">=</span> <span class="n">_summary_tensor_cache</span>
+        <span class="n">_summary_tensor_cache</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">return</span> <span class="n">data</span>
+
+
+<span class="k">def</span> <span class="nf">process_export_options</span><span class="p">(</span><span class="n">export_options</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Check specified data type and value.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">export_options</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+
+    <span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;export_options&#39;</span><span class="p">,</span> <span class="n">export_options</span><span class="p">,</span> <span class="p">[</span><span class="nb">dict</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="kc">None</span><span class="p">)])</span>
+
+    <span class="k">for</span> <span class="n">export_option</span><span class="p">,</span> <span class="n">export_format</span> <span class="ow">in</span> <span class="n">export_options</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;export_option&#39;</span><span class="p">,</span> <span class="n">export_option</span><span class="p">,</span> <span class="p">[</span><span class="nb">str</span><span class="p">])</span>
+        <span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;export_format&#39;</span><span class="p">,</span> <span class="n">export_format</span><span class="p">,</span> <span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="kc">None</span><span class="p">)])</span>
+
+    <span class="n">unexpected_params</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">export_options</span><span class="p">)</span> <span class="o">-</span> <span class="nb">set</span><span class="p">(</span><span class="n">_DEFAULT_EXPORT_OPTIONS</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">unexpected_params</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;For `export_options` the keys </span><span class="si">{</span><span class="n">unexpected_params</span><span class="si">}</span><span class="s1"> are unsupported, &#39;</span>
+                         <span class="sa">f</span><span class="s1">&#39;expect the follow keys: </span><span class="si">{</span><span class="nb">list</span><span class="p">(</span><span class="n">_DEFAULT_EXPORT_OPTIONS</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span><span class="si">}</span><span class="s1">&#39;</span><span class="p">)</span>
+
+    <span class="k">for</span> <span class="n">export_option</span><span class="p">,</span> <span class="n">export_format</span> <span class="ow">in</span> <span class="n">export_options</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">unexpected_format</span> <span class="o">=</span> <span class="p">{</span><span class="n">export_format</span><span class="p">}</span> <span class="o">-</span> <span class="n">_DEFAULT_EXPORT_OPTIONS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">export_option</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">unexpected_format</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s1">&#39;For `export_options`, the export_format </span><span class="si">{</span><span class="n">unexpected_format</span><span class="si">}</span><span class="s1"> are unsupported for </span><span class="si">{</span><span class="n">export_option</span><span class="si">}</span><span class="s1">, &#39;</span>
+                <span class="sa">f</span><span class="s1">&#39;expect the follow values: </span><span class="si">{</span><span class="nb">list</span><span class="p">(</span><span class="n">_DEFAULT_EXPORT_OPTIONS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">export_option</span><span class="p">))</span><span class="si">}</span><span class="s1">&#39;</span><span class="p">)</span>
+
+    <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="nb">set</span><span class="p">(</span><span class="n">export_options</span><span class="p">):</span>
+        <span class="n">check_value_type</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="n">export_options</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">item</span><span class="p">),</span> <span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="kc">None</span><span class="p">)])</span>
+
+    <span class="k">return</span> <span class="n">export_options</span>
+
+
+<div class="viewcode-block" id="SummaryRecord"><a class="viewcode-back" href="../../../../api_python/mindspore.train.html#mindspore.train.summary.SummaryRecord">[docs]</a><span class="k">class</span> <span class="nc">SummaryRecord</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    SummaryRecord is used to record the summary data and lineage data.</span>
+
+<span class="sd">    The API will create a summary file and lineage files lazily in a given directory and writes data to them.</span>
+<span class="sd">    It writes the data to files by executing the &#39;record&#39; method. In addition to recording the data bubbled up from</span>
+<span class="sd">    the network by defining the summary operators, SummaryRecord also supports to record extra data which</span>
+<span class="sd">    can be added by calling add_value.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        1. Make sure to close the SummaryRecord at the end, otherwise the process will not exit.</span>
+<span class="sd">           Please see the Example section below to learn how to close properly in two ways.</span>
+<span class="sd">        2. Only one SummaryRecord instance is allowed at a time, otherwise it will cause data writing problems.</span>
+<span class="sd">        3. SummaryRecord only supports Linux systems.</span>
+<span class="sd">        4. The Summary is not supported when compile source with `-s on` option.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        log_dir (str): The log_dir is a directory location to save the summary.</span>
+<span class="sd">        file_prefix (str): The prefix of file. Default: &quot;events&quot;.</span>
+<span class="sd">        file_suffix (str): The suffix of file. Default: &quot;_MS&quot;.</span>
+<span class="sd">        network (Cell): Obtain a pipeline through network for saving graph summary. Default: None.</span>
+<span class="sd">        max_file_size (int, optional): The maximum size of each file that can be written to disk (in bytes).</span>
+<span class="sd">            For example, to write not larger than 4GB, specify `max_file_size=4*1024**3`.</span>
+<span class="sd">            Default: None, which means no limit.</span>
+<span class="sd">        raise_exception (bool, optional): Sets whether to throw an exception when a RuntimeError or OSError exception</span>
+<span class="sd">            occurs in recording data. Default: False, this means that error logs are printed and no exception is thrown.</span>
+<span class="sd">        export_options (Union[None, dict]): Perform custom operations on the export data.</span>
+<span class="sd">            Note that the size of export files is not limited by the max_file_size.</span>
+<span class="sd">            You can customize the export data with a dictionary. For example, you can set {&#39;tensor_format&#39;: &#39;npy&#39;}</span>
+<span class="sd">            to export tensor as npy file. The data that supports control is shown below. Default: None, it means that</span>
+<span class="sd">            the data is not exported.</span>
+
+<span class="sd">            - tensor_format (Union[str, None]): Customize the export tensor format. Supports [&quot;npy&quot;, None].</span>
+<span class="sd">              Default: None, it means that the tensor is not exported.</span>
+
+<span class="sd">              - npy: export tensor as npy file.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: `max_file_size` is not int or `file_prefix` and `file_suffix` is not string.</span>
+<span class="sd">        ValueError: The Summary is not supported, please without `-s on` and recompile source.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore.train.summary import SummaryRecord</span>
+<span class="sd">        &gt;&gt;&gt; if __name__ == &#39;__main__&#39;:</span>
+<span class="sd">        ...     # use in with statement to auto close</span>
+<span class="sd">        ...     with SummaryRecord(log_dir=&quot;./summary_dir&quot;) as summary_record:</span>
+<span class="sd">        ...         pass</span>
+<span class="sd">        ...</span>
+<span class="sd">        ...     # use in try .. finally .. to ensure closing</span>
+<span class="sd">        ...     try:</span>
+<span class="sd">        ...         summary_record = SummaryRecord(log_dir=&quot;./summary_dir&quot;)</span>
+<span class="sd">        ...     finally:</span>
+<span class="sd">        ...         summary_record.close()</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">log_dir</span><span class="p">,</span> <span class="n">file_prefix</span><span class="o">=</span><span class="s2">&quot;events&quot;</span><span class="p">,</span> <span class="n">file_suffix</span><span class="o">=</span><span class="s2">&quot;_MS&quot;</span><span class="p">,</span>
+                 <span class="n">network</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">max_file_size</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">raise_exception</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">export_options</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+
+        <span class="k">if</span> <span class="n">security</span><span class="o">.</span><span class="n">enable_security</span><span class="p">():</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">&#39;The Summary is not supported, please without `-s on` and recompile source.&#39;</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_event_writer</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_mode</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data_pool</span> <span class="o">=</span> <span class="s1">&#39;train&#39;</span><span class="p">,</span> <span class="n">defaultdict</span><span class="p">(</span><span class="nb">list</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_status</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s1">&#39;closed&#39;</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+            <span class="s1">&#39;has_graph&#39;</span><span class="p">:</span> <span class="kc">False</span>
+        <span class="p">}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">file_info</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s1">&#39;file_name&#39;</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="s1">&#39;file_path&#39;</span><span class="p">:</span> <span class="kc">None</span>
+        <span class="p">}</span>
+
+        <span class="n">log_path</span> <span class="o">=</span> <span class="n">_make_directory</span><span class="p">(</span><span class="n">log_dir</span><span class="p">,</span> <span class="s2">&quot;log_dir&quot;</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">max_file_size</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="kc">None</span><span class="p">))):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&#39;, the &#39;max_file_size&#39; should be int type, &quot;</span>
+                            <span class="sa">f</span><span class="s2">&quot;but got type </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">max_file_size</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">file_prefix</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">file_suffix</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&#39;, `file_prefix` and `file_suffix`  should be str, &quot;</span>
+                            <span class="sa">f</span><span class="s2">&quot;but got type </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">file_prefix</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_str_by_regular</span><span class="p">(</span><span class="n">file_prefix</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_str_by_regular</span><span class="p">(</span><span class="n">file_suffix</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">max_file_size</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">max_file_size</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;The &#39;max_file_size&#39; should be greater than 0.&quot;</span><span class="p">)</span>
+            <span class="n">max_file_size</span> <span class="o">=</span> <span class="kc">None</span>
+
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="n">arg_name</span><span class="o">=</span><span class="s1">&#39;raise_exception&#39;</span><span class="p">,</span> <span class="n">arg_value</span><span class="o">=</span><span class="n">raise_exception</span><span class="p">,</span> <span class="n">valid_types</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">network</span> <span class="o">=</span> <span class="n">network</span>
+
+        <span class="n">time_second</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()))</span>
+        <span class="c1"># create the summary writer file</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">file_info</span><span class="p">[</span><span class="s1">&#39;file_name&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">get_event_file_name</span><span class="p">(</span><span class="n">file_prefix</span><span class="p">,</span> <span class="n">file_suffix</span><span class="p">,</span> <span class="n">time_second</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">file_info</span><span class="p">[</span><span class="s1">&#39;file_path&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">log_path</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">file_info</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;file_name&#39;</span><span class="p">))</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_export_options</span> <span class="o">=</span> <span class="n">process_export_options</span><span class="p">(</span><span class="n">export_options</span><span class="p">)</span>
+        <span class="n">export_dir</span> <span class="o">=</span> <span class="s1">&#39;&#39;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_export_options</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">export_dir</span> <span class="o">=</span> <span class="s2">&quot;export_</span><span class="si">{}</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">time_second</span><span class="p">)</span>
+
+        <span class="n">filename_dict</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">summary</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">file_info</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;file_name&#39;</span><span class="p">),</span>
+                             <span class="n">lineage</span><span class="o">=</span><span class="n">get_event_file_name</span><span class="p">(</span><span class="n">file_prefix</span><span class="p">,</span> <span class="s1">&#39;_lineage&#39;</span><span class="p">,</span> <span class="n">time_second</span><span class="p">),</span>
+                             <span class="n">exporter</span><span class="o">=</span><span class="n">export_dir</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_event_writer</span> <span class="o">=</span> <span class="n">WriterPool</span><span class="p">(</span><span class="n">log_dir</span><span class="p">,</span>
+                                        <span class="n">max_file_size</span><span class="p">,</span>
+                                        <span class="n">raise_exception</span><span class="p">,</span>
+                                        <span class="o">**</span><span class="n">filename_dict</span><span class="p">)</span>
+        <span class="n">_get_summary_tensor_data</span><span class="p">()</span>
+        <span class="n">atexit</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">close</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="fm">__enter__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Enter the context manager.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_status</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;closed&#39;</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;For &quot;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s1">&quot;, SummaryRecord has been closed, &#39;</span>
+                             <span class="sa">f</span><span class="s1">&#39;please check if close() method is called&#39;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span>
+
+    <span class="k">def</span> <span class="fm">__exit__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">err</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Exit the context manager.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+
+<div class="viewcode-block" id="SummaryRecord.set_mode"><a class="viewcode-back" href="../../../../api_python/mindspore.train.html#mindspore.train.summary.SummaryRecord.set_mode">[docs]</a>    <span class="k">def</span> <span class="nf">set_mode</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">mode</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Set the model running phase. Different phases affect data recording.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            mode (str): The mode to be set, which should be &#39;train&#39; or &#39;eval&#39;. When the mode is &#39;eval&#39;,</span>
+<span class="sd">                summary_record will not record the data of summary operators.</span>
+
+<span class="sd">                - train：the model running phase is train mode.</span>
+<span class="sd">                - eval：the model running phase is eval mode，When the mode is &#39;eval&#39;,</span>
+<span class="sd">                  summary_record will not record the data of summary operators.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            ValueError: `mode` is not in the optional value.</span>
+
+<span class="sd">        Examples:</span>
+<span class="sd">            &gt;&gt;&gt; from mindspore.train.summary import SummaryRecord</span>
+<span class="sd">            &gt;&gt;&gt; if __name__ == &#39;__main__&#39;:</span>
+<span class="sd">            ...     with SummaryRecord(log_dir=&quot;./summary_dir&quot;, file_prefix=&quot;xx_&quot;, file_suffix=&quot;_yy&quot;) as summary_record:</span>
+<span class="sd">            ...         summary_record.set_mode(&#39;eval&#39;)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">mode_spec</span> <span class="o">=</span> <span class="s1">&#39;train&#39;</span><span class="p">,</span> <span class="s1">&#39;eval&#39;</span>
+        <span class="k">if</span> <span class="n">mode</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">mode_spec</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;For &quot;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s1">&quot;, </span><span class="si">{</span><span class="nb">repr</span><span class="p">(</span><span class="n">mode</span><span class="p">)</span><span class="si">}</span><span class="s1"> is not a recognized mode, &#39;</span>
+                             <span class="sa">f</span><span class="s1">&#39;expect mode is train or eval&#39;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_mode</span> <span class="o">=</span> <span class="n">mode</span></div>
+
+<div class="viewcode-block" id="SummaryRecord.add_value"><a class="viewcode-back" href="../../../../api_python/mindspore.train.html#mindspore.train.summary.SummaryRecord.add_value">[docs]</a>    <span class="k">def</span> <span class="nf">add_value</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">plugin</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Add value to be recorded later.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            plugin (str): The plugin of the value.</span>
+
+<span class="sd">                - graph: the value is a computational graph.</span>
+<span class="sd">                - scalar: the value is a scalar.</span>
+<span class="sd">                - image: the value is an image.</span>
+<span class="sd">                - tensor: the value is a tensor.</span>
+<span class="sd">                - histogram: the value is a histogram.</span>
+<span class="sd">                - train_lineage: the value is a lineage data for the training phase.</span>
+<span class="sd">                - eval_lineage: the value is a lineage data for the evaluation phase.</span>
+<span class="sd">                - dataset_graph: the value is a dataset graph.</span>
+<span class="sd">                - custom_lineage_data: the value is a customized lineage data.</span>
+<span class="sd">                - LANDSCAPE: the value is a landscape.</span>
+
+<span class="sd">            name (str): The value of the name.</span>
+<span class="sd">            value (Union[Tensor, GraphProto, TrainLineage, EvaluationLineage, DatasetGraph, UserDefinedInfo,</span>
+<span class="sd">                LossLandscape]): The value to store.</span>
+
+<span class="sd">                - The data type of value should be &#39;GraphProto&#39; (see `mindspore/ccsrc/anf_ir.proto</span>
+<span class="sd">                  &lt;https://gitee.com/mindspore/mindspore/blob/master/mindspore/ccsrc/utils/anf_ir.proto&gt;`_) object</span>
+<span class="sd">                  when the plugin is &#39;graph&#39;.</span>
+<span class="sd">                - The data type of value should be &#39;Tensor&#39; object when the plugin is &#39;scalar&#39;, &#39;image&#39;, &#39;tensor&#39;</span>
+<span class="sd">                  or &#39;histogram&#39;.</span>
+<span class="sd">                - The data type of value should be a &#39;TrainLineage&#39; object when the plugin is &#39;train_lineage&#39;,</span>
+<span class="sd">                  see `mindspore/ccsrc/lineage.proto</span>
+<span class="sd">                  &lt;https://gitee.com/mindspore/mindspore/blob/master/mindspore/ccsrc/utils/lineage.proto&gt;`_.</span>
+<span class="sd">                - The data type of value should be a &#39;EvaluationLineage&#39; object when the plugin is &#39;eval_lineage&#39;,</span>
+<span class="sd">                  see `mindspore/ccsrc/lineage.proto</span>
+<span class="sd">                  &lt;https://gitee.com/mindspore/mindspore/blob/master/mindspore/ccsrc/utils/lineage.proto&gt;`_.</span>
+<span class="sd">                - The data type of value should be a &#39;DatasetGraph&#39; object when the plugin is &#39;dataset_graph&#39;,</span>
+<span class="sd">                  see `mindspore/ccsrc/lineage.proto</span>
+<span class="sd">                  &lt;https://gitee.com/mindspore/mindspore/blob/master/mindspore/ccsrc/utils/lineage.proto&gt;`_.</span>
+<span class="sd">                - The data type of value should be a &#39;UserDefinedInfo&#39; object when the plugin is &#39;custom_lineage_data&#39;,</span>
+<span class="sd">                  see `mindspore/ccsrc/lineage.proto</span>
+<span class="sd">                  &lt;https://gitee.com/mindspore/mindspore/blob/master/mindspore/ccsrc/utils/lineage.proto&gt;`_.</span>
+<span class="sd">                - The data type of value should be a &#39;LossLandscape&#39; object when the plugin is &#39;LANDSCAPE&#39;,</span>
+<span class="sd">                  see `mindspore/ccsrc/summary.proto</span>
+<span class="sd">                  &lt;https://gitee.com/mindspore/mindspore/blob/master/mindspore/ccsrc/utils/summary.proto&gt;`_.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            ValueError: `plugin` is not in the optional value.</span>
+<span class="sd">            TypeError: `name` is not non-empty string, or the data type of value is not &#39;Tensor&#39; object when the plugin</span>
+<span class="sd">                is &#39;scalar&#39;, &#39;image&#39;, &#39;tensor&#39; or &#39;histogram&#39;.</span>
+
+<span class="sd">        Examples:</span>
+<span class="sd">            &gt;&gt;&gt; from mindspore import Tensor</span>
+<span class="sd">            &gt;&gt;&gt; from mindspore.train.summary import SummaryRecord</span>
+<span class="sd">            &gt;&gt;&gt; if __name__ == &#39;__main__&#39;:</span>
+<span class="sd">            ...     with SummaryRecord(log_dir=&quot;./summary_dir&quot;, file_prefix=&quot;xx_&quot;, file_suffix=&quot;_yy&quot;) as summary_record:</span>
+<span class="sd">            ...         summary_record.add_value(&#39;scalar&#39;, &#39;loss&#39;, Tensor(0.1))</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">plugin</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">&#39;tensor&#39;</span><span class="p">,</span> <span class="s1">&#39;scalar&#39;</span><span class="p">,</span> <span class="s1">&#39;image&#39;</span><span class="p">,</span> <span class="s1">&#39;histogram&#39;</span><span class="p">):</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">name</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;For &quot;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s1">&quot;, </span><span class="si">{</span><span class="nb">repr</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="si">}</span><span class="s1"> is not a valid tag name, &#39;</span>
+                                 <span class="sa">f</span><span class="s1">&#39;expect type is str.&#39;</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Tensor</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;Expect the value to be Tensor, but got </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s1">&#39;</span><span class="p">)</span>
+            <span class="n">np_value</span> <span class="o">=</span> <span class="n">_check_to_numpy</span><span class="p">(</span><span class="n">plugin</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">{</span><span class="n">item</span><span class="p">[</span><span class="s1">&#39;tag&#39;</span><span class="p">]</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data_pool</span><span class="p">[</span><span class="n">plugin</span><span class="p">]}:</span>
+                <span class="n">entry</span> <span class="o">=</span> <span class="nb">repr</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s1">/</span><span class="si">{</span><span class="n">plugin</span><span class="si">}</span><span class="s1">&#39;</span><span class="p">)</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;</span><span class="si">{</span><span class="n">entry</span><span class="si">}</span><span class="s1"> has duplicate values. Only the newest one will be recorded.&#39;</span><span class="p">)</span>
+            <span class="n">data</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">tag</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="n">np_value</span><span class="p">)</span>
+            <span class="n">export_plugin</span> <span class="o">=</span> <span class="s1">&#39;</span><span class="si">{}</span><span class="s1">_format&#39;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">plugin</span><span class="p">)</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_export_options</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">export_plugin</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_export_options</span><span class="p">:</span>
+                <span class="n">data</span><span class="p">[</span><span class="s1">&#39;export_option&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_export_options</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">export_plugin</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_data_pool</span><span class="p">[</span><span class="n">plugin</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+
+        <span class="k">elif</span> <span class="n">plugin</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">&#39;train_lineage&#39;</span><span class="p">,</span> <span class="s1">&#39;eval_lineage&#39;</span><span class="p">,</span> <span class="s1">&#39;dataset_graph&#39;</span><span class="p">,</span> <span class="s1">&#39;custom_lineage_data&#39;</span><span class="p">):</span>
+            <span class="n">_check_lineage_value</span><span class="p">(</span><span class="n">plugin</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_data_pool</span><span class="p">[</span><span class="n">plugin</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="n">value</span><span class="o">.</span><span class="n">SerializeToString</span><span class="p">()))</span>
+        <span class="k">elif</span> <span class="n">plugin</span> <span class="o">==</span> <span class="s1">&#39;graph&#39;</span><span class="p">:</span>
+            <span class="n">package_graph_event</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_data_pool</span><span class="p">[</span><span class="n">plugin</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="n">value</span><span class="p">))</span>
+        <span class="k">elif</span> <span class="n">plugin</span> <span class="o">==</span> <span class="n">PluginEnum</span><span class="o">.</span><span class="n">LANDSCAPE</span><span class="o">.</span><span class="n">value</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_data_pool</span><span class="p">[</span><span class="n">plugin</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">tag</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="n">value</span><span class="o">.</span><span class="n">SerializeToString</span><span class="p">()))</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;For &quot;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s1">&quot;, no such plugin of </span><span class="si">{</span><span class="nb">repr</span><span class="p">(</span><span class="n">plugin</span><span class="p">)</span><span class="si">}</span><span class="s1">, &#39;</span>
+                             <span class="sa">f</span><span class="s1">&#39;expect value is one of [tensor, scalar, image, histogram, train_lineage, &#39;</span>
+                             <span class="sa">f</span><span class="s1">&#39;eval_lineage, dataset_graph, custom_lineage_data, graph, landscape]&#39;</span><span class="p">)</span></div>
+
+<div class="viewcode-block" id="SummaryRecord.record"><a class="viewcode-back" href="../../../../api_python/mindspore.train.html#mindspore.train.summary.SummaryRecord.record">[docs]</a>    <span class="k">def</span> <span class="nf">record</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">step</span><span class="p">,</span> <span class="n">train_network</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">plugin_filter</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Record the summary.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            step (int): Represents training step number.</span>
+<span class="sd">            train_network (Cell): The spare network for saving graph.</span>
+<span class="sd">                Default: None, it means just do not save the graph summary when the original network graph is None.</span>
+<span class="sd">            plugin_filter (Optional[Callable[[str], bool]]): The filter function, \</span>
+<span class="sd">                which is used to filter out which plugin should be written. Default: None.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            bool, whether the record process is successful or not.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            TypeError: `step` is not int，or `train_network` is not `mindspore.nn.Cell \</span>
+<span class="sd">            &lt;https://www.mindspore.cn/docs/api/en/master/api_python/nn/mindspore.nn.Cell.html#mindspore-nn-cell&gt;`_ 。</span>
+
+<span class="sd">        Examples:</span>
+<span class="sd">            &gt;&gt;&gt; from mindspore.train.summary import SummaryRecord</span>
+<span class="sd">            &gt;&gt;&gt; if __name__ == &#39;__main__&#39;:</span>
+<span class="sd">            ...     with SummaryRecord(log_dir=&quot;./summary_dir&quot;, file_prefix=&quot;xx_&quot;, file_suffix=&quot;_yy&quot;) as summary_record:</span>
+<span class="sd">            ...         result = summary_record.record(step=2)</span>
+<span class="sd">            ...         print(result)</span>
+<span class="sd">            ...</span>
+<span class="sd">            True</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">&quot;SummaryRecord step is </span><span class="si">%r</span><span class="s2">.&quot;</span><span class="p">,</span> <span class="n">step</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="n">arg_name</span><span class="o">=</span><span class="s1">&#39;step&#39;</span><span class="p">,</span> <span class="n">arg_value</span><span class="o">=</span><span class="n">step</span><span class="p">,</span> <span class="n">valid_types</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="n">arg_name</span><span class="o">=</span><span class="s1">&#39;train_network&#39;</span><span class="p">,</span> <span class="n">arg_value</span><span class="o">=</span><span class="n">train_network</span><span class="p">,</span> <span class="n">valid_types</span><span class="o">=</span><span class="p">[</span><span class="n">Cell</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="kc">None</span><span class="p">)])</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_status</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;closed&#39;</span><span class="p">):</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&#39;, The record writer is closed, &quot;</span>
+                         <span class="sa">f</span><span class="s2">&quot;please check if close() method is called&quot;</span><span class="p">)</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="c1"># Set the current summary of train step</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">network</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_status</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;has_graph&#39;</span><span class="p">):</span>
+            <span class="n">graph_proto</span> <span class="o">=</span> <span class="n">_cell_graph_executor</span><span class="o">.</span><span class="n">get_optimize_graph_proto</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">network</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">graph_proto</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">train_network</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">graph_proto</span> <span class="o">=</span> <span class="n">_cell_graph_executor</span><span class="o">.</span><span class="n">get_optimize_graph_proto</span><span class="p">(</span><span class="n">train_network</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">graph_proto</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">&quot;Failed to get proto for graph&quot;</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_event_writer</span><span class="o">.</span><span class="n">write</span><span class="p">({</span><span class="s1">&#39;graph&#39;</span><span class="p">:</span> <span class="p">[{</span><span class="s1">&#39;step&#39;</span><span class="p">:</span> <span class="n">step</span><span class="p">,</span> <span class="s1">&#39;value&#39;</span><span class="p">:</span> <span class="n">graph_proto</span><span class="p">}]})</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_status</span><span class="p">[</span><span class="s1">&#39;has_graph&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="n">_summary_tensor_cache</span><span class="p">:</span>
+                    <span class="k">return</span> <span class="kc">True</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_mode</span> <span class="o">==</span> <span class="s1">&#39;train&#39;</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_add_summary_tensor_data</span><span class="p">()</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">plugin_filter</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_event_writer</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_consume_data_pool</span><span class="p">(</span><span class="n">step</span><span class="p">))</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">filtered</span> <span class="o">=</span> <span class="p">{}</span>
+            <span class="k">for</span> <span class="n">plugin</span><span class="p">,</span> <span class="n">datalist</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_consume_data_pool</span><span class="p">(</span><span class="n">step</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                <span class="k">if</span> <span class="n">plugin_filter</span><span class="p">(</span><span class="n">plugin</span><span class="p">):</span>
+                    <span class="n">filtered</span><span class="p">[</span><span class="n">plugin</span><span class="p">]</span> <span class="o">=</span> <span class="n">datalist</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_event_writer</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">filtered</span><span class="p">)</span>
+        <span class="k">return</span> <span class="kc">True</span></div>
+
+    <span class="k">def</span> <span class="nf">_add_summary_tensor_data</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="n">summary_data</span> <span class="o">=</span> <span class="n">_get_summary_tensor_data</span><span class="p">()</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">summary_data</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;No summary data bubbled from the network.&#39;</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">tensor</span> <span class="ow">in</span> <span class="n">summary_data</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="n">tag</span><span class="p">,</span> <span class="n">plugin</span> <span class="o">=</span> <span class="n">SummaryRecord</span><span class="o">.</span><span class="n">_parse_from</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+            <span class="k">if</span> <span class="p">(</span><span class="n">tag</span><span class="p">,</span> <span class="n">plugin</span><span class="p">)</span> <span class="o">==</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">):</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;The name(</span><span class="si">%r</span><span class="s2">) is invalid, expected &#39;TAG[:TYPE]&#39;.&quot;</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">add_value</span><span class="p">(</span><span class="n">plugin</span><span class="o">.</span><span class="n">lower</span><span class="p">(),</span> <span class="n">tag</span><span class="p">,</span> <span class="n">tensor</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_consume_data_pool</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">step</span><span class="p">):</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">values</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data_pool</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+                <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">values</span><span class="p">:</span>
+                    <span class="n">value</span><span class="p">[</span><span class="s1">&#39;step&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">step</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data_pool</span>
+        <span class="k">finally</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_data_pool</span> <span class="o">=</span> <span class="n">defaultdict</span><span class="p">(</span><span class="nb">list</span><span class="p">)</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span> <span class="nf">log_dir</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get the full path of the log file.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            str, the full path of log file.</span>
+
+<span class="sd">        Examples:</span>
+<span class="sd">            &gt;&gt;&gt; from mindspore.train.summary import SummaryRecord</span>
+<span class="sd">            &gt;&gt;&gt; if __name__ == &#39;__main__&#39;:</span>
+<span class="sd">            ...     with SummaryRecord(log_dir=&quot;./summary_dir&quot;, file_prefix=&quot;xx_&quot;, file_suffix=&quot;_yy&quot;) as summary_record:</span>
+<span class="sd">            ...         log_dir = summary_record.log_dir</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">file_info</span><span class="p">[</span><span class="s1">&#39;file_path&#39;</span><span class="p">]</span>
+
+<div class="viewcode-block" id="SummaryRecord.flush"><a class="viewcode-back" href="../../../../api_python/mindspore.train.html#mindspore.train.summary.SummaryRecord.flush">[docs]</a>    <span class="k">def</span> <span class="nf">flush</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Flush the buffer and write files to disk.</span>
+
+<span class="sd">        Call it to make sure that all pending events have been written to disk.</span>
+
+<span class="sd">        Examples:</span>
+<span class="sd">            &gt;&gt;&gt; from mindspore.train.summary import SummaryRecord</span>
+<span class="sd">            &gt;&gt;&gt; if __name__ == &#39;__main__&#39;:</span>
+<span class="sd">            ...     with SummaryRecord(log_dir=&quot;./summary_dir&quot;, file_prefix=&quot;xx_&quot;, file_suffix=&quot;_yy&quot;) as summary_record:</span>
+<span class="sd">            ...         summary_record.flush()</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_status</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;closed&#39;</span><span class="p">):</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&#39;, the record writer is closed and can not flush, &quot;</span>
+                         <span class="sa">f</span><span class="s2">&quot;please check if close() method is called&quot;</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">_event_writer</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_event_writer</span><span class="o">.</span><span class="n">flush</span><span class="p">()</span></div>
+
+<div class="viewcode-block" id="SummaryRecord.close"><a class="viewcode-back" href="../../../../api_python/mindspore.train.html#mindspore.train.summary.SummaryRecord.close">[docs]</a>    <span class="k">def</span> <span class="nf">close</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Flush the buffer and write files to disk and close summary records. Please use the statement to autoclose.</span>
+
+<span class="sd">        Examples:</span>
+<span class="sd">            &gt;&gt;&gt; from mindspore.train.summary import SummaryRecord</span>
+<span class="sd">            &gt;&gt;&gt; if __name__ == &#39;__main__&#39;:</span>
+<span class="sd">            ...     try:</span>
+<span class="sd">            ...         summary_record = SummaryRecord(log_dir=&quot;./summary_dir&quot;)</span>
+<span class="sd">            ...     finally:</span>
+<span class="sd">            ...         summary_record.close()</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_status</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;closed&#39;</span><span class="p">)</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_event_writer</span><span class="p">:</span>
+            <span class="c1"># event writer flush and close</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s1">&#39;Please wait it may take quite some time to finish writing and closing.&#39;</span><span class="p">)</span>
+            <span class="n">atexit</span><span class="o">.</span><span class="n">unregister</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">close</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_event_writer</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_event_writer</span><span class="o">.</span><span class="n">join</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_status</span><span class="p">[</span><span class="s1">&#39;closed&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span></div>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span> <span class="nf">_parse_from</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Parse the tag and type from name.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span>
+        <span class="n">match</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="sa">r</span><span class="s1">&#39;(.+)\[:(.+)\]&#39;</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">match</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">match</span><span class="o">.</span><span class="n">groups</span><span class="p">()</span>
+        <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span></div>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

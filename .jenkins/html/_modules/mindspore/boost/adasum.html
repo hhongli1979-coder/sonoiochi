@@ -1,0 +1,544 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.boost.adasum &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../" src="../../../_static/documentation_options.js"></script>
+        <script src="../../../_static/jquery.js"></script>
+        <script src="../../../_static/underscore.js"></script>
+        <script src="../../../_static/doctools.js"></script>
+        <script src="../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.boost.adasum</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.boost.adasum</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2021 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ============================================================================</span>
+<span class="sd">&quot;&quot;&quot;adasum&quot;&quot;&quot;</span>
+<span class="kn">import</span> <span class="nn">copy</span>
+<span class="kn">import</span> <span class="nn">hashlib</span>
+<span class="kn">import</span> <span class="nn">math</span>
+<span class="kn">from</span> <span class="nn">mindspore.nn.cell</span> <span class="kn">import</span> <span class="n">Cell</span>
+<span class="kn">from</span> <span class="nn">mindspore.communication.management</span> <span class="kn">import</span> <span class="n">create_group</span>
+<span class="kn">from</span> <span class="nn">mindspore.ops</span> <span class="kn">import</span> <span class="n">composite</span> <span class="k">as</span> <span class="n">C</span>
+<span class="kn">from</span> <span class="nn">mindspore.ops</span> <span class="kn">import</span> <span class="n">functional</span> <span class="k">as</span> <span class="n">F</span>
+<span class="kn">from</span> <span class="nn">mindspore.ops</span> <span class="kn">import</span> <span class="n">operations</span> <span class="k">as</span> <span class="n">P</span>
+<span class="kn">from</span> <span class="nn">mindspore.ops.operations._inner_ops</span> <span class="kn">import</span> <span class="n">Send</span><span class="p">,</span> <span class="n">Receive</span>
+
+
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;AdaSum&quot;</span><span class="p">]</span>
+
+
+<span class="n">MAX_NUM_HASH</span> <span class="o">=</span> <span class="mi">2</span> <span class="o">**</span> <span class="mi">31</span>
+
+
+<span class="n">_update_parameters</span> <span class="o">=</span> <span class="n">C</span><span class="o">.</span><span class="n">MultitypeFuncGraph</span><span class="p">(</span><span class="s2">&quot;update_parameters&quot;</span><span class="p">)</span>
+
+
+<span class="nd">@_update_parameters</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">&quot;Tensor&quot;</span><span class="p">,</span> <span class="s2">&quot;Tensor&quot;</span><span class="p">,</span> <span class="s2">&quot;Tensor&quot;</span><span class="p">,</span> <span class="s2">&quot;Tensor&quot;</span><span class="p">)</span>
+<span class="k">def</span> <span class="nf">_update_parameters_after_broadcast</span><span class="p">(</span><span class="n">delta_weight</span><span class="p">,</span> <span class="n">update_delta_weight</span><span class="p">,</span> <span class="n">parameter</span><span class="p">,</span> <span class="n">old_parameter</span><span class="p">):</span>
+    <span class="n">shape</span> <span class="o">=</span> <span class="n">F</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">delta_weight</span><span class="p">)</span>
+    <span class="n">update_delta_weight</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Reshape</span><span class="p">()(</span><span class="n">update_delta_weight</span><span class="p">,</span> <span class="n">shape</span><span class="p">)</span>
+    <span class="n">new_parameter</span> <span class="o">=</span> <span class="n">old_parameter</span> <span class="o">-</span> <span class="n">update_delta_weight</span>
+    <span class="k">return</span> <span class="n">P</span><span class="o">.</span><span class="n">Assign</span><span class="p">()(</span><span class="n">parameter</span><span class="p">,</span> <span class="n">new_parameter</span><span class="p">)</span>
+
+
+<span class="k">def</span> <span class="nf">_send_before_receive</span><span class="p">(</span><span class="n">send_part</span><span class="p">,</span> <span class="n">send</span><span class="p">,</span> <span class="n">recv</span><span class="p">):</span>
+    <span class="n">send_ok</span> <span class="o">=</span> <span class="n">send</span><span class="p">(</span><span class="n">send_part</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">recv</span><span class="p">(</span><span class="n">send_ok</span><span class="p">)</span>
+
+
+<span class="k">def</span> <span class="nf">_receive_before_send</span><span class="p">(</span><span class="n">send_part</span><span class="p">,</span> <span class="n">send</span><span class="p">,</span> <span class="n">recv</span><span class="p">):</span>
+    <span class="n">receive_ok</span> <span class="o">=</span> <span class="n">recv</span><span class="p">(</span><span class="n">send_part</span><span class="p">)</span>
+    <span class="n">send_part</span> <span class="o">=</span> <span class="n">F</span><span class="o">.</span><span class="n">depend</span><span class="p">(</span><span class="n">send_part</span><span class="p">,</span> <span class="n">receive_ok</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">F</span><span class="o">.</span><span class="n">depend</span><span class="p">(</span><span class="n">receive_ok</span><span class="p">,</span> <span class="n">send</span><span class="p">(</span><span class="n">send_part</span><span class="p">))</span>
+
+
+<span class="k">def</span> <span class="nf">_send_recv_res</span><span class="p">(</span><span class="n">left_send</span><span class="p">,</span> <span class="n">recv_part</span><span class="p">,</span> <span class="n">local_part</span><span class="p">,</span> <span class="n">allreduce</span><span class="p">,</span> <span class="n">parameter_divisibility</span><span class="p">,</span> <span class="n">allreduce_node_num</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;send result and receive result.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">parameter_divisibility</span><span class="p">:</span>
+        <span class="n">recv_part</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Squeeze</span><span class="p">()(</span><span class="n">recv_part</span><span class="p">)</span>
+        <span class="n">local_part</span> <span class="o">=</span> <span class="n">F</span><span class="o">.</span><span class="n">depend</span><span class="p">(</span><span class="n">local_part</span><span class="p">,</span> <span class="n">recv_part</span><span class="p">)</span>
+        <span class="n">eps</span> <span class="o">=</span> <span class="mf">1e-12</span>
+        <span class="n">value_0</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">ReduceSum</span><span class="p">()(</span><span class="n">local_part</span> <span class="o">*</span> <span class="n">recv_part</span><span class="p">)</span> <span class="o">+</span> <span class="n">eps</span>
+        <span class="k">if</span> <span class="n">left_send</span><span class="p">:</span>
+            <span class="n">value_1</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">ReduceSum</span><span class="p">()(</span><span class="n">local_part</span> <span class="o">*</span> <span class="n">local_part</span><span class="p">)</span> <span class="o">+</span> <span class="n">eps</span>
+            <span class="n">value_2</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">ReduceSum</span><span class="p">()(</span><span class="n">recv_part</span> <span class="o">*</span> <span class="n">recv_part</span><span class="p">)</span> <span class="o">+</span> <span class="n">eps</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">value_1</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">ReduceSum</span><span class="p">()(</span><span class="n">recv_part</span> <span class="o">*</span> <span class="n">recv_part</span><span class="p">)</span> <span class="o">+</span> <span class="n">eps</span>
+            <span class="n">value_2</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">ReduceSum</span><span class="p">()(</span><span class="n">local_part</span> <span class="o">*</span> <span class="n">local_part</span><span class="p">)</span> <span class="o">+</span> <span class="n">eps</span>
+        <span class="n">value_0</span> <span class="o">=</span> <span class="n">allreduce</span><span class="p">(</span><span class="n">value_0</span><span class="p">)</span>
+        <span class="n">value_1</span> <span class="o">=</span> <span class="n">F</span><span class="o">.</span><span class="n">depend</span><span class="p">(</span><span class="n">allreduce</span><span class="p">(</span><span class="n">value_1</span><span class="p">),</span> <span class="n">value_0</span><span class="p">)</span>
+        <span class="n">value_2</span> <span class="o">=</span> <span class="n">F</span><span class="o">.</span><span class="n">depend</span><span class="p">(</span><span class="n">allreduce</span><span class="p">(</span><span class="n">value_2</span><span class="p">),</span> <span class="n">value_1</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">left_send</span><span class="p">:</span>
+            <span class="n">res</span> <span class="o">=</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="p">(</span><span class="n">value_0</span> <span class="o">/</span> <span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">value_1</span><span class="p">)))</span> <span class="o">*</span> <span class="n">local_part</span> <span class="o">+</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="p">(</span><span class="n">value_0</span> <span class="o">/</span> <span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">value_2</span><span class="p">)))</span> <span class="o">*</span> <span class="n">recv_part</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">res</span> <span class="o">=</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="p">(</span><span class="n">value_0</span> <span class="o">/</span> <span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">value_1</span><span class="p">)))</span> <span class="o">*</span> <span class="n">recv_part</span> <span class="o">+</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="p">(</span><span class="n">value_0</span> <span class="o">/</span> <span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">value_2</span><span class="p">)))</span> <span class="o">*</span> <span class="n">local_part</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">res</span> <span class="o">=</span> <span class="n">allreduce</span><span class="p">(</span><span class="n">local_part</span><span class="p">)</span>
+        <span class="n">res</span> <span class="o">/=</span> <span class="n">allreduce_node_num</span>
+    <span class="k">return</span> <span class="n">res</span>
+
+
+<span class="n">_adasum_opt_forward</span> <span class="o">=</span> <span class="n">C</span><span class="o">.</span><span class="n">MultitypeFuncGraph</span><span class="p">(</span><span class="s2">&quot;adasum_opt_forward&quot;</span><span class="p">)</span>
+
+
+<span class="nd">@_adasum_opt_forward</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">&quot;Bool&quot;</span><span class="p">,</span> <span class="s2">&quot;Function&quot;</span><span class="p">,</span> <span class="s2">&quot;Bool&quot;</span><span class="p">,</span> <span class="s2">&quot;Int64&quot;</span><span class="p">,</span> <span class="s2">&quot;Function&quot;</span><span class="p">,</span> <span class="s2">&quot;Function&quot;</span><span class="p">,</span> <span class="s2">&quot;Tensor&quot;</span><span class="p">)</span>
+<span class="k">def</span> <span class="nf">_adasum_opt_forward_process</span><span class="p">(</span><span class="n">left_send</span><span class="p">,</span> <span class="n">allreduce</span><span class="p">,</span> <span class="n">parameter_divisibility</span><span class="p">,</span> <span class="n">allreduce_node_num</span><span class="p">,</span> <span class="n">send</span><span class="p">,</span> <span class="n">recv</span><span class="p">,</span> <span class="n">delta_w</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;adasum optimizer process.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">parameter_divisibility</span><span class="p">:</span>
+        <span class="n">delta_w</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Squeeze</span><span class="p">()(</span><span class="n">delta_w</span><span class="p">)</span>
+        <span class="n">ori_len</span> <span class="o">=</span> <span class="n">F</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">delta_w</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">divide_len</span> <span class="o">=</span> <span class="n">ori_len</span> <span class="o">/</span> <span class="mi">2</span>
+        <span class="n">left_part</span> <span class="o">=</span> <span class="n">delta_w</span><span class="p">[:</span><span class="n">divide_len</span><span class="p">]</span>
+        <span class="n">right_part</span> <span class="o">=</span> <span class="n">delta_w</span><span class="p">[</span><span class="n">divide_len</span><span class="p">:]</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">left_part</span> <span class="o">=</span> <span class="n">delta_w</span>
+        <span class="n">right_part</span> <span class="o">=</span> <span class="n">delta_w</span>
+
+    <span class="k">if</span> <span class="n">left_send</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">parameter_divisibility</span><span class="p">:</span>
+            <span class="n">recv_part</span> <span class="o">=</span> <span class="n">_send_before_receive</span><span class="p">(</span><span class="n">left_part</span><span class="p">,</span> <span class="n">send</span><span class="p">,</span> <span class="n">recv</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">recv_part</span> <span class="o">=</span> <span class="n">right_part</span>
+        <span class="n">update_delta_w</span> <span class="o">=</span> <span class="n">_send_recv_res</span><span class="p">(</span><span class="n">left_send</span><span class="p">,</span> <span class="n">recv_part</span><span class="p">,</span> <span class="n">right_part</span><span class="p">,</span> <span class="n">allreduce</span><span class="p">,</span> <span class="n">parameter_divisibility</span><span class="p">,</span>
+                                        <span class="n">allreduce_node_num</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">parameter_divisibility</span><span class="p">:</span>
+            <span class="n">recv_part</span> <span class="o">=</span> <span class="n">_receive_before_send</span><span class="p">(</span><span class="n">right_part</span><span class="p">,</span> <span class="n">send</span><span class="p">,</span> <span class="n">recv</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">recv_part</span> <span class="o">=</span> <span class="n">left_part</span>
+        <span class="n">update_delta_w</span> <span class="o">=</span> <span class="n">_send_recv_res</span><span class="p">(</span><span class="n">left_send</span><span class="p">,</span> <span class="n">recv_part</span><span class="p">,</span> <span class="n">left_part</span><span class="p">,</span> <span class="n">allreduce</span><span class="p">,</span> <span class="n">parameter_divisibility</span><span class="p">,</span>
+                                        <span class="n">allreduce_node_num</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">update_delta_w</span>
+
+
+<span class="n">_adasum_opt_rollback</span> <span class="o">=</span> <span class="n">C</span><span class="o">.</span><span class="n">MultitypeFuncGraph</span><span class="p">(</span><span class="s2">&quot;adasum_opt_rollback&quot;</span><span class="p">)</span>
+
+
+<span class="nd">@_adasum_opt_rollback</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">&quot;Bool&quot;</span><span class="p">,</span> <span class="s2">&quot;Bool&quot;</span><span class="p">,</span> <span class="s2">&quot;Tensor&quot;</span><span class="p">,</span> <span class="s2">&quot;Function&quot;</span><span class="p">,</span> <span class="s2">&quot;Function&quot;</span><span class="p">)</span>
+<span class="k">def</span> <span class="nf">_adasum_opt_rollback_process</span><span class="p">(</span><span class="n">left_send</span><span class="p">,</span> <span class="n">parameter_divisibility</span><span class="p">,</span> <span class="n">delta_w</span><span class="p">,</span> <span class="n">send</span><span class="p">,</span> <span class="n">recv</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;adasum optimizer rollback process.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">parameter_divisibility</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">left_send</span><span class="p">:</span>
+            <span class="n">recv_part</span> <span class="o">=</span> <span class="n">_send_before_receive</span><span class="p">(</span><span class="n">delta_w</span><span class="p">,</span> <span class="n">send</span><span class="p">,</span> <span class="n">recv</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">recv_part</span> <span class="o">=</span> <span class="n">_receive_before_send</span><span class="p">(</span><span class="n">delta_w</span><span class="p">,</span> <span class="n">send</span><span class="p">,</span> <span class="n">recv</span><span class="p">)</span>
+
+        <span class="n">recv_part</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Squeeze</span><span class="p">()(</span><span class="n">recv_part</span><span class="p">)</span>
+        <span class="n">recv_part</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Reshape</span><span class="p">()(</span><span class="n">recv_part</span><span class="p">,</span> <span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,))</span>
+        <span class="n">delta_w</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Reshape</span><span class="p">()(</span><span class="n">delta_w</span><span class="p">,</span> <span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,))</span>
+
+        <span class="k">if</span> <span class="n">left_send</span><span class="p">:</span>
+            <span class="n">res</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Concat</span><span class="p">()((</span><span class="n">recv_part</span><span class="p">,</span> <span class="n">delta_w</span><span class="p">))</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">res</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Concat</span><span class="p">()((</span><span class="n">delta_w</span><span class="p">,</span> <span class="n">recv_part</span><span class="p">))</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">res</span> <span class="o">=</span> <span class="n">delta_w</span>
+    <span class="k">return</span> <span class="n">res</span>
+
+
+<div class="viewcode-block" id="AdaSum"><a class="viewcode-back" href="../../../api_python/mindspore.boost.html#mindspore.boost.AdaSum">[docs]</a><span class="k">class</span> <span class="nc">AdaSum</span><span class="p">(</span><span class="n">Cell</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    The Adaptive Summation, or AdaSum, is a novel algorithm for improving distributed data</span>
+<span class="sd">    parallel training of Deep Learning models.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        rank (int): Rank number.</span>
+<span class="sd">        device_number (int): Device number.</span>
+<span class="sd">        group_number (int): Group number.</span>
+<span class="sd">        parameter_tuple (Tuple(Parameter)): Tuple of parameters.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **delta_weights** (Tuple(Tensor)) - Tuple of gradients.</span>
+<span class="sd">        - **parameters** (Tuple(Parameter)) - Tuple of current parameters.</span>
+<span class="sd">        - **old_parameters** (Tuple(Parameter)) - Tuple of last parameters.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        - **adasum_parameters** (Tuple(Tensor)) - Tuple of parameters after adasum process.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rank</span><span class="p">,</span> <span class="n">device_number</span><span class="p">,</span> <span class="n">group_number</span><span class="p">,</span> <span class="n">parameter_tuple</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">(</span><span class="n">AdaSum</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">rank</span> <span class="o">=</span> <span class="n">rank</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">device_number</span> <span class="o">=</span> <span class="n">device_number</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">group_number</span> <span class="o">=</span> <span class="n">group_number</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">parameter_tuple</span> <span class="o">=</span> <span class="n">parameter_tuple</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_generate_communication_op</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">hyper_map</span> <span class="o">=</span> <span class="n">C</span><span class="o">.</span><span class="n">HyperMap</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">_generate_communication_op</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;generate communication op.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">calc_times</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">math</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">group_number</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">send_node</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">send_list_forward</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">recv_list_forward</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">send_list_rollback</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">recv_list_rollback</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">allreduce_list</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">broadcast_list</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">parameter_divisibility_list</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">allreduce_node_num_list</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">last_delta_weights</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">group_start_rank</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">rank</span> <span class="o">//</span> <span class="bp">self</span><span class="o">.</span><span class="n">device_number</span><span class="p">)</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">device_number</span>
+
+        <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">calc_times</span><span class="p">):</span>
+            <span class="n">current_group</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">device_number</span> <span class="o">*</span> <span class="p">(</span><span class="mi">2</span> <span class="o">**</span> <span class="n">step</span><span class="p">)</span>
+            <span class="n">sr_target</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">rank</span>
+            <span class="k">if</span> <span class="p">(</span><span class="n">sr_target</span> <span class="o">//</span> <span class="n">current_group</span><span class="p">)</span> <span class="o">%</span> <span class="mi">2</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="n">dest_target</span> <span class="o">=</span> <span class="n">sr_target</span> <span class="o">+</span> <span class="n">current_group</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">send_node</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="kc">True</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">dest_target</span> <span class="o">=</span> <span class="n">sr_target</span> <span class="o">-</span> <span class="n">current_group</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">send_node</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
+
+            <span class="n">neighbor_ids</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="n">group_name_last</span> <span class="o">=</span> <span class="mi">0</span>
+            <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">2</span> <span class="o">**</span> <span class="p">(</span><span class="n">step</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)):</span>
+                <span class="n">node_rank</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">rank</span> <span class="o">//</span> <span class="bp">self</span><span class="o">.</span><span class="n">device_number</span>
+                <span class="n">double_d</span> <span class="o">=</span> <span class="mi">2</span> <span class="o">**</span> <span class="p">(</span><span class="n">step</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+                <span class="n">neighbor_id</span> <span class="o">=</span> <span class="p">(</span><span class="n">node_rank</span> <span class="o">//</span> <span class="n">double_d</span> <span class="o">*</span> <span class="n">double_d</span> <span class="o">+</span> <span class="n">index</span><span class="p">)</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">device_number</span> <span class="o">+</span> \
+                              <span class="bp">self</span><span class="o">.</span><span class="n">rank</span> <span class="o">%</span> <span class="bp">self</span><span class="o">.</span><span class="n">device_number</span>
+                <span class="n">neighbor_ids</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">neighbor_id</span><span class="p">)</span>
+                <span class="n">group_name_last</span> <span class="o">+=</span> <span class="n">neighbor_id</span>
+            <span class="n">group_name</span> <span class="o">=</span> <span class="s2">&quot;adasum_&quot;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">step</span><span class="p">)</span> <span class="o">+</span> <span class="s2">&quot;_&quot;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">group_name_last</span><span class="p">)</span>
+            <span class="n">create_group</span><span class="p">(</span><span class="n">group_name</span><span class="p">,</span> <span class="n">neighbor_ids</span><span class="p">)</span>
+
+            <span class="n">send_left</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="n">send_right</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="n">recv_left</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="n">recv_right</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="n">allreduce_node_num</span> <span class="o">=</span> <span class="p">()</span>
+            <span class="n">left_delta_weights</span><span class="p">,</span> <span class="n">right_delta_weights</span><span class="p">,</span> <span class="n">delta_weights_divisibility</span> <span class="o">=</span> \
+                <span class="bp">self</span><span class="o">.</span><span class="n">_get_delta_weights_info</span><span class="p">(</span><span class="n">last_delta_weights</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">parameter_divisibility_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">delta_weights_divisibility</span><span class="p">)</span>
+            <span class="n">weights_index</span> <span class="o">=</span> <span class="mi">0</span>
+            <span class="n">fusion_id</span> <span class="o">=</span> <span class="p">(</span><span class="n">step</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="mi">3</span>
+            <span class="k">for</span> <span class="n">shape</span><span class="p">,</span> <span class="n">dtype</span> <span class="ow">in</span> <span class="n">left_delta_weights</span><span class="p">:</span>
+                <span class="n">send_tag</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_hash</span><span class="p">(</span><span class="n">step</span><span class="p">,</span> <span class="n">sr_target</span><span class="p">,</span> <span class="n">weights_index</span><span class="p">)</span>
+                <span class="n">send</span> <span class="o">=</span> <span class="n">Send</span><span class="p">(</span><span class="n">sr_tag</span><span class="o">=</span><span class="n">send_tag</span><span class="p">,</span> <span class="n">dest_rank</span><span class="o">=</span><span class="n">dest_target</span><span class="p">,</span> <span class="n">group</span><span class="o">=</span><span class="s2">&quot;hccl_world_group&quot;</span><span class="p">)</span>
+                <span class="n">send</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s2">&quot;fusion&quot;</span><span class="p">,</span> <span class="n">fusion_id</span><span class="p">)</span>
+                <span class="n">recv_tag</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_hash</span><span class="p">(</span><span class="n">step</span><span class="p">,</span> <span class="n">dest_target</span><span class="p">,</span> <span class="n">weights_index</span><span class="p">)</span>
+                <span class="n">recv</span> <span class="o">=</span> <span class="n">Receive</span><span class="p">(</span><span class="n">sr_tag</span><span class="o">=</span><span class="n">recv_tag</span><span class="p">,</span> <span class="n">src_rank</span><span class="o">=</span><span class="n">dest_target</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="n">shape</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">,</span>
+                               <span class="n">group</span><span class="o">=</span><span class="s2">&quot;hccl_world_group&quot;</span><span class="p">)</span>
+                <span class="n">recv</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s2">&quot;fusion&quot;</span><span class="p">,</span> <span class="n">fusion_id</span><span class="p">)</span>
+                <span class="n">send_left</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">send</span><span class="p">)</span>
+                <span class="n">recv_left</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">recv</span><span class="p">)</span>
+                <span class="n">weights_index</span> <span class="o">+=</span> <span class="mi">1</span>
+            <span class="k">for</span> <span class="n">shape</span><span class="p">,</span> <span class="n">dtype</span> <span class="ow">in</span> <span class="n">right_delta_weights</span><span class="p">:</span>
+                <span class="n">send_tag</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_hash</span><span class="p">(</span><span class="n">step</span><span class="p">,</span> <span class="n">sr_target</span><span class="p">,</span> <span class="n">weights_index</span><span class="p">)</span>
+                <span class="n">send</span> <span class="o">=</span> <span class="n">Send</span><span class="p">(</span><span class="n">sr_tag</span><span class="o">=</span><span class="n">send_tag</span><span class="p">,</span> <span class="n">dest_rank</span><span class="o">=</span><span class="n">dest_target</span><span class="p">,</span> <span class="n">group</span><span class="o">=</span><span class="s2">&quot;hccl_world_group&quot;</span><span class="p">)</span>
+                <span class="n">send</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s2">&quot;fusion&quot;</span><span class="p">,</span> <span class="n">fusion_id</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+                <span class="n">recv_tag</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_hash</span><span class="p">(</span><span class="n">step</span><span class="p">,</span> <span class="n">dest_target</span><span class="p">,</span> <span class="n">weights_index</span><span class="p">)</span>
+                <span class="n">recv</span> <span class="o">=</span> <span class="n">Receive</span><span class="p">(</span><span class="n">sr_tag</span><span class="o">=</span><span class="n">recv_tag</span><span class="p">,</span> <span class="n">src_rank</span><span class="o">=</span><span class="n">dest_target</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="n">shape</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">,</span>
+                               <span class="n">group</span><span class="o">=</span><span class="s2">&quot;hccl_world_group&quot;</span><span class="p">)</span>
+                <span class="n">recv</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s2">&quot;fusion&quot;</span><span class="p">,</span> <span class="n">fusion_id</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+                <span class="n">send_right</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">send</span><span class="p">)</span>
+                <span class="n">recv_right</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">recv</span><span class="p">)</span>
+                <span class="n">weights_index</span> <span class="o">+=</span> <span class="mi">1</span>
+
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">send_node</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">send_node</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">send_list_forward</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">send_left</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">send_list_rollback</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">send_right</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">recv_list_forward</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">recv_right</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">recv_list_rollback</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">recv_left</span><span class="p">)</span>
+                <span class="n">last_delta_weights</span> <span class="o">=</span> <span class="n">right_delta_weights</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">send_list_forward</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">send_right</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">send_list_rollback</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">send_left</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">recv_list_forward</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">recv_left</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">recv_list_rollback</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">recv_right</span><span class="p">)</span>
+                <span class="n">last_delta_weights</span> <span class="o">=</span> <span class="n">left_delta_weights</span>
+
+            <span class="n">server_all_reduce</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">AllReduce</span><span class="p">(</span><span class="s2">&quot;sum&quot;</span><span class="p">,</span> <span class="n">group_name</span><span class="p">)</span>
+            <span class="n">server_all_reduce</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s2">&quot;fusion&quot;</span><span class="p">,</span> <span class="n">fusion_id</span> <span class="o">+</span> <span class="mi">2</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">allreduce_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">server_all_reduce</span><span class="p">)</span>
+
+            <span class="k">for</span> <span class="n">param_divisibility</span> <span class="ow">in</span> <span class="n">delta_weights_divisibility</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">param_divisibility</span><span class="p">:</span>
+                    <span class="n">allreduce_node_num</span> <span class="o">+=</span> <span class="p">(</span><span class="mi">0</span><span class="p">,)</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">allreduce_node_num</span> <span class="o">+=</span> <span class="p">(</span><span class="mi">2</span> <span class="o">**</span> <span class="p">(</span><span class="n">step</span> <span class="o">+</span> <span class="mi">1</span><span class="p">),)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">allreduce_node_num_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">allreduce_node_num</span><span class="p">)</span>
+
+        <span class="n">broadcast_group</span> <span class="o">=</span> <span class="p">[</span><span class="n">x</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">group_start_rank</span><span class="p">,</span> <span class="n">group_start_rank</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">device_number</span><span class="p">)]</span>
+        <span class="n">broadcast_group_name</span> <span class="o">=</span> <span class="s2">&quot;broadcast_group_&quot;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">group_start_rank</span><span class="p">)</span>
+        <span class="n">create_group</span><span class="p">(</span><span class="n">broadcast_group_name</span><span class="p">,</span> <span class="n">broadcast_group</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">b_rank</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">broadcast_group</span><span class="p">)):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">broadcast_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">P</span><span class="o">.</span><span class="n">Broadcast</span><span class="p">(</span><span class="n">b_rank</span><span class="p">,</span> <span class="n">group</span><span class="o">=</span><span class="n">broadcast_group_name</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sync_barrier</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">AllReduce</span><span class="p">(</span><span class="s2">&quot;sum&quot;</span><span class="p">,</span> <span class="n">group</span><span class="o">=</span><span class="n">broadcast_group_name</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_get_delta_weights_info</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">last_delta_weights</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;get delta weights info.&quot;&quot;&quot;</span>
+        <span class="n">half_delta_weights</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">if</span> <span class="n">last_delta_weights</span><span class="p">:</span>
+            <span class="n">half_delta_weights</span> <span class="o">=</span> <span class="n">last_delta_weights</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">parameter</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">parameter_tuple</span><span class="p">:</span>
+                <span class="n">new_shape</span> <span class="o">=</span> <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">parameter</span><span class="o">.</span><span class="n">shape</span><span class="p">]</span>
+                <span class="n">half_delta_weights</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">new_shape</span><span class="p">,</span> <span class="n">parameter</span><span class="o">.</span><span class="n">dtype</span><span class="p">))</span>
+        <span class="n">left_delta_weights</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">right_delta_weights</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">delta_weights_divisibility</span> <span class="o">=</span> <span class="p">()</span>
+        <span class="k">for</span> <span class="n">shape</span><span class="p">,</span> <span class="n">dtype</span> <span class="ow">in</span> <span class="n">half_delta_weights</span><span class="p">:</span>
+            <span class="n">left_shape</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="n">shape</span><span class="p">)</span>
+            <span class="n">right_shape</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="n">shape</span><span class="p">)</span>
+            <span class="n">divisibility_flag</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">shape</span><span class="p">)):</span>
+                <span class="k">if</span> <span class="n">shape</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+                    <span class="n">left_shape</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">shape</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">//</span> <span class="mi">2</span><span class="p">)</span>
+                    <span class="n">right_shape</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">shape</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">-</span> <span class="nb">int</span><span class="p">(</span><span class="n">shape</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">//</span> <span class="mi">2</span><span class="p">)</span>
+                    <span class="n">divisibility_flag</span> <span class="o">=</span> <span class="kc">True</span>
+                    <span class="k">break</span>
+            <span class="n">left_delta_weights</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">left_shape</span><span class="p">,</span> <span class="n">dtype</span><span class="p">))</span>
+            <span class="n">right_delta_weights</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">right_shape</span><span class="p">,</span> <span class="n">dtype</span><span class="p">))</span>
+            <span class="n">delta_weights_divisibility</span> <span class="o">+=</span> <span class="p">(</span><span class="n">divisibility_flag</span><span class="p">,)</span>
+        <span class="k">return</span> <span class="n">left_delta_weights</span><span class="p">,</span> <span class="n">right_delta_weights</span><span class="p">,</span> <span class="n">delta_weights_divisibility</span>
+
+    <span class="k">def</span> <span class="nf">_hash</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">step</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="n">weights_index</span><span class="p">):</span>
+        <span class="n">target</span> <span class="o">=</span> <span class="s2">&quot;tag&quot;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">step</span><span class="p">)</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">target</span><span class="p">)</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">weights_index</span><span class="p">)</span>
+        <span class="n">target_hash</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha1</span><span class="p">(</span><span class="n">target</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
+        <span class="n">hash_res</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">target_hash</span><span class="p">,</span> <span class="mi">16</span><span class="p">)</span> <span class="o">%</span> <span class="n">MAX_NUM_HASH</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">hash_res</span>
+
+    <span class="k">def</span> <span class="nf">construct</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">delta_weights</span><span class="p">,</span> <span class="n">parameters</span><span class="p">,</span> <span class="n">old_parameters</span><span class="p">):</span>
+        <span class="n">forward_weights</span> <span class="o">=</span> <span class="p">[</span><span class="n">delta_weights</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">calc_times</span><span class="p">):</span>
+            <span class="n">process_weights</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">hyper_map</span><span class="p">(</span><span class="n">F</span><span class="o">.</span><span class="n">partial</span><span class="p">(</span><span class="n">_adasum_opt_forward</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">send_node</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">allreduce_list</span><span class="p">[</span><span class="n">i</span><span class="p">]),</span>
+                                             <span class="bp">self</span><span class="o">.</span><span class="n">parameter_divisibility_list</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">allreduce_node_num_list</span><span class="p">[</span><span class="n">i</span><span class="p">],</span>
+                                             <span class="bp">self</span><span class="o">.</span><span class="n">send_list_forward</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">recv_list_forward</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">forward_weights</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+            <span class="n">forward_weights</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">process_weights</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">calc_times</span><span class="p">):</span>
+            <span class="n">j</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">calc_times</span> <span class="o">-</span> <span class="n">i</span> <span class="o">-</span> <span class="mi">1</span>
+            <span class="n">process_weights</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">hyper_map</span><span class="p">(</span><span class="n">F</span><span class="o">.</span><span class="n">partial</span><span class="p">(</span><span class="n">_adasum_opt_rollback</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">send_node</span><span class="p">[</span><span class="n">j</span><span class="p">]),</span>
+                                             <span class="bp">self</span><span class="o">.</span><span class="n">parameter_divisibility_list</span><span class="p">[</span><span class="n">j</span><span class="p">],</span> <span class="n">forward_weights</span><span class="p">[</span><span class="n">j</span> <span class="o">+</span> <span class="mi">1</span><span class="p">],</span>
+                                             <span class="bp">self</span><span class="o">.</span><span class="n">send_list_rollback</span><span class="p">[</span><span class="n">j</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">recv_list_rollback</span><span class="p">[</span><span class="n">j</span><span class="p">])</span>
+            <span class="n">forward_weights</span><span class="p">[</span><span class="n">j</span><span class="p">]</span> <span class="o">=</span> <span class="n">process_weights</span>
+        <span class="n">adasum_parameters</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">hyper_map</span><span class="p">(</span><span class="n">F</span><span class="o">.</span><span class="n">partial</span><span class="p">(</span><span class="n">_update_parameters</span><span class="p">),</span> <span class="n">delta_weights</span><span class="p">,</span> <span class="n">forward_weights</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+                                           <span class="n">parameters</span><span class="p">,</span> <span class="n">old_parameters</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">adasum_parameters</span></div>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>
