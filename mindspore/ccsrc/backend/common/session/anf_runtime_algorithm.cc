@@ -1247,9 +1247,9 @@ bool AnfRuntimeAlgorithm::IsDynamicShapeSkipExecute(const CNodePtr &cnode) {
 
 void AnfRuntimeAlgorithm::SetFFTSExecOrder(const std::vector<CNodePtr> &node_list) {
   for (const auto &node : node_list) {
-    if (AnfAlgo::GetCNodeName(node) == kFFTSOpName) {
+    if (common::AnfAlgo::GetCNodeName(node) == kFFTSOpName) {
       std::vector<CNodePtr> exe_order;
-      auto ffts_graph = AnfAlgo::GetNodeAttr<KernelGraphPtr>(node, kAttrFftsGraph);
+      auto ffts_graph = common::AnfAlgo::GetNodeAttr<KernelGraphPtr>(node, kAttrFftsGraph);
       MS_EXCEPTION_IF_NULL(ffts_graph);
       const auto &ffts_node_list = TopoSort(ffts_graph->get_return());
       for (const auto &ffts_node : ffts_node_list) {

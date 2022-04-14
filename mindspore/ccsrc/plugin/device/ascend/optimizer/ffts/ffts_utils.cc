@@ -19,7 +19,7 @@
 #include <vector>
 #include <utility>
 #include <nlohmann/json.hpp>
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 
 namespace mindspore {
@@ -140,20 +140,20 @@ void GetPhonySplitOutputInfo(const AnfNodePtr &node, std::vector<std::tuple<size
         return;
       }
 
-      //TODO index is split node's input index, current set N dim.
+      // TODO index is split node's input index, current set N dim.
       size_t index = 0;
       if (thread_slice_info.input_tensor_slices.empty() || index >= thread_slice_info.input_tensor_slices.size()) {
         MS_LOG(EXCEPTION) << "Error thread_slice_info!";
         return;
       }
 
-      //current only support slice batch dim.
+      // current only support slice batch dim.
       const auto &input_shape = thread_slice_info.input_tensor_slices[index];
       std::vector<int64_t> dim_size;
       (void)std::transform(input_shape.begin(), input_shape.end(), std::back_inserter(dim_size),
                            [](const std::pair<size_t, size_t> &input) {
                              return static_cast<int64_t>(input.second) - static_cast<int64_t>(input.first);
-                             });
+                           });
       int64_t output_size = std::accumulate(dim_size.begin() + 1, dim_size.end(), 1, std::multiplies<int64_t>());
       int64_t offset = output_size * input_shape[0].first;
       output_size = output_size * dim_size[0];
