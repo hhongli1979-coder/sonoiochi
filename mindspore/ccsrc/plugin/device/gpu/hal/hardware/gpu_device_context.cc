@@ -49,6 +49,8 @@
 #endif
 #include "backend/common/pass/optimize_updatestate.h"
 #include "abstract/primitive_infer_map.h"
+#include "common/graph_kernel/core/expander.h"
+#include "common/graph_kernel/value_graph_binder.h"
 
 namespace mindspore {
 namespace device {
@@ -250,7 +252,7 @@ void GPUDeviceContext::OptimizeGraph(const KernelGraphPtr &graph) const {
   OptimizeGraphWithoutDeviceInfo(graph);
 
   FormatTransformChecker::GetInstance().CheckSupportFormatTransform(graph);
-  SetOperatorInfo(graph->execution_order());
+  SetOperatorInfo(graph);
 
   // Optimization pass which is relevant to device type or format.
   OptimizeGraphWithDeviceInfo(graph);
@@ -395,7 +397,7 @@ void GPUDeviceContext::OptimizeSingleOpGraph(const KernelGraphPtr &graph) const 
   RunOpOptimize(graph);
 
   FormatTransformChecker::GetInstance().CheckSupportFormatTransform(graph);
-  SetOperatorInfo(graph->execution_order());
+  SetOperatorInfo(graph);
 
   RunOpHardwareOptimize(graph);
 
@@ -403,10 +405,28 @@ void GPUDeviceContext::OptimizeSingleOpGraph(const KernelGraphPtr &graph) const 
   RunOpRemoveNopNode(graph);
 }
 
-void GPUDeviceContext::SetOperatorInfo(const std::vector<CNodePtr> &nodes) const {
-  for (const auto &node : nodes) {
-    SetKernelInfo(node);
-  }
+void GPUDeviceContext::SetOperatorInfo(const KernelGraphPtr &graph) const {
+  AnfNodeSet cache;
+  bool retry;
+  do {
+    retry = false;
+    auto node_list = graph->execution_order();
+    for (auto &node : node_list) {
+      if (cache.count(node)) continue;
+      bool success = SetKernelInfo(node);
+      if (success) {
+        cache.insert(node);
+        continue;
+      }
+      auto expand_fg = graphkernel::ExpandCNode(node);
+      if (!expand_fg) MS_LOG(EXCEPTION) << "select kernel failed and expand failed : " << node->fullname_with_scope();
+      graphkernel::InlineExpandFuncGraph(node, expand_fg);
+      graph->SetExecOrderByDefault();
+      retry = true;
+      break;
+    }
+  } while (retry);
+  graphkernel::BindValueToGraph().Run(graph);
 }
 
 void GPUDeviceContext::CreateKernel(const std::vector<CNodePtr> &nodes) const { CreateGPUKernel(nodes); }

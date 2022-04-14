@@ -41,5 +41,16 @@ class CallbackImpl : public Callback {
   void SetEmptyKernelInfo(const AnfNodePtr &node) override;
   void ResetKernelInfo(const AnfNodePtr &node) override;
 };
+class CallbackImpl2 : public CallbackImpl {
+ public:
+  ShapeVector GetInputShape(const AnfNodePtr &node, size_t i) override;
+  ShapeVector GetOutputShape(const AnfNodePtr &node, size_t i) override;
+  TypeId GetInputType(const AnfNodePtr &node, size_t i) override;
+  TypeId GetOutputType(const AnfNodePtr &node, size_t i) override;
+  std::string GetInputFormat(const AnfNodePtr &node, size_t i) override;
+  std::string GetOutputFormat(const AnfNodePtr &node, size_t i) override;
+  std::string GetProcessor(const AnfNodePtr &node) override;
+  void SetBasicNodeKernelInfo(const AnfNodePtr &node, const std::vector<inner::NodeBase> &outputs_info) override;
+};
 }  // namespace mindspore::graphkernel
 #endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_ADAPTER_CALLBACK_IMPL_H_

@@ -20,22 +20,16 @@
 #include <string>
 #include "backend/common/optimizer/pass.h"
 #include "ir/func_graph.h"
+#include "common/graph_kernel/core/expander.h"
+#include "common/graph_kernel/expanders/expander_factory.h"
 
 namespace mindspore::graphkernel {
-class Expander {
- public:
-  virtual AnfNodePtr Run(const AnfNodePtr &node) = 0;
-  virtual ~Expander() = default;
-};
-using ExpanderPtr = std::shared_ptr<Expander>;
-
 class DefaultExpander : public Expander {
  public:
   AnfNodePtr Run(const AnfNodePtr &node) override;
   virtual ~DefaultExpander() = default;
 
  protected:
-  virtual AnfNodePtr CreateExpandGraphKernel(const FuncGraphPtr &new_func_graph, const CNodePtr &old_node);
   virtual FuncGraphPtr CreateExpandFuncGraph(const CNodePtr &node);
 };
 
@@ -54,6 +48,7 @@ class GraphKernelExpander : public opt::Pass {
     return std::any_of(expand_ops_.begin(), expand_ops_.end(),
                        [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); });
   }
+  virtual AnfNodePtr CreateExpandGraphKernel(const FuncGraphPtr &new_func_graph, const CNodePtr &old_node);
 
  private:
   std::vector<PrimitivePtr> expand_ops_;
