@@ -269,7 +269,7 @@ class KernelMod {
                     const std::vector<KernelTensorPtr> &outputs) {
     return true;
   }
-  virtual bool InitOp(const std::shared_ptr<InitOpArgs> &args) {}
+  virtual bool InitOp(const std::shared_ptr<InitOpArgs> &args) { return true; }
   virtual void UpdateOp() {}
   virtual std::vector<KernelTensorPtr> GetDynamicShapeOutputs() { return {}; }
   void set_unique_name(const std::string &unique_name) { unique_name_ = unique_name; }
