@@ -176,6 +176,15 @@ class NetForConcat4(nn.Cell):
         return self.concat((x1, x2, x3))
 
 
+class NetForFlattenConcat(nn.Cell):
+    def __init__(self):
+        super(NetForFlattenConcat, self).__init__()
+        self.flatten_concat = P.FlattenConcat()
+
+    def construct(self, x1, x2, x3):
+        return self.flatten_concat((x1, x2, x3))
+
+
 class NetForStackInput(nn.Cell):
     def __init__(self, op):
         super(NetForStackInput, self).__init__()
@@ -1022,6 +1031,7 @@ class EditDistance(nn.Cell):
         return self.edit_distance(hypothesis_indices, hypothesis_values, self.hypothesis_shape,
                                   truth_indices, truth_values, self.truth_shape)
 
+
 class ApplyAdamWithAmsgradNet(nn.Cell):
     def __init__(self, beta1=0.1, beta2=0.1, epsilon=0.001, use_locking=False):
         super(ApplyAdamWithAmsgradNet, self).__init__()
@@ -1034,6 +1044,7 @@ class ApplyAdamWithAmsgradNet(nn.Cell):
     def construct(self, beta1_power, beta2_power, lr, grad):
         out = self.apply_adam_with_amsgrad(self.var, self.m, self.v, self.vhat, beta1_power, beta2_power, lr, grad)
         return out
+
 
 class SparseApplyAdadeltaNet(nn.Cell):
     def __init__(self, epsilon, use_locking=True):
@@ -2669,6 +2680,13 @@ test_case_array_ops = [
                         Tensor(np.array([1], np.float32)),
                         Tensor(np.array([1], np.float32))],
         'desc_bprop': [[3,]]}),
+    ('FlattenConcat', {
+        'block': NetForFlattenConcat(),
+        'desc_inputs': [Tensor(np.array([1], np.float32)),
+                        Tensor(np.array([2], np.float32)),
+                        Tensor(np.array([3], np.float64))],
+        'skip': ['backward'],
+    }),
     ('Stack_0', {
         'block': NetForStackInput(P.Stack()),
         'desc_inputs': [[2, 2], [2, 2], [2, 2]],
