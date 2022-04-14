@@ -20,7 +20,7 @@ Note:
 
 import math
 
-from ..primitive import PrimitiveWithInfer, prim_attr_register
+from ..primitive import PrimitiveWithInfer, prim_attr_register, Primitive
 from ..._checkparam import Rel
 from ..._checkparam import Validator as validator
 from ...common import dtype as mstype
@@ -2120,6 +2120,82 @@ class PMEExcludedForce(PrimitiveWithInfer):
         validator.check_tensor_dtype_valid('excluded_atom_numbers', excluded_atom_numbers_type, [mstype.int32],
                                            self.name)
         return charge_type
+
+
+class FFTWithSize(Primitive):
+    """
+    Fourier transform, can be adjusted by parameters to achieve FFT/IFFT/RFFT/IRFFT.
+
+    Note:
+        FFT/IFFT requires complex64 or complex128 inputs, return complex64 or complex128 outputs.
+        RFFT requires float32 or float64 inputs, return complex64 or complex128 outputs.
+        IRFFT requires complex64 or complex128 inputs, return float32 or float64 outputs.
+
+    Args:
+        signal_ndim(int): The number of dimensions in each signal, this controls how many dimensions of the fourier
+                          transform are realized, can only be 1, 2 or 3.
+        inverse(bool): Whether it is the inverse transformation, used to select FFT or IFFT and RFFT or IRFFT.
+        real(bool): Whether it is the real transformation, used to select FFT/IFFT or RFFT/IRFFT.
+        normalized(bool): Controls whether to return normalized results. Default: False.
+        onesided(bool): Controls whether the input is halved to avoid redundancy. Default: True.
+        checked_signal_size(list): Size of the original signal (the signal before rfft, no batch dimension), only
+                                   in irfft mode and set onesided=true requires the parameter. Default: [].
+
+    Inputs:
+        - **x** (Tensor) - The dimension of the input tensor must be greater than or equal to signal_ndim.
+
+    Outputs:
+        A tensor containing the complex-to-complex, real-to-complex or complex-to-real Fourier transform result.
+
+    Raises:
+        TypeError: If the input type of FFT/IFFT/IRFF is not one of: complex64, complex128.
+        TypeError: If the input type of RFFT is not one of: float32, float64.
+        TypeError: If the input type is not Tensor.
+        ValueError: If `x` dimension is greater than signal_ndim.
+        ValueError: If signal_ndim is greater than 3.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+          >>> # case FFT: signal_ndim: 1, inverse: False, real: False.
+          >>> fft_in = Tensor(np.array([2, 1, 2]), mindspore.complex64)
+          >>> fft_net = ops.FFTWithSize(signal_ndim=1, inverse=False, real=False)
+          >>> fft_output = fft_net(fft_in)
+          >>> print(fft_output)
+          [5.0000005 +2.9802322e-08j 0.50000036+8.6602569e-01j
+           0.49999955-8.6602527e-01j]
+          >>> # case IFFT: signal_ndim: 1, inverse: True, real: False.
+          >>> ifft_in = fft_output
+          >>> ifft_net = ops.FFTWithSize(signal_ndim=1, inverse=True, real=False)
+          >>> ifft_output = ifft_net(ifft_in)
+          >>> print(ifft_output)
+          [2.       +1.291434e-07j 1.0000004+7.947286e-08j 2.0000005-7.947286e-08j]
+          >>> # case RFFT2D: signal_ndim: 2, inverse: False, real: True.
+          >>> rfft_in = Tensor(np.array([[2, 1, 2], [3, 1, 6]]), mindspore.float32)
+          >>> rfft_net = ops.FFTWithSize(signal_ndim=2, inverse=False, real=True)
+          >>> rfft_output = rfft_net(rfft_in)
+          >>> print(rfft_output)
+          [[ 1.5000001e+01+2.0954278e-07j  1.1920929e-06+5.1961541e+00j]
+           [-5.0000005e+00-5.9604645e-08j  9.9999934e-01-3.4641027e+00j]]
+          >>> # case IRFFT2D: signal_ndim: 2, inverse: True, real: True.
+          >>> irfft_in = rfft_output
+          >>> irfft_net = ops.FFTWithSize(signal_ndim=2, inverse=True, real=True, checked_signal_size=rfft_in.shape)
+          >>> irfft_output = irfft_net(irfft_in)
+          >>> print(irfft_output)
+          [[2.0000002  0.99999976 2.0000005 ]
+          [3.0000007  0.999999   6.000002  ]]
+    """
+    @prim_attr_register
+    def __init__(self, signal_ndim, inverse, real, normalized=False, onesided=True, checked_signal_size=()):
+        """Initialize FFTWithSize."""
+        self.add_prim_attr("cust_aicpu", self.name)
+        validator.check_value_type('signal_ndim', signal_ndim, [int], self.name)
+        validator.check_value_type('inverse', inverse, [bool], self.name)
+        validator.check_value_type('checked_signal_size', checked_signal_size, [tuple, list], self.name)
+        validator.check_value_type('normalized', normalized, [bool], self.name)
+        validator.check_value_type('onesided', onesided, [bool], self.name)
+        validator.check_value_type('real', real, [bool], self.name)
 
 
 class PMEEnergy(PrimitiveWithInfer):

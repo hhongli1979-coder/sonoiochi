@@ -20,6 +20,7 @@ from .unique import _unique_aicpu
 from .lu_solve import _lu_solve_aicpu
 from .cholesky_inverse import _cholesky_inverse_aicpu
 from .no_repeat_ngram import _no_repeat_ngram_aicpu
+from .fft_with_size import _fft_with_size_aicpu
 from .init_data_set_queue import _init_data_set_queue_aicpu
 from .embedding_lookup import _embedding_lookup_aicpu
 from .padding import _padding_aicpu

@@ -3018,6 +3018,10 @@ test_case_other_ops = [
                         Tensor(np.array([[0, 1], [1, 2]], np.int32)),
                         Tensor(np.ones([2, 5], np.float32) * 99)),
         'desc_bprop': [([3, 4, 5], {'dtype': np.float32})]}),
+    ('FFTWithSize', {
+        'block': P.FFTWithSize(signal_ndim=1, inverse=False, real=False),
+        'desc_inputs': [Tensor(np.array([2, 1, 2]).astype(np.complex64))],
+        'skip': ['backward']}),
     ('ScatterMaxUseLocking', {
         'block': ScatterMax(use_locking=True),
         'desc_inputs': (Tensor(np.array([1, 0], np.int32)),
