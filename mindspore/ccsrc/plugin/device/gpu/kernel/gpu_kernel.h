@@ -96,6 +96,7 @@ class NativeGpuKernelMod : public GpuKernelMod {
   }
   void SetDevicedId(uint32_t device_id) { device_id_ = device_id; }
   static bool GpuCheckSupport(const std::string &kernel_name, const KernelAttr &kernel_attr);
+  bool ReInit(const std::shared_ptr<InitOpArgs> &args) override;
 
   static ReducePrecisonRes GpuReducePrecisionCheck(const std::string &kernel_name, const KernelAttr &kernel_attr) {
     return Factory<NativeGpuKernelMod>::Instance().Create(kernel_name)->ReducePrecisionCheck(kernel_name, kernel_attr);

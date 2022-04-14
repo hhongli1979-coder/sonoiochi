@@ -38,7 +38,7 @@ class ArgmaxGpuKernelMod : public NativeGpuKernelMod {
 
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs) override;
-
+  bool ReInit(const std::shared_ptr<InitOpArgs> &args) override;
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:

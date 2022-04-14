@@ -51,7 +51,6 @@ void DeprecatedNativeGpuKernelMod::InitOp(const std::shared_ptr<InitOpArgs> &arg
   if (!common::AnfAlgo::GetBooleanAttr(cnode, kAttrInputIsDynamicShape) &&
       common::AnfAlgo::GetBooleanAttr(cnode, kAttrOutputIsDynamicShape) &&
       abstract::GetDependsFormMap(common::AnfAlgo::GetCNodeName(cnode), input_size_list_.size()).empty()) {
-    return;
   }
 
   MS_LOG(INFO) << "Update Args: " << cnode->fullname_with_scope();
