@@ -215,7 +215,7 @@ void TaskGenerator::GetNodeAddresses(const CNodePtr &anf_node_ptr, AddressPtrLis
       MS_EXCEPTION_IF_NULL(prenode_with_index.first);
       if (AnfUtils::IsRealCNodeKernel(prenode_with_index.first) &&
           common::AnfAlgo::IsNonTaskOp(prenode_with_index.first->cast<CNodePtr>())) {
-        if (!AnfAlgo::IsPhonyNode(prenode_with_index.first->cast<CNodePtr>())) {
+        if (!common::AnfAlgo::IsPhonyNode(prenode_with_index.first->cast<CNodePtr>())) {
           // use memory offset to implement NonTask Type Split op
           // when op A -> split(NonTask) -> op B, op B's input addr is split's input0's addr + offset
           // offset is split's output index * split's output size
@@ -274,11 +274,11 @@ void TaskGenerator::SetFftsSubgraphNodesAddresses(const CNodePtr &anf_node_ptr) 
     return;
   }
 
-  KernelGraphPtr ffts_subgraph = common::AnfAlgo::GetNodeAttr<KernelGraphPtr>(anf_node_ptr, kAttrFftsGraph);
+  auto ffts_subgraph = common::AnfAlgo::GetNodeAttr<KernelGraphPtr>(anf_node_ptr, kAttrFftsGraph);
   MS_EXCEPTION_IF_NULL(ffts_subgraph);
   auto nodes = ffts_subgraph->execution_order();
   for (const auto &node : nodes) {
-    if (AnfAlgo::IsPhonyNode(node)) {
+    if (common::AnfAlgo::IsPhonyNode(node)) {
       continue;
     }
     AddressPtrList kernel_inputs;
@@ -300,11 +300,11 @@ void TaskGenerator::SetFftsSubGraphDebugInfo(const CNodePtr &anf_node_ptr, const
     return;
   }
 
-  KernelGraphPtr ffts_subgraph = common::AnfAlgo::GetNodeAttr<KernelGraphPtr>(anf_node_ptr, kAttrFftsGraph);
+  auto ffts_subgraph = common::AnfAlgo::GetNodeAttr<KernelGraphPtr>(anf_node_ptr, kAttrFftsGraph);
   MS_EXCEPTION_IF_NULL(ffts_subgraph);
   auto nodes = ffts_subgraph->execution_order();
   for (const auto &node : nodes) {
-    if (AnfAlgo::IsPhonyNode(node)) {
+    if (common::AnfAlgo::IsPhonyNode(node)) {
       continue;
     }
     auto debug_info = std::make_shared<TaskDebugInfo>();

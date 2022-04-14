@@ -171,6 +171,7 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
 
   static void UpdateGraphValidRefPair(const KernelGraphPtr &graph);
   static bool IsDynamicShapeSkipExecute(const CNodePtr &cnode);
+  static void SetFFTSExecOrder(const std::vector<CNodePtr> &node_list);
 };
 }  // namespace session
 using AnfAlgo = session::AnfRuntimeAlgorithm;

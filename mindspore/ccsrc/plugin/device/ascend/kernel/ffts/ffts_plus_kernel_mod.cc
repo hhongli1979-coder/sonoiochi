@@ -20,8 +20,6 @@
 #include "runtime/rt.h"
 #include "utils/ms_context.h"
 #include "plugin/device/ascend/hal/device/ge_runtime/task_info.h"
-#include "plugin/device/ascend/hal/device/executor/ai_core_dynamic_kernel.h"
-#include "runtime/device/kernel_runtime.h"
 
 namespace mindspore {
 namespace kernel {
@@ -38,11 +36,6 @@ std::vector<TaskInfoPtr> FftsPlusKernelMod::GenTask(const std::vector<AddressPtr
                                                     const std::vector<AddressPtr> &workspaces,
                                                     const std::vector<AddressPtr> &outputs, uint32_t stream_id) {
   return {};
-}
-
-device::DynamicKernelPtr FftsPlusKernelMod::GenDynamicKernel(const CNodePtr &cnode_ptr, void *stream_ptr) {
-  MS_LOG(ERROR) << "FFTS plus kernel not support dynamic shape.";
-  return nullptr;
 }
 }  // namespace kernel
 }  // namespace mindspore

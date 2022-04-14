@@ -135,11 +135,11 @@ void AscendGraphOptimization::OptimizeExecutionOrder(const KernelGraphPtr &graph
   AnfAlgo::SetFFTSExecOrder(execution_order);
 
   for (const auto &node : execution_order) {
-    if (AnfAlgo::GetCNodeName(node) == kFFTSOpName) {
-      auto ffts_graph = AnfAlgo::GetNodeAttr<KernelGraphPtr>(node, kAttrFftsGraph);
+    if (common::AnfAlgo::GetCNodeName(node) == kFFTSOpName) {
+      auto ffts_graph = common::AnfAlgo::GetNodeAttr<KernelGraphPtr>(node, kAttrFftsGraph);
       MS_EXCEPTION_IF_NULL(ffts_graph);
-      for (const auto &node : ffts_graph->execution_order()) {
-        if (node->isa<CNode>() && IsPrimitiveCNode(node->cast<CNodePtr>(), prim::kPrimPhonySplit)) {
+      for (const auto &sub_node : ffts_graph->execution_order()) {
+        if (sub_node->isa<CNode>() && IsPrimitiveCNode(sub_node->cast<CNodePtr>(), prim::kPrimPhonySplit)) {
           opt::AssignPhonySplitAttr(node);
         }
       }

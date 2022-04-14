@@ -175,7 +175,7 @@ void SetAbstractAndScopeForPhonySplit(const AnfNodePtr &orig_node, const AnfNode
 void SetKernelInfoForPhonySplit(const AnfNodePtr &phony_split, const AnfNodePtr &input, size_t slice_num) {
   MS_EXCEPTION_IF_NULL(phony_split);
   auto node_with_idx = common::AnfAlgo::VisitKernel(input, 0);
-  auto build_info = common::AnfAlgo::GetSelectKernelBuildInfo(node_with_idx.first);
+  auto build_info = AnfAlgo::GetSelectKernelBuildInfo(node_with_idx.first);
   MS_EXCEPTION_IF_NULL(build_info);
   auto input_format = build_info->GetOutputFormat(node_with_idx.second);
   auto input_device_type = build_info->GetOutputDeviceType(node_with_idx.second);
@@ -769,7 +769,7 @@ void FFTSOptimizer::AddScopeIdForConvReluStub(const KernelGraphPtr &orig_graph) 
       auto input_node = cnode->input(1);
       if (common::AnfAlgo::GetCNodeName(input_node) == kConv2DOpName) {
         common::AnfAlgo::SetNodeAttr(kAttrThreadMode, MakeValue(uint32_t(ThreadMode::MANUAL)), node);
-        common::AnfAlgo::SetNodeAttr(kAttrThreadMode, MakeValue(uint32_t(ThreadMode::MANUAL)), input_node);
+        common::AnfAlgo::SetNodeAttr(kAttrThreadMode, MakeValu(uint32_t(ThreadMode::MANUAL)), input_node);
         common::AnfAlgo::SetNodeAttr(kAttrThreadScopeId, MakeValue(scope_id), node);
         common::AnfAlgo::SetNodeAttr(kAttrThreadScopeId, MakeValue(scope_id), input_node);
         ++scope_id;
