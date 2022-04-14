@@ -88,7 +88,7 @@ class ArgMaxHelperGpuKernel : public GpuKernelHelperBase {
     }
 
     // call cuda kernel
-    CalArgmax(input_ptr, bound_, outer_size, inner_size, output_ptr, reinterpret_cast<cudaStream_t>(cuda_stream));
+    CalArgmax(input_ptr, bound_, outer_size, inner_size, output_ptr, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream));
     return 0;
   }
 
