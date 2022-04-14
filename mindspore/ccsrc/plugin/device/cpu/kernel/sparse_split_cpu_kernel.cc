@@ -194,7 +194,7 @@ bool SparseSplitCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr>
     infer_shape[num_split + i] = {LongToSize(num_values[i])};
     infer_shape[num_split * 2 + i] = {IntToSize(num_dim)};
 
-    std::copy(in_shape_ptr, in_shape_ptr + inputs[kIndex3]->size, out_indices_ptr);
+    std::copy(in_shape_ptr, in_shape_ptr + num_dim, out_indices_ptr);
     const int size = GetSliceShape(i, split_size, residual);
     out_shape_flat(split_dim) = size;
 
