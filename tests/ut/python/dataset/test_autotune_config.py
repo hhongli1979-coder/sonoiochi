@@ -55,7 +55,7 @@ class TestAutotuneConfig:
     def test_autotune_config_filepath_invalid():
         """
         Feature: Autotuning
-        Description: Test set_enable_autotune() with invalid json_filepath
+        Description: Test set_enable_autotune() with invalid filepath_prefix
         Expectation: Invalid input is detected
         """
         with pytest.raises(TypeError):
@@ -87,7 +87,6 @@ class TestAutotuneConfig:
             assert "Directory" in str(error_info.value)
             assert "does not exist" in str(error_info.value)
 
-
     @staticmethod
     def test_autotune_config_filepath_success():
         """
@@ -100,12 +99,12 @@ class TestAutotuneConfig:
         ds.config.set_enable_autotune(True, "file1.json")
         ds.config.set_enable_autotune(True, "file2.json")
 
-        # Note: It is permissible to not have preferred '.json' extension for json_filepath
+        # Note: It is permissible to not have preferred '.json' extension for filepath_prefix
         ds.config.set_enable_autotune(True, "at_out.JSON")
         ds.config.set_enable_autotune(True, "/tmp/at_out.txt")
         ds.config.set_enable_autotune(True, "at_out")
 
-        # Note: When enable is false, the json_filepath parameter is ignored
+        # Note: When enable is false, the filepath_prefix parameter is ignored
         ds.config.set_enable_autotune(False, "/NONEXISTDIR/junk.json")
         ds.config.set_enable_autotune(False, "")
 
