@@ -113,7 +113,7 @@ void CreateGPUKernel(const std::vector<CNodePtr> &kernels) {
         auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
         gpu_kernel_mod->SetDevicedId(device_id);
         auto init_op_args = std::make_shared<kernel::InitOpArgs>();
-        auto [init_op_args->base_operator, init_op_args->input_tensors, init_op_args->output_tensors] =
+        auto [init_op_args->base_operator, init_op_args->inputs, init_op_args->outputs] =
           kernel::GetArgsFromCNode(kernel);
         if (!gpu_kernel_mod->Init(init_op_args->base_operator, init_op_args->inputs,
                                   init_op_args->outputs)) {
