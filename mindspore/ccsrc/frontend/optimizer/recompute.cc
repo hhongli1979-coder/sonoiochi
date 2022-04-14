@@ -15,6 +15,7 @@
  */
 
 #include "frontend/optimizer/recompute.h"
+#include <algorithm>
 #include <memory>
 #include <queue>
 #include <list>

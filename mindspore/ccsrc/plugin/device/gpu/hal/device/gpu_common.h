@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_GPU_GPU_COMMON_H_
 
 #include <cublas_v2.h>
+#include <curand.h>
 #include <iostream>
 #include <vector>
 #include <string>
@@ -26,7 +27,6 @@
 #include <sstream>
 #include "utils/log_adapter.h"
 #include "utils/trace_base.h"
-#include "include/curand.h"
 
 namespace mindspore {
 namespace device {

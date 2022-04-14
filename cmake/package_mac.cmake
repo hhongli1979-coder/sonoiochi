@@ -73,20 +73,11 @@ install(
 )
 
 if(USE_GLOG)
-    install(FILES ${glog_LIBPATH}/libmindspore_glog.0.4.0.dylib
-        DESTINATION ${INSTALL_LIB_DIR} RENAME libmindspore_glog.0.dylib COMPONENT mindspore)
+  list(APPEND install_libs mindspore::glog)
 endif()
 
-install(FILES ${libevent_LIBPATH}/libevent-2.1.7.dylib
-  DESTINATION ${INSTALL_LIB_DIR} COMPONENT mindspore)
-install(FILES ${libevent_LIBPATH}/libevent_core-2.1.7.dylib
-  DESTINATION ${INSTALL_LIB_DIR} COMPONENT mindspore)
-install(FILES ${libevent_LIBPATH}/libevent_extra-2.1.7.dylib
-  DESTINATION ${INSTALL_LIB_DIR} COMPONENT mindspore)
-install(FILES ${libevent_LIBPATH}/libevent_openssl-2.1.7.dylib
-  DESTINATION ${INSTALL_LIB_DIR} COMPONENT mindspore)
-install(FILES ${libevent_LIBPATH}/libevent_pthreads-2.1.7.dylib
-  DESTINATION ${INSTALL_LIB_DIR} COMPONENT mindspore)
+set(install_libs_no_rename mindspore::event_core mindspore::event_extra mindspore::event_openssl
+  mindspore::event_pthreads)
 
 if(ENABLE_CPU AND NOT WIN32)
     install(
@@ -97,16 +88,7 @@ if(ENABLE_CPU AND NOT WIN32)
 endif()
 
 if(MS_BUILD_GRPC)
-    install(FILES ${grpc_LIBPATH}/libmindspore_grpc++.1.36.1.dylib
-        DESTINATION ${INSTALL_LIB_DIR} RENAME libmindspore_grpc++.1.dylib COMPONENT mindspore)
-    install(FILES ${grpc_LIBPATH}/libmindspore_grpc.15.0.0.dylib
-        DESTINATION ${INSTALL_LIB_DIR} RENAME libmindspore_grpc.15.dylib COMPONENT mindspore)
-    install(FILES ${grpc_LIBPATH}/libmindspore_gpr.15.0.0.dylib
-        DESTINATION ${INSTALL_LIB_DIR} RENAME libmindspore_gpr.15.dylib COMPONENT mindspore)
-    install(FILES ${grpc_LIBPATH}/libmindspore_upb.15.0.0.dylib
-        DESTINATION ${INSTALL_LIB_DIR} RENAME libmindspore_upb.15.dylib COMPONENT mindspore)
-    install(FILES ${grpc_LIBPATH}/libmindspore_address_sorting.15.0.0.dylib
-        DESTINATION ${INSTALL_LIB_DIR} RENAME libmindspore_address_sorting.15.dylib COMPONENT mindspore)
+    list(APPEND install_libs mindspore::grpc++ mindspore::grpc mindspore::gpr mindspore::upb mindspore::address_sorting)
 endif()
 
 if(ENABLE_MINDDATA)
@@ -116,26 +98,13 @@ if(ENABLE_MINDDATA)
         COMPONENT mindspore
     )
 
-    install(FILES ${opencv_LIBPATH}/libopencv_core.4.5.2.dylib
-        DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_core.4.5.dylib COMPONENT mindspore)
-    install(FILES ${opencv_LIBPATH}/libopencv_imgcodecs.4.5.2.dylib
-        DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_imgcodecs.4.5.dylib COMPONENT mindspore)
-    install(FILES ${opencv_LIBPATH}/libopencv_imgproc.4.5.2.dylib
-        DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_imgproc.4.5.dylib COMPONENT mindspore)
-    install(FILES ${tinyxml2_LIBPATH}/libtinyxml2.8.0.0.dylib
-        DESTINATION ${INSTALL_LIB_DIR} RENAME libtinyxml2.8.dylib COMPONENT mindspore)
-
-    install(FILES ${icu4c_LIBPATH}/libicuuc.69.1.dylib
-        DESTINATION ${INSTALL_LIB_DIR} RENAME libicuuc.69.dylib COMPONENT mindspore)
-    install(FILES ${icu4c_LIBPATH}/libicudata.69.1.dylib
-        DESTINATION ${INSTALL_LIB_DIR} RENAME libicudata.69.dylib COMPONENT mindspore)
-    install(FILES ${icu4c_LIBPATH}/libicui18n.69.1.dylib
-        DESTINATION ${INSTALL_LIB_DIR} RENAME libicui18n.69.dylib COMPONENT mindspore)
+  list(APPEND install_libs mindspore::opencv_core mindspore::opencv_imgcodecs mindspore::opencv_imgproc)
+  list(APPEND install_libs mindspore::tinyxml2)
+  list(APPEND install_libs mindspore::icuuc mindspore::icudata mindspore::icui18n)
 endif()
 
 if(ENABLE_CPU)
-    install(FILES ${onednn_LIBPATH}/libdnnl.2.2.dylib
-        DESTINATION ${INSTALL_LIB_DIR} RENAME libdnnl.2.dylib COMPONENT mindspore)
+    list(APPEND install_libs mindspore::dnnl)
     install(
         TARGETS nnacl
         DESTINATION ${INSTALL_LIB_DIR}
@@ -174,6 +143,70 @@ if(ENABLE_GPU)
         COMPONENT mindspore
     )
 endif()
+
+foreach(_lib ${install_libs})
+  # NB: since we are hacking some of the libraries' CMake config files, we need to take some precautions here...
+  get_target_property(_type ${_lib} TYPE)
+  if("${_type}" STREQUAL "UNKNOWN_LIBRARY" OR "${_type}" STREQUAL "INTERFACE_LIBRARY")
+    if("${_type}" STREQUAL "UNKNOWN_LIBRARY")
+      get_library_imported_location(${_lib} filename)
+    else()
+      get_imported_location_from_interface_library(${_lib} filename)
+    endif()
+    file(REAL_PATH "${filename}" filename)
+
+    # Calculate soname manually
+    if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.20)
+      cmake_path(GET filename STEM basename)
+      cmake_path(GET filename EXTENSION extension)
+      cmake_path(GET filename EXTENSION LAST_ONLY dylib_extension)
+    else()
+      get_filename_component(basename "${filename}" NAME_WE)
+      get_filename_component(extension "${filename}" EXT)
+      get_filename_component(dylib_extension "${filename}" LAST_EXT)
+    endif()
+    if(extension MATCHES "(\\.[0-9]+)")
+      set(so_name "${basename}${CMAKE_MATCH_1}${dylib_extension}")
+    endif()
+
+    install(
+      FILES ${filename}
+      DESTINATION ${INSTALL_LIB_DIR}
+      RENAME ${so_name}
+      COMPONENT mindspore)
+  else()
+    install(
+      FILES $<TARGET_FILE:${_lib}>
+      DESTINATION ${INSTALL_LIB_DIR}
+      RENAME $<TARGET_SONAME_FILE_NAME:${_lib}>
+      COMPONENT mindspore)
+  endif()
+endforeach()
+
+foreach(_lib ${install_libs_no_rename})
+  # NB: since we are hacking some of the libraries' CMake config files, we need to take some precautions here...
+  get_target_property(_type ${_lib} TYPE)
+  if("${_type}" STREQUAL "UNKNOWN_LIBRARY" OR "${_type}" STREQUAL "INTERFACE_LIBRARY")
+    if("${_type}" STREQUAL "UNKNOWN_LIBRARY")
+      get_library_imported_location(${_lib} filename)
+    else()
+      get_imported_location_from_interface_library(${_lib} filename)
+    endif()
+    file(REAL_PATH "${filename}" filename)
+
+    install(
+      FILES ${filename}
+      DESTINATION ${INSTALL_LIB_DIR}
+      RENAME ${so_name}
+      COMPONENT mindspore)
+  else()
+    install(
+      FILES $<TARGET_FILE:${_lib}>
+      DESTINATION ${INSTALL_LIB_DIR}
+      RENAME $<TARGET_SONAME_FILE_NAME:${_lib}>
+      COMPONENT mindspore)
+  endif()
+endforeach()
 
 # set python files
 file(GLOB MS_PY_LIST ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/*.py)

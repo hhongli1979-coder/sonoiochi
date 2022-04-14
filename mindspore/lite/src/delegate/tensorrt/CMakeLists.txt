@@ -84,7 +84,4 @@ file(GLOB_RECURSE CUDA_KERNEL_SRC
 )
 
 set_source_files_properties(${CUDA_KERNEL_SRC} PROPERTIES CUDA_SOURCE_PROPERTY_FORMAT OBJ)
-SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGES} -std=c++14 -fPIC")
-SET(CUDA_NVCC_FLAGS ${CUDA_NVCC_FLAGS};-std=c++14;)
-cuda_add_library(cuda_kernel_mid STATIC ${CUDA_KERNEL_SRC})
-
+add_library(cuda_kernel_mid STATIC ${CUDA_KERNEL_SRC})

@@ -22,6 +22,6 @@ CUDA_LIB_EXPORT void DoHashSwapOut(const T *hash_table, T *swap_out_value, const
                                    const int index_size, const int hash_dim, cudaStream_t cuda_stream);
 
 template <typename T>
-CUDA_LIB_EXPORT void DoHashSwapIn(T *hash_table, const T *swap_in_value, const int *swap_in_index,
-                                  const int index_size, const int hash_dim, cudaStream_t cuda_stream);
+CUDA_LIB_EXPORT void DoHashSwapIn(T *hash_table, const T *swap_in_value, const int *swap_in_index, const int index_size,
+                                  const int hash_dim, cudaStream_t cuda_stream);
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_HASH_IMPL_CUH_

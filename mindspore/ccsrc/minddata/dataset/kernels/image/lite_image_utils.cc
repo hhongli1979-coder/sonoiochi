@@ -194,7 +194,11 @@ Status JpegCropAndDecode(const std::shared_ptr<Tensor> &input, std::shared_ptr<T
              static_cast<unsigned int>(crop_h + crop_y) > cinfo.output_height) {
     return DestroyDecompressAndReturnError("Decode: invalid crop size");
   }
+#if JPEG_LIB_VERSION >= 70
+  const int mcu_size = cinfo.min_DCT_h_scaled_size;
+#else
   const int mcu_size = cinfo.min_DCT_scaled_size;
+#endif
   CHECK_FAIL_RETURN_UNEXPECTED(mcu_size != 0, "Invalid data.");
   unsigned int crop_x_aligned = (crop_x / mcu_size) * mcu_size;
   unsigned int crop_w_aligned = crop_w + crop_x - crop_x_aligned;

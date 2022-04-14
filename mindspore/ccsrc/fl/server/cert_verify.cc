@@ -384,7 +384,7 @@ bool CertVerify::verifyRSAKey(const std::string &keyAttestation, const unsigned 
     sha256Hash(srcData, srcDataHash, SHA256_DIGEST_LENGTH);
 
     pubKey = X509_get_pubkey(keyAttestationCertObj);
-    RSA *pRSAPublicKey = EVP_PKEY_get0_RSA(pubKey);
+    RSA *pRSAPublicKey = const_cast<RSA *>(EVP_PKEY_get0_RSA(pubKey));
     if (pRSAPublicKey == nullptr) {
       MS_LOG(WARNING) << "get rsa public key failed.";
       result = false;
@@ -523,7 +523,7 @@ bool CertVerify::verifyRSAKey(const std::string &keyAttestation, const uint8_t *
   do {
     keyAttestationCertObj = readCertFromPerm(keyAttestation);
     pubKey = X509_get_pubkey(keyAttestationCertObj);
-    RSA *pRSAPublicKey = EVP_PKEY_get0_RSA(pubKey);
+    RSA *pRSAPublicKey = const_cast<RSA *>(EVP_PKEY_get0_RSA(pubKey));
     if (pRSAPublicKey == nullptr) {
       MS_LOG(WARNING) << "get rsa public key failed.";
       result = false;

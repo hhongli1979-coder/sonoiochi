@@ -94,6 +94,13 @@ if(ENABLE_MINDDATA)
         list(REMOVE_ITEM UT_SRCS ${PYTHON_RELATED_SRCS})
     endif()
 
+    if(NOT ENABLE_CPU)
+      set(CPU_RELATED_SRCS
+        stub/runtime/kernel_select_cpu.cc
+        )
+      list(REMOVE_ITEM UT_SRCS ${CPU_RELATED_SRCS})
+    endif()
+
     if(NOT ENABLE_ACL)
         set(ASCEND310_RELATED_SRCS
                 dataset/dvpp_decode_jpeg_test.cc
@@ -149,6 +156,8 @@ file(GLOB_RECURSE MINDSPORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/hardware/ascend_device_context.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/hardware/ascend_graph_optimization.cc"
         "../../../mindspore/ccsrc/plugin/device/cpu/kernel/cpu_kernel.cc"
+        "../../../mindspore/ccsrc/plugin/device/cpu/kernel/apply_momentum_cpu_kernel.cc"
+        "../../../mindspore/ccsrc/plugin/device/cpu/kernel/embedding_look_up_cpu_kernel.cc"
         "../../../mindspore/ccsrc/plugin/factory/ms_factory.h"
         "../../../mindspore/ccsrc/plugin/device/cpu/kernel/sparse_apply_adam_cpu_kernel.cc"
         "../../../mindspore/ccsrc/plugin/device/cpu/kernel/sparse_apply_ftrl_cpu_kernel.cc"
@@ -158,10 +167,43 @@ file(GLOB_RECURSE MINDSPORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "../../../mindspore/ccsrc/plugin/device/cpu/kernel/unique_with_pad_cpu_kernel.cc"
         "../../../mindspore/ccsrc/plugin/device/cpu/kernel/adam_delta_cpu_kernel.cc"
         "../../../mindspore/ccsrc/plugin/device/cpu/kernel/fused_ada_factor_cpu_kernel.cc"
+        "../../../mindspore/ccsrc/plugin/device/gpu/hal/hardware/gpu_device_context.cc"
+        "../../../mindspore/ccsrc/plugin/device/gpu/kernel/gpu_kernel.cc"
+        "../../../mindspore/ccsrc/plugin/device/gpu/kernel/gpu_kernel_factory.cc"
+        "../../../mindspore/ccsrc/plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.cc"
+        "../../../mindspore/ccsrc/plugin/device/gpu/optimizer/adam_fusion.cc"
+        "../../../mindspore/ccsrc/plugin/device/gpu/optimizer/adam_weight_decay_fusion.cc"
+        "../../../mindspore/ccsrc/plugin/device/gpu/optimizer/alltoall_fusion.cc"
+        "../../../mindspore/ccsrc/plugin/device/gpu/optimizer/apply_momentum_scale_fusion.cc"
+        "../../../mindspore/ccsrc/plugin/device/gpu/optimizer/apply_momentum_weight_fusion.cc"
+        "../../../mindspore/ccsrc/plugin/device/gpu/optimizer/apply_momentum_weight_scale_fusion.cc"
+        "../../../mindspore/ccsrc/plugin/device/gpu/optimizer/add_relu_v2_fusion.cc"
+        "../../../mindspore/ccsrc/plugin/device/gpu/optimizer/add_relu_grad_v2_fusion.cc"
+        "../../../mindspore/ccsrc/plugin/device/gpu/optimizer/batch_norm_add_relu_fusion.cc"
+        "../../../mindspore/ccsrc/plugin/device/gpu/optimizer/batch_norm_add_relu_grad_fusion.cc"
+        "../../../mindspore/ccsrc/plugin/device/gpu/optimizer/batch_norm_relu_fusion.cc"
+        "../../../mindspore/ccsrc/plugin/device/gpu/optimizer/batch_norm_relu_grad_fusion.cc"
+        "../../../mindspore/ccsrc/plugin/device/gpu/optimizer/bce_with_logits_loss_fusion.cc"
+        "../../../mindspore/ccsrc/plugin/device/gpu/optimizer/combine_cast_fusion.cc"
+        "../../../mindspore/ccsrc/plugin/device/gpu/optimizer/combine_momentum_fusion.cc"
+        "../../../mindspore/ccsrc/plugin/device/gpu/optimizer/cudnn_inplace_fusion.cc"
+        "../../../mindspore/ccsrc/plugin/device/gpu/optimizer/insert_cast_gpu.cc"
+        "../../../mindspore/ccsrc/plugin/device/gpu/optimizer/insert_format_transform_op.cc"
+        "../../../mindspore/ccsrc/plugin/device/gpu/optimizer/matmul_biasadd_fusion.cc"
+        "../../../mindspore/ccsrc/plugin/device/gpu/optimizer/neighbor_exchange_v2_fusion.cc"
+        "../../../mindspore/ccsrc/plugin/device/gpu/optimizer/post_batch_norm_add_relu_fusion.cc"
+        "../../../mindspore/ccsrc/plugin/device/gpu/optimizer/print_reduce_fusion.cc"
+        "../../../mindspore/ccsrc/plugin/device/gpu/optimizer/reduce_precision_fusion.cc"
+        "../../../mindspore/ccsrc/plugin/device/gpu/optimizer/relu_v2_pass.cc"
+        "../../../mindspore/ccsrc/plugin/device/gpu/optimizer/remove_format_transform_pair.cc"
+        "../../../mindspore/ccsrc/plugin/device/gpu/optimizer/remove_redundant_format_transform.cc"
+        "../../../mindspore/ccsrc/plugin/device/gpu/optimizer/replace_addn_fusion.cc"
+        "../../../mindspore/ccsrc/plugin/device/gpu/optimizer/replace_momentum_cast_fusion.cc"
         "../../../mindspore/ccsrc/kernel/akg/*.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/kernel/akg/*.cc"
         "../../../mindspore/ccsrc/plugin/device/gpu/kernel/akg/*.cc"
         "../../../mindspore/ccsrc/plugin/device/cpu/kernel/akg/*.cc"
+        "../../../mindspore/ccsrc/plugin/device/cpu/kernel/ps/*.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/kernel/rts/*.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/kernel/hccl/*.cc"
         "../../../mindspore/ccsrc/kernel/kernel_query.cc"
@@ -236,8 +278,32 @@ if(ENABLE_SECURITY)
 endif()
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/profiler/device/ascend/parallel_strategy_profiling.cc")
 
+if(ENABLE_GPU)
+  set_source_files_properties(dataset/arena_test.cc dataset/circular_pool_test.cc
+    dataset/memory_pool_test.cc
+    PROPERTIES COMPILE_DEFINITIONS ENABLE_GPUQUE)
+endif()
+
 add_library(_ut_mindspore_obj OBJECT ${MINDSPORE_SRC_LIST})
+target_link_libraries(_ut_mindspore_obj PUBLIC mindspore::protobuf
+  mindspore::grpc++
+  mindspore::flatbuffers
+  mindspore::pybind11_module
+  mindspore::json)
 add_library(_ut_ut_obj OBJECT ${UT_SRCS})
+target_link_libraries(_ut_ut_obj PUBLIC core_headers
+  mindspore::pybind11_module
+  mindspore::json
+  mindspore::protobuf
+  mindspore::grpc++
+  mindspore::flatbuffers
+  mindspore::gtest
+  mindspore::gmock
+  mindspore::jpeg_turbo
+  mindspore::tinyxml2
+  mindspore::cppjieba
+  mindspore::icuuc
+  $<$<BOOL:${ENABLE_MINDDATA}>:mindspore::sentencepiece>)
 add_dependencies(_ut_ut_obj engine-cache-server)
 set(ut_objects $<TARGET_OBJECTS:_ut_ut_obj> $<TARGET_OBJECTS:_ut_mindspore_obj>
         $<TARGET_OBJECTS:core_obj> $<TARGET_OBJECTS:core_proto_obj> $<TARGET_OBJECTS:mindrt_mid>
@@ -245,6 +311,9 @@ set(ut_objects $<TARGET_OBJECTS:_ut_ut_obj> $<TARGET_OBJECTS:_ut_mindspore_obj>
         $<TARGET_OBJECTS:_mindspore_common_obj>)
 if(ENABLE_MINDDATA)
     set(ut_objects ${ut_objects} ${dataengine_submodules} $<TARGET_OBJECTS:mindrecord_obj>)
+endif()
+if(ENABLE_GPU)
+    set(ut_objects ${ut_objects} $<TARGET_OBJECTS:_mindspore_device_cuda_obj> $<TARGET_OBJECTS:gpu_queue_obj>)
 endif()
 add_executable(ut_tests ${ut_objects})
 
@@ -263,12 +332,21 @@ list(APPEND MINDSPORE_PROTO_LIST ${DUMP_PROTOSRCS})
 
 if(MINDSPORE_PROTO_LIST)
     add_library(proto_input_ut STATIC ${MINDSPORE_PROTO_LIST})
+    target_link_libraries(proto_input_ut PUBLIC mindspore::protobuf)
     set_target_properties(proto_input_ut PROPERTIES COMPILE_FLAGS "-Wno-unused-variable -Wno-array-bounds")
 endif()
 
 if(CMAKE_SYSTEM_NAME MATCHES "Linux")
-    target_link_libraries(ut_tests PRIVATE mindspore::gtest mindspore::event mindspore::event_pthreads
-                          mindspore::event_openssl ${PYTHON_LIBRARIES} pthread util dl)
+    target_link_libraries(ut_tests PRIVATE mindspore::gtest
+      mindspore::gmock
+      mindspore::event_core
+      mindspore::event_extra
+      mindspore::event_pthreads
+      mindspore::event_openssl
+      ${PYTHON_LIBRARIES}
+      pthread
+      util
+      dl)
     if(ENABLE_MINDDATA)
         target_link_libraries(ut_tests PRIVATE mindspore::sqlite mindspore::jpeg_turbo mindspore::turbojpeg
                 mindspore::opencv_core mindspore::opencv_imgcodecs mindspore::opencv_imgproc mindspore::tinyxml2
@@ -276,9 +354,12 @@ if(CMAKE_SYSTEM_NAME MATCHES "Linux")
                 mindspore::icui18n)
     endif()
 else()
-    target_link_libraries(ut_tests PRIVATE mindspore::gtest ${PYTHON_LIBRARIES})
+    target_link_libraries(ut_tests PRIVATE mindspore::gtest mindspore::gmock ${PYTHON_LIBRARIES})
 endif()
+
 if(USE_GLOG)
+    target_link_libraries(_ut_mindspore_obj PRIVATE mindspore::glog)
+    target_link_libraries(_ut_ut_obj PRIVATE mindspore::glog)
     target_link_libraries(ut_tests PRIVATE mindspore::glog)
 endif()
 

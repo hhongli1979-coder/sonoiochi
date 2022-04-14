@@ -18,9 +18,9 @@
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_BIAS_ADD_GRAD_IMPL_CUH_
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
 template <typename T>
-CUDA_LIB_EXPORT void CalBiasAddGradNHWC(const size_t size, const size_t bias_size,
-                                        const T*  dy, T*  db,  cudaStream_t cuda_stream);
+CUDA_LIB_EXPORT void CalBiasAddGradNHWC(const size_t size, const size_t bias_size, const T *dy, T *db,
+                                        cudaStream_t cuda_stream);
 template <typename T>
 CUDA_LIB_EXPORT void CalBiasAddGradNCHW(const size_t size, const size_t bias_size, const int height, const int width,
-                                        const T*  dy, T*  db,  cudaStream_t cuda_stream);
+                                        const T *dy, T *db, cudaStream_t cuda_stream);
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_BIAS_ADD_GRAD_IMPL_CUH_

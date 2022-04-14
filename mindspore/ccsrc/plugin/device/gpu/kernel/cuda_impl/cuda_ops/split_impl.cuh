@@ -19,5 +19,5 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
 template <typename T>
 CUDA_LIB_EXPORT void SplitKernel(const size_t size, const int axis_step, const int all_size_before_axis,
-                                 const int all_size_axis, const T* input, T** outputs, cudaStream_t cuda_stream);
+                                 const int all_size_axis, const T *input, T **outputs, cudaStream_t cuda_stream);
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_SPLIT_IMPL_CUH_

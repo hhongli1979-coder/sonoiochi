@@ -66,8 +66,8 @@ CUDA_LIB_EXPORT void ElewiseComplexArith(const int &nums, enum BroadcastOpType o
 
 template <typename T>
 CUDA_LIB_EXPORT void BroadcastCmp(const std::vector<size_t> &x0_dims, const std::vector<size_t> &x1_dims,
-                                  const std::vector<size_t> &y_dims, enum BroadcastOpType op, const T *x0,
-                                  const T *x1, bool *y, cudaStream_t stream);
+                                  const std::vector<size_t> &y_dims, enum BroadcastOpType op, const T *x0, const T *x1,
+                                  bool *y, cudaStream_t stream);
 
 template <typename T>
 CUDA_LIB_EXPORT void BroadcastArith(const std::vector<size_t> &x0_dims, const std::vector<size_t> &x1_dims,

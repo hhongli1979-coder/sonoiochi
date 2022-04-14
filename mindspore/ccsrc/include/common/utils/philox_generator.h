@@ -19,6 +19,7 @@
 #include <securec.h>
 #include <math.h>
 #include <array>
+#include <cstdint>
 #include "utils/log_adapter.h"
 #include "utils/convert_utils_base.h"
 #include "include/common/visible.h"

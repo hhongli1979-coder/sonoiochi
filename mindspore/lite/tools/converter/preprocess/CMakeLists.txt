@@ -7,7 +7,7 @@ add_library(preprocess_mid OBJECT
         )
 add_dependencies(preprocess_mid fbs_src)
 add_dependencies(preprocess_mid fbs_inner_src)
-target_link_libraries(preprocess_mid
+target_link_libraries(preprocess_mid PUBLIC
         mindspore::opencv_core
         mindspore::opencv_imgcodecs
         mindspore::opencv_imgproc)

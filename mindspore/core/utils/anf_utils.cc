@@ -221,7 +221,7 @@ bool AnfUtils::IsRealKernel(const AnfNodePtr &node) {
   if (kernel_info) {
     auto runtime_cache = kernel_info->runtime_cache();
     if (runtime_cache.runtime_cache().is_real_kernel() != CacheBool::UNCACHED) {
-      return (runtime_cache.runtime_cache().is_real_kernel() == CacheBool::TRUE);
+      return (runtime_cache.runtime_cache().is_real_kernel() == CacheBool::DOCACHE);
     }
   }
   bool res = !IsOneOfPrimitive(cnode->input(kAnfPrimitiveIndex), virtual_prims);
@@ -229,9 +229,9 @@ bool AnfUtils::IsRealKernel(const AnfNodePtr &node) {
   if (kernel_info) {
     auto runtime_cache = kernel_info->runtime_cache();
     if (res) {
-      runtime_cache.runtime_cache().set_real_kernel(CacheBool::TRUE);
+      runtime_cache.runtime_cache().set_real_kernel(CacheBool::DOCACHE);
     } else {
-      runtime_cache.runtime_cache().set_real_kernel(CacheBool::FALSE);
+      runtime_cache.runtime_cache().set_real_kernel(CacheBool::NOCACHE);
     }
   }
 

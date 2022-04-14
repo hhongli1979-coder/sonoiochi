@@ -18,7 +18,7 @@ set(OP_SRC
     string.cc.o
 )
 file(GLOB NET_SRC
-     ${CMAKE_CURRENT_SOURCE_DIR}/*.cc
-     ${CMAKE_CURRENT_SOURCE_DIR}/*.c
-     )
+  ${CMAKE_CURRENT_SOURCE_DIR}/*.cc
+  ${CMAKE_CURRENT_SOURCE_DIR}/*.c
+)
 add_library(net STATIC ${NET_SRC})

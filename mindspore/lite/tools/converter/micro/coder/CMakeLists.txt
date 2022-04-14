@@ -30,5 +30,6 @@ if(MSLITE_ENABLE_CONVERTER)
     set_property(SOURCE ${FILE_SET} PROPERTY COMPILE_OPTIONS -Wno-error=stringop-overflow=)
     add_library(coder_mid OBJECT ${FILE_SET} utils/common.h)
     add_dependencies(coder_mid fbs_src fbs_inner_src)
-    target_link_libraries(coder_mid PRIVATE ${SECUREC_LIBRARY} wrapper)
+    target_link_libraries(coder_mid PRIVATE ${SECUREC_LIBRARY} wrapper
+                                    PUBLIC mindspore::flatbuffers)
 endif()

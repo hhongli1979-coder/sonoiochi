@@ -222,7 +222,9 @@ size_t RavelIndex(const std::vector<int64_t> &index, const std::vector<int64_t> 
 
 namespace fp16 {
 uint32_t FieldMask(unsigned int field_size) {
+#ifndef BYTE_SIZE
   const unsigned int BYTE_SIZE = 8;
+#endif  // !BYTE_SIZE
   uint32_t mask = std::numeric_limits<uint32_t>::max();
   return mask >> (BYTE_SIZE * sizeof(mask) - field_size);
 }

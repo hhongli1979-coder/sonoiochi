@@ -1,55 +1,53 @@
-#!/bin/bash
-# Copyright 2021 Huawei Technologies Co., Ltd
+#!/ bin / bash
+#Copyright 2021 Huawei Technologies Co., Ltd
 #
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
+#Licensed under the Apache License, Version 2.0(the "License");
+#you may not use this file except in compliance with the License.
+#You may obtain a copy of the License at
 #
-# http://www.apache.org/licenses/LICENSE-2.0
+#http:  // www.apache.org/licenses/LICENSE-2.0
 #
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-# ============================================================================
+#Unless required by applicable law or agreed to in writing, software
+#distributed under the License is distributed on an "AS IS" BASIS,
+#WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+#See the License for the specific language governing permissions and
+#limitations under the License.
+#== == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == ==
 
-set -e
+set - e
 
-checkndk() {
-    if [ "${ANDROID_NDK}" ]; then
-        echo -e "\e[31mANDROID_NDK=$ANDROID_NDK  \e[0m"
-    else
-        echo -e "\e[31mplease set ANDROID_NDK in environment variable for example: export ANDROID_NDK=/root/usr/android-ndk-r20b/ \e[0m"
-        exit 1
-    fi
+      checkndk() {
+  if
+    ["${ANDROID_NDK}"];
+  then echo - e "\e[31mANDROID_NDK=$ANDROID_NDK  \e[0m" else echo -
+    e
+    "\e[31mplease set ANDROID_NDK in environment variable for example: export ANDROID_NDK=/root/usr/android-ndk-r20b/ "
+    "\e[0m" exit 1 fi
 }
 
 check_Hi35xx() {
-  if [[ "X${HI35XX_SDK_PATH}" == "X" ]]; then
-    echo "error: to compile the runtime package of Hi35XX, you need to set HI35XX_SDK_PATH to declare the path of Hi35XX sdk."
-    exit 1
-  else
-    cp -r ${HI35XX_SDK_PATH}/third_patry ${BASEPATH}/mindspore/lite/providers/nnie
-  fi
+  if
+    [["X${HI35XX_SDK_PATH}" == "X"]];
+  then echo
+    "error: to compile the runtime package of Hi35XX, you need to set HI35XX_SDK_PATH to declare the path of Hi35XX "
+    "sdk." exit 1 else cp -
+    r ${HI35XX_SDK_PATH} / third_patry ${BASEPATH} / mindspore / lite / providers / nnie fi
 }
 
 get_version() {
     VERSION_STR=$(cat ${BASEPATH}/version.txt)
 }
 
-write_commit_file() {
-    COMMIT_STR=$(git log -1 | grep commit)
-    echo ${COMMIT_STR} > "${BASEPATH}/mindspore/lite/build/.commit_id"
-}
+write_commit_file(){COMMIT_STR = $(git log - 1 | grep commit)
+                                   echo ${COMMIT_STR} > "${BASEPATH}/mindspore/lite/build/.commit_id"}
 
 build_lite_x86_64_jni_and_jar() {
-    X86_JNI_CMAKE_ARGS=$1
-    export MSLITE_ENABLE_RUNTIME_CONVERT=off
-    # copy x86 so
-    local is_train=on
-    cd ${INSTALL_PREFIX}/
-    local pkg_name=mindspore-lite-${VERSION_STR}-linux-x64
+  X86_JNI_CMAKE_ARGS = $1 export MSLITE_ENABLE_RUNTIME_CONVERT = off
+#copy x86 so
+    local is_train =
+      on cd ${INSTALL_PREFIX} / local pkg_name =
+        mindspore - lite - ${VERSION_STR} - linux -
+        x64
 
     cd ${INSTALL_PREFIX}/
     rm -rf ${pkg_name}
@@ -93,31 +91,31 @@ build_lite_x86_64_jni_and_jar() {
       cp ./libmindspore-lite-train-jni.so ${INSTALL_PREFIX}/${pkg_name}/runtime/lib/
     fi
 
-    cd ${LITE_JAVA_PATH}/java
-    rm -rf gradle .gradle gradlew gradlew.bat
-    local gradle_version=""
-    gradle_version=`gradle --version | grep Gradle | awk '{print$2}'`
-    if [[ ${gradle_version} == '6.6.1' ]]; then
-      gradle_command=gradle
-    else
-      gradle wrapper --gradle-version 6.6.1 --distribution-type all
-      gradle_command=${LITE_JAVA_PATH}/java/gradlew
-    fi
-    # build java common
-    ${gradle_command} clean -p ${LITE_JAVA_PATH}/java/common
-    ${gradle_command} build -p ${LITE_JAVA_PATH}/java/common
-    cp ${LITE_JAVA_PATH}/java/common/build/libs/mindspore-lite-java-common.jar ${LITE_JAVA_PATH}/java/linux_x86/libs/
+cd ${LITE_JAVA_PATH}/java
+rm -rf gradle .gradle gradlew gradlew.bat
+local gradle_version=""
+gradle_version=`gradle --version | grep Gradle | awk '{print$2}'`
+if [[ ${gradle_version} == '6.6.1' ]]; then
+gradle_command=gradle
+else
+gradle wrapper --gradle-version 6.6.1 --distribution-type all
+gradle_command=${LITE_JAVA_PATH}/java/gradlew
+fi
+# build java common
+${gradle_command} clean -p ${LITE_JAVA_PATH}/java/common
+${gradle_command} build -p ${LITE_JAVA_PATH}/java/common
+cp ${LITE_JAVA_PATH}/java/common/build/libs/mindspore-lite-java-common.jar ${LITE_JAVA_PATH}/java/linux_x86/libs/
 
-    # build java fl_client
-    if [[ "X$is_train" = "Xon" ]]; then
-        ${gradle_command} clean -p ${LITE_JAVA_PATH}/java/fl_client
-        ${gradle_command} createFlatBuffers -p ${LITE_JAVA_PATH}/java/fl_client
-        ${gradle_command} build -p ${LITE_JAVA_PATH}/java/fl_client
-        ${gradle_command} clearJar -p ${LITE_JAVA_PATH}/java/fl_client
-        ${gradle_command} flReleaseJarX86 --rerun-tasks -p ${LITE_JAVA_PATH}/java/fl_client
-        cp ${LITE_JAVA_PATH}/java/fl_client/build/libs/jarX86/mindspore-lite-java-flclient.jar ${INSTALL_PREFIX}/${pkg_name}/runtime/lib/
-        rm -rf ${LITE_JAVA_PATH}/java/fl_client/.gradle ${LITE_JAVA_PATH}/java/fl_client/src/main/java/mindspore
-    fi
+# build java fl_client
+if [[ "X$is_train" = "Xon" ]]; then
+${gradle_command} clean -p ${LITE_JAVA_PATH}/java/fl_client
+${gradle_command} createFlatBuffers -p ${LITE_JAVA_PATH}/java/fl_client
+${gradle_command} build -p ${LITE_JAVA_PATH}/java/fl_client
+${gradle_command} clearJar -p ${LITE_JAVA_PATH}/java/fl_client
+${gradle_command} flReleaseJarX86 --rerun-tasks -p ${LITE_JAVA_PATH}/java/fl_client
+cp ${LITE_JAVA_PATH}/java/fl_client/build/libs/jarX86/mindspore-lite-java-flclient.jar
+${INSTALL_PREFIX}/${pkg_name}/runtime/lib/ rm -rf ${LITE_JAVA_PATH}/java/fl_client/.gradle
+${LITE_JAVA_PATH}/java/fl_client/src/main/java/mindspore fi
 
     # build jar
     ${gradle_command} clean -p ${LITE_JAVA_PATH}/
@@ -133,22 +131,22 @@ build_lite_x86_64_jni_and_jar() {
     fi
     cp ${LITE_JAVA_PATH}/build/lib/jar/*.jar ${INSTALL_PREFIX}/${pkg_name}/runtime/lib/
 
-    # package
-    cd ${INSTALL_PREFIX}
-    rm -rf ${pkg_name}.tar.gz ${pkg_name}.tar.gz.sha256
-    tar czf ${pkg_name}.tar.gz ${pkg_name}
-    sha256sum ${pkg_name}.tar.gz > ${pkg_name}.tar.gz.sha256
-    rm -rf ${LITE_JAVA_PATH}/java/linux_x86/libs/
-    rm -rf ${LITE_JAVA_PATH}/native/libs/linux_x86/
+# package
+cd ${INSTALL_PREFIX}
+rm -rf ${pkg_name}.tar.gz ${pkg_name}.tar.gz.sha256
+tar czf ${pkg_name}.tar.gz ${pkg_name}
+sha256sum ${pkg_name}.tar.gz > ${pkg_name}.tar.gz.sha256
+rm -rf ${LITE_JAVA_PATH}/java/linux_x86/libs/
+rm -rf ${LITE_JAVA_PATH}/native/libs/linux_x86/
 }
 
 build_lite_aarch64_jni_and_jar() {
-    AARCH64_JNI_CMAKE_ARGS=$1
-    export MSLITE_ENABLE_RUNTIME_CONVERT=off
-    # copy arm64 so
-    local is_train=on
-    cd ${BASEPATH}/output/tmp
-    local pkg_name=mindspore-lite-${VERSION_STR}-linux-aarch64
+AARCH64_JNI_CMAKE_ARGS=$1
+export MSLITE_ENABLE_RUNTIME_CONVERT=off
+# copy arm64 so
+local is_train=on
+cd ${BASEPATH}/output/tmp
+local pkg_name=mindspore-lite-${VERSION_STR}-linux-aarch64
 
     cd ${BASEPATH}/output/tmp/
     rm -rf ${pkg_name}
@@ -191,20 +189,20 @@ build_lite_aarch64_jni_and_jar() {
       cp ./libmindspore-lite-train-jni.so ${BASEPATH}/output/tmp/${pkg_name}/runtime/lib/
     fi
 
-    cd ${LITE_JAVA_PATH}/java
-    rm -rf gradle .gradle gradlew gradlew.bat
-    local gradle_version=""
-    gradle_version=`gradle --version | grep Gradle | awk '{print$2}'`
-    if [[ ${gradle_version} == '6.6.1' ]]; then
-      gradle_command=gradle
-    else
-      gradle wrapper --gradle-version 6.6.1 --distribution-type all
-      gradle_command=${LITE_JAVA_PATH}/java/gradlew
-    fi
-    # build java common
-    ${gradle_command} clean -p ${LITE_JAVA_PATH}/java/common
-    ${gradle_command} build -p ${LITE_JAVA_PATH}/java/common
-    cp ${LITE_JAVA_PATH}/java/common/build/libs/mindspore-lite-java-common.jar ${LITE_JAVA_PATH}/java/linux_aarch64/libs/
+cd ${LITE_JAVA_PATH}/java
+rm -rf gradle .gradle gradlew gradlew.bat
+local gradle_version=""
+gradle_version=`gradle --version | grep Gradle | awk '{print$2}'`
+if [[ ${gradle_version} == '6.6.1' ]]; then
+gradle_command=gradle
+else
+gradle wrapper --gradle-version 6.6.1 --distribution-type all
+gradle_command=${LITE_JAVA_PATH}/java/gradlew
+fi
+# build java common
+${gradle_command} clean -p ${LITE_JAVA_PATH}/java/common
+${gradle_command} build -p ${LITE_JAVA_PATH}/java/common
+cp ${LITE_JAVA_PATH}/java/common/build/libs/mindspore-lite-java-common.jar ${LITE_JAVA_PATH}/java/linux_aarch64/libs/
 
     # build java fl_client
     if [[ "X$is_train" = "Xon" ]]; then
@@ -231,154 +229,151 @@ build_lite_aarch64_jni_and_jar() {
     fi
     cp ${LITE_JAVA_PATH}/build/lib/jar/*.jar ${BASEPATH}/output/tmp/${pkg_name}/runtime/lib/
 
-    # package
-    cd ${BASEPATH}/output/tmp
-    rm -rf ${pkg_name}.tar.gz ${pkg_name}.tar.gz.sha256
-    tar czf ${pkg_name}.tar.gz ${pkg_name}
-    sha256sum ${pkg_name}.tar.gz > ${pkg_name}.tar.gz.sha256
-    rm -rf ${LITE_JAVA_PATH}/java/linux_aarch64/libs/
-    rm -rf ${LITE_JAVA_PATH}/native/libs/linux_aarch64/
+# package
+cd ${BASEPATH}/output/tmp
+rm -rf ${pkg_name}.tar.gz ${pkg_name}.tar.gz.sha256
+tar czf ${pkg_name}.tar.gz ${pkg_name}
+sha256sum ${pkg_name}.tar.gz > ${pkg_name}.tar.gz.sha256
+rm -rf ${LITE_JAVA_PATH}/java/linux_aarch64/libs/
+rm -rf ${LITE_JAVA_PATH}/native/libs/linux_aarch64/
 }
 
 build_lite() {
-    LITE_CMAKE_ARGS=${CMAKE_ARGS}
-    [ -n "${BASEPATH}" ] && rm -rf ${BASEPATH}/output
-    echo "============ Start building MindSpore Lite ${VERSION_STR} ============"
-    local local_lite_platform=${LITE_PLATFORM}
-    if [[ "${LITE_ENABLE_AAR}" == "on" ]]; then
-        local_lite_platform=$1
-        mkdir -pv ${BASEPATH}/mindspore/lite/build/java
-        cd ${BASEPATH}/mindspore/lite/build/
-        [ -n "${BASEPATH}" ] && find . -maxdepth 1 | grep -v java | grep '/' | xargs -I {} rm -rf {}
-    else
-        if [[ "${INC_BUILD}" == "off" ]]; then
-            [ -n "${BASEPATH}" ] && rm -rf ${BASEPATH}/mindspore/lite/build
-        fi
-        mkdir -pv ${BASEPATH}/mindspore/lite/build
-    fi
-    cd ${BASEPATH}/mindspore/lite/build
-    write_commit_file
+LITE_CMAKE_ARGS=${CMAKE_ARGS}
+[ -n "${BASEPATH}" ] && rm -rf ${BASEPATH}/output
+echo "============ Start building MindSpore Lite ${VERSION_STR} ============"
+local local_lite_platform=${LITE_PLATFORM}
+if [[ "${LITE_ENABLE_AAR}" == "on" ]]; then
+local_lite_platform=$1
+mkdir -pv ${BASEPATH}/mindspore/lite/build/java
+cd ${BASEPATH}/mindspore/lite/build/
+[ -n "${BASEPATH}" ] && find . -maxdepth 1 | grep -v java | grep '/' | xargs -I {} rm -rf {}
+else
+if [[ "${INC_BUILD}" == "off" ]]; then
+[ -n "${BASEPATH}" ] && rm -rf ${BASEPATH}/mindspore/lite/build
+fi
+mkdir -pv ${BASEPATH}/mindspore/lite/build
+fi
+cd ${BASEPATH}/mindspore/lite/build
+write_commit_file
 
-    LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DENABLE_ASAN=${ENABLE_ASAN} -DCMAKE_INSTALL_PREFIX=${INSTALL_PREFIX}"
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DENABLE_ASAN=${ENABLE_ASAN} -DCMAKE_INSTALL_PREFIX=${INSTALL_PREFIX}"
 
-    if [[ "$(uname)" == "Darwin" && "${local_lite_platform}" != "x86_64" ]]; then
-      LITE_CMAKE_ARGS=`echo $LITE_CMAKE_ARGS | sed 's/-DCMAKE_BUILD_TYPE=Debug/-DCMAKE_BUILD_TYPE=Release/g'`
-      LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_TRAIN=off -DMSLITE_GPU_BACKEND=off -DMSLITE_ENABLE_NPU=off"
-      LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
-      LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DENABLE_BITCODE=0 -G Xcode"
-      CMAKE_TOOLCHAIN_FILE=${BASEPATH}/cmake/lite_ios.cmake
-    fi
+if [[ "$(uname)" == "Darwin" && "${local_lite_platform}" != "x86_64" ]]; then
+LITE_CMAKE_ARGS=`echo $LITE_CMAKE_ARGS | sed 's/-DCMAKE_BUILD_TYPE=Debug/-DCMAKE_BUILD_TYPE=Release/g'`
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_TRAIN=off -DMSLITE_GPU_BACKEND=off -DMSLITE_ENABLE_NPU=off"
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DENABLE_BITCODE=0 -G Xcode"
+CMAKE_TOOLCHAIN_FILE=${BASEPATH}/cmake/lite_ios.cmake
+fi
 
-    BRANCH_NAME=nnie_3516_master
-    if [[ ("${MSLITE_REGISTRY_DEVICE}" == "Hi3516D" || "${TOOLCHAIN_NAME}" == "himix200") && "${local_lite_platform}" == "arm32" ]]; then
-      TOOLCHAIN_NAME="himix200"
-      MSLITE_REGISTRY_DEVICE=Hi3516D
-      check_Hi35xx
-      MSLITE_COMPILE_TWICE=ON
-    elif [[ "${MSLITE_REGISTRY_DEVICE}" == "Hi3559A" && "${local_lite_platform}" == "arm64" ]]; then
-      TOOLCHAIN_NAME="himix100"
-      check_Hi35xx
-      MSLITE_COMPILE_TWICE=ON
-    elif [[ "${MSLITE_REGISTRY_DEVICE}" == "SD3403" && "${local_lite_platform}" == "arm64" ]]; then
-      TOOLCHAIN_NAME="mix210"
-      MSLITE_COMPILE_TWICE=ON
-    elif [[ "${MSLITE_REGISTRY_DEVICE}" == "Hi3519A" && "${local_lite_platform}" == "arm32" ]]; then
-      TOOLCHAIN_NAME="himix200"
-      check_Hi35xx
-      MSLITE_COMPILE_TWICE=ON
-    elif [[ ("${MSLITE_ENABLE_NNIE}" == "on" || "${MSLITE_REGISTRY_DEVICE}" == "Hi3516D") && "${local_lite_platform}" == "x86_64" ]]; then
-      MSLITE_REGISTRY_DEVICE=Hi3516D
-    fi
+BRANCH_NAME=nnie_3516_master
+if [[ ("${MSLITE_REGISTRY_DEVICE}" == "Hi3516D" || "${TOOLCHAIN_NAME}" == "himix200") && "${local_lite_platform}" ==
+"arm32" ]]; then TOOLCHAIN_NAME="himix200" MSLITE_REGISTRY_DEVICE=Hi3516D check_Hi35xx MSLITE_COMPILE_TWICE=ON elif [[
+"${MSLITE_REGISTRY_DEVICE}" == "Hi3559A" && "${local_lite_platform}" == "arm64" ]]; then TOOLCHAIN_NAME="himix100"
+check_Hi35xx
+MSLITE_COMPILE_TWICE=ON
+elif [[ "${MSLITE_REGISTRY_DEVICE}" == "SD3403" && "${local_lite_platform}" == "arm64" ]]; then
+TOOLCHAIN_NAME="mix210"
+MSLITE_COMPILE_TWICE=ON
+elif [[ "${MSLITE_REGISTRY_DEVICE}" == "Hi3519A" && "${local_lite_platform}" == "arm32" ]]; then
+TOOLCHAIN_NAME="himix200"
+check_Hi35xx
+MSLITE_COMPILE_TWICE=ON
+elif [[ ("${MSLITE_ENABLE_NNIE}" == "on" || "${MSLITE_REGISTRY_DEVICE}" == "Hi3516D") && "${local_lite_platform}" ==
+"x86_64" ]]; then MSLITE_REGISTRY_DEVICE=Hi3516D fi
 
-    machine=`uname -m`
-    echo "machine:${machine}."
-    if [[ "${local_lite_platform}" == "arm32" ]]; then
-      LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DPLATFORM_ARM32=on -DENABLE_NEON=on"
-      if [ "$(uname)" == "Darwin" ]; then
-        pkg_name=mindspore-lite-${VERSION_STR}-ios-aarch32
-        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DARCHS=armv7;armv7s"
-      elif [[ "${TOOLCHAIN_NAME}" == "ohos-lite" ]]; then
-        CMAKE_TOOLCHAIN_FILE=${BASEPATH}/mindspore/lite/cmake/ohos-lite.toolchain.cmake
-        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DTOOLCHAIN_NAME=ohos-lite"
-        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
-        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_FP16=off"
-      elif [[ "${TOOLCHAIN_NAME}" == "himix200" ]]; then
-        CMAKE_TOOLCHAIN_FILE=${BASEPATH}/mindspore/lite/cmake/himix200.toolchain.cmake
-        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DTOOLCHAIN_NAME=himix200"
-        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
-        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_FP16=off -DMSLITE_ENABLE_TRAIN=off -DMSLITE_GPU_BACKEND=off"
-      else
-        checkndk
-        export PATH=${ANDROID_NDK}/toolchains/llvm/prebuilt/linux-x86_64/bin:${ANDROID_NDK}/toolchains/arm-linux-androideabi-4.9/prebuilt/linux-x86_64/bin:${PATH}
-        CMAKE_TOOLCHAIN_FILE=${ANDROID_NDK}/build/cmake/android.toolchain.cmake
-        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=lite_cv"
-        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_FP16=on"
-        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DANDROID_NATIVE_API_LEVEL=19 -DANDROID_NDK=${ANDROID_NDK} -DANDROID_ABI=armeabi-v7a -DANDROID_TOOLCHAIN_NAME=clang -DANDROID_STL=${MSLITE_ANDROID_STL}"
-      fi
-    elif [[ "${local_lite_platform}" == "arm64" ]]; then
-      LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DPLATFORM_ARM64=on -DENABLE_NEON=on"
-      if [ "$(uname)" == "Darwin" ]; then
-        pkg_name=mindspore-lite-${VERSION_STR}-ios-aarch64
-        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DARCHS=arm64"
-        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_FP16=on"
-      elif [[ "${TOOLCHAIN_NAME}" == "himix100" ]]; then
-        CMAKE_TOOLCHAIN_FILE=${BASEPATH}/mindspore/lite/cmake/himix100.toolchain.cmake
-        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DTOOLCHAIN_NAME=himix100"
-        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
-        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_FP16=off -DMSLITE_ENABLE_TRAIN=off -DMSLITE_GPU_BACKEND=off"
-      elif [[ "${TOOLCHAIN_NAME}" == "mix210" ]]; then
-        CMAKE_TOOLCHAIN_FILE=${BASEPATH}/mindspore/lite/cmake/mix210.toolchain.cmake
-        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DTOOLCHAIN_NAME=mix210"
-        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
-        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_FP16=on -DMSLITE_ENABLE_TRAIN=off -DMSLITE_GPU_BACKEND=off"
-      else
-        if [[ "${machine}" == "aarch64" ]]; then
-          LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMACHINE_LINUX_ARM64=on"
-          LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
-          LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_TRAIN=off"
-          LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_GPU_BACKEND=off"
-        else
-          checkndk
-          export PATH=${ANDROID_NDK}/toolchains/llvm/prebuilt/linux-x86_64/bin:${ANDROID_NDK}/toolchains/arm-linux-androideabi-4.9/prebuilt/linux-x86_64/bin:${PATH}
-          CMAKE_TOOLCHAIN_FILE=${ANDROID_NDK}/build/cmake/android.toolchain.cmake
-          LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DANDROID_NATIVE_API_LEVEL=19 -DANDROID_NDK=${ANDROID_NDK} -DANDROID_ABI=arm64-v8a -DANDROID_TOOLCHAIN_NAME=aarch64-linux-android-clang -DANDROID_STL=${MSLITE_ANDROID_STL}"
-          LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=lite_cv"
-        fi
-        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_FP16=on"
-      fi
-    else
-      if [ "$(uname)" == "Darwin" ]; then
-         pkg_name=mindspore-lite-${VERSION_STR}-ios-simulator
-         CMAKE_TOOLCHAIN_FILE=${BASEPATH}/cmake/lite_ios.cmake
-         LITE_CMAKE_ARGS=`echo $LITE_CMAKE_ARGS | sed 's/-DCMAKE_BUILD_TYPE=Debug/-DCMAKE_BUILD_TYPE=Release/g'`
-         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DPLATFORM=SIMULATOR64 -DPLATFORM_ARM64=off -DENABLE_NEON=off -DMSLITE_ENABLE_TRAIN=off -DMSLITE_GPU_BACKEND=off -DMSLITE_ENABLE_NPU=off -DMSLITE_MINDDATA_IMPLEMENT=off -DMSLITE_ENABLE_V0=on"
-         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_TOOLS=off -DMSLITE_ENABLE_CONVERTER=off"
-         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -G Xcode .."
-      else
-        if [[ "${machine}" == "aarch64" ]]; then
-          echo "Use the '-I arm64' command when compiling MindSpore Lite on an aarch64 architecture system."
-          exit 1
-        fi
-        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=lite_cv"
-        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DPLATFORM_X86_64=on"
-      fi
-    fi
+machine=`uname -m`
+echo "machine:${machine}."
+if [[ "${local_lite_platform}" == "arm32" ]]; then
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DPLATFORM_ARM32=on -DENABLE_NEON=on"
+if [ "$(uname)" == "Darwin" ]; then
+pkg_name=mindspore-lite-${VERSION_STR}-ios-aarch32
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DARCHS=armv7;armv7s"
+elif [[ "${TOOLCHAIN_NAME}" == "ohos-lite" ]]; then
+CMAKE_TOOLCHAIN_FILE=${BASEPATH}/mindspore/lite/cmake/ohos-lite.toolchain.cmake
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DTOOLCHAIN_NAME=ohos-lite"
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_FP16=off"
+elif [[ "${TOOLCHAIN_NAME}" == "himix200" ]]; then
+CMAKE_TOOLCHAIN_FILE=${BASEPATH}/mindspore/lite/cmake/himix200.toolchain.cmake
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DTOOLCHAIN_NAME=himix200"
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_FP16=off -DMSLITE_ENABLE_TRAIN=off -DMSLITE_GPU_BACKEND=off"
+else
+checkndk
+export
+PATH=${ANDROID_NDK}/toolchains/llvm/prebuilt/linux-x86_64/bin:${ANDROID_NDK}/toolchains/arm-linux-androideabi-4.9/prebuilt/linux-x86_64/bin:${PATH}
+CMAKE_TOOLCHAIN_FILE=${ANDROID_NDK}/build/cmake/android.toolchain.cmake
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=lite_cv"
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_FP16=on"
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DANDROID_NATIVE_API_LEVEL=19 -DANDROID_NDK=${ANDROID_NDK} -DANDROID_ABI=armeabi-v7a
+-DANDROID_TOOLCHAIN_NAME=clang -DANDROID_STL=${MSLITE_ANDROID_STL}" fi elif [[ "${local_lite_platform}" == "arm64" ]];
+then LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DPLATFORM_ARM64=on -DENABLE_NEON=on" if [ "$(uname)" == "Darwin" ]; then
+pkg_name=mindspore-lite-${VERSION_STR}-ios-aarch64
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DARCHS=arm64"
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_FP16=on"
+elif [[ "${TOOLCHAIN_NAME}" == "himix100" ]]; then
+CMAKE_TOOLCHAIN_FILE=${BASEPATH}/mindspore/lite/cmake/himix100.toolchain.cmake
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DTOOLCHAIN_NAME=himix100"
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_FP16=off -DMSLITE_ENABLE_TRAIN=off -DMSLITE_GPU_BACKEND=off"
+elif [[ "${TOOLCHAIN_NAME}" == "mix210" ]]; then
+CMAKE_TOOLCHAIN_FILE=${BASEPATH}/mindspore/lite/cmake/mix210.toolchain.cmake
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DTOOLCHAIN_NAME=mix210"
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_FP16=on -DMSLITE_ENABLE_TRAIN=off -DMSLITE_GPU_BACKEND=off"
+else
+if [[ "${machine}" == "aarch64" ]]; then
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMACHINE_LINUX_ARM64=on"
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_TRAIN=off"
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_GPU_BACKEND=off"
+else
+checkndk
+export
+PATH=${ANDROID_NDK}/toolchains/llvm/prebuilt/linux-x86_64/bin:${ANDROID_NDK}/toolchains/arm-linux-androideabi-4.9/prebuilt/linux-x86_64/bin:${PATH}
+CMAKE_TOOLCHAIN_FILE=${ANDROID_NDK}/build/cmake/android.toolchain.cmake
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DANDROID_NATIVE_API_LEVEL=19 -DANDROID_NDK=${ANDROID_NDK} -DANDROID_ABI=arm64-v8a
+-DANDROID_TOOLCHAIN_NAME=aarch64-linux-android-clang -DANDROID_STL=${MSLITE_ANDROID_STL}"
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=lite_cv"
+fi
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_FP16=on"
+fi
+else
+if [ "$(uname)" == "Darwin" ]; then
+pkg_name=mindspore-lite-${VERSION_STR}-ios-simulator
+CMAKE_TOOLCHAIN_FILE=${BASEPATH}/cmake/lite_ios.cmake
+LITE_CMAKE_ARGS=`echo $LITE_CMAKE_ARGS | sed 's/-DCMAKE_BUILD_TYPE=Debug/-DCMAKE_BUILD_TYPE=Release/g'`
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DPLATFORM=SIMULATOR64 -DPLATFORM_ARM64=off -DENABLE_NEON=off
+-DMSLITE_ENABLE_TRAIN=off -DMSLITE_GPU_BACKEND=off -DMSLITE_ENABLE_NPU=off -DMSLITE_MINDDATA_IMPLEMENT=off
+-DMSLITE_ENABLE_V0=on" LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_TOOLS=off -DMSLITE_ENABLE_CONVERTER=off"
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -G Xcode .."
+else
+if [[ "${machine}" == "aarch64" ]]; then
+echo "Use the '-I arm64' command when compiling MindSpore Lite on an aarch64 architecture system."
+exit 1
+fi
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=lite_cv"
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DPLATFORM_X86_64=on"
+fi
+fi
 
-    if [[ "X$CMAKE_TOOLCHAIN_FILE" != "X" ]]; then
-      LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE}"
-    fi
-    if [[ "X$MSLITE_REGISTRY_DEVICE" != "X" ]]; then
-      LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_REGISTRY_DEVICE=${MSLITE_REGISTRY_DEVICE}"
-    fi
-    if [[ "X$MSLITE_COMPILE_TWICE" != "X" ]]; then
-      LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_COMPILE_TWICE=${MSLITE_COMPILE_TWICE}"
-    fi
-    if [[ "${local_lite_platform}" == "arm64" || "${local_lite_platform}" == "arm32" ]]; then
-      echo "default link libc++_static.a, export MSLITE_ANDROID_STL=c++_shared to link libc++_shared.so"
-    fi
+if [[ "X$CMAKE_TOOLCHAIN_FILE" != "X" ]]; then
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE}"
+fi
+if [[ "X$MSLITE_REGISTRY_DEVICE" != "X" ]]; then
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_REGISTRY_DEVICE=${MSLITE_REGISTRY_DEVICE}"
+fi
+if [[ "X$MSLITE_COMPILE_TWICE" != "X" ]]; then
+LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_COMPILE_TWICE=${MSLITE_COMPILE_TWICE}"
+fi
+if [[ "${local_lite_platform}" == "arm64" || "${local_lite_platform}" == "arm32" ]]; then
+echo "default link libc++_static.a, export MSLITE_ANDROID_STL=c++_shared to link libc++_shared.so"
+fi
 
-    echo "cmake ${LITE_CMAKE_ARGS} ${BASEPATH}/mindspore/lite"
-    cmake ${LITE_CMAKE_ARGS} "${BASEPATH}/mindspore/lite"
+echo "cmake ${LITE_CMAKE_ARGS} ${BASEPATH}/mindspore/lite"
+cmake ${LITE_CMAKE_ARGS} "${BASEPATH}/mindspore/lite"
 
     if [[ "$(uname)" == "Darwin" && "${local_lite_platform}" != "x86_64" ]]; then
         xcodebuild ONLY_ACTIVE_ARCH=NO -configuration Release -scheme mindspore-lite_static -target mindspore-lite_static -sdk iphoneos -quiet -UseModernBuildSystem=YES
@@ -418,30 +413,32 @@ build_lite() {
         fi
       fi
     fi
-    if [[ $? -ne 0 ]]; then
-        echo "---------------- mindspore lite: build failed ----------------"
-        exit 1
-    else
-        if [ "$(uname)" == "Darwin" ]; then
-          mkdir -p ${BASEPATH}/output
-          cp -r ${BASEPATH}/mindspore/lite/build/src/Release-*/mindspore-lite.framework ${BASEPATH}/output/mindspore-lite.framework
-          cd ${BASEPATH}/output
-          tar -zcvf ${pkg_name}.tar.gz mindspore-lite.framework/
-          sha256sum ${pkg_name}.tar.gz > ${pkg_name}.tar.gz.sha256
-          rm -r mindspore-lite.framework
-        else
-          mv ${INSTALL_PREFIX}/*.tar.gz* ${BASEPATH}/output/
-        fi
+    if [[ $? -ne 0 ]];
+  then echo "---------------- mindspore lite: build failed ----------------" exit 1 else if["$(uname)" == "Darwin"];
+  then mkdir - p ${BASEPATH} / output cp - r ${BASEPATH} / mindspore / lite / build / src / Release - * / mindspore -
+      lite.framework ${BASEPATH} / output / mindspore - lite.framework cd ${BASEPATH} / output tar -
+      zcvf ${pkg_name}.tar.gz mindspore - lite.framework / sha256sum ${pkg_name}.tar.gz >
+    ${pkg_name}.tar.gz.sha256 rm - r mindspore -
+      lite.framework else mv ${INSTALL_PREFIX} /*.tar.gz* ${BASEPATH}/output/
+                         fi
 
-        if [[ "${local_lite_platform}" == "x86_64" ]]; then
-          if [[ "${MSLITE_ENABLE_TESTCASES}" == "ON" || "${MSLITE_ENABLE_TESTCASES}" == "on" ]]; then
-            mkdir -pv ${BASEPATH}/mindspore/lite/test/do_test || true
-            if [[ ! "${MSLITE_ENABLE_CONVERTER}" || "${MSLITE_ENABLE_CONVERTER}"  == "ON" || "${MSLITE_ENABLE_CONVERTER}"  == "on" ]]; then
-              cp ${INSTALL_PREFIX}/mindspore-lite*/tools/converter/lib/*.so* ${BASEPATH}/mindspore/lite/test/do_test || true
-            fi
-            cp ${INSTALL_PREFIX}/mindspore-lite*/runtime/lib/*.so* ${BASEPATH}/mindspore/lite/test/do_test || true
-            if [[ ! "${MSLITE_ENABLE_TRAIN}" || "${MSLITE_ENABLE_TRAIN}"  == "ON" || "${MSLITE_ENABLE_TRAIN}"  == "on" ]]; then
-              cp ${INSTALL_PREFIX}/mindspore-lite*/runtime/third_party/libjpeg-turbo/lib/*.so* ${BASEPATH}/mindspore/lite/test/do_test || true
+                         if [[ "${local_lite_platform}" == "x86_64" ]]; then
+                           if [[ "${MSLITE_ENABLE_TESTCASES}" == "ON" || "${MSLITE_ENABLE_TESTCASES}" == "on" ]]; then
+                             mkdir -pv ${BASEPATH}/mindspore/lite/test/do_test || true
+                             if [[ ! "${MSLITE_ENABLE_CONVERTER}" || "${MSLITE_ENABLE_CONVERTER}"  == "ON" ||
+                         "${MSLITE_ENABLE_CONVERTER}"  == "on" ]]; then cp ${INSTALL_PREFIX}/mindspore-lite*/
+        tools /
+        converter /
+        lib /*.so* ${BASEPATH}/mindspore/lite/test/do_test || true
+fi
+cp ${INSTALL_PREFIX}/mindspore-lite*/
+          runtime /
+        lib /*.so* ${BASEPATH}/mindspore/lite/test/do_test || true
+if [[ ! "${MSLITE_ENABLE_TRAIN}" || "${MSLITE_ENABLE_TRAIN}"  == "ON" || "${MSLITE_ENABLE_TRAIN}"  == "on" ]]; then
+cp ${INSTALL_PREFIX}/mindspore-lite*/
+          runtime /
+        third_party / libjpeg -
+      turbo / lib/*.so* ${BASEPATH}/mindspore/lite/test/do_test || true
             fi
           fi
         fi

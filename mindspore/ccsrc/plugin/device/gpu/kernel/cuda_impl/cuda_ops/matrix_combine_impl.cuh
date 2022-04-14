@@ -23,4 +23,3 @@ CUDA_LIB_EXPORT void MatrixCombine(const size_t size, const size_t src_height, c
                                    const size_t batch, T *input_addr, T *output_addr, cudaStream_t cuda_stream);
 
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_MATRIX_COMBINE_IMPL_CUH_
-

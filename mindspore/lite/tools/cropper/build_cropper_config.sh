@@ -1,36 +1,32 @@
-#!/bin/bash
+#!/ bin / bash
 
-CURRENT_PATH=$(pwd)
-MINDSPORE_HOME="${CURRENT_PATH}/../../../.."
-echo "MINDSPORE_HOME path is ${MINDSPORE_HOME}"
-cd "${MINDSPORE_HOME}" || exit 1
-CROPPER_OUTPUT_DIR=mindspore/lite/build/tools/cropper
-mkdir -p ${CROPPER_OUTPUT_DIR}
-MAPPING_OUTPUT_FILE_NAME_TMP=${CROPPER_OUTPUT_DIR}/cropper_mapping_tmp.cfg
-MAPPING_OUTPUT_FILE_NAME_TRAIN_TMP=${CROPPER_OUTPUT_DIR}/cropper_mapping_train_tmp.cfg
-CPU_MAPPING_OUTPUT_FILE=${CROPPER_OUTPUT_DIR}/cropper_mapping_cpu.cfg
-GPU_MAPPING_OUTPUT_FILE=${CROPPER_OUTPUT_DIR}/cropper_mapping_gpu.cfg
-NPU_MAPPING_OUTPUT_FILE=${CROPPER_OUTPUT_DIR}/cropper_mapping_npu.cfg
-CPU_TRAIN_MAPPING_OUTPUT_FILE=${CROPPER_OUTPUT_DIR}/cropper_mapping_cpu_train.cfg
-[ -n "${MAPPING_OUTPUT_FILE_NAME_TMP}" ] && rm -f ${MAPPING_OUTPUT_FILE_NAME_TMP}
-[ -n "${MAPPING_OUTPUT_FILE_NAME_TRAIN_TMP}" ] && rm -f ${MAPPING_OUTPUT_FILE_NAME_TRAIN_TMP}
-[ -n "${CPU_MAPPING_OUTPUT_FILE}" ] && rm -f ${CPU_MAPPING_OUTPUT_FILE}
-[ -n "${GPU_MAPPING_OUTPUT_FILE}" ] && rm -f ${GPU_MAPPING_OUTPUT_FILE}
-[ -n "${NPU_MAPPING_OUTPUT_FILE}" ] && rm -f ${NPU_MAPPING_OUTPUT_FILE}
-[ -n "${CPU_TRAIN_MAPPING_OUTPUT_FILE}" ] && rm -f ${CPU_TRAIN_MAPPING_OUTPUT_FILE}
+CURRENT_PATH = $(pwd) MINDSPORE_HOME =
+  "${CURRENT_PATH}/../../../.." echo "MINDSPORE_HOME path is ${MINDSPORE_HOME}" cd "${MINDSPORE_HOME}" ||
+  exit 1 CROPPER_OUTPUT_DIR =
+    mindspore / lite / build / tools / cropper mkdir - p ${CROPPER_OUTPUT_DIR} MAPPING_OUTPUT_FILE_NAME_TMP =
+      ${CROPPER_OUTPUT_DIR} / cropper_mapping_tmp.cfg MAPPING_OUTPUT_FILE_NAME_TRAIN_TMP =
+        ${CROPPER_OUTPUT_DIR} / cropper_mapping_train_tmp.cfg CPU_MAPPING_OUTPUT_FILE =
+          ${CROPPER_OUTPUT_DIR} / cropper_mapping_cpu.cfg GPU_MAPPING_OUTPUT_FILE =
+            ${CROPPER_OUTPUT_DIR} / cropper_mapping_gpu.cfg NPU_MAPPING_OUTPUT_FILE =
+              ${CROPPER_OUTPUT_DIR} / cropper_mapping_npu.cfg CPU_TRAIN_MAPPING_OUTPUT_FILE =
+                ${CROPPER_OUTPUT_DIR} / cropper_mapping_cpu_train.cfg[-n "${MAPPING_OUTPUT_FILE_NAME_TMP}"] &&
+                rm - f ${MAPPING_OUTPUT_FILE_NAME_TMP}[-n "${MAPPING_OUTPUT_FILE_NAME_TRAIN_TMP}"] &&
+                rm - f ${MAPPING_OUTPUT_FILE_NAME_TRAIN_TMP}[-n "${CPU_MAPPING_OUTPUT_FILE}"] &&
+                rm - f ${CPU_MAPPING_OUTPUT_FILE}[-n "${GPU_MAPPING_OUTPUT_FILE}"] &&
+                rm - f ${GPU_MAPPING_OUTPUT_FILE}[-n "${NPU_MAPPING_OUTPUT_FILE}"] &&
+                rm - f ${NPU_MAPPING_OUTPUT_FILE}[-n "${CPU_TRAIN_MAPPING_OUTPUT_FILE}"] &&
+                rm - f ${CPU_TRAIN_MAPPING_OUTPUT_FILE}
 
-ops_list=()
-DEFINE_STR="-DENABLE_ANDROID -DENABLE_ARM -DENABLE_ARM64 -DENABLE_NEON -DNO_DLIB -DUSE_ANDROID_LOG -DANDROID -DENABLE_FP16"
-# get the flatbuffers path
-if [ ${MSLIBS_CACHE_PATH} ]; then
-  FLATBUFFERS_LIST=()
-  while IFS='' read -r line; do FLATBUFFERS_LIST+=("$line"); done < <(ls -d ${MSLIBS_CACHE_PATH}/flatbuffers_*/include)
-  FLATBUFFERS=${FLATBUFFERS_LIST[0]}
-  echo "FLATBUFFERS path is ${FLATBUFFERS}"
-else
-  FLATBUFFERS=$(ls -d mindspore/lite/build/.mslib/flatbuffers_*/include)
-  echo "FLATBUFFERS path is ${FLATBUFFERS}"
-fi
+                  ops_list = () DEFINE_STR =
+                  "-DENABLE_ANDROID -DENABLE_ARM -DENABLE_ARM64 -DENABLE_NEON -DNO_DLIB -DUSE_ANDROID_LOG -DANDROID "
+                  "-DENABLE_FP16"
+#get the flatbuffers path
+  if[${MSLIBS_CACHE_PATH}];
+then FLATBUFFERS_LIST = () while IFS ='' read - r line;
+do FLATBUFFERS_LIST += ("$line");
+done < < (ls - d ${MSLIBS_CACHE_PATH} / Flatbuffers_ * / include) FLATBUFFERS = ${FLATBUFFERS_LIST[0]} echo
+  "FLATBUFFERS path is ${FLATBUFFERS}" else FLATBUFFERS = $(ls - d mindspore / lite / build /.mslib / Flatbuffers_ * /
+                                                                   include) echo "FLATBUFFERS path is ${FLATBUFFERS}" fi
 
 HEADER_LOCATION="-I${MINDSPORE_HOME}
 -I${MINDSPORE_HOME}/mindspore/core
@@ -51,15 +47,14 @@ HEADER_LOCATION="-I${MINDSPORE_HOME}
 -I${MINDSPORE_HOME}/mindspore/ccsrc/plugin/device/cpu/kernel
 -I${MINDSPORE_HOME}/mindspore/ccsrc/minddata/dataset"
 
-REMOVE_LISTS_STR=""
-getDeep() {
-  map_files=$(gcc -MM ${2} ${DEFINE_STR} ${HEADER_LOCATION})
-  # first is *.o second is *.cc
-  array_deep=()
-  while IFS='' read -r line; do array_deep+=("$line"); done < <(echo ${map_files} | awk -F '\' '{for(i=3;i<=NF;i++){print $i}}' | egrep -v 'flatbuffers|build' | egrep -v ${REMOVE_LISTS_STR})
-  # shellcheck disable=SC2068
+    REMOVE_LISTS_STR = "" getDeep() {
+  map_files = $(gcc - MM ${2} ${DEFINE_STR} ${HEADER_LOCATION})
+#first is *.o second is *.cc
+    array_deep = () while IFS ='' read - r line;
+  do array_deep += ("$line"); done < <(echo ${map_files} | awk -F '\' '{for(i=3;i<=NF;i++){print $i}}' | egrep -v 'flatbuffers|build' | egrep -v ${REMOVE_LISTS_STR})
+#shellcheck disable = SC2068
   for array_deep_file in ${array_deep[@]}; do
-    # only add existing files
+#only add existing files
     if [[ -e ${array_deep_file%h*}cc ]]; then
       file_split=$(echo ${array_deep_file} | awk -F '/' '{print $NF}')
       if [[ "$4" != "train_source" ]] ; then
@@ -79,25 +74,31 @@ getDeep() {
 
 getOpsFile() {
   echo "start get operator mapping file $3"
-  # shellcheck disable=SC2068
-  for type in ${ops_list[@]}; do
-    # get mapping
+#shellcheck disable = SC2068
+  for type in ${
+    ops_list[@]
+  };
+  do
+#get mapping
     ret=$(egrep -r -l "$1${type}," $2)
     array=("${ret}")
-    # shellcheck disable=SC2068
-    for file in ${array[@]}; do
-      # delete \n
-      out_file=$(echo ${file} | awk -F '/' '{print $NF}')
-      # concat schemaType + fileType + fileName append to files
-      echo "${type},${3},${out_file}.o" >>${MAPPING_OUTPUT_FILE_NAME_TMP}
-      echo "${type},${3},${out_file}.o" >>${MAPPING_OUTPUT_FILE_NAME_TRAIN_TMP}
-      map_files=$(gcc -MM ${file} ${DEFINE_STR} ${HEADER_LOCATION})
-      # first is *.o second is *.cc
-      array_file=()
-      while IFS='' read -r line; do array_file+=("$line"); done < <(echo ${map_files} | awk -F '\' '{for(i=3;i<=NF;i++){print $i}}' | egrep -v 'flatbuffers|build' | egrep -v ${REMOVE_LISTS_STR})
-      # shellcheck disable=SC2068
+#shellcheck disable = SC2068
+    for file in ${
+      array[@]
+    };
+  do
+#delete \n
+    out_file = $(echo ${file} | awk - F '/' '{print $NF}')
+#concat schemaType + fileType + fileName append to files
+                 echo "${type},${3},${out_file}.o" >>
+               ${MAPPING_OUTPUT_FILE_NAME_TMP} echo "${type},${3},${out_file}.o" >>
+               ${MAPPING_OUTPUT_FILE_NAME_TRAIN_TMP} map_files = $(gcc - MM ${file} ${DEFINE_STR} ${HEADER_LOCATION})
+#first is *.o second is *.cc
+                 array_file = () while IFS ='' read - r line;
+  do array_file += ("$line"); done < <(echo ${map_files} | awk -F '\' '{for(i=3;i<=NF;i++){print $i}}' | egrep -v 'flatbuffers|build' | egrep -v ${REMOVE_LISTS_STR})
+#shellcheck disable = SC2068
       for array_file in ${array_file[@]}; do
-        # only add existing files
+#only add existing files
         if [[ -e ${array_file%h*}cc ]]; then
           getDeep ${type} ${array_file%h*}cc ${3} &
           getDeep ${type} ${array_file} ${3} &
@@ -118,16 +119,21 @@ getOpsFile() {
 }
 
 getFilesFromArr() {
-  local arr_files=${1}
-  # echo " func parm 1 : ${arr_files[@]}"
-  # echo " func parm 2 : $2"
-  # shellcheck disable=SC2068
-  for file in ${arr_files[*]}; do
+  local arr_files = $ { 1 }
+#echo " func parm 1 : ${arr_files[@]}"
+#echo " func parm 2 : $2"
+#shellcheck disable = SC2068
+  for
+    file in ${arr_files[*]};
+  do
     map_files=$(gcc -MM ${file} ${DEFINE_STR} ${HEADER_LOCATION})
-    # first is *.o second is *.cc
-    # shellcheck disable=SC2207
-    array_runtime=($(echo ${map_files} | awk -F '\' '{for(i=3;i<=NF;i++){print $i}}' | grep -v "flatbuffers" | egrep -v ${REMOVE_LISTS_STR}))
-    # only add existing files
+#first is *.o second is *.cc
+#shellcheck disable = SC2207
+    array_runtime=($(echo ${map_files} | awk -F '\' '{
+      for (i = 3; i <= NF; i++) {
+        print $i
+      }}' | grep -v "flatbuffers" | egrep -v ${REMOVE_LISTS_STR}))
+#only add existing files
     for array_runtime_file in "${array_runtime[@]}"; do
       if [[ -e ${array_runtime_file%h*}cc && ! ${all_files[*]} =~ ${array_runtime_file%h*}cc ]]; then
         all_files=("${all_files[@]}" "${array_runtime_file%h*}cc")
@@ -138,49 +144,49 @@ getFilesFromArr() {
         getDeep "CommonFile" ${array_runtime_file%h*}c "common" $2 &
       fi
     done
-  done  
+  done
 }
 
 getCommonFile() {
-  echo "start get common files"
-  include_h=()
-  while IFS='' read -r line; do include_h+=("$line"); done < <(ls mindspore/lite/include/*.h)
-  regist_include_h=()
-  while IFS='' read -r line; do regist_include_h+=("$line"); done < <(ls mindspore/lite/include/registry/*kernel*.h)
-  src_files_h=()
-  while IFS='' read -r line; do src_files_h+=("$line"); done < <(ls mindspore/lite/src/*.h)
-  common_files_h=()
-  while IFS='' read -r line; do common_files_h+=("$line"); done < <(ls mindspore/lite/src/common/*.h)
-  runtime_files_h=()
-  while IFS='' read -r line; do runtime_files_h+=("$line"); done < <(ls mindspore/lite/src/runtime/*.h)
-  train_files_h=()
-  while IFS='' read -r line; do train_files_h+=("$line"); done < <(ls mindspore/lite/include/train/*.h)
-  while IFS='' read -r line; do train_files_h+=("$line"); done < <(ls mindspore/lite/src/train/*.h)
-  others_files_h=(
-    mindspore/lite/src/runtime/infer_manager.h
-    mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/infer/infer_register.h
-    mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/nnacl_utils.h
-    mindspore/lite/src/ops/populate/populate_register.h
-    mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/op_base.h
-    mindspore/core/ir/dtype/type_id.h
-    mindspore/core/utils/overload.h
-    mindspore/lite/tools/common/option.h
-    mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/intrinsics/ms_simd_instructions.h
-    mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/intrinsics/ms_simd_instructions_fp16.h
-    mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/infer/infer.h
-    mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/tensor_c.h
-    mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/errorcode.h
-  )
-  all_files_h=("${include_h[@]}" "${regist_include_h[@]}" "${src_files_h[@]}" "${common_files_h[@]}"
-               "${runtime_files_h[@]}" "${others_files_h[@]}"
-  )
+  echo "start get common files" include_h = () while IFS ='' read - r line;
+  do include_h += ("$line");
+  done < < (ls mindspore / lite / include /*.h)
+regist_include_h=()
+while IFS='' read -r line; do regist_include_h+=("$line"); done < <(ls mindspore/lite/include/registry/*kernel*.h)
+src_files_h=()
+while IFS='' read -r line; do src_files_h+=("$line"); done < <(ls mindspore/lite/src/*.h)
+common_files_h=()
+while IFS='' read -r line; do common_files_h+=("$line"); done < <(ls mindspore/lite/src/common/*.h)
+runtime_files_h=()
+while IFS='' read -r line; do runtime_files_h+=("$line"); done < <(ls mindspore/lite/src/runtime/*.h)
+train_files_h=()
+while IFS='' read -r line; do train_files_h+=("$line"); done < <(ls mindspore/lite/include/train/*.h)
+while IFS='' read -r line; do train_files_h+=("$line"); done < <(ls mindspore/lite/src/train/*.h)
+others_files_h=(
+mindspore/lite/src/runtime/infer_manager.h
+mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/infer/infer_register.h
+mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/nnacl_utils.h
+mindspore/lite/src/ops/populate/populate_register.h
+mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/op_base.h
+mindspore/core/ir/dtype/type_id.h
+mindspore/core/utils/overload.h
+mindspore/lite/tools/common/option.h
+mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/intrinsics/ms_simd_instructions.h
+mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/intrinsics/ms_simd_instructions_fp16.h
+mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/infer/infer.h
+mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/tensor_c.h
+mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/errorcode.h
+)
+all_files_h=("${include_h[@]}" "${regist_include_h[@]}" "${src_files_h[@]}" "${common_files_h[@]}"
+"${runtime_files_h[@]}" "${others_files_h[@]}"
+)
 
-  # concat regx
-  REMOVE_LISTS_STR="${all_files_h[0]}"
-  # shellcheck disable=SC2068
-  for val in ${all_files_h[@]:1}; do
-    REMOVE_LISTS_STR="$REMOVE_LISTS_STR|$val"
-  done
+# concat regx
+REMOVE_LISTS_STR="${all_files_h[0]}"
+# shellcheck disable=SC2068
+for val in ${all_files_h[@]:1}; do
+REMOVE_LISTS_STR="$REMOVE_LISTS_STR|$val"
+done
 
   cxx_api_files=()
   while IFS='' read -r line; do cxx_api_files+=("$line"); done < <(ls mindspore/lite/src/cxx_api/graph/*.cc)

@@ -12,3 +12,5 @@ else()
         )
     add_library(_mindspore_common_graph_kernel_obj OBJECT ${_GRAPH_KERNEL_PUBLIC_FILES})
 endif()
+target_link_libraries(_mindspore_common_graph_kernel_obj PUBLIC mindspore::protobuf
+  mindspore::grpc++)

@@ -6,6 +6,9 @@ set_property(SOURCE ${TF_SRC_LIST} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=min
 
 add_library(tf_parser_mid OBJECT ${TF_SRC_LIST})
 
+target_link_libraries(tf_parser_mid PUBLIC mindspore::opencv_core
+  mindspore::flatbuffers
+  mindspore::protobuf)
 add_dependencies(tf_parser_mid proto_mid)
 add_dependencies(tf_parser_mid fbs_src)
 add_dependencies(tf_parser_mid fbs_inner_src)

@@ -11,7 +11,7 @@ set(FBS_FILES
         ${CMAKE_CURRENT_SOURCE_DIR}/../schema/cipher.fbs
         ${CMAKE_CURRENT_SOURCE_DIR}/../schema/fl_job.fbs
         )
-ms_build_flatbuffers(FBS_FILES ${CMAKE_CURRENT_SOURCE_DIR}../../schema generated_fbs_files ${SERVER_FLATBUFFER_OUTPUT})
+ms_build_flatbuffers(FBS_FILES ${CMAKE_CURRENT_SOURCE_DIR}/../../schema generated_fbs_files ${SERVER_FLATBUFFER_OUTPUT})
 
 if(ENABLE_D)
     include_directories(${CMAKE_CURRENT_SOURCE_DIR}/plugin/device/ascend/kernel/aicpu/aicpu_ops)
@@ -34,7 +34,9 @@ endif()
 if(NOT CMAKE_SYSTEM_NAME MATCHES "Darwin")
     link_directories(${CMAKE_SOURCE_DIR}/build/mindspore/graphengine)
 else()
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++17 \
+    set(CMAKE_CXX_STANDARD 17)
+    set(CMAKE_CXX_STANDARD_REQUIRED TRUE)
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} \
         -Wno-delete-non-abstract-non-virtual-dtor -Wno-unused-private-field -Wno-overloaded-virtual \
         -Wno-unused-const-variable -Wno-pessimizing-move -Wno-range-loop-analysis -Wno-mismatched-tags \
         -Wno-c++11-narrowing")
@@ -49,14 +51,7 @@ if(ENABLE_MPI)
 endif()
 
 if(ENABLE_GPU)
-    find_package(CUDA REQUIRED)
-    find_package(Threads)
-    if(${CUDA_VERSION} VERSION_LESS ${MS_REQUIRE_CUDA_VERSION})
-        message(FATAL_ERROR "The minimum CUDA version ${MS_REQUIRE_CUDA_VERSION} is required, \
-              but only CUDA ${CUDA_VERSION} found.")
-    endif()
-    enable_language(CUDA)
-    if(NOT CUDA_PATH OR CUDA_PATH STREQUAL "")
+    if(NOT CUDA_PATH OR "${CUDA_PATH}" STREQUAL "")
         if(DEFINED ENV{CUDA_HOME} AND NOT $ENV{CUDA_HOME} STREQUAL "")
             set(CUDA_PATH $ENV{CUDA_HOME})
         else()
@@ -64,48 +59,46 @@ if(ENABLE_GPU)
         endif()
     endif()
 
-    if(DEFINED ENV{CUDNN_HOME} AND NOT $ENV{CUDNN_HOME} STREQUAL "")
-        set(CUDNN_INCLUDE_DIR $ENV{CUDNN_HOME}/include)
-        set(CUDNN_LIBRARY_DIR $ENV{CUDNN_HOME}/lib64)
-        find_path(CUDNN_INCLUDE_PATH cudnn.h HINTS ${CUDNN_INCLUDE_DIR} NO_DEFAULT_PATH)
-        find_library(CUDNN_LIBRARY_PATH "cudnn" HINTS ${CUDNN_LIBRARY_DIR} NO_DEFAULT_PATH)
-        if(CUDNN_INCLUDE_PATH STREQUAL CUDNN_INCLUDE_PATH-NOTFOUND)
-            message(FATAL_ERROR "Failed to find cudnn header file, please set environment variable CUDNN_HOME to \
-                    cudnn installation position.")
-        endif()
-        if(CUDNN_LIBRARY_PATH STREQUAL CUDNN_LIBRARY_PATH-NOTFOUND)
-            message(FATAL_ERROR "Failed to find cudnn library file, please set environment variable CUDNN_HOME to \
-                    cudnn installation position.")
-        endif()
-    else()
-        list(APPEND CMAKE_PREFIX_PATH  ${CUDA_TOOLKIT_ROOT_DIR})
-        find_path(CUDNN_INCLUDE_PATH cudnn.h PATH_SUFFIXES cuda/inclulde include cuda)
-        find_library(CUDNN_LIBRARY_PATH "cudnn" PATH_SUFFIXES cuda/lib64 lib64 lib cuda/lib lib/x86_64-linux-gnu)
-        if(CUDNN_INCLUDE_PATH STREQUAL CUDNN_INCLUDE_PATH-NOTFOUND)
-            message(FATAL_ERROR "Failed to find cudnn header file, if cudnn library is not installed, please put \
+    enable_language(CUDA)
+    find_package(CUDAToolkit REQUIRED)
+    find_package(Threads)
+    if(CUDAToolkit_VERSION VERSION_LESS ${MS_REQUIRE_CUDA_VERSION})
+          message(FATAL_ERROR "The minimum CUDA version ${MS_REQUIRE_CUDA_VERSION} is required, \
+                but only CUDA ${CUDAToolkit_VERSION} found.")
+    endif()
+
+    find_package(CUDNN)
+    if(NOT CUDNN_FOUND)
+      if(NOT CUDNN_INCLUDE_DIR)
+        message(FATAL_ERROR "Failed to find cudnn header file, if cudnn library is not installed, please put \
                     cudnn header file in cuda include path or user include path(eg. /usr/local/cuda/include; \
                     /usr/local/include; /usr/include), if cudnn library is installed in other position, please \
                     set environment variable CUDNN_HOME to cudnn installation position, there should be cudnn.h \
                     in {CUDNN_HOME}/include.")
-        endif()
-        if(CUDNN_LIBRARY_PATH STREQUAL CUDNN_LIBRARY_PATH-NOTFOUND)
-            message(FATAL_ERROR "Failed to find cudnn library file, if cudnn library is not installed, please put \
+      endif()
+      if("{CUDNN_LIBRARIES}" STREQUAL "" OR "${CUDNN_LIBRARIES}" STREQUAL "NOTFOUND")
+        message(FATAL_ERROR "Failed to find cudnn library file, if cudnn library is not installed, please put \
                     cudnn library file in cuda library path or user library path(eg. /usr/local/cuda/lib64; \
                     /usr/local/lib64; /usr/lib64; /usr/local/lib; /usr/lib), if cudnn library is installed in other \
                     position, please set environment variable CUDNN_HOME to cudnn installation position, there should \
                     be cudnn library file in {CUDNN_HOME}/lib64.")
-        endif()
+      endif()
     endif()
 
-    if(NOT CUPTI_INCLUDE_DIRS OR CUPTI_INCLUDE_DIRS STREQUAL "")
-        set(CUPTI_INCLUDE_DIRS  ${CUDA_PATH}/extras/CUPTI/include)
+    message("CUDAToolkit_LIBRARY_DIR:  ${CUDAToolkit_LIBRARY_DIR}")
+    message("CUDAToolkit_INCLUDE_DIRS: ${CUDAToolkit_INCLUDE_DIRS}")
+    message("CUDNN_INCLUDE_DIR:        ${CUDNN_INCLUDE_DIR}")
+    message("CUDNN_LIBRARIES:          ${CUDNN_LIBRARIES}")
+
+    set(_cuda_root)
+    if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.18)
+      set(_cuda_root "${CUDAToolkit_LIBRARY_ROOT}")
+    else()
+      set(_cuda_root "${CUDAToolkit_INCLUDE_DIRS}/..")
     endif()
-    message("CUDA_PATH: ${CUDA_PATH}")
-    message("CUDA_INCLUDE_DIRS: ${CUDA_INCLUDE_DIRS}")
-    message("CUDNN_INCLUDE_PATH: ${CUDNN_INCLUDE_PATH}")
-    message("CUDNN_LIBRARY_PATH: ${CUDNN_LIBRARY_PATH}")
-    message("CUPTI_INCLUDE_DIRS: ${CUPTI_INCLUDE_DIRS}")
-    include_directories(${CUDNN_INCLUDE_PATH} ${CUDA_PATH} ${CUDA_INCLUDE_DIRS} ${CUPTI_INCLUDE_DIRS})
+    if(EXISTS "${_cuda_root}/extras/CUPTI/include" AND TARGET CUDA::cupti)
+      target_include_directories(CUDA::cupti INTERFACE "${_cuda_root}/extras/CUPTI/include")
+    endif()
 
     file(GLOB_RECURSE GPU_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
             "plugin/device/gpu/hal/device/*.cc"
@@ -126,9 +119,10 @@ if(ENABLE_GPU)
 
     if(NOT ${TENSORRT_HOME} STREQUAL "")
         find_path(TENSORRT_HOME_INCLUDE NvInfer.h HINTS ${TENSORRT_HOME}/include)
-        if(TENSORRT_HOME_INCLUDE STREQUAL TENSORRT_HOME_INCLUDE-NOTFOUND)
+        if(NOT TENSORRT_HOME_INCLUDE)
           message(FATAL_ERROR "Tensor-RT dir not exist ${TENSORRT_HOME}")
         endif()
+        set(TENSORRT_HOME_INCLUDE "${TENSORRT_HOME_INCLUDE}" CACHE INTERNAL "")
         message("Enable GPU inference. Tensor-RT include dir: ${TENSORRT_HOME_INCLUDE}")
         set(ENABLE_GPU_INFER TRUE)
         add_compile_definitions(ENABLE_GPU_INFER)
@@ -136,20 +130,25 @@ if(ENABLE_GPU)
         list(APPEND GPU_SRC_LIST ${CMAKE_CURRENT_SOURCE_DIR}/plugin/device/gpu/hal/device/trt_loader.cc)
     endif()
 
-    set(NVCC_TMP_CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS})
-    if(${CUDA_VERSION} VERSION_LESS 11.0)
-        string(REPLACE "-std=c++17" "-std=c++11" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
-    else()
-        string(REPLACE "-std=c++17" "-std=c++14" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
-    endif()
-    set_property(SOURCE ${GPU_SRC_LIST} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_DEVICE)
-    cuda_add_library(gpu_cuda_lib STATIC ${GPU_SRC_LIST})
-    set(CMAKE_CXX_FLAGS ${NVCC_TMP_CMAKE_CXX_FLAGS})
+    set_source_files_properties(${GPU_SRC_LIST}
+      PROPERTIES COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_DEVICE
+      LANGUAGE CUDA)
+    add_library(gpu_cuda_lib STATIC ${GPU_SRC_LIST})
+    target_compile_features(gpu_cuda_lib PUBLIC cuda_std_17)
+    target_link_libraries(gpu_cuda_lib PUBLIC CUDA::cudart
+                                              CUDA::cuda_driver
+                                              CUDA::cupti
+                                              mindspore::json
+                                              mindspore::pybind11_module
+                                              mindspore::nccl
+                                              mindspore::protobuf
+                                              mindspore::grpc++
+                                              $<$<BOOL:${USE_GLOG}>:mindspore::glog>)
+    add_dependencies(gpu_cuda_lib proto_input)
     add_compile_definitions(ENABLE_GPU)
 
     add_subdirectory(plugin/device/gpu/kernel/cuda_impl/cuda_ops)
 endif()
-
 
 ## make protobuf files
 file(GLOB ONNX_PROTO "" ${CMAKE_SOURCE_DIR}/third_party/proto/onnx/onnx.proto)
@@ -233,6 +232,7 @@ list(APPEND MINDSPORE_PROTO_LIST ${CORE_PROTO_SRC})
 
 if(MINDSPORE_PROTO_LIST)
     add_library(proto_input STATIC ${MINDSPORE_PROTO_LIST})
+    target_link_libraries(proto_input PUBLIC mindspore::protobuf mindspore::grpc++)
     set_target_properties(proto_input PROPERTIES COMPILE_FLAGS "-Wno-unused-variable -Wno-array-bounds")
 endif()
 
@@ -359,14 +359,16 @@ if(ENABLE_CPU)
 endif()
 if(ENABLE_GPU)
     message("add gpu lib to mindspore_backend")
-    target_link_libraries(mindspore_backend PRIVATE gpu_cuda_lib gpu_queue cublas cuda_ops
-            ${CUDA_PATH}/lib64/libcurand.so
-            ${CUDNN_LIBRARY_PATH}
-            ${CUDA_PATH}/lib64/libcudart.so
-            ${CUDA_PATH}/lib64/stubs/libcuda.so
-            ${CUDA_PATH}/lib64/libcusolver.so
-            ${CUDA_PATH}/lib64/libcufft.so
-            ${CUDA_PATH}/lib64/libcusparse.so)
+    target_link_libraries(mindspore_backend PRIVATE gpu_cuda_lib
+                                                    gpu_queue
+                                                    cublas
+                                                    cuda_ops
+                                                    CUDA::curand
+                                                    CUDNN::cudnn
+                                                    CUDA::cudart
+                                                    CUDA::cuda_driver
+                                                    CUDA::cusolver
+                                                    CUDA::cufft)
     if(${CMAKE_SYSTEM_NAME} MATCHES "Linux")
         target_link_libraries(mindspore_backend PRIVATE mindspore::crypto mindspore::ssl)
     endif()
@@ -382,11 +384,13 @@ if(ENABLE_DEBUGGER)
 endif()
 
 if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
-    target_link_libraries(mindspore_backend PRIVATE mindspore::event mindspore::event_pthreads mindspore::event_openssl
-            mindspore::event_core ps_cache)
+  target_link_libraries(mindspore_backend
+    PRIVATE mindspore::event_extra mindspore::event_pthreads mindspore::event_openssl
+      mindspore::event_core ps_cache)
 elseif(ENABLE_CPU AND NOT WIN32)
-    target_link_libraries(mindspore_backend PRIVATE mindspore::event mindspore::event_pthreads mindspore::event_openssl
-            -Wl,--no-as-needed mindspore::event_core ps_cache)
+  target_link_libraries(mindspore_backend
+    PRIVATE mindspore::event_extra mindspore::event_pthreads mindspore::event_openssl
+      -Wl,--no-as-needed mindspore::event_core ps_cache)
 endif()
 
 if(MODE_ASCEND_ALL OR MODE_ASCEND_ACL)
@@ -527,8 +531,13 @@ else()
             target_link_libraries(mindspore PUBLIC ibverbs rdmacm)
         endif()
     endif()
-    target_link_libraries(_c_expression PRIVATE -Wl,--whole-archive mindspore proto_input -Wl,--no-whole-archive
-            mindspore_core mindspore_common mindspore_backend)
+    target_link_libraries(_c_expression PRIVATE -Wl,--whole-archive
+                                                mindspore
+                                                proto_input
+                                                -Wl,--no-whole-archive
+                                                mindspore_core
+                                                mindspore_common
+                                                mindspore_backend)
     target_link_libraries(_c_expression PRIVATE mindspore::pybind11_module)
 endif()
 
@@ -541,6 +550,17 @@ if(${CMAKE_SYSTEM_NAME} MATCHES "Linux")
 endif()
 
 if(ENABLE_GPU)
+    message("add gpu lib to c_expression")
+    target_link_libraries(_c_expression PRIVATE gpu_cuda_lib
+                                                gpu_queue
+                                                cublas
+                                                cuda_ops
+                                                CUDA::curand
+                                                CUDNN::cudnn
+                                                CUDA::cudart
+                                                CUDA::cusolver
+                                                CUDA::cuda_driver
+                                                CUDA::cufft)
     if(${CMAKE_SYSTEM_NAME} MATCHES "Linux")
         target_link_libraries(_c_expression PRIVATE mindspore::crypto mindspore::ssl)
     endif()
