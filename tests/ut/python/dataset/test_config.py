@@ -27,6 +27,7 @@ import mindspore.dataset.vision.c_transforms as c_vision
 import mindspore.dataset.vision.py_transforms as py_vision
 from mindspore import log as logger
 from util import dataset_equal
+import mindspore._c_dataengine as cde
 
 DATA_DIR = ["../data/dataset/test_tf_file_3_images/train-0000-of-0001.data"]
 SCHEMA_DIR = "../data/dataset/test_tf_file_3_images/datasetSchema.json"
@@ -476,7 +477,6 @@ def test_default_rank_id():
     Description: Test Default RANK_ID before _init_device_info.
     Expectation: Default RANK_ID before _init_device_info should be -1.
     """
-    import mindspore._c_dataengine as cde
     _config = cde.GlobalContext.config_manager()
     # assert rank is -1
     assert _config.get_rank_id() == -1
