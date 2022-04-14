@@ -38,8 +38,8 @@ __global__ void Argmax(const T *input, const S bound, const size_t outer_size, c
 template <typename T, typename S>
 void CalArgmax(const T *input, const S bound, const size_t outer_size, const size_t inner_size, S *output,
                const uint32_t &device_id, cudaStream_t cuda_stream) {
-  Argmax<<<GET_BLOCKS(device_id, outer_size), GET_THREADS(device_id), 0, cuda_stream>>>(input, bound, outer_size,
-                                                                                        inner_size, output);
+  Argmax<<<CUDA_BLOCKS(device_id, outer_size), CUDA_THREADS(device_id), 0, cuda_stream>>>(input, bound, outer_size,
+                                                                                          inner_size, output);
   return;
 }
 

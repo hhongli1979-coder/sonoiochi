@@ -58,8 +58,8 @@ template <typename T>
 void CalDepthToSpace(const size_t size, const T *input, const size_t in, const size_t ic, const size_t ih,
                      const size_t iw, const size_t on, const size_t oc, const size_t oh, const size_t ow,
                      const size_t r, T *output, const uint32_t &device_id, cudaStream_t cuda_stream) {
-  DepthToSpace<<<GET_BLOCKS(device_id, size), GET_THREADS(device_id), 0, cuda_stream>>>(size, input, in, ic, ih, iw, on,
-                                                                                        oc, oh, ow, r, output);
+  DepthToSpace<<<CUDA_BLOCKS(device_id, size), CUDA_THREADS(device_id), 0, cuda_stream>>>(size, input, in, ic, ih, iw,
+                                                                                          on, oc, oh, ow, r, output);
   return;
 }
 
