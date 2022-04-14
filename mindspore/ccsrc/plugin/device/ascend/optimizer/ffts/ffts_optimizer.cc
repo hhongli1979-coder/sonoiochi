@@ -769,7 +769,7 @@ void FFTSOptimizer::AddScopeIdForConvReluStub(const KernelGraphPtr &orig_graph) 
       auto input_node = cnode->input(1);
       if (common::AnfAlgo::GetCNodeName(input_node) == kConv2DOpName) {
         common::AnfAlgo::SetNodeAttr(kAttrThreadMode, MakeValue(uint32_t(ThreadMode::MANUAL)), node);
-        common::AnfAlgo::SetNodeAttr(kAttrThreadMode, MakeValu(uint32_t(ThreadMode::MANUAL)), input_node);
+        common::AnfAlgo::SetNodeAttr(kAttrThreadMode, MakeValue(uint32_t(ThreadMode::MANUAL)), input_node);
         common::AnfAlgo::SetNodeAttr(kAttrThreadScopeId, MakeValue(scope_id), node);
         common::AnfAlgo::SetNodeAttr(kAttrThreadScopeId, MakeValue(scope_id), input_node);
         ++scope_id;
