@@ -119,7 +119,9 @@ void CreateGPUKernel(const std::vector<CNodePtr> &kernels) {
                                   init_op_args->output_tensors)) {
           MS_LOG(EXCEPTION) << "Initialize gpu kernel op[" << kernel->fullname_with_scope() << "] failed.";
         }
-        gpu_kernel_mod->InitOp(init_op_args);
+        if (!gpu_kernel_mod->InitOp(init_op_args)) {
+          MS_LOG(EXCEPTION) << "gpu kernel op[" << kernel->fullname_with_scope() << "] InitOp failed.";
+        }
         session::AnfRuntimeAlgorithm::SetKernelMod(gpu_kernel_mod, kernel.get());
       }
     }
