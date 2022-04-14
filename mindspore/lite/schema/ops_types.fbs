@@ -52,10 +52,12 @@ enum Format : int {
     NC,
     NC4,
     NC4HW4,
-    NUM_OF_FORMAT,
+    NC8HW8,
     NCDHW,
     NWC,
-    NCW
+    NCW,
+    NC16HW16,
+    NUM_OF_FORMAT
 }
 
 enum ActivationType : byte {
