@@ -109,18 +109,19 @@ std::vector<KernelAttr> NativeCpuKernelMod::GetSupportFromOpLib(const std::strin
 std::map<std::string, std::vector<KernelAttr>> NativeCpuKernelMod::support_map_{};
 std::set<std::string> NativeCpuKernelMod::initialize_{};
 
-void DeprecatedNativeCpuKernelMod::InitOp(const std::shared_ptr<InitOpArgs> &args) {
+bool DeprecatedNativeCpuKernelMod::InitOp(const std::shared_ptr<InitOpArgs> &args) {
   auto cnode = cnode_ptr_.lock();
   MS_EXCEPTION_IF_NULL(cnode);
   if (!common::AnfAlgo::GetBooleanAttr(cnode, kAttrInputIsDynamicShape) &&
       common::AnfAlgo::GetBooleanAttr(cnode, kAttrOutputIsDynamicShape) &&
       abstract::GetDependsFormMap(common::AnfAlgo::GetCNodeName(cnode), input_size_list_.size()).empty()) {
-    return;
+    return true;
   }
 
   MS_LOG(INFO) << "Update Args: " << cnode->fullname_with_scope();
 
   Init(cnode);
+  return true;
 }
 
 void DeprecatedNativeCpuKernelMod::InitInputOutputSize(const CNodePtr &kernel_node) {

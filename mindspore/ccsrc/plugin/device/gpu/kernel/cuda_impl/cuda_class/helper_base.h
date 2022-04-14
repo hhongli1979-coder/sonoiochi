@@ -59,7 +59,11 @@ class GpuKernelHelperBase {
   std::vector<size_t> GetInputSizeList() { return input_size_list_; }
   std::vector<size_t> GetOutputSizeList() { return output_size_list_; }
   std::vector<size_t> GetWorkSizeList() { return work_size_list_; }
-
+  virtual void ResetResource() {
+    input_size_list_.clear();
+    output_size_list_.clear();
+    work_size_list_.clear();
+  }
   // Dynamic kernel can pass output information by this interface.
   virtual TensorInfo GetOutputTensorInfo() { return TensorInfo(); }
   virtual void SetKernelParam(const GpuKernelAttrBasePtr &kernel_attr) {}
