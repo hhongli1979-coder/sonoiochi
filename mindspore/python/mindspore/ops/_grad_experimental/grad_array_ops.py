@@ -279,3 +279,39 @@ def get_bprop_tril(self):
         return (dx,)
 
     return bprop
+
+
+@bprop_getters.register(P.SegmentMean)
+def get_bprop_segment_mean(self):
+    """Generate bprop for SegmentMean"""
+    gather = P.Gather()
+    cast = P.Cast()
+
+    def bprop(input_x, segment_ids, output, dout):
+        dout_type = F.dtype(dout)
+        type_list = [mstype.int8, mstype.int16, mstype.int64, mstype.uint8, mstype.uint16, mstype.uint32, mstype.uint64]
+        if dout_type in type_list:
+            dout = cast(dout, mstype.int32)
+        if dout_type == mstype.float64:
+            dout = cast(dout, mstype.float32)
+        return cast(gather(dout, segment_ids, 0), dout_type), zeros_like(segment_ids)
+
+    return bprop
+
+
+@bprop_getters.register(P.SegmentProd)
+def get_bprop_segment_prod(self):
+    """Generate bprop for SegmentProd"""
+    gather = P.Gather()
+    cast = P.Cast()
+
+    def bprop(input_x, segment_ids, output, dout):
+        dout_type = F.dtype(dout)
+        type_list = [mstype.int8, mstype.int16, mstype.int64, mstype.uint8, mstype.uint16, mstype.uint32, mstype.uint64]
+        if dout_type in type_list:
+            dout = cast(dout, mstype.int32)
+        if dout_type == mstype.float64:
+            dout = cast(dout, mstype.float32)
+        return cast(gather(dout, segment_ids, 0), dout_type), zeros_like(segment_ids)
+
+    return bprop
