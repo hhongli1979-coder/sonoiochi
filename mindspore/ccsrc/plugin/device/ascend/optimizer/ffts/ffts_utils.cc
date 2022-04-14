@@ -20,6 +20,7 @@
 #include <utility>
 #include <nlohmann/json.hpp>
 #include "include/common/utils/utils.h"
+#include "include/common/utils/anfalgo.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 
 namespace mindspore {
@@ -82,16 +83,16 @@ std::string ThreadSliceInfoDebugString(const ThreadSliceInfo &slice_info) {
 
 void SetThreadSliceInfoToNode(const AnfNodePtr &node, const ThreadSliceInfo &slice_info) {
   nlohmann::json slice_info_json = slice_info;
-  AnfAlgo::SetNodeAttr(kAttrSgtJsonInfo, MakeValue(slice_info_json.dump()), node);
+  common::AnfAlgo::SetNodeAttr(kAttrSgtJsonInfo, MakeValue(slice_info_json.dump()), node);
 }
 
 bool GetThreadSliceInfoFromNode(const AnfNodePtr &node, ThreadSliceInfo *slice_info) {
   MS_EXCEPTION_IF_NULL(slice_info);
-  if (!node->isa<CNode>() || !AnfAlgo::HasNodeAttr(kAttrSgtJsonInfo, node->cast<CNodePtr>())) {
+  if (!node->isa<CNode>() || !common::AnfAlgo::HasNodeAttr(kAttrSgtJsonInfo, node->cast<CNodePtr>())) {
     MS_LOG(INFO) << "Can not get sgt_json_info attr from node[" << node->fullname_with_scope() << "].";
     return false;
   }
-  auto slice_info_str = AnfAlgo::GetNodeAttr<std::string>(node, kAttrSgtJsonInfo);
+  auto slice_info_str = common::AnfAlgo::GetNodeAttr<std::string>(node, kAttrSgtJsonInfo);
   try {
     nlohmann::json slice_info_json = nlohmann::json::parse(slice_info_str);
     slice_info_json.get_to(*slice_info);
@@ -116,7 +117,7 @@ void GetPhonySplitOutputNode(const AnfNodePtr &node, std::vector<KernelWithIndex
     ThreadSliceInfo thread_slice_info;
     if (GetThreadSliceInfoFromNode(user.first, &thread_slice_info)) {
       auto input_node = user.first->cast<CNodePtr>()->input(user.second);
-      auto phony_node = AnfAlgo::VisitKernelWithReturnType(input_node, 0);
+      auto phony_node = common::AnfAlgo::VisitKernelWithReturnType(input_node, 0);
       if (phony_node.first->isa<CNode>() &&
           IsPrimitiveCNode(phony_node.first->cast<CNodePtr>(), prim::kPrimPhonySplit)) {
         (void)split_node_list->emplace_back(std::make_pair(user.first, phony_node.second));
@@ -174,9 +175,9 @@ void AssignPhonySplitAttr(const AnfNodePtr &node) {
     size_list.emplace_back(std::get<1>(info));
     offset_list.emplace_back(std::get<2>(info));
   }
-  AnfAlgo::SetNodeAttr(kAttrSplitInfoIndex, MakeValue(index_list), node);
-  AnfAlgo::SetNodeAttr(kAttrSplitInfoSize, MakeValue(size_list), node);
-  AnfAlgo::SetNodeAttr(kAttrSplitInfoOffset, MakeValue(offset_list), node);
+  common::AnfAlgo::SetNodeAttr(kAttrSplitInfoIndex, MakeValue(index_list), node);
+  common::AnfAlgo::SetNodeAttr(kAttrSplitInfoSize, MakeValue(size_list), node);
+  common::AnfAlgo::SetNodeAttr(kAttrSplitInfoOffset, MakeValue(offset_list), node);
 }
 }  // namespace opt
 }  // namespace mindspore
