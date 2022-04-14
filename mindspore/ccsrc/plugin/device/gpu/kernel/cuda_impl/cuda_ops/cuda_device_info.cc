@@ -17,6 +17,7 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_device_info.h"
 #include <unordered_map>
 #include <mutex>
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace device {
