@@ -27,12 +27,30 @@ class isna:
 
 
 def dtypes():
-    return (lambda df: pandas.DataFrame(df.dtypes))
+    return (lambda df: df.dtypes)
 
-
+import numpy as np
 def dtypes_post():
-    return (lambda df: pandas.Series(df.squeeze(axis=1).to_dict()))
-
+    def out_fn(df):
+        cols = []
+        out_df = pandas.DataFrame()
+        ls_len = len(df.loc[[df.index[0]]])
+        for i in df.index:
+            if i in cols:
+                break
+            else:
+                cols.append(i)
+                ser = df.loc[[i]].value_counts() # ser.index gives dtypes of df.loc[[i]]
+                ls = []
+                for t in ser.index:
+                    temp_ser = pandas.Series(0).astype(t)
+                    ls.append(temp_ser)
+                if (ls_len is not len(ls)):
+                    ls += [ls[0]] * (ls_len - len(ls))
+                temp_df = pandas.DataFrame(np.array(ls), columns=[i])
+                out_df = pandas.concat([out_df, temp_df], axis=1)
+        return out_df.dtypes
+    return (lambda df: out_fn(df))
 
 class isin:
     def __init__(self, **kwargs):

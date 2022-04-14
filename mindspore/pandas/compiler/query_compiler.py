@@ -314,7 +314,6 @@ class QueryCompiler:
         input_dataframe = kwargs.pop("input_dataframe", None)
         func = ff.dtypes(**kwargs)
         frame = input_dataframe.backend_frame.map(func)
-
         output_frame = frame.fold(ff.dtypes_post(), 0)
         return mpd.Series(output_frame)
 

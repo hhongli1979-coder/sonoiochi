@@ -62,6 +62,7 @@ def injective_map(partitions, cond_partitions, other, func, is_scalar):
 def reduce(partitions, reduce_func, axis=0):
     num_rows, num_cols = partitions.shape
     is_pandas = partitions[0][0].container_type == pandas.Series or partitions[0][0].container_type == pandas.DataFrame
+    is_series = partitions[0][0].container_type == pandas.Series
     def wrap_partitions(axis, idx, is_pandas=True):
         if axis == 0:
             if is_pandas:
@@ -72,13 +73,15 @@ def reduce(partitions, reduce_func, axis=0):
         else:
             data = pandas.concat([part.get() for part in partitions[idx, :]], axis=axis)
             coord = (idx, 0)
-        if is_pandas:
+        if is_pandas and not is_series:
             data_r, data_c = data.shape
         else:
             data_r, data_c = (len(data), 1)
         data = reduce_func(data)
         if isinstance(data, pandas.Series):
             data = data.to_frame()
+        if is_series:
+            return Partition.put(data=data, coord=coord, num_rows=data_r)
         return Partition.put(data=data, coord=coord, num_rows=data_r, num_cols=data_c)
 
     with concurrent.futures.ThreadPoolExecutor() as executor:
