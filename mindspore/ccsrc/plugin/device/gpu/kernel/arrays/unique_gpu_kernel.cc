@@ -86,16 +86,19 @@ bool UniqueGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::v
   return true;
 }
 
-void UniqueGpuKernelMod::InitOp(const std::shared_ptr<InitOpArgs> &args) {
+bool UniqueGpuKernelMod::InitOp(const std::shared_ptr<InitOpArgs> &args) {
   if (is_input_dynamic_shape_.has_value() && is_input_dynamic_shape_.value()) {
     DestroyResource();
     ResetResource();
-    Init(args->base_operator, args->inputs, args->outputs);
+    if (!Init(args->base_operator, args->inputs, args->outputs)) {
+      return false;
+    }
   } else {
     base_operator_ = args->base_operator;
     inputs_ = args->inputs;
     outputs_ = args->outputs;
   }
+  return true;
 }
 
 void UniqueGpuKernelMod::UpdateOp() {

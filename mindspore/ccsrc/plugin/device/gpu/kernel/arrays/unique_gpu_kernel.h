@@ -50,7 +50,7 @@ class UniqueGpuKernelMod : public NativeGpuKernelMod {
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs) override;
 
-  void InitOp(const std::shared_ptr<InitOpArgs> &args) override;
+  bool InitOp(const std::shared_ptr<InitOpArgs> &args) override;
   void UpdateOp() override;
   std::vector<KernelTensorPtr> GetDynamicShapeOutputs() override { return outputs_; }
 
