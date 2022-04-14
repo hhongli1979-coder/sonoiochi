@@ -178,7 +178,6 @@ class BACKEND_EXPORT DeprecatedNativeCpuKernelMod : public NativeCpuKernelMod {
   DeprecatedNativeCpuKernelMod() = default;
   ~DeprecatedNativeCpuKernelMod() override = default;
 
-  void InitOp(const std::shared_ptr<InitOpArgs> &args);
   virtual void Init(const CNodePtr &kernel_node);
   virtual void InitKernel(const CNodePtr &kernel_node) = 0;
 
