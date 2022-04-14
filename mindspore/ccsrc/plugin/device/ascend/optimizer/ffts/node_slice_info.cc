@@ -136,7 +136,7 @@ std::vector<size_t> NodeSliceInfo::GetOutputCutList(size_t output_idx) {
 
 void NodeSliceInfo::SetSliceNodes(const std::vector<AnfNodePtr> &slice_nodes) {
   slice_nodes_ = slice_nodes;
-  auto output_num = AnfAlgo::GetOutputTensorNum(node_);
+  auto output_num = common::AnfAlgo::GetOutputTensorNum(node_);
   if (output_num > 1) {
     // multi output, create get_item
     get_item_lists_ = std::vector<std::vector<AnfNodePtr>>(output_num, std::vector<AnfNodePtr>{});
