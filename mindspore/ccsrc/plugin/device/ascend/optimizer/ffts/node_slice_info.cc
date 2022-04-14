@@ -18,6 +18,7 @@
 #include "utils/anf_utils.h"
 #include "base/base.h"
 #include "ir/anf.h"
+#include "include/common/utils/anfalgo.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "backend/common/optimizer/helper.h"
 
@@ -29,14 +30,14 @@ void NodeSliceInfo::Init(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   node_ = node;
 
-  auto input_num = AnfAlgo::GetInputTensorNum(node);
+  auto input_num = common::AnfAlgo::GetInputTensorNum(node);
   for (size_t i = 0; i < input_num; ++i) {
-    auto shape = AnfAlgo::GetPrevNodeOutputInferShape(node, i);
+    auto shape = common::AnfAlgo::GetPrevNodeOutputInferShape(node, i);
     input_tensor_slices_.push_back(std::make_shared<TensorSliceInfo>(i, shape));
   }
-  auto output_num = AnfAlgo::GetOutputTensorNum(node);
+  auto output_num = common::AnfAlgo::GetOutputTensorNum(node);
   for (size_t i = 0; i < output_num; ++i) {
-    auto shape = AnfAlgo::GetOutputInferShape(node, i);
+    auto shape = common::AnfAlgo::GetOutputInferShape(node, i);
     output_tensor_slices_.push_back(std::make_shared<TensorSliceInfo>(i, shape));
   }
 }

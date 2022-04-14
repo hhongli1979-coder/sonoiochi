@@ -23,6 +23,7 @@
 #include "utils/anf_utils.h"
 #include "base/base.h"
 #include "ir/anf.h"
+#include "include/common/utils/anfalgo.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 
 namespace mindspore {
@@ -31,7 +32,7 @@ void HashNode::Init(const CNodePtr &node) { ExtractFeatures(node); }
 
 void HashNode::ExtractFeatures(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-  op_type_ = AnfAlgo::GetCNodeName(node);
+  op_type_ = common::AnfAlgo::GetCNodeName(node);
 
   auto build_info = AnfAlgo::GetSelectKernelBuildInfo(node);
   input_dtypes_ = build_info->GetAllInputDeviceTypes();
