@@ -17,7 +17,7 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_device_info.h"
 #include <unordered_map>
 #include <shared_mutex>
-
+#include "utils/ms_context.h"
 namespace mindspore {
 namespace device {
 namespace gpu {
@@ -45,9 +45,10 @@ std::shared_ptr<GPUdeviceInfo> GPUdeviceInfo::GetInstance(uint32_t device_id) {
   }
 }
 
-GPUdeviceInfo::GPUdeviceInfo(const uint32_t device_id) {
+GPUdeviceInfo::GPUdeviceInfo(const uint32_t ) {
   cudaDeviceProp prop;
-  (void)cudaGetDeviceProperties(&prop, device_id);
+  auto ctx_device_id = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID); 
+  (void)cudaGetDeviceProperties(&prop, ctx_device_id);
   threads_per_block_ = prop.maxThreadsPerBlock;
   max_blocks_ = prop.multiProcessorCount;
   major_sm_ = prop.major;
