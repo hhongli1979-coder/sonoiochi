@@ -1551,20 +1551,65 @@ def check_is_func(x):
     return isinstance(x, mstype.function_type)
 
 
-def isinstance_(x, base_type):
-    """Determine whether x is an instance of base."""
-    x_type = F.typeof(x)
+@constexpr
+def get_type_mro(cmp_type):
+    if not isinstance(cmp_type, tuple):
+        return str(cmp_type.mro()[0])
+    ret = []
+    for element in cmp_type:
+        ret.append(str(element.mro()[0]))
+    return tuple(ret)
+
+
+@constexpr
+def check_is_mstype(x_type):
+    mstype_tuple = (mstype.Bool, mstype.Int, mstype.Float, mstype.String, mstype.List, mstype.Tuple, mstype.Dict,
+                    mstype.tensor_type, mstype.csr_tensor_type, mstype.ref_type, mstype.Slice, mstype.function_type)
+    return isinstance(x_type, mstype_tuple)
+
+
+@constexpr
+def check_is_type(mro, cmp_type):
+    return cmp_type in mro
+
+
+@constexpr
+def check_is_type_for_tuple(mro, type_tuple):
+    for type_element in type_tuple:
+        if type_element in mro:
+            return True
+    return False
+
+
+def _get_cmp_type(base_type, base_type_type):
+    """ Convert Sparse Tensor type to constant type"""
     cmp_type = base_type
-    if check_is_tuple(F.typeof(base_type)):
+    if check_is_tuple(base_type_type):
         cmp_type = ()
         for i in base_type:
             if check_is_func(F.typeof(i)) and i.__is_csr_func__():
                 cmp_type += (mstype.csr_tensor_type,)
             else:
                 cmp_type += (i,)
-    if check_is_func(F.typeof(base_type)) and base_type.__is_csr_func__():
+    if check_is_func(base_type_type) and base_type.__is_csr_func__():
         cmp_type = mstype.csr_tensor_type
-    return check_type_same(x_type, cmp_type)
+    return cmp_type
+
+
+def isinstance_(x, base_type):
+    """Determine whether x is an instance of base."""
+    x_type = F.typeof(x)
+    base_type_type = F.typeof(base_type)
+
+    if check_is_mstype(x_type):
+        cmp_type = _get_cmp_type(base_type, base_type_type)
+        if check_is_func(x_type):
+            return F.func_isinstance(x, get_type_mro(cmp_type))
+        return check_type_same(x_type, cmp_type)
+    x_type_mro = type(x).mro()
+    if check_is_tuple(base_type_type):
+        return check_is_type_for_tuple(x_type_mro, base_type)
+    return check_is_type(x_type_mro, base_type)
 
 
 def while_cond(x):
@@ -1629,7 +1674,6 @@ def check_type_same(x_type, base_type):
         Parameter: mstype.ref_type,
         slice: mstype.Slice,
     }
-    sparse_mstype_set = (mstype.csr_tensor_type,)
 
     has_int = False
     has_tensor = False
@@ -1640,7 +1684,7 @@ def check_type_same(x_type, base_type):
                 ret_type = None
                 if origin_type in pytype_to_mstype:
                     ret_type = pytype_to_mstype[origin_type]
-                elif origin_type in sparse_mstype_set:
+                else:
                     ret_type = origin_type
 
                 if ret_type == mstype.Int:

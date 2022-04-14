@@ -647,6 +647,10 @@ class Cell(Cell_):
             self._add_attr(key, value)
         self._attr_synced = True
 
+    def _get_type_mro(self):
+        """Get type mro tuple."""
+        return type(self).mro()
+
     def _set_attr_for_parameter(self, name, value):
         """Set attr for parameter."""
         cells = self.__dict__.get('_cells')

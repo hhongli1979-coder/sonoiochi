@@ -184,6 +184,9 @@ class MS_CORE_API FuncGraphAbstractClosure final : public AbstractFuncAtom {
 
   std::string ToString(bool verbose) const override;
 
+  void set_mro_str(const string &mro_str) { mro_str_ = mro_str; }
+  const string &mro_str() { return mro_str_; }
+
  private:
   FuncGraphPtr func_graph_;
   AnalysisContextPtr context_;
@@ -198,6 +201,8 @@ class MS_CORE_API FuncGraphAbstractClosure final : public AbstractFuncAtom {
   // If the func_graph_ member is the specialized func_graph_ in current IR or
   // it's a old func_graph of IR before renormalized.
   bool specialized_{false};
+
+  string mro_str_;
 };
 using FuncGraphAbstractClosurePtr = std::shared_ptr<FuncGraphAbstractClosure>;
 
