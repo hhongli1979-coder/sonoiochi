@@ -23,7 +23,7 @@
 #include "backend/common/optimizer/pass.h"
 #include "src/common/log_util.h"
 #include "tools/converter/parser/parser_utils.h"
-#include "include/registry/pass_base.h"
+#include "include/api/registry/pass_base.h"
 #include "nnacl/op_base.h"
 
 namespace mindspore {

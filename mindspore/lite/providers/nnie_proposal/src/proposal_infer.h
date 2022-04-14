@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_LITE_TOOLS_BENCHMARK_NNIE_PROPOSAL_PROPOSAL_INFER_H_
 #define MINDSPORE_LITE_TOOLS_BENCHMARK_NNIE_PROPOSAL_PROPOSAL_INFER_H_
 #include <vector>
-#include "include/kernel_interface.h"
+#include "include/api/kernel_interface.h"
 
 namespace mindspore {
 namespace proposal {

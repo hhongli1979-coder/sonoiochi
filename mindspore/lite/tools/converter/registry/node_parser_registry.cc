@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "include/registry/node_parser_registry.h"
+#include "include/api/registry/node_parser_registry.h"
 #include <map>
 #include <mutex>
 #include <string>

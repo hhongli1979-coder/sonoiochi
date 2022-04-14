@@ -23,7 +23,7 @@
 #include <unordered_map>
 #include <vector>
 #include <set>
-#include "include/registry/register_kernel.h"
+#include "include/api/registry/register_kernel.h"
 
 namespace mindspore::registry {
 class RegistryKernelImpl {

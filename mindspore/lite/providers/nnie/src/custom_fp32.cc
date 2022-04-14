@@ -18,7 +18,7 @@
 #include <map>
 #include <memory>
 #include "schema/model_generated.h"
-#include "include/registry/register_kernel.h"
+#include "include/api/registry/register_kernel.h"
 #include "include/errorcode.h"
 #include "src/nnie_manager.h"
 #include "src/nnie_print.h"

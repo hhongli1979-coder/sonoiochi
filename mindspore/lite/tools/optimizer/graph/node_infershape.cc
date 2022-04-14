@@ -26,7 +26,6 @@
 #include "src/ops/ops_utils.h"
 #include "src/runtime/infer_manager.h"
 #include "src/tensorlist.h"
-#include "src/registry/kernel_interface_registry.h"
 #include "tools/optimizer/graph/lite_tensor_extractor.h"
 #include "nnacl/op_base.h"
 #include "ops/op_utils.h"

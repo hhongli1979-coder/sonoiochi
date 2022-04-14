@@ -18,7 +18,7 @@
 #define DPICO_PARSER_ONNX_ONNX_ROI_ALIGN_PARSER_H_
 
 #include <memory>
-#include "include/registry/node_parser.h"
+#include "include/api/registry/node_parser.h"
 #include "ops/base_operator.h"
 
 namespace mindspore {

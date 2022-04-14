@@ -17,7 +17,7 @@
 #include "checker/strided_slice_checker.h"
 #include <vector>
 #include <string>
-#include "include/registry/converter_context.h"
+#include "include/api/registry/converter_context.h"
 
 namespace mindspore {
 namespace dpico {

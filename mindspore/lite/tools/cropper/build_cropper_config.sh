@@ -146,7 +146,7 @@ getCommonFile() {
   include_h=()
   while IFS='' read -r line; do include_h+=("$line"); done < <(ls mindspore/lite/include/*.h)
   regist_include_h=()
-  while IFS='' read -r line; do regist_include_h+=("$line"); done < <(ls mindspore/lite/include/registry/*kernel*.h)
+  while IFS='' read -r line; do regist_include_h+=("$line"); done < <(ls include/api/registry/*kernel*.h)
   src_files_h=()
   while IFS='' read -r line; do src_files_h+=("$line"); done < <(ls mindspore/lite/src/*.h)
   common_files_h=()

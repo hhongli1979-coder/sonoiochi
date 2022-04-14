@@ -19,7 +19,7 @@
 #include <set>
 #include <memory>
 #include <algorithm>
-#include "include/registry/node_parser_registry.h"
+#include "include/api/registry/node_parser_registry.h"
 #include "tools/converter/parser/caffe/caffe_node_parser_registry.h"
 #include "tools/converter/parser/caffe/caffe_inspector.h"
 #include "tools/common/graph_util.h"

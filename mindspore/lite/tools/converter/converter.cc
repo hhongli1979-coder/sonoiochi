@@ -29,7 +29,7 @@
 #ifdef SUPPORT_TRAIN
 #include "src/train/train_populate_parameter.h"
 #endif
-#include "include/registry/model_parser_registry.h"
+#include "include/api/registry/model_parser_registry.h"
 #include "src/common/dynamic_library_loader.h"
 #include "src/common/log_util.h"
 #include "tools/converter/parser/parser_utils.h"

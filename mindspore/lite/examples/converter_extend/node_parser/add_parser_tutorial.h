@@ -18,7 +18,7 @@
 #define MINDSPORE_LITE_EXAMPLES_CONVERTER_EXTEND_NODE_PARSER_ADD_PARSER_TUTORIAL_H
 
 #include <memory>
-#include "include/registry/node_parser.h"
+#include "include/api/registry/node_parser.h"
 
 namespace mindspore {
 namespace converter {

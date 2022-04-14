@@ -20,7 +20,7 @@
 #include <vector>
 #include <unordered_map>
 #include <utility>
-#include "include/registry/node_parser_registry.h"
+#include "include/api/registry/node_parser_registry.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/common/graph_util.h"
 #include "tools/common/protobuf_utils.h"

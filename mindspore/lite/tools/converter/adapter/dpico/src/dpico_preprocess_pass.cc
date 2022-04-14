@@ -15,7 +15,7 @@
  */
 
 #include "src/dpico_preprocess_pass.h"
-#include "include/registry/pass_registry.h"
+#include "include/api/registry/pass_registry.h"
 #include "common/anf_util.h"
 #include "common/op_enum.h"
 #include "common/data_transpose_utils.h"

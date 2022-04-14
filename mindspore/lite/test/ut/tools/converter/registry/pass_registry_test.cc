@@ -19,9 +19,9 @@
 #include <string>
 #include <vector>
 #include "common/common_test.h"
-#include "include/registry/model_parser_registry.h"
-#include "include/registry/pass_base.h"
-#include "include/registry/pass_registry.h"
+#include "include/api/registry/model_parser_registry.h"
+#include "include/api/registry/pass_base.h"
+#include "include/api/registry/pass_registry.h"
 #include "ops/fusion/add_fusion.h"
 #include "ops/addn.h"
 #include "ops/custom.h"

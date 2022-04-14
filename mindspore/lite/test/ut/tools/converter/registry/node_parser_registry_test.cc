@@ -15,10 +15,10 @@
  */
 
 #define USE_DEPRECATED_API
-#include "include/registry/node_parser_registry.h"
+#include "include/api/registry/node_parser_registry.h"
 #include "common/common_test.h"
-#include "include/registry/model_parser.h"
-#include "include/registry/model_parser_registry.h"
+#include "include/api/registry/model_parser.h"
+#include "include/api/registry/model_parser_registry.h"
 #include "mindapi/ir/func_graph.h"
 #include "mindspore/core/ir/anf.h"
 #include "mindspore/core/ir/func_graph.h"

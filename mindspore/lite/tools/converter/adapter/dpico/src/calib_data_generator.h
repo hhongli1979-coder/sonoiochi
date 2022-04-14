@@ -26,7 +26,7 @@
 #include <memory>
 #include <utility>
 #include "third_party/securec/include/securec.h"
-#include "include/registry/converter_context.h"
+#include "include/api/registry/converter_context.h"
 #include "common/data_transpose_utils.h"
 #include "mindapi/ir/anf.h"
 #include "include/errorcode.h"

@@ -19,7 +19,7 @@
 
 #include <vector>
 #include <string>
-#include "include/kernel_interface.h"
+#include "include/api/kernel_interface.h"
 
 namespace mindspore {
 namespace lite {

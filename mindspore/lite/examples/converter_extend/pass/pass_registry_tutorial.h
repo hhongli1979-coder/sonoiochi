@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_LITE_EXAMPLES_CONVERTER_EXTEND_PASS_PASS_REGISTRY_TUTORIAL_H
 #define MINDSPORE_LITE_EXAMPLES_CONVERTER_EXTEND_PASS_PASS_REGISTRY_TUTORIAL_H
 
-#include "include/registry/pass_base.h"
+#include "include/api/registry/pass_base.h"
 
 namespace mindspore {
 namespace opt {

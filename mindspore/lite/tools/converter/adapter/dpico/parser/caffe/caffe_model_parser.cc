@@ -27,7 +27,7 @@
 #include "common/op_enum.h"
 #include "parser/unify_format.h"
 #include "mindapi/ir/func_graph.h"
-#include "include/registry/converter_context.h"
+#include "include/api/registry/converter_context.h"
 #include "ops/make_tuple.h"
 #include "ops/return.h"
 #include "ops/tuple_get_item.h"

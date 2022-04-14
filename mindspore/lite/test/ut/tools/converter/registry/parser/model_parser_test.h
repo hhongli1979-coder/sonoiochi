@@ -20,8 +20,8 @@
 #include <map>
 #include <string>
 #include <vector>
-#include "include/registry/model_parser.h"
-#include "include/registry/model_parser_registry.h"
+#include "include/api/registry/model_parser.h"
+#include "include/api/registry/model_parser_registry.h"
 #include "mindapi/ir/anf.h"
 #include "ut/tools/converter/registry/parser/node_parser_test.h"
 

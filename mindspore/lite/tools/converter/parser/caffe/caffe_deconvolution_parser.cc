@@ -17,8 +17,8 @@
 #include "tools/converter/parser/caffe/caffe_deconvolution_parser.h"
 #include <memory>
 #include "ops/fusion/conv2d_transpose_fusion.h"
-#include "include/registry/converter_context.h"
 #include "nnacl/op_base.h"
+#include "include/api/registry/converter_context.h"
 
 namespace mindspore {
 namespace lite {

@@ -27,7 +27,7 @@
 #include "tools/common/string_util.h"
 #include "tools/converter/adapter/acl/common/utils.h"
 #include "tools/converter/adapter/acl/src/acl_model_process.h"
-#include "include/registry/pass_registry.h"
+#include "include/api/registry/pass_registry.h"
 #include "ops/custom.h"
 #include "ops/op_utils.h"
 #include "ops/tuple_get_item.h"

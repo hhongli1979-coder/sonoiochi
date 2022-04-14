@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "include/registry/register_kernel_interface.h"
+#include "include/api/registry/register_kernel_interface.h"
 #include <set>
 #include <utility>
 #include "include/errorcode.h"

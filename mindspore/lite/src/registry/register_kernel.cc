@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "include/registry/register_kernel.h"
+#include "include/api/registry/register_kernel.h"
 #include <set>
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"

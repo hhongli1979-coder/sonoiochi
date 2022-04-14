@@ -22,7 +22,7 @@
 #include <memory>
 #include <mutex>
 #include <set>
-#include "include/registry/register_kernel_interface.h"
+#include "include/api/registry/register_kernel_interface.h"
 #include "include/model.h"
 
 namespace mindspore {

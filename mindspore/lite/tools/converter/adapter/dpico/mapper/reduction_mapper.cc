@@ -20,7 +20,7 @@
 #include <utility>
 #include <algorithm>
 #include <vector>
-#include "include/registry/converter_context.h"
+#include "include/api/registry/converter_context.h"
 #include "common/op_enum.h"
 #include "common/fetch_content.h"
 #include "ops/fusion/reduce_fusion.h"

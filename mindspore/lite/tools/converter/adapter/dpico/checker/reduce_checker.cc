@@ -19,7 +19,7 @@
 #include <algorithm>
 #include <set>
 #include "mindapi/base/types.h"
-#include "include/registry/converter_context.h"
+#include "include/api/registry/converter_context.h"
 #include "common/fetch_content.h"
 #include "common/anf_util.h"
 #include "common/op_enum.h"

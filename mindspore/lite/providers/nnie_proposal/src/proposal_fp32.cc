@@ -19,7 +19,7 @@
 #include <string>
 #include <algorithm>
 #include "schema/model_generated.h"
-#include "include/registry/register_kernel.h"
+#include "include/api/registry/register_kernel.h"
 #include "include/errorcode.h"
 
 using mindspore::lite::RET_ERROR;
