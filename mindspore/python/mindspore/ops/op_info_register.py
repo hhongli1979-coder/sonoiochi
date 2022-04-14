@@ -939,6 +939,8 @@ class DataType:
 
         C64_Default = ("complex64", "DefaultFormat")
         C128_Default = ("complex128", "DefaultFormat")
+
+        STR_Default = ("string", "DefaultFormat")
     """
 
     None_None = ("", "")
@@ -1105,3 +1107,5 @@ class DataType:
 
     C64_Default = ("complex64", "DefaultFormat")
     C128_Default = ("complex128", "DefaultFormat")
+    
+    STR_Default = ("string", "DefaultFormat")

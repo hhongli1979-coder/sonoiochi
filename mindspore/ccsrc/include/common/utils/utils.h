@@ -686,6 +686,7 @@ constexpr auto kOpFormat_FRACTAL_Z_3D = "FRACTAL_Z_3D";
 constexpr auto kOpFormat_FRACTAL_ZN_LSTM = "FRACTAL_ZN_LSTM";
 constexpr auto kOpFormat_FRACTAL_ZN_RNN = "FRACTAL_ZN_RNN";
 constexpr auto kOpFormat_ND_RNN_BIAS = "ND_RNN_BIAS";
+constexpr auto kDenseToSparseSetOperation = "DenseToSparseSetOperation";
 
 const std::set<std::string> kOpFormatList = {kOpFormat_DEFAULT,
                                              kOpFormat_NC1KHKWHWC0,
@@ -779,7 +780,7 @@ const std::set<TypeId> kFloatDataTypeSet = {kNumberTypeFloat16, kNumberTypeFloat
 const std::set<std::string> kComputeDepend = {
   kUniqueOpName,           kComputeAccidentalHitsOpName, kSubAndFilterOpName, kPadAndShiftOpName,
   kCTCGreedyDecoderOpName, kDropoutGenMaskOpName,        kMaskedSelectOpName, kDynamicStitchOpName,
-  kGetNextOpName,          kNonMaxSuppressionV3OpName,   kCoalesceOpName,     kNonDeterministicInts};
+  kGetNextOpName,          kNonMaxSuppressionV3OpName,   kCoalesceOpName,     kNonDeterministicInts, kDenseToSparseSetOperation};
 
 const std::set<std::string> k3DFormatSet = {kOpFormat_NCDHW, kOpFormat_NDC1HWC0, kOpFormat_FRACTAL_Z_3D,
                                             kOpFormat_NDHWC, kOpFormat_DHWCN,    kOpFormat_DHWNC};

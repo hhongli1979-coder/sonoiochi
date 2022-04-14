@@ -22,6 +22,58 @@ from ..._checkparam import Validator as validator
 from ...common import dtype as mstype
 from ..primitive import PrimitiveWithInfer, prim_attr_register
 
+class DenseToSparseSetOperation(PrimitiveWithInfer):
+    """
+    Converts a sparse representation into a dense tensor.
+
+    Inputs:
+        - **x1** (Tensor) - A Tensor,  Must be one of the following types: int8, int16, int32, int64, uint8, uint16, string.
+        - **x2_indices** (Tensor) - A 2-D Tensor, type int64, indices of a SparseTensor.
+        - **x2_values** (Tensor) - A 1-D Tensor, Must have the same type as x1, values of a SparseTensor.
+        - **x2_shape** (Tensor) - A 1-D Tensor, type int64, shape of a SparseTensor.
+    Attributes:
+        - set_operation: A string.
+        - validate_indices: An optional bool. Defaults to True.
+    Returns:
+        tuple:
+            y_indices: A Tensor of type int64.
+            y_values: A Tensor. Has the same type as x1.
+            y_shape: A Tensor of type int64 .
+
+    Raises:
+        TypeError: If the dtype of `x1` or 'x2_indices' is not one of the following types: int8, int16, int32, int64, uint8, uint16, string.
+        TypeError:If the dtype of 'x2_indices' is not equal the dtype of 'x2_indices'
+        ValueError: If shape of `x2_indices`, shape of 'x2_values' and shape of `x2_shape` don't meet the parameter description.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> x1 = Tensor([[1 2] [3 0] [1 2]], dtype=ms.int64)
+        >>> x2_indices = Tensor([[0,1],[0,2],[1,2]], dtype=ms.int64)
+        >>> x2_values = Tensor([5 1 7],dtype=ms.int64)
+        >>> x2_shape = Tensor([3 3], dtype=ms.int64)
+        >>> dense_to_sparse_set_operation = ops.DenseToSparseSetOperation(set_operation='union')
+        >>> y_indices, y_values, y_shape = dense_to_sparse_set_operation(indices, values, sparse_shape)
+        >>> print(out)
+        [[0. 1. 0. 0.]
+         [0. 0. 2. 0.]
+         [0. 0. 0. 0.]]
+    """
+
+    @prim_attr_register
+    def __init__(self, set_operation, validate_indices=True):
+        """Initialize DenseToSparseSetOperation."""
+        #self.add_prim_attr("cust_aicpu", self.name)
+        self.set_operation = set_operation
+        self.validate_indices = validate_indices
+        self.init_prim_io_names(inputs=['x1', 'x2_indices', 'x2_values', 'x2_shape'], outputs=['y_indices', 'y_values', 'y_shape'])
+        self.add_prim_attr('set_operation', self.set_operation)
+        self.add_prim_attr('validate_indices', self.validate_indices)
+        # validator.check_value_type("set_operation", set_operation, [mstype.string], self.name)
+        validator.check_string(self.set_operation, ['union', 'intersection'], 'set_operation', self.name)
+        # validator.check_value_type("validate_indices", validate_indices, [bool], self.name)
+        validator.check_bool(self.validate_indices, "validate_indices", self.name)
 
 class SparseToDense(PrimitiveWithInfer):
     """
