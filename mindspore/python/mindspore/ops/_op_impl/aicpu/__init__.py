@@ -128,6 +128,7 @@ from .ones_like import _ones_like_aicpu
 from .concat import _concat_aicpu
 from .grid_sampler_3d import _grid_sampler_3d_aicpu
 from .grid_sampler_3d_grad import _grid_sampler_3d_grad_aicpu
+from .pad_v3_grad import _pad_v3_grad_aicpu
 from .environ_create import _environ_create_aicpu
 from .environ_set import _environ_set_aicpu
 from .environ_get import _environ_get_aicpu
