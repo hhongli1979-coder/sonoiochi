@@ -17,8 +17,9 @@
 #include <memory>
 #include <vector>
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "backend/common/optimizer/helper.h"
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 #include "utils/trace_base.h"
 #include "plugin/device/ascend/hal/device/lic_manager.h"
 
@@ -31,7 +32,7 @@ constexpr auto kConv2DbpInput1 = 1;
 constexpr auto kAttrInputSizes = "input_sizes";
 constexpr auto kStrideDimNum = 4;
 constexpr auto kAttrStride = "stride";
-bool GetHW(const AnfNodePtr &node, const std::vector<int64_t> sizes, int64_t *sh, int64_t *sw) {
+bool GetHW(const AnfNodePtr &node, const std::vector<int64_t> &sizes, int64_t *sh, int64_t *sw) {
   // currently mindspore only support kOpFormat_NCHW
   auto format = kOpFormat_NCHW;  // AnfAlgo::GetInputFormat(node->cast<CNodePtr>(), kConv2DbpInput0);
   if (format == kOpFormat_NCHW) {
@@ -54,13 +55,13 @@ bool CheckSupported(const AnfNodePtr &input) {
   if (input == nullptr) {
     return false;
   }
-  if (!AnfAlgo::HasNodeAttr(kAttrStride, input->cast<CNodePtr>())) {
+  if (!common::AnfAlgo::HasNodeAttr(kAttrStride, input->cast<CNodePtr>())) {
     MS_LOG(INFO) << "The node " << input->DebugString() << " has no " << kAttrStride << " attr.";
     return false;
   }
   int64_t sh = 0;
   int64_t sw = 0;
-  auto stride_size = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(input, kAttrStride);
+  auto stride_size = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(input, kAttrStride);
   if (stride_size.size() != kStrideDimNum) {
     return false;
   }
@@ -69,7 +70,7 @@ bool CheckSupported(const AnfNodePtr &input) {
   }
   int64_t fh = 0;
   int64_t fw = 0;
-  auto filter_size = AnfAlgo::GetPrevNodeOutputInferShape(input, kConv2DbpInput1);
+  auto filter_size = common::AnfAlgo::GetPrevNodeOutputInferShape(input, kConv2DbpInput1);
   if (filter_size.size() != kStrideDimNum) {
     return false;
   }
@@ -101,19 +102,19 @@ AnfNodePtr Conv2dBackpropInputDilationFusion::CreateConv2DbpInput(const FuncGrap
   MS_EXCEPTION_IF_NULL(new_node);
   new_node->set_scope(node->scope());
   new_node->set_abstract(node->abstract());
-  AnfAlgo::CopyNodeAttrs(node, new_node);
-  auto types = {AnfAlgo::GetOutputInferDataType(node, 0)};
-  auto shapes = AnfAlgo::GetOutputInferShape(grad, 0);
-  auto filter_size = AnfAlgo::GetPrevNodeOutputInferShape(node, kConv2DbpInput1);
+  common::AnfAlgo::CopyNodeAttrs(node, new_node);
+  auto types = {common::AnfAlgo::GetOutputInferDataType(node, 0)};
+  auto shapes = common::AnfAlgo::GetOutputInferShape(grad, 0);
+  auto filter_size = common::AnfAlgo::GetPrevNodeOutputInferShape(node, kConv2DbpInput1);
   shapes[kDim1] = filter_size[kDim1];
-  AnfAlgo::SetOutputInferTypeAndShape(types, {shapes}, new_node.get());
-  AnfAlgo::SetNodeAttr(kAttrStride, MakeValue(std::vector<int64_t>{1, 1, 1, 1}), new_node);
+  common::AnfAlgo::SetOutputInferTypeAndShape(types, {shapes}, new_node.get());
+  common::AnfAlgo::SetNodeAttr(kAttrStride, MakeValue(std::vector<int64_t>{1, 1, 1, 1}), new_node);
   std::vector<int64_t> input_sizes;
   input_sizes.push_back(shapes[kDim0]);
   input_sizes.push_back(shapes[kDim1]);
   input_sizes.push_back(shapes[kDim2]);
   input_sizes.push_back(shapes[kDim3]);
-  AnfAlgo::SetNodeAttr(kAttrInputSizes, MakeValue(std::vector<int64_t>{input_sizes}), new_node);
+  common::AnfAlgo::SetNodeAttr(kAttrInputSizes, MakeValue(std::vector<int64_t>{input_sizes}), new_node);
   return new_node;
 }
 AnfNodePtr Conv2dBackpropInputDilationFusion::CreateDilation(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
@@ -123,14 +124,15 @@ AnfNodePtr Conv2dBackpropInputDilationFusion::CreateDilation(const FuncGraphPtr 
   auto dilation = NewCNode(dilation_inputs, func_graph);
   MS_EXCEPTION_IF_NULL(dilation);
   dilation->set_scope(node->scope());
-  auto output_shape = AnfAlgo::GetOutputInferShape(node, 0);
+  auto output_shape = common::AnfAlgo::GetOutputInferShape(node, 0);
   output_shape[kDim2] -= 1;
   output_shape[kDim3] -= 1;
   auto shapes = {output_shape};
-  AnfAlgo::SetOutputInferTypeAndShape({AnfAlgo::GetOutputInferDataType(grad, 0)}, {shapes}, dilation.get());
-  AnfAlgo::SetNodeAttr("dilations", MakeValue(std::vector<int64_t>{1, 1, 2, 2, 1}), dilation);
-  AnfAlgo::SetNodeAttr("padding_value", MakeValue<float>(0.0), dilation);
-  AnfAlgo::SetNodeAttr("pads", MakeValue(std::vector<int64_t>{0, 0, 1, 1, 0}), dilation);
+  common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetOutputInferDataType(grad, 0)}, {shapes},
+                                              dilation.get());
+  common::AnfAlgo::SetNodeAttr("dilations", MakeValue(std::vector<int64_t>{1, 1, 2, 2, 1}), dilation);
+  common::AnfAlgo::SetNodeAttr("padding_value", MakeValue<float>(0.0), dilation);
+  common::AnfAlgo::SetNodeAttr("pads", MakeValue(std::vector<int64_t>{0, 0, 1, 1, 0}), dilation);
   return dilation;
 }
 
@@ -140,11 +142,13 @@ AnfNodePtr Conv2dBackpropInputDilationFusion::CreatePad(const FuncGraphPtr &func
   std::vector<AnfNodePtr> pad_inputs = {NewValueNode(std::make_shared<Primitive>("Pad")), ins[0]};
   auto pad = NewCNode(pad_inputs, func_graph);
   pad->set_scope(node->scope());
-  auto shapes = {AnfAlgo::GetOutputInferShape(node, 0)};
-  AnfAlgo::SetOutputInferTypeAndShape({AnfAlgo::GetOutputInferDataType(node, 0)}, {shapes}, pad.get());
-  AnfAlgo::SetNodeAttr("paddings", MakeValue(std::vector<std::vector<int64_t>>{{0, 0}, {0, 0}, {0, 1}, {0, 1}}), pad);
+  auto shapes = {common::AnfAlgo::GetOutputInferShape(node, 0)};
+  common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetOutputInferDataType(node, 0)}, {shapes}, pad.get());
+  common::AnfAlgo::SetNodeAttr("paddings", MakeValue(std::vector<std::vector<int64_t>>{{0, 0}, {0, 0}, {0, 1}, {0, 1}}),
+                               pad);
   return pad;
 }
+
 const AnfNodePtr Conv2dBackpropInputDilationFusion::Process(const FuncGraphPtr &graph, const AnfNodePtr &node,
                                                             const EquivPtr &equiv) const {
   MS_EXCEPTION_IF_NULL(graph);
@@ -155,14 +159,14 @@ const AnfNodePtr Conv2dBackpropInputDilationFusion::Process(const FuncGraphPtr &
   if (GetBoolAttr(cnode, kAttrVisited)) {
     return nullptr;
   }
-  auto input = AnfAlgo::GetInputNode(cnode, 0);
+  auto input = common::AnfAlgo::GetInputNode(cnode, 0);
   if (!CheckSupported(cnode)) {
     MS_LOG(INFO) << "Op stride not support Conv2dBackpropInput and Dilation split.";
     return nullptr;
   }
 
   AnfNodePtr conv = CreateConv2DbpInput(graph, node, input, equiv);
-  AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), conv);
+  common::AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), conv);
   AnfNodePtr dilation = CreateDilation(graph, node, input, {conv});
   AnfNodePtr pad = CreatePad(graph, node, input, {dilation});
 
