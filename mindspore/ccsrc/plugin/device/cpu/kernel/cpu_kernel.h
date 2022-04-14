@@ -186,6 +186,7 @@ class BACKEND_EXPORT DeprecatedNativeCpuKernelMod : public NativeCpuKernelMod {
 
   void SetCpuRefMapToKernelInfo(const CNodePtr &apply_kernel);
   enum KernelModType GetKernelModType() const override { return KernelModType::DeprecatedNativeCpuKernelMod; }
+  void InitOp(const std::shared_ptr<InitOpArgs> &args);
 
  protected:
   virtual void InitInputOutputSize(const CNodePtr &kernel_node);
