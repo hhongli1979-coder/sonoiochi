@@ -831,7 +831,7 @@ class Shard(Shard_):
             return self.shard_fn
         shard_ = Shard()
 
-        @ms_function(obj=fn)
+        @ms_function
         def after_shard(*args):
             return shard_(fn, in_strategy, out_strategy, device, level)(*args)
 
