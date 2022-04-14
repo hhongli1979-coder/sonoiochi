@@ -69,10 +69,14 @@ bool DepthToSpaceFwdKernelMod::Init(const BaseOperatorPtr &base_operator, const 
   attr_ptr_->block_size = kernel_ptr->get_block_size();
   helper_ptr_ = std::move(kernel_attr[index].second(kernel_name_, device_id_));
   helper_ptr_->SetKernelParam(attr_ptr_);
+
+  return true;
+}
+bool DepthToSpaceFwdKernelMod::InitOp(const std::shared_ptr<InitOpArgs> &args) {
   std::vector<std::vector<int64_t>> input_shapes;
   std::vector<std::vector<int64_t>> output_shapes;
-  std::vector<int64_t> input_shape = inputs[0]->GetShapeVector();
-  std::vector<int64_t> output_shape = outputs[0]->GetShapeVector();
+  std::vector<int64_t> input_shape = args.inputs[0]->GetShapeVector();
+  std::vector<int64_t> output_shape = args.outputs[0]->GetShapeVector();
   input_shapes.emplace_back(input_shape);
   output_shapes.emplace_back(output_shape);
   if (helper_ptr_->CalMemSize(input_shapes, output_shapes) == -1) {
@@ -82,7 +86,6 @@ bool DepthToSpaceFwdKernelMod::Init(const BaseOperatorPtr &base_operator, const 
   output_size_list_ = helper_ptr_->GetOutputSizeList();
   return true;
 }
-
 std::vector<KernelAttr> DepthToSpaceFwdKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;
   (void)std::transform(kernel_attr.begin(), kernel_attr.end(), std::back_inserter(support_list),

@@ -40,6 +40,7 @@ class DepthToSpaceFwdKernelMod : public NativeGpuKernelMod {
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs) override;
   std::vector<KernelAttr> GetOpSupport() override;
+  bool InitOp(const std::shared_ptr<InitOpArgs> &args) override;
 
  private:
   void *stream_ptr_;
