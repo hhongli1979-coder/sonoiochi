@@ -156,9 +156,9 @@ def test_center_crop_errors():
 
 def test_center_crop_high_dimensions(height=200, width=200, plot=False):
     """
-    Feature: Test CenterCrop with [N,H,W,C] inputs.
+    Feature: CenterCrop
     Description: Use randomly generated tensors and batched dataset as video inputs
-    Expectation: Correct shape
+    Expectation: Croped images should in correct shape
     """
     logger.info("Test CenterCrop using video inputs.")
     # use randomly generated tensor for testing

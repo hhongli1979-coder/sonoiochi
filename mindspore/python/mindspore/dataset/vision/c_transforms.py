@@ -325,8 +325,8 @@ class BoundingBoxAugment(ImageTensorOperation):
 
 class CenterCrop(ImageTensorOperation):
     """
-    Crop the input image or video at the center to the given size. If input's size is smaller than output size,
-    input will be padded with 0 before cropping.
+    Crop the input image at the center to the given size. If input image size is smaller than output size,
+    input image will be padded with 0 before cropping.
 
     Args:
         size (Union[int, sequence]): The output size of the cropped image.
@@ -351,11 +351,6 @@ class CenterCrop(ImageTensorOperation):
         >>> transforms_list2 = [c_vision.Decode(), c_vision.CenterCrop((60, 40))]
         >>> image_folder_dataset_1 = image_folder_dataset_1.map(operations=transforms_list2,
         ...                                                     input_columns=["image"])
-        >>> # crop videos to a square, this example use a randomly generated tensor to simulate videos,
-        >>> # you can construct your own input as long as it has shape <.., H, W, C>
-        >>> video_frames = np.random.randint(0, 255, size=(32, 64, 64, 3), dtype=np.uint8)
-        >>> center_crop_op = vision.CenterCrop([32, 32])
-        >>> video_frames = center_crop_op(video_frames)
     """
 
     @check_center_crop

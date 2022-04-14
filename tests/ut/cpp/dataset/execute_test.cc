@@ -16,8 +16,6 @@
 #include "common/common.h"
 #include "include/api/types.h"
 #include "minddata/dataset/core/de_tensor.h"
-#include "minddata/dataset/core/tensor.h"
-#include "minddata/dataset/core/tensor_shape.h"
 #include "minddata/dataset/include/dataset/audio.h"
 #include "minddata/dataset/include/dataset/execute.h"
 #include "minddata/dataset/include/dataset/transforms.h"
@@ -262,7 +260,7 @@ TEST_F(MindDataTestExecute, TestCrop) {
 TEST_F(MindDataTestExecute, TestFilterWikipediaXMLEager) {
   // Test FilterWikipediaXML's Eager mode
   MS_LOG(INFO) << "Doing MindDataTestExecute-TestFilterWikipediaXMLEager.";
-  std::vector<std::string> origin = {"中国","Wcdma","Pang","Yuchao"};
+  std::vector<std::string> origin = {"中国", "Wcdma", "Pang", "Yuchao"};
   TensorShape input_shape({2, 2});
   std::shared_ptr<Tensor> de_tensor;
   Tensor::CreateFromVector(origin, input_shape, &de_tensor);
@@ -1065,7 +1063,8 @@ TEST_F(MindDataTestExecute, TestMaskAlongAxisIID) {
   std::shared_ptr<Tensor> input;
   TensorShape s = TensorShape({1, 1, 4, 4});
   ASSERT_OK(Tensor::CreateFromVector(std::vector<float>({1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 6.0f, 5.0f, 4.0f, 3.0f,
-                                                         2.0f, 1.0f, 4.0f, 3.0f, 2.0f, 1.0f}), s, &input));
+                                                         2.0f, 1.0f, 4.0f, 3.0f, 2.0f, 1.0f}),
+                                     s, &input));
   auto input_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
   std::shared_ptr<TensorTransform> mask_along_axisiid_op = std::make_shared<audio::MaskAlongAxisIID>(3, 9.0, 2);
   mindspore::dataset::Execute transform({mask_along_axisiid_op});
@@ -1437,7 +1436,6 @@ TEST_F(MindDataTestExecute, TestFadeWithBool) {
   EXPECT_TRUE(s01.IsOk());
 }
 
-
 /// Feature: GriffinLim
 /// Description: test basic usage of GriffinLim
 /// Expectation: success
@@ -1459,7 +1457,6 @@ TEST_F(MindDataTestExecute, TestGriffinLimDefaultValue) {
   Status status = trans(input_ms, &input_ms);
   EXPECT_TRUE(status.IsOk());
 }
-
 
 TEST_F(MindDataTestExecute, TestVolDefalutValue) {
   MS_LOG(INFO) << "Doing MindDataTestExecute-TestVolDefalutValue.";
