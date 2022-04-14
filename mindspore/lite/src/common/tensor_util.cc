@@ -275,9 +275,9 @@ int CheckGraphInputShapes(const std::vector<Tensor *> &inputs,
       return RET_ERROR;
     }
     if (!input_shape_map.at(input).empty() && input_shape_map.at(input) != input->shape()) {
-      MS_LOG(ERROR) << "graph input:" << input->tensor_name()
-                    << " shape has been illegally modified, please modify the input shape with method Resize().";
-      return RET_ERROR;
+      MS_LOG(WARNING) << "Please check graph input:" << input->tensor_name()
+                      << " shape has been modified by DVPP method."
+                      << "If not, the modification is illegal, please modify the input shape with method Resize().";
     }
   }
   return RET_OK;
