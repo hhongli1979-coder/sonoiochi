@@ -25,18 +25,18 @@
 #include "kernel/oplib/opinfo.h"
 #include "include/backend/visible.h"
 
-namespace mindspore {
-namespace kernel {
+namespace mindspore::kernel {
 class OpLib {
  public:
   OpLib() = default;
   virtual ~OpLib() = default;
   BACKEND_EXPORT static bool RegOp(const std::string &json_string, const std::string &impl_path);
+  BACKEND_EXPORT static bool LoadSuperBarConfig(const std::string &suber_bar_config);
   static std::shared_ptr<OpInfo> FindOp(const std::string &op_name, OpImplyType imply_type,
                                         bool is_dynamic_shape = false);
 
  protected:
-  static std::multimap<std::string, std::shared_ptr<OpInfo>> op_info_;
+  static std::map<OpImplyType, std::multimap<std::string, std::shared_ptr<OpInfo>>> op_info_;
 
  private:
   static bool RegOpFromLocalInfo();
@@ -46,11 +46,12 @@ class OpLib {
                                 size_t index);
   static void DecodeTBESpecificInfo(const nlohmann::json &obj, const std::shared_ptr<OpInfo> &op_info);
   static void DecodeAKGSpecificInfo(const nlohmann::json &obj, const std::shared_ptr<OpInfo> &op_info);
-  static bool DecodeInputOutput(const nlohmann::json &obj, OpImplyType imply_type, OpIOType io_type,
+  static bool DecodeInputOutput(const nlohmann::json &obj, OpImplyType imply_type, bool is_input,
                                 const std::shared_ptr<OpInfo> &op_info, const nlohmann::json &dtype_format);
   static bool GetRefInfo(const std::shared_ptr<OpInfo> &op_info);
-  static bool CheckRepetition(const std::shared_ptr<OpInfo> &op_info);
+  static bool CheckRepetition(OpImplyType imply_type, const std::shared_ptr<OpInfo> &op_info);
+
+  friend class OpInfoUtils;
 };
-}  // namespace kernel
-}  // namespace mindspore
+}  // namespace mindspore::kernel
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_OPLIB_OPLIB_H_

@@ -24,6 +24,7 @@ class JobType(Enum):
     FINALIZE_JOB = 'Finalize'
     CHECK_JOB = 'CheckSupport'
     SELECT_JOB = 'SelectFormat'
+    GET_OP_INFO_JOB = 'GetOpInfo'
     PRECOMPILE_JOB = 'PreCompile'
     COMPILE_JOB = 'Compile'
     FUSION_COMPILE_JOB = 'FusionOpCompile'
