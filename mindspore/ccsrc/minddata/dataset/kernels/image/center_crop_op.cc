@@ -29,38 +29,6 @@ namespace mindspore {
 namespace dataset {
 const int32_t CenterCropOp::kDefWidth = 0;
 
-Status CenterCropOp::CenterCropImg(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
-  const int pad_const{2};
-
-  int32_t top = crop_het_ - input->shape()[0];  // number of pixels to pad (top and bottom)
-  int32_t left = crop_wid_ - input->shape()[1];
-  std::shared_ptr<Tensor> pad_image;
-
-  constexpr int64_t pad_limit = 3;
-  CHECK_FAIL_RETURN_UNEXPECTED((top < input->shape()[0] * pad_limit && left < input->shape()[1] * pad_limit),
-                               "CenterCrop: CenterCropOp padding size is more than 3 times the original size, got pad"
-                               " top: " +
-                                 std::to_string(top) + "pad left: " + std::to_string(left) + ", and original size: " +
-                                 std::to_string(input->shape()[0]) + ", " + std::to_string(input->shape()[1]));
-
-  if (top > 0 && left > 0) {  // padding only
-    return Pad(input, output, top / pad_const + top % pad_const, top / pad_const, left / pad_const + left % pad_const,
-               left / pad_const, BorderType::kConstant);
-  } else if (top > 0) {
-    RETURN_IF_NOT_OK(
-      Pad(input, &pad_image, top / pad_const + top % pad_const, top / pad_const, 0, 0, BorderType::kConstant));
-    return Crop(pad_image, output, (static_cast<int32_t>(pad_image->shape()[1]) - crop_wid_) / pad_const,
-                (static_cast<int32_t>(pad_image->shape()[0]) - crop_het_) / pad_const, crop_wid_, crop_het_);
-  } else if (left > 0) {
-    RETURN_IF_NOT_OK(
-      Pad(input, &pad_image, 0, 0, left / pad_const + left % pad_const, left / pad_const, BorderType::kConstant));
-    return Crop(pad_image, output, (static_cast<int32_t>(pad_image->shape()[1]) - crop_wid_) / pad_const,
-                (static_cast<int32_t>(pad_image->shape()[0]) - crop_het_) / pad_const, crop_wid_, crop_het_);
-  }
-  return Crop(input, output, (input->shape()[1] - crop_wid_) / pad_const, (input->shape()[0] - crop_het_) / pad_const,
-              crop_wid_, crop_het_);
-}
-
 Status CenterCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
   IO_CHECK(input, output);
   std::string err_msg;
@@ -78,7 +46,7 @@ Status CenterCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_p
   CHECK_FAIL_RETURN_SYNTAX_ERROR(err_msg.length() == 0, err_head + err_msg);
 
   if (rank <= DEFAULT_IMAGE_RANK) {  // images
-    RETURN_IF_NOT_OK(CenterCropImg(input, output));
+    RETURN_IF_NOT_OK(CenterCropImg(input, output, crop_het_, crop_wid_));
   } else {  // deal with videos
     // reshape input to nhwc
     auto input_shape = input[i]->shape();
@@ -91,7 +59,7 @@ Status CenterCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_p
     RETURN_IF_NOT_OK(BatchTensorToTensorVector(input, &input_vector_hwc));
     for (auto input_hwc : input_vector_hwc) {
       std::shared_ptr<Tensor> center_crop;
-      RETURN_IF_NOT_OK(CenterCropImg(input_hwc, &center_crop));
+      RETURN_IF_NOT_OK(CenterCropImg(input_hwc, &center_crop, crop_het_, crop_wid_));
       output_vector_hwc.push_back(center_crop);
     }
     // integrate N [H, W, C] to [N, H, W, C], and reshape [..., H, W, C]
@@ -106,6 +74,7 @@ void CenterCropOp::Print(std::ostream &out) const {
   out << "CenterCropOp: "
       << "cropWidth: " << crop_wid_ << "cropHeight: " << crop_het_ << "\n";
 }
+
 Status CenterCropOp::OutputShape(const std::vector<TensorShape> &inputs, std::vector<TensorShape> &outputs) {
   RETURN_IF_NOT_OK(TensorOp::OutputShape(inputs, outputs));
   outputs.clear();
