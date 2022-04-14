@@ -50,7 +50,7 @@ class UniqueGpuKernelMod : public NativeGpuKernelMod {
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs) override;
 
-  void InitOp(const std::shared_ptr<InitOpArgs> &args) override;
+  bool InitOp(const std::shared_ptr<InitOpArgs> &args) override;
   void UpdateOp() override;
   std::vector<KernelTensorPtr> GetDynamicShapeOutputs() override { return outputs_; }
 
@@ -75,7 +75,6 @@ class UniqueGpuKernelMod : public NativeGpuKernelMod {
   void *stream_ptr_;
   bool is_null_input_;
   std::unique_ptr<cukernel::GpuKernelHelperBase> helper_ptr_ = nullptr;
-  uint32_t deprecated_id_;
   std::optional<bool> is_input_dynamic_shape_ = {};
   BaseOperatorPtr base_operator_ = nullptr;
   std::vector<KernelTensorPtr> inputs_ = {};

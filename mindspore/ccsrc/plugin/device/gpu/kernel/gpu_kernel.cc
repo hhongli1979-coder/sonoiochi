@@ -45,19 +45,20 @@ void CheckDeviceSm(const KernelAttr &kernel_attr) {
 }
 }  // namespace
 
-void DeprecatedNativeGpuKernelMod::InitOp(const std::shared_ptr<InitOpArgs> &args) {
+bool DeprecatedNativeGpuKernelMod::InitOp(const std::shared_ptr<InitOpArgs> &args) {
   auto cnode = kernel_node_.lock();
   MS_EXCEPTION_IF_NULL(cnode);
   if (!common::AnfAlgo::GetBooleanAttr(cnode, kAttrInputIsDynamicShape) &&
       common::AnfAlgo::GetBooleanAttr(cnode, kAttrOutputIsDynamicShape) &&
       abstract::GetDependsFormMap(common::AnfAlgo::GetCNodeName(cnode), input_size_list_.size()).empty()) {
-    return;
+    return true;
   }
 
   MS_LOG(INFO) << "Update Args: " << cnode->fullname_with_scope();
   DestroyResource();
   ResetResource();
   Init(cnode);
+  return true;
 }
 
 void DeprecatedNativeGpuKernelMod::SetGpuRefMapToKernelInfo(const CNodePtr &apply_kernel) {
