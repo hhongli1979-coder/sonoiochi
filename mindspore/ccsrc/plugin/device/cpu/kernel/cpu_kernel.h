@@ -142,7 +142,7 @@ class BACKEND_EXPORT NativeCpuKernelMod : public CpuKernelMod {
   }
   virtual bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                       const std::vector<AddressPtr> &outputs) = 0;
-  bool InitOp(const std::shared_ptr<InitOpArgs> &args) override;
+
   // Should be called before Init.
   void SetThreadPool(ActorThreadPool *pool) { pool_ = pool; }
 
@@ -178,6 +178,7 @@ class BACKEND_EXPORT DeprecatedNativeCpuKernelMod : public NativeCpuKernelMod {
   DeprecatedNativeCpuKernelMod() = default;
   ~DeprecatedNativeCpuKernelMod() override = default;
 
+  bool InitOp(const std::shared_ptr<InitOpArgs> &args) override;
   virtual void Init(const CNodePtr &kernel_node);
   virtual void InitKernel(const CNodePtr &kernel_node) = 0;
 
