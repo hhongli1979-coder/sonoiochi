@@ -69,14 +69,13 @@ Status CenterCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_p
     // integrate N [H, W, C] to [N, H, W, C], and reshape [..., H, W, C]
     RETURN_IF_NOT_OK(TensorVectorToBatchTensor(output_vector_hwc, output));
     // reshape output before return, only height and width are changed
-    auto output_shape{(*output)->shape()};
     auto input_shape_vec = input_shape.AsVector();
     std::vector<dsize_t> shape_vec(input_shape_vec.size());
     shape_vec.assign(input_shape_vec.begin(), input_shape_vec.end());
 
     const int h_index{3}, w_index{2};
-    shape_vec[shape_vec.size() - h_index] = output_shape[0];
-    shape_vec[shape_vec.size() - w_index] = output_shape[1];
+    shape_vec[shape_vec.size() - h_index] = crop_het_;
+    shape_vec[shape_vec.size() - w_index] = crop_wid_;
     TensorShape output_shape_new{shape_vec};
 
     RETURN_IF_NOT_OK((*output)->Reshape(output_shape_new));
