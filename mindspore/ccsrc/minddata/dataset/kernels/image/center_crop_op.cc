@@ -49,7 +49,7 @@ Status CenterCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_p
     RETURN_IF_NOT_OK(CenterCropImg(input, output, crop_het_, crop_wid_));
   } else {  // deal with videos
     // reshape input to nhwc
-    auto input_shape = input[i]->shape();
+    auto input_shape = input->shape();
     dsize_t num_batch = input->Size() / (input_shape[-3] * input_shape[-2] * input_shape[-1]);
     TensorShape new_shape({num_batch, input_shape[-3], input_shape[-2], input_shape[-1]});
     RETURN_IF_NOT_OK(input->Reshape(new_shape));
@@ -64,7 +64,18 @@ Status CenterCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_p
     }
     // integrate N [H, W, C] to [N, H, W, C], and reshape [..., H, W, C]
     RETURN_IF_NOT_OK(TensorVectorToBatchTensor(output_vector_hwc, output);
-    RETURN_IF_NOT_OK(output->Reshape(input_shape));
+    // reshape output before return, only height and width are changed
+    auto output_shape{(*output)->shape()};
+    auto input_shape_vec = input_shape.AsVector();
+    std::vector<dsize_t> shape_vec(input_shape_vec.size());
+    shape_vec.assign(input_shape_vec.begin(), input_shape_vec.end());
+
+    const int h_index{3}, w_index{2};
+    shape_vec[shape_vec.size() - h_index] = output_shape[0];
+    shape_vec[shape_vec.size() - w_index] = output_shape[1];
+    TensorShape output_shape_new{shape_vec};
+
+    RETURN_IF_NOT_OK((*output)->Reshape(output_shape_new));
 
     return kSuccess;
   }
@@ -81,10 +92,22 @@ Status CenterCropOp::OutputShape(const std::vector<TensorShape> &inputs, std::ve
   TensorShape out = TensorShape{crop_het_, crop_wid_};
   if (inputs[0].Rank() == 2) outputs.emplace_back(out);
   if (inputs[0].Rank() == 3) outputs.emplace_back(out.AppendDim(inputs[0][2]));
+  if (inputs[0].Rank() > 3) {
+    auto input_shape_vec = inputs[0].AsVector();
+    std::vector<dsize_t> shape_vec(input_shape_vec.size());
+    shape_vec.assign(input_shape_vec.begin(), input_shape_vec.end());
+
+    const int h_index{3}, w_index{2};
+    shape_vec[shape_vec.size() - h_index] = output_shape[0];
+    shape_vec[shape_vec.size() - w_index] = output_shape[1];
+    TensorShape output_shape_new{shape_vec};
+
+    outputs.emplace_back(output_shape_new);
+  }
   if (!outputs.empty()) return Status::OK();
-  return Status(StatusCode::kMDUnexpectedError,
-                "CenterCrop: invalid input shape, expected 2D or 3D input, but got input dimension is:" +
-                  std::to_string(inputs[0].Rank()));
+  return Status(
+    StatusCode::kMDUnexpectedError,
+    "CenterCrop: input tensor should have at least 2 dimensions, but got: " + std::to_string(inputs[0].Rank()));
 }
 }  // namespace dataset
 }  // namespace mindspore

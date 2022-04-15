@@ -66,7 +66,8 @@ def test_center_crop_md5(height=375, width=375):
     logger.info("Test CenterCrop")
 
     # First dataset
-    data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
+    data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=[
+                               "image"], shuffle=False)
     decode_op = vision.Decode()
     # 3 images [375, 500] [600, 500] [512, 512]
     center_crop_op = vision.CenterCrop([height, width])
@@ -84,14 +85,16 @@ def test_center_crop_comp(height=375, width=375, plot=False):
     logger.info("Test CenterCrop")
 
     # First dataset
-    data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
+    data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=[
+                               "image"], shuffle=False)
     decode_op = vision.Decode()
     center_crop_op = vision.CenterCrop([height, width])
     data1 = data1.map(operations=decode_op, input_columns=["image"])
     data1 = data1.map(operations=center_crop_op, input_columns=["image"])
 
     # Second dataset
-    data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
+    data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=[
+                               "image"], shuffle=False)
     transforms = [
         py_vision.Decode(),
         py_vision.CenterCrop([height, width]),
@@ -129,7 +132,8 @@ def test_crop_grayscale(height=375, width=375):
     ]
 
     transform = mindspore.dataset.transforms.py_transforms.Compose(transforms)
-    data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
+    data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=[
+                               "image"], shuffle=False)
     data1 = data1.map(operations=transform, input_columns=["image"])
 
     # If input is grayscale, the output dimensions should be single channel
@@ -153,13 +157,15 @@ def test_center_crop_errors():
         assert "CenterCropOp padding size is more than 3 times the original size" in \
                str(e)
 
+
 def test_center_crop_high_dimensions(height=200, width=200, plot=False):
     """
     Test whether CenterCropOp handels inputs of [.....H, W, C] or not 
     """
 
     # use randomly generated tensor for testing
-    video_frames = np.random.randint(0, 255, size=(32, 64, 64, 3), dtype=np.uint8)
+    video_frames = np.random.randint(
+        0, 255, size=(32, 64, 64, 3), dtype=np.uint8)
     center_crop_op = vision.CenterCrop([32, 32])
     video_frames = center_crop_op(video_frames)
     assert video_frames.shape[1] == 32
@@ -167,46 +173,8 @@ def test_center_crop_high_dimensions(height=200, width=200, plot=False):
 
     # use a batch of real image for testing
     # First dataset
-    data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    decode_op = vision.Decode()
-    center_crop_op = vision.CenterCrop([height, width])
-    data1 = data1.map(operations=decode_op, input_columns=["image"])
-    data1_batch = data1.batch(batch_size = 2)
-
-    for item in data1_batch.create_dict_iterator(num_epochs=1, output_numpy=True):
-        original_channel = item["image"].shape[-1]
-
-    data1_batch = data1_batch.map(operations=center_crop_op, input_columns=["image"])
-
-    plt.figure()
-    for item in data1_batch.create_dict_iterator(num_epochs=1, output_numpy=True):
-        shape = item["image"].shape
-        assert( shape[-3] == height)
-        assert( shape[-2] == width)
-        assert( shape[-1] == original_channel)
-
-        if plot:
-            plt.imshow(item["image"][0])
-            plt.show()
-            plt.savefig("./center_crop_results.png")
-
-def test_center_crop_high_dimensions(height=200, width=200, plot=False):
-    """
-    Feature: CenterCrop
-    Description: Use randomly generated tensors and batched dataset as video inputs
-    Expectation: Croped images should in correct shape
-    """
-    logger.info("Test CenterCrop using video inputs.")
-    # use randomly generated tensor for testing
-    video_frames = np.random.randint(0, 255, size=(32, 64, 64, 3), dtype=np.uint8)
-    center_crop_op = vision.CenterCrop([32, 32])
-    video_frames = center_crop_op(video_frames)
-    assert video_frames.shape[1] == 32
-    assert video_frames.shape[2] == 32
-
-    # use a batch of real image for testing
-    # First dataset
-    data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
+    data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=[
+                               "image"], shuffle=False)
     decode_op = vision.Decode()
     center_crop_op = vision.CenterCrop([height, width])
     data1 = data1.map(operations=decode_op, input_columns=["image"])
@@ -215,7 +183,51 @@ def test_center_crop_high_dimensions(height=200, width=200, plot=False):
     for item in data1_batch.create_dict_iterator(num_epochs=1, output_numpy=True):
         original_channel = item["image"].shape[-1]
 
-    data1_batch = data1_batch.map(operations=center_crop_op, input_columns=["image"])
+    data1_batch = data1_batch.map(
+        operations=center_crop_op, input_columns=["image"])
+
+    plt.figure()
+    for item in data1_batch.create_dict_iterator(num_epochs=1, output_numpy=True):
+        shape = item["image"].shape
+        assert(shape[-3] == height)
+        assert(shape[-2] == width)
+        assert(shape[-1] == original_channel)
+
+        if plot:
+            plt.imshow(item["image"][0])
+            plt.show()
+            plt.savefig("./center_crop_results.png")
+
+
+def test_center_crop_high_dimensions(height=200, width=200, plot=False):
+    """
+    Feature: CenterCrop
+    Description: Use randomly generated tensors and batched dataset as video inputs
+    Expectation: Cropped images should in correct shape
+    """
+    logger.info("Test CenterCrop using video inputs.")
+    # use randomly generated tensor for testing
+    video_frames = np.random.randint(
+        0, 255, size=(32, 64, 64, 3), dtype=np.uint8)
+    center_crop_op = vision.CenterCrop([32, 32])
+    video_frames = center_crop_op(video_frames)
+    assert video_frames.shape[1] == 32
+    assert video_frames.shape[2] == 32
+
+    # use a batch of real image for testing
+    # First dataset
+    data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=[
+                               "image"], shuffle=False)
+    decode_op = vision.Decode()
+    center_crop_op = vision.CenterCrop([height, width])
+    data1 = data1.map(operations=decode_op, input_columns=["image"])
+    data1_batch = data1.batch(batch_size=2)
+
+    for item in data1_batch.create_dict_iterator(num_epochs=1, output_numpy=True):
+        original_channel = item["image"].shape[-1]
+
+    data1_batch = data1_batch.map(
+        operations=center_crop_op, input_columns=["image"])
 
     plt.figure()
     for item in data1_batch.create_dict_iterator(num_epochs=1, output_numpy=True):
