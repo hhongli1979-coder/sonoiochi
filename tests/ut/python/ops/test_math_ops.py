@@ -25,6 +25,7 @@ from mindspore.common import dtype as mstype
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
+import mindspore.ops.operations._grad_ops as G
 from mindspore.ops import prim_attr_register, PrimitiveWithInfer
 from ..ut_filter import non_graph_engine
 from ....mindspore_test_framework.mindspore_test import mindspore_test
@@ -472,6 +473,25 @@ raise_set = [
     ('Trunc', {
         'block': P.Trunc(),
         'desc_inputs': [Tensor(np.array([[1.1, 2.2, -4.1]], np.float32))],
+        'skip': ['backward']}),
+    ('Igamma', {
+        'block': P.Igamma(),
+        'desc_inputs': [Tensor(np.array([1.1, 2.2, -4.1], np.float32)),
+                        Tensor(np.array([0.2, 1.2, 2.1], np.float32))],
+        'desc_bprop': [Tensor(np.array([2, 3], np.float32)),
+                       Tensor(np.array([2, 3], np.float32))],
+        'skip': ['backward']}),
+    ('Igammac', {
+        'block': P.Igammac(),
+        'desc_inputs': [Tensor(np.array([1.1, 2.2, -4.1], np.float32)),
+                        Tensor(np.array([0.2, 1.2, 2.1], np.float32))],
+        'desc_bprop': [Tensor(np.array([2, 3], np.float32)),
+                       Tensor(np.array([2, 3], np.float32))],
+        'skip': ['backward']}),
+    ('IgammaGradA', {
+        'block': G.IgammaGradA(),
+        'desc_inputs': [Tensor(np.array([1.1, 2.2, 8.1, 2.1], np.float32)),
+                        Tensor(np.array([0.2, 1.2, 2.1, 3.4], np.float32))],
         'skip': ['backward']}),
 ]
 
