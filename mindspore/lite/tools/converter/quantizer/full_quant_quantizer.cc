@@ -15,6 +15,7 @@
  */
 
 #define USE_DEPRECATED_API
+
 #include "tools/converter/quantizer/full_quant_quantizer.h"
 #include <dirent.h>
 #include <set>
@@ -35,6 +36,7 @@
 #include "nnacl/op_base.h"
 #include "src/common/log_util.h"
 #include "tools/converter/quantizer/bias_correction_strategy.h"
+#include "tools/anf_exporter/anf_exporter.h"
 
 using std::string;
 using std::vector;
@@ -117,7 +119,8 @@ int FullQuantQuantizer::DoValueNodeWeightQuant(const ValueNodePtr &weight, const
   auto weight_quant_type = per_channel ? WeightQuantType::FIXED_BIT_PER_CHANNEL : WeightQuantType::FIXED_BIT_PER_LAYER;
   auto status =
     FixedBitQuantFilter<int8_t>(weight, tensor_info, primitive, QuantType_QUANT_ALL, weight_q_max_, weight_q_min_,
-                                bit_num_, weight_quant_type, kNumberTypeInt8, input_index - 1, weight_symmetric_, true);
+                                bit_num_, weight_quant_type, kNumberTypeInt8, input_index - 1, weight_symmetric_,
+                                true);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "QuantFilter failed: " << status;
     return status;
@@ -577,13 +580,17 @@ int FullQuantQuantizer::DoQuantize(FuncGraphPtr func_graph) {
   // anf -- fb
   flags_.commonQuantParam.quant_type = schema::QuantType_QUANT_NONE;
   MS_LOG(INFO) << "start create session";
-  auto sm = CreateSessionByFuncGraph(func_graph, flags_, this->flags_.commonQuantParam.thread_num);
-  fp32_session_ = sm.session;
-  fp32_model_ = sm.model;
-  if (fp32_session_ == nullptr || fp32_model_ == nullptr) {
-    MS_LOG(ERROR) << "create session failed!";
+  fp32_ms_model_ = std::make_shared<mindspore::Model>();
+  if (fp32_ms_model_ == nullptr) {
+    MS_LOG(ERROR) << "New model failed.";
     return RET_ERROR;
   }
+  auto ret = BuildModelByFuncGraph(fp32_ms_model_, func_graph, flags_);
+  if (ret != kSuccess) {
+    MS_LOG(ERROR) << "Build model failed.";
+    return RET_ERROR;
+  }
+
   MS_LOG(INFO) << "start to update divergence's max value";
   status = DoInference(MIN_MAX);
   if (status != RET_OK) {
@@ -630,7 +637,7 @@ int FullQuantQuantizer::DoQuantize(FuncGraphPtr func_graph) {
   }
   if (this->flags_.fullQuantParam.bias_correction) {
     MS_LOG(INFO) << "do bias correction";
-    BiasCorrectionStrategy strategy(flags_, calibrator_, quant_strategy_, fp32_session_, fp32_model_, activation_q_min_,
+    BiasCorrectionStrategy strategy(flags_, calibrator_, quant_strategy_, fp32_ms_model_, activation_q_min_,
                                     activation_q_max_);
     switch (this->flags_.fullQuantParam.target_device) {
       case CPU:

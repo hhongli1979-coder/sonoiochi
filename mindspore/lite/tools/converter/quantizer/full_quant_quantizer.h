@@ -90,8 +90,11 @@ class FullQuantQuantizer : public Quantizer {
 
   std::shared_ptr<Calibrator> calibrator_{nullptr};
   std::shared_ptr<QuantStrategy> quant_strategy_{nullptr};
+  // deprecated
   session::LiteSession *fp32_session_{nullptr};
   Model *fp32_model_{nullptr};
+
+  std::shared_ptr<mindspore::Model> fp32_ms_model_{nullptr};
 
   // key is tensor_name
   std::map<std::string, std::vector<schema::QuantParamT>> weight_quant_params_bak;

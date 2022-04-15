@@ -43,7 +43,10 @@ class Calibrator {
 
   ~Calibrator() = default;
 
+  // delete
   int GenerateInputData(const std::string &input_name, size_t image_index, mindspore::tensor::MSTensor *tensor) const;
+
+  int GenerateInputData(const std::string &input_name, size_t image_index, mindspore::MSTensor *tensor) const;
 
   int AddQuantizedOp(const CNodePtr &cnode);
 

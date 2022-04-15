@@ -15,6 +15,7 @@
  */
 
 #define USE_DEPRECATED_API
+
 #include "mindspore/lite/tools/converter/quantizer/quantize_util.h"
 #include <cmath>
 #include <string>
@@ -82,7 +83,7 @@ int ComputeBiasDataAndQuantParam(const std::vector<double> &bias_scales, const s
         quant_params->at(i).scale = bias_scale_tmp;
         MS_LOG(DEBUG) << "new filter scale: " << filter_scale;
       }
-      auto quant_data = (int32_t)std::round(raw_datas[i] / bias_scale_tmp);
+      auto quant_data = (int32_t) std::round(raw_datas[i] / bias_scale_tmp);
       quant_datas->at(i) = quant_data;
     }
     return RET_OK;
@@ -113,7 +114,7 @@ int ComputeBiasDataAndQuantParam(const std::vector<double> &bias_scales, const s
       MS_LOG(DEBUG) << "new filter scale: " << filter_scale;
     }
     for (size_t i = 0; i < shape_size; i++) {
-      auto quant_data = (int32_t)std::round(raw_datas[i] / bias_scale_tmp);
+      auto quant_data = (int32_t) std::round(raw_datas[i] / bias_scale_tmp);
       quant_datas->at(i) = quant_data;
     }
     return RET_OK;
@@ -321,6 +322,59 @@ SessionModel CreateSessionByFuncGraph(const FuncGraphPtr &func_graph, const conv
 SessionModel CreateSessionByFuncGraph(const FuncGraphPtr &func_graph, const converter::Flags &flags, int thread_num) {
   int size = 0;
   return CreateSessionByFuncGraph(func_graph, flags, thread_num, &size);
+}
+
+Status BuildModelByFuncGraph(const mindspore::ModelPtr &model, const FuncGraphPtr &func_graph,
+                             const converter::Flags &flags) {
+  int size = 0;
+  return BuildModelByFuncGraph(model, func_graph, flags, &size);
+}
+
+Status BuildModelByFuncGraph(const mindspore::ModelPtr &model, const FuncGraphPtr &func_graph,
+                             const converter::Flags &flags, int *size) {
+  auto meta_graph = Export(func_graph, true, true);
+  if (meta_graph == nullptr) {
+    MS_LOG(ERROR) << "Export to meta_graph failed";
+    return kLiteNullptr;
+  }
+
+  // transform
+  GraphDefTransform fb_transform;
+  fb_transform.SetGraphDef(meta_graph);
+  auto status = fb_transform.Transform(flags);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "FBTransform model failed";
+    delete meta_graph;
+    return kLiteError;
+  }
+  meta_graph->version = Version();
+
+  flatbuffers::FlatBufferBuilder builder(kMaxNum1024);
+  auto offset = schema::MetaGraph::Pack(builder, meta_graph);
+  builder.Finish(offset);
+  schema::FinishMetaGraphBuffer(builder, offset);
+  *size = builder.GetSize();
+  auto *content = reinterpret_cast<const char *>(builder.GetBufferPointer());
+  if (content == nullptr) {
+    MS_LOG(ERROR) << "GetBufferPointer return null";
+    delete meta_graph;
+    return kLiteNullptr;
+  }
+  auto context = std::make_shared<mindspore::Context>();
+  if (context == nullptr) {
+    MS_LOG(ERROR) << "New context failed while running.";
+    delete meta_graph;
+    return kLiteNullptr;
+  }
+  std::shared_ptr<CPUDeviceInfo> device_info = std::make_shared<CPUDeviceInfo>();
+  auto &device_list = context->MutableDeviceInfo();
+  device_list.push_back(device_info);
+
+  Status ret = model->Build(content, *size, kMindIR, context);
+  if (ret != kSuccess) {
+    return ret;
+  }
+  return kSuccess;
 }
 
 void GetLiteParameter(const AnfNodePtr &node, ParameterPtr *param_node, tensor::TensorPtr *tensor_info) {
@@ -549,13 +603,14 @@ int MixedBitQuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPt
   }
   MixedBitWeightQuantizer quantizer(init_scale);
   auto ret =
-    quantizer.DoQuantization(static_cast<float *>(weight->data_c()), weight->shape_c(), 0, &quant_params, &quant_data);
+          quantizer.DoQuantization(static_cast<float *>(weight->data_c()), weight->shape_c(), 0, &quant_params,
+                                   &quant_data);
   if (ret == RET_NO_CHANGE) {
     const int quant_min = QuantMin(k8Bit, false, false);  // -128
     const int quant_max = QuantMax(k8Bit);                // 127
     MS_LOG(WARNING)
-      << parameter_node->fullname_with_scope()
-      << " mixed bit quantization search failed, the current layer rolls back to 8 bit fixed quantization.";
+    << parameter_node->fullname_with_scope()
+    << " mixed bit quantization search failed, the current layer rolls back to 8 bit fixed quantization.";
     return FixedBitQuantFilter<int8_t>(parameter_node, weight, primitive, QuantType_QUANT_WEIGHT, quant_max, quant_min,
                                        k8Bit, FIXED_BIT_PER_CHANNEL, kNumberTypeInt8, index, preferred_dim, symmetric);
   }
@@ -692,9 +747,9 @@ int DoParameterBiasQuant(const ParameterPtr &bias, const PrimitivePtr &primitive
   return RET_OK;
 }
 
-int DeQuantData(mindspore::tensor::MSTensor *tensor, std::vector<double> *dequant_data, int preferred_dim) {
-  return DeQuantData(static_cast<int8_t *>(tensor->data()), tensor->ElementsNum(), tensor->quant_params(), dequant_data,
-                     preferred_dim);
+int DeQuantData(mindspore::MSTensor tensor, std::vector<double> *dequant_data, int preferred_dim) {
+  return DeQuantData(reinterpret_cast<const int8_t *>(tensor.Data().get()), tensor.ElementNum(), tensor.QuantParams(),
+                     dequant_data, preferred_dim);
 }
 
 int DoBitPack(const size_t &bit_num, schema::TensorT *tensor_input) {
@@ -717,7 +772,7 @@ int DoBitPack(const size_t &bit_num, schema::TensorT *tensor_input) {
     }
   } else if (bit_num > k8Bit && bit_num < k16Bit) {
     auto shape_size =
-      std::accumulate(tensor_input->dims.begin(), tensor_input->dims.end(), size_t(1), std::multiplies<size_t>());
+            std::accumulate(tensor_input->dims.begin(), tensor_input->dims.end(), size_t(1), std::multiplies<size_t>());
     std::vector<int16_t> origin_data(shape_size);
     auto status = memcpy_s(origin_data.data(), origin_data.size() * sizeof(int16_t), tensor_input->data.data(),
                            tensor_input->data.size() * sizeof(uint8_t));

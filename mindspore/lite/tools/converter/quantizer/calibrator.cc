@@ -160,6 +160,11 @@ int Calibrator::GenerateInputData(const std::string &input_name, size_t image_in
   return preprocess::PreProcess(data_pre_process_param_, input_name, image_index, tensor);
 }
 
+int Calibrator::GenerateInputData(const std::string &input_name, size_t image_index,
+                                  mindspore::MSTensor *tensor) const {
+  return preprocess::PreProcess(data_pre_process_param_, input_name, image_index, tensor);
+}
+
 int Calibrator::CollectDataDistribution(
   const std::string &node_name, const std::vector<mindspore::tensor::MSTensor *> &tensors,
   std::unordered_map<std::string, std::map<int, std::unique_ptr<DataDistribution>>> *diverg_info_map,

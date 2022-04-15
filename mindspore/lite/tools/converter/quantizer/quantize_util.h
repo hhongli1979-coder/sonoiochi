@@ -18,8 +18,11 @@
 #define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANTIZE_UTIL_H_
 
 #ifndef _MSC_VER
+
 #include <dirent.h>
+
 #endif
+
 #include <sys/stat.h>
 #include <memory>
 #include <string>
@@ -50,6 +53,7 @@
 #include "tools/converter/graphdef_transform.h"
 #include "src/common/file_utils.h"
 #include "src/common/quant_utils.h"
+#include "include/api/model.h"
 
 namespace mindspore::lite::quant {
 enum WeightQuantType {
@@ -99,21 +103,21 @@ std::vector<int> ConvertShapeVectorToInt32(const ShapeVector &dims);
 
 int DoParameterBiasQuant(const ParameterPtr &bias, const PrimitivePtr &primitive);
 
-int DeQuantData(mindspore::tensor::MSTensor *tensor, std::vector<double> *dequant_data, int preferred_dim = 0);
+int DeQuantData(mindspore::MSTensor tensor, std::vector<double> *dequant_data, int preferred_dim = 0);
 
 int DoBitPack(const size_t &bit_num, schema::TensorT *tensor_input);
 
 int GetQuantType(const CNodePtr &cnode);
 
-template <typename T>
-int DeQuantData(const int8_t *tensor_data, int64_t elements_num, std::vector<lite::LiteQuantParam> quant_params,
+template<typename T>
+int DeQuantData(const int8_t *tensor_data, int64_t elements_num, std::vector<mindspore::QuantParam> quant_params,
                 std::vector<T> *dequant_data, int preferred_dim = 0) {
   if (quant_params.size() != 1) {
     MS_LOG(ERROR) << "unexpected quant_params size: " << quant_params.size() << " only support per-layer now.";
     return RET_ERROR;
   }
   auto scale = quant_params[0].scale;
-  auto zp = quant_params[0].zeroPoint;
+  auto zp = quant_params[0].zero_point;
   dequant_data->resize(elements_num);
   for (int64_t i = 0; i < elements_num; i++) {
     dequant_data->at(i) = scale * (tensor_data[i] - zp);
@@ -121,7 +125,7 @@ int DeQuantData(const int8_t *tensor_data, int64_t elements_num, std::vector<lit
   return RET_OK;
 }
 
-template <typename T>
+template<typename T>
 int FixedBitQuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPtr &weight,
                         const PrimitivePtr &primitive, QuantType quant_type, int quant_max, int quant_min,
                         size_t bit_num, WeightQuantType weight_quant_type, TypeId quant_data_type, int index,
@@ -169,7 +173,8 @@ int FixedBitQuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPt
     return RET_ERROR;
   }
   auto status =
-    UpdateTensorDataAndSize(parameter_node, weight, quant_data.data(), quant_data.size() * sizeof(T), quant_data_type);
+          UpdateTensorDataAndSize(parameter_node, weight, quant_data.data(), quant_data.size() * sizeof(T),
+                                  quant_data_type);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "UpdateTensorDataAndSize error";
     return RET_ERROR;
@@ -197,15 +202,23 @@ int FixedBitQuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPt
 std::string NodePrimitiveType(const CNodePtr &cnode);
 
 SessionModel CreateSessionByFuncGraph(const FuncGraphPtr &func_graph, const converter::Flags &flags, int thread_num);
+
 SessionModel CreateSessionByFuncGraph(const FuncGraphPtr &func_graph, const converter::Flags &flags, int thread_num,
                                       int *size);
+
+Status BuildModelByFuncGraph(const mindspore::ModelPtr &model, const FuncGraphPtr &func_graph,
+                             const converter::Flags &flags);
+
+Status BuildModelByFuncGraph(const mindspore::ModelPtr &model, const FuncGraphPtr &func_graph,
+                             const converter::Flags &flags, int *size);
+
 void GetLiteParameter(const AnfNodePtr &node, ParameterPtr *param_node, tensor::TensorPtr *tensor_info);
 
 bool CheckNodeInSet(const CNodePtr &cnode, const std::set<PrimitivePtr> &support_primitive_types);
 
 std::string BoolVectorToString(const std::vector<bool> &bool_vec);
 
-template <typename T>
+template<typename T>
 bool IndexingCompress(const std::set<T> &quant_data_set, const std::map<T, size_t> &unique_value_index_map,
                       size_t unique_value_bit, size_t unique_value_cnt, size_t pack_repetition_size_in_byte,
                       size_t bit_num, schema::TensorT *tensor) {
@@ -249,7 +262,7 @@ bool IndexingCompress(const std::set<T> &quant_data_set, const std::map<T, size_
   return true;
 }
 
-template <typename T>
+template<typename T>
 bool SparsityCompress(const std::set<T> &quant_data_set, const std::map<T, size_t> &unique_value_index_map,
                       size_t unique_value_bit, size_t unique_value_cnt, size_t pack_sparsity_size_in_byte,
                       size_t nz_cnt, size_t coor_best_bit, size_t bit_num, schema::TensorT *tensor) {
@@ -304,7 +317,7 @@ bool SparsityCompress(const std::set<T> &quant_data_set, const std::map<T, size_
       bits[index++] = (coor >> (coor_best_bit - i - 1)) & 0x1;
     }
   }
-  if ((unsigned int)index > pack_sparsity_size_in_byte * k8Bit) {
+  if ((unsigned int) index > pack_sparsity_size_in_byte * k8Bit) {
     MS_LOG(ERROR) << "unexpected index: " << index << " should not be greater than "
                   << pack_sparsity_size_in_byte * k8Bit;
     return false;
@@ -322,7 +335,7 @@ bool SparsityCompress(const std::set<T> &quant_data_set, const std::map<T, size_
   return true;
 }
 
-template <typename T>
+template<typename T>
 size_t CalCoorBestBit(const std::vector<T> &quant_data, size_t elem_cnt,
                       const std::vector<std::unique_ptr<schema::QuantParamT>> &quant_params, int unique_value_bit,
                       size_t *coor_best_bit) {
@@ -355,7 +368,7 @@ size_t CalCoorBestBit(const std::vector<T> &quant_data, size_t elem_cnt,
   return best_nn_cnt;
 }
 
-template <typename T>
+template<typename T>
 bool PackRepetition(size_t bit_num, schema::TensorT *tensor) {
   if (tensor->weightQunatCompressType != schema::WeightQunatCompressType_NONE) {
     MS_LOG(INFO) << tensor->name << " is shared weight.";
@@ -393,7 +406,8 @@ bool PackRepetition(size_t bit_num, schema::TensorT *tensor) {
   auto nz_cnt = CalCoorBestBit<T>(quant_data, elem_cnt, quant_params, unique_value_bit, &coor_best_bit);
   // 1. coor_best_bit 2. nz_cnt 3. quant_data_set size 4. unique_values 5. unique_value indexing 6. nz values coord
   const auto pack_sparsity_size_in_bit =
-    1 * k8Bit + 4 * k8Bit + bit_num + bit_num * unique_value_cnt + unique_value_bit * nz_cnt + nz_cnt * coor_best_bit;
+          1 * k8Bit + 4 * k8Bit + bit_num + bit_num * unique_value_cnt + unique_value_bit * nz_cnt +
+          nz_cnt * coor_best_bit;
   size_t pack_sparsity_size_in_byte = ceil(1.0 * pack_sparsity_size_in_bit / k8Bit);
   MS_LOG(DEBUG) << "coor_best_bit: " << coor_best_bit << " ori: " << origin_size_in_byte
                 << " indexing: " << pack_repetition_size_in_byte << " sparse: " << pack_sparsity_size_in_byte;
