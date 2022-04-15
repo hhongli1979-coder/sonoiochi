@@ -98,7 +98,7 @@ void UniqueGpuKernelMod::InitOp(const std::shared_ptr<InitOpArgs> &args) {
   }
 }
 
-void UniqueGpuKernelMod::UpdateOp() {
+void UniqueGpuKernelMod::UpdateOutputShapeAndType() {
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream_ptr_)),
                                      "cudaStreamSynchronized failed");
   size_t output_num = outputs_.size();

@@ -55,6 +55,9 @@ class DynamicBroadcastGradientArgsGpuKernelMod : public DeprecatedNativeGpuKerne
     r0_size_ = SetOuputValue(r0_addr, grad_reduce_idx[0], x0_value.size(), cuda_stream);
     r1_size_ = SetOuputValue(r1_addr, grad_reduce_idx[1], x1_value.size(), cuda_stream);
 
+    // Update output shape and type
+    UpdateOutputShapeAndType();
+
     return true;
   }
   bool Init(const CNodePtr &kernel_node) override {
@@ -86,7 +89,7 @@ class DynamicBroadcastGradientArgsGpuKernelMod : public DeprecatedNativeGpuKerne
     output_size_list_.clear();
     workspace_size_list_.clear();
   }
-  void UpdateOp() override {
+  void UpdateOutputShapeAndType() {
     std::vector<size_t> r0_shape{r0_size_};
     std::vector<size_t> r1_shape{r1_size_};
     common::AnfAlgo::SetOutputInferTypeAndShape({TypeId::kNumberTypeInt64, TypeId::kNumberTypeInt64},

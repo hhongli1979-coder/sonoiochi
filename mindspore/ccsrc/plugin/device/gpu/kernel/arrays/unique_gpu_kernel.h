@@ -44,6 +44,9 @@ class UniqueGpuKernelMod : public NativeGpuKernelMod {
     if (helper_ptr_->Process(input_ptrs, output_ptrs, work_ptrs, stream_ptr) != 0) {
       return false;
     }
+
+    // Update output shape and type
+    UpdateOutputShapeAndType();
     return true;
   }
 
@@ -51,7 +54,7 @@ class UniqueGpuKernelMod : public NativeGpuKernelMod {
             const std::vector<KernelTensorPtr> &outputs) override;
 
   void InitOp(const std::shared_ptr<InitOpArgs> &args) override;
-  void UpdateOp() override;
+
   std::vector<KernelTensorPtr> GetDynamicShapeOutputs() override { return outputs_; }
 
   void ResetResource() noexcept {
@@ -72,6 +75,8 @@ class UniqueGpuKernelMod : public NativeGpuKernelMod {
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
+  void UpdateOutputShapeAndType();
+
   void *stream_ptr_;
   bool is_null_input_;
   std::unique_ptr<cukernel::GpuKernelHelperBase> helper_ptr_ = nullptr;

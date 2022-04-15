@@ -33,13 +33,13 @@ class TensorArrayStackKernelMod : public DeprecatedNativeGpuKernelMod {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
   bool Init(const CNodePtr &kernel_node) override;
-  void UpdateOp() override;
   void ResetResource() noexcept override;
 
  protected:
   void InitSizeLists() override;
 
  private:
+  void UpdateOutputShapeAndType();
   int64_t handle_;
   int64_t value_size_;
   int64_t ele_size_;

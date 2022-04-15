@@ -59,7 +59,7 @@ bool TensorArrayStackKernelMod::Init(const CNodePtr &kernel_node) {
   return true;
 }
 
-void TensorArrayStackKernelMod::UpdateOp() {
+void TensorArrayStackKernelMod::UpdateOutputShapeAndType() {
   CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_, cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream_ptr_)),
                              "TensorArrayStack cudaStreamSynchronized failed");
   TensorArrayPtr tensors_ = TensorArrayMgr::GetInstance().GetTensorArray(handle_);
@@ -114,6 +114,8 @@ bool TensorArrayStackKernelMod::Launch(const std::vector<AddressPtr> &inputs, co
                                                cudaMemcpyDeviceToDevice, reinterpret_cast<cudaStream_t>(stream_ptr)),
                                "Stack value failed");
   }
+  // Update output shape and type
+  UpdateOutputShapeAndType();
   return true;
 }
 }  // namespace kernel

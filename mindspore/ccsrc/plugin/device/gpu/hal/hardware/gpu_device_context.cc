@@ -489,13 +489,6 @@ bool GPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<Ad
       ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE) && !SyncStream()) {
     return false;
   }
-
-  // Processing after execution of dynamic kernel to update output shape.
-  if (is_dynamic_shape) {
-    kernel::NativeGpuKernelMod *gpu_kernel = dynamic_cast<kernel::NativeGpuKernelMod *>(kernel_mod);
-    MS_EXCEPTION_IF_NULL(gpu_kernel);
-    gpu_kernel->UpdateOp();
-  }
   return ret;
 }
 #ifndef ENABLE_SECURITY

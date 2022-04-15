@@ -60,7 +60,7 @@ bool DynamicStitchKernelMod::Init(const CNodePtr &kernel_node) {
   return true;
 }
 
-void DynamicStitchKernelMod::UpdateOp() {
+void DynamicStitchKernelMod::UpdateOutputShapeAndType() {
   CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_, cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream_ptr_)),
                              "DynamicStitch cudaStreamSynchronized failed");
   auto output_shape = AnfAlgo::GetOutputDeviceShapeAdaptively(kernel_node_.lock(), 0);
@@ -100,6 +100,8 @@ bool DynamicStitchKernelMod::Launch(const std::vector<AddressPtr> &inputs, const
   CHECK_CUDA_RET_WITH_EXCEPT(
     kernel_node_, cudaMemcpyAsync(&max_index_, max_index_dev, sizeof(int), cudaMemcpyDeviceToHost, cuda_stream),
     "Copy max_index failed")
+  // Update output shape and type
+  UpdateOutputShapeAndType();
   return true;
 }
 }  // namespace kernel
