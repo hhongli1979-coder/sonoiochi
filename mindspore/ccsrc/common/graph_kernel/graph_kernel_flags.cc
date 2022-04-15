@@ -264,6 +264,7 @@ void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_ma
   reg.AddFlag("enable_horizontal_fusion", &enable_horizontal_fusion, false);
   reg.AddFlag("enable_low_precision", &enable_low_precision);
   reg.AddFlag("enable_trans_op_optimize", &enable_trans_op_optimize);
+  reg.AddFlag("enable_csr_recompute", &enable_csr_recompute);
 
   // Integer flags
   reg.AddFlag("online_tuning", &online_tuning);
@@ -296,6 +297,7 @@ std::string GraphKernelFlags::DumpAllFlags() const {
   json["enable_recompute_fusion"] = enable_recompute_fusion;
   json["enable_parallel_fusion"] = enable_parallel_fusion;
   json["enable_horizontal_fusion"] = enable_horizontal_fusion;
+  json["enable_csr_recompute"] = enable_csr_recompute;
   json["enable_low_precision"] = enable_low_precision;
   json["enable_trans_op_optimize"] = enable_trans_op_optimize;
 

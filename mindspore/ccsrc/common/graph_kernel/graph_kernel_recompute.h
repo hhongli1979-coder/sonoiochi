@@ -90,6 +90,7 @@ class AutoRecompute {
   std::vector<Candidate> candidates_;
   MemorySize lifetime_threshold_{0};
   MemorySize local_peak_threshold_{0};
+  bool enable_csr_recompute_{false};
 
   void RecomputeLinkEdgeLog(const AnfNodePtr &node, const OrderedSet<AnfNodePtr> &direct_users,
                             const OutPosLinkList &target_link_infos) const;

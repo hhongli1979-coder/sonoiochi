@@ -596,7 +596,10 @@ bool AkgKernelBuilder::AkgKernelParallelBuild(const std::vector<AnfNodePtr> &anf
     AkgKernelJsonGenerator akg_kernel_json_generator(option);
     auto cnode = anf_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
-    bool is_custom_node = IsPrimitiveCNode(cnode, prim::kPrimCustom) || IsAKGSparseOP(cnode);
+    auto context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context);
+    bool enable_graph_kernel = context->get_param<bool>(MS_CTX_ENABLE_GRAPH_KERNEL);
+    bool is_custom_node = IsPrimitiveCNode(cnode, prim::kPrimCustom) || (IsAKGSparseOP(cnode) && !enable_graph_kernel);
     // Graph kernel node and Custom node need to generate composite json
     if (common::AnfAlgo::IsGraphKernel(cnode) || is_custom_node) {
       FuncGraphPtr func_graph = is_custom_node ? cnode->func_graph() : common::AnfAlgo::GetCNodeFuncGraphPtr(cnode);

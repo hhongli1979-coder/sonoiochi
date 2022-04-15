@@ -22,6 +22,8 @@
 #include "utils/anf_utils.h"
 #include "backend/common/optimizer/helper.h"
 #include "include/common/utils/anfalgo.h"
+#include "backend/common/optimizer/const_input_to_attr.h"
+
 
 namespace mindspore {
 namespace opt {
@@ -136,7 +138,7 @@ bool SplitCNode(const AnfNodePtr &node, std::vector<AnfNodePtr> *new_inputs) {
   auto sparse_inputs = cnode->inputs();
   // skip the last input, as it always represents shape, and has already been
   // registered as primitive attribute.
-  for (size_t j = 1; j < sparse_inputs.size() - 1; ++j) {
+  for (size_t j = 1; j < sparse_inputs.size(); ++j) {
     new_inputs->push_back(sparse_inputs[j]);
   }
   return true;
@@ -255,7 +257,25 @@ const AnfNodePtr SparseProcess::Process(const FuncGraphPtr &func_graph, const An
   } else if (sparse_attr_map.find(prim_name) != sparse_attr_map.end()) {
     return ConvertSparseGetAttrToTupleGetItem(sparse_attr_map.at(prim_name), node, kernel_graph);
   } else if (sparse_op_set.find(prim_name) != sparse_op_set.end()) {
-    return FetchInputsForSparseOP(node, kernel_graph);
+    const auto &inputs = cnode->inputs();
+    std::vector<AnfNodePtr> new_inputs;
+    new_inputs.push_back(inputs[0]);
+    for (size_t i = 1; i < inputs.size(); ++i) {
+      if (inputs[i]->isa<CNode>()) {
+        if (SplitCNode(inputs[i], &new_inputs)) continue;
+      } else if (inputs[i]->isa<ValueNode>()) {
+        if (SplitValueNode(inputs[i], &new_inputs, kernel_graph)) continue;
+      } else if (inputs[i]->isa<Parameter>()) {
+        if (SplitParameter(inputs[i], &new_inputs, kernel_graph)) continue;
+      }
+      new_inputs.push_back(inputs[i]);
+    }
+    auto new_node = cnode->func_graph()->NewCNode(new_inputs);
+    new_node->set_abstract(node->abstract());
+    if (sparse_op_input_to_attr.find(prim_name) != sparse_op_input_to_attr.end()) {
+      ConstInputToAttr(new_node, sparse_op_input_to_attr.at(prim_name));
+    }
+    return new_node;
   }
   return nullptr;
 }

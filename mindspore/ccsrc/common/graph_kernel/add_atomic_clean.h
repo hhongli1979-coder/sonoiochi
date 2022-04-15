@@ -74,6 +74,16 @@ class AtomicAddCheckerAscend : public AtomicAddChecker {
   bool SuitableForAtomicAdd(const AnfNodePtr &node) override;
 };
 
+class TargetAtomicAddChecker : public AtomicAddChecker {
+ public:
+  explicit TargetAtomicAddChecker(const PrimitivePtr &target) { target_type_ = target; }
+  virtual ~TargetAtomicAddChecker() = default;
+
+ protected:
+  bool CanActivateAtomicAdd(const AnfNodePtr &anf_node) override { return FindCandidate(anf_node); }
+};
+
+
 class AtomicCleanInsertter : public opt::Pass {
  public:
   explicit AtomicCleanInsertter(const std::string &name = "atomic_clean") : Pass(name) {}

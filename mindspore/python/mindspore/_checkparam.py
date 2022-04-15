@@ -883,8 +883,6 @@ class Validator:
     @staticmethod
     def check_csr_tensor_shape(indptr_shp, indices_shp, values_shp, csr_shp):
         """Checks input tensors' shapes for CSRTensor."""
-        if len(csr_shp) != 2:
-            raise ValueError(f"Currently only supports 2-dimensional csr tensor, but got shape length={len(csr_shp)}.")
         shape_size = 1
         for item in csr_shp:
             if item <= 0:
@@ -894,8 +892,6 @@ class Validator:
             shape_size *= item
         if shape_size < values_shp[0]:
             raise ValueError(f"Shape total size: {shape_size} is too small to hold {values_shp[0]} non-zero values.")
-        if len(values_shp) != 1:
-            raise ValueError(f"Values must be a 1-dimensional tensor, but got a {len(values_shp)} dimension tensor.")
         if len(indices_shp) != 1:
             raise ValueError(f"Indices must be a 1-dimensional tensor, but got a {len(indices_shp)} dimension tensor.")
         if len(indptr_shp) != 1:
