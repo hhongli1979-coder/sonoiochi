@@ -99,9 +99,13 @@ class _MathBinaryOp(_BinaryOp):
                 (mstype.complex64, mstype.complex64): mstype.tensor_type(mstype.complex64),
                 (mstype.complex64, mstype.float32): mstype.tensor_type(mstype.complex64),
                 (mstype.float32, mstype.complex64): mstype.tensor_type(mstype.complex64),
+                (mstype.complex64, mstype.int64): mstype.tensor_type(mstype.complex64),
+                (mstype.int64, mstype.complex64): mstype.tensor_type(mstype.complex64),
                 (mstype.complex128, mstype.complex128): mstype.tensor_type(mstype.complex128),
                 (mstype.complex128, mstype.float64): mstype.tensor_type(mstype.complex128),
                 (mstype.float64, mstype.complex128): mstype.tensor_type(mstype.complex128),
+                (mstype.complex128, mstype.int64): mstype.tensor_type(mstype.complex128),
+                (mstype.int64, mstype.complex128): mstype.tensor_type(mstype.complex128),
             }
             if (x_dtype.element_type(), y_dtype.element_type()) not in type_infer_dict.keys():
                 raise TypeError('Complex math binary op expecting Tensor [complex64, complex64],'
@@ -1746,6 +1750,7 @@ class Neg(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize Neg"""
+        self.add_prim_attr("cust_aicpu", self.name)
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
 
 
@@ -1930,6 +1935,11 @@ class Sub(_MathBinaryOp):
         [-3 -3 -3]
     """
 
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Sub"""
+        self.add_prim_attr("cust_aicpu", self.name)
+
     def infer_value(self, x, y):
         if x is not None and y is not None:
             x = x.asnumpy()
@@ -1982,6 +1992,12 @@ class Mul(_MathBinaryOp):
         >>> print(output)
         [ 4. 10. 18.]
     """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Mul"""
+        self.add_prim_attr("cust_aicpu", self.name)
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
     @staticmethod
     def _infer_specified_mul_value(x, y):
@@ -2060,6 +2076,7 @@ class SquaredDifference(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize _BinaryOp"""
+        self.add_prim_attr("cust_aicpu", self.name)
         self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
 

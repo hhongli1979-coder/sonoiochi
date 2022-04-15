@@ -518,7 +518,7 @@ def get_bprop_squared_difference(self):
     neg = P.Neg()
 
     def bprop(x, y, out, dout):
-        x_grad = 2 * dout * (x - y)
+        x_grad = Tensor(2) * dout * (x - y)
         bc_x = x_grad
         bc_y = neg(x_grad)
         return binop_grad_common(x, y, bc_x, bc_y)
