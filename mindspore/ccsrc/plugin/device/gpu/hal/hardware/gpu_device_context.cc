@@ -436,6 +436,7 @@ void GPUDeviceContext::UpdateDynamicShape(const CNodePtr &kernel) const {
   if (!(func_graph->has_attr(kAttrHasCustomOp) && GetValue<bool>(func_graph->get_attr(kAttrHasCustomOp)))) {
     opt::dynamic_shape::InferOp(kernel);
     gpu_kernel->InitOp(kernel->user_data<kernel::InitOpArgs>());
+    gpu_kernel->ReInit(kernel->user_data<kernel::InitOpArgs>());
   }
 }
 
