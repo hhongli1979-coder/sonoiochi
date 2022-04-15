@@ -52,6 +52,8 @@
 #include "ps/ps_context.h"
 #endif
 
+#include "include/common/debug/anf_ir_dump.h"
+
 namespace mindspore {
 namespace compile {
 bool Backend::GetCond(const BaseRef &c, bool *value) {
@@ -858,6 +860,44 @@ void PushTupleTensor(const VectorRef &args, const std::vector<AnfNodePtr> &param
   input_tensor->push_back(tensor_input);
 }
 
+bool UpdateParameterInfo(const KernelGraphPtr &graph, const std::vector<tensor::TensorPtr> &input_tensors) {
+  size_t index = 0;
+  bool changed = false;
+  for (const auto &input_node : graph->input_nodes()) {
+    auto params = common::AnfAlgo::GetAllOutput(input_node);
+    for (const auto &param : params) {
+      if (index >= input_tensors.size()) {
+        MS_LOG(EXCEPTION) << "Parameter size out of range. Parameter index: " << index
+                          << ", input size: " << input_tensors.size();
+      }
+      const auto &input_tensor = input_tensors[index++];
+      const auto &tensor_address = input_tensor->device_address();
+      auto address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor_address);
+      if (address != nullptr) {
+        auto tensor_format = address->format();
+        auto param_format = AnfAlgo::GetOutputFormat(param, 0);
+        if (tensor_format != param_format) {
+          // Update parameter format
+          auto kernel_build_info_builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
+          kernel_build_info_builder->SetOutputsFormat(std::vector<std::string>{address->format()});
+          kernel_build_info_builder->SetOutputsDeviceType(std::vector<TypeId>{address->type_id()});
+          kernel_build_info_builder->SetOutputsReshapeType({input_tensor->padding_type()});
+          AnfAlgo::SetOutputAddr(address, 0, param.get());
+          AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info_builder->Build(), param.get());
+
+          // Update abstract
+          auto type_of_tensor = input_tensor->Dtype();
+          auto shape_of_tensor = input_tensor->shape();
+          auto abstract = std::make_shared<abstract::AbstractTensor>(type_of_tensor, shape_of_tensor);
+          param->set_abstract(abstract);
+          changed = true;
+        }
+      }
+    }
+  }
+  return changed;
+}
+
 void MindRTBackend::RunGraphBySingleOp(const std::vector<KernelGraphPtr> &graphs,
                                        const std::vector<std::vector<tensor::TensorPtr>> &inputs, VectorRef *outputs) {
   WaitTaskFinish();
@@ -867,6 +907,11 @@ void MindRTBackend::RunGraphBySingleOp(const std::vector<KernelGraphPtr> &graphs
   for (size_t graph_index = 0; graph_index < graphs.size(); ++graph_index) {
     const auto &graph = graphs[graph_index];
     MS_EXCEPTION_IF_NULL(graph);
+
+    DumpIR("bp_graph_before_update_parameter", graph, true, kWholeStack);
+    UpdateParameterInfo(graph, inputs[graph_index]);
+    DumpIR("bp_graph_after_update_parameter", graph, true, kWholeStack);
+
     std::map<KernelWithIndex, tensor::TensorPtr> op_output_map;
     std::map<AnfNodePtr, size_t> parameter_index;
     GraphOutputInfo graph_output_info;
