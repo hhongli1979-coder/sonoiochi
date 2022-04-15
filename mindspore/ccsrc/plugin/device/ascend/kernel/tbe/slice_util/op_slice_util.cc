@@ -353,17 +353,18 @@ bool OpSliceUtil::SetElemWiseBroadcastSliceInfo(const CNodePtr &node, std::vecto
   std::vector<int64_t> broadcast_shape(dim_delta, 1);
   (void)broadcast_shape.insert(broadcast_shape.end(), less_dim_shape.begin(), less_dim_shape.end());
   // simulate boradcast dims and set split info when the axes are matched
-  for (size_t i = more_dim_size - 1; i >= 0; --i) {
-    const auto &less_dim = broadcast_shape[i];
-    const auto &more_dim = more_dim_shape[i];
+  for (int64_t i = more_dim_size - 1; i >= 0; --i) {
+    auto index = static_cast<size_t>(i);
+    const auto &less_dim = broadcast_shape[index];
+    const auto &more_dim = more_dim_shape[index];
     const bool is_splittable = (less_dim == more_dim && more_dim > 1);
     if (!is_splittable) {
       continue;
     }
     auto axis_split_map = std::make_shared<AxisSplitMap>();
-    EmplaceInputSplitInfo(axis_split_map, more_dim_index, i, true);
-    EmplaceInputSplitInfo(axis_split_map, 1 - more_dim_index, i - dim_delta, true);
-    EmplaceOutputSplitInfo(axis_split_map, 0, i, true);
+    EmplaceInputSplitInfo(axis_split_map, more_dim_index, index, true);
+    EmplaceInputSplitInfo(axis_split_map, 1 - more_dim_index, index - dim_delta, true);
+    EmplaceOutputSplitInfo(axis_split_map, 0, index, true);
     (void)axis_split_maps.emplace_back(axis_split_map);
   }
   return true;
