@@ -77,9 +77,9 @@ Status CenterCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_p
     TensorShape output_shape_new{shape_vec};
 
     RETURN_IF_NOT_OK((*output)->Reshape(output_shape_new));
-
-    return kSuccess;
   }
+
+  return kSuccess;
 }
 
 void CenterCropOp::Print(std::ostream &out) const {
