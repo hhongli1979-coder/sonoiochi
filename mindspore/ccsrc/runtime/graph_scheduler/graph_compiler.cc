@@ -452,6 +452,8 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
     graph_id = CompileGraphImpl(graph, device_context);
   }
 
+  graph->set_front_outputs(outputs);
+
   session_->DumpGraphs({graph});
 
   // Cache the backend graph output nodes to front nodes with output index.

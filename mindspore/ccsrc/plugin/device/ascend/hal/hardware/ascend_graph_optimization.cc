@@ -60,7 +60,20 @@ void AscendGraphOptimization::OptimizeGraph(const KernelGraphPtr &graph) {
   OptimizeGraphWithDeviceInfo(graph);
   OptimizeExecutionOrder(graph);
   PostOptimization(graph);
-  // must clear memo_ which holds kernel graph after using AscendGraphOptimization class.
+
+  auto m = graph->manager();
+  auto node_users = m->node_users();
+  mindspore::HashSet<ValueNodePtr> unused_value_nodes;
+  for (auto &value_node : graph->graph_value_nodes()) {
+    if (node_users.find(value_node) == node_users.end()) {
+      unused_value_nodes.insert(value_node);
+    }
+  }
+
+  for (auto &value_node : unused_value_nodes) {
+    graph->RemoveNodeFromGraph(value_node);
+  }
+
   memo_.clear();
   // clear and reset graph_manager_ after optimization
   graph_manager_ = MakeManager();
