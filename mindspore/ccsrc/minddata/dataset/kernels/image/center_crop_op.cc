@@ -55,7 +55,7 @@ Status CenterCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_p
     TensorShape new_shape({num_batch, input_shape[-3], input_shape[-2], input_shape[-1]});
     RETURN_IF_NOT_OK(input->Reshape(new_shape));
 
-    MS_LOG(WARNING) << "first reshape: " << endl;
+    MS_LOG(WARNING) << "first reshape: ";
 
     // split [N, H, W, C] to N [H, W, C], and center crop N [H, W, C]
     std::vector<std::shared_ptr<Tensor>> input_vector_hwc, output_vector_hwc;
@@ -80,7 +80,7 @@ Status CenterCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_p
     TensorShape output_shape_new{shape_vec};
 
     RETURN_IF_NOT_OK((*output)->Reshape(output_shape_new));
-    MS_LOG(WARNING) << "second reshape: " << endl;
+    MS_LOG(WARNING) << "second reshape: ";
   }
 
   return kSuccess;
