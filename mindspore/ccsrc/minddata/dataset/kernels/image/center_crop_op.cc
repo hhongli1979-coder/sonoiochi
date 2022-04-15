@@ -16,6 +16,7 @@
 #include "minddata/dataset/kernels/image/center_crop_op.h"
 #include <string>
 #include "utils/ms_utils.h"
+#include "minddata/dataset/kernels/data/data_utils.h"
 
 #ifndef ENABLE_ANDROID
 #include "minddata/dataset/kernels/image/image_utils.h"
