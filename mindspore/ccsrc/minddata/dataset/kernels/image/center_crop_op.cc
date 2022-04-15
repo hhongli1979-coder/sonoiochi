@@ -55,14 +55,17 @@ Status CenterCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_p
     TensorShape new_shape({num_batch, input_shape[-3], input_shape[-2], input_shape[-1]});
     RETURN_IF_NOT_OK(input->Reshape(new_shape));
 
+    MS_LOG(WARNING) << "first reshape: " << endl;
+
     // split [N, H, W, C] to N [H, W, C], and center crop N [H, W, C]
     std::vector<std::shared_ptr<Tensor>> input_vector_hwc, output_vector_hwc;
     RETURN_IF_NOT_OK(BatchTensorToTensorVector(input, &input_vector_hwc));
-    for (auto input_hwc : input_vector_hwc) {
+    for (int i = 0; i < num_batch; i++) {
       std::shared_ptr<Tensor> center_crop;
-      RETURN_IF_NOT_OK(CenterCropImg(input_hwc, &center_crop, crop_het_, crop_wid_));
+      RETURN_IF_NOT_OK(CenterCropImg(input_vector_hwc[i], &center_crop, crop_het_, crop_wid_));
       output_vector_hwc.push_back(center_crop);
     }
+
     // integrate N [H, W, C] to [N, H, W, C], and reshape [..., H, W, C]
     RETURN_IF_NOT_OK(TensorVectorToBatchTensor(output_vector_hwc, output));
     // reshape output before return, only height and width are changed
@@ -77,6 +80,7 @@ Status CenterCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_p
     TensorShape output_shape_new{shape_vec};
 
     RETURN_IF_NOT_OK((*output)->Reshape(output_shape_new));
+    MS_LOG(WARNING) << "second reshape: " << endl;
   }
 
   return kSuccess;
