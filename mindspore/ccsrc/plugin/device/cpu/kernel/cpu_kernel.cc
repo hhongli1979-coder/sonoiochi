@@ -75,7 +75,7 @@ std::vector<KernelAttr> NativeCpuKernelMod::GetAllSupportedList(const std::strin
 
 std::vector<KernelAttr> NativeCpuKernelMod::GetSupportFromOpLib(const std::string &kernel_name) {
   static std::set<std::string> same_op_name = {"Concat", "Pack", "Stack",        "Split",        "Transpose",
-                                               "Unpack", "AddN", "ConcatOffset", "DynamicStitch"};
+                                               "Unpack", "AddN", "ConcatOffset", "DynamicStitch","SparseConcat"};
   std::vector<KernelAttr> support_kernel_attrs;
   auto op_info = mindspore::kernel::OpLib::FindOp(kernel_name, kernel::OpImplyType::kCPU);
   if (op_info == nullptr) {
