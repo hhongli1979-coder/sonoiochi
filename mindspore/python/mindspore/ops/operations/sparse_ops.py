@@ -185,6 +185,7 @@ class SparseTensorDenseMatmul(PrimitiveWithInfer):
                'dtype': values['dtype'],
                'value': None}
         return out
+        
 class SparseConcat(Primitive):
     """
     Concat several sparse tensors along a specified dimension
