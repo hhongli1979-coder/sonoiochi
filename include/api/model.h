@@ -354,5 +354,7 @@ inline Status Model::Build(const std::string &model_path, ModelType model_type,
                            const std::shared_ptr<Context> &model_context) {
   return Build(StringToChar(model_path), model_type, model_context);
 }
+
+using ModelPtr = std::shared_ptr<Model>;
 }  // namespace mindspore
 #endif  // MINDSPORE_INCLUDE_API_MODEL_H

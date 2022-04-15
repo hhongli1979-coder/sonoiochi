@@ -18,8 +18,11 @@
 #define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANTIZE_UTIL_H_
 
 #ifndef _MSC_VER
+
 #include <dirent.h>
+
 #endif
+
 #include <sys/stat.h>
 #include <memory>
 #include <string>
@@ -50,6 +53,7 @@
 #include "tools/converter/graphdef_transform.h"
 #include "src/common/file_utils.h"
 #include "src/common/quant_utils.h"
+#include "include/api/model.h"
 
 namespace mindspore::lite::quant {
 enum WeightQuantType {
@@ -99,21 +103,21 @@ std::vector<int> ConvertShapeVectorToInt32(const ShapeVector &dims);
 
 int DoParameterBiasQuant(const ParameterPtr &bias, const PrimitivePtr &primitive);
 
-int DeQuantData(mindspore::tensor::MSTensor *tensor, std::vector<double> *dequant_data, int preferred_dim = 0);
+int DeQuantData(mindspore::MSTensor tensor, std::vector<double> *dequant_data, int preferred_dim = 0);
 
 int DoBitPack(const size_t &bit_num, schema::TensorT *tensor_input);
 
 int GetQuantType(const CNodePtr &cnode);
 
 template <typename T>
-int DeQuantData(const int8_t *tensor_data, int64_t elements_num, std::vector<lite::LiteQuantParam> quant_params,
+int DeQuantData(const int8_t *tensor_data, int64_t elements_num, std::vector<mindspore::QuantParam> quant_params,
                 std::vector<T> *dequant_data, int preferred_dim = 0) {
   if (quant_params.size() != 1) {
     MS_LOG(ERROR) << "unexpected quant_params size: " << quant_params.size() << " only support per-layer now.";
     return RET_ERROR;
   }
   auto scale = quant_params[0].scale;
-  auto zp = quant_params[0].zeroPoint;
+  auto zp = quant_params[0].zero_point;
   dequant_data->resize(elements_num);
   for (int64_t i = 0; i < elements_num; i++) {
     dequant_data->at(i) = scale * (tensor_data[i] - zp);
@@ -197,8 +201,16 @@ int FixedBitQuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPt
 std::string NodePrimitiveType(const CNodePtr &cnode);
 
 SessionModel CreateSessionByFuncGraph(const FuncGraphPtr &func_graph, const converter::Flags &flags, int thread_num);
+
 SessionModel CreateSessionByFuncGraph(const FuncGraphPtr &func_graph, const converter::Flags &flags, int thread_num,
                                       int *size);
+
+Status BuildModelByFuncGraph(const mindspore::ModelPtr &model, const FuncGraphPtr &func_graph,
+                             const converter::Flags &flags);
+
+Status BuildModelByFuncGraph(const mindspore::ModelPtr &model, const FuncGraphPtr &func_graph,
+                             const converter::Flags &flags, int *size);
+
 void GetLiteParameter(const AnfNodePtr &node, ParameterPtr *param_node, tensor::TensorPtr *tensor_info);
 
 bool CheckNodeInSet(const CNodePtr &cnode, const std::set<PrimitivePtr> &support_primitive_types);
