@@ -80,6 +80,24 @@ int LiteKernel::PreProcess() {
   return RET_OK;
 }
 
+int LiteKernel::UpdateThreadNumProcess(int32_t kernel_type, int64_t per_unit_load_num, int64_t per_unit_store_num,
+                                       int64_t unit_num) {
+  thread_num_ = lite::UpdateThreadNum(this->ms_context_, kernel_type, per_unit_load_num, per_unit_store_num, unit_num,
+                                      op_parameter_->thread_num_);
+  return lite::RET_OK;
+}
+
+int LiteKernel::UpdateThreadNumPass(int32_t kernel_type, int64_t per_unit_load_num, int64_t per_unit_store_num,
+                                    int64_t unit_num) {
+#ifdef DYNAMIC_THREAD_DISTRIBUTE
+  thread_num_ = UpdateThreadNumProcess(kernel_type, per_unit_load_num, per_unit_store_num, unit_num);
+#else
+  thread_num_ = op_parameter_->thread_num_ > 0 ? op_parameter_->thread_num_ : 1;
+#endif
+
+  return lite::RET_OK;
+}
+
 int LiteKernel::Execute() {
   auto ret = PreProcess();
   if (lite::RET_OK != ret) {
