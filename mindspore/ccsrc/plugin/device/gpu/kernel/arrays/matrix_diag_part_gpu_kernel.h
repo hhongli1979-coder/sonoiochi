@@ -70,7 +70,7 @@ class MatrixDiagPartGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     return true;
   }
 
-  void UpdateOp() override {
+  void UpdateOutputShapeAndType() {
     auto output_shape = AnfAlgo::GetOutputDeviceShapeAdaptively(kernel_node_.lock(), 0);
     output_shape[shapes_.size() - kDim1] = max_diag_len_;
     // If the out shape m' * n', the m' dimension is 1, then remove this dimension
@@ -117,6 +117,8 @@ class MatrixDiagPartGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     MatrixDiagPart(out_range_size_ * num_diags_ * max_diag_len_, input_matrix_addr, m_, n_, l, u, num_diags_,
                    max_diag_len_, alignment_.first, alignment_.second, padding_value, output_matrix_addr,
                    reinterpret_cast<cudaStream_t>(stream_ptr));
+    // Update output shape and type
+    UpdateOutputShapeAndType();
     return true;
   }
 

@@ -270,7 +270,6 @@ class KernelMod {
     return true;
   }
   virtual void InitOp(const std::shared_ptr<InitOpArgs> &args) {}
-  virtual void UpdateOp() {}
   virtual std::vector<KernelTensorPtr> GetDynamicShapeOutputs() { return {}; }
   void set_unique_name(const std::string &unique_name) { unique_name_ = unique_name; }
   void set_fullname(const std::string &fullname) { fullname_ = fullname; }

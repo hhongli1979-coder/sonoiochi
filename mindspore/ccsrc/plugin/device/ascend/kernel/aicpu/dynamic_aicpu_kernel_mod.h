@@ -33,7 +33,6 @@ class DynamicAicpuOpKernelMod : public AicpuOpKernelMod {
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
 
   void InitOp(const std::shared_ptr<InitOpArgs> &args) override;
-  void UpdateOp() override;
 
  private:
   void AllocateExtInfoDeviceAddr(const CNodePtr &cnode);

@@ -158,10 +158,13 @@ bool DatasetIteratorKernelMod::Launch(const std::vector<AddressPtr> &, const std
   CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_, cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream)),
                              "cudaStreamSynchronize failed");
   (void)GpuBufferMgr::GetInstance().Pop(queue_name_);
+
+  // Update output shape and type
+  UpdateOutputShapeAndType();
   return true;
 }
 
-void DatasetIteratorKernelMod::UpdateOp() {
+void DatasetIteratorKernelMod::UpdateOutputShapeAndType() {
   std::vector<std::vector<size_t>> shapes;
   for (const auto &item : output_data_) {
     std::vector<size_t> shape;

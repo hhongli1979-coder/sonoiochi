@@ -60,12 +60,6 @@ DynamicTbeKernelMod::~DynamicTbeKernelMod() {
   }
 }
 
-void DynamicTbeKernelMod::UpdateOp() {
-  if (need_skip_execute_) {
-    AscendKernelMod::UpdateOp();
-  }
-}
-
 void DynamicTbeKernelMod::InitOp(const std::shared_ptr<InitOpArgs> &args) {
   auto node = anf_node_.lock();
   MS_EXCEPTION_IF_NULL(node);

@@ -33,7 +33,6 @@ class HostKernelMod : public AscendKernelMod {
                                    const std::vector<AddressPtr> &, uint32_t) override;
   bool Init(const AnfNodePtr &anf_node);
   void InitOp(const std::shared_ptr<InitOpArgs> &args) override;
-  void UpdateOp() override {}
 
  protected:
   std::string op_name_;

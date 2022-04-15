@@ -1055,9 +1055,6 @@ bool AscendKernelRuntime::RunDynamicKernelAsync(const session::KernelGraph &grap
       MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
       return false;
     }
-    if (common::AnfAlgo::IsDynamicShape(kernel)) {
-      kernel_mod->UpdateOp();
-    }
   }
 
   if (!SyncStream()) {

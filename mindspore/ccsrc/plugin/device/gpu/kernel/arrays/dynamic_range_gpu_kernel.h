@@ -68,6 +68,9 @@ class DynamicRangeGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     CalRange(range_start, range_end, range_delta, output_device_address, output_shape_device_address,
              error_code_device_address, max_output_length_, reinterpret_cast<cudaStream_t>(stream_ptr));
 
+    // Update output shape and type
+    UpdateOutputShapeAndType();
+
     return true;
   }
 
@@ -92,8 +95,8 @@ class DynamicRangeGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     }
   }
 
-  void UpdateOp() override {
-    // required synchronize for UpdateOp
+  void UpdateOutputShapeAndType() {
+    // required synchronize for update output shape
     CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_, cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream_ptr_)),
                                "cudaStreamSynchronize failed");
 

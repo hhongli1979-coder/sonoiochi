@@ -175,35 +175,20 @@ bool DynamicAicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, cons
       MS_LOG(ERROR) << "AclrtMemcpyAsync output shape failed. Op name: " << cnode->fullname_with_scope();
       return false;
     }
+    auto ret = rtStreamSynchronize(stream_);
+    if (ret != RT_ERROR_NONE) {
+      MS_LOG(ERROR) << "Call runtime rtStreamSynchronize failed. Op name: " << cnode->fullname_with_scope();
+      return false;
+    }
+
+    // Update output shape
+    if (!UpdateOutputShapeFromExtInfo(cnode)) {
+      MS_LOG(ERROR) << "Update output shape failed. Op name: " << cnode->fullname_with_scope();
+      return false;
+    }
   }
 
   return true;
-}
-
-void DynamicAicpuOpKernelMod::UpdateOp() {
-  auto node = anf_node_.lock();
-  MS_EXCEPTION_IF_NULL(node);
-  auto cnode = node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
-  MS_LOG(INFO) << "Aicpu " << cnode->fullname_with_scope() << " PostExecute";
-  // is dynamic shape
-  if (!common::AnfAlgo::IsDynamicShape(cnode)) {
-    MS_LOG(EXCEPTION) << "The cnode is not dynamic shape:" << cnode->fullname_with_scope();
-  }
-
-  if (unknow_type_ != device::ascend::UnknowShapeOpType::DEPEND_COMPUTE) {
-    MS_LOG(INFO) << "Node " << node->fullname_with_scope() << " update op skip.";
-    return;
-  }
-  // cppcheck-suppress unreadVariable
-  auto lock = device::KernelRuntime::LockRuntime();
-  auto ret = rtStreamSynchronize(stream_);
-  if (ret != RT_ERROR_NONE) {
-    MS_LOG(EXCEPTION) << "Call runtime rtStreamSynchronize failed. Op name: " << cnode->fullname_with_scope();
-  }
-
-  MS_LOG(INFO) << "Update aicpu kernel output shape from ext_info. Op name: " << cnode->fullname_with_scope();
-  UpdateOutputShapeFromExtInfo(cnode);
 }
 
 bool DynamicAicpuOpKernelMod::UpdateOutputShapeFromExtInfo(const CNodePtr &cnode) {

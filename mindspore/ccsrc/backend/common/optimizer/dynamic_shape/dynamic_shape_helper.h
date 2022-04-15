@@ -33,7 +33,6 @@ AnfNodePtr GenUpdateNode(const AnfNodePtr &node);
 struct RelatedCustomActorNode {
   AnfNodePtr infer_node;
   AnfNodePtr init_node;
-  AnfNodePtr update_node;
 };
 
 class CustomActorNodeManager {

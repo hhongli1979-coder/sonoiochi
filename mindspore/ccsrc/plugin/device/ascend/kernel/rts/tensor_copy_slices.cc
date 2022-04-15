@@ -71,6 +71,7 @@ bool TensorCopySlices::Launch(const std::vector<AddressPtr> &inputs, const std::
 
 bool TensorCopySlices::Init(const mindspore::AnfNodePtr &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
+  anf_node_ = anf_node;
   GetInputOutputInfo(anf_node);
   GetInputOutputTotalCount(anf_node);
 

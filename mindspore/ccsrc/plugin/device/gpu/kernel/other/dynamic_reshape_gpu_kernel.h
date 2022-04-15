@@ -49,8 +49,12 @@ class DynamicReshapeKernelMod : public DeprecatedNativeGpuKernelMod {
       kernel_node_,
       cudaMemcpyAsync(&real_output_shape_[0], shape_addr, input_size_list_[1], cudaMemcpyDeviceToHost, cuda_stream),
       "DynamicReshape cpy real output shape value failed");
+
+    // Update output shape and type
+    UpdateOutputShapeAndType();
     return true;
   }
+
   bool Init(const CNodePtr &kernel_node) override {
     kernel_node_ = kernel_node;
     auto output_shape = AnfAlgo::GetOutputDeviceShapeAdaptively(kernel_node, 0);
@@ -77,7 +81,7 @@ class DynamicReshapeKernelMod : public DeprecatedNativeGpuKernelMod {
     output_size_list_.clear();
     workspace_size_list_.clear();
   }
-  void UpdateOp() override {
+  void UpdateOutputShapeAndType() {
     auto data_type = AnfAlgo::GetInputDeviceDataType(kernel_node_.lock(), 0);
     std::vector<size_t> output_shape;
     std::transform(real_output_shape_.begin(), real_output_shape_.end(), std::back_inserter(output_shape),

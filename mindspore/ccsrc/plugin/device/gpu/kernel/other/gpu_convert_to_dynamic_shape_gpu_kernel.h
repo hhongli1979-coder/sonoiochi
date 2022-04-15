@@ -44,11 +44,12 @@ class GpuConvertToDynamicShapeGpuKernelMod : public DeprecatedNativeGpuKernelMod
                               cudaMemcpyAsync(output_device_address, input_device_address, input_size_ * sizeof(T),
                                               cudaMemcpyDeviceToDevice, reinterpret_cast<cudaStream_t>(stream_ptr)),
                               "Failed to copy gpu memory.");
-
+    // Update output shape and type
+    UpdateOutputShapeAndType();
     return true;
   }
 
-  void UpdateOp() override {
+  void UpdateOutputShapeAndType() {
     CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_, cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream_ptr_)),
                                "cudaStreamSynchronized failed");
 
