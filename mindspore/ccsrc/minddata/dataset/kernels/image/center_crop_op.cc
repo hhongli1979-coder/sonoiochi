@@ -99,8 +99,8 @@ Status CenterCropOp::OutputShape(const std::vector<TensorShape> &inputs, std::ve
     shape_vec.assign(input_shape_vec.begin(), input_shape_vec.end());
 
     const int h_index{3}, w_index{2};
-    shape_vec[shape_vec.size() - h_index] = output_shape[0];
-    shape_vec[shape_vec.size() - w_index] = output_shape[1];
+    shape_vec[shape_vec.size() - h_index] = crop_het_;
+    shape_vec[shape_vec.size() - w_index] = crop_wid_;
     TensorShape output_shape_new{shape_vec};
 
     outputs.emplace_back(output_shape_new);
