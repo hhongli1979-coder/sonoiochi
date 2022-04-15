@@ -38,17 +38,17 @@ enum CallBackType {
 };
 
 class BiasCorrectionStrategy {
-public:
+ public:
   BiasCorrectionStrategy(const converter::Flags &flags, const std::shared_ptr<Calibrator> &calibrator,
                          const std::shared_ptr<QuantStrategy> &quant_strategy,
                          const std::shared_ptr<mindspore::Model> &fp32_ms_model, int activation_q_min,
                          int activation_q_max)
-          : flags_(flags),
-            calibrator_(calibrator),
-            quant_strategy_(quant_strategy),
-            fp32_ms_model_(fp32_ms_model),
-            activation_q_min_(activation_q_min),
-            activation_q_max_(activation_q_max) {}
+    : flags_(flags),
+      calibrator_(calibrator),
+      quant_strategy_(quant_strategy),
+      fp32_ms_model_(fp32_ms_model),
+      activation_q_min_(activation_q_min),
+      activation_q_max_(activation_q_max) {}
 
   ~BiasCorrectionStrategy() {}
 
@@ -56,7 +56,7 @@ public:
 
   int DoNVGPUBiasCorrection(const FuncGraphPtr &quant_func_graph);
 
-private:
+ private:
   int DoBiasCorrection(const FuncGraphPtr &quant_func_graph, bool int32_bias);
 
   int DoCNodeBiasCorrection(const FuncGraphPtr &quant_func_graph, const CNodePtr &cnode, bool int32_bias);
@@ -131,7 +131,7 @@ private:
     return RET_OK;
   }
 
-private:
+ private:
   converter::Flags flags_;
   std::shared_ptr<Calibrator> calibrator_{nullptr};
   std::shared_ptr<QuantStrategy> quant_strategy_{nullptr};

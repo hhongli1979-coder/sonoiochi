@@ -222,7 +222,8 @@ MSKernelCallBack BiasCorrectionStrategy::GetCPUInt8BeforeCallBack() {
       return ret;
     }
     ret =
-      memcpy_s((void *)tensor.Data().get(), tensor.DataSize(), quant_datas.data(), quant_datas.size() * sizeof(int8_t));
+      memcpy_s(const_cast<void *>(reinterpret_cast<const void *>(tensor.Data().get())), tensor.DataSize(),
+               quant_datas.data(), quant_datas.size() * sizeof(int8_t));
     if (ret != EOK) {
       MS_LOG(ERROR) << "memcpy error: " << ret;
       return false;
@@ -591,7 +592,8 @@ MSKernelCallBack BiasCorrectionStrategy::GetNVGPUInt8BeforeCallBack() {
       MS_LOG(ERROR) << "DeQuant origin feature map failed. " << ret;
       return false;
     }
-    ret = memcpy_s((void *)feature_map_tensor.Data().get(), feature_map_tensor.DataSize(), dequant_data.data(),
+    ret = memcpy_s(const_cast<void *>(reinterpret_cast<const void *>(feature_map_tensor.Data().get())),
+                   feature_map_tensor.DataSize(), dequant_data.data(),
                    dequant_data.size() * sizeof(float));
     if (ret != EOK) {
       MS_LOG(ERROR) << "memcpy error: " << ret;
