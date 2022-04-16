@@ -149,3 +149,4 @@ from .right_shift import _right_shift_aicpu
 from .tril import _tril_aicpu
 from .bucketize import _bucketize_aicpu
 from .triu import _triu_aicpu
+from .sparse_fill_empty_rows import _sparse_fill_empty_rows_aicpu

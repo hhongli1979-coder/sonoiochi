@@ -23,6 +23,16 @@ from ...common import dtype as mstype
 from ..primitive import PrimitiveWithInfer, prim_attr_register
 
 
+class SparseFillEmptyRows(PrimitiveWithInfer):
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SparseFillEmptyRows."""
+        self.add_prim_attr("cust_aicpu", self.name)
+        self.init_prim_io_names(inputs=['indices', 'values', 'dense_shape', 'default_value'], outputs=['output_indices', 'output_values', 'empty_row_indicator', 'reverse_index_map'])
+        self.add_prim_attr("max_length",1000000)
+
+        
 class SparseToDense(PrimitiveWithInfer):
     """
     Converts a sparse representation into a dense tensor.
