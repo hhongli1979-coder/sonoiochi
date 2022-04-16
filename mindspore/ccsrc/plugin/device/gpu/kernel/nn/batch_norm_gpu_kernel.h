@@ -125,7 +125,7 @@ class BatchNormGpuKernelMod : public NativeGpuKernelMod {
   cudnnTensorDescriptor_t z_desc_;
   cudnnTensorDescriptor_t scale_bias_mean_var_desc_;
   cudnnActivationDescriptor_t activation_desc_;
-
+  std::shared_ptr<ops::BatchNorm> kernel_ptr_;
   cudnnHandle_t handle_;
   cudnnDataType_t cudnn_data_type_;
 

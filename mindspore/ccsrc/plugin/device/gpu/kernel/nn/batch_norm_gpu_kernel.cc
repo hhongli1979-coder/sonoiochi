@@ -101,7 +101,7 @@ std::map<std::string, std::vector<std::pair<KernelAttr, BatchNormGpuKernelMod::B
                                           &BatchNormGpuKernelMod::LaunchKernel<half>}}}};
 
 bool BatchNormGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                                 const std::vector<KernelTensorPtr> &outputs) override {
+                                 const std::vector<KernelTensorPtr> &outputs) {
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
@@ -109,8 +109,8 @@ bool BatchNormGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
   }
   kernel_func_ = func_list_[kernel_type_][index].second;
 
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::BatchNorm>(base_operator);
-  kernel_name_ = kernel_ptr->name();
+  kernel_ptr_ = std::dynamic_pointer_cast<ops::BatchNorm>(base_operator);
+  kernel_name_ = kernel_ptr_->name();
   if (kernel_name_ == kBatchNorm) {
     bn_ops_ = CUDNN_BATCHNORM_OPS_BN;
   } else if (kernel_name_ == kBatchNormWithActivation) {
@@ -122,9 +122,9 @@ bool BatchNormGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
                   << kBatchNormWithAddAndActivation << ", but got " << kernel_name_;
     return false;
   }
-  is_train_ = kernel_ptr->get_is_training();
-  epsilon_ = kernel_ptr->get_epsilon();
-  exp_avg_factor_ = kernel_ptr->get_momentum();
+  is_train_ = kernel_ptr_->get_is_training();
+  epsilon_ = kernel_ptr_->get_epsilon();
+  exp_avg_factor_ = kernel_ptr_->get_momentum();
   CreateResource();
   return true;
 }
@@ -207,7 +207,7 @@ bool BatchNormGpuKernelMod::Reinit(const std::vector<KernelTensorPtr> &inputs,
   }
 
   auto format = inputs[0]->GetFormat();
-  auto format_attr = kernel_ptr->get_format();
+  auto format_attr = kernel_ptr_->get_format();
   if (format_attr == Format::NHWC) {
     format = Format::NHWC;
   }
