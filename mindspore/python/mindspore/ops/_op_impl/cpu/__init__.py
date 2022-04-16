@@ -76,3 +76,4 @@ from .buffer_get import _buffer_get_cpu
 from .buffer_sample import _buffer_sample_cpu
 from .priority_replay_buffer import _prb_push_op_cpu
 from .priority_replay_buffer import _prb_sample_op_cpu
+from .sparse_concat import _sparse_concat_cpu
