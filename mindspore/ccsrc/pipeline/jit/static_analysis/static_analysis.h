@@ -301,7 +301,9 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
   EvalResultPtr ObtainEvalResultWithCache(const AnfNodeConfigPtr &conf);
   // Evaluate a CNode without look up cache.
   EvalResultPtr ObtainEvalResultWithoutCache(const AnfNodeConfigPtr &conf);
-  // Return the Evaluator for the given function.
+  // Get evaluator from cache.
+  EvaluatorPtr GetEvaluatorFromCache(const AbstractFunctionPtr &fn);
+  // Create evaluator if can find in cache, otherwise return exist evaluator in cache.
   EvaluatorPtr GetEvaluatorFor(const AbstractFunctionPtr &fn);
 
   AbstractBasePtr GetCNodeOperatorAbstract(const CNodePtr &cnode, const AnalysisContextPtr &context,
@@ -310,7 +312,10 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
   EvalResultPtr EvalCNode(const CNodePtr &cnode, const AnfNodeConfigPtr &conf);
   // Infer the result of fn(args).
   EvalResultPtr Execute(const AbstractFunctionPtr &fn, const AbstractBasePtrList &args_spec_list);
+  // Clear all caches
   void Clear();
+  // Clear some caches before Run() every time
+  void ClearBeforeRun();
   void ClearEvaluatorCache();
   AnfNodeConfigPtr MakeConfig(const AnfNodePtr &node, const AnalysisContextPtr &context,
                               const FuncGraphPtr &func_graph) {
@@ -344,13 +349,16 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
 
   bool enable_recursive_eval() const { return enable_recursive_eval_; }
   static EvalResultPtr ProcessEvalResults(const AbstractBasePtrList &out_specs, const AnfNodePtr &node);
+  // A graph with IGNORE_VALUE flag should have only one abstract list type.For example, `while` header graph should not
+  // specialized to 2 or more graphs.
+  void IgnoreValuesGraphInputsCheck(const FuncGraphPtr &fg, std::vector<AnalysisContextPtr> &fg_contexts);
 
  private:
   void SetUndeterminedFlag(const EvaluatorPtr &evaluator, const FuncGraphPtr &possible_parent_fg);
+
   EvaluatorPtr HandleNestedRecursion(const std::vector<EvaluatorPtr> &evaluators, const EvaluatorPtr &eval,
                                      const AbstractBasePtrList &args_spec_list, const EvalTraceRevIter &it,
                                      bool *continue_flag);
-
   const PrimEvaluatorMap &prim_constructors_;
   FuncGraphManagerPtr func_graph_manager_;
   std::unordered_map<AbstractFunctionPtr, EvaluatorPtr, AbstractFunctionHasher, AbstractFunctionEqual> evaluators_;

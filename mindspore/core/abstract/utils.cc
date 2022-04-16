@@ -106,13 +106,6 @@ ShapePtr ShapeJoin(const ShapePtr &shape1, const ShapePtr &shape2) {
   }
   // lengths of two shapes are not same, join failed
   if (shape1->shape().size() != shape2->shape().size()) {
-    // special case: shape(1), shape() -> shape(1)
-    if (shape1->shape().size() == 1 && shape1->shape()[0] == 1 && shape2->shape().empty()) {
-      return shape1;
-    }
-    if (shape2->shape().size() == 1 && shape2->shape()[0] == 1 && shape1->shape().empty()) {
-      return shape2;
-    }
     return nullptr;
   }
   ShapeVector dims;

@@ -207,6 +207,29 @@ AbstractBasePtr BaseFuncGraphEvaluator::LaunchRecursiveEval(const AnalysisEngine
   return res_base;
 }
 
+void BaseFuncGraphEvaluator::EvalParameters(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args,
+                                            const AnalysisContextPtr &current_context) {
+  auto fg = current_context->func_graph();
+  if (args.size() != fg->parameters().size()) {
+    MS_EXCEPTION(TypeError) << "The parameters number of the function is " << fg->parameters().size()
+                            << ", but the number of provided arguments is " << args.size() << ".\n"
+                            << "FunctionGraph : " << fg->ToString()
+                            << "\nNodeInfo: " << trace::GetDebugInfo(fg->debug_info());
+  }
+  bool always_eval_flag = false;
+  for (size_t i = 0; i < args.size(); i++) {
+    const auto &arg_abs = args[i];
+    const auto &node = fg->parameters()[i];
+    AnfNodeConfigPtr conf = engine->MakeConfig(node, current_context, fg);
+    always_eval_flag = always_eval_flag || CheckIfAlwaysEval(conf, arg_abs);
+    auto result = std::make_shared<EvalResult>(arg_abs, nullptr);
+    MS_LOG(DEBUG) << "Save argument[" << i << "] result, NodeConfig: " << conf->ToString()
+                  << ", result: " << result->abstract().get() << "/" << result->abstract()->ToString();
+    engine->SaveEvalResultInCache(conf, result);
+  }
+  PushAlwaysEvalFlag(always_eval_flag);
+}
+
 EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const AbstractBasePtrList &args_abs_list,
                                            const AnfNodeConfigPtr &out_conf) {
   auto eval_result = evaluator_cache_mgr_->GetValue(args_abs_list);
@@ -238,14 +261,6 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
   MS_EXCEPTION_IF_NULL(parent_context_);
   auto context = parent_context_->NewContext(fg, args_abs_list);
   trace::TraceGraphEvalEnter(context, out_conf);
-
-  std::size_t nargs = fg->parameters().size();
-  if (args_abs_list.size() != nargs) {
-    MS_EXCEPTION(TypeError) << "The parameters number of the function is " << fg->parameters().size()
-                            << ", but the number of provided arguments is " << args_abs_list.size() << ".\n"
-                            << "FunctionGraph : " << fg->ToString()
-                            << "\nNodeInfo: " << trace::GetDebugInfo(fg->debug_info());
-  }
   MS_LOG(DEBUG) << GetInferThread() << "@" << fg->ToString() << ArgsToString(args_abs_list) << " { ";
   if (parent_context_->func_graph() != nullptr) {
     MS_LOG(DEBUG) << GetInferThread() << "graph_: " << AnalysisSchedule::thread_id() << ":"
@@ -259,19 +274,7 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
       engine->set_root_context(context);
     }
   }
-  bool always_eval_flag = false;
-  const auto &parameters = fg->parameters();
-  for (size_t i = 0; i < nargs; i++) {
-    const auto &arg = args_abs_list[i];
-    const auto &node = parameters[i];
-    AnfNodeConfigPtr conf = engine->MakeConfig(node, context, fg);
-    always_eval_flag = always_eval_flag || CheckIfAlwaysEval(conf, arg);
-    engine->SaveEvalResultInCache(conf, std::make_shared<EvalResult>(arg, nullptr));
-    MS_LOG(DEBUG) << GetInferThread() << ", Save argument[" << i << "] result for " << fg->ToString()
-                  << ", NodeConfig: " << conf->ToString() << ", result: " << arg << "/" << arg->ToString();
-  }
-  PushAlwaysEvalFlag(always_eval_flag);
-
+  EvalParameters(engine, args_abs_list, context);
   MS_LOG(DEBUG) << "Analysis FuncGraph begin, func graph: " << fg << "/" << fg->ToString()
                 << ", context: " << context->ToString() << ", return node: " << fg->get_return()->DebugString()
                 << ", parent: " << (parent_context_->func_graph() ? parent_context_->func_graph()->ToString() : "NULL")

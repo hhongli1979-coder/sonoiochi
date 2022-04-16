@@ -106,7 +106,6 @@ void PrimitiveEvalCache::Clear() {
 }
 
 AnalysisResult AnalysisEngine::Run(const FuncGraphPtr &func_graph, const AbstractBasePtrList &args_spec_list) {
-  StaticAnalysisException::Instance().ClearException();
   AnalysisResult result;
   try {
     MS_EXCEPTION_IF_NULL(func_graph);
@@ -475,13 +474,17 @@ EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<PrimitiveAbs
 }
 
 EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<FuncGraphAbstractClosure> &func) {
+  MS_LOG(INFO) << "try get evaluator";
   MS_EXCEPTION_IF_NULL(func);
   auto inf_pair = evaluators_.find(func);
   if (inf_pair != evaluators_.end()) {
+    MS_LOG(INFO) << "cached";
     return inf_pair->second;
   }
+
   std::shared_ptr<FuncGraphEvaluator> func_graph_evaluator =
     std::make_shared<FuncGraphEvaluator>(func->func_graph(), func->context());
+  MS_LOG(INFO) << "new evaluator:" << func_graph_evaluator->ToString();
   evaluators_[func] = func_graph_evaluator;
   return func_graph_evaluator;
 }
@@ -591,6 +594,14 @@ EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const AbstractFunctionPtr &func) {
   }
 }
 
+EvaluatorPtr AnalysisEngine::GetEvaluatorFromCache(const AbstractFunctionPtr &func) {
+  auto inf_pair = evaluators_.find(func);
+  if (inf_pair != evaluators_.end()) {
+    return inf_pair->second;
+  }
+  return nullptr;
+}
+
 EvaluatorPtr AnalysisEngine::GetEvaluatorFor(const AbstractFunctionPtr &func) {
   MS_EXCEPTION_IF_NULL(func);
   MS_LOG(DEBUG) << "The func value: " << func->ToString();
@@ -600,12 +611,13 @@ EvaluatorPtr AnalysisEngine::GetEvaluatorFor(const AbstractFunctionPtr &func) {
 
   if (func->tracking_id() == nullptr || func->isa<abstract::MetaFuncGraphAbstractClosure>() ||
       func->isa<abstract::FuncGraphAbstractClosure>()) {
+    MS_LOG(INFO) << "Try _GetEvaluatorFor";
     EvaluatorPtr evaluator = _GetEvaluatorFor(func);
     return evaluator;
   }
-  auto inf_pair = evaluators_.find(func);
-  if (inf_pair != evaluators_.end()) {
-    return inf_pair->second;
+  auto cached_evaluator = GetEvaluatorFromCache(func);
+  if (cached_evaluator != nullptr) {
+    return cached_evaluator;
   }
 
   AbstractFunctionPtr func_generic = func->Copy();
@@ -735,14 +747,29 @@ EvaluatorPtr AnalysisEngine::HandleNestedRecursion(const std::vector<EvaluatorPt
   return latest_entry;
 }
 
-std::string JoinBranchesFailedInfo(const AbstractBasePtr &spec, const AbstractBasePtr &last_spec,
-                                   const AnfNodePtr &node, const std::string &error_info) {
+enum JoinDirection : int {
+  kJoinInput = 0,
+  kJoinOutput = 1,
+};
+
+std::string JoinBranchesFailedInfo(const AbstractBasePtr &spec1, const AbstractBasePtr &spec2, const AnfNodePtr &node,
+                                   const std::string &error_info, JoinDirection join_direction) {
   constexpr int recursive_level = 2;
   std::ostringstream buffer;
-  buffer << "Cannot join the return values of different branches, perhaps you need to make them equal.\n"
-         << error_info << "\nThe abstract type of the return value of the current branch is " << spec->ToString()
-         << ", and that of the previous branch is " << last_spec->ToString() << ".\n"
-         << "The node is " << node->DebugString(recursive_level);
+  if (join_direction == kJoinInput) {
+    buffer
+      << "Cannot join the different formats input arguments of while header or recursive function, perhaps you need to "
+         "make them equal.\n"
+      << error_info << "\nThe abstract of one argument branch is " << spec1->ToString() << ", and that of another is "
+      << spec2->ToString() << ".\n"
+      << "The node is " << node->DebugString(recursive_level);
+  } else {
+    buffer << "Cannot join the return values of different branches, perhaps you need to make them equal.\n"
+           << error_info << "\nThe abstract type of the return value of the current branch is " << spec1->ToString()
+           << ", and that of the previous branch is " << spec2->ToString() << ".\n"
+           << "The node is " << node->DebugString(recursive_level);
+  }
+
   if (node->isa<CNode>()) {
     auto cnode = node->cast<CNodePtr>()->input(0);
     if (IsPrimitiveCNode(cnode, prim::kPrimSwitch)) {
@@ -768,6 +795,68 @@ std::string JoinBranchesFailedInfo(const AbstractBasePtr &spec, const AbstractBa
   return buffer.str();
 }
 
+AbstractBasePtr JoinAbstract(const AbstractBasePtr &spec1, const AbstractBasePtr &spec2, const AnfNodePtr &node,
+                             JoinDirection join_direction) {
+  MS_EXCEPTION_IF_NULL(spec1);
+  MS_EXCEPTION_IF_NULL(spec2);
+  AbstractBasePtr joined_spec = nullptr;
+  try {
+    MS_LOG(DEBUG) << "Join node: " << node->DebugString() << ", " << spec1->ToString() << ", and " << spec2->ToString();
+    joined_spec = spec1->Join(spec2);
+  } catch (const py::type_error &ex) {
+    auto error_info = ExtractLoggingInfo(ex.what());
+    MS_EXCEPTION(TypeError) << JoinBranchesFailedInfo(spec1, spec2, node, error_info, join_direction);
+  } catch (const py::value_error &ex) {
+    auto error_info = ExtractLoggingInfo(ex.what());
+    MS_EXCEPTION(ValueError) << JoinBranchesFailedInfo(spec1, spec2, node, error_info, join_direction);
+  } catch (const std::exception &ex) {
+    auto error_info = ExtractLoggingInfo(ex.what());
+    MS_LOG(EXCEPTION) << JoinBranchesFailedInfo(spec1, spec2, node, error_info, join_direction);
+  }
+  MS_EXCEPTION_IF_NULL(joined_spec);
+  return joined_spec;
+}
+
+void AnalysisEngine::IgnoreValuesGraphInputsCheck(const FuncGraphPtr &fg,
+                                                  std::vector<AnalysisContextPtr> &fg_contexts) {
+  AnalysisResultCacheMgr &cache_mgr = AnalysisResultCacheMgr::GetInstance();
+  if (fg == nullptr || !fg->has_flag(FUNC_GRAPH_FLAG_IGNORE_VALUE)) {
+    return;
+  }
+  MS_LOG(DEBUG) << "Check join result of ignore value graph:" << fg->ToString()
+                << ",contexts size:" << fg_contexts.size();
+  if (fg_contexts.size() <= 1) {
+    return;
+  }
+  if (IS_OUTPUT_ON(DEBUG)) {
+    size_t i = 0;
+    for (const auto &context : fg_contexts) {
+      MS_LOG(DEBUG) << "Context[" << i++ << "]" << context->ToString();
+    }
+  }
+  size_t parameter_index = 0;
+  for (const auto &parameter : fg->parameters()) {
+    EvalResultPtr first_choice = nullptr;
+    for (auto &context : fg_contexts) {
+      auto parameter_config = MakeConfig(parameter, context, fg);
+      auto result = cache_mgr.GetValue(parameter_config);
+      if (result == nullptr) {
+        // A func graph may create context but not set it's parameter eval result, for example, in program specialize.
+        MS_LOG(EXCEPTION) << "Parameter:" << parameter->DebugString()
+                          << " can't find it's eval result.Please check whether it has been saved in function "
+                             "EvalParameters.";
+      }
+      if (first_choice == nullptr) {
+        first_choice = result;
+        continue;
+      }
+      // Check whether other choice is same with the first one.
+      (void)JoinAbstract(first_choice->abstract(), result->abstract(), parameter, kJoinInput);
+    }
+    ++parameter_index;
+  }
+}
+
 EvalResultPtr AnalysisEngine::ProcessEvalResults(const AbstractBasePtrList &out_specs, const AnfNodePtr &node) {
   if (out_specs.empty()) {
     MS_LOG(EXCEPTION) << "There is an endless loop for evaluator.";
@@ -780,27 +869,10 @@ EvalResultPtr AnalysisEngine::ProcessEvalResults(const AbstractBasePtrList &out_
   }
   MS_EXCEPTION_IF_NULL(node);
 
-  AbstractBasePtr last_spec = out_specs[0];
+  AbstractBasePtr first_spec = out_specs[0];
   AbstractBasePtr joined_spec = out_specs[0];
   for (size_t i = 1; i < out_specs.size(); ++i) {
-    const auto &spec = out_specs[i];
-    MS_EXCEPTION_IF_NULL(spec);
-    try {
-      MS_LOG(DEBUG) << "Join node: " << node->DebugString() << ", " << joined_spec->ToString() << ", and "
-                    << spec->ToString();
-      joined_spec = joined_spec->Join(spec);
-    } catch (const py::type_error &ex) {
-      auto error_info = ExtractLoggingInfo(ex.what());
-      MS_EXCEPTION(TypeError) << JoinBranchesFailedInfo(spec, last_spec, node, error_info);
-    } catch (const py::value_error &ex) {
-      auto error_info = ExtractLoggingInfo(ex.what());
-      MS_EXCEPTION(ValueError) << JoinBranchesFailedInfo(spec, last_spec, node, error_info);
-    } catch (const std::exception &ex) {
-      auto error_info = ExtractLoggingInfo(ex.what());
-      MS_LOG(EXCEPTION) << JoinBranchesFailedInfo(spec, last_spec, node, error_info);
-    }
-    MS_EXCEPTION_IF_NULL(joined_spec);
-    last_spec = spec;
+    joined_spec = JoinAbstract(first_spec, out_specs[i], node, kJoinOutput);
   }
 
   MS_LOG(DEBUG) << "Multiple evaluators joined: " << joined_spec->ToString();
@@ -1008,7 +1080,7 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::ve
       }
     }
   }
-
+  // Join the eval result of different branches of switch call.
   const auto &processed_result = ProcessEvalResults(out_specs, out_conf->node());
   if (processed_result != nullptr) {
     // This is the final switch()() value.

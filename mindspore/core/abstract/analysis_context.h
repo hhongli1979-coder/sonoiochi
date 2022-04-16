@@ -21,7 +21,7 @@
 
 #include <memory>
 #include <string>
-#include <list>
+#include <forward_list>
 #include <unordered_map>
 
 #include "utils/hash_map.h"
@@ -47,6 +47,8 @@ class MS_CORE_API AnalysisContext {
   }
   ~AnalysisContext() = default;
 
+  AnalysisContextPtr GetCachedContext(const FuncGraphPtr &func_graph, const AbstractBasePtrList &args_spec_list);
+  ArgsSpecToAnalysisContextMap GetChildGraphCachedContext(const FuncGraphPtr &child_graph);
   // Extend this context with values for another graph.
   AnalysisContextPtr NewContext(const FuncGraphPtr &func_graph, const AbstractBasePtrList &args_spec_list);
 
@@ -66,6 +68,8 @@ class MS_CORE_API AnalysisContext {
                                           const AbstractBasePtrList &args_spec_list);
 
  private:
+  AnalysisContextPtr GetCachedParentGraphContext(const FuncGraphPtr &func_graph);
+
   AnalysisContextPtr parent_;
   FuncGraphPtr func_graph_;
   AbstractBasePtrList args_spec_list_;
@@ -79,7 +83,7 @@ class MS_CORE_API AnalysisContext {
   // There may may be shared_ptr loop like:
   // FuncGraphAbstactClosur->AnalysisContext->children_cache_->ArgsSpec->FuncGraphAbstactClosur.
   // For break the loop, using all_context_ to clear context_.
-  static std::list<AnalysisContextPtr> all_context_;
+  static std::forward_list<AnalysisContextPtr> all_context_;
 };
 
 struct ContextHasher {

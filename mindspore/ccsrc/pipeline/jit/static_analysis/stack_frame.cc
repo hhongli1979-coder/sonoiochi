@@ -96,34 +96,13 @@ StackFramePtr StackFrame::DoJump(const AnalysisEnginePtr &engine, const CNodePtr
   // Generate func graph with arguments.
   auto fg = fg_evaluator->GetFuncGraph(engine, args_abs_list);
   MS_EXCEPTION_IF_NULL(fg);
-  std::size_t nargs = fg->parameters().size();
-  if (args_abs_list.size() != nargs) {
-    MS_EXCEPTION(TypeError) << "The parameters number of the function is " << fg->parameters().size()
-                            << ", but the number of provided arguments is " << args_abs_list.size() << ".\n"
-                            << "FunctionGraph ID : " << fg->ToString()
-                            << "\nNodeInfo: " << trace::GetDebugInfo(fg->debug_info());
-  }
   MS_LOG(DEBUG) << "Not eval before, current_node: " << current_cnode->DebugString() << ", fg: " << fg->ToString()
                 << ", current_context_: " << current_context_->ToString() << ", args: " << args_abs_list;
-
   // Find parent context and create new context.
   AnalysisContextPtr parent_context = GetParentContext(fg_evaluator, graph_func);
   MS_EXCEPTION_IF_NULL(parent_context);
   auto new_context = parent_context->NewContext(fg, args_abs_list);
-
-  bool always_eval_flag = false;
-  // Evaluate the parameters with new context.
-  for (size_t i = 0; i < nargs; i++) {
-    const auto &arg_abs = args_abs_list[i];
-    const auto &node = fg->parameters()[i];
-    AnfNodeConfigPtr conf = engine->MakeConfig(node, new_context, new_context->func_graph());
-    always_eval_flag = always_eval_flag || CheckIfAlwaysEval(conf, arg_abs);
-    auto result = std::make_shared<EvalResult>(arg_abs, nullptr);
-    MS_LOG(DEBUG) << "Save argument[" << i << "] result, NodeConfig: " << conf->ToString()
-                  << ", result: " << result->abstract().get() << "/" << result->abstract()->ToString();
-    engine->SaveEvalResultInCache(conf, result);
-  }
-  fg_evaluator->PushAlwaysEvalFlag(always_eval_flag);
+  fg_evaluator->EvalParameters(engine, args_abs_list, new_context);
   // Create a new stack frame and set arguments for it.
   auto new_stack_frame = std::make_shared<StackFrame>(fg_evaluator, fg, new_context, parent_context);
   new_stack_frame->set_args_abs_list(std::move(args_abs_list));

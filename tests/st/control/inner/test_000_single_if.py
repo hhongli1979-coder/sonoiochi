@@ -121,7 +121,7 @@ def test_single_if_any():
         def construct(self):
             if self.input1.all() == self.input2:
                 return self.input1.any()
-            return self.input2
+            return self.input2.any()
 
     context.set_context(mode=context.GRAPH_MODE)
     net = Net(x, y)
