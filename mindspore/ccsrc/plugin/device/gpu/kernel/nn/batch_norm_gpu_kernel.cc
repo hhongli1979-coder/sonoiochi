@@ -200,7 +200,7 @@ bool BatchNormGpuKernelMod::Reinit(const std::vector<KernelTensorPtr> &inputs,
     return true;
   }
 
-  if (shape.size() == 2) {
+  if (size_t_shape.size() == 2) {
     mode_ = CUDNN_BATCHNORM_PER_ACTIVATION;
   } else if (is_train_) {
     mode_ = CUDNN_BATCHNORM_SPATIAL_PERSISTENT;
@@ -213,10 +213,10 @@ bool BatchNormGpuKernelMod::Reinit(const std::vector<KernelTensorPtr> &inputs,
   if (format_attr == Format::NHWC) {
     format = Format::NHWC;
   }
-  if (!CheckTensorSize({shape})) {
+  if (!CheckTensorSize({size_t_shape})) {
     return false;
   }
-  SetTensorDescriptor(format, shape);
+  SetTensorDescriptor(format, size_t_shape);
   InitSizeLists();
   return true;
 }
