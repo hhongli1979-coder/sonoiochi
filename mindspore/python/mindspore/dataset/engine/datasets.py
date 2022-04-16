@@ -1556,9 +1556,11 @@ class Dataset:
         """
         if self._col_names is None:
             runtime_getter = self._init_tree_getters()
+            self.runtime_context = runtime_getter[1]
             self._col_names = runtime_getter[0].GetColumnNames()
             runtime_getter[2].close_pool()
             runtime_getter[2].notify_watchdog()
+            del self.runtime_context
         return self._col_names
 
     def output_shapes(self):
@@ -3632,7 +3634,6 @@ class TransferDataset(Dataset):
         self._send_epoch_end = replace_none(send_epoch_end, True)
         self._create_data_info_queue = create_data_info_queue
         self._to_device = None
-        self.column_name = self.get_col_names()
 
     def parse(self, children=None):
         total_batch = 0
@@ -3689,9 +3690,9 @@ class TransferDataset(Dataset):
             return self._to_device.get_data_info()
         raise RuntimeError("Calling get_data_info with bad state.")
 
-    def get_offload_model(self):
+    def get_offload_model(self, col_names):
         if self._to_device is not None:
-            return self._to_device.get_offload_model(self.column_name)
+            return self._to_device.get_offload_model(col_names)
 
         raise RuntimeError("get_offload_model, _to_device is None")
 

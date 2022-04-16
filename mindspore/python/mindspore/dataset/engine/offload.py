@@ -25,14 +25,14 @@ from mindspore.ops import operations as P
 from mindspore.ops.primitive import constexpr
 
 
-def check_add_offload_sink_mode(dataset, dataset_helper, network):
+def check_add_offload_sink_mode(dataset, col_names, network):
     """
     Check if any map operations were removed to be offloaded and apply the transforms if so.
     """
     if hasattr(dataset, '__no_send__'):
         # Dataset was not sent to device. Skip adding offload.
         return network
-    offload_model = dataset.__transfer_dataset__.get_offload_model()
+    offload_model = dataset.__transfer_dataset__.get_offload_model(col_names)
     # See if the offload pass identified any operations to be offloaded
     if offload_model.transform_list != []:
         check_concat_zip_dataset(dataset.__transfer_dataset__)
