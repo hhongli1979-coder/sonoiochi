@@ -372,6 +372,25 @@ class Dataset:
         for child in self.children:
             child.close_pool()
 
+    def check_offload_state(self):
+        """
+        Check if Offload feature is enabled or not.
+        """
+        from ..core.config import get_auto_offload
+        if get_auto_offload() is True:
+            return True
+        enable_offload = False
+        current_queue = [self]
+        while current_queue:
+            next_queue = []
+            for node in current_queue:
+                if node.children:
+                    next_queue.extend(node.children)
+                if hasattr(node, 'offload') and node.offload is True:
+                    enable_offload = True
+            current_queue = next_queue
+        return enable_offload
+
     def notify_watchdog(self):
         """
         Close watchdog thread in dataset. Now GeneratorDataset/map/batch will use a thread named watch_dog to monitor
@@ -3632,7 +3651,6 @@ class TransferDataset(Dataset):
         self._send_epoch_end = replace_none(send_epoch_end, True)
         self._create_data_info_queue = create_data_info_queue
         self._to_device = None
-        self.column_name = self.get_col_names()
 
     def parse(self, children=None):
         total_batch = 0
@@ -3691,7 +3709,7 @@ class TransferDataset(Dataset):
 
     def get_offload_model(self):
         if self._to_device is not None:
-            return self._to_device.get_offload_model(self.column_name)
+            return self._to_device.get_offload_model(self.get_col_names())
 
         raise RuntimeError("get_offload_model, _to_device is None")
 
