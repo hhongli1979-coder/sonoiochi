@@ -110,3 +110,14 @@ def get_bprop_fractional_max_pool(self):
         return (dx,)
 
     return bprop
+
+@bprop_getters.register(P.AdaptiveMaxPool3d)
+def get_bprop_adaptive_max_pool_3d(self):
+    """Grad definition for `AdaptiveMaxPool3d` operation."""
+    grad = G.AdaptiveMaxPool3dGrad()
+
+    def bprop(x, output_size, out, gradients):
+        dx = grad(gradients[0], x, out[1])
+        return (dx, P.ZerosLike()(output_size))
+
+    return bprop
