@@ -110,16 +110,16 @@ bool BatchNormGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
   kernel_func_ = func_list_[kernel_type_][index].second;
 
   auto kernel_ptr = std::dynamic_pointer_cast<ops::BatchNorm>(base_operator);
-  std::string kernel_name = kernel_ptr->name();
-  if (kernel_name == kBatchNorm) {
+  kernel_name_ = kernel_ptr->name();
+  if (kernel_name_ == kBatchNorm) {
     bn_ops_ = CUDNN_BATCHNORM_OPS_BN;
-  } else if (kernel_name == kBatchNormWithActivation) {
+  } else if (kernel_name_ == kBatchNormWithActivation) {
     bn_ops_ = CUDNN_BATCHNORM_OPS_BN_ACTIVATION;
-  } else if (kernel_name == kBatchNormWithAddAndActivation) {
+  } else if (kernel_name_ == kBatchNormWithAddAndActivation) {
     bn_ops_ = CUDNN_BATCHNORM_OPS_BN_ADD_ACTIVATION;
   } else {
     MS_LOG(ERROR) << "Only support these kernel names: " << kBatchNorm << ", " << kBatchNormWithActivation << ", "
-                  << kBatchNormWithAddAndActivation << ", but got " << kernel_name;
+                  << kBatchNormWithAddAndActivation << ", but got " << kernel_name_;
     return false;
   }
   is_train_ = kernel_ptr->get_is_training();
@@ -176,23 +176,23 @@ bool BatchNormGpuKernelMod::Reinit(const std::vector<KernelTensorPtr> &inputs,
   size_t input_num = inputs.size();
   if (bn_ops_ == CUDNN_BATCHNORM_OPS_BN_ADD_ACTIVATION) {
     if (input_num != CUDNN_BATCHNORM_OPS_BN_ADD_ACTIVATION_INPUT_NUM) {
-      MS_LOG(ERROR) << "For '" << kernel_name << "', the number of inputs should be "
+      MS_LOG(ERROR) << "For '" << kernel_name_ << "', the number of inputs should be "
                     << CUDNN_BATCHNORM_OPS_BN_ADD_ACTIVATION_INPUT_NUM << ", but got " << input_num;
       return false;
     }
   } else {
     if (input_num != NO_CUDNN_BATCHNORM_OPS_BN_ADD_ACTIVATION_INPUT_NUM) {
-      MS_LOG(ERROR) << "For '" << kernel_name << "', the number of inputs should be "
+      MS_LOG(ERROR) << "For '" << kernel_name_ << "', the number of inputs should be "
                     << NO_CUDNN_BATCHNORM_OPS_BN_ADD_ACTIVATION_INPUT_NUM << ", but got " << input_num;
       return false;
     }
   }
   auto shape = inputs[0]->GetShapeVector();
   if (shape.size() != 4 && shape.size() != 2) {
-    MS_LOG(ERROR) << "For '" << kernel_name << "', the dimension of input should be 2 or 4, but got " << shape.size();
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the dimension of input should be 2 or 4, but got " << shape.size();
     return false;
   }
-  is_null_input_ = CHECK_SHAPE_NULL(shape, kernel_name, "input");
+  is_null_input_ = CHECK_SHAPE_NULL(shape, kernel_name_, "input");
   if (is_null_input_) {
     InitSizeLists();
     return true;

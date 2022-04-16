@@ -54,7 +54,7 @@ class BatchNormGpuKernelMod : public NativeGpuKernelMod {
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
-  void DestroyResource();
+  void DestroyResource() noexcept override;
   void ResetResource();
   void CreateResource();
   void InitSizeLists();
