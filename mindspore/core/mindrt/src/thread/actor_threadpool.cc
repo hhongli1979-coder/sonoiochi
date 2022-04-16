@@ -66,14 +66,14 @@ bool ActorWorker::RunQueueActorTask() {
   if (actor == nullptr) {
     return false;
   }
-#ifndef OPERATOR_PARALLELISM
+
   if (available() || check_task_nullptr()) {
     status_ = kThreadBusy;
     set_task_free(true);
   } else {
     set_task_free(false);
   }
-#endif
+
   actor->Run();
   return true;
 }

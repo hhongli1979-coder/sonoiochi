@@ -289,23 +289,13 @@ void ThreadPool::DistributeTask(Task *task, int task_num, Worker *curr) const {
   int sum_frequency = 0;
   std::vector<Worker *> assigned;
   int num = static_cast<int>(workers_.size()) - 1;
+  int offset = 0;
+  bool use_curr = (curr != nullptr) ? curr->get_task_free() : false;
   // if the current thread isn't nullptr, that is the curr is a ActorThread,
   // then assign (task_num - 1) tasks to workers, and run the last one by itself
-#ifdef OPERATOR_PARALLELISM
-  int num_assigned = task_num;
-  bool use_curr = curr != nullptr;
-  int count = use_curr ? 1 : 0;
-  int offset = static_cast<int>(actor_thread_num_);
-#else
-  int num_assigned = curr != nullptr ? task_num - 1 : task_num;
+  int num_assigned = use_curr ? task_num - 1 : task_num;
   int count = 0;
-  int offset = 0;
-  bool use_curr = false;
 
-  if (curr != nullptr) {
-    use_curr = curr->get_task_free();
-  }
-#endif
   if (!occupied_actor_thread_) {
     offset = static_cast<int>(actor_thread_num_);
   }
@@ -322,7 +312,9 @@ void ThreadPool::DistributeTask(Task *task, int task_num, Worker *curr) const {
   // distribute other tasks to the master thread
   if (use_curr) {
 #ifdef OPERATOR_PARALLELISM
+    (void)++count;
     assigned.push_back(curr);
+    sum_frequency += curr->frequency();
     if (count < task_num) {
       auto task_messeages = curr->GetTaskMessages();
       if (task_messeages != nullptr) {
