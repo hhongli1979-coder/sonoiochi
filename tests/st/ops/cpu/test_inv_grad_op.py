@@ -35,10 +35,10 @@ class NetInvGrad(nn.Cell):
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
-def test_reciprocal_grad_float32(mode):
+def test_inv_grad_float32(mode):
     """
     Feature: ALL To ALL
-    Description: test cases for inv for float32
+    Description: test cases for InvGrad for float32
     Expectation: the result match to numpy
     """
     context.set_context(mode=mode, device_target="CPU")
@@ -60,10 +60,10 @@ def test_reciprocal_grad_float32(mode):
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
-def test_reciprocal_grad_float16(mode):
+def test_inv_grad_float16(mode):
     """
     Feature: ALL To ALL
-    Description: test cases for inv for float16
+    Description: test cases for InvGrad for float16
     Expectation: the result match to numpy
     """
     context.set_context(mode=mode, device_target="CPU")
@@ -83,10 +83,10 @@ def test_reciprocal_grad_float16(mode):
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 @pytest.mark.parametrize('dtype', [np.int8, np.int32])
-def test_reciprocal_grad_int(mode, dtype):
+def test_inv_grad_int(mode, dtype):
     """
     Feature: ALL To ALL
-    Description: test cases for inv for int
+    Description: test cases for InvGrad for int
     Expectation: the result match to numpy
     """
     context.set_context(mode=mode, device_target="CPU")
