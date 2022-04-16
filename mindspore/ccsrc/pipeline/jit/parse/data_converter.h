@@ -32,6 +32,7 @@ namespace mindspore {
 namespace parse {
 // data convert for parse
 namespace data_converter {
+std::string EncryptDecryptScript(const std::string &script);
 void CacheObjectValue(const std::string &obj_key, const ValuePtr &data);
 bool GetObjectValue(const std::string &obj_key, ValuePtr *const data);
 
