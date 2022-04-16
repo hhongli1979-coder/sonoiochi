@@ -383,6 +383,15 @@ class ErfcNet(nn.Cell):
         return self.erfc(x)
 
 
+class ZetaNet(nn.Cell):
+    def __init__(self):
+        super(ZetaNet, self).__init__()
+        self.zeta = P.Zeta()
+
+    def construct(self, x, q):
+        return self.zeta(x, q)
+
+
 test_case_math_ops = [
     ('MatMulGrad', {
         'block': GradWrap(NetWithLoss(MatMulNet())),
@@ -472,6 +481,11 @@ raise_set = [
     ('Trunc', {
         'block': P.Trunc(),
         'desc_inputs': [Tensor(np.array([[1.1, 2.2, -4.1]], np.float32))],
+        'skip': ['backward']}),
+    ('Zeta', {
+        'block': ZetaNet(),
+        'desc_inputs': [Tensor(np.array([1, 1, 1, 1], np.float32)),
+                        Tensor([0.5, 0.5, 0.5, 0.5], mstype.float32)],
         'skip': ['backward']}),
 ]
 

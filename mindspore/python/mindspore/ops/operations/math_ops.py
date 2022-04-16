@@ -6178,3 +6178,41 @@ class Cross(Primitive):
     def __init__(self, dim=-65530):
         validator.check_value_type('dim', dim, [int], self.name)
         self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['y'])
+
+
+class Zeta(Primitive):
+    """
+    Compute the Hurwitz zeta function ζ(x,q).
+
+    .. math::
+
+        \\zeta \\left ( x,q \\right )=  \\textstyle \\sum_{n=0} ^ {\\infty} \\left (  q+n\\right )^{-x}
+
+    Inputs:
+        - **x** (Tensor) - A Tensor, types: float32, float64.
+        - **q** (Tensor) - A Tensor, must have the same type as x.
+
+    Outputs:
+        Tensor, has the same dtype and shape as the x.
+
+    Raises:
+        TypeError: If either of `x` and `q` is not tensor.
+        TypeError: If dtype of `x` is neither float32 nor float64.
+        TypeError: If dtype of `q` is neither float32 nor float64.
+        ValueError: If shape of `x` is not same as the `q`.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Example:
+        >>> x = Tensor(np.array([10.]), mindspore.float32)
+        >>> q = Tensor(np.array([1.]), mindspore.float32)
+        >>> zeta = P.Zeta()
+        >>> z = zeta(x, q)
+        >>> print(z)
+        [1.0009946]
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Zeta"""
+        self.add_prim_attr("cust_aicpu", self.name)
