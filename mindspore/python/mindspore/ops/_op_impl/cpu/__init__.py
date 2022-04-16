@@ -23,6 +23,7 @@ from .concat import _concat_cpu
 from .concat_offset import _concat_offset_cpu
 from .dynamic_shape import _dynamic_shape_cpu
 from .dynamic_stitch import _dynamic_stitch_cpu
+from .sparse_split import _sparse_split_cpu
 from .split import _split_cpu
 from .adam import _adam_cpu
 from .adam_weight_decay import _adam_weight_decay_cpu
