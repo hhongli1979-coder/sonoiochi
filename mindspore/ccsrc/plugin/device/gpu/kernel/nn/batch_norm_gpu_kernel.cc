@@ -152,7 +152,7 @@ void BatchNormGpuKernelMod::ResetResource() {
   output_size_list_.clear();
   workspace_size_list_.clear();
 }
-void BatchNormGpuKernelMod::DestroyResource() {
+void BatchNormGpuKernelMod::DestroyResource() noexcept {
   CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnDestroyTensorDescriptor(x_desc_), "Destroy x desc failed");
   CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnDestroyTensorDescriptor(y_desc_), "Destroy y desc failed");
   CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnDestroyTensorDescriptor(scale_bias_mean_var_desc_),
@@ -192,7 +192,9 @@ bool BatchNormGpuKernelMod::Reinit(const std::vector<KernelTensorPtr> &inputs,
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', the dimension of input should be 2 or 4, but got " << shape.size();
     return false;
   }
-  is_null_input_ = CHECK_SHAPE_NULL(shape, kernel_name_, "input");
+  std::vector<size_t>size_t_shape;
+  std::transform(shape.begin(), shape.end(), std::back_inserter(size_t_shape), LongToSize);
+  is_null_input_ = CHECK_SHAPE_NULL(size_t_shape, kernel_name_, "input");
   if (is_null_input_) {
     InitSizeLists();
     return true;
