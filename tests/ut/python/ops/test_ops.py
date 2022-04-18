@@ -1829,6 +1829,14 @@ test_case_math_ops = [
         'block': P.BesselI1e(),
         'desc_inputs': [[2, 3]],
         'desc_bprop': [[2, 3]]}),
+    ('BesselK0', {
+        'block': P.BesselK0(),
+        'desc_inputs': [[2, 3]],
+        'desc_bprop': [[2, 3]]}),
+    ('BesselK1', {
+        'block': P.BesselK1(),
+        'desc_inputs': [[2, 3]],
+        'desc_bprop': [[2, 3]]}),
     ('Atan', {
         'block': P.Atan(),
         'desc_inputs': [[2, 3]],
