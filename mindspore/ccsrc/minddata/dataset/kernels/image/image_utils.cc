@@ -502,6 +502,39 @@ Status Crop(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *outpu
   }
 }
 
+Status CenterCropImg(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, const int32_t crop_het_,
+                     const int32_t crop_wid_) {
+  const int pad_const{2};
+
+  int32_t top = crop_het_ - input->shape()[0];  // number of pixels to pad (top and bottom)
+  int32_t left = crop_wid_ - input->shape()[1];
+  std::shared_ptr<Tensor> pad_image;
+
+  constexpr int64_t pad_limit = 3;
+  CHECK_FAIL_RETURN_UNEXPECTED((top < input->shape()[0] * pad_limit && left < input->shape()[1] * pad_limit),
+                               "CenterCrop: CenterCropOp padding size is more than 3 times the original size, got pad"
+                               " top: " +
+                                 std::to_string(top) + "pad left: " + std::to_string(left) + ", and original size: " +
+                                 std::to_string(input->shape()[0]) + ", " + std::to_string(input->shape()[1]));
+
+  if (top > 0 && left > 0) {  // padding only
+    return Pad(input, output, top / pad_const + top % pad_const, top / pad_const, left / pad_const + left % pad_const,
+               left / pad_const, BorderType::kConstant);
+  } else if (top > 0) {
+    RETURN_IF_NOT_OK(
+      Pad(input, &pad_image, top / pad_const + top % pad_const, top / pad_const, 0, 0, BorderType::kConstant));
+    return Crop(pad_image, output, (static_cast<int32_t>(pad_image->shape()[1]) - crop_wid_) / pad_const,
+                (static_cast<int32_t>(pad_image->shape()[0]) - crop_het_) / pad_const, crop_wid_, crop_het_);
+  } else if (left > 0) {
+    RETURN_IF_NOT_OK(
+      Pad(input, &pad_image, 0, 0, left / pad_const + left % pad_const, left / pad_const, BorderType::kConstant));
+    return Crop(pad_image, output, (static_cast<int32_t>(pad_image->shape()[1]) - crop_wid_) / pad_const,
+                (static_cast<int32_t>(pad_image->shape()[0]) - crop_het_) / pad_const, crop_wid_, crop_het_);
+  }
+  return Crop(input, output, (input->shape()[1] - crop_wid_) / pad_const, (input->shape()[0] - crop_het_) / pad_const,
+              crop_wid_, crop_het_);
+}
+
 Status ConvertColor(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, ConvertMode convert_mode) {
   try {
     std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(input);
