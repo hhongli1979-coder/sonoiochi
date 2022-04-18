@@ -20,7 +20,7 @@
 - [STABLE] Add `mindspore.callback.History` and `mindspore.callback.LambdaCallback` in Callback.
 - [BETA] Support custom operator implemented by Julia operator.
 - [STABLE] Support accessing attributes and methods of user-defined classes  through `mindspore.ms_class` class decorator.
-- [STABLE] Support training when a network has side effect operations and  control flow statements at the same time.
+- [STABLE] Support training when a network has side effect operations and control flow statements at the same time.
 - [STABLE] Support for more complex control flow syntax, such as a for loop statement in the body of a while loop.
 - [STABLE] Improve the performance of networks with complex syntax control flow statements by decreasing the num of subgraphs.
 
@@ -37,9 +37,9 @@
 - [STABLE] Support AdaSum optimizer in the parallel mode.
 - [STABLE] Support automatic optimizer state parallel.
 - [STABLE] Support AlltoAll configurable. Support automatically add virtualdataset cell.
-- [STABLE] Support automatically infer trainable parameters in pipeline parallel training.
+- [STABLE] Support automatically inference trainable parameters in pipeline parallel training.
 - [STABLE] Support clusters where the device number is not the power of 2.
-- [STABLE] Support sharding propagation in auto parallel mode.
+- [STABLE] Support sharding propagation in auto-parallel mode.
 - [STABLE] Support optimizer offload under the unified runtime.
 - [STABLE] Support Adafactor operator on CPU.
 - [STABLE] Support sharding at H/W axis for Conv2d/Conv2DTranspose operator. Support operators such as ResizeBilinear，ROIAlign, CropAndResize, BoundingBoxEncode, IOU and RandomChoiceWithMask.
@@ -136,8 +136,8 @@ Contributions of any kind are welcome!
 
 - [STABLE] Support overwrite feature in MindRecord.
 - [STABLE] Log improvement and more friendly to users.
-- [BETA] Support new feature [Dataset Offload](https://www.mindspore.cn/docs/zh-CN/master/design/dataset_offload.html) to speed up data processing by heterogeneous computing.
-- [BETA] Support new feature [Dataset Autotune](https://www.mindspore.cn/tutorials/experts/zh-CN/master/debug/auto_tune.html) to adjust parallelism of dataset pipeline automatically.
+- [BETA] Support new feature [Dataset Offload](https://www.mindspore.cn/docs/en/r1.7/design/dataset_offload.html) to speed up data processing by heterogeneous computing.
+- [BETA] Support new feature [Dataset Autotune](https://www.mindspore.cn/tutorials/experts/zh-CN/r1.7/debug/auto_tune.html) to adjust parallelism of dataset pipeline automatically.
 
 #### GraphKernel Fusion
 
@@ -163,7 +163,7 @@ Contributions of any kind are welcome!
 
 ###### `mindspore.dataset.MindDataset` interface changes input parameter dataset_file([!27542](https://gitee.com/mindspore/mindspore/pulls/27542))
 
-`MindDataset` contains the input parameter `dataset_file`, which is in the singular format. It can receive a single file path or a list that stores multiple file paths. Thus It is preferred to change the input parameter `dataset_file` into plural format. In addition, the input parameters of most dataset API, such as `TFRecordDataset`, are in plural formart (`dataset_files`). To ensure consistency, the input parameter `dataset_file` of MindDataset is changed to plural formart as `dataset_files`,  we can see the updated version in api of [mindspore.dataset.MindDataset](https://www.mindspore.cn/docs/zh-CN/master/api_python/dataset/mindspore.dataset.MindDataset.html#mindspore.dataset.MindDataset).
+`MindDataset` contains the input parameter `dataset_file`, which is in the singular format. It can receive a single file path or a list that stores multiple file paths. Thus It is preferred to change the input parameter `dataset_file` into plural format. In addition, the input parameters of most dataset API, such as `TFRecordDataset`, are in plural formart (`dataset_files`). To ensure consistency, the input parameter `dataset_file` of MindDataset is changed to plural formart as `dataset_files`,  we can see the updated version in api of [mindspore.dataset.MindDataset](https://www.mindspore.cn/docs/zh-CN/r1.7/api_python/dataset/mindspore.dataset.MindDataset.html#mindspore.dataset.MindDataset).
 
 ###### Delete `mindspore.Tensor`'s property `virtual_flag`([!26989](https://gitee.com/mindspore/mindspore/pulls/26989))
 
@@ -183,11 +183,11 @@ Contributions of any kind are welcome!
 
 ###### `mindspore.train.callback.SummaryCollector` interface's parameter `collect_specified_data` add new operations `collect_landscape` ([!26229](https://gitee.com/mindspore/mindspore/pulls/26229))
 
-`collect_landscape` can collect the parameters needed to create the loss landscape. we can see the updated version in api of [mindspore.train.callback.SummaryCollector](https://www.mindspore.cn/docs/zh-CN/master/api_python/mindspore.train.html#mindspore.train.callback.SummaryCollector).
+`collect_landscape` can collect the parameters needed to create the loss landscape. we can see the updated version in api of [mindspore.train.callback.SummaryCollector](https://www.mindspore.cn/docs/zh-CN/r1.7/api_python/mindspore.train.html#mindspore.train.callback.SummaryCollector).
 
 ###### `mindspore.train.callback` add new interface `SummaryLandscape` ([!26229](https://gitee.com/mindspore/mindspore/pulls/26229))
 
-`SummaryLandscape` can help you to collect loss landscape information. It can create landscape in PCA direction or random direction by calculating loss. We can see the updated version in api of [mindspore.train.callback.SummaryLandscape](https://www.mindspore.cn/docs/zh-CN/master/api_python/mindspore.train.html#mindspore.train.callback.SummaryLandscape).
+`SummaryLandscape` can help you to collect loss landscape information. It can create landscape in PCA direction or random direction by calculating loss. We can see the updated version in api of [mindspore.train.callback.SummaryLandscape](https://www.mindspore.cn/docs/zh-CN/r1.7/api_python/mindspore.train.html#mindspore.train.callback.SummaryLandscape).
 
 ### Bug fixes
 
@@ -465,8 +465,8 @@ Contributions of any kind are welcome!
 
 Previously, we need to set the dump path in dump config file. To make the dump feature easier to use on cloud, we support new environment parameter `MS_DIAGNOSTIC_DATA_PATH`.
 
-| 1.3.0                          | 1.4.0                                                                                                                                        |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1.3.0                        | 1.4.0                                                        |
+| ---------------------------- | ------------------------------------------------------------ |
 | `path` is a mandatory field. | `path` field is optional.  If `path` field is not provided or is empty string, `MS_DIAGNOSTIC_DATA_PATH` should be set in environment. |
 
 ### Bug fixes
@@ -613,6 +613,7 @@ Previously, we have a parameter `prefetch_size` in `device_que` to define the pr
 <tr>
 <td>
 
+
 ```python
 device_que(prefetch_size=None, send_epoch_end=True, create_data_info_queue=False)
 ```
@@ -639,6 +640,7 @@ The parameter `enable_clip_grad` is used for gradient clipping and another param
 <tr>
 <td>
 
+
 ```python
 THOR(net, learning_rate, damping, momentum, weight_decay=0.0, loss_scale=1.0, batch_size=32,
      use_nesterov=False, decay_filter=lambda x: x.name not in [], split_indices=None)
@@ -659,11 +661,11 @@ thor(net, learning_rate, damping, momentum, weight_decay=0.0, loss_scale=1.0, ba
 
 ##### Dump Config
 
-Previously, we could only dump tensor data for one or all steps. To make the dump feature easier to use, we changed the dump configuration format and dump structure. View the [New Dump Tutorial](https://www.mindspore.cn/tutorials/experts/zh-CN/master/debug/dump.html#dump).
+Previously, we could only dump tensor data for one or all steps. To make the dump feature easier to use, we changed the dump configuration format and dump structure. View the [New Dump Tutorial](https://www.mindspore.cn/tutorials/experts/en/r1.7/debug/dump.html#dump).
 
-| 1.2.1                                                  | 1.3.0                                                                                       |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| `iteration` is an int.                               | `iteration` is a string.                                                                  |
+| 1.2.1                                              | 1.3.0                                                        |
+| -------------------------------------------------- | ------------------------------------------------------------ |
+| `iteration` is an int.                             | `iteration` is a string.                                     |
 | `op_debug_mode` is in `async_dump_settings` field. | `op_debug_mode` is in `common_dump_settings` field. `async_dump_settings` is removed. |
 
 ### Bug fixes
@@ -1019,6 +1021,7 @@ However, currently MindSpore Parser cannot parse numpy.ndarray in JIT-graph. To 
 <tr>
 <td>
 
+
 ```python
 >>> import mindspore.numpy as mnp
 >>> import numpy
@@ -1043,7 +1046,7 @@ However, currently MindSpore Parser cannot parse numpy.ndarray in JIT-graph. To 
 
 ###### mindspore.numpy interfaces remove support for keyword arguments `out` and `where`([!12726](https://gitee.com/mindspore/mindspore/pulls/12726))
 
-Previously, we have incomplete support for keyword arguments `out` and `where` in mindspore.numpy interfaces, however, the `out` argument is only functional when `where` argument is also provided, and `out` cannot be used to pass reference to numpy functions. Therefore, we have removed these two arguments to avoid any confusion users may have. Their original functionality can be found in [np.where](https://www.mindspore.cn/docs/en/master/api_python/numpy/mindspore.numpy.where.html#mindspore.numpy.where)
+Previously, we have incomplete support for keyword arguments `out` and `where` in mindspore.numpy interfaces, however, the `out` argument is only functional when `where` argument is also provided, and `out` cannot be used to pass reference to numpy functions. Therefore, we have removed these two arguments to avoid any confusion users may have. Their original functionality can be found in [np.where](https://www.mindspore.cn/docs/en/r1.7/api_python/numpy/mindspore.numpy.where.html#mindspore.numpy.where)
 
 <table>
 <tr>
@@ -1051,6 +1054,7 @@ Previously, we have incomplete support for keyword arguments `out` and `where` i
 </tr>
 <tr>
 <td>
+
 
 ```python
 >>> import mindspore.numpy as np
@@ -1109,6 +1113,7 @@ In most scenarios, if operators have IO side effects (such as print) or memory s
 <tr>
 <td>
 
+
 ```python
     In some side-effect scenarios, we need to ensure the execution order of operators.
     In order to ensure that operator A is executed before operator B, it is recommended
@@ -1151,6 +1156,7 @@ After the introduction of the auto-monad side effect expression feature, the dec
 <tr>
 <td>
 
+
 ```python
 @C.add_flags(has_effect=True)
 def construct(self, *inputs):
@@ -1191,6 +1197,7 @@ def construct(self, *inputs):
 <tr>
 <td>
 
+
 ```cmake
 add_compile_definitions(_GLIBCXX_USE_CXX11_ABI=0)
 ```
@@ -1218,6 +1225,7 @@ The `Context` class is refactored. For details, see the API docs.
 </tr>
 <tr>
 <td>
+
 
 ```cpp
 GlobalContext::SetGlobalDeviceTarget(kDeviceTypeAscend310);       // set device target is ascend310
@@ -1252,6 +1260,7 @@ ascend310_info->SetInsertOpConfigPath("./aipp.cfg");              // set aipp co
 <tr>
 <td>
 
+
 ```cpp
 try {
   auto graph = Serialization::LoadModel(model_file_path, kMindIR);
@@ -1281,6 +1290,7 @@ if (ret != kSuccess) { ... }
 </tr>
 <tr>
 <td>
+
 
 ```cpp
 Model net(net_cell, model_context);
@@ -1312,6 +1322,7 @@ if (ret != kSuccess) { ... }
 <tr>
 <td>
 
+
 ```cpp
 auto tensor = MSTensor::CreateTensor(xxx, xxx, ...);
 auto name = tensor.Name();
@@ -1342,7 +1353,7 @@ MSTensor::DestroyTensorPtr(tensor);
 
 ###### `nn.MatMul` is now deprecated in favor of `ops.matmul` ([!12817](https://gitee.com/mindspore/mindspore/pulls/12817))
 
-[ops.matmul](https://www.mindspore.cn/docs/en/master/api_python/ops/mindspore.ops.matmul.html#mindspore.ops.matmul) follows the API of [numpy.matmul](https://numpy.org/doc/stable/reference/generated/numpy.matmul.html) as closely as possible. As a function interface, [ops.matmul](https://www.mindspore.cn/docs/en/master/api_python/ops/mindspore.ops.matmul.html#mindspore.ops.matmul) is applied without instantiation, as opposed to `nn.MatMul`, which should only be used as a class instance.
+[ops.matmul](https://www.mindspore.cn/docs/en/r1.7/api_python/ops/mindspore.ops.matmul.html#mindspore.ops.matmul) follows the API of [numpy.matmul](https://numpy.org/doc/stable/reference/generated/numpy.matmul.html) as closely as possible. As a function interface, [ops.matmul](https://www.mindspore.cn/docs/en/r1.7/api_python/ops/mindspore.ops.matmul.html#mindspore.ops.matmul) is applied without instantiation, as opposed to `nn.MatMul`, which should only be used as a class instance.
 
 <table>
 <tr>
@@ -1350,6 +1361,7 @@ MSTensor::DestroyTensorPtr(tensor);
 </tr>
 <tr>
 <td>
+
 
 ```python
 >>> import numpy as np
@@ -1459,6 +1471,7 @@ Previously, some common data structs such as `CpuBindMode` and `DeviceType` are 
 <tr>
 <td>
 
+
 ```cpp
 namespace mindspore::lite {
 /// \brief CpuBindMode defined for holding bind cpu strategy argument.
@@ -1492,6 +1505,7 @@ Previously, users could not create `MSTensor` or modify ``MSTensor, all `MSTenso
 <tr>
 <td>
 
+
 ```cpp
 /// \brief Create a MSTensor.
 ///
@@ -1511,6 +1525,7 @@ static MSTensor *CreateTensor(const std::string &name, TypeId type, const std::v
 <tr>
 <td>
 
+
 ```cpp
 /// \brief Set the shape of MSTensor.
 virtual void set_shape(const std::vector<int> &shape) = 0;
@@ -1528,6 +1543,7 @@ Previously, users could access to data of `MSTensor` by interface named `Mutable
 </tr>
 <tr>
 <td>
+
 
 ```cpp
 /// \brief Get the pointer of data in MSTensor.
@@ -1554,6 +1570,7 @@ The interface named `DimensionSize` is fuinctionally overlapped with the interfa
 <tr>
 <td>
 
+
 ```cpp
 /// \brief Get size of the dimension of the MindSpore Lite MSTensor index by the parameter index.
 ///
@@ -1577,6 +1594,7 @@ Previously, class `Allocator` is in namespace mindspore::lite. Considering unifi
 </tr>
 <tr>
 <td>
+
 
 ```cpp
 namespace mindspore::lite {
@@ -1650,6 +1668,7 @@ Previously the kernel size and pad mode attrs of pooling ops are named "ksize" a
 <tr>
 <td>
 
+
 ```python
 >>> import mindspore.ops as ops
 >>>
@@ -1684,6 +1703,7 @@ The operator name TensorAdd is not standardized, it is changed to Add. The old i
 <tr>
 <td>
 
+
 ```python
 >>> import mindspore.ops as ops
 >>>
@@ -1713,6 +1733,7 @@ Gelu, GeluGrad, FastGelu, and FastGeluGrad names are unified into ReLU naming ru
 </tr>
 <tr>
 <td>
+
 
 ```python
 >>> import mindspore.ops as ops
@@ -1750,6 +1771,7 @@ GatherV2 is changed to Gather. The old interface can be used continuously, but w
 <tr>
 <td>
 
+
 ```python
 >>> import mindspore.ops as ops
 >>>
@@ -1779,6 +1801,7 @@ Pack is changed to Stack, and Unpack is changed to Unstack. The old interface ca
 </tr>
 <tr>
 <td>
+
 
 ```python
 >>> import mindspore.ops as ops
@@ -1812,6 +1835,7 @@ ControlDepend is deprecated and will be removed in a future version, use Depend 
 <tr>
 <td>
 
+
 ```pythonNote:
 Note:
     This operation does not work in `PYNATIVE_MODE`.
@@ -1840,6 +1864,7 @@ Since the ControlDepend operator will be deprecated from version 1.2, it is reco
 </tr>
 <tr>
 <td>
+
 
 ```python
 Depend is used for processing side-effect operations.
@@ -1927,6 +1952,7 @@ Examples:
 <tr>
 <td>
 
+
 ```c++
 namespace ms = mindspore::api;
 ```
@@ -1950,6 +1976,7 @@ namespace ms = mindspore;
 </tr>
 <tr>
 <td>
+
 
 ```c++
 ms::Context::Instance().SetDeviceTarget(ms::kDeviceTypeAscend310).SetDeviceID(0);
@@ -1976,6 +2003,7 @@ ms::GlobalContext::SetGlobalDeviceID(0);
 <tr>
 <td>
 
+
 ```c++
 ms::Tensor a;
 ```
@@ -1999,6 +2027,7 @@ ms::MSTensor a;
 </tr>
 <tr>
 <td>
+
 
 ```c++
 ms::Model model(graph_cell);
@@ -2025,6 +2054,7 @@ model.Build();
 </tr>
 <tr>
 <td>
+
 
 ```c++
 std::vector<std::string> names;
@@ -2055,6 +2085,7 @@ std::cout << "Input 0 name: " << inputs[0].Name() << std::endl;
 </tr>
 <tr>
 <td>
+
 
 ```c++
 std::vector<ms::Buffer> inputs;
@@ -2196,6 +2227,7 @@ Noted that the MetaTensor is forbidden to initialize parameters, so we recommend
 <tr>
 <td>
 
+
 ```python
 >>> import mindspore.nn as nn
 >>> from mindspore.common import initializer
@@ -2235,6 +2267,7 @@ After modification, we can use the same instance of Initializer to initialize pa
 </tr>
 <tr>
 <td>
+
 
 ```python
 >>> import mindspore.nn as nn
@@ -2290,6 +2323,7 @@ The `nn.LinSpace` interface only support passing the value by args previously. F
 <tr>
 <td>
 
+
 ```python
 >>> from mindspore import nn
 >>>
@@ -2336,6 +2370,7 @@ The following optimizers add the target interface:  Adam, FTRL, LazyAdam, Proxim
 <tr>
 <td>
 
+
 ```python
 >>> from mindspore.nn import Adam
 >>>
@@ -2376,6 +2411,7 @@ Add the file name extension based on the format.
 <tr>
 <td>
 
+
 ```python
 >>> from mindspore.train.quant import quant
 >>>
@@ -2412,6 +2448,7 @@ activation (Union[str, Cell, Primitive]): activate function applied to the outpu
 <tr>
 <td>
 
+
 ```python
 >>> import mindspore.nn as nn
 >>>
@@ -2445,6 +2482,7 @@ However, from a user's perspective, tensor.size and tensor.ndim (methods -> prop
 <tr>
 <td>
 
+
 ```python
 >>> from mindspore import Tensor
 >>>
@@ -2476,6 +2514,7 @@ sparse (bool): Using sparse mode. When 'target' is set to 'CPU', 'sparse' has to
 </tr>
 <tr>
 <td>
+
 
 ```python
 >>> from mindspore.nn import EmbeddingLookup
@@ -2514,6 +2553,7 @@ Int type is not supported anymore. Parameters of all bijectors should be type fl
 <tr>
 <td>
 
+
 ```python
 >>> import mindspore.nn.probability.bijector as msb
 >>>
@@ -2546,6 +2586,7 @@ dtype is removed from GumbelCDF and is no longer an argument of the class.
 <tr>
 <td>
 
+
 ```python
 >>> import mindspore.nn.probability.bijector as msb
 >>> from mindspore import dtype as mstype
@@ -2576,6 +2617,7 @@ Previously Conv2dBnAct and DenseBnAct are in nn.layer.quant, since they are not 
 </tr>
 <tr>
 <td>
+
 
 ```python
 >>> from mindspore.nn.layer.quant import Conv2dBnAct, DenseBnAct
@@ -2664,13 +2706,13 @@ MindSpore Lite supports both weight quantization and full quantization. Currentl
 3. perlayer asymmetrical quantization for activation, such as, RemoveOutlier.
 4. accuracy loss compensation, such as BiasCorrection
 
-| mobilenet_v2   | ACC (ImageNet)  |
-|---|---|
-| FP32  | 71.56%  |
-|A8W8   | 71.16%  |
-| A8W8(without BiasCorrection)  | 70.74% |
-| A8W7  | 71.06%  |
-| A7W7  | 70.78%  |
+| mobilenet_v2                 | ACC (ImageNet) |
+| ---------------------------- | -------------- |
+| FP32                         | 71.56%         |
+| A8W8                         | 71.16%         |
+| A8W8(without BiasCorrection) | 70.74%         |
+| A8W7                         | 71.06%         |
+| A7W7                         | 70.78%         |
 
 The above table uses the mobilenet_v2 model from TF official website. Using MindSpore Lite quantization, the precision of A8W8 (8-bit activation value quantization and 8-bit weight quantization) decreases from 0.82% to 0.4% after accuracy loss compensation, for 7-bit quantization, the precision loss is still no more than 1%.
 
@@ -2733,25 +2775,25 @@ Contributions of any kind are welcome!
 #### Ascend 910
 
 - New models
-    - DenseNet121: a dense convolutional neural network, which connects each layer to every other layer in a feed-forward fashion for object recognition on ImageNet dataset.
-    - UNet2D-Medical: Unet Medical model for 2D image segmentation, Convolutional Networks for Biomedical Image Segmentation on ISBI Challenge database.
+  - DenseNet121: a dense convolutional neural network, which connects each layer to every other layer in a feed-forward fashion for object recognition on ImageNet dataset.
+  - UNet2D-Medical: Unet Medical model for 2D image segmentation, Convolutional Networks for Biomedical Image Segmentation on ISBI Challenge database.
 - Frontend and user interface
-    - Second-Order Optimization
-        - Enable second-order optimization for Bert on Ascend 910, which can achieve a masked lm accuracy of 71.3% in 800 seconds using 8 Ascend 910 (Bert-Large @MLPerf v0.7 dataset).
-    - New GNN model BGCF
-        - Bayesian Graph Convolutional Filtering network which naturally incorporate the uncertainty in the user-item interaction graph shows excellent recommendation performance on Amazon-Beauty dataset.
-    - Add append interface for SequentialCell.
-    - Add a level `auto` for AMP.
+  - Second-Order Optimization
+    - Enable second-order optimization for Bert on Ascend 910, which can achieve a masked lm accuracy of 71.3% in 800 seconds using 8 Ascend 910 (Bert-Large @MLPerf v0.7 dataset).
+  - New GNN model BGCF
+    - Bayesian Graph Convolutional Filtering network which naturally incorporate the uncertainty in the user-item interaction graph shows excellent recommendation performance on Amazon-Beauty dataset.
+  - Add append interface for SequentialCell.
+  - Add a level `auto` for AMP.
 - Executor and performance optimization
-    - Support quantitative network (Resnet50 & YoloV3 & MobileNetV2).
-    - Project ease of use optimization: project compilation time optimization, CMakelist regularization, cudnn, cuda independent compilation and installation independent.
+  - Support quantitative network (Resnet50 & YoloV3 & MobileNetV2).
+  - Project ease of use optimization: project compilation time optimization, CMakelist regularization, cudnn, cuda independent compilation and installation independent.
 - Data processing, augmentation, and save format
-    - Support GeneratorDataset return string type
+  - Support GeneratorDataset return string type
 
 #### Other Hardware Support
 
 - GPU platform
-    - Enable second-order optimization for resnet50 on GPU, which achieve 30% improvement on training time compared to SGD with Momentum (Resnet50 @ImageNet).
+  - Enable second-order optimization for resnet50 on GPU, which achieve 30% improvement on training time compared to SGD with Momentum (Resnet50 @ImageNet).
 
 #### User interfaces change log
 
@@ -2793,47 +2835,47 @@ Contributions of any kind are welcome!
 ### MindSpore Lite
 
 - Converter
-    - Add 6 TFLite op, 7 Caffe op, 1 ONNX op.
-    - Add support for Windows.
-    - Support parallel inference of multiple sessions to adapt to more scenarios
-    - Support 8bits only weight-quantization, most main-stream models has small accuracy loss (less than 0.5%) when compared to non-qunantized fp32 model.
+  - Add 6 TFLite op, 7 Caffe op, 1 ONNX op.
+  - Add support for Windows.
+  - Support parallel inference of multiple sessions to adapt to more scenarios
+  - Support 8bits only weight-quantization, most main-stream models has small accuracy loss (less than 0.5%) when compared to non-qunantized fp32 model.
 
 - CPU & GPU
-    - Add 20 CPU ops，include FP32, int8/uint8, FP16 and int32 ops.
-    - Add supporting FP16 for GPU, add 14 GPU ops include FP32/FP16.
-    - Add Buffer/Image2D transform op for GPU
-    - Performance optimization for CPU ops focus on ARM32.
-    - Performance optimization for GPU Convolution using winograd.
+  - Add 20 CPU ops，include FP32, int8/uint8, FP16 and int32 ops.
+  - Add supporting FP16 for GPU, add 14 GPU ops include FP32/FP16.
+  - Add Buffer/Image2D transform op for GPU
+  - Performance optimization for CPU ops focus on ARM32.
+  - Performance optimization for GPU Convolution using winograd.
 
 - Tool & example
-    - Add object detection Android Demo.
+  - Add object detection Android Demo.
 
 ## Bugfixes
 
 - Models
-    - fix the constant folding problem in multiply.([!6092](https://gitee.com/mindspore/mindspore/pulls/6092))
-    - move batch_size from bert_net_cfg to cfg in bert scripts.([!6233](https://gitee.com/mindspore/mindspore/pulls/6233))
-    - modify the checkpoint file path.([!6137](https://gitee.com/mindspore/mindspore/pulls/6137))
+  - fix the constant folding problem in multiply.([!6092](https://gitee.com/mindspore/mindspore/pulls/6092))
+  - move batch_size from bert_net_cfg to cfg in bert scripts.([!6233](https://gitee.com/mindspore/mindspore/pulls/6233))
+  - modify the checkpoint file path.([!6137](https://gitee.com/mindspore/mindspore/pulls/6137))
 - Python API
-    - fix semi auto parallel parameter of reshape has another user([!5722](https://gitee.com/mindspore/mindspore/pulls/5722))
-    - raise ValueError when call hook function in graph mode([!5831](https://gitee.com/mindspore/mindspore/pulls/5831))
+  - fix semi auto parallel parameter of reshape has another user([!5722](https://gitee.com/mindspore/mindspore/pulls/5722))
+  - raise ValueError when call hook function in graph mode([!5831](https://gitee.com/mindspore/mindspore/pulls/5831))
 - Executor
-    - fix pynative mode to build temporary nn objects.（[!6189](https://gitee.com/mindspore/mindspore/pulls/6189))
-    - fix the accuracy problem of multiple inputs of multi-card communication operator broadcast.([!6522](https://gitee.com/mindspore/mindspore/pulls/5622))
-    - fix the problem that the sample distribution interface categorical does not support graph mode.([!5772](https://gitee.com/mindspore/mindspore/pulls/5772))
-    - fix the random seed failure problem of the polynomial downsampling distribution operator.([!5948](https://gitee.com/mindspore/mindspore/pulls/5948))
-    - fix unnecessary address binding issues in GPU heterogeneous scenarios.([!6232](https://gitee.com/mindspore/mindspore/pulls/6232))
+  - fix pynative mode to build temporary nn objects.（[!6189](https://gitee.com/mindspore/mindspore/pulls/6189))
+  - fix the accuracy problem of multiple inputs of multi-card communication operator broadcast.([!6522](https://gitee.com/mindspore/mindspore/pulls/5622))
+  - fix the problem that the sample distribution interface categorical does not support graph mode.([!5772](https://gitee.com/mindspore/mindspore/pulls/5772))
+  - fix the random seed failure problem of the polynomial downsampling distribution operator.([!5948](https://gitee.com/mindspore/mindspore/pulls/5948))
+  - fix unnecessary address binding issues in GPU heterogeneous scenarios.([!6232](https://gitee.com/mindspore/mindspore/pulls/6232))
 - GPU platform
-    - fix for kernel resource leak([!5315](https://gitee.com/mindspore/mindspore/pulls/5315))
-    - fix for insufficient memory for continuous unit test running([!5617](https://gitee.com/mindspore/mindspore/pulls/5617))
-    - fix for the memory leak in the sparse slicer([!5578](https://gitee.com/mindspore/mindspore/pulls/5578))
+  - fix for kernel resource leak([!5315](https://gitee.com/mindspore/mindspore/pulls/5315))
+  - fix for insufficient memory for continuous unit test running([!5617](https://gitee.com/mindspore/mindspore/pulls/5617))
+  - fix for the memory leak in the sparse slicer([!5578](https://gitee.com/mindspore/mindspore/pulls/5578))
 - Data processing
-    - fix hang when use pyfunc([!6346](https://gitee.com/mindspore/mindspore/pulls/6346))
-    - fix GPU device queue does not release GIL during resource clean up([!5964](https://gitee.com/mindspore/mindspore/pulls/5964))
-    - fix hang if scripte exit unnormally([!6441](https://gitee.com/mindspore/mindspore/pulls/6441))
+  - fix hang when use pyfunc([!6346](https://gitee.com/mindspore/mindspore/pulls/6346))
+  - fix GPU device queue does not release GIL during resource clean up([!5964](https://gitee.com/mindspore/mindspore/pulls/5964))
+  - fix hang if scripte exit unnormally([!6441](https://gitee.com/mindspore/mindspore/pulls/6441))
 - Third party
-    - Sqlite : Update sqlite to 3.32.2 to handle [CVE-2020-11656](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-11656), [CVE-2020-13871](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13871), [CVE-2020-11655](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-11655), [CVE-2020-9327](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-9327), [CVE-2020-13630](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13630), [CVE-2020-15358](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-15358), [CVE-2020-13631](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13631), [CVE-2020-13632](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13632), [CVE-2020-13434](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13434), [CVE-2020-13435](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13435), and [CVE-2020-15358](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-11655).
-    - Libjpeg-turbo : Update libjpeg-turbo to 2.0.4 to handle [CVE-2020-13790](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13790).
+  - Sqlite : Update sqlite to 3.32.2 to handle [CVE-2020-11656](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-11656), [CVE-2020-13871](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13871), [CVE-2020-11655](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-11655), [CVE-2020-9327](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-9327), [CVE-2020-13630](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13630), [CVE-2020-15358](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-15358), [CVE-2020-13631](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13631), [CVE-2020-13632](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13632), [CVE-2020-13434](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13434), [CVE-2020-13435](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13435), and [CVE-2020-15358](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-11655).
+  - Libjpeg-turbo : Update libjpeg-turbo to 2.0.4 to handle [CVE-2020-13790](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13790).
 
 ## Contributors
 
@@ -2852,105 +2894,105 @@ Contributions of any kind are welcome!
 #### Ascend 910
 
 - New models
-    - TinyBert: a smaller and faster version of BERT using transformer distillation for natural language understanding on GLUE benchmark.
-    - SE-ResNet50: add Squeeze-and-Excitation blocks(SE-Blocks) to the resnet50 network to improve channel interdependencies for image classification on ImageNet 2012 dataset.
-    - Inception V3: the third version of Inception convolutional architectures for image classification on ImageNet 2012 dataset.
+  - TinyBert: a smaller and faster version of BERT using transformer distillation for natural language understanding on GLUE benchmark.
+  - SE-ResNet50: add Squeeze-and-Excitation blocks(SE-Blocks) to the resnet50 network to improve channel interdependencies for image classification on ImageNet 2012 dataset.
+  - Inception V3: the third version of Inception convolutional architectures for image classification on ImageNet 2012 dataset.
 - Frontend and user interface
-    - Embedding operator high-level packaging to support segmented by field for Wide&Deep.
-    - Load multi-node checkpoint into single-process to support host-device hybrid inference.
-    - Support Concat/Tile/Strideslice distributed operators.
-    - Support cumulative gradient and batch training split.
-    - Support variable parameter input for Cell object.
-    - Parameter mixed calculation optimization for pynative mode.
-    - Deep Probabilistic Programming
-        - Support statistical distributions classes used to generate stochastic tensors.
-        - Support probabilistic inference algorithms.
-        - Support BNN layers used to construct BNN in Graph mode.
-        - Support interfaces for the transformation between BNN and DNN in Graph mode.
-        - Support uncertainty estimation to estimate epistemic uncertainty and aleatoric uncertainty.
-    - User interfaces change log
-        - change base class of parameter([!3473](https://gitee.com/mindspore/mindspore/pulls/3473))
-        - change binary to mindir([!4258](https://gitee.com/mindspore/mindspore/pulls/4258))
-        - change export from geir to air([!4269](https://gitee.com/mindspore/mindspore/pulls/4269))
-        - Init parameter data by default([!3967](https://gitee.com/mindspore/mindspore/pulls/3967))
-        - change IndexedSlices to RowTensor([!4031](https://gitee.com/mindspore/mindspore/pulls/4031))
-        - Must set or change parallel mode before any Initializer created([!4801](https://gitee.com/mindspore/mindspore/pulls/4801))
+  - Embedding operator high-level packaging to support segmented by field for Wide&Deep.
+  - Load multi-node checkpoint into single-process to support host-device hybrid inference.
+  - Support Concat/Tile/Strideslice distributed operators.
+  - Support cumulative gradient and batch training split.
+  - Support variable parameter input for Cell object.
+  - Parameter mixed calculation optimization for pynative mode.
+  - Deep Probabilistic Programming
+    - Support statistical distributions classes used to generate stochastic tensors.
+    - Support probabilistic inference algorithms.
+    - Support BNN layers used to construct BNN in Graph mode.
+    - Support interfaces for the transformation between BNN and DNN in Graph mode.
+    - Support uncertainty estimation to estimate epistemic uncertainty and aleatoric uncertainty.
+  - User interfaces change log
+    - change base class of parameter([!3473](https://gitee.com/mindspore/mindspore/pulls/3473))
+    - change binary to mindir([!4258](https://gitee.com/mindspore/mindspore/pulls/4258))
+    - change export from geir to air([!4269](https://gitee.com/mindspore/mindspore/pulls/4269))
+    - Init parameter data by default([!3967](https://gitee.com/mindspore/mindspore/pulls/3967))
+    - change IndexedSlices to RowTensor([!4031](https://gitee.com/mindspore/mindspore/pulls/4031))
+    - Must set or change parallel mode before any Initializer created([!4801](https://gitee.com/mindspore/mindspore/pulls/4801))
 - Executor and performance optimization
-    - MindSpore graph compilation process performance improved by 20%.
-    - Decoupling C++ and Python modules to achieve separate compilation of core modules.
+  - MindSpore graph compilation process performance improved by 20%.
+  - Decoupling C++ and Python modules to achieve separate compilation of core modules.
 - Data processing, augmentation, and save format
-    - Support automatic data augmentation
-    - Support GNN distributed cache in single node
-    - Support ConcatDataset using distributed sampler
+  - Support automatic data augmentation
+  - Support GNN distributed cache in single node
+  - Support ConcatDataset using distributed sampler
 
 #### Other Hardware Support
 
 - GPU platform
-    - New model supported: VGG16, ResNet101, DeepFM.
-    - Support some distributed operators in ResNet50 and Wide&Deep.
-    - Support automatic parallel for Wide&Deep.
-    - Support function funcs[i](*inputs) (such as switch-case).
-    - Support distributed training with parameter server.
-    - Support GPU operator profiling.
-    - Performance optimization of the distributed training with allreduce.
-    - Performance optimization of the mixed precision training.
-    - Performance optimization of the pynative mode.
-    - Performance optimization of the convolution operator, batch normalization operator.
+  - New model supported: VGG16, ResNet101, DeepFM.
+  - Support some distributed operators in ResNet50 and Wide&Deep.
+  - Support automatic parallel for Wide&Deep.
+  - Support function funcs[i](*inputs) (such as switch-case).
+  - Support distributed training with parameter server.
+  - Support GPU operator profiling.
+  - Performance optimization of the distributed training with allreduce.
+  - Performance optimization of the mixed precision training.
+  - Performance optimization of the pynative mode.
+  - Performance optimization of the convolution operator, batch normalization operator.
 - CPU platform
-    - Support MobileNetV2 Re-Training: Re-train the network with different class number.
+  - Support MobileNetV2 Re-Training: Re-train the network with different class number.
 
 ### MindSpore Lite
 
 - Converter
-    - Support third-party models, including TFLite/Caffe/ONNX.
-    - Add 93 TFLite op.
-    - Add 24 Caffe op.
-    - Add 62 ONNX op.
-    - Add 11 optimized passes, include fusion/const fold.
-    - Support aware-training and Post-training quantization.
+  - Support third-party models, including TFLite/Caffe/ONNX.
+  - Add 93 TFLite op.
+  - Add 24 Caffe op.
+  - Add 62 ONNX op.
+  - Add 11 optimized passes, include fusion/const fold.
+  - Support aware-training and Post-training quantization.
 - CPU
-    - Add 100+ops，support fp32, int8/uint8, FP16 ops
-    - Support fast convolution algorithms: Sliding Window, Img2col + Gemm, Strassen, Winograd
-    - Support assembly/neon instruction.
-    - Support CPU fp16 and sdot on ARM v8.2+.
+  - Add 100+ops，support fp32, int8/uint8, FP16 ops
+  - Support fast convolution algorithms: Sliding Window, Img2col + Gemm, Strassen, Winograd
+  - Support assembly/neon instruction.
+  - Support CPU fp16 and sdot on ARM v8.2+.
 - GPU
-    - Add 20+ ops for OpenCL.
-    - Support image2D/buffer format.
-    - Optimize online initialization time.
-    - add optimized convolution1X1/3X3/depthwise/convolution_transposed for OpenCL.
+  - Add 20+ ops for OpenCL.
+  - Support image2D/buffer format.
+  - Optimize online initialization time.
+  - add optimized convolution1X1/3X3/depthwise/convolution_transposed for OpenCL.
 - Tool & example
-    - Add benchmark and TimeProfile tools.
-    - Add image classification Android Demo.
+  - Add benchmark and TimeProfile tools.
+  - Add image classification Android Demo.
 
 ## Bugfixes
 
 - Models
-    - normalize the readme file([!5410](https://gitee.com/mindspore/mindspore/pulls/5410))
-    - fix a sink_size bug for transformer([!5393](https://gitee.com/mindspore/mindspore/pulls/5393))
-    - fix bool type optional for resnet50([!5363](https://gitee.com/mindspore/mindspore/pulls/5363))
+  - normalize the readme file([!5410](https://gitee.com/mindspore/mindspore/pulls/5410))
+  - fix a sink_size bug for transformer([!5393](https://gitee.com/mindspore/mindspore/pulls/5393))
+  - fix bool type optional for resnet50([!5363](https://gitee.com/mindspore/mindspore/pulls/5363))
 - Python API
-    - improve interface '__bool__' for tensor([!4000](https://gitee.com/mindspore/mindspore/pulls/4000))
-    - fix GPU-ResizeNearestNeighbor([!3760](https://gitee.com/mindspore/mindspore/pulls/3760))
-    - fix topK multi dimension grad func([!3711](https://gitee.com/mindspore/mindspore/pulls/3711))
-    - fix scatterop error msg([!3699](https://gitee.com/mindspore/mindspore/pulls/3699))
-    - fix bug of cast dtype when using mix_presion in pynative mode([!3730](https://gitee.com/mindspore/mindspore/pulls/3730))
+  - improve interface '__bool__' for tensor([!4000](https://gitee.com/mindspore/mindspore/pulls/4000))
+  - fix GPU-ResizeNearestNeighbor([!3760](https://gitee.com/mindspore/mindspore/pulls/3760))
+  - fix topK multi dimension grad func([!3711](https://gitee.com/mindspore/mindspore/pulls/3711))
+  - fix scatterop error msg([!3699](https://gitee.com/mindspore/mindspore/pulls/3699))
+  - fix bug of cast dtype when using mix_presion in pynative mode([!3730](https://gitee.com/mindspore/mindspore/pulls/3730))
 - Executor
-    - fix etsnet train error when UnsegmentSum's first input shape is (1,) ([!4573](https://gitee.com/mindspore/mindspore/pulls/4573))
-    - fix bug of result error in while control flow because of unsupporting for value reference ([!4103](https://gitee.com/mindspore/mindspore/pulls/4103))
-    - fix bug of the output tensor does not carry device data type ([!3774](https://gitee.com/mindspore/mindspore/pulls/3774))
-    - fix bug of avoiding multi attr value are eliminated in pynative mode ([!4225](https://gitee.com/mindspore/mindspore/pulls/4225))
-    - fix bug of AssignAdd unable to work normally in multi-cases ([!5171](https://gitee.com/mindspore/mindspore/pulls/5171))
+  - fix etsnet train error when UnsegmentSum's first input shape is (1,) ([!4573](https://gitee.com/mindspore/mindspore/pulls/4573))
+  - fix bug of result error in while control flow because of unsupporting for value reference ([!4103](https://gitee.com/mindspore/mindspore/pulls/4103))
+  - fix bug of the output tensor does not carry device data type ([!3774](https://gitee.com/mindspore/mindspore/pulls/3774))
+  - fix bug of avoiding multi attr value are eliminated in pynative mode ([!4225](https://gitee.com/mindspore/mindspore/pulls/4225))
+  - fix bug of AssignAdd unable to work normally in multi-cases ([!5171](https://gitee.com/mindspore/mindspore/pulls/5171))
 - GPU platform
-    - improve the environment variable checking for nvcc compiler path ([!5140](https://gitee.com/mindspore/mindspore/pulls/5140))
-    - fix bug of error in cast operator conversion from fp16 to fp32 ([!4147](https://gitee.com/mindspore/mindspore/pulls/4147))
-    - fix bug of the array out of bound in case of make_tuple operator ([!5219](https://gitee.com/mindspore/mindspore/pulls/5219))
+  - improve the environment variable checking for nvcc compiler path ([!5140](https://gitee.com/mindspore/mindspore/pulls/5140))
+  - fix bug of error in cast operator conversion from fp16 to fp32 ([!4147](https://gitee.com/mindspore/mindspore/pulls/4147))
+  - fix bug of the array out of bound in case of make_tuple operator ([!5219](https://gitee.com/mindspore/mindspore/pulls/5219))
 - Data processing and Pro
-    - fix GeneratorDataset time out([!3624](https://gitee.com/mindspore/mindspore/pulls/3624))
-    - fix concat operator get_dataset_size error([!4701](https://gitee.com/mindspore/mindspore/pulls/4701))
-    - fixing python validator for Repeat Op([!4366](https://gitee.com/mindspore/mindspore/pulls/4366))
+  - fix GeneratorDataset time out([!3624](https://gitee.com/mindspore/mindspore/pulls/3624))
+  - fix concat operator get_dataset_size error([!4701](https://gitee.com/mindspore/mindspore/pulls/4701))
+  - fixing python validator for Repeat Op([!4366](https://gitee.com/mindspore/mindspore/pulls/4366))
 - Third party
-    - Sqlite : Update sqlite to 3.32.2 to handle [CVE-2020-11656](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-11656), [CVE-2020-13871](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13871), [CVE-2020-11655](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-11655), [CVE-2020-9327](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-9327), [CVE-2020-13630](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13630), [CVE-2020-15358](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-15358), [CVE-2020-13631](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13631), [CVE-2020-13632](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13632), [CVE-2020-13434](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13434), [CVE-2020-13435](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13435), and [CVE-2020-15358](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-11655).
-    - Libjpeg-turbo : Update libjpeg-turbo to 2.0.4 to handle [CVE-2020-13790](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13790).
+  - Sqlite : Update sqlite to 3.32.2 to handle [CVE-2020-11656](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-11656), [CVE-2020-13871](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13871), [CVE-2020-11655](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-11655), [CVE-2020-9327](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-9327), [CVE-2020-13630](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13630), [CVE-2020-15358](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-15358), [CVE-2020-13631](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13631), [CVE-2020-13632](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13632), [CVE-2020-13434](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13434), [CVE-2020-13435](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13435), and [CVE-2020-15358](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-11655).
+  - Libjpeg-turbo : Update libjpeg-turbo to 2.0.4 to handle [CVE-2020-13790](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13790).
 
 ## Contributors
 
@@ -2967,69 +3009,69 @@ Contributions of any kind are welcome!
 ### Ascend 910 Training and Inference Framework
 
 - New models
-    - There are official, research and community under modelzoo.
-        - Official is maintained  with the newest APIs by MindSpore team,  MaskRCNN are added.
-        - Research is uploaded by researchers for official review, and APIs may not  be updated in time.
-        - Community reprints the relevant links of partner research results.
-    - Hub added on the same level as modelzoo, synchronous storage of materials needed for official hub web pages which will be launched soon.
-    - Support pre-trained models, few lines of code can be used to download and load pre-trained models, supporting inference or transfer learning.
+  - There are official, research and community under modelzoo.
+    - Official is maintained  with the newest APIs by MindSpore team,  MaskRCNN are added.
+    - Research is uploaded by researchers for official review, and APIs may not  be updated in time.
+    - Community reprints the relevant links of partner research results.
+  - Hub added on the same level as modelzoo, synchronous storage of materials needed for official hub web pages which will be launched soon.
+  - Support pre-trained models, few lines of code can be used to download and load pre-trained models, supporting inference or transfer learning.
 - Frontend and user interface
-    - Supports user side operator compilation and graph execution error rendering.
-    - Uniform definition dynamic learning rate behavior in optimizers.
-    - Support IndexSlice in sparse expression.
-    - Support use parent construct method during construct.
-    - Support asynchronous execution save checkpoint file.
-    - Support implicit type conversion in pynative mode.
-    - User interfaces change log
-        - unform learning rate behavior in optimizers([!2755](https://gitee.com/mindspore/mindspore/pulls/2755))
-        - rename operator of sparse optimizer([!3217](https://gitee.com/mindspore/mindspore/pulls/3217))
-        - move profiler module from mindinsight to mindspore([!3075](https://gitee.com/mindspore/mindspore/pulls/3075))
-        - VOCDataset output change to multi-columns([!3093](https://gitee.com/mindspore/mindspore/pulls/3093))
-        - GetDatasize feature([!3212](https://gitee.com/mindspore/mindspore/pulls/3212))
-        - dataset: modify config api([!2936](https://gitee.com/mindspore/mindspore/pulls/2936))
+  - Supports user side operator compilation and graph execution error rendering.
+  - Uniform definition dynamic learning rate behavior in optimizers.
+  - Support IndexSlice in sparse expression.
+  - Support use parent construct method during construct.
+  - Support asynchronous execution save checkpoint file.
+  - Support implicit type conversion in pynative mode.
+  - User interfaces change log
+    - unform learning rate behavior in optimizers([!2755](https://gitee.com/mindspore/mindspore/pulls/2755))
+    - rename operator of sparse optimizer([!3217](https://gitee.com/mindspore/mindspore/pulls/3217))
+    - move profiler module from mindinsight to mindspore([!3075](https://gitee.com/mindspore/mindspore/pulls/3075))
+    - VOCDataset output change to multi-columns([!3093](https://gitee.com/mindspore/mindspore/pulls/3093))
+    - GetDatasize feature([!3212](https://gitee.com/mindspore/mindspore/pulls/3212))
+    - dataset: modify config api([!2936](https://gitee.com/mindspore/mindspore/pulls/2936))
 - Executor and performance optimization
-    - Decouple C++ and python, so make the architecture more extensible.
-    - Parameter Server for distributed deep learning supported.
-    - Serving：a flexible service deployment framework for deep learning models.
-    - Memory reuse is enhanced, and the batch size of Bert large model is increased from 96 to 160 on a single server.
+  - Decouple C++ and python, so make the architecture more extensible.
+  - Parameter Server for distributed deep learning supported.
+  - Serving：a flexible service deployment framework for deep learning models.
+  - Memory reuse is enhanced, and the batch size of Bert large model is increased from 96 to 160 on a single server.
 - Data processing, augmentation, and save format
-    - Support MindRecord save operator after  date processing
-    - Support automatic fusion operator, such as decode/resize/crop
-    - Support CSV dataset loading
+  - Support MindRecord save operator after  date processing
+  - Support automatic fusion operator, such as decode/resize/crop
+  - Support CSV dataset loading
 
 ### Other Hardware Support
 
 - GPU platform
-    - New model supported: ResNext50, WarpCTC and GoogLeNet.
-    - Support hyperparametric search and data enhanced automl on GPU.
-    - Support Resnet50 automatic parallel in GPU backend.
+  - New model supported: ResNext50, WarpCTC and GoogLeNet.
+  - Support hyperparametric search and data enhanced automl on GPU.
+  - Support Resnet50 automatic parallel in GPU backend.
 
 ## Bugfixes
 
 - Models
-    - Improved the performance and accuracy on ResNet50([!3456](https://gitee.com/mindspore/mindspore/pulls/3456))
-    - Fixed the performance test case of bert([!3486](https://gitee.com/mindspore/mindspore/pulls/3486))
+  - Improved the performance and accuracy on ResNet50([!3456](https://gitee.com/mindspore/mindspore/pulls/3456))
+  - Fixed the performance test case of bert([!3486](https://gitee.com/mindspore/mindspore/pulls/3486))
 - Python API
-    - Fix assign used in while loop([!2720](https://gitee.com/mindspore/mindspore/pulls/2720))
-    - Revert optimize the graph output of all nop node.([!2857](https://gitee.com/mindspore/mindspore/pulls/2857))
-    - Print tensor as numpy.([!2859](https://gitee.com/mindspore/mindspore/pulls/2859))
-    - Support weight decay for sparse optimizer([!2668](https://gitee.com/mindspore/mindspore/pulls/2668))
-    - Fix BatchToSpaceND([!2741](https://gitee.com/mindspore/mindspore/pulls/2741))
-    - Fixing type check mistakes of InplaceAdd and Inplace Sub ops([!2744](https://gitee.com/mindspore/mindspore/pulls/2744]))
-    - Change order param only equal to group param([!2748](https://gitee.com/mindspore/mindspore/pulls/2748))
+  - Fix assign used in while loop([!2720](https://gitee.com/mindspore/mindspore/pulls/2720))
+  - Revert optimize the graph output of all nop node.([!2857](https://gitee.com/mindspore/mindspore/pulls/2857))
+  - Print tensor as numpy.([!2859](https://gitee.com/mindspore/mindspore/pulls/2859))
+  - Support weight decay for sparse optimizer([!2668](https://gitee.com/mindspore/mindspore/pulls/2668))
+  - Fix BatchToSpaceND([!2741](https://gitee.com/mindspore/mindspore/pulls/2741))
+  - Fixing type check mistakes of InplaceAdd and Inplace Sub ops([!2744](https://gitee.com/mindspore/mindspore/pulls/2744]))
+  - Change order param only equal to group param([!2748](https://gitee.com/mindspore/mindspore/pulls/2748))
 - Executor
-    - The performance of graph with control flow is optimized([!2931](https://gitee.com/mindspore/mindspore/pulls/2931))
-    - Fix bug of wrong number of tuple layers([!3390](https://gitee.com/mindspore/mindspore/pulls/3390))
-    - Fix cpu multi graph memory exception([!3631](https://gitee.com/mindspore/mindspore/pulls/3631))
-    - Enable data sync when calling operator without defining a cell([!3081](https://gitee.com/mindspore/mindspore/pulls/3081))
-    - Fix argmaxwith value error in pynative mode on GPU([!3082](https://gitee.com/mindspore/mindspore/pulls/3082))
-    - Fix precision error with fp16 input on pynative mode([!3196](https://gitee.com/mindspore/mindspore/pulls/3196))
+  - The performance of graph with control flow is optimized([!2931](https://gitee.com/mindspore/mindspore/pulls/2931))
+  - Fix bug of wrong number of tuple layers([!3390](https://gitee.com/mindspore/mindspore/pulls/3390))
+  - Fix cpu multi graph memory exception([!3631](https://gitee.com/mindspore/mindspore/pulls/3631))
+  - Enable data sync when calling operator without defining a cell([!3081](https://gitee.com/mindspore/mindspore/pulls/3081))
+  - Fix argmaxwith value error in pynative mode on GPU([!3082](https://gitee.com/mindspore/mindspore/pulls/3082))
+  - Fix precision error with fp16 input on pynative mode([!3196](https://gitee.com/mindspore/mindspore/pulls/3196))
 - Data processing
-    - Fix bug of RandomColor and RandomSharpness default parameter checking  ([!2833](https://gitee.com/mindspore/mindspore/pulls/2833))
-    - Fix process hung when training and eval  ([!3469](https://gitee.com/mindspore/mindspore/pulls/3469))
+  - Fix bug of RandomColor and RandomSharpness default parameter checking  ([!2833](https://gitee.com/mindspore/mindspore/pulls/2833))
+  - Fix process hung when training and eval  ([!3469](https://gitee.com/mindspore/mindspore/pulls/3469))
 - Third party
-    - Sqlite : Update sqlite to 3.32.2 to handle [CVE-2020-11656](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-11656), [CVE-2020-13871](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13871), [CVE-2020-11655](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-11655), [CVE-2020-9327](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-9327), [CVE-2020-13630](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13630), [CVE-2020-15358](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-15358), [CVE-2020-13631](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13631), [CVE-2020-13632](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13632), [CVE-2020-13434](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13434), [CVE-2020-13435](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13435), and [CVE-2020-15358](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-11655).
-    - Libjpeg-turbo : Update libjpeg-turbo to 2.0.4 to handle [CVE-2020-13790](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13790).
+  - Sqlite : Update sqlite to 3.32.2 to handle [CVE-2020-11656](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-11656), [CVE-2020-13871](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13871), [CVE-2020-11655](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-11655), [CVE-2020-9327](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-9327), [CVE-2020-13630](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13630), [CVE-2020-15358](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-15358), [CVE-2020-13631](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13631), [CVE-2020-13632](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13632), [CVE-2020-13434](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13434), [CVE-2020-13435](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13435), and [CVE-2020-15358](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-11655).
+  - Libjpeg-turbo : Update libjpeg-turbo to 2.0.4 to handle [CVE-2020-13790](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13790).
 
 ## Contributors
 
@@ -3046,13 +3088,13 @@ Contributions of any kind are welcome!
 ### Ascend 910 Training and Inference Framework
 
 - New models
-    - DenseNet121: a convolution based neural network for the task of image classification on ImageNet 2012 dataset.
+  - DenseNet121: a convolution based neural network for the task of image classification on ImageNet 2012 dataset.
 
 ## Bugfixes
 
 - Models
-    - VGG16,Alexnet,GoogleNet,optimize network for better performance. ([!5539](https://gitee.com/mindspore/mindspore/pulls/5539))
-    - YOLOV3, fix yolov3_darknet53 dataset bug. ([!5658](https://gitee.com/mindspore/mindspore/pulls/5658))
+  - VGG16,Alexnet,GoogleNet,optimize network for better performance. ([!5539](https://gitee.com/mindspore/mindspore/pulls/5539))
+  - YOLOV3, fix yolov3_darknet53 dataset bug. ([!5658](https://gitee.com/mindspore/mindspore/pulls/5658))
 
 ## Contributors
 
@@ -3069,69 +3111,69 @@ Contributions of any kind are welcome!
 ### Ascend 910 Training and Inference Framework
 
 - New models
-    - ResNext50: a simple, highly modularized network architecture using aggregated resdiual transformations for image classification on ImageNet 2012 dataset.
-    - MASS: a pre-training method for sequence to sequence based language generation tasks on Text Summarization and Conversational Response Generation using News Crawls 2007-2017 dataset, Gigaword corpus and Cornell movie dialog corpus.
-    - Transformer: a neural network architecture for language understanding on WMT 2014 English-German dataset.
-    - GCN：Graph Convolutional Networks for the task of classification of nodes in a graph on Cora and Citeseer datasets.
-    - GAT：an attention-based graph neural network for node classification on Cora and CiteSeer dataset.
+  - ResNext50: a simple, highly modularized network architecture using aggregated resdiual transformations for image classification on ImageNet 2012 dataset.
+  - MASS: a pre-training method for sequence to sequence based language generation tasks on Text Summarization and Conversational Response Generation using News Crawls 2007-2017 dataset, Gigaword corpus and Cornell movie dialog corpus.
+  - Transformer: a neural network architecture for language understanding on WMT 2014 English-German dataset.
+  - GCN：Graph Convolutional Networks for the task of classification of nodes in a graph on Cora and Citeseer datasets.
+  - GAT：an attention-based graph neural network for node classification on Cora and CiteSeer dataset.
 - Frontend and user interface
-    - Support tensor value and assignment of mixed tensor index in graph mode.
-    - Support tensor comparison, len operator, constexpr syntax, value and assignment of tensor index in pynative mode.
-    - Support converting MindSpore IR to pb format for infer model.
-    - Support print operator to write data directly on the hard disk.
-    - Add the double recursive programming solution for very high speed parallel strategy search in automatic parallel.
-    - User interfaces change log
-        - Allow the learning rate of AdamWeightDecayDynamicLR and Lamb to be 0([!1826](https://gitee.com/mindspore/mindspore/pulls/1826))
-        - Restricting the entire network input parameter is Tensor([!1967](https://gitee.com/mindspore/mindspore/pulls/1967))
-        - Turn shape and dtype into attributes instead of interfaces([!1919](https://gitee.com/mindspore/mindspore/pulls/1919))
-        - Delete multitypefungraph([!2116](https://gitee.com/mindspore/mindspore/pulls/2116))
-        - Refactor the callback module in an encapsulated way, use _CallbackManager instead of_build_callbacks([!2236](https://gitee.com/mindspore/mindspore/pulls/2236))
-        - Delete EmbeddingLookup([!2163](https://gitee.com/mindspore/mindspore/pulls/2163))
-        - Checkpoint add model_type([!2517](https://gitee.com/mindspore/mindspore/pulls/2517))
+  - Support tensor value and assignment of mixed tensor index in graph mode.
+  - Support tensor comparison, len operator, constexpr syntax, value and assignment of tensor index in pynative mode.
+  - Support converting MindSpore IR to pb format for infer model.
+  - Support print operator to write data directly on the hard disk.
+  - Add the double recursive programming solution for very high speed parallel strategy search in automatic parallel.
+  - User interfaces change log
+    - Allow the learning rate of AdamWeightDecayDynamicLR and Lamb to be 0([!1826](https://gitee.com/mindspore/mindspore/pulls/1826))
+    - Restricting the entire network input parameter is Tensor([!1967](https://gitee.com/mindspore/mindspore/pulls/1967))
+    - Turn shape and dtype into attributes instead of interfaces([!1919](https://gitee.com/mindspore/mindspore/pulls/1919))
+    - Delete multitypefungraph([!2116](https://gitee.com/mindspore/mindspore/pulls/2116))
+    - Refactor the callback module in an encapsulated way, use _CallbackManager instead of_build_callbacks([!2236](https://gitee.com/mindspore/mindspore/pulls/2236))
+    - Delete EmbeddingLookup([!2163](https://gitee.com/mindspore/mindspore/pulls/2163))
+    - Checkpoint add model_type([!2517](https://gitee.com/mindspore/mindspore/pulls/2517))
 - Executor and performance optimization
-    - Heterogeneous execution on CPU and Ascend devices supported, and is verified in Wide&Deep model.
-    - Quantitative training of MobileNetV2, Lenet and Resnet50 on Ascend-910 are supported.
-    - Support new fusion architecture, which can do fusion optimization across graphs and kernels to improve execution speed.
+  - Heterogeneous execution on CPU and Ascend devices supported, and is verified in Wide&Deep model.
+  - Quantitative training of MobileNetV2, Lenet and Resnet50 on Ascend-910 are supported.
+  - Support new fusion architecture, which can do fusion optimization across graphs and kernels to improve execution speed.
 - Data processing, augmentation, and save format
-    - Support data processing pipeline performance profiling.
-    - Support public dataset loading, such as CLUE and Coco.
-    - Support more text processing, such as more tokenizers and vocab data.
-    - Support MindRecord padded data.
+  - Support data processing pipeline performance profiling.
+  - Support public dataset loading, such as CLUE and Coco.
+  - Support more text processing, such as more tokenizers and vocab data.
+  - Support MindRecord padded data.
 
 ### Other Hardware Support
 
 - GPU platform
-    - New model supported: Bert / Wide&Deep.
-    - Support setting max device memory.
+  - New model supported: Bert / Wide&Deep.
+  - Support setting max device memory.
 - CPU platform
-    - New model supported: LSTM.
+  - New model supported: LSTM.
 
 ## Bugfixes
 
 - Models
-    - Bert, Move Bert from `example` to `model_zoo`, optimize network for better performance. ([!1902](https://gitee.com/mindspore/mindspore/pulls/1902))
-    - VGG16, Move VGG16 from `example` to `model_zoo`, optimize network for better accuracy. ([!2645](https://gitee.com/mindspore/mindspore/pulls/2645))
-    - Alexnet, modify parameter setting to improve accuracy ([!1364](https://gitee.com/mindspore/mindspore/pulls/2370))
-    - Wide&Deep, Move Wide&Deep from `example` to `model_zoo`, optimize network for better performance. ([!2221](https://gitee.com/mindspore/mindspore/pulls/2221))
+  - Bert, Move Bert from `example` to `model_zoo`, optimize network for better performance. ([!1902](https://gitee.com/mindspore/mindspore/pulls/1902))
+  - VGG16, Move VGG16 from `example` to `model_zoo`, optimize network for better accuracy. ([!2645](https://gitee.com/mindspore/mindspore/pulls/2645))
+  - Alexnet, modify parameter setting to improve accuracy ([!1364](https://gitee.com/mindspore/mindspore/pulls/2370))
+  - Wide&Deep, Move Wide&Deep from `example` to `model_zoo`, optimize network for better performance. ([!2221](https://gitee.com/mindspore/mindspore/pulls/2221))
 - Python API
-    - Fix bug in auto cast([!1766](https://gitee.com/mindspore/mindspore/pulls/1766))
-    - Fix bug of register_backward_hook([!2148](https://gitee.com/mindspore/mindspore/pulls/2148))
-    - Fix bug of tuple args in pynative mode([!1878](https://gitee.com/mindspore/mindspore/pulls/1878))
-    - Fix bug of checking numbers of arguments and graph parameters([!1701](https://gitee.com/mindspore/mindspore/pulls/1701))
+  - Fix bug in auto cast([!1766](https://gitee.com/mindspore/mindspore/pulls/1766))
+  - Fix bug of register_backward_hook([!2148](https://gitee.com/mindspore/mindspore/pulls/2148))
+  - Fix bug of tuple args in pynative mode([!1878](https://gitee.com/mindspore/mindspore/pulls/1878))
+  - Fix bug of checking numbers of arguments and graph parameters([!1701](https://gitee.com/mindspore/mindspore/pulls/1701))
 - Executor
-    - Fix bug of loading input data repeatedly in pynative mode([!1966](https://gitee.com/mindspore/mindspore/pulls/1966))
-    - Fix bug of list cannot be used as input in pynative mode([!1765](https://gitee.com/mindspore/mindspore/pulls/1765))
-    - Fix bug of kernel select ([!2103](https://gitee.com/mindspore/mindspore/pulls/2103))
-    - Fix bug of pattern matching for batchnorm fusion in the case of auto mix precision.([!1851](https://gitee.com/mindspore/mindspore/pulls/1851))
-    - Fix bug of generate hccl's kernel info.([!2393](https://gitee.com/mindspore/mindspore/pulls/2393))
+  - Fix bug of loading input data repeatedly in pynative mode([!1966](https://gitee.com/mindspore/mindspore/pulls/1966))
+  - Fix bug of list cannot be used as input in pynative mode([!1765](https://gitee.com/mindspore/mindspore/pulls/1765))
+  - Fix bug of kernel select ([!2103](https://gitee.com/mindspore/mindspore/pulls/2103))
+  - Fix bug of pattern matching for batchnorm fusion in the case of auto mix precision.([!1851](https://gitee.com/mindspore/mindspore/pulls/1851))
+  - Fix bug of generate hccl's kernel info.([!2393](https://gitee.com/mindspore/mindspore/pulls/2393))
 - GPU platform
-    - Fix bug of summary feature invalid([!2173](https://gitee.com/mindspore/mindspore/pulls/2173))
+  - Fix bug of summary feature invalid([!2173](https://gitee.com/mindspore/mindspore/pulls/2173))
 - Data processing
-    - Fix bug of Cifar dataset reading([!2096](https://gitee.com/mindspore/mindspore/pulls/2096))
-    - Fix bug of C++ behavior in RandomCropAndResize([!2026](https://gitee.com/mindspore/mindspore/pulls/2026))
-    - Fix the bug of mindrecord shuffle([!2420](https://gitee.com/mindspore/mindspore/pulls/2420))
+  - Fix bug of Cifar dataset reading([!2096](https://gitee.com/mindspore/mindspore/pulls/2096))
+  - Fix bug of C++ behavior in RandomCropAndResize([!2026](https://gitee.com/mindspore/mindspore/pulls/2026))
+  - Fix the bug of mindrecord shuffle([!2420](https://gitee.com/mindspore/mindspore/pulls/2420))
 - Third party
-    - Sqlite : Update sqlite to 3.32.2 to handle [CVE-2020-11656](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-11656), [CVE-2020-13871](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13871), [CVE-2020-11655](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-11655), [CVE-2020-9327](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-9327), [CVE-2020-13630](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13630), [CVE-2020-15358](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-15358), [CVE-2020-13631](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13631), [CVE-2020-13632](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13632), [CVE-2020-13434](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13434), [CVE-2020-13435](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13435), and [CVE-2020-15358](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-11655).
+  - Sqlite : Update sqlite to 3.32.2 to handle [CVE-2020-11656](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-11656), [CVE-2020-13871](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13871), [CVE-2020-11655](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-11655), [CVE-2020-9327](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-9327), [CVE-2020-13630](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13630), [CVE-2020-15358](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-15358), [CVE-2020-13631](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13631), [CVE-2020-13632](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13632), [CVE-2020-13434](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13434), [CVE-2020-13435](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-13435), and [CVE-2020-15358](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-11655).
 
 ## Contributors
 
@@ -3148,16 +3190,16 @@ Contributions of any kind are welcome!
 ### Ascend 910 Training and Inference Framework
 
 - Frontend and User Interface
-    - Independent model init interface.
+  - Independent model init interface.
 - Data processing, augmentation, and save format
-    - Support sample padding for minddataset.
+  - Support sample padding for minddataset.
 
 ## Bugfixes
 
 - Python API
-    - Fix bugs in the lars optimizer([!1894](https://gitee.com/mindspore/mindspore/pulls/1894))
+  - Fix bugs in the lars optimizer([!1894](https://gitee.com/mindspore/mindspore/pulls/1894))
 - Data processing
-    - Fix accuracy problem of RandomCropDecodeResize ([!2340](https://gitee.com/mindspore/mindspore/pulls/2340))
+  - Fix accuracy problem of RandomCropDecodeResize ([!2340](https://gitee.com/mindspore/mindspore/pulls/2340))
 
 # Release 0.3.0-alpha
 
@@ -3166,63 +3208,63 @@ Contributions of any kind are welcome!
 ### Ascend 910 Training and Inference Framework
 
 - New models
-    - DeepFM: a factorization-machine based neural network for CTR prediction on Criteo dataset.
-    - DeepLabV3: significantly improves over our previous DeepLab versions without DenseCRF post-processing and attains comparable performance with other state-of-art models on the PASCAL VOC 2007 semantic image segmentation benchmark.
-    - Faster-RCNN: towards real-time object detection with region proposal networks on COCO 2017 dataset.
-    - SSD: a single stage object detection methods on COCO 2017 dataset.
-    - GoogLeNet: a deep convolutional neural network architecture codenamed Inception V1 for classification and detection on CIFAR-10 dataset.
-    - Wide&Deep: jointly trained wide linear models and deep neural networks for recommender systems on Criteo dataset.
+  - DeepFM: a factorization-machine based neural network for CTR prediction on Criteo dataset.
+  - DeepLabV3: significantly improves over our previous DeepLab versions without DenseCRF post-processing and attains comparable performance with other state-of-art models on the PASCAL VOC 2007 semantic image segmentation benchmark.
+  - Faster-RCNN: towards real-time object detection with region proposal networks on COCO 2017 dataset.
+  - SSD: a single stage object detection methods on COCO 2017 dataset.
+  - GoogLeNet: a deep convolutional neural network architecture codenamed Inception V1 for classification and detection on CIFAR-10 dataset.
+  - Wide&Deep: jointly trained wide linear models and deep neural networks for recommender systems on Criteo dataset.
 - Frontend and User Interface
-    - Complete numpy advanced indexing method. Supports value and assignment through tensor index.
-    - Some optimizers support separating parameter groups. Different parameter groups can set different `learning_rate` and `weight_decay`.
-    - Support setting submodule's logging level independently, e.g. you can set logging level of module `A` to warning and set logging level of module `B` to info.
-    - Support weights to be compiled according to shape to solve the problem of large memory overhead.
-    - Add some operators implement and grammar support in pynative mode. To be consistent with graph mode.
-    - User interfaces change log
-        - Learning rate and weight decay making group params([!637](https://gitee.com/mindspore/mindspore/pulls/637))
-        - Support weights to be compiled according to shape([!1015](https://gitee.com/mindspore/mindspore/pulls/1015))
-        - delete some context param([!1100](https://gitee.com/mindspore/mindspore/pulls/1100))
-        - ImageSummary/ScalarSummary/TensorSummary/HistogramSummary([!1329](https://gitee.com/mindspore/mindspore/pulls/1329))([!1425](https://gitee.com/mindspore/mindspore/pulls/1425))
+  - Complete numpy advanced indexing method. Supports value and assignment through tensor index.
+  - Some optimizers support separating parameter groups. Different parameter groups can set different `learning_rate` and `weight_decay`.
+  - Support setting submodule's logging level independently, e.g. you can set logging level of module `A` to warning and set logging level of module `B` to info.
+  - Support weights to be compiled according to shape to solve the problem of large memory overhead.
+  - Add some operators implement and grammar support in pynative mode. To be consistent with graph mode.
+  - User interfaces change log
+    - Learning rate and weight decay making group params([!637](https://gitee.com/mindspore/mindspore/pulls/637))
+    - Support weights to be compiled according to shape([!1015](https://gitee.com/mindspore/mindspore/pulls/1015))
+    - delete some context param([!1100](https://gitee.com/mindspore/mindspore/pulls/1100))
+    - ImageSummary/ScalarSummary/TensorSummary/HistogramSummary([!1329](https://gitee.com/mindspore/mindspore/pulls/1329))([!1425](https://gitee.com/mindspore/mindspore/pulls/1425))
 - Executor and Performance Optimization
-    - Support doing evaluation while in training process, so that the accuracy of training can be easily obtained.
-    - Enable second-order optimization for resnet50, which can achieve 75.9% accuracy in 45 epochs (Resnet50 @ImageNet).
-    - Optimize pynative implementation and improve it's execution performance.
-    - Optimize summary record implementation and improve its performance.
+  - Support doing evaluation while in training process, so that the accuracy of training can be easily obtained.
+  - Enable second-order optimization for resnet50, which can achieve 75.9% accuracy in 45 epochs (Resnet50 @ImageNet).
+  - Optimize pynative implementation and improve it's execution performance.
+  - Optimize summary record implementation and improve its performance.
 - Data processing, augmentation, and save format
-    - Support simple text processing, such as tokenizer/buildvocab/lookup.
-    - Support padding batch.
-    - Support split or concat dataset.
-    - Support MindDataset reading from file list.
+  - Support simple text processing, such as tokenizer/buildvocab/lookup.
+  - Support padding batch.
+  - Support split or concat dataset.
+  - Support MindDataset reading from file list.
 
 ### Other Hardware Support
 
 - GPU platform
-    - New models supported: MobileNetV2, MobileNetV3.
-    - Support mixed precision training.
-    - Support device memory swapping.
+  - New models supported: MobileNetV2, MobileNetV3.
+  - Support mixed precision training.
+  - Support device memory swapping.
 
 ## Bugfixes
 
 - Python API
-    - An exception to the broadcast input data type check([!712](https://gitee.com/mindspore/mindspore/pulls/712))
-    - Fix issues assignsub return value 0([!1036](https://gitee.com/mindspore/mindspore/pulls/1036))
-    - Fix issue Conv2dBackpropInput bprop should return 3 instead of 2 items([!1001](https://gitee.com/mindspore/mindspore/pulls/1001))
-    - Fix sens shape error of TrainOneStepWithLossScaleCell([!1050](https://gitee.com/mindspore/mindspore/pulls/1050))
-    - Fix BatchNormGrad operator([!1344](https://gitee.com/mindspore/mindspore/pulls/1344))
+  - An exception to the broadcast input data type check([!712](https://gitee.com/mindspore/mindspore/pulls/712))
+  - Fix issues assignsub return value 0([!1036](https://gitee.com/mindspore/mindspore/pulls/1036))
+  - Fix issue Conv2dBackpropInput bprop should return 3 instead of 2 items([!1001](https://gitee.com/mindspore/mindspore/pulls/1001))
+  - Fix sens shape error of TrainOneStepWithLossScaleCell([!1050](https://gitee.com/mindspore/mindspore/pulls/1050))
+  - Fix BatchNormGrad operator([!1344](https://gitee.com/mindspore/mindspore/pulls/1344))
 - Executor
-    - Fix dropout，topK and addn errors in PyNative mode ([!1285](https://gitee.com/mindspore/mindspore/pulls/1285), [!1138](https://gitee.com/mindspore/mindspore/pulls/1138), [!1033](https://gitee.com/mindspore/mindspore/pulls/1033)).
-    - Fix memory leaks after execution in PyNatvie mode ([!1201](https://gitee.com/mindspore/mindspore/pulls/1201)).
-    - Fix HCCL failure in some special scenes ([!1204](https://gitee.com/mindspore/mindspore/pulls/1204), [!1252](https://gitee.com/mindspore/mindspore/pulls/1252)).
-    - Fix SSD network when Select failed, can't find kernel info([!1449](https://gitee.com/mindspore/mindspore/pulls/1449)).
-    - Fix Topk operator selection strategy bug between aicore and aicpu([!1367](https://gitee.com/mindspore/mindspore/pulls/1367)).
-    - Fix input memory size of 'assign' op unequal in control sink mode when assigning a data from one child graph to another child graph([!802](https://gitee.com/mindspore/mindspore/pulls/802)).
-    - Fix allreduce ir inconsistency([!989](https://gitee.com/mindspore/mindspore/pulls/989)).
+  - Fix dropout，topK and addn errors in PyNative mode ([!1285](https://gitee.com/mindspore/mindspore/pulls/1285), [!1138](https://gitee.com/mindspore/mindspore/pulls/1138), [!1033](https://gitee.com/mindspore/mindspore/pulls/1033)).
+  - Fix memory leaks after execution in PyNatvie mode ([!1201](https://gitee.com/mindspore/mindspore/pulls/1201)).
+  - Fix HCCL failure in some special scenes ([!1204](https://gitee.com/mindspore/mindspore/pulls/1204), [!1252](https://gitee.com/mindspore/mindspore/pulls/1252)).
+  - Fix SSD network when Select failed, can't find kernel info([!1449](https://gitee.com/mindspore/mindspore/pulls/1449)).
+  - Fix Topk operator selection strategy bug between aicore and aicpu([!1367](https://gitee.com/mindspore/mindspore/pulls/1367)).
+  - Fix input memory size of 'assign' op unequal in control sink mode when assigning a data from one child graph to another child graph([!802](https://gitee.com/mindspore/mindspore/pulls/802)).
+  - Fix allreduce ir inconsistency([!989](https://gitee.com/mindspore/mindspore/pulls/989)).
 - GPU platform
-    - Fix summary for gradient collection ([!1364](https://gitee.com/mindspore/mindspore/pulls/1364))
-    - Fix the slice operator ([!1489](https://gitee.com/mindspore/mindspore/pulls/1489))
+  - Fix summary for gradient collection ([!1364](https://gitee.com/mindspore/mindspore/pulls/1364))
+  - Fix the slice operator ([!1489](https://gitee.com/mindspore/mindspore/pulls/1489))
 - Data processing
-    - Fix memory problems of GeneratorDataset of sub-process ([!907](https://gitee.com/mindspore/mindspore/pulls/907))
-    - Fix getting data timeout when training the cifar10 dataset under the lenet([!1391](https://gitee.com/mindspore/mindspore/pulls/1391))
+  - Fix memory problems of GeneratorDataset of sub-process ([!907](https://gitee.com/mindspore/mindspore/pulls/907))
+  - Fix getting data timeout when training the cifar10 dataset under the lenet([!1391](https://gitee.com/mindspore/mindspore/pulls/1391))
 
 ## Contributors
 
@@ -3239,66 +3281,66 @@ Contributions of any kind are welcome!
 ### Ascend 910 Training and Inference Framework
 
 - New models
-    - MobileNetV2: Inverted Residuals and Linear Bottlenecks.
-    - ResNet101: Deep Residual Learning for Image Recognition.
+  - MobileNetV2: Inverted Residuals and Linear Bottlenecks.
+  - ResNet101: Deep Residual Learning for Image Recognition.
 
 - Frontend and User Interface
-    - Support for all python comparison operators.
-    - Support for math operators **,//,%. Support for other python operators like and/or/not/is/is not/ in/ not in.
-    - Support for the gradients of function with variable arguments.
-    - Support for tensor indexing assignment for certain indexing type.
-    - Support for dynamic learning rate.
-    - User interfaces change log
-        - DepthwiseConv2dNative, DepthwiseConv2dNativeBackpropFilter, DepthwiseConv2dNativeBackpropInput([!424](https://gitee.com/mindspore/mindspore/pulls/424))
-        - ReLU6, ReLU6Grad([!224](https://gitee.com/mindspore/mindspore/pulls/224))
-        - GeneratorDataset([!183](https://gitee.com/mindspore/mindspore/pulls/183))
-        - VOCDataset([!477](https://gitee.com/mindspore/mindspore/pulls/477))
-        - MindDataset, PKSampler([!514](https://gitee.com/mindspore/mindspore/pulls/514))
-        - map([!506](https://gitee.com/mindspore/mindspore/pulls/506))
-        - Conv([!226](https://gitee.com/mindspore/mindspore/pulls/226))
-        - Adam([!253](https://gitee.com/mindspore/mindspore/pulls/253))
-        - _set_fusion_strategy_by_idx,_set_fusion_strategy_by_size([!189](https://gitee.com/mindspore/mindspore/pulls/189))
-        - CheckpointConfig([!122](https://gitee.com/mindspore/mindspore/pulls/122))
-        - Constant([!54](https://gitee.com/mindspore/mindspore/pulls/54))
+  - Support for all python comparison operators.
+  - Support for math operators **,//,%. Support for other python operators like and/or/not/is/is not/ in/ not in.
+  - Support for the gradients of function with variable arguments.
+  - Support for tensor indexing assignment for certain indexing type.
+  - Support for dynamic learning rate.
+  - User interfaces change log
+    - DepthwiseConv2dNative, DepthwiseConv2dNativeBackpropFilter, DepthwiseConv2dNativeBackpropInput([!424](https://gitee.com/mindspore/mindspore/pulls/424))
+    - ReLU6, ReLU6Grad([!224](https://gitee.com/mindspore/mindspore/pulls/224))
+    - GeneratorDataset([!183](https://gitee.com/mindspore/mindspore/pulls/183))
+    - VOCDataset([!477](https://gitee.com/mindspore/mindspore/pulls/477))
+    - MindDataset, PKSampler([!514](https://gitee.com/mindspore/mindspore/pulls/514))
+    - map([!506](https://gitee.com/mindspore/mindspore/pulls/506))
+    - Conv([!226](https://gitee.com/mindspore/mindspore/pulls/226))
+    - Adam([!253](https://gitee.com/mindspore/mindspore/pulls/253))
+    - _set_fusion_strategy_by_idx,_set_fusion_strategy_by_size([!189](https://gitee.com/mindspore/mindspore/pulls/189))
+    - CheckpointConfig([!122](https://gitee.com/mindspore/mindspore/pulls/122))
+    - Constant([!54](https://gitee.com/mindspore/mindspore/pulls/54))
 - Executor and Performance Optimization
-    - Support parallel execution of data prefetching and forward/backward computing.
-    - Support parallel execution of gradient aggregation and forward/backward computing in distributed training scenarios.
-    - Support operator fusion optimization.
-    - Optimize compilation process and improve the performance.
+  - Support parallel execution of data prefetching and forward/backward computing.
+  - Support parallel execution of gradient aggregation and forward/backward computing in distributed training scenarios.
+  - Support operator fusion optimization.
+  - Optimize compilation process and improve the performance.
 - Data processing, augmentation, and save format
-    - Support multi-process of GeneratorDataset/PyFunc for high performance
-    - Support variable batchsize
-    - Support new Dataset operators, such as filter,skip,take,TextLineDataset
+  - Support multi-process of GeneratorDataset/PyFunc for high performance
+  - Support variable batchsize
+  - Support new Dataset operators, such as filter,skip,take,TextLineDataset
 
 ### Other Hardware Support
 
 - GPU platform
-    - Use dynamic memory pool by default on GPU.
-    - Support parallel execution of computation and communication.
-    - Support continuous address allocation by memory pool.
+  - Use dynamic memory pool by default on GPU.
+  - Support parallel execution of computation and communication.
+  - Support continuous address allocation by memory pool.
 - CPU platform
-    - Support for windows 10 OS.
+  - Support for windows 10 OS.
 
 ## Bugfixes
 
 - Models
-    - Fix mixed precision bug for VGG16 model ([!629](https://gitee.com/mindspore/mindspore/pulls/629)).
+  - Fix mixed precision bug for VGG16 model ([!629](https://gitee.com/mindspore/mindspore/pulls/629)).
 - Python API
-    - Fix ControlDepend operator bugs on CPU and GPU ([!396](https://gitee.com/mindspore/mindspore/pulls/396)).
-    - Fix ArgMinWithValue operator bugs ([!338](https://gitee.com/mindspore/mindspore/pulls/338)).
-    - Fix Dense operator bugs on PyNative mode ([!276](https://gitee.com/mindspore/mindspore/pulls/276)).
-    - Fix MatMul operator bugs on PyNative mode ([!288](https://gitee.com/mindspore/mindspore/pulls/288)).
+  - Fix ControlDepend operator bugs on CPU and GPU ([!396](https://gitee.com/mindspore/mindspore/pulls/396)).
+  - Fix ArgMinWithValue operator bugs ([!338](https://gitee.com/mindspore/mindspore/pulls/338)).
+  - Fix Dense operator bugs on PyNative mode ([!276](https://gitee.com/mindspore/mindspore/pulls/276)).
+  - Fix MatMul operator bugs on PyNative mode ([!288](https://gitee.com/mindspore/mindspore/pulls/288)).
 - Executor
-    - Fix operator selection bugs and make it general ([!300](https://gitee.com/mindspore/mindspore/pulls/300)).
-    - Fix memory reuse bug for GetNext op ([!291](https://gitee.com/mindspore/mindspore/pulls/291)).
+  - Fix operator selection bugs and make it general ([!300](https://gitee.com/mindspore/mindspore/pulls/300)).
+  - Fix memory reuse bug for GetNext op ([!291](https://gitee.com/mindspore/mindspore/pulls/291)).
 - GPU platform
-    - Fix memory allocation in multi-graph scenarios ([!444](https://gitee.com/mindspore/mindspore/pulls/444)).
-    - Fix bias_add_grad under fp16 precision ([!598](https://gitee.com/mindspore/mindspore/pulls/598)).
-    - Fix support for fp16 kernels on nvidia 1080Ti([!571](https://gitee.com/mindspore/mindspore/pulls/571)).
-    - Fix parsing of tuple type parameters ([!316](https://gitee.com/mindspore/mindspore/pulls/316)).
+  - Fix memory allocation in multi-graph scenarios ([!444](https://gitee.com/mindspore/mindspore/pulls/444)).
+  - Fix bias_add_grad under fp16 precision ([!598](https://gitee.com/mindspore/mindspore/pulls/598)).
+  - Fix support for fp16 kernels on nvidia 1080Ti([!571](https://gitee.com/mindspore/mindspore/pulls/571)).
+  - Fix parsing of tuple type parameters ([!316](https://gitee.com/mindspore/mindspore/pulls/316)).
 - Data processing
-    - Fix TypeErrors about can't pickle mindspore._c_dataengine.DEPipeline objects([!434](https://gitee.com/mindspore/mindspore/pulls/434)).
-    - Add TFRecord file verification([!406](https://gitee.com/mindspore/mindspore/pulls/406)).
+  - Fix TypeErrors about can't pickle mindspore._c_dataengine.DEPipeline objects([!434](https://gitee.com/mindspore/mindspore/pulls/434)).
+  - Add TFRecord file verification([!406](https://gitee.com/mindspore/mindspore/pulls/406)).
 
 ## Contributors
 
@@ -3317,37 +3359,37 @@ Contributions of any kind are welcome!
 - Recommended OS: Ubuntu 16.04 (or later) or EulerOS 2.5 or EulerOS 2.8
 - Python version: 3.7.5
 - Preset models
-    - ResNet-50: residual structure-based convolutional neural network (CNN) for image classification, which is widely used.
-    - AlexNet: classic CNN for image classification, achieving historical results in ImageNet LSVRC-2012.
-    - LeNet: classic CNN for image classification, which was proposed by Yann LeCun.
-    - VGG16: classic CNN for image classification, which was proposed by Oxford Visual Geometry Group.
-    - YoloV3: real-time object detection network.
-    - NEZHA: BERT-based Chinese pre-training network produced by Huawei Noah's Ark Laboratory.
+  - ResNet-50: residual structure-based convolutional neural network (CNN) for image classification, which is widely used.
+  - AlexNet: classic CNN for image classification, achieving historical results in ImageNet LSVRC-2012.
+  - LeNet: classic CNN for image classification, which was proposed by Yann LeCun.
+  - VGG16: classic CNN for image classification, which was proposed by Oxford Visual Geometry Group.
+  - YoloV3: real-time object detection network.
+  - NEZHA: BERT-based Chinese pre-training network produced by Huawei Noah's Ark Laboratory.
 - Execution modes
-    - Graph mode: provides graph optimization methods such as memory overcommitment, IR fusion, and buffer fusion to achieve optimal execution performance.
-    - PyNative mode: single-step execution mode, facilitating process debugging.
+  - Graph mode: provides graph optimization methods such as memory overcommitment, IR fusion, and buffer fusion to achieve optimal execution performance.
+  - PyNative mode: single-step execution mode, facilitating process debugging.
 - Debugging capability and methods
-    - Save CheckPoints and Summary data during training.
-    - Support asynchronous printing.
-    - Dump the computing data.
-    - Support profiling analysis of the execution process performance.
+  - Save CheckPoints and Summary data during training.
+  - Support asynchronous printing.
+  - Dump the computing data.
+  - Support profiling analysis of the execution process performance.
 - Distributed execution
-    - Support AllReduce, AllGather, and BroadCast collective communication.
-    - AllReduce data parallel: Each device obtains different training data, which accelerates the overall training process.
-    - Collective communication-based layerwise parallel: Models are divided and allocated to different devices to solve the problem of insufficient memory for large model processing and improve the training speed.
-    - Automatic parallel mode: The better data and model parallel mode can be predicted based on the cost model. It is recommended that this mode be used on ResNet series networks.
+  - Support AllReduce, AllGather, and BroadCast collective communication.
+  - AllReduce data parallel: Each device obtains different training data, which accelerates the overall training process.
+  - Collective communication-based layerwise parallel: Models are divided and allocated to different devices to solve the problem of insufficient memory for large model processing and improve the training speed.
+  - Automatic parallel mode: The better data and model parallel mode can be predicted based on the cost model. It is recommended that this mode be used on ResNet series networks.
 - Automatic differentiation
-    - Implement automatic differentiation based on Source to Source.
-    - Support distributed scenarios and automatic insertion of reverse communication operators.
+  - Implement automatic differentiation based on Source to Source.
+  - Support distributed scenarios and automatic insertion of reverse communication operators.
 - Data processing, augmentation, and save format
-    - Load common datasets such as ImageNet, MNIST, CIFAR-10, and CIFAR-100.
-    - Support common data loading pipeline operations, such as shuffle, repeat, batch, map, and sampler.
-    - Provide basic operator libraries to cover common CV scenarios.
-    - Support users to customize Python data augmentation operators through the Pyfunc mechanism.
-    - Support the access of user-defined datasets through the GeneratorDataset mechanism.
-    - Provide the MindSpore data format, data aggregation and storage, random access example, data partition, efficient parallel read, user-defined index, and dataset search.
-    - Convert user datasets to the MindSpore data format.
-    - After data processing and augmentation, provide training applications in feed and graph modes.
+  - Load common datasets such as ImageNet, MNIST, CIFAR-10, and CIFAR-100.
+  - Support common data loading pipeline operations, such as shuffle, repeat, batch, map, and sampler.
+  - Provide basic operator libraries to cover common CV scenarios.
+  - Support users to customize Python data augmentation operators through the Pyfunc mechanism.
+  - Support the access of user-defined datasets through the GeneratorDataset mechanism.
+  - Provide the MindSpore data format, data aggregation and storage, random access example, data partition, efficient parallel read, user-defined index, and dataset search.
+  - Convert user datasets to the MindSpore data format.
+  - After data processing and augmentation, provide training applications in feed and graph modes.
 - FP32/16 mixed precision computation, supporting automatic and manual configuration
 - Provide common operators such as nn, math, and array, which can be customized.
 
@@ -3356,28 +3398,28 @@ Contributions of any kind are welcome!
 - Deploy models in MindSpore format on the Ascend 310 platform for inference.
 - Save models in ONNX format.
 - Support saving models in LITE format and running models based on the lightweight inference framework.
-    - Recommended OS: Android 4.3 or later
-    - Supported network type: LeNet
-    - Provide the generalization operators generated by TVM and operators generated after specific networks are tuned.
+  - Recommended OS: Android 4.3 or later
+  - Supported network type: LeNet
+  - Provide the generalization operators generated by TVM and operators generated after specific networks are tuned.
 
 ### Other Hardware Support
 
 - GPU platform training
-    - Recommended OS: Ubuntu 16.04
-    - CUDA version: 9.2 or 10.1
-    - CuDNN version: 7.6 or later
-    - Python version: 3.7.5
-    - NCCL version: 2.4.8-1
-    - OpenMPI version: 3.1.5
-    - Supported models: AlexNet, LeNet, and LSTM
-    - Supported datasets: MNIST and CIFAR-10
-    - Support data parallel.
+  - Recommended OS: Ubuntu 16.04
+  - CUDA version: 9.2 or 10.1
+  - CuDNN version: 7.6 or later
+  - Python version: 3.7.5
+  - NCCL version: 2.4.8-1
+  - OpenMPI version: 3.1.5
+  - Supported models: AlexNet, LeNet, and LSTM
+  - Supported datasets: MNIST and CIFAR-10
+  - Support data parallel.
 - CPU platform training
-    - Recommended OS: Ubuntu 16.04
-    - Python version: 3.7.5
-    - Supported model: LeNet
-    - Supported dataset: MNIST
-    - Provide only the stand-alone operation version.
+  - Recommended OS: Ubuntu 16.04
+  - Python version: 3.7.5
+  - Supported model: LeNet
+  - Supported dataset: MNIST
+  - Provide only the stand-alone operation version.
 
 ## Peripherals and Tools
 
