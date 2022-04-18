@@ -94,7 +94,7 @@ bool HcclKernel::Init(const AnfNodePtr &anf_node) {
       return false;
     }
   }
-  if (op_name_ == kReceive) {
+  if (op_name_ == kHcomReceive) {
     if (!HcomUtil::GetHcomSrcRank(anf_node, &src_rank_)) {
       MS_LOG(ERROR) << "GetHcomSrcRank fail!";
       return false;
@@ -112,7 +112,7 @@ bool HcclKernel::Init(const AnfNodePtr &anf_node) {
     MS_LOG(ERROR) << "GetHcomDataType fail!";
     return false;
   }
-  if (op_name_ == kReceive) {
+  if (op_name_ == kHcomReceive) {
     if (!HcomUtil::GetHcomCount(anf_node, hccl_data_type_list_, hccl_kernel_output_shape_list_, &hccl_count_)) {
       MS_LOG(ERROR) << "GetHcomCount fail!";
       return false;
@@ -123,13 +123,13 @@ bool HcclKernel::Init(const AnfNodePtr &anf_node) {
       return false;
     }
   }
-  if (op_name_ == kAllReduce || op_name_ == kReduceScatter) {
+  if (op_name_ == kHcomAllReduce || op_name_ == kHcomReduceScatter) {
     if (!HcomUtil::GetHcomOperationType(anf_node, &op_type_)) {
       MS_LOG(ERROR) << "GetHcomOperationType fail!";
       return false;
     }
   }
-  if (op_name_ == kBroadcast) {
+  if (op_name_ == kHcomBroadcast) {
     if (!HcomUtil::GetHcomRootId(anf_node, &root_id_)) {
       MS_LOG(ERROR) << "GetHcomRootId fail!";
       return false;
@@ -226,7 +226,7 @@ std::vector<TaskInfoPtr> HcclKernel::GenTask(const std::vector<AddressPtr> &inpu
     MS_LOG(EXCEPTION) << "anf_node pointer is expired.";
   }
   std::string hccl_type = common::AnfAlgo::GetCNodeName(anf_node);
-  if (hccl_type == kReceive) {
+  if (hccl_type == kHcomReceive) {
     if (outputs.empty()) {
       MS_LOG(EXCEPTION) << "Outputs is empty";
     }
@@ -235,7 +235,7 @@ std::vector<TaskInfoPtr> HcclKernel::GenTask(const std::vector<AddressPtr> &inpu
   }
   stream_id_ = stream_id;
   void *input_data_addr = nullptr;
-  if (hccl_type != kReceive) {
+  if (hccl_type != kHcomReceive) {
     MS_EXCEPTION_IF_NULL(inputs.at(0));
     input_data_addr = inputs.at(0)->addr;
   }

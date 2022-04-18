@@ -28,6 +28,7 @@
 #include "plugin/device/ascend/kernel/host/host_kernel_build.h"
 #include "plugin/device/ascend/kernel/hccl/hccl_kernel_build.h"
 #include "plugin/device/ascend/kernel/rts/rt_kernel_build.h"
+#include "plugin/device/ascend/kernel/ffts/ffts_plus_kernel_build.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_utils.h"
 
 namespace mindspore {
@@ -57,6 +58,10 @@ static kernel::KernelModPtr SerialCompileImpl(const AnfNodePtr &anf_node) {
       kernel_mod_ptr = kernel::HcclOpBuild(anf_node);
       break;
     }
+    case KernelType::FFTS_PLUS_KERNEL: {
+      kernel_mod_ptr = kernel::FftsPlusOpBuild(anf_node);
+      break;
+    }
     default: {
       MS_EXCEPTION_IF_NULL(anf_node);
       MS_LOG(EXCEPTION) << "node [" << anf_node->DebugString() << "] Unsupported kernel_type:" << kernel_type;
@@ -69,13 +74,21 @@ static bool KernelBuildParallelCompile(const std::vector<CNodePtr> &kernels) {
   std::vector<CNodePtr> tbe_nodes;
   std::vector<AnfNodePtr> akg_nodes;
   std::vector<AnfNodePtr> other_nodes;
-  for (const auto &anf_node : kernels) {
+  std::deque<CNodePtr> todos(kernels.begin(), kernels.end());
+  while (!todos.empty()) {
+    auto anf_node = todos.front();
+    todos.pop_front();
     MS_EXCEPTION_IF_NULL(anf_node);
-    if (!AnfUtils::IsRealKernel(anf_node)) {
+    if (!AnfUtils::IsRealKernel(anf_node) || common::AnfAlgo::IsNonTaskOp(anf_node)) {
       continue;
     }
     if (AnfAlgo::GetKernelMod(anf_node) != nullptr) {
       continue;
+    }
+    if (common::AnfAlgo::GetCNodeName(anf_node) == kFFTSOpName) {
+      auto ffts_graph = common::AnfAlgo::GetNodeAttr<KernelGraphPtr>(anf_node, kAttrFftsGraph);
+      auto exe_nodes = ffts_graph->execution_order();
+      todos.insert(todos.end(), exe_nodes.begin(), exe_nodes.end());
     }
     KernelType kernel_type = AnfAlgo::GetKernelType(anf_node);
     switch (kernel_type) {
@@ -200,18 +213,19 @@ bool IfAtomicOpNeedFusion(const size_t clean_total_num, const CNodePtr &first_no
   return false;
 }
 
-std::vector<size_t> GetClearSize(const CNodePtr &pre_node) {
+std::vector<int32_t> GetClearSize(const CNodePtr &pre_node) {
   MS_EXCEPTION_IF_NULL(pre_node);
   auto kernel_mod = AnfAlgo::GetKernelMod(pre_node);
   MS_EXCEPTION_IF_NULL(kernel_mod);
-  std::vector<size_t> clean_size_list;
+  std::vector<int32_t> clean_size_list;
   constexpr size_t kAlignBytes = 32 - 1;
   // clean output
   if (common::AnfAlgo::HasNodeAttr(kAttrAtomicOutputIndexs, pre_node)) {
     auto output_indexes = common::AnfAlgo::GetNodeAttr<std::vector<size_t>>(pre_node, kAttrAtomicOutputIndexs);
     auto output_men_size = kernel_mod->GetOutputSizeList();
     for (auto index : output_indexes) {
-      auto clean_item = (output_men_size.at(index) + kMemAlignSize + kAlignBytes) / kMemAlignSize * kMemAlignSize;
+      auto clean_item =
+        SizeToInt((output_men_size.at(index) + kMemAlignSize + kAlignBytes) / kMemAlignSize * kMemAlignSize);
       (void)clean_size_list.emplace_back(clean_item);
     }
   }
@@ -220,7 +234,8 @@ std::vector<size_t> GetClearSize(const CNodePtr &pre_node) {
     auto workspace_indexes = common::AnfAlgo::GetNodeAttr<std::vector<size_t>>(pre_node, kAttrAtomicWorkspaceIndexs);
     auto workspace_men_sizes = kernel_mod->GetWorkspaceSizeList();
     for (const auto &index : workspace_indexes) {
-      auto clean_item = (workspace_men_sizes.at(index) + kMemAlignSize + kAlignBytes) / kMemAlignSize * kMemAlignSize;
+      auto clean_item =
+        SizeToInt((workspace_men_sizes.at(index) + kMemAlignSize + kAlignBytes) / kMemAlignSize * kMemAlignSize);
       (void)clean_size_list.emplace_back(clean_item);
     }
   }
@@ -253,7 +268,7 @@ CNodePtr NewAtomicOp(const CNodePtr &pre_node, const std::vector<AnfNodePtr> &fu
 }
 
 void InsertFusionAtomicOp(const CNodePtr &first_clear_node, const std::vector<AnfNodePtr> &fusion_clear_inputs,
-                          const std::vector<size_t> &clean_size_list, CleanOpsMap *clean_ops) {
+                          const std::vector<int32_t> &clean_size_list, CleanOpsMap *clean_ops) {
   MS_EXCEPTION_IF_NULL(first_clear_node);
   MS_EXCEPTION_IF_NULL(clean_ops);
   auto clear_zero = NewAtomicOp(first_clear_node, fusion_clear_inputs);
@@ -311,7 +326,7 @@ void SpecialAkgOps(const std::string &op_name, const CNodePtr &node, CleanOpsMap
 
 void ProcessAtomicFusion(const std::vector<CNodePtr> &kernels, CleanOpsMap *clean_ops) {
   MS_EXCEPTION_IF_NULL(clean_ops);
-  std::vector<size_t> clean_size_list;
+  std::vector<int32_t> clean_size_list;
   std::vector<AnfNodePtr> fusion_clear_inputs;
   CNodePtr first_node = nullptr;
   for (const auto &anf_node : kernels) {

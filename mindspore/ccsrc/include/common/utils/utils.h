@@ -343,6 +343,10 @@ constexpr auto kFusedDbnDwOpName = "FusedDbnDw";
 constexpr auto kNPUAllocFloatStatusOpName = "NPUAllocFloatStatus";
 constexpr auto kNPUGetFloatStatusOpName = "NPUGetFloatStatus";
 constexpr auto kNPUClearFloatStatusOpName = "NPUClearFloatStatus";
+constexpr auto kFFTSOpName = "FFTSOp";
+constexpr auto kPhonyConcatOpName = "PhonyConcat";
+constexpr auto kPhonySplitOpName = "PhonySplit";
+constexpr auto kSubGraphInputOpName = "SubGraphInput";
 constexpr auto kAssignOpName = "Assign";
 constexpr auto kScatterAddOpName = "ScatterAdd";
 constexpr auto kScatterUpdateOpName = "ScatterUpdate";
@@ -539,6 +543,12 @@ constexpr auto kAttrIsUBFusionOp = "is_ub_fusion_op";
 constexpr auto kAttrNopOp = "nop_op";
 constexpr auto kAttrPlaceHolderIndex = "placeholder_index";
 constexpr auto kAttrMicro = "micro";
+constexpr auto kAttrThreadScopeId = "thread_scope_id";
+constexpr auto kAttrSplitInfoIndex = "split_info_index";
+constexpr auto kAttrSplitInfoSize = "split_info_size";
+constexpr auto kAttrSplitInfoOffset = "split_info_offset";
+constexpr auto kAttrThreadMode = "thread_mode";
+constexpr auto kAttrSgtJsonInfo = "sgt_json_info";
 constexpr auto kAttrJsonFileName = "json_file_name";
 constexpr auto kAttrNeedDropInput = "need_drop_input";
 constexpr auto kAttrNeedConvertToValueNode = "need_convert_to_value_node";
@@ -555,6 +565,9 @@ constexpr auto kAttrForwardOpOutputId = "forward_op_output_id";
 constexpr auto kAttrGroupRankIds = "group_rank_ids";
 constexpr auto kAttrReuseCommunication = "reuse_communication_node";
 constexpr auto kAttrPrecisionFlag = "precision_flag";
+constexpr auto kAttrGraphInputIdx = "graph_input_idx";
+constexpr auto kAttrFftsGraph = "ffts_graph";
+constexpr auto kAttrOpSliceInfo = "_op_slice_info";
 
 // TODO(dsj): for ms_function running in graph_mode. should be delete later
 constexpr auto kAttrMSFunction = "ms_function_graph";
@@ -681,11 +694,13 @@ constexpr auto kOpFormat_NDHWC = "NDHWC";
 constexpr auto kOpFormat_NCDHW = "NCDHW";
 constexpr auto kOpFormat_DHWNC = "DHWNC";
 constexpr auto kOpFormat_DHWCN = "DHWCN";
+constexpr auto kOpFormat_CHWN = "CHWN";
 constexpr auto kOpFormat_NDC1HWC0 = "NDC1HWC0";
 constexpr auto kOpFormat_FRACTAL_Z_3D = "FRACTAL_Z_3D";
 constexpr auto kOpFormat_FRACTAL_ZN_LSTM = "FRACTAL_ZN_LSTM";
 constexpr auto kOpFormat_FRACTAL_ZN_RNN = "FRACTAL_ZN_RNN";
 constexpr auto kOpFormat_ND_RNN_BIAS = "ND_RNN_BIAS";
+constexpr auto kOpFormat_NULL = "NULL";
 
 const std::set<std::string> kOpFormatList = {kOpFormat_DEFAULT,
                                              kOpFormat_NC1KHKWHWC0,
@@ -707,7 +722,8 @@ const std::set<std::string> kOpFormatList = {kOpFormat_DEFAULT,
                                              kOpFormat_NCDHW,
                                              kOpFormat_FRACTAL_Z_3D,
                                              kOpFormat_DHWNC,
-                                             kOpFormat_DHWCN};
+                                             kOpFormat_DHWCN,
+                                             kOpFormat_CHWN};
 
 constexpr auto kSliceStart = "start";
 constexpr auto kSliceStop = "stop";
