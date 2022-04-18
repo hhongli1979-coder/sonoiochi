@@ -127,7 +127,7 @@ int PreProcess(const preprocess::DataPreProcessParam &data_pre_process_param, co
     PreProcess(data_pre_process_param, input_name, image_index, reinterpret_cast<void **>(&data_buffer), &size);
   if (data_buffer == nullptr || size == 0) {
     MS_LOG(ERROR) << "data_buffer is nullptr or size == 0";
-    return RET_OK;
+    return RET_ERROR;
   }
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Preprocess failed.";
@@ -167,7 +167,7 @@ int PreProcess(const preprocess::DataPreProcessParam &data_pre_process_param, co
     PreProcess(data_pre_process_param, input_name, image_index, reinterpret_cast<void **>(&data_buffer), &size);
   if (data_buffer == nullptr || size == 0) {
     MS_LOG(ERROR) << "data_buffer is nullptr or size == 0";
-    return RET_OK;
+    return RET_ERROR;
   }
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Preprocess failed.";
