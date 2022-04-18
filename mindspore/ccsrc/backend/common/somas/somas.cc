@@ -954,6 +954,8 @@ void Somas::RefNodeProcess(const session::KernelGraph *graph) {
           refnode_input_output.push_back(output_tensor->GetId());
           union_tensors_list_.push_back(refnode_input_output);
           MS_LOG(INFO) << "RefNode: input " << input_tensor->GetId() << " output " << output_tensor->GetId();
+        } else {
+          output_tensor->aligned_size_ = 0;
         }
       }
     }
