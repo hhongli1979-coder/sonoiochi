@@ -116,6 +116,7 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
     first_step_ = graph.first_step_;
     has_optimizer_ = graph.has_optimizer_;
     is_dynamic_shape_ = graph.is_dynamic_shape_;
+    front_outputs_ = graph.front_outputs_;
   }
 
   ~KernelGraph() override;
@@ -430,6 +431,9 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
     return iter->second;
   }
 
+  AnfNodePtrList front_outputs() const { return front_outputs_; }
+  void set_front_outputs(const AnfNodePtrList &outputs) { front_outputs_ = outputs; }
+
  private:
   // remove value node form graph
   bool RemoveValueNodeFromGraph(const ValueNodePtr &value_node);
@@ -554,6 +558,8 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   bool is_executing_sink_{false};
   // Indicate whether the kernel graph loop sink to the device executing.
   bool is_loop_count_sink_{false};
+
+  AnfNodePtrList front_outputs_;
 };
 }  // namespace session
 using KernelGraphPtr = std::shared_ptr<session::KernelGraph>;
