@@ -65,6 +65,7 @@ constexpr auto kCheckSupport = "CheckSupport";
 constexpr auto kSelectFormat = "SelectFormat";
 constexpr auto kGetOpInfo = "GetOpInfo";
 constexpr auto kFullySupported = "FULLY_SUPPORTED";
+constexpr auto kNotSupported = "NOT_SUPPORTED";
 constexpr auto kLevel = "level";
 constexpr auto kMessage = "message";
 constexpr auto kErrorCode = "errCode";
@@ -852,7 +853,7 @@ bool TbeKernelCompileManager::TbeOpCheckSupported(const CNodePtr &node) {
   auto check_ret = DispatchCompileTask(check_json);
   auto json_ret = TurnStrToJson(check_ret);
   std::string check_info = ParseSelectAndCheckResult(json_ret, node);
-  return check_info == kFullySupported;
+  return !(check_info == kNotSupported);
 }
 
 void TbeKernelCompileManager::TbeInitialize() {

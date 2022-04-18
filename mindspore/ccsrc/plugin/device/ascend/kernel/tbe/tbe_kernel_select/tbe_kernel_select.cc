@@ -242,7 +242,6 @@ bool TbeKernelSelect::IsShapeMatchFormat(const std::vector<size_t> &shape, const
   if (format == kOpFormat_DEFAULT) {
     return true;
   }
-  static const std::set<std::string> kServerNotSupportFormat = {kOpFormat_NC1HWC0_C04, kOpFormat_FRACTAL_Z_C04};
   // if format is default, it remarkes support all format
   if (kOpFormatList.find(format) == kOpFormatList.end()) {
     MS_LOG(EXCEPTION) << "Got the unknown format " << format;
@@ -259,6 +258,39 @@ bool TbeKernelSelect::IsShapeMatchFormat(const std::vector<size_t> &shape, const
   // 1 3d formats with shape size > 5
   if (k3DFormatSet.find(format) != k3DFormatSet.end() && shape.size() > kShape5dDims) {
     return false;
+  }
+  // 2.rnn format not support
+  if (!IsShapeMatchFormatFilterRNN(shape, format)) {
+    return false;
+  }
+  return true;
+}
+
+bool TbeKernelSelect::IsShapeMatchFormatFilterRNN(const std::vector<size_t> &shape, const std::string &format) {
+  if (format == kOpFormat_FRACTAL_ZN_RNN || format == kOpFormat_ND_RNN_BIAS) {
+    int64_t input_size = 1;
+    int64_t hidden_size = 1;
+    if (common::AnfAlgo::HasNodeAttr(kAttrHiddenSize, cnode_ptr_)) {
+      hidden_size = common::AnfAlgo::GetNodeAttr<int64_t>(cnode_ptr_, kAttrHiddenSize);
+    }
+    if (common::AnfAlgo::HasNodeAttr(kAttrInputSize, cnode_ptr_)) {
+      input_size = common::AnfAlgo::GetNodeAttr<int64_t>(cnode_ptr_, kAttrInputSize);
+    }
+    // kOpFormat_FRACTAL_ZN_RNN
+    if (format == kOpFormat_FRACTAL_ZN_RNN) {
+      auto dim_last2 = SizeToLong(shape[shape.size() - kDim2]);
+      if ((dim_last2 != abstract::Shape::SHP_ANY) && (dim_last2 != input_size && dim_last2 != hidden_size) &&
+          (dim_last2 != input_size + hidden_size)) {
+        return false;
+      }
+    }
+    // kOpFormat_ND_RNN_BIAS
+    if (format == kOpFormat_ND_RNN_BIAS) {
+      auto dim_last1 = SizeToLong(shape[shape.size() - 1]);
+      if ((dim_last1 != abstract::Shape::SHP_ANY) && (dim_last1 % hidden_size != 0)) {
+        return false;
+      }
+    }
   }
   return true;
 }

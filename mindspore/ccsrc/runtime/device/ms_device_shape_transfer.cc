@@ -790,10 +790,10 @@ ShapeVector DeviceShapeTransfer::GetAttrInputAndHiddenSize(const AnfNodePtr &nod
   } else {
     auto cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
-    if(common::AnfAlgo::HasNodeAttr(kAttrHiddenSize, cnode)) {
+    if (common::AnfAlgo::HasNodeAttr(kAttrHiddenSize, cnode)) {
       input_hidden_size[1] = common::AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrHiddenSize);
     }
-    if(common::AnfAlgo::HasNodeAttr(kAttrInputSize, cnode)) {
+    if (common::AnfAlgo::HasNodeAttr(kAttrInputSize, cnode)) {
       input_hidden_size[0] = common::AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrInputSize);
     }
   }
