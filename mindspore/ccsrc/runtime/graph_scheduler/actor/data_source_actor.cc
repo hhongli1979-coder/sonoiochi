@@ -162,6 +162,7 @@ void DeviceQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *co
     return;
   }
 
+  UpdateOutputInfo(data_kernel_);
   PostRun(context);
 }
 

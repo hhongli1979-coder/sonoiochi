@@ -41,8 +41,7 @@ void CustomActor::Run(OpContext<DeviceTensor> *const ctx) {
   }
   // Update the output addr size after inferop && updateop, because after the inferop & updateop, the shape of output
   // maybe changed.
-  if (AnfUtils::GetCustomActorType(kernel_.lock()) == kInfer ||
-      AnfUtils::GetCustomActorType(kernel_.lock()) == kUpdate) {
+  if (AnfUtils::GetCustomActorType(kernel_.lock()) == kInfer) {
     auto base_node = AnfUtils::GetCustomActorBaseNode(kernel_.lock());
     auto kernel_info = dynamic_cast<KernelInfo *>(base_node->kernel_info());
     UpdateOutputAddrSize(kernel_info, base_node);
