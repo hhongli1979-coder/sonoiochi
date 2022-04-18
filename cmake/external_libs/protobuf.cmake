@@ -84,13 +84,24 @@ function(common_protobuf_generate path c_var h_var)
 
         list(APPEND ${c_var} "${path}/${file_name}.pb.cc")
         list(APPEND ${h_var} "${path}/${file_name}.pb.h")
+        message(**************************************)
+        message(${path}/${file_name})
+        message(**************************************)
         add_custom_command(
+                COMMENT "Running C++ protocol buffer compiler on =====0"
                 OUTPUT "${path}/${file_name}.pb.cc" "${path}/${file_name}.pb.h"
                 WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
+                COMMENT "Running C++ protocol buffer compiler on =====1"
                 COMMAND ${CMAKE_COMMAND} -E make_directory "${path}"
-                COMMAND protobuf::protoc -I${file_dir} --cpp_out=${path} ${abs_file}
-                DEPENDS protobuf::protoc ${abs_file}
+                COMMENT "Running C++ protocol buffer compiler on =====2"
+                /Users/mslite/open_source/coremltools/build/deps/protobuf/cmake/protoc -I${file_dir} --cpp_out=${path} ${abs_file}
+                DEPENDS protoc ${abs_file}
                 COMMENT "Running C++ protocol buffer compiler on ${file}" VERBATIM)
+        message(**************************************abs_file: ${abs_file})
+        message(**************************************protobuf::protoc -I${file_dir} --cpp_out=${path} ${abs_file})
+        message(**************************************CMAKE_COMMAND: ${CMAKE_COMMAND})
+        message(**************************************WORKING_DIRECTORY: ${PROJECT_SOURCE_DIR})
+        message(**************************************proto generated!~~)
     endforeach()
 
     set_source_files_properties(${${c_var}} ${${h_var}} PROPERTIES GENERATED TRUE)
