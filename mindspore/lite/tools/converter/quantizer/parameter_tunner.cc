@@ -104,7 +104,8 @@ int ParameterOptimizer::WeightQuantModelInference(const FuncGraphPtr &func_graph
     }
     auto weight_quant_inputs = weight_quant_model->GetInputs();
     for (auto input : weight_quant_inputs) {
-      if (memcpy_s(input.MutableData(), input.DataSize(), input.Data().get(), input.DataSize()) != EOK) {
+      auto origin_tensor = origin_model->GetOutputByTensorName(input.Name());
+      if (memcpy_s(input.MutableData(), input.DataSize(), origin_tensor.Data().get(), origin_tensor.DataSize()) != EOK) {
         MS_LOG(ERROR) << "memcpy data failed.";
         return RET_ERROR;
       }
