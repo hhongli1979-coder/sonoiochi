@@ -19,7 +19,7 @@
 #include <string>
 #include <algorithm>
 #include <nlohmann/json.hpp>
-#include "base/core_ops.h"
+#include "mindspore/core/ops/core_ops.h"
 #include "include/common/utils/utils.h"
 #include "utils/anf_utils.h"
 #include "utils/ms_context.h"
