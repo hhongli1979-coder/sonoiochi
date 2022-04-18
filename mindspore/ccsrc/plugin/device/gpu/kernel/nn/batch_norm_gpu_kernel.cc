@@ -21,6 +21,11 @@ namespace kernel {
 constexpr auto kBatchNorm = "BatchNorm";
 constexpr auto kBatchNormWithActivation = "BatchNormWithActivation";
 constexpr auto kBatchNormWithAddAndActivation = "BatchNormWithAddAndActivation";
+constexpr int DimIdx2 = 2;
+constexpr int DimIdx3 = 3;
+constexpr size_t ShapeSize4 = 4;
+constexpr size_t ShapeSize2 = 2;
+constexpr double ExpAvgFactorVal = 0.1;
 std::map<std::string, std::vector<std::pair<KernelAttr, BatchNormGpuKernelMod::BNFunc>>>
   BatchNormGpuKernelMod::func_list_ = {{kBatchNorm,
                                         {{KernelAttr()
@@ -138,7 +143,7 @@ void BatchNormGpuKernelMod::ResetResource() {
   mode_ = CUDNN_BATCHNORM_SPATIAL;
   bn_ops_ = CUDNN_BATCHNORM_OPS_BN;
   epsilon_ = 10e-5;
-  exp_avg_factor_ = 0.1;
+  exp_avg_factor_ = ExpAvgFactorVal;
   is_train_ = false;
   is_null_input_ = false;
   x_desc_ = nullptr;
@@ -188,7 +193,7 @@ bool BatchNormGpuKernelMod::Reinit(const std::vector<KernelTensorPtr> &inputs,
     }
   }
   auto shape = inputs[0]->GetShapeVector();
-  if (shape.size() != 4 && shape.size() != 2) {
+  if (shape.size() != ShapeSize4 && shape.size() != 2) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', the dimension of input should be 2 or 4, but got " << shape.size();
     return false;
   }
@@ -200,7 +205,7 @@ bool BatchNormGpuKernelMod::Reinit(const std::vector<KernelTensorPtr> &inputs,
     return true;
   }
 
-  if (size_t_shape.size() == 2) {
+  if (size_t_shape.size() == ShapeSize2) {
     mode_ = CUDNN_BATCHNORM_PER_ACTIVATION;
   } else if (is_train_) {
     mode_ = CUDNN_BATCHNORM_SPATIAL_PERSISTENT;
@@ -224,7 +229,7 @@ bool BatchNormGpuKernelMod::Reinit(const std::vector<KernelTensorPtr> &inputs,
 void BatchNormGpuKernelMod::SetTensorDescriptor(const mindspore::Format &format, const std::vector<size_t> &shape) {
   cudnnTensorFormat_t cudnn_format;
   int batch, channel, height, width;
-  if (shape.size() == 2) {
+  if (shape.size() == ShapeSize2) {
     batch = SizeToInt(shape[0]);
     channel = SizeToInt(shape[1]);
     height = 1;
@@ -233,14 +238,14 @@ void BatchNormGpuKernelMod::SetTensorDescriptor(const mindspore::Format &format,
   } else if (format == Format::NHWC) {
     batch = SizeToInt(shape[0]);
     height = SizeToInt(shape[1]);
-    width = SizeToInt(shape[2]);
-    channel = SizeToInt(shape[3]);
+    width = SizeToInt(shape[DimIdx2]);
+    channel = SizeToInt(shape[DimIdx3]);
     cudnn_format = CUDNN_TENSOR_NHWC;
   } else {
     batch = SizeToInt(shape[0]);
     channel = SizeToInt(shape[1]);
-    height = SizeToInt(shape[2]);
-    width = SizeToInt(shape[3]);
+    height = SizeToInt(shape[DimIdx2]);
+    width = SizeToInt(shape[DimIdx3]);
     cudnn_format = CUDNN_TENSOR_NCHW;
   }
   CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
