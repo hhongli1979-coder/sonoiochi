@@ -63,6 +63,14 @@ Status JpegCropAndDecode(const std::shared_ptr<Tensor> &input, std::shared_ptr<T
 /// \param[out] output: Cropped image Tensor of shape <h,w,C> or <h,w> and same input type.
 Status Crop(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int x, int y, int w, int h);
 
+/// \brief Perform center crop to an image
+/// \param input: Tensor of shape <H,W,C> or <H,W> and any OpenCv compatible type, see CVTensor.
+/// \param crop_het_: Height of the cropped image
+/// \param crop_wid_: Width of the cropped img
+/// \param output: Cropped image Tensor of shape <h,w,C> or <h,w> and same input type.
+Status CenterCropImg(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, const int32_t crop_het_,
+                     const int32_t crop_wid_);
+
 /// \brief Returns Decoded image
 /// Supported images:
 ///  BMP JPEG JPG PNG TIFF
