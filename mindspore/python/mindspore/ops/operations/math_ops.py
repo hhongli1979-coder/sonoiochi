@@ -2487,6 +2487,7 @@ class Expm1(Primitive):
     def __init__(self):
         """Initialize Expm1."""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
+        self.add_prim_attr("cust_aicpu", self.name)
 
 
 class HistogramFixedWidth(PrimitiveWithInfer):
