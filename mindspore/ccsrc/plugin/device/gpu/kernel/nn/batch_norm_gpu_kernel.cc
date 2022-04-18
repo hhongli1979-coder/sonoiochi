@@ -193,7 +193,7 @@ bool BatchNormGpuKernelMod::Reinit(const std::vector<KernelTensorPtr> &inputs,
     }
   }
   auto shape = inputs[0]->GetShapeVector();
-  if (shape.size() != ShapeSize4 && shape.size() != 2) {
+  if (shape.size() != ShapeSize4 && shape.size() != ShapeSize2) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', the dimension of input should be 2 or 4, but got " << shape.size();
     return false;
   }
