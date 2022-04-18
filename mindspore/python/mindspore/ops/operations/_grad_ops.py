@@ -834,7 +834,8 @@ class AvgPool3DGrad(Primitive):
     def __init__(self, kernel_size=1, strides=1, pads=0, ceil_mode=False,
                  count_include_pad=True, divisor_override=0, data_format="NCDHW", pad_mode="pad"):
         self.init_prim_io_names(inputs=['origin_input_shape', 'grads'], outputs=['output'])
-        self.kernel_size = _check_3d_int_or_tuple('kernel_size', kernel_size, self.name, allow_five=True, ret_five=True)
+        self.kernel_size = _check_3d_int_or_tuple(
+            'kernel_size', kernel_size, self.name, allow_five=True, ret_five=True)
         self.add_prim_attr('kernel_size', self.kernel_size)
         self.strides = _check_3d_int_or_tuple('strides', strides, self.name, allow_five=True, ret_five=True)
         self.add_prim_attr('strides', self.strides)
@@ -950,7 +951,8 @@ class MaxPool3DGrad(PrimitiveWithInfer):
         self.format = validator.check_string(data_format, ['NCDHW'], 'format', self.name)
         if pad_mode.upper() == 'PAD':
             pad_mode = 'CALCULATED'
-        self.pad_mode = validator.check_string(pad_mode.upper(), ['VALID', 'SAME', 'CALCULATED'], 'pad_mode', self.name)
+        self.pad_mode = validator.check_string(
+            pad_mode.upper(), ['VALID', 'SAME', 'CALCULATED'], 'pad_mode', self.name)
         self.kernel_size = _check_3d_int_or_tuple("kernel_size", kernel_size, self.name,
                                                   allow_five=True, ret_five=True)
         self.add_prim_attr("kernel_size", self.kernel_size)
@@ -2395,7 +2397,7 @@ class FractionalMaxPoolGrad(Primitive):
     """Computes gradients for FractionalMaxPool operation."""
 
     @prim_attr_register
-    def  __init__(self, overlapping=False):
+    def __init__(self, overlapping=False):
         self.init_prim_io_names(inputs=["orig_input", "orig_output", "out_backprop",
                                         "row_pooling_sequence", "col_pooling_sequence"],
                                 outputs=["y"])
@@ -2409,3 +2411,23 @@ class FractionalMaxPool3DGradWithFixedKsize(Primitive):
     def __init__(self, data_format="NCDHW"):
         self.init_prim_io_names(inputs=["origin_input", "out_backprop", "argmax"], outputs=["y"])
         self.data_format = validator.check_string(data_format, ['NCDHW', "NDHWC"], 'data_format', self.name)
+
+
+class FusedMaskedSoftmaxGrad(PrimitiveWithInfer):
+    """Computes gradients for FusedMaskedSoftmax operation."""
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize FusedMaskedSoftmaxGrad."""
+
+    def infer_shape(self, out_shape, out_grad_shape):
+        if not len(out_shape) == 4:
+            raise ValueError("result's dimension should be 4, but get {}".format(out_shape))
+        if not len(out_grad_shape) == 4:
+            raise ValueError("out_grad's dimension should be 4, but get {}".format(out_grad_shape))
+        return out_shape
+
+    def infer_dtype(self, out_dtype, out_grad_dtype):
+        validator.check_tensor_dtype_valid("score", out_dtype, (mstype.float32, mstype.float16), self.name)
+        validator.check_tensor_dtype_valid("labemaskls", out_grad_dtype, (mstype.float32, mstype.float16), self.name)
+        return out_dtype
