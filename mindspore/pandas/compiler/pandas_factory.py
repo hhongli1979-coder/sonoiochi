@@ -277,13 +277,20 @@ class Max:
         self.kwargs = kwargs
 
     def __call__(self, df):
-        return pandas.DataFrame.max(df,
-                                    axis=self.axis,
-                                    skipna=self.skipna,
-                                    level=self.level,
-                                    numeric_only=self.numeric_only,
-                                    **self.kwargs)
-
+        if isinstance(df, pandas.Series):
+            return pandas.Series.max(df,
+                                     axis=self.axis,
+                                     skipna=self.skipna,
+                                     level=self.level,
+                                     numeric_only=self.numeric_only,
+                                     **self.kwargs)
+        else:
+            return pandas.DataFrame.max(df,
+                                        axis=self.axis,
+                                        skipna=self.skipna,
+                                        level=self.level,
+                                        numeric_only=self.numeric_only,
+                                        **self.kwargs)
 
 class Min:
     def __init__(self, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):
@@ -294,12 +301,20 @@ class Min:
         self.kwargs = kwargs
 
     def __call__(self, df):
-        return pandas.DataFrame.min(df,
-                                    axis=self.axis,
-                                    skipna=self.skipna,
-                                    level=self.level,
-                                    numeric_only=self.numeric_only,
-                                    **self.kwargs)
+        if isinstance(df, pandas.Series):
+            return pandas.Series.min(df,
+                                     axis=self.axis,
+                                     skipna=self.skipna,
+                                     level=self.level,
+                                     numeric_only=self.numeric_only,
+                                     **self.kwargs)
+        else:
+            return pandas.DataFrame.min(df,
+                                        axis=self.axis,
+                                        skipna=self.skipna,
+                                        level=self.level,
+                                        numeric_only=self.numeric_only,
+                                        **self.kwargs)
 
 
 class Series_Comparison:
