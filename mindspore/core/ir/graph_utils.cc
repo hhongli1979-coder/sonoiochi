@@ -25,6 +25,8 @@
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/utils.h"
+#include "mindspore/core/ops/core_ops.h"
+#include "mindspore/core/abstract/abstract_function.h"
 
 namespace mindspore {
 // Dump the circle from the strike node `next`.
@@ -296,5 +298,55 @@ IncludeType IncludeBelongGraph(const FuncGraphPtr &fg, const AnfNodePtr &node) {
   } else {
     return EXCLUDE;
   }
+}
+
+MS_CORE_API bool IsFuncGraphCallNode(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  return !IsValueNode<Primitive>(cnode->input(kAnfPrimitiveIndex));
+}
+
+FuncGraphPtr GetFuncGraph(const abstract::AbstractBasePtr &abs, const AnfNodePtr &anf_node) {
+  MS_EXCEPTION_IF_CHECK_FAIL(abs != nullptr, "Null abstract, current node: " + anf_node->DebugString());
+  if (abs->isa<abstract::FuncGraphAbstractClosure>()) {
+    auto abs_func_graph = abs->cast<abstract::FuncGraphAbstractClosurePtr>();
+    if (!abs_func_graph->specialized()) {
+      MS_LOG(INFO) << "Unspecilized func graph abstract: " << abs_func_graph->ToString()
+                   << ", node: " << anf_node->DebugString();
+    }
+    return abs_func_graph->func_graph();
+  }
+
+  if (abs->isa<abstract::PartialAbstractClosure>()) {
+    auto abs_partial_closure = abs->cast<abstract::PartialAbstractClosurePtr>();
+    auto abs_func = abs_partial_closure->fn();
+    return GetFuncGraph(abs_func, anf_node);
+  }
+  MS_LOG(EXCEPTION) << "Unexpected abs: " << abs->ToString();
+}
+
+MS_CORE_API std::vector<FuncGraphPtr> GetFuncGraphs(const AnfNodePtr &anf_node) {
+  if (IsValueNode<FuncGraph>(anf_node)) {
+    return {GetValueNode<FuncGraphPtr>(anf_node)};
+  }
+  auto abs = anf_node->abstract();
+  MS_EXCEPTION_IF_CHECK_FAIL(abs != nullptr, "Null abstract of node: " + anf_node->DebugString());
+  if (!abs->isa<abstract::AbstractFunction>()) {
+    MS_LOG(EXCEPTION) << "Unexpected abs: " << abs->ToString() << ", anf_node: " << anf_node->DebugString();
+  }
+  auto abs_func = abs->cast<abstract::AbstractFunctionPtr>();
+  std::vector<FuncGraphPtr> ret;
+  if (abs->isa<abstract::AbstractFuncUnion>()) {
+    auto visit_func = [&ret, &anf_node](const abstract::AbstractFuncAtomPtr &poss) {
+      (void)ret.emplace_back(GetFuncGraph(poss, anf_node));
+    };
+    abs_func->Visit(visit_func);
+  } else {
+    (void)ret.emplace_back(GetFuncGraph(abs_func, anf_node));
+  }
+  return ret;
 }
 }  // namespace mindspore

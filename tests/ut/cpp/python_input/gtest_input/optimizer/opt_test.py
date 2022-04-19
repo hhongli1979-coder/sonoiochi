@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -42,13 +42,16 @@ def test_sexp_conversion():
 
 class FnDict:
     def __init__(self):
-        self.fnDict = {}
+        self.fn_dict = {}
 
     def __call__(self, fn):
-        self.fnDict[fn.__name__] = fn
+        self.fn_dict[fn.__name__] = fn
 
     def __getitem__(self, name):
-        return self.fnDict[name]
+        try:
+            return self.fn_dict[name]
+        except KeyError:
+            return None
 
 
 def test_add_zero(tag):
@@ -1224,7 +1227,7 @@ def test_tuple_flatten(tag):
     x = Tensor(np.random.randn(32, 3, 224, 224).astype(np.float32))
     y = Tensor(np.random.randn(32, 3, 224, 224).astype(np.float32))
 
-    p = Tensor(3, mstype.float32)
+    p = Tensor([3], mstype.float32)
 
     out_channel = 64
     kernel_size = 7
