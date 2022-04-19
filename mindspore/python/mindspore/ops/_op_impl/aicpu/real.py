@@ -18,7 +18,6 @@ from mindspore.ops.op_info_register import op_info_register, AiCPURegOp, DataTyp
 
 real_op_info = AiCPURegOp("Real") \
     .fusion_type("OPAQUE") \
-    .attr("Tout", "type")\
     .input(0, "input", "required") \
     .output(0, "output", "required") \
     .dtype_format(DataType.C64_Default, DataType.F32_Default) \

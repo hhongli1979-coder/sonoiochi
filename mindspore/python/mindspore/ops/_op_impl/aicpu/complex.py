@@ -18,7 +18,6 @@ from mindspore.ops.op_info_register import op_info_register, AiCPURegOp, DataTyp
 
 complex_op_info = AiCPURegOp("Complex") \
     .fusion_type("OPAQUE") \
-    .attr("Tout", "type")\
     .input(0, "real", "required") \
     .input(1, "imag", "required") \
     .output(0, "output", "required") \
