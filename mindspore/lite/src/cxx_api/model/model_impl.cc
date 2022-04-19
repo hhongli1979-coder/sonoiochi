@@ -429,6 +429,7 @@ Status ModelImpl::ApplyGradients(const std::vector<MSTensor> &gradients) {
   for (size_t i = 0; i < gradients.size(); i++) {
     auto gradient = gradients[i];
     if (gradient.impl_ == nullptr) {
+<<<<<<< HEAD
       MS_LOG(ERROR) << "gradient tensor " << gradient.Name() << " is null.";
       return kLiteInputTensorError;
     }
@@ -437,6 +438,16 @@ Status ModelImpl::ApplyGradients(const std::vector<MSTensor> &gradients) {
       MS_LOG(ERROR) << "gradient tensor " << gradient.Name() << " is null.";
       return kLiteInputTensorError;
     }
+=======
+      MS_LOG(ERROR) << "gradient tensor " << gradient.Name() << " is null.";
+      return kLiteInputTensorError;
+    }
+    auto lite_impl = std::static_pointer_cast<LiteTensorImpl>(gradient.impl_);
+    if (lite_impl == nullptr || lite_impl->lite_tensor() == nullptr) {
+      MS_LOG(ERROR) << "gradient tensor " << gradient.Name() << " is null.";
+      return kLiteInputTensorError;
+    }
+>>>>>>> a46113867e (reset head to origin/master to keep one commit)
     inner_gradients[i] = lite_impl->lite_tensor();
   }
   auto ret = session_->ApplyGradients(inner_gradients);
@@ -473,6 +484,7 @@ Status ModelImpl::UpdateFeatureMaps(const std::vector<MSTensor> &new_weights) {
     auto new_weight = new_weights[i];
     if (new_weight.impl_ == nullptr) {
       MS_LOG(ERROR) << "weight tensor " << new_weight.Name() << " is null.";
+<<<<<<< HEAD
       return kLiteInputTensorError;
     }
     auto lite_impl = std::static_pointer_cast<LiteTensorImpl>(new_weight.impl_);
@@ -480,6 +492,15 @@ Status ModelImpl::UpdateFeatureMaps(const std::vector<MSTensor> &new_weights) {
       MS_LOG(ERROR) << "weight tensor " << new_weight.Name() << " is null.";
       return kLiteInputTensorError;
     }
+=======
+      return kLiteInputTensorError;
+    }
+    auto lite_impl = std::static_pointer_cast<LiteTensorImpl>(new_weight.impl_);
+    if (lite_impl == nullptr || lite_impl->lite_tensor() == nullptr) {
+      MS_LOG(ERROR) << "weight tensor " << new_weight.Name() << " is null.";
+      return kLiteInputTensorError;
+    }
+>>>>>>> a46113867e (reset head to origin/master to keep one commit)
     inner_weights[i] = lite_impl->lite_tensor();
   }
   auto ret = session_->UpdateFeatureMaps(inner_weights);
@@ -655,6 +676,7 @@ Status ModelImpl::Resize(const std::vector<MSTensor> &inputs, const std::vector<
   for (size_t i = 0; i < inputs.size(); i++) {
     auto input = inputs[i];
     if (input.impl_ == nullptr) {
+<<<<<<< HEAD
       MS_LOG(ERROR) << "Input tensor " << input.Name() << " is null.";
       return kLiteInputTensorError;
     }
@@ -663,6 +685,16 @@ Status ModelImpl::Resize(const std::vector<MSTensor> &inputs, const std::vector<
       MS_LOG(ERROR) << "Input tensor " << input.Name() << " is null.";
       return kLiteInputTensorError;
     }
+=======
+      MS_LOG(ERROR) << "Input tensor " << input.Name() << " is null.";
+      return kLiteInputTensorError;
+    }
+    auto lite_impl = std::static_pointer_cast<LiteTensorImpl>(input.impl_);
+    if (lite_impl == nullptr || lite_impl->lite_tensor() == nullptr) {
+      MS_LOG(ERROR) << "Input tensor " << input.Name() << " is null.";
+      return kLiteInputTensorError;
+    }
+>>>>>>> a46113867e (reset head to origin/master to keep one commit)
     inner_input[i] = lite_impl->lite_tensor();
     std::vector<int32_t> shape = TruncateShape(dims[i], inner_input[i]->data_type(), inner_input[i]->Size(), false);
     if (shape.empty() && !(dims[i].empty())) {
