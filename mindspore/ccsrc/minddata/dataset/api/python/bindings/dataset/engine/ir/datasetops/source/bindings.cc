@@ -82,6 +82,9 @@
 #include "minddata/dataset/engine/ir/datasetops/source/sbu_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/sogou_news_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/tf_record_node.h"
+#ifndef _WIN32
+#include "minddata/dataset/engine/ir/datasetops/source/ucf101_node.h"
+#endif
 #include "minddata/dataset/engine/ir/datasetops/source/usps_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/voc_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/wider_face_node.h"
@@ -735,6 +738,22 @@ PYBIND_REGISTER(TFRecordNode, 2, ([](const py::module *m) {
                       return tfrecord;
                     }));
                 }));
+
+#ifndef _WIN32
+PYBIND_REGISTER(UCF101Node, 2, ([](const py::module *m) {
+                  (void)py::class_<UCF101Node, DatasetNode, std::shared_ptr<UCF101Node>>(*m, "UCF101Node",
+                                                                                         "to create a UCF101Node")
+                    .def(py::init([](const std::string &dataset_dir, const std::string &annotation_dir,
+                                     int32_t frames_per_clip, int32_t step_between_clips, int32_t frame_rate,
+                                     int32_t fold, const std::string &usage, const py::handle &sampler) {
+                      auto ucf101 =
+                        std::make_shared<UCF101Node>(dataset_dir, annotation_dir, frames_per_clip, step_between_clips,
+                                                     frame_rate, fold, usage, toSamplerObj(sampler), nullptr);
+                      THROW_IF_ERROR(ucf101->ValidateParams());
+                      return ucf101;
+                    }));
+                }));
+#endif
 
 PYBIND_REGISTER(UDPOSNode, 2, ([](const py::module *m) {
                   (void)py::class_<UDPOSNode, DatasetNode, std::shared_ptr<UDPOSNode>>(*m, "UDPOSNode",
