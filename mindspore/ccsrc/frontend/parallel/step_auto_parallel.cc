@@ -48,16 +48,21 @@
 #include "ir/anf.h"
 #include "ir/param_info.h"
 #include "ir/tensor.h"
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#if (!defined _WIN32)
 #include "ps/util.h"
 #endif
 
 namespace mindspore {
 namespace parallel {
 bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
-#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
-  if (ps::Util::IsRoleOfPServer() || ps::Util::IsRoleOfScheduler()) {
-    return false;
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+#if ((!defined _WIN32) && !defined(__APPLE__))
+  if (device_target == kCPUDevice) {
+    if (ps::Util::IsRoleOfPServer() || ps::Util::IsRoleOfScheduler()) {
+      return false;
+    }
   }
 #endif
   MS_EXCEPTION_IF_NULL(root);

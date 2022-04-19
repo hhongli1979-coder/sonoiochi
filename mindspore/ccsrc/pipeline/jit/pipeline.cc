@@ -65,12 +65,9 @@
 #include "distributed/collective/collective_manager.h"
 
 #ifndef ENABLE_SECURITY
-#ifdef ENABLE_D
 #include "mindspore/ccsrc/profiler/device/ascend/parallel_strategy_profiling.h"
 #endif
-#endif
 
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/constants.h"
 #include "ps/util.h"
 #include "ps/worker.h"
@@ -79,16 +76,12 @@
 #include "fl/server/server.h"
 #include "fl/worker/fl_worker.h"
 #include "distributed/cluster/cluster_context.h"
-#endif
-
-#ifdef ENABLE_D
 #include "pipeline/jit/pipeline_ge.h"
 #include "include/transform/graph_ir/convert.h"
 #include "include/transform/graph_ir/df_graph_manager.h"
 #include "include/transform/graph_ir/op_adapter_map.h"
 #include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
 #include "plugin/device/ascend/hal/device/distribute/ascend_collective.h"
-#endif
 
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/graph_recorder.h"
@@ -109,13 +102,11 @@ using mindspore::abstract::AbstractTensorPtr;
 using mindspore::abstract::AbstractTuple;
 using mindspore::abstract::AbstractTuplePtr;
 
-#ifdef ENABLE_D
+
 #ifndef ENABLE_SECURITY
 using mindspore::device::ascend::ProfilingManager;
 #endif
 using HcclCollectiveGroup = mindspore::device::ascend::collective::HcclCollectiveGroup;
-#endif
-
 const char IR_TYPE_ANF[] = "anf_ir";
 const char IR_TYPE_ONNX[] = "onnx_ir";
 const char IR_TYPE_MINDIR[] = "mind_ir";
@@ -506,29 +497,27 @@ py::dict GraphExecutorPy::GetAllreduceFusion(const std::string &phase) {
 // Not support multi thread, not support nested call too.
 // Here using nested_called flg to avoid nested call.
 void GraphExecutorPy::DelNetRes(const py::set &id) {
-#ifdef ENABLE_D
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   std::string backend = ms_context->backend_policy();
-  if (backend == "ge") {
-    FinalizeBackend();
-  } else {
-    ConfigManager::GetInstance().ResetIterNum();
+  if (device_target == kAscendDevice) {
+    if (backend == "ge") {
+      FinalizeBackend();
+    }
   }
-#else
   ConfigManager::GetInstance().ResetIterNum();
-#endif
   for (auto item : id) {
     DelOneNetRes(item);
   }
-#ifdef ENABLE_D
-  if (backend == "ge" && !id.empty() && info_.size() == 0) {
-    // because Ge only support one Session exist at the same time ,so we delete the old one
-    transform::DfGraphManager::GetInstance().DeleteGraphRunner();
-    transform::DfGraphManager::GetInstance().EraseAnfGraph();
-    transform::DfGraphManager::GetInstance().DeleteGeSession();
+  if (device_target == kAscendDevice) {
+    if (backend == "ge" && !id.empty() && info_.size() == 0) {
+      // because Ge only support one Session exist at the same time ,so we delete the old one
+      transform::DfGraphManager::GetInstance().DeleteGraphRunner();
+      transform::DfGraphManager::GetInstance().EraseAnfGraph();
+      transform::DfGraphManager::GetInstance().DeleteGeSession();
+    }
   }
-#endif
 }
 void GraphExecutorPy::DelOneNetRes(const py::handle &py_phase) {
   if (!pybind11::isinstance<py::str>(py_phase)) {
@@ -731,11 +720,13 @@ bool IsPhaseLoadFromMindIR(const std::string &phase) {
 std::vector<ActionItem> GetPipeline(const ResourcePtr &resource, const std::string &phase, bool use_vm) {
   MS_EXCEPTION_IF_NULL(resource);
   bool is_air = IsPhaseExportAir(phase);
-
-  std::string backend = MsContext::GetInstance()->backend_policy();
-
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
-  const std::string &server_mode = ps::PSContext::instance()->server_mode();
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  std::string backend = ms_context->backend_policy();
+#ifndef _WIN32
+  if (device_target == kCPUDevice) {
+    const std::string &server_mode = ps::PSContext::instance()->server_mode();
   if ((server_mode == ps::kServerModeFL || server_mode == ps::kServerModeHybrid) &&
       ps::PSContext::instance()->is_server()) {
     return ServerPipeline(resource);
@@ -759,6 +750,7 @@ std::vector<ActionItem> GetPipeline(const ResourcePtr &resource, const std::stri
       default:
         break;
     }
+  }
   }
 #endif
 
@@ -1046,8 +1038,11 @@ void Pipeline::Run() {
   MS_LOG(INFO) << "Pipeline run";
   MS_EXCEPTION_IF_NULL(resource_);
   FuncGraphPtr user_graph = nullptr;
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
 
-  WITH(MsProfile::GetProfile())[&user_graph, this]() {
+  WITH(MsProfile::GetProfile())[&user_graph, &device_target, this]() {
     size_t i = 0;
     for (auto &action : actions_) {
 #ifdef ENABLE_TIMELINE
@@ -1066,10 +1061,10 @@ void Pipeline::Run() {
         CheckInterpretNodeLineInfos();
         CacheValidateFuncGraph(resource_);
 #ifndef ENABLE_SECURITY
-#ifdef ENABLE_D
-        FuncGraphPtr graph = resource_->func_graph();
-        profiler::ascend::DumpProfileParallelStrategy(graph);
-#endif
+        if (device_target == kAscendDevice) {
+          FuncGraphPtr graph = resource_->func_graph();
+          profiler::ascend::DumpProfileParallelStrategy(graph);
+        }
 #endif
       }
       if (!result) {
@@ -1178,11 +1173,13 @@ py::object GraphExecutorPy::Run(const py::tuple &args, const py::object &phase_o
   }
   auto phase = py::cast<std::string>(phase_obj);
   auto ms_context = MsContext::GetInstance();
-#ifdef ENABLE_D
-  if (ms_context->backend_policy() == "ge") {
-    return ExecDFGraph(info_, args, phase);
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (device_target == kAscendDevice) {
+    if (ms_context->backend_policy() == "ge") {
+      return ExecDFGraph(info_, args, phase);
+    }
   }
-#endif
   auto ret_val = std::make_shared<py::object>();
   if (info_.count(phase) != 0 && info_[phase]->func_graph != nullptr) {
     if (IsGraphOutputValueNodeOrParameter(info_[phase]->func_graph->output(), args, ret_val)) {
@@ -1237,11 +1234,13 @@ py::object GraphExecutorPy::Run(const py::tuple &args, const py::object &phase_o
 
 FuncGraphPtr GraphExecutorPy::BuildGraph(const py::dict &init_params, const std::string &phase,
                                          const py::object &broadcast_params) const {
-#ifdef ENABLE_D
-  return BuildDFGraph(info_, init_params, phase, broadcast_params);
-#else
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (device_target == kAscendDevice) {
+    return BuildDFGraph(info_, init_params, phase, broadcast_params);
+  }
   return nullptr;
-#endif
 }
 
 void GraphExecutorPy::UpdataParamNodeDefaultInput(
@@ -1263,14 +1262,15 @@ void GraphExecutorPy::UpdataParamNodeDefaultInput(
 }
 
 void GraphExecutorPy::RunInitGraph(const py::dict &init_params, const std::string &phase) const {
-#ifdef ENABLE_D
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto backend = ms_context->backend_policy();
-  if (backend == "ge") {
-    RunGEInitGraph(init_params, phase);
+  auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (device_target == kAscendDevice) {
+    auto backend = ms_context->backend_policy();
+    if (backend == "ge") {
+      RunGEInitGraph(init_params, phase);
+    }
   }
-#endif
 }
 
 void GraphExecutorPy::PyExePath(const py::object &py_exe_path) {
@@ -1294,9 +1294,11 @@ void GraphExecutorPy::KernelBuildServerDir(const py::object &kernel_build_server
 bool InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t batch_size,
                      const std::vector<TypePtr> &types, const std::vector<std::vector<int64_t>> &shapes,
                      const std::vector<int64_t> &input_indexes, const std::string &phase, bool need_run) {
-  std::string name = MsContext::GetInstance()->backend_policy();
+
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+  std::string name = MsContext::GetInstance()->backend_policy();
+  auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
 #ifndef NO_DLIB
   if (!context::IsTsdOpened(ms_context) || !context::IsGeInited(ms_context)) {
     InitPipeline();
@@ -1308,21 +1310,25 @@ bool InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t ba
   if (name == kMsConvert || name == kMsVm) {
     return InitExecDatasetVm(queue_name, iter_num, batch_size, types, shapes, input_indexes, need_run);
   }
-  std::string backend = ms_context->backend_policy();
-#ifdef ENABLE_D
-  if (backend == "ge") {
-    return InitExecDatasetGe(queue_name, iter_num, batch_size, types, shapes, input_indexes, phase);
+  if (device_target == kAscendDevice) {
+    if (name == "ge") {
+      return InitExecDatasetGe(queue_name, iter_num, batch_size, types, shapes, input_indexes, phase);
+    }
   }
-#endif
-  return backend == "ge" ? true : false;
+  return name == "ge" ? true : false;
 }
 
 bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batch_size,
                        const std::vector<TypePtr> &types, const std::vector<std::vector<int64_t>> &shapes,
                        const std::vector<int64_t> &input_indexes, bool need_run) {
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
-  if ((ps::PSContext::instance()->is_ps_mode()) && (!ps::PSContext::instance()->is_worker())) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+#ifndef _WIN32
+  if (device_target == kCPUDevice) {
+    if ((ps::PSContext::instance()->is_ps_mode()) && (!ps::PSContext::instance()->is_worker())) {
     return true;
+  }
   }
 #endif
   MS_LOG(INFO) << "Start InitDataSet Entry";
@@ -1389,10 +1395,12 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
   auto runner = convert_fn(segment, "");
   ConfigManager::GetInstance().set_iter_num(queue_name, size);
   // PS cache does not support loop sink.
-#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
-  if (ps::PSContext::instance()->is_worker() && ps::PsDataPrefetch::GetInstance().cache_enable()) {
+#if ((!defined _WIN32) && !defined(__APPLE__))
+  if (device_target == kCPUDevice) {
+    if (ps::PSContext::instance()->is_worker() && ps::PsDataPrefetch::GetInstance().cache_enable()) {
     ps::PsDataPrefetch::GetInstance().CreateDataChannel(queue_name, LongToSize(size));
     ConfigManager::GetInstance().set_iter_num(queue_name, 1);
+  }
   }
 #endif
 
@@ -1425,35 +1433,36 @@ void ResetOpId() { mindspore::id_generator::reset_id(); }
 void InitHccl() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-#ifdef ENABLE_D
-  auto backend = ms_context->backend_policy();
-  if (backend == "ge") {
-    (void)InitPipeline();
-    return;
+  auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (device_target == kAscendDevice) {
+    auto backend = ms_context->backend_policy();
+    if (backend == "ge") {
+      (void)InitPipeline();
+      return;
+    }
   }
-#endif
 
   mindspore::python_adapter::set_python_env_flag(true);
   uint32_t device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-#if ENABLE_D
-  bool task_sink = true;
-  auto single_op = common::GetEnv(kGraphOpRun);
-  if (single_op == "1") {
-    task_sink = false;
-  }
-  auto mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
-  if (!task_sink && mode == kGraphMode) {
-    MS_LOG(INFO) << "mpi collective init.";
-    if (!HcclCollectiveGroup::instance().InitCollective()) {
-      MS_LOG(EXCEPTION) << "Mpi init failed, please check if mpirun is used correctly.";
+  if (device_target == kAscendDevice) {
+    bool task_sink = true;
+    auto single_op = common::GetEnv(kGraphOpRun);
+    if (single_op == "1") {
+      task_sink = false;
     }
-    auto rank_id = HcclCollectiveGroup::instance().GetRankId(kHcclWorldGroup);
-    common::SetEnv(kRankID, std::to_string(rank_id).c_str());
-    device_id = IntToUint(HcclCollectiveGroup::instance().GetDeviceId());
-    ms_context->set_param<uint32_t>(MS_CTX_DEVICE_ID, device_id);
-    ms_context->set_param<bool>(MS_CTX_ENABLE_TASK_SINK, false);
+    auto mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
+    if (!task_sink && mode == kGraphMode) {
+      MS_LOG(INFO) << "mpi collective init.";
+      if (!HcclCollectiveGroup::instance().InitCollective()) {
+        MS_LOG(EXCEPTION) << "Mpi init failed, please check if mpirun is used correctly.";
+      }
+      auto rank_id = HcclCollectiveGroup::instance().GetRankId(kHcclWorldGroup);
+      common::SetEnv(kRankID, std::to_string(rank_id).c_str());
+      device_id = IntToUint(HcclCollectiveGroup::instance().GetDeviceId());
+      ms_context->set_param<uint32_t>(MS_CTX_DEVICE_ID, device_id);
+      ms_context->set_param<bool>(MS_CTX_ENABLE_TASK_SINK, false);
+    }
   }
-#endif
   std::string device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   ms_context->set_param<bool>(MS_CTX_ENABLE_HCCL, true);
   if (ms_context->backend_policy() == "ms" &&
@@ -1473,15 +1482,16 @@ void InitHccl() {
 }
 
 void FinalizeHccl() {
-#ifdef ENABLE_D
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto backend = ms_context->backend_policy();
-  if (backend == "ge") {
-    (void)FinalizeBackend();
-    return;
+  auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (device_target == kAscendDevice) {
+    auto backend = ms_context->backend_policy();
+    if (backend == "ge") {
+      (void)FinalizeBackend();
+      return;
+    }
   }
-#endif
   session::ExecutorManager::Instance().Clear();
   device::DeviceContextManager::GetInstance().ClearDeviceContexts();
   device::KernelRuntimeManager::Instance().ClearRuntimeResource();
@@ -1506,11 +1516,14 @@ uint32_t GetHcclRankSize() {
 }
 
 void ExportGraph(const std::string &file_name, const std::string &, const std::string &phase) {
-#ifdef ENABLE_D
-  ExportDFGraph(file_name, phase);
-#else
-  MS_EXCEPTION(ValueError) << "Only support export file in 'AIR' format with Ascend backend.";
-#endif
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (device_target == kAscendDevice) {
+    ExportDFGraph(file_name, phase);
+  } else {
+    MS_EXCEPTION(ValueError) << "Only support export file in 'AIR' format with Ascend backend.";
+  }
 }
 
 FuncGraphPtr LoadMindIR(const std::string &file_name, char *dec_key, const size_t key_len,
@@ -1585,8 +1598,12 @@ void ClearResAtexit() {
   device::DeviceContextManager::GetInstance().WaitTaskFinishOnDevice();
 
   RecordExitStatus();
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
-  if (ps::PSContext::instance()->is_ps_mode() && ps::PSContext::instance()->is_worker()) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+#ifndef _WIN32
+  if (device_target == kCPUDevice) {
+    if (ps::PSContext::instance()->is_ps_mode() && ps::PSContext::instance()->is_worker()) {
     if (ps::PsDataPrefetch::GetInstance().cache_enable()) {
       ps::ps_cache_instance.Finalize();
     }
@@ -1600,6 +1617,7 @@ void ClearResAtexit() {
   }
   if (distributed::cluster::ClusterContext::instance()->initialized()) {
     (void)distributed::cluster::ClusterContext::instance()->Finalize();
+  }
   }
 #endif
 #ifdef ENABLE_DUMP_IR
@@ -1642,22 +1660,16 @@ void ClearResAtexit() {
   opt::python_pass::PyPassManager::GetInstance()->ClearRes();
   MS_LOG(INFO) << "End clear PyPassManager.";
 
-#ifdef ENABLE_D
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->backend_policy() == "ge") {
-    transform::DfGraphManager::GetInstance().ClearGraph();
-    transform::OpAdapterMap::get().clear();
+  if (device_target == kAscendDevice) {
+    if (ms_context->backend_policy() == "ge") {
+      transform::DfGraphManager::GetInstance().ClearGraph();
+      transform::OpAdapterMap::get().clear();
+    }
   } else {
     MS_LOG(INFO) << "Start clear ConfigManager...";
     ConfigManager::GetInstance().ResetIterNum();
     MS_LOG(INFO) << "End clear ConfigManager.";
   }
-#else
-  MS_LOG(INFO) << "Start clear ConfigManager...";
-  ConfigManager::GetInstance().ResetIterNum();
-  MS_LOG(INFO) << "End clear ConfigManager.";
-#endif
 
   ReleaseGeTsd();
   MS_LOG(INFO) << "Start clear python_adapter...";

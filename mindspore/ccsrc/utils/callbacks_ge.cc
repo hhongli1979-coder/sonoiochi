@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#ifdef ENABLE_D
+
 #include "include/common/utils/callbacks_ge.h"
 #include "pybind11/pybind11.h"
 #include "ir/param_info.h"
@@ -185,4 +185,4 @@ uint32_t SummarySaveCallback(uint32_t graph_id, const std::map<std::string, ge::
 }
 }  // namespace callbacks
 }  // namespace mindspore
-#endif
+

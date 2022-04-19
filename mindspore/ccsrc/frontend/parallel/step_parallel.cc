@@ -50,7 +50,7 @@
 #include "utils/symbolic.h"
 #include "mindspore/core/utils/parallel_node_check.h"
 #include "frontend/parallel/parallel_optimizer/opt_param_mgr.h"
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#if (!defined _WIN32)
 #include "ps/util.h"
 #include "ps/ps_context.h"
 #endif
@@ -2966,15 +2966,16 @@ CommInfo GetCommInfo() {
     device_num = UintToInt(world_rank_size);
     MS_LOG(INFO) << "Get device num from communication model, the device num is  " << device_num;
   }
-#if ENABLE_D || ENABLE_GPU
-  if (ParallelContext::GetInstance()->device_num_is_set() && world_rank_size != device_num &&
-      !ParallelContext::GetInstance()->hccl_test_available()) {
-    // hccl_test_available is used when we compile graphs in real ascend card environment, but with hccl_test.
-    MS_LOG(EXCEPTION) << "The device_num " << device_num << " set in the context is not consist with "
-                      << world_rank_size << " devices you have"
-                      << ". Please check your rank_table file(for Ascend) or host file(for GPU).";
+
+  if (backend == kAscendDevice || backend == kGPUDevice) {
+    if (ParallelContext::GetInstance()->device_num_is_set() && world_rank_size != device_num &&
+        !ParallelContext::GetInstance()->hccl_test_available()) {
+      // hccl_test_available is used when we compile graphs in real ascend card environment, but with hccl_test.
+      MS_LOG(EXCEPTION) << "The device_num " << device_num << " set in the context is not consist with "
+                        << world_rank_size << " devices you have"
+                        << ". Please check your rank_table file(for Ascend) or host file(for GPU).";
+    }
   }
-#endif
   uint32_t rank_id = 0;
   if (!ParallelContext::GetInstance()->global_rank_is_set()) {
     if (!CommManager::GetInstance().GetRankID(world_group, &rank_id)) {
@@ -3326,9 +3327,14 @@ static void HandlGlobalNormScale(const FuncGraphPtr &root, const std::vector<Anf
 }
 
 bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) {
-#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
-  if (ps::PSContext::instance()->is_server() || ps::PSContext::instance()->is_scheduler()) {
-    return false;
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+#if ((!defined _WIN32) && !defined(__APPLE__))
+  if (device_target == kCPUDevice) {
+    if (ps::PSContext::instance()->is_server() || ps::PSContext::instance()->is_scheduler()) {
+      return false;
+    }
   }
 #endif
   MS_EXCEPTION_IF_NULL(root);

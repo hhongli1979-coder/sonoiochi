@@ -31,14 +31,9 @@
 #include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/costmodel_context.h"
 #include "frontend/optimizer/ad/dfunctor.h"
-#ifdef ENABLE_GPU_COLLECTIVE
 #include "plugin/device/gpu/hal/device/distribution/collective_init.h"
-#else
 #include "plugin/device/gpu/hal/device/distribution/collective_fake_init.h"
-#endif
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/util.h"
-#endif
 #include "ps/ps_context.h"
 #include "distributed/init.h"
 #include "distributed/recovery/recovery_context.h"

@@ -27,9 +27,7 @@
 #include "sys/time.h"
 #include "include/common/utils/utils.h"
 #include "include/common/utils/callbacks.h"
-#ifdef ENABLE_D
 #include "include/common/utils/callbacks_ge.h"
-#endif
 #include "utils/ms_context.h"
 
 #ifndef ENABLE_LITE_ACL
@@ -38,20 +36,20 @@ namespace py = pybind11;
 namespace mindspore {
 namespace transform {
 std::shared_ptr<ge::Session> GraphRunner::NewSession(const SessionOptions &sess_options) {
-#ifdef ENABLE_D
-  std::shared_ptr<ge::Session> ret;
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->backend_policy() == "ge") {
-    ret = std::make_shared<ge::Session>(sess_options);
-    if (ret == nullptr) {
-      MS_LOG(EXCEPTION) << "Create GE session failed!";
+  auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (device_target == kAscendDevice) {
+    std::shared_ptr<ge::Session> ret;
+    if (ms_context->backend_policy() == "ge") {
+      ret = std::make_shared<ge::Session>(sess_options);
+      if (ret == nullptr) {
+        MS_LOG(EXCEPTION) << "Create GE session failed!";
+      }
+      MS_LOG(INFO) << "Create new GE session success!";
+      return ret;
     }
-    MS_LOG(INFO) << "Create new GE session success!";
-    return ret;
   }
-#endif
-
   MS_LOG(WARNING) << "no GE client, return nullptr!";
   return nullptr;
 }
@@ -70,42 +68,42 @@ GraphRunner::GraphRunner(const GraphRunnerOptions &options)
       MS_LOG(WARNING) << "graph runner sess_ is nullptr!";
     }
   }
-
-#ifdef ENABLE_D
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->backend_policy() == "ge") {
-    // register the callback function
-    if (sess_->RegisterCallBackFunc(callbacks::kCheckPoint, callbacks::CheckpointSaveCallback) != ge::GRAPH_SUCCESS) {
-      MS_LOG(EXCEPTION) << "register callback failed!";
-    }
+  auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (device_target == kAscendDevice) {
+    if (ms_context->backend_policy() == "ge") {
+      // register the callback function
+      if (sess_->RegisterCallBackFunc(callbacks::kCheckPoint, callbacks::CheckpointSaveCallback) != ge::GRAPH_SUCCESS) {
+        MS_LOG(EXCEPTION) << "register callback failed!";
+      }
 
-    if (sess_->RegisterCallBackFunc(callbacks::kSummary, callbacks::SummarySaveCallback) != ge::GRAPH_SUCCESS) {
-      MS_LOG(EXCEPTION) << "register summary callback failed!";
+      if (sess_->RegisterCallBackFunc(callbacks::kSummary, callbacks::SummarySaveCallback) != ge::GRAPH_SUCCESS) {
+        MS_LOG(EXCEPTION) << "register summary callback failed!";
+      }
     }
   }
-#endif
   std::vector<DfGraphWrapperPtr> wrappers = graph_manager_.GetAllGraphs();
   if (wrappers.empty()) {
     MS_LOG(INFO) << "The GraphManager is empty!!";
     return;
   }
-#ifdef ENABLE_D
-  if (ms_context->backend_policy() != "ge") {
-    return;
-  }
-
-  for (auto &it : wrappers) {
-    std::set<string> saved_graph = graph_manager_.GetSavedGraphs();
-    auto iter_find = saved_graph.find(std::to_string(it->id_));
-    if (iter_find != saved_graph.end()) {
-      continue;
+  if (device_target == kAscendDevice) {
+    if (ms_context->backend_policy() != "ge") {
+      return;
     }
-    MS_LOG(INFO) << "Add the graph " << (*it).name_ << " to GE, it's id is: " << (*it).id_;
-    graph_manager_.AddSavedGraphs(std::to_string(it->id_));
-    (void)sess_->AddGraph(static_cast<uint32_t>(it->id_), *(it->graph_ptr_), it->options_);
+
+    for (auto &it : wrappers) {
+      std::set<string> saved_graph = graph_manager_.GetSavedGraphs();
+      auto iter_find = saved_graph.find(std::to_string(it->id_));
+      if (iter_find != saved_graph.end()) {
+        continue;
+      }
+      MS_LOG(INFO) << "Add the graph " << (*it).name_ << " to GE, it's id is: " << (*it).id_;
+      graph_manager_.AddSavedGraphs(std::to_string(it->id_));
+      (void)sess_->AddGraph(static_cast<uint32_t>(it->id_), *(it->graph_ptr_), it->options_);
+    }
   }
-#endif
 }
 
 Status GraphRunner::RunGraph(const RunOptions &options, const std::vector<GeTensorPtr> &inputs,
@@ -138,24 +136,24 @@ Status GraphRunner::RunGraph(const RunOptions &options, const std::vector<GeTens
 
   struct timeval start_time, end_time;
   (void)gettimeofday(&start_time, nullptr);
-
-#ifdef ENABLE_D
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->backend_policy() == "ge") {
-    if (sess_ == nullptr) {
-      MS_LOG(ERROR) << "The GE session is null, can't run the graph!";
-      return Status::FAILED;
+  auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (device_target == kAscendDevice) {
+    if (ms_context->backend_policy() == "ge") {
+      if (sess_ == nullptr) {
+        MS_LOG(ERROR) << "The GE session is null, can't run the graph!";
+        return Status::FAILED;
+      }
+      ge::Status ret = sess_->RunGraph(static_cast<uint32_t>(wrap_ptr->id_), ge_inputs, ge_outputs);
+      if (ret != ge::GRAPH_SUCCESS) {
+        MS_LOG(ERROR) << "Call GE RunGraph Failed, ret is: " << ret;
+        return Status::FAILED;
+      }
     }
-    ge::Status ret = sess_->RunGraph(static_cast<uint32_t>(wrap_ptr->id_), ge_inputs, ge_outputs);
-    if (ret != ge::GRAPH_SUCCESS) {
-      MS_LOG(ERROR) << "Call GE RunGraph Failed, ret is: " << ret;
-      return Status::FAILED;
-    }
+  } else {
+    ge_outputs.swap(ge_inputs);
   }
-#else
-  ge_outputs.swap(ge_inputs);
-#endif
 
   (void)gettimeofday(&end_time, nullptr);
   const uint64_t kUSecondInSecond = 1000000;
