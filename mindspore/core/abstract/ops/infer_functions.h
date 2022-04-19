@@ -194,6 +194,8 @@ AbstractBasePtr InferImplCSRTensorGetIndptr(const AnalysisEnginePtr &, const Pri
                                             const AbstractBasePtrList &args_spec_list);
 AbstractBasePtr InferImplCSRTensorGetDenseShape(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                                 const AbstractBasePtrList &args_spec_list);
+AbstractBasePtr InferImplSparseMatrixAdd(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                         const AbstractBasePtrList &args_spec_list);
 
 AbstractBasePtr InferImplUniqueGrad(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                     const AbstractBasePtrList &args_spec_list);
