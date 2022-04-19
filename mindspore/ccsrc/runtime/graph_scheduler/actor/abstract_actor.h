@@ -87,6 +87,8 @@ class AbstractActor : public OpActor<DeviceTensor> {
   // Send recorder info to recorder actor.
   virtual void SendRecorderInfo(OpContext<DeviceTensor> *const context) const {}
 
+  void UpdateOutputInfo(const CNodePtr &cnode);
+
   KernelTransformType type_;
 
   // The device interface.
