@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -327,7 +327,7 @@ class DistributedGradReducer(Cell):
         ...         super(TrainingWrapper, self).__init__(auto_prefix=False)
         ...         self.network = network
         ...         self.network.add_flags(defer_inline=True)
-        ...         self.weights = optimizer.parameters
+        ...         self.weights = optimizer.weights
         ...         self.optimizer = optimizer
         ...         self.grad = ops.GradOperation(get_by_list=True, sens_param=True)
         ...         self.sens = sens
@@ -340,7 +340,7 @@ class DistributedGradReducer(Cell):
         ...         if self.reducer_flag:
         ...             mean = context.get_auto_parallel_context("gradients_mean")
         ...             degree = context.get_auto_parallel_context("device_num")
-        ...             self.grad_reducer = nn.DistributedGradReducer(optimizer.parameters, mean, degree)
+        ...             self.grad_reducer = nn.DistributedGradReducer(optimizer.weights, mean, degree)
         ...
         ...     def construct(self, *args):
         ...         weights = self.weights

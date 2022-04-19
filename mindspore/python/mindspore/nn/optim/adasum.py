@@ -451,6 +451,7 @@ class AdaSumByGradWrapCell(Cell):
         _parallel_check()
         self.optimizer = optimizer
         validator.check_value_type('optimizer', optimizer, (nn.Optimizer,))
+        self.weights = optimizer.weights
         self.parameters = optimizer.parameters
         self.hyper_map = C.HyperMap()
         group_number = _get_stage_device_num() // _device_number
@@ -518,6 +519,7 @@ class AdaSumByDeltaWeightWrapCell(Cell):
         _parallel_check()
         self.optimizer = optimizer
         validator.check_value_type('optimizer', optimizer, (nn.Optimizer,))
+        self.weights = optimizer.weights
         self.parameters = optimizer.parameters
         self.hyper_map = C.HyperMap()
         _device_number = 8

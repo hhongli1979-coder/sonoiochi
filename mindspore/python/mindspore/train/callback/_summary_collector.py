@@ -858,7 +858,7 @@ class SummaryCollector(Callback):
         if optimizer is None:
             return
 
-        parameters = optimizer.parameters
+        parameters = optimizer.weights
         regular = self._collect_specified_data.get('histogram_regular')
         if regular is not None:
             for parameter in parameters:

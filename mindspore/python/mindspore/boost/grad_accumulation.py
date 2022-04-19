@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -54,7 +54,7 @@ class GradientAccumulation(Cell):
         super(GradientAccumulation, self).__init__()
         self._max_accumulation_step = max_accumulation_step
         self.optimizer = optimizer
-        self.weights = optimizer.parameters
+        self.weights = optimizer.weights
         self.hyper_map = C.HyperMap()
         self._grad_accumulation = self.weights.clone(prefix="grad_accumulation", init='zeros')
         self._accumulation_step = Parameter(Tensor(0, dtype=mstype.int32), name="accumulation_step")

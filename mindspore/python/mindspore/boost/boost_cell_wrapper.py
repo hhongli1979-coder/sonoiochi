@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -142,7 +142,7 @@ class BoostTrainOneStepCell(TrainOneStepCell):
         self.hyper_map = C.HyperMap()
         self.freeze = isinstance(optimizer, FreezeOpt)
         if not self.freeze:
-            self.weights = self.optimizer.parameters
+            self.weights = self.optimizer.weights
         self.train_strategy = getattr(self.optimizer, 'train_strategy', None)
 
         auto_boost = AutoBoost()
