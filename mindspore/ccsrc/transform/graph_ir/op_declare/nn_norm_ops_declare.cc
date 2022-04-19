@@ -39,6 +39,13 @@ OUTPUT_MAP(SoftmaxCrossEntropyWithLogits) = {{0, OUTPUT_DESC(loss)}, {1, OUTPUT_
 REG_ADPT_DESC(SoftmaxCrossEntropyWithLogits, prim::kPrimSoftmaxCrossEntropyWithLogits->name(),
               ADPT_DESC(SoftmaxCrossEntropyWithLogits))
 
+// SparseSoftmaxCrossEntropyWithLogits
+INPUT_MAP(SparseSoftmaxCrossEntropyWithLogits) = {{1, INPUT_DESC(features)}, {2, INPUT_DESC(labels)}};
+ATTR_MAP(SparseSoftmaxCrossEntropyWithLogits) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(SparseSoftmaxCrossEntropyWithLogits) = {{0, OUTPUT_DESC(loss)}, {1, OUTPUT_DESC(backprop)}};
+REG_ADPT_DESC(SparseSoftmaxCrossEntropyWithLogits, kNameSparseSoftmaxCrossEntropyWithLogits,
+              ADPT_DESC(SparseSoftmaxCrossEntropyWithLogits))
+
 // SmoothL1Loss
 INPUT_MAP(SmoothL1Loss) = {{1, INPUT_DESC(predict)}, {2, INPUT_DESC(label)}};
 ATTR_MAP(SmoothL1Loss) = {{"beta", ATTR_DESC(sigma, AnyTraits<float>())}};
