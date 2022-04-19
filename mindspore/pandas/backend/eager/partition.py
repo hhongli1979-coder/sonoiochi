@@ -58,7 +58,7 @@ class Partition(object):
             return None
         return self.data.columns
 
-    def mask(self, row_indices, column_indices):
+    def mask(self, row_indices, column_indices, is_series=False):
         if row_indices is None:
             new_data = self.data.iloc[:, column_indices]
         elif column_indices is None:
@@ -71,7 +71,8 @@ class Partition(object):
                 new_data = self.data.iloc[row_indices]
             else:
                 new_data = self.data.iloc[row_indices, column_indices]
-
+        if is_series and len(new_data.shape) > 1 and new_data.shape[1] == 1:
+            new_data = new_data.squeeze()
         output_partition = Partition.put(data=new_data, coord=self.coord)
         return output_partition
 

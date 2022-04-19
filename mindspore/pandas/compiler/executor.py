@@ -180,7 +180,8 @@ class Executor:
         input = self.plan.result(child_ids[0])
         op = kwargs.pop('op')
         other = kwargs.pop('other')
-        result = qc.series_comp_op(input, op, other, None, None, 0)
+        scalar_other = kwargs.pop('scalar_other')
+        result = qc.series_comp_op(input, op, other, scalar_other, None, None, 0)
         return result
 
     def project_with_pred(self, source, columns, pred):

@@ -133,13 +133,13 @@ def get_row_lengths(partitions):
     return row_lengths
 
 
-def mask(partitions, rows_index, columns_index, rows_partition_index_dict, columns_partition_index_dict):
+def mask(partitions, rows_index, columns_index, rows_partition_index_dict, columns_partition_index_dict, is_series=False):
     ##optimize the case where we select all rows
     ##when we select all rows or columns the partition_index_dict is {i: slice(None) for i in range(num_rows or num_columns)}
     output_partitions = np.array(
         [
             [
-                partitions[row_idx][col_idx].mask(row_internal_indices, col_internal_indices)
+                partitions[row_idx][col_idx].mask(row_internal_indices, col_internal_indices, is_series)
                 for col_idx, col_internal_indices in columns_partition_index_dict.items()
             ]
             for row_idx, row_internal_indices in rows_partition_index_dict.items()

@@ -150,7 +150,7 @@ class LogicalPlanBuilder:
         raise NotImplementedError(f"The function `{df_method.__name__} has not yet implemented in lazy mode.")
 
     @classmethod
-    def series_comp_op(cls, input_obj, op, other, level=None, fill_value=None, axis=0):
+    def series_comp_op(cls, input_obj, op, other, scalar_other, level=None, fill_value=None, axis=0):
         """
         Comparison operators, i.e., ==, <, <=, >, >=, and !=
         :param input_obj: Series
@@ -166,7 +166,8 @@ class LogicalPlanBuilder:
         # Other semantic checks are done before calling this function.
 
         # Build a logical operator to represent the comparison operator
-        kwargs: dict = {'op': op, 'other': other, 'axis': axis, 'level': level, 'fill_value': fill_value}
+        kwargs: dict = {'op': op, 'other': other, 'axis': axis, 'scalar_other': scalar_other, 'level': level,
+                        'fill_value': fill_value}
         node_id = cls.dag.add_1op_node(name=fn_op_map[Function.COMPOP], func=Function.COMPOP,
                                        child=input_obj.node_id, **kwargs)
         if isinstance(input_obj, mpd.Series):

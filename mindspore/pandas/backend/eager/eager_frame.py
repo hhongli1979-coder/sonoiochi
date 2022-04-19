@@ -171,7 +171,7 @@ class EagerFrame(BaseFrame):
                     rows_ids += list(df.index[np_array])
         return rows_ids
 
-    def get_columns(self, columns, lhs=None, op=None, rhs=None):
+    def get_columns(self, columns, lhs=None, op=None, rhs=None, is_series=False):
         all_columns = self.columns_from_partitions()
         if all_columns is None:
             columns_ids = None
@@ -194,7 +194,8 @@ class EagerFrame(BaseFrame):
         else:
             # Evaluate the predicate
             row_ids = self.apply_predicate(lhs, op, rhs)
-        output_eagerframe = self.mask(row_ids, columns_ids)
+
+        output_eagerframe = self.mask(row_ids, columns_ids, is_series)
         return output_eagerframe
 
     def get_rows(self, indices):
@@ -496,7 +497,7 @@ class EagerFrame(BaseFrame):
             result_dict[k].append(v)
         return result_dict
 
-    def mask(self, rows_index, columns_index):
+    def mask(self, rows_index, columns_index, is_series=False):
         num_rows, num_cols = self.partitions.shape
         if rows_index is not None:
             rows_partition_index_dict = self.get_dict_of_partition_index(0, rows_index)
@@ -508,7 +509,7 @@ class EagerFrame(BaseFrame):
         else:
             columns_partition_index_dict = {i: slice(None) for i in range(num_cols)}
 
-        output_partitions = self.ops.mask(self.partitions, rows_index, columns_index, rows_partition_index_dict, columns_partition_index_dict)
+        output_partitions = self.ops.mask(self.partitions, rows_index, columns_index, rows_partition_index_dict, columns_partition_index_dict, is_series)
         return EagerFrame(output_partitions)
 
     def groupby_reduce(self, axis, keys, as_index, map_func, reduce_func, **kwargs):
