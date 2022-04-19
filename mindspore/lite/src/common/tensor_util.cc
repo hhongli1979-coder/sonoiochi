@@ -315,6 +315,7 @@ int CheckTensorsInvalid(const std::vector<Tensor *> &tensors) {
   return RET_OK;
 }
 
+<<<<<<< HEAD
 std::string ShapeToString(const std::vector<int> &shape) {
   std::string result = "[";
   int max_size = 40;
@@ -329,6 +330,8 @@ std::string ShapeToString(const std::vector<int> &shape) {
   return result;
 }
 
+=======
+>>>>>>> a46113867e (reset head to origin/master to keep one commit)
 int CheckGraphInputShapes(const std::vector<Tensor *> &inputs,
                           const std::unordered_map<Tensor *, std::vector<int>> &input_shape_map) {
   for (const auto input : inputs) {
@@ -338,6 +341,7 @@ int CheckGraphInputShapes(const std::vector<Tensor *> &inputs,
       return RET_ERROR;
     }
     if (!input_shape_map.at(input).empty() && input_shape_map.at(input) != input->shape()) {
+<<<<<<< HEAD
 #ifndef ENABLE_LITE_ACL
       MS_LOG(ERROR) << "graph input:" << input->tensor_name()
                     << " shape has been illegally modified, please modify the input shape with method Resize().";
@@ -349,6 +353,11 @@ int CheckGraphInputShapes(const std::vector<Tensor *> &inputs,
                       << "."
                       << "If not, the modification is illegal, please modify the input shape with method Resize().";
 #endif
+=======
+      MS_LOG(ERROR) << "graph input:" << input->tensor_name()
+                    << " shape has been illegally modified, please modify the input shape with method Resize().";
+      return RET_ERROR;
+>>>>>>> a46113867e (reset head to origin/master to keep one commit)
     }
   }
   return RET_OK;

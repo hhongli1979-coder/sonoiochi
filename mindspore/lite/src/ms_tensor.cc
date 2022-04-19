@@ -104,6 +104,7 @@ tensor::MSTensor *tensor::MSTensor::CreateTensorByDeepCopy(const std::string &na
     tensor->set_data(const_cast<void *>(new_data));
   }
 
+<<<<<<< HEAD
   size_t shape_size = 1;
   if (shape.empty()) {
     shape_size = 0;
@@ -122,6 +123,9 @@ tensor::MSTensor *tensor::MSTensor::CreateTensorByDeepCopy(const std::string &na
   } else {
     tensor->set_shape(shape);
   }
+=======
+  tensor->set_shape(shape);
+>>>>>>> a46113867e (reset head to origin/master to keep one commit)
   tensor->set_tensor_name(name);
   tensor->set_data_type(type);
   return tensor;

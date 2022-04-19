@@ -100,7 +100,10 @@ struct KernelGraphGroupInfo {
   std::string group_name_;
   std::set<KernelGraphPtr> graphs_;
   std::set<AnfNodePtr> monad_inputs_;
+<<<<<<< HEAD
   std::set<KernelWithIndex> monad_outputs_;
+=======
+>>>>>>> a46113867e (reset head to origin/master to keep one commit)
   std::map<KernelWithIndex, const DeviceContext *> front_input_nodes_;
   FrontToBackendKernelWithContext front_output_nodes_;
 };
