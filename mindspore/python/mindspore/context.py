@@ -1140,6 +1140,8 @@ def set_fl_context(**kwargs):
             with rounds(ms). Default: 3600000.
         checkpoint_dir (string): The Server model checkpoint directory. If no checkpoint dir is set,
             the startup script directory is used by default. Default: "".
+        scheduler manage host (string): The Scheduler manage port. If no scheduler manage port is set,
+            use available interface and IP. Default: "".
     Raises:
         ValueError: If input key is not the attribute in federated learning mode context.
 

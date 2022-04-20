@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 
+import os
 import argparse
 import ast
 import numpy as np
@@ -43,7 +44,7 @@ parser.add_argument("--client_epoch_num", type=int, default=20)
 parser.add_argument("--client_batch_size", type=int, default=32)
 parser.add_argument("--client_learning_rate", type=float, default=0.1)
 parser.add_argument("--scheduler_manage_port", type=int, default=11202)
-parser.add_argument("--config_file_path", type=str, default="")
+parser.add_argument("--config_file_path", type=str, default="../../cross_device_lenet/cloud/config.json")
 parser.add_argument("--encrypt_type", type=str, default="NOT_ENCRYPT")
 # parameters for encrypt_type='DP_ENCRYPT'
 parser.add_argument("--dp_eps", type=float, default=50.0)
@@ -69,6 +70,9 @@ parser.add_argument("--upload_compress_type", type=str, default="NO_COMPRESS",
 parser.add_argument("--upload_sparse_rate", type=float, default=0.5)
 parser.add_argument("--download_compress_type", type=str, default="NO_COMPRESS",
                     choices=["NO_COMPRESS", "QUANT"])
+parser.add_argument("--node_id", type=str, default="")
+parser.add_argument("--scheduler_manage_host", type=str, default="")
+
 
 args, _ = parser.parse_known_args()
 device_target = args.device_target
@@ -109,6 +113,8 @@ global_iteration_time_window = args.global_iteration_time_window
 upload_compress_type = args.upload_compress_type
 upload_sparse_rate = args.upload_sparse_rate
 download_compress_type = args.download_compress_type
+scheduler_manage_host = args.scheduler_manage_host
+os.environ['MS_NODE_ID'] = args.node_id
 
 ctx = {
     "enable_fl": True,
@@ -149,6 +155,7 @@ ctx = {
     "upload_compress_type": upload_compress_type,
     "upload_sparse_rate": upload_sparse_rate,
     "download_compress_type": download_compress_type,
+    "scheduler_manage_host": scheduler_manage_host,
 }
 
 context.set_context(mode=context.GRAPH_MODE, device_target=device_target)

@@ -515,7 +515,9 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("set_download_compress_type", &PSContext::set_download_compress_type, "Set download compress type.")
     .def("download_compress_type", &PSContext::download_compress_type, "Get download compress type.")
     .def("set_checkpoint_dir", &PSContext::set_checkpoint_dir, "Set server checkpoint directory.")
-    .def("checkpoint_dir", &PSContext::checkpoint_dir, "Server checkpoint directory.");
+    .def("checkpoint_dir", &PSContext::checkpoint_dir, "Server checkpoint directory.")
+    .def("set_scheduler_manage_host", &PSContext::set_scheduler_manage_host, "Set scheduler manage host.")
+    .def("scheduler_manage_host", &PSContext::scheduler_manage_host, "Scheduler manage host.");
   (void)m.def("_encrypt", &mindspore::pipeline::PyEncrypt, "Encrypt the data.");
   (void)m.def("_decrypt", &mindspore::pipeline::PyDecrypt, "Decrypt the data.");
   (void)m.def("_is_cipher_file", &mindspore::pipeline::PyIsCipherFile, "Determine whether the file is encrypted");

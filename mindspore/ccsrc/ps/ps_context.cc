@@ -566,5 +566,10 @@ std::string PSContext::download_compress_type() const { return download_compress
 std::string PSContext::checkpoint_dir() const { return checkpoint_dir_; }
 
 void PSContext::set_checkpoint_dir(const std::string &checkpoint_dir) { checkpoint_dir_ = checkpoint_dir; }
+
+void PSContext::set_scheduler_manage_host(const std::string &scheduler_manage_host) {
+  scheduler_manage_host_ = scheduler_manage_host;
+}
+std::string PSContext::scheduler_manage_host() const { return scheduler_manage_host_; }
 }  // namespace ps
 }  // namespace mindspore
