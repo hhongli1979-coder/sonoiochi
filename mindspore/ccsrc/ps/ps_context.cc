@@ -583,5 +583,9 @@ void PSContext::set_continuous_failure_times(uint32_t continuous_failure_times) 
 }
 
 uint32_t PSContext::continuous_failure_times() { return continuous_failure_times_; }
+void PSContext::set_scheduler_manage_host(const std::string &scheduler_manage_host) {
+  scheduler_manage_host_ = scheduler_manage_host;
+}
+std::string PSContext::scheduler_manage_host() const { return scheduler_manage_host_; }
 }  // namespace ps
 }  // namespace mindspore
