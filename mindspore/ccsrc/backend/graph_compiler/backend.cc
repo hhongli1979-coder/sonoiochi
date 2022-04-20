@@ -52,6 +52,8 @@
 #include "ps/ps_context.h"
 #endif
 
+#include "runtime/graph_scheduler/actor/actor_common.h"
+
 #include "include/common/debug/anf_ir_dump.h"
 
 namespace mindspore {
@@ -879,6 +881,32 @@ void MindRTBackend::RunGraphBySingleOp(const ActorInfo &actor_info, const GraphC
       runtime::GraphScheduler::GetInstance().Schedule(actor_set);
 
       graph->set_need_compile(false);
+    }
+
+    // Update ValueNode device address
+    for (auto &value_node : graph->graph_value_nodes()) {
+      MS_EXCEPTION_IF_NULL(value_node);
+      ValuePtr value = value_node->value();
+      std::vector<TensorPtr> tensors;
+      TensorValueToTensor(value, &tensors);
+      for (size_t i = 0; i < tensors.size(); ++i) {
+        auto tensor = tensors[i];
+        if (tensor == nullptr) {
+          MS_LOG(WARNING) << "Replace ValueNode device address Tensor is null";
+          continue;
+        }
+        auto device_sync = tensor->device_address();
+        if (device_sync == nullptr) {
+          MS_LOG(WARNING) << "tensor device address is null";
+          continue;
+        }
+
+        auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
+        auto front_node = AnfAlgo::FetchFrontNodeByBackendNode(value_node, *graph);
+        device_address->SetNodeIndex(value_node, i);
+        runtime::DeviceTensorStore::GetInstance().Insert(front_node.get(), device_address);
+        runtime::UpdateRefCount(device_address.get(), true);
+      }
     }
 
     // Run actor DAG.
