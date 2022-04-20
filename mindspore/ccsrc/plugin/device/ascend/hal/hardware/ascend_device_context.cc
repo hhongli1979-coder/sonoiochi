@@ -63,6 +63,7 @@
 #ifndef ENABLE_SECURITY
 #include "profiler/device/ascend/memory_profiling.h"
 #include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
+#include "plugin/device/ascend/kernel/ffts/ffts_plus_kernel_build.h"
 #include "utils/anf_utils.h"
 #include "profiler/device/ascend/pynative_profiling.h"
 
@@ -526,11 +527,43 @@ void AscendDeviceContext::AssignInputMemory(const NotNull<KernelGraphPtr> &graph
   MS_LOG(INFO) << "Finish assigning static memory for Parameter and Value node in graph: " << graph->graph_id();
 }
 
+// TODO: debug
+KernelGraphPtr new_graph;
+
 void AscendDeviceContext::LoadModel(const NotNull<KernelGraphPtr> &root_graph) const {
   MS_LOG(INFO) << "Status record: start load model. graph id: " << root_graph->graph_id();
   PROF_START(load_model);
   MS_EXCEPTION_IF_NULL(runtime_instance_);
-  bool ret_ok = runtime_instance_->Load(*root_graph.get(), true);
+
+  // TODO: debug
+  auto mygraph = root_graph.get();
+  if (std::getenv("FFTS_PLUS_NEW_TASK_GEN") != nullptr) {
+    new_graph = std::make_shared<KernelGraph>();
+    auto prim = std::make_shared<Primitive>(prim::kPrimRelu->name());
+    MS_EXCEPTION_IF_NULL(prim);
+    auto value = std::make_shared<ValueNode>(prim);
+    MS_EXCEPTION_IF_NULL(value);
+    std::vector<AnfNodePtr> inputs = {value};
+    CNodePtr ffts_node = new_graph->NewCNode(inputs);
+    MS_EXCEPTION_IF_NULL(ffts_node);
+    kernel::KernelBuildInfo::KernelBuildInfoBuilder selected_kernel_builder;
+    selected_kernel_builder.SetKernelType(KernelType::FFTS_PLUS_KERNEL);
+    AnfAlgo::SetSelectKernelBuildInfo(selected_kernel_builder.Build(), ffts_node.get());
+    auto abstract_none = std::make_shared<abstract::AbstractNone>();
+    MS_EXCEPTION_IF_NULL(abstract_none);
+    ffts_node->set_abstract(abstract_none);
+    common::AnfAlgo::SetNodeAttr(kAttrFftsGraph, MakeValue(root_graph.get()), ffts_node);
+
+    kernel::KernelModPtr ffts_kernel_mod = kernel::FftsPlusOpBuild(ffts_node);
+    MS_EXCEPTION_IF_NULL(ffts_kernel_mod);
+    AnfAlgo::SetKernelMod(ffts_kernel_mod, ffts_node.get());
+
+    std::vector<CNodePtr> nodes_order = {ffts_node};
+    new_graph->set_execution_order(nodes_order);
+    mygraph = new_graph;
+  }
+
+  bool ret_ok = runtime_instance_->Load(*mygraph.get(), true);
   if (!ret_ok) {
     MS_LOG(EXCEPTION) << "Load task error!";
   }

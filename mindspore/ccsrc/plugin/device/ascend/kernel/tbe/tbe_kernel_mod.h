@@ -43,6 +43,9 @@ class TbeKernelMod : public AscendKernelMod {
                                    const std::vector<AddressPtr> &outputs, uint32_t stream_id) override;
   std::vector<size_t> GenParameters() override;
 
+  // TODO: delete
+  std::string Magic() { return kernel_pack_->kernel_json_info().magic; }
+
  protected:
   KernelPackPtr kernel_pack_;
 };

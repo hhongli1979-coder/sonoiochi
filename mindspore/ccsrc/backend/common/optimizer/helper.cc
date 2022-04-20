@@ -511,6 +511,19 @@ CNodePtr CreatTupleGetItemNode(const FuncGraphPtr &func_graph, const AnfNodePtr 
   return tuple_getitem;
 }
 
+CNodePtr CreateMakeTupleNode(const FuncGraphPtr &func_graph, const AnfNodePtrList &input_list) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  AnfNodePtrList make_tuple_inputs{NewValueNode(prim::kPrimMakeTuple)};
+  std::copy(input_list.begin(), input_list.end(), std::back_inserter(make_tuple_inputs));
+  auto make_tuple = func_graph->NewCNode(make_tuple_inputs);
+  MS_EXCEPTION_IF_NULL(make_tuple);
+  abstract::AbstractBasePtrList element_abstracts;
+  (void)std::transform(input_list.begin(), input_list.end(), std::back_inserter(element_abstracts),
+                       [](const AnfNodePtr &input) { return input->abstract(); });
+  make_tuple->set_abstract(std::make_shared<abstract::AbstractTuple>(element_abstracts));
+  return make_tuple;
+}
+
 ValueNodePtr CreateShapeValueNode(const FuncGraphPtr &func_graph, const std::vector<int64_t> &shape, bool to_tensor) {
   MS_EXCEPTION_IF_NULL(func_graph);
   auto kernel_graph = func_graph->cast<KernelGraphPtr>();

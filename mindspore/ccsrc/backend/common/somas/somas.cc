@@ -464,6 +464,8 @@ void Somas::InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph
 
     // WorkSpace Tensor
     auto workspace_sizes = kernel_mod->GetWorkspaceSizeList();
+    MS_LOG(INFO) << "Current Node:" << kernel->DebugString()
+                 << "---" << workspace_sizes.size();
     index = 0;
     for (const auto &size : workspace_sizes) {
       auto workspace_tensor_index = tensor_index;
@@ -545,7 +547,7 @@ void Somas::InitCommonNodeInputs(bool is_all_nop_node, const CNodePtr &kernel) {
                         << prenode_index.first->fullname_with_scope() << "] is not init.";
     }
     auto pre_somas_node = iter->second.at(0);
-    if (prenode_index.second > pre_somas_node->output_tensors_.size()) {
+    if (prenode_index.second >= pre_somas_node->output_tensors_.size()) {
       MS_LOG(EXCEPTION) << "Output index " << prenode_index.second << " exceed input node ["
                         << prenode_index.first->fullname_with_scope() << "]'s outputs size "
                         << pre_somas_node->output_tensors_.size();

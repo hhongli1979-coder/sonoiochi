@@ -338,9 +338,9 @@ def check_support(job: TbeJob):
     return True
 
 
-def select_op_format(job: TbeJob):
+def call_func(job: TbeJob, op_func_name: str):
     """
-    Select op format
+    common func
     :param job:
     :return:
     """
@@ -354,10 +354,27 @@ def select_op_format(job: TbeJob):
     op_module_name = get_module_name(compute_op_info)
     py_module_path = compute_op_info["py_module_path"]
     _normalize_module_name(op_module_name, py_module_path)
-    op_func_name = "op_select_format"
     res = call_op_func((inputs, outputs, attrs), op_module_name, op_func_name)
     job.result = str(res)
     return True
+
+
+def select_op_format(job: TbeJob):
+    """
+    Select op format
+    :param job:
+    :return:
+    """
+    return call_func(job, "op_select_format")
+
+
+def get_op_info(job: TbeJob):
+    """
+    get op info
+    :param job:
+    :return:
+    """
+    return call_func(job, "get_op_support_info")
 
 
 def parallel_pre_compile_op(job: TbeJob):
