@@ -34,6 +34,7 @@
 #include "src/delegate/tensorrt/op/matmul_tensorrt.h"
 #include "src/delegate/tensorrt/op/scale_tensorrt.h"
 #include "src/delegate/tensorrt/op/slice_tensorrt.h"
+#include "src/delegate/tensorrt/op/split_tensorrt.h"
 #include "src/delegate/tensorrt/op/pool_tensorrt.h"
 #include "src/delegate/tensorrt/op/pad_tensorrt.h"
 #include "src/delegate/tensorrt/op/resize_tensorrt.h"
@@ -115,6 +116,7 @@ Status TensorRTDelegate::Init() {
     {schema::PrimitiveType_Resize, GetTensorRTOp<ResizeTensorRT>},
     {schema::PrimitiveType_ScaleFusion, GetTensorRTOp<ScaleTensorRT>},
     {schema::PrimitiveType_StridedSlice, GetTensorRTOp<SliceTensorRT>},
+    {schema::PrimitiveType_Split, GetTensorRTOp<SplitTensorRT>},
     {schema::PrimitiveType_Shape, GetTensorRTOp<ShapeTensorRT>},
     {schema::PrimitiveType_Unsqueeze, GetTensorRTOp<ShuffleTensorRT>},
     {schema::PrimitiveType_Squeeze, GetTensorRTOp<ShuffleTensorRT>},
