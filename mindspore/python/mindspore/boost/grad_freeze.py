@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -167,7 +167,7 @@ class _TrainFreezeCell(Cell):
         self.grad = grad
         self.grad_reducer = grad_reducer
         self.opt = optimizer
-        self.parameters = optimizer.parameters
+        self.parameters = optimizer.weights
         self.sens = sens
         self.use_grad_accumulation = use_grad_accumulation
         self.max_accumulation_step = max_accumulation_step

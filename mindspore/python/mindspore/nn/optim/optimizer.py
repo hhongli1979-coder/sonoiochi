@@ -187,7 +187,8 @@ class Optimizer(Cell):
             self.learning_rate = self._build_single_lr(learning_rate, 'learning_rate')
 
         if self.is_group:
-            self.parameters = ParameterTuple(self.group_params)
+            self.weights = ParameterTuple(self.group_params)
+            self.parameters = self.weights
             decay_filter = lambda x: isinstance(x, Cell) or x > 0
             dynamic_decay_filter = lambda x: isinstance(x, Cell)
             self.decay_flags = tuple(decay_filter(x) for x in self.group_weight_decay)
@@ -197,8 +198,12 @@ class Optimizer(Cell):
             self.exec_weight_decay = any(self.decay_flags)
             self.grad_centralization_flags = tuple(self.group_grad_centralization)
         else:
+            self.weights = ParameterTuple(parameters)
             parameters = self._get_flattened_params(parameters)
-            self.parameters = ParameterTuple(parameters)
+            if self._use_flattened_params:
+                self.parameters = ParameterTuple(parameters)
+            else:
+                self.parameters = self.weights
             decay_filter = lambda x: 'beta' not in x.name and 'gamma' not in x.name
             self.decay_flags = tuple(decay_filter(x) for x in self.parameters)
             self.dynamic_decay_flags = isinstance(weight_decay, Cell)
