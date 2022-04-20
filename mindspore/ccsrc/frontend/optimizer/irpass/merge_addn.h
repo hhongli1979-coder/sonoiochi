@@ -165,6 +165,7 @@ class MergeAddN : public AnfVisitor {
 };
 
 // {PrimAddN, {kPrimMakeTuple, Xs}}
+// {PrimAddN, {kPrimMakeTuple, {kPrimReshape, Xs}}}
 class AddNZeroFilter : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
@@ -208,7 +209,16 @@ class AddNZeroFilter : public AnfVisitor {
     filtered_Xs_.push_back(NewValueNode(prim::kPrimMakeTuple));
     for (auto &x : Xs_) {
       if (!IsPrimitiveCNode(x, prim::kPrimZerosLike)) {
-        filtered_Xs_.push_back(x);
+        if (IsPrimitiveCNode(x, prim::kPrimReshape)) {
+          auto reshape_cnode = x->cast<CNodePtr>();
+          if (IsPrimitiveCNode(reshape_cnode->inputs()[1], prim::kPrimZerosLike)) {
+            has_zero_like_ = true;
+          } else {
+            filtered_Xs_.push_back(x);
+          }
+        } else {
+          filtered_Xs_.push_back(x);
+        }
       } else {
         has_zero_like_ = true;
       }

@@ -53,24 +53,6 @@ static std::unordered_map<abstract::AbstractBasePtrList, FuncGraphPtr, abstract:
   ones_like_funcgraph_cache;
 
 namespace {
-FuncGraphPtr ZerosLikePrimOptPass(const pipeline::ResourcePtr &res) {
-  if (irpass == nullptr) {
-    irpass = std::make_shared<opt::irpass::OptimizeIRPassLib>();
-  }
-  opt::OptPassConfig eliminate_zeros_like_prim_pass = opt::OptPassConfig({
-    irpass->zero_like_fill_zero_,
-  });
-
-  opt::OptPassGroupMap map({{"eliminate_zeros_like_prim_", eliminate_zeros_like_prim_pass}});
-
-  auto eliminate_zeros_like_prim = opt::Optimizer::MakeOptimizer("eliminate_zeros_like_prim", res, map);
-  FuncGraphPtr func_graph = res->func_graph();
-  WITH(MsProfile::GetProfile()->Step("eliminate_zeros_like_prim"))[&eliminate_zeros_like_prim, &func_graph]() {
-    func_graph = eliminate_zeros_like_prim->step(func_graph, true);
-  };
-  return func_graph;
-}
-
 FuncGraphPtr GetZerosLike(const abstract::AbstractBasePtrList &args_spec) {
   if (zeros_like_ops == nullptr) {
     zeros_like_ops = prim::GetPythonOps("zeros_like");
@@ -89,7 +71,8 @@ FuncGraphPtr GetZerosLike(const abstract::AbstractBasePtrList &args_spec) {
   pipeline::ResourcePtr resource = std::make_shared<pipeline::Resource>();
   auto specialized_zeros_like_fg = pipeline::Renormalize(resource, zeros_like_fg, args_spec);
   MS_EXCEPTION_IF_NULL(specialized_zeros_like_fg);
-  auto opted_zeros_like_fg = ZerosLikePrimOptPass(resource);
+  MS_EXCEPTION_IF_NULL(resource);
+  auto opted_zeros_like_fg = resource->func_graph();
   MS_EXCEPTION_IF_NULL(opted_zeros_like_fg);
   auto enable_grad_cache = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE);
   if (enable_grad_cache) {
