@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_FFTS_NODE_SLICE_INFO_H_
-#define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_FFTS_NODE_SLICE_INFO_H_
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_FFTSPLUS_NODE_SLICE_INFO_H_
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_FFTSPLUS_NODE_SLICE_INFO_H_
 #include <vector>
 #include <map>
 #include <string>
@@ -23,7 +23,7 @@
 #include <utility>
 #include "base/base.h"
 #include "ir/anf.h"
-#include "plugin/device/ascend/optimizer/ffts/tensor_slice_info.h"
+#include "plugin/device/ascend/optimizer/fftsplus/modify/infer_shape/tensor_slice_info.h"
 
 namespace mindspore {
 namespace opt {
@@ -83,4 +83,4 @@ class NodeSliceInfo {
 using NodeSliceInfoPtr = std::shared_ptr<NodeSliceInfo>;
 }  // namespace opt
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_FFTS_NODE_SLICE_INFO_H_
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_FFTSPLUS_NODE_SLICE_INFO_H_

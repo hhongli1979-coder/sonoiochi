@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/optimizer/ffts/hash_graph.h"
+#include "plugin/device/ascend/optimizer/fftsplus/knowledge_lib/match/exact_match/hash_graph.h"
 #include <vector>
 #include <string>
 #include <sstream>

@@ -14,25 +14,27 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/optimizer/ffts/ffts_knowledge_lib_manager.h"
+#include "plugin/device/ascend/optimizer/fftsplus/knowledge_lib/ffts_knowledge_lib_manager.h"
 #include <vector>
 #include <string>
 #include "utils/hash_map.h"
 #include "base/base.h"
 #include "ir/anf.h"
+#include "plugin/device/ascend/optimizer/fftsplus/knowledge_lib/match/exact_match/hash_graph.h"
 
 namespace mindspore {
 namespace opt {
-FFTSKnowledgeLibManager &FFTSKnowledgeLibManager::Instance() {
+FFTSKnowledgeLibManager &FFTSKnowledgeLibManager::GetInstance() {
   static FFTSKnowledgeLibManager instance{};
   return instance;
 }
 
 // TODO
-void FFTSKnowledgeLibManager::Load() { 
+void FFTSKnowledgeLibManager::Load() {
   FFTSKnowledgeLibPtr test = std::make_shared<FFTSKnowledgeLib>("test_ffts_convrelu");
   // size_t graph_id = std::stoul("17055721488822568802");
-  size_t graph_id = std::stoul("14228869973019074669");
+  size_t graph_id = std::stoul("394590069716394394");
+  // size_t graph_id = std::stoul("14228869973019074669");
   test->set_graph_id(graph_id);
   FFTSNodeInfo conv_info;
   conv_info.core_num = {2};
@@ -41,18 +43,19 @@ void FFTSKnowledgeLibManager::Load() {
   conv_info.ffts_mode = 2;
   conv_info.scope_id = 2;
   // conv_info.node_id = std::stoul("6359830591603265197");
-  conv_info.node_id = std::stoul("8281125627457383030");
+  conv_info.node_id = std::stoul("4218518117463134775");
+  // conv_info.node_id = std::stoul("8281125627457383030");
   conv_info.node_name = "Default/conv2d-Conv2d/Conv2D-op1";
   conv_info.window_size = 2;
-  FFTSNodeInfo cast_info;
-  cast_info.core_num = {2};
-  cast_info.cut_type = {0};
-  cast_info.cut_value = {2};
-  cast_info.ffts_mode = 2;
-  cast_info.scope_id = 2;
-  cast_info.node_id = std::stoul("11644460108730255611");
-  cast_info.node_name = "Default/conv2d-Conv2d/Cast-op73";
-  cast_info.window_size = 2;
+  // FFTSNodeInfo cast_info;
+  // cast_info.core_num = {2};
+  // cast_info.cut_type = {0};
+  // cast_info.cut_value = {2};
+  // cast_info.ffts_mode = 2;
+  // cast_info.scope_id = 2;
+  // cast_info.node_id = std::stoul("11644460108730255611");
+  // cast_info.node_name = "Default/conv2d-Conv2d/Cast-op73";
+  // cast_info.window_size = 2;
   FFTSNodeInfo relu_info;
   relu_info.core_num = {2};
   relu_info.cut_type = {0};
@@ -62,14 +65,20 @@ void FFTSKnowledgeLibManager::Load() {
   relu_info.node_id = std::stoul("15071791097649633591");
   relu_info.node_name = "Default/ReLU-op2";
   relu_info.window_size = 2;
-  test->AddNodeInfo(conv_info);
-  test->AddNodeInfo(cast_info);
-  test->AddNodeInfo(relu_info);
+  test->AddNodeInfo("Default/conv2d-Conv2d/Conv2D-op43", conv_info);
+  // test->AddNodeInfo(cast_info.node_name, cast_info);
+  test->AddNodeInfo("Default/ReLU-op44", relu_info);
 
   knowledge_lib_map_.emplace(graph_id, test);
 }
 
-bool FFTSKnowledgeLibManager::Query(size_t graph_id, FFTSKnowledgeLibPtr *knowledge_lib) {
+bool FFTSKnowledgeLibManager::Query(const KernelGraphPtr &graph, FFTSKnowledgeLibPtr *knowledge_lib, MatchMode) {
+  // CJ TODO: 不要重复加载。
+  Load();
+
+  auto hash_graph = std::make_shared<HashGraph>(graph);
+  hash_graph->DebugHashValue();
+  auto graph_id = hash_graph->Hash();
   if (knowledge_lib_map_.find(graph_id) == knowledge_lib_map_.end()) {
     return false;
   }

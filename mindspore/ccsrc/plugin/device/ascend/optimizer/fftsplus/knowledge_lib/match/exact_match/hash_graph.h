@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_FFTS_HASH_GRAPH_H_
-#define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_FFTS_HASH_GRAPH_H_
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_FFTSPLUS_HASH_GRAPH_H_
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_FFTSPLUS_HASH_GRAPH_H_
 #include <vector>
 #include <string>
 #include <utility>
@@ -24,7 +24,7 @@
 #include "base/base.h"
 #include "ir/anf.h"
 #include "backend/common/session/kernel_graph.h"
-#include "plugin/device/ascend/optimizer/ffts/hash_node.h"
+#include "plugin/device/ascend/optimizer/fftsplus/knowledge_lib/match/exact_match/hash_node.h"
 
 namespace mindspore {
 namespace opt {
@@ -56,4 +56,4 @@ class HashGraph {
 using HashGraphPtr = std::shared_ptr<HashGraph>;
 }  // namespace opt
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_FFTS_HASH_GRAPH_H_
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_FFTSPLUS_HASH_GRAPH_H_

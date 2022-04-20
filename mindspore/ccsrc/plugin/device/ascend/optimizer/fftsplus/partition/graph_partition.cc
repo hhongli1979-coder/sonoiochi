@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "mindspore/ccsrc/plugin/device/ascend/optimizer/ffts/graph_partition.h"
+#include "plugin/device/ascend/optimizer/fftsplus/partition/graph_partition.h"
 
 #include <vector>
 #include <stack>
