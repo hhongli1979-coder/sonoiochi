@@ -83,6 +83,7 @@ _set_ps_context_func_map = {
     "upload_compress_type": ps_context().set_upload_compress_type,
     "upload_sparse_rate": ps_context().set_upload_sparse_rate,
     "download_compress_type": ps_context().set_download_compress_type,
+    "scheduler_manage_host": ps_context().set_scheduler_manage_host,
 }
 
 _get_ps_context_func_map = {
@@ -134,6 +135,7 @@ _get_ps_context_func_map = {
     "upload_compress_type": ps_context().upload_compress_type,
     "upload_sparse_rate": ps_context().upload_sparse_rate,
     "download_compress_type": ps_context().download_compress_type,
+    "scheduler_manage_host": ps_context().scheduler_manage_host,
 }
 
 _check_positive_int_keys = ["server_num", "scheduler_port", "fl_server_port",

@@ -41,11 +41,25 @@ bool SchedulerNode::Start(const uint32_t &timeout) {
   }
   RecoverFromPersistence();
 
-  if (PSContext::instance()->scheduler_manage_port() != 0) {
+  if (PSContext::instance()->scheduler_manage_port() == 0) {
+    MS_EXCEPTION_IF_NULL(config_);
     MS_LOG(INFO) << "Start the restful scheduler http service, the ip is 127.0.0.1 "
                  << ", the port:" << PSContext::instance()->scheduler_manage_port();
-    StartRestfulServer(kLocalIp, PSContext::instance()->scheduler_manage_port(), 1);
+
+    MS_LOG(EXCEPTION) << "Scheduler manage port is illegal!";
   }
+
+  std::string scheduler_manage_host;
+
+  if (PSContext::instance()->scheduler_manage_host().empty()) {
+    std::string interface;
+    CommUtil::GetAvailableInterfaceAndIP(&interface, &scheduler_manage_host);
+  } else {
+    scheduler_manage_host = PSContext::instance()->scheduler_manage_host();
+  }
+
+  StartRestfulServer(scheduler_manage_host, PSContext::instance()->scheduler_manage_port(), 1);
+
   Initialize();
   StartUpdateClusterStateTimer();
   RunRecovery();

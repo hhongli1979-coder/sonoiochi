@@ -244,6 +244,9 @@ class BACKEND_EXPORT PSContext {
   std::string checkpoint_dir() const;
   void set_checkpoint_dir(const std::string &checkpoint_dir);
 
+  void set_scheduler_manage_host(const std::string &scheduler_manage_host);
+  std::string scheduler_manage_host() const;
+
  private:
   PSContext()
       : ps_enabled_(false),
@@ -300,7 +303,8 @@ class BACKEND_EXPORT PSContext {
         upload_compress_type_(kNoCompressType),
         upload_sparse_rate_(0.4f),
         download_compress_type_(kNoCompressType),
-        checkpoint_dir_("") {}
+        checkpoint_dir_(""),
+        scheduler_manage_host_("") {}
   bool ps_enabled_;
   bool is_worker_;
   bool is_pserver_;
@@ -442,6 +446,9 @@ class BACKEND_EXPORT PSContext {
 
   // directory of server checkpoint
   std::string checkpoint_dir_;
+
+  // Http host of federated learning scheduler manager.
+  std::string scheduler_manage_host_;
 };
 }  // namespace ps
 }  // namespace mindspore
