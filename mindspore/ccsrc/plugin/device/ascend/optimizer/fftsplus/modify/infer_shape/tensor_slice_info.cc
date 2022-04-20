@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/optimizer/ffts/tensor_slice_info.h"
+#include "plugin/device/ascend/optimizer/fftsplus/modify/infer_shape/tensor_slice_info.h"
 #include "base/base.h"
 #include <numeric>
 

@@ -37,7 +37,7 @@
 #include "runtime/device/memory_scheduler.h"
 #include "ir/device_event.h"
 #include "include/backend/visible.h"
-#include "plugin/device/ascend/optimizer/ffts/ffts_utils.h"
+#include "plugin/device/ascend/optimizer/fftsplus/common/ffts_utils.h"
 
 using mindspore::tensor::Tensor;
 using std::vector;

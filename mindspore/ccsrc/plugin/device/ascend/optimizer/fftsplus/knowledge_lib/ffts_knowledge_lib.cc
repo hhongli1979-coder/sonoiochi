@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/optimizer/ffts/ffts_knowledge_lib.h"
+#include "plugin/device/ascend/optimizer/fftsplus/knowledge_lib/ffts_knowledge_lib.h"
 #include <vector>
 #include <string>
 #include "utils/hash_map.h"
@@ -25,17 +25,19 @@ namespace mindspore {
 namespace opt {
 void FFTSKnowledgeLib::AddNodesInfo(const std::vector<FFTSNodeInfo> &nodes_info) {
   for (const auto &node_info : nodes_info) {
-    AddNodeInfo(node_info);
+    AddNodeInfo(node_info.node_name, node_info);
   }
 }
 
-void FFTSKnowledgeLib::AddNodeInfo(const FFTSNodeInfo &node_info) { nodes_info_map_[node_info.node_id] = node_info; }
+void FFTSKnowledgeLib::AddNodeInfo(const std::string &node_name, const FFTSNodeInfo &node_info) {
+  nodes_info_map_[node_name] = node_info;
+}
 
-bool FFTSKnowledgeLib::GetNodeInfo(size_t node_id, FFTSNodeInfo *node_info) {
-  if (nodes_info_map_.find(node_id) == nodes_info_map_.end()) {
+bool FFTSKnowledgeLib::GetNodeInfo(const std::string &node_name, FFTSNodeInfo *node_info) {
+  if (nodes_info_map_.find(node_name) == nodes_info_map_.end()) {
     return false;
   }
-  *node_info = nodes_info_map_[node_id];
+  *node_info = nodes_info_map_[node_name];
   return true;
 }
 }  // namespace opt

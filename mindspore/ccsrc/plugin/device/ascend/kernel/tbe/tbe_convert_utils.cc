@@ -48,6 +48,7 @@ const std::unordered_map<std::string, TypeId> type_str_id_maps = {
   {"int4", TypeId::kNumberTypeInt4},
   {"complex64", TypeId::kNumberTypeComplex64},
   {"complex128", TypeId::kNumberTypeComplex128},
+  {"bfloat16", TypeId::kNumberTypeFloat16},
   {"", TypeId::kMetaTypeNone},
 };
 

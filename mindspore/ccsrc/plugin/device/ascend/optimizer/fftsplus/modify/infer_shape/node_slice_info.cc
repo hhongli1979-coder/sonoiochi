@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/optimizer/ffts/node_slice_info.h"
+#include "plugin/device/ascend/optimizer/fftsplus/modify/infer_shape/node_slice_info.h"
 #include "utils/anf_utils.h"
 #include "base/base.h"
 #include "ir/anf.h"
