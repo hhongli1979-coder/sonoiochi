@@ -22,6 +22,7 @@
 #include "securec/include/securec.h"
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/utils.h"
+#include "include/transform/graph_ir/df_graph_manager.h"
 
 namespace mindspore {
 namespace transform {
@@ -42,5 +43,21 @@ size_t TransformUtil::GetDataTypeSize(const MeDataType &type) {
     return kErrorSize;
   }
 }
+
+DfGraphManager &DfGraphManager::GetInstance() {
+  static DfGraphManager instance;
+  return instance;
+}
+
+Status DfGraphManager::AddGraph(const std::string &name, const DfGraphPtr &graph_ptr, const OptionMap &options) {
+  return SUCCESS;
+}
+
+std::vector<MeTensorPtr> TransformUtil::ConvertGeTensors(const std::vector<GeTensorPtr> &ge_tensors,
+                                                         const std::vector<ShapeVector> &request_dims) {
+  std::vector<MeTensorPtr> outputs;
+  return outputs;
+}
+
 }  // namespace transform
 }  // namespace mindspore
