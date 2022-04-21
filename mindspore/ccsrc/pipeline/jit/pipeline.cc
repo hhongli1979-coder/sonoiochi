@@ -68,6 +68,7 @@
 #include "mindspore/ccsrc/profiler/device/ascend/parallel_strategy_profiling.h"
 #endif
 
+#if (!defined _WIN32)
 #include "ps/constants.h"
 #include "ps/util.h"
 #include "ps/worker.h"
@@ -76,6 +77,8 @@
 #include "fl/server/server.h"
 #include "fl/worker/fl_worker.h"
 #include "distributed/cluster/cluster_context.h"
+#endif
+
 #include "pipeline/jit/pipeline_ge.h"
 #include "include/transform/graph_ir/convert.h"
 #include "include/transform/graph_ir/df_graph_manager.h"

@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "ps/ps_cache/ps_data/ps_data_prefetch.h"
 #include "ps/ps_cache/ps_cache_manager.h"
 #include "ps/util.h"
 #include "ps/worker.h"
@@ -23,16 +22,12 @@
 
 namespace mindspore {
 namespace ps {
-PsDataPrefetch &PsDataPrefetch::GetInstance() {
-  static PsDataPrefetch instance{};
-  return instance;
-}
-
 PsCacheManager &PsCacheManager::GetInstance() {
   static PsCacheManager instance{};
   return instance;
 }
 
+void PsCacheManager::Finalize() {}
 int PsCacheManager::cache_indices_lower_bound() const { return 1; }
 
 bool Util::IsRoleOfPServer() { return true; }
@@ -45,6 +40,7 @@ Worker &Worker::GetInstance() {
 }
 
 void Worker::Run() {}
+void Worker::Finalize() {}
 
 ParameterServer &ParameterServer::GetInstance() {
   static ParameterServer instance{};
@@ -59,8 +55,5 @@ Scheduler &Scheduler::GetInstance() {
 }
 
 void Scheduler::Run() {}
-
-
-
 }  // namespace ps
 }  // namespace mindspore

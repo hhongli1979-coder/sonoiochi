@@ -23,9 +23,15 @@
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/utils.h"
 #include "include/transform/graph_ir/df_graph_manager.h"
+#include "include/transform/graph_ir/op_adapter_map.h"
+#include "transform/graph_ir/op_adapter.h"
+#include "transform/graph_ir/op_adapter_desc.h"
+#include "transform/graph_ir/op_adapter_util.h"
+#include "graph/operator.h"
 
 namespace mindspore {
 namespace transform {
+namespace {
 const size_t kErrorSize = 0;
 static std::map<MeDataType, size_t> datatype_size_map = {
   {MeDataType::kNumberTypeFloat16, sizeof(float) / 2}, {MeDataType::kNumberTypeFloat32, sizeof(float)},  // 1/2 of float
@@ -34,6 +40,10 @@ static std::map<MeDataType, size_t> datatype_size_map = {
   {MeDataType::kNumberTypeInt64, sizeof(int64_t)},     {MeDataType::kNumberTypeUInt8, sizeof(uint8_t)},
   {MeDataType::kNumberTypeUInt16, sizeof(uint16_t)},   {MeDataType::kNumberTypeUInt32, sizeof(uint32_t)},
   {MeDataType::kNumberTypeUInt64, sizeof(uint64_t)},   {MeDataType::kNumberTypeBool, sizeof(bool)}};
+
+mindspore::HashMap<std::string, OpAdapterDescPtr> adpt_map_ = {
+  {kNameCustomOp, std::make_shared<OpAdapterDesc>(std::make_shared<OpAdapter<Operator>>())}};
+}  // namespace
 
 size_t TransformUtil::GetDataTypeSize(const MeDataType &type) {
   if (datatype_size_map.find(type) != datatype_size_map.end()) {
@@ -44,13 +54,40 @@ size_t TransformUtil::GetDataTypeSize(const MeDataType &type) {
   }
 }
 
+OperatorPtr OpAdapterImpl::GenerateCustomOp(const AnfNodePtr anf) { return nullptr; }
+int OpAdapterImpl::setAttr(const OperatorPtr &op, const std::string &attr_key, const ValuePtr &attr_value) { return 0; }
+int OpAdapterImpl::setAttr(const OperatorPtr &op, const PrimitivePtr &prim) { return 0; }
+int OpAdapterImpl::setAttr(const OperatorPtr &op, const AnfNodePtr &node) { return 0; }
+int OpAdapterImpl::setInput(const OperatorPtr &op, int index, const OutHandler &handle) { return 0; }
+int OpAdapterImpl::setInput(const OperatorPtr &op, int index, const OperatorPtr &input) { return 0; }
+int OpAdapterImpl::setInput(const OperatorPtr &op, int index,
+                            const std::shared_ptr<std::vector<OutHandler>> &handler_vec) {
+  return 0;
+}
+void OpAdapterImpl::updateOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
+                                     const AnfNodePtr &node) {}
+OutHandler OpAdapterImpl::getOutput(const OperatorPtr &op, int index) {
+  OutHandler handler;
+  return handler;
+}
+Status OpAdapterImpl::SetOpSubgraphFunc(const OperatorPtr &op, int index,
+                                        const std::shared_ptr<std::vector<DfGraph>> &branches) {
+  return SUCCESS;
+}
+
+DfGraphManager::DfGraphManager() {}
+DfGraphManager::~DfGraphManager() {}
+AnfGraphPtr DfGraphManager::GetAnfGraph(uint32_t graph_id) { return nullptr; }
+void DfGraphManager::ClearGraph() noexcept {}
+void DfGraphManager::DeleteGraphRunner() noexcept {}
+void DfGraphManager::EraseAnfGraph() {}
+void DfGraphManager::DeleteGeSession() noexcept {}
+Status DfGraphManager::AddGraph(const std::string &name, const DfGraphPtr &graph_ptr, const OptionMap &options) {
+  return SUCCESS;
+}
 DfGraphManager &DfGraphManager::GetInstance() {
   static DfGraphManager instance;
   return instance;
-}
-
-Status DfGraphManager::AddGraph(const std::string &name, const DfGraphPtr &graph_ptr, const OptionMap &options) {
-  return SUCCESS;
 }
 
 std::vector<MeTensorPtr> TransformUtil::ConvertGeTensors(const std::vector<GeTensorPtr> &ge_tensors,
@@ -58,6 +95,12 @@ std::vector<MeTensorPtr> TransformUtil::ConvertGeTensors(const std::vector<GeTen
   std::vector<MeTensorPtr> outputs;
   return outputs;
 }
+MeTensorPtr TransformUtil::ConvertGeTensor(const GeTensorPtr ge_tensor, const ShapeVector &request_dims) {
+  return nullptr;
+}
+MeTensorPtr TransformUtil::ConvertGeTensor(const GeTensorPtr &ge_tensor) { return nullptr; }
 
+bool IsCustomCNode(const mindspore::AnfNodePtr &node) { return true; }
+mindspore::HashMap<std::string, OpAdapterDescPtr> &OpAdapterMap::get() { return adpt_map_; }
 }  // namespace transform
 }  // namespace mindspore

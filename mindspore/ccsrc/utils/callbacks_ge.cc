@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-
 #include "include/common/utils/callbacks_ge.h"
 #include "pybind11/pybind11.h"
 #include "ir/param_info.h"
@@ -51,7 +50,7 @@ bool GetParameterShape(const FuncGraphPtr &graph, const std::string &param_name,
       return false;
     }
     if (param_node->name() == param_name) {
-      TensorPtr tensor;
+      tensor::TensorPtr tensor;
       if (param_node->has_default()) {
         tensor = std::dynamic_pointer_cast<tensor::Tensor>(param_node->default_param());
       }
@@ -67,8 +66,8 @@ bool GetParameterShape(const FuncGraphPtr &graph, const std::string &param_name,
   return false;
 }
 
-static TensorPtr GetMeTensorTransformed(uint32_t graph_id, const std::string &parameter_name,
-                                        const std::shared_ptr<ge::Tensor> &ge_tensor_ptr) {
+static tensor::TensorPtr GetMeTensorTransformed(uint32_t graph_id, const std::string &parameter_name,
+                                                const std::shared_ptr<ge::Tensor> &ge_tensor_ptr) {
   FuncGraphPtr anf_graph = transform::DfGraphManager::GetInstance().GetAnfGraph(graph_id);
   if (anf_graph == nullptr) {
     MS_LOG(ERROR) << "Get anf graph failed during callback";
@@ -96,7 +95,7 @@ uint32_t CheckpointSaveCallback(uint32_t graph_id, const std::map<std::string, g
     if (name.size() > 5 && name.compare(name.size() - 5, 5, "_temp") == 0) {
       continue;
     } else {
-      TensorPtr tensor_ptr = GetMeTensorTransformed(graph_id, name, ge_tensor_ptr);
+      tensor::TensorPtr tensor_ptr = GetMeTensorTransformed(graph_id, name, ge_tensor_ptr);
       if (tensor_ptr == nullptr) {
         MS_LOG(EXCEPTION) << "Transform ge tensor to me tensor failed";
       }
@@ -117,7 +116,8 @@ uint32_t CheckpointSaveCallback(uint32_t graph_id, const std::map<std::string, g
   return status;
 }
 
-static TensorPtr GetMeTensorForSummary(const std::string &name, const std::shared_ptr<ge::Tensor> &ge_tensor_ptr) {
+static tensor::TensorPtr GetMeTensorForSummary(const std::string &name,
+                                               const std::shared_ptr<ge::Tensor> &ge_tensor_ptr) {
   // confirm the type by name
   // Format: xxx[:Scalar] xxx[:Image] xxx[:Tensor]
   if (name.empty()) {
@@ -164,7 +164,7 @@ uint32_t SummarySaveCallback(uint32_t graph_id, const std::map<std::string, ge::
   for (auto &item : params_list) {
     std::string tag_name = item.first;
     std::shared_ptr<ge::Tensor> ge_tensor_ptr = std::make_shared<ge::Tensor>(item.second);
-    TensorPtr tensor_ptr = GetMeTensorForSummary(tag_name, ge_tensor_ptr);
+    tensor::TensorPtr tensor_ptr = GetMeTensorForSummary(tag_name, ge_tensor_ptr);
     if (tensor_ptr == nullptr) {
       MS_LOG(EXCEPTION) << "ConvertGeTensor return tensor is null";
     }
@@ -185,4 +185,3 @@ uint32_t SummarySaveCallback(uint32_t graph_id, const std::map<std::string, ge::
 }
 }  // namespace callbacks
 }  // namespace mindspore
-
