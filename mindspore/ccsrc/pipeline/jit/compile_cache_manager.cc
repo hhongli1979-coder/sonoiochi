@@ -29,7 +29,7 @@
 #include "include/common/utils/utils.h"
 #include "frontend/parallel/step_parallel.h"
 
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#if (!defined _WIN32)
 #include "ps/ps_context.h"
 #include "ps/core/node.h"
 #include "distributed/cluster/cluster_context.h"
@@ -69,29 +69,34 @@ std::string GetCompileCacheDir() {
 }
 
 std::string GetRole() {
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
-  const std::string &server_mode = ps::PSContext::instance()->server_mode();
-  if ((server_mode == ps::kServerModeFL || server_mode == ps::kServerModeHybrid) &&
-      ps::PSContext::instance()->is_server()) {
-    return kRoleServer;
-  }
-  if (ps::PSContext::instance()->is_server()) {
-    return kRolePServer;
-  }
-  if (ps::PSContext::instance()->is_scheduler()) {
-    return kRolePScheduler;
-  }
-  if (distributed::cluster::ClusterContext::instance()->initialized()) {
-    auto node = distributed::cluster::ClusterContext::instance()->node();
-    MS_EXCEPTION_IF_NULL(node);
-    MS_LOG(INFO) << "Cluster is initialized. This node role is " << node->role();
-    switch (node->role()) {
-      case ps::core::NodeRole::SERVER:
-        return kRolePServer;
-      case ps::core::NodeRole::SCHEDULER:
-        return kRolePScheduler;
-      default:
-        break;
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+#if (!defined _WIN32)
+  if (device_target == kCPUDevice) {
+    const std::string &server_mode = ps::PSContext::instance()->server_mode();
+    if ((server_mode == ps::kServerModeFL || server_mode == ps::kServerModeHybrid) &&
+        ps::PSContext::instance()->is_server()) {
+      return kRoleServer;
+    }
+    if (ps::PSContext::instance()->is_server()) {
+      return kRolePServer;
+    }
+    if (ps::PSContext::instance()->is_scheduler()) {
+      return kRolePScheduler;
+    }
+    if (distributed::cluster::ClusterContext::instance()->initialized()) {
+      auto node = distributed::cluster::ClusterContext::instance()->node();
+      MS_EXCEPTION_IF_NULL(node);
+      MS_LOG(INFO) << "Cluster is initialized. This node role is " << node->role();
+      switch (node->role()) {
+        case ps::core::NodeRole::SERVER:
+          return kRolePServer;
+        case ps::core::NodeRole::SCHEDULER:
+          return kRolePScheduler;
+        default:
+          break;
+      }
     }
   }
 #endif

@@ -35,9 +35,7 @@
 #include "ops/array_ops.h"
 #include "ops/elewise_calculation_ops.h"
 #include "ops/math_ops.h"
-#ifdef ENABLE_D
 #include "ops/save_ops.h"
-#endif
 #include "transform/graph_ir/op_adapter.h"
 #include "transform/graph_ir/op_adapter_desc.h"
 
@@ -424,7 +422,6 @@ DfGraphConvertor &DfGraphConvertor::InitParam(const TensorOrderMap &tensors) {
   return *this;
 }
 
-#if (defined ENABLE_D)
 void DfGraphConvertor::BuildSaveCheckpointGraph() {
   std::vector<Operator> graph_inputs;
   ge::op::Save save_op("save_parms");
@@ -478,7 +475,6 @@ void DfGraphConvertor::BuildSaveCheckpointGraph() {
   checkpoint_sout_ << "}" << endl;
   return;
 }
-#endif
 
 DfGraphConvertor &DfGraphConvertor::GenerateBroadcastGraph(const TensorOrderMap &tensors) {
   if (error_ != SUCCESS) {
@@ -547,14 +543,15 @@ DfGraphConvertor &DfGraphConvertor::GenerateCheckpointGraph() {
     MS_LOG(ERROR) << "Invalid AnfGraph in GenerateCheckpointGraph";
     return *this;
   }
-#ifdef ENABLE_D
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->backend_policy() == "ge") {
-    BuildSaveCheckpointGraph();
-    // Restoring from checkpoint file is done by pyfront, not in graph now.
+  auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (device_target == kAscendDevice) {
+    if (ms_context->backend_policy() == "ge") {
+      BuildSaveCheckpointGraph();
+      // Restoring from checkpoint file is done by pyfront, not in graph now.
+    }
   }
-#endif
   return *this;
 }
 
@@ -572,14 +569,15 @@ DfGraphConvertor &DfGraphConvertor::ConvertAllNode() {
   compute_sout_ << "digraph {" << endl;
   init_sout_.clear();
   init_sout_ << "digraph {" << endl;
-#ifdef ENABLE_D
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->backend_policy() == "ge") {
-    checkpoint_sout_.clear();
-    checkpoint_sout_ << "digraph {" << endl;
+  auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (device_target == kAscendDevice) {
+    if (ms_context->backend_policy() == "ge") {
+      checkpoint_sout_.clear();
+      checkpoint_sout_ << "digraph {" << endl;
+    }
   }
-#endif
   restore_checkpoint_sout_.clear();
   restore_checkpoint_sout_ << "digraph {" << endl;
   // Convert ResizeBilinear attr size to input

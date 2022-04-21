@@ -57,7 +57,7 @@
 #include "frontend/optimizer/irpass/parameter_eliminate.h"
 #include "frontend/optimizer/irpass/updatestate_eliminate.h"
 #include "frontend/optimizer/irpass/expand_dump_flag.h"
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#if (!defined _WIN32)
 #include "ps/util.h"
 #include "ps/ps_context.h"
 #endif
@@ -239,9 +239,14 @@ namespace {
 bool ReAutoMonadWrapper(const FuncGraphPtr &root, const opt::OptimizerPtr &) { return ReAutoMonad(root); }
 
 bool parallel_mode() {
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
-  if (ps::PSContext::instance()->is_server() || ps::PSContext::instance()->is_scheduler()) {
-    return false;
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+#if (!defined _WIN32)
+  if (device_target == kCPUDevice) {
+    if (ps::PSContext::instance()->is_server() || ps::PSContext::instance()->is_scheduler()) {
+      return false;
+    }
   }
 #endif
   std::string parallel_mode = parallel::ParallelContext::GetInstance()->parallel_mode();
@@ -640,9 +645,14 @@ bool CommOpAddAttrs(const ResourcePtr &res) {
 
 bool AddCacheEmbeddingPass(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res);
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
-  if (ps::PSContext::instance()->is_ps_mode()) {
-    return true;
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+#if (!defined _WIN32)
+  if (device_target == kCPUDevice) {
+    if (ps::PSContext::instance()->is_ps_mode()) {
+      return true;
+    }
   }
 #endif
   FuncGraphPtr func_graph = res->func_graph();

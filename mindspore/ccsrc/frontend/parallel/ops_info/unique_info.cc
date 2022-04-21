@@ -28,7 +28,7 @@
 #include "frontend/parallel/strategy.h"
 #include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/tensor_layout/tensor_redistribution.h"
-#if ((defined ENABLE_CPU) && (!defined _WIN32) && (!defined(__APPLE__)))
+#if ((!defined _WIN32) && (!defined(__APPLE__)))
 #include "ps/ps_cache/ps_cache_manager.h"
 #endif
 
@@ -100,7 +100,7 @@ std::vector<StrategyPtr> UniqueInfo::GenerateOpStrategies(int64_t stage_id) {
   return sp_vector;
 }
 
-#if ((defined ENABLE_CPU) && (!defined _WIN32) && (!defined(__APPLE__)))
+#if ((!defined _WIN32) && (!defined(__APPLE__)))
 Status UniqueInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
   GenerateGraph gen_g = GenerateGraph(attrs_);
   if (gen_g.Init(cnode) != SUCCESS) {
@@ -137,25 +137,30 @@ Status UniqueInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
 #endif
 
 ReplaceGraphPtr UniqueInfo::replace_graph(const CNodePtr &cnode) {
-#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
-  if (ps::PsDataPrefetch::GetInstance().cache_enable()) {
-    auto inputs = cnode->inputs();
-    if (inputs.empty()) {
-      MS_LOG(EXCEPTION) << "Invalid inputs";
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+#if ((!defined _WIN32) && !defined(__APPLE__))
+  if (device_target == kCPUDevice) {
+    if (ps::PsDataPrefetch::GetInstance().cache_enable()) {
+      auto inputs = cnode->inputs();
+      if (inputs.empty()) {
+        MS_LOG(EXCEPTION) << "Invalid inputs";
+      }
+      const auto &primitive = GetValueNode<PrimitivePtr>(inputs[0]);
+      const auto &attr = primitive->GetAttr("cache_enable");
+      if (attr == nullptr) {
+        return nullptr;
+      }
+      auto need_mask = GetValue<bool>(attr);
+      if (!need_mask) {
+        return nullptr;
+      }
+      if (ComputeReplaceGraph(cnode) != SUCCESS) {
+        MS_LOG(EXCEPTION) << name_ << ": ComputeReplaceGraph failed.";
+      }
+      return replace_graph_;
     }
-    const auto &primitive = GetValueNode<PrimitivePtr>(inputs[0]);
-    const auto &attr = primitive->GetAttr("cache_enable");
-    if (attr == nullptr) {
-      return nullptr;
-    }
-    auto need_mask = GetValue<bool>(attr);
-    if (!need_mask) {
-      return nullptr;
-    }
-    if (ComputeReplaceGraph(cnode) != SUCCESS) {
-      MS_LOG(EXCEPTION) << name_ << ": ComputeReplaceGraph failed.";
-    }
-    return replace_graph_;
   }
 #endif
   return nullptr;

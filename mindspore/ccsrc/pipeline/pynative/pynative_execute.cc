@@ -2112,18 +2112,18 @@ MsBackendPolicy ForwardExecutor::GetBackendPolicy(const OpExecInfoPtr &op_exec_i
   python_adapter::set_python_env_flag(true);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-
+  auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   MsBackendPolicy backend_policy = kMsBackendVmOnly;
-#ifdef ENABLE_D
-  if (ms_context->backend_policy() == "ge") {
-    MS_LOG(EXCEPTION) << "In PyNative mode, not support ge backend!";
-  }
-  if (!context::IsTsdOpened(ms_context)) {
-    if (!context::OpenTsd(ms_context)) {
-      MS_LOG(EXCEPTION) << "Open tsd failed";
+  if (device_target == kAscendDevice) {
+    if (ms_context->backend_policy() == "ge") {
+      MS_LOG(EXCEPTION) << "In PyNative mode, not support ge backend!";
+    }
+    if (!context::IsTsdOpened(ms_context)) {
+      if (!context::OpenTsd(ms_context)) {
+        MS_LOG(EXCEPTION) << "Open tsd failed";
+      }
     }
   }
-#endif
   return backend_policy;
 }
 
