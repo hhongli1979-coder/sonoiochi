@@ -518,13 +518,13 @@ typedef enum FormatC {
   Format_NC = 11,
   Format_NC4 = 12,
   Format_NC4HW4 = 13,
-  Format_NUM_OF_FORMAT = 14,  // compatibility with schema ops_type::Format
-  Format_NCDHW,
-  Format_NWC,
-  Format_NCW,
-  Format_NC8HW8,
-  Format_NC16HW16,
-  Format_MAX,
+  Format_NC8HW8 = 14,
+  Format_NCDHW = 15,
+  Format_NWC = 16,
+  Format_NCW = 17,
+  Format_NC16HW16 = 18,
+  Format_NUM_OF_FORMAT,
+  Format_MAX = Format_NUM_OF_FORMAT,
   Format_MIN = Format_NCHW
 } FormatC;
 
