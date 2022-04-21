@@ -142,3 +142,4 @@ from .right_shift import _right_shift_aicpu
 from .tril import _tril_aicpu
 from .bucketize import _bucketize_aicpu
 from .triu import _triu_aicpu
+from .angle import _angle_aicpu

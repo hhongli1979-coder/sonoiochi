@@ -1884,6 +1884,10 @@ test_case_math_ops = [
         'block': Bucketize(boundaries=[1., 3., 5., 7., 9.]),
         'desc_inputs': [Tensor(np.array([[-1, 6, 8], [3, 6, 9]]).astype(np.float))],
         'skip': ['backward']}),
+    ('Angle', {
+        'block': P.Angle(),
+        'desc_inputs': [[-1.5 + 7.8j, 3 + 5.75j]],
+        'skip': ['backward']}),
 ]
 
 test_case_nn_ops = [
