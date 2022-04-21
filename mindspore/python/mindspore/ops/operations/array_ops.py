@@ -6142,8 +6142,14 @@ class ReverseSequence(PrimitiveWithInfer):
         self.seq_dim_ = seq_dim
         validator.check_value_type("batch_dim", batch_dim, [int], self.name)
         self.batch_dim_ = batch_dim
+        from mindspore import context
+        self.is_ascend = context.get_context("device_target") == "Ascend"
 
     def infer_shape(self, x, seq_lengths):
+        if self.is_ascend:
+            validator.check("seq_dim", self.seq_dim_, "x rank", 0, Rel.GE, self.name)
+        else:
+            validator.check("seq_dim", self.seq_dim_, "x rank", -len(x), Rel.GE, self.name)
         validator.check("seq_dim", self.seq_dim_, "x rank", len(x), Rel.LT, self.name)
         validator.check("batch_dim", self.batch_dim_, "x rank", len(x), Rel.LT, self.name)
         validator.check("batch_dim", self.batch_dim_, "seq_dim", self.seq_dim_, Rel.NE, self.name)
