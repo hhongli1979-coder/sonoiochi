@@ -21,6 +21,22 @@ from mindspore._c_expression import typing
 
 import mindspore.common.dtype as mstype
 
+MS_TO_DS_TYPE = {
+    mstype.bool_: cde.DataType("bool"),
+    mstype.int8: cde.DataType("int8"),
+    mstype.int16: cde.DataType("int16"),
+    mstype.int32: cde.DataType("int32"),
+    mstype.int64: cde.DataType("int64"),
+    mstype.uint8: cde.DataType("uint8"),
+    mstype.uint16: cde.DataType("uint16"),
+    mstype.uint32: cde.DataType("uint32"),
+    mstype.uint64: cde.DataType("uint64"),
+    mstype.float16: cde.DataType("float16"),
+    mstype.float32: cde.DataType("float32"),
+    mstype.float64: cde.DataType("float64"),
+    mstype.string: cde.DataType("string"),
+}
+
 
 def mstype_to_detype(type_):
     """
@@ -35,21 +51,7 @@ def mstype_to_detype(type_):
     if not isinstance(type_, typing.Type):
         raise NotImplementedError()
 
-    return {
-        mstype.bool_: cde.DataType("bool"),
-        mstype.int8: cde.DataType("int8"),
-        mstype.int16: cde.DataType("int16"),
-        mstype.int32: cde.DataType("int32"),
-        mstype.int64: cde.DataType("int64"),
-        mstype.uint8: cde.DataType("uint8"),
-        mstype.uint16: cde.DataType("uint16"),
-        mstype.uint32: cde.DataType("uint32"),
-        mstype.uint64: cde.DataType("uint64"),
-        mstype.float16: cde.DataType("float16"),
-        mstype.float32: cde.DataType("float32"),
-        mstype.float64: cde.DataType("float64"),
-        mstype.string: cde.DataType("string"),
-    }[type_]
+    return MS_TO_DS_TYPE.get(type_)
 
 
 def mstypelist_to_detypelist(type_list):

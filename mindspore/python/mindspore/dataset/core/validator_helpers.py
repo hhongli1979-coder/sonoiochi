@@ -17,6 +17,7 @@ General Validators.
 """
 import inspect
 from multiprocessing import cpu_count
+from functools import lru_cache
 import os
 import numpy as np
 
@@ -445,6 +446,16 @@ def check_columns(columns, name):
             raise ValueError("Every column name should not be same with others in column_names.")
 
 
+@lru_cache()
+def __get_signature(method):
+    """
+    A wrapper function for cacheable inspect.signature
+    :param method: A callable
+    :return: signature object of the passed callable
+    """
+    return inspect.signature(method)
+
+
 def parse_user_args(method, *args, **kwargs):
     """
     Parse user arguments in a function.
@@ -458,7 +469,7 @@ def parse_user_args(method, *args, **kwargs):
         user_filled_args (list): values of what the user passed in for the arguments.
         ba.arguments (Ordered Dict): ordered dict of parameter and argument for what the user has passed.
     """
-    sig = inspect.signature(method)
+    sig = __get_signature(method)
     if 'self' in sig.parameters or 'cls' in sig.parameters:
         ba = sig.bind(method, *args, **kwargs)
         ba.apply_defaults()
@@ -698,7 +709,7 @@ def check_gnn_list_of_pair_or_ndarray(param, param_name):
             if not len(pair) == 2:
                 raise ValueError("Each member in {0} must be a pair which means length == 2. Got length {1}".format(
                     param_names[idx], len(pair)))
-            column_names = ["node_list[{0}], number #{1} element".format(idx, i+1) for i in range(len(pair))]
+            column_names = ["node_list[{0}], number #{1} element".format(idx, i + 1) for i in range(len(pair))]
             type_check_list(pair, (int,), column_names)
     elif isinstance(param, np.ndarray):
         if param.ndim != 2:
