@@ -290,7 +290,7 @@ class Parser {
 
   AnfNodePtr GenerateAnfNodeForCall(const FunctionBlockPtr &block, const AnfNodePtr &call_function_anf_node,
                                     const std::vector<AnfNodePtr> &packed_arguments,
-                                    const std::vector<AnfNodePtr> &group_arguments, bool need_unpack) const;
+                                    const std::vector<AnfNodePtr> &group_arguments, bool need_unpack);
   ScopePtr GetScopeForParseFunction();
   // Check the value is subscript is reference type
   bool IsSubscriptReferenceType(const py::object &obj);

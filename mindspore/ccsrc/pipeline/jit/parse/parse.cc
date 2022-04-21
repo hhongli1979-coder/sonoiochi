@@ -1107,7 +1107,7 @@ CNodePtr MakeUnpackCall(const FuncGraphPtr &func_graph, const AnfNodePtr &call_f
 
 AnfNodePtr Parser::GenerateAnfNodeForCall(const FunctionBlockPtr &block, const AnfNodePtr &call_function_node,
                                           const std::vector<AnfNodePtr> &packed_arguments,
-                                          const std::vector<AnfNodePtr> &group_arguments, bool need_unpack) const {
+                                          const std::vector<AnfNodePtr> &group_arguments, bool need_unpack) {
   // If there is keyword arguments or starred, using an unpack_call op to unpack the argument
   MS_EXCEPTION_IF_NULL(block);
   if (need_unpack) {
@@ -1119,7 +1119,8 @@ AnfNodePtr Parser::GenerateAnfNodeForCall(const FunctionBlockPtr &block, const A
   (void)std::transform(group_arguments.begin(), group_arguments.end(), std::back_inserter(func_call_nodes),
                        [](AnfNodePtr node) -> AnfNodePtr { return node; });
   MS_EXCEPTION_IF_NULL(block->func_graph());
-  CNodePtr call_anf_node = block->func_graph()->NewCNodeInOrder(std::move(func_call_nodes));
+  AnfNodePtr call_anf_node = block->func_graph()->NewCNodeInOrder(func_call_nodes);
+  UpdateInterpretForUserNode(call_anf_node, func_call_nodes);
   return call_anf_node;
 }
 
