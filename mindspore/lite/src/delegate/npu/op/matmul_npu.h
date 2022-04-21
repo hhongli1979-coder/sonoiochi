@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,8 +28,6 @@ class MatMulNPUOp : public NPUOp {
               const std::vector<mindspore::MSTensor> &out_tensors, std::string name)
       : NPUOp(primitive, in_tensors, out_tensors, name) {}
 
-  ~MatMulNPUOp() override;
-
   int IsSupport(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
                 const std::vector<mindspore::MSTensor> &out_tensors) override;
 
@@ -42,17 +40,22 @@ class MatMulNPUOp : public NPUOp {
 
   ge::Operator *GetNPUOp() override;
 
-  int SetActivation(const ge::Operator *input);
+  int SetActivation();
+
+  int Adopt4DMatMul(const std::vector<ge::Operator *> &npu_inputs, const std::vector<mindspore::MSTensor> &in_tensors,
+                    const std::vector<mindspore::MSTensor> &out_tensors);
 
  private:
+  bool use_4d_matmul_ = false;
   bool has_bias_ = false;
-  bool use_batch_matmul_ = false;
-  ge::Operator *actual_matmul_ = nullptr;
-  hiai::op::BatchMatMul *batch_matmul_ = nullptr;
+  bool need_expand_a_ = false;
+  bool need_expand_b_ = false;
+  bool need_output_restore_ = false;
+  hiai::op::Reshape *out_reshape_ = nullptr;
   hiai::op::MatMul *matmul_ = nullptr;
-  hiai::op::Add *add_op_ = nullptr;
+  hiai::op::Add *add_ = nullptr;
   hiai::op::Const *bias_ = nullptr;
-  hiai::op::Activation *act_op_ = nullptr;
+  hiai::op::Activation *act_ = nullptr;
   schema::ActivationType act_type_ = schema::ActivationType_NO_ACTIVATION;
 };
 }  // namespace mindspore

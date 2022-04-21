@@ -29,8 +29,6 @@ class ScaleNPUOp : public NPUOp {
              const std::vector<mindspore::MSTensor> &out_tensors, std::string name)
       : NPUOp(primitive, in_tensors, out_tensors, name) {}
 
-  ~ScaleNPUOp() override;
-
   int IsSupport(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
                 const std::vector<mindspore::MSTensor> &out_tensors) override;
 
@@ -53,9 +51,6 @@ class ScaleNPUOp : public NPUOp {
 
   int Adopt4DScale(const std::vector<ge::Operator *> &npu_inputs, const std::vector<mindspore::MSTensor> &in_tensors);
 
-  ge::Operator *ChangeDims(const ge::Operator *input, std::vector<int64_t> dst_shape, std::string name,
-                           bool need_expand_4d = false);
-
   int axis_ = 0;
   bool use_mul_ = false;
   bool need_expand_ = false;
@@ -64,7 +59,6 @@ class ScaleNPUOp : public NPUOp {
   hiai::op::Scale *scale_ = nullptr;
   hiai::op::Mul *mul_ = nullptr;
   hiai::op::Activation *act_ = nullptr;
-  std::vector<ge::Operator *> scale_ops_ = {};
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_NPU_OP_SCALE_NPU_H_

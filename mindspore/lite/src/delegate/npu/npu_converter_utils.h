@@ -85,6 +85,9 @@ ge::DataType ConverterToNPUDataType(DataType type_id);
 
 ge::Shape ConverterToNPUShape(const std::vector<int64_t> &src_shape, bool is_expand_4d = false);
 
+ge::Operator *ManuallyExpandDims(const ge::Operator *input, std::vector<int64_t> dst_shape, std::string name,
+                                 bool need_expand_4d);
+
 int ConverterToNPUEltwiseMode(schema::EltwiseMode mode);
 
 int ConverterToNPUActivationMode(schema::ActivationType type);
