@@ -44,6 +44,8 @@ class PackWeightManager {
   void Free(void *tensor_data);
 
  private:
+  void *MallocData(size_t size);
+  void FreeData(void *tensor_data);
   PackWeightManager() = default;
 #ifdef SHARING_MODEL_WEIGHT
   std::shared_ptr<PackWeight> pack_weight_ = nullptr;
