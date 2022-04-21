@@ -509,6 +509,10 @@ bool GetTensorIntValue(const tensor::TensorPtr input_tensor, const size_t input_
 
 bool ShapeEqual(const std::vector<size_t> &s1, const std::vector<int64_t> &s2);
 
+bool BroadCastShape(const std::vector<size_t> &shape1, const std::vector<size_t> &shape2, bool *shape1_is_broadcast,
+                    bool *shape2_is_broadcast, std::vector<size_t> *broadcast_shape1,
+                    std::vector<size_t> *broadcast_shape2);
+
 // This is necessary for gpu kernels to support uint8 data type. In cuda, an unsigned,
 // 8 bit integral type is represented by an unsigned char, but the MS_REG_GPU_KERNEL
 // macros defined below will create compilation errors when datatype T contains a space,

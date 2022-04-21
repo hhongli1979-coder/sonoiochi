@@ -80,6 +80,9 @@ class MatMulGpuKernelMod : public DeprecatedNativeGpuKernelMod {
                        compute_type, algo_),
           "cublasGemmEx failed. Possible reasons: the GPU is occupied by other processes.");
       } else {
+			  if (shape1_is_broadcast_) {
+					
+				}
         CHECK_CUBLAS_RET_WITH_EXCEPT(
           kernel_node_,
           cublasGemmStridedBatchedEx(handle_, transpose_x2_, transpose_x1_, SizeToInt(n_), SizeToInt(m_), SizeToInt(k_),
@@ -111,11 +114,28 @@ class MatMulGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     }
     auto output_shape = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
     auto input1_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    is_null_input_ =
-      CHECK_SHAPE_NULL(input1_shape, kernel_name_, "input") || CHECK_SHAPE_NULL(output_shape, kernel_name_, "output");
+    auto input2_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
+    auto shape_size_func = [](size_t byte_size, std::vector<size_t> &shape) {
+      size_t size = byte_size;
+      for (auto &val : shape) {
+        size *= val;
+      }
+      return size;
+    };
+    input1_size_ = shape_size_func(sizeof(T), input1_shape);
+    input2_size_ = shape_size_func(sizeof(T), input2_shape);
+    output_size_ = shape_size_func(sizeof(T), output_shape);
+    is_null_input_ = CHECK_SHAPE_NULL(input1_shape, kernel_name_, "input") ||
+                     CHECK_SHAPE_NULL(output_shape, kernel_name_, "output") ||
+                     CHECK_SHAPE_NULL(input2_shape, kernel_name_, "input");
     if (is_null_input_) {
       InitSizeLists();
       return true;
+    }
+
+    if (!BroadCastShape(kDimOffset2, input1_shape, input2_shape, &shape1_is_broadcast_, &shape2_is_broadcast_,
+                        &broadcast_shape1_, &broadcast_shape2_)) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the input shape can not be broadcast";
     }
     auto dims = output_shape.size();
     if (dims < kDimLowerLimit) {
@@ -173,16 +193,17 @@ class MatMulGpuKernelMod : public DeprecatedNativeGpuKernelMod {
 
  protected:
   void InitSizeLists() override {
+    input_size_list_.push_back(input1_size_);
+    input_size_list_.push_back(input2_size_);
+    output_size_list_.push_back(output_size_);
     size_t unit_size = sizeof(T);
-
     size_t input_size = batch_ * m_ * k_ * unit_size;
-    input_size_list_.push_back(input_size);
-
-    input_size = batch_ * n_ * k_ * unit_size;
-    input_size_list_.push_back(input_size);
-
-    size_t output_size = batch_ * m_ * n_ * unit_size;
-    output_size_list_.push_back(output_size);
+    if (shape1_is_broadcast_) {
+      workspace_size_list_.emplace_back(batch_ * m_ * k_ * unit_size);
+    }
+    if (shape2_is_broadcast_) {
+      workspace_size_list_.emplace_back(batch_ * n_ * k_ * unit_size);
+    }
   }
 
  private:
@@ -199,7 +220,13 @@ class MatMulGpuKernelMod : public DeprecatedNativeGpuKernelMod {
   cudaDataType_t dtype_b_;
   cudaDataType_t dtype_c_;
   cublasGemmAlgo_t algo_;
-
+  size_t input1_size_;
+  size_t input2_size_;
+  size_t output_size_;
+  bool shape1_is_broadcast_;
+  bool shape2_is_broadcast_;
+  std::vector<size_t> broadcast_shape1_;
+  std::vector<size_t> broadcast_shape2_;
   bool is_fused_matmul_biasadd_;
 };
 }  // namespace kernel

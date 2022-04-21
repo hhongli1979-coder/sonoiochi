@@ -370,31 +370,60 @@ bool ShapeEqual(const std::vector<size_t> &s1, const std::vector<int64_t> &s2) {
   return std::equal(s1.begin(), s1.end(), s2_trans.begin(), s2_trans.end());
 }
 
-std::optional<std::vector<int64_t>> GetDynamicAttrIntValue(
-  const std::vector<KernelTensorPtr> &inputs, const size_t input_index,
-  const std::map<uint32_t, tensor::TensorPtr> &depend_tensor_map, const std::string &kernel_name) {
-  // The value of dynamic attr can only be obtained after the InferOp() is executed
-  if (depend_tensor_map.empty()) {
-    MS_LOG(DEBUG) << "For '" << kernel_name << "', the depend_tensor_map is currently empty";
-    return std::nullopt;
+bool BroadCastSameShape(const size_t back_dim, std::vector<size_t> *broadcast_shape1, bool *shape1_is_broadcast,
+                        std::vector<size_t> *broadcast_shape2, bool *shape2_is_broadcast) {
+  if (broadcast_shape1->size() != broadcast_shape2->size() || dim > broadcast_shape1->size()) {
+    return false;
   }
-  auto depend_iter = depend_tensor_map.find(input_index);
-  if (depend_iter == depend_tensor_map.end()) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name << "', fail to find the " << input_index
-                      << "th input in the depend_tensor_map";
+  for (size_t idx = 0; idx < broadcast_shape1->size() - back_dim; ++idx) {
+    if (broadcast_shape1[idx] != broadcast_shape2[idx] && broadcast_shape1[idx] != 1 && broadcast_shape2[idx] != 1) {
+      return false;
+    }
+    size_t val = (broadcast_shape1[idx] == 1) ? broadcast_shape2[idx] : broadcast_shape1[idx];
+    *shape1_is_broadcast |= (val != broadcast_shape1[idx]);
+    *shape2_is_broadcast |= (val != broadcast_shape2[idx]);
+    broadcast_shape1[idx] = val;
+    broadcast_shape2[idx] = val;
   }
-  auto input_tensor = depend_iter->second;
-  const auto &input_shape = inputs[input_index]->GetShapeVector();
-  if (input_shape != input_tensor->shape()) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the " << input_index
-                      << "th input is different between the InferShape and the TensorShape";
+  return true;
+}
+
+bool BroadCastShape(const size_t back_dim, const std::vector<size_t> &shape1, const std::vector<size_t> &shape2,
+                    bool *shape1_is_broadcast, bool *shape2_is_broadcast, std::vector<size_t> *broadcast_shape1,
+                    std::vector<size_t> *broadcast_shape2) {
+  *shape1_is_broadcast = false;
+  *shape2_is_broadcast = false;
+
+  if (shape1.size() == shape2.size()) {
+    std::copy(shape1.begin(), shape1.end(), broadcast_shape1->begin());
+    std::copy(shape2.begin(), shape2.end(), broadcast_shape2->begin());
+    return BroadCastSameShape(back_dim, broadcast_shape1, shape1_is_broadcast, broadcast_shape2, shape2_is_broadcast);
   }
-  const auto &data_format = inputs[input_index]->GetFormat();
-  if (data_format != mindspore::Format::DEFAULT_FORMAT && data_format != mindspore::Format::NCHW) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name << "',  the format of the " << input_index
-                      << "th input currently should be the default format and does not support " << data_format;
+  size_t shape_size = 0;
+  std::vector<size_t>::iterator small_shape_iter = nullptr;
+  std::vector<size_t>::iterator big_shape_iter = nullptr;
+  int64_t offset = std::abs(static_cast<int64_t>(shape1.size()) - static_cast<int64_t>(shape2.size()));
+  auto init_broadcast_vector = [offset](std::vector<size_t> *broadcast_vec, std::vector<size_t> &small_vector) mutable {
+    for (int64_t idx = 0; idx < offset; ++idx) {
+      broadcast_vec[idx] = 1;
+    }
+    for (size_t idx = 0; idx < small_vector.size(); ++idx) {
+      broadcast_vec[idx + offset] = small_vector[idx];
+    }
+  };
+  shape_size = shape1.size() > shape2.size() ? shape1.size() : shape2.size();
+  broadcast_shape1->resize(shape_size);
+  broadcast_shape2->resize(shape_size);
+  if (shape1.size() > shape2.size()) {
+    shape_size = shape1.size();
+    std::copy(shape1.begin(), shape1.end(), broadcast_shape1->begin());
+    init_broadcast_vector(broadcast_shape2, shape2);
   }
-  return GetTensorIntValue(input_tensor, input_index, kernel_name);
+  else {
+    std::copy(shape2.begin(), shape2.end(), broadcast_shape2->begin());
+    init_broadcast_vector(broadcast_shape1, shape1);
+  }
+  return BroadCastSameShape(back_dim, broadcast_shape1, shape1_is_broadcast, broadcast_shape2, shape2_is_broadcast);
 }
 }  // namespace kernel
 }  // namespace mindspore
