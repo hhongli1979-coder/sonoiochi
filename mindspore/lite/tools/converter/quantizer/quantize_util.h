@@ -18,8 +18,11 @@
 #define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANTIZE_UTIL_H_
 
 #ifndef _MSC_VER
+
 #include <dirent.h>
+
 #endif
+
 #include <sys/stat.h>
 #include <memory>
 #include <string>
@@ -73,11 +76,6 @@ constexpr int kCpuBindMode = 1;
 constexpr int kAnfWeightIndex = 2;
 constexpr int kAnfBiasIndex = 3;
 
-struct SessionModel {
-  session::LiteSession *session{nullptr};
-  Model *model{nullptr};
-};
-
 QuantParamHolderPtr GetCNodeQuantHolder(const PrimitivePtr &primitive);
 
 std::vector<int8_t> KMeans(float *data, size_t elem_count, size_t k, size_t epochs, schema::QuantParamT *quantParam);
@@ -108,7 +106,7 @@ int DoBitPack(const size_t &bit_num, schema::TensorT *tensor_input);
 
 int GetQuantType(const CNodePtr &cnode);
 
-template <typename T>
+template<typename T>
 int DeQuantData(const int8_t *tensor_data, int64_t elements_num, std::vector<mindspore::QuantParam> quant_params,
                 std::vector<T> *dequant_data, int preferred_dim = 0) {
   if (quant_params.size() != 1) {
@@ -124,7 +122,7 @@ int DeQuantData(const int8_t *tensor_data, int64_t elements_num, std::vector<min
   return RET_OK;
 }
 
-template <typename T>
+template<typename T>
 int FixedBitQuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPtr &weight,
                         const PrimitivePtr &primitive, QuantType quant_type, int quant_max, int quant_min,
                         size_t bit_num, WeightQuantType weight_quant_type, TypeId quant_data_type, int index,
@@ -199,16 +197,15 @@ int FixedBitQuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPt
 
 std::string NodePrimitiveType(const CNodePtr &cnode);
 
-SessionModel CreateSessionByFuncGraph(const FuncGraphPtr &func_graph, const converter::Flags &flags, int thread_num);
-
-SessionModel CreateSessionByFuncGraph(const FuncGraphPtr &func_graph, const converter::Flags &flags, int thread_num,
-                                      int *size);
-
 Status BuildModelByFuncGraph(const std::shared_ptr<mindspore::Model> &model, const FuncGraphPtr &func_graph,
                              const converter::Flags &flags);
 
 Status BuildModelByFuncGraph(const std::shared_ptr<mindspore::Model> &model, const FuncGraphPtr &func_graph,
                              const converter::Flags &flags, int *size);
+
+mindspore::tensor::MSTensor * MSTensorToLiteTensor(const MSTensor &tensor);
+
+std::vector<mindspore::tensor::MSTensor *> MSTensorToLiteTensors(const std::vector<MSTensor> &srcTensors);
 
 void GetLiteParameter(const AnfNodePtr &node, ParameterPtr *param_node, tensor::TensorPtr *tensor_info);
 
@@ -216,6 +213,7 @@ bool CheckNodeInSet(const CNodePtr &cnode, const std::set<PrimitivePtr> &support
 
 std::string BoolVectorToString(const std::vector<bool> &bool_vec);
 
+<<<<<<< Updated upstream
 int GetElementNumFromShape(const std::vector<int> &dims, int *total_size);
 
 int GetBucketAllIndex(const std::vector<int> &dims, int preferred_dim,
@@ -265,7 +263,7 @@ bool IndexingCompress(const std::set<T> &quant_data_set, const std::map<T, size_
   return true;
 }
 
-template <typename T>
+template<typename T>
 bool SparsityCompress(const std::set<T> &quant_data_set, const std::map<T, size_t> &unique_value_index_map,
                       size_t unique_value_bit, size_t unique_value_cnt, size_t pack_sparsity_size_in_byte,
                       size_t nz_cnt, size_t coor_best_bit, size_t bit_num, schema::TensorT *tensor) {
@@ -320,7 +318,7 @@ bool SparsityCompress(const std::set<T> &quant_data_set, const std::map<T, size_
       bits[index++] = (coor >> (coor_best_bit - i - 1)) & 0x1;
     }
   }
-  if ((unsigned int)index > pack_sparsity_size_in_byte * k8Bit) {
+  if ((unsigned int) index > pack_sparsity_size_in_byte * k8Bit) {
     MS_LOG(ERROR) << "unexpected index: " << index << " should not be greater than "
                   << pack_sparsity_size_in_byte * k8Bit;
     return false;
@@ -338,7 +336,7 @@ bool SparsityCompress(const std::set<T> &quant_data_set, const std::map<T, size_
   return true;
 }
 
-template <typename T>
+template<typename T>
 size_t CalCoorBestBit(const std::vector<T> &quant_data, size_t elem_cnt,
                       const std::vector<std::unique_ptr<schema::QuantParamT>> &quant_params, int unique_value_bit,
                       size_t *coor_best_bit) {
@@ -371,7 +369,7 @@ size_t CalCoorBestBit(const std::vector<T> &quant_data, size_t elem_cnt,
   return best_nn_cnt;
 }
 
-template <typename T>
+template<typename T>
 bool PackRepetition(size_t bit_num, schema::TensorT *tensor) {
   if (tensor->weightQunatCompressType != schema::WeightQunatCompressType_NONE) {
     MS_LOG(INFO) << tensor->name << " is shared weight.";
