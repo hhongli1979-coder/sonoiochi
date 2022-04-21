@@ -305,9 +305,13 @@ class QueryCompiler:
     @classmethod
     def isna(cls, **kwargs):
         input_dataframe = kwargs.pop("input_dataframe", None)
+        is_series = kwargs.pop("is_series", False)
         func = ff.isna(**kwargs)
         frame = input_dataframe.backend_frame.map(func)
-        return mpd.DataFrame(backend_frame=frame)
+        if is_series:
+            return mpd.Series(backend_frame=frame)
+        else:
+            return mpd.DataFrame(backend_frame=frame)
 
     @classmethod
     def dtypes(cls, **kwargs):

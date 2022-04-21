@@ -370,3 +370,10 @@ class Series(PlanOpMixin):
             downcast=downcast,
         )
         return output_dataframe
+
+    def isna(self):
+        output_series = self._qc.isna(input_dataframe=self, is_series=True)
+        return output_series
+
+    def isnull(self):
+        return self.isna()

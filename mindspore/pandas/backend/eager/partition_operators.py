@@ -70,6 +70,8 @@ def to_pandas(partitions, force_series=False):
         output_df = pandas.concat(row_dfs)
     if force_series and  isinstance(output_df, pandas.DataFrame):
         output_df = output_df.squeeze()
+        if not isinstance(output_df, pandas.Series):
+            return pandas.Series(output_df)
     return output_df
 
 

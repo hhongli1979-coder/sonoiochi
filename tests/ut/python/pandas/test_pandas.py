@@ -137,8 +137,25 @@ def test_isna():
     def test_isna_fn(df):
         df = df.isna()
         return df
-
+    def create_series_range_nan(module):
+        ser = TESTUTIL.create_series_range(module) 
+        ls1 = [0, 200, 400, 600, 800]
+        ls2 = [100, 300, 500, 700, 900]
+        for i in ls1:
+            ser[i] = None
+        for i in ls2:
+            ser[i] = np.nan
+        return ser
+    def create_series_unique_nan(module):
+        ser = module.Series([None])
+        return ser
     TESTUTIL.compare(test_isna_fn, TESTUTIL.create_df_range_float)
+    # test Series.isna
+    TESTUTIL.compare(test_isna_fn, TESTUTIL.create_series_range)
+    TESTUTIL.compare(test_isna_fn, TESTUTIL.create_series_unique)
+    TESTUTIL.compare(test_isna_fn, TESTUTIL.create_series_dup)
+    TESTUTIL.compare(test_isna_fn, create_series_range_nan)
+    TESTUTIL.compare(test_isna_fn, create_series_unique_nan)
 
 def test_std():
     """
@@ -1488,7 +1505,7 @@ if __name__ == "__main__":
     else:
         test_apply(run_long=True)
     test_insert()
-    ##multicol is too slow to run on large dataset
+    #multicol is too slow to run on large dataset
     if args.performance != True:
         test_groupby_grouper()
         test_groupby_multicol()
