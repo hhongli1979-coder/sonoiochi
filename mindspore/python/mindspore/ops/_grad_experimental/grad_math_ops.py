@@ -314,23 +314,29 @@ def get_bprop_trunc(self):
 def get_bprop_real(self):
     """Grad definition for `Real` operation."""
     complex_grad=P.Complex(Tout='DT_COMPLEX64')
+
     def bprop(input, out, dout):
         zero = zeros_like(dout)
         dx = dout
         res=complex_grad(dx,zero)
         return (res, )
+    
     return bprop
+
 
 @bprop_getters.register(P.Imag)
 def get_bprop_imag(self):
     """Grad definition for `Real` operation."""
     complex_grad=P.Complex(Tout='DT_COMPLEX64')
+    
     def bprop(input, out, dout):
         zero = zeros_like(dout)
         dx = dout
         res=complex_grad(zero,dx)
         return (res, )
+    
     return bprop
+
 
 @bprop_getters.register(P.Complex)
 def get_bprop_complex(self):
@@ -342,6 +348,7 @@ def get_bprop_complex(self):
         dx = real_grad(dout)
         dy = imag_grad(dout)
         return (dx, dy,)
+    
     return bprop
 
 

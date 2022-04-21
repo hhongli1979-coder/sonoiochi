@@ -16,12 +16,12 @@
 """Complex op"""
 from mindspore.ops.op_info_register import op_info_register, AiCPURegOp, DataType
 
-complex_op_info = AiCPURegOp("Complex") \
-    .fusion_type("OPAQUE") \
-    .input(0, "real", "required") \
-    .input(1, "imag", "required") \
-    .output(0, "output", "required") \
-    .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.C64_Default) \
+complex_op_info = AiCPURegOp("Complex")                                              \
+    .fusion_type("OPAQUE")                                                           \
+    .input(0, "real", "required")                                                    \
+    .input(1, "imag", "required")                                                    \
+    .output(0, "output", "required")                                                 \
+    .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.C64_Default)  \
     .dtype_format(DataType.F64_Default, DataType.F64_Default, DataType.C128_Default) \
     .get_op_info()
 

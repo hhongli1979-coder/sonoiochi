@@ -16,11 +16,11 @@
 """Imag op"""
 from mindspore.ops.op_info_register import op_info_register, AiCPURegOp, DataType
 
-imag_op_info = AiCPURegOp("Imag") \
-    .fusion_type("OPAQUE") \
-    .input(0, "input", "required") \
-    .output(0, "output", "required") \
-    .dtype_format(DataType.C64_Default, DataType.F32_Default) \
+imag_op_info = AiCPURegOp("Imag")                              \
+    .fusion_type("OPAQUE")                                     \
+    .input(0, "input", "required")                             \
+    .output(0, "output", "required")                           \
+    .dtype_format(DataType.C64_Default, DataType.F32_Default)  \
     .dtype_format(DataType.C128_Default, DataType.F64_Default) \
     .get_op_info()
 

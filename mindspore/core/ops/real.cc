@@ -50,9 +50,8 @@ TypePtr RealInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePt
   }
   return input_type;
 }
-
-
 }  // namespace
+
 AbstractBasePtr RealInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
