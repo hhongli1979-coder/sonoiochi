@@ -27,7 +27,7 @@
 asm_function ConvDw3x3Horizontal
     // registers v8 ~ v15 must be preserved by a callee across subroutine calls, according to
     // https://github.com/ARM-software/abi-aa/blob/master/aapcs64/aapcs64.rst#simd-and-floating-point-registers
-    // x19 ~ x29 should be also preserved
+    // x19 ~ x29 must be also preserved
     // whereas our coding style do not permit such amount of parameters
     ldr x8, [sp]
 

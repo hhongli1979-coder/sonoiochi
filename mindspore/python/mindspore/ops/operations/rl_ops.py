@@ -104,13 +104,15 @@ class BufferSample(PrimitiveWithInfer):
     def __init__(self, capacity, batch_size, buffer_shape, buffer_dtype, seed=0, unique=False):
         """Initialize BufferSample."""
         self.init_prim_io_names(inputs=["buffer"], outputs=["sample"])
-        validator.check_value_type("shape of init data", buffer_shape, [tuple, list], self.name)
+        validator.check_value_type("shape of init data", buffer_shape, [
+                                   tuple, list], self.name)
         validator.check_int(capacity, 1, Rel.GE, "capacity", self.name)
         self._batch_size = batch_size
         self._buffer_shape = buffer_shape
         self._buffer_dtype = buffer_dtype
         self._n = len(buffer_shape)
-        validator.check_int(self._batch_size, capacity, Rel.LE, "batchsize", self.name)
+        validator.check_int(self._batch_size, capacity,
+                            Rel.LE, "batchsize", self.name)
         self.add_prim_attr('capacity', capacity)
         self.add_prim_attr('seed', seed)
         self.add_prim_attr('unique', unique)
@@ -124,15 +126,18 @@ class BufferSample(PrimitiveWithInfer):
             self.add_prim_attr('device_target', "CPU")
 
     def infer_shape(self, data_shape, count_shape, head_shape):
-        validator.check_value_type("shape of data", data_shape, [tuple, list], self.name)
+        validator.check_value_type("shape of data", data_shape, [
+                                   tuple, list], self.name)
         out_shapes = []
         for i in range(self._n):
             out_shapes.append((self._batch_size,) + self._buffer_shape[i])
         return tuple(out_shapes)
 
     def infer_dtype(self, data_type, count_type, head_type):
-        validator.check_type_name("count type", count_type, (mstype.int32), self.name)
-        validator.check_type_name("head type", head_type, (mstype.int32), self.name)
+        validator.check_type_name(
+            "count type", count_type, (mstype.int32), self.name)
+        validator.check_type_name(
+            "head type", head_type, (mstype.int32), self.name)
         return tuple(self._buffer_dtype)
 
 
@@ -205,7 +210,8 @@ class BufferAppend(PrimitiveWithInfer):
             self.add_prim_attr('device_target', "CPU")
 
     def infer_shape(self, data_shape, exp_shape, count_shape, head_shape):
-        validator.check_equal_int(len(data_shape), len(exp_shape), "exp elements", self.name)
+        validator.check_equal_int(len(data_shape), len(
+            exp_shape), "exp elements", self.name)
         exp_batch = 1
         if len(data_shape[0]) == len(exp_shape[0]):
             exp_batch = exp_shape[0][0]
@@ -232,8 +238,10 @@ class BufferAppend(PrimitiveWithInfer):
             if data_type[i] != exp_type[i]:
                 raise TypeError(f"For '{self.name}', each tensor in 'exp' must has the same type with 'data', but got "
                                 f"'data_type': {data_type}, 'exp_type': {exp_type}.")
-        validator.check_type_name("count type", count_type, (mstype.int32), self.name)
-        validator.check_type_name("head type", head_type, (mstype.int32), self.name)
+        validator.check_type_name(
+            "count type", count_type, (mstype.int32), self.name)
+        validator.check_type_name(
+            "head type", head_type, (mstype.int32), self.name)
         return count_type
 
 
@@ -307,11 +315,15 @@ class BufferGetItem(PrimitiveWithInfer):
             self.add_prim_attr('device_target', "CPU")
 
     def infer_shape(self, data_shape, count_shape, head_shape, index_shape):
-        validator.check_value_type("shape of data", data_shape, [tuple, list], self.name)
+        validator.check_value_type("shape of data", data_shape, [
+                                   tuple, list], self.name)
         return tuple(self._buffer_shape)
 
     def infer_dtype(self, data_type, count_type, head_type, index_type):
-        validator.check_type_name("count type", count_type, (mstype.int32), self.name)
-        validator.check_type_name("head type", head_type, (mstype.int32), self.name)
-        validator.check_type_name("index type", index_type, (mstype.int64, mstype.int32), self.name)
+        validator.check_type_name(
+            "count type", count_type, (mstype.int32), self.name)
+        validator.check_type_name(
+            "head type", head_type, (mstype.int32), self.name)
+        validator.check_type_name(
+            "index type", index_type, (mstype.int64, mstype.int32), self.name)
         return tuple(self._buffer_dtype)

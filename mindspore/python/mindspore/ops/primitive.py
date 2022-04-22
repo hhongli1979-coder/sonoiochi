@@ -70,7 +70,8 @@ class Primitive(Primitive_):
                 signatures_new.append(sig.make_sig(dtype=signature))
             else:
                 if len(signature) < 3:
-                    raise ValueError(f"[Internal Error]Signature for one parameter len must > 3, but {signature}")
+                    raise ValueError(
+                        f"[Internal Error]Signature for one parameter len must > 3, but {signature}")
                 signatures_new.append(sig.make_sig(*signature))
         return tuple(signatures_new)
 
@@ -82,12 +83,13 @@ class Primitive(Primitive_):
         flag self.__setattr_flag__ is True.
         """
         cloned = copy.deepcopy(self)
-        init_params = inspect.getfullargspec(cloned.__init__.decorated_func).args[1:]
+        init_params = inspect.getfullargspec(
+            cloned.__init__.decorated_func).args[1:]
         init_args = {}
         for name in init_params:
             value = self.attrs[name]
             init_args[name] = value
-        # __init__ should be called to construct cpp object.
+        # __init__ must be called to construct cpp object.
         cloned.__init__(**init_args)
         for name in self.attrs:
             value = self.attrs[name]
@@ -178,10 +180,12 @@ class Primitive(Primitive_):
         mode = context.get_auto_parallel_context("parallel_mode")
         if in_strategy is not None:
             if not isinstance(in_strategy, tuple):
-                raise TypeError(f'in_strategy must be tuple type, but got:{type(in_strategy)}')
+                raise TypeError(
+                    f'in_strategy must be tuple type, but got:{type(in_strategy)}')
             for in_ele in in_strategy:
                 if not isinstance(in_ele, tuple):
-                    raise TypeError(f'The element of strategy must be tuple type, but got:{type(in_ele)}')
+                    raise TypeError(
+                        f'The element of strategy must be tuple type, but got:{type(in_ele)}')
                 for in_value in in_ele:
                     if not isinstance(in_value, int):
                         raise TypeError(f'The in_strategy: {in_strategy} of {self.name} is not valid,'
@@ -189,10 +193,12 @@ class Primitive(Primitive_):
 
         if out_strategy is not None:
             if not isinstance(out_strategy, tuple):
-                raise TypeError(f'out strategy must be tuple type, but got:{type(out_strategy)}')
+                raise TypeError(
+                    f'out strategy must be tuple type, but got:{type(out_strategy)}')
             for out_ele in out_strategy:
                 if not isinstance(out_ele, tuple):
-                    raise TypeError(f'The element of strategy must be tuple type, but got:{type(out_ele)}')
+                    raise TypeError(
+                        f'The element of strategy must be tuple type, but got:{type(out_ele)}')
                 for out_value in out_ele:
                     if not isinstance(out_value, int):
                         raise TypeError(f'The in_strategy: {out_strategy} of {self.name} is not valid,'
@@ -247,7 +253,8 @@ class Primitive(Primitive_):
             return super().get_attr_dict()[item]
         if item in self.attrs:
             return self.attrs[item]
-        err_msg = "'{prim}' object has no attribute '{attr}'".format(prim=self.name, attr=item)
+        err_msg = "'{prim}' object has no attribute '{attr}'".format(
+            prim=self.name, attr=item)
         raise AttributeError(err_msg)
 
     def check_elim(self, *args):
@@ -303,7 +310,8 @@ class Primitive(Primitive_):
         return type(self)(**self.init_attrs)
 
     def __repr__(self):
-        attr = ', '.join([f'{k}={self.attrs[k]}' for k in self.attrs if not k in Primitive._repr_ignore_list])
+        attr = ', '.join(
+            [f'{k}={self.attrs[k]}' for k in self.attrs if not k in Primitive._repr_ignore_list])
         info_str = f'Prim[{self.name}]'
         if attr:
             info_str += f'<{attr}>'
@@ -379,7 +387,8 @@ class Primitive(Primitive_):
             [0. 0.5]
         """
         if context.get_context("mode") == context.PYNATIVE_MODE:
-            raise TypeError("Recompute is not supported in pynative mode currently.")
+            raise TypeError(
+                "Recompute is not supported in pynative mode currently.")
         Validator.check_bool(mode)
         self.add_prim_attr("recompute", mode)
         return self
@@ -636,7 +645,8 @@ class PrimitiveWithInfer(Primitive):
             out['min_shape'] = fn_infer_min_shape(*min_shapes)
             out['max_shape'] = fn_infer_max_shape(*max_shapes)
             return out
-        raise ValueError('Input args has invalid dynamic shape, args info: {args}')
+        raise ValueError(
+            'Input args has invalid dynamic shape, args info: {args}')
 
 
 def prim_attr_register(fn):

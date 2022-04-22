@@ -73,9 +73,12 @@ class RootMeanSquareDistance(Metric):
     def __init__(self, symmetric=False, distance_metric="euclidean"):
         super(RootMeanSquareDistance, self).__init__()
         self.distance_metric_list = ["euclidean", "chessboard", "taxicab"]
-        distance_metric = validator.check_value_type("distance_metric", distance_metric, [str])
-        self.distance_metric = validator.check_string(distance_metric, self.distance_metric_list, "distance_metric")
-        self.symmetric = validator.check_value_type("symmetric", symmetric, [bool])
+        distance_metric = validator.check_value_type(
+            "distance_metric", distance_metric, [str])
+        self.distance_metric = validator.check_string(
+            distance_metric, self.distance_metric_list, "distance_metric")
+        self.symmetric = validator.check_value_type(
+            "symmetric", symmetric, [bool])
         self.clear()
         self._y_pred_edges = None
         self._is_update = None
@@ -97,7 +100,8 @@ class RootMeanSquareDistance(Metric):
             if self.distance_metric == "euclidean":
                 dis = morphology.distance_transform_edt(~y_edges)
             elif self.distance_metric in self.distance_metric_list[-2:]:
-                dis = morphology.distance_transform_cdt(~y_edges, metric=self.distance_metric)
+                dis = morphology.distance_transform_cdt(
+                    ~y_edges, metric=self.distance_metric)
 
         return dis[y_pred_edges]
 
@@ -135,11 +139,11 @@ class RootMeanSquareDistance(Metric):
                             "but got label index type: {}.".format(type(label_idx)))
         if label_idx not in y_pred and label_idx not in y:
             raise ValueError("For 'RootMeanSquareDistance.update', the label index (input[2]) "
-                             "should be in predicted value (input[0]) or true value (input[1]), "
+                             "must be in predicted value (input[0]) or true value (input[1]), "
                              "but {} is not.".format(label_idx))
         if y_pred.size == 0 or y_pred.shape != y.shape:
             raise ValueError("For 'RootMeanSquareDistance.update', the size of predicted value (input[0]) "
-                             "and true value (input[1]) should be greater than 0, in addition to that, "
+                             "and true value (input[1]) must be greater than 0, in addition to that, "
                              "predicted value and true value should have the same shape, "
                              "but got predicted value size: {}, shape: {}, true value size: {}, shape: {}. "
                              .format(y_pred.size, y_pred.shape, y.size, y.shape))
@@ -164,9 +168,11 @@ class RootMeanSquareDistance(Metric):
 
         """
         if self._is_update is False:
-            raise RuntimeError("Please call the 'update' method before calling 'eval' method.")
+            raise RuntimeError(
+                "Please call the 'update' method before calling 'eval' method.")
 
-        residual_mean_square_distance = self._get_surface_distance(self._y_pred_edges, self._y_edges)
+        residual_mean_square_distance = self._get_surface_distance(
+            self._y_pred_edges, self._y_edges)
 
         if residual_mean_square_distance.shape == (0,):
             return np.inf
@@ -176,11 +182,14 @@ class RootMeanSquareDistance(Metric):
         if not self.symmetric:
             return rms_surface_distance
 
-        contrary_residual_mean_square_distance = self._get_surface_distance(self._y_edges, self._y_pred_edges)
+        contrary_residual_mean_square_distance = self._get_surface_distance(
+            self._y_edges, self._y_pred_edges)
         if contrary_residual_mean_square_distance.shape == (0,):
             return np.inf
 
-        contrary_rms_surface_distance = (contrary_residual_mean_square_distance**2).mean()
+        contrary_rms_surface_distance = (
+            contrary_residual_mean_square_distance**2).mean()
 
-        rms_distance = np.sqrt(np.mean((rms_surface_distance, contrary_rms_surface_distance)))
+        rms_distance = np.sqrt(
+            np.mean((rms_surface_distance, contrary_rms_surface_distance)))
         return rms_distance

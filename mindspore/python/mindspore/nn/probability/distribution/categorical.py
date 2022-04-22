@@ -255,7 +255,7 @@ class Categorical(Distribution):
         Evaluate KL divergence between Categorical distributions.
 
         Args:
-            dist (str): The type of the distributions. Should be "Categorical" in this case.
+            dist (str): The type of the distributions. must be "Categorical" in this case.
             probs_b (Tensor): Event probabilities of distribution b.
             probs (Tensor): Event probabilities of distribution a. Default: self.probs.
         """
@@ -273,7 +273,7 @@ class Categorical(Distribution):
         Evaluate cross entropy between Categorical distributions.
 
         Args:
-            dist (str): The type of the distributions. Should be "Categorical" in this case.
+            dist (str): The type of the distributions. must be "Categorical" in this case.
             probs_b (Tensor): Event probabilities of distribution b.
             probs (Tensor): Event probabilities of distribution a. Default: self.probs.
         """

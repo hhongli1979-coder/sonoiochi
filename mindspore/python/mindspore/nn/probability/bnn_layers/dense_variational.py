@@ -297,6 +297,8 @@ class DenseLocalReparam(_DenseVariational):
     def _apply_variational_weight(self, inputs):
         """Calculate weight."""
         mean = self.matmul(inputs, self.weight_posterior("mean"))
-        std = self.sqrt(self.matmul(self.square(inputs), self.square(self.weight_posterior("sd"))))
-        weight_posterior_affine_tensor = self.normal("sample", mean=mean, sd=std)
+        std = self.sqrt(self.matmul(self.square(inputs),
+                        self.square(self.weight_posterior("sd"))))
+        weight_posterior_affine_tensor = self.normal(
+            "sample", mean=mean, sd=std)
         return weight_posterior_affine_tensor

@@ -68,7 +68,7 @@ void MatrixTriangularSolveCpuKernelMod::InitKernel(const CNodePtr &kernel_node) 
     trans_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, ADJOINT);
     if (common::AnfAlgo::HasNodeAttr(TRANS, kernel_node)) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                        << "', the attribute 'adjoint' and 'trans' could not exist at the same time.";
+                        << "', the attribute 'adjoint' and 'trans' cannot exist at the same time.";
     }
   } else {
     lower_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, LOWER);
@@ -81,7 +81,7 @@ void MatrixTriangularSolveCpuKernelMod::InitKernel(const CNodePtr &kernel_node) 
     } else if (trans == "C") {
       trans_ = true;
     } else {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', 'trans' should be in ['N', 'T', 'C'], but got [" << trans
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', 'trans' must be in ['N', 'T', 'C'], but got [" << trans
                         << "].";
     }
   }

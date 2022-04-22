@@ -31,10 +31,13 @@ def _tensor_run_opt_ext(opt, momentum, learning_rate, gradient, weight, moment, 
         op_shape = P.Shape()
         _ps_pull = P.Pull()
         _ps_push = P.Push("ApplyMomentum", [])
-        shapes = (op_shape(learning_rate), op_shape(gradient), op_shape(momentum))
-        success = F.depend(True, _ps_pull(_ps_push((learning_rate, gradient, momentum), shapes), weight))
+        shapes = (op_shape(learning_rate), op_shape(
+            gradient), op_shape(momentum))
+        success = F.depend(True, _ps_pull(
+            _ps_push((learning_rate, gradient, momentum), shapes), weight))
     else:
-        success = F.depend(True, opt(weight, moment, learning_rate, gradient, momentum))
+        success = F.depend(
+            True, opt(weight, moment, learning_rate, gradient, momentum))
     return success
 
 
@@ -67,7 +70,7 @@ class Momentum(Optimizer):
         applied.
 
     Args:
-        params (Union[list[Parameter], list[dict]]): Must be list of `Parameter` or list of `dict`. When the
+        params (Union[list[Parameter], list[dict]]): must be list of `Parameter` or list of `dict`. When the
             `params` is a list of `dict`, the string "params", "lr", "weight_decay", "grad_centralization" and
             "order_params" are the keys can be parsed.
 
@@ -77,29 +80,29 @@ class Momentum(Optimizer):
               If not, the `learning_rate` in optimizer will be used. Fixed and dynamic learning rate are supported.
 
             - weight_decay: Optional. If "weight_decay" in the keys, the value of corresponding weight decay
-              will be used. If not, the `weight_decay` in the optimizer will be used. It should be noted that weight
+              will be used. If not, the `weight_decay` in the optimizer will be used. It must be noted that weight
               decay can be a constant value or a Cell. It is a Cell only when dynamic weight decay is applied. Dynamic
               weight decay is similar to dynamic learning rate, users need to customize a weight decay schedule only
               with global step as input, and during training, the optimizer calls the instance of WeightDecaySchedule
               to get the weight decay value of current step.
 
-            - grad_centralization: Optional. Must be Boolean. If "grad_centralization" is in the keys, the set value
+            - grad_centralization: Optional. must be Boolean. If "grad_centralization" is in the keys, the set value
               will be used. If not, the `grad_centralization` is False by default. This configuration only works on the
               convolution layer.
 
             - order_params: Optional. When parameters is grouped, this usually is used to maintain the order of
-              parameters that appeared in the network to improve performance. The value should be parameters whose
+              parameters that appeared in the network to improve performance. The value must be parameters whose
               order will be followed in optimizer.
               If `order_params` in the keys, other keys will be ignored and the element of 'order_params' must be in
               one group of `params`.
 
         learning_rate (Union[float, int, Tensor, Iterable, LearningRateSchedule]):
 
-            - float: The fixed learning rate value. Must be equal to or greater than 0.
+            - float: The fixed learning rate value. must be equal to or greater than 0.
 
-            - int: The fixed learning rate value. Must be equal to or greater than 0. It will be converted to float.
+            - int: The fixed learning rate value. must be equal to or greater than 0. It will be converted to float.
 
-            - Tensor: Its value should be a scalar or a 1-D vector. For scalar, fixed learning rate will be applied.
+            - Tensor: Its value must be a scalar or a 1-D vector. For scalar, fixed learning rate will be applied.
               For vector, learning rate is dynamic, then the i-th step will take the i-th value as the learning rate.
 
             - Iterable: Learning rate is dynamic. The i-th step will take the i-th value as the learning rate.
@@ -112,9 +115,9 @@ class Momentum(Optimizer):
 
         weight_decay (Union[float, int, Cell]): Weight decay (L2 penalty). Default: 0.0.
 
-            - float: The fixed weight decay value. Must be equal to or greater than 0.
+            - float: The fixed weight decay value. must be equal to or greater than 0.
 
-            - int: The fixed weight decay value. Must be equal to or greater than 0. It will be converted to float.
+            - int: The fixed weight decay value. must be equal to or greater than 0. It will be converted to float.
 
             - Cell: Weight decay is dynamic. During training, the optimizer calls the instance of
               the Cell with step as the input to get the weight decay value of current step.
@@ -169,12 +172,15 @@ class Momentum(Optimizer):
     """
     @opt_init_args_register
     def __init__(self, params, learning_rate, momentum, weight_decay=0.0, loss_scale=1.0, use_nesterov=False):
-        super(Momentum, self).__init__(learning_rate, params, weight_decay, loss_scale)
-        Validator.check_value_type("momentum", momentum, [float], self.cls_name)
+        super(Momentum, self).__init__(
+            learning_rate, params, weight_decay, loss_scale)
+        Validator.check_value_type("momentum", momentum, [
+                                   float], self.cls_name)
         if isinstance(momentum, float) and momentum < 0.0:
-            raise ValueError("For 'Momentum', the argument 'momentum' should be at least 0.0, "
+            raise ValueError("For 'Momentum', the argument 'momentum' must be at least 0.0, "
                              "but got {}".format(momentum))
-        self.momentum = Parameter(Tensor(momentum, mstype.float32), name="momentum")
+        self.momentum = Parameter(
+            Tensor(momentum, mstype.float32), name="momentum")
         self.params = self._parameters
         self.use_nesterov = Validator.check_bool(use_nesterov)
         self.moments = self.params.clone(prefix="moments", init='zeros')

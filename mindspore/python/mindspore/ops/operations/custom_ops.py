@@ -46,7 +46,7 @@ class Custom(ops.PrimitiveWithInfer):
     Args:
         func (Union[function, str]):
 
-            - function: If func is of function type, then func should be a Python function which describes the
+            - function: If func is of function type, then func must be a Python function which describes the
               computation logic of a user defined operator. The function can be one of the following:
 
               1. A AKG operator implementation function, which can use ir builder/tvm compute/hybrid grammar.
@@ -54,7 +54,7 @@ class Custom(ops.PrimitiveWithInfer):
               3. A pure python function
               4. An ms_hybrid decorated function written by the Hybrid DSL.
 
-            - str: If func is of str type, then str should be a path of file along with a function name.
+            - str: If func is of str type, then str must be a path of file along with a function name.
               This could be used when func_type is "aot" or "julia".
 
               1. for "aot":
@@ -75,7 +75,7 @@ class Custom(ops.PrimitiveWithInfer):
                  - Define a "xxx.cc"/"xxx.cu" file:
 
                    "aot" is a cross-platform identity. The functions defined in "xxx.cc" or "xxx.cu" share
-                   the same args. Typically, the function should be as:
+                   the same args. Typically, the function must be as:
 
                    .. code-block::
 
@@ -154,7 +154,7 @@ class Custom(ops.PrimitiveWithInfer):
             The input can be None only when the func_type input is "hybrid". In this case, the automatic infer
             value mechanic will be enabled.
 
-        func_type (str): The implementation type of `func`, should be one of
+        func_type (str): The implementation type of `func`, must be one of
 
             ["hybrid", "akg", "tbe", "aot", "pyfunc", "julia", "aicpu"].
 
@@ -174,7 +174,7 @@ class Custom(ops.PrimitiveWithInfer):
             json format of type str or dict. The reg info specifies supported data types and formats of inputs and
             outputs, attributes and target of `func`. Default: None.
 
-            If reg info is a list or tuple, then each item should be with json format of type str or dict, which
+            If reg info is a list or tuple, then each item must be with json format of type str or dict, which
             represents the registration information of `func` in a specific target. You need to invoke `CustomRegOp`
             or the subclass of `RegOp` to generate the reg info for `func`. Then you can invoke
             `custom_info_register` to bind the reg info to `func` or just pass the reg info to `reg_info` parameter.
@@ -338,8 +338,10 @@ class Custom(ops.PrimitiveWithInfer):
         ops.PrimitiveWithInfer.__init__(self, "Custom")
 
         self.supported_targets = ["Ascend", "GPU", "CPU"]
-        self.supported_func_type = ["hybrid", "akg", "tbe", "aicpu", "aot", "pyfunc", "julia"]
-        self.log_prefix = "For '{}', 'func_type': {}, 'func': {}".format(self.name, func_type, func)
+        self.supported_func_type = ["hybrid", "akg",
+                                    "tbe", "aicpu", "aot", "pyfunc", "julia"]
+        self.log_prefix = "For '{}', 'func_type': {}, 'func': {}".format(
+            self.name, func_type, func)
         self.func = func
         self.func_type = func_type
         self.func_name = ""
@@ -398,9 +400,11 @@ class Custom(ops.PrimitiveWithInfer):
     def _check_julia_func(self):
         """Check the validity of julia func"""
         if not isinstance(self.func, str):
-            raise TypeError("{}, 'func' should be of type str, but got {}".format(self.log_prefix, type(self.func)))
+            raise TypeError("{}, 'func' must be of type str, but got {}".format(
+                self.log_prefix, type(self.func)))
         if self.func.count(':') != 2:
-            raise ValueError("{}, the format of 'func' should be file:module:func".format(self.log_prefix))
+            raise ValueError(
+                "{}, the format of 'func' must be file:module:func".format(self.log_prefix))
         source_file, module, func = self.func.split(':')
         with open(source_file, 'r') as f:
             jl = f.read()
@@ -414,16 +418,18 @@ class Custom(ops.PrimitiveWithInfer):
     def _check_func(self):
         """Check the validity of func_type and type of func"""
         if self.func_type not in self.supported_func_type:
-            raise ValueError("{}, 'func_type' should be one of {}, but got {}"
+            raise ValueError("{}, 'func_type' must be one of {}, but got {}"
                              .format(self.log_prefix, self.supported_func_type, self.func_type))
         if self.func_type == "aot":
             if not isinstance(self.func, str):
-                raise TypeError("{}, 'func' should be of type str, but got {}".format(self.log_prefix, type(self.func)))
+                raise TypeError("{}, 'func' must be of type str, but got {}".format(
+                    self.log_prefix, type(self.func)))
         elif self.func_type == "julia":
             self._check_julia_func()
         elif self.func_type == "hybrid":
             if not hasattr(self.func, "ms_hybrid_flag"):
-                raise TypeError("{}, 'func' should a function decorated by ms_hybrid".format(self.log_prefix))
+                raise TypeError(
+                    "{}, 'func' should a function decorated by ms_hybrid".format(self.log_prefix))
             self._is_ms_hybrid = True
             self._func_compile_attrs = getattr(self.func, "compile_attrs", {})
         elif self.func_type == "akg":
@@ -439,7 +445,7 @@ class Custom(ops.PrimitiveWithInfer):
                                .format(self.log_prefix))
         else:
             if not callable(self.func):
-                raise TypeError("{}, 'func' should be of type function, but got {}"
+                raise TypeError("{}, 'func' must be of type function, but got {}"
                                 .format(self.log_prefix, type(self.func)))
 
     def _update_func_info(self):
@@ -461,7 +467,8 @@ class Custom(ops.PrimitiveWithInfer):
             if self._is_ms_hybrid:
                 # static check for the Hybrid DSL in hybrid
                 root = ast.parse(self.func_source_str)
-                inplace_assign_output = determine_variable_usage(root, self.func_name)
+                inplace_assign_output = determine_variable_usage(
+                    root, self.func_name)
                 if inplace_assign_output:
                     self.add_prim_attr("inplace_assign_output",
                                        " ".join((str(j) for i in inplace_assign_output for j in i)))
@@ -479,7 +486,7 @@ class Custom(ops.PrimitiveWithInfer):
             # uniq func name
             self.uniq_name = self.name + "_" + self.func_name
         else:
-            raise TypeError("For '{}', 'func' should be of type function or str, but got {}"
+            raise TypeError("For '{}', 'func' must be of type function or str, but got {}"
                             .format(self.name, type(self.func)))
 
     def _register_info(self, info):
@@ -498,7 +505,8 @@ class Custom(ops.PrimitiveWithInfer):
             if isinstance(reg_info, str):
                 reg_info = json.loads(reg_info)
             if self.fake_output:
-                reg_info["outputs"].append(dict({"index": 0, "name": "y", "param_type": "required"}))
+                reg_info["outputs"].append(
+                    dict({"index": 0, "name": "y", "param_type": "required"}))
                 new_dtype_format = []
                 for i in reg_info["dtype_format"]:
                     new_dtype_format.append(i + (DataType.I32_Default,))
@@ -568,7 +576,7 @@ class Custom(ops.PrimitiveWithInfer):
     def _reformat_reg_info(self, reg_info, target):
         """Reformat registration information."""
         if not isinstance(reg_info, dict):
-            raise TypeError("{}, the registration information should be of type dict, but got {} with type {}. Use "
+            raise TypeError("{}, the registration information must be of type dict, but got {} with type {}. Use "
                             "'CustomRegOp' to generate the registration information, then pass it to 'reg_info' or "
                             "use 'custom_info_register' to bind it to 'func' if 'func' is a function."
                             .format(self.log_prefix, reg_info, type(reg_info)))
@@ -587,11 +595,14 @@ class Custom(ops.PrimitiveWithInfer):
             reg_info["compute_cost"] = reg_info.get("compute_cost", 10)
             reg_info["kernel_name"] = self.func_name
             reg_info["partial_flag"] = reg_info.get("partial_flag", True)
-            reg_info["need_check_supported"] = reg_info.get("need_check_supported", False)
+            reg_info["need_check_supported"] = reg_info.get(
+                "need_check_supported", False)
         # Supplement necessary info for AKG if these information is missing in reg_info
         if reg_info["imply_type"] == "AKG":
-            target_to_processor = {"Ascend": "AiCore", "GPU": "CUDA", "CPU": "CPU"}
-            reg_info["processor"] = reg_info.get("processor", target_to_processor.get(target))
+            target_to_processor = {
+                "Ascend": "AiCore", "GPU": "CUDA", "CPU": "CPU"}
+            reg_info["processor"] = reg_info.get(
+                "processor", target_to_processor.get(target))
         return reg_info
 
     def _get_target(self, reg_info):
@@ -603,18 +614,20 @@ class Custom(ops.PrimitiveWithInfer):
             # Infer target from reg_info["processor"], reg_info generated from AkgGpuRegOp or AkgAscendRegOp
             #   will have the processor information.
             if target not in self.supported_targets:
-                processor_to_target = {"AiCore": "Ascend", "CUDA": "GPU", "CPU": "CPU"}
+                processor_to_target = {
+                    "AiCore": "Ascend", "CUDA": "GPU", "CPU": "CPU"}
                 target = processor_to_target.get(reg_info.get("processor"))
             # Infer target from reg_info["imply_type"]
             if target not in self.supported_targets:
-                imply_type_to_target = {"TBE": "Ascend", "GPU": "GPU", "CPU": "CPU"}
+                imply_type_to_target = {
+                    "TBE": "Ascend", "GPU": "GPU", "CPU": "CPU"}
                 target = imply_type_to_target.get(reg_info.get("imply_type"))
         # Infer target from func_type
         if target not in self.supported_targets:
             func_type_to_target = {"tbe": "Ascend", "pyfunc": "CPU"}
             target = func_type_to_target.get(self.func_type)
         if target not in self.supported_targets:
-            raise ValueError("{}, target set in registration information should be one of {}, but got {}"
+            raise ValueError("{}, target set in registration information must be one of {}, but got {}"
                              .format(self.log_prefix, self.supported_targets, target))
         return target
 
@@ -686,7 +699,8 @@ class Custom(ops.PrimitiveWithInfer):
                                "We will run it on CPU".format(self.log_prefix, registered_targets))
         elif self.func_type == "aot":
             if len(registered_targets) != 1:
-                logger.info("{}, target will be set according to context.".format(self.log_prefix))
+                logger.info(
+                    "{}, target will be set according to context.".format(self.log_prefix))
             elif registered_targets == ["GPU"]:
                 self.add_prim_attr("primitive_target", "GPU")
             elif registered_targets == ["CPU"]:
@@ -731,7 +745,8 @@ class Custom(ops.PrimitiveWithInfer):
         """generate backward op for a custom hybrid op"""
         inputs_num = len(inspect.signature(self.func).parameters)
         if inputs_num == 0:
-            logger.warning("{}, 'func' with no input has no backward op.".format(self.log_prefix))
+            logger.warning(
+                "{}, 'func' with no input has no backward op.".format(self.log_prefix))
         elif inputs_num > 10:
             logger.warning("{}, currently autodiff for 'func' with more than 10 inputs is not supported."
                            .format(self.log_prefix))
@@ -748,14 +763,17 @@ class Custom(ops.PrimitiveWithInfer):
 
     def _hybrid_func_analyser(self):
         """analyze hybrid source string and add corresponding attrs."""
-        args = {val: idx for idx, val in enumerate(list(inspect.signature(self.func).parameters))}
+        args = {val: idx for idx, val in enumerate(
+            list(inspect.signature(self.func).parameters))}
         return_num = self.func_source_str.count('return')
         if return_num != 1:
-            logger.warning("{}, source code of 'func' should have only one 'return' syntax, but got {}"
+            logger.warning("{}, source code of 'func' must have only one 'return' syntax, but got {}"
                            .format(self.log_prefix, return_num))
         else:
-            sentences = [s for s in self.func_source_str.split('\n') if s.count("return") == 1]
-            symbols = re.sub(r"return|\s|\[|\]|\(|\)", "", sentences[-1]).split(',')
+            sentences = [s for s in self.func_source_str.split(
+                '\n') if s.count("return") == 1]
+            symbols = re.sub(
+                r"return|\s|\[|\]|\(|\)", "", sentences[-1]).split(',')
             inplace_assign_output = [[idx, args[val]] if val in args else [idx, -1]
                                      for idx, val in enumerate(symbols)]
 
@@ -786,7 +804,8 @@ class Custom(ops.PrimitiveWithInfer):
 
         if hasattr(fake_output, 'shape'):
             infer_shape = fake_output.shape
-            infer_dtype = mstype.tensor_type(mstype.pytype_to_dtype(fake_output.dtype))
+            infer_dtype = mstype.tensor_type(
+                mstype.pytype_to_dtype(fake_output.dtype))
         else:
             infer_shape = (1,)
             infer_dtype = mstype.pytype_to_dtype(fake_output.dtype)
@@ -835,11 +854,11 @@ class Custom(ops.PrimitiveWithInfer):
 
         # after all automatic infer information fulfillment, throw error if infer_shape/infer_dtype is still None
         if not isinstance(infer_shape, (tuple, list)):
-            raise TypeError("{}, 'out_shape' should be one of [tuple, list, function], but got {}"
+            raise TypeError("{}, 'out_shape' must be one of [tuple, list, function], but got {}"
                             .format(self.log_prefix, type(infer_shape)))
 
         if not isinstance(infer_dtype, (typing.Type, tuple, list)):
-            raise TypeError("{}, 'out_dtype' should be one of [mindspore.dtype, tuple, list, function], but got {}"
+            raise TypeError("{}, 'out_dtype' must be one of [mindspore.dtype, tuple, list, function], but got {}"
                             .format(self.log_prefix, type(infer_dtype)))
 
         out = {

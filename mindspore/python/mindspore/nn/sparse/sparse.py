@@ -87,9 +87,9 @@ class SparseTensorDenseMatmul(Cell):
 
     Inputs:
         - **indices** (Tensor) - A 2-D Tensor, represents the position of the element in the sparse tensor.
-          Support int32, int64, each element value should be non-negative. The shape is :math:`(n, 2)`.
+          Support int32, int64, each element value must be non-negative. The shape is :math:`(n, 2)`.
         - **values** (Tensor) - A 1-D Tensor, represents the value corresponding to the position in the `indices`.
-          Support float16, float32, float64, int32, int64. The shape should be :math:`(n,)`.
+          Support float16, float32, float64, int32, int64. The shape must be :math:`(n,)`.
         - **sparse_shape** (tuple) - A positive int tuple which specifies the shape of sparse tensor,
           should have 2 elements, represent sparse tensor shape is :math:`(N, C)`.
         - **dense** (Tensor) - A 2-D Tensor, the dtype is same as `values`.
@@ -133,7 +133,8 @@ class SparseTensorDenseMatmul(Cell):
         super(SparseTensorDenseMatmul, self).__init__()
         self.adj_st = adjoint_st
         self.adj_dt = adjoint_dt
-        self.sparse_dense_matmul = P.SparseTensorDenseMatmul(adjoint_st=self.adj_st, adjoint_dt=self.adj_dt)
+        self.sparse_dense_matmul = P.SparseTensorDenseMatmul(
+            adjoint_st=self.adj_st, adjoint_dt=self.adj_dt)
 
     def construct(self, indices, values, sparse_shape, dense):
         return self.sparse_dense_matmul(indices, values, sparse_shape, dense)

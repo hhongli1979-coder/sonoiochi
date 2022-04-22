@@ -24,6 +24,7 @@ from .._checkparam import Validator as validator
 
 class LearningRateSchedule(Cell):
     """Basic class of learning rate schedule."""
+
     def __init__(self):
         super(LearningRateSchedule, self).__init__()
 
@@ -107,9 +108,11 @@ class ExponentialDecayLR(LearningRateSchedule):
         >>> print(result)
         0.09486833
     """
+
     def __init__(self, learning_rate, decay_rate, decay_steps, is_stair=False):
         super(ExponentialDecayLR, self).__init__()
-        _check_inputs(learning_rate, decay_rate, decay_steps, is_stair, self.cls_name)
+        _check_inputs(learning_rate, decay_rate,
+                      decay_steps, is_stair, self.cls_name)
         self.learning_rate = learning_rate
         self.decay_rate = decay_rate
         self.decay_steps = decay_steps
@@ -177,9 +180,11 @@ class NaturalExpDecayLR(LearningRateSchedule):
         >>> print(result)
         0.1
     """
+
     def __init__(self, learning_rate, decay_rate, decay_steps, is_stair=False):
         super(NaturalExpDecayLR, self).__init__()
-        _check_inputs(learning_rate, decay_rate, decay_steps, is_stair, self.cls_name)
+        _check_inputs(learning_rate, decay_rate,
+                      decay_steps, is_stair, self.cls_name)
         self.learning_rate = learning_rate
         self.decay_rate = decay_rate
         self.decay_steps = decay_steps
@@ -248,9 +253,11 @@ class InverseDecayLR(LearningRateSchedule):
         >>> print(result)
         0.1
     """
+
     def __init__(self, learning_rate, decay_rate, decay_steps, is_stair=False):
         super(InverseDecayLR, self).__init__()
-        _check_inputs(learning_rate, decay_rate, decay_steps, is_stair, self.cls_name)
+        _check_inputs(learning_rate, decay_rate,
+                      decay_steps, is_stair, self.cls_name)
         self.learning_rate = learning_rate
         self.decay_rate = decay_rate
         self.decay_steps = decay_steps
@@ -308,6 +315,7 @@ class CosineDecayLR(LearningRateSchedule):
         >>> print(result)
         0.055
     """
+
     def __init__(self, min_lr, max_lr, decay_steps):
         super(CosineDecayLR, self).__init__()
         if not isinstance(min_lr, float):
@@ -318,7 +326,7 @@ class CosineDecayLR(LearningRateSchedule):
         validator.check_is_float(max_lr, 'max_lr', self.cls_name)
         validator.check_positive_int(decay_steps, "decay_steps", self.cls_name)
         if min_lr >= max_lr:
-            raise ValueError("For 'CosineDecayLR', the 'max_lr' should be greater than the 'min_lr', "
+            raise ValueError("For 'CosineDecayLR', the 'max_lr' must be greater than the 'min_lr', "
                              "but got 'max_lr' value: {}, 'min_lr' value: {}.".format(max_lr, min_lr))
         self.min_lr = min_lr
         self.max_lr = max_lr
@@ -390,6 +398,7 @@ class PolynomialDecayLR(LearningRateSchedule):
         >>> print(result)
         0.07363961
     """
+
     def __init__(self, learning_rate, end_learning_rate, decay_steps, power, update_decay_steps=False):
         super(PolynomialDecayLR, self).__init__()
         validator.check_positive_float(learning_rate, 'learning_rate')
@@ -399,9 +408,11 @@ class PolynomialDecayLR(LearningRateSchedule):
                             "must be type of float, but got 'end_learning_rate' type: {}."
                             .format(type(end_learning_rate)))
 
-        validator.check_non_negative_float(end_learning_rate, "end_learning_rate", self.cls_name)
+        validator.check_non_negative_float(
+            end_learning_rate, "end_learning_rate", self.cls_name)
         validator.check_positive_int(decay_steps, 'decay_steps', self.cls_name)
-        validator.check_value_type('update_decay_steps', update_decay_steps, [bool], self.cls_name)
+        validator.check_value_type(
+            'update_decay_steps', update_decay_steps, [bool], self.cls_name)
         validator.check_positive_float(power, 'power', self.cls_name)
         validator.check_is_float(power, 'power', self.cls_name)
 
@@ -420,11 +431,13 @@ class PolynomialDecayLR(LearningRateSchedule):
         tmp_global_step = P.Cast()(global_step, mstype.float32)
         tmp_decay_step = self.decay_steps
         if self.update_decay_steps:
-            tmp_decay_step = tmp_decay_step * self.max(self.ceil(tmp_global_step / tmp_decay_step), 1)
+            tmp_decay_step = tmp_decay_step * \
+                self.max(self.ceil(tmp_global_step / tmp_decay_step), 1)
         else:
             tmp_global_step = self.min(tmp_global_step, tmp_decay_step)
         p = tmp_global_step / tmp_decay_step
-        lr = self.diff_learning_rate * self.pow(1.0 - p, self.power) + self.end_learning_rate
+        lr = self.diff_learning_rate * \
+            self.pow(1.0 - p, self.power) + self.end_learning_rate
         return lr
 
 
@@ -473,20 +486,24 @@ class WarmUpLR(LearningRateSchedule):
         >>> print(result)
         0.1
     """
+
     def __init__(self, learning_rate, warmup_steps):
         super(WarmUpLR, self).__init__()
         if not isinstance(learning_rate, float):
             raise TypeError("For 'WarmUpLR', the argument 'learning_rate' must be type of float, "
                             "but got 'learning_rate' type: {}.".format(type(learning_rate)))
-        validator.check_non_negative_float(learning_rate, "learning_rate", self.cls_name)
-        validator.check_positive_int(warmup_steps, 'warmup_steps', self.cls_name)
+        validator.check_non_negative_float(
+            learning_rate, "learning_rate", self.cls_name)
+        validator.check_positive_int(
+            warmup_steps, 'warmup_steps', self.cls_name)
         self.warmup_steps = warmup_steps
         self.learning_rate = learning_rate
         self.min = P.Minimum()
         self.cast = P.Cast()
 
     def construct(self, global_step):
-        warmup_percent = self.cast(self.min(global_step, self.warmup_steps), mstype.float32) / self.warmup_steps
+        warmup_percent = self.cast(
+            self.min(global_step, self.warmup_steps), mstype.float32) / self.warmup_steps
         return self.learning_rate * warmup_percent
 
 

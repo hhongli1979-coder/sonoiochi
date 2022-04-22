@@ -73,7 +73,8 @@ def get_broadcast_shape(x_shape, y_shape, prim_name, shape_type="", arg_name1="x
                                  f"but got {arg_name1}.shape[{i}] = {x_shape} "
                                  f"and {arg_name2}.shape[{i}] = {y_shape}.")
 
-    broadcast_shape_front = y_shape[0: y_len - length] if length == x_len else x_shape[0: x_len - length]
+    broadcast_shape_front = y_shape[0: y_len -
+                                    length] if length == x_len else x_shape[0: x_len - length]
     broadcast_shape = list(broadcast_shape_front) + broadcast_shape_back
     return broadcast_shape
 
@@ -86,10 +87,13 @@ def get_concat_offset(x_shp, x_type, axis, prim_name):
     validator.check_positive_int(len(x_shp[0]), "len of x_shp[0]", prim_name)
     rank_base = len(x_shp[0])
     for i in range(1, len(x_shp)):
-        validator.check('len of x_shp[%d]' % i, len(x_shp[i]), 'len of x_shp[0]', len(x_shp[0]), Rel.EQ, prim_name)
-        validator.check('x_type[%d]' % i, x_type[i], 'x_type[0]', x_type[0], Rel.EQ, prim_name)
+        validator.check('len of x_shp[%d]' % i, len(
+            x_shp[i]), 'len of x_shp[0]', len(x_shp[0]), Rel.EQ, prim_name)
+        validator.check('x_type[%d]' % i, x_type[i],
+                        'x_type[0]', x_type[0], Rel.EQ, prim_name)
 
-    validator.check_int_range(axis, -rank_base, rank_base - 1, Rel.INC_BOTH, 'axis', prim_name)
+    validator.check_int_range(
+        axis, -rank_base, rank_base - 1, Rel.INC_BOTH, 'axis', prim_name)
     if axis < 0:
         axis = axis + rank_base
     all_shp = x_shp[0][axis]

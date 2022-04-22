@@ -67,22 +67,24 @@ def _args_type_validator_check(*type_args, **type_kwargs):
 
 
 def _valid_type_checks(types, class_name):
-    # types should be a list of types, this function check if the type is in the valid dtypes
+    # types must be a list of types, this function check if the type is in the valid dtypes
     def validator_check_func(value, name):
         # The args of Validator.check_type_name is (arg_name, arg_type, valid_types, prim_name)
         # as the input of _args_type_validator_check is fixed, so we need to manually change the input order
-        partial_check = partial(Validator.check_type_name, valid_types=types, prim_name=class_name)
+        partial_check = partial(Validator.check_type_name,
+                                valid_types=types, prim_name=class_name)
         return partial_check(name, type(value))
 
     return validator_check_func
 
 
 def _valid_value_checks(types, class_name):
-    # the value should be a list of types, this function check if the value is in the valid dtypes
+    # the value must be a list of types, this function check if the value is in the valid dtypes
     def validator_check_func(value, name):
         # The args of Validator.check_type_name is (arg_name, arg_type, valid_types, prim_name)
         # as the input of _args_type_validator_check is fixed, so we need to manually change the input order
-        partial_check = partial(Validator.check_type_name, valid_types=types, prim_name=class_name)
+        partial_check = partial(Validator.check_type_name,
+                                valid_types=types, prim_name=class_name)
         return partial_check(name, value)
 
     return validator_check_func
@@ -109,7 +111,7 @@ class _LayerInputCheck:
             if len(input_shape) == item:
                 matched = True
         if not matched:
-            raise ValueError(f"{func_name} {param_name} shape length should be one of {target_len} dimension, "
+            raise ValueError(f"{func_name} {param_name} shape length must be one of {target_len} dimension, "
                              f"but got shape {input_shape}")
         return True
 
@@ -136,7 +138,7 @@ class _LayerInputCheck:
                 break
 
         if not matched:
-            raise ValueError(f"{func_name} {param_name} shape should be one of {target_shape},"
+            raise ValueError(f"{func_name} {param_name} shape must be one of {target_shape},"
                              f"but got {input_shape}")
         return True
 
@@ -144,10 +146,9 @@ class _LayerInputCheck:
     def check_shape_value_on_axis(input_shape, dim, param_name, cls_name, target_value):
         """ Check whether the input_shape[dim] is equal to target value"""
         if input_shape[dim] != target_value:
-            raise ValueError(f"{cls_name} {param_name} at {dim} shape should be {target_value},"
+            raise ValueError(f"{cls_name} {param_name} at {dim} shape must be {target_value},"
                              f"but got {input_shape[dim]}")
         return True
-
 
 
 @constexpr
@@ -155,15 +156,16 @@ def _check_past_none_input_none(use_past, param_name, func_name, default_value, 
     """ If the past is True, check whether the inputs is None"""
     if not use_past:
         if is_tensor:
-            raise TypeError(f"{func_name} {param_name} should be {default_value}, if use_pat is False, but found "
+            raise TypeError(f"{func_name} {param_name} must be {default_value}, if use_pat is False, but found "
                             f"a tensor")
         if not is_default:
-            raise TypeError(f"{func_name} {param_name} should be {default_value}, if use_pat is False.")
+            raise TypeError(
+                f"{func_name} {param_name} must be {default_value}, if use_pat is False.")
     else:
         if not is_tensor:
-            raise TypeError(f"{func_name} {param_name} should be tensor, if use_pat is True")
+            raise TypeError(
+                f"{func_name} {param_name} must be tensor, if use_pat is True")
     return True
-
 
 
 @constexpr
@@ -174,18 +176,21 @@ def _check_input_dtype(input_dtype, param_name, allow_dtypes, cls_name):
 @constexpr
 def _check_input_shape(input_shape, param_name, func_name, target_len):
     # check the input length
-    _LayerInputCheck.check_shape_length(input_shape, param_name, func_name, target_len)
+    _LayerInputCheck.check_shape_length(
+        input_shape, param_name, func_name, target_len)
 
 
 @constexpr
 def _check_shape_equal(input_shape, param_name, func_name, target_shape):
     # check the input length
-    _LayerInputCheck.check_shape_equal(input_shape, param_name, func_name, target_shape)
+    _LayerInputCheck.check_shape_equal(
+        input_shape, param_name, func_name, target_shape)
 
 
 @constexpr
 def _check_input_shape_value(input_shape, dim, param_name, cls_name, target_value):
-    _LayerInputCheck.check_shape_value_on_axis(input_shape, dim, param_name, cls_name, target_value)
+    _LayerInputCheck.check_shape_value_on_axis(
+        input_shape, dim, param_name, cls_name, target_value)
 
 
 class _LayerNorm(Cell):
@@ -245,14 +250,14 @@ class _LayerNorm(Cell):
 
     def shard(self, strategy):
         r"""
-        Set the shard for the layer norm. the strategy size should be equal to the inputs.
+        Set the shard for the layer norm. the strategy size must be equal to the inputs.
 
         Note:
             It is valid only in semi auto parallel or auto parallel mode.
             In other parallel modes, strategies set here will be ignored.
 
         Args:
-            strategy (tuple): The strategy for the dropout. Should be the same shape as the inputs.
+            strategy (tuple): The strategy for the dropout. must be the same shape as the inputs.
         Examples:
             >>> import mindspore
             >>> net = mindspore.parallel.nn.transformer.LayerNorm(normalized_shape=(1024, 10))
@@ -276,7 +281,7 @@ class _LayerNorm(Cell):
 
 class _Linear(Cell):
     r"""
-    The dense connected layer. Once the parallel mode is enabled, the input shape should be
+    The dense connected layer. Once the parallel mode is enabled, the input shape must be
     3-D tensor.
 
     Applies dense connected layer for the input. This layer implements the operation as:
@@ -305,7 +310,7 @@ class _Linear(Cell):
             Default: 1.
         compute_dtype (dtype.Number): The computation type. Default: mstype.float16
     Inputs:
-        - **x** (Tensor) - Tensor of shape :math:`(*, in\_channels)`. The `in_channels` in `Args` should be equal
+        - **x** (Tensor) - Tensor of shape :math:`(*, in\_channels)`. The `in_channels` in `Args` must be equal
           to :math:`in\_channels` in `Inputs`.
 
     Outputs:
@@ -328,7 +333,8 @@ class _Linear(Cell):
     @_args_type_validator_check(in_channels=Validator.check_positive_int,
                                 out_channels=Validator.check_positive_int,
                                 has_bias=Validator.check_bool,
-                                activation=_valid_type_checks([type(None), str], "Linear"),
+                                activation=_valid_type_checks(
+                                    [type(None), str], "Linear"),
                                 transpose_b=Validator.check_bool,
                                 expert_num=Validator.check_positive_int,
                                 outer_batch=Validator.check_positive_int,
@@ -351,10 +357,12 @@ class _Linear(Cell):
         super(_Linear, self).__init__()
         self.in_channels = in_channels
         self.out_channels = out_channels
-        if isinstance(weight_init, Tensor) and (weight_init.ndim != 2 or weight_init.shape[0] != out_channels or \
-                    weight_init.shape[1] != in_channels):
-            raise ValueError("The shape of parameter 'weight_init' is error, please check shape of 'weight_init'.")
-        weight_shape = [out_channels, in_channels] if transpose_b else [in_channels, out_channels]
+        if isinstance(weight_init, Tensor) and (weight_init.ndim != 2 or weight_init.shape[0] != out_channels or
+                                                weight_init.shape[1] != in_channels):
+            raise ValueError(
+                "The shape of parameter 'weight_init' is error, please check shape of 'weight_init'.")
+        weight_shape = [out_channels, in_channels] if transpose_b else [
+            in_channels, out_channels]
         self.expert_num = expert_num
         self.outer_batch = outer_batch
         if self.expert_num > 1:
@@ -364,17 +372,21 @@ class _Linear(Cell):
             self.matmul = P.BatchMatMul(transpose_b=transpose_b)
         else:
             self.expert_flag = False
-            self.weight = Parameter(initializer(weight_init, weight_shape, param_init_type), name="weight")
+            self.weight = Parameter(initializer(
+                weight_init, weight_shape, param_init_type), name="weight")
             self.matmul = P.MatMul(transpose_b=transpose_b)
         self.bias = None
         self.has_bias = has_bias
         if self.has_bias:
             if isinstance(bias_init, Tensor) and (bias_init.ndim != 1 or bias_init.shape[0] != out_channels):
-                raise ValueError("The shape of parameter 'bias_init' is error, please check shape of 'bias_init'.")
-            self.bias = Parameter(initializer(bias_init, [out_channels], param_init_type), name="bias")
+                raise ValueError(
+                    "The shape of parameter 'bias_init' is error, please check shape of 'bias_init'.")
+            self.bias = Parameter(initializer(
+                bias_init, [out_channels], param_init_type), name="bias")
             self.bias_add = P.Add()
         self.act_name = activation
-        self.activation = get_activation(activation) if isinstance(activation, str) else activation
+        self.activation = get_activation(activation) if isinstance(
+            activation, str) else activation
         self.activation_flag = self.activation is not None
         self.dtype = compute_dtype
         self.cast = P.Cast()
@@ -395,16 +407,16 @@ class _Linear(Cell):
 
     def shard(self, strategy_matmul, strategy_bias=None, strategy_activation=None):
         r"""
-         Set the shard for the linear. the strategy size should be equal to the inputs.
+         Set the shard for the linear. the strategy size must be equal to the inputs.
 
          Note:
             It is valid only in semi auto parallel or auto parallel mode.
             In other parallel modes, strategies set here will be ignored.
 
          Args:
-             strategy_matmul (tuple): The strategy for the matmul. Should be the same shape as the inputs.
-             strategy_bias (tuple): The strategy for the bias_add. Should be the same shape as the inputs.
-             strategy_activation (tuple): The strategy for the strategy_activation. Should be the same shape as
+             strategy_matmul (tuple): The strategy for the matmul. must be the same shape as the inputs.
+             strategy_bias (tuple): The strategy for the bias_add. must be the same shape as the inputs.
+             strategy_activation (tuple): The strategy for the strategy_activation. must be the same shape as
                 the inputs.
          """
         self.matmul.shard(strategy_matmul)
@@ -413,7 +425,8 @@ class _Linear(Cell):
         if self.activation_flag:
             # some operations has many primitives, need to manually set the shard
             if self.act_name.lower() == "leakyrelu":
-                self.activation.select_op.shard((strategy_activation[0], strategy_activation[0]))
+                self.activation.select_op.shard(
+                    (strategy_activation[0], strategy_activation[0]))
             elif self.act_name.lower() == "logsigmoid":
                 self.activation.mul.shard((strategy_activation[0], ()))
                 self.activation.exp.shard(strategy_activation)
@@ -424,7 +437,8 @@ class _Linear(Cell):
                 raise ValueError("The 'LogSoftmax' function is not supported in semi auto parallel "
                                  "or auto parallel mode.")
             else:
-                getattr(self.activation, self.act_name).shard(strategy_activation)
+                getattr(self.activation, self.act_name).shard(
+                    strategy_activation)
 
         return self
 
@@ -438,10 +452,12 @@ class _Dropout(nn.Cell):
         super(_Dropout, self).__init__()
         if keep_prob <= 0 or keep_prob > 1:
             raise ValueError(
-                "dropout probability should be a number in range (0, 1], but got {}".format(
+                "dropout probability must be a number in range (0, 1], but got {}".format(
                     keep_prob))
-        Validator.check_subclass("dtype", dtype, mstype.number_type, self.cls_name)
-        Validator.check_value_type('keep_prob', keep_prob, [float], self.cls_name)
+        Validator.check_subclass(
+            "dtype", dtype, mstype.number_type, self.cls_name)
+        Validator.check_value_type('keep_prob', keep_prob, [
+                                   float], self.cls_name)
         self.keep_prob = keep_prob
         self.is_ascend = context.get_context('device_target') in ["Ascend"]
         if self.is_ascend:
@@ -450,7 +466,8 @@ class _Dropout(nn.Cell):
             self.seed1 = seed1
             self.dtype = dtype
             self.get_shape = P.Shape()
-            self.dropout_gen_mask = P.DropoutGenMask(Seed0=self.seed0, Seed1=self.seed1)
+            self.dropout_gen_mask = P.DropoutGenMask(
+                Seed0=self.seed0, Seed1=self.seed1)
             self.dropout_do_mask = P.DropoutDoMask()
             self.cast = P.Cast()
         else:
@@ -601,25 +618,32 @@ class FixedSparseAttention(nn.Cell):
                              "but got the value : {}.".format(size_per_head_list, self.size_per_head))
         local_ones = np.ones((self.block_size, self.block_size),
                              dtype=np.float16)
-        global_mask_original = np.ones((self.seq_length, self.global_size), dtype=np.float16)
+        global_mask_original = np.ones(
+            (self.seq_length, self.global_size), dtype=np.float16)
         for i in range(self.seq_length):
             for j in range(self.global_size):
                 if i // 16 >= (j // 16 + 1) * 4:
                     global_mask_original[i, j] = 0.0
 
         global_mask_original = -10000 * global_mask_original
-        global_mask_fx = global_mask_original.reshape((self.seq_length // 16, 16, self.global_size // 16, 16))
+        global_mask_fx = global_mask_original.reshape(
+            (self.seq_length // 16, 16, self.global_size // 16, 16))
         global_mask = np.transpose(global_mask_fx, (2, 0, 1, 3))
-        global_mask = np.repeat(global_mask[np.newaxis, :, :, :, :], self.batch_size, axis=0)
-        global_mask = global_mask.reshape((self.batch_size * self.global_size // 16, self.seq_length // 16, 16, 16))
+        global_mask = np.repeat(
+            global_mask[np.newaxis, :, :, :, :], self.batch_size, axis=0)
+        global_mask = global_mask.reshape(
+            (self.batch_size * self.global_size // 16, self.seq_length // 16, 16, 16))
         self.global_mask = Tensor(global_mask, mstype.float32)
         self.local_mask_triangle = Tensor(np.tril(local_ones), mstype.float32)
         self.scale_factor = Tensor((math.sqrt(self.size_per_head)))
         self.matmul_dds = P.MatmulDDS(self.batch_size, self.num_heads).shard(((mp, dp, 1, 1),
-                                                                              (mp, dp, 1, 1),
-                                                                              (1, dp, 1, 1),
+                                                                              (mp, dp,
+                                                                               1, 1),
+                                                                              (1, dp,
+                                                                               1, 1),
                                                                               (dp, 1, 1, 1)))
-        self.matmul_dsd = P.DSDMatmul().shard(((dp, mp, 1, 1, 1, 1, 1), (dp, mp, 1, 1, 1, 1, 1), (dp, mp, 1, 1)))
+        self.matmul_dsd = P.DSDMatmul().shard(
+            ((dp, mp, 1, 1, 1, 1, 1), (dp, mp, 1, 1, 1, 1, 1), (dp, mp, 1, 1)))
         self.sub1 = P.Sub().shard(((1,), (dp, 1, 1, 1)))
         self.mul1 = P.Mul().shard(((dp, 1, 1, 1), (1,)))
         self.transpose1 = P.Transpose().shard(((dp, 1, 1, 1),))
@@ -654,21 +678,25 @@ class FixedSparseAttention(nn.Cell):
         """
         generate global attention mask and local attention mask from origin attention mask
         """
-        attention_mask = self.reshape(attention_mask, (-1, self.seq_length, self.seq_length))
+        attention_mask = self.reshape(
+            attention_mask, (-1, self.seq_length, self.seq_length))
         input_mask = self.slice1(attention_mask, (0, self.seq_length - 1, 0),
                                  (self.batch_size, self.seq_length, self.seq_length), (1, 1, 1))
         input_mask = self.reshape(input_mask, (-1, self.seq_length))
         input_shape = P.Shape()(input_mask)  # bs, seq_length
         # bs, block_num, 1, block_size
-        local_shape_right = (input_shape[0], self.block_num, 1, self.block_size)
+        local_shape_right = (
+            input_shape[0], self.block_num, 1, self.block_size)
         # bs, block_num, block_size, 1
         local_shape_left = (input_shape[0], self.block_num, self.block_size, 1)
         local_mask_left = self.reshape(input_mask, local_shape_left)
         local_mask_right = self.reshape(input_mask, local_shape_right)
         # bs, block_num, block_size, block_size
-        local_attention_mask = self.batch_matmul(local_mask_left, local_mask_right)
+        local_attention_mask = self.batch_matmul(
+            local_mask_left, local_mask_right)
         lower_triangle = P.ExpandDims()(self.local_mask_triangle, 0)
-        local_attention_mask = self.multiply(local_attention_mask, lower_triangle)
+        local_attention_mask = self.multiply(
+            local_attention_mask, lower_triangle)
         local_multiplied_out = self.sub1(P.Cast()(F.tuple_to_array((1.0,)), mstype.float32),
                                          P.Cast()(local_attention_mask, mstype.float32))
         local_adder = self.mul1(local_multiplied_out, self.multiply_data)
@@ -697,13 +725,15 @@ class FixedSparseAttention(nn.Cell):
         _check_input_dtype(F.dtype(v), "v", [mstype.float16], self.cls_name)
         _check_shape_equal(F.shape(attention_mask), "attention_mask", self.cls_name,
                            [self.batch_size, self.seq_length, self.seq_length])
-        _check_input_dtype(F.dtype(attention_mask), "attention_mask", [mstype.float32, mstype.float16], self.cls_name)
+        _check_input_dtype(F.dtype(attention_mask), "attention_mask", [
+                           mstype.float32, mstype.float16], self.cls_name)
 
         q, k, v = self._transpose_inputs(q, k, v)
         local_mask, global_mask = self._generate_attention_mask(attention_mask)
         q = self.div(q, F.cast(self.scale_factor, F.dtype(q)))
         k = self.div(k, F.cast(self.scale_factor, F.dtype(k)))
-        local_prob, global_prob = self.matmul_dds(q, k, local_mask, global_mask)
+        local_prob, global_prob = self.matmul_dds(
+            q, k, local_mask, global_mask)
         attention = self.matmul_dsd(local_prob, global_prob, v)
         attention_merge = self.transpose3(attention, (0, 1, 3, 4, 2, 5))
         attention_merge = F.reshape(

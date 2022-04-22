@@ -77,18 +77,23 @@ class BatchNormFoldCell(Cell):
         self.epsilon = epsilon
         self.is_gpu = context.get_context('device_target') == "GPU"
         if self.is_gpu:
-            self.bn_train = Q.BatchNormFold(momentum, epsilon, is_training=True, freeze_bn=freeze_bn)
-            self.bn_infer = Q.BatchNormFold(momentum, epsilon, is_training=False, freeze_bn=freeze_bn)
+            self.bn_train = Q.BatchNormFold(
+                momentum, epsilon, is_training=True, freeze_bn=freeze_bn)
+            self.bn_infer = Q.BatchNormFold(
+                momentum, epsilon, is_training=False, freeze_bn=freeze_bn)
         else:
             self.bn_reduce = P.BNTrainingReduce()
-            self.bn_update = Q.BatchNormFoldD(momentum, epsilon, is_training=True, freeze_bn=freeze_bn)
+            self.bn_update = Q.BatchNormFoldD(
+                momentum, epsilon, is_training=True, freeze_bn=freeze_bn)
 
     def construct(self, x, mean, variance, global_step):
         if self.is_gpu:
             if self.training:
-                batch_mean, batch_std, running_mean, running_std = self.bn_train(x, mean, variance, global_step)
+                batch_mean, batch_std, running_mean, running_std = self.bn_train(
+                    x, mean, variance, global_step)
             else:
-                batch_mean, batch_std, running_mean, running_std = self.bn_infer(x, mean, variance, global_step)
+                batch_mean, batch_std, running_mean, running_std = self.bn_infer(
+                    x, mean, variance, global_step)
         else:
             if self.training:
                 x_sum, x_square_sum = self.bn_reduce(x)
@@ -385,9 +390,12 @@ class FakeQuantWithMinMaxObserver(UniformQuantObserver):
         super(FakeQuantWithMinMaxObserver, self).__init__(quant_dtype=quant_dtype, per_channel=per_channel,
                                                           symmetric=symmetric, narrow_range=narrow_range,
                                                           num_channels=num_channels)
-        Validator.check_value_type("min_init", min_init, [int, float, list], type(self).__name__)
-        Validator.check_value_type("max_init", max_init, [int, float, list], type(self).__name__)
-        Validator.check_non_negative_int(quant_delay, 'quant_delay', self.cls_name)
+        Validator.check_value_type("min_init", min_init, [
+                                   int, float, list], type(self).__name__)
+        Validator.check_value_type("max_init", max_init, [
+                                   int, float, list], type(self).__name__)
+        Validator.check_non_negative_int(
+            quant_delay, 'quant_delay', self.cls_name)
         self.min_init = min_init
         self.max_init = max_init
         self.quant_dtype = quant_dtype
@@ -408,7 +416,7 @@ class FakeQuantWithMinMaxObserver(UniformQuantObserver):
         min_array = self._get_init_array(self.min_init)
         max_array = self._get_init_array(self.max_init)
         if not np.greater(max_array, min_array).all():
-            raise ValueError(f"For '{self.cls_name}', the 'max_init' should be greater than 'min_init', "
+            raise ValueError(f"For '{self.cls_name}', the 'max_init' must be greater than 'min_init', "
                              f"but got 'max_init': {max_init}, 'min_init': {min_init}.")
         if self.mode == "DEFAULT":
             self._default_init(min_array, max_array)
@@ -440,27 +448,33 @@ class FakeQuantWithMinMaxObserver(UniformQuantObserver):
             min_array = self._get_init_array(self.min_init)
             max_array = self._get_init_array(self.max_init)
             if not np.greater(max_array, min_array).all():
-                raise ValueError(f"For '{self.cls_name}', the 'max_init' should be greater than 'min_init', "
+                raise ValueError(f"For '{self.cls_name}', the 'max_init' must be greater than 'min_init', "
                                  f"but got 'max_init': {max_init}, 'min_init': {min_init}.")
 
             self.minq.set_data(Tensor(min_array))
             self.maxq.set_data(Tensor(max_array))
-            self.quant_max.set_data(Tensor(np.array([self._quant_max]).astype(np.float32)))
+            self.quant_max.set_data(
+                Tensor(np.array([self._quant_max]).astype(np.float32)))
         else:
-            raise ValueError(f"For '{self.cls_name}', only `LEARNED_SCALE` mode is valid, but got 'mode': {self.mode}.")
+            raise ValueError(
+                f"For '{self.cls_name}', only `LEARNED_SCALE` mode is valid, but got 'mode': {self.mode}.")
 
     def _default_init(self, min_array, max_array):
         """
         Initialization of `DEFAULT`(QAT) mode.
         """
         # init tensor min and max for fake quantized operation
-        self.minq = Parameter(Tensor(min_array), name='quant_min', requires_grad=False)
-        self.maxq = Parameter(Tensor(max_array), name='quant_max', requires_grad=False)
+        self.minq = Parameter(
+            Tensor(min_array), name='quant_min', requires_grad=False)
+        self.maxq = Parameter(
+            Tensor(max_array), name='quant_max', requires_grad=False)
 
         # init fake quant relative op
         if self.per_channel:
-            quant_fun = partial(Q.FakeQuantPerChannel, channel_axis=self.channel_axis)
-            ema_fun = partial(Q.MinMaxUpdatePerChannel, channel_axis=self.channel_axis)
+            quant_fun = partial(Q.FakeQuantPerChannel,
+                                channel_axis=self.channel_axis)
+            ema_fun = partial(Q.MinMaxUpdatePerChannel,
+                              channel_axis=self.channel_axis)
         else:
             quant_fun = Q.FakeQuantPerLayer
             ema_fun = Q.MinMaxUpdatePerLayer
@@ -510,7 +524,8 @@ class FakeQuantWithMinMaxObserver(UniformQuantObserver):
 
         # init fake quant relative op
         if self.per_channel:
-            quant_fun = partial(Q.FakeLearnedScaleQuantPerChannel, channel_axis=self.channel_axis)
+            quant_fun = partial(
+                Q.FakeLearnedScaleQuantPerChannel, channel_axis=self.channel_axis)
         else:
             quant_fun = Q.FakeLearnedScaleQuantPerLayer
 
@@ -525,17 +540,18 @@ class FakeQuantWithMinMaxObserver(UniformQuantObserver):
         Convert the initial value to array.
         """
         if isinstance(init_date, list) and self.per_channel and len(init_date) != self.num_channels:
-            raise ValueError(f"For '{self.cls_name}', the length of 'min_init/max_init' list should be equal to "
+            raise ValueError(f"For '{self.cls_name}', the length of 'min_init/max_init' list must be equal to "
                              f"'num_channels' for perchannel quant scenario, but got 'min_init/max_init': {init_date} "
                              f"and num_channels: {self.num_channels}.")
         if isinstance(init_date, list) and not self.per_channel and len(init_date) != 1:
-            raise ValueError(f"For '{self.cls_name}', the length of the 'min_init/max_init' list should be 1 for "
+            raise ValueError(f"For '{self.cls_name}', the length of the 'min_init/max_init' list must be 1 for "
                              f"perlayer quant scenario, but got {len(init_date)}.")
 
         if isinstance(init_date, list):
             min_max_array = np.array(init_date).astype(np.float32)
         elif self.per_channel and not isinstance(init_date, list):
-            min_max_array = np.array([init_date] * self.num_channels).astype(np.float32)
+            min_max_array = np.array(
+                [init_date] * self.num_channels).astype(np.float32)
         else:
             min_max_array = np.array([init_date]).astype(np.float32)
         return min_max_array
@@ -690,19 +706,24 @@ class Conv2dBnFoldQuantOneConv(Cell):
                  quant_dtype=QuantDtype.INT8):
         """Initialize Conv2dBnFoldQuant layer"""
         super(Conv2dBnFoldQuantOneConv, self).__init__()
-        self.in_channels = Validator.check_positive_int(in_channels, "in_channels", self.cls_name)
-        self.out_channels = Validator.check_positive_int(out_channels, "out_channels", self.cls_name)
+        self.in_channels = Validator.check_positive_int(
+            in_channels, "in_channels", self.cls_name)
+        self.out_channels = Validator.check_positive_int(
+            out_channels, "out_channels", self.cls_name)
         self.kernel_size = twice(kernel_size)
         self.stride = twice(stride)
         self.dilation = twice(dilation)
         for kernel_size_elem in self.kernel_size:
-            Validator.check_positive_int(kernel_size_elem, 'kernel_size item', self.cls_name)
+            Validator.check_positive_int(
+                kernel_size_elem, 'kernel_size item', self.cls_name)
         for stride_elem in self.stride:
-            Validator.check_positive_int(stride_elem, 'stride item', self.cls_name)
+            Validator.check_positive_int(
+                stride_elem, 'stride item', self.cls_name)
         for dilation_elem in self.dilation:
-            Validator.check_positive_int(dilation_elem, 'dilation item', self.cls_name)
+            Validator.check_positive_int(
+                dilation_elem, 'dilation item', self.cls_name)
         if pad_mode not in ('valid', 'same', 'pad'):
-            raise ValueError(f"For '{self.cls_name}', the 'pad_mode' should be one of values "
+            raise ValueError(f"For '{self.cls_name}', the 'pad_mode' must be one of values "
                              f"in ('valid', 'same', 'pad'), but got {pad_mode}.")
         self.pad_mode = pad_mode
         if isinstance(padding, int):
@@ -710,12 +731,14 @@ class Conv2dBnFoldQuantOneConv(Cell):
             self.padding = padding
         elif isinstance(padding, tuple):
             for pad in padding:
-                Validator.check_non_negative_int(pad, 'padding item', self.cls_name)
+                Validator.check_non_negative_int(
+                    pad, 'padding item', self.cls_name)
             self.padding = padding
         else:
             raise TypeError(f"For '{self.cls_name}', the type of 'padding' must be int/tuple(int), but got "
                             f"{type(padding).__name__}!")
-        self.group = Validator.check_positive_int(group, "group", self.cls_name)
+        self.group = Validator.check_positive_int(
+            group, "group", self.cls_name)
         self.eps = eps
         self.momentum = 1 - momentum
         self.has_bias = has_bias
@@ -723,14 +746,15 @@ class Conv2dBnFoldQuantOneConv(Cell):
         self.quant_config = quant_config
         self.quant_dtype = quant_dtype
         data_format = 'NCHW'
-        self.format = Validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.cls_name)
+        self.format = Validator.check_string(
+            data_format, ['NCHW', 'NHWC'], 'format', self.cls_name)
         self._target = context.get_context("device_target")
         self.is_graph_mode = context.get_context("mode") == context.GRAPH_MODE
         self.is_ge_backend = False
         if context.get_context("enable_ge"):
             self.is_ge_backend = True
         self.enable_default_train = self.is_graph_mode and \
-                                    (self.is_ge_backend or self._target == "Ascend")
+            (self.is_ge_backend or self._target == "Ascend")
 
         # initialize convolution op and Parameter
         self.conv = P.Conv2D(out_channel=out_channels,
@@ -743,16 +767,21 @@ class Conv2dBnFoldQuantOneConv(Cell):
         weight_shape = [out_channels, in_channels // group, *self.kernel_size]
         channel_axis = 0
         self.channel_axis = channel_axis
-        self.weight = Parameter(initializer(weight_init, weight_shape), name='weight')
+        self.weight = Parameter(initializer(
+            weight_init, weight_shape), name='weight')
         self.bias_add = P.BiasAdd()
         self.bias = None
         if Validator.check_bool(has_bias, "has_bias", self.cls_name):
-            self.bias = Parameter(initializer(bias_init, [out_channels]), name='bias')
+            self.bias = Parameter(initializer(
+                bias_init, [out_channels]), name='bias')
 
         # initialize BatchNorm Parameter
-        self.gamma = Parameter(initializer(gamma_init, [out_channels]), name='gamma')
-        self.beta = Parameter(initializer(beta_init, [out_channels]), name='beta')
-        self.moving_mean = Parameter(initializer(mean_init, [out_channels]), name='moving_mean', requires_grad=False)
+        self.gamma = Parameter(initializer(
+            gamma_init, [out_channels]), name='gamma')
+        self.beta = Parameter(initializer(
+            beta_init, [out_channels]), name='beta')
+        self.moving_mean = Parameter(initializer(
+            mean_init, [out_channels]), name='moving_mean', requires_grad=False)
         self.moving_variance = Parameter(initializer(var_init, [out_channels]), name='moving_variance',
                                          requires_grad=False)
 
@@ -767,7 +796,8 @@ class Conv2dBnFoldQuantOneConv(Cell):
         self.bn_train = P.BatchNorm(is_training=True, epsilon=self.eps,
                                     momentum=self.momentum, data_format=self.format)
 
-        self.bn_infer = P.BatchNorm(is_training=False, epsilon=self.eps, data_format=self.format)
+        self.bn_infer = P.BatchNorm(
+            is_training=False, epsilon=self.eps, data_format=self.format)
         self.sub_mean = P.Sub()
         self.sub_var = P.Sub()
         self.mul_mean = P.Mul()
@@ -930,19 +960,24 @@ class Conv2dBnFoldQuant(Cell):
                  freeze_bn=100000):
         """Initialize Conv2dBnFoldQuant layer"""
         super(Conv2dBnFoldQuant, self).__init__()
-        self.in_channels = Validator.check_positive_int(in_channels, "in_channels", self.cls_name)
-        self.out_channels = Validator.check_positive_int(out_channels, "out_channels", self.cls_name)
+        self.in_channels = Validator.check_positive_int(
+            in_channels, "in_channels", self.cls_name)
+        self.out_channels = Validator.check_positive_int(
+            out_channels, "out_channels", self.cls_name)
         self.kernel_size = twice(kernel_size)
         self.stride = twice(stride)
         self.dilation = twice(dilation)
         for kernel_size_elem in self.kernel_size:
-            Validator.check_positive_int(kernel_size_elem, 'kernel_size item', self.cls_name)
+            Validator.check_positive_int(
+                kernel_size_elem, 'kernel_size item', self.cls_name)
         for stride_elem in self.stride:
-            Validator.check_positive_int(stride_elem, 'stride item', self.cls_name)
+            Validator.check_positive_int(
+                stride_elem, 'stride item', self.cls_name)
         for dilation_elem in self.dilation:
-            Validator.check_positive_int(dilation_elem, 'dilation item', self.cls_name)
+            Validator.check_positive_int(
+                dilation_elem, 'dilation item', self.cls_name)
         if pad_mode not in ('valid', 'same', 'pad'):
-            raise ValueError(f"For '{self.cls_name}', the 'pad_mode' should be one of values in "
+            raise ValueError(f"For '{self.cls_name}', the 'pad_mode' must be one of values in "
                              f"('valid', 'same', 'pad'), but got {pad_mode}.")
         self.pad_mode = pad_mode
         if isinstance(padding, int):
@@ -950,12 +985,14 @@ class Conv2dBnFoldQuant(Cell):
             self.padding = padding
         elif isinstance(padding, tuple):
             for pad in padding:
-                Validator.check_non_negative_int(pad, 'padding item', self.cls_name)
+                Validator.check_non_negative_int(
+                    pad, 'padding item', self.cls_name)
             self.padding = padding
         else:
             raise TypeError(f"For '{self.cls_name}', the type of 'padding' must be int/tuple(int), "
                             f"but got {type(padding).__name__}!")
-        self.group = Validator.check_positive_int(group, "group", self.cls_name)
+        self.group = Validator.check_positive_int(
+            group, "group", self.cls_name)
         self.eps = eps
         self.momentum = momentum
         self.has_bias = has_bias
@@ -975,16 +1012,21 @@ class Conv2dBnFoldQuant(Cell):
                              group=group)
         weight_shape = [out_channels, in_channels // group, *self.kernel_size]
         channel_axis = 0
-        self.weight = Parameter(initializer(weight_init, weight_shape), name='weight')
+        self.weight = Parameter(initializer(
+            weight_init, weight_shape), name='weight')
         self.bias_add = P.BiasAdd()
         self.bias = None
         if Validator.check_bool(has_bias, "has_bias", self.cls_name):
-            self.bias = Parameter(initializer(bias_init, [out_channels]), name='bias')
+            self.bias = Parameter(initializer(
+                bias_init, [out_channels]), name='bias')
 
         # initialize BatchNorm Parameter
-        self.gamma = Parameter(initializer(gamma_init, [out_channels]), name='gamma')
-        self.beta = Parameter(initializer(beta_init, [out_channels]), name='beta')
-        self.moving_mean = Parameter(initializer(mean_init, [out_channels]), name='moving_mean', requires_grad=False)
+        self.gamma = Parameter(initializer(
+            gamma_init, [out_channels]), name='gamma')
+        self.beta = Parameter(initializer(
+            beta_init, [out_channels]), name='beta')
+        self.moving_mean = Parameter(initializer(
+            mean_init, [out_channels]), name='moving_mean', requires_grad=False)
         self.moving_variance = Parameter(initializer(var_init, [out_channels]), name='moving_variance',
                                          requires_grad=False)
 
@@ -993,7 +1035,8 @@ class Conv2dBnFoldQuant(Cell):
                                                      channel_axis=channel_axis,
                                                      num_channels=out_channels,
                                                      quant_dtype=quant_dtype)
-        self.batchnorm_fold = BatchNormFoldCell(epsilon=eps, momentum=momentum, freeze_bn=freeze_bn)
+        self.batchnorm_fold = BatchNormFoldCell(
+            epsilon=eps, momentum=momentum, freeze_bn=freeze_bn)
         self.correct_mul = Q.CorrectionMul(channel_axis)
         if context.get_context('device_target') == "Ascend":
             self.batchnorm_fold2_train = Q.BatchNormFold2D(freeze_bn=freeze_bn)
@@ -1004,7 +1047,8 @@ class Conv2dBnFoldQuant(Cell):
         else:
             raise ValueError(f"For '{self.cls_name}', only the 'Ascend' and 'GPU' platforms"
                              f" are supported, but got {context.get_context('device_target')}.")
-        self.step = Parameter(initializer('normal', [1], dtype=mstype.int32), name='step', requires_grad=False)
+        self.step = Parameter(initializer(
+            'normal', [1], dtype=mstype.int32), name='step', requires_grad=False)
         self.one = Tensor(1, mstype.int32)
         self.assignadd = P.AssignAdd()
 
@@ -1047,10 +1091,12 @@ class Conv2dBnFoldQuant(Cell):
                                                  batch_std, batch_mean, running_std, running_mean, self.step)
         else:
             if self.training:
-                out = self.batchnorm_fold2_train(out, self.beta, self.gamma, batch_std, batch_mean, running_std)
+                out = self.batchnorm_fold2_train(
+                    out, self.beta, self.gamma, batch_std, batch_mean, running_std)
                 self.assignadd(self.step, self.one)
             else:
-                out = self.batchnorm_fold2_infer(out, self.beta, self.gamma, running_std, running_mean, running_std)
+                out = self.batchnorm_fold2_infer(
+                    out, self.beta, self.gamma, running_std, running_mean, running_std)
         return out
 
 
@@ -1141,20 +1187,25 @@ class Conv2dBnWithoutFoldQuant(Cell):
                  quant_dtype=QuantDtype.INT8):
         """Initialize Conv2dBnWithoutFoldQuant."""
         super(Conv2dBnWithoutFoldQuant, self).__init__()
-        self.in_channels = Validator.check_positive_int(in_channels, "in_channels", self.cls_name)
-        self.out_channels = Validator.check_positive_int(out_channels, "out_channels", self.cls_name)
+        self.in_channels = Validator.check_positive_int(
+            in_channels, "in_channels", self.cls_name)
+        self.out_channels = Validator.check_positive_int(
+            out_channels, "out_channels", self.cls_name)
         self.has_bias = has_bias
         self.kernel_size = twice(kernel_size)
         self.stride = twice(stride)
         self.dilation = twice(dilation)
         for kernel_size_elem in self.kernel_size:
-            Validator.check_positive_int(kernel_size_elem, 'kernel_size item', self.cls_name)
+            Validator.check_positive_int(
+                kernel_size_elem, 'kernel_size item', self.cls_name)
         for stride_elem in self.stride:
-            Validator.check_positive_int(stride_elem, 'stride item', self.cls_name)
+            Validator.check_positive_int(
+                stride_elem, 'stride item', self.cls_name)
         for dilation_elem in self.dilation:
-            Validator.check_positive_int(dilation_elem, 'dilation item', self.cls_name)
+            Validator.check_positive_int(
+                dilation_elem, 'dilation item', self.cls_name)
         if pad_mode not in ('valid', 'same', 'pad'):
-            raise ValueError(f"For '{self.cls_name}', the 'pad_mode' should be one of values in "
+            raise ValueError(f"For '{self.cls_name}', the 'pad_mode' must be one of values in "
                              f"('valid', 'same', 'pad'), but got {pad_mode}.")
         self.pad_mode = pad_mode
         if isinstance(padding, int):
@@ -1162,15 +1213,18 @@ class Conv2dBnWithoutFoldQuant(Cell):
             self.padding = padding
         elif isinstance(padding, tuple):
             for pad in padding:
-                Validator.check_non_negative_int(pad, 'padding item', self.cls_name)
+                Validator.check_non_negative_int(
+                    pad, 'padding item', self.cls_name)
             self.padding = padding
         else:
             raise TypeError(f"For '{self.cls_name}', the type of 'padding' must be int/tuple(int), "
                             f"but got {type(padding).__name__}!")
-        self.group = Validator.check_positive_int(group, "group", self.cls_name)
+        self.group = Validator.check_positive_int(
+            group, "group", self.cls_name)
         self.bias_add = P.BiasAdd()
         if Validator.check_bool(has_bias, "has_bias", self.cls_name):
-            self.bias = Parameter(initializer(bias_init, [out_channels]), name='bias')
+            self.bias = Parameter(initializer(
+                bias_init, [out_channels]), name='bias')
         else:
             self.bias = None
         # initialize convolution op and Parameter
@@ -1184,7 +1238,8 @@ class Conv2dBnWithoutFoldQuant(Cell):
                              group=self.group)
         weight_shape = [out_channels, in_channels // group, *self.kernel_size]
         channel_axis = 0
-        self.weight = Parameter(initializer(weight_init, weight_shape), name='weight')
+        self.weight = Parameter(initializer(
+            weight_init, weight_shape), name='weight')
         self.fake_quant_weight = quant_config.weight(ema=False,
                                                      channel_axis=channel_axis,
                                                      num_channels=out_channels,
@@ -1285,20 +1340,25 @@ class Conv2dQuant(Cell):
                  quant_dtype=QuantDtype.INT8):
         """Initialize Conv2dQuant."""
         super(Conv2dQuant, self).__init__()
-        self.in_channels = Validator.check_positive_int(in_channels, "in_channels", self.cls_name)
-        self.out_channels = Validator.check_positive_int(out_channels, "out_channels", self.cls_name)
+        self.in_channels = Validator.check_positive_int(
+            in_channels, "in_channels", self.cls_name)
+        self.out_channels = Validator.check_positive_int(
+            out_channels, "out_channels", self.cls_name)
         self.has_bias = has_bias
         self.kernel_size = twice(kernel_size)
         self.stride = twice(stride)
         self.dilation = twice(dilation)
         for kernel_size_elem in self.kernel_size:
-            Validator.check_positive_int(kernel_size_elem, 'kernel_size item', self.cls_name)
+            Validator.check_positive_int(
+                kernel_size_elem, 'kernel_size item', self.cls_name)
         for stride_elem in self.stride:
-            Validator.check_positive_int(stride_elem, 'stride item', self.cls_name)
+            Validator.check_positive_int(
+                stride_elem, 'stride item', self.cls_name)
         for dilation_elem in self.dilation:
-            Validator.check_positive_int(dilation_elem, 'dilation item', self.cls_name)
+            Validator.check_positive_int(
+                dilation_elem, 'dilation item', self.cls_name)
         if pad_mode not in ('valid', 'same', 'pad'):
-            raise ValueError(f"For '{self.cls_name}', the 'pad_mode' should be one of values "
+            raise ValueError(f"For '{self.cls_name}', the 'pad_mode' must be one of values "
                              f"in ('valid', 'same', 'pad'), but got {pad_mode}.")
         self.pad_mode = pad_mode
         if isinstance(padding, int):
@@ -1306,19 +1366,23 @@ class Conv2dQuant(Cell):
             self.padding = padding
         elif isinstance(padding, tuple):
             for pad in padding:
-                Validator.check_non_negative_int(pad, 'padding item', self.cls_name)
+                Validator.check_non_negative_int(
+                    pad, 'padding item', self.cls_name)
             self.padding = padding
         else:
             raise TypeError(f"For '{self.cls_name}', the type of 'padding' must be int/tuple(int), "
                             f"but got {type(padding).__name__}!")
-        self.group = Validator.check_positive_int(group, "group", self.cls_name)
+        self.group = Validator.check_positive_int(
+            group, "group", self.cls_name)
 
         weight_shape = [out_channels, in_channels // group, *self.kernel_size]
-        self.weight = Parameter(initializer(weight_init, weight_shape), name='weight')
+        self.weight = Parameter(initializer(
+            weight_init, weight_shape), name='weight')
 
         self.bias_add = P.BiasAdd()
         if Validator.check_bool(has_bias, "has_bias", self.cls_name):
-            self.bias = Parameter(initializer(bias_init, [out_channels]), name='bias')
+            self.bias = Parameter(initializer(
+                bias_init, [out_channels]), name='bias')
         else:
             self.bias = None
 
@@ -1421,16 +1485,19 @@ class DenseQuant(Cell):
                  quant_dtype=QuantDtype.INT8):
         """Initialize DenseQuant."""
         super(DenseQuant, self).__init__()
-        self.in_channels = Validator.check_positive_int(in_channels, "in_channels", self.cls_name)
-        self.out_channels = Validator.check_positive_int(out_channels, "out_channels", self.cls_name)
-        self.has_bias = Validator.check_bool(has_bias, "has_bias", self.cls_name)
+        self.in_channels = Validator.check_positive_int(
+            in_channels, "in_channels", self.cls_name)
+        self.out_channels = Validator.check_positive_int(
+            out_channels, "out_channels", self.cls_name)
+        self.has_bias = Validator.check_bool(
+            has_bias, "has_bias", self.cls_name)
 
         if isinstance(weight_init, Tensor):
             if weight_init.ndim != 2 or weight_init.shape[0] != out_channels or \
                     weight_init.shape[1] != in_channels:
                 raise ValueError(f"For '{self.cls_name}', weight init shape error. The ndim of 'weight_init' should "
-                                 f"be equal to 2, and the first dim should be equal to 'out_channels', and the "
-                                 f"second dim should be equal to 'in_channels'. But got 'weight_init': {weight_init}, "
+                                 f"be equal to 2, and the first dim must be equal to 'out_channels', and the "
+                                 f"second dim must be equal to 'in_channels'. But got 'weight_init': {weight_init}, "
                                  f"'out_channels': {out_channels}, 'in_channels': {in_channels}.")
 
         self.weight = Parameter(initializer(
@@ -1440,7 +1507,7 @@ class DenseQuant(Cell):
             if isinstance(bias_init, Tensor):
                 if bias_init.ndim != 1 or bias_init.shape[0] != out_channels:
                     raise ValueError(f"For '{self.cls_name}', bias init shape error. The ndim of 'bias_init' should "
-                                     f"be equal to 1, and the first dim should be equal to 'out_channels'. But got "
+                                     f"be equal to 1, and the first dim must be equal to 'out_channels'. But got "
                                      f"'bias_init': {bias_init}, 'out_channels': {out_channels}.")
 
             self.bias = Parameter(initializer(
@@ -1449,7 +1516,8 @@ class DenseQuant(Cell):
         self.matmul = P.MatMul(transpose_b=True)
         self.bias_add = P.BiasAdd()
 
-        self.activation = get_activation(activation) if isinstance(activation, str) else activation
+        self.activation = get_activation(activation) if isinstance(
+            activation, str) else activation
         if activation is not None and not isinstance(self.activation, (Cell, Primitive)):
             raise TypeError(f"For '{self.cls_name}', the 'activation' must be str or Cell or Primitive, "
                             f"but got {activation}.")
@@ -1552,7 +1620,8 @@ class ActQuant(_QuantActivation):
         act_class = activation.__class__
         act_list = [nn.ReLU, nn.ReLU6]
         self.act = Validator.check_isinstance("activation", activation, Cell)
-        self.fake_before = Validator.check_bool(fake_before, "fake_before", self.cls_name)
+        self.fake_before = Validator.check_bool(
+            fake_before, "fake_before", self.cls_name)
         if self.fake_before:
             self.fake_quant_act_before = quant_config.activation(min_init=-6,
                                                                  max_init=6,

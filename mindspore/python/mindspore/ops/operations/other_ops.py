@@ -74,7 +74,8 @@ class Load(PrimitiveWithCheck):
 
     def check_dtype(self, variable):
         if variable != mstype.type_refkey:
-            validator.check_tensors_dtypes_same_and_valid({"variable": variable}, mstype.number_type, self.name)
+            validator.check_tensors_dtypes_same_and_valid(
+                {"variable": variable}, mstype.number_type, self.name)
 
 
 class BoundingBoxEncode(PrimitiveWithInfer):
@@ -118,24 +119,31 @@ class BoundingBoxEncode(PrimitiveWithInfer):
         validator.check_value_type('means', means, tuple, self.name)
         validator.check_value_type('stds', stds, tuple, self.name)
         for i, value in enumerate(means):
-            validator.check_value_type("means[%d]" % i, value, [float], self.name)
+            validator.check_value_type(
+                "means[%d]" % i, value, [float], self.name)
         for i, value in enumerate(stds):
-            validator.check_value_type("stds[%d]" % i, value, [float], self.name)
+            validator.check_value_type(
+                "stds[%d]" % i, value, [float], self.name)
         validator.check_equal_int(len(means), 4, "means len", self.name)
         validator.check_equal_int(len(stds), 4, "stds len", self.name)
 
     def infer_shape(self, anchor_box, groundtruth_box):
         validator.check('anchor_box shape[0]', anchor_box[0], 'groundtruth_box shape[0]', groundtruth_box[0], Rel.EQ,
                         self.name)
-        validator.check("anchor_box rank", len(anchor_box), "", 2, Rel.EQ, self.name)
-        validator.check("groundtruth_box rank", len(groundtruth_box), "", 2, Rel.EQ, self.name)
-        validator.check_equal_int(anchor_box[1], 4, 'anchor_box shape[1]', self.name)
-        validator.check_equal_int(groundtruth_box[1], 4, 'groundtruth_box shape[1]', self.name)
+        validator.check("anchor_box rank", len(
+            anchor_box), "", 2, Rel.EQ, self.name)
+        validator.check("groundtruth_box rank", len(
+            groundtruth_box), "", 2, Rel.EQ, self.name)
+        validator.check_equal_int(
+            anchor_box[1], 4, 'anchor_box shape[1]', self.name)
+        validator.check_equal_int(
+            groundtruth_box[1], 4, 'groundtruth_box shape[1]', self.name)
         return anchor_box
 
     def infer_dtype(self, anchor_box, groundtruth_box):
         args = {"anchor_box": anchor_box, "groundtruth_box": groundtruth_box}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
+        validator.check_tensors_dtypes_same_and_valid(
+            args, mstype.number_type, self.name)
         return anchor_box
 
 
@@ -185,15 +193,20 @@ class BoundingBoxDecode(Primitive):
         validator.check_value_type('means', means, tuple, self.name)
         validator.check_value_type('stds', stds, tuple, self.name)
         for i, value in enumerate(means):
-            validator.check_value_type("means[%d]" % i, value, [float], self.name)
+            validator.check_value_type(
+                "means[%d]" % i, value, [float], self.name)
         for i, value in enumerate(stds):
-            validator.check_value_type("stds[%d]" % i, value, [float], self.name)
-        validator.check_value_type('wh_ratio_clip', wh_ratio_clip, [float], self.name)
+            validator.check_value_type(
+                "stds[%d]" % i, value, [float], self.name)
+        validator.check_value_type(
+            'wh_ratio_clip', wh_ratio_clip, [float], self.name)
         validator.check_equal_int(len(means), 4, "means len", self.name)
         validator.check_equal_int(len(stds), 4, "stds len", self.name)
         if max_shape is not None:
-            validator.check_value_type('max_shape', max_shape, [tuple], self.name)
-            validator.check_equal_int(len(max_shape), 2, "max_shape len", self.name)
+            validator.check_value_type(
+                'max_shape', max_shape, [tuple], self.name)
+            validator.check_equal_int(
+                len(max_shape), 2, "max_shape len", self.name)
 
 
 class CheckValid(PrimitiveWithInfer):
@@ -246,19 +259,27 @@ class CheckValid(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize CheckValid."""
-        self.init_prim_io_names(inputs=['bboxes', 'img_metas'], outputs=['output'])
+        self.init_prim_io_names(
+            inputs=['bboxes', 'img_metas'], outputs=['output'])
 
     def infer_shape(self, bboxes_shape, metas_shape):
-        validator.check("bboxes rank", len(bboxes_shape), "", 2, Rel.EQ, self.name)
-        validator.check("bboxes_shape[-1]", bboxes_shape[-1], "", 4, Rel.EQ, self.name)
-        validator.check("img_metas rank", len(metas_shape), "", 1, Rel.EQ, self.name)
-        validator.check("img_metas shape[0]", metas_shape[0], "", 3, Rel.EQ, self.name)
+        validator.check("bboxes rank", len(bboxes_shape),
+                        "", 2, Rel.EQ, self.name)
+        validator.check(
+            "bboxes_shape[-1]", bboxes_shape[-1], "", 4, Rel.EQ, self.name)
+        validator.check("img_metas rank", len(
+            metas_shape), "", 1, Rel.EQ, self.name)
+        validator.check(
+            "img_metas shape[0]", metas_shape[0], "", 3, Rel.EQ, self.name)
         return bboxes_shape[:-1]
 
     def infer_dtype(self, bboxes_type, metas_type):
-        valid_type = [mstype.float32, mstype.float16, mstype.int16, mstype.uint8]
-        validator.check_tensor_dtype_valid("bboxes_type", bboxes_type, valid_type, self.name)
-        validator.check_tensor_dtype_valid("metas_type", metas_type, valid_type, self.name)
+        valid_type = [mstype.float32, mstype.float16,
+                      mstype.int16, mstype.uint8]
+        validator.check_tensor_dtype_valid(
+            "bboxes_type", bboxes_type, valid_type, self.name)
+        validator.check_tensor_dtype_valid(
+            "metas_type", metas_type, valid_type, self.name)
         return mstype.bool_
 
 
@@ -311,8 +332,10 @@ class IOU(Primitive):
     def __init__(self, mode='iou'):
         """Initialize IOU."""
         if mode not in {'iou', 'iof'}:
-            raise KeyError(f"For '{self.name}', only 'iou' or 'iof' are supported, but got 'mode': {mode}.")
-        self.init_prim_io_names(inputs=['anchor_boxes', 'gt_boxes'], outputs=['overlap'])
+            raise KeyError(
+                f"For '{self.name}', only 'iou' or 'iof' are supported, but got 'mode': {mode}.")
+        self.init_prim_io_names(
+            inputs=['anchor_boxes', 'gt_boxes'], outputs=['overlap'])
 
 
 class Partial(Primitive):
@@ -494,7 +517,7 @@ class CheckBprop(PrimitiveWithInfer):
         validator.check_value_type('grads', xshapes, (tuple,), tips)
         validator.check_value_type('params', yshapes, (tuple,), tips)
         if not len(xshapes) == len(yshapes):
-            raise ValueError(f"For {tips} the number of return values(gradients) should be equal to "
+            raise ValueError(f"For {tips} the number of return values(gradients) must be equal to "
                              f"the number of input arguments except 'out' and 'dout', "
                              f"which is:{len(yshapes)} but got {len(xshapes)}.")
         checking_range = len(yshapes)
@@ -505,7 +528,7 @@ class CheckBprop(PrimitiveWithInfer):
                 continue
             if xshape != yshape:
                 raise ValueError(f"For {tips}, the {i}th return value(gradient of the {i}th argument) "
-                                 f"should have the same shape as the {i}th argument, "
+                                 f"must have the same shape as the {i}th argument, "
                                  f"which is:{yshape}, but got: {xshape}.")
         return xshapes
 
@@ -514,7 +537,7 @@ class CheckBprop(PrimitiveWithInfer):
         validator.check_value_type('grads', xdtypes, (tuple,), tips)
         validator.check_value_type('params', ydtypes, (tuple,), tips)
         if not len(xdtypes) == len(ydtypes):
-            raise ValueError(f"For {tips}, the number of return values(gradients) should be equal to "
+            raise ValueError(f"For {tips}, the number of return values(gradients) must be equal to "
                              f"the number of input arguments except 'out' and 'dout', "
                              f"which is:{len(ydtypes)} but got {len(xdtypes)}.")
         checking_range = len(ydtypes)
@@ -526,11 +549,11 @@ class CheckBprop(PrimitiveWithInfer):
             if isinstance(ydtype, mstype.function_type):
                 if not isinstance(xdtype, mstype.env_type_type):
                     raise TypeError(f"For {tips}, the {i}th return value(gradient of the {i}th argument) type "
-                                    f"should be {mstype.env_type_type}, but got {xdtype}.")
+                                    f"must be {mstype.env_type_type}, but got {xdtype}.")
                 continue
             if xdtype != ydtype:
                 raise TypeError(f"For {tips}, the {i}th return value(gradient of the {i}th argument) "
-                                f"should have the same dtype as the {i}th argument, "
+                                f"must have the same dtype as the {i}th argument, "
                                 f"which is:{ydtype}, but got: {xdtype}.")
         return xdtypes
 
@@ -572,24 +595,31 @@ class ConfusionMatrix(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, num_classes, dtype="int32"):
         """Initialize ConfusionMatrix."""
-        validator.check_value_type("num_classes", num_classes, [int], self.name)
+        validator.check_value_type(
+            "num_classes", num_classes, [int], self.name)
         validator.check_value_type("dtype", dtype, [str], self.name)
 
     def infer_shape(self, labels, predictions, weights=None):
-        validator.check('labels dimension', len(labels), '', 1, Rel.EQ, self.name)
-        validator.check('labels shape', labels, 'predictions shape', predictions, Rel.EQ, self.name)
+        validator.check('labels dimension', len(
+            labels), '', 1, Rel.EQ, self.name)
+        validator.check('labels shape', labels,
+                        'predictions shape', predictions, Rel.EQ, self.name)
         if weights is not None:
-            validator.check('labels shape', labels, 'weights shape', weights, Rel.EQ, self.name)
+            validator.check('labels shape', labels,
+                            'weights shape', weights, Rel.EQ, self.name)
         ret = (self.num_classes, self.num_classes)
         return ret
 
     def infer_dtype(self, labels, predictions, weights=None):
         validator.check_subclass('labels', labels, mstype.tensor, self.name)
-        validator.check_subclass('predictions', predictions, mstype.tensor, self.name)
+        validator.check_subclass(
+            'predictions', predictions, mstype.tensor, self.name)
         if weights is not None:
-            validator.check_subclass('weights', weights, mstype.tensor, self.name)
+            validator.check_subclass(
+                'weights', weights, mstype.tensor, self.name)
         args = {"labels": labels, "predictions": predictions}
-        validator.check_tensors_dtypes_same_and_valid(args, (mstype.number_type), self.name)
+        validator.check_tensors_dtypes_same_and_valid(
+            args, (mstype.number_type), self.name)
         return labels
 
 
@@ -626,7 +656,8 @@ class PopulationCount(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid("x", x_dtype, (mstype.int16, mstype.uint16,), self.name)
+        validator.check_tensor_dtype_valid(
+            "x", x_dtype, (mstype.int16, mstype.uint16,), self.name)
         return mstype.tensor_type(mstype.uint8)
 
 
@@ -651,7 +682,8 @@ class Push(PrimitiveWithInfer):
     def __init__(self, optim_type='ApplyMomentum', only_shape_indices=None):
         """Initialize Push"""
         self.add_prim_attr("primitive_target", "CPU")
-        self.init_prim_io_names(inputs=['optim_inputs', 'optim_input_shapes'], outputs=['key'])
+        self.init_prim_io_names(
+            inputs=['optim_inputs', 'optim_input_shapes'], outputs=['key'])
         self.add_prim_attr("side_effect_hidden", True)
 
     def infer_shape(self, inputs, shapes):
@@ -703,7 +735,8 @@ class PullWeight(PrimitiveWithInfer):
     def __init__(self):
         """Initialize PullWeight"""
         self.add_prim_attr("primitive_target", "CPU")
-        self.init_prim_io_names(inputs=['weight', "name", "index"], outputs=['output'])
+        self.init_prim_io_names(
+            inputs=['weight', "name", "index"], outputs=['output'])
 
     def infer_shape(self, weight, name, index):
         return [1]
@@ -729,7 +762,8 @@ class PushWeight(PrimitiveWithInfer):
     def __init__(self):
         """Initialize PushWeight"""
         self.add_prim_attr("primitive_target", "CPU")
-        self.init_prim_io_names(inputs=["weight", "name", "index"], outputs=["output"])
+        self.init_prim_io_names(
+            inputs=["weight", "name", "index"], outputs=["output"])
 
     def infer_shape(self, weight, name, index):
         return [1]
@@ -755,7 +789,8 @@ class PushMetrics(PrimitiveWithInfer):
         """Initialize PushMetrics"""
         self.add_prim_attr("primitive_target", "CPU")
         self.add_prim_attr("side_effect_mem", True)
-        self.init_prim_io_names(inputs=["loss", "accuracy"], outputs=["result"])
+        self.init_prim_io_names(
+            inputs=["loss", "accuracy"], outputs=["result"])
 
     def infer_shape(self, loss, accuracy):
         return [1]
@@ -886,7 +921,7 @@ class PyFunc(PrimitiveWithInfer):
         This is an experimental prototype that is subject to change and/or deletion.
 
     Args:
-        fn (function): Python function which inputs and outputs should be Python built-in scalar or numpy ndarray.
+        fn (function): Python function which inputs and outputs must be Python built-in scalar or numpy ndarray.
         in_types (list[:class:`mindspore.dtype`]): The type of the inputs.
         in_shapes (list[tuple[int]]): The dimensionality of the inputs. An empty list represents a scalar, otherwise it
                                       represent a numpy array.
@@ -930,12 +965,18 @@ class PyFunc(PrimitiveWithInfer):
         self.add_prim_attr('in_shapes', in_shapes)
         self.add_prim_attr('out_types', out_types)
         self.add_prim_attr('out_shapes', out_shapes)
-        validator.check_value_type("in_types", in_types, [list, tuple], self.name)
-        validator.check_value_type("in_shapes", in_shapes, [list, tuple], self.name)
-        validator.check("in_types length", len(in_types), "in_shapes length", len(in_shapes), Rel.EQ, self.name)
-        validator.check_value_type("out_types", out_types, [list, tuple], self.name)
-        validator.check_value_type("out_shapes", out_shapes, [list, tuple], self.name)
-        validator.check("out_types length", len(out_types), "out_shapes length", len(out_shapes), Rel.EQ, self.name)
+        validator.check_value_type("in_types", in_types, [
+                                   list, tuple], self.name)
+        validator.check_value_type("in_shapes", in_shapes, [
+                                   list, tuple], self.name)
+        validator.check("in_types length", len(in_types),
+                        "in_shapes length", len(in_shapes), Rel.EQ, self.name)
+        validator.check_value_type("out_types", out_types, [
+                                   list, tuple], self.name)
+        validator.check_value_type("out_shapes", out_shapes, [
+                                   list, tuple], self.name)
+        validator.check("out_types length", len(out_types),
+                        "out_shapes length", len(out_shapes), Rel.EQ, self.name)
         self.add_prim_attr("side_effect_io", stateful)
         self.add_prim_attr("primitive_target", "CPU")
         fake_output = False

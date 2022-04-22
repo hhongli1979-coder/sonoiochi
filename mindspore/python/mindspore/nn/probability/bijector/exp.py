@@ -35,7 +35,7 @@ class Exp(PowerTransform):
         - **forward_log_jacobian**
         - **inverse_log_jacobian**
 
-        It should be notice that the inputs to the APIs of the Exp bijector should be always a tensor.
+        It must be notice that the inputs to the APIs of the Exp bijector must be always a tensor.
         For more details of all APIs, including the inputs and outputs of the APIs of the Exp bijector,
         please refer to :class:`mindspore.nn.probability.bijector.Bijector`, and examples below.
 

@@ -59,7 +59,7 @@ class _ConvVariational(_Conv):
         )
         if pad_mode not in ('valid', 'same', 'pad'):
             raise ValueError('Attr \'pad_mode\' of \'Conv2d\' Op passed '
-                             + str(pad_mode) + ', should be one of values in \'valid\', \'same\', \'pad\'.')
+                             + str(pad_mode) + ', must be one of values in \'valid\', \'same\', \'pad\'.')
 
         # convolution args
         self.in_channels = in_channels
@@ -72,7 +72,8 @@ class _ConvVariational(_Conv):
         self.group = group
         self.has_bias = has_bias
 
-        self.shape = [self.out_channels, self.in_channels // self.group, *self.kernel_size]
+        self.shape = [self.out_channels, self.in_channels //
+                      self.group, *self.kernel_size]
 
         self.weight.requires_grad = False
         self.weight_prior = check_prior(weight_prior_fn, "weight_prior_fn")

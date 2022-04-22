@@ -91,9 +91,11 @@ def _send_recv_res(left_send, recv_part, local_part, allreduce, parameter_divisi
         value_1 = F.depend(allreduce(value_1), value_0)
         value_2 = F.depend(allreduce(value_2), value_1)
         if left_send:
-            res = (1 - (value_0 / (2 * value_1))) * local_part + (1 - (value_0 / (2 * value_2))) * recv_part
+            res = (1 - (value_0 / (2 * value_1))) * local_part + \
+                (1 - (value_0 / (2 * value_2))) * recv_part
         else:
-            res = (1 - (value_0 / (2 * value_1))) * recv_part + (1 - (value_0 / (2 * value_2))) * local_part
+            res = (1 - (value_0 / (2 * value_1))) * recv_part + \
+                (1 - (value_0 / (2 * value_2))) * local_part
     else:
         res = allreduce(local_part)
         res = res / allreduce_node_num
@@ -173,6 +175,7 @@ class _AdaSum(Cell):
     Outputs:
         - **adasum_parameters** (Tuple(Tensor)) - Tuple of parameters after adasum process.
     """
+
     def __init__(self, rank, device_number, group_number, parameter_tuple):
         super(_AdaSum, self).__init__()
         self.rank = rank
@@ -183,7 +186,8 @@ class _AdaSum(Cell):
         self.hyper_map = C.HyperMap()
         self.update_reshape_list = []
         for parameter in self.parameter_tuple:
-            reshape = P.Reshape().add_prim_attr("target_param", "adasum_delta_weight." + parameter.name)
+            reshape = P.Reshape().add_prim_attr(
+                "target_param", "adasum_delta_weight." + parameter.name)
             self.update_reshape_list.append(reshape)
 
     @staticmethod
@@ -321,7 +325,8 @@ class _AdaSum(Cell):
         else:
             for parameter in self.parameter_tuple:
                 new_shape = [int(x) for x in parameter.shape]
-                half_delta_weights.append((new_shape, parameter.dtype, "adasum_delta_weight." + parameter.name))
+                half_delta_weights.append(
+                    (new_shape, parameter.dtype, "adasum_delta_weight." + parameter.name))
         left_delta_weights = []
         right_delta_weights = []
         delta_weights_divisibility = ()
@@ -343,6 +348,7 @@ class _AdaSum(Cell):
 
 class _AdaSumByGrad(_AdaSum):
     """Apply adasum by gradients"""
+
     def construct(self, grads):
         forward_grads = [grads]
         for i in range(self.calc_times):
@@ -386,17 +392,21 @@ def _clone_weight_process(scale, weight):
 def _parallel_check():
     """Parallel infos checking"""
     if context.get_auto_parallel_context("parallel_mode") == "stand_alone":
-        raise RuntimeError("Stand alone mode is not supported to apply adasum.")
+        raise RuntimeError(
+            "Stand alone mode is not supported to apply adasum.")
     if context.get_auto_parallel_context("parallel_mode") in ["data_parallel", "hybrid_parallel"]:
         logger.warning("For data parallel mode or hybrid parallel mode, "
                        "it is recommended to using mindspore.boost to enable adasum.")
     if context.get_auto_parallel_context("enable_parallel_optimizer"):
-        raise RuntimeError("Currently, the optimizer shard is not supported with applying adasum.")
+        raise RuntimeError(
+            "Currently, the optimizer shard is not supported with applying adasum.")
     if context.get_auto_parallel_context("pipeline_stages") > 1:
-        raise RuntimeError("Currently, the pipeline parallel is not supported with applying adasum.")
+        raise RuntimeError(
+            "Currently, the pipeline parallel is not supported with applying adasum.")
     stage_device_num = _get_stage_device_num()
     if stage_device_num < 16 or (stage_device_num & (stage_device_num - 1) != 0):
-        raise RuntimeError("The device_num should be at least 16 and should be the power of 2 when applying adasum.")
+        raise RuntimeError(
+            "The device_num must be at least 16 and must be the power of 2 when applying adasum.")
 
 
 class AdaSumByGradWrapCell(Cell):
@@ -445,6 +455,7 @@ class AdaSumByGradWrapCell(Cell):
         >>> loss = nn.SoftmaxCrossEntropyWithLogits()
         >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics=None)
     """
+
     def __init__(self, optimizer):
         super(AdaSumByGradWrapCell, self).__init__(auto_prefix=False)
         _device_number = 8
@@ -455,7 +466,8 @@ class AdaSumByGradWrapCell(Cell):
         self.hyper_map = C.HyperMap()
         group_number = _get_stage_device_num() // _device_number
         self.grad_clone = ParameterTuple(self.parameters)
-        self.adasum = _AdaSumByGrad(_get_global_rank(), _device_number, group_number, self.grad_clone)
+        self.adasum = _AdaSumByGrad(
+            _get_global_rank(), _device_number, group_number, self.grad_clone)
         self.sync_tensor = Parameter(Tensor(0, dtype=mstype.int32))
 
     def construct(self, grads):
@@ -513,6 +525,7 @@ class AdaSumByDeltaWeightWrapCell(Cell):
         >>> loss = nn.SoftmaxCrossEntropyWithLogits()
         >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics=None)
     """
+
     def __init__(self, optimizer):
         super(AdaSumByDeltaWeightWrapCell, self).__init__(auto_prefix=False)
         _parallel_check()
@@ -523,16 +536,19 @@ class AdaSumByDeltaWeightWrapCell(Cell):
         _device_number = 8
         group_number = _get_stage_device_num() // _device_number
         self.grad_clone = ParameterTuple(self.parameters)
-        self.adasum = _AdaSum(_get_global_rank(), _device_number, group_number, self.grad_clone)
+        self.adasum = _AdaSum(_get_global_rank(),
+                              _device_number, group_number, self.grad_clone)
         self.sync_tensor = Parameter(Tensor(0, dtype=mstype.int32))
         self.scale = Tensor(1.0, dtype=mstype.float32)
 
     def construct(self, grads):
-        grad_clone = self.hyper_map(F.partial(_clone_weight, self.scale), self.parameters)
+        grad_clone = self.hyper_map(
+            F.partial(_clone_weight, self.scale), self.parameters)
         grads = F.depend(grads, grad_clone)
         opt_result = self.optimizer(grads)
         parameters = F.depend(self.parameters, opt_result)
-        delta_w = self.hyper_map(F.partial(_get_delta_weight), parameters, grad_clone)
+        delta_w = self.hyper_map(
+            F.partial(_get_delta_weight), parameters, grad_clone)
         adasum_res = self.adasum(delta_w, parameters, grad_clone)
         sync_tensor = F.depend(self.sync_tensor, adasum_res)
         sync_flag = P.AllReduce()(sync_tensor)

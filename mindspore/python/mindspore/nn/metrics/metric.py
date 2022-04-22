@@ -71,7 +71,7 @@ class Metric(metaclass=ABCMeta):
     """
     Base class of metric. This class is used to evaluate metrics.
 
-    The `clear`, `update`, and `eval` should be called when evaluating metric, and they should be overridden by
+    The `clear`, `update`, and `eval` must be called when evaluating metric, and they must be overridden by
     subclasse. `update` will accumulate intermediate results in the evaluation process, `eval` will evaluate the final
     result, and `clear` will reinitialize the intermediate results.
 
@@ -81,6 +81,7 @@ class Metric(metaclass=ABCMeta):
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
     """
+
     def __init__(self):
         self._indexes = None
 
@@ -147,7 +148,7 @@ class Metric(metaclass=ABCMeta):
             0.3333333333333333
         """
         if not isinstance(indexes, list) or not all(isinstance(i, int) for i in indexes):
-            raise ValueError("For 'set_indexes', the argument 'indexes' should be a list and all its elements should "
+            raise ValueError("For 'set_indexes', the argument 'indexes' must be a list and all its elements should "
                              "be int, please check whether it is correct.")
         self._indexes = indexes
         return self
@@ -174,7 +175,8 @@ class Metric(metaclass=ABCMeta):
         Note:
             All subclasses must override this interface.
         """
-        raise NotImplementedError('Must define clear function to use this base class')
+        raise NotImplementedError(
+            'Must define clear function to use this base class')
 
     @abstractmethod
     def eval(self):
@@ -184,7 +186,8 @@ class Metric(metaclass=ABCMeta):
         Note:
             All subclasses must override this interface.
         """
-        raise NotImplementedError('Must define eval function to use this base class')
+        raise NotImplementedError(
+            'Must define eval function to use this base class')
 
     @abstractmethod
     def update(self, *inputs):
@@ -197,7 +200,8 @@ class Metric(metaclass=ABCMeta):
         Args:
             inputs: A variable-length input argument list, usually are the logits and the corresponding labels.
         """
-        raise NotImplementedError('Must define update function to use this base class')
+        raise NotImplementedError(
+            'Must define update function to use this base class')
 
 
 class EvaluationBase(Metric):
@@ -213,10 +217,12 @@ class EvaluationBase(Metric):
     Raises:
         TypeError: If the input type is not classification or multilabel.
     """
+
     def __init__(self, eval_type):
         super(EvaluationBase, self).__init__()
         if eval_type not in _eval_types:
-            raise TypeError("The argument 'eval_type' must be in {}, but got {}".format(_eval_types, eval_type))
+            raise TypeError("The argument 'eval_type' must be in {}, but got {}".format(
+                _eval_types, eval_type))
         self._type = eval_type
 
     def _check_shape(self, y_pred, y):
@@ -234,12 +240,12 @@ class EvaluationBase(Metric):
                                  "dimension: {}.".format(y_pred.ndim, y.ndim))
             if y.shape != (y_pred.shape[0],) + y_pred.shape[2:]:
                 raise ValueError("In classification case, y_pred (predicted value) shape and y (true value) shape "
-                                 "can not match, y shape should be equal to y_pred shape that the value at index 1 "
-                                 "is deleted. Such as y_pred shape (1, 2, 3), then y shape should be (1, 3). "
+                                 "can not match, y shape must be equal to y_pred shape that the value at index 1 "
+                                 "is deleted. Such as y_pred shape (1, 2, 3), then y shape must be (1, 3). "
                                  "But got y_pred shape {} and y shape {}".format(y_pred.shape, y.shape))
         else:
             if y_pred.ndim != y.ndim:
-                raise ValueError("In {} case, the dimension of y_pred (predicted value) should equal to the dimension"
+                raise ValueError("In {} case, the dimension of y_pred (predicted value)  to the dimension"
                                  " of y (true value), but got y_pred dimension: {} and y dimension: {}."
                                  .format(self._type, y_pred.ndim, y.ndim))
             if y_pred.shape != y.shape:
@@ -325,7 +331,8 @@ def _binary_clf_curve(preds, target, sample_weights=None, pos_label=1):
         weight = 1.
 
     distinct_value_indices = np.where(preds[1:] - preds[:-1])[0]
-    threshold_idxs = np.pad(distinct_value_indices, (0, 1), constant_values=target.shape[0] - 1)
+    threshold_idxs = np.pad(distinct_value_indices,
+                            (0, 1), constant_values=target.shape[0] - 1)
     target = np.array(target == pos_label).astype(np.int64)
     tps = np.cumsum(target * weight, axis=0)[threshold_idxs]
 

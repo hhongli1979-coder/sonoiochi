@@ -28,7 +28,8 @@ def _check_mode(class_name):
     """Check for PyNative mode."""
     mode = context.get_context('mode')
     if mode == context.PYNATIVE_MODE:
-        raise RuntimeError(f"For '{class_name}', the operator does not support PyNative mode.")
+        raise RuntimeError(
+            f"For '{class_name}', the operator does not support PyNative mode.")
 
 
 def _check_summary_param(name, value, class_name):
@@ -36,17 +37,20 @@ def _check_summary_param(name, value, class_name):
     _check_mode(class_name)
     n_type = name['dtype']
     n_value = name['value']
-    validator.check_value_type('name', n_type, [type(mstype.string)], class_name)
+    validator.check_value_type(
+        'name', n_type, [type(mstype.string)], class_name)
     if not n_value:
-        raise ValueError(f"For '{class_name}', the name should be valid string, but got '{n_value}'.")
+        raise ValueError(
+            f"For '{class_name}', the name must be valid string, but got '{n_value}'.")
 
     v_type = value['dtype']
-    validator.check_value_type('value', v_type, [type(mstype.tensor)], class_name)
+    validator.check_value_type(
+        'value', v_type, [type(mstype.tensor)], class_name)
 
 
 # Note: The return value of the summary operator is not used,
 # so there's nothing special about the return `dtype` or `shape`, any value is ok.
-# The `value` should be set to None, else summary operators may be optimized at compile graph phase,
+# The `value` must be set to None, else summary operators may be optimized at compile graph phase,
 # it cause summary operators can not record data in constant folding scene.
 SUMMARY_RETURN_VALUE = {'dtype': mstype.int32, 'shape': [1], 'value': None}
 
@@ -90,7 +94,8 @@ class ScalarSummary(Primitive):
         """Initialize ScalarSummary."""
 
         if security.enable_security():
-            raise ValueError('The Summary is not supported, please without `-s on` and recompile source.')
+            raise ValueError(
+                'The Summary is not supported, please without `-s on` and recompile source.')
 
         self.add_prim_attr("side_effect_io", True)
 
@@ -133,18 +138,19 @@ class ImageSummary(PrimitiveWithInfer):
         """Initialize ImageSummary."""
 
         if security.enable_security():
-            raise ValueError('The Summary is not supported, please without `-s on` and recompile source.')
+            raise ValueError(
+                'The Summary is not supported, please without `-s on` and recompile source.')
 
         self.add_prim_attr("side_effect_io", True)
 
     def __infer__(self, name, value):
         _check_summary_param(name, value, self.__class__.__name__)
 
-        # The shape dim of image should be 4.
+        # The shape dim of image must be 4.
         v_shape = value['shape']
         image_dim = 4
         if len(v_shape) != image_dim:
-            raise ValueError(f"For '{self.name}', the dimension of 'value' should be {image_dim},"
+            raise ValueError(f"For '{self.name}', the dimension of 'value' must be {image_dim},"
                              f" but got {len(v_shape)}.")
 
         return SUMMARY_RETURN_VALUE
@@ -189,7 +195,8 @@ class TensorSummary(Primitive):
         """Initialize TensorSummary."""
 
         if security.enable_security():
-            raise ValueError('The Summary is not supported, please without `-s on` and recompile source.')
+            raise ValueError(
+                'The Summary is not supported, please without `-s on` and recompile source.')
 
         self.add_prim_attr("side_effect_io", True)
 
@@ -233,7 +240,8 @@ class HistogramSummary(PrimitiveWithInfer):
         """Initialize HistogramSummary."""
 
         if security.enable_security():
-            raise ValueError('The Summary is not supported, please without `-s on` and recompile source.')
+            raise ValueError(
+                'The Summary is not supported, please without `-s on` and recompile source.')
 
         self.add_prim_attr("side_effect_io", True)
 
@@ -241,10 +249,10 @@ class HistogramSummary(PrimitiveWithInfer):
         _check_summary_param(name, value, self.__class__.__name__)
 
         v_shape = value['shape']
-        # In the summary, the histogram value should be a tensor whose shape is not [].
+        # In the summary, the histogram value must be a tensor whose shape is not [].
         if not v_shape:
-            raise ValueError(f"For '{self.name}', the type of 'value' should be tensor, "
-                             f"its shape should not be [], but got {v_shape}.")
+            raise ValueError(f"For '{self.name}', the type of 'value' must be tensor, "
+                             f"its shape cannot be [], but got {v_shape}.")
 
         return SUMMARY_RETURN_VALUE
 
@@ -385,7 +393,7 @@ class HookBackward(PrimitiveWithInfer):
         """Initialize HookBackward."""
         super(HookBackward, self).__init__(self.__class__.__name__)
         if not isinstance(hook_fn, (FunctionType, MethodType)):
-            raise TypeError(f"For '{self.name}', the type of 'hook_fn' should be python function, "
+            raise TypeError(f"For '{self.name}', the type of 'hook_fn' must be python function, "
                             f"but got {type(hook_fn)}.")
         if cell_id != "":
             logger.warning(f"The args 'cell_id' of HookBackward will be removed in a future version. If the value of "
@@ -402,7 +410,8 @@ class HookBackward(PrimitiveWithInfer):
 
     def infer_dtype(self, *inputs_type):
         for dtype in inputs_type:
-            validator.check_subclass("input", dtype, [mstype.tensor], self.name)
+            validator.check_subclass(
+                "input", dtype, [mstype.tensor], self.name)
         if len(inputs_type) == 1:
             return inputs_type[0]
         return inputs_type
@@ -480,7 +489,8 @@ class Print(PrimitiveWithInfer):
         # check argument types except the last one (io state).
         for ele in inputs[:-1]:
             validator.check_subclass("input", ele,
-                                     [mstype.tensor, mstype.int_, mstype.float_, mstype.bool_, mstype.string],
+                                     [mstype.tensor, mstype.int_, mstype.float_,
+                                         mstype.bool_, mstype.string],
                                      self.name)
         return mstype.int32
 
@@ -519,17 +529,22 @@ class Assert(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, summarize=3):
         """Initialize Assert"""
-        self.summarize = validator.check_value_type("summarize", summarize, [int], self.name)
+        self.summarize = validator.check_value_type(
+            "summarize", summarize, [int], self.name)
 
     def infer_shape(self, condition, inputs):
         condition_len = len(condition)
-        validator.check_int(condition_len, 1, Rel.LE, "condition's rank", self.name)
+        validator.check_int(condition_len, 1, Rel.LE,
+                            "condition's rank", self.name)
         if condition_len == 1:
-            validator.check_equal_int(condition[0], 1, "condition[0]", self.name)
+            validator.check_equal_int(
+                condition[0], 1, "condition[0]", self.name)
         return [1]
 
     def infer_dtype(self, condition, inputs):
-        validator.check_scalar_or_tensor_types_same({"condition": condition}, [mstype.bool_], self.name)
+        validator.check_scalar_or_tensor_types_same(
+            {"condition": condition}, [mstype.bool_], self.name)
         for dtype in inputs:
-            validator.check_subclass("input", dtype, [mstype.tensor], self.name)
+            validator.check_subclass(
+                "input", dtype, [mstype.tensor], self.name)
         return mstype.int32

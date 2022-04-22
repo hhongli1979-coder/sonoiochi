@@ -80,7 +80,8 @@ def _init_allreduce_operators_by_parameters(parameters, split_indices, group, fu
 
     if not param_fusion:
         if split_indices and fusion_type == 1:
-            op_list = _init_allreduce_operators(len(parameters), split_indices, group)
+            op_list = _init_allreduce_operators(
+                len(parameters), split_indices, group)
             param_fusion = True
         else:
             op_list = ()
@@ -295,7 +296,7 @@ class DistributedGradReducer(Cell):
         mean (bool): When mean is true, the mean coefficient (degree) would apply on gradients. Default: True.
         degree (int): The mean coefficient. Usually it equals to device number. Default: None.
         fusion_type (int): The type of all reduce fusion. Default: 1.
-        group (str): The communication group to work on. Normally, the group should be created by create_group,
+        group (str): The communication group to work on. Normally, the group must be created by create_group,
                      otherwise, using the default group. Default: WORLD_COMM_GROUP.
 
     Raises:
@@ -305,7 +306,7 @@ class DistributedGradReducer(Cell):
         ``Ascend`` ``GPU``
 
     Examples:
-        >>> # This example should be run with multiple processes.
+        >>> # This example must be run with multiple processes.
         >>> # Please refer to the Programming Guide > Distributed Training -> Distributed Parallel Usage Example
         >>> # on mindspore.cn and focus on the contents of these three parts: Configuring Distributed Environment
         >>> # Variables, Calling the Collective Communication Library, Running The Script.
@@ -389,21 +390,25 @@ class DistributedGradReducer(Cell):
             self.degree = degree
         self.degree = Tensor(1.0 / self.degree, mstype.float32)
         self.mean = mean
-        self.allreduce_filter = tuple(x.layerwise_parallel is False for x in parameters)
-        is_parallel_optimizer = context.get_auto_parallel_context("enable_parallel_optimizer")
+        self.allreduce_filter = tuple(
+            x.layerwise_parallel is False for x in parameters)
+        is_parallel_optimizer = context.get_auto_parallel_context(
+            "enable_parallel_optimizer")
         split_indices = auto_parallel_context().get_all_reduce_fusion_split_indices()
         if is_parallel_optimizer and split_indices:
             self.split_fusion = True
-            self.op_list = _init_allreduce_operators(len(parameters), split_indices, group)
+            self.op_list = _init_allreduce_operators(
+                len(parameters), split_indices, group)
         else:
             self.split_fusion = True
             self.op_list, param_fusion = _init_allreduce_operators_by_parameters(parameters, split_indices, group,
                                                                                  fusion_type)
             if not param_fusion:
                 self.split_fusion = False
-                self.allreduce = AllReduce('sum', group).add_prim_attr('fusion', fusion_type)
+                self.allreduce = AllReduce(
+                    'sum', group).add_prim_attr('fusion', fusion_type)
         self.allgather = AllGather(group)
-        ps_filter = lambda x: x.is_param_ps
+        def ps_filter(x): return x.is_param_ps
         self.ps_parameters = tuple(ps_filter(x) for x in parameters)
         self.enable_parameter_server = any(self.ps_parameters)
         self.mode = context.get_context("mode")
@@ -423,7 +428,8 @@ class DistributedGradReducer(Cell):
         datatypes = self.map_(F.partial(_get_datatype), grads)
         grads = self.map_(F.partial(_cast_datatype, mstype.float32), grads)
         if self.mode == context.PYNATIVE_MODE:
-            new_grad = self.map_(F.partial(reduce_opt, self.degree, self.mean), self.allreduce_filter, grads)
+            new_grad = self.map_(
+                F.partial(reduce_opt, self.degree, self.mean), self.allreduce_filter, grads)
         elif self.split_fusion:
             if self.enable_parameter_server:
                 new_grad = self.map_(F.partial(reduce_opt, self.degree, self.mean, self.allgather),

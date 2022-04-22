@@ -179,7 +179,8 @@ class CusImg2Col(PrimitiveWithInfer):
         c1 = c // 16
         if c1 == 0:
             c1 = 1
-        shape = [bs * int(h // stride_h) * int(w // stride_w), k_w * k_h * c1 * c0]
+        shape = [bs * int(h // stride_h) * int(w // stride_w),
+                 k_w * k_h * c1 * c0]
         return shape
 
     def infer_dtype(self, data1_dtype):
@@ -476,14 +477,18 @@ class Im2Col(PrimitiveWithInfer):
                  dilation=1):
         """Initialize Im2Col"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
-        self.kernel_size = _check_positive_int_or_tuple('kernel_size', kernel_size, self.name)
+        self.kernel_size = _check_positive_int_or_tuple(
+            'kernel_size', kernel_size, self.name)
         self.add_prim_attr('kernel_size', self.kernel_size)
-        self.stride = _check_positive_int_or_tuple('stride', stride, self.name, allow_four=True, ret_four=True)
+        self.stride = _check_positive_int_or_tuple(
+            'stride', stride, self.name, allow_four=True, ret_four=True)
         self.add_prim_attr('stride', self.stride)
-        self.dilation = _check_positive_int_or_tuple('dilation', dilation, self.name, allow_four=True, ret_four=True)
+        self.dilation = _check_positive_int_or_tuple(
+            'dilation', dilation, self.name, allow_four=True, ret_four=True)
         self.add_prim_attr('dilation', self.dilation)
         validator.check_value_type('pad', pad, (int,), self.name)
-        self.pad_mode = validator.check_string(pad_mode, ['valid', 'same', 'pad'], 'pad_mode', self.name)
+        self.pad_mode = validator.check_string(
+            pad_mode, ['valid', 'same', 'pad'], 'pad_mode', self.name)
         self.pad = validator.check_pad_value_by_mode(pad_mode, pad, self.name)
         if self.pad_mode == 'pad':
             validator.check_non_negative_int(self.pad, 'pad', self.name)
@@ -498,26 +503,33 @@ class Im2Col(PrimitiveWithInfer):
         dilation_h = self.dilation[2]
         dilation_w = self.dilation[3]
         if self.pad_mode == "valid":
-            h_out = math.ceil((x_shape[2] - dilation_h * (kernel_size_h - 1)) / stride_h)
-            w_out = math.ceil((x_shape[3] - dilation_w * (kernel_size_w - 1)) / stride_w)
+            h_out = math.ceil(
+                (x_shape[2] - dilation_h * (kernel_size_h - 1)) / stride_h)
+            w_out = math.ceil(
+                (x_shape[3] - dilation_w * (kernel_size_w - 1)) / stride_w)
             pad_top, pad_bottom, pad_left, pad_right = 0, 0, 0, 0
         elif self.pad_mode == "same":
             h_out = math.ceil(x_shape[2] / stride_h)
             w_out = math.ceil(x_shape[3] / stride_w)
-            pad_needed_h = max(0, (h_out - 1) * stride_h + dilation_h * (kernel_size_h - 1) + 1 - x_shape[2])
+            pad_needed_h = max(0, (h_out - 1) * stride_h +
+                               dilation_h * (kernel_size_h - 1) + 1 - x_shape[2])
             pad_top = math.floor(pad_needed_h / 2)
             pad_bottom = pad_needed_h - pad_top
-            pad_needed_w = max(0, (w_out - 1) * stride_w + dilation_w * (kernel_size_w - 1) + 1 - x_shape[3])
+            pad_needed_w = max(0, (w_out - 1) * stride_w +
+                               dilation_w * (kernel_size_w - 1) + 1 - x_shape[3])
             pad_left = math.floor(pad_needed_w / 2)
             pad_right = pad_needed_w - pad_left
         elif self.pad_mode == 'pad':
             pad_top, pad_bottom, pad_left, pad_right = self.pad, self.pad, self.pad, self.pad
-            h_out = 1 + (x_shape[2] + 2 * self.pad - kernel_size_h - (kernel_size_h - 1) * (dilation_h - 1)) / stride_h
-            w_out = 1 + (x_shape[3] + 2 * self.pad - kernel_size_w - (kernel_size_w - 1) * (dilation_w - 1)) / stride_w
+            h_out = 1 + (x_shape[2] + 2 * self.pad - kernel_size_h -
+                         (kernel_size_h - 1) * (dilation_h - 1)) / stride_h
+            w_out = 1 + (x_shape[3] + 2 * self.pad - kernel_size_w -
+                         (kernel_size_w - 1) * (dilation_w - 1)) / stride_w
             h_out = math.floor(h_out)
             w_out = math.floor(w_out)
         self.pad_list = [pad_top, pad_bottom, pad_left, pad_right]
-        self.add_prim_attr('pad_list', (pad_top, pad_bottom, pad_left, pad_right))
+        self.add_prim_attr(
+            'pad_list', (pad_top, pad_bottom, pad_left, pad_right))
         batch_size = x_shape[0]
         channel = x_shape[1]
         k_h = kernel_size_h
@@ -527,7 +539,8 @@ class Im2Col(PrimitiveWithInfer):
 
     def infer_dtype(self, x_dtype):
         valid_dtypes = [mstype.float16, mstype.float32]
-        validator.check_tensor_dtype_valid('x', x_dtype, valid_dtypes, self.name)
+        validator.check_tensor_dtype_valid(
+            'x', x_dtype, valid_dtypes, self.name)
         return x_dtype
 
 
@@ -564,7 +577,8 @@ class NewIm2Col(PrimitiveWithInfer):
         self.add_prim_attr('strides', self.strides)
         self.dilations = dilations
         self.add_prim_attr('dilations', self.dilations)
-        self.padding_mode = validator.check_string(padding_mode, ['VALID', 'SAME'], 'padding_mode', self.name)
+        self.padding_mode = validator.check_string(
+            padding_mode, ['VALID', 'SAME'], 'padding_mode', self.name)
         self.add_prim_attr('data_format', "NCHW")
         self.pads = pads
 
@@ -578,20 +592,25 @@ class NewIm2Col(PrimitiveWithInfer):
         dilation_h = self.dilations
         dilation_w = self.dilations
         if self.padding_mode == "VALID":
-            h_out = math.ceil((x_shape[2] - dilation_h * (kernel_size_h - 1)) / stride_h)
-            w_out = math.ceil((x_shape[3] - dilation_w * (kernel_size_w - 1)) / stride_w)
+            h_out = math.ceil(
+                (x_shape[2] - dilation_h * (kernel_size_h - 1)) / stride_h)
+            w_out = math.ceil(
+                (x_shape[3] - dilation_w * (kernel_size_w - 1)) / stride_w)
             pad_top, pad_bottom, pad_left, pad_right = 0, 0, 0, 0
         elif self.padding_mode == "SAME":
             h_out = math.ceil(x_shape[2] / stride_h)
             w_out = math.ceil(x_shape[3] / stride_w)
-            pad_needed_h = max(0, (h_out - 1) * stride_h + dilation_h * (kernel_size_h - 1) + 1 - x_shape[2])
+            pad_needed_h = max(0, (h_out - 1) * stride_h +
+                               dilation_h * (kernel_size_h - 1) + 1 - x_shape[2])
             pad_top = math.floor(pad_needed_h / 2)
             pad_bottom = pad_needed_h - pad_top
-            pad_needed_w = max(0, (w_out - 1) * stride_w + dilation_w * (kernel_size_w - 1) + 1 - x_shape[3])
+            pad_needed_w = max(0, (w_out - 1) * stride_w +
+                               dilation_w * (kernel_size_w - 1) + 1 - x_shape[3])
             pad_left = math.floor(pad_needed_w / 2)
             pad_right = pad_needed_w - pad_left
         self.pad_list = [pad_top, pad_bottom, pad_left, pad_right]
-        self.add_prim_attr('pad_list', (pad_top, pad_bottom, pad_left, pad_right))
+        self.add_prim_attr(
+            'pad_list', (pad_top, pad_bottom, pad_left, pad_right))
         batch_size = x_shape[0]
         channel = x_shape[1]
         k_h = kernel_size_h
@@ -602,7 +621,8 @@ class NewIm2Col(PrimitiveWithInfer):
     def infer_dtype(self, x_dtype):
         "infer dtype"
         valid_dtypes = [mstype.float16, mstype.int8]
-        validator.check_tensor_dtype_valid('x', x_dtype, valid_dtypes, self.name)
+        validator.check_tensor_dtype_valid(
+            'x', x_dtype, valid_dtypes, self.name)
         return x_dtype
 
 
@@ -635,7 +655,8 @@ class LoadIm2Col(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['x1'], outputs=['y'])
         self.ksizes = ksizes
         self.strides = strides
-        self.pad_mode = validator.check_string(pad_mode, ['same'], 'pad_mode', self.name)
+        self.pad_mode = validator.check_string(
+            pad_mode, ['same'], 'pad_mode', self.name)
         self.dilation = dilates
 
     def infer_shape(self, data1_shape):
@@ -710,8 +731,10 @@ class _Cholesky(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, lower=False, clean=True, split_dim=0):
         self.init_prim_io_names(inputs=['x1'], outputs=['y'])
-        self.lower = validator.check_value_type("lower", lower, [bool], self.lower)
-        self.clean = validator.check_value_type("clean", clean, [bool], self.clean)
+        self.lower = validator.check_value_type(
+            "lower", lower, [bool], self.lower)
+        self.clean = validator.check_value_type(
+            "clean", clean, [bool], self.clean)
         self.lower = lower
         self.add_prim_attr('lower', self.lower)
         self.clean = clean
@@ -735,7 +758,8 @@ class _Cholesky(PrimitiveWithInfer):
         return out_shape
 
     def infer_dtype(self, x1_dtype):
-        validator.check_tensor_dtype_valid('x1', x1_dtype, [mstype.float32, mstype.float64], self.name)
+        validator.check_tensor_dtype_valid(
+            'x1', x1_dtype, [mstype.float32, mstype.float64], self.name)
         return x1_dtype
 
 
@@ -784,7 +808,8 @@ class DetTriangle(PrimitiveWithInfer):
         return out_shape
 
     def infer_dtype(self, x1_dtype):
-        validator.check_tensor_dtype_valid('x1', x1_dtype, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid(
+            'x1', x1_dtype, [mstype.float32], self.name)
         return x1_dtype
 
 
@@ -795,7 +820,8 @@ class ProdForceSeA(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, natoms=192):
-        self.init_prim_io_names(inputs=['net_deriv_tensor', "in_deriv_tensor", "nlist_tensor"], outputs=['y'])
+        self.init_prim_io_names(
+            inputs=['net_deriv_tensor', "in_deriv_tensor", "nlist_tensor"], outputs=['y'])
         self.natoms = natoms
         self.add_prim_attr('natoms', self.natoms)
 

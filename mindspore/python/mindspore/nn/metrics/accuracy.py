@@ -50,6 +50,7 @@ class Accuracy(EvaluationBase):
         >>> print(accuracy)
         0.6666666666666666
     """
+
     def __init__(self, eval_type='classification'):
         super(Accuracy, self).__init__(eval_type)
         self.clear()
@@ -104,7 +105,8 @@ class Accuracy(EvaluationBase):
             result = (np.equal(indices, y) * 1).reshape(-1)
         elif self._type == 'multilabel':
             dimension_index = y_pred.ndim - 1
-            y_pred = y_pred.swapaxes(1, dimension_index).reshape(-1, self._class_num)
+            y_pred = y_pred.swapaxes(
+                1, dimension_index).reshape(-1, self._class_num)
             y = y.swapaxes(1, dimension_index).reshape(-1, self._class_num)
             result = np.equal(y_pred, y).all(axis=1) * 1
 

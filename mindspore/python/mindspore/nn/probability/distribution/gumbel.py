@@ -224,7 +224,7 @@ class Gumbel(TransformedDistribution):
         Evaluate cross entropy between Gumbel distributions.
 
         Args:
-            dist (str): The type of the distributions. Should be "Gumbel" in this case.
+            dist (str): The type of the distributions. must be "Gumbel" in this case.
             loc_b (Tensor): The loc of distribution b.
             scale_b (Tensor): The scale of distribution b.
         """
@@ -236,7 +236,7 @@ class Gumbel(TransformedDistribution):
         Evaluate Gumbel-Gumbel kl divergence, i.e. KL(a||b).
 
         Args:
-            dist (str): The type of the distributions. Should be "Gumbel" in this case.
+            dist (str): The type of the distributions. must be "Gumbel" in this case.
             loc_b (Tensor): The loc of distribution b.
             scale_b (Tensor): The scale of distribution b.
 

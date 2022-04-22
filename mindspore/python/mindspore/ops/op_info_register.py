@@ -80,7 +80,8 @@ def op_info_register(op_info):
         else:
             imply_path = "" if BUILT_IN_OPS_REGISTER_PATH in file_path else file_path
         if not op_lib.reg_op(op_info_real, imply_path):
-            raise ValueError('Invalid op info {}:\n{}\n'.format(file_path, op_info_real))
+            raise ValueError('Invalid op info {}:\n{}\n'.format(
+                file_path, op_info_real))
 
         def wrapped_function(*args, **kwargs):
             return func(*args, **kwargs)
@@ -250,11 +251,13 @@ class RegOp:
             TypeError: If the type of args is not tuple.
         """
         if len(self.inputs) + len(self.outputs) != len(args):
-            raise ValueError("input size add output size must be equal to dtype format size")
+            raise ValueError(
+                "input size add output size must be equal to dtype format size")
         dtype_format = []
         for arg in args:
             if not isinstance(arg, tuple) or len(arg) != 2:
-                raise ValueError("dtype and format value must be tuple of two elements")
+                raise ValueError(
+                    "dtype and format value must be tuple of two elements")
             self._is_string(arg[0])
             self._is_string(arg[1])
             dtype_format.append(arg)
@@ -647,9 +650,12 @@ class TBERegOp(RegOp):
             value_depend (str): Whether the input is constant value depend. Default: None.
             kwargs (dict): Other information of the input.
         """
-        param_list = [index, name, need_compile, param_type, shape, value_depend]
-        key_list = ["index", "name", "need_compile", "param_type", "shape", "value_depend"]
-        fn_list = [self._is_int, self._is_string, self._is_bool, self._is_string, self._is_string, self._is_string]
+        param_list = [index, name, need_compile,
+                      param_type, shape, value_depend]
+        key_list = ["index", "name", "need_compile",
+                    "param_type", "shape", "value_depend"]
+        fn_list = [self._is_int, self._is_string, self._is_bool,
+                   self._is_string, self._is_string, self._is_string]
         input_dict = self._check_param(param_list, key_list, fn_list, kwargs)
         value_depend_values = ("ignored", "optional", "required")
         if value_depend and value_depend.lower() not in value_depend_values:
@@ -672,7 +678,8 @@ class TBERegOp(RegOp):
         """
         param_list = [index, name, need_compile, param_type, shape]
         key_list = ["index", "name", "need_compile", "param_type", "shape"]
-        fn_list = [self._is_int, self._is_string, self._is_bool, self._is_string, self._is_string]
+        fn_list = [self._is_int, self._is_string,
+                   self._is_bool, self._is_string, self._is_string]
         output_dict = self._check_param(param_list, key_list, fn_list, kwargs)
         self.outputs.append(output_dict)
         return self
@@ -759,7 +766,7 @@ class CustomRegOp(RegOp):
         Register Custom op target information.
 
         Args:
-            target (str): Device target for current operator information, should be one of ["Ascend", "GPU", "CPU"].
+            target (str): Device target for current operator information, must be one of ["Ascend", "GPU", "CPU"].
                 Default: None.
         """
         self._is_string(target)

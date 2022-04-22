@@ -35,7 +35,7 @@
 // #20: writeNhwc/writeWino
 
 asm_function MatMul12x8A32Fp16
-    // r13(sp) and r15(pc) can not be used!!
+    // r13(sp) and r15(pc) cannot be used!!
     // r9 r4 is tmp register
     // r4-r8 and q4-q7 must be saved according to https://static.docs.arm.com/ihi0042/i/aapcs32.pdf
     push {r3-r11, lr}

@@ -29,7 +29,7 @@ class Dice(Metric):
         dice = \frac{2 * (pred \bigcap true)}{pred \bigcup true}
 
     Args:
-        smooth (float): A term added to the denominator to improve numerical stability. Should be greater than 0.
+        smooth (float): A term added to the denominator to improve numerical stability. must be greater than 0.
                         Default: 1e-5.
 
     Supported Platforms:
@@ -89,9 +89,11 @@ class Dice(Metric):
                              f"true value shape: {y.shape}.")
 
         intersection = np.dot(y_pred.flatten(), y.flatten())
-        unionset = np.dot(y_pred.flatten(), y_pred.flatten()) + np.dot(y.flatten(), y.flatten())
+        unionset = np.dot(y_pred.flatten(), y_pred.flatten()
+                          ) + np.dot(y.flatten(), y.flatten())
 
-        single_dice_coeff = 2 * float(intersection) / float(unionset + self.smooth)
+        single_dice_coeff = 2 * \
+            float(intersection) / float(unionset + self.smooth)
         self._dice_coeff_sum += single_dice_coeff
 
     def eval(self):

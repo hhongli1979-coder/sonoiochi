@@ -158,32 +158,44 @@ def cus_matmul_cube_fraczleftcast(input_x1, input_x2, bias=None, output_y=None, 
     if src_dtype == "float16":
         block_reduce = cce.BLOCK_REDUCE
 
-    block_in0, block_out0 = _get_block(trans_a, trans_b, m_shape, n_shape, km_shape, kn_shape)
+    block_in0, block_out0 = _get_block(
+        trans_a, trans_b, m_shape, n_shape, km_shape, kn_shape)
 
     if trans_a:
-        shape_aa_tmp = (m_shape // block_reduce, km_shape // block_in0, block_reduce, block_in0)
+        shape_aa_tmp = (m_shape // block_reduce, km_shape //
+                        block_in0, block_reduce, block_in0)
     else:
-        shape_aa_tmp = (m_shape // block_in0, km_shape // block_reduce, block_in0, block_reduce)
+        shape_aa_tmp = (m_shape // block_in0, km_shape //
+                        block_reduce, block_in0, block_reduce)
 
     if trans_b:
-        shape_bb_tmp = (kn_shape // block_out0, n_shape // block_reduce, block_reduce, block_out0)
+        shape_bb_tmp = (kn_shape // block_out0, n_shape //
+                        block_reduce, block_reduce, block_out0)
     else:
-        shape_bb_tmp = (kn_shape // block_reduce, n_shape // block_out0, block_out0, block_reduce)
-    shape_aa_tmp = (shape_aa_tmp[0], shape_aa_tmp[1], shape_aa_tmp[2], shape_aa_tmp[3])
-    shape_bb_tmp = (shape_bb_tmp[0], shape_bb_tmp[1], shape_bb_tmp[2], shape_bb_tmp[3])
+        shape_bb_tmp = (kn_shape // block_reduce, n_shape //
+                        block_out0, block_out0, block_reduce)
+    shape_aa_tmp = (shape_aa_tmp[0], shape_aa_tmp[1],
+                    shape_aa_tmp[2], shape_aa_tmp[3])
+    shape_bb_tmp = (shape_bb_tmp[0], shape_bb_tmp[1],
+                    shape_bb_tmp[2], shape_bb_tmp[3])
 
     if util.get_product_version() == util.VERSION_MINI:
         tik_instance = tik.Tik(tik.Dprofile("v100", "mini"))
     else:
         tik_instance = tik.Tik(tik.Dprofile("v100", "cloud"))
-    input_x1 = tik_instance.Tensor(input_x1.get("dtype"), shape_aa_tmp, name="left_matrix", scope=tik.scope_gm)
-    input_x2 = tik_instance.Tensor(input_x2.get("dtype"), shape_bb_tmp, name="right_matrix", scope=tik.scope_gm)
-    res_matmul0 = tik_instance.Tensor(output_y.get("dtype"), output_y.get("shape"), name="output", scope=tik.scope_gm)
-    mo_tile, ko_tile, no_tile, dig_opt = get_cus_tile_info(input_x1, input_x2, 128)
+    input_x1 = tik_instance.Tensor(input_x1.get(
+        "dtype"), shape_aa_tmp, name="left_matrix", scope=tik.scope_gm)
+    input_x2 = tik_instance.Tensor(input_x2.get(
+        "dtype"), shape_bb_tmp, name="right_matrix", scope=tik.scope_gm)
+    res_matmul0 = tik_instance.Tensor(output_y.get("dtype"), output_y.get(
+        "shape"), name="output", scope=tik.scope_gm)
+    mo_tile, ko_tile, no_tile, dig_opt = get_cus_tile_info(
+        input_x1, input_x2, 128)
     cus_cube_matmul_cast(tik_instance, input_x1, trans_a, input_x2, trans_b, res_matmul0,
                          mo_tile=mo_tile, ko_tile=ko_tile, no_tile=no_tile,
                          diag_opt=dig_opt, diag_size=128)
-    tik_instance.BuildCCE(kernel_name=kernel_name, inputs=[input_x1, input_x2], outputs=[res_matmul0])
+    tik_instance.BuildCCE(kernel_name=kernel_name, inputs=[
+                          input_x1, input_x2], outputs=[res_matmul0])
     return tik_instance
 
 
@@ -280,15 +292,19 @@ def cus_cube_matmul_cast(tik_instance, input_x1, trans_a, input_x2, trans_b,
             count = 0
             while repeate_num > repeate_times_max:
                 tik_instance.vconv(vectorfp32_size, 'none',
-                                   input_x2_cast_ub[count * repeate_times_max * vectorfp32_size],
-                                   input_x2_ub[count * repeate_times_max * vectorfp32_size],
+                                   input_x2_cast_ub[count *
+                                                    repeate_times_max * vectorfp32_size],
+                                   input_x2_ub[count *
+                                               repeate_times_max * vectorfp32_size],
                                    repeate_times_max,
                                    1, 1, 4, 8)
                 repeate_num -= repeate_times_max
                 count += 1
             tik_instance.vconv(vectorfp32_size, 'none',
-                               input_x2_cast_ub[count * repeate_times_max * vectorfp32_size],
-                               input_x2_ub[count * repeate_times_max * vectorfp32_size], repeate_num,
+                               input_x2_cast_ub[count *
+                                                repeate_times_max * vectorfp32_size],
+                               input_x2_ub[count * repeate_times_max *
+                                           vectorfp32_size], repeate_num,
                                1, 1, 4, 8)
             input_x2_l1 = tik_instance.Tensor("float16", [no_tile, ko_tile_inner, c0, c0],
                                               name="input_x2_l1", scope=tik.scope_cbuf)
@@ -323,7 +339,8 @@ def cus_cube_matmul_cast(tik_instance, input_x1, trans_a, input_x2, trans_b,
                                   ko_tile_inner * c0, no_tile * c0, 1)
         res_ub = tik_instance.Tensor(input_x1.dtype, [no_tile, mo_tile, c0, c0],
                                      name="resMatmul_ub", scope=tik.scope_ubuf)
-        tik_instance.data_move(res_ub, res_l0c, 0, 1, no_tile * mo_tile, 0, 0, 1)
+        tik_instance.data_move(res_ub, res_l0c, 0, 1,
+                               no_tile * mo_tile, 0, 0, 1)
         tik_instance.data_move(res[(core_n * loop_n_num + cc_n) * no_tile, core_m * mo_tile, 0, 0],
                                res_ub, 0, no_tile,
                                mo_tile * c0 * c0 * 2 // blocksize, 0,

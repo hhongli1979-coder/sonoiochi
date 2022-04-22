@@ -39,7 +39,8 @@ __all__ = ['Embedding', 'EmbeddingLookup', 'MultiFieldEmbeddingLookup']
 @constexpr
 def _check_input_2d(input_shape, param_name, func_name):
     if len(input_shape) != 2:
-        raise ValueError(f"For '{func_name}', the dimension of '{param_name}' should be 2d, but got {len(input_shape)}")
+        raise ValueError(
+            f"For '{func_name}', the dimension of '{param_name}' must be 2d, but got {len(input_shape)}")
     return True
 
 
@@ -99,13 +100,18 @@ class Embedding(Cell):
                  dtype=mstype.float32, padding_idx=None):
         """Initialize Embedding."""
         super(Embedding, self).__init__()
-        self.vocab_size = validator.check_value_type('vocab_size', vocab_size, [int], self.cls_name)
-        self.embedding_size = validator.check_value_type('embedding_size', embedding_size, [int], self.cls_name)
-        validator.check_value_type('use_one_hot', use_one_hot, [bool], self.cls_name)
-        validator.check_subclass("dtype", dtype, mstype.number_type, self.cls_name)
+        self.vocab_size = validator.check_value_type(
+            'vocab_size', vocab_size, [int], self.cls_name)
+        self.embedding_size = validator.check_value_type(
+            'embedding_size', embedding_size, [int], self.cls_name)
+        validator.check_value_type(
+            'use_one_hot', use_one_hot, [bool], self.cls_name)
+        validator.check_subclass(
+            "dtype", dtype, mstype.number_type, self.cls_name)
         self.use_one_hot = use_one_hot
         self.dtype = dtype
-        self.init_tensor = initializer(embedding_table, [vocab_size, embedding_size])
+        self.init_tensor = initializer(
+            embedding_table, [vocab_size, embedding_size])
         self.padding_idx = padding_idx
         if padding_idx is not None:
             self.padding_idx = validator.check_int_range(padding_idx, 0, vocab_size, Rel.INC_BOTH,
@@ -115,7 +121,8 @@ class Embedding(Cell):
             self.init_tensor = self.init_tensor.asnumpy()
             self.init_tensor[self.padding_idx] = 0
             self.init_tensor = Tensor(self.init_tensor)
-        self.embedding_table = Parameter(self.init_tensor, name='embedding_table')
+        self.embedding_table = Parameter(
+            self.init_tensor, name='embedding_table')
         self.expand = P.ExpandDims()
         self.reshape_flat = P.Reshape()
         self.shp_flat = (-1,)
@@ -133,8 +140,10 @@ class Embedding(Cell):
         flat_ids = self.reshape_flat(extended_ids, self.shp_flat)
 
         if self.use_one_hot:
-            one_hot_ids = self.one_hot(flat_ids, self.vocab_size, self.on_value, self.off_value)
-            output_for_reshape = self.array_mul(one_hot_ids, self.embedding_table)
+            one_hot_ids = self.one_hot(
+                flat_ids, self.vocab_size, self.on_value, self.off_value)
+            output_for_reshape = self.array_mul(
+                one_hot_ids, self.embedding_table)
         else:
             output_for_reshape = self.gather(self.embedding_table, flat_ids, 0)
 
@@ -182,7 +191,7 @@ class EmbeddingLookup(Cell):
         sparse (bool): Using sparse mode. When 'target' is set to 'CPU', 'sparse' has to be true. Default: True.
         vocab_cache_size (int): Cache size of the dictionary of embeddings. Default: 0. It is valid only in
             parameter server trainning mode and 'DEVICE' target. And the moment parameter of corresponding
-            optimizer will also be set to the cache size. In addition, it should be noted that it will cost the 'DEVICE'
+            optimizer will also be set to the cache size. In addition, it must be noted that it will cost the 'DEVICE'
             memory, so suggests setting a reasonable value to avoid insufficient memory.
 
     Inputs:
@@ -226,13 +235,16 @@ class EmbeddingLookup(Cell):
         """Initialize EmbeddingLookup."""
         super(EmbeddingLookup, self).__init__()
         validator.check_value_type('sparse', sparse, [bool], self.cls_name)
-        self.vocab_size = validator.check_positive_int(vocab_size, 'vocab_size')
-        self.vocab_cache_size = validator.check_non_negative_int(vocab_cache_size, 'vocab_cache_size')
+        self.vocab_size = validator.check_positive_int(
+            vocab_size, 'vocab_size')
+        self.vocab_cache_size = validator.check_non_negative_int(
+            vocab_cache_size, 'vocab_cache_size')
         self.target = target
         self.sparse = sparse
         self.cache_enable = self.vocab_cache_size > 0
         self.forward_unique = False
-        validator.check_string(target, ['CPU', 'DEVICE'], 'target', self.cls_name)
+        validator.check_string(
+            target, ['CPU', 'DEVICE'], 'target', self.cls_name)
         if not sparse and target == 'CPU':
             raise ValueError(f"For '{self.cls_name}', 'sparse' must be True when 'target' is \"CPU\", "
                              f"but got 'sparse': {sparse} and 'target': {target}")
@@ -244,11 +256,13 @@ class EmbeddingLookup(Cell):
         enable_ps = _get_ps_context("enable_ps")
         if enable_ps:
             self._process_vocab_cache(slice_mode)
-        self.embedding_size = validator.check_positive_int(embedding_size, 'embedding_size', self.cls_name)
+        self.embedding_size = validator.check_positive_int(
+            embedding_size, 'embedding_size', self.cls_name)
         self.embedding_table = Parameter(initializer(param_init, [self.vocab_size, self.embedding_size]),
                                          name='embedding_table')
         parallel_mode = _get_parallel_mode()
-        is_auto_parallel = parallel_mode in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL)
+        is_auto_parallel = parallel_mode in (
+            ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL)
         self.gather_revert = P.Gather()
         self.reshape_first = P.Reshape()
         self.reshape = P.Reshape()
@@ -257,23 +271,26 @@ class EmbeddingLookup(Cell):
         if is_auto_parallel:
             self.unique = P.Unique().shard(((1,),))
         if self.cache_enable and enable_ps:
-            self._set_voacb_cache_enable_for_ps(vocab_cache_size, embedding_size, vocab_size)
+            self._set_voacb_cache_enable_for_ps(
+                vocab_cache_size, embedding_size, vocab_size)
             if is_auto_parallel:
                 self.unique.add_prim_attr('cache_enable', True)
         indices_shape_size = 2
         if slice_mode == "field_slice" and is_auto_parallel:
             if not manual_shapes:
-                raise ValueError(f"For '{self.cls_name}', the 'manual_shapes' should not be none "
+                raise ValueError(f"For '{self.cls_name}', the 'manual_shapes' cannot be none "
                                  f"when the 'slice_mode' is \"filed_slice\", but got {manual_shapes}.")
             if not isinstance(manual_shapes, tuple):
                 raise TypeError(f"For '{self.cls_name}', the type of 'manual_shapes' must be tuple(int), "
                                 f"but got {type(manual_shapes).__name__}!")
             for dim in manual_shapes:
-                validator.check_positive_int(dim, 'manual shape dim', self.cls_name)
+                validator.check_positive_int(
+                    dim, 'manual shape dim', self.cls_name)
             self.gatherv2.add_prim_attr("manual_split", manual_shapes)
             self.embeddinglookup.add_prim_attr("manual_split", manual_shapes)
             self.gatherv2.shard(((get_group_size(), 1), (1, get_group_size())))
-            self.embeddinglookup.shard(((get_group_size(), 1), (1, get_group_size())))
+            self.embeddinglookup.shard(
+                ((get_group_size(), 1), (1, get_group_size())))
         elif slice_mode == "table_row_slice" and is_auto_parallel:
             full_batch = _get_full_batch()
             if (target == 'DEVICE' and not full_batch) or (self.cache_enable and enable_ps and sparse):
@@ -282,7 +299,8 @@ class EmbeddingLookup(Cell):
                 self.forward_unique = True
             indices_strategy = (1,)*indices_shape_size
             self.gatherv2.shard(((get_group_size(), 1), indices_strategy))
-            self.embeddinglookup.shard(((get_group_size(), 1), indices_strategy))
+            self.embeddinglookup.shard(
+                ((get_group_size(), 1), indices_strategy))
         elif slice_mode == "table_column_slice" and is_auto_parallel:
             if target == 'DEVICE':
                 indices_shape_size = 1
@@ -290,7 +308,8 @@ class EmbeddingLookup(Cell):
                 self.forward_unique = True
             indices_strategy = (1,)*indices_shape_size
             self.gatherv2.shard(((1, get_group_size()), indices_strategy))
-            self.embeddinglookup.shard(((1, get_group_size()), indices_strategy))
+            self.embeddinglookup.shard(
+                ((1, get_group_size()), indices_strategy))
         elif slice_mode == "batch_slice" and is_auto_parallel:
             indices_strategy = [get_group_size()]
             indices_strategy.extend([1]*(indices_shape_size - 1))
@@ -299,15 +318,18 @@ class EmbeddingLookup(Cell):
             self.embeddinglookup.shard(((1, 1), indices_strategy))
         else:
             if is_auto_parallel:
-                support_mode = ["field_slice", "table_row_slice", "table_column_slice", "batch_slice"]
+                support_mode = ["field_slice", "table_row_slice",
+                                "table_column_slice", "batch_slice"]
                 raise ValueError("For '{}', the 'slice_mode' must be in {}, "
                                  "but got \"{}\".".format(self.cls_name, support_mode, slice_mode))
         if self.cache_enable and not enable_ps:
-            raise ValueError(f"For '{self.cls_name}', haven't supported cache enable for not ps mode.")
+            raise ValueError(
+                f"For '{self.cls_name}', haven't supported cache enable for not ps mode.")
         self.embedding_table.unique = self.forward_unique
         self.max_norm = max_norm
         if self.max_norm is not None:
-            self.max_norm = validator.check_positive_float(self.max_norm, 'max_norm', self.cls_name)
+            self.max_norm = validator.check_positive_float(
+                self.max_norm, 'max_norm', self.cls_name)
             self.max_norm = Tensor(self.max_norm, dtype=mstype.float32)
 
     def _process_vocab_cache(self, slice_mode):
@@ -324,15 +346,16 @@ class EmbeddingLookup(Cell):
                                "mode, current mode is not parameter server trainning mode, so it will be ignored.")
                 return
             parallel_mode = _get_parallel_mode()
-            is_auto_parallel = parallel_mode in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL)
+            is_auto_parallel = parallel_mode in (
+                ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL)
             if is_auto_parallel:
                 rank_size = get_group_size()
                 rank_id = get_rank()
                 full_batch = _get_full_batch()
                 if rank_size > 1 and not (full_batch and slice_mode == "table_row_slice"):
                     raise ValueError(f"For '{self.cls_name}', the cache of parameter server parallel should only be "
-                                     f"used in \"full_batch\" and the value of \"full_batch\" should be True. "
-                                     f"Meanwhile, the value of 'slice_mode' should be \"table_row_slice\"."
+                                     f"used in \"full_batch\" and the value of \"full_batch\" must be True. "
+                                     f"Meanwhile, the value of 'slice_mode' must be \"table_row_slice\"."
                                      f"But got full_batch: {full_batch} and 'slice_mode': \"{slice_mode}\".")
                 self.vocab_cache_size = self.vocab_cache_size * rank_size
                 _set_rank_id(rank_id)
@@ -354,7 +377,8 @@ class EmbeddingLookup(Cell):
         if self.sparse:
             self.forward_unique = True
         if _is_role_worker():
-            _insert_hash_table_size(self.embedding_table.name, vocab_cache_size, embedding_size, vocab_size)
+            _insert_hash_table_size(
+                self.embedding_table.name, vocab_cache_size, embedding_size, vocab_size)
 
     def construct(self, indices):
         if self.target == "CPU":
@@ -364,8 +388,10 @@ class EmbeddingLookup(Cell):
                 shp = self.shape(indices) + (self.embedding_size,)
                 indices_flatten = self.reshape_first(indices, (-1,))
                 unique_id, unique_idx = self.unique(indices_flatten)
-                weight_unique = self.gatherv2(self.embedding_table, unique_id, 0)
-                weight_flatten = self.gather_revert(weight_unique, unique_idx, 0)
+                weight_unique = self.gatherv2(
+                    self.embedding_table, unique_id, 0)
+                weight_flatten = self.gather_revert(
+                    weight_unique, unique_idx, 0)
                 out = self.reshape(weight_flatten, shp)
             else:
                 out = self.gatherv2(self.embedding_table, indices, 0)
@@ -456,7 +482,8 @@ class MultiFieldEmbeddingLookup(EmbeddingLookup):
         """Initialize MultiFieldEmbeddingLookup."""
         super(MultiFieldEmbeddingLookup, self).__init__(vocab_size, embedding_size, param_init, target,
                                                         slice_mode, feature_num_list, max_norm, sparse)
-        self.field_size = validator.check_positive_int(field_size, 'field_size', self.cls_name)
+        self.field_size = validator.check_positive_int(
+            field_size, 'field_size', self.cls_name)
         self.operator = operator
 
         self.mul = P.Mul()
@@ -474,7 +501,8 @@ class MultiFieldEmbeddingLookup(EmbeddingLookup):
         self.max_mask_mul = P.Mul()
         self.max_no_equal = P.NotEqual()
 
-        validator.check_string(operator, ['SUM', 'MAX', 'MEAN'], 'operator', self.cls_name)
+        validator.check_string(
+            operator, ['SUM', 'MAX', 'MEAN'], 'operator', self.cls_name)
         if operator == MultiFieldEmbeddingLookup.OPERATOR_SUM:
             self.merge_op = P.UnsortedSegmentSum()
         elif operator == MultiFieldEmbeddingLookup.OPERATOR_MAX:
@@ -482,25 +510,31 @@ class MultiFieldEmbeddingLookup(EmbeddingLookup):
         else:
             self.merge_op = P.UnsortedSegmentSum()
 
-
         parallel_mode = _get_parallel_mode()
-        is_auto_parallel = parallel_mode in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL)
+        is_auto_parallel = parallel_mode in (
+            ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL)
         if slice_mode in ["table_row_slice", "batch_slice"] and is_auto_parallel:
-            self.merge_op.shard(((get_group_size(), 1, 1), (get_group_size(), 1)))
+            self.merge_op.shard(
+                ((get_group_size(), 1, 1), (get_group_size(), 1)))
             self.expand.shard(((get_group_size(),),))
             self.bias_add.shard(((1, 1), (1, 1)))
-            self.mul.shard(((get_group_size(), 1, 1), (get_group_size(), 1, 1)))
+            self.mul.shard(((get_group_size(), 1, 1),
+                           (get_group_size(), 1, 1)))
             self.count_op.shard(((get_group_size(), 1), (get_group_size(), 1)))
             self.add.shard(((get_group_size(),), (get_group_size(),)))
-            self.div_no_nan.shard(((get_group_size(), 1), (get_group_size(), 1)))
-            self.max_mask_mul.shard(((get_group_size(), 1), (get_group_size(), 1)))
+            self.div_no_nan.shard(
+                ((get_group_size(), 1), (get_group_size(), 1)))
+            self.max_mask_mul.shard(
+                ((get_group_size(), 1), (get_group_size(), 1)))
             self.max_no_equal.shard(((1,), ()))
             if operator == MultiFieldEmbeddingLookup.OPERATOR_MAX:
                 self.equal.shard(((get_group_size(), 1, 1), ()))
                 self.inf_mask_mul.shard(((get_group_size(), 1, 1), ()))
-                self.merge_op.shard(((get_group_size(), 1), (get_group_size(),)))
+                self.merge_op.shard(
+                    ((get_group_size(), 1), (get_group_size(),)))
                 self.count_op.shard(((get_group_size(),), (get_group_size(),)))
-                self.inf_add.shard(((get_group_size(), 1, 1), (get_group_size(), 1, 1)))
+                self.inf_add.shard(
+                    ((get_group_size(), 1, 1), (get_group_size(), 1, 1)))
         elif slice_mode == "table_column_slice" and is_auto_parallel:
             self.merge_op.shard(((1, 1, get_group_size()), (1, 1)))
             self.div_no_nan.shard(((1, get_group_size()), (1, 1)))
@@ -519,7 +553,7 @@ class MultiFieldEmbeddingLookup(EmbeddingLookup):
                 self.inf_add.shard(((1, 1, get_group_size()), (1, 1, 1)))
         else:
             if is_auto_parallel:
-                raise ValueError("For '{}', the 'slice_mode' should be in ['table_row_slice', 'batch_slice' and \
+                raise ValueError("For '{}', the 'slice_mode' must be in ['table_row_slice', 'batch_slice' and \
                                        'table_column_slice'], but got {}".format(self.cls_name, str(slice_mode)))
 
         # Min value for fp32
@@ -530,9 +564,12 @@ class MultiFieldEmbeddingLookup(EmbeddingLookup):
         _check_input_2d(F.shape(input_indices), "input_indices", self.cls_name)
         _check_input_2d(F.shape(input_values), "input_values", self.cls_name)
         _check_input_2d(F.shape(field_ids), "field_ids", self.cls_name)
-        _check_input_dtype(F.dtype(input_indices), "input_indices", [mstype.int32, mstype.int64], self.cls_name)
-        _check_input_dtype(F.dtype(input_values), "input_values", [mstype.float32], self.cls_name)
-        _check_input_dtype(F.dtype(field_ids), "field_ids", [mstype.int32], self.cls_name)
+        _check_input_dtype(F.dtype(input_indices), "input_indices", [
+                           mstype.int32, mstype.int64], self.cls_name)
+        _check_input_dtype(F.dtype(input_values), "input_values", [
+                           mstype.float32], self.cls_name)
+        _check_input_dtype(F.dtype(field_ids), "field_ids",
+                           [mstype.int32], self.cls_name)
 
         batch_size = self.shape(input_indices)[0]
         num_segments = batch_size * self.field_size
@@ -547,8 +584,10 @@ class MultiFieldEmbeddingLookup(EmbeddingLookup):
                 shp = self.shape(input_indices) + (self.embedding_size,)
                 indices_flatten = self.reshape(input_indices, (-1,))
                 unique_id, unique_idx = self.unique(indices_flatten)
-                weight_unique = self.gatherv2(self.embedding_table, unique_id, 0)
-                weight_flatten = self.gather_revert(weight_unique, unique_idx, 0)
+                weight_unique = self.gatherv2(
+                    self.embedding_table, unique_id, 0)
+                weight_flatten = self.gather_revert(
+                    weight_unique, unique_idx, 0)
                 out = self.reshape(weight_flatten, shp)
             else:
                 out = self.gatherv2(self.embedding_table, input_indices, 0)
@@ -557,13 +596,16 @@ class MultiFieldEmbeddingLookup(EmbeddingLookup):
             clip_by_norm = ClipByNorm(axis)
             out = clip_by_norm(out, self.max_norm)
 
-        weights = self.reshape(input_values, (batch_size, self.shape(input_indices)[1], 1))
+        weights = self.reshape(
+            input_values, (batch_size, self.shape(input_indices)[1], 1))
         embedding = self.mul(weights, out)
 
         if self.operator == 'MAX':
             # Fill the padding value to -inf, so the padded value will not influence the results
-            negative_inf_mask = self.cast(self.equal(weights, 0), mstype.float32)
-            inf_mask = self.inf_mask_mul(negative_inf_mask, self.negative_inf_value)
+            negative_inf_mask = self.cast(
+                self.equal(weights, 0), mstype.float32)
+            inf_mask = self.inf_mask_mul(
+                negative_inf_mask, self.negative_inf_value)
             embedding = self.inf_add(embedding, inf_mask)
             embedding = self.reshape(embedding, (-1, self.embedding_size))
             field_ids = self.reshape(field_ids, (-1,))
@@ -571,15 +613,19 @@ class MultiFieldEmbeddingLookup(EmbeddingLookup):
         merged_vectors = self.merge_op(embedding, field_ids, num_segments)
 
         if self.operator == 'MAX':
-            value_count = self.count_op(self.abs(self.reshape(input_values, (-1,))), field_ids, num_segments)
-            value_zeros = self.cast(self.max_no_equal(value_count, 0.0), mstype.float32)
+            value_count = self.count_op(self.abs(self.reshape(
+                input_values, (-1,))), field_ids, num_segments)
+            value_zeros = self.cast(self.max_no_equal(
+                value_count, 0.0), mstype.float32)
             count = self.expand(value_zeros, -1)
             merged_vectors = self.max_mask_mul(merged_vectors, count)
 
         if self.operator == 'MEAN':
-            value_count = self.count_op(self.abs(input_values), field_ids, num_segments)
+            value_count = self.count_op(
+                self.abs(input_values), field_ids, num_segments)
             value_count = self.expand(value_count, -1)
             merged_vectors = self.div_no_nan(merged_vectors, value_count)
 
-        merged_vectors = self.reshape(merged_vectors, (batch_size, self.field_size, -1))
+        merged_vectors = self.reshape(
+            merged_vectors, (batch_size, self.field_size, -1))
         return merged_vectors

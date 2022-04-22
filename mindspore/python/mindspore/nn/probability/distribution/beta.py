@@ -302,7 +302,7 @@ class Beta(Distribution):
         Evaluate cross entropy between Beta distributions.
 
         Args:
-            dist (str): Type of the distributions. Should be "Beta" in this case.
+            dist (str): Type of the distributions. must be "Beta" in this case.
             concentration1_b (Tensor): concentration1 of distribution b.
             concentration0_b (Tensor): concentration0 of distribution b.
             concentration1_a (Tensor): concentration1 of distribution a. Default: self._concentration1.
@@ -338,7 +338,7 @@ class Beta(Distribution):
         Evaluate Beta-Beta KL divergence, i.e. KL(a||b).
 
         Args:
-            dist (str): The type of the distributions. Should be "Beta" in this case.
+            dist (str): The type of the distributions. must be "Beta" in this case.
             concentration1_b (Tensor): The concentration1 of distribution b.
             concentration0_b (Tensor): The concentration0 distribution b.
             concentration1_a (Tensor): The concentration1 of distribution a. Default: self._concentration1.

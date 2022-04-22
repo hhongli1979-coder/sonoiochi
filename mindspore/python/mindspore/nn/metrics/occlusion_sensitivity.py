@@ -41,7 +41,7 @@ class OcclusionSensitivity(Metric):
         margin (Union[int, Sequence]): Create a cuboid / cube around the voxel you want to occlude. Default: 2.
         n_batch (int): number of images in a batch. Default: 128.
         b_box (Sequence): Bounding box on which to perform the analysis. The output image will also match in size.
-                          There should be a minimum and maximum for all dimensions except batch:
+                          There must be a minimum and maximum for all dimensions except batch:
                           ``[min1, max1, min2, max2,...]``. If no bounding box is supplied, this will be the same size
                           as the input image. If a bounding box is used, the output image will be cropped to this size.
                           Default: None.
@@ -73,12 +73,14 @@ class OcclusionSensitivity(Metric):
         >>> print(score)
         [0.29999995    0.6    1.    0.9]
     """
+
     def __init__(self, pad_val=0.0, margin=2, n_batch=128, b_box=None):
         super().__init__()
         self.pad_val = validator.check_value_type("pad_val", pad_val, [float])
         self.margin = validator.check_value_type("margin", margin, [int, list])
         self.n_batch = validator.check_value_type("n_batch", n_batch, [int])
-        self.b_box = b_box if b_box is None else validator.check_value_type("b_box", b_box, [list])
+        self.b_box = b_box if b_box is None else validator.check_value_type(
+            "b_box", b_box, [list])
         self.clear()
 
     def clear(self):
@@ -115,18 +117,19 @@ class OcclusionSensitivity(Metric):
 
         if y_pred.shape[0] > 1:
             raise RuntimeError(f"For 'OcclusionSensitivity.update', the shape at index 0 of the predicted value "
-                               f"(input[1]) should be 1, but got {y_pred.shape[0]}.")
+                               f"(input[1]) must be 1, but got {y_pred.shape[0]}.")
 
         if isinstance(label, int):
             label = np.array([[label]], dtype=int)
         # If the label is a tensor, make sure  there's only 1 element
         elif np.prod(label.shape) != y_pred.shape[0]:
-            raise RuntimeError(f"For 'OcclusionSensitivity.update', the number of the label (input[2]) should be "
+            raise RuntimeError(f"For 'OcclusionSensitivity.update', the number of the label (input[2]) must be "
                                f"same as the batches, but got the label number {np.prod(label.shape)}, "
                                f"and batches {y_pred.shape[0]}.")
 
         y_pred_shape = np.array(y_pred.shape[1:])
-        b_box_min, b_box_max = _check_input_bounding_box(self.b_box, y_pred_shape)
+        b_box_min, b_box_max = _check_input_bounding_box(
+            self.b_box, y_pred_shape)
 
         temp = model(Tensor(y_pred)).asnumpy()
         self._baseline = temp[0, label].item()
@@ -145,16 +148,19 @@ class OcclusionSensitivity(Metric):
                 idx += b_box_min
 
             min_idx = [max(0, i - self.margin) for i in idx]
-            max_idx = [min(j, i + self.margin) for i, j in zip(idx, y_pred_shape)]
+            max_idx = [min(j, i + self.margin)
+                       for i, j in zip(idx, y_pred_shape)]
 
             occlu_im = y_pred.copy()
-            occlu_im[(...,) + tuple(slice(i, j) for i, j in zip(min_idx, max_idx))] = self.pad_val
+            occlu_im[(...,) + tuple(slice(i, j)
+                                    for i, j in zip(min_idx, max_idx))] = self.pad_val
 
             batch_images.append(occlu_im)
             batch_ids.append(label)
 
             if len(batch_images) == self.n_batch or i == num_required_predictions - 1:
-                sensitivity_im = _append_to_sensitivity_im(model, batch_images, batch_ids, sensitivity_im)
+                sensitivity_im = _append_to_sensitivity_im(
+                    model, batch_images, batch_ids, sensitivity_im)
                 batch_images = []
                 batch_ids = []
 
@@ -173,7 +179,8 @@ class OcclusionSensitivity(Metric):
 
         """
         if not self._is_update:
-            raise RuntimeError("Please call the 'update' method before calling 'eval' method.")
+            raise RuntimeError(
+                "Please call the 'update' method before calling 'eval' method.")
 
         sensitivity = self._baseline - np.squeeze(self._sensitivity_im)
 
@@ -203,7 +210,7 @@ def _check_input_bounding_box(b_box, im_shape):
     else:
         if len(b_box) != 2 * len(im_shape):
             raise ValueError(f"For 'OcclusionSensitivity', the bounding box should contain upper and lower for "
-                             f"all dimensions (except batch number), and the length of 'b_box' should be twice "
+                             f"all dimensions (except batch number), and the length of 'b_box' must be twice "
                              f"as long as predicted value's (except batch number), but got 'b_box' length "
                              f"{len(b_box)}, predicted value length (except batch number) {len(im_shape)}.")
 
@@ -212,10 +219,10 @@ def _check_input_bounding_box(b_box, im_shape):
         b_box_min[b_box_min < 0] = 0
         b_box_max[b_box_max < 0] = im_shape[b_box_max < 0] - 1
         if np.any(b_box_max >= im_shape):
-            raise ValueError("For 'OcclusionSensitivity', maximum bounding box should be smaller than image size "
+            raise ValueError("For 'OcclusionSensitivity', maximum bounding box must be smaller than image size "
                              "for all values.")
         if np.any(b_box_min > b_box_max):
-            raise ValueError("For 'OcclusionSensitivity', minimum bounding box should be smaller than maximum "
+            raise ValueError("For 'OcclusionSensitivity', minimum bounding box must be smaller than maximum "
                              "bounding box for all values.")
 
     return b_box_min, b_box_max

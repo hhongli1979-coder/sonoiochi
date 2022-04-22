@@ -243,7 +243,7 @@ class Exponential(Distribution):
         Evaluate cross entropy between Exponential distributions.
 
         Args:
-            dist (str): The type of the distributions. Should be "Exponential" in this case.
+            dist (str): The type of the distributions. must be "Exponential" in this case.
             rate_b (Tensor): The rate of distribution b.
             rate_a (Tensor): The rate of distribution a. Default: self.rate.
         """
@@ -323,7 +323,7 @@ class Exponential(Distribution):
         Evaluate exp-exp kl divergence, i.e. KL(a||b).
 
         Args:
-            dist (str): The type of the distributions. Should be "Exponential" in this case.
+            dist (str): The type of the distributions. must be "Exponential" in this case.
             rate_b (Tensor): The rate of distribution b.
             rate_a (Tensor): The rate of distribution a. Default: self.rate.
         """

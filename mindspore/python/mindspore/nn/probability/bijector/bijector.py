@@ -180,8 +180,8 @@ class Bijector(Cell):
         elif value_t.dtype != self.dtype:
             raise TypeError(
                 f"{name} should have the same dtype as the bijector's dtype.")
-        self.default_parameters += [value,]
-        self.parameter_names += [name,]
+        self.default_parameters += [value, ]
+        self.parameter_names += [name, ]
         return value_t
 
     def _calc_batch_shape(self):

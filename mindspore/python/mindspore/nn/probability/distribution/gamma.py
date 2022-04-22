@@ -297,7 +297,7 @@ class Gamma(Distribution):
         Evaluate cross entropy between Gamma distributions.
 
         Args:
-            dist (str): Type of the distributions. Should be "Gamma" in this case.
+            dist (str): Type of the distributions. must be "Gamma" in this case.
             concentration_b (Tensor): concentration of distribution b.
             rate_b (Tensor): rate of distribution b.
             concentration_a (Tensor): concentration of distribution a. Default: self._concentration.
@@ -352,7 +352,7 @@ class Gamma(Distribution):
         Evaluate Gamma-Gamma KL divergence, i.e. KL(a||b).
 
         Args:
-            dist (str): The type of the distributions. Should be "Gamma" in this case.
+            dist (str): The type of the distributions. must be "Gamma" in this case.
             concentration_b (Tensor): The concentration of distribution b.
             rate_b (Tensor): The rate distribution b.
             concentration_a (Tensor): The concentration of distribution a. Default: self._concentration.

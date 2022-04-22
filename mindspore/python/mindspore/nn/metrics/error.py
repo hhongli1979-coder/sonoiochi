@@ -46,6 +46,7 @@ class MAE(Metric):
         >>> print(result)
         0.037499990314245224
     """
+
     def __init__(self):
         super(MAE, self).__init__()
         self.clear()
@@ -62,7 +63,7 @@ class MAE(Metric):
 
         Args:
             inputs: Input `y_pred` and `y` for calculating MAE where the shape of
-                `y_pred` and `y` are both N-D and the shape should be the same.
+                `y_pred` and `y` are both N-D and the shape must be the same.
 
         Raises:
             ValueError: If the number of the input is not 2.
@@ -122,6 +123,7 @@ class MSE(Metric):
         >>> print(result)
         0.0031250009778887033
     """
+
     def __init__(self):
         super(MSE, self).__init__()
         self.clear()
@@ -138,7 +140,7 @@ class MSE(Metric):
 
         Args:
             inputs: Input `y_pred` and `y` for calculating the MSE where the shape of
-                `y_pred` and `y` are both N-D and the shape should be the same.
+                `y_pred` and `y` are both N-D and the shape must be the same.
 
         Raises:
             ValueError: If the number of inputs is not 2.
