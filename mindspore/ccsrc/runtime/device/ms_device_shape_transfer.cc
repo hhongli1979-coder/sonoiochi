@@ -381,7 +381,7 @@ ShapeVector DeviceShapeTransfer::GetDeviceShapeByFormat(const ShapeVector &shape
   if (format == kOpFormat_FRAC_Z) {
     groups = common::AnfAlgo::GetAttrGroups(node, index);
   }
-  ShapeVector input_hidden_size = {kAlign16, kAlign16};
+  ShapeVector input_hidden_size = {kAlign1, kAlign1};
   if (format == kOpFormat_FRACTAL_ZN_RNN || format == kOpFormat_ND_RNN_BIAS) {
     input_hidden_size = GetAttrInputAndHiddenSize(node);
   }
@@ -778,7 +778,7 @@ ShapeVector DeviceShapeTransfer::NDRNNBiasDeviceShape(const ShapeVector &shape, 
 
 ShapeVector DeviceShapeTransfer::GetAttrInputAndHiddenSize(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-  std::vector<int64_t> input_hidden_size = {kAlign16, kAlign16};
+  std::vector<int64_t> input_hidden_size = {kAlign1, kAlign1};
   if (!node->isa<CNode>() && !node->isa<Parameter>()) {
     return input_hidden_size;
   }
@@ -788,15 +788,14 @@ ShapeVector DeviceShapeTransfer::GetAttrInputAndHiddenSize(const AnfNodePtr &nod
     input_hidden_size[0] = param->input_size();
     input_hidden_size[1] = param->hidden_size();
   } else {
-    CNodePtr cnode = node->cast<CNodePtr>();
-    if (cnode == nullptr || !common::AnfAlgo::HasNodeAttr(kAttrHiddenSize, cnode) ||
-        !common::AnfAlgo::HasNodeAttr(kAttrInputSize, cnode)) {
-      MS_LOG(EXCEPTION)
-        << "Node with format FRACTAL_ZN_RNN or ND_RNN_BIAS should have hidden_size or input_size attr. Node info:"
-        << node->DebugString();
+    auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    if (common::AnfAlgo::HasNodeAttr(kAttrHiddenSize, cnode)) {
+      input_hidden_size[1] = common::AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrHiddenSize);
     }
-    input_hidden_size[0] = common::AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrInputSize);
-    input_hidden_size[1] = common::AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrHiddenSize);
+    if (common::AnfAlgo::HasNodeAttr(kAttrInputSize, cnode)) {
+      input_hidden_size[0] = common::AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrInputSize);
+    }
   }
   return input_hidden_size;
 }

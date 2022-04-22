@@ -173,6 +173,7 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
   static bool IsDynamicShapeSkipExecute(const CNodePtr &cnode);
   // return true if need to update output's shape and type after launch
   static bool IsNeedUpdateShapeAndTypeAfterLaunch(const AnfNodePtr &cnode);
+  static void SetFFTSExecOrder(const std::vector<CNodePtr> &node_list);
 };
 }  // namespace session
 using AnfAlgo = session::AnfRuntimeAlgorithm;

@@ -392,9 +392,9 @@ void SetKernelBuildInfo(const std::shared_ptr<KernelBuildInfo::KernelBuildInfoBu
 
   auto imply_type = op_info_ptr->imply_type();
   builder->SetProcessor(processor);
-  std::string fusion_name = op_info_ptr->fusion_type();
-  auto fusion_type = GetFusionTypeByName(fusion_name);
-  builder->SetFusionType(fusion_type);
+  //  std::string fusion_name = op_info_ptr->fusion_type();
+  //  auto fusion_type = GetFusionTypeByName(fusion_name);
+  //  builder->SetFusionType(fusion_type);
 
   if (imply_type == kAKG) {
     builder->SetKernelType(AKG_KERNEL);

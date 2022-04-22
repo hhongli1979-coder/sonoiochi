@@ -37,6 +37,7 @@
 #include "runtime/device/memory_scheduler.h"
 #include "ir/device_event.h"
 #include "include/backend/visible.h"
+#include "plugin/device/ascend/optimizer/ffts/ffts_utils.h"
 
 using mindspore::tensor::Tensor;
 using std::vector;
@@ -156,6 +157,14 @@ class KernelRuntime {
   void AssignCommunicationNodeOutputMem(MemType type, const AnfNodePtr &node);
   void AssignCommunicationNodeInputMem(MemType type, const AnfNodePtr &node);
   void AssignCommunicationNodeMem(MemType type, const AnfNodePtr &node);
+
+  void UpdateFFTSNodeWorkspace(const session::KernelGraph &graph);
+  void AssignFFTSPhonyNodeMem(const CNodePtr &node);
+  void AssignFFTSNodeSubGraphMem(const KernelGraphPtr &graph, const uint8_t *ptr);
+  void AssignFFTSNodeInputMem(MemType type, const AnfNodePtr &node, const KernelGraphPtr &sub_graph);
+  void AssignFFTSNodeOutputMem(const AnfNodePtr &node, const KernelGraphPtr &sub_graph);
+  void AssignFFTSNodeMem(MemType type, const AnfNodePtr &node);
+
   bool LaunchKernelWithPynativeProfiling(kernel::KernelMod *kernel_mod, const std::string &op_name,
                                          const KernelLaunchInfo &kernel_launch_address, void *stream);
 

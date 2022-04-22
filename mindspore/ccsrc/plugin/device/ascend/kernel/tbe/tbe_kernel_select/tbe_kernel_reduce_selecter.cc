@@ -39,8 +39,9 @@ bool TbeKernelReduceSelecter::GetShapeInfo(SupportFormat *support_format) {
   auto input_num = common::AnfAlgo::GetInputTensorNum(cnode_ptr_);
   auto output_num = common::AnfAlgo::GetOutputTensorNum(cnode_ptr_);
   if (input_num != 1 || output_num != 1) {
-    MS_LOG(EXCEPTION) << "Reduce operator only support one input/output, input num: " << input_num
-                      << ", output num: " << output_num;
+    MS_LOG(ERROR) << "Reduce operator only support one input/output, input num: " << input_num
+                  << ", output num: " << output_num;
+    return false;
   }
   // get input/output shape
   input_shape_ = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode_ptr_, kInputIndex_0);

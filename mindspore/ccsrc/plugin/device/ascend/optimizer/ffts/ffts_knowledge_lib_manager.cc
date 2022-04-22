@@ -1,0 +1,80 @@
+/**
+ * Copyright 2022 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "plugin/device/ascend/optimizer/ffts/ffts_knowledge_lib_manager.h"
+#include <vector>
+#include <string>
+#include "utils/hash_map.h"
+#include "base/base.h"
+#include "ir/anf.h"
+
+namespace mindspore {
+namespace opt {
+FFTSKnowledgeLibManager &FFTSKnowledgeLibManager::Instance() {
+  static FFTSKnowledgeLibManager instance{};
+  return instance;
+}
+
+// TODO
+void FFTSKnowledgeLibManager::Load() { 
+  FFTSKnowledgeLibPtr test = std::make_shared<FFTSKnowledgeLib>("test_ffts_convrelu");
+  // size_t graph_id = std::stoul("17055721488822568802");
+  size_t graph_id = std::stoul("14228869973019074669");
+  test->set_graph_id(graph_id);
+  FFTSNodeInfo conv_info;
+  conv_info.core_num = {2};
+  conv_info.cut_type = {0};
+  conv_info.cut_value = {2};
+  conv_info.ffts_mode = 2;
+  conv_info.scope_id = 2;
+  // conv_info.node_id = std::stoul("6359830591603265197");
+  conv_info.node_id = std::stoul("8281125627457383030");
+  conv_info.node_name = "Default/conv2d-Conv2d/Conv2D-op1";
+  conv_info.window_size = 2;
+  FFTSNodeInfo cast_info;
+  cast_info.core_num = {2};
+  cast_info.cut_type = {0};
+  cast_info.cut_value = {2};
+  cast_info.ffts_mode = 2;
+  cast_info.scope_id = 2;
+  cast_info.node_id = std::stoul("11644460108730255611");
+  cast_info.node_name = "Default/conv2d-Conv2d/Cast-op73";
+  cast_info.window_size = 2;
+  FFTSNodeInfo relu_info;
+  relu_info.core_num = {2};
+  relu_info.cut_type = {0};
+  relu_info.cut_value = {2};
+  relu_info.ffts_mode = 2;
+  relu_info.scope_id = 2;
+  relu_info.node_id = std::stoul("15071791097649633591");
+  relu_info.node_name = "Default/ReLU-op2";
+  relu_info.window_size = 2;
+  test->AddNodeInfo(conv_info);
+  test->AddNodeInfo(cast_info);
+  test->AddNodeInfo(relu_info);
+
+  knowledge_lib_map_.emplace(graph_id, test);
+}
+
+bool FFTSKnowledgeLibManager::Query(size_t graph_id, FFTSKnowledgeLibPtr *knowledge_lib) {
+  if (knowledge_lib_map_.find(graph_id) == knowledge_lib_map_.end()) {
+    return false;
+  }
+  *knowledge_lib = knowledge_lib_map_[graph_id];
+  return true;
+}
+}  // namespace opt
+}  // namespace mindspore

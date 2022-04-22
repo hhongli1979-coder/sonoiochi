@@ -252,26 +252,6 @@ void GetFusionScopeInputNodeList(const session::KernelGraph &kernel_graph,
   }
 }
 
-bool TupleGetitemNodeCompare(const AnfNodePtr &node1, const AnfNodePtr &node2) {
-  MS_EXCEPTION_IF_NULL(node1);
-  MS_EXCEPTION_IF_NULL(node2);
-  auto getitem1 = node1->cast<CNodePtr>();
-  auto getitem2 = node2->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(getitem1);
-  MS_EXCEPTION_IF_NULL(getitem2);
-  if (getitem1->size() < kTupleGetItemInputSize) {
-    MS_LOG(EXCEPTION) << "Node's input size less than " << kTupleGetItemInputSize << ", getitem1["
-                      << getitem1->DebugString() << "]";
-  }
-  if (getitem2->size() < kTupleGetItemInputSize) {
-    MS_LOG(EXCEPTION) << "Node's input size less than " << kTupleGetItemInputSize << ", getitem1["
-                      << getitem2->DebugString() << "]";
-  }
-  auto output_idx1 = GetValue<int64_t>(GetValueNode(getitem1->input(kIndex2)));
-  auto output_idx2 = GetValue<int64_t>(GetValueNode(getitem2->input(kIndex2)));
-  return output_idx1 < output_idx2;
-}
-
 AnfNodePtr RemoveNodeFromUpdateState(session::KernelGraph *kernel_graph, const AnfNodePtr &node,
                                      const AnfNodePtr &updatestate) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
@@ -345,7 +325,7 @@ void GetFusionScopeOutputNodeList(session::KernelGraph *kernel_graph,
             (void)tuple_getitem_nodes.emplace_back(user.first);
           }
         }
-        std::sort(tuple_getitem_nodes.begin(), tuple_getitem_nodes.end(), TupleGetitemNodeCompare);
+        std::sort(tuple_getitem_nodes.begin(), tuple_getitem_nodes.end(), CompareTupleGetitem);
         for (auto &getitem : tuple_getitem_nodes) {
           MS_EXCEPTION_IF_NULL(getitem);
           auto getitem_ptr = getitem->cast<CNodePtr>();

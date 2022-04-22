@@ -130,6 +130,8 @@
 #include "plugin/device/ascend/optimizer/ir_fission/batch_norm_grad_infer_fission.h"
 #include "plugin/device/ascend/optimizer/ir_fission/split_fission.h"
 #include "plugin/device/ascend/optimizer/ir_fission/splitv_fission.h"
+#include "plugin/device/ascend/optimizer/ir_fusion/add_input_to_output.h"
+#include "plugin/device/ascend/optimizer/ir_fusion/conv2d_backprop_input_dilation_fusion.h"
 #include "plugin/device/ascend/optimizer/format_type/remove_internal_output.h"
 #include "plugin/device/ascend/optimizer/ir_fission/concat_fission.h"
 #include "plugin/device/ascend/optimizer/ir_fission/pack_fission.h"
@@ -154,6 +156,9 @@
 #include "plugin/device/ascend/optimizer/mindir/bn_grad_unify_mindir.h"
 #include "plugin/device/ascend/optimizer/mindir/all_to_all_unify_mindir.h"
 #include "plugin/device/ascend/optimizer/mindir/neighbor_exchange_v2_unify_mindir.h"
+#include "plugin/device/ascend/optimizer/ffts/ffts_optimizer.h"
+#include "plugin/device/ascend/optimizer/ffts/ffts_knowledge_lib_manager.h"
+#include "plugin/device/ascend/optimizer/ffts/graph_partition.h"
 #include "backend/common/pass/adjust_depend_for_parallel_optimizer_recompute_all_gather.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_compile.h"
 #include "utils/ms_context.h"
@@ -162,7 +167,7 @@
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/debug/dump_proto.h"
 #include "include/common/debug/draw.h"
-
+#include "plugin/device/ascend/kernel/tbe/tbe_utils.h"
 namespace mindspore {
 namespace opt {
 namespace {
@@ -315,6 +320,8 @@ void AscendMixPrecision(const std::shared_ptr<session::KernelGraph> &kernel_grap
 void AscendBackendIRFusionOptimization(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
   MS_LOG(INFO) << "Status record: start ascend ir fusion pass. graph id: " << kernel_graph->graph_id();
   PROF_START(ir_fusion);
+  auto soc_version = mindspore::kernel::tbe::TbeUtils::GetSocVersion();
+  MS_PLAMFORM_INIT(soc_version);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
 #ifdef ENABLE_DUMP_IR
@@ -333,6 +340,7 @@ void AscendBackendIRFusionOptimization(const std::shared_ptr<session::KernelGrap
   ir_fusion_pm->AddPass(std::make_shared<BnGradSplit>());
   ir_fusion_pm->AddPass(std::make_shared<SyncBnSplit>());
   ir_fusion_pm->AddPass(std::make_shared<SyncBnGradSplit>());
+  ir_fusion_pm->AddPass(std::make_shared<Conv2dBackpropInputDilationFusion>());
   ir_fusion_pm->AddPass(std::make_shared<LayerNormGradSplit>());
   ir_fusion_pm->AddPass(std::make_shared<InsertPadForNMSWithMask>());
   ir_fusion_pm->AddPass(std::make_shared<InsertPlaceholderForDynamicGRUV2>());
@@ -479,6 +487,8 @@ void AscendBackendOptimization(const std::shared_ptr<session::KernelGraph> &kern
   optimizer->AddPassManager(other_pm);
   (void)optimizer->Optimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
+  // ffts optimization
+  AscendFFTSOptimization(kernel_graph);
   // buffer fusion
   AscendBackendUBFusionOptimization(kernel_graph);
 
@@ -508,23 +518,84 @@ void AscendBackendOptimization(const std::shared_ptr<session::KernelGraph> &kern
                << kernel_graph->graph_id();
 }
 
-void AscendBackendUBFusionOptimization(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
+void AscendFFTSOptimization(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   if (!context_ptr->get_param<bool>(MS_CTX_IR_FUSION_FLAG)) {
-    MS_LOG(INFO) << "UBFusion is not enable, skip";
+    MS_LOG(INFO) << "FFTS Optimization is not enable, skip.";
+    return;
+  }
+  if (kernel_graph->is_dynamic_shape()) {
+    MS_LOG(INFO) << "The graph is dynamic shape, skip ffts fusion.";
     return;
   }
 
-  if (kernel_graph->is_dynamic_shape()) {
-    MS_LOG(INFO) << "Dynamic shape skip fusion";
-    return;
-  }
   auto pre_build = common::GetEnv(kDisablePrebuildEnv);
   if (pre_build.empty() || (pre_build != "true" && pre_build != "True")) {
     auto &build_manager = kernel::ascend::TbeKernelCompileManager::GetInstance();
     build_manager.TbePreBuild(kernel_graph);
+    // TODO(xulei): remove this
+    if (common::GetEnv("SLICE_PATTERN") != "") {
+      build_manager.TbeGenSplitInfo(kernel_graph);
+    }
   }
+
+  MS_LOG(INFO) << "Status record: start ffts optimization. graph id: " << kernel_graph->graph_id();
+  PROF_START(ffts_optimization);
+
+#ifdef ENABLE_DUMP_IR
+  bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
+  if (save_graphs) {
+    std::string file_name =
+      "hwopt_d_ffts_optimization_before_graph_" + std::to_string(kernel_graph->graph_id()) + ".ir";
+    DumpIR(file_name, kernel_graph, true);
+  }
+#endif
+
+  auto partitioner = GraphPartition::GetInstance();
+  partitioner.Partition(kernel_graph);
+  auto sub_graphs = partitioner.GetSubComputeGraph(kernel_graph);
+
+  // load knowledge libs
+  FFTSKnowledgeLibManager::Instance().Load();
+  // static optimize
+  auto ffts_optimizer = std::make_shared<FFTSOptimizer>();
+
+  for (const auto &sub_graph : sub_graphs) {
+    ffts_optimizer->StaticOptimize(sub_graph);
+    // ffts_optimizer->AddScopeIdForAllStub(kernel_graph);
+    // ffts_optimizer->AddScopeIdForConvReluStub(kernel_graph);
+    ffts_optimizer->TransSubGraphToFFTSOp(sub_graph);
+  }
+
+  partitioner.MergeSubGraph(kernel_graph);
+#ifdef ENABLE_DUMP_IR
+  if (save_graphs) {
+    std::string file_name = "hwopt_d_ffts_optimization_after_graph_" + std::to_string(kernel_graph->graph_id()) + ".ir";
+    DumpIR(file_name, kernel_graph, true);
+  }
+#endif
+
+  PROF_END(ffts_optimization);
+  MS_LOG(INFO) << "Status record: end ffts optimization. graph id: " << kernel_graph->graph_id();
+}
+
+void AscendBackendUBFusionOptimization(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  if (!context_ptr->get_param<bool>(MS_CTX_IR_FUSION_FLAG)) {
+    MS_LOG(INFO) << "UBFusion is not enable, skip.";
+    return;
+  }
+
+  if (kernel_graph->is_dynamic_shape()) {
+    MS_LOG(INFO) << "The graph is dynamic shape, skip fusion.";
+    return;
+  }
+
+  MS_LOG(INFO) << "Status record: start ub fusion optimization. graph id: " << kernel_graph->graph_id();
+  PROF_START(ub_fusion_optimization);
+
 #ifdef ENABLE_DUMP_IR
   bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
   if (save_graphs) {
@@ -569,6 +640,9 @@ void AscendBackendUBFusionOptimization(const std::shared_ptr<session::KernelGrap
     DumpIR(file_name, kernel_graph);
   }
 #endif
+
+  PROF_END(ub_fusion_optimization);
+  MS_LOG(INFO) << "Status record: end ub fusion optimization. graph id: " << kernel_graph->graph_id();
 }
 
 void AscendUnifyMindIR(const std::shared_ptr<session::KernelGraph> &graph) {

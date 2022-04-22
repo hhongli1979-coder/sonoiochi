@@ -32,6 +32,7 @@
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_mod.h"
 #include "plugin/device/ascend/kernel/tbe/dynamic_tbe_kernel_mod.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_convert_utils.h"
+#include "plugin/device/ascend/kernel/tbe/slice_util/op_slice_util.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/kernel_build_client.h"
@@ -62,7 +63,9 @@ constexpr auto kTune = "Tune";
 constexpr auto kOfflineTune = "offlineTune";
 constexpr auto kCheckSupport = "CheckSupport";
 constexpr auto kSelectFormat = "SelectFormat";
+constexpr auto kGetOpInfo = "GetOpInfo";
 constexpr auto kFullySupported = "FULLY_SUPPORTED";
+constexpr auto kNotSupported = "NOT_SUPPORTED";
 constexpr auto kLevel = "level";
 constexpr auto kMessage = "message";
 constexpr auto kErrorCode = "errCode";
@@ -477,7 +480,7 @@ void TbeKernelCompileManager::QueryProcess(const std::string &type, const std::s
     }
     return;
   }
-  MS_LOG(EXCEPTION) << "Query job failed.";
+  MS_LOG(EXCEPTION) << "Query job failed, result: " << job_result;
 }
 
 void TbeKernelCompileManager::Query(const std::string &type) {
@@ -733,6 +736,21 @@ void TbeKernelCompileManager::TbePreBuild(const KernelGraphPtr &kernel_graph) {
   MS_LOG(INFO) << "Single op pre build end.";
 }
 
+void TbeKernelCompileManager::TbeGenSplitInfo(const KernelGraphPtr &kernel_graph) {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  MS_LOG(INFO) << "Generation op slice info start.";
+  std::vector<CNodePtr> node_list;
+  GetAllTbeNodes(kernel_graph, &node_list);
+  if (node_list.empty()) {
+    return;
+  }
+  for (const auto &node : node_list) {
+    // TODO(xulei): get SlicePattern from op info
+    auto slice_pattern = static_cast<SlicePattern>(atoi(common::GetEnv("SLICE_PATTERN").c_str()));
+    OpSliceUtil::SetOpSliceInfo(node, slice_pattern, true);
+  }
+}
+
 void TbeKernelCompileManager::TbeSingleOpCompile(const std::vector<CNodePtr> &node_list) {
   MS_LOG(INFO) << "Single op parallel build start.";
   auto job_type = is_tune_flag_ ? kTune : kCompile;
@@ -803,6 +821,23 @@ std::string TbeKernelCompileManager::TbeOpSelectFormat(const CNodePtr &node) {
   return ParseSelectAndCheckResult(json_ret, node);
 }
 
+std::string TbeKernelCompileManager::GetOpInfo(const CNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto full_name = node->fullname_with_scope();
+  MS_LOG(DEBUG) << "Op select format start for op [" << full_name << "]";
+  auto json_creator = std::make_shared<BuildTbeJsonCreator>();
+  MS_EXCEPTION_IF_NULL(json_creator);
+  nlohmann::json kernel_info;
+  nlohmann::json select_json;
+  if (!json_creator->GenJson(node, &kernel_info)) {
+    MS_LOG(EXCEPTION) << "Gen select json failed. [" << full_name << "]" << trace::DumpSourceLines(node);
+  }
+  JsonAssemble(kGetOpInfo, kernel_info, &select_json);
+  auto select_ret = DispatchCompileTask(select_json);
+  auto json_ret = TurnStrToJson(select_ret);
+  return ParseSelectAndCheckResult(json_ret, node);
+}
+
 bool TbeKernelCompileManager::TbeOpCheckSupported(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto full_name = node->fullname_with_scope();
@@ -818,7 +853,7 @@ bool TbeKernelCompileManager::TbeOpCheckSupported(const CNodePtr &node) {
   auto check_ret = DispatchCompileTask(check_json);
   auto json_ret = TurnStrToJson(check_ret);
   std::string check_info = ParseSelectAndCheckResult(json_ret, node);
-  return check_info == kFullySupported;
+  return !(check_info == kNotSupported);
 }
 
 void TbeKernelCompileManager::TbeInitialize() {

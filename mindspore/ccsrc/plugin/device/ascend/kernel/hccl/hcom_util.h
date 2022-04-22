@@ -31,13 +31,13 @@ using std::map;
 using std::string;
 using std::vector;
 
-constexpr auto kAllGather = "AllGather";
-constexpr auto kAllReduce = "AllReduce";
-constexpr auto kBroadcast = "Broadcast";
+constexpr auto kHcomAllGather = "AllGather";
+constexpr auto kHcomAllReduce = "AllReduce";
+constexpr auto kHcomBroadcast = "Broadcast";
 constexpr auto kHcomSend = "Send";
-constexpr auto kReceive = "Receive";
-constexpr auto kReduceScatter = "ReduceScatter";
-constexpr auto kAllToAllv = "AllToAllv";
+constexpr auto kHcomReceive = "Receive";
+constexpr auto kHcomReduceScatter = "ReduceScatter";
+constexpr auto kHcomAllToAllv = "AllToAllv";
 
 /* Correspondence between data_type and hcom data type in Ascend */
 static map<int64_t, HcclDataType> kConstOpHcomDataTypeMap = {

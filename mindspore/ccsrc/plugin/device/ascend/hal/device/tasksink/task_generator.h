@@ -64,8 +64,13 @@ class TaskGenerator {
 
  private:
   std::vector<TaskDebugInfoPtr> task_debug_info_list_;
+  static void GetNodeAddresses(const CNodePtr &anf_node_ptr, AddressPtrList &kernel_inputs,
+                               AddressPtrList &kernel_workspaces, AddressPtrList &kernel_outputs);
   static void LaunchAddrCleanKernel(const CNodePtr &anf_node_ptr, AddressPtrList *kernel_inputs);
   static void LaunchAddrCleanAkgKernel(const CNodePtr &anf_node_ptr, AddressPtrList *kernel_inputs);
+  static void SetFftsSubgraphNodesAddresses(const CNodePtr &anf_node_ptr);
+  void SetFftsSubGraphDebugInfo(const CNodePtr &anf_node_ptr, const TaskInfoPtr &task_info_ptr);
+
   bool LaunchKernel(const CNodePtr &anf_node_ptr, uint32_t stream_id, std::vector<TaskInfoPtr> *task_info_list);
   bool LaunchAllKernel(const std::vector<CNodePtr> &anf_node_list, std::vector<TaskInfoPtr> *task_info_list,
                        uint32_t graph_id);
