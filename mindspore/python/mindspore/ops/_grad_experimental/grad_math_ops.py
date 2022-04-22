@@ -390,3 +390,23 @@ def get_bprop_mul_no_nan(self):
         return binop_grad_common(x, y, bc_x, bc_y)
 
     return bprop
+
+
+@bprop_getters.register(P.Angle)
+def get_bprop_mul_no_nan(self):
+    """Grad definition for `Angle` operation."""
+    real_op = P.Real(Tout='DT_FLOAT32')
+    imag_op = P.Imag(Tout='DT_FLOAT32')
+    reciprocal_op = P.Reciprocal()
+    complex_op = P.Complex(Tout='DT_COMPLEX64')
+
+    def bprop(x, out, dout):
+        re = real_op(x)
+        im = imag_op(x)
+        re = complex_op(im, re)
+        z = reciprocal_op(re)
+        zero = zeros_like(dout)
+        complex_dout = complex_op(dout, zero)
+        return (-complex_dout * z, )
+
+    return bprop
