@@ -1375,10 +1375,13 @@ void AscendStreamAssign::InsertEventBetweenHcomAtSameGroupGraph(const NotNull<Ke
   for (const auto &item_group : group_hcom_graph_map_) {
     for (const auto &item_graph : item_group.second) {
       auto streams = item_graph.second;
+      if (streams.size() == 1) {
+        continue;
+      }
       uint32_t cur_event_id = resource_manager.ApplyNewEvent();
       auto min_stream_index = GetIndexesByStream(*streams.begin());
-      auto mix_stream_man_index = min_stream_index.rbegin();
-      cnode_send_id_map_[GetCNodeByIndex(*mix_stream_man_index)].push_back(cur_event_id);
+      auto mix_stream_max_index = min_stream_index.rbegin();
+      cnode_send_id_map_[GetCNodeByIndex(*mix_stream_max_index)].push_back(cur_event_id);
       for (auto stream_iter = (++streams.begin()); stream_iter != (--streams.end()); stream_iter++) {
         auto cur_stream_index = GetIndexesByStream(*stream_iter);
         auto cur_stream_min_index = cur_stream_index.begin();
