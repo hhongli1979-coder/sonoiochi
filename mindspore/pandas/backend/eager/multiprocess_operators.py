@@ -359,7 +359,7 @@ def axis_partition(partitions, axis):
     return output_partitions
 
 
-def mask(partitions, rows_index, columns_index, rows_partition_index_dict, columns_partition_index_dict):
+def mask(partitions, rows_index, columns_index, rows_partition_index_dict, columns_partition_index_dict, is_series=False):
     partitions = apply_func_queue(partitions)
 
     num_rows, num_cols = partitions.shape
@@ -386,7 +386,7 @@ def mask(partitions, rows_index, columns_index, rows_partition_index_dict, colum
                 coord = input_futures[fid].coord
                 row_internal_indices = rows_partition_index_dict[coord[0]]
                 col_internal_indices = columns_partition_index_dict[coord[1]]
-                output_part = input_futures[fid].mask(row_internal_indices, col_internal_indices)
+                output_part = input_futures[fid].mask(row_internal_indices, col_internal_indices, is_series)
                 output_part.coord = row_id_mapping.get(output_part.coord[0]), col_id_mapping.get(output_part.coord[1])
                 output_partitions[output_part.coord] = output_part
 

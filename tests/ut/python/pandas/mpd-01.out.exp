@@ -209,7 +209,7 @@ TC#20: Test comparison operator on Series
 =========================================
 Plan:
 =====
-+- [14] ScalarFn(compop) args={'op': 'eq', 'other': False, 'axis': 0, 'level': None, 'fill_value': None}
++- [14] ScalarFn(compop) args={'op': 'eq', 'other': False, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  +- [13] Read(Series) args={'index': RangeIndex(start=0, stop=10, step=1)}
 == End ==
 
@@ -229,7 +229,7 @@ TC#21: Test comparison operator on DataFrame
 ============================================
 Plan:
 =====
-+- [16] ScalarFn(compop) args={'op': 'gt', 'other': 22, 'axis': 0, 'level': None, 'fill_value': None}
++- [16] ScalarFn(compop) args={'op': 'gt', 'other': 22, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  +- [15] Project(project-1) args={'column': 'col2'}
 |  |  +- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 == End ==
@@ -244,7 +244,7 @@ Plan:
 7     True
 8     True
 9     True
-dtype: bool
+Name: col2, dtype: bool
 ===========================================================
 TC#22: Test projection using a comparison op as a predicate
 ===========================================================
@@ -252,7 +252,7 @@ Plan:
 =====
 +- [19] Select(select)
 |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [18] ScalarFn(compop) args={'op': 'gt', 'other': 22, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [18] ScalarFn(compop) args={'op': 'gt', 'other': 22, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [17] Project(project-1) args={'column': 'col2'}
 |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 == End ==
@@ -312,7 +312,7 @@ Plan:
 +- [26] Project(project-n) args={'columns': ['col1', 'col5']}
 |  +- [25] Select(select)
 |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  +- [24] ScalarFn(compop) args={'op': 'gt', 'other': 22, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  +- [24] ScalarFn(compop) args={'op': 'gt', 'other': 22, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  +- [23] Project(project-1) args={'column': 'col2'}
 |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 == End ==
@@ -334,7 +334,7 @@ Plan:
 +- [30] Select(select)
 |  +- [27] Project(project-n) args={'columns': ['col4', 'col2']}
 |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [29] ScalarFn(compop) args={'op': 'ne', 'other': 22, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [29] ScalarFn(compop) args={'op': 'ne', 'other': 22, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [28] Project(project-1) args={'column': 'col2'}
 |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 == End ==
@@ -357,7 +357,7 @@ Plan:
 +- [34] Select(select)
 |  +- [31] Project(project-1) args={'column': 'col4'}
 |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [33] ScalarFn(compop) args={'op': 'eq', 'other': 90, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [33] ScalarFn(compop) args={'op': 'eq', 'other': 90, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [32] Project(project-1) args={'column': 'col5'}
 |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 == End ==
@@ -372,14 +372,14 @@ Plan:
 |  +- [38] Project(project-n) args={'columns': ['col1']}
 |  |  *- [37] Select(select)
 |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  +- [36] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  +- [36] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  +- [35] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [40] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [40] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [39] Project(project-1) args={'column': 'col1'}
 |  |  |  *- [37] Select(select)
 |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  |  +- [36] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  |  +- [36] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [35] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 == End ==
@@ -398,14 +398,14 @@ Plan:
 |  +- [45] Project(project-n) args={'columns': ['col1']}
 |  |  *- [44] Select(select)
 |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  +- [43] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  +- [43] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  +- [42] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [47] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [47] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [46] Project(project-1) args={'column': 'col1'}
 |  |  |  *- [44] Select(select)
 |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  |  +- [43] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  |  +- [43] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [42] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 == End ==
@@ -415,14 +415,14 @@ Plan:
 |  +- [45] Project(project-n) args={'columns': ['col1']}
 |  |  *- [44] Select(select)
 |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  +- [43] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  +- [43] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  +- [42] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [47] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [47] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [46] Project(project-1) args={'column': 'col1'}
 |  |  |  *- [44] Select(select)
 |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  |  +- [43] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  |  +- [43] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [42] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
@@ -431,14 +431,14 @@ Plan:
 |  +- [2] Project(project-n) args={'columns': ['col1']}
 |  |  *- [3] Select(select)
 |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [8] Project(project-1) args={'column': 'col1'}
 |  |  |  *- [3] Select(select)
 |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
@@ -447,14 +447,14 @@ Plan:
 |  +- [2] Project(project-n) args={'columns': ['col1']}
 |  |  *- [3] Select(select)
 |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [8] Project(project-1) args={'column': 'col1'}
 |  |  |  *- [3] Select(select)
 |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
@@ -462,7 +462,7 @@ Plan:
 +- [2] Project(project-n) args={'columns': ['col1'], 'prd': ['gt', 'col1', 4]}
 |  *- [3] Select(select)
 |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
@@ -495,14 +495,14 @@ Plan:
 |  +- [52] Project(project-n) args={'columns': ['col1']}
 |  |  *- [51] Select(select)
 |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  +- [50] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  +- [50] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  +- [49] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [54] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [54] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [53] Project(project-1) args={'column': 'col1'}
 |  |  |  *- [51] Select(select)
 |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  |  +- [50] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  |  +- [50] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [49] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 == End ==
@@ -512,14 +512,14 @@ Plan:
 |  +- [52] Project(project-n) args={'columns': ['col1']}
 |  |  *- [51] Select(select)
 |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  +- [50] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  +- [50] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  +- [49] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [54] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [54] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [53] Project(project-1) args={'column': 'col1'}
 |  |  |  *- [51] Select(select)
 |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  |  +- [50] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  |  +- [50] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [49] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
@@ -528,14 +528,14 @@ Plan:
 |  +- [2] Project(project-n) args={'columns': ['col1']}
 |  |  *- [3] Select(select)
 |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [8] Project(project-1) args={'column': 'col1'}
 |  |  |  *- [3] Select(select)
 |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
@@ -544,14 +544,14 @@ Plan:
 |  +- [2] Project(project-n) args={'columns': ['col1']}
 |  |  *- [3] Select(select)
 |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [8] Project(project-1) args={'column': 'col1'}
 |  |  |  *- [3] Select(select)
 |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
@@ -559,7 +559,7 @@ Plan:
 +- [2] Project(project-n) args={'columns': ['col1'], 'prd': ['gt', 'col1', 4]}
 |  *- [3] Select(select)
 |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
@@ -592,14 +592,14 @@ Plan:
 |  +- [59] Project(project-n) args={'columns': ['col1']}
 |  |  *- [58] Select(select)
 |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  +- [57] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  +- [57] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  +- [56] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [61] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [61] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [60] Project(project-1) args={'column': 'col1'}
 |  |  |  *- [58] Select(select)
 |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  |  +- [57] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  |  +- [57] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [56] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 == End ==
@@ -609,14 +609,14 @@ Plan:
 |  +- [59] Project(project-n) args={'columns': ['col1']}
 |  |  *- [58] Select(select)
 |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  +- [57] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  +- [57] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  +- [56] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [61] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [61] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [60] Project(project-1) args={'column': 'col1'}
 |  |  |  *- [58] Select(select)
 |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  |  +- [57] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  |  +- [57] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [56] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
@@ -625,14 +625,14 @@ Plan:
 |  +- [2] Project(project-n) args={'columns': ['col1']}
 |  |  *- [3] Select(select)
 |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [8] Project(project-1) args={'column': 'col1'}
 |  |  |  *- [3] Select(select)
 |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
@@ -641,14 +641,14 @@ Plan:
 |  +- [2] Project(project-n) args={'columns': ['col1']}
 |  |  *- [3] Select(select)
 |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [8] Project(project-1) args={'column': 'col1'}
 |  |  |  *- [3] Select(select)
 |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
@@ -656,11 +656,11 @@ Plan:
 +- [1] Select(select)
 |  +- [2] Project(project-n) args={'columns': ['col1'], 'prd': ['le', 'col5', 88]}
 |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [8] Project(project-1) args={'column': 'col1'}
 |  |  |  +- [3] Select(select)
 |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
@@ -668,7 +668,7 @@ Plan:
 +- [1] Select(select)
 |  +- [2] Project(project-n) args={'columns': ['col1'], 'prd': ['le', 'col5', 88]}
 |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [8] Project(project-1) args={'column': 'col1', 'prd': ['le', 'col5', 88]}
 |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
@@ -676,7 +676,7 @@ Plan:
 +- [1] Select(select)
 |  +- [2] Project(project-n) args={'columns': ['col1'], 'prd': ['le', 'col5', 88]}
 |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [8] Project(project-1) args={'column': 'col1', 'prd': ['le', 'col5', 88]}
 |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
@@ -684,15 +684,19 @@ Plan:
 +- [1] Select(select)
 |  +- [2] Project(project-n) args={'columns': ['col1'], 'prd': ['le', 'col5', 88]}
 |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [8] Project(project-1) args={'column': 'col1', 'prd': ['le', 'col5', 88]}
 |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
    col1
-4     5
-5     6
-6     7
-7     8
+0   NaN
+1   NaN
+2   NaN
+3   NaN
+4   5.0
+5   6.0
+6   7.0
+7   8.0
 ===================================================
 TC#32: Disable a rewrite on both SELECT and PROJECT
 ===================================================
@@ -702,14 +706,14 @@ Plan:
 |  +- [66] Project(project-n) args={'columns': ['col1']}
 |  |  *- [65] Select(select)
 |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  +- [64] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  +- [64] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  +- [63] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [68] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [68] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [67] Project(project-1) args={'column': 'col1'}
 |  |  |  *- [65] Select(select)
 |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  |  +- [64] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  |  +- [64] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [63] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 == End ==
@@ -719,14 +723,14 @@ Plan:
 |  +- [66] Project(project-n) args={'columns': ['col1']}
 |  |  *- [65] Select(select)
 |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  +- [64] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  +- [64] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  +- [63] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [68] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [68] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [67] Project(project-1) args={'column': 'col1'}
 |  |  |  *- [65] Select(select)
 |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  |  +- [64] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  |  +- [64] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [63] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
@@ -735,14 +739,14 @@ Plan:
 |  +- [2] Project(project-n) args={'columns': ['col1']}
 |  |  *- [3] Select(select)
 |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [8] Project(project-1) args={'column': 'col1'}
 |  |  |  *- [3] Select(select)
 |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
@@ -751,14 +755,14 @@ Plan:
 |  +- [2] Project(project-n) args={'columns': ['col1']}
 |  |  *- [3] Select(select)
 |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [8] Project(project-1) args={'column': 'col1'}
 |  |  |  *- [3] Select(select)
 |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
@@ -767,14 +771,14 @@ Plan:
 |  +- [2] Project(project-n) args={'columns': ['col1']}
 |  |  *- [3] Select(select)
 |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [8] Project(project-1) args={'column': 'col1'}
 |  |  |  *- [3] Select(select)
 |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
@@ -783,23 +787,23 @@ Plan:
 |  +- [2] Project(project-n) args={'columns': ['col1']}
 |  |  *- [3] Select(select)
 |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [8] Project(project-1) args={'column': 'col1'}
 |  |  |  *- [3] Select(select)
 |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
-time(compile) = 6.338357925415039 ms
-time(execution) = 4.463434219360352 ms
-time(run_project1) = 1.0919570922851562 ms
-time(run_compop) = 0.6651878356933594 ms
-time(run_select) = 1.6846656799316406 ms
-time(run_projectn) = 0.7891654968261719 ms
+time(compile) = 5.294322967529297 ms
+time(execution) = 5.970001220703125 ms
+time(run_project1) = 1.2326240539550781 ms
+time(run_compop) = 1.956939697265625 ms
+time(run_select) = 1.8756389617919922 ms
+time(run_projectn) = 0.7073879241943359 ms
    col1
 4     5
 5     6
@@ -815,7 +819,7 @@ Plan:
 |  |  *- [72] Join(merge) args={'how': 'inner', 'on': None, 'left_on': ['col11'], 'right_on': ['col21'], 'left_index': False, 'right_index': False, 'sort': False, 'suffixes': ('_x', '_y'), 'copy': True, 'indicator': False, 'validate': None}
 |  |  |  +- [70] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col11', 'col12', 'col13', 'col14', 'col15'], dtype='object')}
 |  |  |  +- [71] Read(DataFrame) args={'index': RangeIndex(start=0, stop=5, step=1), 'columns': Index(['col21', 'col22', 'col23', 'col24', 'col25'], dtype='object')}
-|  |  +- [74] ScalarFn(compop) args={'op': 'ge', 'other': 22, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  +- [74] ScalarFn(compop) args={'op': 'ge', 'other': 22, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  +- [73] Project(project-1) args={'column': 'col12'}
 |  |  |  |  *- [72] Join(merge) args={'how': 'inner', 'on': None, 'left_on': ['col11'], 'right_on': ['col21'], 'left_index': False, 'right_index': False, 'sort': False, 'suffixes': ('_x', '_y'), 'copy': True, 'indicator': False, 'validate': None}
 |  |  |  |  |  +- [70] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col11', 'col12', 'col13', 'col14', 'col15'], dtype='object')}
@@ -828,7 +832,7 @@ Plan:
 |  |  *- [72] Join(merge) args={'how': 'inner', 'on': None, 'left_on': ['col11'], 'right_on': ['col21'], 'left_index': False, 'right_index': False, 'sort': False, 'suffixes': ('_x', '_y'), 'copy': True, 'indicator': False, 'validate': None}
 |  |  |  +- [70] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col11', 'col12', 'col13', 'col14', 'col15'], dtype='object')}
 |  |  |  +- [71] Read(DataFrame) args={'index': RangeIndex(start=0, stop=5, step=1), 'columns': Index(['col21', 'col22', 'col23', 'col24', 'col25'], dtype='object')}
-|  |  +- [74] ScalarFn(compop) args={'op': 'ge', 'other': 22, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  +- [74] ScalarFn(compop) args={'op': 'ge', 'other': 22, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  +- [73] Project(project-1) args={'column': 'col12'}
 |  |  |  |  *- [72] Join(merge) args={'how': 'inner', 'on': None, 'left_on': ['col11'], 'right_on': ['col21'], 'left_index': False, 'right_index': False, 'sort': False, 'suffixes': ('_x', '_y'), 'copy': True, 'indicator': False, 'validate': None}
 |  |  |  |  |  +- [70] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col11', 'col12', 'col13', 'col14', 'col15'], dtype='object')}
@@ -840,7 +844,7 @@ Plan:
 |  |  *- [3] Join(merge) args={'how': 'inner', 'on': None, 'left_on': ['col11'], 'right_on': ['col21'], 'left_index': False, 'right_index': False, 'sort': False, 'suffixes': ('_x', '_y'), 'copy': True, 'indicator': False, 'validate': None}
 |  |  |  +- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col11', 'col12', 'col13', 'col14', 'col15'], dtype='object')}
 |  |  |  +- [5] Read(DataFrame) args={'index': RangeIndex(start=0, stop=5, step=1), 'columns': Index(['col21', 'col22', 'col23', 'col24', 'col25'], dtype='object')}
-|  |  +- [6] ScalarFn(compop) args={'op': 'ge', 'other': 22, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  +- [6] ScalarFn(compop) args={'op': 'ge', 'other': 22, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  +- [7] Project(project-1) args={'column': 'col12'}
 |  |  |  |  *- [3] Join(merge) args={'how': 'inner', 'on': None, 'left_on': ['col11'], 'right_on': ['col21'], 'left_index': False, 'right_index': False, 'sort': False, 'suffixes': ('_x', '_y'), 'copy': True, 'indicator': False, 'validate': None}
 |  |  |  |  |  +- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col11', 'col12', 'col13', 'col14', 'col15'], dtype='object')}
@@ -852,7 +856,7 @@ Plan:
 |  |  *- [3] Join(merge) args={'how': 'inner', 'on': None, 'left_on': ['col11'], 'right_on': ['col21'], 'left_index': False, 'right_index': False, 'sort': False, 'suffixes': ('_x', '_y'), 'copy': True, 'indicator': False, 'validate': None}
 |  |  |  +- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col11', 'col12', 'col13', 'col14', 'col15'], dtype='object')}
 |  |  |  +- [5] Read(DataFrame) args={'index': RangeIndex(start=0, stop=5, step=1), 'columns': Index(['col21', 'col22', 'col23', 'col24', 'col25'], dtype='object')}
-|  |  +- [6] ScalarFn(compop) args={'op': 'ge', 'other': 22, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  +- [6] ScalarFn(compop) args={'op': 'ge', 'other': 22, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  +- [7] Project(project-1) args={'column': 'col12'}
 |  |  |  |  *- [3] Join(merge) args={'how': 'inner', 'on': None, 'left_on': ['col11'], 'right_on': ['col21'], 'left_index': False, 'right_index': False, 'sort': False, 'suffixes': ('_x', '_y'), 'copy': True, 'indicator': False, 'validate': None}
 |  |  |  |  |  +- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col11', 'col12', 'col13', 'col14', 'col15'], dtype='object')}
@@ -901,7 +905,7 @@ Plan:
 |  |  *- [77] Join(merge) args={'how': 'left', 'on': None, 'left_on': ['col11'], 'right_on': ['col21'], 'left_index': False, 'right_index': False, 'sort': False, 'suffixes': ('_x', '_y'), 'copy': True, 'indicator': False, 'validate': None}
 |  |  |  *- [70] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col11', 'col12', 'col13', 'col14', 'col15'], dtype='object')}
 |  |  |  *- [71] Read(DataFrame) args={'index': RangeIndex(start=0, stop=5, step=1), 'columns': Index(['col21', 'col22', 'col23', 'col24', 'col25'], dtype='object')}
-|  |  +- [79] ScalarFn(compop) args={'op': 'ge', 'other': 22, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  +- [79] ScalarFn(compop) args={'op': 'ge', 'other': 22, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  +- [78] Project(project-1) args={'column': 'col12'}
 |  |  |  |  *- [77] Join(merge) args={'how': 'left', 'on': None, 'left_on': ['col11'], 'right_on': ['col21'], 'left_index': False, 'right_index': False, 'sort': False, 'suffixes': ('_x', '_y'), 'copy': True, 'indicator': False, 'validate': None}
 |  |  |  |  |  *- [70] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col11', 'col12', 'col13', 'col14', 'col15'], dtype='object')}
@@ -914,7 +918,7 @@ Plan:
 |  |  *- [77] Join(merge) args={'how': 'left', 'on': None, 'left_on': ['col11'], 'right_on': ['col21'], 'left_index': False, 'right_index': False, 'sort': False, 'suffixes': ('_x', '_y'), 'copy': True, 'indicator': False, 'validate': None}
 |  |  |  +- [70] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col11', 'col12', 'col13', 'col14', 'col15'], dtype='object')}
 |  |  |  +- [71] Read(DataFrame) args={'index': RangeIndex(start=0, stop=5, step=1), 'columns': Index(['col21', 'col22', 'col23', 'col24', 'col25'], dtype='object')}
-|  |  +- [79] ScalarFn(compop) args={'op': 'ge', 'other': 22, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  +- [79] ScalarFn(compop) args={'op': 'ge', 'other': 22, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  +- [78] Project(project-1) args={'column': 'col12'}
 |  |  |  |  *- [77] Join(merge) args={'how': 'left', 'on': None, 'left_on': ['col11'], 'right_on': ['col21'], 'left_index': False, 'right_index': False, 'sort': False, 'suffixes': ('_x', '_y'), 'copy': True, 'indicator': False, 'validate': None}
 |  |  |  |  |  +- [70] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col11', 'col12', 'col13', 'col14', 'col15'], dtype='object')}
@@ -926,7 +930,7 @@ Plan:
 |  |  *- [3] Join(merge) args={'how': 'left', 'on': None, 'left_on': ['col11'], 'right_on': ['col21'], 'left_index': False, 'right_index': False, 'sort': False, 'suffixes': ('_x', '_y'), 'copy': True, 'indicator': False, 'validate': None}
 |  |  |  +- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col11', 'col12', 'col13', 'col14', 'col15'], dtype='object')}
 |  |  |  +- [5] Read(DataFrame) args={'index': RangeIndex(start=0, stop=5, step=1), 'columns': Index(['col21', 'col22', 'col23', 'col24', 'col25'], dtype='object')}
-|  |  +- [6] ScalarFn(compop) args={'op': 'ge', 'other': 22, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  +- [6] ScalarFn(compop) args={'op': 'ge', 'other': 22, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  +- [7] Project(project-1) args={'column': 'col12'}
 |  |  |  |  *- [3] Join(merge) args={'how': 'left', 'on': None, 'left_on': ['col11'], 'right_on': ['col21'], 'left_index': False, 'right_index': False, 'sort': False, 'suffixes': ('_x', '_y'), 'copy': True, 'indicator': False, 'validate': None}
 |  |  |  |  |  +- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col11', 'col12', 'col13', 'col14', 'col15'], dtype='object')}
@@ -938,7 +942,7 @@ Plan:
 |  |  *- [3] Join(merge) args={'how': 'left', 'on': None, 'left_on': ['col11'], 'right_on': ['col21'], 'left_index': False, 'right_index': False, 'sort': False, 'suffixes': ('_x', '_y'), 'copy': True, 'indicator': False, 'validate': None}
 |  |  |  +- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col11', 'col12', 'col13', 'col14', 'col15'], dtype='object')}
 |  |  |  +- [5] Read(DataFrame) args={'index': RangeIndex(start=0, stop=5, step=1), 'columns': Index(['col21', 'col22', 'col23', 'col24', 'col25'], dtype='object')}
-|  |  +- [6] ScalarFn(compop) args={'op': 'ge', 'other': 22, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  +- [6] ScalarFn(compop) args={'op': 'ge', 'other': 22, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  +- [7] Project(project-1) args={'column': 'col12'}
 |  |  |  |  *- [3] Join(merge) args={'how': 'left', 'on': None, 'left_on': ['col11'], 'right_on': ['col21'], 'left_index': False, 'right_index': False, 'sort': False, 'suffixes': ('_x', '_y'), 'copy': True, 'indicator': False, 'validate': None}
 |  |  |  |  |  +- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col11', 'col12', 'col13', 'col14', 'col15'], dtype='object')}
@@ -991,7 +995,7 @@ Plan:
 |  |  *- [82] Join(merge) args={'how': 'left', 'on': None, 'left_on': ['col11'], 'right_on': ['col21'], 'left_index': False, 'right_index': False, 'sort': False, 'suffixes': ('_x', '_y'), 'copy': True, 'indicator': False, 'validate': None}
 |  |  |  *- [70] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col11', 'col12', 'col13', 'col14', 'col15'], dtype='object')}
 |  |  |  *- [71] Read(DataFrame) args={'index': RangeIndex(start=0, stop=5, step=1), 'columns': Index(['col21', 'col22', 'col23', 'col24', 'col25'], dtype='object')}
-|  |  +- [84] ScalarFn(compop) args={'op': 'ge', 'other': 22, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  +- [84] ScalarFn(compop) args={'op': 'ge', 'other': 22, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  +- [83] Project(project-1) args={'column': 'col22'}
 |  |  |  |  *- [82] Join(merge) args={'how': 'left', 'on': None, 'left_on': ['col11'], 'right_on': ['col21'], 'left_index': False, 'right_index': False, 'sort': False, 'suffixes': ('_x', '_y'), 'copy': True, 'indicator': False, 'validate': None}
 |  |  |  |  |  *- [70] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col11', 'col12', 'col13', 'col14', 'col15'], dtype='object')}
@@ -1004,7 +1008,7 @@ Plan:
 |  |  *- [82] Join(merge) args={'how': 'left', 'on': None, 'left_on': ['col11'], 'right_on': ['col21'], 'left_index': False, 'right_index': False, 'sort': False, 'suffixes': ('_x', '_y'), 'copy': True, 'indicator': False, 'validate': None}
 |  |  |  +- [70] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col11', 'col12', 'col13', 'col14', 'col15'], dtype='object')}
 |  |  |  +- [71] Read(DataFrame) args={'index': RangeIndex(start=0, stop=5, step=1), 'columns': Index(['col21', 'col22', 'col23', 'col24', 'col25'], dtype='object')}
-|  |  +- [84] ScalarFn(compop) args={'op': 'ge', 'other': 22, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  +- [84] ScalarFn(compop) args={'op': 'ge', 'other': 22, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  +- [83] Project(project-1) args={'column': 'col22'}
 |  |  |  |  *- [82] Join(merge) args={'how': 'left', 'on': None, 'left_on': ['col11'], 'right_on': ['col21'], 'left_index': False, 'right_index': False, 'sort': False, 'suffixes': ('_x', '_y'), 'copy': True, 'indicator': False, 'validate': None}
 |  |  |  |  |  +- [70] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col11', 'col12', 'col13', 'col14', 'col15'], dtype='object')}
@@ -1016,7 +1020,7 @@ Plan:
 |  |  *- [3] Join(merge) args={'how': 'left', 'on': None, 'left_on': ['col11'], 'right_on': ['col21'], 'left_index': False, 'right_index': False, 'sort': False, 'suffixes': ('_x', '_y'), 'copy': True, 'indicator': False, 'validate': None}
 |  |  |  +- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col11', 'col12', 'col13', 'col14', 'col15'], dtype='object')}
 |  |  |  +- [5] Read(DataFrame) args={'index': RangeIndex(start=0, stop=5, step=1), 'columns': Index(['col21', 'col22', 'col23', 'col24', 'col25'], dtype='object')}
-|  |  +- [6] ScalarFn(compop) args={'op': 'ge', 'other': 22, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  +- [6] ScalarFn(compop) args={'op': 'ge', 'other': 22, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  +- [7] Project(project-1) args={'column': 'col22'}
 |  |  |  |  *- [3] Join(merge) args={'how': 'left', 'on': None, 'left_on': ['col11'], 'right_on': ['col21'], 'left_index': False, 'right_index': False, 'sort': False, 'suffixes': ('_x', '_y'), 'copy': True, 'indicator': False, 'validate': None}
 |  |  |  |  |  +- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col11', 'col12', 'col13', 'col14', 'col15'], dtype='object')}
@@ -1028,7 +1032,7 @@ Plan:
 |  |  *- [3] Join(merge) args={'how': 'left', 'on': None, 'left_on': ['col11'], 'right_on': ['col21'], 'left_index': False, 'right_index': False, 'sort': False, 'suffixes': ('_x', '_y'), 'copy': True, 'indicator': False, 'validate': None}
 |  |  |  +- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col11', 'col12', 'col13', 'col14', 'col15'], dtype='object')}
 |  |  |  +- [5] Read(DataFrame) args={'index': RangeIndex(start=0, stop=5, step=1), 'columns': Index(['col21', 'col22', 'col23', 'col24', 'col25'], dtype='object')}
-|  |  +- [6] ScalarFn(compop) args={'op': 'ge', 'other': 22, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  +- [6] ScalarFn(compop) args={'op': 'ge', 'other': 22, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  +- [7] Project(project-1) args={'column': 'col22'}
 |  |  |  |  *- [3] Join(merge) args={'how': 'left', 'on': None, 'left_on': ['col11'], 'right_on': ['col21'], 'left_index': False, 'right_index': False, 'sort': False, 'suffixes': ('_x', '_y'), 'copy': True, 'indicator': False, 'validate': None}
 |  |  |  |  |  +- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col11', 'col12', 'col13', 'col14', 'col15'], dtype='object')}
@@ -1066,7 +1070,7 @@ Plan:
 |  |  *- [87] Join(merge) args={'how': 'right', 'on': None, 'left_on': ['col21'], 'right_on': ['col11'], 'left_index': False, 'right_index': False, 'sort': False, 'suffixes': ('_x', '_y'), 'copy': True, 'indicator': False, 'validate': None}
 |  |  |  *- [71] Read(DataFrame) args={'index': RangeIndex(start=0, stop=5, step=1), 'columns': Index(['col21', 'col22', 'col23', 'col24', 'col25'], dtype='object')}
 |  |  |  *- [70] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col11', 'col12', 'col13', 'col14', 'col15'], dtype='object')}
-|  |  +- [89] ScalarFn(compop) args={'op': 'ge', 'other': 22, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  +- [89] ScalarFn(compop) args={'op': 'ge', 'other': 22, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  +- [88] Project(project-1) args={'column': 'col12'}
 |  |  |  |  *- [87] Join(merge) args={'how': 'right', 'on': None, 'left_on': ['col21'], 'right_on': ['col11'], 'left_index': False, 'right_index': False, 'sort': False, 'suffixes': ('_x', '_y'), 'copy': True, 'indicator': False, 'validate': None}
 |  |  |  |  |  *- [71] Read(DataFrame) args={'index': RangeIndex(start=0, stop=5, step=1), 'columns': Index(['col21', 'col22', 'col23', 'col24', 'col25'], dtype='object')}
@@ -1079,7 +1083,7 @@ Plan:
 |  |  *- [87] Join(merge) args={'how': 'right', 'on': None, 'left_on': ['col21'], 'right_on': ['col11'], 'left_index': False, 'right_index': False, 'sort': False, 'suffixes': ('_x', '_y'), 'copy': True, 'indicator': False, 'validate': None}
 |  |  |  +- [71] Read(DataFrame) args={'index': RangeIndex(start=0, stop=5, step=1), 'columns': Index(['col21', 'col22', 'col23', 'col24', 'col25'], dtype='object')}
 |  |  |  +- [70] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col11', 'col12', 'col13', 'col14', 'col15'], dtype='object')}
-|  |  +- [89] ScalarFn(compop) args={'op': 'ge', 'other': 22, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  +- [89] ScalarFn(compop) args={'op': 'ge', 'other': 22, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  +- [88] Project(project-1) args={'column': 'col12'}
 |  |  |  |  *- [87] Join(merge) args={'how': 'right', 'on': None, 'left_on': ['col21'], 'right_on': ['col11'], 'left_index': False, 'right_index': False, 'sort': False, 'suffixes': ('_x', '_y'), 'copy': True, 'indicator': False, 'validate': None}
 |  |  |  |  |  +- [71] Read(DataFrame) args={'index': RangeIndex(start=0, stop=5, step=1), 'columns': Index(['col21', 'col22', 'col23', 'col24', 'col25'], dtype='object')}
@@ -1091,7 +1095,7 @@ Plan:
 |  |  *- [3] Join(merge) args={'how': 'right', 'on': None, 'left_on': ['col21'], 'right_on': ['col11'], 'left_index': False, 'right_index': False, 'sort': False, 'suffixes': ('_x', '_y'), 'copy': True, 'indicator': False, 'validate': None}
 |  |  |  +- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=5, step=1), 'columns': Index(['col21', 'col22', 'col23', 'col24', 'col25'], dtype='object')}
 |  |  |  +- [5] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col11', 'col12', 'col13', 'col14', 'col15'], dtype='object')}
-|  |  +- [6] ScalarFn(compop) args={'op': 'ge', 'other': 22, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  +- [6] ScalarFn(compop) args={'op': 'ge', 'other': 22, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  +- [7] Project(project-1) args={'column': 'col12'}
 |  |  |  |  *- [3] Join(merge) args={'how': 'right', 'on': None, 'left_on': ['col21'], 'right_on': ['col11'], 'left_index': False, 'right_index': False, 'sort': False, 'suffixes': ('_x', '_y'), 'copy': True, 'indicator': False, 'validate': None}
 |  |  |  |  |  +- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=5, step=1), 'columns': Index(['col21', 'col22', 'col23', 'col24', 'col25'], dtype='object')}
@@ -1103,7 +1107,7 @@ Plan:
 |  |  *- [3] Join(merge) args={'how': 'right', 'on': None, 'left_on': ['col21'], 'right_on': ['col11'], 'left_index': False, 'right_index': False, 'sort': False, 'suffixes': ('_x', '_y'), 'copy': True, 'indicator': False, 'validate': None}
 |  |  |  +- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=5, step=1), 'columns': Index(['col21', 'col22', 'col23', 'col24', 'col25'], dtype='object')}
 |  |  |  +- [5] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col11', 'col12', 'col13', 'col14', 'col15'], dtype='object')}
-|  |  +- [6] ScalarFn(compop) args={'op': 'ge', 'other': 22, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  +- [6] ScalarFn(compop) args={'op': 'ge', 'other': 22, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  +- [7] Project(project-1) args={'column': 'col12'}
 |  |  |  |  *- [3] Join(merge) args={'how': 'right', 'on': None, 'left_on': ['col21'], 'right_on': ['col11'], 'left_index': False, 'right_index': False, 'sort': False, 'suffixes': ('_x', '_y'), 'copy': True, 'indicator': False, 'validate': None}
 |  |  |  |  |  +- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=5, step=1), 'columns': Index(['col21', 'col22', 'col23', 'col24', 'col25'], dtype='object')}
@@ -1155,7 +1159,7 @@ Plan:
 |  *- [94] AggregateFn(sum)
 |  |  +- [93] Groupby(groupby) args={'by': 'col1', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
 |  |  |  +- [92] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [96] ScalarFn(compop) args={'op': 'lt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [96] ScalarFn(compop) args={'op': 'lt', 'other': 4, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [95] Project(project-1) args={'column': 'col1'}
 |  |  |  *- [94] AggregateFn(sum)
 |  |  |  |  +- [93] Groupby(groupby) args={'by': 'col1', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
@@ -1167,7 +1171,7 @@ Plan:
 |  *- [94] AggregateFn(sum)
 |  |  +- [93] Groupby(groupby) args={'by': 'col1', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
 |  |  |  +- [92] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [96] ScalarFn(compop) args={'op': 'lt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [96] ScalarFn(compop) args={'op': 'lt', 'other': 4, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [95] Project(project-1) args={'column': 'col1'}
 |  |  |  *- [94] AggregateFn(sum)
 |  |  |  |  +- [93] Groupby(groupby) args={'by': 'col1', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
@@ -1178,7 +1182,7 @@ Plan:
 |  *- [2] AggregateFn(sum)
 |  |  +- [3] Groupby(groupby) args={'by': 'col1', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
 |  |  |  +- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [5] ScalarFn(compop) args={'op': 'lt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [5] ScalarFn(compop) args={'op': 'lt', 'other': 4, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [6] Project(project-1) args={'column': 'col1'}
 |  |  |  *- [2] AggregateFn(sum)
 |  |  |  |  +- [3] Groupby(groupby) args={'by': 'col1', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
@@ -1189,7 +1193,7 @@ Plan:
 |  *- [2] AggregateFn(sum)
 |  |  +- [3] Groupby(groupby) args={'by': 'col1', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
 |  |  |  +- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [5] ScalarFn(compop) args={'op': 'lt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [5] ScalarFn(compop) args={'op': 'lt', 'other': 4, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [6] Project(project-1) args={'column': 'col1'}
 |  |  |  *- [2] AggregateFn(sum)
 |  |  |  |  +- [3] Groupby(groupby) args={'by': 'col1', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
@@ -1236,7 +1240,7 @@ Plan:
 |  |  *- [99] AggregateFn(count)
 |  |  |  +- [98] Groupby(groupby) args={'by': 'col1', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
 |  |  |  |  *- [92] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  +- [101] ScalarFn(compop) args={'op': 'gt', 'other': 1, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  +- [101] ScalarFn(compop) args={'op': 'gt', 'other': 1, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  +- [100] Project(project-1) args={'column': 'col1'}
 |  |  |  |  *- [99] AggregateFn(count)
 |  |  |  |  |  +- [98] Groupby(groupby) args={'by': 'col1', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
@@ -1249,7 +1253,7 @@ Plan:
 |  |  *- [99] AggregateFn(count)
 |  |  |  +- [98] Groupby(groupby) args={'by': 'col1', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
 |  |  |  |  +- [92] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  +- [101] ScalarFn(compop) args={'op': 'gt', 'other': 1, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  +- [101] ScalarFn(compop) args={'op': 'gt', 'other': 1, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  +- [100] Project(project-1) args={'column': 'col1'}
 |  |  |  |  *- [99] AggregateFn(count)
 |  |  |  |  |  +- [98] Groupby(groupby) args={'by': 'col1', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
@@ -1261,7 +1265,7 @@ Plan:
 |  |  *- [3] AggregateFn(count)
 |  |  |  +- [4] Groupby(groupby) args={'by': 'col1', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
 |  |  |  |  +- [5] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  +- [6] ScalarFn(compop) args={'op': 'gt', 'other': 1, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  +- [6] ScalarFn(compop) args={'op': 'gt', 'other': 1, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  +- [7] Project(project-1) args={'column': 'col1'}
 |  |  |  |  *- [3] AggregateFn(count)
 |  |  |  |  |  +- [4] Groupby(groupby) args={'by': 'col1', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
@@ -1273,7 +1277,7 @@ Plan:
 |  |  *- [3] AggregateFn(count)
 |  |  |  +- [4] Groupby(groupby) args={'by': 'col1', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
 |  |  |  |  +- [5] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  +- [6] ScalarFn(compop) args={'op': 'gt', 'other': 1, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  +- [6] ScalarFn(compop) args={'op': 'gt', 'other': 1, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  +- [7] Project(project-1) args={'column': 'col1'}
 |  |  |  |  *- [3] AggregateFn(count)
 |  |  |  |  |  +- [4] Groupby(groupby) args={'by': 'col1', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
@@ -1319,7 +1323,7 @@ Plan:
 |  *- [105] AggregateFn(size)
 |  |  +- [104] Groupby(groupby) args={'by': 'col1', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
 |  |  |  *- [92] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [107] ScalarFn(compop) args={'op': 'ne', 'other': 3, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [107] ScalarFn(compop) args={'op': 'ne', 'other': 3, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [106] Project(project-1) args={'column': 'col1'}
 |  |  |  *- [105] AggregateFn(size)
 |  |  |  |  +- [104] Groupby(groupby) args={'by': 'col1', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
@@ -1331,7 +1335,7 @@ Plan:
 |  *- [105] AggregateFn(size)
 |  |  +- [104] Groupby(groupby) args={'by': 'col1', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
 |  |  |  +- [92] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [107] ScalarFn(compop) args={'op': 'ne', 'other': 3, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [107] ScalarFn(compop) args={'op': 'ne', 'other': 3, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [106] Project(project-1) args={'column': 'col1'}
 |  |  |  *- [105] AggregateFn(size)
 |  |  |  |  +- [104] Groupby(groupby) args={'by': 'col1', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
@@ -1342,7 +1346,7 @@ Plan:
 |  *- [2] AggregateFn(size)
 |  |  +- [3] Groupby(groupby) args={'by': 'col1', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
 |  |  |  +- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [5] ScalarFn(compop) args={'op': 'ne', 'other': 3, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [5] ScalarFn(compop) args={'op': 'ne', 'other': 3, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [6] Project(project-1) args={'column': 'col1'}
 |  |  |  *- [2] AggregateFn(size)
 |  |  |  |  +- [3] Groupby(groupby) args={'by': 'col1', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
@@ -1353,7 +1357,7 @@ Plan:
 |  *- [2] AggregateFn(size)
 |  |  +- [3] Groupby(groupby) args={'by': 'col1', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
 |  |  |  +- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [5] ScalarFn(compop) args={'op': 'ne', 'other': 3, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [5] ScalarFn(compop) args={'op': 'ne', 'other': 3, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [6] Project(project-1) args={'column': 'col1'}
 |  |  |  *- [2] AggregateFn(size)
 |  |  |  |  +- [3] Groupby(groupby) args={'by': 'col1', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
@@ -1399,7 +1403,7 @@ Plan:
 |  *- [110] AggregateFn(min)
 |  |  +- [109] Groupby(groupby) args={'by': 'col2', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
 |  |  |  *- [92] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [112] ScalarFn(compop) args={'op': 'eq', 'other': 30, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [112] ScalarFn(compop) args={'op': 'eq', 'other': 30, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [111] Project(project-1) args={'column': 'col2'}
 |  |  |  *- [110] AggregateFn(min)
 |  |  |  |  +- [109] Groupby(groupby) args={'by': 'col2', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
@@ -1411,7 +1415,7 @@ Plan:
 |  *- [110] AggregateFn(min)
 |  |  +- [109] Groupby(groupby) args={'by': 'col2', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
 |  |  |  +- [92] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [112] ScalarFn(compop) args={'op': 'eq', 'other': 30, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [112] ScalarFn(compop) args={'op': 'eq', 'other': 30, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [111] Project(project-1) args={'column': 'col2'}
 |  |  |  *- [110] AggregateFn(min)
 |  |  |  |  +- [109] Groupby(groupby) args={'by': 'col2', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
@@ -1422,7 +1426,7 @@ Plan:
 |  *- [2] AggregateFn(min)
 |  |  +- [3] Groupby(groupby) args={'by': 'col2', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
 |  |  |  +- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [5] ScalarFn(compop) args={'op': 'eq', 'other': 30, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [5] ScalarFn(compop) args={'op': 'eq', 'other': 30, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [6] Project(project-1) args={'column': 'col2'}
 |  |  |  *- [2] AggregateFn(min)
 |  |  |  |  +- [3] Groupby(groupby) args={'by': 'col2', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
@@ -1433,7 +1437,7 @@ Plan:
 |  *- [2] AggregateFn(min)
 |  |  +- [3] Groupby(groupby) args={'by': 'col2', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
 |  |  |  +- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  +- [5] ScalarFn(compop) args={'op': 'eq', 'other': 30, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [5] ScalarFn(compop) args={'op': 'eq', 'other': 30, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  +- [6] Project(project-1) args={'column': 'col2'}
 |  |  |  *- [2] AggregateFn(min)
 |  |  |  |  +- [3] Groupby(groupby) args={'by': 'col2', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
@@ -1478,7 +1482,7 @@ Plan:
 |  |  *- [115] AggregateFn(max)
 |  |  |  +- [114] Groupby(groupby) args={'by': 'col2', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
 |  |  |  |  *- [92] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  +- [117] ScalarFn(compop) args={'op': 'ge', 'other': 21, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  +- [117] ScalarFn(compop) args={'op': 'ge', 'other': 21, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  +- [116] Project(project-1) args={'column': 'col2'}
 |  |  |  |  *- [115] AggregateFn(max)
 |  |  |  |  |  +- [114] Groupby(groupby) args={'by': 'col2', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
@@ -1491,7 +1495,7 @@ Plan:
 |  |  *- [115] AggregateFn(max)
 |  |  |  +- [114] Groupby(groupby) args={'by': 'col2', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
 |  |  |  |  +- [92] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  +- [117] ScalarFn(compop) args={'op': 'ge', 'other': 21, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  +- [117] ScalarFn(compop) args={'op': 'ge', 'other': 21, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  +- [116] Project(project-1) args={'column': 'col2'}
 |  |  |  |  *- [115] AggregateFn(max)
 |  |  |  |  |  +- [114] Groupby(groupby) args={'by': 'col2', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
@@ -1503,7 +1507,7 @@ Plan:
 |  |  *- [3] AggregateFn(max)
 |  |  |  +- [4] Groupby(groupby) args={'by': 'col2', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
 |  |  |  |  +- [5] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  +- [6] ScalarFn(compop) args={'op': 'ge', 'other': 21, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  +- [6] ScalarFn(compop) args={'op': 'ge', 'other': 21, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  +- [7] Project(project-1) args={'column': 'col2'}
 |  |  |  |  *- [3] AggregateFn(max)
 |  |  |  |  |  +- [4] Groupby(groupby) args={'by': 'col2', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
@@ -1515,7 +1519,7 @@ Plan:
 |  |  *- [3] AggregateFn(max)
 |  |  |  +- [4] Groupby(groupby) args={'by': 'col2', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
 |  |  |  |  +- [5] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
-|  |  +- [6] ScalarFn(compop) args={'op': 'ge', 'other': 21, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  +- [6] ScalarFn(compop) args={'op': 'ge', 'other': 21, 'axis': 0, 'scalar_other': True, 'level': None, 'fill_value': None}
 |  |  |  +- [7] Project(project-1) args={'column': 'col2'}
 |  |  |  |  *- [3] AggregateFn(max)
 |  |  |  |  |  +- [4] Groupby(groupby) args={'by': 'col2', 'axis': 0, 'level': None, 'as_index': False, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}

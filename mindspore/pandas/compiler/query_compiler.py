@@ -426,7 +426,11 @@ class QueryCompiler:
         if key not in input_dataframe.columns or cls.has_multiindex(input_dataframe, axis=1):
             # If this code is change, please update the error msg in `project_with_pred`.
             raise AttributeError(f"{type(input_dataframe).__name__} object has no attribute '{key}'")
-        ser = cls.getitem_column_array(input_dataframe, key)
+        if isinstance(key, str):
+            is_series = True
+        else:
+            is_series = False
+        ser = cls.getitem_column_array(input_dataframe, key, is_series)
         # Does the squeeze on the column axis always results in a Series?
         if isinstance(ser, mpd.Series):
             ser._parent = input_dataframe
@@ -435,12 +439,14 @@ class QueryCompiler:
         return ser
 
     @classmethod
-    def getitem_column_array(cls, input_dataframe, columns=None):
+    def getitem_column_array(cls, input_dataframe, columns=None, is_series=False):
         """
         This function is not called from any external pandas API.
         """
-        frame = input_dataframe.backend_frame.get_columns(columns)
-        if is_scalar(columns) and frame.series_like:
+        frame = input_dataframe.backend_frame.get_columns(columns, is_series=is_series)
+        if is_series:
+            return mpd.Series(frame)
+        elif is_scalar(columns) and hasattr(frame, 'columns') and frame.series_like:
             return mpd.Series(frame)
         return mpd.DataFrame(frame)
 

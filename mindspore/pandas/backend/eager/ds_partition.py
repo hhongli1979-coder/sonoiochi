@@ -112,14 +112,14 @@ class DSPartition(object):
             return self.get().columns
 
 
-    def mask(self, row_indices, column_indices):
+    def mask(self, row_indices, column_indices, is_series=False):
         self._check_apply_queue_internal()
         num_rows, num_cols = self.num_rows, self.num_cols
         if not isinstance(row_indices, slice):
             num_rows = len(row_indices)
         if not isinstance(column_indices, slice):
             num_cols = len(column_indices)
-        future_id, meta_data_id = Scheduler.remote(rf._remote_mask, self.data_id, row_indices, column_indices)
+        future_id, meta_data_id = Scheduler.remote(rf._remote_mask, self.data_id, row_indices, column_indices, is_series)
         output_partition = DSPartition(future_id, meta_data_id, self.coord, num_rows, num_cols)
         return output_partition
 

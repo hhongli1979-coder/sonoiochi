@@ -84,7 +84,7 @@ def _remote_groupby_apply_func(data, func, keys_data, *args, **kwargs):
 
 
 @yr.invoke
-def _remote_mask(data, row_indices, column_indices):
+def _remote_mask(data, row_indices, column_indices, is_series=False):
     if isinstance(data, tuple) and data[0] == 'mpd_data':
         data = data[1]
     if isinstance(data, pandas.Series) or column_indices is None:
@@ -95,6 +95,8 @@ def _remote_mask(data, row_indices, column_indices):
         output = data[row_indices]
     else:
         output = data.iloc[row_indices, column_indices]
+    if is_series and len(output.shape) > 1 and output.shape[1] == 1:
+        output = output.squeeze()
     meta_data = partition.RemoteMetaData.create_meta_data(output)
     return "mpd_data", output, meta_data
 
