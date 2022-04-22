@@ -1199,8 +1199,8 @@ void AscendStreamAssign::InsertEventForNoUsersNode(const CNodePtr &cnode) {
   }
   AscendStreamMng &resource_manager = AscendStreamMng::GetInstance();
   auto cur_event_id = resource_manager.ApplyNewEvent();
-  cnode_send_id_map_[cnode].push_back(cur_event_id);
-  cnode_recv_id_map_[*target].push_back(cur_event_id);
+  InsertSend(cnode, cur_event_id);
+  InsertRecv(*target, cur_event_id);
   MS_LOG(WARNING) << "Insert send/recv for no users node: " << cnode->fullname_with_scope()
                   << " by node: " << (*target)->fullname_with_scope();
 }
@@ -1225,8 +1225,8 @@ void AscendStreamAssign::InsertEventForParallelOutput(const NotNull<KernelGraphP
     }
 
     auto cur_event_id = resource_manager.ApplyNewEvent();
-    cnode_send_id_map_[cur_node].push_back(cur_event_id);
-    cnode_recv_id_map_[*first_user].push_back(cur_event_id);
+    InsertSend(cur_node, cur_event_id);
+    InsertRecv(*first_user, cur_event_id);
   }
   MS_LOG(INFO) << "End, graph id:" << graph_ptr->graph_id();
   PrintEventMap();
@@ -1246,8 +1246,8 @@ void AscendStreamAssign::InsertEventForHcomInput(const NotNull<KernelGraphPtr> &
     }
     for (const auto &input_node : inputs_cnode) {
       auto cur_event_id = resource_manager.ApplyNewEvent();
-      cnode_send_id_map_[input_node].push_back(cur_event_id);
-      cnode_recv_id_map_[cur_node].push_back(cur_event_id);
+      InsertSend(input_node, cur_event_id);
+      InsertRecv(cur_node, cur_event_id);
     }
   }
   MS_LOG(INFO) << "End, graph id:" << graph_ptr->graph_id();
@@ -1381,18 +1381,18 @@ void AscendStreamAssign::InsertEventBetweenHcomAtSameGroupGraph(const NotNull<Ke
       uint32_t cur_event_id = resource_manager.ApplyNewEvent();
       auto min_stream_index = GetIndexesByStream(*streams.begin());
       auto mix_stream_max_index = min_stream_index.rbegin();
-      cnode_send_id_map_[GetCNodeByIndex(*mix_stream_max_index)].push_back(cur_event_id);
+      InsertSend(GetCNodeByIndex(*mix_stream_max_index), cur_event_id);
       for (auto stream_iter = (++streams.begin()); stream_iter != (--streams.end()); stream_iter++) {
         auto cur_stream_index = GetIndexesByStream(*stream_iter);
         auto cur_stream_min_index = cur_stream_index.begin();
         auto cur_stream_max_index = cur_stream_index.rbegin();
-        cnode_recv_id_map_[GetCNodeByIndex(*cur_stream_min_index)].push_back(cur_event_id);
+        InsertRecv(GetCNodeByIndex(*cur_stream_min_index), cur_event_id);
         cur_event_id = resource_manager.ApplyNewEvent();
-        cnode_send_id_map_[GetCNodeByIndex(*cur_stream_max_index)].push_back(cur_event_id);
+        InsertSend(GetCNodeByIndex(*cur_stream_max_index), cur_event_id);
       }
       auto max_stream_index = GetIndexesByStream(*streams.rbegin());
       auto max_stream_min_index = max_stream_index.begin();
-      cnode_recv_id_map_[GetCNodeByIndex(*max_stream_min_index)].push_back(cur_event_id);
+      InsertRecv(GetCNodeByIndex(*max_stream_min_index), cur_event_id);
     }
   }
 
@@ -2234,8 +2234,8 @@ void AscendStreamAssign::InsertEventForMicroBatchIndependent(const NotNull<Kerne
     MS_LOG(INFO) << "Insert send after node: " << cnode->fullname_with_scope()
                  << ", insert recv before node: " << next_gen_mask->fullname_with_scope();
     uint32_t cur_event_id = resource_manager.ApplyNewEvent();
-    cnode_send_id_map_[cnode].push_back(cur_event_id);
-    cnode_recv_id_map_[next_gen_mask].push_back(cur_event_id);
+    InsertSend(cnode, cur_event_id);
+    InsertRecv(next_gen_mask, cur_event_id);
   }
   MS_LOG(INFO) << "End, graph id:" << graph_ptr->graph_id();
   PrintEventMap();

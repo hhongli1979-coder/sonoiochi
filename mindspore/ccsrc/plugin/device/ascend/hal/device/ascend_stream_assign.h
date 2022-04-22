@@ -73,8 +73,8 @@ class AscendStreamAssign {
   std::set<uint32_t> AssignNodeStreamInOrder(std::vector<CNodePtr> node_list);
   void ClassifyNodeByKernel(const NotNull<KernelGraphPtr> &graph_ptr, std::vector<CNodePtr> *common_list,
                             std::vector<CNodePtr> *hcom_list, std::vector<CNodePtr> *independent_list);
-  void ClassifyNodeByGroupAndGraph(const std::vector<CNodePtr>& hcom_list, GroupGraphMap *group_graph_map);
-  void ClassifyNodeByGraph(const std::vector<CNodePtr>& indepent_list,
+  void ClassifyNodeByGroupAndGraph(const std::vector<CNodePtr> &hcom_list, GroupGraphMap *group_graph_map);
+  void ClassifyNodeByGraph(const std::vector<CNodePtr> &indepent_list,
                            std::map<uint32_t, std::vector<CNodePtr>> *graph_node_map);
   uint32_t GetNodeTaskNum(const CNodePtr &cnode);
 
@@ -148,6 +148,8 @@ class AscendStreamAssign {
   void InsertEventForNoUsersNode(const CNodePtr &cnode);
   void InsertEventForMicroBatchIndependent(const NotNull<KernelGraphPtr> &graph_ptr);
   void InsertEventInExecutionOrder(const NotNull<KernelGraphPtr> &graph_ptr);
+  void InsertSend(const CNodePtr &cnode, uint32_t event_id) { cnode_send_id_map_[cnode].push_back(event_id); }
+  void InsertRecv(const CNodePtr &cnode, uint32_t event_id) { cnode_recv_id_map_[cnode].push_back(event_id); }
   void PrintEventMap();
 
   // Utils
