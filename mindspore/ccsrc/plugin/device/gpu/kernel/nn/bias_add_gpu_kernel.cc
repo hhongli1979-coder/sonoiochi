@@ -31,6 +31,9 @@ bool BiasAddGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::
   if (!is_match) {
     return false;
   }
+  if (!CreateResource()) {
+    return false;
+  }
   kernel_func_ = kernel_attr_[index].second;
   auto bias_add_ptr = std::dynamic_pointer_cast<ops::BiasAdd>(base_operator);
   format_ = bias_add_ptr->get_format();
@@ -46,13 +49,10 @@ bool BiasAddGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::
 bool BiasAddGpuKernelMod::Reinit(const std::vector<KernelTensorPtr> &inputs,
                                  const std::vector<KernelTensorPtr> &outputs, const std::shared_ptr<ReinitArgs> &args) {
   Reset();
-  if (!CreateResource()) {
-    return false;
-  }
   if (!GetCudnnDataType(TypeIdLabel(inputs[0]->GetDtype()), &cudnn_data_type_)) {
     return false;
   }
-  auto x_shape = inputs[0]->GetDeviceShapeAdaptively();
+  auto x_shape = inputs[0]->GetShapeVector();
   auto num_dims = x_shape.size();
   is_null_input_ = CHECK_INT64_SHAPE_NULL(x_shape, kernel_name_, "input_x");
   if (is_null_input_) {
@@ -80,8 +80,8 @@ bool BiasAddGpuKernelMod::Reinit(const std::vector<KernelTensorPtr> &inputs,
   std::unique_ptr<int[]> x_dims = std::make_unique<int[]>(cudnn_dims);
   std::unique_ptr<int[]> b_dims = std::make_unique<int[]>(cudnn_dims);
   for (size_t i = 0; i < cudnn_dims; i++) {
-    x_dims[i] = (i < num_dims) ? SizeToInt(x_shape[i]) : 1;
-    b_dims[i] = (i == pos) ? SizeToInt(x_shape[i]) : 1;
+    x_dims[i] = (i < num_dims) ? LongToInt(x_shape[i]) : 1;
+    b_dims[i] = (i == pos) ? LongToInt(x_shape[i]) : 1;
   }
 
   auto input_device_format = inputs[0]->GetFormat();

@@ -77,10 +77,6 @@ class BiasAddGpuKernelMod : public NativeGpuKernelMod {
   }
   void Reset() {
     cudnn_data_type_ = CUDNN_DATA_FLOAT;
-    cudnn_handle_ = nullptr;
-    x_desc_ = nullptr;
-    b_desc_ = nullptr;
-    op_desc_ = nullptr;
     is_null_input_ = false;
     input_size_list_.clear();
     output_size_list_.clear();
