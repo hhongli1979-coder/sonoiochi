@@ -1189,6 +1189,35 @@ __global__ void BroadcastToKernel(const size_t i0, const size_t i1, const size_t
   }
 }
 
+// MulDimBroadcastTo
+template <typename T>
+__global__ void MulDimBroadcastToKernel(const int64_t *inp_vec, const int64_t *inp_stride, const size_t &inp_size,
+                                        const int64_t *out_vec, const int64_t *out_stride, const size_t &out_size,
+                                        const T *inp_addr, T *out_addr, cudaStream_t stream) {
+  __shared__ int64_t shared_inp_vec[];
+  __shared__ int64_t shared_out_vec[];
+  __shared__ int64_t shared_inp_stride[];
+  __shared__ int64_t shared_out_stride[];
+  for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < out_stride[0] * out_vec[0];
+       pos += blockDim.x * gridDim.x) {
+    size_t input_idx = 0;
+    for (size_t idx = 0; idx < inp_size; ++idx) {
+      input_idx +=
+        Index(pos / shared_out_stride[idx] % shared_out_vec[idx], shared_inp_vec[idx]) * shared_inp_stride[idx];
+    }
+    output_addr[pos] = input_addr[input_idx];
+  }
+}
+
+template <typename T>
+void MulDimBroadcastTo(const int64_t *inp_vec, const size_t &inp_num, const int64_t *out_vec, const size_t &out_num,
+                       const T *inp_addr, T *out_addr, cudaStream_t stream) {
+  int share_mem_size = inp_num * sizeof(size_t);
+
+  BroadcastToKernel<<<GET_BLOCKS(nums), GET_THREADS, share_mem_size, stream>>>(i0, i1, i2, i3, o0, o1, o2, o3, input_addr,
+                                                                  output_addr);
+}
+
 template <typename T>
 void BroadcastTo(const size_t &i0, const size_t &i1, const size_t &i2, const size_t &i3, const size_t &o0,
                  const size_t &o1, const size_t &o2, const size_t &o3, const T *input_addr, T *output_addr,

@@ -80,8 +80,14 @@ class MatMulGpuKernelMod : public DeprecatedNativeGpuKernelMod {
                        compute_type, algo_),
           "cublasGemmEx failed. Possible reasons: the GPU is occupied by other processes.");
       } else {
+				T* work1_ptr = input1_addr;
+				T* work2_ptr = input2_addr;
 			  if (shape1_is_broadcast_) {
+					work1_ptr = GetDeviceAddress<T>(workspace, 0);
 					
+				}
+				if (shape2_is_broadcast_) {
+					work2_ptr = GetDeviceAddress<T>(workspace, 1);
 				}
         CHECK_CUBLAS_RET_WITH_EXCEPT(
           kernel_node_,
