@@ -52,7 +52,7 @@ bool BiasAddGpuKernelMod::Reinit(const std::vector<KernelTensorPtr> &inputs,
   if (!GetCudnnDataType(TypeIdLabel(inputs[0]->GetDtype()), &cudnn_data_type_)) {
     return false;
   }
-  auto x_shape = inputs[0]->GetShapeVector();
+  auto x_shape = inputs[0]->GetDeviceShapeAdaptively();
   auto num_dims = x_shape.size();
   is_null_input_ = CHECK_INT64_SHAPE_NULL(x_shape, kernel_name_, "input_x");
   if (is_null_input_) {
