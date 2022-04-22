@@ -39,8 +39,7 @@ DeviceQueueOp::DeviceQueueOp(std::string channel_name, DeviceType device_type, i
       total_batch_(total_batch),
       create_data_info_queue_(create_data_info_queue),
       data_info_queue_ptr_(nullptr),
-      first_fetch_flag_(false),
-      first_push_flag_(false) {
+      first_fetch_flag_(false) {
 #ifdef ENABLE_GPUQUE
   // Get the total device num of current machine
   int32_t device_count = 0;
@@ -183,6 +182,7 @@ Status DeviceQueueOp::SendDataToAscend() {
   int32_t connector_capacity = 0;
 #endif
   bool is_break_loop = false;
+  uint32_t epoch = 0;
 
   std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
   int64_t sending_num = cfg->sending_batches();  // Get the current sending_num
@@ -211,6 +211,7 @@ Status DeviceQueueOp::SendDataToAscend() {
   RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&curr_row));
   first_fetch_flag_ = true;
   while (!curr_row.eof() && !is_break_loop) {
+    epoch++;
     while (!curr_row.eoe() && !is_break_loop) {
       RETURN_IF_NOT_OK(FilterMetadata(&curr_row));
       RETURN_IF_NOT_OK(CheckExceptions(curr_row));
@@ -223,7 +224,7 @@ Status DeviceQueueOp::SendDataToAscend() {
 #ifndef ENABLE_SECURITY
       DetectPerBatchTime(&batch_record_start, &batch_record_end);
 #endif
-      PrintBeginInfoWhenFirstBatch(first_push_flag_);
+      PrintInfoBeforeSend(epoch, send_batch + 1, curr_row);
       // when training stopped, handle might have been destroyed immediately
       if (tdtInstancePtr->acl_handle_ == nullptr) {
         MS_LOG(WARNING) << "Thread has already been terminated.";
@@ -231,7 +232,7 @@ Status DeviceQueueOp::SendDataToAscend() {
         continue;
       }
       RETURN_IF_NOT_OK(SendRowToTdt(curr_row, is_profiling_enable, &tdt_cost));
-      PrintEndInfoWhenFirstBatch(&first_push_flag_);
+      PrintInfoAfterSend(epoch, send_batch + 1);
 #ifndef ENABLE_SECURITY
       ProfilingRecorder(is_profiling_enable, profiling_node, send_batch, tdt_cost, &batch_start_time, &end_time,
                         connector_capacity, connector_size);
@@ -598,18 +599,20 @@ Status DeviceQueueOp::SendDataToGPU() {
   first_fetch_flag_ = true;
   int64_t num_buf = 0;
   bool is_break_loop = false;
-  uint32_t batch_num = 0;
+  uint32_t epoch = 0;
+  uint32_t send_batch = 0;
   while (!current_row.eof() && !is_break_loop && !GpuBufferMgr::GetInstance().IsClosed()) {
+    epoch++;
     while (!current_row.eoe() && !is_break_loop && !GpuBufferMgr::GetInstance().IsClosed()) {
-      batch_num++;
       RETURN_IF_NOT_OK(FilterMetadata(&current_row));
       RETURN_IF_NOT_OK(CheckExceptions(current_row));
 #ifndef ENABLE_SECURITY
       DetectPerBatchTime(&batch_record_start, &batch_record_end);
 #endif
-      PrintBeginInfoWhenFirstBatch(first_push_flag_);
+      PrintInfoBeforeSend(epoch, send_batch + 1, current_row);
       RETURN_IF_NOT_OK(receive_queues_[num_buf++ % num_workers_]->Add(std::move(current_row)));
-      PrintEndInfoWhenFirstBatch(&first_push_flag_);
+      PrintInfoAfterSend(epoch, send_batch + 1);
+      send_batch++;
 #ifndef ENABLE_SECURITY
       batch_record_start = ProfilingTime::GetCurMilliSecond();
 #endif
@@ -780,21 +783,14 @@ void DeviceQueueOp::DetectPerBatchTime(const uint64_t *start_time, uint64_t *end
 }
 #endif
 
-void DeviceQueueOp::PrintBeginInfoWhenFirstBatch(const bool &first_push_flag) {
-  if (first_push_flag != true) {
-    MS_LOG(INFO) << "Loading dataset and begin to push first batch into device ...";
-  }
+void DeviceQueueOp::PrintInfoBeforeSend(const uint32_t &epoch, const int64_t &send_batch,
+                                        const TensorRow &current_row) {
+  MS_LOG(INFO) << "Begin to push " << epoch << "th epoch, " << send_batch << "th data into device...";
+  MS_LOG(DEBUG) << "The " << epoch << "th epoch, " << send_batch << "th data is: " << current_row;
 }
 
-void DeviceQueueOp::PrintEndInfoWhenFirstBatch(bool *first_push_flag) {
-  if (!first_push_flag) {
-    MS_LOG(WARNING) << "First batch flag: first_push_flag is nullptr";
-    return;
-  }
-  if (*first_push_flag != true) {
-    MS_LOG(INFO) << "Loading dataset and push first batch into device successful.";
-    *first_push_flag = true;
-  }
+void DeviceQueueOp::PrintInfoAfterSend(const uint32_t &epoch, const int64_t &send_batch) {
+  MS_LOG(INFO) << "End to push " << epoch << "th epoch, " << send_batch << "th data into device.";
 }
 }  // namespace dataset
 }  // namespace mindspore

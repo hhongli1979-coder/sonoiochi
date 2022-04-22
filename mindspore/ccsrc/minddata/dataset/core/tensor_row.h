@@ -212,6 +212,14 @@ class TensorRow {
 
   const_reference operator[](size_type index) const { return row_[index]; }
 
+  // print the tensor_row shape, type and data
+  friend std::ostream &operator<<(std::ostream &out, const TensorRow &tensor_row) {
+    for (auto &iter = tensor_row.begin(); iter != tensor_row.end(); iter++) {
+      out << *iter;
+    }
+    return out;
+  }
+
   // Wrapper functions to support vector iteration
   iterator begin() { return row_.begin(); }
 

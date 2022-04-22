@@ -124,13 +124,13 @@ class DeviceQueueOp : public PipelineOp {
   // Description: Check whether the TensorRow meets the condition for performing DeviceQueueOp
   Status CheckExceptions(const TensorRow &row) const;
 
-  // Name: PrintBeginInfoWhenFirstBatch(bool)
-  // Description: Print info when first batch begin to send in sink_mode
-  void PrintBeginInfoWhenFirstBatch(const bool &first_push_flag);
+  // Name: PrintInfoBeforeSend(const uint32_t &, const int64_t &, const TensorRow &)
+  // Description: Print info when the Nth data begin to send
+  void PrintInfoBeforeSend(const uint32_t &epoch, const int64_t &send_batch, const TensorRow &current_row);
 
-  // Name: PrintEndInfoWhenFirstBatch(bool)
-  // Description: Print info when first batch send successful in sink_mode
-  void PrintEndInfoWhenFirstBatch(bool *first_push_flag);
+  // Name: PrintInfoAfterSend(const uint32_t &, const int64_t &)
+  // Description: Print info when Nth data send successful
+  void PrintInfoAfterSend(const uint32_t &epoch, const int64_t &send_batch);
 
 #ifdef ENABLE_TDTQUE
   void WaitContinueSignal() const;
@@ -187,7 +187,6 @@ class DeviceQueueOp : public PipelineOp {
   std::unique_ptr<DATA_INFO_QUEUE> data_info_queue_ptr_;
   std::atomic<bool> first_fetch_flag_;
   std::mutex data_info_mutex_;
-  bool first_push_flag_;  // default: false, when first push, it will be true
 
 #ifdef ENABLE_TDTQUE
   std::shared_ptr<TdtPlugin> tdtInstancePtr;
