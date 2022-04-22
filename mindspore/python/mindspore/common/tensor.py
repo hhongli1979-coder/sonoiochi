@@ -109,6 +109,7 @@ class Tensor(Tensor_):
         >>> print(t4.dtype)
         Float32
     """
+    delta_seed = 0
 
     def __init__(self, input_data=None, dtype=None, shape=None, init=None, internal=False):
         self.init_finished = False
@@ -1585,8 +1586,9 @@ class Tensor(Tensor_):
             def __enter__(self):
                 if self.need_set_seed:
                     self.seed = self.init.seed
-                    np.random.seed(slice_index)
-                    self.init.seed = slice_index
+                    np.random.seed(slice_index + Tensor.delta_seed)
+                    self.init.seed = slice_index + Tensor.delta_seed
+                    Tensor.delta_seed += 1
 
             def __exit__(self, ptype, value, trace):
                 if self.need_set_seed:

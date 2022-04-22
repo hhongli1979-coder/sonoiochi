@@ -208,11 +208,11 @@ class _LayerNorm(Cell):
         if param_init_type not in [mstype.float32, mstype.float16]:
             raise TypeError("The type of parameter 'param_init_type' should in [float32, float16], "
                             "but got the type : {}.".format(type(param_init_type)))
-        if normalized_shape[0] <= 1024:
+        if normalized_shape[0] <= 10000:
             self.layer_norm = P.LayerNorm(begin_norm_axis=-1,
                                           begin_params_axis=-1,
                                           epsilon=eps)
-        self.is_self_defined = normalized_shape[0] > 1024
+        self.is_self_defined = normalized_shape[0] > 10000
         self.gamma = Parameter(initializer('ones', normalized_shape, param_init_type), name="gamma",
                                parallel_optimizer=False)
         self.beta = Parameter(initializer('zeros', normalized_shape, param_init_type), name="beta",
