@@ -95,25 +95,30 @@ class DenseThor(Cell):
         """Initialize DenseThor."""
         super(DenseThor, self).__init__()
         self.thor = True
-        self.in_channels = Validator.check_positive_int(in_channels, "in_channels", self.cls_name)
-        self.out_channels = Validator.check_positive_int(out_channels, "out_channels", self.cls_name)
-        self.has_bias = Validator.check_bool(has_bias, "has_bias", self.cls_name)
+        self.in_channels = Validator.check_positive_int(
+            in_channels, "in_channels", self.cls_name)
+        self.out_channels = Validator.check_positive_int(
+            out_channels, "out_channels", self.cls_name)
+        self.has_bias = Validator.check_bool(
+            has_bias, "has_bias", self.cls_name)
         if isinstance(weight_init, Tensor):
             if weight_init.dim() != 2 or weight_init.shape[0] != out_channels or \
                     weight_init.shape[1] != in_channels:
                 raise ValueError(f"For '{self.cls_name}', weight init shape error. The dim of 'weight_init' should "
-                                 f"be equal to 2, and the first dim should be equal to 'out_channels', and the "
-                                 f"second dim should be equal to 'in_channels'. But got 'weight_init': {weight_init}, "
+                                 f"be equal to 2, and the first dim must be equal to 'out_channels', and the "
+                                 f"second dim must be equal to 'in_channels'. But got 'weight_init': {weight_init}, "
                                  f"'out_channels': {out_channels}, 'in_channels': {in_channels}.")
-        self.weight = Parameter(initializer(weight_init, [out_channels, in_channels]), name="weight")
+        self.weight = Parameter(initializer(
+            weight_init, [out_channels, in_channels]), name="weight")
         self.bias = None
         if self.has_bias:
             if isinstance(bias_init, Tensor):
                 if bias_init.dim() != 1 or bias_init.shape[0] != out_channels:
                     raise ValueError(f"For '{self.cls_name}', bias init shape error. The dim of 'bias_init' should "
-                                     f"be equal to 1, and the first dim should be equal to 'out_channels'. But got "
+                                     f"be equal to 1, and the first dim must be equal to 'out_channels'. But got "
                                      f"'bias_init': {bias_init}, 'out_channels': {out_channels}.")
-            self.bias = Parameter(initializer(bias_init, [out_channels]), name="bias")
+            self.bias = Parameter(initializer(
+                bias_init, [out_channels]), name="bias")
             self.bias_add = P.BiasAdd()
 
         self.matmul = P.MatMul(transpose_b=True)
@@ -190,7 +195,8 @@ class DenseThor(Cell):
         return x
 
     def extend_repr(self):
-        s = 'input_channels={}, output_channels={}'.format(self.in_channels, self.out_channels)
+        s = 'input_channels={}, output_channels={}'.format(
+            self.in_channels, self.out_channels)
         if self.has_bias:
             s += ', has_bias={}'.format(self.has_bias)
         return s
@@ -205,15 +211,18 @@ class _ConvThor(Cell):
                  padding, dilation, group, has_bias, weight_init, bias_init, transposed=False):
         """Initialize _ConvThor."""
         super(_ConvThor, self).__init__()
-        self.in_channels = Validator.check_positive_int(in_channels, "in_channels", self.cls_name)
-        self.out_channels = Validator.check_positive_int(out_channels, "out_channels", self.cls_name)
+        self.in_channels = Validator.check_positive_int(
+            in_channels, "in_channels", self.cls_name)
+        self.out_channels = Validator.check_positive_int(
+            out_channels, "out_channels", self.cls_name)
         self.kernel_size = kernel_size
         self.stride = stride
         self.pad_mode = pad_mode
         self.bias_init = bias_init
         if isinstance(padding, tuple):
             for pad in padding:
-                Validator.check_non_negative_int(pad, 'padding item', self.cls_name)
+                Validator.check_non_negative_int(
+                    pad, 'padding item', self.cls_name)
             self.padding = padding
         elif isinstance(padding, int):
             Validator.check_non_negative_int(padding, 'padding', self.cls_name)
@@ -223,7 +232,8 @@ class _ConvThor(Cell):
                             f"{type(padding).__name__}.")
 
         self.dilation = dilation
-        self.group = Validator.check_positive_int(group, "group", self.cls_name)
+        self.group = Validator.check_positive_int(
+            group, "group", self.cls_name)
         self.has_bias = has_bias
         self.__validate_kernel_size(kernel_size)
         self.__validate_stride(stride)
@@ -241,10 +251,12 @@ class _ConvThor(Cell):
         self.weight = Parameter(initializer(weight_init, shape), name='weight')
 
         if Validator.check_bool(has_bias, "has_bias", self.cls_name):
-            self.bias = Parameter(initializer(self.bias_init, [out_channels]), name='bias')
+            self.bias = Parameter(initializer(
+                self.bias_init, [out_channels]), name='bias')
         else:
             if self.bias_init != 'zeros':
-                logger.warning("Value of 'has_bias' is False, value of 'bias_init' will be ignored.")
+                logger.warning(
+                    "Value of 'has_bias' is False, value of 'bias_init' will be ignored.")
             self.bias = None
 
     def __validate_kernel_size(self, kernel_size):
@@ -252,21 +264,21 @@ class _ConvThor(Cell):
         if (not isinstance(kernel_size[0], int)) or (not isinstance(kernel_size[1], int)) or \
                 isinstance(kernel_size[0], bool) or isinstance(kernel_size[1], bool) or \
                 kernel_size[0] < 1 or kernel_size[1] < 1:
-            raise ValueError(f"For '{self.cls_name}', all elements in 'kernel_size' should be int or tuple and "
+            raise ValueError(f"For '{self.cls_name}', all elements in 'kernel_size' must be int or tuple and "
                              f"equal to or greater than 1, but got 'kernel_size': {kernel_size}.")
 
     def __validate_stride(self, stride):
         """validate stride."""
         if (not isinstance(stride[0], int)) or (not isinstance(stride[1], int)) or \
                 isinstance(stride[0], bool) or isinstance(stride[1], bool) or stride[0] < 1 or stride[1] < 1:
-            raise ValueError(f"For '{self.cls_name}', all elements in 'stride' should be int or tuple and "
+            raise ValueError(f"For '{self.cls_name}', all elements in 'stride' must be int or tuple and "
                              f"equal to or greater than 1, but got 'stride': {stride}.")
 
     def __validate_dilation(self, dilation):
         """validate dilation."""
         if (not isinstance(dilation[0], int)) or (not isinstance(dilation[1], int)) or \
                 isinstance(dilation[0], bool) or isinstance(dilation[1], bool) or dilation[0] < 1 or dilation[1] < 1:
-            raise ValueError(f"For '{self.cls_name}', all elements in 'dilation' should be int or tuple and "
+            raise ValueError(f"For '{self.cls_name}', all elements in 'dilation' must be int or tuple and "
                              f"equal to or greater than 1, but got 'dilation': {dilation}.")
 
 
@@ -302,8 +314,8 @@ class Conv2dThor(_ConvThor):
     (\text{ks_w} - 1) \times (\text{dilation} - 1) }{\text{stride}}} \right \rfloor` respectively.
 
     Note:
-        For Ascend, the type of inputs should be subclass of Tensor[Float16], Tensor[Int8].
-        For GPU, the type of inputs should be subclass of Tensor[Float32].
+        For Ascend, the type of inputs must be subclass of Tensor[Float16], Tensor[Int8].
+        For GPU, the type of inputs must be subclass of Tensor[Float32].
 
     Args:
         in_channels (int): The number of the input channel :math:`C_{in}`.
@@ -386,20 +398,24 @@ class Conv2dThor(_ConvThor):
         self.bias_add = P.BiasAdd()
         self.thor = True
         self.hw = kernel_size[0] * kernel_size[1]
-        self.matrix_a_dim = self.in_channels * self.kernel_size[0] * self.kernel_size[1]
+        self.matrix_a_dim = self.in_channels * \
+            self.kernel_size[0] * self.kernel_size[1]
         self.matrix_g_dim = self.out_channels
         self.shape = P.Shape()
         self.reshape = P.Reshape()
         self.mul = P.Mul()
         self.cast = P.Cast()
-        self.a_normalizer = Parameter(initializer(1, [1], mstype.float32), name="a_normalizer", requires_grad=False)
-        self.g_normalizer = Parameter(initializer(1, [1], mstype.float32), name="g_normalizer", requires_grad=False)
+        self.a_normalizer = Parameter(initializer(
+            1, [1], mstype.float32), name="a_normalizer", requires_grad=False)
+        self.g_normalizer = Parameter(initializer(
+            1, [1], mstype.float32), name="g_normalizer", requires_grad=False)
         self.is_Ascend = True
         if context.get_context("device_target") == "Ascend":
             self._process_ascend_conv2d_thor(kernel_size, stride)
         else:
             self.is_Ascend = False
-            self.img2col = P.Im2Col(kernel_size=kernel_size, stride=stride, pad_mode="same")
+            self.img2col = P.Im2Col(
+                kernel_size=kernel_size, stride=stride, pad_mode="same")
             self.matmul = P.MatMul(transpose_b=True)
             self.reduce_mean = P.ReduceMean(keep_dims=False)
             self.matrix_a_cov = Parameter(Tensor(np.zeros([self.matrix_a_dim, self.matrix_a_dim]).astype(np.float32)),
@@ -423,14 +439,17 @@ class Conv2dThor(_ConvThor):
         self.matrix_g_cov = Parameter(Tensor(np.eye(self.matrix_g_dim).astype(np.float32)),
                                       name='matrix_g', requires_grad=False)
         self.slice = P.Slice()
-        self.im2col = P.NewIm2Col(ksizes=ksizes_tbe, strides=stride[0], padding_mode="SAME")
+        self.im2col = P.NewIm2Col(
+            ksizes=ksizes_tbe, strides=stride[0], padding_mode="SAME")
 
     def _init_depthwise_conv2d(self, weight_init):
         """Initialize depthwise conv2d op"""
         if context.get_context("device_target") == "Ascend" and self.group > 1:
             self.dilation = self._dilation
-            Validator.check_int('group', self.group, self.in_channels, Rel.EQ, self.cls_name)
-            Validator.check_int('group', self.group, self.out_channels, Rel.EQ, self.cls_name)
+            Validator.check_int('group', self.group,
+                                self.in_channels, Rel.EQ, self.cls_name)
+            Validator.check_int('group', self.group,
+                                self.out_channels, Rel.EQ, self.cls_name)
             self.conv2d = P.DepthwiseConv2dNative(channel_multiplier=1,
                                                   kernel_size=self.kernel_size,
                                                   pad_mode=self.pad_mode,
@@ -440,10 +459,12 @@ class Conv2dThor(_ConvThor):
             weight_shape = [1, self.in_channels, *self.kernel_size]
             self.weight_init = weight_init
             if isinstance(weight_init, Tensor):
-                self.weight_init = Tensor(weight_init.asnumpy().swapaxes(0, 1), weight_init.dtype)
+                self.weight_init = Tensor(
+                    weight_init.asnumpy().swapaxes(0, 1), weight_init.dtype)
             if isinstance(weight_init, Initializer):
                 self.weight_init.shape = weight_shape
-            self.weight = Parameter(initializer(self.weight_init, weight_shape), name='weight')
+            self.weight = Parameter(initializer(
+                self.weight_init, weight_shape), name='weight')
 
     def save_gradient(self, dout):
         """save_gradient"""
@@ -574,20 +595,26 @@ class EmbeddingThor(Cell):
                  dtype=mstype.float32, padding_idx=None):
         """Initialize EmbeddingThor."""
         super(EmbeddingThor, self).__init__()
-        self.vocab_size = Validator.check_value_type('vocab_size', vocab_size, [int], self.cls_name)
-        self.embedding_size = Validator.check_value_type('embedding_size', embedding_size, [int], self.cls_name)
-        Validator.check_value_type('use_one_hot', use_one_hot, [bool], self.cls_name)
-        Validator.check_subclass("dtype", dtype, mstype.number_type, self.cls_name)
+        self.vocab_size = Validator.check_value_type(
+            'vocab_size', vocab_size, [int], self.cls_name)
+        self.embedding_size = Validator.check_value_type(
+            'embedding_size', embedding_size, [int], self.cls_name)
+        Validator.check_value_type(
+            'use_one_hot', use_one_hot, [bool], self.cls_name)
+        Validator.check_subclass(
+            "dtype", dtype, mstype.number_type, self.cls_name)
         self.use_one_hot = use_one_hot
         self.dtype = dtype
-        self.init_tensor = initializer(embedding_table, [vocab_size, embedding_size])
+        self.init_tensor = initializer(
+            embedding_table, [vocab_size, embedding_size])
         self.padding_idx = padding_idx
         if padding_idx is not None:
             self.padding_idx = Validator.check_int_range(padding_idx, 0, vocab_size, Rel.INC_BOTH,
                                                          "padding_idx", self.cls_name)
             self.init_tensor = self.init_tensor.to_tensor().asnumpy()
             self.init_tensor[self.padding_idx] = 0
-        self.embedding_table = Parameter(self.init_tensor, name='embedding_table')
+        self.embedding_table = Parameter(
+            self.init_tensor, name='embedding_table')
         self.expand = P.ExpandDims()
         self.reshape_flat = P.Reshape()
         self.shp_flat = (-1,)
@@ -631,17 +658,22 @@ class EmbeddingThor(Cell):
         flat_ids = self.reshape_flat(extended_ids, self.shp_flat)
 
         if self.use_one_hot:
-            one_hot_ids = self.one_hot(flat_ids, self.vocab_size, self.on_value, self.off_value)
-            output_for_reshape = self.array_mul(one_hot_ids, self.embedding_table)
+            one_hot_ids = self.one_hot(
+                flat_ids, self.vocab_size, self.on_value, self.off_value)
+            output_for_reshape = self.array_mul(
+                one_hot_ids, self.embedding_table)
         else:
             if self.thor:
-                one_hot_ids = self.one_hot(flat_ids, self.vocab_size, self.on_value, self.off_value)
+                one_hot_ids = self.one_hot(
+                    flat_ids, self.vocab_size, self.on_value, self.off_value)
                 matrix_a = self.reduce_sum(one_hot_ids, 0)
                 self.matrix_a = matrix_a
-                output_for_reshape = self.gather(self.embedding_table, flat_ids, 0)
+                output_for_reshape = self.gather(
+                    self.embedding_table, flat_ids, 0)
                 output_for_reshape = self.getG(output_for_reshape)
             else:
-                output_for_reshape = self.gather(self.embedding_table, flat_ids, 0)
+                output_for_reshape = self.gather(
+                    self.embedding_table, flat_ids, 0)
 
         output = self.reshape(output_for_reshape, out_shape)
         return output
@@ -685,7 +717,7 @@ class EmbeddingLookupThor(Cell):
                        Default: True.
         vocab_cache_size (int): Cache size of the dictionary of embeddings. Default: 0. It is valid only in
             'DEVICE' target. And the moment parameter of corresponding optimizer will also be set to the cache size.
-            In addition, it should be noted that it will cost the 'DEVICE' memory, so suggests setting a reasonable
+            In addition, it must be noted that it will cost the 'DEVICE' memory, so suggests setting a reasonable
             value to avoid insufficient memory.
 
     Inputs:
@@ -725,15 +757,17 @@ class EmbeddingLookupThor(Cell):
                  max_norm=None, sparse=True, vocab_cache_size=0):
         super(EmbeddingLookupThor, self).__init__()
         Validator.check_value_type('sparse', sparse, [bool], self.cls_name)
-        self.vocab_size = Validator.check_positive_int(vocab_size, 'vocab_size', self.cls_name)
-        self.vocab_cache_size = Validator.check_non_negative_int(vocab_cache_size, 'vocab_cache_size', self.cls_name)
+        self.vocab_size = Validator.check_positive_int(
+            vocab_size, 'vocab_size', self.cls_name)
+        self.vocab_cache_size = Validator.check_non_negative_int(
+            vocab_cache_size, 'vocab_cache_size', self.cls_name)
         self.target = target
         self.sparse = sparse
         self.cache_enable = self.vocab_cache_size > 0
         self.forward_unique = False
         self.dtype = mstype.float16
         if target not in ('CPU', 'DEVICE'):
-            raise ValueError(f"For '{self.cls_name}', the 'target' should be one of values in ('CPU', 'DEVICE'), "
+            raise ValueError(f"For '{self.cls_name}', the 'target' must be one of values in ('CPU', 'DEVICE'), "
                              f"but got {target}.")
         if not sparse and target == 'CPU':
             raise ValueError(f"For '{self.cls_name}', embedding_lookup must be sparse when 'target' is CPU, but got "
@@ -746,11 +780,13 @@ class EmbeddingLookupThor(Cell):
         enable_ps = _get_ps_context("enable_ps")
         if enable_ps:
             self._process_vocab_cache(slice_mode)
-        self.embedding_size = Validator.check_positive_int(embedding_size, 'embedding_size', self.cls_name)
+        self.embedding_size = Validator.check_positive_int(
+            embedding_size, 'embedding_size', self.cls_name)
         self.embedding_table = Parameter(initializer(param_init, [self.vocab_size, self.embedding_size],
                                                      mstype.float16), name='embedding_table')
         parallel_mode = _get_parallel_mode()
-        is_auto_parallel = parallel_mode in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL)
+        is_auto_parallel = parallel_mode in (
+            ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL)
         self.gather_revert = P.Gather()
         self.reshape_first = P.Reshape()
         self.reshape = P.Reshape()
@@ -759,23 +795,26 @@ class EmbeddingLookupThor(Cell):
         if is_auto_parallel:
             self.unique = P.Unique().shard(((1,),))
         if self.cache_enable and enable_ps:
-            self._set_voacb_cache_enable_for_ps(vocab_cache_size, embedding_size, vocab_size)
+            self._set_voacb_cache_enable_for_ps(
+                vocab_cache_size, embedding_size, vocab_size)
             if is_auto_parallel:
                 self.unique.add_prim_attr('cache_enable', True)
         indices_shape_size = 2
         if slice_mode == "field_slice" and is_auto_parallel:
             if not manual_shapes:
-                raise ValueError(f"For '{self.cls_name}', the 'manual_shapes' should not be none "
+                raise ValueError(f"For '{self.cls_name}', the 'manual_shapes' cannot be none "
                                  f"when 'slice_mode' is 'field_slice'.")
             if not isinstance(manual_shapes, tuple):
                 raise TypeError(f"For '{self.cls_name}', the type of 'manual_shapes' must be tuple(int), but got "
                                 f"type {type(manual_shapes).__name__}.")
             for dim in manual_shapes:
-                Validator.check_positive_int(dim, 'manual shape dim', self.cls_name)
+                Validator.check_positive_int(
+                    dim, 'manual shape dim', self.cls_name)
             self.gatherv2.add_prim_attr("manual_split", manual_shapes)
             self.embeddinglookup.add_prim_attr("manual_split", manual_shapes)
             self.gatherv2.shard(((get_group_size(), 1), (1, get_group_size())))
-            self.embeddinglookup.shard(((get_group_size(), 1), (1, get_group_size())))
+            self.embeddinglookup.shard(
+                ((get_group_size(), 1), (1, get_group_size())))
         elif slice_mode == "table_row_slice" and is_auto_parallel:
             full_batch = _get_full_batch()
             if (target == 'DEVICE' and not full_batch) or (self.cache_enable and enable_ps and sparse):
@@ -784,7 +823,8 @@ class EmbeddingLookupThor(Cell):
                 self.forward_unique = True
             indices_strategy = (1,) * indices_shape_size
             self.gatherv2.shard(((get_group_size(), 1), indices_strategy))
-            self.embeddinglookup.shard(((get_group_size(), 1), indices_strategy))
+            self.embeddinglookup.shard(
+                ((get_group_size(), 1), indices_strategy))
         elif slice_mode == "table_column_slice" and is_auto_parallel:
             if target == 'DEVICE':
                 indices_shape_size = 1
@@ -792,7 +832,8 @@ class EmbeddingLookupThor(Cell):
                 self.forward_unique = True
             indices_strategy = (1,) * indices_shape_size
             self.gatherv2.shard(((1, get_group_size()), indices_strategy))
-            self.embeddinglookup.shard(((1, get_group_size()), indices_strategy))
+            self.embeddinglookup.shard(
+                ((1, get_group_size()), indices_strategy))
         elif slice_mode == "batch_slice" and is_auto_parallel:
             indices_strategy = [get_group_size()]
             indices_strategy.extend([1] * (indices_shape_size - 1))
@@ -801,18 +842,19 @@ class EmbeddingLookupThor(Cell):
             self.embeddinglookup.shard(((1, 1), indices_strategy))
         else:
             if is_auto_parallel:
-                raise ValueError(f"For '{self.cls_name}', the 'slice_mode' should be one of values in "
+                raise ValueError(f"For '{self.cls_name}', the 'slice_mode' must be one of values in "
                                  f"['field_slice', 'table_row_slice', 'table_column_slice', 'batch_slice'], "
                                  f"but got 'slice_mode': {slice_mode}")
         if self.cache_enable and not enable_ps:
             if parallel_mode != ParallelMode.STAND_ALONE:
-                raise ValueError(f"For '{self.cls_name}', the 'parallel_mode' should be equal to "
+                raise ValueError(f"For '{self.cls_name}', the 'parallel_mode' must be equal to "
                                  f"'ParallelMode.STAND_ALONE', but got {parallel_mode}.")
             self._set_cache_enable()
         self.embedding_table.unique = self.forward_unique
         self.max_norm = max_norm
         if self.max_norm is not None:
-            self.max_norm = Validator.check_positive_float(self.max_norm, 'max_norm', self.cls_name)
+            self.max_norm = Validator.check_positive_float(
+                self.max_norm, 'max_norm', self.cls_name)
             self.max_norm = Tensor(self.max_norm, dtype=mstype.float16)
 
         self.thor = True
@@ -828,7 +870,6 @@ class EmbeddingLookupThor(Cell):
         self.on_value = Tensor(1.0, self.dtype)
         self.off_value = Tensor(0.0, self.dtype)
         self.one_hot = P.OneHot()
-
 
     def save_gradient(self, dout):
         """
@@ -862,7 +903,8 @@ class EmbeddingLookupThor(Cell):
         self.unique = P.Unique().add_prim_attr('primitive_target', 'CPU')
         self.unique.add_prim_attr('cache_enable', True)
         self.embedding_table.cache_enable = self.cache_enable
-        self.embedding_table.cache_shape = (self.vocab_cache_size, self.embedding_size)
+        self.embedding_table.cache_shape = (
+            self.vocab_cache_size, self.embedding_size)
         self.reshape_first = P.Reshape().add_prim_attr('primitive_target', 'CPU')
 
     def _process_vocab_cache(self, slice_mode):
@@ -880,7 +922,8 @@ class EmbeddingLookupThor(Cell):
                     "mode, current mode is not parameter server trainning mode, so it will be ignored.")
                 return
             parallel_mode = _get_parallel_mode()
-            is_auto_parallel = parallel_mode in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL)
+            is_auto_parallel = parallel_mode in (
+                ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL)
             if is_auto_parallel:
                 rank_size = get_group_size()
                 rank_id = get_rank()
@@ -907,7 +950,8 @@ class EmbeddingLookupThor(Cell):
         if self.sparse:
             self.forward_unique = True
         if _is_role_worker():
-            _insert_hash_table_size(self.embedding_table.name, vocab_cache_size, embedding_size, vocab_size)
+            _insert_hash_table_size(
+                self.embedding_table.name, vocab_cache_size, embedding_size, vocab_size)
 
     def construct(self, indices):
         if self.target == "CPU":
@@ -918,18 +962,22 @@ class EmbeddingLookupThor(Cell):
                     shp = self.shape(indices) + (self.embedding_size,)
                     indices_flatten = self.reshape_first(indices, (-1,))
                     unique_id, unique_idx = self.unique(indices_flatten)
-                    one_hot_ids = self.one_hot(indices_flatten, self.vocab_size, self.on_value, self.off_value)
+                    one_hot_ids = self.one_hot(
+                        indices_flatten, self.vocab_size, self.on_value, self.off_value)
                     matrix_a = self.reduce_sum(one_hot_ids, 0)
                     matrix_a = self.cast(matrix_a, mstype.float16)
                     self.matrix_a = matrix_a
-                    weight_unique = self.gatherv2(self.embedding_table, unique_id, 0)
+                    weight_unique = self.gatherv2(
+                        self.embedding_table, unique_id, 0)
                     out = self.getG(weight_unique)
-                    weight_flatten = self.gather_revert(weight_unique, unique_idx, 0)
+                    weight_flatten = self.gather_revert(
+                        weight_unique, unique_idx, 0)
                     out = self.reshape(weight_flatten, shp)
 
                 else:
                     indices_flatten = self.reshape_first(indices, (-1,))
-                    one_hot_ids = self.one_hot(indices_flatten, self.vocab_size, self.on_value, self.off_value)
+                    one_hot_ids = self.one_hot(
+                        indices_flatten, self.vocab_size, self.on_value, self.off_value)
                     matrix_a = self.reduce_sum(one_hot_ids, 0)
                     matrix_a = self.cast(matrix_a, mstype.float16)
                     self.matrix_a = matrix_a
@@ -940,8 +988,10 @@ class EmbeddingLookupThor(Cell):
                     shp = self.shape(indices) + (self.embedding_size,)
                     indices_flatten = self.reshape_first(indices, (-1,))
                     unique_id, unique_idx = self.unique(indices_flatten)
-                    weight_unique = self.gatherv2(self.embedding_table, unique_id, 0)
-                    weight_flatten = self.gather_revert(weight_unique, unique_idx, 0)
+                    weight_unique = self.gatherv2(
+                        self.embedding_table, unique_id, 0)
+                    weight_flatten = self.gather_revert(
+                        weight_unique, unique_idx, 0)
                     out = self.reshape(weight_flatten, shp)
                 else:
                     out = self.gatherv2(self.embedding_table, indices, 0)

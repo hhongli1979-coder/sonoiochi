@@ -67,12 +67,14 @@ class TransformToBNN:
 
     def __init__(self, trainable_dnn, dnn_factor=1, bnn_factor=1):
         if isinstance(dnn_factor, bool) or not isinstance(dnn_factor, (int, float)):
-            raise TypeError('The type of `dnn_factor` should be `int` or `float`')
+            raise TypeError(
+                'The type of `dnn_factor` must be `int` or `float`')
         if dnn_factor < 0:
             raise ValueError('The value of `dnn_factor` should >= 0')
 
         if isinstance(bnn_factor, bool) or not isinstance(bnn_factor, (int, float)):
-            raise TypeError('The type of `bnn_factor` should be `int` or `float`')
+            raise TypeError(
+                'The type of `bnn_factor` must be `int` or `float`')
         if bnn_factor < 0:
             raise ValueError('The value of `bnn_factor` should >= 0')
 
@@ -129,13 +131,15 @@ class TransformToBNN:
         if not add_conv_args:
             add_conv_args = {}
 
-        self._replace_all_bnn_layers(self.backbone, get_dense_args, get_conv_args, add_dense_args, add_conv_args)
+        self._replace_all_bnn_layers(
+            self.backbone, get_dense_args, get_conv_args, add_dense_args, add_conv_args)
 
         # rename layers of BNN model to prevent duplication of names
         for value, param in self.backbone.parameters_and_names():
             param.name = value
 
-        bnn_with_loss = WithBNNLossCell(self.backbone, self.loss_fn, self.dnn_factor, self.bnn_factor)
+        bnn_with_loss = WithBNNLossCell(
+            self.backbone, self.loss_fn, self.dnn_factor, self.bnn_factor)
         bnn_optimizer = self._create_optimizer_with_bnn_params()
         train_bnn_network = TrainOneStepCell(bnn_with_loss, bnn_optimizer)
         return train_bnn_network
@@ -173,11 +177,11 @@ class TransformToBNN:
         """
         if dnn_layer_type.__name__ not in ["Dense", "Conv2d"]:
             raise ValueError(' \'dnn_layer\'' + str(dnn_layer_type) +
-                             ', should be one of values in \'nn.Dense\', \'nn.Conv2d\'.')
+                             ', must be one of values in \'nn.Dense\', \'nn.Conv2d\'.')
 
         if bnn_layer_type.__name__ not in ["DenseReparam", "ConvReparam"]:
             raise ValueError(' \'bnn_layer\'' + str(bnn_layer_type) +
-                             ', should be one of values in \'DenseReparam\', \'ConvReparam\'.')
+                             ', must be one of values in \'DenseReparam\', \'ConvReparam\'.')
 
         dnn_layer_type = getattr(layer, dnn_layer_type.__name__)
         bnn_layer_type = getattr(bnn_layers, bnn_layer_type.__name__)
@@ -191,11 +195,13 @@ class TransformToBNN:
         if not add_args:
             add_args = {}
 
-        self._replace_specified_dnn_layers(self.backbone, dnn_layer_type, bnn_layer_type, get_args, add_args)
+        self._replace_specified_dnn_layers(
+            self.backbone, dnn_layer_type, bnn_layer_type, get_args, add_args)
         for value, param in self.backbone.parameters_and_names():
             param.name = value
 
-        bnn_with_loss = WithBNNLossCell(self.backbone, self.loss_fn, self.dnn_factor, self.bnn_factor)
+        bnn_with_loss = WithBNNLossCell(
+            self.backbone, self.loss_fn, self.dnn_factor, self.bnn_factor)
         bnn_optimizer = self._create_optimizer_with_bnn_params()
 
         train_bnn_network = TrainOneStepCell(bnn_with_loss, bnn_optimizer)
@@ -222,7 +228,8 @@ class TransformToBNN:
         modules = optim.__all__
 
         if name not in modules:
-            raise TypeError('The optimizer can be {}, but got {}'.format(str(modules), name))
+            raise TypeError(
+                'The optimizer can be {}, but got {}'.format(str(modules), name))
 
         optimizer = getattr(optim, name)
 
@@ -231,7 +238,8 @@ class TransformToBNN:
         _params = self.optimizer.__dict__['_params']
         for param in params:
             if param in _params:
-                args[param] = self.optimizer.__getattr__(param).data.asnumpy().tolist()
+                args[param] = self.optimizer.__getattr__(
+                    param).data.asnumpy().tolist()
 
         new_optimizer = optimizer(**args)
         return new_optimizer
@@ -259,4 +267,5 @@ class TransformToBNN:
                 new_layer = bnn_layer(**args, **add_args)
                 setattr(backbone, name, new_layer)
             else:
-                self._replace_specified_dnn_layers(cell, dnn_layer, bnn_layer, get_args, add_args)
+                self._replace_specified_dnn_layers(
+                    cell, dnn_layer, bnn_layer, get_args, add_args)

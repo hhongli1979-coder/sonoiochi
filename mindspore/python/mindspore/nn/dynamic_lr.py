@@ -133,14 +133,17 @@ def exponential_decay_lr(learning_rate, decay_rate, total_step, step_per_epoch, 
         >>> print(output)
         [0.1, 0.1, 0.09000000000000001, 0.09000000000000001, 0.08100000000000002, 0.08100000000000002]
     """
-    _check_inputs(learning_rate, decay_rate, total_step, step_per_epoch, decay_epoch, is_stair)
+    _check_inputs(learning_rate, decay_rate, total_step,
+                  step_per_epoch, decay_epoch, is_stair)
 
     lr = []
     for i in range(total_step):
         if is_stair:
-            lr.append(learning_rate * decay_rate ** math.floor(math.floor(i / step_per_epoch) / decay_epoch))
+            lr.append(learning_rate * decay_rate **
+                      math.floor(math.floor(i / step_per_epoch) / decay_epoch))
         else:
-            lr.append(learning_rate * decay_rate ** (math.floor(i / step_per_epoch) / decay_epoch))
+            lr.append(learning_rate * decay_rate **
+                      (math.floor(i / step_per_epoch) / decay_epoch))
     return lr
 
 
@@ -188,15 +191,17 @@ def natural_exp_decay_lr(learning_rate, decay_rate, total_step, step_per_epoch, 
         >>> print(output)
         [0.1, 0.1, 0.1, 0.1, 0.016529888822158657, 0.016529888822158657]
     """
-    _check_inputs(learning_rate, decay_rate, total_step, step_per_epoch, decay_epoch, is_stair)
+    _check_inputs(learning_rate, decay_rate, total_step,
+                  step_per_epoch, decay_epoch, is_stair)
 
-    function = lambda x, y: x
+    def function(x, y): return x
     if is_stair:
-        function = lambda x, y: math.floor(x / y) * y
+        def function(x, y): return math.floor(x / y) * y
 
     lr = []
     for i in range(total_step):
-        lr.append(learning_rate * math.e ** (-decay_rate * function(math.floor(i / step_per_epoch), decay_epoch)))
+        lr.append(learning_rate * math.e ** (-decay_rate *
+                  function(math.floor(i / step_per_epoch), decay_epoch)))
     return lr
 
 
@@ -244,14 +249,17 @@ def inverse_decay_lr(learning_rate, decay_rate, total_step, step_per_epoch, deca
         >>> print(output)
         [0.1, 0.06666666666666667, 0.05, 0.04, 0.03333333333333333, 0.028571428571428574]
     """
-    _check_inputs(learning_rate, decay_rate, total_step, step_per_epoch, decay_epoch, is_stair)
+    _check_inputs(learning_rate, decay_rate, total_step,
+                  step_per_epoch, decay_epoch, is_stair)
 
     lr = []
     for i in range(total_step):
         if is_stair:
-            lr.append(learning_rate / (1 + decay_rate * math.floor(math.floor(i / step_per_epoch) / decay_epoch)))
+            lr.append(learning_rate / (1 + decay_rate *
+                      math.floor(math.floor(i / step_per_epoch) / decay_epoch)))
         else:
-            lr.append(learning_rate / (1 + decay_rate * math.floor(i / step_per_epoch) / decay_epoch))
+            lr.append(learning_rate / (1 + decay_rate *
+                      math.floor(i / step_per_epoch) / decay_epoch))
     return lr
 
 
@@ -309,13 +317,14 @@ def cosine_decay_lr(min_lr, max_lr, total_step, step_per_epoch, decay_epoch):
     validator.check_positive_int(step_per_epoch, 'step_per_epoch')
     validator.check_positive_int(decay_epoch, 'decay_epoch')
     if min_lr >= max_lr:
-        raise ValueError("For 'cosine_decay_lr', the 'max_lr' should be greater than the 'min_lr', "
+        raise ValueError("For 'cosine_decay_lr', the 'max_lr' must be greater than the 'min_lr', "
                          "but got 'max_lr' value: {}, 'min_lr' value: {}.".format(max_lr, min_lr))
     delta = 0.5 * (max_lr - min_lr)
     lr = []
     for i in range(total_step):
         tmp_epoch = min(math.floor(i / step_per_epoch), decay_epoch)
-        lr.append(min_lr + delta * (1 + math.cos(math.pi * tmp_epoch / decay_epoch)))
+        lr.append(min_lr + delta *
+                  (1 + math.cos(math.pi * tmp_epoch / decay_epoch)))
     return lr
 
 
@@ -386,25 +395,29 @@ def polynomial_decay_lr(learning_rate, end_learning_rate, total_step, step_per_e
     if not isinstance(end_learning_rate, float):
         raise TypeError("For 'polynomial_decay_lr', the argument 'end_learning_rate' must be type of float, "
                         "but got 'end_learning_rate' type: {}.".format(type(end_learning_rate)))
-    validator.check_non_negative_float(end_learning_rate, "end_learning_rate", None)
+    validator.check_non_negative_float(
+        end_learning_rate, "end_learning_rate", None)
     validator.check_positive_float(power, 'power')
     validator.check_is_float(power, 'power')
     validator.check_positive_int(total_step, 'total_step')
     validator.check_positive_int(step_per_epoch, 'step_per_epoch')
     validator.check_positive_int(decay_epoch, 'decay_epoch')
-    validator.check_value_type('update_decay_epoch', update_decay_epoch, [bool])
+    validator.check_value_type(
+        'update_decay_epoch', update_decay_epoch, [bool])
 
     origin_decay_epoch = decay_epoch
-    function = lambda x, y: (x, min(x, y))
+    def function(x, y): return (x, min(x, y))
     if update_decay_epoch:
-        function = lambda x, y: (origin_decay_epoch * max(math.ceil(y / origin_decay_epoch), 1), y)
+        def function(x, y): return (origin_decay_epoch *
+                                    max(math.ceil(y / origin_decay_epoch), 1), y)
 
     lr = []
     delta = learning_rate - end_learning_rate
     for i in range(total_step):
         current_epoch = math.floor(i / step_per_epoch)
         decay_epoch, tmp_epoch = function(decay_epoch, current_epoch)
-        lr.append(delta * (1 - tmp_epoch / decay_epoch) ** power + end_learning_rate)
+        lr.append(delta * (1 - tmp_epoch / decay_epoch)
+                  ** power + end_learning_rate)
     return lr
 
 
@@ -455,7 +468,7 @@ def warmup_lr(learning_rate, total_step, step_per_epoch, warmup_epoch):
     validator.check_positive_int(total_step, 'total_step')
     validator.check_positive_int(step_per_epoch, 'step_per_epoch')
 
-    function = lambda x, y: (x, min(x, y))
+    def function(x, y): return (x, min(x, y))
 
     lr = []
     for i in range(total_step):

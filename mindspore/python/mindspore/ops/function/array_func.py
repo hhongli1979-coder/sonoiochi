@@ -34,6 +34,8 @@ def get_x_shape(x_shape):
 
 
 eye_ = P.Eye()
+
+
 def eye(n, m, t):
     """
     Creates a tensor with ones on the diagonal and zeros in the rest.
@@ -76,6 +78,8 @@ def eye(n, m, t):
 
 
 fill_ = P.Fill()
+
+
 def fill(type, shape, value):
     """
     Create a Tensor of the specified shape and fill it with the specified value.
@@ -111,6 +115,8 @@ def fill(type, shape, value):
 
 
 ones_ = P.Ones()
+
+
 def ones(shape, type):
     r"""
     Creates a tensor filled with value ones.
@@ -146,6 +152,8 @@ def ones(shape, type):
 
 
 ones_like_ = P.OnesLike()
+
+
 def ones_like(input_x):
     """
     Returns a Tensor with a value of 1 and its shape and data type is the same as the input.
@@ -173,6 +181,8 @@ def ones_like(input_x):
 
 
 tile_ = P.Tile()
+
+
 def tile(input_x, multiples):
     r"""
     Replicates an input tensor with given multiples times.
@@ -304,6 +314,8 @@ def unique(x):
 
 
 size_ = P.Size()
+
+
 def size(input_x):
     r"""
     Returns a Scalar of type int that represents the size of the input Tensor and the total number of elements in the
@@ -333,6 +345,8 @@ def size(input_x):
 
 
 shape_ = P.Shape()
+
+
 def shape(input_x):
     """
     Returns the shape of the input tensor. And it used to be static shape.
@@ -364,6 +378,8 @@ def shape(input_x):
 
 
 tensor_shape = P.TensorShape()
+
+
 def dyn_shape(input_x):
     """
     Returns the shape of the input tensor.
@@ -390,6 +406,8 @@ def dyn_shape(input_x):
 
 
 rank_ = P.Rank()
+
+
 def rank(input_x):
     """
     Returns the rank of a tensor.
@@ -421,6 +439,8 @@ def rank(input_x):
 
 
 reshape_ = P.Reshape()
+
+
 def reshape(input_x, input_shape):
     """
     Rearranges the input Tensor based on the given shape.
@@ -456,6 +476,8 @@ def reshape(input_x, input_shape):
 
 
 tensor_slice = P.Slice()
+
+
 def slice(input_x, begin, size):
     """
     Slices a tensor in the specified shape.
@@ -508,6 +530,8 @@ def slice(input_x, begin, size):
 
 
 expand_dims_ = P.ExpandDims()
+
+
 def expand_dims(input_x, axis):
     """
     Adds an additional dimension to `input_x` at the given axis.
@@ -543,6 +567,8 @@ def expand_dims(input_x, axis):
 
 
 transpose_ = P.Transpose()
+
+
 def transpose(input_x, input_perm):
     """
     Permutes the dimensions of the input tensor according to input permutation.
@@ -558,7 +584,7 @@ def transpose(input_x, input_perm):
         input_x (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
         input_perm (tuple[int]): The permutation to be converted. The elements in `input_perm` are composed of
             the indexes of each dimension of `input_x`. The length of `input_perm` and the shape of `input_x` must be
-            the same. Only constant value is allowed. Must be in the range [0, rank(input_x)).
+            the same. Only constant value is allowed. must be in the range [0, rank(input_x)).
 
     Returns:
         Tensor, the type of output tensor is the same as `input_x` and the shape of output tensor is decided by the
@@ -588,6 +614,8 @@ def transpose(input_x, input_perm):
 
 
 scatter_nd_ = P.ScatterNd()
+
+
 def scatter_nd(indices, updates, shape):
     r"""
     Scatters a tensor into a new tensor depending on the specified indices.
@@ -690,6 +718,8 @@ def scatter_nd(indices, updates, shape):
 
 
 gather_ = P.Gather()
+
+
 def gather(input_params, input_indices, axis):
     r"""
     Returns the slice of the input tensor corresponding to the elements of `input_indices` on the specified `axis`.
@@ -766,6 +796,8 @@ def gather(input_params, input_indices, axis):
 
 
 gather_d_ = P.GatherD()
+
+
 def gather_d(x, dim, index):
     """
     Gathers values along an axis specified by dim.
@@ -814,6 +846,8 @@ def gather_d(x, dim, index):
 
 
 gather_nd_ = P.GatherNd()
+
+
 def gather_nd(input_x, indices):
     r"""
     Gathers slices from a tensor by indices.
@@ -859,6 +893,8 @@ def gather_nd(input_x, indices):
 
 
 scalar_cast_ = P.ScalarCast()
+
+
 def scalar_cast(input_x, input_y):
     """
     Casts the input scalar to another type.
@@ -885,6 +921,8 @@ def scalar_cast(input_x, input_y):
 
 
 scalar_to_array_ = P.ScalarToArray()
+
+
 def scalar_to_array(input_x):
     """
     Converts a scalar to a `Tensor`.
@@ -915,6 +953,8 @@ def scalar_to_array(input_x):
 
 
 scalar_to_tensor_ = P.ScalarToTensor()
+
+
 def scalar_to_tensor(input_x, dtype=mstype.float32):
     """
     Converts a scalar to a `Tensor`, and converts the data type to the specified type.
@@ -943,6 +983,8 @@ def scalar_to_tensor(input_x, dtype=mstype.float32):
 
 
 tuple_to_array_ = P.TupleToArray()
+
+
 def tuple_to_array(input_x):
     """
     Converts a tuple to a tensor.

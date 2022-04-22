@@ -40,7 +40,8 @@ def _run_opt_with_sparse(opt, sparse_opt, push, pull, use_locking, use_nesterov,
     if ps_parameter and not cache_enable:
         op_shape = P.Shape()
         shapes = (op_shape(params), op_shape(m), op_shape(v),
-                  op_shape(beta1_power), op_shape(beta2_power), op_shape(lr), op_shape(beta1),
+                  op_shape(beta1_power), op_shape(
+                      beta2_power), op_shape(lr), op_shape(beta1),
                   op_shape(beta2), op_shape(eps), op_shape(values), op_shape(indices))
         success = F.depend(success, pull(push((beta1_power, beta2_power, lr, beta1, beta2,
                                                eps, values, indices), shapes), params))
@@ -69,7 +70,8 @@ def _run_opt_with_sparse(opt, sparse_opt, push, pull, use_locking, use_nesterov,
         else:
             param_update = next_m / (op_sqrt(next_v) + eps)
 
-        success = F.depend(success, scatter_add(params, indices, - lr_t * param_update))
+        success = F.depend(success, scatter_add(
+            params, indices, - lr_t * param_update))
         success = F.depend(success, scatter_update(m, indices, next_m))
         success = F.depend(success, scatter_update(v, indices, next_v))
 
@@ -97,9 +99,12 @@ def _check_param_value(beta1, beta2, eps, weight_decay, prim_name):
     validator.check_value_type("beta1", beta1, [float], prim_name)
     validator.check_value_type("beta2", beta2, [float], prim_name)
     validator.check_value_type("eps", eps, [float], prim_name)
-    validator.check_value_type("weight_dacay", weight_decay, [float], prim_name)
-    validator.check_float_range(beta1, 0.0, 1.0, Rel.INC_NEITHER, "beta1", prim_name)
-    validator.check_float_range(beta2, 0.0, 1.0, Rel.INC_NEITHER, "beta2", prim_name)
+    validator.check_value_type(
+        "weight_dacay", weight_decay, [float], prim_name)
+    validator.check_float_range(
+        beta1, 0.0, 1.0, Rel.INC_NEITHER, "beta1", prim_name)
+    validator.check_float_range(
+        beta2, 0.0, 1.0, Rel.INC_NEITHER, "beta2", prim_name)
     validator.check_positive_float(eps, "eps", prim_name)
     validator.check_non_negative_float(weight_decay, "weight_decay", prim_name)
 
@@ -140,7 +145,7 @@ class LazyAdam(Optimizer):
         applied.
 
     Args:
-        params (Union[list[Parameter], list[dict]]): Must be list of `Parameter` or list of `dict`. When the
+        params (Union[list[Parameter], list[dict]]): must be list of `Parameter` or list of `dict`. When the
             `params` is a list of `dict`, the string "params", "lr", "weight_decay", "grad_centralization" and
             "order_params" are the keys can be parsed.
 
@@ -150,29 +155,29 @@ class LazyAdam(Optimizer):
               If not, the `learning_rate` in optimizer will be used. Fixed and dynamic learning rate are supported.
 
             - weight_decay: Optional. If "weight_decay" in the keys, the value of corresponding weight decay
-              will be used. If not, the `weight_decay` in the optimizer will be used. It should be noted that weight
+              will be used. If not, the `weight_decay` in the optimizer will be used. It must be noted that weight
               decay can be a constant value or a Cell. It is a Cell only when dynamic weight decay is applied. Dynamic
               weight decay is similar to dynamic learning rate, users need to customize a weight decay schedule only
               with global step as input, and during training, the optimizer calls the instance of WeightDecaySchedule
               to get the weight decay value of current step.
 
-            - grad_centralization: Optional. Must be Boolean. If "grad_centralization" is in the keys, the set value
+            - grad_centralization: Optional. must be Boolean. If "grad_centralization" is in the keys, the set value
               will be used. If not, the `grad_centralization` is False by default. This configuration only works on the
               convolution layer.
 
             - order_params: Optional. When parameters is grouped, this usually is used to maintain the order of
-              parameters that appeared in the network to improve performance. The value should be parameters whose
+              parameters that appeared in the network to improve performance. The value must be parameters whose
               order will be followed in optimizer.
               If `order_params` in the keys, other keys will be ignored and the element of 'order_params' must be in
               one group of `params`.
 
         learning_rate (Union[float, int, Tensor, Iterable, LearningRateSchedule]): Default: 1e-3.
 
-            - float: The fixed learning rate value. Must be equal to or greater than 0.
+            - float: The fixed learning rate value. must be equal to or greater than 0.
 
-            - int: The fixed learning rate value. Must be equal to or greater than 0. It will be converted to float.
+            - int: The fixed learning rate value. must be equal to or greater than 0. It will be converted to float.
 
-            - Tensor: Its value should be a scalar or a 1-D vector. For scalar, fixed learning rate will be applied.
+            - Tensor: Its value must be a scalar or a 1-D vector. For scalar, fixed learning rate will be applied.
               For vector, learning rate is dynamic, then the i-th step will take the i-th value as the learning rate.
 
             - Iterable: Learning rate is dynamic. The i-th step will take the i-th value as the learning rate.
@@ -180,11 +185,11 @@ class LazyAdam(Optimizer):
             - LearningRateSchedule: Learning rate is dynamic. During training, the optimizer calls the instance of
               LearningRateSchedule with step as the input to get the learning rate of current step.
 
-        beta1 (float): The exponential decay rate for the 1st moment estimations. Should be in range (0.0, 1.0).
+        beta1 (float): The exponential decay rate for the 1st moment estimations. must be in range (0.0, 1.0).
                        Default: 0.9.
-        beta2 (float): The exponential decay rate for the 2nd moment estimations. Should be in range (0.0, 1.0).
+        beta2 (float): The exponential decay rate for the 2nd moment estimations. must be in range (0.0, 1.0).
                        Default: 0.999.
-        eps (float): Term added to the denominator to improve numerical stability. Should be greater than 0. Default:
+        eps (float): Term added to the denominator to improve numerical stability. must be greater than 0. Default:
                      1e-8.
         use_locking (bool): Whether to enable a lock to protect the updating process of variable tensors.
             If true, updates of the `w`, `m`, and `v` tensors will be protected by a lock.
@@ -195,14 +200,14 @@ class LazyAdam(Optimizer):
 
         weight_decay (Union[float, int, Cell]): Weight decay (L2 penalty). Default: 0.0.
 
-            - float: The fixed weight decay value. Must be equal to or greater than 0.
+            - float: The fixed weight decay value. must be equal to or greater than 0.
 
-            - int: The fixed weight decay value. Must be equal to or greater than 0. It will be converted to float.
+            - int: The fixed weight decay value. must be equal to or greater than 0. It will be converted to float.
 
             - Cell: Weight decay is dynamic. During training, the optimizer calls the instance of
               the Cell with step as the input to get the weight decay value of current step.
 
-        loss_scale (float): A floating point value for the loss scale. Should be equal to or greater than 1. In general,
+        loss_scale (float): A floating point value for the loss scale. must be equal to or greater than 1. In general,
             use the default value. Only when `FixedLossScaleManager` is used for training and the `drop_overflow_update`
             in `FixedLossScaleManager` is set to False, then this value needs to be the same as the `loss_scale` in
             `FixedLossScaleManager`. Refer to class :class:`mindspore.FixedLossScaleManager` for more details.
@@ -254,15 +259,20 @@ class LazyAdam(Optimizer):
     @opt_init_args_register
     def __init__(self, params, learning_rate=1e-3, beta1=0.9, beta2=0.999, eps=1e-8, use_locking=False,
                  use_nesterov=False, weight_decay=0.0, loss_scale=1.0):
-        super(LazyAdam, self).__init__(learning_rate, params, weight_decay, loss_scale)
+        super(LazyAdam, self).__init__(
+            learning_rate, params, weight_decay, loss_scale)
         _check_param_value(beta1, beta2, eps, weight_decay, self.cls_name)
-        validator.check_value_type("use_locking", use_locking, [bool], self.cls_name)
-        validator.check_value_type("use_nesterov", use_nesterov, [bool], self.cls_name)
+        validator.check_value_type(
+            "use_locking", use_locking, [bool], self.cls_name)
+        validator.check_value_type(
+            "use_nesterov", use_nesterov, [bool], self.cls_name)
 
         self.beta1 = Tensor(beta1, mstype.float32)
         self.beta2 = Tensor(beta2, mstype.float32)
-        self.beta1_power = Parameter(initializer(1, [1], mstype.float32), name="beta1_power")
-        self.beta2_power = Parameter(initializer(1, [1], mstype.float32), name="beta2_power")
+        self.beta1_power = Parameter(initializer(
+            1, [1], mstype.float32), name="beta1_power")
+        self.beta2_power = Parameter(initializer(
+            1, [1], mstype.float32), name="beta2_power")
         self.eps = Tensor(eps, mstype.float32)
         self.use_nesterov = use_nesterov
         self.use_locking = use_locking

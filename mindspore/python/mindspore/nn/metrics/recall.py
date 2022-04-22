@@ -54,6 +54,7 @@ class Recall(EvaluationBase):
         >>> print(recall)
         [1. 0.5]
     """
+
     def __init__(self, eval_type='classification'):
         super(Recall, self).__init__(eval_type)
         self.eps = sys.float_info.min
@@ -125,10 +126,13 @@ class Recall(EvaluationBase):
         true_positives = (y * y_pred).sum(axis=0)
 
         if self._type == "multilabel":
-            self._true_positives_average += np.sum(true_positives / (actual_positives + self.eps))
+            self._true_positives_average += np.sum(
+                true_positives / (actual_positives + self.eps))
             self._actual_positives_average += len(actual_positives)
-            self._true_positives = np.concatenate((self._true_positives, true_positives), axis=0)
-            self._actual_positives = np.concatenate((self._actual_positives, actual_positives), axis=0)
+            self._true_positives = np.concatenate(
+                (self._true_positives, true_positives), axis=0)
+            self._actual_positives = np.concatenate(
+                (self._actual_positives, actual_positives), axis=0)
         else:
             self._true_positives += true_positives
             self._actual_positives += actual_positives
@@ -148,11 +152,13 @@ class Recall(EvaluationBase):
                                "whether your inputs (predicted value, true value) are empty, or has called update "
                                "method before calling eval method.")
 
-        validator.check_value_type("average", average, [bool], self.__class__.__name__)
+        validator.check_value_type(
+            "average", average, [bool], self.__class__.__name__)
         result = self._true_positives / (self._actual_positives + self.eps)
 
         if average:
             if self._type == "multilabel":
-                result = self._true_positives_average / (self._actual_positives_average + self.eps)
+                result = self._true_positives_average / \
+                    (self._actual_positives_average + self.eps)
             return result.mean()
         return result

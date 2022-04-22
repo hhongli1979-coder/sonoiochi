@@ -25,7 +25,7 @@ from .metric import Metric, rearrange_inputs
 
 class _ROISpatialData(metaclass=ABCMeta):
     """
-    Produce Region Of Interest (ROI). Support to crop ND spatial data. The center and size of the space should be
+    Produce Region Of Interest (ROI). Support to crop ND spatial data. The center and size of the space must be
     provided, if not, the start and end coordinates of the ROI must be provided.
 
     Args:
@@ -40,14 +40,18 @@ class _ROISpatialData(metaclass=ABCMeta):
         if roi_center is not None and roi_size is not None:
             roi_center = np.asarray(roi_center, dtype=np.int16)
             roi_size = np.asarray(roi_size, dtype=np.int16)
-            self.roi_start = np.maximum(roi_center - np.floor_divide(roi_size, 2), 0)
-            self.roi_end = np.maximum(self.roi_start + roi_size, self.roi_start)
+            self.roi_start = np.maximum(
+                roi_center - np.floor_divide(roi_size, 2), 0)
+            self.roi_end = np.maximum(
+                self.roi_start + roi_size, self.roi_start)
         else:
             if roi_start is None or roi_end is None:
                 raise ValueError("For 'HausdorffDistance.update', When either 'roi_center' or 'roi_size' is None,"
                                  "neither 'roi_start' nor 'roi_end' can be None.")
-            self.roi_start = np.maximum(np.asarray(roi_start, dtype=np.int16), 0)
-            self.roi_end = np.maximum(np.asarray(roi_end, dtype=np.int16), self.roi_start)
+            self.roi_start = np.maximum(
+                np.asarray(roi_start, dtype=np.int16), 0)
+            self.roi_end = np.maximum(np.asarray(
+                roi_end, dtype=np.int16), self.roi_start)
 
     def __call__(self, data):
         """
@@ -60,7 +64,8 @@ class _ROISpatialData(metaclass=ABCMeta):
             np.ndarray, transform result.
         """
         sd = min(len(self.roi_start), len(self.roi_end), len(data.shape[1:]))
-        slices = [slice(None)] + [slice(s, e) for s, e in zip(self.roi_start[:sd], self.roi_end[:sd])]
+        slices = [slice(None)] + [slice(s, e)
+                                  for s, e in zip(self.roi_start[:sd], self.roi_end[:sd])]
         return data[tuple(slices)]
 
 
@@ -107,15 +112,20 @@ class HausdorffDistance(Metric):
         >>> print(mean_average_distance)
         1.4142135623730951
     """
+
     def __init__(self, distance_metric="euclidean", percentile=None, directed=False, crop=True):
         super(HausdorffDistance, self).__init__()
         string_list = ["euclidean", "chessboard", "taxicab"]
-        distance_metric = validator.check_value_type("distance_metric", distance_metric, [str])
-        self.distance_metric = validator.check_string(distance_metric, string_list, "distance_metric")
+        distance_metric = validator.check_value_type(
+            "distance_metric", distance_metric, [str])
+        self.distance_metric = validator.check_string(
+            distance_metric, string_list, "distance_metric")
         self.percentile = percentile if percentile is None else validator.check_value_type("percentile",
                                                                                            percentile, [float])
-        self.directed = directed if directed is None else validator.check_value_type("directed", directed, [bool])
-        self.crop = crop if crop is None else validator.check_value_type("crop", crop, [bool])
+        self.directed = directed if directed is None else validator.check_value_type(
+            "directed", directed, [bool])
+        self.crop = crop if crop is None else validator.check_value_type("crop", crop, [
+                                                                         bool])
         self.clear()
 
     def _is_tuple_rep(self, tup, dim):
@@ -133,7 +143,8 @@ class HausdorffDistance(Metric):
             result = tuple(tup)
 
         if result is None:
-            raise ValueError(f"The sequence length should be {dim}, but got {len(tup)}.")
+            raise ValueError(
+                f"The sequence length must be {dim}, but got {len(tup)}.")
 
         return result
 
@@ -160,7 +171,8 @@ class HausdorffDistance(Metric):
             margin: add margin value to spatial dims of the bounding box, if only a single value is provided,
                     use it for all dims.
         """
-        data = image[[*(self._is_tuple(channel_indices))]] if channel_indices is not None else image
+        data = image[[*(self._is_tuple(channel_indices))]
+                     ] if channel_indices is not None else image
         data = np.any(func(data), axis=0)
         nonzero_idx = np.nonzero(data)
         margin = self._is_tuple_rep(margin, data.ndim)
@@ -169,9 +181,11 @@ class HausdorffDistance(Metric):
         box_end = list()
         for i in range(data.ndim):
             if nonzero_idx[i].size <= 0:
-                raise ValueError("Did not find nonzero index at the spatial dim {}".format(i))
+                raise ValueError(
+                    "Did not find nonzero index at the spatial dim {}".format(i))
             box_start.append(max(0, np.min(nonzero_idx[i]) - margin[i]))
-            box_end.append(min(data.shape[i], np.max(nonzero_idx[i]) + margin[i] + 1))
+            box_end.append(min(data.shape[i], np.max(
+                nonzero_idx[i]) + margin[i] + 1))
         return box_start, box_end
 
     def _calculate_percent_hausdorff_distance(self, y_pred_edges, y_edges):
@@ -192,7 +206,7 @@ class HausdorffDistance(Metric):
         if 0 <= self.percentile <= 100:
             return np.percentile(surface_distance, self.percentile)
 
-        raise ValueError(f"For 'HausdorffDistance', the value of the argument 'percentile' should be [0, 100], "
+        raise ValueError(f"For 'HausdorffDistance', the value of the argument 'percentile' must be [0, 100], "
                          f"but got {self.percentile}.")
 
     def _get_surface_distance(self, y_pred_edges, y_edges):
@@ -213,7 +227,8 @@ class HausdorffDistance(Metric):
             if self.distance_metric == "euclidean":
                 dis = morphology.distance_transform_edt(~y_edges)
             elif self.distance_metric == "chessboard" or self.distance_metric == "taxicab":
-                dis = morphology.distance_transform_cdt(~y_edges, metric=self.distance_metric)
+                dis = morphology.distance_transform_cdt(
+                    ~y_edges, metric=self.distance_metric)
 
         surface_distance = dis[y_pred_edges]
 
@@ -281,19 +296,20 @@ class HausdorffDistance(Metric):
                              f"but got {type(label_idx)}.")
 
         if label_idx not in y_pred and label_idx not in y:
-            raise ValueError("For 'HausdorffDistance.update', the label index (input[2]) should be in predicted "
+            raise ValueError("For 'HausdorffDistance.update', the label index (input[2]) must be in predicted "
                              "value (input[0]) or true value (input[1]), but {} is not.".format(label_idx))
 
         if y_pred.size == 0 or y_pred.shape != y.shape:
             raise ValueError(f"For 'HausdorffDistance.update', the size of predicted value (input[0]) and true value "
-                             f"(input[1]) should be greater than 0, in addition to that, predicted value and true "
+                             f"(input[1]) must be greater than 0, in addition to that, predicted value and true "
                              f"value should have the same shape, but got predicted value size: {y_pred.size}, shape: "
                              f"{y_pred.shape}, true value size: {y.size}, shape: {y.shape}.")
 
         y_pred = (y_pred == label_idx) if y_pred.dtype is not bool else y_pred
         y = (y == label_idx) if y.dtype is not bool else y
 
-        self.y_pred_edges, self.y_edges = self._get_mask_edges_distance(y_pred, y)
+        self.y_pred_edges, self.y_edges = self._get_mask_edges_distance(
+            y_pred, y)
 
     def eval(self):
         """
@@ -306,13 +322,16 @@ class HausdorffDistance(Metric):
             RuntimeError: If the update method is not called first, an error will be reported.
         """
         if self._is_update is False:
-            raise RuntimeError("Please call the 'update' method before calling 'eval' method.")
+            raise RuntimeError(
+                "Please call the 'update' method before calling 'eval' method.")
 
-        hd = self._calculate_percent_hausdorff_distance(self.y_pred_edges, self.y_edges)
+        hd = self._calculate_percent_hausdorff_distance(
+            self.y_pred_edges, self.y_edges)
         if self.directed:
             return hd
 
-        hd2 = self._calculate_percent_hausdorff_distance(self.y_edges, self.y_pred_edges)
+        hd2 = self._calculate_percent_hausdorff_distance(
+            self.y_edges, self.y_pred_edges)
         return max(hd, hd2)
 
 

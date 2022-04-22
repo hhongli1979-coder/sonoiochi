@@ -70,7 +70,7 @@ def auc(x, y, reorder=False):
             if np.all(dx <= 0):
                 direction = -1
             else:
-                raise ValueError("For 'auc', if the argument is False, the argument 'x' array should be increasing "
+                raise ValueError("For 'auc', if the argument is False, the argument 'x' array must be increasing "
                                  "or decreasing, but got 'x': {}".format(x))
 
     area = direction * np.trapz(y, x)
@@ -94,15 +94,18 @@ def _column_or_1d(y):
 def _num_samples(x):
     """Return the number of samples in array-like x."""
     if hasattr(x, 'fit') and callable(x.fit):
-        raise TypeError('Expected sequence or array-like, got estimator {}.'.format(x))
+        raise TypeError(
+            'Expected sequence or array-like, got estimator {}.'.format(x))
     if not hasattr(x, '__len__') and not hasattr(x, 'shape'):
         if hasattr(x, '__array__'):
             x = np.asarray(x)
         else:
-            raise TypeError("Expected sequence or array-like, got {}." .format(type(x)))
+            raise TypeError(
+                "Expected sequence or array-like, got {}." .format(type(x)))
     if hasattr(x, 'shape'):
         if x.ndim == 0:
-            raise TypeError("Singleton array {} cannot be considered as a valid collection.".format(x))
+            raise TypeError(
+                "Singleton array {} cannot be considered as a valid collection.".format(x))
         res = x.shape[0]
     else:
         res = x.size

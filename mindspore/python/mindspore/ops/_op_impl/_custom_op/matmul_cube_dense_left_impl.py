@@ -132,17 +132,23 @@ def shape_gen2(bias, input_x1, output_y, shape_a, shape_b, trans_a, trans_b):
         block_out = cce.BLOCK_VECTOR
 
     if trans_a:
-        shape_a_temp = (m_shape // block_reduce, km_shape // block_in, block_reduce, block_in)
+        shape_a_temp = (m_shape // block_reduce, km_shape //
+                        block_in, block_reduce, block_in)
     else:
-        shape_a_temp = (m_shape // block_in, km_shape // block_reduce, block_in, block_reduce)
+        shape_a_temp = (m_shape // block_in, km_shape //
+                        block_reduce, block_in, block_reduce)
 
     if trans_b:
-        shape_b_temp = (kn_shape // block_out, n_shape // block_reduce, block_reduce, block_out)
+        shape_b_temp = (kn_shape // block_out, n_shape //
+                        block_reduce, block_reduce, block_out)
     else:
-        shape_b_temp = (kn_shape // block_reduce, n_shape // block_out, block_out, block_reduce)
-    shape_a_temp = (shape_a_temp[0], shape_a_temp[1], shape_a_temp[2], shape_a_temp[3])
+        shape_b_temp = (kn_shape // block_reduce, n_shape //
+                        block_out, block_out, block_reduce)
+    shape_a_temp = (shape_a_temp[0], shape_a_temp[1],
+                    shape_a_temp[2], shape_a_temp[3])
     format_a = "FRACTAL_NZ"
-    shape_b_temp = (shape_b_temp[0], shape_b_temp[1], shape_b_temp[2], shape_b_temp[3])
+    shape_b_temp = (shape_b_temp[0], shape_b_temp[1],
+                    shape_b_temp[2], shape_b_temp[3])
     format_b = "FRACTAL_NZ"
     return shape_a_temp, format_a, shape_b_temp, format_b, shape_bias, src_dtype, dst_dtype
 
@@ -154,9 +160,12 @@ def core(shape_a_temp, shape_b_temp, shape_output, kernel_name):
     else:
         tik_instance = tik.Tik(tik.Dprofile("v100", "cloud"))
 
-    input_x1 = tik_instance.Tensor("float16", shape_a_temp, name="left_matrix", scope=tik.scope_gm)
-    input_x2 = tik_instance.Tensor("float16", shape_b_temp, name="right_matrix", scope=tik.scope_gm)
-    resmatmul = tik_instance.Tensor("float16", shape_output, name="output", scope=tik.scope_gm)
+    input_x1 = tik_instance.Tensor(
+        "float16", shape_a_temp, name="left_matrix", scope=tik.scope_gm)
+    input_x2 = tik_instance.Tensor(
+        "float16", shape_b_temp, name="right_matrix", scope=tik.scope_gm)
+    resmatmul = tik_instance.Tensor(
+        "float16", shape_output, name="output", scope=tik.scope_gm)
     with tik_instance.for_range(0, 32, block_num=32) as block_index:
         resmatmul_local_ub = tik_instance.Tensor("float16", (128 * 256,), scope=tik.scope_ubuf,
                                                  name="resmatmul_local_ub")
@@ -186,9 +195,10 @@ def core(shape_a_temp, shape_b_temp, shape_output, kernel_name):
                                           input_2_local_l1[cc6 * 32768 + cc121 * 256], 0, 16, 8, 0, True)
                 tik_instance.mmad(resmatmul_local_ub_local_l0c, input_1_local_l1_local_l0a,
                                   input_2_local_l1_local_l0b, 128, 128, 256, 0)
-                tik_instance.data_move(resmatmul_local_ub, resmatmul_local_ub_local_l0c, 0, 1, 128, 0, 0, 1)
-                tik_instance.data_move(resmatmul[cc6 * 256 * 1008 + core_m_idx * 8 * 256 + core_n_idx * 512 * 1008]
-                                       , resmatmul_local_ub, 0, 16, 256 // 2, 0, 55 * 16 * 2 // 2)
+                tik_instance.data_move(
+                    resmatmul_local_ub, resmatmul_local_ub_local_l0c, 0, 1, 128, 0, 0, 1)
+                tik_instance.data_move(resmatmul[cc6 * 256 * 1008 + core_m_idx * 8 * 256 + core_n_idx *
+                                       512 * 1008], resmatmul_local_ub, 0, 16, 256 // 2, 0, 55 * 16 * 2 // 2)
         with tik_instance.else_scope():
             tik_instance.data_move(input_1_local_l1, input_x1[core_m_idx * (8 * 256 + 128 * 1008)], 0, 7, 112,
                                    56 * 16, 0)
@@ -203,10 +213,12 @@ def core(shape_a_temp, shape_b_temp, shape_output, kernel_name):
                                           input_2_local_l1[cc5 * 28672 + cc101 * 256], 0, 16, 7, 0, True)
                 tik_instance.mmad(resmatmul_local_ub_local_l0c, input_1_local_l1_local_l0a,
                                   input_2_local_l1_local_l0b, 112, 112, 256, 0)
-                tik_instance.data_move(resmatmul_local_ub, resmatmul_local_ub_local_l0c, 0, 1, 112, 0, 0, 1)
-                tik_instance.data_move(resmatmul[cc5 * 256 * 1008 + core_m_idx * 8 * 256 + core_n_idx * 512 * 1008]
-                                       , resmatmul_local_ub, 0, 16, 224 // 2, 0, 56 * 16 * 2 // 2)
-    tik_instance.BuildCCE(kernel_name=kernel_name, inputs=[input_x1, input_x2], outputs=[resmatmul])
+                tik_instance.data_move(
+                    resmatmul_local_ub, resmatmul_local_ub_local_l0c, 0, 1, 112, 0, 0, 1)
+                tik_instance.data_move(resmatmul[cc5 * 256 * 1008 + core_m_idx * 8 * 256 + core_n_idx *
+                                       512 * 1008], resmatmul_local_ub, 0, 16, 224 // 2, 0, 56 * 16 * 2 // 2)
+    tik_instance.BuildCCE(kernel_name=kernel_name, inputs=[
+                          input_x1, input_x2], outputs=[resmatmul])
     return tik_instance
 
 
@@ -257,7 +269,8 @@ def cus_matmul_cube_dense_left(input_x1, input_x2, bias=None, output_y=None, tra
                                       dtype=dst_dtype)
 
     if shape_a_temp[0] == 63 and shape_a_temp[1] == 63 and shape_b_temp[0] == 128 and shape_b_temp[1] == 63:
-        tik_instance = core(shape_a_temp, shape_b_temp, shape_output, kernel_name)
+        tik_instance = core(shape_a_temp, shape_b_temp,
+                            shape_output, kernel_name)
         return tik_instance
 
     result = te.lang.cce.matmul(tensor_a, tensor_b, trans_a, trans_b, format_a=format_a,

@@ -30,7 +30,7 @@ from mindspore.ops.primitive import constexpr
 def _check_output_shape(input_shape, out_shape, prim_name=None):
     msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
     if input_shape != out_shape:
-        raise ValueError(f"{msg_prefix} input 'x' shape should be equal to the output shape, but got "
+        raise ValueError(f"{msg_prefix} input 'x' shape must be equal to the output shape, but got "
                          f"input 'x' shape {input_shape}, output shape {out_shape}.")
 
 
@@ -38,7 +38,8 @@ def check_np_type(np_dtype, is_max_val):
     if not (np.issubsctype(np_dtype, np.floating) or np.issubsctype(np_dtype, np.integer) or
             np.issubsctype(np_dtype, np.complex64) or np.issubsctype(np_dtype, np.complex128) or
             np.issubsctype(np_dtype, np.bool_)):
-        value_info = ("clip_value_max", "clip_value_min") if is_max_val else ("clip_value_min", "clip_value_max")
+        value_info = ("clip_value_max", "clip_value_min") if is_max_val else (
+            "clip_value_min", "clip_value_max")
         raise ValueError(f"When {value_info[0]} is none, The date type of {value_info[1]} only support integer,"
                          f"floating, bool, complex64 or complex128. But got {np_dtype}")
 
@@ -53,10 +54,12 @@ def create_max_min_value(ms_type, is_max_val):
     elif np.issubsctype(np_dtype, np.integer):
         val = np.iinfo(np_dtype).max if is_max_val else np.iinfo(np_dtype).min
     elif np.issubsctype(np_dtype, np.complex64):
-        val = np.finfo(np.float32).max if is_max_val else np.finfo(np.float32).min
+        val = np.finfo(np.float32).max if is_max_val else np.finfo(
+            np.float32).min
         val = np.complex64(np.complex(val, val))
     elif np.issubsctype(np_dtype, np.complex128):
-        val = np.finfo(np.float64).max if is_max_val else np.finfo(np.float64).min
+        val = np.finfo(np.float64).max if is_max_val else np.finfo(
+            np.float64).min
         val = np.complex128(np.complex(val, val))
     else:
         val = np.bool_(True) if is_max_val else np.bool_(False)
@@ -65,7 +68,8 @@ def create_max_min_value(ms_type, is_max_val):
 
 @constexpr
 def raise_value_error():
-    raise ValueError("At least one of 'clip_value_min' or 'clip_value_max' must not be None")
+    raise ValueError(
+        "At least one of 'clip_value_min' or 'clip_value_max' must not be None")
 
 
 def clip_by_value(x, clip_value_min=None, clip_value_max=None):
@@ -134,6 +138,8 @@ expand_dims = P.ExpandDims().add_prim_attr("grad_scale", True)
 
 
 get_square_sum = C.MultitypeFuncGraph("get_square_sum")
+
+
 @get_square_sum.register("Tensor")
 def _get_square_sum(x):
     norm = P.ReduceSum(False)(F.square(x), ())
@@ -142,6 +148,8 @@ def _get_square_sum(x):
 
 
 apply_global_norm = C.MultitypeFuncGraph("apply_global_norm")
+
+
 @apply_global_norm.register("Tensor", "Tensor", "Tensor")
 def _apply_global_norm(clip_norm, global_norm, x):
     x_dtype = F.dtype(x)
@@ -172,7 +180,8 @@ class _ClipByGlobalNorm(Cell):
         if use_norm is not None:
             raise ValueError(f"For '{self.cls_name}', input 'use_norm' only supports None currently, "
                              f"but got 'use_norm': {use_norm}")
-        validator.check_number("clip_norm", clip_norm, 0.0, Rel.GT, self.cls_name)
+        validator.check_number("clip_norm", clip_norm,
+                               0.0, Rel.GT, self.cls_name)
         self.clip_norm = Tensor([clip_norm], mstype.float32)
         self.hyper_map = C.HyperMap()
         self.greater_equal = P.GreaterEqual()
@@ -182,13 +191,15 @@ class _ClipByGlobalNorm(Cell):
         global_norm = F.sqrt(F.addn(square_sum))
         cond = self.greater_equal(global_norm, self.clip_norm)
         global_norm = F.select(cond, global_norm, self.clip_norm)
-        clip_x = self.hyper_map(F.partial(apply_global_norm, self.clip_norm, global_norm), x)
+        clip_x = self.hyper_map(
+            F.partial(apply_global_norm, self.clip_norm, global_norm), x)
         return clip_x
 
 
 @constexpr
 def _check_value(clip_norm):
-    validator.check_number("clip_norm", clip_norm, 0.0, Rel.GT, "clip_by_global_norm")
+    validator.check_number("clip_norm", clip_norm, 0.0,
+                           Rel.GT, "clip_by_global_norm")
     return clip_norm
 
 
@@ -197,7 +208,7 @@ def clip_by_global_norm(x, clip_norm=1.0, use_norm=None):
     Clips tensor values by the ratio of the sum of their norms.
 
     Note:
-        Input `x` should be a tuple or list of tensors. Otherwise, it will raise an error.
+        Input `x` must be a tuple or list of tensors. Otherwise, it will raise an error.
 
     Note:
         On the SEMI_AUTO_PARALLEL mode or AUTO_PARALLEL mode, if the input `x` is the gradient,
@@ -208,7 +219,7 @@ def clip_by_global_norm(x, clip_norm=1.0, use_norm=None):
         x (Union(tuple[Tensor], list[Tensor])): Input data to clip.
           The shape of each Tensor in tuple is :math:`(N,*)` where :math:`*` means,
           any number of additional dimensions.
-        clip_norm (Union(float, int)): The clipping ratio, it should be greater than 0. Default: 1.0
+        clip_norm (Union(float, int)): The clipping ratio, it must be greater than 0. Default: 1.0
         use_norm (None): The global norm. Default: None. Currently only none is supported.
 
     Returns:

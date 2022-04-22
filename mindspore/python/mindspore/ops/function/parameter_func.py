@@ -17,6 +17,8 @@ from mindspore.ops import operations as P
 
 
 assign_ = P.Assign()
+
+
 def assign(variable, value):
     """
     Assigns `Parameter` with a value.
@@ -27,7 +29,7 @@ def assign(variable, value):
 
     Args:
         variable (Parameter): The `Parameter`. :math:`(N,*)` where :math:`*` means,
-            any number of additional dimensions, its rank should be less than 8.
+            any number of additional dimensions, its rank must be less than 8.
         value (Tensor): The value to be assigned, has the same shape with `variable`.
 
     Returns:
@@ -53,6 +55,8 @@ def assign(variable, value):
 
 
 assign_sub_ = P.AssignSub()
+
+
 def assign_sub(variable, value):
     """
     Updates a `Parameter` by subtracting a value from it.
@@ -71,7 +75,7 @@ def assign_sub(variable, value):
 
     Args:
         variable (Parameter): The `Parameter`.
-            :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank be should be less than 8.
+            :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank be must be less than 8.
         value (Union[numbers.Number, Tensor]): The value to be subtracted from the `variable`.
             It must have the same shape as `variable` if it is a Tensor.
             it is recommended to use the same data type when using this operator.
@@ -98,6 +102,8 @@ def assign_sub(variable, value):
 
 
 assign_add_ = P.AssignAdd()
+
+
 def assign_add(variable, value):
     """
     Updates a `Parameter` by adding a value to it.
@@ -116,7 +122,7 @@ def assign_add(variable, value):
 
     Args:
         variable (Parameter): The `Parameter`.
-            :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+            :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank must be less than 8.
         value (Union[numbers.Number, Tensor]): The value to be added to the `variable`.
             It must have the same shape as `variable` if it is a Tensor.
             it is recommended to use the same data type when using this operator.

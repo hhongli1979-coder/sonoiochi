@@ -37,8 +37,10 @@ def tensor_grad_scale(scale, grad):
 @_grad_scale.register("Tensor", "RowTensor")
 def tensor_grad_scale_row_tensor(scale, grad):
     return RowTensor(grad.indices,
-                     grad.values * F.cast(reciprocal(scale), F.dtype(grad.values)),
+                     grad.values * F.cast(reciprocal(scale),
+                                          F.dtype(grad.values)),
                      grad.dense_shape)
+
 
 _grad_overflow = C.MultitypeFuncGraph("_grad_overflow")
 grad_overflow = P.FloatStatus()
@@ -119,8 +121,10 @@ class DynamicLossScaleUpdateCell(Cell):
         self.scale_factor = Tensor(scale_factor, dtype=mstype.float32)
         self.loss_scale_value = loss_scale_value
 
-        self.cur_iter = Parameter(Tensor(1, dtype=mstype.int32), name="current_iterator_step")
-        self.last_overflow_iter = Parameter(Tensor(0, dtype=mstype.int32), name="last_overflow_iterator_step")
+        self.cur_iter = Parameter(
+            Tensor(1, dtype=mstype.int32), name="current_iterator_step")
+        self.last_overflow_iter = Parameter(
+            Tensor(0, dtype=mstype.int32), name="last_overflow_iterator_step")
         self.select = P.Select()
         self.max = P.Maximum()
         self.minimum_loss_scale = Tensor(1.0, dtype=mstype.float32)
@@ -144,13 +148,17 @@ class DynamicLossScaleUpdateCell(Cell):
         overflow_cond = overflow
         loss_scale_on_overflow = self.select(overflow_cond, self.max(loss_scale * self.reciprocal(self.scale_factor),
                                                                      self.minimum_loss_scale), loss_scale)
-        should_inc = self.less_equal(self.scale_window, self.cur_iter - self.last_overflow_iter)
+        should_inc = self.less_equal(
+            self.scale_window, self.cur_iter - self.last_overflow_iter)
         last_iter_cond = self.logic_or(overflow_cond, should_inc)
-        last_overflow_iter = self.select(last_iter_cond, self.cur_iter, self.last_overflow_iter)
+        last_overflow_iter = self.select(
+            last_iter_cond, self.cur_iter, self.last_overflow_iter)
         last_iter = F.assign(self.last_overflow_iter, last_overflow_iter)
-        update_scale_cond = self.logic_and(should_inc, self.logic_not(overflow_cond))
+        update_scale_cond = self.logic_and(
+            should_inc, self.logic_not(overflow_cond))
         scale_mul_res = loss_scale_on_overflow * self.scale_factor
-        scaled_loss_scale = self.select(update_scale_cond, scale_mul_res, loss_scale_on_overflow)
+        scaled_loss_scale = self.select(
+            update_scale_cond, scale_mul_res, loss_scale_on_overflow)
         F.assign(loss_scale, scaled_loss_scale)
         inc_cur_iter = self.cur_iter + 1
         inc_cur_iter = F.depend(inc_cur_iter, last_iter)
@@ -237,7 +245,7 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         optimizer (Cell): Optimizer for updating the network parameters.
         scale_sense (Union[Tensor, Cell]): If this value is a Cell, it will be called by `TrainOneStepWithLossScaleCell`
             to update loss scale. If this value is a Tensor, the loss scale can be modified by `set_sense_scale`,
-            the shape should be :math:`()` or :math:`(1,)`.
+            the shape must be :math:`()` or :math:`(1,)`.
 
     Inputs:
         - **(*inputs)** (Tuple(Tensor)) - Tuple of input tensors with shape :math:`(N, \ldots)`.
@@ -301,8 +309,10 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         >>> train_network.set_sense_scale(scaling_sens)
         >>> output = train_network(inputs, label)
     """
+
     def __init__(self, network, optimizer, scale_sense):
-        super(TrainOneStepWithLossScaleCell, self).__init__(network, optimizer, sens=None)
+        super(TrainOneStepWithLossScaleCell, self).__init__(
+            network, optimizer, sens=None)
         self.hyper_map = C.HyperMap()
         self.base = Tensor(1, mstype.float32)
         self.reduce_sum = P.ReduceSum(keep_dims=False)
@@ -334,7 +344,8 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
 
         status, scaling_sens = self.start_overflow_check(loss, scaling_sens)
 
-        scaling_sens_filled = C.ones_like(loss) * F.cast(scaling_sens, F.dtype(loss))
+        scaling_sens_filled = C.ones_like(
+            loss) * F.cast(scaling_sens, F.dtype(loss))
         grads = self.grad(self.network, weights)(*inputs, scaling_sens_filled)
         grads = self.hyper_map(F.partial(_grad_scale, scaling_sens), grads)
         # apply grad reducer on grads
@@ -367,15 +378,15 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
 
         Specify the argument 'pre_cond' and 'compute_input' to make sure overflow status is cleared at the right time.
         Taking this situation as an example, we need to execute state clearing after loss calculation and then detect
-        overflow in the process of gradient calculation. In this case, pre_cond should be the output of the loss
-        function, and compute_input should be the input of gradients-computing function. User-defined training network
+        overflow in the process of gradient calculation. In this case, pre_cond must be the output of the loss
+        function, and compute_input must be the input of gradients-computing function. User-defined training network
         based on this class can also call this interface to process the overflow.
 
         Args:
             pre_cond(Tensor): A precondition for starting overflow detection. It determines the executing order
               of overflow state clearing and prior processions. It makes sure that the function 'start_overflow'
               clears status after finishing the process of precondition.
-            compute_input(object): The input of subsequent process. Overflow detection should be performed on a
+            compute_input(object): The input of subsequent process. Overflow detection must be performed on a
               certain computation. Set `compute_input` as the input of the computation, to ensure overflow status is
               cleared before executing the computation.
 
@@ -404,7 +415,7 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
 
         Args:
             status (object): A status instance used to detect the overflow.
-            compute_output: Overflow detection should be performed on a certain computation. Set `compute_output`
+            compute_output: Overflow detection must be performed on a certain computation. Set `compute_output`
               as the output of the computation, to ensure overflow `status` is acquired before executing the
               computation.
 
@@ -418,7 +429,8 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
             # sum overflow buffer elements, 0:not overflow , >0:overflow
             flag_sum = self.reduce_sum(status, (0,))
         else:
-            flag_sum = self.hyper_map(F.partial(_grad_overflow), compute_output)
+            flag_sum = self.hyper_map(
+                F.partial(_grad_overflow), compute_output)
             flag_sum = P.AddN()(flag_sum)
             # convert flag_sum to scalar
             flag_sum = P.Reshape()(flag_sum, (()))
@@ -481,8 +493,10 @@ class _TrainPipelineWithLossScaleCell(TrainOneStepCell):
         optimizer (Optimizer): Optimizer for updating the weights.
         scale_sense (Cell): Cell to do the loss scale.
     """
+
     def __init__(self, network, optimizer, scale_sense):
-        super(_TrainPipelineWithLossScaleCell, self).__init__(network, optimizer, sens=None)
+        super(_TrainPipelineWithLossScaleCell, self).__init__(
+            network, optimizer, sens=None)
         self.network = network
         self.network.add_flags(defer_inline=True)
         self.weights = optimizer.parameters
@@ -497,7 +511,7 @@ class _TrainPipelineWithLossScaleCell(TrainOneStepCell):
         self.clear_before_grad = P.NPUClearFloatStatus()
         self.reduce_sum = P.ReduceSum(keep_dims=False)
         if self.parallel_mode not in [ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL]:
-            raise ValueError(f"ParallelMode should be one of "
+            raise ValueError(f"ParallelMode must be one of "
                              f"[ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL], but found "
                              f"{self.parallel_mode}.")
         self.allreduce = P.AllReduce()
@@ -517,15 +531,18 @@ class _TrainPipelineWithLossScaleCell(TrainOneStepCell):
                 raise ValueError("The shape of 'scale_sense' must be (1,) or (), but got {}"
                                  .format(scale_sense.shape))
         else:
-            raise TypeError("The 'scale_sense' must be Cell or Tensor, but got {}".format(type(scale_sense)))
+            raise TypeError("The 'scale_sense' must be Cell or Tensor, but got {}".format(
+                type(scale_sense)))
         self.opt_shard = _get_enable_parallel_optimizer()
 
     def construct(self, *inputs):
         loss = self.network(*inputs)
         scaling_sens = self.scale_sense
         init = self.alloc_status()
-        scaling_sens_filled = C.ones_like(loss) * F.cast(scaling_sens, F.dtype(loss))
-        grads = self.grad(self.network, self.weights)(*inputs, scaling_sens_filled)
+        scaling_sens_filled = C.ones_like(
+            loss) * F.cast(scaling_sens, F.dtype(loss))
+        grads = self.grad(self.network, self.weights)(
+            *inputs, scaling_sens_filled)
         init = F.depend(init, grads)
         get_status = self.get_status(init)
         init = F.depend(init, get_status)
@@ -533,10 +550,12 @@ class _TrainPipelineWithLossScaleCell(TrainOneStepCell):
         loss = F.depend(loss, self.clear_before_grad(init))
         if self.opt_shard:
             grads = self.grad_reducer(grads)
-            grads = self.hyper_map(F.partial(shard_grad_scale, scaling_sens * self.degree), grads, self.accu_grads)
+            grads = self.hyper_map(F.partial(
+                shard_grad_scale, scaling_sens * self.degree), grads, self.accu_grads)
         else:
             accu_grads = self.grad_reducer(self.accu_grads)
-            grads = self.hyper_map(F.partial(grad_scale, scaling_sens * self.degree), grads, accu_grads)
+            grads = self.hyper_map(
+                F.partial(grad_scale, scaling_sens * self.degree), grads, accu_grads)
         # sum overflow flag over devices
         flag_reduce = self.allreduce(flag_sum)
         cond = self.less_equal(self.base, flag_reduce)

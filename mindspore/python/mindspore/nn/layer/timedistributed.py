@@ -28,8 +28,8 @@ def _check_reshape_pos(reshape_pos, inputs_shape, outputs_shape, prim_name=None)
     msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
     if reshape_pos >= len(outputs_shape) or inputs_shape[reshape_pos] != outputs_shape[reshape_pos]:
         raise ValueError(f"{msg_prefix} 'reshape_with_axis' is invalid in the input and output. "
-                         f"The 'reshape_pos' should be less than the length of 'outputs_shape', and the "
-                         f"'inputs_shape[reshape_pos]' should be equal to 'outputs_shape[reshape_pos]', but got "
+                         f"The 'reshape_pos' must be less than the length of 'outputs_shape', and the "
+                         f"'inputs_shape[reshape_pos]' must be equal to 'outputs_shape[reshape_pos]', but got "
                          f"'reshape_pos': {reshape_pos}, 'inputs_shape': {inputs_shape}, 'outputs_shape': "
                          f"{outputs_shape}. You may try pass parameters without 'reshape_with_axis'.")
 
@@ -38,7 +38,7 @@ def _check_reshape_pos(reshape_pos, inputs_shape, outputs_shape, prim_name=None)
 def _check_expand_dims_axis(time_axis, ndim, prim_name=None):
     msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
     if time_axis > ndim:
-        raise ValueError(f"{msg_prefix} value of 'time_axis' should be in range of [{-ndim - 1}, {ndim}], "
+        raise ValueError(f"{msg_prefix} value of 'time_axis' must be in range of [{-ndim - 1}, {ndim}], "
                          f"but got {time_axis}.")
 
 
@@ -53,14 +53,15 @@ def _generate_perm(axis_a, axis_b, length):
 def _check_data(flag, prim_name=None):
     msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
     if not flag:
-        raise TypeError(f"{msg_prefix} inputs and outputs should be a Tensor.")
+        raise TypeError(f"{msg_prefix} inputs and outputs must be a Tensor.")
 
 
 @constexpr
 def _check_inputs_dim(shape, prim_name=None):
     msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
     if len(shape) < 3:
-        raise ValueError(f"{msg_prefix} inputs shape should be at least 3D, but got {len(shape)}.")
+        raise ValueError(
+            f"{msg_prefix} inputs shape must be at least 3D, but got {len(shape)}.")
 
 
 class TimeDistributed(Cell):
@@ -68,7 +69,7 @@ class TimeDistributed(Cell):
     The time distributed layer.
 
     Time distributed is a wrapper which allows to apply a layer to every temporal slice of an input.
-    And the `x` should be at least 3D.
+    And the `x` must be at least 3D.
     There are two cases in the implementation.
     When reshape_with_axis provided, the reshape method will be chosen, which is more efficient;
     otherwise, the method of dividing the inputs along time axis will be used, which is more general.
@@ -104,12 +105,13 @@ class TimeDistributed(Cell):
     def __init__(self, layer, time_axis, reshape_with_axis=None):
         """Initialize TimeDistributed."""
         if not isinstance(layer, (Cell, Primitive)):
-            raise TypeError(f"For '{self.cls_name}', the 'layer' should be Cell or Primitive instance, "
+            raise TypeError(f"For '{self.cls_name}', the 'layer' must be Cell or Primitive instance, "
                             f"but got type: {type(layer).__name__}.")
         super(TimeDistributed, self).__init__()
         Validator.check_is_int(time_axis, "time_axis", self.cls_name)
         if reshape_with_axis is not None:
-            Validator.check_is_int(reshape_with_axis, "reshape_with_axis", self.cls_name)
+            Validator.check_is_int(
+                reshape_with_axis, "reshape_with_axis", self.cls_name)
         self.layer = layer
         self.time_axis = time_axis
         self.reshape_with_axis = reshape_with_axis
@@ -130,11 +132,14 @@ class TimeDistributed(Cell):
             perm = _generate_perm(time_axis_new, time_axis, len(inputs_shape))
             inputs = self.transpose(inputs, perm)
             inputs_shape_new = inputs.shape
-            inputs = self.reshape(inputs, inputs_shape_new[: reshape_pos] + (-1,) + inputs_shape_new[reshape_pos + 2:])
+            inputs = self.reshape(
+                inputs, inputs_shape_new[: reshape_pos] + (-1,) + inputs_shape_new[reshape_pos + 2:])
             outputs = self.layer(inputs)
             _check_data(isinstance(outputs, Tensor), self.cls_name)
-            _check_reshape_pos(reshape_pos, inputs.shape, outputs.shape, self.cls_name)
-            outputs_shape_new = outputs.shape[:reshape_pos] + inputs_shape_new[reshape_pos: reshape_pos + 2]
+            _check_reshape_pos(reshape_pos, inputs.shape,
+                               outputs.shape, self.cls_name)
+            outputs_shape_new = outputs.shape[:reshape_pos] + \
+                inputs_shape_new[reshape_pos: reshape_pos + 2]
             if reshape_pos + 1 < len(outputs.shape):
                 outputs_shape_new += outputs.shape[reshape_pos + 1:]
             outputs_shape_new = (-1,) + outputs_shape_new[1:]

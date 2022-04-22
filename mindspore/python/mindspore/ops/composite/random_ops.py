@@ -38,13 +38,13 @@ def normal(shape, mean, stddev, seed=None):
           The format is :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
         mean (Tensor): The mean μ distribution parameter, which specifies the location of the peak,
           with data type in [int8, int16, int32, int64, float16, float32].
-        stddev (Tensor): The deviation σ distribution parameter. It should be greater than 0,
+        stddev (Tensor): The deviation σ distribution parameter. It must be greater than 0,
           with data type in [int8, int16, int32, int64, float16, float32].
         seed (int): Seed is used as entropy source for the Random number engines to generate pseudo-random numbers.
           The value must be non-negative. Default: None, which will be treated as 0.
 
     Returns:
-        Tensor. The shape should be equal to the broadcasted shape between the input `shape` and shapes
+        Tensor. The shape must be equal to the broadcasted shape between the input `shape` and shapes
         of `mean` and `stddev`.
         The dtype is float32.
 
@@ -78,8 +78,10 @@ def normal(shape, mean, stddev, seed=None):
     """
     mean_dtype = F.dtype(mean)
     stddev_dtype = F.dtype(stddev)
-    const_utils.check_type_valid(mean_dtype, mstype.int_type + (mstype.float16, mstype.float32), 'normal')
-    const_utils.check_type_valid(stddev_dtype, mstype.int_type + (mstype.float16, mstype.float32), 'normal')
+    const_utils.check_type_valid(
+        mean_dtype, mstype.int_type + (mstype.float16, mstype.float32), 'normal')
+    const_utils.check_type_valid(
+        stddev_dtype, mstype.int_type + (mstype.float16, mstype.float32), 'normal')
     seed1, seed2 = _get_seed(seed, "normal")
     stdnormal = P.StandardNormal(seed1, seed2)
     random_normal = stdnormal(shape)
@@ -107,7 +109,7 @@ def laplace(shape, mean, lambda_param, seed=None):
           Default: None, which will be treated as 0.
 
     Returns:
-        Tensor. The shape should be the broadcasted shape of input `shape` and shapes of `mean` and `lambda_param`.
+        Tensor. The shape must be the broadcasted shape of input `shape` and shapes of `mean` and `lambda_param`.
         The dtype is float32.
 
     Supported Platforms:
@@ -127,7 +129,8 @@ def laplace(shape, mean, lambda_param, seed=None):
     mean_dtype = F.dtype(mean)
     lambda_param_dtype = F.dtype(lambda_param)
     const_utils.check_tensors_dtype_same(mean_dtype, mstype.float32, "laplace")
-    const_utils.check_tensors_dtype_same(lambda_param_dtype, mstype.float32, "laplace")
+    const_utils.check_tensors_dtype_same(
+        lambda_param_dtype, mstype.float32, "laplace")
     seed1, seed2 = _get_seed(seed, "laplace")
     stdlaplace = P.StandardLaplace(seed1, seed2)
     rnd = stdlaplace(shape)
@@ -141,12 +144,12 @@ def uniform(shape, minval, maxval, seed=None, dtype=mstype.float32):
     Generates random numbers according to the Uniform random number distribution.
 
     Note:
-        The number in tensor minval should be strictly less than maxval at any position after broadcasting.
+        The number in tensor minval must be strictly less than maxval at any position after broadcasting.
 
     Args:
         shape (tuple): The shape of random tensor to be generated.
           The format is :math:`(N,*)` where :math:`*` means, any number of additional dimensions
-          and the length of :math:`(N,*)` should be less than 8 in broadcast operation.
+          and the length of :math:`(N,*)` must be less than 8 in broadcast operation.
         minval (Tensor): The distribution parameter `a`.
           It defines the minimum possible generated value, with int32 or float32 data type.
           If dtype is int32, only one number is allowed.
@@ -160,7 +163,7 @@ def uniform(shape, minval, maxval, seed=None, dtype=mstype.float32):
           supports these two data types. Default: mindspore.float32.
 
     Returns:
-        Tensor. The shape should be equal to the broadcasted shape between the input `shape` and shapes
+        Tensor. The shape must be equal to the broadcasted shape between the input `shape` and shapes
         of `minval` and `maxval`.
         The dtype is designated as the input `dtype`.
 
@@ -195,7 +198,8 @@ def uniform(shape, minval, maxval, seed=None, dtype=mstype.float32):
     """
     minval_dtype = F.dtype(minval)
     maxval_dtype = F.dtype(maxval)
-    const_utils.check_type_valid(dtype, [mstype.int32, mstype.float32], 'uniform')
+    const_utils.check_type_valid(
+        dtype, [mstype.int32, mstype.float32], 'uniform')
     const_utils.check_tensors_dtype_same(minval_dtype, dtype, "uniform")
     const_utils.check_tensors_dtype_same(maxval_dtype, dtype, "uniform")
     seed1, seed2 = _get_seed(seed, "uniform")
@@ -217,13 +221,13 @@ def gamma(shape, alpha, beta, seed=None):
     Args:
         shape (tuple): The shape of random tensor to be generated.
           The format is :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
-        alpha (Tensor): The alpha α distribution parameter. It should be greater than 0 with float32 data type.
-        beta (Tensor): The beta β distribution parameter. It should be greater than 0 with float32 data type.
+        alpha (Tensor): The alpha α distribution parameter. It must be greater than 0 with float32 data type.
+        beta (Tensor): The beta β distribution parameter. It must be greater than 0 with float32 data type.
         seed (int): Seed is used as entropy source for the random number engines to generate
           pseudo-random numbers, must be non-negative. Default: None, which will be treated as 0.
 
     Returns:
-        Tensor. The shape should be equal to the broadcasted shape between the input `shape` and shapes
+        Tensor. The shape must be equal to the broadcasted shape between the input `shape` and shapes
         of `alpha` and `beta`.
         The dtype is float32.
 
@@ -300,12 +304,12 @@ def poisson(shape, mean, seed=None):
     Args:
         shape (tuple): The shape of random tensor to be generated.
           The format is :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
-        mean (Tensor): The mean μ distribution parameter. It should be greater than 0 with float32 data type.
+        mean (Tensor): The mean μ distribution parameter. It must be greater than 0 with float32 data type.
         seed (int): Seed is used as entropy source for the random number engines to generate pseudo-random numbers
           and must be non-negative. Default: None, which will be treated as 0.
 
     Returns:
-        Tensor. The shape should be equal to the broadcasted shape between the input "shape" and shapes of `mean`.
+        Tensor. The shape must be equal to the broadcasted shape between the input "shape" and shapes of `mean`.
         The dtype is float32.
 
     Raises:
@@ -408,9 +412,11 @@ def multinomial(inputs, num_sample, replacement=True, seed=None):
         n_dist = 1
         if len(shape(inputs)) > 1:
             n_dist = shape(inputs)[-2]
-        random_uniform = P.UniformReal(seed1, seed2)((n_dist * shape(inputs)[-1],))
+        random_uniform = P.UniformReal(seed1, seed2)(
+            (n_dist * shape(inputs)[-1],))
         if n_dist != 1:
-            random_uniform = reshape(random_uniform, (n_dist, shape(inputs)[-1]))
+            random_uniform = reshape(
+                random_uniform, (n_dist, shape(inputs)[-1]))
         vals = P.RealDiv()(P.Log()(random_uniform), inputs + 1e-6)
         _, indices = P.TopK()(vals, num_sample)
         return indices

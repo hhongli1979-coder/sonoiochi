@@ -52,7 +52,8 @@ def _get_broadcast_shape(x_shape, dst, axis_size):
     broadcast_ndim = x_ndim + 1
 
     if dst < -broadcast_ndim or dst >= broadcast_ndim:
-        _raise_value_error("ValueError: destination axis is out of bounds for array of dimension.")
+        _raise_value_error(
+            "ValueError: destination axis is out of bounds for array of dimension.")
     if dst < 0:
         dst = broadcast_ndim + dst
 
@@ -67,7 +68,8 @@ def _broadcast_by_axis(x, dst: int, axis_size: int):
         if dst == 0:
             x = [x] * axis_size
             return Tensor(x)
-        _raise_value_error("ValueError: destination axis is out of bounds for array of dimension.")
+        _raise_value_error(
+            "ValueError: destination axis is out of bounds for array of dimension.")
 
     x_shape = F.shape(x)
     target_shape = _get_broadcast_shape(x_shape, dst, axis_size)
@@ -127,11 +129,13 @@ def vmap_monad_rule(prim, axis_size):
             if index == args_len:
                 vals = vals + (val_bdim,)
             if not isinstance(val_bdim, tuple):
-                _raise_value_error("vmap currently not support the side effect op: {}.".format(prim_name))
+                _raise_value_error(
+                    "vmap currently not support the side effect op: {}.".format(prim_name))
             else:
                 val, dim = val_bdim
                 if dim is not None:
-                    _raise_value_error("vmap currently not support the side effect op: {}.".format(prim_name))
+                    _raise_value_error(
+                        "vmap currently not support the side effect op: {}.".format(prim_name))
                 vals = vals + (val,)
         out = prim(*vals)
         return (out, None)

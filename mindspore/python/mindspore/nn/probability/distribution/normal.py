@@ -250,7 +250,7 @@ class Normal(Distribution):
         Evaluate cross entropy between normal distributions.
 
         Args:
-            dist (str): Type of the distributions. Should be "Normal" in this case.
+            dist (str): Type of the distributions. must be "Normal" in this case.
             mean_b (Tensor): Mean of distribution b.
             sd_b (Tensor): Standard deviation distribution b.
             mean_a (Tensor): Mean of distribution a. Default: self._mean_value.
@@ -304,7 +304,7 @@ class Normal(Distribution):
         Evaluate Normal-Normal KL divergence, i.e. KL(a||b).
 
         Args:
-            dist (str): The type of the distributions. Should be "Normal" in this case.
+            dist (str): The type of the distributions. must be "Normal" in this case.
             mean_b (Tensor): The mean of distribution b.
             sd_b (Tensor): The standard deviation distribution b.
             mean_a (Tensor): The mean of distribution a. Default: self._mean_value.

@@ -25,7 +25,8 @@ from mindspore._checkparam import Validator, Rel, twice, _check_3d_int_or_tuple
 from mindspore._extends import cell_attr_register
 from ..cell import Cell
 
-__all__ = ['Conv2d', 'Conv2dTranspose', 'Conv1d', 'Conv1dTranspose', 'Conv3d', 'Conv3dTranspose']
+__all__ = ['Conv2d', 'Conv2dTranspose', 'Conv1d',
+           'Conv1dTranspose', 'Conv3d', 'Conv3dTranspose']
 
 
 class _Conv(Cell):
@@ -49,14 +50,17 @@ class _Conv(Cell):
                  transposed=False):
         """Initialize _Conv."""
         super(_Conv, self).__init__()
-        self.in_channels = Validator.check_positive_int(in_channels, 'in_channels', self.cls_name)
-        self.out_channels = Validator.check_positive_int(out_channels, 'out_channels', self.cls_name)
+        self.in_channels = Validator.check_positive_int(
+            in_channels, 'in_channels', self.cls_name)
+        self.out_channels = Validator.check_positive_int(
+            out_channels, 'out_channels', self.cls_name)
         self.kernel_size = kernel_size
         self.stride = stride
         self.pad_mode = pad_mode
         self.weight_init = weight_init
         self.bias_init = bias_init
-        self.format = Validator.check_string(data_format, ['NCHW', 'NHWC', 'NCDHW'], 'format', self.cls_name)
+        self.format = Validator.check_string(
+            data_format, ['NCHW', 'NHWC', 'NCDHW'], 'format', self.cls_name)
         if context.get_context("device_target") != "GPU" and self.format == "NHWC":
             raise ValueError(f"For '{self.cls_name}', the \"NHWC\" format only support in GPU target, "
                              f"but got the 'format' is {self.format} and "
@@ -66,7 +70,8 @@ class _Conv(Cell):
             self.padding = padding
         elif isinstance(padding, tuple):
             for pad in padding:
-                Validator.check_non_negative_int(pad, 'padding item', self.cls_name)
+                Validator.check_non_negative_int(
+                    pad, 'padding item', self.cls_name)
             self.padding = padding
         else:
             raise TypeError(f"For '{self.cls_name}', the type of 'padding' must be int or tuple(int), "
@@ -76,11 +81,14 @@ class _Conv(Cell):
         self.group = Validator.check_positive_int(group)
         self.has_bias = has_bias
         for kernel_size_elem in kernel_size:
-            Validator.check_positive_int(kernel_size_elem, 'kernel_size item', self.cls_name)
+            Validator.check_positive_int(
+                kernel_size_elem, 'kernel_size item', self.cls_name)
         for stride_elem in stride:
-            Validator.check_positive_int(stride_elem, 'stride item', self.cls_name)
+            Validator.check_positive_int(
+                stride_elem, 'stride item', self.cls_name)
         for dilation_elem in dilation:
-            Validator.check_positive_int(dilation_elem, 'dilation item', self.cls_name)
+            Validator.check_positive_int(
+                dilation_elem, 'dilation item', self.cls_name)
         if in_channels % group != 0:
             raise ValueError(f"For '{self.cls_name}', the attr 'in_channels' must be divisible by attr 'group', "
                              f"but got 'in_channels': {in_channels} and 'group': {group}.")
@@ -92,17 +100,20 @@ class _Conv(Cell):
         else:
             shape = [out_channels, *kernel_size, in_channels // group] if self.format == "NHWC" else \
                 [out_channels, in_channels // group, *kernel_size]
-        self.weight = Parameter(initializer(self.weight_init, shape), name='weight')
+        self.weight = Parameter(initializer(
+            self.weight_init, shape), name='weight')
 
         if Validator.check_bool(has_bias, "has_bias", self.cls_name):
-            self.bias = Parameter(initializer(self.bias_init, [out_channels]), name='bias')
+            self.bias = Parameter(initializer(
+                self.bias_init, [out_channels]), name='bias')
         else:
             if self.bias_init != 'zeros':
-                logger.warning("Value of 'has_bias' is False, value of 'bias_init' will be ignored.")
+                logger.warning(
+                    "Value of 'has_bias' is False, value of 'bias_init' will be ignored.")
             self.bias = None
 
     def construct(self, *inputs):
-        """Must be overridden by all subclasses."""
+        """must be overridden by all subclasses."""
         raise NotImplementedError
 
 
@@ -161,7 +172,7 @@ class Conv2d(_Conv):
             then the top, bottom, left, and right padding are all equal to `padding`.
             If `padding` is a tuple of 4 integers, then the top, bottom, left, and right padding
             is equal to `padding[0]`, `padding[1]`, `padding[2]`, and `padding[3]` respectively.
-            The value should be greater than or equal to 0. Default: 0.
+            The value must be greater than or equal to 0. Default: 0.
         dilation (Union[int, tuple[int]]): Dilation size of 2D convolution kernel.
             The data type is an integer or a tuple of two integers. If :math:`k > 1`, the kernel is sampled
             every `k` elements. The value of `k` on the height and width directions is in range of [1, H]
@@ -310,7 +321,8 @@ class Conv2d(_Conv):
 @constexpr
 def _check_input_3d(input_shape, op_name):
     if len(input_shape) != 3:
-        raise ValueError(f"For '{op_name}', the dimension of input should be 3d, but got {len(input_shape)}.")
+        raise ValueError(
+            f"For '{op_name}', the dimension of input must be 3d, but got {len(input_shape)}.")
 
 
 class Conv1d(_Conv):
@@ -355,7 +367,7 @@ class Conv1d(_Conv):
               If this mode is set, the value of `padding` must be greater than or equal to 0.
 
         padding (int): The number of padding on both sides of input.
-            The value should be greater than or equal to 0. Default: 0.
+            The value must be greater than or equal to 0. Default: 0.
         dilation (int): Dilation size of 1D convolution kernel. If :math:`k > 1`, the kernel is sampled
             every `k` elements. The value of `k` is in range of [1, L]. Default: 1.
         group (int): Splits filter into groups, `in_channels` and `out_channels` must be
@@ -425,11 +437,13 @@ class Conv1d(_Conv):
                  weight_init='normal',
                  bias_init='zeros'):
         """Initialize Conv1d."""
-        Validator.check_value_type("kernel_size", kernel_size, [int], self.cls_name)
+        Validator.check_value_type(
+            "kernel_size", kernel_size, [int], self.cls_name)
         Validator.check_value_type("stride", stride, [int], self.cls_name)
         Validator.check_value_type("padding", padding, [int], self.cls_name)
         Validator.check_value_type("dilation", dilation, [int], self.cls_name)
-        Validator.check_int(kernel_size, 1, Rel.GE, 'kernel_size', self.cls_name)
+        Validator.check_int(kernel_size, 1, Rel.GE,
+                            'kernel_size', self.cls_name)
         Validator.check_int(stride, 1, Rel.GE, 'stride', self.cls_name)
         Validator.check_non_negative_int(padding, 'padding', self.cls_name)
         Validator.check_int(dilation, 1, Rel.GE, 'dilation', self.cls_name)
@@ -440,7 +454,8 @@ class Conv1d(_Conv):
         get_dtype = P.DType()
         if isinstance(weight_init, Tensor):
             weight_init_shape = get_shape(weight_init)
-            Validator.check_equal_int(len(weight_init_shape), 3, 'weight_init_shape', self.cls_name)
+            Validator.check_equal_int(
+                len(weight_init_shape), 3, 'weight_init_shape', self.cls_name)
             weight_init_dtype = get_dtype(weight_init)
             weight_init_value = weight_init.asnumpy()
             weight_init_value = np.expand_dims(weight_init_value, 2)
@@ -459,7 +474,8 @@ class Conv1d(_Conv):
             weight_init,
             bias_init)
         self.padding = (0, 0, padding, padding)
-        Validator.check_string(pad_mode, ['valid', 'same', 'pad'], 'pad_mode', self.cls_name)
+        Validator.check_string(
+            pad_mode, ['valid', 'same', 'pad'], 'pad_mode', self.cls_name)
         self.conv2d = P.Conv2D(out_channel=self.out_channels,
                                kernel_size=self.kernel_size,
                                mode=1,
@@ -506,7 +522,8 @@ class Conv1d(_Conv):
 @constexpr
 def _check_input_5dims(input_shape, op_name):
     if len(input_shape) != 5:
-        raise ValueError(f"For '{op_name}', the dimension of input should be 5d, but got {len(input_shape)}.")
+        raise ValueError(
+            f"For '{op_name}', the dimension of input must be 5d, but got {len(input_shape)}.")
 
 
 class Conv3d(_Conv):
@@ -567,7 +584,7 @@ class Conv3d(_Conv):
             then the head, tail, top, bottom, left, and right padding are all equal to `padding`.
             If `padding` is a tuple of six integers, then the head, tail, top, bottom, left, and right padding
             is equal to `padding[0]`, `padding[1]`, `padding[2]`, `padding[3]`, `padding[4]` and `padding[5]`
-            respectively. The value should be greater than or equal to 0. Default: 0.
+            respectively. The value must be greater than or equal to 0. Default: 0.
         dilation (Union[int, tuple[int]]): Dilation size of 3D convolution kernel.
             The data type is an integer or a tuple of three integers. If :math:`k > 1`, the kernel is sampled
             every `k` elements. The value of `k` on the depth, height and width directions is in range of
@@ -663,12 +680,15 @@ class Conv3d(_Conv):
                  bias_init='zeros',
                  data_format='NCDHW'):
         """Initialize Conv3d."""
-        kernel_size = _check_3d_int_or_tuple("kernel_size", kernel_size, self.cls_name)
+        kernel_size = _check_3d_int_or_tuple(
+            "kernel_size", kernel_size, self.cls_name)
         stride = _check_3d_int_or_tuple("stride", stride, self.cls_name)
         dilation = _check_3d_int_or_tuple("dilation", dilation, self.cls_name)
-        Validator.check_value_type('padding', padding, (int, tuple), self.cls_name)
+        Validator.check_value_type(
+            'padding', padding, (int, tuple), self.cls_name)
         if isinstance(padding, tuple):
-            Validator.check_equal_int(len(padding), 6, 'padding size', self.cls_name)
+            Validator.check_equal_int(
+                len(padding), 6, 'padding size', self.cls_name)
         super(Conv3d, self).__init__(
             in_channels,
             out_channels,
@@ -766,7 +786,7 @@ class Conv3dTranspose(_Conv):
             then the head, tail, top, bottom, left, and right padding are all equal to `padding`.
             If `padding` is a tuple of six integers, then the head, tail, top, bottom, left, and right padding
             is equal to `padding[0]`, `padding[1]`, `padding[2]`, `padding[3]`, `padding[4]` and `padding[5]`
-            respectively. The value should be greater than or equal to 0. Default: 0.
+            respectively. The value must be greater than or equal to 0. Default: 0.
         dilation (Union(int, tuple[int])): Dilation size of 3D convolution kernel.
             The data type is an integer or a tuple of three integers. If :math:`k > 1`, the kernel is sampled
             every `k` elements. The value of `k` on the depth, height and width directions is in range of
@@ -778,7 +798,7 @@ class Conv3dTranspose(_Conv):
             then the head, tail, top, bottom, left, and right padding are all equal to `output_padding`.
             If `output_padding` is a tuple of six integers, then the head, tail, top, bottom, left, and right padding
             is equal to `output_padding[0]`, `output_padding[1]`, `output_padding[2]`, `output_padding[3]`,
-            `output_padding[4]` and `output_padding[5]` respectively. The value should be greater than or equal to 0.
+            `output_padding[4]` and `output_padding[5]` respectively. The value must be greater than or equal to 0.
             Default: 0.
         has_bias (bool): Whether the Conv3dTranspose layer has a bias parameter. Default: False.
         weight_init (Union[Tensor, str, Initializer, numbers.Number]): Initialization method of weight parameter.
@@ -872,12 +892,15 @@ class Conv3dTranspose(_Conv):
                  bias_init='zeros',
                  data_format='NCDHW'):
         """Initialize Conv3dTranspose."""
-        kernel_size = _check_3d_int_or_tuple("kernel_size", kernel_size, self.cls_name)
+        kernel_size = _check_3d_int_or_tuple(
+            "kernel_size", kernel_size, self.cls_name)
         stride = _check_3d_int_or_tuple("stride", stride, self.cls_name)
         dilation = _check_3d_int_or_tuple("dilation", dilation, self.cls_name)
-        Validator.check_value_type('padding', padding, (int, tuple), self.cls_name)
+        Validator.check_value_type(
+            'padding', padding, (int, tuple), self.cls_name)
         if isinstance(padding, tuple):
-            Validator.check_equal_int(len(padding), 6, 'padding size', self.cls_name)
+            Validator.check_equal_int(
+                len(padding), 6, 'padding size', self.cls_name)
         self.output_padding = _check_3d_int_or_tuple("output_padding", output_padding, self.cls_name,
                                                      greater_zero=False)
         super(Conv3dTranspose, self).__init__(
@@ -995,7 +1018,7 @@ class Conv2dTranspose(_Conv):
             then the top, bottom, left, and right padding are all equal to `padding`.
             If `padding` is a tuple of 4 integers, then the top, bottom, left, and right padding
             is equal to `padding[0]`, `padding[1]`, `padding[2]`, and `padding[3]` respectively.
-            The value should be greater than or equal to 0. Default: 0.
+            The value must be greater than or equal to 0. Default: 0.
         dilation (Union[int, tuple[int]]): Dilation size of 2D convolution kernel.
             The data type is an integer or a tuple of two integers. If :math:`k > 1`, the kernel is sampled
             every `k` elements. The value of `k` on the height and width directions is in range of [1, H]
@@ -1083,9 +1106,11 @@ class Conv2dTranspose(_Conv):
         kernel_size = twice(kernel_size)
         stride = twice(stride)
         dilation = twice(dilation)
-        Validator.check_value_type('padding', padding, (int, tuple), self.cls_name)
+        Validator.check_value_type(
+            'padding', padding, (int, tuple), self.cls_name)
         if isinstance(padding, tuple):
-            Validator.check_equal_int(len(padding), 4, 'padding size', self.cls_name)
+            Validator.check_equal_int(
+                len(padding), 4, 'padding size', self.cls_name)
         # out_channels and in_channels swap.
         # cause Conv2DBackpropInput's out_channel refers to Conv2D's out_channel,
         # then Conv2dTranspose's out_channel refers to Conv2DBackpropInput's in_channel.
@@ -1106,12 +1131,14 @@ class Conv2dTranspose(_Conv):
         self.in_channels = in_channels
         self.out_channels = out_channels
         self.shape = P.Shape()
-        Validator.check_string(pad_mode, ['valid', 'same', 'pad'], 'pad_mode', self.cls_name)
+        Validator.check_string(
+            pad_mode, ['valid', 'same', 'pad'], 'pad_mode', self.cls_name)
         self.is_valid = self.pad_mode == 'valid'
         self.is_same = self.pad_mode == 'same'
         self.is_pad = self.pad_mode == 'pad'
         if Validator.check_bool(has_bias, "has_bias", self.cls_name):
-            self.bias = Parameter(initializer(bias_init, [out_channels]), name='bias')
+            self.bias = Parameter(initializer(
+                bias_init, [out_channels]), name='bias')
 
         # cause Conv2DTranspose's out_channel refers to Conv2D's out_channel.
         self.conv2d_transpose = P.Conv2DTranspose(out_channel=in_channels,
@@ -1124,7 +1151,8 @@ class Conv2dTranspose(_Conv):
                                                   group=group)
         self.bias_add = P.BiasAdd()
         if isinstance(self.padding, int):
-            self.padding_top, self.padding_bottom, self.padding_left, self.padding_right = (self.padding,) * 4
+            self.padding_top, self.padding_bottom, self.padding_left, self.padding_right = (
+                self.padding,) * 4
         else:
             self.padding_top, self.padding_bottom, self.padding_left, self.padding_right = self.padding
 
@@ -1195,7 +1223,7 @@ class Conv1dTranspose(_Conv):
               If this mode is set, the value of `padding` must be greater than or equal to 0.
 
         padding (int): The number of padding on both sides of input.
-            The value should be greater than or equal to 0. Default: 0.
+            The value must be greater than or equal to 0. Default: 0.
         dilation (int): Dilation size of 1D convolution kernel. If :math:`k > 1`, the kernel is sampled
             every `k` elements. The value of `k` is in range of [1, L]. Default: 1.
         group (int): Splits filter into groups, `in_channels` and `out_channels` must be
@@ -1264,11 +1292,13 @@ class Conv1dTranspose(_Conv):
                  weight_init='normal',
                  bias_init='zeros'):
         """Initialize Conv1dTranspose."""
-        Validator.check_value_type("kernel_size", kernel_size, [int], self.cls_name)
+        Validator.check_value_type(
+            "kernel_size", kernel_size, [int], self.cls_name)
         Validator.check_value_type("stride", stride, [int], self.cls_name)
         Validator.check_value_type("padding", padding, [int], self.cls_name)
         Validator.check_value_type("dilation", dilation, [int], self.cls_name)
-        Validator.check_int(kernel_size, 1, Rel.GE, 'kernel_size', self.cls_name)
+        Validator.check_int(kernel_size, 1, Rel.GE,
+                            'kernel_size', self.cls_name)
         Validator.check_int(stride, 1, Rel.GE, 'stride', self.cls_name)
         Validator.check_non_negative_int(padding, 'padding', self.cls_name)
         Validator.check_int(dilation, 1, Rel.GE, 'dilation', self.cls_name)
@@ -1279,7 +1309,8 @@ class Conv1dTranspose(_Conv):
         get_dtype = P.DType()
         if isinstance(weight_init, Tensor):
             weight_init_shape = get_shape(weight_init)
-            Validator.check_equal_int(len(weight_init_shape), 3, 'weight_init_shape', self.cls_name)
+            Validator.check_equal_int(
+                len(weight_init_shape), 3, 'weight_init_shape', self.cls_name)
             weight_init_dtype = get_dtype(weight_init)
             weight_init_value = weight_init.asnumpy()
             weight_init_value = np.expand_dims(weight_init_value, 2)
@@ -1304,12 +1335,14 @@ class Conv1dTranspose(_Conv):
         self.in_channels = in_channels
         self.out_channels = out_channels
         self.shape = P.Shape()
-        Validator.check_string(pad_mode, ['valid', 'same', 'pad'], 'pad_mode', self.cls_name)
+        Validator.check_string(
+            pad_mode, ['valid', 'same', 'pad'], 'pad_mode', self.cls_name)
         self.is_valid = self.pad_mode == 'valid'
         self.is_same = self.pad_mode == 'same'
         self.is_pad = self.pad_mode == 'pad'
         if Validator.check_bool(has_bias, "has_bias", self.cls_name):
-            self.bias = Parameter(initializer(bias_init, [out_channels]), name='bias')
+            self.bias = Parameter(initializer(
+                bias_init, [out_channels]), name='bias')
 
         # cause Conv2DBackpropInput's out_channel refers to Conv2D's out_channel.
         self.conv2d_transpose = P.Conv2DBackpropInput(out_channel=in_channels,
@@ -1339,7 +1372,8 @@ class Conv1dTranspose(_Conv):
                                       self.stride[0], self.dilation[0], self.padding[0] + self.padding[1])
         w_out = _deconv_output_length(self.is_valid, self.is_same, self.is_pad, w, self.kernel_size[1],
                                       self.stride[1], self.dilation[1], self.padding[2] + self.padding[3])
-        output = self.conv2d_transpose(x, self.weight, (n, self.out_channels, h_out, w_out))
+        output = self.conv2d_transpose(
+            x, self.weight, (n, self.out_channels, h_out, w_out))
         if self.has_bias:
             output = self.bias_add(output, self.bias)
 

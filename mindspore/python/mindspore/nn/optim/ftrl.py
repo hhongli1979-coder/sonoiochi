@@ -34,10 +34,13 @@ def _tensor_run_opt_with_sparse(opt, spars_opt, push, pull, l1, l2, lr_power, le
     values = gradient.values
     if ps_parameter and not cache_enable:
         op_shape = P.Shape()
-        shapes = (op_shape(weight), op_shape(moment), op_shape(linear), op_shape(values), op_shape(indices))
-        success = F.depend(success, pull(push((values, indices), shapes), weight))
+        shapes = (op_shape(weight), op_shape(moment), op_shape(
+            linear), op_shape(values), op_shape(indices))
+        success = F.depend(success, pull(
+            push((values, indices), shapes), weight))
     else:
-        success = F.depend(success, spars_opt(weight, moment, linear, values, indices))
+        success = F.depend(success, spars_opt(
+            weight, moment, linear, values, indices))
     return success
 
 
@@ -52,14 +55,17 @@ def _tensor_run_opt(opt, spars_opt, push, pull, l1, l2, lr_power, learning_rate,
         success = F.depend(success, pull(push((gradient, learning_rate, l1, l2, lr_power),
                                               (op_shape(weight), op_shape(moment), op_shape(linear))), weight))
     else:
-        success = F.depend(success, opt(weight, moment, linear, gradient, learning_rate, l1, l2, lr_power))
+        success = F.depend(success, opt(
+            weight, moment, linear, gradient, learning_rate, l1, l2, lr_power))
     return success
 
 
 def _check_param(initial_accum, lr_power, l1, l2, use_locking, prim_name=None):
     """Check param."""
-    validator.check_value_type("initial_accum", initial_accum, [float], prim_name)
-    validator.check_number("initial_accum", initial_accum, 0.0, Rel.GE, prim_name)
+    validator.check_value_type(
+        "initial_accum", initial_accum, [float], prim_name)
+    validator.check_number(
+        "initial_accum", initial_accum, 0.0, Rel.GE, prim_name)
 
     validator.check_value_type("lr_power", lr_power, [float], prim_name)
     validator.check_number("lr_power", lr_power, 0.0, Rel.LE, prim_name)
@@ -113,7 +119,7 @@ class FTRL(Optimizer):
         applied.
 
     Args:
-        params (Union[list[Parameter], list[dict]]): Must be list of `Parameter` or list of `dict`. When the
+        params (Union[list[Parameter], list[dict]]): must be list of `Parameter` or list of `dict`. When the
             `params` is a list of `dict`, the string "params", "weight_decay", "grad_centralization" and "order_params"
             are the keys can be parsed.
 
@@ -122,18 +128,18 @@ class FTRL(Optimizer):
             - lr: Using different learning rate by grouping parameters is currently not supported.
 
             - weight_decay: Optional. If "weight_decay" in the keys, the value of corresponding weight decay
-              will be used. If not, the `weight_decay` in the optimizer will be used. It should be noted that weight
+              will be used. If not, the `weight_decay` in the optimizer will be used. It must be noted that weight
               decay can be a constant value or a Cell. It is a Cell only when dynamic weight decay is applied. Dynamic
               weight decay is similar to dynamic learning rate, users need to customize a weight decay schedule only
               with global step as input, and during training, the optimizer calls the instance of WeightDecaySchedule
               to get the weight decay value of current step.
 
-            - grad_centralization: Optional. Must be Boolean. If "grad_centralization" is in the keys, the set value
+            - grad_centralization: Optional. must be Boolean. If "grad_centralization" is in the keys, the set value
               will be used. If not, the `grad_centralization` is False by default. This configuration only works on the
               convolution layer.
 
             - order_params: Optional. When parameters is grouped, this usually is used to maintain the order of
-              parameters that appeared in the network to improve performance. The value should be parameters whose
+              parameters that appeared in the network to improve performance. The value must be parameters whose
               order will be followed in optimizer.
               If `order_params` in the keys, other keys will be ignored and the element of 'order_params' must be in
               one group of `params`.
@@ -153,9 +159,9 @@ class FTRL(Optimizer):
             Default: 1.0.
         weight_decay (Union[float, int, Cell]): Weight decay (L2 penalty). Default: 0.0.
 
-            - float: The fixed weight decay value. Must be equal to or greater than 0.
+            - float: The fixed weight decay value. must be equal to or greater than 0.
 
-            - int: The fixed weight decay value. Must be equal to or greater than 0. It will be converted to float.
+            - int: The fixed weight decay value. must be equal to or greater than 0. It will be converted to float.
 
             - Cell: Weight decay is dynamic. During training, the optimizer calls the instance of
               the Cell with step as the input to get the weight decay value of current step.
@@ -206,23 +212,28 @@ class FTRL(Optimizer):
     @opt_init_args_register
     def __init__(self, params, initial_accum=0.1, learning_rate=0.001, lr_power=-0.5, l1=0.0, l2=0.0,
                  use_locking=False, loss_scale=1.0, weight_decay=0.0):
-        super(FTRL, self).__init__(learning_rate, params, weight_decay, loss_scale=loss_scale)
+        super(FTRL, self).__init__(learning_rate, params,
+                                   weight_decay, loss_scale=loss_scale)
         if self.dynamic_lr or self.is_group_lr:
             raise ValueError(f"For 'FTRL', dynamic learning rate and group learning rate are currently not supported "
                              f"in FTRL, they should all be false, but got dynamic learning rate {self.dynamic_lr} and"
                              f" group learning rate {self.is_group_lr}.")
-        _check_param(initial_accum, lr_power, l1, l2, use_locking, self.cls_name)
-        self.moments = self._parameters.clone(prefix="moments", init=initial_accum)
+        _check_param(initial_accum, lr_power, l1,
+                     l2, use_locking, self.cls_name)
+        self.moments = self._parameters.clone(
+            prefix="moments", init=initial_accum)
         self.linear = self._parameters.clone(prefix="linear", init='zeros')
         self.l1 = l1
         self.l2 = l2
         self.lr = learning_rate
         self.lr_power = lr_power
         if not self.is_group:
-            self.decay_flags = tuple((lambda: True)() for x in self._parameters)
+            self.decay_flags = tuple((lambda: True)()
+                                     for x in self._parameters)
         self.opt = P.ApplyFtrl(use_locking=use_locking)
         self.use_locking = use_locking
-        self.sparse_opt = P.SparseApplyFtrl(learning_rate, l1, l2, lr_power, use_locking=use_locking)
+        self.sparse_opt = P.SparseApplyFtrl(
+            learning_rate, l1, l2, lr_power, use_locking=use_locking)
         self._ps_pull = P.Pull()
         self._ps_push = P.Push("Ftrl", [0, 1, 2])
         self._ps_push.add_prim_attr("init_accum", initial_accum)
@@ -262,9 +273,11 @@ class FTRL(Optimizer):
                              "but got {}".format(value))
 
         if value == 'CPU':
-            self.sparse_opt = P.FusedSparseFtrl(self.lr, self.l1, self.l2, self.lr_power, self.use_locking)
+            self.sparse_opt = P.FusedSparseFtrl(
+                self.lr, self.l1, self.l2, self.lr_power, self.use_locking)
             self.sparse_opt.add_prim_attr("primitive_target", "CPU")
         else:
-            self.sparse_opt = P.SparseApplyFtrl(self.lr, self.l1, self.l2, self.lr_power, self.use_locking)
+            self.sparse_opt = P.SparseApplyFtrl(
+                self.lr, self.l1, self.l2, self.lr_power, self.use_locking)
 
         self._target = value

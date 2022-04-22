@@ -41,13 +41,13 @@ def _floordiv_tensor(x, y):
 
 @floordiv.register("Tensor", "Number")
 def _tensor_floordiv_scalar(x, y):
-    """Returns x // y where x is a tensor and y is a scalar. x and y should have same dtype."""
+    """Returns x // y where x is a tensor and y is a scalar. x and y must have same dtype."""
     return F.tensor_floordiv(x, y)
 
 
 @floordiv.register("Number", "Tensor")
 def _scalar_floordiv_tensor(x, y):
-    """Returns x // y where x is a scalar and y is a tensor. x and y should have same dtype."""
+    """Returns x // y where x is a scalar and y is a tensor. x and y must have same dtype."""
     return F.tensor_floordiv(x, y)
 
 

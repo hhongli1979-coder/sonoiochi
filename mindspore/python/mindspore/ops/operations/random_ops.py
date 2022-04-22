@@ -246,7 +246,8 @@ class Gamma(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, seed=0, seed2=0):
         """Initialize Gamma"""
-        self.init_prim_io_names(inputs=['shape', 'alpha', 'beta'], outputs=['output'])
+        self.init_prim_io_names(
+            inputs=['shape', 'alpha', 'beta'], outputs=['output'])
         self.add_prim_attr("side_effect_hidden", True)
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
@@ -258,8 +259,10 @@ class Gamma(PrimitiveWithInfer):
         Validator.check_value_type("shape", shape_v, [tuple], self.name)
         for i, shape_i in enumerate(shape_v):
             Validator.check_positive_int(shape_i, f'shape[{i}]', self.name)
-        Validator.check_tensor_dtype_valid("alpha", alpha["dtype"], [mstype.float32], self.name)
-        Validator.check_tensor_dtype_valid("beta", beta["dtype"], [mstype.float32], self.name)
+        Validator.check_tensor_dtype_valid("alpha", alpha["dtype"], [
+                                           mstype.float32], self.name)
+        Validator.check_tensor_dtype_valid(
+            "beta", beta["dtype"], [mstype.float32], self.name)
         broadcast_shape = get_broadcast_shape(alpha['shape'], beta['shape'], self.name,
                                               arg_name1="alpha", arg_name2="beta")
         broadcast_shape = get_broadcast_shape(broadcast_shape, shape_v, self.name,
@@ -324,8 +327,10 @@ class Poisson(PrimitiveWithInfer):
         Validator.check_value_type("shape", shape_v, [tuple], self.name)
         for i, shape_i in enumerate(shape_v):
             Validator.check_positive_int(shape_i, f'shape[{i}]', self.name)
-        Validator.check_tensor_dtype_valid("mean", mean["dtype"], [mstype.float32], self.name)
-        broadcast_shape = get_broadcast_shape(mean['shape'], shape_v, self.name, arg_name1="mean", arg_name2="shape")
+        Validator.check_tensor_dtype_valid(
+            "mean", mean["dtype"], [mstype.float32], self.name)
+        broadcast_shape = get_broadcast_shape(
+            mean['shape'], shape_v, self.name, arg_name1="mean", arg_name2="shape")
         out = {
             'shape': broadcast_shape,
             'dtype': mstype.int32,
@@ -384,7 +389,8 @@ class UniformInt(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, seed=0, seed2=0):
         """Initialize UniformInt"""
-        self.init_prim_io_names(inputs=['shape', 'minval', 'maxval'], outputs=['output'])
+        self.init_prim_io_names(
+            inputs=['shape', 'minval', 'maxval'], outputs=['output'])
         self.add_prim_attr("side_effect_hidden", True)
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
@@ -396,12 +402,16 @@ class UniformInt(PrimitiveWithInfer):
         Validator.check_value_type("shape", shape_v, [tuple], self.name)
         for i, shape_i in enumerate(shape_v):
             Validator.check_positive_int(shape_i, f'shape[{i}]', self.name)
-        Validator.check_tensor_dtype_valid("minval", minval["dtype"], [mstype.int32], self.name)
-        Validator.check_tensor_dtype_valid("maxval", maxval["dtype"], [mstype.int32], self.name)
+        Validator.check_tensor_dtype_valid(
+            "minval", minval["dtype"], [mstype.int32], self.name)
+        Validator.check_tensor_dtype_valid(
+            "maxval", maxval["dtype"], [mstype.int32], self.name)
         minval_shape = minval['shape']
         maxval_shape = maxval['shape']
-        Validator.check("dim of minval", len(minval_shape), '0(scalar)', 0, Rel.EQ, self.name)
-        Validator.check("dim of maxval", len(maxval_shape), '0(scalar)', 0, Rel.EQ, self.name)
+        Validator.check("dim of minval", len(minval_shape),
+                        '0(scalar)', 0, Rel.EQ, self.name)
+        Validator.check("dim of maxval", len(maxval_shape),
+                        '0(scalar)', 0, Rel.EQ, self.name)
         out = {
             'shape': shape_v,
             'dtype': mstype.int32,
@@ -510,7 +520,8 @@ class RandomChoiceWithMask(PrimitiveWithInfer):
         return [self.count, len(x_shape)], [self.count]
 
     def infer_dtype(self, x_dtype):
-        Validator.check_tensor_dtype_valid('x', x_dtype, [mstype.bool_], self.name)
+        Validator.check_tensor_dtype_valid(
+            'x', x_dtype, [mstype.bool_], self.name)
         return mstype.int32, mstype.bool_
 
 
@@ -569,15 +580,17 @@ class RandomCategorical(PrimitiveWithInfer):
     def __infer__(self, logits, num_samples, seed):
         logits_dtype = logits['dtype']
         valid_dtypes = (mstype.float32, mstype.float16, mstype.float64)
-        Validator.check_tensor_dtype_valid('logits', logits_dtype, valid_dtypes, self.name)
+        Validator.check_tensor_dtype_valid(
+            'logits', logits_dtype, valid_dtypes, self.name)
         num_samples_v = num_samples['value']
         seed_v = seed['value']
-        Validator.check_value_type('num_samples', num_samples_v, (int,), self.name)
+        Validator.check_value_type(
+            'num_samples', num_samples_v, (int,), self.name)
         Validator.check_value_type('seed', seed_v, (int,), self.name)
         Validator.check_positive_int(num_samples_v, "num_samples", self.name)
         x_shape = list(logits['shape'])
         if len(x_shape) != 2:
-            raise ValueError(f"For '{self.name}', the shape of 'logits' should be 2-dimension, "
+            raise ValueError(f"For '{self.name}', the shape of 'logits' must be 2-dimension, "
                              f"but got {len(x_shape)}.")
         ndim = len(x_shape) - 1
         x_shape[ndim] = num_samples_v
@@ -630,7 +643,8 @@ class Multinomial(PrimitiveWithInfer):
         """Initialize Multinomial."""
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
-        self.init_prim_io_names(inputs=['input', 'num_sample'], outputs=['output'])
+        self.init_prim_io_names(
+            inputs=['input', 'num_sample'], outputs=['output'])
         self.add_prim_attr("side_effect_hidden", True)
 
     def __infer__(self, inputs, num_samples):
@@ -638,11 +652,14 @@ class Multinomial(PrimitiveWithInfer):
         if len(input_shape) != 1 and len(input_shape) != 2:
             raise ValueError(f"For '{self.name}', the dimension of 'inputs' must be 1 or 2, "
                              f"but got {len(input_shape)}.")
-        Validator.check_tensor_dtype_valid('inputs', inputs['dtype'], [mstype.float32], self.name)
+        Validator.check_tensor_dtype_valid('inputs', inputs['dtype'], [
+                                           mstype.float32], self.name)
         num_samples_value = num_samples["value"]
         if num_samples_value is None:
-            raise ValueError(f"For '{self.name}', the 'num_samples' cannot be None.")
-        Validator.check_value_type("num_samples", num_samples_value, (int,), self.name)
+            raise ValueError(
+                f"For '{self.name}', the 'num_samples' cannot be None.")
+        Validator.check_value_type(
+            "num_samples", num_samples_value, (int,), self.name)
         Validator.check_positive_int(num_samples_value, "num_samples")
         y_shape = (num_samples_value,)
         if len(input_shape) == 2:
@@ -702,27 +719,34 @@ class UniformCandidateSampler(PrimitiveWithInfer):
     def __init__(self, num_true, num_sampled, unique, range_max, seed=0, remove_accidental_hits=False):
         """Initialize UniformCandidateSampler"""
         Validator.check_value_type("num_true", num_true, [int], self.name)
-        Validator.check_value_type("num_sampled", num_sampled, [int], self.name)
+        Validator.check_value_type(
+            "num_sampled", num_sampled, [int], self.name)
         Validator.check_value_type("unique", unique, [bool], self.name)
         Validator.check_value_type("range_max", range_max, [int], self.name)
         Validator.check_value_type("seed", seed, [int], self.name)
-        Validator.check_value_type("remove_accidental_hits", remove_accidental_hits, [bool], self.name)
-        Validator.check("value of num_sampled", num_sampled, '', 0, Rel.GT, self.name)
-        Validator.check("value of range_max", range_max, '', 0, Rel.GT, self.name)
+        Validator.check_value_type(
+            "remove_accidental_hits", remove_accidental_hits, [bool], self.name)
+        Validator.check("value of num_sampled", num_sampled,
+                        '', 0, Rel.GT, self.name)
+        Validator.check("value of range_max", range_max,
+                        '', 0, Rel.GT, self.name)
         self.num_true = num_true
         if unique:
-            Validator.check('value of num_sampled', num_sampled, "value of range_max", range_max, Rel.LE, self.name)
+            Validator.check('value of num_sampled', num_sampled,
+                            "value of range_max", range_max, Rel.LE, self.name)
         Validator.check("value of seed", seed, '', 0, Rel.GE, self.name)
         self.num_sampled = num_sampled
 
     def infer_dtype(self, true_classes_type):
-        Validator.check_subclass("true_classes_type", true_classes_type, mstype.tensor, self.name)
+        Validator.check_subclass(
+            "true_classes_type", true_classes_type, mstype.tensor, self.name)
         Validator.check_tensor_dtype_valid("true_classes_type", true_classes_type,
                                            (mstype.int32, mstype.int64), self.name)
         return true_classes_type, mstype.float32, mstype.float32
 
     def infer_shape(self, true_classes_shape):
-        Validator.check("true_class.shape[1]", true_classes_shape[1], "num_true", self.num_true, Rel.EQ, self.name)
+        Validator.check("true_class.shape[1]", true_classes_shape[1],
+                        "num_true", self.num_true, Rel.EQ, self.name)
         return [self.num_sampled], true_classes_shape, [self.num_sampled]
 
 
@@ -780,27 +804,35 @@ class LogUniformCandidateSampler(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['true_classes'],
                                 outputs=['sampled_candidates', 'true_expected_count', 'sampled_expected_count'])
         Validator.check_value_type("num_true", num_true, [int], self.name)
-        Validator.check_value_type("num_sampled", num_sampled, [int], self.name)
+        Validator.check_value_type(
+            "num_sampled", num_sampled, [int], self.name)
         Validator.check_value_type("unique", unique, [bool], self.name)
         Validator.check_value_type("range_max", range_max, [int], self.name)
         Validator.check_value_type("seed", seed, [int], self.name)
-        self.num_true = Validator.check_number("num_true", num_true, 1, Rel.GE, self.name)
-        self.num_sampled = Validator.check_number("num_sampled", num_sampled, 1, Rel.GE, self.name)
+        self.num_true = Validator.check_number(
+            "num_true", num_true, 1, Rel.GE, self.name)
+        self.num_sampled = Validator.check_number(
+            "num_sampled", num_sampled, 1, Rel.GE, self.name)
         Validator.check_number("range_max", range_max, 1, Rel.GE, self.name)
         if unique:
-            Validator.check("range_max", range_max, "num_sampled", num_sampled, Rel.GE, self.name)
+            Validator.check("range_max", range_max, "num_sampled",
+                            num_sampled, Rel.GE, self.name)
         self.range_max = range_max
         self.unique = unique
         self.seed = Validator.check_number("seed", seed, 0, Rel.GE, self.name)
 
     def infer_shape(self, true_classes_shape):
-        Validator.check_int(len(true_classes_shape), 2, Rel.EQ, "dim of true_classes", self.name)
-        Validator.check("true_classes_shape[1]", true_classes_shape[1], "num_true", self.num_true, Rel.EQ, self.name)
+        Validator.check_int(len(true_classes_shape), 2,
+                            Rel.EQ, "dim of true_classes", self.name)
+        Validator.check("true_classes_shape[1]", true_classes_shape[1],
+                        "num_true", self.num_true, Rel.EQ, self.name)
         return (self.num_sampled,), true_classes_shape, (self.num_sampled,)
 
     def infer_dtype(self, true_classes_type):
-        Validator.check_subclass("true_classes_type", true_classes_type, mstype.tensor, self.name)
+        Validator.check_subclass(
+            "true_classes_type", true_classes_type, mstype.tensor, self.name)
         valid_types = (mstype.int64,)
-        Validator.check_tensor_dtype_valid("true_classes_type", true_classes_type, valid_types, self.name)
+        Validator.check_tensor_dtype_valid(
+            "true_classes_type", true_classes_type, valid_types, self.name)
         expected_type = mstype.float32
         return true_classes_type, expected_type, expected_type

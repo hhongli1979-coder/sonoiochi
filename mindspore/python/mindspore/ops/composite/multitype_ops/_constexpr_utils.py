@@ -131,7 +131,8 @@ def _deep_tensor_to_nparray(array_like):
 def check_range(x, dim_size):
     if isinstance(x, int) and not isinstance(x, bool):
         if x >= dim_size or x < -dim_size:
-            raise IndexError(f'index {x} is out of bounds for dimension with size {dim_size}')
+            raise IndexError(
+                f'index {x} is out of bounds for dimension with size {dim_size}')
         x = x % dim_size
     return x
 
@@ -159,7 +160,8 @@ def make_tensor(a, dtype=mstype.int64, data_shape=None, dim_size=-1):
         return Tensor(np.zeros(data_shape), dtype)
 
     if not isinstance(a, (list, tuple, int, float, bool)):
-        raise TypeError("input data must be `int`, `float`, `bool`, `list` or `tuple`")
+        raise TypeError(
+            "input data must be `int`, `float`, `bool`, `list` or `tuple`")
 
     if dim_size != -1:
         a = check_range(a, dim_size)
@@ -171,13 +173,16 @@ def make_tensor(a, dtype=mstype.int64, data_shape=None, dim_size=-1):
         a = _deep_tensor_to_nparray(a)
         a = np.asarray(a)
         if a.dtype is np.dtype('object'):
-            raise ValueError('Input array must have the same size across all dimensions.')
+            raise ValueError(
+                'Input array must have the same size across all dimensions.')
 
     if isinstance(a, np.ndarray):
         if a.dtype is np.dtype('object'):
-            raise TypeError(f"For Tensor conversion, the input_data is {a} that contains unsupported element.")
+            raise TypeError(
+                f"For Tensor conversion, the input_data is {a} that contains unsupported element.")
 
     return Tensor(a, dtype)
+
 
 tensor_operator_registry.register('make_tensor', make_tensor)
 
@@ -203,7 +208,8 @@ def get_source_shape(data_shape, value_shape):
         if value_shape[i] != 1:
             cannot_broadcast = True
     if cannot_broadcast:
-        raise ValueError(f'could not broadcast input array from shape {value_shape} to {data_shape}')
+        raise ValueError(
+            f'could not broadcast input array from shape {value_shape} to {data_shape}')
     return source_shape
 
 
@@ -225,7 +231,7 @@ def check_tensor_setitem_index(index, element_type=None):
     if isinstance(index, mstype.tensor_type):
         if element_type is None or element_type != mstype.bool_:
             raise TypeError(
-                "The index of tensor should be a bool type tensor. "
+                "The index of tensor must be a bool type tensor. "
                 "{} type is not supported yet.".format(element_type))
         return True
 
@@ -252,7 +258,8 @@ def is_same_type(inst, type_):
 def check_valid_dim(dim, name):
     """Checks whether the dim is valid."""
     if dim not in (1, 2):
-        raise ValueError(f"For '{name}', the dimension of inputs must be 1d or 2d, but got {dim}.")
+        raise ValueError(
+            f"For '{name}', the dimension of inputs must be 1d or 2d, but got {dim}.")
 
 
 @constexpr
@@ -513,7 +520,8 @@ def generate_index_info_from_tuple_of_mixed_tensors(tensor_positions, tensor_ind
         fancy_position = tensor_positions[0] if tensor_index_continue_tag else 0
     broadcast_shape = generate_broadcast_shape(tensor_indexes_shapes, op_name)
 
-    final_shape = slice_shapes[:fancy_position] + broadcast_shape + slice_shapes[fancy_position:]
+    final_shape = slice_shapes[:fancy_position] + \
+        broadcast_shape + slice_shapes[fancy_position:]
     index_tensor_new_shape = (1,) * len(slice_shapes[:fancy_position]) + \
         broadcast_shape + (1,) * len(slice_shapes[fancy_position:])
 
@@ -533,10 +541,10 @@ def _judge_order_continuous(order_sequence):
 def scalar_in_sequence(x, y):
     """Determine whether the scalar in the sequence."""
     if x is None:
-        raise ValueError("Judge scalar in tuple or list require scalar and sequence should be constant, "
+        raise ValueError("Judge scalar in tuple or list require scalar and sequence must be constant, "
                          "but the scalar is not.")
     if y is None:
-        raise ValueError("Judge scalar in tuple or list require scalar and sequence should be constant, "
+        raise ValueError("Judge scalar in tuple or list require scalar and sequence must be constant, "
                          "but the sequence is not.")
     return x in y
 
@@ -600,7 +608,8 @@ def get_slice_stride(index_slice, dim_size):
     if index_slice.stop is None:
         stop = stop_default
     else:
-        stop = min(stop_default, index_slice.stop) if step >= 0 else max(stop_default, index_slice.stop)
+        stop = min(stop_default, index_slice.stop) if step >= 0 else max(
+            stop_default, index_slice.stop)
     return start, stop, step
 
 
@@ -724,7 +733,8 @@ def sequence_mul_int(seq, number):
         New sequence, has the same type as `seq`.
     """
     if not isinstance(number, int):
-        raise TypeError(f"can't multiply sequence by non-int of type {type(number)}")
+        raise TypeError(
+            f"can't multiply sequence by non-int of type {type(number)}")
     return seq * number
 
 
@@ -755,7 +765,8 @@ def sequence_to_index(sequence, dim_size):
     if all(isinstance(i, bool) for i in sequence):
         seq_size = len(sequence)
         if seq_size != dim_size:
-            raise IndexError(f'dimension is {dim_size} but corresponding boolean dimension is {seq_size}')
+            raise IndexError(
+                f'dimension is {dim_size} but corresponding boolean dimension is {seq_size}')
         sequence = tuple(compress(range(dim_size), sequence))
         if not sequence:
             return False
@@ -767,7 +778,8 @@ def int_to_index(i, shape):
     """Converts integer to tensor indices."""
     dim_size = shape[0]
     if i < -dim_size or i >= dim_size:
-        raise IndexError(f'index {i} is out of bounds for axis 0 with size {dim_size}')
+        raise IndexError(
+            f'index {i} is out of bounds for axis 0 with size {dim_size}')
     i = i % dim_size
     if len(shape) == 1:
         return Tensor([[i]])
@@ -786,7 +798,8 @@ def rem_not_expanded_dims(idx_advanced, expand_true, tensor_index_ndim, rem_ndim
             tensor_dims = (False,)
         else:
             tensor_dims = (True,)*tensor_index_ndim
-        not_expanded_dim = not_expanded_dim[:idx_advanced] + tensor_dims + not_expanded_dim[idx_advanced:]
+        not_expanded_dim = not_expanded_dim[:idx_advanced] + \
+            tensor_dims + not_expanded_dim[idx_advanced:]
     not_expanded_dim = not_expanded_dim + (True,)*rem_ndim
 
     count_leading_false = 0
@@ -818,7 +831,8 @@ def compute_slice_shape(slice_shape, broadcast_shape_len, slice_cnt, fancy_posit
     """Computes slice tensor shapes"""
     shape = [1] * len(slice_shape)
     shape[slice_cnt] = slice_shape[slice_cnt]
-    shape = shape[:fancy_position] + [1] * broadcast_shape_len + shape[fancy_position:]
+    shape = shape[:fancy_position] + [1] * \
+        broadcast_shape_len + shape[fancy_position:]
     return shape
 
 
@@ -832,7 +846,8 @@ def infer_out_shape(*shapes):
     for items in zip_longest(*reversed_shapes, fillvalue=1):
         max_size = 0 if 0 in items else max(items)
         if any(item not in (1, max_size) for item in items):
-            raise ValueError(f'operands could not be broadcast together with shapes {*shapes,}')
+            raise ValueError(
+                f'operands could not be broadcast together with shapes {*shapes,}')
         shape_out.appendleft(max_size)
     return tuple(shape_out)
 

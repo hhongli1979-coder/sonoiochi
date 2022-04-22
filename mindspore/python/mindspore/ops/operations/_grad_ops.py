@@ -109,13 +109,15 @@ class SqrtGrad(PrimitiveWithInfer):
         """Initialize SqrtGrad"""
 
     def infer_shape(self, x_shape, dout_shape):
-        validator.check("x shape", x_shape, "dout shape", dout_shape, Rel.EQ, self.name)
+        validator.check("x shape", x_shape, "dout shape",
+                        dout_shape, Rel.EQ, self.name)
         return x_shape
 
     def infer_dtype(self, x_dtype, dout_dtype):
         args = {"x": x_dtype, "dout": dout_dtype}
         valid_types = [mstype.float16, mstype.float32, mstype.float64]
-        validator.check_tensors_dtypes_same_and_valid(args, valid_types, self.name)
+        validator.check_tensors_dtypes_same_and_valid(
+            args, valid_types, self.name)
         return x_dtype
 
 
@@ -124,9 +126,12 @@ class BatchNormGrad(Primitive):
 
     @prim_attr_register
     def __init__(self, is_training=False, epsilon=1e-5, data_format='NCHW'):
-        self.is_training = validator.check_value_type('is_training', is_training, (bool,), self.name)
-        self.epsilon = validator.check_float_range(epsilon, 0, 1, Rel.INC_RIGHT, 'epsilon', self.name)
-        self.data_format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
+        self.is_training = validator.check_value_type(
+            'is_training', is_training, (bool,), self.name)
+        self.epsilon = validator.check_float_range(
+            epsilon, 0, 1, Rel.INC_RIGHT, 'epsilon', self.name)
+        self.data_format = validator.check_string(
+            data_format, ['NCHW', 'NHWC'], 'format', self.name)
 
 
 class SyncBatchNormGrad(PrimitiveWithInfer):
@@ -134,13 +139,15 @@ class SyncBatchNormGrad(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, epsilon=1e-5, group="group0", device_num=2):
-        validator.check_float_range(epsilon, 0, 1, Rel.INC_RIGHT, 'epsilon', self.name)
+        validator.check_float_range(
+            epsilon, 0, 1, Rel.INC_RIGHT, 'epsilon', self.name)
         if not isinstance(group, str):
-            raise TypeError("The group attr of SyncBatchNormGrad should be str.")
+            raise TypeError("The group attr of SyncBatchNormGrad must be str.")
         validator.check_int(device_num, 2, Rel.GE, "device_num", self.name)
 
     def infer_shape(self, y_backprop_shape, x_shape, scale_shape, save_mean_shape, save_variance_shape):
-        validator.check("BatchNorm y_backprop_shape", y_backprop_shape, "BatchNorm x_shape", x_shape)
+        validator.check("BatchNorm y_backprop_shape",
+                        y_backprop_shape, "BatchNorm x_shape", x_shape)
         return (x_shape, scale_shape, scale_shape)
 
     def infer_dtype(self, y_backprop_type, x_type, scale_type, save_mean_shape, save_variance_shape):
@@ -153,7 +160,8 @@ class BiasAddGrad(Primitive):
     @prim_attr_register
     def __init__(self, data_format="NCHW"):
         self.init_prim_io_names(inputs=['dout'], outputs=['output'])
-        self.format = validator.check_string(data_format, ['NCHW', 'NHWC', 'NCDHW'], 'format', self.name)
+        self.format = validator.check_string(
+            data_format, ['NCHW', 'NHWC', 'NCDHW'], 'format', self.name)
         if context.get_context("device_target") != "GPU" and self.format == "NHWC":
             raise ValueError("NHWC format only support in GPU target.")
         if self.format == "NCDHW":
@@ -166,15 +174,19 @@ class KLDivLossGrad(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, reduction='mean'):
-        self.reduction = validator.check_string(reduction, ['none', 'mean', 'sum'], 'reduction', self.name)
+        self.reduction = validator.check_string(
+            reduction, ['none', 'mean', 'sum'], 'reduction', self.name)
 
     def infer_shape(self, x_shape, y_shape, doutput_shape):
-        validator.check('x_shape', x_shape, 'y_shape', y_shape, Rel.EQ, self.name)
+        validator.check('x_shape', x_shape, 'y_shape',
+                        y_shape, Rel.EQ, self.name)
         return x_shape, y_shape
 
     def infer_dtype(self, x_type, y_type, doutput_type):
-        args = {'x_type': x_type, 'y_type': y_type, 'doutput_type': doutput_type}
-        validator.check_tensors_dtypes_same_and_valid(args, (mstype.float16, mstype.float32), self.name)
+        args = {'x_type': x_type, 'y_type': y_type,
+                'doutput_type': doutput_type}
+        validator.check_tensors_dtypes_same_and_valid(
+            args, (mstype.float16, mstype.float32), self.name)
         return x_type, y_type
 
 
@@ -183,19 +195,25 @@ class BinaryCrossEntropyGrad(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, reduction='mean'):
-        self.reduction = validator.check_string(reduction, ['none', 'mean', 'sum'], 'reduction', self.name)
+        self.reduction = validator.check_string(
+            reduction, ['none', 'mean', 'sum'], 'reduction', self.name)
 
     def infer_shape(self, x_shape, y_shape, doutput_shape, weight_shape):
-        validator.check('x_shape', x_shape, 'y_shape', y_shape, Rel.EQ, self.name)
+        validator.check('x_shape', x_shape, 'y_shape',
+                        y_shape, Rel.EQ, self.name)
         if weight_shape:
-            validator.check('y_shape', y_shape, 'weight_shape', weight_shape, Rel.EQ, self.name)
+            validator.check('y_shape', y_shape, 'weight_shape',
+                            weight_shape, Rel.EQ, self.name)
         return x_shape
 
     def infer_dtype(self, x_type, y_type, doutput_type, weight_type):
-        args = {'x_type': x_type, 'y_type': y_type, 'doutput_type': doutput_type}
-        validator.check_tensors_dtypes_same_and_valid(args, (mstype.float16, mstype.float32), self.name)
+        args = {'x_type': x_type, 'y_type': y_type,
+                'doutput_type': doutput_type}
+        validator.check_tensors_dtypes_same_and_valid(
+            args, (mstype.float16, mstype.float32), self.name)
         if weight_type:
-            validator.check('x_type', x_type, 'weight_type', weight_type, Rel.EQ, TypeError)
+            validator.check('x_type', x_type, 'weight_type',
+                            weight_type, Rel.EQ, TypeError)
         return x_type
 
 
@@ -295,12 +313,17 @@ class Conv3DBackpropFilter(PrimitiveWithInfer):
                  group=1,
                  data_format="NCDHW"):
         """Initialize Convolution"""
-        self.init_prim_io_names(inputs=['x', 'out_backprop', 'filter_size'], outputs=['y'])
-        self.out_channel = validator.check_positive_int(out_channel, 'out_channel', self.name)
-        self.kernel_size = _check_3d_int_or_tuple('kernel_size', kernel_size, self.name)
-        self.stride = _check_3d_int_or_tuple('stride', stride, self.name, allow_five=True, ret_five=True)
+        self.init_prim_io_names(
+            inputs=['x', 'out_backprop', 'filter_size'], outputs=['y'])
+        self.out_channel = validator.check_positive_int(
+            out_channel, 'out_channel', self.name)
+        self.kernel_size = _check_3d_int_or_tuple(
+            'kernel_size', kernel_size, self.name)
+        self.stride = _check_3d_int_or_tuple(
+            'stride', stride, self.name, allow_five=True, ret_five=True)
         self.add_prim_attr('strides', self.stride)
-        self.dilation = _check_3d_int_or_tuple('dilation', dilation, self.name, allow_five=True, ret_five=True)
+        self.dilation = _check_3d_int_or_tuple(
+            'dilation', dilation, self.name, allow_five=True, ret_five=True)
         self.add_prim_attr('dilations', self.dilation)
         validator.check_value_type('pad', pad, (int, tuple), self.name)
         if isinstance(pad, int):
@@ -311,9 +334,11 @@ class Conv3DBackpropFilter(PrimitiveWithInfer):
         self.add_prim_attr('pad_list', self.pad_list)
 
         validator.check_value_type('pad_mode', pad_mode, [str], self.name)
-        self.pad_mode = validator.check_string(pad_mode.lower(), ['valid', 'same', 'pad'], 'pad_mode', self.name)
+        self.pad_mode = validator.check_string(
+            pad_mode.lower(), ['valid', 'same', 'pad'], 'pad_mode', self.name)
         if self.pad_mode != 'pad' and self.pad_list != (0, 0, 0, 0, 0, 0):
-            raise ValueError(f"For '{self.name}', when pad is not 0, pad_mode should be set as 'pad'.")
+            raise ValueError(
+                f"For '{self.name}', when pad is not 0, pad_mode must be set as 'pad'.")
         if self.pad_mode == 'pad':
             for item in pad:
                 validator.check_non_negative_int(item, 'pad item', self.name)
@@ -323,21 +348,27 @@ class Conv3DBackpropFilter(PrimitiveWithInfer):
         self.add_prim_attr('mode', self.mode)
         self.group = validator.check_positive_int(group, 'group', self.name)
         self.add_prim_attr('groups', self.group)
-        self.format = validator.check_string(data_format, ['NCDHW'], 'format', self.name)
+        self.format = validator.check_string(
+            data_format, ['NCDHW'], 'format', self.name)
         self.add_prim_attr('data_format', self.format)
 
     def __infer__(self, x, doutput, w_size):
         w_size_v = w_size['value']
         validator.check_value_type('w_size', w_size_v, [tuple], self.name)
         for i, dim_len in enumerate(w_size_v):
-            validator.check_value_type("w_size[%d]" % i, dim_len, [int], self.name)
+            validator.check_value_type(
+                "w_size[%d]" % i, dim_len, [int], self.name)
         args = {"x": x['dtype'], "doutput": doutput['dtype']}
         valid_dtypes = [mstype.float16, mstype.float32]
-        validator.check_tensors_dtypes_same_and_valid(args, valid_dtypes, self.name)
+        validator.check_tensors_dtypes_same_and_valid(
+            args, valid_dtypes, self.name)
 
-        validator.check("filter's batch", w_size_v[0], "dout's channel", doutput['shape'][1], Rel.EQ, self.name)
-        validator.check("filter's channel", w_size_v[1], "input_size's channel", x['shape'][1], Rel.EQ, self.name)
-        validator.check("input_size's batch", x['shape'][0], "dout's batch", doutput['shape'][0], Rel.EQ, self.name)
+        validator.check(
+            "filter's batch", w_size_v[0], "dout's channel", doutput['shape'][1], Rel.EQ, self.name)
+        validator.check(
+            "filter's channel", w_size_v[1], "input_size's channel", x['shape'][1], Rel.EQ, self.name)
+        validator.check("input_size's batch",
+                        x['shape'][0], "dout's batch", doutput['shape'][0], Rel.EQ, self.name)
 
         # infer shape
         x_shape = x['shape']
@@ -355,18 +386,22 @@ class Conv3DBackpropFilter(PrimitiveWithInfer):
         if self.pad_mode == "valid":
             self.pad_list = (0, 0, 0, 0, 0, 0)
         if self.pad_mode == "same":
-            pad_needed_d = max(0, (dout_shape[2] - 1) * stride_d + dilation_d * (kernel_d - 1) + 1 - x_shape[2])
+            pad_needed_d = max(
+                0, (dout_shape[2] - 1) * stride_d + dilation_d * (kernel_d - 1) + 1 - x_shape[2])
             pad_head = math.floor(pad_needed_d / 2)
             pad_tail = pad_needed_d - pad_head
 
-            pad_needed_h = max(0, (dout_shape[3] - 1) * stride_h + dilation_h * (kernel_h - 1) + 1 - x_shape[3])
+            pad_needed_h = max(
+                0, (dout_shape[3] - 1) * stride_h + dilation_h * (kernel_h - 1) + 1 - x_shape[3])
             pad_top = math.floor(pad_needed_h / 2)
             pad_bottom = pad_needed_h - pad_top
 
-            pad_needed_w = max(0, (dout_shape[4] - 1) * stride_w + dilation_w * (kernel_w - 1) + 1 - x_shape[4])
+            pad_needed_w = max(
+                0, (dout_shape[4] - 1) * stride_w + dilation_w * (kernel_w - 1) + 1 - x_shape[4])
             pad_left = math.floor(pad_needed_w / 2)
             pad_right = pad_needed_w - pad_left
-            self.pad_list = (pad_head, pad_tail, pad_top, pad_bottom, pad_left, pad_right)
+            self.pad_list = (pad_head, pad_tail, pad_top,
+                             pad_bottom, pad_left, pad_right)
 
         self.add_prim_attr('pad_list', self.pad_list)
         out = {
@@ -394,7 +429,7 @@ class Conv2DBackpropFilter(Primitive):
         stride (tuple): The stride to be applied to the convolution filter. Default: (1, 1).
         dilation (tuple): Specifies the dilation rate to be used for the dilated convolution. Default: (1, 1, 1, 1).
         group (int): Splits input into groups. Default: 1.
-        data_format (str) - The format of input and output data. It should be 'NHWC' or 'NCHW'，\
+        data_format (str) - The format of input and output data. It must be 'NHWC' or 'NCHW'，\
             default is 'NCHW'.
 
     Returns:
@@ -414,7 +449,8 @@ class Conv2DBackpropFilter(Primitive):
                  group=1,
                  data_format="NCHW"):
         """Initialize Convolution"""
-        self.init_prim_io_names(inputs=['out_backprop', 'input', 'filter_sizes'], outputs=['output'])
+        self.init_prim_io_names(
+            inputs=['out_backprop', 'input', 'filter_sizes'], outputs=['output'])
         self.out_channel = out_channel
         self.kernel_size = kernel_size
         self.mode = mode
@@ -425,13 +461,16 @@ class Conv2DBackpropFilter(Primitive):
         else:
             validator.check_equal_int(len(pad), 4, 'pad size', self.name)
         self.add_prim_attr("pad", pad)
-        self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
+        self.format = validator.check_string(
+            data_format, ['NCHW', 'NHWC'], 'format', self.name)
         if context.get_context("device_target") != "GPU" and self.format == "NHWC":
             raise ValueError("NHWC format only support in GPU target.")
         self.add_prim_attr('data_format', self.format)
-        self.stride = _check_positive_int_or_tuple('stride', stride, self.name, allow_four=True, ret_four=True)
+        self.stride = _check_positive_int_or_tuple(
+            'stride', stride, self.name, allow_four=True, ret_four=True)
         self.add_prim_attr('stride', self.stride)
-        self.dilation = _check_positive_int_or_tuple('dilation', dilation, self.name, allow_four=True, ret_four=True)
+        self.dilation = _check_positive_int_or_tuple(
+            'dilation', dilation, self.name, allow_four=True, ret_four=True)
         self.add_prim_attr('dilation', self.dilation)
         self.group = group
         self.add_prim_attr('groups', group)
@@ -475,7 +514,8 @@ class DepthwiseConv2dNativeBackpropFilter(PrimitiveWithInfer):
                  dilation=1,
                  group=1):
         """Initialize Convolution"""
-        self.init_prim_io_names(inputs=['input', 'filter_size', 'dout'], outputs=['output'])
+        self.init_prim_io_names(
+            inputs=['input', 'filter_size', 'dout'], outputs=['output'])
         self.channel_multiplier = channel_multiplier
         self.kernel_size = kernel_size
         self.mode = mode
@@ -497,7 +537,8 @@ class DepthwiseConv2dNativeBackpropFilter(PrimitiveWithInfer):
     def __infer__(self, x, w_size, dout):
         w_size_v = w_size['value']
         args = {'x': x['dtype'], 'dout': dout['dtype']}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
+        validator.check_tensors_dtypes_same_and_valid(
+            args, mstype.number_type, self.name)
         out = {
             'value': None,
             'shape': w_size_v,
@@ -542,7 +583,8 @@ class DepthwiseConv2dNativeBackpropInput(PrimitiveWithInfer):
                  dilation=1,
                  group=1):
         """Initialize Convolution"""
-        self.init_prim_io_names(inputs=['input_size', 'filter', 'dout'], outputs=['output'])
+        self.init_prim_io_names(
+            inputs=['input_size', 'filter', 'dout'], outputs=['output'])
         self.channel_multiplier = channel_multiplier
         self.kernel_size = kernel_size
         self.mode = mode
@@ -563,7 +605,8 @@ class DepthwiseConv2dNativeBackpropInput(PrimitiveWithInfer):
 
     def __infer__(self, x_size, w, dout):
         args = {'w': w['dtype'], 'dout': dout['dtype']}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
+        validator.check_tensors_dtypes_same_and_valid(
+            args, mstype.number_type, self.name)
         x_size_v = x_size['value']
         out = {
             'value': None,
@@ -596,7 +639,8 @@ class DropoutGrad(Primitive):
 
     @prim_attr_register
     def __init__(self, keep_prob=0.5):
-        self.keep_prob = validator.check_float_range(keep_prob, 0, 1, Rel.INC_RIGHT, "keep_prob", self.name)
+        self.keep_prob = validator.check_float_range(
+            keep_prob, 0, 1, Rel.INC_RIGHT, "keep_prob", self.name)
 
 
 class FlattenGrad(PrimitiveWithInfer):
@@ -666,8 +710,10 @@ class BNTrainingReduceGrad(Primitive):
 
     @prim_attr_register
     def __init__(self, epsilon=0.0001, data_format='NCHW'):
-        self.data_format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
-        _inputs = ['grads', 'x', 'diff_scale', 'diff_offset', 'scale', 'batch_mean', 'batch_variance']
+        self.data_format = validator.check_string(
+            data_format, ['NCHW', 'NHWC'], 'format', self.name)
+        _inputs = ['grads', 'x', 'diff_scale', 'diff_offset',
+                   'scale', 'batch_mean', 'batch_variance']
         self.init_prim_io_names(inputs=_inputs, outputs=['y'])
 
 
@@ -676,7 +722,8 @@ class BNTrainingUpdateGrad(Primitive):
 
     @prim_attr_register
     def __init__(self, epsilon=0.0001, data_format='NCHW'):
-        self.data_format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
+        self.data_format = validator.check_string(
+            data_format, ['NCHW', 'NHWC'], 'format', self.name)
         self.init_prim_io_names(inputs=['grads', 'x', 'batch_mean', 'batch_variance'],
                                 outputs=['diff_scale', 'diff_offset'])
 
@@ -692,12 +739,14 @@ class NeighborExchangeV2Grad(PrimitiveWithInfer):
         self.recv_rank_ids = recv_rank_ids
         self.send_lens = send_lens
         self.recv_lens = recv_lens
-        self.format = validator.check_string(data_format, ['NCHW'], 'format', self.name)
+        self.format = validator.check_string(
+            data_format, ['NCHW'], 'format', self.name)
         self.add_prim_attr('no_elimilate', True)
 
     def __infer__(self, dy):
         dy_shape = dy['shape']
-        validator.check(f'dy_shape.size()', len(dy_shape), f'4', 4, Rel.EQ, self.name)
+        validator.check(f'dy_shape.size()', len(
+            dy_shape), f'4', 4, Rel.EQ, self.name)
         if self.send_rank_ids[5] != -1 or self.send_rank_ids[6] != -1 or self.send_rank_ids[7] != -1:
             dy_shape[3] -= self.send_lens[2]
 
@@ -739,14 +788,18 @@ class _PoolGrad(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, kernel_size, strides, pad_mode="VALID", data_format="NCHW"):
-        self.init_prim_io_names(inputs=['x_origin', 'out_origin', 'grad'], outputs=['output'])
+        self.init_prim_io_names(
+            inputs=['x_origin', 'out_origin', 'grad'], outputs=['output'])
 
-        validator.check_value_type('kernel_size', kernel_size, [int, tuple], self.name)
+        validator.check_value_type('kernel_size', kernel_size, [
+                                   int, tuple], self.name)
         validator.check_value_type('strides', strides, [int, tuple], self.name)
         validator.check_value_type('pad_mode', pad_mode, [str], self.name)
-        self.pad_mode = validator.check_string(pad_mode.upper(), ['VALID', 'SAME'], 'pad_mode', self.name)
+        self.pad_mode = validator.check_string(
+            pad_mode.upper(), ['VALID', 'SAME'], 'pad_mode', self.name)
         self.add_prim_attr("pad_mode", self.pad_mode)
-        self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
+        self.format = validator.check_string(
+            data_format, ['NCHW', 'NHWC'], 'format', self.name)
         if context.get_context("device_target") != "GPU" and self.format == "NHWC":
             raise ValueError("NHWC format only support in GPU target.")
         self.is_maxpoolgradwithargmax = (self.name == "MaxPoolGradWithArgmax")
@@ -754,13 +807,16 @@ class _PoolGrad(PrimitiveWithInfer):
             self.add_prim_attr('data_format', self.format)
 
         def _grad_check_int_or_tuple(arg_name, arg_val, is_argmax):
-            validator.check_value_type(arg_name, arg_val, (int, tuple), self.name)
-            error_msg = ValueError(f"For '{self.name}' the '{arg_name}' should be an positive int number "
+            validator.check_value_type(
+                arg_name, arg_val, (int, tuple), self.name)
+            error_msg = ValueError(f"For '{self.name}' the '{arg_name}' must be an positive int number "
                                    f"or a tuple of two or four positive int numbers, but got {arg_val}")
             if isinstance(arg_val, int):
-                ret = (1, arg_val, arg_val, 1) if is_argmax else (1, 1, arg_val, arg_val)
+                ret = (1, arg_val, arg_val, 1) if is_argmax else (
+                    1, 1, arg_val, arg_val)
             elif len(arg_val) == 2:
-                ret = (1, arg_val[0], arg_val[1], 1) if is_argmax else (1, 1, arg_val[0], arg_val[1])
+                ret = (1, arg_val[0], arg_val[1], 1) if is_argmax else (
+                    1, 1, arg_val[0], arg_val[1])
             elif len(arg_val) == 4:
                 ret = arg_val
             else:
@@ -771,13 +827,16 @@ class _PoolGrad(PrimitiveWithInfer):
                     raise error_msg
             return ret
 
-        kernel_size = _grad_check_int_or_tuple("kernel_size", kernel_size, self.is_maxpoolgradwithargmax)
+        kernel_size = _grad_check_int_or_tuple(
+            "kernel_size", kernel_size, self.is_maxpoolgradwithargmax)
         self.kernel_size = kernel_size if self.format == "NCHW" else [kernel_size[0], kernel_size[2],
                                                                       kernel_size[3], kernel_size[1]]
         self.add_prim_attr("kernel_size", self.kernel_size)
 
-        strides = _grad_check_int_or_tuple("strides", strides, self.is_maxpoolgradwithargmax)
-        self.strides = strides if self.format == "NCHW" else [strides[0], strides[2], strides[3], strides[1]]
+        strides = _grad_check_int_or_tuple(
+            "strides", strides, self.is_maxpoolgradwithargmax)
+        self.strides = strides if self.format == "NCHW" else [
+            strides[0], strides[2], strides[3], strides[1]]
         self.add_prim_attr("strides", self.strides)
 
 
@@ -787,7 +846,8 @@ class AvgPoolGradVm(_PoolGrad):
     @prim_attr_register
     def __init__(self, kernel_size=1, strides=1, pad_mode="VALID"):
         super(AvgPoolGradVm, self).__init__(kernel_size, strides, pad_mode)
-        self.init_prim_io_names(inputs=['x_origin', 'grad', 'mean_matrix', 'kernel_matrix'], outputs=['output'])
+        self.init_prim_io_names(
+            inputs=['x_origin', 'grad', 'mean_matrix', 'kernel_matrix'], outputs=['output'])
 
     def __infer__(self, origin_input, dout, mean_matrix, kernel_matrix):
         out = {
@@ -804,7 +864,8 @@ class AvgPoolGrad(_PoolGrad):
 
     @prim_attr_register
     def __init__(self, kernel_size=1, strides=1, pad_mode="VALID", data_format="NCHW"):
-        super(AvgPoolGrad, self).__init__(kernel_size, strides, pad_mode, data_format)
+        super(AvgPoolGrad, self).__init__(
+            kernel_size, strides, pad_mode, data_format)
 
     def infer_shape(self, x1_shape, x2_shape, grad_shape):
         return x1_shape
@@ -833,13 +894,17 @@ class AvgPool3DGrad(Primitive):
     @prim_attr_register
     def __init__(self, kernel_size=1, strides=1, pads=0, ceil_mode=False,
                  count_include_pad=True, divisor_override=0, data_format="NCDHW", pad_mode="pad"):
-        self.init_prim_io_names(inputs=['origin_input_shape', 'grads'], outputs=['output'])
-        self.kernel_size = _check_3d_int_or_tuple('kernel_size', kernel_size, self.name, allow_five=True, ret_five=True)
+        self.init_prim_io_names(
+            inputs=['origin_input_shape', 'grads'], outputs=['output'])
+        self.kernel_size = _check_3d_int_or_tuple(
+            'kernel_size', kernel_size, self.name, allow_five=True, ret_five=True)
         self.add_prim_attr('kernel_size', self.kernel_size)
-        self.strides = _check_3d_int_or_tuple('strides', strides, self.name, allow_five=True, ret_five=True)
+        self.strides = _check_3d_int_or_tuple(
+            'strides', strides, self.name, allow_five=True, ret_five=True)
         self.add_prim_attr('strides', self.strides)
         validator.check_value_type('pad_mode', pad_mode, [str], self.name)
-        self.pad_mode = validator.check_string(pad_mode.upper(), ['VALID', 'SAME', 'PAD'], 'pad_mode', self.name)
+        self.pad_mode = validator.check_string(
+            pad_mode.upper(), ['VALID', 'SAME', 'PAD'], 'pad_mode', self.name)
         validator.check_value_type('pads', pads, (int, tuple), self.name)
         if isinstance(pads, int):
             pads = (pads,) * 6
@@ -847,10 +912,14 @@ class AvgPool3DGrad(Primitive):
         for item in pads:
             validator.check_non_negative_int(item, 'pad item', self.name)
         self.add_prim_attr('pad_list', pads)
-        self.ceil_mode = validator.check_value_type('ceil_mode', ceil_mode, bool, self.name)
-        self.count_include_pad = validator.check_value_type('count_include_pad', count_include_pad, bool, self.name)
-        self.divisor_override = validator.check_value_type('divisor_override', divisor_override, int, self.name)
-        self.format = validator.check_string(data_format, ['NCDHW'], 'format', self.name)
+        self.ceil_mode = validator.check_value_type(
+            'ceil_mode', ceil_mode, bool, self.name)
+        self.count_include_pad = validator.check_value_type(
+            'count_include_pad', count_include_pad, bool, self.name)
+        self.divisor_override = validator.check_value_type(
+            'divisor_override', divisor_override, int, self.name)
+        self.format = validator.check_string(
+            data_format, ['NCDHW'], 'format', self.name)
 
 
 class MaxPoolGrad(_PoolGrad):
@@ -858,7 +927,8 @@ class MaxPoolGrad(_PoolGrad):
 
     @prim_attr_register
     def __init__(self, kernel_size=1, strides=1, pad_mode="VALID", data_format="NCHW"):
-        super(MaxPoolGrad, self).__init__(kernel_size, strides, pad_mode, data_format)
+        super(MaxPoolGrad, self).__init__(
+            kernel_size, strides, pad_mode, data_format)
 
     def infer_shape(self, x1_shape, x2_shape, grad_shape):
         return x1_shape
@@ -907,8 +977,10 @@ class MaxPoolGradGrad(_PoolGrad):
         return x2_shape
 
     def infer_dtype(self, x1_dtype, x2_dtype, grad_dtype):
-        args = {'x1_dtype': x1_dtype, 'x2_dtype': x2_dtype, 'grad_dtype': grad_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, [mstype.float16], self.name)
+        args = {'x1_dtype': x1_dtype,
+                'x2_dtype': x2_dtype, 'grad_dtype': grad_dtype}
+        validator.check_tensors_dtypes_same_and_valid(
+            args, [mstype.float16], self.name)
         return x2_dtype
 
 
@@ -944,32 +1016,40 @@ class MaxPool3DGrad(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, kernel_size=(1, 1, 1, 1, 1), strides=(1, 1, 1, 1, 1),
                  pad_mode='VALID', pad_list=0, data_format="NCDHW"):
-        validator.check_value_type('kernel_size', kernel_size, [int, tuple], self.name)
+        validator.check_value_type('kernel_size', kernel_size, [
+                                   int, tuple], self.name)
         validator.check_value_type('strides', strides, [int, tuple], self.name)
         validator.check_value_type('pad_mode', pad_mode, [str], self.name)
-        self.format = validator.check_string(data_format, ['NCDHW'], 'format', self.name)
+        self.format = validator.check_string(
+            data_format, ['NCDHW'], 'format', self.name)
         if pad_mode.upper() == 'PAD':
             pad_mode = 'CALCULATED'
-        self.pad_mode = validator.check_string(pad_mode.upper(), ['VALID', 'SAME', 'CALCULATED'], 'pad_mode', self.name)
+        self.pad_mode = validator.check_string(
+            pad_mode.upper(), ['VALID', 'SAME', 'CALCULATED'], 'pad_mode', self.name)
         self.kernel_size = _check_3d_int_or_tuple("kernel_size", kernel_size, self.name,
                                                   allow_five=True, ret_five=True)
         self.add_prim_attr("kernel_size", self.kernel_size)
-        self.strides = _check_3d_int_or_tuple("strides", strides, self.name, allow_five=True, ret_five=True)
+        self.strides = _check_3d_int_or_tuple(
+            "strides", strides, self.name, allow_five=True, ret_five=True)
         self.add_prim_attr("strides", self.strides)
-        validator.check_value_type('pad_list', pad_list, (int, tuple), self.name)
+        validator.check_value_type(
+            'pad_list', pad_list, (int, tuple), self.name)
         self.pad_list = pad_list
         if isinstance(self.pad_list, int):
             self.pad_list = (self.pad_list,) * 6
         if len(self.pad_list) == 3:
-            self.pad_list = (pad_list[0], pad_list[0], pad_list[1], pad_list[1], pad_list[2], pad_list[3])
+            self.pad_list = (
+                pad_list[0], pad_list[0], pad_list[1], pad_list[1], pad_list[2], pad_list[3])
         if len(self.pad_list) != 3 and len(self.pad_list) != 6:
-            raise ValueError(f"For `maxpool3d` attr 'pad_list' should be an positive int number or a tuple of "
+            raise ValueError(f"For `maxpool3d` attr 'pad_list' must be an positive int number or a tuple of "
                              f"three or six positive int numbers, but got `{len(self.pad_list)}` numbers.")
         if self.pad_mode != 'CALCULATED' and self.pad_list != (0, 0, 0, 0, 0, 0):
-            raise ValueError(f"For '{self.name}', when pad_list is not 0, pad_mode should be set as 'pad'.")
+            raise ValueError(
+                f"For '{self.name}', when pad_list is not 0, pad_mode must be set as 'pad'.")
         if self.pad_mode == 'CALCULATED':
             for item in self.pad_list:
-                validator.check_non_negative_int(item, 'pad_list item', self.name)
+                validator.check_non_negative_int(
+                    item, 'pad_list item', self.name)
         self.add_prim_attr("pad_list", self.pad_list)
 
     def infer_shape(self, x_shape, y_shape, grad_shape):
@@ -977,8 +1057,10 @@ class MaxPool3DGrad(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_dtype, y_dtype, grad_dtype):
-        args = {'x_dtype': x_dtype, 'y_dtype': y_dtype, 'grad_dtype': grad_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, [mstype.float16, mstype.float32], self.name)
+        args = {'x_dtype': x_dtype, 'y_dtype': y_dtype,
+                'grad_dtype': grad_dtype}
+        validator.check_tensors_dtypes_same_and_valid(
+            args, [mstype.float16, mstype.float32], self.name)
         return x_dtype
 
 
@@ -987,30 +1069,39 @@ class MaxPool3DGradGrad(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, kernel_size=(1, 1, 1, 1, 1), strides=(1, 1, 1, 1, 1), pad_mode='VALID', data_format="NCDHW"):
-        validator.check_value_type('kernel_size', kernel_size, [int, tuple], self.name)
+        validator.check_value_type('kernel_size', kernel_size, [
+                                   int, tuple], self.name)
         validator.check_value_type('strides', strides, [int, tuple], self.name)
         validator.check_value_type('pad_mode', pad_mode, [str], self.name)
-        self.format = validator.check_string(data_format, ['NCDHW'], 'format', self.name)
-        self.pad_mode = validator.check_string(pad_mode.upper(), ['VALID', 'SAME'], 'pad_mode', self.name)
+        self.format = validator.check_string(
+            data_format, ['NCDHW'], 'format', self.name)
+        self.pad_mode = validator.check_string(
+            pad_mode.upper(), ['VALID', 'SAME'], 'pad_mode', self.name)
         self.kernel_size = _check_3d_int_or_tuple("kernel_size", kernel_size, self.name,
                                                   allow_five=True, ret_five=True)
         self.add_prim_attr("kernel_size", self.kernel_size)
-        self.strides = _check_3d_int_or_tuple("strides", strides, self.name, allow_five=True, ret_five=True)
+        self.strides = _check_3d_int_or_tuple(
+            "strides", strides, self.name, allow_five=True, ret_five=True)
         self.add_prim_attr("strides", self.strides)
 
     def infer_shape(self, x_shape, y_shape, grad_shape):
         validator.check_equal_int(len(x_shape), 5, "x rank", self.name)
-        validator.check('x_shape', x_shape, 'grad_shape', grad_shape, prim_name=self.name)
-        pad_list = _get_max_pool3d_grad_pads_by_pad_mode(x_shape, self.kernel_size, self.strides, self.pad_mode)
+        validator.check('x_shape', x_shape, 'grad_shape',
+                        grad_shape, prim_name=self.name)
+        pad_list = _get_max_pool3d_grad_pads_by_pad_mode(
+            x_shape, self.kernel_size, self.strides, self.pad_mode)
         for pad in pad_list:
-            validator.check_non_negative_int(pad, 'element of pad_list', self.name)
+            validator.check_non_negative_int(
+                pad, 'element of pad_list', self.name)
         self.add_prim_attr("pad_list", pad_list)
         return y_shape
 
     def infer_dtype(self, x_dtype, y_dtype, grad_dtype):
         args = {'x_dtype': x_dtype, 'y_dtype': y_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, [mstype.float16, mstype.float32], self.name)
-        validator.check_tensor_dtype_valid('grad_dtype', grad_dtype, [mstype.float16, mstype.float32], self.name)
+        validator.check_tensors_dtypes_same_and_valid(
+            args, [mstype.float16, mstype.float32], self.name)
+        validator.check_tensor_dtype_valid('grad_dtype', grad_dtype, [
+                                           mstype.float16, mstype.float32], self.name)
         return x_dtype
 
 
@@ -1020,7 +1111,8 @@ class MaximumGrad(Primitive):
     @prim_attr_register
     def __init__(self, grad_x=True, grad_y=True):
         """Initialize MaximumGrad"""
-        self.init_prim_io_names(inputs=['x1', 'x2', 'grads'], outputs=['y1', 'y2'])
+        self.init_prim_io_names(
+            inputs=['x1', 'x2', 'grads'], outputs=['y1', 'y2'])
 
     def __call__(self, x, y, dout):
         raise NotImplementedError
@@ -1031,12 +1123,15 @@ class MaxPoolGradWithArgmax(_PoolGrad):
 
     @prim_attr_register
     def __init__(self, kernel_size=1, strides=1, pad_mode="VALID"):
-        self.init_prim_io_names(inputs=['x', 'grad', 'argmax'], outputs=['output'])
-        super(MaxPoolGradWithArgmax, self).__init__(kernel_size, strides, pad_mode)
+        self.init_prim_io_names(
+            inputs=['x', 'grad', 'argmax'], outputs=['output'])
+        super(MaxPoolGradWithArgmax, self).__init__(
+            kernel_size, strides, pad_mode)
 
     def infer_shape(self, x_shape, grad_shape, argmax_shape):
         if not grad_shape:
-            raise TypeError("The dout of MaxPoolGradWithArgmax should be a Tensor.")
+            raise TypeError(
+                "The dout of MaxPoolGradWithArgmax must be a Tensor.")
         return x_shape
 
     def infer_dtype(self, x_dtype, grad_dtype, argmax_dtype):
@@ -1077,17 +1172,21 @@ class MaxPoolGradGradWithArgmax(_PoolGrad):
 
     @prim_attr_register
     def __init__(self, kernel_size=1, strides=1, pad_mode="VALID"):
-        self.init_prim_io_names(inputs=['x', 'grad', 'argmax'], outputs=['output'])
-        super(MaxPoolGradGradWithArgmax, self).__init__(kernel_size, strides, pad_mode)
+        self.init_prim_io_names(
+            inputs=['x', 'grad', 'argmax'], outputs=['output'])
+        super(MaxPoolGradGradWithArgmax, self).__init__(
+            kernel_size, strides, pad_mode)
 
     def infer_shape(self, x_shape, grad_shape, argmax_shape):
         if not grad_shape:
-            raise TypeError("The dout of MaxPoolGradGradWithArgmax should be a Tensor.")
+            raise TypeError(
+                "The dout of MaxPoolGradGradWithArgmax must be a Tensor.")
         return x_shape
 
     def infer_dtype(self, x_dtype, grad_dtype, argmax_dtype):
         args = {'x_dtype': x_dtype, 'grad_dtype': grad_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, [mstype.float16], self.name)
+        validator.check_tensors_dtypes_same_and_valid(
+            args, [mstype.float16], self.name)
         return grad_dtype
 
 
@@ -1097,7 +1196,8 @@ class MinimumGrad(Primitive):
     @prim_attr_register
     def __init__(self, grad_x=True, grad_y=True):
         """Initialize MinimumGrad"""
-        self.init_prim_io_names(inputs=['x1', 'x2', 'grads'], outputs=['y1', 'y2'])
+        self.init_prim_io_names(
+            inputs=['x1', 'x2', 'grads'], outputs=['y1', 'y2'])
 
     def __call__(self, x, y, dout):
         raise NotImplementedError
@@ -1112,8 +1212,8 @@ class L2NormalizeGrad(PrimitiveWithInfer):
         epsilon (float): A small value added for numerical stability. Default: 1e-4.
 
     Inputs:
-        - **input_x** (Tensor) - Must be the input `weight` of forward operator L2Normalize.
-        - **out** (Tensor) - Must be the output of forward operator L2Normalize.
+        - **input_x** (Tensor) - must be the input `weight` of forward operator L2Normalize.
+        - **out** (Tensor) - must be the output of forward operator L2Normalize.
         - **dout** (Tensor) - The backprop of the next layer.
 
     Outputs:
@@ -1128,16 +1228,20 @@ class L2NormalizeGrad(PrimitiveWithInfer):
         self.add_prim_attr('axis', axis)
         self.init_attrs['axis'] = axis
         if len(axis) != 1:
-            raise TypeError("The length of axis must be 1, later will support multiple axis!")
+            raise TypeError(
+                "The length of axis must be 1, later will support multiple axis!")
 
     def infer_shape(self, input_x, out, dout):
-        validator.check('input_x shape', input_x, 'out shape', out, Rel.EQ, self.name)
-        validator.check('input_x shape', input_x, 'dout shape', dout, Rel.EQ, self.name)
+        validator.check('input_x shape', input_x,
+                        'out shape', out, Rel.EQ, self.name)
+        validator.check('input_x shape', input_x,
+                        'dout shape', dout, Rel.EQ, self.name)
         return input_x
 
     def infer_dtype(self, input_x, out, dout):
         args = {'input_x': input_x, 'out': out, 'dout': dout}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
+        validator.check_tensors_dtypes_same_and_valid(
+            args, mstype.number_type, self.name)
         return input_x
 
 
@@ -1158,8 +1262,10 @@ class LayerNormGrad(Primitive):
     @prim_attr_register
     def __init__(self, begin_norm_axis=1, begin_params_axis=1):
         """init"""
-        self.begin_norm_axis = validator.check_value_type('begin_norm_axis', begin_norm_axis, [int], self.name)
-        self.begin_params_axis = validator.check_value_type('begin_params_axis', begin_params_axis, [int], self.name)
+        self.begin_norm_axis = validator.check_value_type(
+            'begin_norm_axis', begin_norm_axis, [int], self.name)
+        self.begin_params_axis = validator.check_value_type(
+            'begin_params_axis', begin_params_axis, [int], self.name)
 
     def __call__(self, x, dy, variance, mean, gamma):
         raise NotImplementedError
@@ -1180,8 +1286,10 @@ class LayerNormGradGrad(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, begin_norm_axis=1, begin_params_axis=1):
         """init"""
-        self.begin_norm_axis = validator.check_value_type('begin_norm_axis', begin_norm_axis, [int], self.name)
-        self.begin_params_axis = validator.check_value_type('begin_params_axis', begin_params_axis, [int], self.name)
+        self.begin_norm_axis = validator.check_value_type(
+            'begin_norm_axis', begin_norm_axis, [int], self.name)
+        self.begin_params_axis = validator.check_value_type(
+            'begin_params_axis', begin_params_axis, [int], self.name)
 
     def __call__(self, x, dy, variance, mean, gamma, grad_dx, grad_dg, grad_db):
         raise NotImplementedError
@@ -1207,13 +1315,20 @@ class LSTMGradData(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, input_size, hidden_size, num_layers, has_bias, bidirectional, dropout):
-        self.input_size = validator.check_positive_int(input_size, 'input_size', self.name)
-        self.hidden_size = validator.check_positive_int(hidden_size, 'hidden_size', self.name)
-        self.num_layers = validator.check_positive_int(num_layers, 'num_layers', self.name)
-        self.has_bias = validator.check_value_type('has_bias', has_bias, (bool,), self.name)
-        self.bidirectional = validator.check_value_type('bidirectional', bidirectional, (bool,), self.name)
-        self.dropout = validator.check_value_type("dropout", dropout, [float], self.name)
-        self.dropout = validator.check_float_range(dropout, 0, 1, Rel.INC_BOTH, 'dropout', self.name)
+        self.input_size = validator.check_positive_int(
+            input_size, 'input_size', self.name)
+        self.hidden_size = validator.check_positive_int(
+            hidden_size, 'hidden_size', self.name)
+        self.num_layers = validator.check_positive_int(
+            num_layers, 'num_layers', self.name)
+        self.has_bias = validator.check_value_type(
+            'has_bias', has_bias, (bool,), self.name)
+        self.bidirectional = validator.check_value_type(
+            'bidirectional', bidirectional, (bool,), self.name)
+        self.dropout = validator.check_value_type(
+            "dropout", dropout, [float], self.name)
+        self.dropout = validator.check_float_range(
+            dropout, 0, 1, Rel.INC_BOTH, 'dropout', self.name)
 
         if bidirectional:
             self.num_directions = 2
@@ -1222,19 +1337,27 @@ class LSTMGradData(PrimitiveWithInfer):
 
     def infer_shape(self, y_shape, dy_shape, dhy_shape, dcy_shape, w_shape,
                     hx_shape, cx_shape, reserve_shape, state_shape):
-        # dhy and dcy should be same shape
+        # dhy and dcy must be same shape
         validator.check_equal_int(len(dhy_shape), 3, "h_shape", self.name)
-        validator.check_equal_int(len(dhy_shape), len(dcy_shape), "h_shape", self.name)
-        validator.check_equal_int(dhy_shape[0], dcy_shape[0], "h_shape[0]", self.name)
-        validator.check_equal_int(dhy_shape[1], dcy_shape[1], "h_shape[1]", self.name)
-        validator.check_equal_int(dhy_shape[2], dcy_shape[2], "h_shape[2]", self.name)
+        validator.check_equal_int(len(dhy_shape), len(
+            dcy_shape), "h_shape", self.name)
+        validator.check_equal_int(
+            dhy_shape[0], dcy_shape[0], "h_shape[0]", self.name)
+        validator.check_equal_int(
+            dhy_shape[1], dcy_shape[1], "h_shape[1]", self.name)
+        validator.check_equal_int(
+            dhy_shape[2], dcy_shape[2], "h_shape[2]", self.name)
 
-        validator.check_int(dhy_shape[0], self.num_layers * self.num_directions, Rel.EQ, "h_shape[0]", self.name)
-        validator.check_equal_int(dhy_shape[2], self.hidden_size, "h_shape[2]", self.name)
+        validator.check_int(dhy_shape[0], self.num_layers *
+                            self.num_directions, Rel.EQ, "h_shape[0]", self.name)
+        validator.check_equal_int(
+            dhy_shape[2], self.hidden_size, "h_shape[2]", self.name)
 
         validator.check_equal_int(len(dy_shape), 3, "dy_shape", self.name)
-        validator.check_equal_int(dy_shape[1], dhy_shape[1], "dy[1]", self.name)
-        validator.check_int(dy_shape[2], self.hidden_size * self.num_directions, Rel.EQ, "dy[2]", self.name)
+        validator.check_equal_int(
+            dy_shape[1], dhy_shape[1], "dy[1]", self.name)
+        validator.check_int(
+            dy_shape[2], self.hidden_size * self.num_directions, Rel.EQ, "dy[2]", self.name)
 
         dx_shape = (y_shape[0], y_shape[1], self.input_size)
         dhx_shape = dhy_shape
@@ -1245,7 +1368,8 @@ class LSTMGradData(PrimitiveWithInfer):
     def infer_dtype(self, y_dtype, dy_dtype, dhy_dtype, dcy_dtype, w_dtype,
                     hx_dtype, cx_dtype, reserve_dtype, state_dtype):
         args = {"dy": dy_dtype, "dhy": dhy_dtype, "dcy": dcy_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, (mstype.float32, mstype.float16), self.name)
+        validator.check_tensors_dtypes_same_and_valid(
+            args, (mstype.float32, mstype.float16), self.name)
         return (dy_dtype, dy_dtype, dy_dtype)
 
 
@@ -1254,13 +1378,20 @@ class LSTMGradWeight(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, input_size, hidden_size, num_layers, has_bias, bidirectional, dropout):
-        self.input_size = validator.check_positive_int(input_size, 'input_size', self.name)
-        self.hidden_size = validator.check_positive_int(hidden_size, 'hidden_size', self.name)
-        self.num_layers = validator.check_positive_int(num_layers, 'num_layers', self.name)
-        self.has_bias = validator.check_value_type('has_bias', has_bias, (bool,), self.name)
-        self.bidirectional = validator.check_value_type('bidirectional', bidirectional, (bool,), self.name)
-        self.dropout = validator.check_value_type("dropout", dropout, [float], self.name)
-        self.dropout = validator.check_float_range(dropout, 0, 1, Rel.INC_BOTH, 'dropout', self.name)
+        self.input_size = validator.check_positive_int(
+            input_size, 'input_size', self.name)
+        self.hidden_size = validator.check_positive_int(
+            hidden_size, 'hidden_size', self.name)
+        self.num_layers = validator.check_positive_int(
+            num_layers, 'num_layers', self.name)
+        self.has_bias = validator.check_value_type(
+            'has_bias', has_bias, (bool,), self.name)
+        self.bidirectional = validator.check_value_type(
+            'bidirectional', bidirectional, (bool,), self.name)
+        self.dropout = validator.check_value_type(
+            "dropout", dropout, [float], self.name)
+        self.dropout = validator.check_float_range(
+            dropout, 0, 1, Rel.INC_BOTH, 'dropout', self.name)
 
         if bidirectional:
             self.num_directions = 2
@@ -1289,13 +1420,20 @@ class LSTMGrad(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, input_size, hidden_size, num_layers, has_bias, bidirectional, dropout):
-        self.input_size = validator.check_positive_int(input_size, 'input_size', self.name)
-        self.hidden_size = validator.check_positive_int(hidden_size, 'hidden_size', self.name)
-        self.num_layers = validator.check_positive_int(num_layers, 'num_layers', self.name)
-        self.has_bias = validator.check_value_type('has_bias', has_bias, (bool,), self.name)
-        self.bidirectional = validator.check_value_type('bidirectional', bidirectional, (bool,), self.name)
-        self.dropout = validator.check_value_type("dropout", dropout, [float], self.name)
-        self.dropout = validator.check_float_range(dropout, 0, 1, Rel.INC_BOTH, 'dropout', self.name)
+        self.input_size = validator.check_positive_int(
+            input_size, 'input_size', self.name)
+        self.hidden_size = validator.check_positive_int(
+            hidden_size, 'hidden_size', self.name)
+        self.num_layers = validator.check_positive_int(
+            num_layers, 'num_layers', self.name)
+        self.has_bias = validator.check_value_type(
+            'has_bias', has_bias, (bool,), self.name)
+        self.bidirectional = validator.check_value_type(
+            'bidirectional', bidirectional, (bool,), self.name)
+        self.dropout = validator.check_value_type(
+            "dropout", dropout, [float], self.name)
+        self.dropout = validator.check_float_range(
+            dropout, 0, 1, Rel.INC_BOTH, 'dropout', self.name)
 
         if bidirectional:
             self.num_directions = 2
@@ -1304,19 +1442,27 @@ class LSTMGrad(PrimitiveWithInfer):
 
     def infer_shape(self, x_shape, hx_shape, cx_shape, w_shape, y_shape, hy_shape, cy_shape, dy_shape, dhy_shape,
                     dcy_shape, reserve_shape):
-        # dhy and dcy should be same shape
+        # dhy and dcy must be same shape
         validator.check_equal_int(len(dhy_shape), 3, "h_shape", self.name)
-        validator.check_equal_int(len(dhy_shape), len(dcy_shape), "h_shape", self.name)
-        validator.check_equal_int(dhy_shape[0], dcy_shape[0], "h_shape[0]", self.name)
-        validator.check_equal_int(dhy_shape[1], dcy_shape[1], "h_shape[1]", self.name)
-        validator.check_equal_int(dhy_shape[2], dcy_shape[2], "h_shape[2]", self.name)
+        validator.check_equal_int(len(dhy_shape), len(
+            dcy_shape), "h_shape", self.name)
+        validator.check_equal_int(
+            dhy_shape[0], dcy_shape[0], "h_shape[0]", self.name)
+        validator.check_equal_int(
+            dhy_shape[1], dcy_shape[1], "h_shape[1]", self.name)
+        validator.check_equal_int(
+            dhy_shape[2], dcy_shape[2], "h_shape[2]", self.name)
 
-        validator.check_int(dhy_shape[0], self.num_layers * self.num_directions, Rel.EQ, "h_shape[0]", self.name)
-        validator.check_equal_int(dhy_shape[2], self.hidden_size, "h_shape[2]", self.name)
+        validator.check_int(dhy_shape[0], self.num_layers *
+                            self.num_directions, Rel.EQ, "h_shape[0]", self.name)
+        validator.check_equal_int(
+            dhy_shape[2], self.hidden_size, "h_shape[2]", self.name)
 
         validator.check_equal_int(len(dy_shape), 3, "dy_shape", self.name)
-        validator.check_equal_int(dy_shape[1], dhy_shape[1], "dy[1]", self.name)
-        validator.check_int(dy_shape[2], self.hidden_size * self.num_directions, Rel.EQ, "dy[2]", self.name)
+        validator.check_equal_int(
+            dy_shape[1], dhy_shape[1], "dy[1]", self.name)
+        validator.check_int(
+            dy_shape[2], self.hidden_size * self.num_directions, Rel.EQ, "dy[2]", self.name)
 
         dx_shape = (y_shape[0], y_shape[1], self.input_size)
         dhx_shape = dhy_shape
@@ -1352,7 +1498,8 @@ class DynamicRNNGrad(PrimitiveWithInfer):
                  num_proj=0,
                  time_major=True,
                  forget_bias=0.0):
-        self.forget_bias = validator.check_value_type("forget_bias", forget_bias, [float], self.name)
+        self.forget_bias = validator.check_value_type(
+            "forget_bias", forget_bias, [float], self.name)
 
     def infer_shape(self, x_shape, w_shape, b_shape, y_shape, init_h_shape, init_c_shape, h_shape,
                     c_shape, dy_shape, dh_shape, dc_shape, i_shape, j_shape, f_shape, o_shape, tanhc_shape):
@@ -1360,22 +1507,35 @@ class DynamicRNNGrad(PrimitiveWithInfer):
         num_step, batch_size, input_size = x_shape
         hidden_size = w_shape[-1] // 4
         if w_shape[-1] % 4 != 0:
-            raise ValueError(f"For {self.name}, w_shape[-1] should multiple of 4.")
+            raise ValueError(
+                f"For {self.name}, w_shape[-1] should multiple of 4.")
         validator.check("w_shape[0]", w_shape[0], "input_size + hidden_size",
                         input_size + hidden_size, Rel.EQ, self.name)
         valid_shape = [num_step, batch_size, hidden_size]
-        validator.check("b_shape[0]", b_shape[0], "w_shape[1]", w_shape[1], Rel.EQ, self.name)
-        validator.check("y_shape", y_shape, "excepted shape", valid_shape, Rel.EQ, self.name)
-        validator.check("h_shape", h_shape, "excepted shape", valid_shape, Rel.EQ, self.name)
-        validator.check("c_shape", c_shape, "excepted shape", valid_shape, Rel.EQ, self.name)
-        validator.check("i_shape", i_shape, "excepted shape", valid_shape, Rel.EQ, self.name)
-        validator.check("j_shape", j_shape, "excepted shape", valid_shape, Rel.EQ, self.name)
-        validator.check("f_shape", f_shape, "excepted shape", valid_shape, Rel.EQ, self.name)
-        validator.check("o_shape", o_shape, "excepted shape", valid_shape, Rel.EQ, self.name)
-        validator.check("tanhc_shape", tanhc_shape, "excepted shape", valid_shape, Rel.EQ, self.name)
-        validator.check("dy_shape", dy_shape, "excepted shape", valid_shape, Rel.EQ, self.name)
-        validator.check("dh_shape", dh_shape, "excepted shape", [batch_size, hidden_size], Rel.EQ, self.name)
-        validator.check("dc_shape", dc_shape, "excepted shape", [batch_size, hidden_size], Rel.EQ, self.name)
+        validator.check("b_shape[0]", b_shape[0],
+                        "w_shape[1]", w_shape[1], Rel.EQ, self.name)
+        validator.check("y_shape", y_shape, "excepted shape",
+                        valid_shape, Rel.EQ, self.name)
+        validator.check("h_shape", h_shape, "excepted shape",
+                        valid_shape, Rel.EQ, self.name)
+        validator.check("c_shape", c_shape, "excepted shape",
+                        valid_shape, Rel.EQ, self.name)
+        validator.check("i_shape", i_shape, "excepted shape",
+                        valid_shape, Rel.EQ, self.name)
+        validator.check("j_shape", j_shape, "excepted shape",
+                        valid_shape, Rel.EQ, self.name)
+        validator.check("f_shape", f_shape, "excepted shape",
+                        valid_shape, Rel.EQ, self.name)
+        validator.check("o_shape", o_shape, "excepted shape",
+                        valid_shape, Rel.EQ, self.name)
+        validator.check("tanhc_shape", tanhc_shape,
+                        "excepted shape", valid_shape, Rel.EQ, self.name)
+        validator.check("dy_shape", dy_shape, "excepted shape",
+                        valid_shape, Rel.EQ, self.name)
+        validator.check("dh_shape", dh_shape, "excepted shape", [
+                        batch_size, hidden_size], Rel.EQ, self.name)
+        validator.check("dc_shape", dc_shape, "excepted shape", [
+                        batch_size, hidden_size], Rel.EQ, self.name)
 
         return w_shape, (w_shape[1],), x_shape, dh_shape, dc_shape
 
@@ -1389,13 +1549,20 @@ class GruGradData(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, input_size, hidden_size, num_layers, has_bias, bidirectional, dropout):
-        self.input_size = validator.check_positive_int(input_size, 'input_size', self.name)
-        self.hidden_size = validator.check_positive_int(hidden_size, 'hidden_size', self.name)
-        self.num_layers = validator.check_positive_int(num_layers, 'num_layers', self.name)
-        self.has_bias = validator.check_value_type('has_bias', has_bias, (bool,), self.name)
-        self.bidirectional = validator.check_value_type('bidirectional', bidirectional, (bool,), self.name)
-        self.dropout = validator.check_value_type("dropout", dropout, [float], self.name)
-        self.dropout = validator.check_float_range(dropout, 0, 1, Rel.INC_BOTH, 'dropout', self.name)
+        self.input_size = validator.check_positive_int(
+            input_size, 'input_size', self.name)
+        self.hidden_size = validator.check_positive_int(
+            hidden_size, 'hidden_size', self.name)
+        self.num_layers = validator.check_positive_int(
+            num_layers, 'num_layers', self.name)
+        self.has_bias = validator.check_value_type(
+            'has_bias', has_bias, (bool,), self.name)
+        self.bidirectional = validator.check_value_type(
+            'bidirectional', bidirectional, (bool,), self.name)
+        self.dropout = validator.check_value_type(
+            "dropout", dropout, [float], self.name)
+        self.dropout = validator.check_float_range(
+            dropout, 0, 1, Rel.INC_BOTH, 'dropout', self.name)
 
         if bidirectional:
             self.num_directions = 2
@@ -1404,15 +1571,19 @@ class GruGradData(PrimitiveWithInfer):
 
     def infer_shape(self, y_shape, dy_shape, dhy_shape, w_shape,
                     hx_shape, reserve_shape, state_shape):
-        # dhy and dcy should be same shape
+        # dhy and dcy must be same shape
         validator.check_equal_int(len(dhy_shape), 3, "h_shape", self.name)
 
-        validator.check_int(dhy_shape[0], self.num_layers * self.num_directions, Rel.EQ, "h_shape[0]", self.name)
-        validator.check_equal_int(dhy_shape[2], self.hidden_size, "h_shape[2]", self.name)
+        validator.check_int(dhy_shape[0], self.num_layers *
+                            self.num_directions, Rel.EQ, "h_shape[0]", self.name)
+        validator.check_equal_int(
+            dhy_shape[2], self.hidden_size, "h_shape[2]", self.name)
 
         validator.check_equal_int(len(dy_shape), 3, "dy_shape", self.name)
-        validator.check_equal_int(dy_shape[1], dhy_shape[1], "dy[1]", self.name)
-        validator.check_int(dy_shape[2], self.hidden_size * self.num_directions, Rel.EQ, "dy[2]", self.name)
+        validator.check_equal_int(
+            dy_shape[1], dhy_shape[1], "dy[1]", self.name)
+        validator.check_int(
+            dy_shape[2], self.hidden_size * self.num_directions, Rel.EQ, "dy[2]", self.name)
 
         dx_shape = (y_shape[0], y_shape[1], self.input_size)
         dhx_shape = dhy_shape
@@ -1422,7 +1593,8 @@ class GruGradData(PrimitiveWithInfer):
     def infer_dtype(self, y_dtype, dy_dtype, dhy_dtype, w_dtype,
                     hx_dtype, reserve_dtype, state_dtype):
         args = {"dy": dy_dtype, "dhy": dhy_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, (mstype.float32, mstype.float16), self.name)
+        validator.check_tensors_dtypes_same_and_valid(
+            args, (mstype.float32, mstype.float16), self.name)
         return (dy_dtype, dy_dtype)
 
 
@@ -1431,13 +1603,20 @@ class GruGradWeight(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, input_size, hidden_size, num_layers, has_bias, bidirectional, dropout):
-        self.input_size = validator.check_positive_int(input_size, 'input_size', self.name)
-        self.hidden_size = validator.check_positive_int(hidden_size, 'hidden_size', self.name)
-        self.num_layers = validator.check_positive_int(num_layers, 'num_layers', self.name)
-        self.has_bias = validator.check_value_type('has_bias', has_bias, (bool,), self.name)
-        self.bidirectional = validator.check_value_type('bidirectional', bidirectional, (bool,), self.name)
-        self.dropout = validator.check_value_type("dropout", dropout, [float], self.name)
-        self.dropout = validator.check_float_range(dropout, 0, 1, Rel.INC_BOTH, 'dropout', self.name)
+        self.input_size = validator.check_positive_int(
+            input_size, 'input_size', self.name)
+        self.hidden_size = validator.check_positive_int(
+            hidden_size, 'hidden_size', self.name)
+        self.num_layers = validator.check_positive_int(
+            num_layers, 'num_layers', self.name)
+        self.has_bias = validator.check_value_type(
+            'has_bias', has_bias, (bool,), self.name)
+        self.bidirectional = validator.check_value_type(
+            'bidirectional', bidirectional, (bool,), self.name)
+        self.dropout = validator.check_value_type(
+            "dropout", dropout, [float], self.name)
+        self.dropout = validator.check_float_range(
+            dropout, 0, 1, Rel.INC_BOTH, 'dropout', self.name)
 
         if bidirectional:
             self.num_directions = 2
@@ -1532,20 +1711,30 @@ class DynamicGRUV2Grad(PrimitiveWithInfer):
                  time_major=True,
                  gate_order="rzh",
                  reset_after=True):
-        self.cell_depth = validator.check_value_type("cell_depth", cell_depth, [int], self.name)
-        self.keep_prob = validator.check_value_type("keep_prob", keep_prob, [float], self.name)
-        self.cell_clip = validator.check_value_type("cell_clip", cell_clip, [float], self.name)
-        self.num_proj = validator.check_non_negative_int(num_proj, "num_proj", self.name)
-        self.time_major = validator.check_value_type("time_major", time_major, [bool], self.name)
-        self.direction = validator.check_string(direction, ['UNIDIRECTIONAL'], "direction", self.name)
-        self.gate_order = validator.check_string(gate_order, ['zrh', 'rzh'], "gate_order", self.name)
-        self.reset_after = validator.check_value_type("reset_after", reset_after, [bool], self.name)
+        self.cell_depth = validator.check_value_type(
+            "cell_depth", cell_depth, [int], self.name)
+        self.keep_prob = validator.check_value_type(
+            "keep_prob", keep_prob, [float], self.name)
+        self.cell_clip = validator.check_value_type(
+            "cell_clip", cell_clip, [float], self.name)
+        self.num_proj = validator.check_non_negative_int(
+            num_proj, "num_proj", self.name)
+        self.time_major = validator.check_value_type(
+            "time_major", time_major, [bool], self.name)
+        self.direction = validator.check_string(
+            direction, ['UNIDIRECTIONAL'], "direction", self.name)
+        self.gate_order = validator.check_string(
+            gate_order, ['zrh', 'rzh'], "gate_order", self.name)
+        self.reset_after = validator.check_value_type(
+            "reset_after", reset_after, [bool], self.name)
 
     def infer_shape(self, x_shape, winput_shape, whidden_shape, y_shape, init_h_shape, h_shape,
                     dy_shape, dh_shape, update_shape, reset_shape, new_shape, hnew_shape, seq_shape, mask_shape):
         validator.check_int(len(x_shape), 3, Rel.EQ, "x shape", self.name)
-        validator.check_int(len(winput_shape), 2, Rel.EQ, "weight input shape rank", self.name)
-        validator.check_int(len(whidden_shape), 2, Rel.EQ, "weight hidden shape rank", self.name)
+        validator.check_int(len(winput_shape), 2, Rel.EQ,
+                            "weight input shape rank", self.name)
+        validator.check_int(len(whidden_shape), 2, Rel.EQ,
+                            "weight hidden shape rank", self.name)
         validator.check_int(len(y_shape), 3, Rel.EQ, "y shape rank", self.name)
         num_step, batch_size, input_size = x_shape
         hidden_size = whidden_shape[0]
@@ -1554,24 +1743,33 @@ class DynamicGRUV2Grad(PrimitiveWithInfer):
         validator.check("weight_input_shape", winput_shape, "excepted shape",
                         [input_size, 3 * hidden_size], Rel.EQ, self.name)
         if self.num_proj > 0:
-            valid_y_shape = [num_step, batch_size, min(hidden_size, self.num_proj)]
+            valid_y_shape = [num_step, batch_size,
+                             min(hidden_size, self.num_proj)]
         else:
             valid_y_shape = [num_step, batch_size, hidden_size]
-        validator.check("y_shape", y_shape, "excepted shape", valid_y_shape, Rel.EQ, self.name)
+        validator.check("y_shape", y_shape, "excepted shape",
+                        valid_y_shape, Rel.EQ, self.name)
 
         validator.check("init_h_shape", init_h_shape, "excepted shape",
                         [batch_size, hidden_size], Rel.EQ, self.name)
         valid_shape = [num_step, batch_size, hidden_size]
-        validator.check("h_shape", h_shape, "excepted shape", valid_shape, Rel.EQ, self.name)
-        validator.check("dy_shape", dy_shape, "excepted shape", valid_shape, Rel.EQ, self.name)
+        validator.check("h_shape", h_shape, "excepted shape",
+                        valid_shape, Rel.EQ, self.name)
+        validator.check("dy_shape", dy_shape, "excepted shape",
+                        valid_shape, Rel.EQ, self.name)
         validator.check("dh_shape", dh_shape, "excepted shape",
                         [batch_size, hidden_size], Rel.EQ, self.name)
-        validator.check("update_shape", update_shape, "excepted shape", valid_shape, Rel.EQ, self.name)
-        validator.check("reset_shape", reset_shape, "excepted shape", valid_shape, Rel.EQ, self.name)
-        validator.check("new_shape", new_shape, "excepted shape", valid_shape, Rel.EQ, self.name)
-        validator.check("hnew_shape", hnew_shape, "excepted shape", valid_shape, Rel.EQ, self.name)
+        validator.check("update_shape", update_shape,
+                        "excepted shape", valid_shape, Rel.EQ, self.name)
+        validator.check("reset_shape", reset_shape,
+                        "excepted shape", valid_shape, Rel.EQ, self.name)
+        validator.check("new_shape", new_shape, "excepted shape",
+                        valid_shape, Rel.EQ, self.name)
+        validator.check("hnew_shape", hnew_shape,
+                        "excepted shape", valid_shape, Rel.EQ, self.name)
         if seq_shape is not None:
-            validator.check("seq_shape", seq_shape, "batch_size", batch_size, Rel.EQ, self.name)
+            validator.check("seq_shape", seq_shape, "batch_size",
+                            batch_size, Rel.EQ, self.name)
 
         dx_shape = (num_step, batch_size, input_size)
         dh_shape = (batch_size, hidden_size)
@@ -1586,15 +1784,22 @@ class DynamicGRUV2Grad(PrimitiveWithInfer):
         args = {"y_dtype": y_dtype, "h_dtype": h_dtype, "dy_dtype": dy_dtype,
                 "dh_dtype": dh_dtype, "update_dtype": update_dtype, "reset_dtype": reset_dtype,
                 "new_dtype": new_dtype, "hnew_dtype": hnew_dtype}
-        validator.check_tensor_dtype_valid("x_dtype", x_dtype, valid_types, self.name)
-        validator.check_tensor_dtype_valid("winput_dtype", winput_dtype, valid_types, self.name)
-        validator.check_tensor_dtype_valid("whidden_dtype", whidden_dtype, valid_types, self.name)
-        validator.check_tensor_dtype_valid("init_h_dtype", init_h_dtype, valid_types, self.name)
-        validator.check_tensors_dtypes_same_and_valid(args, valid_types, self.name)
+        validator.check_tensor_dtype_valid(
+            "x_dtype", x_dtype, valid_types, self.name)
+        validator.check_tensor_dtype_valid(
+            "winput_dtype", winput_dtype, valid_types, self.name)
+        validator.check_tensor_dtype_valid(
+            "whidden_dtype", whidden_dtype, valid_types, self.name)
+        validator.check_tensor_dtype_valid(
+            "init_h_dtype", init_h_dtype, valid_types, self.name)
+        validator.check_tensors_dtypes_same_and_valid(
+            args, valid_types, self.name)
         if seq_dtype is not None:
-            validator.check_tensor_dtype_valid("seq_dtype", seq_dtype, valid_types, self.name)
+            validator.check_tensor_dtype_valid(
+                "seq_dtype", seq_dtype, valid_types, self.name)
         if mask_dtype is not None:
-            validator.check_tensor_dtype_valid("mask_dtype", mask_dtype, valid_types, self.name)
+            validator.check_tensor_dtype_valid(
+                "mask_dtype", mask_dtype, valid_types, self.name)
         return x_dtype, x_dtype, x_dtype, x_dtype, x_dtype, x_dtype
 
 
@@ -1607,7 +1812,7 @@ class PReLUGrad(PrimitiveWithInfer):
 
     Inputs:
         - **y_backprop** (Tensor) - Representing the backprop of the next layer.
-        - **input_x** (Tensor) - Must be the input `input_x` of forward operator PRelu.
+        - **input_x** (Tensor) - must be the input `input_x` of forward operator PRelu.
         - **weight** (Tensor) - Float Tensor, w > 0, must be the input `weight` of forward operator PRelu.
 
     Outputs:
@@ -1657,7 +1862,8 @@ class ReluGradV2(Primitive):
 
     @prim_attr_register
     def __init__(self):
-        self.init_prim_io_names(inputs=['gradients', 'mask'], outputs=['output'])
+        self.init_prim_io_names(
+            inputs=['gradients', 'mask'], outputs=['output'])
 
     def __call__(self, gradients, mask):
         raise NotImplementedError
@@ -1697,13 +1903,17 @@ class ResizeBilinearGrad(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, align_corners=False, half_pixel_centers=False):
         """init"""
-        validator.check_value_type("align_corners", align_corners, [bool], self.name)
-        validator.check_value_type("half_pixel_centers", half_pixel_centers, [bool], self.name)
-        self.align_corners = validator.check_value_type("align_corners", align_corners, [bool], self.name)
+        validator.check_value_type(
+            "align_corners", align_corners, [bool], self.name)
+        validator.check_value_type(
+            "half_pixel_centers", half_pixel_centers, [bool], self.name)
+        self.align_corners = validator.check_value_type(
+            "align_corners", align_corners, [bool], self.name)
         self.half_pixel_centers = validator.check_value_type("half_pixel_centers",
                                                              half_pixel_centers, [bool], self.name)
         if half_pixel_centers and align_corners:
-            raise ValueError(f"If half_pixel_centers is True, align_corners should be False, but got {align_corners}")
+            raise ValueError(
+                f"If half_pixel_centers is True, align_corners must be False, but got {align_corners}")
         target = context.get_context("device_target")
         if half_pixel_centers and target.lower() != "ascend":
             raise ValueError(f"Currently `half_pixel_centers`=True only support in Ascend device_target, "
@@ -1749,11 +1959,15 @@ class ROIAlignGrad(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, xdiff_shape, pooled_height, pooled_width, spatial_scale, sample_num=2):
         """Initialize ROIAlignGrad"""
-        validator.check_value_type("pooled_height", pooled_height, [int], self.name)
-        validator.check_value_type("pooled_width", pooled_width, [int], self.name)
-        validator.check_value_type("spatial_scale", spatial_scale, [float], self.name)
+        validator.check_value_type(
+            "pooled_height", pooled_height, [int], self.name)
+        validator.check_value_type(
+            "pooled_width", pooled_width, [int], self.name)
+        validator.check_value_type(
+            "spatial_scale", spatial_scale, [float], self.name)
         validator.check_value_type("sample_num", sample_num, [int], self.name)
-        validator.check_value_type("xdiff_shape", xdiff_shape, [tuple], self.name)
+        validator.check_value_type(
+            "xdiff_shape", xdiff_shape, [tuple], self.name)
         self.xdiff_shape = xdiff_shape
         self.pooled_height = pooled_height
         self.pooled_width = pooled_width
@@ -1781,9 +1995,12 @@ class PsROIPoolingGrad(PrimitiveWithInfer):
         validator.check_value_type("height", height, [int], self.name)
         validator.check_value_type("width", width, [int], self.name)
         validator.check_value_type("num_rois", num_rois, [int], self.name)
-        validator.check_value_type("pooled_height", pooled_height, [int], self.name)
-        validator.check_value_type("pooled_width", pooled_width, [int], self.name)
-        validator.check_value_type("spatial_scale", spatial_scale, [float], self.name)
+        validator.check_value_type(
+            "pooled_height", pooled_height, [int], self.name)
+        validator.check_value_type(
+            "pooled_width", pooled_width, [int], self.name)
+        validator.check_value_type(
+            "spatial_scale", spatial_scale, [float], self.name)
         validator.check_value_type("out_dim", out_dim, [int], self.name)
         self.batch_size = batch_size
         self.channels = channels
@@ -1823,8 +2040,10 @@ class _ActivationGrad(PrimitiveWithInfer):
 
     def infer_dtype(self, y_grad_dtype, x_dtype):
         valid_dtypes = (mstype.float16, mstype.float32)
-        validator.check_tensor_dtype_valid("y_grad", y_grad_dtype, valid_dtypes, self.name)
-        validator.check_tensor_dtype_valid("x", x_dtype, valid_dtypes, self.name)
+        validator.check_tensor_dtype_valid(
+            "y_grad", y_grad_dtype, valid_dtypes, self.name)
+        validator.check_tensor_dtype_valid(
+            "x", x_dtype, valid_dtypes, self.name)
         return x_dtype
 
 
@@ -1851,7 +2070,8 @@ class SliceGrad(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize SliceGrad"""
-        self.init_prim_io_names(inputs=['dy', 'x', 'begin', 'size'], outputs=['dx'])
+        self.init_prim_io_names(
+            inputs=['dy', 'x', 'begin', 'size'], outputs=['dx'])
 
     def __infer__(self, dy, x, begin, size):
         dy_shape, x_shape, size_value, begin_v = dy['shape'], x['shape'], size['value'], begin['value']
@@ -1861,8 +2081,10 @@ class SliceGrad(PrimitiveWithInfer):
             for i in range(dy_shape_len):
                 if size_value[i] == -1:
                     size_value[i] = x_shape[i] - begin_v[i]
-                validator.check(f'dy_shape[{i}]', dy_shape[i], f'x_shape[{i}]', x_shape[i], Rel.LE, self.name)
-                validator.check(f'dy_shape[{i}]', dy_shape[i], f'size_shape[{i}]', size_value[i], Rel.EQ, self.name)
+                validator.check(
+                    f'dy_shape[{i}]', dy_shape[i], f'x_shape[{i}]', x_shape[i], Rel.LE, self.name)
+                validator.check(
+                    f'dy_shape[{i}]', dy_shape[i], f'size_shape[{i}]', size_value[i], Rel.EQ, self.name)
 
         if 'max_shape' in x:
             max_shape = x['max_shape']
@@ -1883,29 +2105,40 @@ class NLLLossGrad(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, reduction="mean"):
         """Initialize NLLLoss"""
-        self.init_prim_io_names(inputs=['x', 'loss_grad', 'target', 'weight', 'total_weight'], outputs=['x_grad'])
-        self.reduction = validator.check_string(reduction, ['none', 'sum', 'mean'], 'reduction', self.name)
+        self.init_prim_io_names(
+            inputs=['x', 'loss_grad', 'target', 'weight', 'total_weight'], outputs=['x_grad'])
+        self.reduction = validator.check_string(
+            reduction, ['none', 'sum', 'mean'], 'reduction', self.name)
         self.add_prim_attr('reduction', self.reduction)
 
     def infer_shape(self, x_shape, y_grad_shape, t_shape, w_shape, tw_shape):
         validator.check_int(len(x_shape), [1, 2], Rel.IN, "x rank", self.name)
         validator.check_int(len(t_shape), 1, Rel.EQ, "target rank", self.name)
         validator.check_int(len(w_shape), 1, Rel.EQ, "weight rank", self.name)
-        validator.check(f"input_shape[0]", x_shape[0], "target_shape", t_shape[0], Rel.EQ, self.name)
+        validator.check(f"input_shape[0]", x_shape[0],
+                        "target_shape", t_shape[0], Rel.EQ, self.name)
         if len(x_shape) == 1:
-            validator.check(f"input_shape[0]", x_shape[0], "weight_shape", w_shape[0], Rel.EQ, self.name)
+            validator.check(
+                f"input_shape[0]", x_shape[0], "weight_shape", w_shape[0], Rel.EQ, self.name)
         else:
-            validator.check(f"input_shape[1]", x_shape[1], "weight_shape", w_shape[0], Rel.EQ, self.name)
+            validator.check(
+                f"input_shape[1]", x_shape[1], "weight_shape", w_shape[0], Rel.EQ, self.name)
         return x_shape
 
     def infer_dtype(self, x_dtype, y_grad_dtype, t_dtype, w_dtype, tw_dtype):
         valid_dtypes = (mstype.float16, mstype.float32)
-        validator.check_tensor_dtype_valid("x_dtype", x_dtype, valid_dtypes, self.name)
-        validator.check_tensor_dtype_valid("y_grad_dtype", y_grad_dtype, valid_dtypes, self.name)
-        validator.check_tensor_dtype_valid("t_dtype", t_dtype, mstype.int32, self.name)
-        validator.check_tensor_dtype_valid("w_dtype", w_dtype, valid_dtypes, self.name)
-        validator.check_tensor_dtype_valid("tw_dtype", tw_dtype, valid_dtypes, self.name)
-        validator.check('tw_shape_dtype', tw_dtype, 'w_shape_dtype', w_dtype, Rel.EQ, self.name)
+        validator.check_tensor_dtype_valid(
+            "x_dtype", x_dtype, valid_dtypes, self.name)
+        validator.check_tensor_dtype_valid(
+            "y_grad_dtype", y_grad_dtype, valid_dtypes, self.name)
+        validator.check_tensor_dtype_valid(
+            "t_dtype", t_dtype, mstype.int32, self.name)
+        validator.check_tensor_dtype_valid(
+            "w_dtype", w_dtype, valid_dtypes, self.name)
+        validator.check_tensor_dtype_valid(
+            "tw_dtype", tw_dtype, valid_dtypes, self.name)
+        validator.check('tw_shape_dtype', tw_dtype,
+                        'w_shape_dtype', w_dtype, Rel.EQ, self.name)
         return x_dtype
 
 
@@ -1922,8 +2155,10 @@ class SoftMarginLossGrad(Primitive):
 
     @prim_attr_register
     def __init__(self, reduction="mean"):
-        self.init_prim_io_names(inputs=['predict', 'label', "dout"], outputs=['gradient'])
-        self.reduction = validator.check_string(reduction, ['none', 'sum', 'mean'], 'reduction', self.name)
+        self.init_prim_io_names(
+            inputs=['predict', 'label', "dout"], outputs=['gradient'])
+        self.reduction = validator.check_string(
+            reduction, ['none', 'sum', 'mean'], 'reduction', self.name)
 
 
 class StridedSliceGrad(Primitive):
@@ -1951,10 +2186,14 @@ class StridedSliceGrad(Primitive):
         """Initialize StridedSliceGrad"""
         validator.check_value_type('begin_mask', begin_mask, [int], self.name)
         validator.check_value_type('end_mask', end_mask, [int], self.name)
-        validator.check_value_type('ellipsis_mask', ellipsis_mask, [int], self.name)
-        validator.check_value_type('new_axis_mask', new_axis_mask, [int], self.name)
-        validator.check_value_type('shrink_axis_mask', shrink_axis_mask, [int], self.name)
-        self.init_prim_io_names(inputs=['dy', 'shapex', 'begin', 'end', 'strides'], outputs=['output'])
+        validator.check_value_type(
+            'ellipsis_mask', ellipsis_mask, [int], self.name)
+        validator.check_value_type(
+            'new_axis_mask', new_axis_mask, [int], self.name)
+        validator.check_value_type(
+            'shrink_axis_mask', shrink_axis_mask, [int], self.name)
+        self.init_prim_io_names(
+            inputs=['dy', 'shapex', 'begin', 'end', 'strides'], outputs=['output'])
 
 
 class SoftplusGrad(Primitive):
@@ -1962,7 +2201,8 @@ class SoftplusGrad(Primitive):
 
     @prim_attr_register
     def __init__(self):
-        self.init_prim_io_names(inputs=['gradients', 'features'], outputs=['backprops'])
+        self.init_prim_io_names(
+            inputs=['gradients', 'features'], outputs=['backprops'])
 
 
 class TanhGrad(Primitive):
@@ -1980,14 +2220,19 @@ class MirrorPadGrad(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, mode="REFLECT"):
         """Initialize MirrorPad"""
-        validator.check_string(mode, ['REFLECT', 'SYMMETRIC'], 'mode', self.name)
+        validator.check_string(
+            mode, ['REFLECT', 'SYMMETRIC'], 'mode', self.name)
         self.mode = mode
 
     def __infer__(self, dout, paddings):
-        validator.check_subclass("dout", dout['dtype'], mstype.tensor, self.name)
-        validator.check_subclass("paddings", paddings['dtype'], mstype.tensor, self.name)
-        validator.check("paddings rank", len(paddings['shape']), "expected", 2, Rel.EQ, self.name)
-        validator.check("paddings dim_1", paddings['shape'][1], "expected", 2, Rel.EQ, self.name)
+        validator.check_subclass(
+            "dout", dout['dtype'], mstype.tensor, self.name)
+        validator.check_subclass(
+            "paddings", paddings['dtype'], mstype.tensor, self.name)
+        validator.check("paddings rank", len(
+            paddings['shape']), "expected", 2, Rel.EQ, self.name)
+        validator.check("paddings dim_1",
+                        paddings['shape'][1], "expected", 2, Rel.EQ, self.name)
 
         if paddings['value'] is None:
             raise ValueError(f"For {self.name}, paddings must be const.")
@@ -2027,7 +2272,8 @@ class EmbeddingLookupCommGrad(PrimitiveWithInfer):
         """
         dy_shape = tuple(dy['shape'])
         split_num_value = split_num['value']
-        validator.check_value_type("split_num_value", split_num_value, [int], self.name)
+        validator.check_value_type(
+            "split_num_value", split_num_value, [int], self.name)
         dy_shape_all = self.tuple_setitem(dy_shape, 0, dy_shape[0] * 8)
         return {'shape': dy_shape_all,
                 'dtype': dy['dtype'],
@@ -2084,26 +2330,42 @@ class BasicLSTMCellCStateGrad(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, forget_bias, activation):
-        self.forget_bias = validator.check_value_type("forget_bias", forget_bias, [float], self.name)
-        self.activation = validator.check_string(activation, ['tanh'], "activation", self.name)
+        self.forget_bias = validator.check_value_type(
+            "forget_bias", forget_bias, [float], self.name)
+        self.activation = validator.check_string(
+            activation, ['tanh'], "activation", self.name)
 
     def infer_shape(self, c_shape, dht_shape, dct_shape, it_shape, jt_shape, ft_shape, ot_shape, tanhct_shape):
-        # dhy and dcy should be same shape
+        # dhy and dcy must be same shape
         validator.check_equal_int(len(c_shape), 2, "c rank", self.name)
-        validator.check("dht rank", len(dht_shape), "c rank", len(c_shape), Rel.EQ, self.name)
-        validator.check("dct rank", len(dct_shape), "c rank", len(c_shape), Rel.EQ, self.name)
-        validator.check("it rank", len(it_shape), "c rank", len(c_shape), Rel.EQ, self.name)
-        validator.check("jt rank", len(jt_shape), "c rank", len(c_shape), Rel.EQ, self.name)
-        validator.check("ft rank", len(ft_shape), "c rank", len(c_shape), Rel.EQ, self.name)
-        validator.check("ot rank", len(ot_shape), "c rank", len(c_shape), Rel.EQ, self.name)
-        validator.check("tanhct rank", len(tanhct_shape), "c rank", len(c_shape), Rel.EQ, self.name)
-        validator.check("dht shape", dht_shape, "c shape", c_shape, Rel.EQ, self.name)
-        validator.check("dct shape", dct_shape, "c shape", c_shape, Rel.EQ, self.name)
-        validator.check("it shape", it_shape, "c shape", c_shape, Rel.EQ, self.name)
-        validator.check("jt shape", jt_shape, "c shape", c_shape, Rel.EQ, self.name)
-        validator.check("ft shape", ft_shape, "c shape", c_shape, Rel.EQ, self.name)
-        validator.check("ot shape", ot_shape, "c shape", c_shape, Rel.EQ, self.name)
-        validator.check("tanhct shape", tanhct_shape, "c shape", c_shape, Rel.EQ, self.name)
+        validator.check("dht rank", len(dht_shape), "c rank",
+                        len(c_shape), Rel.EQ, self.name)
+        validator.check("dct rank", len(dct_shape), "c rank",
+                        len(c_shape), Rel.EQ, self.name)
+        validator.check("it rank", len(it_shape), "c rank",
+                        len(c_shape), Rel.EQ, self.name)
+        validator.check("jt rank", len(jt_shape), "c rank",
+                        len(c_shape), Rel.EQ, self.name)
+        validator.check("ft rank", len(ft_shape), "c rank",
+                        len(c_shape), Rel.EQ, self.name)
+        validator.check("ot rank", len(ot_shape), "c rank",
+                        len(c_shape), Rel.EQ, self.name)
+        validator.check("tanhct rank", len(tanhct_shape),
+                        "c rank", len(c_shape), Rel.EQ, self.name)
+        validator.check("dht shape", dht_shape, "c shape",
+                        c_shape, Rel.EQ, self.name)
+        validator.check("dct shape", dct_shape, "c shape",
+                        c_shape, Rel.EQ, self.name)
+        validator.check("it shape", it_shape, "c shape",
+                        c_shape, Rel.EQ, self.name)
+        validator.check("jt shape", jt_shape, "c shape",
+                        c_shape, Rel.EQ, self.name)
+        validator.check("ft shape", ft_shape, "c shape",
+                        c_shape, Rel.EQ, self.name)
+        validator.check("ot shape", ot_shape, "c shape",
+                        c_shape, Rel.EQ, self.name)
+        validator.check("tanhct shape", tanhct_shape,
+                        "c shape", c_shape, Rel.EQ, self.name)
 
         dgate_shape = (c_shape[0], 4 * c_shape[1])
         dct_1_shape = c_shape
@@ -2118,15 +2380,24 @@ class BasicLSTMCellCStateGrad(PrimitiveWithInfer):
         validator.check_subclass("jt", jt_dtype, [mstype.tensor], self.name)
         validator.check_subclass("ft", ft_dtype, [mstype.tensor], self.name)
         validator.check_subclass("ot", ot_dtype, [mstype.tensor], self.name)
-        validator.check_subclass("tanhct", tanhct_dtype, [mstype.tensor], self.name)
-        validator.check_type_name("c", c_dtype, [mstype.float16, mstype.float32], self.name)
-        validator.check_type_name("dht", dht_dtype, [mstype.float16, mstype.float32], self.name)
-        validator.check_type_name("dct", dct_dtype, [mstype.float16, mstype.float32], self.name)
-        validator.check_type_name("it", it_dtype, [mstype.float16, mstype.float32], self.name)
-        validator.check_type_name("jt", jt_dtype, [mstype.float16, mstype.float32], self.name)
-        validator.check_type_name("ft", ft_dtype, [mstype.float16, mstype.float32], self.name)
-        validator.check_type_name("ot", ot_dtype, [mstype.float16, mstype.float32], self.name)
-        validator.check_type_name("tanhct", tanhct_dtype, [mstype.float16, mstype.float32], self.name)
+        validator.check_subclass("tanhct", tanhct_dtype, [
+                                 mstype.tensor], self.name)
+        validator.check_type_name(
+            "c", c_dtype, [mstype.float16, mstype.float32], self.name)
+        validator.check_type_name(
+            "dht", dht_dtype, [mstype.float16, mstype.float32], self.name)
+        validator.check_type_name(
+            "dct", dct_dtype, [mstype.float16, mstype.float32], self.name)
+        validator.check_type_name(
+            "it", it_dtype, [mstype.float16, mstype.float32], self.name)
+        validator.check_type_name(
+            "jt", jt_dtype, [mstype.float16, mstype.float32], self.name)
+        validator.check_type_name(
+            "ft", ft_dtype, [mstype.float16, mstype.float32], self.name)
+        validator.check_type_name(
+            "ot", ot_dtype, [mstype.float16, mstype.float32], self.name)
+        validator.check_type_name("tanhct", tanhct_dtype, [
+                                  mstype.float16, mstype.float32], self.name)
         return (c_dtype, c_dtype)
 
 
@@ -2139,11 +2410,16 @@ class BasicLSTMCellWeightGrad(PrimitiveWithInfer):
 
     def infer_shape(self, x_shape, h_shape, dgate_shape):
         validator.check_equal_int(len(x_shape), 2, "x rank", self.name)
-        validator.check("h rank", len(h_shape), " x rank", len(x_shape), Rel.EQ, self.name)
-        validator.check("dgate rank", len(dgate_shape), "x rank", len(x_shape), Rel.EQ, self.name)
-        validator.check("h_shape[0]", h_shape[0], "x_shape[0]", x_shape[0], Rel.EQ, self.name)
-        validator.check("dgate_shape[0]", dgate_shape[0], "h_shape[0]", h_shape[0], Rel.EQ, self.name)
-        validator.check("dgate_shape[1]", dgate_shape[1], "4*h_shape[1]", 4 * h_shape[1], Rel.EQ, self.name)
+        validator.check("h rank", len(h_shape), " x rank",
+                        len(x_shape), Rel.EQ, self.name)
+        validator.check("dgate rank", len(dgate_shape),
+                        "x rank", len(x_shape), Rel.EQ, self.name)
+        validator.check("h_shape[0]", h_shape[0],
+                        "x_shape[0]", x_shape[0], Rel.EQ, self.name)
+        validator.check("dgate_shape[0]", dgate_shape[0],
+                        "h_shape[0]", h_shape[0], Rel.EQ, self.name)
+        validator.check("dgate_shape[1]", dgate_shape[1],
+                        "4*h_shape[1]", 4 * h_shape[1], Rel.EQ, self.name)
         input_size = x_shape[1]
         hidden_size = h_shape[1]
         dw_shape = (input_size + hidden_size, 4 * hidden_size)
@@ -2153,10 +2429,14 @@ class BasicLSTMCellWeightGrad(PrimitiveWithInfer):
     def infer_dtype(self, x_dtype, h_dtype, dgate_dtype):
         validator.check_subclass("x", x_dtype, mstype.tensor, self.name)
         validator.check_subclass("h", h_dtype, mstype.tensor, self.name)
-        validator.check_subclass("dgate", dgate_dtype, mstype.tensor, self.name)
-        validator.check_type_name("x", x_dtype, [mstype.float16, mstype.float32], self.name)
-        validator.check_type_name("h", h_dtype, [mstype.float16, mstype.float32], self.name)
-        validator.check_type_name("dgate", dgate_dtype, [mstype.float16, mstype.float32], self.name)
+        validator.check_subclass("dgate", dgate_dtype,
+                                 mstype.tensor, self.name)
+        validator.check_type_name(
+            "x", x_dtype, [mstype.float16, mstype.float32], self.name)
+        validator.check_type_name(
+            "h", h_dtype, [mstype.float16, mstype.float32], self.name)
+        validator.check_type_name("dgate", dgate_dtype, [
+                                  mstype.float16, mstype.float32], self.name)
         return (x_dtype, x_dtype)
 
 
@@ -2165,13 +2445,16 @@ class BasicLSTMCellInputGrad(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, keep_prob):
-        self.keep_prob = validator.check_value_type("keep_prob", keep_prob, [float], self.name)
-        self.keep_prob = validator.check_float_range(keep_prob, 0.0, 1.0, Rel.INC_BOTH, "keep_prob", self.name)
+        self.keep_prob = validator.check_value_type(
+            "keep_prob", keep_prob, [float], self.name)
+        self.keep_prob = validator.check_float_range(
+            keep_prob, 0.0, 1.0, Rel.INC_BOTH, "keep_prob", self.name)
 
     def infer_shape(self, dgate_shape, w_shape):
         validator.check_equal_int(len(dgate_shape), 2, "dgate rank", self.name)
         validator.check_equal_int(len(w_shape), 2, "w rank", self.name)
-        validator.check("dgate_shape[1]", dgate_shape[1], "w_shape[1]", w_shape[1], Rel.EQ, self.name)
+        validator.check("dgate_shape[1]", dgate_shape[1],
+                        "w_shape[1]", w_shape[1], Rel.EQ, self.name)
         batch_size = dgate_shape[0]
         hidden_size = dgate_shape[1] // 4
         input_size = w_shape[0] - hidden_size
@@ -2180,10 +2463,13 @@ class BasicLSTMCellInputGrad(PrimitiveWithInfer):
         return (dxt_shape, dht_shape)
 
     def infer_dtype(self, dgate_dtype, w_dtype):
-        validator.check_subclass("dgate", dgate_dtype, mstype.tensor, self.name)
+        validator.check_subclass("dgate", dgate_dtype,
+                                 mstype.tensor, self.name)
         validator.check_subclass("w", w_dtype, mstype.tensor, self.name)
-        validator.check_type_name("dgate", dgate_dtype, [mstype.float16, mstype.float32], self.name)
-        validator.check_type_name("w", w_dtype, [mstype.float16, mstype.float32], self.name)
+        validator.check_type_name("dgate", dgate_dtype, [
+                                  mstype.float16, mstype.float32], self.name)
+        validator.check_type_name(
+            "w", w_dtype, [mstype.float16, mstype.float32], self.name)
         return (dgate_dtype, dgate_dtype)
 
 
@@ -2201,14 +2487,16 @@ class LRNGrad(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, depth_radius=5, bias=1.0, alpha=1.0, beta=0.5):
         self.init_prim_io_names(inputs=['grads', 'x', 'y'], outputs=['z'])
-        validator.check_value_type("depth_radius", depth_radius, [int], self.name)
+        validator.check_value_type(
+            "depth_radius", depth_radius, [int], self.name)
         validator.check_value_type("bias", bias, [float], self.name)
         validator.check_value_type("alpha", alpha, [float], self.name)
         validator.check_value_type("beta", beta, [float], self.name)
 
     def infer_dtype(self, grads, x, y):
         args = {"grads": grads, "x": x, "y": y}
-        validator.check_tensors_dtypes_same_and_valid(args, (mstype.float16, mstype.float32,), self.name)
+        validator.check_tensors_dtypes_same_and_valid(
+            args, (mstype.float16, mstype.float32,), self.name)
         return x
 
     def infer_shape(self, grads, x, y):
@@ -2255,7 +2543,8 @@ class SoftShrinkGrad(Primitive):
 
     @prim_attr_register
     def __init__(self, lambd=0.5):
-        self.init_prim_io_names(inputs=['input_grad', 'input_x'], outputs=['output'])
+        self.init_prim_io_names(
+            inputs=['input_grad', 'input_x'], outputs=['output'])
         validator.check_value_type("lambd", lambd, [float], self.name)
         validator.check_number("lambd", lambd, 0, Rel.GE, self.name)
 
@@ -2266,7 +2555,8 @@ class CdistGrad(Primitive):
     @prim_attr_register
     def __init__(self, p=2.0):
         validator.check_value_type("p", p, [float], self.name)
-        self.init_prim_io_names(inputs=['grad', 'input_x', 'input_y', 'cdist'], outputs=['output'])
+        self.init_prim_io_names(
+            inputs=['grad', 'input_x', 'input_y', 'cdist'], outputs=['output'])
 
 
 class HShrinkGrad(Primitive):
@@ -2279,7 +2569,7 @@ class HShrinkGrad(Primitive):
     Inputs:
         - **Gradients** (Tensor) - the gradients of loss to output of HShrink function.
           Currently gradients data type only support float16 and float32.
-        - **Features** (Tensor) - Must be the input `input_x` of the forward operator HSHrink.
+        - **Features** (Tensor) - must be the input `input_x` of the forward operator HSHrink.
           Currently features data type only support float16 and float32.
 
     Outputs:
@@ -2310,10 +2600,14 @@ class ParallelResizeBilinearGrad(PrimitiveWithInfer):
     def __init__(self, ori_image_size, src_start_w, dst_start_w, align_corners):
         """Initialize ParallelResizeBilinearGrad."""
         self.init_prim_io_names(inputs=["grad", "x", "size"], outputs=['y'])
-        validator.check_value_type("ori_image_size", ori_image_size, [tuple, list], self.name)
-        validator.check_value_type("src_start_w", src_start_w, [int], self.name)
-        validator.check_value_type("dst_start_w", dst_start_w, [int], self.name)
-        validator.check_value_type("align_corners", align_corners, [bool], self.name)
+        validator.check_value_type("ori_image_size", ori_image_size, [
+                                   tuple, list], self.name)
+        validator.check_value_type(
+            "src_start_w", src_start_w, [int], self.name)
+        validator.check_value_type(
+            "dst_start_w", dst_start_w, [int], self.name)
+        validator.check_value_type(
+            "align_corners", align_corners, [bool], self.name)
         self.ori_image_size = list(ori_image_size)
         self.src_start_w = src_start_w
         self.dst_start_w = dst_start_w
@@ -2331,10 +2625,12 @@ class ParallelResizeBilinearGrad(PrimitiveWithInfer):
         grad_dtype = grad['dtype']
         x_shape = x['shape']
         x_dtype = x['dtype']
-        validator.check_tensor_dtype_valid("grad_dtype", grad_dtype, [mstype.float16, mstype.float32], self.name)
-        validator.check_tensor_dtype_valid("x_dtype", x_dtype, [mstype.float16, mstype.float32], self.name)
+        validator.check_tensor_dtype_valid("grad_dtype", grad_dtype, [
+                                           mstype.float16, mstype.float32], self.name)
+        validator.check_tensor_dtype_valid(
+            "x_dtype", x_dtype, [mstype.float16, mstype.float32], self.name)
         if size_val is None:
-            raise ValueError("size should be const input")
+            raise ValueError("size must be const input")
         output_shape = [grad_shape[0], grad_shape[1], x_shape[2], x_shape[3]]
 
         return {'shape': output_shape,
@@ -2385,21 +2681,25 @@ class GridSampler3DGrad(Primitive):
     @prim_attr_register
     def __init__(self, interpolation_mode='bilinear', padding_mode='zeros', align_corners=False):
         """Initialize GridSampler3DGrad."""
-        validator.check_string(interpolation_mode, ['bilinear', 'nearest'], 'interpolation_mode', self.name)
-        validator.check_string(padding_mode, ['zeros', 'border', 'reflection'], 'padding_mode', self.name)
+        validator.check_string(interpolation_mode, [
+                               'bilinear', 'nearest'], 'interpolation_mode', self.name)
+        validator.check_string(
+            padding_mode, ['zeros', 'border', 'reflection'], 'padding_mode', self.name)
         validator.check_bool(align_corners, 'align_corners', self.name)
-        self.init_prim_io_names(inputs=['grad', 'input_x', 'grid'], outputs=['dx', 'dgrid'])
+        self.init_prim_io_names(
+            inputs=['grad', 'input_x', 'grid'], outputs=['dx', 'dgrid'])
 
 
 class FractionalMaxPoolGrad(Primitive):
     """Computes gradients for FractionalMaxPool operation."""
 
     @prim_attr_register
-    def  __init__(self, overlapping=False):
+    def __init__(self, overlapping=False):
         self.init_prim_io_names(inputs=["orig_input", "orig_output", "out_backprop",
                                         "row_pooling_sequence", "col_pooling_sequence"],
                                 outputs=["y"])
-        validator.check_value_type("overlapping", overlapping, [bool], self.name)
+        validator.check_value_type(
+            "overlapping", overlapping, [bool], self.name)
 
 
 class FractionalMaxPool3DGradWithFixedKsize(Primitive):
@@ -2407,5 +2707,7 @@ class FractionalMaxPool3DGradWithFixedKsize(Primitive):
 
     @prim_attr_register
     def __init__(self, data_format="NCDHW"):
-        self.init_prim_io_names(inputs=["origin_input", "out_backprop", "argmax"], outputs=["y"])
-        self.data_format = validator.check_string(data_format, ['NCDHW', "NDHWC"], 'data_format', self.name)
+        self.init_prim_io_names(
+            inputs=["origin_input", "out_backprop", "argmax"], outputs=["y"])
+        self.data_format = validator.check_string(
+            data_format, ['NCDHW', "NDHWC"], 'data_format', self.name)

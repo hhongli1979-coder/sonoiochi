@@ -91,4 +91,5 @@ def get_partical_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
-get_assign_vmap_rule = vmap_rules_getters.register(P.Assign)(get_assign_vmap_rule)
+get_assign_vmap_rule = vmap_rules_getters.register(
+    P.Assign)(get_assign_vmap_rule)

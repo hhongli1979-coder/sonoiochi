@@ -54,16 +54,19 @@ class ConfusionMatrix(Metric):
         [[1. 1.]
          [1. 1.]]
     """
+
     def __init__(self, num_classes, normalize="no_norm", threshold=0.5):
         super(ConfusionMatrix, self).__init__()
 
-        self.num_classes = validator.check_value_type("num_classes", num_classes, [int])
+        self.num_classes = validator.check_value_type(
+            "num_classes", num_classes, [int])
         if normalize not in ["target", "prediction", "all", "no_norm"]:
-            raise ValueError("For 'ConfusionMatrix', the argument 'normalize' should be in "
+            raise ValueError("For 'ConfusionMatrix', the argument 'normalize' must be in "
                              "['all', 'prediction', 'label', 'no_norm'(None)], but got {}.".format(normalize))
 
         self.normalize = normalize
-        self.threshold = validator.check_value_type("threshold", threshold, [float])
+        self.threshold = validator.check_value_type(
+            "threshold", threshold, [float])
         self.clear()
 
     def clear(self):
@@ -105,7 +108,8 @@ class ConfusionMatrix(Metric):
         if y_pred.ndim == y.ndim and y_pred.dtype in (np.float16, np.float32, np.float64):
             y_pred = (y_pred >= self.threshold).astype(int)
 
-        trans = (y.reshape(-1) * self.num_classes + y_pred.reshape(-1)).astype(int)
+        trans = (y.reshape(-1) * self.num_classes +
+                 y_pred.reshape(-1)).astype(int)
         bincount = np.bincount(trans, minlength=self.num_classes ** 2)
         confusion_matrix = bincount.reshape(self.num_classes, self.num_classes)
         self.confusion_matrix += confusion_matrix
@@ -120,12 +124,15 @@ class ConfusionMatrix(Metric):
         """
 
         if not self._is_update:
-            raise RuntimeError("Please call the 'update' method before calling 'eval' method.")
+            raise RuntimeError(
+                "Please call the 'update' method before calling 'eval' method.")
 
         confusion_matrix = self.confusion_matrix.astype(float)
 
-        matrix_target = confusion_matrix / confusion_matrix.sum(axis=1, keepdims=True)
-        matrix_pred = confusion_matrix / confusion_matrix.sum(axis=0, keepdims=True)
+        matrix_target = confusion_matrix / \
+            confusion_matrix.sum(axis=1, keepdims=True)
+        matrix_pred = confusion_matrix / \
+            confusion_matrix.sum(axis=0, keepdims=True)
         matrix_all = confusion_matrix / confusion_matrix.sum()
         normalize_dict = {"target": matrix_target,
                           "prediction": matrix_pred,
@@ -161,7 +168,7 @@ class ConfusionMatrixMetric(Metric):
                            Default: "sensitivity".
         calculation_method (bool): If true, the measurement for each sample will be calculated first.
                            If not, the confusion matrix of all samples will be accumulated first.
-                           As for classification task, 'calculation_method' should be False. Default: False.
+                           As for classification task, 'calculation_method' must be False. Default: False.
         decrease (str): The reduction method on data batch. `decrease` takes effect only when calculation_method
                         is True. Default: "mean". Choose from:
                         ["none", "mean", "sum", "mean_batch", "sum_batch", "mean_channel", "sum_channel"].
@@ -183,6 +190,7 @@ class ConfusionMatrixMetric(Metric):
         >>> print(avg_output)
         [0.5]
     """
+
     def __init__(self,
                  skip_channel=True,
                  metric_name="sensitivity",
@@ -192,12 +200,17 @@ class ConfusionMatrixMetric(Metric):
 
         self.confusion_matrix = _ConfusionMatrix(skip_channel=skip_channel, metric_name=metric_name,
                                                  calculation_method=calculation_method, decrease=decrease)
-        self.skip_channel = validator.check_value_type("skip_channel", skip_channel, [bool])
-        self.calculation_method = validator.check_value_type("calculation_method", calculation_method, [bool])
-        self.metric_name = validator.check_value_type("metric_name", metric_name, [str])
-        decrease_list = ["none", "mean", "sum", "mean_batch", "sum_batch", "mean_channel", "sum_channel"]
+        self.skip_channel = validator.check_value_type(
+            "skip_channel", skip_channel, [bool])
+        self.calculation_method = validator.check_value_type(
+            "calculation_method", calculation_method, [bool])
+        self.metric_name = validator.check_value_type(
+            "metric_name", metric_name, [str])
+        decrease_list = ["none", "mean", "sum", "mean_batch",
+                         "sum_batch", "mean_channel", "sum_channel"]
         decrease = validator.check_value_type("decrease", decrease, [str])
-        self.decrease = validator.check_string(decrease, decrease_list, "decrease")
+        self.decrease = validator.check_string(
+            decrease, decrease_list, "decrease")
         self.clear()
 
     def clear(self):
@@ -218,7 +231,7 @@ class ConfusionMatrixMetric(Metric):
             inputs: Input `y_pred` and `y`. `y_pred` and `y` are a `Tensor`, list or numpy.ndarray.
                 `y_pred`: The batch data shape is :math:`(N, C, ...)` or :math:`(N, ...)`, representing onehot format
                 or category index format respectively. As for classification tasks, y_pred should have the shape [BN]
-                where N is larger than 1. As for segmentation tasks, the shape should be [BNHW] or [BNHWD].
+                where N is larger than 1. As for segmentation tasks, the shape must be [BNHW] or [BNHWD].
                 `y`: It must be one-hot format. The batch data shape is :math:`(N, C, ...)`.
 
         Raises:
@@ -260,7 +273,8 @@ class ConfusionMatrixMetric(Metric):
 
             return self._total_num / self._class_num
 
-        confusion_matrix = np.array([self._total_tp, self._total_fp, self._total_tn, self._total_fn])
+        confusion_matrix = np.array(
+            [self._total_tp, self._total_fp, self._total_tn, self._total_fn])
         return _compute_confusion_matrix_metric(self.metric_name, confusion_matrix)
 
 
@@ -294,7 +308,7 @@ class _ConfusionMatrix:
 
     def __call__(self, y_pred, y):
         """
-        'y_preds' is expected to have binarized predictions and 'y' should be in one-hot format.
+        'y_preds' is expected to have binarized predictions and 'y' must be in one-hot format.
 
         Args:
             - **y_pred** (ndarray) - Input data to compute. It must be one-hot format and first dim is batch.
@@ -305,7 +319,8 @@ class _ConfusionMatrix:
             ValueError: when `y_pred` has less than two dimensions.
         """
         if not np.all(y.astype(np.uint8) == y):
-            raise ValueError("For 'ConfusionMatrix.update', the true value (input[1]) should be a binarized ndarray.")
+            raise ValueError(
+                "For 'ConfusionMatrix.update', the true value (input[1]) must be a binarized ndarray.")
 
         dims = y_pred.ndim
         if dims < 2:
@@ -316,21 +331,27 @@ class _ConfusionMatrix:
             if self.calculation_method:
                 self.calculation_method = False
 
-        confusion_matrix = _get_confusion_matrix(y_pred=y_pred, y=y, skip_channel=self.skip_channel)
+        confusion_matrix = _get_confusion_matrix(
+            y_pred=y_pred, y=y, skip_channel=self.skip_channel)
 
         if self.calculation_method:
             if isinstance(self.metric_name, str):
-                sub_confusion_matrix = _compute_confusion_matrix_metric(self.metric_name, confusion_matrix)
-                chart, not_nans = _decrease_metric(sub_confusion_matrix, self.decrease)
+                sub_confusion_matrix = _compute_confusion_matrix_metric(
+                    self.metric_name, confusion_matrix)
+                chart, not_nans = _decrease_metric(
+                    sub_confusion_matrix, self.decrease)
                 return chart, not_nans
 
             if not self.metric_name:
-                raise ValueError("For 'ConfusionMatrix', the argument 'metric_name' cannot be None.")
+                raise ValueError(
+                    "For 'ConfusionMatrix', the argument 'metric_name' cannot be None.")
 
             results = []
             for metric_name in self.metric_name:
-                sub_confusion_matrix = _compute_confusion_matrix_metric(metric_name, confusion_matrix)
-                chart, not_nans = _decrease_metric(sub_confusion_matrix, self.decrease)
+                sub_confusion_matrix = _compute_confusion_matrix_metric(
+                    metric_name, confusion_matrix)
+                chart, not_nans = _decrease_metric(
+                    sub_confusion_matrix, self.decrease)
                 results.append(chart)
                 results.append(not_nans)
             return results
@@ -345,9 +366,9 @@ def _get_confusion_matrix(y_pred, y, skip_channel=True):
 
     Args:
         y_pred (ndarray): input data to compute. It must be one-hot format and first dim is batch.
-                             The values should be binarized.
+                             The values must be binarized.
         y (ndarray): ground truth to compute the metric. It must be one-hot format and first dim is batch.
-                    The values should be binarized.
+                    The values must be binarized.
         skip_channel (bool): whether to skip metric computation on the first channel of the predicted output.
                             Default: True.
 
@@ -379,10 +400,12 @@ def _get_confusion_matrix(y_pred, y, skip_channel=True):
 
 def _decrease_mean(not_nans, chart):
     not_nans = not_nans.sum(axis=1)
-    chart = np.where(not_nans > 0, chart.sum(axis=1) / not_nans, np.zeros(1, dtype=float))
+    chart = np.where(not_nans > 0, chart.sum(axis=1) /
+                     not_nans, np.zeros(1, dtype=float))
 
     not_nans = (not_nans > 0).astype(float).sum(axis=0)
-    chart = np.where(not_nans > 0, chart.sum(axis=0) / not_nans, np.zeros(1, dtype=float))
+    chart = np.where(not_nans > 0, chart.sum(axis=0) /
+                     not_nans, np.zeros(1, dtype=float))
 
     return not_nans, chart
 
@@ -396,7 +419,8 @@ def _decrease_sum(not_nans, chart):
 
 def _decrease_mean_batch(not_nans, chart):
     not_nans = not_nans.sum(axis=0)
-    chart = np.where(not_nans > 0, chart.sum(axis=0) / not_nans, np.zeros(1, dtype=float))
+    chart = np.where(not_nans > 0, chart.sum(axis=0) /
+                     not_nans, np.zeros(1, dtype=float))
 
     return not_nans, chart
 
@@ -410,7 +434,8 @@ def _decrease_sum_batch(not_nans, chart):
 
 def _decrease_mean_channel(not_nans, chart):
     not_nans = not_nans.sum(axis=1)
-    chart = np.where(not_nans > 0, chart.sum(axis=1) / not_nans, np.zeros(1, dtype=float))
+    chart = np.where(not_nans > 0, chart.sum(axis=1) /
+                     not_nans, np.zeros(1, dtype=float))
 
     return not_nans, chart
 
@@ -432,7 +457,7 @@ def _decrease_metric(chart, decrease="mean"):
 
     Args:
         chart (ndarray): A data table containing the calculated measurement scores for each batch and class.
-                    The first two dims should be batch and class.
+                    The first two dims must be batch and class.
         decrease (str): Define the mode to reduce computation result of 1 batch data. Decrease will only be employed
                         when 'calculation_method' is True. Default: "mean".
     """
@@ -587,7 +612,7 @@ def _compute_confusion_matrix_metric(metric_name, confusion_matrix):
     if input_dim == 1:
         confusion_matrix = np.expand_dims(confusion_matrix, 0)
     if confusion_matrix.shape[-1] != 4:
-        raise ValueError(f"For 'ConfusionMatrix', the size of the last dimension of confusion_matrix should be 4, "
+        raise ValueError(f"For 'ConfusionMatrix', the size of the last dimension of confusion_matrix must be 4, "
                          f"but got {confusion_matrix.shape[-1]}.")
 
     tp = confusion_matrix[..., 0]
@@ -617,7 +642,8 @@ def _compute_confusion_matrix_metric(metric_name, confusion_matrix):
     numerator, denominator = metric_name_dict.get(metric)
 
     if isinstance(denominator, np.ndarray):
-        result = np.where(denominator != 0, numerator / denominator, np.array(float("nan")))
+        result = np.where(denominator != 0, numerator /
+                          denominator, np.array(float("nan")))
     else:
         result = numerator / denominator
     return result

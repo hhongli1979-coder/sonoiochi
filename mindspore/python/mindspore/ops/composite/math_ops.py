@@ -37,7 +37,8 @@ def _check_validate_axis(axis, name):
 
 @constexpr
 def _check_validate_keepdims(keep_dims, name):
-    keep_dims = validator.check_value_type('keep_dims', keep_dims, [bool], name)
+    keep_dims = validator.check_value_type(
+        'keep_dims', keep_dims, [bool], name)
     return keep_dims
 
 
@@ -99,7 +100,8 @@ def count_nonzero(x, axis=(), keep_dims=False, dtype=mstype.int32):
     const_utils.check_type_valid(F.dtype(x), mstype.number_type, 'input x')
     axis = _check_validate_axis(axis, "count_nonzero")
     keep_dims = _check_validate_keepdims(keep_dims, "count_nonzero")
-    const_utils.check_type_valid(dtype, mstype.number_type + (mstype.bool_,), 'dtype')
+    const_utils.check_type_valid(
+        dtype, mstype.number_type + (mstype.bool_,), 'dtype')
 
     not_equal = P.NotEqual()
     cast = P.Cast()
@@ -133,13 +135,15 @@ def _check_axes(axes, prim_name=None):
     if not isinstance(axes, int):
         axes = list(axes)  # to avoid immutability issues
         if len(axes) != 2:
-            raise ValueError(f"{msg_prefix} dimension of 'axes' should be 2, but got 'axes': {axes}.")
+            raise ValueError(
+                f"{msg_prefix} dimension of 'axes' must be 2, but got 'axes': {axes}.")
         axes = _int_to_tuple_conv(axes)  # convert before length checks
         if len(axes[0]) != len(axes[1]):
             raise ValueError(f"{msg_prefix} first and second dim of 'axes' have to be the same size/length, "
                              f"but got 'axes': {axes}.")
         if len(axes[0]) != len(set(axes[0])) or len(axes[1]) != len(set(axes[1])):
-            raise ValueError(f"{msg_prefix} 'axes' cannot have duplicating values, but got {axes}.")
+            raise ValueError(
+                f"{msg_prefix} 'axes' cannot have duplicating values, but got {axes}.")
     return axes
 
 
@@ -149,8 +153,10 @@ def _typecheck_input(x1_type, x2_type, prim_name=None):
     Check input tensor types to be valid and confirm they are the same type.
     """
     msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
-    const_utils.check_type_valid(x1_type, [mstype.float32, mstype.float16], 'x1')
-    const_utils.check_type_valid(x2_type, [mstype.float32, mstype.float16], 'x2')
+    const_utils.check_type_valid(
+        x1_type, [mstype.float32, mstype.float16], 'x1')
+    const_utils.check_type_valid(
+        x2_type, [mstype.float32, mstype.float16], 'x2')
     if x1_type != x2_type:
         raise TypeError(f"{msg_prefix} inputs must be the same type, but got x1_type: {x1_type} "
                         f"and x2_type: {x2_type}.")
@@ -164,7 +170,8 @@ def _axes_int_check(x1_shape, x2_shape, axes, prim_name=None):
     msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
     if isinstance(axes, int):
         if axes < 0:
-            raise ValueError(f"{msg_prefix} 'axes' must be at least 0, but got {axes}.")
+            raise ValueError(
+                f"{msg_prefix} 'axes' must be at least 0, but got {axes}.")
         if axes == 0:
             # outer product, no input validation required
             return [], []
@@ -193,7 +200,7 @@ def _validate_axes(x1_shape, x2_shape, axes, prim_name=None):
         axes_len = len(x_axes)
         shape_dim_len = len(shapes[ix_input])
         if axes_len > shape_dim_len:
-            raise ValueError(f"{msg_prefix} length of element {x_axes} in 'axes' should be less than or equal to "
+            raise ValueError(f"{msg_prefix} length of element {x_axes} in 'axes' must be less than or equal to "
                              f"{shape_dim_len}, but got {axes_len}.")
 
     # axis values range check
@@ -203,7 +210,7 @@ def _validate_axes(x1_shape, x2_shape, axes, prim_name=None):
         min_val = -1 * len(comp_shape)
         for _, x_value in enumerate(x_axes):
             if not min_val <= x_value <= max_val:
-                raise ValueError(f"{msg_prefix} value in 'axes' should be in range: [{min_val}, {max_val}], "
+                raise ValueError(f"{msg_prefix} value in 'axes' must be in range: [{min_val}, {max_val}], "
                                  f"but got {x_value}.")
 
     # check axis value with input shape - both ways for axis valid
@@ -226,14 +233,18 @@ def _calc_new_shape(shape, axes, position=0):
     Calculate transpose and reshape parameters for input transformations,
     'position' refers to whether tensor is first or second in the op.
     """
-    contraction_axes = tuple(i if i >= 0 else i + len(shape) for i in axes[position])
+    contraction_axes = tuple(i if i >= 0 else i + len(shape)
+                             for i in axes[position])
     prod_contraction = int(np.prod([shape[i] for i in contraction_axes]))
-    free_axes = tuple(i for i in range(len(shape)) if i not in contraction_axes)
+    free_axes = tuple(i for i in range(len(shape))
+                      if i not in contraction_axes)
     free_dims = tuple(shape[i] for i in free_axes)
     prod_free = int(np.prod(free_dims))
 
-    transpose_perm = contraction_axes + free_axes if position else free_axes + contraction_axes
-    new_shape = (prod_contraction, prod_free) if position else (prod_free, prod_contraction)
+    transpose_perm = contraction_axes + \
+        free_axes if position else free_axes + contraction_axes
+    new_shape = (prod_contraction, prod_free) if position else (
+        prod_free, prod_contraction)
     return new_shape, transpose_perm, free_dims
 
 
@@ -297,8 +308,10 @@ def tensor_dot(x1, x2, axes):
     # input compatibility check & axes format update
     axes = _axes_int_check(x1_shape, x2_shape, axes, 'tensor_dot')
     _validate_axes(x1_shape, x2_shape, axes, 'tensor_dot')
-    x1_reshape_fwd, x1_transpose_fwd, x1_ret = _calc_new_shape(x1_shape, axes, 0)
-    x2_reshape_fwd, x2_transpose_fwd, x2_ret = _calc_new_shape(x2_shape, axes, 1)
+    x1_reshape_fwd, x1_transpose_fwd, x1_ret = _calc_new_shape(
+        x1_shape, axes, 0)
+    x2_reshape_fwd, x2_transpose_fwd, x2_ret = _calc_new_shape(
+        x2_shape, axes, 1)
     output_shape = x1_ret + x2_ret  # combine free axes from both inputs
     # run tensor_dot op
     x1_transposed = transpose_op(x1, x1_transpose_fwd)
@@ -314,7 +327,7 @@ def tensor_dot(x1, x2, axes):
 def _check_invalid_input(x1_shape, x2_shape, prim_name=None):
     msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
     if len(x1_shape) < 2 or len(x2_shape) < 2:
-        raise ValueError(f"{msg_prefix} inputs x1, x2 should have 'dimension >= 2',"
+        raise ValueError(f"{msg_prefix} inputs x1, x2 must have 'dimension >= 2',"
                          f"but got 'len(x1_shape)': ({len(x1_shape)}) and 'len(x2_shape)': ({len(x2_shape)}).")
 
 
@@ -324,8 +337,10 @@ def _typecheck_input_dot(x1_type, x2_type, prim_name=None):
     Check input tensor types to be valid and confirm they are the same type for dot and batch dot ops.
     """
     msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
-    const_utils.check_type_valid(x1_type, [mstype.float16, mstype.float32], 'x1')
-    const_utils.check_type_valid(x2_type, [mstype.float16, mstype.float32], 'x2')
+    const_utils.check_type_valid(
+        x1_type, [mstype.float16, mstype.float32], 'x1')
+    const_utils.check_type_valid(
+        x2_type, [mstype.float16, mstype.float32], 'x2')
     if x1_type != x2_type:
         raise TypeError(f"{msg_prefix} inputs must be the same type, but got "
                         f"x1_type: {x1_type} and x2_type: {x2_type}.")
@@ -334,7 +349,8 @@ def _typecheck_input_dot(x1_type, x2_type, prim_name=None):
 @constexpr
 def _get_transpose_shape(x2_shape):
     x2_shape_range = tuple(range(len(x2_shape)))
-    x2_shape_transpose = x2_shape_range[-2:-1] + x2_shape_range[:-2] + x2_shape_range[-1:]
+    x2_shape_transpose = x2_shape_range[-2:-1] + \
+        x2_shape_range[:-2] + x2_shape_range[-1:]
     return x2_shape_transpose
 
 
@@ -437,7 +453,7 @@ def _get_batch_size(x1_shape, x2_shape, prim_name=None):
     """
     msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
     if len(x1_shape) < 2 or len(x2_shape) < 2:
-        raise ValueError(f"{msg_prefix} inputs x1, x2 should have 'dimension >= 2', "
+        raise ValueError(f"{msg_prefix} inputs x1, x2 must have 'dimension >= 2', "
                          f"but got 'len(x1_shape)': ({len(x1_shape)}) and 'len(x2_shape)': ({len(x2_shape)}).")
     return x1_shape[0], x2_shape[0]
 
@@ -469,9 +485,11 @@ def _check_axes_for_batch_dot(x1_shape, x2_shape, axes, prim_name=None):
 
     if isinstance(axes, (list, tuple)):
         if 0 in axes:
-            raise ValueError(f"{msg_prefix} 'axes' cannot contain 0, but got axes: {axes}.")
+            raise ValueError(
+                f"{msg_prefix} 'axes' cannot contain 0, but got axes: {axes}.")
         if len(axes) != 2:
-            raise ValueError(f"{msg_prefix} length of 'axes' must be equal to 2, but got {len(axes)}.")
+            raise ValueError(
+                f"{msg_prefix} length of 'axes' must be equal to 2, but got {len(axes)}.")
         if isinstance(axes, tuple):
             axes = list(axes)
         validator.check_value_type('axes[0]', axes[0], [int], 'batch_dot')
@@ -481,18 +499,22 @@ def _check_axes_for_batch_dot(x1_shape, x2_shape, axes, prim_name=None):
             axes[0] += len(x1_shape)
         if axes[1] < 0:
             axes[1] += len(x2_shape)
-        validator.check_non_negative_int(axes[0], 'reversed axes[0]', 'batch_dot')
-        validator.check_non_negative_int(axes[1], 'reversed axes[1]', 'batch_dot')
+        validator.check_non_negative_int(
+            axes[0], 'reversed axes[0]', 'batch_dot')
+        validator.check_non_negative_int(
+            axes[1], 'reversed axes[1]', 'batch_dot')
         if axes[0] > len(x1_shape) or axes[1] > len(x2_shape):
             raise ValueError(f"{msg_prefix} axes[0] must be less than or equal to len(x1_shape), "
                              f"and axes[1] must be less than or equal to len(x2_shape)."
                              f"But got 'axes': {axes}, 'x1_shape': {x1_shape}, 'x2_shape': {x2_shape}.")
     elif isinstance(axes, int):
         if axes == 0:
-            raise ValueError(f"{msg_prefix} 'axes' should not be equal to 0, but got {axes}.")
+            raise ValueError(
+                f"{msg_prefix} 'axes' cannot be equal to 0, but got {axes}.")
         if axes < 0:
             axes = [axes + len(x1_shape), axes + len(x2_shape)]
-            validator.check_non_negative_int(axes[0], 'reversed axes', 'batch_dot')
+            validator.check_non_negative_int(
+                axes[0], 'reversed axes', 'batch_dot')
         elif axes > len(x1_shape) or axes > len(x2_shape):
             raise ValueError(f"{msg_prefix} 'axes' cannot be greater than the length of 'x1_shape' and 'x2_shape', "
                              f"but got 'axes': {axes}, 'x1_shape': {x1_shape}, 'x2_shape': {x2_shape}.")
@@ -513,13 +535,16 @@ def _calc_new_shape_batchdot(shape, axes, position=0):
     axis = axes[position]
     contraction_axes = tuple([axis])
     prod_contraction = int(np.prod([shape[i] for i in contraction_axes]))
-    free_axes = tuple(i for i in range(1, len(shape)) if i not in contraction_axes)
+    free_axes = tuple(i for i in range(1, len(shape))
+                      if i not in contraction_axes)
     free_dims = tuple(shape[i] for i in free_axes)
     prod_free = int(np.prod(free_dims))
 
-    transpose_perm = contraction_axes + free_axes if position else free_axes + contraction_axes
+    transpose_perm = contraction_axes + \
+        free_axes if position else free_axes + contraction_axes
     transpose_perm = tuple([0]) + transpose_perm
-    new_shape = (prod_contraction, prod_free) if position else (prod_free, prod_contraction)
+    new_shape = (prod_contraction, prod_free) if position else (
+        prod_free, prod_contraction)
     new_shape = tuple([shape[0]]) + new_shape
     return new_shape, transpose_perm, free_dims
 
@@ -531,7 +556,7 @@ def _check_batch_size(x1_batch_size, x2_batch_size, prim_name=None):
     """
     msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
     if x1_batch_size != x2_batch_size:
-        raise ValueError(f"{msg_prefix} inputs 'x1', 'x2' should have the same batch sizes, but got "
+        raise ValueError(f"{msg_prefix} inputs 'x1', 'x2' must have the same batch sizes, but got "
                          f"'x1_batch_size': {x1_batch_size} and 'x2_batch_size': {x2_batch_size}.")
 
 
@@ -626,7 +651,8 @@ def batch_dot(x1, x2, axes=None):
     x1_type = F.dtype(x1)
     x2_type = F.dtype(x2)
 
-    x1_batch_size, x2_batch_size = _get_batch_size(x1_shape, x2_shape, 'batch_dot')
+    x1_batch_size, x2_batch_size = _get_batch_size(
+        x1_shape, x2_shape, 'batch_dot')
 
     _typecheck_input_batch_dot(x1_type, x2_type, 'batch_dot')
     _check_batch_size(x1_batch_size, x2_batch_size, 'batch_dot')
@@ -641,8 +667,10 @@ def batch_dot(x1, x2, axes=None):
     x1_shape = F.shape(x1)
     x2_shape = F.shape(x2)
 
-    x1_reshape_fwd, x1_transpose_fwd, x1_ret = _calc_new_shape_batchdot(x1_shape, axes, 0)
-    x2_reshape_fwd, x2_transpose_fwd, x2_ret = _calc_new_shape_batchdot(x2_shape, axes, 1)
+    x1_reshape_fwd, x1_transpose_fwd, x1_ret = _calc_new_shape_batchdot(
+        x1_shape, axes, 0)
+    x2_reshape_fwd, x2_transpose_fwd, x2_ret = _calc_new_shape_batchdot(
+        x2_shape, axes, 1)
     output_shape = _get_output_shape(x1_batch_size, x1_ret, x2_ret)
 
     x1_transposed = transpose_op(x1, x1_transpose_fwd)
@@ -705,7 +733,7 @@ def _check_matmul_shapes(shape1, shape2, prim_name=None):
         raise ValueError(f"{msg_prefix} dimension of input operands must be at least 1, but got "
                          f"the length of shape1: {ndim1}, the length of shape2: {ndim2}.")
     if ndim2 >= 2 and shape1[-1] != shape2[-2]:
-        raise ValueError(f"{msg_prefix} shape1[-1] should be equal to shape2[-2] when the length of shape2 "
+        raise ValueError(f"{msg_prefix} shape1[-1] must be equal to shape2[-2] when the length of shape2 "
                          f"is greater than or equal to 2, but got shape1[-1]: {shape1[-1]}, "
                          f"shape2[-2]: {shape2[-2]}.")
     shape_out = deque()
@@ -831,8 +859,10 @@ def matmul(x1, x2, dtype=None):
         x1 = _expand(x1, ndim_aligned)
         x2 = _expand(x2, ndim_aligned)
         shape1_aligned, shape2_aligned = F.shape(x1), F.shape(x2)
-        x1 = _broadcast_to(x1, shape1_aligned[:-2], shape_backbone, ndim_aligned)
-        x2 = _broadcast_to(x2, shape2_aligned[:-2], shape_backbone, ndim_aligned)
+        x1 = _broadcast_to(
+            x1, shape1_aligned[:-2], shape_backbone, ndim_aligned)
+        x2 = _broadcast_to(
+            x2, shape2_aligned[:-2], shape_backbone, ndim_aligned)
         res = P.BatchMatMul(False, transpose_b)(x1, x2)
 
     if dtype is not None:
@@ -845,9 +875,11 @@ def _create_cummin_perm(axis, x_shape):
     """Insure axis is in [-len(x_shape),len(s_shape)-1]"""
     len_axis = len(x_shape)
     if not isinstance(axis, int):
-        raise TypeError(f"The date type of 'axis' should be Int, but got {axis}.")
+        raise TypeError(
+            f"The date type of 'axis' must be Int, but got {axis}.")
     if axis < -len_axis or axis > len_axis:
-        raise ValueError(f"The value of axis should be in [{-len_axis}, {len_axis}], but got {axis}.")
+        raise ValueError(
+            f"The value of axis must be in [{-len_axis}, {len_axis}], but got {axis}.")
     prem = [i for i in range(len_axis)]
     if axis < 0:
         axis = axis + len_axis

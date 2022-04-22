@@ -72,9 +72,12 @@ class MeanSurfaceDistance(Metric):
     def __init__(self, symmetric=False, distance_metric="euclidean"):
         super(MeanSurfaceDistance, self).__init__()
         self.distance_metric_list = ["euclidean", "chessboard", "taxicab"]
-        distance_metric = validator.check_value_type("distance_metric", distance_metric, [str])
-        self.distance_metric = validator.check_string(distance_metric, self.distance_metric_list, "distance_metric")
-        self.symmetric = validator.check_value_type("symmetric", symmetric, [bool])
+        distance_metric = validator.check_value_type(
+            "distance_metric", distance_metric, [str])
+        self.distance_metric = validator.check_string(
+            distance_metric, self.distance_metric_list, "distance_metric")
+        self.symmetric = validator.check_value_type(
+            "symmetric", symmetric, [bool])
         self.clear()
         self._is_update = None
         self._y_edges = None
@@ -101,7 +104,8 @@ class MeanSurfaceDistance(Metric):
             if self.distance_metric == "euclidean":
                 dis = morphology.distance_transform_edt(~y_edges)
             elif self.distance_metric in self.distance_metric_list[-2:]:
-                dis = morphology.distance_transform_cdt(~y_edges, metric=self.distance_metric)
+                dis = morphology.distance_transform_cdt(
+                    ~y_edges, metric=self.distance_metric)
         else:
             dis = np.full(y_edges.shape, np.inf)
 
@@ -135,12 +139,12 @@ class MeanSurfaceDistance(Metric):
                              f"but got {type(label_idx)}.")
 
         if label_idx not in y_pred and label_idx not in y:
-            raise ValueError("For 'MeanSurfaceDistance.update', the label index (input[2]) should be in predicted "
+            raise ValueError("For 'MeanSurfaceDistance.update', the label index (input[2]) must be in predicted "
                              "value (input[0]) or true value (input[1]), but {} is not.".format(label_idx))
 
         if y_pred.size == 0 or y_pred.shape != y.shape:
             raise ValueError(f"For 'MeanSurfaceDistance.update', the size of predicted value (input[0]) and true "
-                             f"value (input[1]) should be greater than 0, in addition to that, predicted value and "
+                             f"value (input[1]) must be greater than 0, in addition to that, predicted value and "
                              f"true value should have the same shape, but got predicted value size: {y_pred.size}, "
                              f"shape: {y_pred.shape}, true value size: {y.size}, shape: {y.shape}.")
 
@@ -164,9 +168,11 @@ class MeanSurfaceDistance(Metric):
             RuntimeError: If the update method is not called first, an error will be reported.
         """
         if self._is_update is False:
-            raise RuntimeError("Please call the 'update' method before calling 'eval' method.")
+            raise RuntimeError(
+                "Please call the 'update' method before calling 'eval' method.")
 
-        mean_surface_distance = self._get_surface_distance(self._y_pred_edges, self._y_edges)
+        mean_surface_distance = self._get_surface_distance(
+            self._y_pred_edges, self._y_edges)
 
         if mean_surface_distance.shape == (0,):
             return np.inf
@@ -176,7 +182,8 @@ class MeanSurfaceDistance(Metric):
         if not self.symmetric:
             return avg_surface_distance
 
-        contrary_mean_surface_distance = self._get_surface_distance(self._y_edges, self._y_pred_edges)
+        contrary_mean_surface_distance = self._get_surface_distance(
+            self._y_edges, self._y_pred_edges)
         if contrary_mean_surface_distance.shape == (0,):
             return np.inf
 

@@ -98,7 +98,8 @@ class MinMaxUpdatePerLayer(PrimitiveWithInfer):
                 f"For '{self.name}' attr \'ema\' and \'ema_decay\' should set together.")
 
         self.ema = validator.check_value_type('ema', ema, (bool,), self.name)
-        self.ema_decay = validator.check_float_range(ema_decay, 0, 1, Rel.INC_BOTH, 'ema_decay', self.name)
+        self.ema_decay = validator.check_float_range(
+            ema_decay, 0, 1, Rel.INC_BOTH, 'ema_decay', self.name)
         self.init_prim_io_names(inputs=['x', 'min', 'max'],
                                 outputs=['min_up', 'max_up'])
 
@@ -154,17 +155,21 @@ class MinMaxUpdatePerChannel(PrimitiveWithInfer):
                 f"For '{self.name}' attr \'ema\' and \'ema_decay\' should set together.")
 
         self.ema = validator.check_value_type('ema', ema, (bool,), self.name)
-        self.ema_decay = validator.check_float_range(ema_decay, 0, 1, Rel.INC_BOTH, 'ema_decay', self.name)
+        self.ema_decay = validator.check_float_range(
+            ema_decay, 0, 1, Rel.INC_BOTH, 'ema_decay', self.name)
         if self.is_ascend:
-            self.channel_axis = validator.check_int_range(channel_axis, 0, 1, Rel.INC_BOTH, 'channel_axis', self.name)
+            self.channel_axis = validator.check_int_range(
+                channel_axis, 0, 1, Rel.INC_BOTH, 'channel_axis', self.name)
         else:
-            self.channel_axis = validator.check_non_negative_int(channel_axis, 'channel_axis', self.name)
+            self.channel_axis = validator.check_non_negative_int(
+                channel_axis, 'channel_axis', self.name)
         self.init_prim_io_names(
             inputs=['x', 'min', 'max'], outputs=['min_up', 'max_up'])
 
     def infer_shape(self, x_shape, min_shape, max_shape):
         if self.is_ascend and len(x_shape) not in self.ascend_support_x_rank:
-            raise ValueError(f"For '{self.name}' x rank should be in '{self.ascend_support_x_rank}'")
+            raise ValueError(
+                f"For '{self.name}' x rank must be in '{self.ascend_support_x_rank}'")
         if not self.is_ascend:
             validator.check_int(len(x_shape), 1, Rel.GE, "x rank", self.name)
         validator.check("min shape", min_shape, "max shape",
@@ -224,9 +229,12 @@ class FakeLearnedScaleQuantPerLayer(PrimitiveWithInfer):
                                 outputs=['out'])
 
     def infer_shape(self, input_x_shape, alpha_shape, quant_max_shape):
-        validator.check_int(len(input_x_shape), 1, Rel.GE, "input_x rank", self.name)
-        validator.check_int(len(alpha_shape), 1, Rel.GE, "alpha rank", self.name)
-        validator.check_int(len(quant_max_shape), 1, Rel.GE, "quant max rank", self.name)
+        validator.check_int(len(input_x_shape), 1, Rel.GE,
+                            "input_x rank", self.name)
+        validator.check_int(len(alpha_shape), 1, Rel.GE,
+                            "alpha rank", self.name)
+        validator.check_int(len(quant_max_shape), 1, Rel.GE,
+                            "quant max rank", self.name)
         return input_x_shape
 
     def infer_dtype(self, input_x_type, alpha_type, quant_max_type):
@@ -265,9 +273,12 @@ class FakeLearnedScaleQuantPerLayerGrad(PrimitiveWithInfer):
             inputs=['dout', 'x', 'alpha', 'quant_max'], outputs=['dx', 'dalpha'])
 
     def infer_shape(self, dout_shape, x_shape, alpha_shape, quant_max_shape):
-        validator.check("dout shape", dout_shape, "x_shape", x_shape, Rel.EQ, self.name)
-        validator.check_int(len(alpha_shape), 1, Rel.GE, "alpha rank", self.name)
-        validator.check_int(len(quant_max_shape), 1, Rel.GE, "quant max rank", self.name)
+        validator.check("dout shape", dout_shape, "x_shape",
+                        x_shape, Rel.EQ, self.name)
+        validator.check_int(len(alpha_shape), 1, Rel.GE,
+                            "alpha rank", self.name)
+        validator.check_int(len(quant_max_shape), 1, Rel.GE,
+                            "quant max rank", self.name)
         return dout_shape, alpha_shape
 
     def infer_dtype(self, dout_type, x_type, alpha_type, quant_max_type):
@@ -296,9 +307,12 @@ class FakeLearnedScaleQuantPerLayerGradD(PrimitiveWithInfer):
             inputs=['dout', 'x', 'alpha', 'quant_max'], outputs=['dx', 'dalpha'])
 
     def infer_shape(self, dout_shape, x_shape, alpha_shape, quant_max_shape):
-        validator.check("dout shape", dout_shape, "x_shape", x_shape, Rel.EQ, self.name)
-        validator.check_int(len(alpha_shape), 1, Rel.GE, "alpha rank", self.name)
-        validator.check_int(len(quant_max_shape), 1, Rel.GE, "quant max rank", self.name)
+        validator.check("dout shape", dout_shape, "x_shape",
+                        x_shape, Rel.EQ, self.name)
+        validator.check_int(len(alpha_shape), 1, Rel.GE,
+                            "alpha rank", self.name)
+        validator.check_int(len(quant_max_shape), 1, Rel.GE,
+                            "quant max rank", self.name)
         return dout_shape, dout_shape
 
     def infer_dtype(self, dout_type, x_type, alpha_type, quant_max_type):
@@ -325,7 +339,8 @@ class FakeLearnedScaleQuantPerLayerGradDReduce(PrimitiveWithInfer):
 
     def infer_dtype(self, dout_alpha_type):
         valid_dtypes = (mstype.float16, mstype.float32)
-        validator.check_tensor_dtype_valid("dout_alpha", dout_alpha_type, valid_dtypes, self.name)
+        validator.check_tensor_dtype_valid(
+            "dout_alpha", dout_alpha_type, valid_dtypes, self.name)
         return dout_alpha_type
 
 
@@ -374,22 +389,28 @@ class FakeLearnedScaleQuantPerChannel(PrimitiveWithInfer):
         self.training = validator.check_value_type(
             'training', training, (bool,), self.name)
         if self.is_ascend:
-            self.channel_axis = validator.check_int_range(channel_axis, 0, 1, Rel.INC_BOTH, 'channel_axis', self.name)
+            self.channel_axis = validator.check_int_range(
+                channel_axis, 0, 1, Rel.INC_BOTH, 'channel_axis', self.name)
         else:
-            self.channel_axis = validator.check_non_negative_int(channel_axis, 'channel_axis', self.name)
+            self.channel_axis = validator.check_non_negative_int(
+                channel_axis, 'channel_axis', self.name)
         self.init_prim_io_names(inputs=['input_x', 'alpha', 'quant_max'],
                                 outputs=['out'])
 
     def infer_shape(self, input_x_shape, alpha_shape, quant_max_shape):
         if self.is_ascend and len(input_x_shape) not in self.ascend_support_x_rank:
-            raise ValueError(f"For '{self.name}' x rank should be in '{self.ascend_support_x_rank}'")
+            raise ValueError(
+                f"For '{self.name}' x rank must be in '{self.ascend_support_x_rank}'")
         if not self.is_ascend:
-            validator.check_int(len(input_x_shape), 1, Rel.GE, "input_x rank", self.name)
+            validator.check_int(len(input_x_shape), 1,
+                                Rel.GE, "input_x rank", self.name)
         if len(input_x_shape) == 1:
             self.channel_axis = 0
 
-        validator.check_equal_int(alpha_shape[0], input_x_shape[self.channel_axis], "alpha rank", self.name)
-        validator.check_int(len(quant_max_shape), 1, Rel.GE, "quant max rank", self.name)
+        validator.check_equal_int(
+            alpha_shape[0], input_x_shape[self.channel_axis], "alpha rank", self.name)
+        validator.check_int(len(quant_max_shape), 1, Rel.GE,
+                            "quant max rank", self.name)
         return input_x_shape
 
     def infer_dtype(self, input_x_type, alpha_type, quant_max_type):
@@ -425,12 +446,14 @@ class FakeLearnedScaleQuantPerChannelGrad(PrimitiveWithInfer):
             quant_delay, 'quant_delay', self.name)
         self.neg_trunc = validator.check_value_type(
             'neg_trunc', neg_trunc, (bool,), self.name)
-        self.channel_axis = validator.check_non_negative_int(channel_axis, 'channel axis', self.name)
+        self.channel_axis = validator.check_non_negative_int(
+            channel_axis, 'channel axis', self.name)
         self.init_prim_io_names(
             inputs=['dout', 'x', 'alpha', 'quant_max'], outputs=['dx', 'dalpha'])
 
     def infer_shape(self, dout_shape, x_shape, alpha_shape, quant_max_shape):
-        validator.check("dout shape", dout_shape, "x_shape", x_shape, Rel.EQ, self.name)
+        validator.check("dout shape", dout_shape, "x_shape",
+                        x_shape, Rel.EQ, self.name)
         return dout_shape, alpha_shape
 
     def infer_dtype(self, dout_type, x_type, alpha_type, quant_max_type):
@@ -456,14 +479,18 @@ class FakeLearnedScaleQuantPerChannelGradD(PrimitiveWithInfer):
         from mindspore.ops._op_impl._custom_op import fake_learned_scale_quant_perchannel_grad
         self.neg_trunc = validator.check_value_type(
             'neg_trunc', neg_trunc, (bool,), self.name)
-        self.channel_axis = validator.check_non_negative_int(channel_axis, 'channel axis', self.name)
+        self.channel_axis = validator.check_non_negative_int(
+            channel_axis, 'channel axis', self.name)
         self.init_prim_io_names(
             inputs=['dout', 'x', 'alpha', 'quant_max'], outputs=['dx', 'dalpha'])
 
     def infer_shape(self, dout_shape, x_shape, alpha_shape, quant_max_shape):
-        validator.check("dout shape", dout_shape, "x_shape", x_shape, Rel.EQ, self.name)
-        validator.check_int(len(alpha_shape), 1, Rel.GE, "alpha rank", self.name)
-        validator.check_int(len(quant_max_shape), 1, Rel.GE, "quant max rank", self.name)
+        validator.check("dout shape", dout_shape, "x_shape",
+                        x_shape, Rel.EQ, self.name)
+        validator.check_int(len(alpha_shape), 1, Rel.GE,
+                            "alpha rank", self.name)
+        validator.check_int(len(quant_max_shape), 1, Rel.GE,
+                            "quant max rank", self.name)
         return dout_shape, dout_shape
 
     def infer_dtype(self, dout_type, x_type, alpha_type, quant_max_type):
@@ -482,7 +509,8 @@ class FakeLearnedScaleQuantPerChannelGradDReduce(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, channel_axis=1):
         from mindspore.ops._op_impl._custom_op import fake_learned_scale_quant_perchannel_grad_reduce
-        self.channel_axis = validator.check_non_negative_int(channel_axis, 'channel axis', self.name)
+        self.channel_axis = validator.check_non_negative_int(
+            channel_axis, 'channel axis', self.name)
         self.init_prim_io_names(
             inputs=['dout_alpha'], outputs=['dalpha'])
 
@@ -491,7 +519,8 @@ class FakeLearnedScaleQuantPerChannelGradDReduce(PrimitiveWithInfer):
 
     def infer_dtype(self, dout_alpha_type):
         valid_dtypes = (mstype.float16, mstype.float32)
-        validator.check_tensor_dtype_valid("dout_alpha", dout_alpha_type, valid_dtypes, self.name)
+        validator.check_tensor_dtype_valid(
+            "dout_alpha", dout_alpha_type, valid_dtypes, self.name)
         return dout_alpha_type
 
 
@@ -526,8 +555,10 @@ class FakeQuantWithMinMaxVars(PrimitiveWithInfer):
     def __init__(self,
                  num_bits=8,
                  narrow_range=False):
-        self.num_bits = validator.check_positive_int(num_bits, 'num_bits', self.name)
-        self.num_bits = validator.check_int_range(self.num_bits, 2, 16, Rel.INC_BOTH, 'num_bits', self.name)
+        self.num_bits = validator.check_positive_int(
+            num_bits, 'num_bits', self.name)
+        self.num_bits = validator.check_int_range(
+            self.num_bits, 2, 16, Rel.INC_BOTH, 'num_bits', self.name)
         self.narrow_range = validator.check_value_type(
             'narrow_range', narrow_range, (bool,), self.name)
 
@@ -536,11 +567,13 @@ class FakeQuantWithMinMaxVars(PrimitiveWithInfer):
         for shape in input_shape:
             shape_val = shape_val * shape
         if min_shape[0] > 1 and min_shape[0] != shape_val:
-            raise ValueError(f"For '{self.name}', the shape of \'min\' cannot broadcast to the shape of \'x\'.")
+            raise ValueError(
+                f"For '{self.name}', the shape of \'min\' cannot broadcast to the shape of \'x\'.")
 
     def infer_shape(self, x_shape, min_shape, max_shape):
         validator.check_int(len(x_shape), 1, Rel.GE, "x rank", self.name)
-        validator.check("min shape", min_shape, "max shape", max_shape, Rel.EQ, self.name)
+        validator.check("min shape", min_shape, "max shape",
+                        max_shape, Rel.EQ, self.name)
         validator.check_int(len(min_shape), 1, Rel.EQ, "min shape", self.name)
         self.check_broadcast(min_shape, x_shape)
         return x_shape
@@ -590,8 +623,10 @@ class FakeQuantWithMinMaxVarsGradient(PrimitiveWithInfer):
     def __init__(self,
                  num_bits=8,
                  narrow_range=False):
-        self.num_bits = validator.check_positive_int(num_bits, 'num_bits', self.name)
-        self.num_bits = validator.check_int_range(self.num_bits, 2, 16, Rel.INC_BOTH, 'num_bits', self.name)
+        self.num_bits = validator.check_positive_int(
+            num_bits, 'num_bits', self.name)
+        self.num_bits = validator.check_int_range(
+            self.num_bits, 2, 16, Rel.INC_BOTH, 'num_bits', self.name)
         self.narrow_range = validator.check_value_type(
             'narrow_range', narrow_range, (bool,), self.name)
 
@@ -600,12 +635,15 @@ class FakeQuantWithMinMaxVarsGradient(PrimitiveWithInfer):
         for shape in input_shape:
             shape_val = shape_val * shape
         if min_shape[0] > 1 and min_shape[0] != shape_val:
-            raise ValueError(f"For '{self.name}', the shape of \'min\' cannot broadcast to the shape of \'x\'.")
+            raise ValueError(
+                f"For '{self.name}', the shape of \'min\' cannot broadcast to the shape of \'x\'.")
 
     def infer_shape(self, dout_shape, x_shape, min_shape, max_shape):
         validator.check_int(len(x_shape), 1, Rel.GE, "x rank", self.name)
-        validator.check("dout shape", dout_shape, "x shape", x_shape, Rel.EQ, self.name)
-        validator.check("min shape", min_shape, "max shape", max_shape, Rel.EQ, self.name)
+        validator.check("dout shape", dout_shape, "x shape",
+                        x_shape, Rel.EQ, self.name)
+        validator.check("min shape", min_shape, "max shape",
+                        max_shape, Rel.EQ, self.name)
         validator.check_int(len(min_shape), 1, Rel.EQ, "min shape", self.name)
         self.check_broadcast(min_shape, x_shape)
         return x_shape, min_shape, max_shape
@@ -649,16 +687,20 @@ class FakeQuantWithMinMaxVarsPerChannel(PrimitiveWithInfer):
     def __init__(self,
                  num_bits=8,
                  narrow_range=False):
-        self.num_bits = validator.check_positive_int(num_bits, 'num_bits', self.name)
-        self.num_bits = validator.check_int_range(self.num_bits, 2, 16, Rel.INC_BOTH, 'num_bits', self.name)
+        self.num_bits = validator.check_positive_int(
+            num_bits, 'num_bits', self.name)
+        self.num_bits = validator.check_int_range(
+            self.num_bits, 2, 16, Rel.INC_BOTH, 'num_bits', self.name)
         self.narrow_range = validator.check_value_type(
             'narrow_range', narrow_range, (bool,), self.name)
 
     def infer_shape(self, x_shape, min_shape, max_shape):
         validator.check_int(len(x_shape), 1, Rel.GE, "x rank", self.name)
-        validator.check("min shape", min_shape, "max shape", max_shape, Rel.EQ, self.name)
+        validator.check("min shape", min_shape, "max shape",
+                        max_shape, Rel.EQ, self.name)
         validator.check_int(len(min_shape), 1, Rel.EQ, "min shape", self.name)
-        validator.check("min shape", min_shape[0], "x shape", x_shape[-1], Rel.EQ, self.name)
+        validator.check(
+            "min shape", min_shape[0], "x shape", x_shape[-1], Rel.EQ, self.name)
         return x_shape
 
     def infer_dtype(self, x_type, min_type, max_type):
@@ -707,17 +749,22 @@ class FakeQuantWithMinMaxVarsPerChannelGradient(PrimitiveWithInfer):
     def __init__(self,
                  num_bits=8,
                  narrow_range=False):
-        self.num_bits = validator.check_positive_int(num_bits, 'num_bits', self.name)
-        self.num_bits = validator.check_int_range(self.num_bits, 2, 16, Rel.INC_BOTH, 'num_bits', self.name)
+        self.num_bits = validator.check_positive_int(
+            num_bits, 'num_bits', self.name)
+        self.num_bits = validator.check_int_range(
+            self.num_bits, 2, 16, Rel.INC_BOTH, 'num_bits', self.name)
         self.narrow_range = validator.check_value_type(
             'narrow_range', narrow_range, (bool,), self.name)
 
     def infer_shape(self, dout_shape, x_shape, min_shape, max_shape):
         validator.check_int(len(x_shape), 1, Rel.GE, "x rank", self.name)
-        validator.check("dout shape", dout_shape, "x shape", x_shape, Rel.EQ, self.name)
-        validator.check("min shape", min_shape, "max shape", max_shape, Rel.EQ, self.name)
+        validator.check("dout shape", dout_shape, "x shape",
+                        x_shape, Rel.EQ, self.name)
+        validator.check("min shape", min_shape, "max shape",
+                        max_shape, Rel.EQ, self.name)
         validator.check_int(len(min_shape), 1, Rel.EQ, "min shape", self.name)
-        validator.check("min shape", min_shape[0], "x shape", x_shape[-1], Rel.EQ, self.name)
+        validator.check(
+            "min shape", min_shape[0], "x shape", x_shape[-1], Rel.EQ, self.name)
         return x_shape, min_shape, max_shape
 
     def infer_dtype(self, dout_type, x_type, min_type, max_type):
@@ -805,16 +852,21 @@ class FakeQuantPerLayer(PrimitiveWithInfer):
             'symmetric', symmetric, (bool,), self.name)
         self.narrow_range = validator.check_value_type(
             'narrow_range', narrow_range, (bool,), self.name)
-        self.training = validator.check_value_type('training', training, (bool,), self.name)
-        self.ema_decay = validator.check_float_range(ema_decay, 0, 1, Rel.INC_BOTH, 'ema_decay', self.name)
-        self.num_bits = validator.check_positive_int(num_bits, 'num_bits', self.name)
-        self.quant_delay = validator.check_non_negative_int(quant_delay, 'quant_delay', self.name)
+        self.training = validator.check_value_type(
+            'training', training, (bool,), self.name)
+        self.ema_decay = validator.check_float_range(
+            ema_decay, 0, 1, Rel.INC_BOTH, 'ema_decay', self.name)
+        self.num_bits = validator.check_positive_int(
+            num_bits, 'num_bits', self.name)
+        self.quant_delay = validator.check_non_negative_int(
+            quant_delay, 'quant_delay', self.name)
         self.init_prim_io_names(inputs=['x', 'min', 'max'],
                                 outputs=['out'])
 
     def infer_shape(self, x_shape, min_shape, max_shape):
         validator.check_int(len(x_shape), 1, Rel.GE, "x rank", self.name)
-        validator.check("min shape", min_shape, "max shape", max_shape, Rel.EQ, self.name)
+        validator.check("min shape", min_shape, "max shape",
+                        max_shape, Rel.EQ, self.name)
         validator.check_equal_int(len(min_shape), 1, "min shape", self.name)
         return x_shape
 
@@ -848,7 +900,8 @@ class FakeQuantPerLayerGrad(PrimitiveWithInfer):
             raise ValueError(
                 f"For '{self.name}' attr \'num_bits\' is not support.")
 
-        self.num_bits = validator.check_positive_int(num_bits, 'num_bits', self.name)
+        self.num_bits = validator.check_positive_int(
+            num_bits, 'num_bits', self.name)
         self.quant_delay = validator.check_value_type(
             'quant_delay', quant_delay, (int,), self.name)
         self.symmetric = validator.check_value_type(
@@ -932,25 +985,34 @@ class FakeQuantPerChannel(PrimitiveWithInfer):
             'narrow_range', narrow_range, (bool,), self.name)
         self.training = validator.check_value_type(
             'training', training, (bool,), self.name)
-        self.ema_decay = validator.check_float_range(ema_decay, 0, 1, Rel.INC_BOTH, 'ema_decay', self.name)
-        self.num_bits = validator.check_positive_int(num_bits, 'num_bits', self.name)
-        self.quant_delay = validator.check_non_negative_int(quant_delay, 'quant_delay', self.name)
+        self.ema_decay = validator.check_float_range(
+            ema_decay, 0, 1, Rel.INC_BOTH, 'ema_decay', self.name)
+        self.num_bits = validator.check_positive_int(
+            num_bits, 'num_bits', self.name)
+        self.quant_delay = validator.check_non_negative_int(
+            quant_delay, 'quant_delay', self.name)
         if self.is_ascend:
-            self.channel_axis = validator.check_int_range(channel_axis, 0, 1, Rel.INC_BOTH, 'channel_axis', self.name)
+            self.channel_axis = validator.check_int_range(
+                channel_axis, 0, 1, Rel.INC_BOTH, 'channel_axis', self.name)
         else:
-            self.channel_axis = validator.check_non_negative_int(channel_axis, 'channel_axis', self.name)
+            self.channel_axis = validator.check_non_negative_int(
+                channel_axis, 'channel_axis', self.name)
         self.init_prim_io_names(inputs=['x', 'min', 'max'], outputs=['out'])
 
     def infer_shape(self, x_shape, min_shape, max_shape):
         if self.is_ascend and len(x_shape) not in self.ascend_support_x_rank:
-            raise ValueError(f"For '{self.name}' x rank should be in '{self.ascend_support_x_rank}'")
+            raise ValueError(
+                f"For '{self.name}' x rank must be in '{self.ascend_support_x_rank}'")
         if not self.is_ascend:
             validator.check_int(len(x_shape), 1, Rel.GE, "x rank", self.name)
         if len(x_shape) == 1:
             self.channel_axis = 0
-        validator.check("min shape", min_shape, "max shape", max_shape, Rel.EQ, self.name)
-        validator.check_equal_int(min_shape[0], x_shape[self.channel_axis], "min shape", self.name)
-        validator.check_equal_int(max_shape[0], x_shape[self.channel_axis], "max shape", self.name)
+        validator.check("min shape", min_shape, "max shape",
+                        max_shape, Rel.EQ, self.name)
+        validator.check_equal_int(
+            min_shape[0], x_shape[self.channel_axis], "min shape", self.name)
+        validator.check_equal_int(
+            max_shape[0], x_shape[self.channel_axis], "max shape", self.name)
         return x_shape
 
     def infer_dtype(self, x_type, min_type, max_type):
@@ -985,14 +1047,16 @@ class FakeQuantPerChannelGrad(PrimitiveWithInfer):
             raise ValueError(
                 f"For '{self.name}' attr \'num_bits\' is not support.")
 
-        self.num_bits = validator.check_positive_int(num_bits, 'num_bits', self.name)
+        self.num_bits = validator.check_positive_int(
+            num_bits, 'num_bits', self.name)
         self.quant_delay = validator.check_value_type(
             'quant_delay', quant_delay, (int,), self.name)
         self.symmetric = validator.check_value_type(
             'symmetric', symmetric, (bool,), self.name)
         self.narrow_range = validator.check_value_type(
             'narrow_range', narrow_range, (bool,), self.name)
-        self.channel_axis = validator.check_non_negative_int(channel_axis, 'channel axis', self.name)
+        self.channel_axis = validator.check_non_negative_int(
+            channel_axis, 'channel axis', self.name)
         self.init_prim_io_names(
             inputs=['dout', 'x', 'min', 'max'], outputs=['dx'])
 
@@ -1044,26 +1108,35 @@ class BatchNormFold(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, momentum=0.9, epsilon=1e-5, is_training=True, freeze_bn=0):
         """Initialize batch norm fold layer"""
-        self.momentum = validator.check_float_range(momentum, 0, 1, Rel.INC_BOTH, 'momentum', self.name)
-        self.epsilon = validator.check_positive_float(epsilon, 'epsilon', self.name)
-        self.is_training = validator.check_value_type('is_training', is_training, (bool,), self.name)
-        self.freeze_bn = validator.check_value_type('freeze_bn', freeze_bn, (int,), self.name)
+        self.momentum = validator.check_float_range(
+            momentum, 0, 1, Rel.INC_BOTH, 'momentum', self.name)
+        self.epsilon = validator.check_positive_float(
+            epsilon, 'epsilon', self.name)
+        self.is_training = validator.check_value_type(
+            'is_training', is_training, (bool,), self.name)
+        self.freeze_bn = validator.check_value_type(
+            'freeze_bn', freeze_bn, (int,), self.name)
 
         self.init_prim_io_names(inputs=['x', 'mean', 'variance', 'global_step'],
                                 outputs=['batch_mean', 'batch_std', 'running_mean', 'running_std'])
 
     def infer_shape(self, x_shape, mean_shape, variance_shape, global_step_shape):
-        validator.check("mean shape", mean_shape, "gamma_shape", variance_shape, Rel.EQ, self.name)
-        validator.check("mean_shape[0]", mean_shape[0], "input channel", x_shape[self.channel_axis], Rel.EQ, self.name)
-        validator.check_equal_int(len(global_step_shape), 1, "global step shape len", self.name)
+        validator.check("mean shape", mean_shape, "gamma_shape",
+                        variance_shape, Rel.EQ, self.name)
+        validator.check("mean_shape[0]", mean_shape[0], "input channel",
+                        x_shape[self.channel_axis], Rel.EQ, self.name)
+        validator.check_equal_int(
+            len(global_step_shape), 1, "global step shape len", self.name)
         return mean_shape, mean_shape, mean_shape, mean_shape
 
     def infer_dtype(self, x_type, mean_type, variance_type, global_step_type):
         validator.check("input type", x_type, "mean type", mean_type)
         validator.check("input type", x_type, "variance type", variance_type)
         args = {"x": x_type, "mean": mean_type, "variance": variance_type}
-        validator.check_tensors_dtypes_same_and_valid(args, (mstype.float16, mstype.float32), self.name)
-        validator.check_tensor_dtype_valid("global_step", global_step_type, (mstype.int32,), self.name)
+        validator.check_tensors_dtypes_same_and_valid(
+            args, (mstype.float16, mstype.float32), self.name)
+        validator.check_tensor_dtype_valid(
+            "global_step", global_step_type, (mstype.int32,), self.name)
         return x_type, x_type, x_type, x_type
 
 
@@ -1086,9 +1159,12 @@ class BatchNormFoldGrad(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, epsilon=1e-5, is_training=True, freeze_bn=0):
         """Initialize BatchNormGrad layer"""
-        self.is_training = validator.check_value_type('is_training', is_training, (bool,), self.name)
-        self.freeze_bn = validator.check_value_type('freeze_bn', freeze_bn, (int,), self.name)
-        self.epsilon = validator.check_positive_float(epsilon, 'epsilon', self.name)
+        self.is_training = validator.check_value_type(
+            'is_training', is_training, (bool,), self.name)
+        self.freeze_bn = validator.check_value_type(
+            'freeze_bn', freeze_bn, (int,), self.name)
+        self.epsilon = validator.check_positive_float(
+            epsilon, 'epsilon', self.name)
         self.init_prim_io_names(inputs=['d_batch_mean', 'd_batch_std', 'x', 'batch_mean', 'batch_std', 'global_step'],
                                 outputs=['dx'])
 
@@ -1102,15 +1178,18 @@ class BatchNormFoldGrad(PrimitiveWithInfer):
                         "batch_std shape", batch_std_shape, Rel.EQ, self.name)
         validator.check("d_batch_mean_shape[0]", d_batch_mean_shape[0],
                         "input channel", x_shape[self.channel_axis], Rel.EQ, self.name)
-        validator.check_equal_int(len(global_step_shape), 1, "global step shape len", self.name)
+        validator.check_equal_int(
+            len(global_step_shape), 1, "global step shape len", self.name)
         return x_shape
 
     def infer_dtype(self, d_batch_mean_type, d_batch_std_type, x_type, batch_mean_type, batch_std_type,
                     global_step_type):
         args = {"input": x_type, "d_batch_mean": d_batch_mean_type, "d_batch_std": d_batch_std_type,
                 "batch_mean": batch_mean_type, "batch_std": batch_std_type}
-        validator.check_tensors_dtypes_same_and_valid(args, (mstype.float16, mstype.float32), self.name)
-        validator.check_tensor_dtype_valid("global_step", global_step_type, (mstype.int32,), self.name)
+        validator.check_tensors_dtypes_same_and_valid(
+            args, (mstype.float16, mstype.float32), self.name)
+        validator.check_tensor_dtype_valid(
+            "global_step", global_step_type, (mstype.int32,), self.name)
         return x_type
 
 
@@ -1146,14 +1225,17 @@ class CorrectionMul(PrimitiveWithInfer):
                                 outputs=['out'])
 
     def infer_shape(self, x_shape, batch_std_shape, running_std_shape):
-        validator.check("batch_std shape", batch_std_shape, "running_std shape", running_std_shape, Rel.EQ, self.name)
+        validator.check("batch_std shape", batch_std_shape,
+                        "running_std shape", running_std_shape, Rel.EQ, self.name)
         validator.check("batch_std_shape[0]", batch_std_shape[0], "x_shape channel size", x_shape[self.channel_axis],
                         Rel.EQ, self.name)
         return x_shape
 
     def infer_dtype(self, x_type, batch_std_type, running_std_type):
-        args = {"x": x_type, "batch_std": batch_std_type, "running_std": running_std_type}
-        validator.check_tensors_dtypes_same_and_valid(args, (mstype.float16, mstype.float32), self.name)
+        args = {"x": x_type, "batch_std": batch_std_type,
+                "running_std": running_std_type}
+        validator.check_tensors_dtypes_same_and_valid(
+            args, (mstype.float16, mstype.float32), self.name)
         return x_type
 
 
@@ -1180,7 +1262,8 @@ class CorrectionMulGrad(PrimitiveWithInfer):
                                 outputs=['dx', 'mul_dx'])
 
     def infer_shape(self, dout_shape, x_shape, gamma_shape, running_std_shape):
-        validator.check("dout shape", dout_shape, "x_shape x", x_shape, Rel.EQ, self.name)
+        validator.check("dout shape", dout_shape, "x_shape x",
+                        x_shape, Rel.EQ, self.name)
         validator.check("gamma_shape[0]", gamma_shape[0], "dout channel size", dout_shape[self.channel_axis],
                         Rel.EQ, self.name)
         validator.check("running_std_shape[0]", running_std_shape[0],
@@ -1190,8 +1273,10 @@ class CorrectionMulGrad(PrimitiveWithInfer):
         return x_shape, gamma_shape
 
     def infer_dtype(self, dout_type, x_type, gamma_type, running_std_type):
-        args = {"dout": dout_type, "x": x_type, "gamma": gamma_type, "running_std": running_std_type}
-        validator.check_tensors_dtypes_same_and_valid(args, (mstype.float16, mstype.float32), self.name)
+        args = {"dout": dout_type, "x": x_type,
+                "gamma": gamma_type, "running_std": running_std_type}
+        validator.check_tensors_dtypes_same_and_valid(
+            args, (mstype.float16, mstype.float32), self.name)
         if context.get_context('device_target') == "Ascend":
             return x_type, x_type
         return x_type, gamma_type
@@ -1263,30 +1348,38 @@ class BatchNormFold2(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, freeze_bn=0):
         """Initialize conv2d fold layer"""
-        self.freeze_bn = validator.check_value_type('freeze_bn', freeze_bn, (int,), self.name)
+        self.freeze_bn = validator.check_value_type(
+            'freeze_bn', freeze_bn, (int,), self.name)
         self.init_prim_io_names(inputs=['x', 'beta', 'gamma', 'batch_std', 'batch_mean',
                                         'running_std', 'running_mean', 'global_step'],
                                 outputs=['y'])
 
     def infer_shape(self, x_shape, beta_shape, gamma_shape, batch_std_shape, running_std_shape, batch_mean_shape,
                     running_mean_shape, global_step_shape):
-        validator.check("batch_std shape", batch_std_shape, "running_std shape", running_std_shape, Rel.EQ, self.name)
-        validator.check("batch_std shape", batch_std_shape, "batch_mean shape", batch_mean_shape, Rel.EQ, self.name)
-        validator.check("batch_std shape", batch_std_shape, "beta shape", beta_shape, Rel.EQ, self.name)
+        validator.check("batch_std shape", batch_std_shape,
+                        "running_std shape", running_std_shape, Rel.EQ, self.name)
+        validator.check("batch_std shape", batch_std_shape,
+                        "batch_mean shape", batch_mean_shape, Rel.EQ, self.name)
+        validator.check("batch_std shape", batch_std_shape,
+                        "beta shape", beta_shape, Rel.EQ, self.name)
         validator.check("batch_std shape", batch_std_shape, "running_mean shape", running_mean_shape,
                         Rel.EQ, self.name)
-        validator.check("batch_std shape", batch_std_shape, "batch_mean shape", gamma_shape, Rel.EQ, self.name)
+        validator.check("batch_std shape", batch_std_shape,
+                        "batch_mean shape", gamma_shape, Rel.EQ, self.name)
         validator.check("batch_std_shape[0]", batch_std_shape[0], "x_shape channel size", x_shape[self.channel_axis],
                         Rel.EQ, self.name)
-        validator.check_equal_int(len(global_step_shape), 1, "global step shape len", self.name)
+        validator.check_equal_int(
+            len(global_step_shape), 1, "global step shape len", self.name)
         return x_shape
 
     def infer_dtype(self, x_type, beta_type, gamma_type, batch_std_type, running_std_type, batch_mean_type,
                     running_mean_type, global_step_type):
         args = {"batch_std": batch_std_type, "running_std": running_std_type, "batch_mean": batch_mean_type,
                 "beta": beta_type, "running_mean": running_mean_type, "gamma": gamma_type, "x": x_type}
-        validator.check_tensors_dtypes_same_and_valid(args, (mstype.float16, mstype.float32), self.name)
-        validator.check_tensor_dtype_valid("global_step", global_step_type, (mstype.int32,), self.name)
+        validator.check_tensors_dtypes_same_and_valid(
+            args, (mstype.float16, mstype.float32), self.name)
+        validator.check_tensor_dtype_valid(
+            "global_step", global_step_type, (mstype.int32,), self.name)
         return x_type
 
 
@@ -1320,14 +1413,18 @@ class BatchNormFold2Grad(PrimitiveWithInfer):
     def infer_shape(self, dout_shape, x_shape, gamma_shape,
                     batch_std_shape, batch_mean_shape,
                     running_std_shape, running_mean_shape, global_step_shape):
-        validator.check("batch_std shape", batch_std_shape, "batch_mean shape", batch_mean_shape, Rel.EQ, self.name)
-        validator.check("batch_std shape", batch_std_shape, "running_std shape", running_std_shape, Rel.EQ, self.name)
+        validator.check("batch_std shape", batch_std_shape,
+                        "batch_mean shape", batch_mean_shape, Rel.EQ, self.name)
+        validator.check("batch_std shape", batch_std_shape,
+                        "running_std shape", running_std_shape, Rel.EQ, self.name)
         validator.check("batch_std shape", batch_std_shape, "running_mean shape", running_mean_shape,
                         Rel.EQ, self.name)
-        validator.check("batch_std shape", batch_std_shape, "gamma shape", gamma_shape, Rel.EQ, self.name)
+        validator.check("batch_std shape", batch_std_shape,
+                        "gamma shape", gamma_shape, Rel.EQ, self.name)
         validator.check("batch_std size", batch_std_shape[0], "dout channel size", dout_shape[self.channel_axis],
                         Rel.EQ, self.name)
-        validator.check_equal_int(len(global_step_shape), 1, "global step shape len", self.name)
+        validator.check_equal_int(
+            len(global_step_shape), 1, "global step shape len", self.name)
         return gamma_shape, gamma_shape, gamma_shape, gamma_shape, x_shape
 
     def infer_dtype(self, dout_type, x_type, gamma_type,
@@ -1345,8 +1442,10 @@ class BatchNormFold2Grad(PrimitiveWithInfer):
                         "dout type", dout_type)
         args = {"batch_std": batch_std_type, "batch_mean": batch_mean_type, "gamma": gamma_type,
                 "running_std": running_std_type, "running_mean": running_mean_type, "dout": dout_type}
-        validator.check_tensors_dtypes_same_and_valid(args, (mstype.float16, mstype.float32), self.name)
-        validator.check_tensor_dtype_valid("global_step", global_step_type, (mstype.int32,), self.name)
+        validator.check_tensors_dtypes_same_and_valid(
+            args, (mstype.float16, mstype.float32), self.name)
+        validator.check_tensor_dtype_valid(
+            "global_step", global_step_type, (mstype.int32,), self.name)
         return gamma_type, gamma_type, gamma_type, gamma_type, gamma_type
 
 
@@ -1357,25 +1456,32 @@ class BatchNormFoldD(PrimitiveWithInfer):
     def __init__(self, momentum=0.9, epsilon=1e-5, is_training=True, freeze_bn=0):
         """Initialize _BatchNormFold layer"""
         from mindspore.ops._op_impl._custom_op import batchnorm_fold
-        self.momentum = validator.check_float_range(momentum, 0, 1, Rel.INC_BOTH, 'momentum', self.name)
-        self.epsilon = validator.check_positive_float(epsilon, 'epsilon', self.name)
-        self.is_training = validator.check_value_type('is_training', is_training, (bool,), self.name)
-        self.freeze_bn = validator.check_value_type('freeze_bn', freeze_bn, (int,), self.name)
+        self.momentum = validator.check_float_range(
+            momentum, 0, 1, Rel.INC_BOTH, 'momentum', self.name)
+        self.epsilon = validator.check_positive_float(
+            epsilon, 'epsilon', self.name)
+        self.is_training = validator.check_value_type(
+            'is_training', is_training, (bool,), self.name)
+        self.freeze_bn = validator.check_value_type(
+            'freeze_bn', freeze_bn, (int,), self.name)
         self.data_format = "NCHW"
         self.init_prim_io_names(inputs=['x', 'x_sum', 'x_square_sum', 'mean', 'variance'],
                                 outputs=['batch_mean', 'batch_std', 'running_mean', 'running_std',
                                          'mean_updated', 'variance_updated'])
 
     def infer_shape(self, x_shape, x_sum_shape, x_square_sum_shape, mean_shape, variance_shape):
-        validator.check("mean shape", mean_shape, "gamma_shape", variance_shape, Rel.EQ, self.name)
-        validator.check("mean_shape[0]", mean_shape[0], "input channel", x_shape[1], Rel.EQ, self.name)
+        validator.check("mean shape", mean_shape, "gamma_shape",
+                        variance_shape, Rel.EQ, self.name)
+        validator.check("mean_shape[0]", mean_shape[0],
+                        "input channel", x_shape[1], Rel.EQ, self.name)
         return x_shape, mean_shape, mean_shape, mean_shape, mean_shape, mean_shape, mean_shape
 
     def infer_dtype(self, x_type, x_sum_type, x_square_sum_type, mean_type, variance_type):
         validator.check("input type", x_type, "mean type", mean_type)
         validator.check("input type", x_type, "variance type", variance_type)
         args = {"x": x_type, "mean": mean_type, "variance": variance_type}
-        validator.check_tensors_dtypes_same_and_valid(args, (mstype.float16, mstype.float32), self.name)
+        validator.check_tensors_dtypes_same_and_valid(
+            args, (mstype.float16, mstype.float32), self.name)
         return x_type, x_type, x_type, x_type, x_type, x_type, x_type
 
 
@@ -1386,25 +1492,36 @@ class BatchNormFoldGradD(PrimitiveWithInfer):
     def __init__(self, epsilon=1e-5, is_training=True, freeze_bn=0):
         """Initialize _BatchNormFoldGrad layer"""
         from mindspore.ops._op_impl._custom_op import batchnorm_fold_grad
-        self.epsilon = validator.check_positive_float(epsilon, 'epsilon', self.name)
-        self.is_training = validator.check_value_type('is_training', is_training, (bool,), self.name)
-        self.freeze_bn = validator.check_value_type('freeze_bn', freeze_bn, (int,), self.name)
+        self.epsilon = validator.check_positive_float(
+            epsilon, 'epsilon', self.name)
+        self.is_training = validator.check_value_type(
+            'is_training', is_training, (bool,), self.name)
+        self.freeze_bn = validator.check_value_type(
+            'freeze_bn', freeze_bn, (int,), self.name)
         self.init_prim_io_names(inputs=['d_batch_mean', 'd_batch_std', 'x', 'batch_mean', 'batch_std'],
                                 outputs=['dx'])
 
     def infer_shape(self, d_batch_mean_shape, d_batch_std_shape, x_shape, batch_mean_shape, batch_std_shape):
-        validator.check("d_batch_mean shape", d_batch_mean_shape, "d_batch_std shape", d_batch_std_shape)
-        validator.check("d_batch_mean shape", d_batch_mean_shape, "batch_mean shape", batch_mean_shape)
-        validator.check("d_batch_mean shape", d_batch_mean_shape, "batch_std shape", batch_std_shape)
-        validator.check("x_shape shape", d_batch_mean_shape[0], "input channel", x_shape[1])
+        validator.check("d_batch_mean shape", d_batch_mean_shape,
+                        "d_batch_std shape", d_batch_std_shape)
+        validator.check("d_batch_mean shape", d_batch_mean_shape,
+                        "batch_mean shape", batch_mean_shape)
+        validator.check("d_batch_mean shape", d_batch_mean_shape,
+                        "batch_std shape", batch_std_shape)
+        validator.check("x_shape shape",
+                        d_batch_mean_shape[0], "input channel", x_shape[1])
         return x_shape
 
     def infer_dtype(self, d_batch_mean_type, d_batch_std_type, x_type, batch_mean_type, batch_std_type):
-        validator.check("input type", x_type, "d_batch_mean type", d_batch_mean_type)
-        validator.check("input type", x_type, "d_batch_std type", d_batch_std_type)
-        validator.check("input type", x_type, "batch_mean type", batch_mean_type)
+        validator.check("input type", x_type,
+                        "d_batch_mean type", d_batch_mean_type)
+        validator.check("input type", x_type,
+                        "d_batch_std type", d_batch_std_type)
+        validator.check("input type", x_type,
+                        "batch_mean type", batch_mean_type)
         validator.check("input type", x_type, "batch_std type", batch_std_type)
-        validator.check_tensor_dtype_valid("input type", x_type, (mstype.float16, mstype.float32), self.name)
+        validator.check_tensor_dtype_valid(
+            "input type", x_type, (mstype.float16, mstype.float32), self.name)
         return x_type
 
 
@@ -1438,10 +1555,14 @@ class BatchNormFold2D(PrimitiveWithInfer):
                                 outputs=['y'])
 
     def infer_shape(self, x_shape, beta_shape, gamma_shape, batch_std_shape, running_std_shape, batch_mean_shape):
-        validator.check("batch_std shape", batch_std_shape, "running_std shape", running_std_shape, Rel.EQ, self.name)
-        validator.check("batch_std shape", batch_std_shape, "batch_mean shape", batch_mean_shape, Rel.EQ, self.name)
-        validator.check("batch_std shape", batch_std_shape, "beta shape", beta_shape, Rel.EQ, self.name)
-        validator.check("batch_std shape", batch_std_shape, "batch_mean shape", gamma_shape, Rel.EQ, self.name)
+        validator.check("batch_std shape", batch_std_shape,
+                        "running_std shape", running_std_shape, Rel.EQ, self.name)
+        validator.check("batch_std shape", batch_std_shape,
+                        "batch_mean shape", batch_mean_shape, Rel.EQ, self.name)
+        validator.check("batch_std shape", batch_std_shape,
+                        "beta shape", beta_shape, Rel.EQ, self.name)
+        validator.check("batch_std shape", batch_std_shape,
+                        "batch_mean shape", gamma_shape, Rel.EQ, self.name)
         validator.check("batch_std_shape[0]", batch_std_shape[0], "x_shape channel size", x_shape[self.channel_axis],
                         Rel.EQ, self.name)
         return x_shape
@@ -1449,7 +1570,8 @@ class BatchNormFold2D(PrimitiveWithInfer):
     def infer_dtype(self, x_type, beta_type, gamma_type, batch_std_type, running_std_type, batch_mean_type):
         args = {"batch_std": batch_std_type, "running_std": running_std_type, "batch_mean": batch_mean_type,
                 "beta": beta_type, "gamma": gamma_type, "x": x_type}
-        validator.check_tensors_dtypes_same_and_valid(args, (mstype.float16, mstype.float32), self.name)
+        validator.check_tensors_dtypes_same_and_valid(
+            args, (mstype.float16, mstype.float32), self.name)
         return x_type
 
 
@@ -1463,14 +1585,18 @@ class BatchNormFold2GradD(PrimitiveWithInfer):
         from mindspore.ops._op_impl._custom_op import batchnorm_fold2_grad
         self.freeze_bn = freeze_bn
         self.init_prim_io_names(
-            inputs=['dout', 'dout_reduce', 'dout_x_reduce', 'gamma', 'batch_std', 'batch_mean', 'running_std'],
+            inputs=['dout', 'dout_reduce', 'dout_x_reduce',
+                    'gamma', 'batch_std', 'batch_mean', 'running_std'],
             outputs=['d_batch_std', 'd_batch_mean', 'd_gamma', 'dx'])
 
     def infer_shape(self, dout_shape, dout_reduce_shape, dout_x_reduce_shape, gamma_shape, batch_std_shape,
                     batch_mean_shape, running_std_shape):
-        validator.check("batch_std shape", batch_std_shape, "batch_mean shape", batch_mean_shape, Rel.EQ, self.name)
-        validator.check("batch_std shape", batch_std_shape, "running_std shape", running_std_shape, Rel.EQ, self.name)
-        validator.check("batch_std shape", batch_std_shape, "gamma shape", gamma_shape, Rel.EQ, self.name)
+        validator.check("batch_std shape", batch_std_shape,
+                        "batch_mean shape", batch_mean_shape, Rel.EQ, self.name)
+        validator.check("batch_std shape", batch_std_shape,
+                        "running_std shape", running_std_shape, Rel.EQ, self.name)
+        validator.check("batch_std shape", batch_std_shape,
+                        "gamma shape", gamma_shape, Rel.EQ, self.name)
         validator.check("batch_std size", batch_std_shape[0], "dout channel size", dout_shape[self.channel_axis],
                         Rel.EQ, self.name)
         return gamma_shape, gamma_shape, gamma_shape, dout_shape
@@ -1487,7 +1613,8 @@ class BatchNormFold2GradD(PrimitiveWithInfer):
                         "dout type", dout_type)
         args = {"batch_std": batch_std_type, "batch_mean": batch_mean_type, "gamma": gamma_type,
                 "running_std": running_std_type, "dout": dout_type}
-        validator.check_tensors_dtypes_same_and_valid(args, (mstype.float16, mstype.float32), self.name)
+        validator.check_tensors_dtypes_same_and_valid(
+            args, (mstype.float16, mstype.float32), self.name)
         return gamma_type, gamma_type, gamma_type, gamma_type
 
 
@@ -1504,7 +1631,8 @@ class BatchNormFold2GradReduce(PrimitiveWithInfer):
                                 outputs=['dout_reduce', 'dout_x_reduce'])
 
     def infer_shape(self, dout_shape, x_shape):
-        validator.check("dout shape", dout_shape, "x shape", x_shape, Rel.EQ, self.name)
+        validator.check("dout shape", dout_shape, "x shape",
+                        x_shape, Rel.EQ, self.name)
         return (dout_shape[self.channel_axis],), (dout_shape[self.channel_axis],)
 
     def infer_dtype(self, dout_type, x_type):
@@ -1546,26 +1674,34 @@ class ActsULQ(PrimitiveWithInfer):
     def __init__(self, fixed_min=False, num_bits=8):
         validator.check_value_type("fixed_min", fixed_min, [bool], self.name)
         validator.check_value_type("num_bits", num_bits, [int], self.name)
-        validator.check_int(num_bits, 8, Rel.EQ, "value of num_bits", self.name)
+        validator.check_int(num_bits, 8, Rel.EQ,
+                            "value of num_bits", self.name)
 
     def infer_shape(self, x_shape, clamp_min_shape, clamp_max_shape):
         """infer shape of primitive"""
-        validator.check_int(len(clamp_min_shape), len(x_shape), Rel.EQ, "dims of clamp_min", self.name)
-        validator.check_int(len(clamp_max_shape), len(x_shape), Rel.EQ, "dims of clamp_max", self.name)
+        validator.check_int(len(clamp_min_shape), len(
+            x_shape), Rel.EQ, "dims of clamp_min", self.name)
+        validator.check_int(len(clamp_max_shape), len(
+            x_shape), Rel.EQ, "dims of clamp_max", self.name)
 
         x_shape_len = len(x_shape)
         for i in range(x_shape_len):
-            validator.check_int(clamp_min_shape[i], 1, Rel.EQ, "dims of clamp_min", self.name)
-            validator.check_int(clamp_max_shape[i], 1, Rel.EQ, "dims of clamp_max", self.name)
+            validator.check_int(
+                clamp_min_shape[i], 1, Rel.EQ, "dims of clamp_min", self.name)
+            validator.check_int(
+                clamp_max_shape[i], 1, Rel.EQ, "dims of clamp_max", self.name)
 
         return x_shape, x_shape, x_shape, x_shape
 
     def infer_dtype(self, x_dtype, clamp_min_dtype, clamp_max_dtype):
         """infer dtype of primitive"""
         valid_types = [mstype.float32, mstype.float16]
-        validator.check_tensor_dtype_valid("x", x_dtype, valid_types, self.name)
-        validator.check_tensor_dtype_valid("clamp_min", clamp_min_dtype, valid_types, self.name)
-        validator.check_tensor_dtype_valid("clamp_max", clamp_max_dtype, valid_types, self.name)
+        validator.check_tensor_dtype_valid(
+            "x", x_dtype, valid_types, self.name)
+        validator.check_tensor_dtype_valid(
+            "clamp_min", clamp_min_dtype, valid_types, self.name)
+        validator.check_tensor_dtype_valid(
+            "clamp_max", clamp_max_dtype, valid_types, self.name)
 
         return x_dtype, mstype.bool_, mstype.bool_, x_dtype
 
@@ -1589,7 +1725,8 @@ class ActsULQInputGrad(PrimitiveWithInfer):
 
     def infer_dtype(self, y_grad_type, clamp_min_mask_type, clamp_max_mask_type):
         valid_types = [mstype.float32, mstype.float16]
-        validator.check_tensor_dtype_valid("y_grad", y_grad_type, valid_types, self.name)
+        validator.check_tensor_dtype_valid(
+            "y_grad", y_grad_type, valid_types, self.name)
         return y_grad_type
 
 
@@ -1697,19 +1834,26 @@ class WtsARQ(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, num_bits, offset_flag):
         validator.check_value_type("num_bits", num_bits, [int], self.name)
-        validator.check_int(num_bits, 8, Rel.EQ, "value of num_bits", self.name)
-        validator.check_value_type("offset_flag", offset_flag, [bool], self.name)
+        validator.check_int(num_bits, 8, Rel.EQ,
+                            "value of num_bits", self.name)
+        validator.check_value_type(
+            "offset_flag", offset_flag, [bool], self.name)
 
     def infer_shape(self, w_shape, w_min_shape, w_max_shape):
-        validator.check_int(len(w_min_shape), len(w_shape), Rel.EQ, "dims of w_min", self.name)
-        validator.check_int(len(w_max_shape), len(w_shape), Rel.EQ, "dims of w_max", self.name)
+        validator.check_int(len(w_min_shape), len(w_shape),
+                            Rel.EQ, "dims of w_min", self.name)
+        validator.check_int(len(w_max_shape), len(w_shape),
+                            Rel.EQ, "dims of w_max", self.name)
         return w_shape
 
     def infer_dtype(self, w_dtype, w_min_dtype, w_max_dtype):
         valid_types = [mstype.float32, mstype.float16]
-        validator.check_tensor_dtype_valid("w", w_dtype, valid_types, self.name)
-        validator.check_tensor_dtype_valid("w_min", w_min_dtype, valid_types, self.name)
-        validator.check_tensor_dtype_valid("w_max", w_max_dtype, valid_types, self.name)
+        validator.check_tensor_dtype_valid(
+            "w", w_dtype, valid_types, self.name)
+        validator.check_tensor_dtype_valid(
+            "w_min", w_min_dtype, valid_types, self.name)
+        validator.check_tensor_dtype_valid(
+            "w_max", w_max_dtype, valid_types, self.name)
         return w_dtype
 
 
@@ -1752,21 +1896,33 @@ class IFMR(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, min_percentile=0.999999, max_percentile=0.999999, search_range=(0.7, 1.3), search_step=0.01,
                  with_offset=True):
-        validator.check_value_type("min_percentile", min_percentile, [float], self.name)
-        validator.check_value_type("max_percentile", max_percentile, [float], self.name)
-        validator.check_value_type("search_range", search_range, [list, tuple], self.name)
+        validator.check_value_type(
+            "min_percentile", min_percentile, [float], self.name)
+        validator.check_value_type(
+            "max_percentile", max_percentile, [float], self.name)
+        validator.check_value_type("search_range", search_range, [
+                                   list, tuple], self.name)
         for item in search_range:
-            validator.check_positive_float(item, "item of search_range", self.name)
-        validator.check('search_range[1]', search_range[1], 'search_range[0]', search_range[0], Rel.GE, self.name)
-        validator.check_value_type("search_step", search_step, [float], self.name)
-        validator.check_value_type("offset_flag", with_offset, [bool], self.name)
+            validator.check_positive_float(
+                item, "item of search_range", self.name)
+        validator.check('search_range[1]', search_range[1],
+                        'search_range[0]', search_range[0], Rel.GE, self.name)
+        validator.check_value_type(
+            "search_step", search_step, [float], self.name)
+        validator.check_value_type(
+            "offset_flag", with_offset, [bool], self.name)
 
     def infer_shape(self, data_shape, data_min_shape, data_max_shape, cumsum_shape):
-        validator.check_equal_int(len(data_min_shape), 1, "dims of data_min", self.name)
-        validator.check_equal_int(data_min_shape[0], 1, "data_min[0]", self.name)
-        validator.check_equal_int(len(data_max_shape), 1, "dims of data_max", self.name)
-        validator.check_equal_int(data_max_shape[0], 1, "data_max[0]", self.name)
-        validator.check_equal_int(len(cumsum_shape), 1, "dims of cumsum", self.name)
+        validator.check_equal_int(
+            len(data_min_shape), 1, "dims of data_min", self.name)
+        validator.check_equal_int(
+            data_min_shape[0], 1, "data_min[0]", self.name)
+        validator.check_equal_int(
+            len(data_max_shape), 1, "dims of data_max", self.name)
+        validator.check_equal_int(
+            data_max_shape[0], 1, "data_max[0]", self.name)
+        validator.check_equal_int(
+            len(cumsum_shape), 1, "dims of cumsum", self.name)
         return (1,), (1,)
 
     def infer_dtype(self, data_dtype, data_min_dtype, data_max_dtype, cumsum_dtype):
@@ -1774,5 +1930,6 @@ class IFMR(PrimitiveWithInfer):
                           valid_dtypes=(mstype.float16, mstype.float32), prim_name=self.name),
                   ("input_value", "input_min", "input_max"),
                   (data_dtype, data_min_dtype, data_max_dtype)))
-        validator.check_tensor_dtype_valid("input_bins", cumsum_dtype, [mstype.int32], self.name)
+        validator.check_tensor_dtype_valid(
+            "input_bins", cumsum_dtype, [mstype.int32], self.name)
         return mstype.tensor_type(mstype.float32), mstype.tensor_type(mstype.float32)

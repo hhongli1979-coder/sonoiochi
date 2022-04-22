@@ -48,7 +48,8 @@ class ScalarCast(PrimitiveWithInfer):
         validator.check_equal_int(len(x['shape']), 0, 'x shape', self.name)
         value, to = x['value'], t['value']
         if value is not None:
-            validator.check_value_type("value", value, [numbers.Number, bool], self.name)
+            validator.check_value_type(
+                "value", value, [numbers.Number, bool], self.name)
             if isinstance(to, type(tensor)):
                 to = to.element_type()
             np_type = dtype_to_pytype(to)
@@ -178,20 +179,28 @@ class NoRepeatNGram(PrimitiveWithInfer):
         validator.check_value_type("ngram_size", ngram_size, [int], self.name)
         validator.check_int(ngram_size, 1, Rel.GE, "ngram_size", self.name)
         self.ngram_size = ngram_size
-        self.init_prim_io_names(inputs=['state_seq', 'log_probs'], outputs=['log_probs'])
+        self.init_prim_io_names(
+            inputs=['state_seq', 'log_probs'], outputs=['log_probs'])
 
     def infer_shape(self, seq_shape, log_shape):
-        validator.check_int(len(seq_shape), 3, Rel.EQ, "rank of state_seq", self.name)
-        validator.check_int(len(log_shape), 3, Rel.EQ, "rank of log_probs", self.name)
-        validator.check("state_seq shape[0]", seq_shape[0], "log_probs shape[0]", log_shape[0], Rel.EQ, self.name)
-        validator.check("state_seq shape[1]", seq_shape[1], "log_probs shape[1]", log_shape[1], Rel.EQ, self.name)
-        validator.check("ngram_size", self.ngram_size, "state_seq shape[2] + 1", seq_shape[2] + 1, Rel.LE, self.name)
+        validator.check_int(len(seq_shape), 3, Rel.EQ,
+                            "rank of state_seq", self.name)
+        validator.check_int(len(log_shape), 3, Rel.EQ,
+                            "rank of log_probs", self.name)
+        validator.check("state_seq shape[0]", seq_shape[0],
+                        "log_probs shape[0]", log_shape[0], Rel.EQ, self.name)
+        validator.check("state_seq shape[1]", seq_shape[1],
+                        "log_probs shape[1]", log_shape[1], Rel.EQ, self.name)
+        validator.check("ngram_size", self.ngram_size,
+                        "state_seq shape[2] + 1", seq_shape[2] + 1, Rel.LE, self.name)
         return log_shape
 
     def infer_dtype(self, seq_type, log_type):
-        validator.check_type_name("seq_type", seq_type, mstype.int32, self.name)
+        validator.check_type_name(
+            "seq_type", seq_type, mstype.int32, self.name)
         valid_values = (mstype.float16, mstype.float32, mstype.float64)
-        validator.check_type_name("log_type", log_type, valid_values, self.name)
+        validator.check_type_name(
+            "log_type", log_type, valid_values, self.name)
         return log_type
 
 
@@ -254,20 +263,26 @@ class LambApplyOptimizerAssign(PrimitiveWithInfer):
 
     def infer_shape(self, grad_shape, v_shape, m_shape, var_shape, beta1_shape, sub1_shape,
                     beta2_shape, sub2_shape, eps_shape, steps_shape, use_weight_shape, weight_decay_shape):
-        validator.check("var_shape", var_shape, "m_shape", m_shape, Rel.EQ, self.name)
-        validator.check("var_shape", var_shape, "v_shape", v_shape, Rel.EQ, self.name)
-        validator.check("var_shape", var_shape, "grad_shape", grad_shape, Rel.EQ, self.name)
+        validator.check("var_shape", var_shape, "m_shape",
+                        m_shape, Rel.EQ, self.name)
+        validator.check("var_shape", var_shape, "v_shape",
+                        v_shape, Rel.EQ, self.name)
+        validator.check("var_shape", var_shape, "grad_shape",
+                        grad_shape, Rel.EQ, self.name)
         return m_shape, v_shape, m_shape
 
     def infer_dtype(self, grad_dtype, v_dtype, m_dtype, var_dtype, beta1_dtype, sub1_dtype,
                     beta2_dtype, sub2_dtype, eps_dtype, steps_dtype, use_weight_dtype, weight_decay_dtype):
-        args = {"var": var_dtype, "m": m_dtype, "v": v_dtype, "grad": grad_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, [mstype.float16, mstype.float32], self.name)
+        args = {"var": var_dtype, "m": m_dtype,
+                "v": v_dtype, "grad": grad_dtype}
+        validator.check_tensors_dtypes_same_and_valid(
+            args, [mstype.float16, mstype.float32], self.name)
 
         args = {"beta1": beta1_dtype, "sub1": sub1_dtype, "beta2": beta2_dtype, "sub2": sub2_dtype,
                 "eps": eps_dtype, "steps": steps_dtype, "use_weight": use_weight_dtype,
                 "weight_decay": weight_decay_dtype}
-        validator.check_scalar_or_tensor_types_same(args, [mstype.float16, mstype.float32], self.name, True)
+        validator.check_scalar_or_tensor_types_same(
+            args, [mstype.float16, mstype.float32], self.name, True)
         return m_dtype, v_dtype, v_dtype
 
 
@@ -316,15 +331,18 @@ class LambApplyWeightAssign(PrimitiveWithInfer):
         self.add_prim_attr('side_effect_mem', True)
 
     def infer_shape(self, w_norm_shape, g_norm_shape, lr_shape, update_shape, var_shape):
-        validator.check("var_shape", var_shape, "update_shape", update_shape, Rel.EQ, self.name)
+        validator.check("var_shape", var_shape, "update_shape",
+                        update_shape, Rel.EQ, self.name)
         return var_shape
 
     def infer_dtype(self, w_norm_dtype, g_norm_dtype, lr_dtype, update_dtype, var_dtype):
         args = {"var": var_dtype, "update": update_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, [mstype.float16, mstype.float32], self.name)
+        validator.check_tensors_dtypes_same_and_valid(
+            args, [mstype.float16, mstype.float32], self.name)
 
         args = {"w_norm": w_norm_dtype, "g_norm": g_norm_dtype, "lr": lr_dtype}
-        validator.check_scalar_or_tensor_types_same(args, [mstype.float16, mstype.float32], self.name, True)
+        validator.check_scalar_or_tensor_types_same(
+            args, [mstype.float16, mstype.float32], self.name, True)
         return var_dtype
 
 
@@ -369,7 +387,8 @@ class FusedWeightScaleApplyMomentum(PrimitiveWithInfer):
         sig.make_sig('weight_decay', dtype=sig.sig_dtype.T3),
         sig.make_sig('loss_scale', dtype=sig.sig_dtype.T3),
         sig.make_sig('variable', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
-        sig.make_sig('accumulation', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('accumulation', sig.sig_rw.RW_WRITE,
+                     dtype=sig.sig_dtype.T),
         sig.make_sig('learning_rate', dtype=sig.sig_dtype.T1),
         sig.make_sig('gradient', dtype=sig.sig_dtype.T),
         sig.make_sig('momentum', dtype=sig.sig_dtype.T2)
@@ -386,13 +405,20 @@ class FusedWeightScaleApplyMomentum(PrimitiveWithInfer):
     def infer_dtype(self, d_dtype, s_dtype, v_dtype, a_dtype, l_dtype, g_dtype, m_dtype):
         valid_dtypes = [mstype.float16, mstype.float32]
         if v_dtype != mstype.type_refkey and a_dtype != mstype.type_refkey:
-            validator.check_tensor_dtype_valid("v", v_dtype, valid_dtypes, self.name)
-            validator.check_tensor_dtype_valid("a", a_dtype, valid_dtypes, self.name)
-        validator.check_scalar_or_tensor_types_same({"l_dtype": l_dtype}, valid_dtypes, self.name)
-        validator.check_scalar_or_tensor_types_same({"g_dtype": g_dtype}, valid_dtypes, self.name)
-        validator.check_scalar_or_tensor_types_same({"m_dtype": m_dtype}, valid_dtypes, self.name)
-        validator.check_scalar_or_tensor_types_same({"d_dtype": d_dtype}, valid_dtypes, self.name)
-        validator.check_scalar_or_tensor_types_same({"s_dtype": s_dtype}, valid_dtypes, self.name)
+            validator.check_tensor_dtype_valid(
+                "v", v_dtype, valid_dtypes, self.name)
+            validator.check_tensor_dtype_valid(
+                "a", a_dtype, valid_dtypes, self.name)
+        validator.check_scalar_or_tensor_types_same(
+            {"l_dtype": l_dtype}, valid_dtypes, self.name)
+        validator.check_scalar_or_tensor_types_same(
+            {"g_dtype": g_dtype}, valid_dtypes, self.name)
+        validator.check_scalar_or_tensor_types_same(
+            {"m_dtype": m_dtype}, valid_dtypes, self.name)
+        validator.check_scalar_or_tensor_types_same(
+            {"d_dtype": d_dtype}, valid_dtypes, self.name)
+        validator.check_scalar_or_tensor_types_same(
+            {"s_dtype": s_dtype}, valid_dtypes, self.name)
         return v_dtype
 
 
@@ -479,25 +505,33 @@ class FusedCastAdamWeightDecay(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, use_locking=False):
         self.add_prim_attr('side_effect_mem', True)
-        validator.check_value_type("use_locking", use_locking, [bool], self.name)
+        validator.check_value_type(
+            "use_locking", use_locking, [bool], self.name)
 
     def infer_shape(self, var_shape, m_shape, v_shape, lr_shape, beta1_shape, beta2_shape,
                     epsilon_shape, decay_shape, grad_shape, global_norm):
-        validator.check("var_shape", var_shape, "m_shape", m_shape, Rel.EQ, self.name)
-        validator.check("var_shape", var_shape, "v_shape", v_shape, Rel.EQ, self.name)
-        validator.check("var_shape", var_shape, "grad_shape", grad_shape, Rel.EQ, self.name)
+        validator.check("var_shape", var_shape, "m_shape",
+                        m_shape, Rel.EQ, self.name)
+        validator.check("var_shape", var_shape, "v_shape",
+                        v_shape, Rel.EQ, self.name)
+        validator.check("var_shape", var_shape, "grad_shape",
+                        grad_shape, Rel.EQ, self.name)
         return var_shape, m_shape, v_shape
 
     def infer_dtype(self, var_dtype, m_dtype, v_dtype, lr_dtype, beta1_dtype, beta2_dtype,
                     epsilon_dtype, decay_dtype, grad_dtype, global_norm):
         args = {"m": m_dtype, "v": v_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
-        validator.check_scalar_or_tensor_types_same({"var": var_dtype}, [mstype.float16, mstype.float32], self.name)
-        validator.check_scalar_or_tensor_types_same({"grad": grad_dtype}, [mstype.float16], self.name)
+        validator.check_tensors_dtypes_same_and_valid(
+            args, mstype.number_type, self.name)
+        validator.check_scalar_or_tensor_types_same(
+            {"var": var_dtype}, [mstype.float16, mstype.float32], self.name)
+        validator.check_scalar_or_tensor_types_same(
+            {"grad": grad_dtype}, [mstype.float16], self.name)
 
         args = {"lr": lr_dtype, "beta1": beta1_dtype, "beta2": beta2_dtype, "epsilon": epsilon_dtype,
                 "decay": decay_dtype}
-        validator.check_scalar_or_tensor_types_same(args, [mstype.float32], self.name, True)
+        validator.check_scalar_or_tensor_types_same(
+            args, [mstype.float32], self.name, True)
         return var_dtype, m_dtype, v_dtype
 
 
@@ -613,14 +647,18 @@ class FusedAdaFactor(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, enable_scale_parameter=False, enable_first_moment=False, enable_weight_decay=False):
         self.add_prim_attr('side_effect_mem', True)
-        validator.check_value_type("enable_scale_parameter", enable_scale_parameter, [bool], self.name)
-        validator.check_value_type("enable_first_moment", enable_first_moment, [bool], self.name)
-        validator.check_value_type("enable_weight_decay", enable_weight_decay, [bool], self.name)
+        validator.check_value_type(
+            "enable_scale_parameter", enable_scale_parameter, [bool], self.name)
+        validator.check_value_type(
+            "enable_first_moment", enable_first_moment, [bool], self.name)
+        validator.check_value_type(
+            "enable_weight_decay", enable_weight_decay, [bool], self.name)
 
     def infer_shape(self, epsilon_shape, clip_threshold_shape, beta1_shape, beta2t_shape, weight_decay_shape,
                     learning_rate_shape, grad_shape, param_shape, exp_avg_shape, exp_avg_sq_row_shape,
                     exp_avg_sq_col_shape, exp_avg_sq_shape):
-        validator.check("grad_shape", grad_shape, "param_shape", param_shape, Rel.EQ, self.name)
+        validator.check("grad_shape", grad_shape, "param_shape",
+                        param_shape, Rel.EQ, self.name)
         return param_shape
 
     def infer_dtype(self, epsilon_type, clip_threshold_type, beta1_type, beta2t_type, weight_decay_type,
@@ -642,7 +680,8 @@ class FusedAdaFactorWithGlobalNorm(FusedAdaFactor):
     def infer_shape(self, epsilon_shape, clip_threshold_shape, beta1_shape, beta2t_shape, weight_decay_shape,
                     learning_rate_shape, grad_shape, param_shape, exp_avg_shape, exp_avg_sq_row_shape,
                     exp_avg_sq_col_shape, exp_avg_sq_shape, global_norm_shape):
-        validator.check("grad_shape", grad_shape, "param_shape", param_shape, Rel.EQ, self.name)
+        validator.check("grad_shape", grad_shape, "param_shape",
+                        param_shape, Rel.EQ, self.name)
         return param_shape
 
     def infer_dtype(self, epsilon_type, clip_threshold_type, beta1_type, beta2t_type, weight_decay_type,

@@ -40,7 +40,7 @@ class GumbelCDF(Bijector):
         - **forward_log_jacobian**
         - **inverse_log_jacobian**
 
-        It should be notice that the inputs of APIs of the Gumbel_cdf bijector should be always a tensor,
+        It must be notice that the inputs of APIs of the Gumbel_cdf bijector must be always a tensor,
         with a shape that can be broadcasted to that of `loc` and `scale`.
         For more details of all APIs, including the inputs and outputs of APIs of the Gumbel_cdf bijector,
         please refer to :class:`mindspore.nn.probability.bijector.Bijector`, and examples below.
@@ -50,7 +50,7 @@ class GumbelCDF(Bijector):
 
     Note:
         `scale` must be greater than zero.
-        For `inverse` and `inverse_log_jacobian`, input should be in range of (0, 1).
+        For `inverse` and `inverse_log_jacobian`, input must be in range of (0, 1).
         The dtype of `loc` and `scale` must be float.
         If `loc`, `scale` are passed in as numpy.ndarray or tensor, they have to have
         the same dtype otherwise an error will be raised.

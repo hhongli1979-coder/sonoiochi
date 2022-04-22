@@ -119,7 +119,7 @@ class Uniform(Distribution):
         (2,)
         >>> # Interfaces of 'kl_loss' and 'cross_entropy' are the same.
         >>> # Args:
-        >>> #     dist (str): the type of the distributions. Should be "Uniform" in this case.
+        >>> #     dist (str): the type of the distributions. must be "Uniform" in this case.
         >>> #     low_b (Tensor): the lower bound of distribution b.
         >>> #     high_b (Tensor): the upper bound of distribution b.
         >>> #     low_a (Tensor): the lower bound of distribution a. Default: self.low.
@@ -273,7 +273,7 @@ class Uniform(Distribution):
         Evaluate cross entropy between Uniform distributions.
 
         Args:
-            dist (str): The type of the distributions. Should be "Uniform" in this case.
+            dist (str): The type of the distributions. must be "Uniform" in this case.
             low_b (Tensor): The lower bound of distribution b.
             high_b (Tensor): The upper bound of distribution b.
             low_a (Tensor): The lower bound of distribution a. Default: self.low.
@@ -313,7 +313,7 @@ class Uniform(Distribution):
         Evaluate uniform-uniform KL divergence, i.e. KL(a||b).
 
         Args:
-            dist (str): The type of the distributions. Should be "Uniform" in this case.
+            dist (str): The type of the distributions. must be "Uniform" in this case.
             low_b (Tensor): The lower bound of distribution b.
             high_b (Tensor): The upper bound of distribution b.
             low_a (Tensor): The lower bound of distribution a. Default: self.low.

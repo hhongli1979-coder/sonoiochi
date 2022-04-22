@@ -45,7 +45,7 @@ bool CummaxCPUKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inp
 
   const size_t dims = input_shape_.size();
   if (dims == 0) {
-    MS_LOG(EXCEPTION) << "The value of `dims` can not be 0";
+    MS_LOG(EXCEPTION) << "The value of `dims` cannot be 0";
   }
   dim_ = (dim_ + dims) % dims;
   std::vector<size_t> p{1};

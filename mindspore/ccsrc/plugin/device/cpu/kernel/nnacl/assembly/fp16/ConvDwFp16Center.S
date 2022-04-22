@@ -28,7 +28,7 @@
 asm_function ConvDwFp16Center
     // registers v8 ~ v15 must be preserved by a callee across subroutine calls, according to
     // https://github.com/ARM-software/abi-aa/blob/master/aapcs64/aapcs64.rst#simd-and-floating-point-registers
-    // x19 ~ x29 should be also preserved
+    // x19 ~ x29 must be also preserved
     // whereas our coding style do not permit such amount of parameters
     sub sp, sp, #192
     st1 {v8.4s, v9.4s, v10.4s, v11.4s}, [sp], #64

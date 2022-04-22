@@ -214,7 +214,8 @@ def get_reducer_vmap_rule(prim, axis_size):
     prim_name = prim.name
 
     def vmap_rule(operand_bdim, axis_bdim):
-        is_all_none, result = vmap_general_preprocess(prim, operand_bdim, axis_bdim)
+        is_all_none, result = vmap_general_preprocess(
+            prim, operand_bdim, axis_bdim)
         if is_all_none:
             return result
 
@@ -234,8 +235,10 @@ def get_reducer_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
-get_assign_vmap_rule = vmap_rules_getters.register(P.AssignAdd)(get_assign_vmap_rule)
-get_assign_vmap_rule = vmap_rules_getters.register(P.AssignSub)(get_assign_vmap_rule)
+get_assign_vmap_rule = vmap_rules_getters.register(
+    P.AssignAdd)(get_assign_vmap_rule)
+get_assign_vmap_rule = vmap_rules_getters.register(
+    P.AssignSub)(get_assign_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.Abs)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.ACos)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.Acosh)(get_unop_vmap_rule)
@@ -258,9 +261,11 @@ get_unop_vmap_rule = vmap_rules_getters.register(P.Expm1)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.Floor)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.Log)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.Log1p)(get_unop_vmap_rule)
-get_unop_vmap_rule = vmap_rules_getters.register(P.LogicalNot)(get_unop_vmap_rule)
+get_unop_vmap_rule = vmap_rules_getters.register(
+    P.LogicalNot)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.Neg)(get_unop_vmap_rule)
-get_unop_vmap_rule = vmap_rules_getters.register(P.Reciprocal)(get_unop_vmap_rule)
+get_unop_vmap_rule = vmap_rules_getters.register(
+    P.Reciprocal)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.Rint)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.Rsqrt)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.Sigmoid)(get_unop_vmap_rule)
@@ -270,4 +275,5 @@ get_unop_vmap_rule = vmap_rules_getters.register(P.Real)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.Imag)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.IsNan)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.IsInf)(get_unop_vmap_rule)
-get_unop_vmap_rule = vmap_rules_getters.register(P.IsFinite)(get_unop_vmap_rule)
+get_unop_vmap_rule = vmap_rules_getters.register(
+    P.IsFinite)(get_unop_vmap_rule)

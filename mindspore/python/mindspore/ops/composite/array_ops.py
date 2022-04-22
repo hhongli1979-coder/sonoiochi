@@ -37,7 +37,8 @@ def _check_positive_int(arg_value, arg_name, op_name):
 
 @constexpr
 def _check_axis_range(arg_value, limit, arg_name, op_name):
-    arg_value = validator.check_int_range(arg_value, -limit, limit, Rel.INC_LEFT, arg_name, op_name)
+    arg_value = validator.check_int_range(
+        arg_value, -limit, limit, Rel.INC_LEFT, arg_name, op_name)
     return arg_value
 
 
@@ -60,7 +61,7 @@ def repeat_elements(x, rep, axis=0):
     Repeat elements of a tensor along an axis, like `np.repeat` .
 
     Args:
-        x (Tensor): The tensor to repeat values for. Must be of type: float16,
+        x (Tensor): The tensor to repeat values for. must be of type: float16,
             float32, int8, uint8, int16, int32, or int64.
         rep (int): The number of times to repeat, must be positive.
         axis (int): The axis along which to repeat, default 0.
@@ -115,6 +116,7 @@ def repeat_elements(x, rep, axis=0):
 
     return x_rep
 
+
 tensor_operator_registry.register('repeat_elements', repeat_elements)
 
 
@@ -122,11 +124,13 @@ tensor_operator_registry.register('repeat_elements', repeat_elements)
 def _check_sequence_mask_input_len(input_shape, prim_name=None):
     msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
     if not input_shape:
-        raise ValueError(f"{msg_prefix} input_shape should be greater than 0, but got {input_shape}.")
+        raise ValueError(
+            f"{msg_prefix} input_shape must be greater than 0, but got {input_shape}.")
     # broadcast only supports 7d shape
     shape_size = len(input_shape)
     if shape_size >= 7:
-        raise ValueError(f"{msg_prefix} dimension of input_shape should be less than 7, but got {shape_size}d.")
+        raise ValueError(
+            f"{msg_prefix} dimension of input_shape must be less than 7, but got {shape_size}d.")
 
 
 def sequence_mask(lengths, maxlen=None):
@@ -137,9 +141,9 @@ def sequence_mask(lengths, maxlen=None):
     (d_1, d_2, ..., d_n, maxlen), with mask[i_1, i_2, ..., i_n, j] = (j < lengths[i_1, i_2, ..., i_n])
 
     Args:
-        lengths (Tensor): Tensor to calculate the mask for. All values in this tensor should be
+        lengths (Tensor): Tensor to calculate the mask for. All values in this tensor must be
             less than or equal to `maxlen`. Values greater than `maxlen` will be treated as `maxlen`.
-        maxlen (int): size of the last dimension of returned tensor. Must be positive and same
+        maxlen (int): size of the last dimension of returned tensor. must be positive and same
             type as elements in `lengths`. Default is None.
 
     Outputs:
@@ -191,7 +195,8 @@ def sequence_mask(lengths, maxlen=None):
     shape_op = P.Shape()
     to_tensor_op = P.ScalarToArray()
 
-    const_utils.check_type_valid(F.dtype(lengths), [mstype.int64, mstype.int32], 'lengths')
+    const_utils.check_type_valid(
+        F.dtype(lengths), [mstype.int64, mstype.int32], 'lengths')
     _check_sequence_mask_input_len(shape_op(lengths), "sequence_mask")
 
     if maxlen is None:
@@ -203,8 +208,7 @@ def sequence_mask(lengths, maxlen=None):
         maxlen = _check_positive_int(maxlen, "maxlen", "sequence_mask")
         maxlen = to_tensor_op(maxlen)
 
-    range_vector = range_op(to_tensor_op(0), maxlen
-                            , to_tensor_op(1))
+    range_vector = range_op(to_tensor_op(0), maxlen, to_tensor_op(1))
     mask = expand_op(lengths, -1)
     result = range_vector < mask
     return result
@@ -213,5 +217,6 @@ def sequence_mask(lengths, maxlen=None):
 def masked_fill(inputs, mask, value):
     masked_value = P.Fill()(inputs.dtype, inputs.shape, value)
     return P.Select()(mask, masked_value, inputs)
+
 
 tensor_operator_registry.register('masked_fill', masked_fill)

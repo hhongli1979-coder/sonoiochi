@@ -30,7 +30,8 @@ from ..operations import _grad_ops
 from .. import operations as P
 from .. import signature as sig
 
-__all__ = [TupleAdd_, UnpackCall_, TupleGetItemTensor_, SequenceSliceGetItem_, ListSliceSetItem_]
+__all__ = [TupleAdd_, UnpackCall_, TupleGetItemTensor_,
+           SequenceSliceGetItem_, ListSliceSetItem_]
 
 
 def add_flags(fn=None, **flags):
@@ -322,17 +323,19 @@ class GradOperation(GradOperation_):
     def __init__(self, get_all=False, get_by_list=False, sens_param=False):
         """Initialize GradOperation."""
         if not isinstance(get_all, bool):
-            raise TypeError(f"For 'GradOperation', the 'get_all' should be bool, but got {type(get_all).__name__}")
+            raise TypeError(
+                f"For 'GradOperation', the 'get_all' must be bool, but got {type(get_all).__name__}")
         if not isinstance(get_by_list, bool):
-            raise TypeError(f"For 'GradOperation', the 'get_by_list' should be bool, "
+            raise TypeError(f"For 'GradOperation', the 'get_by_list' must be bool, "
                             f"but got {type(get_by_list).__name__}")
         if not isinstance(sens_param, bool):
-            raise TypeError(f"For 'GradOperation', the 'sens_param' should be bool, "
+            raise TypeError(f"For 'GradOperation', the 'sens_param' must be bool, "
                             f"but got {type(sens_param).__name__}")
         self.get_all = get_all
         self.get_by_list = get_by_list
         self.sens_param = sens_param
-        GradOperation_.__init__(self, 'grad', get_all, get_by_list, sens_param, False)
+        GradOperation_.__init__(self, 'grad', get_all,
+                                get_by_list, sens_param, False)
         self.grad_fn = None
         self.fn = None
         self.pynative_ = False
@@ -385,7 +388,8 @@ class GradOperation(GradOperation_):
                 if _pynative_executor.check_graph(fn, *args, **kwargs):
                     print("Another grad step is running")
                 self._pynative_forward_run(grad_, args, kwargs, fn)
-                _pynative_executor.grad(grad_, fn, weights, (0,), *args, **kwargs)
+                _pynative_executor.grad(
+                    grad_, fn, weights, (0,), *args, **kwargs)
                 out = _pynative_executor(fn, *args, **kwargs)
                 _pynative_executor.clear_grad(fn, *args, **kwargs)
                 return out
@@ -408,6 +412,7 @@ class _TaylorOperation(TaylorOperation_):
     """
     Generate the higher order derivatives function for the input function.
     """
+
     def __init__(self):
         """Initialize TaylorOperation."""
         TaylorOperation_.__init__(self, 'taylorgrad')
@@ -438,18 +443,19 @@ class _Grad(GradOperation_):
     def __init__(self, get_by_list=False, sens_param=False, get_by_position=False):
         """Initialize _Grad."""
         if not isinstance(get_by_position, bool):
-            raise TypeError(f"For '_Grad', the 'get_by_position' should be bool, "
+            raise TypeError(f"For '_Grad', the 'get_by_position' must be bool, "
                             f"but got {type(get_by_position).__name__}")
         if not isinstance(get_by_list, bool):
-            raise TypeError(f"For '_Grad', the 'get_by_list' should be bool, "
+            raise TypeError(f"For '_Grad', the 'get_by_list' must be bool, "
                             f"but got {type(get_by_list).__name__}")
         if not isinstance(sens_param, bool):
-            raise TypeError(f"For '_Grad', the 'sens_param' should be bool, "
+            raise TypeError(f"For '_Grad', the 'sens_param' must be bool, "
                             f"but got {type(sens_param).__name__}")
         self.get_by_position = get_by_position
         self.get_by_list = get_by_list
         self.sens_param = sens_param
-        GradOperation_.__init__(self, 'grad', False, get_by_list, sens_param, get_by_position)
+        GradOperation_.__init__(self, 'grad', False,
+                                get_by_list, sens_param, get_by_position)
         self.grad_fn = None
         self.fn = None
         self.pynative_ = False
@@ -488,7 +494,8 @@ class _Grad(GradOperation_):
                 if _pynative_executor.check_graph(fn, *args, **kwargs):
                     print("Another grad step is running")
                 self._pynative_forward_run(grad_, args, kwargs, fn)
-                _pynative_executor.grad(grad_, fn, weights, grad_position, *args, **kwargs)
+                _pynative_executor.grad(
+                    grad_, fn, weights, grad_position, *args, **kwargs)
                 out = _pynative_executor(fn, *args, **kwargs)
                 _pynative_executor.clear_grad(fn, *args, **kwargs)
                 return out
@@ -660,19 +667,19 @@ class HyperMap(HyperMap_):
 
     Args:
         ops (Union[MultitypeFuncGraph, None]): `ops` is the operation to apply. If `ops` is `None`,
-            the operations should be put in the first input of the instance. Default is None.
+            the operations must be put in the first input of the instance. Default is None.
         reverse (bool): The optimizer needs to be inverted in some scenarios to improve parallel performance,
           general users please ignore. `reverse` is the flag to decide if apply the operation reversely.
           Only supported in graph mode. Default is False.
 
     Inputs:
-        - **args** (Tuple[sequence]) - If `ops` is not `None`, all the inputs should be sequences with the same length.
+        - **args** (Tuple[sequence]) - If `ops` is not `None`, all the inputs must be sequences with the same length.
           And each row of the sequences will be the inputs of the operation.
 
           If `ops` is `None`, the first input is the operation, and the others are inputs.
 
     Note:
-        Except for the operation input, the number of inputs should be equal to the number of inputs to `ops`.
+        Except for the operation input, the number of inputs must be equal to the number of inputs to `ops`.
 
     Outputs:
         Sequence or nested sequence, the sequence of output after applying the function.
@@ -740,13 +747,13 @@ class Map(Map_):
 
     Args:
         ops (Union[MultitypeFuncGraph, None]): `ops` is the operation to apply. If `ops` is `None`,
-            the operations should be put in the first input of the instance. Default: None
+            the operations must be put in the first input of the instance. Default: None
         reverse (bool): The optimizer needs to be inverted in some scenarios to improve parallel performance,
           general users please ignore. `Reverse` is the flag to decide if apply the operation reversely.
           Only supported in graph mode. Default is False.
 
     Inputs:
-        - **args** (Tuple[sequence]) - If `ops` is not `None`, all the inputs should be the same length sequences,
+        - **args** (Tuple[sequence]) - If `ops` is not `None`, all the inputs must be the same length sequences,
           and each row of the sequences. e.g. If the length of args is 2, and for `i` in length of each sequence
           `(args[0][i], args[1][i])` will be the input of the operation.
 
@@ -801,6 +808,7 @@ class Map(Map_):
 
 class Shard(Shard_):
     """Shard operation"""
+
     def __init__(self):
         """Initialize Shard."""
         Shard_.__init__(self, 'Shard')
@@ -813,24 +821,28 @@ class Shard(Shard_):
 
     def __call__(self, fn, in_strategy, out_strategy, device="Ascend", level=0):
         if context.get_context("mode") != context.PYNATIVE_MODE or \
-            context.get_auto_parallel_context("parallel_mode") not in ["auto_parallel"]:
-            raise AssertionError(f"'Shard' only supports auto parallel under PyNative mode")
+                context.get_auto_parallel_context("parallel_mode") not in ["auto_parallel"]:
+            raise AssertionError(
+                f"'Shard' only supports auto parallel under PyNative mode")
         if context.get_context("device_target") not in ["Ascend"]:
             raise AssertionError(f"'Shard' now only supports 'Ascend'")
         if context.get_auto_parallel_context("full_batch"):
-            raise AssertionError(f"'Shard' doesn't support 'full_batch'. Please set 'full_batch' as False")
+            raise AssertionError(
+                f"'Shard' doesn't support 'full_batch'. Please set 'full_batch' as False")
         if context.get_auto_parallel_context("search_mode") != "sharding_propagation":
-            raise AssertionError(f"'search_mode' must be 'sharding_propagation' for 'Shard'")
+            raise AssertionError(
+                f"'search_mode' must be 'sharding_propagation' for 'Shard'")
         if not isinstance(in_strategy, tuple):
-            raise TypeError(f"For 'Shard', the 'in_strategy' should be a tuple, but got {type(in_strategy).__name__}")
+            raise TypeError(
+                f"For 'Shard', the 'in_strategy' must be a tuple, but got {type(in_strategy).__name__}")
         if not isinstance(out_strategy, tuple):
-            raise TypeError(f"For 'Shard', the 'out_strategy' should be a tuple, "
+            raise TypeError(f"For 'Shard', the 'out_strategy' must be a tuple, "
                             f"but got {type(out_strategy).__name__}")
         if not isinstance(device, str):
-            raise TypeError(f"For 'Shard', the 'device' should be a string, "
+            raise TypeError(f"For 'Shard', the 'device' must be a string, "
                             f"but got {type(device).__name__}")
         if not isinstance(level, int):
-            raise TypeError(f"For 'Shard', the 'level' should be an integer, "
+            raise TypeError(f"For 'Shard', the 'level' must be an integer, "
                             f"but got {type(level).__name__}")
         if self.shard_fn is not None and self.fn == fn and self.in_strategy == in_strategy and \
                 self.out_strategy == out_strategy and self.device == device and self.level == level:

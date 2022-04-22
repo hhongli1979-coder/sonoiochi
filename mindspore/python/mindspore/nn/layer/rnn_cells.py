@@ -37,7 +37,7 @@ def _check_input_dtype(input_dtype, param_name, allow_dtypes, cls_name):
 def _check_is_tensor(param_name, input_data, cls_name):
     """Internal function, used to check whether the input data is Tensor."""
     if input_data is not None and not isinstance(P.typeof(input_data), mstype.tensor_type):
-        raise TypeError(f"For '{cls_name}', the '{param_name}' should be '{mstype.tensor_type}', "
+        raise TypeError(f"For '{cls_name}', the '{param_name}' must be '{mstype.tensor_type}', "
                         f"but got '{P.typeof(input_data)}'")
 
 
@@ -45,7 +45,7 @@ def _check_is_tensor(param_name, input_data, cls_name):
 def _check_is_tuple(param_name, input_data, cls_name):
     """Internal function, used to check whether the input data is Tensor."""
     if input_data is not None and not isinstance(P.typeof(input_data), mstype.Tuple):
-        raise TypeError(f"For '{cls_name}', the '{param_name}' should be '{mstype.Tuple}', "
+        raise TypeError(f"For '{cls_name}', the '{param_name}' must be '{mstype.Tuple}', "
                         f"but got '{P.typeof(input_data)}'")
 
 
@@ -53,14 +53,14 @@ def _check_is_tuple(param_name, input_data, cls_name):
 def _check_tuple_length(param_name, input_data, length, cls_name):
     """Internal function, used to check whether the input data is Tensor."""
     if input_data is not None and len(input_data) != length:
-        raise TypeError(f"For '{cls_name}', the length of '{param_name}' should be '{length}', "
+        raise TypeError(f"For '{cls_name}', the length of '{param_name}' must be '{length}', "
                         f"but got '{len(input_data)}'")
 
 
 @constexpr
 def _check_batch_size_equal(batch_size_x, batch_size_hx, cls_name):
     if batch_size_x != batch_size_hx:
-        raise ValueError(f"For '{cls_name}' batch size of x and hx should be equal, but got {batch_size_x} of x "
+        raise ValueError(f"For '{cls_name}' batch size of x and hx must be equal, but got {batch_size_x} of x "
                          f"and {batch_size_hx} of hx.")
 
 
@@ -69,7 +69,7 @@ def _check_lstmcell_init(func):
         logger.warning(f"LSTMCell has been changed from 'single LSTM layer' to 'single LSTM cell', "
                        f"if you still need use single LSTM layer, please use `nn.LSTM` instead.")
         if len(args) > 4 or 'batch_size' in kwargs or \
-            'dropout' in kwargs or 'bidirectional' in kwargs:
+                'dropout' in kwargs or 'bidirectional' in kwargs:
             raise ValueError(f"The arguments of `nn.LSTMCell` from old MindSpore version(<1.6) are detected, "
                              f"if you still need use single LSTM layer, please use `nn.LSTM` instead.")
         return func(*args, **kwargs)
@@ -102,9 +102,11 @@ def _lstm_cell(inputs, hidden, w_ih, w_hh, b_ih, b_hh):
     '''LSTM cell function'''
     hx, cx = hidden
     if b_ih is None:
-        gates = P.MatMul(False, True)(inputs, w_ih) + P.MatMul(False, True)(hx, w_hh)
+        gates = P.MatMul(False, True)(inputs, w_ih) + \
+            P.MatMul(False, True)(hx, w_hh)
     else:
-        gates = P.MatMul(False, True)(inputs, w_ih) + P.MatMul(False, True)(hx, w_hh) + b_ih + b_hh
+        gates = P.MatMul(False, True)(inputs, w_ih) + \
+            P.MatMul(False, True)(hx, w_hh) + b_ih + b_hh
     ingate, forgetgate, cellgate, outgate = P.Split(1, 4)(gates)
 
     ingate = P.Sigmoid()(ingate)
@@ -139,6 +141,7 @@ def _gru_cell(inputs, hidden, w_ih, w_hh, b_ih, b_hh):
 
 class RNNCellBase(Cell):
     '''Basic class for RNN Cells'''
+
     def __init__(self, input_size: int, hidden_size: int, has_bias: bool, num_chunks: int):
         super().__init__()
         validator.check_value_type("has_bias", has_bias, [bool], self.cls_name)
@@ -147,11 +150,15 @@ class RNNCellBase(Cell):
         self.input_size = input_size
         self.hidden_size = hidden_size
         self.has_bias = has_bias
-        self.weight_ih = Parameter(Tensor(np.random.randn(num_chunks * hidden_size, input_size).astype(np.float32)))
-        self.weight_hh = Parameter(Tensor(np.random.randn(num_chunks * hidden_size, hidden_size).astype(np.float32)))
+        self.weight_ih = Parameter(Tensor(np.random.randn(
+            num_chunks * hidden_size, input_size).astype(np.float32)))
+        self.weight_hh = Parameter(Tensor(np.random.randn(
+            num_chunks * hidden_size, hidden_size).astype(np.float32)))
         if has_bias:
-            self.bias_ih = Parameter(Tensor(np.random.randn(num_chunks * hidden_size).astype(np.float32)))
-            self.bias_hh = Parameter(Tensor(np.random.randn(num_chunks * hidden_size).astype(np.float32)))
+            self.bias_ih = Parameter(Tensor(np.random.randn(
+                num_chunks * hidden_size).astype(np.float32)))
+            self.bias_hh = Parameter(Tensor(np.random.randn(
+                num_chunks * hidden_size).astype(np.float32)))
         else:
             self.bias_ih = None
             self.bias_hh = None
@@ -212,21 +219,27 @@ class RNNCell(RNNCellBase):
 
     def __init__(self, input_size: int, hidden_size: int, has_bias: bool = True, nonlinearity: str = "tanh"):
         super().__init__(input_size, hidden_size, has_bias, num_chunks=1)
-        validator.check_value_type("nonlinearity", nonlinearity, [str], self.cls_name)
-        validator.check_string(nonlinearity, self._non_linearity, "nonlinearity", self.cls_name)
+        validator.check_value_type(
+            "nonlinearity", nonlinearity, [str], self.cls_name)
+        validator.check_string(
+            nonlinearity, self._non_linearity, "nonlinearity", self.cls_name)
         self.nonlinearity = nonlinearity
 
     def construct(self, x, hx):
         _check_is_tensor('x', x, self.cls_name)
         _check_is_tensor('hx', hx, self.cls_name)
-        _check_input_dtype(x.dtype, "x", [mstype.float32, mstype.float16], self.cls_name)
-        _check_input_dtype(hx.dtype, "hx", [mstype.float32, mstype.float16], self.cls_name)
+        _check_input_dtype(
+            x.dtype, "x", [mstype.float32, mstype.float16], self.cls_name)
+        _check_input_dtype(
+            hx.dtype, "hx", [mstype.float32, mstype.float16], self.cls_name)
         _check_batch_size_equal(x.shape[0], hx.shape[0], self.cls_name)
 
         if self.nonlinearity == "tanh":
-            ret = _rnn_tanh_cell(x, hx, self.weight_ih, self.weight_hh, self.bias_ih, self.bias_hh)
+            ret = _rnn_tanh_cell(x, hx, self.weight_ih,
+                                 self.weight_hh, self.bias_ih, self.bias_hh)
         else:
-            ret = _rnn_relu_cell(x, hx, self.weight_ih, self.weight_hh, self.bias_ih, self.bias_hh)
+            ret = _rnn_relu_cell(x, hx, self.weight_ih,
+                                 self.weight_hh, self.bias_ih, self.bias_hh)
         return ret
 
 
@@ -295,9 +308,12 @@ class LSTMCell(RNNCellBase):
         _check_tuple_length('hx', hx, 2, self.cls_name)
         _check_is_tensor('hx[0]', hx[0], self.cls_name)
         _check_is_tensor('hx[1]', hx[1], self.cls_name)
-        _check_input_dtype(x.dtype, "x", [mstype.float32, mstype.float16], self.cls_name)
-        _check_input_dtype(hx[0].dtype, "hx[0]", [mstype.float32, mstype.float16], self.cls_name)
-        _check_input_dtype(hx[1].dtype, "hx[1]", [mstype.float32, mstype.float16], self.cls_name)
+        _check_input_dtype(
+            x.dtype, "x", [mstype.float32, mstype.float16], self.cls_name)
+        _check_input_dtype(hx[0].dtype, "hx[0]", [
+                           mstype.float32, mstype.float16], self.cls_name)
+        _check_input_dtype(hx[1].dtype, "hx[1]", [
+                           mstype.float32, mstype.float16], self.cls_name)
         _check_batch_size_equal(x.shape[0], hx[0].shape[0], self.cls_name)
         _check_batch_size_equal(x.shape[0], hx[1].shape[0], self.cls_name)
         return _lstm_cell(x, hx, self.weight_ih, self.weight_hh, self.bias_ih, self.bias_hh)
@@ -368,13 +384,16 @@ class GRUCell(RNNCellBase):
         >>> print(output[0].shape)
         (3, 16)
     """
+
     def __init__(self, input_size: int, hidden_size: int, has_bias: bool = True):
         super().__init__(input_size, hidden_size, has_bias, num_chunks=3)
 
     def construct(self, x, hx):
         _check_is_tensor('x', x, self.cls_name)
         _check_is_tensor('hx', hx, self.cls_name)
-        _check_input_dtype(x.dtype, "x", [mstype.float32, mstype.float16], self.cls_name)
-        _check_input_dtype(hx.dtype, "hx", [mstype.float32, mstype.float16], self.cls_name)
+        _check_input_dtype(
+            x.dtype, "x", [mstype.float32, mstype.float16], self.cls_name)
+        _check_input_dtype(
+            hx.dtype, "hx", [mstype.float32, mstype.float16], self.cls_name)
         _check_batch_size_equal(x.shape[0], hx.shape[0], self.cls_name)
         return _gru_cell(x, hx, self.weight_ih, self.weight_hh, self.bias_ih, self.bias_hh)
