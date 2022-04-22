@@ -110,7 +110,17 @@ def get_bprop_fractional_max_pool(self):
     def bprop(x, out, dout):
         dx = fractional_max_pool_grad(x, out[0], dout[0], out[1], out[2])
         return (dx,)
+    return bprop
 
+
+@bprop_getters.register(P.FusedMaskedSoftmax)
+def get_bprop_fused_masked_softmax(self):
+    """Grad definition for `GridSampler3D` operation."""
+    grad = G.FusedMaskedSoftmaxGrad()
+
+    def bprop(score, mask, out, dout):
+        dx = grad(out, dout)
+        return dx, zeros_like(mask)
     return bprop
 
 

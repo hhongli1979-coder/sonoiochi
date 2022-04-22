@@ -1687,7 +1687,6 @@ class PsROIPooling(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, pooled_height, pooled_width, num_rois, spatial_scale, out_dim, group_size):
-
         """Initialize PsROIPooling"""
         validator.check_value_type("pooled_height", pooled_height, [int], self.name)
         validator.check_value_type("pooled_width", pooled_width, [int], self.name)
@@ -1944,3 +1943,51 @@ class FlattenConcat(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize FlattenConcat"""
+
+
+class FusedMaskedSoftmax(PrimitiveWithInfer):
+    """
+    Flatten input tensors and concatenate them into several chunk tensors grouped by data types.
+
+    Inputs:
+        - **score** (Tensor) - The score to compute softmax result.
+        - **mask** (Tesnor) - The flag indicating which scores are valid.
+
+    Outputs:
+        Tensor, the softmax result from the score after applying the mask.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> from mindspore.ops.operations import _inner_ops as inner
+        >>> score = Tensor(np.random.randn(4, 4, 4, 4)).astype(np.float32))
+        >>> mask = Tensor(np.random.randn(4, 1, 4, 4)).astype(np.float32))
+        >>> result = inner.FusedMaskedSoftmax()([t1, t2, t2, t3, t4, t5])
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize FusedMaskedSoftmax."""
+
+    def infer_shape(self, score_shape, mask_shape):
+        if not len(score_shape) == 4:
+            raise ValueError("score's dimension should be 4, but get {}".format(score_shape))
+        if not len(mask_shape) == 4:
+            raise ValueError("mask's dimension should be 4, but get {}".format(score_shape))
+        if not (mask_shape[0] == 1 or mask_shape[0] == score_shape[0]):
+            raise ValueError("the batch of mask should be either 1 or {score_shape[0]}, but get {mask_shape[0]}")
+        if not mask_shape[1] == 1:
+            raise ValueError("the channel of mask should be 1, but get {mask_shape[1]}")
+        if not mask_shape[2] == score_shape[2]:
+            raise ValueError("the height of mask and score should be the same"
+                             " but get score's height: {score_shape[2]}, and mask's height {mask_shape[2]}")
+        if not mask_shape[3] == score_shape[3]:
+            raise ValueError("the width of mask and score should be the same"
+                             " but get score's width: {score_shape[3]}, and mask's width {mask_shape[3]}")
+
+        return score_shape
+
+    def infer_dtype(self, score_dtype, mask_dtype):
+        validator.check_tensor_dtype_valid("score", score_dtype, (mstype.float32, mstype.float16), self.name)
+        validator.check_tensor_dtype_valid("masks", mask_dtype, (mstype.uint8, mstype.float32), self.name)
+        return score_dtype
