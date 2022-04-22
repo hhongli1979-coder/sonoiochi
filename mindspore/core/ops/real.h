@@ -36,6 +36,7 @@ class MIND_API Real : public BaseOperator {
   /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.Real for the inputs.
   void Init() {}
 };
+  AbstractBasePtr RealInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 

@@ -35,7 +35,7 @@ abstract::ShapePtr RealInferShape(const PrimitivePtr &primitive, const std::vect
 }
 
 TypePtr RealInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  auto input_type = input_args[kInputIndex0]->BuildType();
+    auto input_type = input_args[kInputIndex0]->BuildType();
   const std::set<TypePtr> all_types_with_complex = {kBool,    kInt,     kInt8,    kInt16,     kInt32,     kInt64,
                                                     kUInt,    kUInt8,   kUInt16,  kUInt32,    kUInt64,    kFloat,
                                                     kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
@@ -50,6 +50,7 @@ TypePtr RealInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePt
   }
   return input_type;
 }
+}  // namespace
 
 AbstractBasePtr RealInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) {
@@ -59,7 +60,6 @@ AbstractBasePtr RealInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
 
   return abstract::MakeAbstract(RealInferShape(primitive, input_args), RealInferType(primitive, input_args));
 }
-}  // namespace
 
 MIND_API_BASE_IMPL(Real, PrimitiveC, BaseOperator);
 REGISTER_PRIMITIVE_EVAL_IMPL(Real, prim::kPrimReal, RealInfer, nullptr, true);
