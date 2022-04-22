@@ -2409,3 +2409,36 @@ class FractionalMaxPool3DGradWithFixedKsize(Primitive):
     def __init__(self, data_format="NCDHW"):
         self.init_prim_io_names(inputs=["origin_input", "out_backprop", "argmax"], outputs=["y"])
         self.data_format = validator.check_string(data_format, ['NCDHW', "NDHWC"], 'data_format', self.name)
+
+
+class Resample2dGrad(PrimitiveWithInfer):
+    """Computes gradient for Resample2d."""
+
+    @prim_attr_register
+    def __init__(self, kernel_size=1, bilinear=True):
+        self.kernel_size = kernel_size
+        self.bilinear = bilinear
+
+    def infer_shape(self, x1_shape, x2_shape, dout_shape):
+        return x1_shape, x2_shape
+
+    def infer_dtype(self, x1_dtype, x2_dtype, dout_dtype):
+        return x1_dtype, x1_dtype
+
+
+class CorrelationGrad(PrimitiveWithInfer):
+    """Computes gradient for Correlation."""
+
+    @prim_attr_register
+    def __init__(self, pad_size=20, kernel_size=3, max_displacement=20, stride1=1, stride2=2):
+        self.pad_size = pad_size
+        self.kernel_size = kernel_size
+        self.max_displacement = max_displacement
+        self.stride1 = stride1
+        self.stride2 = stride2
+
+    def infer_shape(self, x1_shape, x2_shape, dout_shape):
+        return x1_shape, x2_shape
+
+    def infer_dtype(self, x1_dtype, x2_dtype, dout_dtype):
+        return x1_dtype, x1_dtype

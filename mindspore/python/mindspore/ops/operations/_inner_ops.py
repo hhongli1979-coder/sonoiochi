@@ -15,6 +15,7 @@
 
 """Inner operators."""
 from types import FunctionType, MethodType
+import math
 import numpy as np
 
 from mindspore.common import Tensor
@@ -1944,3 +1945,140 @@ class FlattenConcat(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize FlattenConcat"""
+
+
+class Resample2D(PrimitiveWithInfer):
+    """
+    get input of a image and flow ,warp image via the flow and bilinear interpolation
+
+    The Resample2D algorithm is proposed on 'FlowNet 2.0: Evolution of Optical Flow Estimation with Deep Networks'
+    .. math::
+        flow:  wi = (ui, vi)⊤
+        image: I2(x, y)
+        wrap output: I2,i(x, y) = I2(x+ui, y+vi)
+    Args:
+        kernel_size (int)
+        bilinear (bool)
+    Inputs:
+        - **x1** (Tensor) - image
+        - **x2** (Tensor) - flow
+    Outputs:
+        Tensor shape(x2_shape[0],x1_shape[1],x2_shape[2],x2_shape[3])
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>>op = P.Resample2D(1,True)
+        >>>x1 = Tensor(np.arange(0,1*2*3*3).reshape(1,2,3,3).astype(data_type))
+        >>>x2 = Tensor(np.arange(0,1*3*3*3).reshape(1,3,3,3).astype(data_type))
+        >>>output = op(x1, x2)
+        >>>print(output)
+        [[[[ 6,  8,  8],
+            [ 8,  8,  8],
+            [ 8,  8,  8]],
+            [[15, 17, 17],
+            [17, 17, 17],
+            [17, 17, 17]]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, kernel_size=1, bilinear=True):
+        self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['output'])
+        validator.check_value_type("bilinear", bilinear, [bool], self.name)
+        validator.check_positive_int(kernel_size, "kernel_size", self.name)
+        self.kernel_size = kernel_size
+        self.bilinear = bilinear
+
+    def infer_shape(self, x1_shape, x2_shape):
+        out_shape = (x2_shape[0], x1_shape[1], x2_shape[2], x2_shape[3])
+        return out_shape
+
+    def infer_dtype(self, x1_dtype, x2_dtype):
+        valid_dtypes = (mstype.float16, mstype.float32)
+        validator.check_tensor_dtype_valid("x1_dtype", x1_dtype, valid_dtypes, self.name)
+        validator.check_tensor_dtype_valid("x2_dtype", x2_dtype, valid_dtypes, self.name)
+        return x1_dtype
+
+
+class Correlation(PrimitiveWithInfer):
+    """
+    correlation two feature map together
+
+    The Correlation algorithm is proposed on 'FlowNet: Learning Optical Flow with Convolutional Networks'
+    .. math::
+        c(x1,x2) = sum o∈[−k,k]×[−k,k] <f1(x1+o),f2(x2+o)>
+
+    which is similar to convolution operation instead of limiting max displacement in x1
+     (center around x1 D:= 2d+ 1  K belong to D)
+    and compare x1 with x2 rather than compare x1 with filter
+
+    Args:
+        pad_size (int)
+
+        kernel_size (int):  Specifies the size of the  convolution window. the value
+         is for both the height and the width of the kernel.
+
+        max_displacement (int): in order to limit compute size, the value of this parameter will limit the displacement
+            of kernel in feature map x1 , from -(2 * max_displacement + 1) to (2 * max_displacement + 1)
+
+        stride1 (int):The distance of kernel moving for feature map x1, the value of this parameter represents
+            the height and width of movement are both strides
+
+        stride2 (int):The distance of kernel moving for feature map x2, the value of this parameter represents
+            the height and width of movement are both strides
+
+    Inputs:
+        - **x1** (Tensor) - the first feature map to correlate
+        - **x2** (Tensor) - the second feature map to correlate
+
+
+    Outputs:
+        Tensor, whose data type is the same with Inputs `x1`, is a value that should be added to the
+        parameter to be updated.
+        shape(B,((self.max_displacement/self.stride2)*2 + 1)^2, H , W )
+
+    Supported Platforms:
+        ``GPU``
+    Examples:
+        >>> corr_op = Correlation(pad_size=1, kernel_size=1, max_displacement=1, stride1=1, stride2=2)
+        >>> x1 = Tensor(np.arange(0, 1*2*3*4).reshape(1, 2, 3, 4).astype(data_type))
+        >>> x2 = Tensor(np.arange(0, 1*2*3*4).reshape(1, 2, 3, 4).astype(data_type))
+        >>> output = corr_op(x1, x2)
+        >>> print(output)
+        [[[[72.,  85., 100., 117.],
+        [136., 157., 180., 205.],
+        [232., 261., 292., 325.]]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, pad_size=20, kernel_size=1, max_displacement=20, stride1=1, stride2=2):
+        self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['output'])
+        validator.check_value_type("pad_size", pad_size, [int], self.name)
+        validator.check_value_type("max_displacement", max_displacement, [int], self.name)
+        validator.check_positive_int(kernel_size, "kernel_size", self.name)
+        validator.check_positive_int(stride1, "stride1", self.name)
+        validator.check_positive_int(stride2, "stride2", self.name)
+        self.pad_size = pad_size
+        self.max_displacement = max_displacement
+        self.kernel_size = kernel_size
+        self.stride1 = stride1
+        self.stride2 = stride2
+
+    def infer_shape(self, x1_shape, x2_shape):
+        n_output_channels = (int(self.max_displacement / self.stride2) * 2 + 1)\
+                            * (int(self.max_displacement / self.stride2) * 2 + 1)
+        kernel_radius = (self.kernel_size - 1) / 2
+        border_radius = kernel_radius + self.max_displacement
+        padded_height = x1_shape[2] + 2 * self.pad_size
+        padded_width = x1_shape[3] + 2 * self.pad_size
+        output_height = int(math.ceil((padded_height - 2 * border_radius) / self.stride1))
+        output_width = int(math.ceil((padded_width - 2 * border_radius) / self.stride1))
+        out_shape = (x1_shape[0], n_output_channels, output_height, output_width)
+        return out_shape
+
+    def infer_dtype(self, x1_dtype, x2_dtype):
+        valid_dtypes = (mstype.float16, mstype.float32)
+        validator.check_tensor_dtype_valid("x1_dtype", x1_dtype, valid_dtypes, self.name)
+        validator.check_tensor_dtype_valid("x2_dtype", x2_dtype, valid_dtypes, self.name)
+        return x1_dtype
