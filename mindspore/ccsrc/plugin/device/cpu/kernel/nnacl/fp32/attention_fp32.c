@@ -485,7 +485,7 @@ void CalculateLogits(RelativePositionAttentionParameter *param, Matrix *q2wq_wit
   int depth = d_model / num_heads;
 
   // pack Q_WITH_U as left_matrix
-  // since we malloc dst data, pack function can not be failed
+  // since we malloc dst data, pack function cannot be failed
   (void)PackLeftMatrix(q2wq_with_pu_trans_mat, param->row_tile_);
   // pack Q_WITH_V as left_matrix
   (void)PackLeftMatrix(q2wq_with_pv_trans_mat, param->row_tile_);

@@ -63,7 +63,7 @@ class Dropout3DFwdGpuKernelMod : public DeprecatedNativeGpuKernelMod {
 
     size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 1, but got " << input_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be 1, but got " << input_num;
     }
 
     std::vector<size_t> input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
@@ -77,7 +77,7 @@ class Dropout3DFwdGpuKernelMod : public DeprecatedNativeGpuKernelMod {
 
     size_t dims = input_shape.size();
     if (dims != 5) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input should be 5, but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input must be 5, but got "
                         << input_shape.size();
     }
 
@@ -96,7 +96,7 @@ class Dropout3DFwdGpuKernelMod : public DeprecatedNativeGpuKernelMod {
 
     keep_prob_ = GetAttr<float>(kernel_node, "keep_prob");
     if ((keep_prob_ < 0.0) || (keep_prob_ > 1.0)) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the value of 'keep_prob' should be in range [0.0, 1.0], "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the value of 'keep_prob' must be in range [0.0, 1.0], "
                         << "but got " << keep_prob_;
     }
 

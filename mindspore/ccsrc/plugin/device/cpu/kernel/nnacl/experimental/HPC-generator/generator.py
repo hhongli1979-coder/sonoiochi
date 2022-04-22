@@ -20,6 +20,7 @@ import io
 import argparse
 from itertools import chain
 
+
 def key_value_pair(line):
     """
     split key and value
@@ -40,6 +41,7 @@ def key_value_pair(line):
         sys.exit(1)
     return key, value
 
+
 def get_indent(line):
     """
     get indent length
@@ -53,6 +55,7 @@ def get_indent(line):
         else:
             break
     return index
+
 
 def print_line(line):
     """
@@ -100,6 +103,7 @@ def print_line(line):
     result.append(suffix + "), file=OUT_STREAM)")
     return "\"".join(result)
 
+
 def generate_code(template_file, exec_dict):
     """
     generate hpc
@@ -118,7 +122,8 @@ def generate_code(template_file, exec_dict):
             if "print" in line:
                 line = line.replace("%%", "%")
             if not line:
-                generate_code_lines.append("print(" + "\"" + line + "\"" + ", file=OUT_STREAM)")
+                generate_code_lines.append(
+                    "print(" + "\"" + line + "\"" + ", file=OUT_STREAM)")
             else:
                 str = print_line(line)
                 if "%(" not in str:
@@ -129,27 +134,32 @@ def generate_code(template_file, exec_dict):
         exec(c, exec_dict)
     return output_stream.getvalue()
 
+
 def check_python_version():
     if sys.version_info < (3, 6):
         sys.stdout.write("At least python 3.6 is required, but now is " + str(sys.version_info.major) + "." +
                          str(sys.version_info.minor) + "\n")
         sys.exit(1)
 
+
 GENERATE_CODE_INDENT = -4
 PYTHON_INDENT = -1
 
 parser = argparse.ArgumentParser(description="MSLite NNACL Code Generator")
-parser.add_argument("-I", dest="Template_File", nargs=1, help="template file to generate code")
+parser.add_argument("-I", dest="Template_File", nargs=1,
+                    help="template file to generate code")
 parser.add_argument("-A", dest="defines", metavar="KEY=VALUE", nargs="*", type=key_value_pair, action="append",
                     help="Custom Parameters")
-parser.add_argument("-O", dest="Output_File", nargs=1, help="generate code output file path")
+parser.add_argument("-O", dest="Output_File", nargs=1,
+                    help="generate code output file path")
 
 if __name__ == "__main__":
     check_python_version()
     parameters = parser.parse_args(sys.argv[1:])
     exec_globals = dict(chain(*parameters.defines))
 
-    generate_code_str = generate_code(parameters.Template_File[0], exec_globals)
+    generate_code_str = generate_code(
+        parameters.Template_File[0], exec_globals)
     if os.path.exists(parameters.Output_File[0]):
         os.remove(parameters.Output_File[0])
 

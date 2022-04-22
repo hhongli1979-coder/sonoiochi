@@ -78,10 +78,13 @@ def get_transpose_vmap_rule(prim, axis_size):
 def _get_tile_shape(input_shape, multiples):
     input_ndim = len(input_shape)
     multiples_ndim = len(multiples)
-    input_shape = (input_shape[0],) + (1,) * (multiples_ndim - input_ndim + 1) + input_shape[1:]
+    input_shape = (input_shape[0],) + (1,) * \
+        (multiples_ndim - input_ndim + 1) + input_shape[1:]
     multiples = (1,) * (input_ndim - multiples_ndim) + multiples
-    input_expand_shape = (input_shape[0],) + tuple([j for i in input_shape[1:] for j in [1, i]])
-    repeat_shape = (input_shape[0],) + tuple([k for pair in zip(multiples[1:], input_shape[1:]) for k in pair])
+    input_expand_shape = (
+        input_shape[0],) + tuple([j for i in input_shape[1:] for j in [1, i]])
+    repeat_shape = (
+        input_shape[0],) + tuple([k for pair in zip(multiples[1:], input_shape[1:]) for k in pair])
     output_shape = tuple([a * b for a, b in zip(input_shape, multiples)])
     return input_expand_shape, repeat_shape, output_shape
 
@@ -93,18 +96,21 @@ def get_tile_vmap_rule(prim, axis_size):
         prim = Primitive(prim)
 
     def vmap_rule(input_bdim, multiples_bdim):
-        is_all_none, result = vmap_general_preprocess(prim, input_bdim, multiples_bdim)
+        is_all_none, result = vmap_general_preprocess(
+            prim, input_bdim, multiples_bdim)
         if is_all_none:
             return result
 
         input_x, dim = input_bdim
         multiples, multiples_dim = multiples_bdim
         if multiples_dim is not None:
-            _raise_value_error("The source axis of shape in `Tile` must be None, but got {}.".format(multiples_dim))
+            _raise_value_error(
+                "The source axis of shape in `Tile` must be None, but got {}.".format(multiples_dim))
 
         input_x = _bdim_at_front(input_x, dim, axis_size)
         input_shape = F.shape(input_x)
-        input_expand_shape, repeat_shape, output_shape = _get_tile_shape(input_shape, multiples)
+        input_expand_shape, repeat_shape, output_shape = _get_tile_shape(
+            input_shape, multiples)
         expand_input = F.reshape(input_x, input_expand_shape)
         repeat_tensor = P.BroadcastTo(repeat_shape)(expand_input)
         output = F.reshape(repeat_tensor, output_shape)
@@ -117,14 +123,16 @@ def get_tile_vmap_rule(prim, axis_size):
 def get_reshape_vmap_rule(prim, axis_size):
     """VmapRule for `Reshape` operation."""
     def vmap_rule(operand_bdim, shape_bdim):
-        is_all_none, result = vmap_general_preprocess(prim, operand_bdim, shape_bdim)
+        is_all_none, result = vmap_general_preprocess(
+            prim, operand_bdim, shape_bdim)
         if is_all_none:
             return result
 
         x, dim = operand_bdim
         shape, shape_dim = shape_bdim
         if shape_dim is not None:
-            _raise_value_error("The source axis of shape in `Reshape` must be None, but got {}.".format(shape_dim))
+            _raise_value_error(
+                "The source axis of shape in `Reshape` must be None, but got {}.".format(shape_dim))
 
         x = mnp.moveaxis(x, dim, 0)
         axis_size = F.shape(x)[0]
@@ -181,7 +189,8 @@ def get_scatter_add_vmap_rule(prim, axis_size):
                     expand_shape = expand_shape + (element,)
                 else:
                     expand_shape = expand_shape + (1,)
-            prefix = P.BroadcastTo(prefix_shape)(F.reshape(mnp.arange(axis_size), expand_shape))
+            prefix = P.BroadcastTo(prefix_shape)(
+                F.reshape(mnp.arange(axis_size), expand_shape))
             indices = concat((prefix, indices))
             out = scatter_nd_add(ref, indices, updates, u_monad)
         else:
@@ -201,15 +210,18 @@ def get_fill_vmap_rule(prim, axis_size):
     cast_op = P.Cast()
 
     def vmap_rule(dtype_bdim, shape_bdim, value_bdim):
-        is_all_none, result = vmap_general_preprocess(prim, dtype_bdim, shape_bdim, value_bdim)
+        is_all_none, result = vmap_general_preprocess(
+            prim, dtype_bdim, shape_bdim, value_bdim)
         if is_all_none:
             return result
         dtype, type_dim = dtype_bdim
         if type_dim is not None:
-            _raise_value_error("The source axis of `type` in `P.Fill` must be None, but got {}.".format(type_dim))
+            _raise_value_error(
+                "The source axis of `type` in `P.Fill` must be None, but got {}.".format(type_dim))
         value_shape, shape_dim = shape_bdim
         if shape_dim is not None:
-            _raise_value_error("The source axis of `shape` in `P.Fill` must be None, but got {}.".format(shape_dim))
+            _raise_value_error(
+                "The source axis of `shape` in `P.Fill` must be None, but got {}.".format(shape_dim))
         value, vdim = value_bdim
         value_rank = F.rank(value)
         if value_rank != 1 or vdim != 0:

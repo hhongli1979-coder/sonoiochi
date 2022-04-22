@@ -41,13 +41,13 @@ def _pow_tensor(x, y):
 
 @pow_.register("Tensor", "Number")
 def _tensor_pow_scalar(x, y):
-    """Returns x ** y where x is a tensor and y is a scalar. x and y should have same dtype."""
+    """Returns x ** y where x is a tensor and y is a scalar. x and y must have same dtype."""
     return F.tensor_pow(x, y)
 
 
 @pow_.register("Number", "Tensor")
 def _scalar_pow_tensor(x, y):
-    """Returns x ** y where x is a scalar and y is a tensor. x and y should have same dtype."""
+    """Returns x ** y where x is a scalar and y is a tensor. x and y must have same dtype."""
     return F.tensor_pow(x, y)
 
 

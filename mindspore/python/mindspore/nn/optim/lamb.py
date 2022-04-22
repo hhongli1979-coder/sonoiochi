@@ -39,11 +39,11 @@ def _update_run_op(beta1, beta2, eps, global_step, lr, weight_decay, param, m, v
     Update parameters.
 
     Args:
-        beta1 (Tensor): The exponential decay rate for the 1st moment estimations. Should be in range (0.0, 1.0).
-        beta2 (Tensor): The exponential decay rate for the 2nd moment estimations. Should be in range (0.0, 1.0).
-        eps (Tensor): Term added to the denominator to improve numerical stability. Should be greater than 0.
+        beta1 (Tensor): The exponential decay rate for the 1st moment estimations. must be in range (0.0, 1.0).
+        beta2 (Tensor): The exponential decay rate for the 2nd moment estimations. must be in range (0.0, 1.0).
+        eps (Tensor): Term added to the denominator to improve numerical stability. must be greater than 0.
         lr (Tensor): Learning rate.
-        weight_decay (numbers.Number): Weight decay. Should be equal to or greater than 0.
+        weight_decay (numbers.Number): Weight decay. must be equal to or greater than 0.
         global_step (Tensor): Global step.
         param (Tensor): Parameters.
         m (Tensor): m value of parameters.
@@ -75,9 +75,11 @@ def _update_run_op(beta1, beta2, eps, global_step, lr, weight_decay, param, m, v
         v_fp32 = op_cast(v, mstype.float32)
         gradient_fp32 = op_cast(gradient, mstype.float32)
 
-        next_m = op_mul(beta1, m_fp32) + op_mul(op_cast(num_one, mstype.float32) - beta1, gradient_fp32)
+        next_m = op_mul(beta1, m_fp32) + op_mul(op_cast(num_one,
+                                                        mstype.float32) - beta1, gradient_fp32)
 
-        next_v = op_mul(beta2, v_fp32) + op_mul(op_cast(num_one, mstype.float32) - beta2, op_square(gradient_fp32))
+        next_v = op_mul(beta2, v_fp32) + op_mul(op_cast(num_one,
+                                                        mstype.float32) - beta2, op_square(gradient_fp32))
 
         next_mm = next_m / (op_cast(num_one, mstype.float32)
                             - op_pow(beta1, op_cast(global_step, mstype.float32)))
@@ -86,7 +88,8 @@ def _update_run_op(beta1, beta2, eps, global_step, lr, weight_decay, param, m, v
         w_norm = op_norm(param_fp32)
         g_norm = op_norm(gradient_fp32)
 
-        g_norm_hat = op_norm(op_mul(next_mm, op_rsqrt(next_vv + eps)) + weight_decay * param_fp32)
+        g_norm_hat = op_norm(op_mul(next_mm, op_rsqrt(
+            next_vv + eps)) + weight_decay * param_fp32)
         zeros = F.zeros_like(w_norm)
         ones = op_fill(op_dtype(w_norm), op_shape(w_norm), 1.0)
         trust_ratio = op_select(
@@ -102,14 +105,19 @@ def _update_run_op(beta1, beta2, eps, global_step, lr, weight_decay, param, m, v
 
         update_with_lr = op_mul(op_mul(trust_ratio, lr), update)
 
-        next_param = param_fp32 - op_reshape(update_with_lr, op_shape(param_fp32))
+        next_param = param_fp32 - \
+            op_reshape(update_with_lr, op_shape(param_fp32))
 
-        next_param = F.depend(next_param, F.assign(param, op_cast(next_param, F.dtype(param))))
-        next_param = F.depend(next_param, F.assign(m, op_cast(next_m, F.dtype(m))))
-        next_param = F.depend(next_param, F.assign(v, op_cast(next_v, F.dtype(v))))
+        next_param = F.depend(next_param, F.assign(
+            param, op_cast(next_param, F.dtype(param))))
+        next_param = F.depend(next_param, F.assign(
+            m, op_cast(next_m, F.dtype(m))))
+        next_param = F.depend(next_param, F.assign(
+            v, op_cast(next_v, F.dtype(v))))
 
         return op_cast(next_param, F.dtype(param))
     return gradient
+
 
 _lamb_opt_ascend = C.MultitypeFuncGraph("lamb_opt_ascend")
 
@@ -122,11 +130,11 @@ def _update_run_op_ascend(beta1, beta2, eps, global_step, lr, weight_decay, para
     Update parameters function when device target is ascend.
 
     Args:
-        beta1 (Tensor): The exponential decay rate for the 1st moment estimations. Should be in range (0.0, 1.0).
-        beta2 (Tensor): The exponential decay rate for the 2nd moment estimations. Should be in range (0.0, 1.0).
-        eps (Tensor): Term added to the denominator to improve numerical stability. Should be greater than 0.
+        beta1 (Tensor): The exponential decay rate for the 1st moment estimations. must be in range (0.0, 1.0).
+        beta2 (Tensor): The exponential decay rate for the 2nd moment estimations. must be in range (0.0, 1.0).
+        eps (Tensor): Term added to the denominator to improve numerical stability. must be greater than 0.
         lr (Tensor): Learning rate.
-        weight_decay (numbers.Number): Weight decay. Should be equal to or greater than 0.
+        weight_decay (numbers.Number): Weight decay. must be equal to or greater than 0.
         global_step (Tensor): Global step.
         param (Tensor): Parameters.
         m (Tensor): m value of parameters.
@@ -154,7 +162,8 @@ def _update_run_op_ascend(beta1, beta2, eps, global_step, lr, weight_decay, para
                                                       new_global_step, weight_decay_flag, weight_decay)
         w_norm = op_norm(param_fp32)
         g_norm = op_norm(update)
-        update = F.depend(update, op_lamb_apply_weight_assign(w_norm, g_norm, lr, update, param))
+        update = F.depend(update, op_lamb_apply_weight_assign(
+            w_norm, g_norm, lr, update, param))
         return update
     return gradient
 
@@ -163,8 +172,10 @@ def _check_param_value(beta1, beta2, eps, prim_name):
     validator.check_value_type("beta1", beta1, [float], prim_name)
     validator.check_value_type("beta2", beta2, [float], prim_name)
     validator.check_value_type("eps", eps, [float], prim_name)
-    validator.check_float_range(beta1, 0.0, 1.0, Rel.INC_NEITHER, "beta1", prim_name)
-    validator.check_float_range(beta2, 0.0, 1.0, Rel.INC_NEITHER, "beta2", prim_name)
+    validator.check_float_range(
+        beta1, 0.0, 1.0, Rel.INC_NEITHER, "beta1", prim_name)
+    validator.check_float_range(
+        beta2, 0.0, 1.0, Rel.INC_NEITHER, "beta2", prim_name)
     validator.check_positive_float(eps, "eps", prim_name)
 
 
@@ -236,7 +247,7 @@ class Lamb(Optimizer):
         applied.
 
     Args:
-        params (Union[list[Parameter], list[dict]]): Must be list of `Parameter` or list of `dict`. When the
+        params (Union[list[Parameter], list[dict]]): must be list of `Parameter` or list of `dict`. When the
             `params` is a list of `dict`, the string "params", "lr", "weight_decay", "grad_centralization" and
             "order_params" are the keys can be parsed.
 
@@ -246,29 +257,29 @@ class Lamb(Optimizer):
               If not, the `learning_rate` in optimizer will be used. Fixed and dynamic learning rate are supported.
 
             - weight_decay: Optional. If "weight_decay" in the keys, the value of corresponding weight decay
-              will be used. If not, the `weight_decay` in the optimizer will be used. It should be noted that weight
+              will be used. If not, the `weight_decay` in the optimizer will be used. It must be noted that weight
               decay can be a constant value or a Cell. It is a Cell only when dynamic weight decay is applied. Dynamic
               weight decay is similar to dynamic learning rate, users need to customize a weight decay schedule only
               with global step as input, and during training, the optimizer calls the instance of WeightDecaySchedule
               to get the weight decay value of current step.
 
-            - grad_centralization: Optional. Must be Boolean. If "grad_centralization" is in the keys, the set value
+            - grad_centralization: Optional. must be Boolean. If "grad_centralization" is in the keys, the set value
               will be used. If not, the `grad_centralization` is False by default. This configuration only works on the
               convolution layer.
 
             - order_params: Optional. When parameters is grouped, this usually is used to maintain the order of
-              parameters that appeared in the network to improve performance. The value should be parameters whose
+              parameters that appeared in the network to improve performance. The value must be parameters whose
               order will be followed in optimizer.
               If `order_params` in the keys, other keys will be ignored and the element of 'order_params' must be in
               one group of `params`.
 
         learning_rate (Union[float, int, Tensor, Iterable, LearningRateSchedule]):
 
-            - float: The fixed learning rate value. Must be equal to or greater than 0.
+            - float: The fixed learning rate value. must be equal to or greater than 0.
 
-            - int: The fixed learning rate value. Must be equal to or greater than 0. It will be converted to float.
+            - int: The fixed learning rate value. must be equal to or greater than 0. It will be converted to float.
 
-            - Tensor: Its value should be a scalar or a 1-D vector. For scalar, fixed learning rate will be applied.
+            - Tensor: Its value must be a scalar or a 1-D vector. For scalar, fixed learning rate will be applied.
               For vector, learning rate is dynamic, then the i-th step will take the i-th value as the learning rate.
 
             - Iterable: Learning rate is dynamic. The i-th step will take the i-th value as the learning rate.
@@ -277,17 +288,17 @@ class Lamb(Optimizer):
               LearningRateSchedule with step as the input to get the learning rate of current step.
 
         beta1 (float): The exponential decay rate for the 1st moment estimations. Default: 0.9.
-            Should be in range (0.0, 1.0).
+            must be in range (0.0, 1.0).
         beta2 (float): The exponential decay rate for the 2nd moment estimations. Default: 0.999.
-            Should be in range (0.0, 1.0).
+            must be in range (0.0, 1.0).
         eps (float): Term added to the denominator to improve numerical stability. Default: 1e-6.
-            Should be greater than 0.
+            must be greater than 0.
 
         weight_decay (Union[float, int, Cell]): Weight decay (L2 penalty). Default: 0.0.
 
-            - float: The fixed weight decay value. Must be equal to or greater than 0.
+            - float: The fixed weight decay value. must be equal to or greater than 0.
 
-            - int: The fixed weight decay value. Must be equal to or greater than 0. It will be converted to float.
+            - int: The fixed weight decay value. must be equal to or greater than 0. It will be converted to float.
 
             - Cell: Weight decay is dynamic. During training, the optimizer calls the instance of
               the Cell with step as the input to get the weight decay value of current step.
@@ -378,6 +389,7 @@ class Lamb(Optimizer):
                                           self.decay_flags, self.optim_filter)
 
         if self.use_parallel:
-            optim_result = F.depend(optim_result, self.broadcast_params(optim_result))
+            optim_result = F.depend(
+                optim_result, self.broadcast_params(optim_result))
 
         return optim_result

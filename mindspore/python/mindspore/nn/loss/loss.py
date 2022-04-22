@@ -52,7 +52,7 @@ class LossBase(Cell):
         super(LossBase, self).__init__()
 
         if reduction not in ('mean', 'sum', 'none'):
-            raise ValueError(f"For '{self.cls_name}', the 'reduction' should be in ['mean', 'sum', 'none'], "
+            raise ValueError(f"For '{self.cls_name}', the 'reduction' must be in ['mean', 'sum', 'none'], "
                              f"but got {reduction}.")
 
         self.average = True
@@ -175,7 +175,7 @@ class _Loss(LossBase):
 def _check_is_tensor(param_name, input_data, cls_name):
     """Internal function, used to check whether the input data is Tensor."""
     if input_data is not None and not isinstance(F.typeof(input_data), mstype.tensor_type):
-        raise TypeError(f"For '{cls_name}', the '{param_name}' should be '{mstype.tensor_type}', "
+        raise TypeError(f"For '{cls_name}', the '{param_name}' must be '{mstype.tensor_type}', "
                         f"but got '{F.typeof(input_data)}'")
 
 
@@ -207,7 +207,7 @@ class L1Loss(LossBase):
         - **logits** (Tensor) - Predicted value, Tensor of any dimension.
         - **labels** (Tensor) - Target value, same shape as the `logits` in common cases.
           However, it supports the shape of `logits` is different from the shape of `labels`
-          and they should be broadcasted to each other.
+          and they must be broadcasted to each other.
 
     Outputs:
         Tensor, data type is float.
@@ -276,7 +276,7 @@ class MSELoss(LossBase):
         - **logits** (Tensor) - The predicted value of the input. Tensor of any dimension.
         - **labels** (Tensor) - The input label. Tensor of any dimension, same shape as the `logits` in common cases.
           However, it supports the shape of `logits` is different from the shape of `labels`
-          and they should be broadcasted to each other.
+          and they must be broadcasted to each other.
 
     Outputs:
         Tensor, loss of type float, the shape is zero if `reduction` is 'mean' or 'sum',
@@ -330,7 +330,7 @@ class RMSELoss(LossBase):
           additional dimensions.
         - **labels** (Tensor) - Tensor of shape :math:`(N, *)`, same shape as the `logits` in common cases.
           However, it supports the shape of `logits` is different from the shape of `labels`
-          and they should be broadcasted to each other.
+          and they must be broadcasted to each other.
 
     Outputs:
         Tensor, weighted loss float tensor and its shape is ().
@@ -395,7 +395,7 @@ class MAELoss(LossBase):
           additional dimensions.
         - **labels** (Tensor) - Tensor of shape :math:`(N, *)`, same shape as the `logits` in common cases.
           However, it supports the shape of `logits` is different from the shape of `labels`
-          and they should be broadcasted to each other.
+          and they must be broadcasted to each other.
 
     Outputs:
         Tensor, weighted loss float tensor, the shape is zero if `reduction` is 'mean' or 'sum',
@@ -637,7 +637,8 @@ class SoftmaxCrossEntropyWithLogits(LossBase):
             if self.reduction == 'mean':
                 x = self.sparse_softmax_cross_entropy(logits, labels)
                 return x
-            labels = self.one_hot(labels, F.shape(logits)[-1], self.on_value, self.off_value)
+            labels = self.one_hot(labels, F.shape(
+                logits)[-1], self.on_value, self.off_value)
         x = self.softmax_cross_entropy(logits, labels)[0]
         return self.get_loss(x)
 
@@ -645,7 +646,8 @@ class SoftmaxCrossEntropyWithLogits(LossBase):
 @constexpr
 def _check_label_dtype(labels_dtype, cls_name):
     """Internal function, used to check whether the data type of labels meets the requirements."""
-    validator.check_type_name("labels", labels_dtype, [mstype.int32, mstype.int64], cls_name)
+    validator.check_type_name("labels", labels_dtype, [
+                              mstype.int32, mstype.int64], cls_name)
 
 
 class DiceLoss(LossBase):
@@ -661,7 +663,7 @@ class DiceLoss(LossBase):
     :math:`pred` represent `logits`, :math:`true` represent `labels` .
 
     Args:
-        smooth (float): A term added to the denominator to improve numerical stability. Should be greater than 0.
+        smooth (float): A term added to the denominator to improve numerical stability. must be greater than 0.
                         Default: 1e-5.
 
     Inputs:
@@ -699,9 +701,10 @@ class DiceLoss(LossBase):
         _check_is_tensor('logits', logits, self.cls_name)
         _check_is_tensor('labels', label, self.cls_name)
         _check_shape(logits.shape, label.shape, self.cls_name)
-        intersection = self.reduce_sum(self.mul(logits.view(-1), label.view(-1)))
+        intersection = self.reduce_sum(
+            self.mul(logits.view(-1), label.view(-1)))
         unionset = self.reduce_sum(self.mul(logits.view(-1), logits.view(-1))) + \
-                   self.reduce_sum(self.mul(label.view(-1), label.view(-1)))
+            self.reduce_sum(self.mul(label.view(-1), label.view(-1)))
 
         single_dice_coeff = (2 * intersection) / (unionset + self.smooth)
         dice_loss = 1 - single_dice_coeff
@@ -712,7 +715,8 @@ class DiceLoss(LossBase):
 @constexpr
 def _check_shape(logits_shape, label_shape, prim_name=None):
     """Internal function, used to check whether the shape of logits and labels meets the requirements."""
-    validator.check('logits_shape', logits_shape, 'label_shape', label_shape, prim_name=prim_name)
+    validator.check('logits_shape', logits_shape, 'label_shape',
+                    label_shape, prim_name=prim_name)
 
 
 @constexpr
@@ -720,9 +724,11 @@ def _check_ndim_multi(logits_dim, label_dim, prim_name=None):
     """Internal function, used to check whether the dimension of logits and label meets the requirements."""
     msg_prefix = f'For \'{prim_name}\', the' if prim_name else "The"
     if logits_dim < 2:
-        raise ValueError(f"{msg_prefix} 'logits' dimension should be greater than 1, but got {logits_dim}.")
+        raise ValueError(
+            f"{msg_prefix} 'logits' dimension must be greater than 1, but got {logits_dim}.")
     if label_dim < 2:
-        raise ValueError(f"{msg_prefix} 'labels' dimension should be greater than 1, but got {label_dim}.")
+        raise ValueError(
+            f"{msg_prefix} 'labels' dimension must be greater than 1, but got {label_dim}.")
 
 
 @constexpr
@@ -730,7 +736,7 @@ def _check_weights(weight_shape, label_shape, prim_name=None):
     """Internal function, used to check whether the reduced shape meets the requirements."""
     msg_prefix = f'For \'{prim_name}\', the' if prim_name else "The"
     if weight_shape != label_shape:
-        raise ValueError(f"{msg_prefix} weight_shape[0] should be equal to label_shape[1], "
+        raise ValueError(f"{msg_prefix} weight_shape[0] must be equal to label_shape[1], "
                          f"but got weight_shape[0]: {weight_shape} and label_shape[1]: {label_shape}.")
 
 
@@ -741,7 +747,7 @@ class MultiClassDiceLoss(LossBase):
     obtained through the binary loss of each category, and then the average value.
 
     Args:
-        weights (Union[Tensor, None]): Tensor of shape :math:`(num\_classes, dim)`. The weight shape[0] should be
+        weights (Union[Tensor, None]): Tensor of shape :math:`(num\_classes, dim)`. The weight shape[0] must be
             equal to labels shape[1].
             Default: None.
         ignore_indiex (Union[int, None]): Class index to ignore.
@@ -751,9 +757,9 @@ class MultiClassDiceLoss(LossBase):
 
     Inputs:
         - **logits** (Tensor) - Tensor of shape :math:`(N, C, *)` where :math:`*` means, any number of additional
-          dimensions. The logits dimension should be greater than 1. The data type must be float16 or float32.
+          dimensions. The logits dimension must be greater than 1. The data type must be float16 or float32.
         - **labels** (Tensor) - Tensor of shape :math:`(N, C, *)`, same shape as the `logits`.
-          The labels dimension should be greater than 1. The data type must be float16 or float32.
+          The labels dimension must be greater than 1. The data type must be float16 or float32.
 
     Outputs:
         Tensor, a tensor of shape with the per-example sampled MultiClass Dice Losses.
@@ -780,12 +786,14 @@ class MultiClassDiceLoss(LossBase):
     def __init__(self, weights=None, ignore_indiex=None, activation="softmax"):
         """Initialize MultiClassDiceLoss."""
         super(MultiClassDiceLoss, self).__init__()
-        activation_list = ['softmax', 'logsoftmax', 'relu', 'relu6', 'tanh', 'sigmoid']
+        activation_list = ['softmax', 'logsoftmax',
+                           'relu', 'relu6', 'tanh', 'sigmoid']
 
         self.binarydiceloss = DiceLoss(smooth=1e-5)
-        self.weights = weights if weights is None else validator.check_value_type("weights", weights, [Tensor])
+        self.weights = weights if weights is None else validator.check_value_type(
+            "weights", weights, [Tensor])
         if isinstance(self.weights, Tensor) and self.weights.ndim != 2:
-            raise ValueError(f"For '{self.cls_name}', the dimension of 'weights' should be 2, "
+            raise ValueError(f"For '{self.cls_name}', the dimension of 'weights' must be 2, "
                              f"but got {self.weights.ndim}.")
         self.ignore_indiex = ignore_indiex if ignore_indiex is None else \
             validator.check_value_type("ignore_indiex", ignore_indiex, [int])
@@ -793,7 +801,8 @@ class MultiClassDiceLoss(LossBase):
             raise ValueError(f"For '{self.cls_name}', the 'activation' must be in {activation_list}, "
                              f"but got {activation}.")
 
-        self.activation = get_activation(activation) if isinstance(activation, str) else activation
+        self.activation = get_activation(activation) if isinstance(
+            activation, str) else activation
         if self.activation is not None and not isinstance(self.activation, Cell):
             raise TypeError(f"For '{self.cls_name}', the 'activation' must be str or Cell, "
                             f"but got {type(self.activation)}.")
@@ -813,7 +822,8 @@ class MultiClassDiceLoss(LossBase):
             if i != self.ignore_indiex:
                 dice_loss = self.binarydiceloss(logits[:, i], label[:, i])
                 if self.weights is not None:
-                    _check_weights(self.weights.shape[0], label.shape[1], self.cls_name)
+                    _check_weights(
+                        self.weights.shape[0], label.shape[1], self.cls_name)
                     dice_loss *= self.weights[i]
                 total_loss += dice_loss
 
@@ -880,7 +890,8 @@ class SampledSoftmaxLoss(LossBase):
             raise ValueError(f"For '{self.cls_name}', the 'num_true' must be greater than or equal to 1, "
                              f"but got {num_true}.")
         if seed < 0:
-            raise ValueError(f"For '{self.cls_name}', the 'seed' must be greater than or equal to 0, but got {seed}.")
+            raise ValueError(
+                f"For '{self.cls_name}', the 'seed' must be greater than or equal to 0, but got {seed}.")
         if num_sampled > num_classes:
             raise ValueError(f"For '{self.cls_name}', the 'num_sampled' must be smaller than or "
                              f"equal to 'num_classes', but got 'num_sampled': {num_sampled} "
@@ -1022,7 +1033,8 @@ class SampledSoftmaxLoss(LossBase):
         # We want the row-wise dot plus biases which yields a
         # [batch_size, num_true] tensor of true_logits.
         dots_as_matrix = self.reshape(row_wise_dots, (-1, n_dim))
-        true_logits = self.reshape(self.reduce_sum(dots_as_matrix, 1), (-1, num_true))
+        true_logits = self.reshape(self.reduce_sum(
+            dots_as_matrix, 1), (-1, num_true))
         true_b = self.reshape(true_b, (-1, num_true))
         true_logits += true_b
         sampled_logits += sampled_b
@@ -1067,7 +1079,7 @@ class BCELoss(LossBase):
 
     Note:
         Note that the predicted labels should always be the output of sigmoid. Because it is a two-class
-        classification, the true labels should be numbers between 0 and 1.
+        classification, the true labels must be numbers between 0 and 1.
         And if input is either 0 or 1, one of the log terms would be mathematically undefined in the above loss
         equation.
 
@@ -1128,7 +1140,8 @@ class BCELoss(LossBase):
 @constexpr
 def _check_reduced_shape_valid(ori_shape, reduced_shape, axis, cls_name, arg_name1, arg_name2):
     """Internal function, used to check whether the reduced shape meets the requirements."""
-    validator.check_reduce_shape(ori_shape, reduced_shape, axis, cls_name, arg_name1, arg_name2)
+    validator.check_reduce_shape(
+        ori_shape, reduced_shape, axis, cls_name, arg_name1, arg_name2)
 
 
 class CosineEmbeddingLoss(LossBase):
@@ -1144,7 +1157,7 @@ class CosineEmbeddingLoss(LossBase):
         \end{cases}
 
     Args:
-        margin (float): Should be in [-1.0, 1.0]. Default 0.0.
+        margin (float): must be in [-1.0, 1.0]. Default 0.0.
         reduction (str): Specifies which reduction to be applied to the output. It must be one of
           "none", "mean", and "sum", meaning no reduction, reduce mean and sum on output, respectively. Default "mean".
 
@@ -1183,14 +1196,16 @@ class CosineEmbeddingLoss(LossBase):
         self.reduce_sum = P.ReduceSum()
         self.maximum = P.Maximum()
         validator.check_value_type("margin", margin, [float], self.cls_name)
-        self.margin = validator.check_float_range(margin, -1.0, 1.0, Rel.INC_BOTH, "margin", self.cls_name)
+        self.margin = validator.check_float_range(
+            margin, -1.0, 1.0, Rel.INC_BOTH, "margin", self.cls_name)
 
     def construct(self, logits_x1, logits_x2, labels):
         _check_is_tensor('logits_x1', logits_x1, self.cls_name)
         _check_is_tensor('logits_x2', logits_x2, self.cls_name)
         _check_is_tensor('labels', labels, self.cls_name)
         F.same_type_shape(logits_x1, logits_x2)
-        _check_reduced_shape_valid(F.shape(logits_x1), F.shape(labels), (1,), self.cls_name, "logits_x1", "labels")
+        _check_reduced_shape_valid(F.shape(logits_x1), F.shape(
+            labels), (1,), self.cls_name, "logits_x1", "labels")
         # if labels > 0, 1-cosine(logits_x1, logits_x2)
         # else, max(0, cosine(logits_x1, logits_x2)-margin)
         prod_sum = self.reduce_sum(logits_x1 * logits_x2, (1,))
@@ -1237,7 +1252,7 @@ class BCEWithLogitsLoss(LossBase):
         weight (Tensor, optional): A rescaling weight applied to the loss of each batch element.
             If not None, it can be broadcast to a tensor with shape of `logits`,
             data type must be float16 or float32. Default: None.
-        pos_weight (Tensor, optional): A weight of positive examples. Must be a vector with length equal to the
+        pos_weight (Tensor, optional): A weight of positive examples. must be a vector with length equal to the
             number of classes. If not None, it must be broadcast to a tensor with shape of `logits`, data type
             must be float16 or float32. Default: None.
 
@@ -1275,9 +1290,11 @@ class BCEWithLogitsLoss(LossBase):
         self.reduction = reduction
         self.bce_with_logits_loss = P.BCEWithLogitsLoss(reduction=reduction)
         if isinstance(weight, Parameter):
-            raise TypeError(f"For '{self.cls_name}', the 'weight' can not be a Parameter.")
+            raise TypeError(
+                f"For '{self.cls_name}', the 'weight' can not be a Parameter.")
         if isinstance(pos_weight, Parameter):
-            raise TypeError(f"For '{self.cls_name}', the 'pos_weight' can not be a Parameter.")
+            raise TypeError(
+                f"For '{self.cls_name}', the 'pos_weight' can not be a Parameter.")
         self.weight = weight
         self.pos_weight = pos_weight
         self.ones = P.OnesLike()
@@ -1290,12 +1307,14 @@ class BCEWithLogitsLoss(LossBase):
         if self.pos_weight is not None:
             log_weight = ((self.pos_weight - 1) * labels) + 1
             loss = (1 - labels) * logits
-            loss_1 = F.log(F.exp(F.neg_tensor(max_val)) + F.exp(F.neg_tensor(logits) - max_val)) + max_val
+            loss_1 = F.log(F.exp(F.neg_tensor(max_val)) +
+                           F.exp(F.neg_tensor(logits) - max_val)) + max_val
             loss += log_weight * loss_1
         else:
             loss = (1 - labels) * logits
             loss += max_val
-            loss += F.log(F.exp(F.neg_tensor(max_val)) + F.exp(F.neg_tensor(logits) - max_val))
+            loss += F.log(F.exp(F.neg_tensor(max_val)) +
+                          F.exp(F.neg_tensor(logits) - max_val))
 
         if self.weight is not None:
             output = loss * self.weight
@@ -1335,10 +1354,10 @@ def _check_ndim(logits_nidm, labels_ndim, prime_name=None):
     '''Internal function, used to check whether the dimension of logits and labels meets the requirements.'''
     msg_prefix = f'For \'{prime_name}\', the' if prime_name else "The"
     if logits_nidm < 2 or logits_nidm > 4:
-        raise ValueError(f"{msg_prefix} dimensions of 'logits' should be in [2, 4], but got "
+        raise ValueError(f"{msg_prefix} dimensions of 'logits' must be in [2, 4], but got "
                          f"dimension of 'logits' {logits_nidm}.")
     if labels_ndim < 2 or labels_ndim > 4:
-        raise ValueError(f"{msg_prefix} dimensions of 'labels' should be in [2, 4], but got "
+        raise ValueError(f"{msg_prefix} dimensions of 'labels' must be in [2, 4], but got "
                          f"dimension of 'labels' {labels_ndim}.")
     if logits_nidm != labels_ndim:
         raise ValueError(f"{msg_prefix} dimensions of 'logits' and 'labels' must be equal, but got "
@@ -1350,7 +1369,8 @@ def _check_channel_and_shape(logits, labels, prime_name=None):
     '''Internal function, used to check whether the channels or shape of logits and labels meets the requirements.'''
     msg_prefix = f'For \'{prime_name}\', the' if prime_name else "The"
     if logits == 1:
-        raise ValueError(f"{msg_prefix} 'logits'.shape[1] cannot be one, but got {logits}.")
+        raise ValueError(
+            f"{msg_prefix} 'logits'.shape[1] cannot be one, but got {logits}.")
     if labels not in (1, logits):
         raise ValueError(f"{msg_prefix} 'labels'.shape[1] must be one or equal to 'logits'.shape[1]: {logits}, "
                          f"but got {labels}.")
@@ -1376,19 +1396,19 @@ class FocalLoss(LossBase):
     Args:
         gamma (float): Gamma is used to adjust the steepness of weight curve in focal loss. Default: 2.0.
         weight (Union[Tensor, None]): A rescaling weight applied to the loss of each batch element. The dimension of
-                                      weight should be 1. If None, no weight is applied. Default: None.
+                                      weight must be 1. If None, no weight is applied. Default: None.
         reduction (str): Type of reduction to be applied to loss. The optional values are "mean", "sum", and "none".
                          If "none", do not perform reduction. Default: "mean".
 
     Inputs:
-        - **logits** (Tensor) - Tensor of shape should be :math:`(N, C)` or :math:`(N, C, H)` or :math:`(N, C, H, W)`.
+        - **logits** (Tensor) - Tensor of shape must be :math:`(N, C)` or :math:`(N, C, H)` or :math:`(N, C, H, W)`.
           Where :math:`C` is the number of classes. Its value is greater than 1. If the shape is :math:`(N, C, H, W)`
-          or :math:`(N, C, H)`, the :math:`H` or product of :math:`H` and :math:`W` should be the same as labels.
-        - **labels** (Tensor) - Tensor of shape should be :math:`(N, C)` or :math:`(N, C, H)` or :math:`(N, C, H, W)`.
+          or :math:`(N, C, H)`, the :math:`H` or product of :math:`H` and :math:`W` must be the same as labels.
+        - **labels** (Tensor) - Tensor of shape must be :math:`(N, C)` or :math:`(N, C, H)` or :math:`(N, C, H, W)`.
           The value of :math:`C` is 1 or it needs to be the same as predict's :math:`C`. If :math:`C` is not 1,
-          the shape of target should be the same as that of predict, where :math:`C` is the number of classes.
+          the shape of target must be the same as that of predict, where :math:`C` is the number of classes.
           If the shape is :math:`(N, C, H, W)` or :math:`(N, C, H)`, the :math:`H` or product of :math:`H`
-          and :math:`W` should be the same as logits. The value of `labels` is should be in the
+          and :math:`W` must be the same as logits. The value of `labels` is must be in the
           range [-:math:`C`, :math:`C`). Where :math:`C` is the number of classes in logits.
 
     Outputs:
@@ -1420,10 +1440,11 @@ class FocalLoss(LossBase):
 
         self.gamma = validator.check_value_type("gamma", gamma, [float])
         if weight is not None and not isinstance(weight, Tensor):
-            raise TypeError(f"For '{self.cls_name}', the type of 'weight' should be a Tensor, "
+            raise TypeError(f"For '{self.cls_name}', the type of 'weight' must be a Tensor, "
                             f"but got {type(weight).__name__}.")
         if isinstance(weight, Tensor) and weight.ndim != 1:
-            raise ValueError(f"For '{self.cls_name}', the dimension of 'weight' should be 1, but got {weight.ndim}.")
+            raise ValueError(
+                f"For '{self.cls_name}', the dimension of 'weight' must be 1, but got {weight.ndim}.")
         self.weight = weight
         self.expand_dims = P.ExpandDims()
         self.gather_d = P.GatherD()
@@ -1438,7 +1459,8 @@ class FocalLoss(LossBase):
         _check_is_tensor('labels', labels, self.cls_name)
         labelss = labels
         _check_ndim(logits.ndim, labelss.ndim, self.cls_name)
-        _check_channel_and_shape(logits.shape[1], labelss.shape[1], self.cls_name)
+        _check_channel_and_shape(
+            logits.shape[1], labelss.shape[1], self.cls_name)
         _check_input_dtype(self.dtype(labelss), self.cls_name)
 
         if logits.ndim > 2:
@@ -1451,16 +1473,19 @@ class FocalLoss(LossBase):
         log_probability = self.logsoftmax(logits)
 
         if labels.shape[1] == 1:
-            log_probability = self.gather_d(log_probability, 1, self.cast(labelss, mindspore.int32))
+            log_probability = self.gather_d(
+                log_probability, 1, self.cast(labelss, mindspore.int32))
             log_probability = self.squeeze(log_probability)
 
         probability = F.exp(log_probability)
 
         if self.weight is not None:
             convert_weight = self.weight[None, :, None]
-            convert_weight = self.tile(convert_weight, (labelss.shape[0], 1, labelss.shape[2]))
+            convert_weight = self.tile(
+                convert_weight, (labelss.shape[0], 1, labelss.shape[2]))
             if labels.shape[1] == 1:
-                convert_weight = self.gather_d(convert_weight, 1, self.cast(labelss, mindspore.int32))
+                convert_weight = self.gather_d(
+                    convert_weight, 1, self.cast(labelss, mindspore.int32))
                 convert_weight = self.squeeze(convert_weight)
             log_probability = log_probability * convert_weight
 

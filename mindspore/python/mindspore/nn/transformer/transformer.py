@@ -76,7 +76,8 @@ class EmbeddingOpParallelConfig(_Config):
     """
 
     def __init__(self, data_parallel=1, model_parallel=1, vocab_emb_dp=True):
-        self._dp_mp_config = OpParallelConfig(data_parallel=data_parallel, model_parallel=model_parallel)
+        self._dp_mp_config = OpParallelConfig(
+            data_parallel=data_parallel, model_parallel=model_parallel)
         Validator.check_bool(vocab_emb_dp, "vocab_emb_dp")
         self.vocab_emb_dp = vocab_emb_dp
 
@@ -135,9 +136,11 @@ class TransformerRecomputeConfig(_Config):
     def __init__(self, recompute=False, parallel_optimizer_comm_recompute=False,
                  mp_comm_recompute=True, recompute_slice_activation=False):
         Validator.check_bool(recompute, "recompute")
-        Validator.check_bool(parallel_optimizer_comm_recompute, "parallel_optimizer_comm_recompute")
+        Validator.check_bool(parallel_optimizer_comm_recompute,
+                             "parallel_optimizer_comm_recompute")
         Validator.check_bool(mp_comm_recompute, "mp_comm_recompute")
-        Validator.check_bool(recompute_slice_activation, "recompute_slice_activation")
+        Validator.check_bool(recompute_slice_activation,
+                             "recompute_slice_activation")
         self._recompute = recompute
         self._parallel_optimizer_comm_recompute = parallel_optimizer_comm_recompute
         self._mp_comm_recompute = mp_comm_recompute
@@ -204,7 +207,7 @@ class TransformerOpParallelConfig(_Config):
                 FeedForward layer will be sliced according to the model parallel way. Default: 1.
             expert_parallel (int): The expert parallel way. This is effective only when MoE (Mixture of Experts)
                 is applied. This value specifies the number of partitions to split the experts into.
-            pipeline_stage (int): The number of the pipeline stage. Should be a positive value. Default: 1.
+            pipeline_stage (int): The number of the pipeline stage. must be a positive value. Default: 1.
             micro_batch_num (int): The micro size of the batches for the pipeline training. Default: 1.
             optimizer_shard (bool): Whether to enable optimizer shard. Default False.
             gradient_aggregation_group (int): The fusion group size of the optimizer state sharding. Default: 4.
@@ -230,7 +233,8 @@ class TransformerOpParallelConfig(_Config):
         self.gradient_aggregation_group = gradient_aggregation_group
         self._embed_dp_mp_config = EmbeddingOpParallelConfig(data_parallel=data_parallel, model_parallel=model_parallel,
                                                              vocab_emb_dp=vocab_emb_dp)
-        self._pp_config = _PipeLineConfig(pipeline_stage=pipeline_stage, micro_batch_num=micro_batch_num)
+        self._pp_config = _PipeLineConfig(
+            pipeline_stage=pipeline_stage, micro_batch_num=micro_batch_num)
         self._moe_config = MoEParallelConfig(data_parallel=data_parallel, model_parallel=model_parallel,
                                              expert_parallel=expert_parallel)
 
@@ -241,9 +245,11 @@ class TransformerOpParallelConfig(_Config):
     @recompute.setter
     def recompute(self, value):
         if not isinstance(value, TransformerRecomputeConfig) and not isinstance(value, bool):
-            raise TypeError(f"recompute should be a TransformerRecomputeConfig/bool, but got {type(value).__name__}.")
+            raise TypeError(
+                f"recompute must be a TransformerRecomputeConfig/bool, but got {type(value).__name__}.")
         if isinstance(value, bool):
-            logger.warning(f"TransformerRecomputeConfig is recommended as the recompute configuration type.")
+            logger.warning(
+                f"TransformerRecomputeConfig is recommended as the recompute configuration type.")
         self._recompute = value
 
     @property
@@ -353,7 +359,7 @@ class FeedForward(Cell):
                 'hsigmoid', 'logsigmoid' and so on. Default: gelu.
             expert_num: (int): The number of experts used in Linear. For the case expert_num > 1, BatchMatMul is used
                 and the first dimension in BatchMatMul indicate expert_num. Default: 1.
-            param_init_type: (dtype.Number): The parameter initialization type. Should be dtype.float32 or
+            param_init_type: (dtype.Number): The parameter initialization type. must be dtype.float32 or
                 dtype.float16. Default: dtype.float32.
             parallel_config (OpParallelConfig, MoEParallelConfig): The config of parallel setting, see
                 `OpParallelConfig` or `MoEParallelConfig`. When MoE is applied, MoEParallelConfig is effective,
@@ -361,7 +367,7 @@ class FeedForward(Cell):
                 an instance of `OpParallelConfig` with default args.
 
         Inputs:
-            - **x** (Tensor) - should be `[batch, seq_length, hidden_size] or [batch * seq_length, hidden_size]`.
+            - **x** (Tensor) - must be `[batch, seq_length, hidden_size] or [batch * seq_length, hidden_size]`.
               Float tensor.
 
         Outputs:
@@ -392,7 +398,8 @@ class FeedForward(Cell):
     @_args_type_validator_check(hidden_size=Validator.check_positive_int,
                                 ffn_hidden_size=Validator.check_positive_int,
                                 dropout_rate=Validator.check_non_negative_float,
-                                hidden_act=_valid_type_checks([str], "FeedForward"),
+                                hidden_act=_valid_type_checks(
+                                    [str], "FeedForward"),
                                 param_init_type=_valid_value_checks([mstype.float32, mstype.float16],
                                                                     "FeedForward"),
                                 parallel_config=_valid_type_checks([OpParallelConfig, MoEParallelConfig],
@@ -445,7 +452,8 @@ class FeedForward(Cell):
                                       outer_batch=dp,
                                       param_init_type=param_init_type)
             if expert_num > 1:
-                self.projection.shard(strategy_matmul=((dp, ep, 1, mp), (ep, mp, 1)))
+                self.projection.shard(strategy_matmul=(
+                    (dp, ep, 1, mp), (ep, mp, 1)))
             else:
                 self.projection.shard(strategy_matmul=((dp, mp), (mp, 1)))
             self.projection.bias.parallel_optimizer = False
@@ -517,7 +525,8 @@ class FeedForward(Cell):
 
     def construct(self, x):
         _check_input_shape(F.shape(x), "x", self.cls_name, [2, 3])
-        _check_input_dtype(F.dtype(x), "x", [mstype.float32, mstype.float16], self.cls_name)
+        _check_input_dtype(F.dtype(x), "x", [
+                           mstype.float32, mstype.float16], self.cls_name)
         x = self.cast(x, mstype.float16)
         # returned shape is [bs, seq_length, ffn_hidden_size] or [bs * seq_length, ffn_hidden_size]
         hidden = self.mapping(x)
@@ -589,8 +598,10 @@ class AttentionMask(Cell):
 
     def construct(self, input_mask):
         _check_input_shape(F.shape(input_mask), "input_mask", self.cls_name, 2)
-        _check_input_dtype(F.dtype(input_mask), "input_mask", [mstype.float32, mstype.float16], self.cls_name)
-        _check_input_shape_value(F.shape(input_mask), 1, "input_mask", self.cls_name, self.seq_length)
+        _check_input_dtype(F.dtype(input_mask), "input_mask", [
+                           mstype.float32, mstype.float16], self.cls_name)
+        _check_input_shape_value(
+            F.shape(input_mask), 1, "input_mask", self.cls_name, self.seq_length)
         input_mask = P.Cast()(self.not_equal(input_mask, 0), mstype.float16)
         input_shape = P.Shape()(input_mask)
         shape_right = (input_shape[0], 1, input_shape[1])
@@ -674,17 +685,20 @@ class VocabEmbedding(Cell):
                                          name='embedding_table', parallel_optimizer=False)
         if parallel_config.vocab_emb_dp:
             self.gather = P.GatherV2().shard(((1, 1), (parallel_config.data_parallel, 1)))
-            logger.info(f"Using {parallel_config.data_parallel} data parallel for the embedding lookup.")
+            logger.info(
+                f"Using {parallel_config.data_parallel} data parallel for the embedding lookup.")
         else:
             if self.vocab_size % parallel_config.model_parallel != 0:
                 raise ValueError(f"The vocab size of the embedding {self.vocab_size} must be a "
                                  f"multiple of parallel_config.model_parallel {parallel_config.model_parallel}.")
             self.gather = P.GatherV2().shard(((parallel_config.model_parallel, 1), (1, 1)))
-            logger.info(f"Using {parallel_config.data_parallel} model parallel for the embedding lookup.")
+            logger.info(
+                f"Using {parallel_config.data_parallel} model parallel for the embedding lookup.")
 
     def construct(self, input_ids):
         _check_input_shape(F.shape(input_ids), "input_ids", self.cls_name, 2)
-        _check_input_dtype(F.dtype(input_ids), "input_ids", [mstype.int32], self.cls_name)
+        _check_input_dtype(F.dtype(input_ids), "input_ids",
+                           [mstype.int32], self.cls_name)
         output = self.gather(self.embedding_table, input_ids, 0)
         return output, self.embedding_table
 
@@ -711,11 +725,11 @@ class MultiHeadAttention(Cell):
             hidden_dropout_rate(float): The dropout rate of the final output of the layer. Default:0.1.
             attention_dropout_rate(float): The dropout rate of the attention scores. Default:0.1.
             compute_dtype(dtype.Number): The computation type of dense. Default dtype.float16.
-                Should be dtype.float32 or dtype.float16.
+                must be dtype.float32 or dtype.float16.
             softmax_compute_type(dtype.Number): The type of softmax computation module. Default dtype.float32.
-                Should be dtype.float32 or dtype.float16.
+                must be dtype.float32 or dtype.float16.
             param_init_type(dtype.Number): The parameter initialization type of the module. Default dtype.float32.
-                Should be dtype.float32 or dtype.float16.
+                must be dtype.float32 or dtype.float16.
             use_past(bool): Use the past state to compute, used for incremental prediction. For example, if we have two
                 words and want to generate the ten more words. We just need to compute the two words' state only once,
                 and generate the next word one by one. When use_past is True, there are two steps to run the prediction.
@@ -858,7 +872,7 @@ class MultiHeadAttention(Cell):
                 raise ValueError("For 'MultiHeadAttention', the class variable 'attention_dropout_rate' must be "
                                  "in range [0, 1.0), but got the value : {}.".format(attention_dropout_rate))
             if hidden_size % num_heads != 0:
-                raise ValueError("For 'MultiHeadAttention', the class variable 'hidden_size' should be a multiple "
+                raise ValueError("For 'MultiHeadAttention', the class variable 'hidden_size' must be a multiple "
                                  "of 'num_heads', but got the hidden_size is {} and the num_heads is {}."
                                  .format(hidden_size, num_heads))
             if num_heads % parallel_config.model_parallel != 0:
@@ -898,7 +912,8 @@ class MultiHeadAttention(Cell):
             self.mul = P.Mul()
             self.add = P.Add()
             # Normalize factor for attention, sqrt(dk) as widely used
-            self.scale_factor = Tensor(math.sqrt(math.sqrt(self.size_per_head)))
+            self.scale_factor = Tensor(
+                math.sqrt(math.sqrt(self.size_per_head)))
             self.use_past = use_past
             self.dropout = _Dropout(1 - hidden_dropout_rate)
             self.prob_dropout = _Dropout(1 - attention_dropout_rate)
@@ -923,9 +938,11 @@ class MultiHeadAttention(Cell):
             if self.use_past:
                 # operators used for state reuse
                 seq_range = np.arange(src_seq_length).reshape(1, 1, -1)
-                self.range = Tensor(np.tile(seq_range, (batch_size, 1, 1)), mstype.int32)
+                self.range = Tensor(
+                    np.tile(seq_range, (batch_size, 1, 1)), mstype.int32)
                 self.seq_length = src_seq_length
-                self.attention_mask = Tensor(np.tril(np.ones(shape=(self.seq_length, self.seq_length))), mstype.int32)
+                self.attention_mask = Tensor(
+                    np.tril(np.ones(shape=(self.seq_length, self.seq_length))), mstype.int32)
                 self.slice = P.StridedSlice().shard(((1, 1, 1, 1),))
                 self.not_equal = P.NotEqual().shard(((1, 1, 1, 1), ()))
                 self.reducesum = P.ReduceSum().shard(((1, 1, 1, 1),))
@@ -952,7 +969,7 @@ class MultiHeadAttention(Cell):
                 raise ValueError("For 'MultiHeadAttention', the class variable 'attention_dropout_rate' must be "
                                  "in range [0, 1.0), but got the value : {}.".format(attention_dropout_rate))
             if hidden_size % num_heads != 0:
-                raise ValueError("For 'MultiHeadAttention', the class variable 'hidden_size' should be a multiple "
+                raise ValueError("For 'MultiHeadAttention', the class variable 'hidden_size' must be a multiple "
                                  "of 'num_heads', but got the hidden_size is {} and the num_heads is {}."
                                  .format(hidden_size, num_heads))
             if num_heads % parallel_config.model_parallel != 0:
@@ -1001,7 +1018,8 @@ class MultiHeadAttention(Cell):
                 ((parallel_config.data_parallel, 1, 1, 1),
                  (parallel_config.data_parallel, parallel_config.model_parallel, 1, 1)))
             # Normalize factor for attention, sqrt(dk) as widely used
-            self.scale_factor = Tensor(math.sqrt(math.sqrt(self.size_per_head)))
+            self.scale_factor = Tensor(
+                math.sqrt(math.sqrt(self.size_per_head)))
             self.use_past = use_past
             self.dropout = _Dropout(1 - hidden_dropout_rate)
             self.dropout.shard(((parallel_config.data_parallel, 1),))
@@ -1009,8 +1027,10 @@ class MultiHeadAttention(Cell):
             self.prob_dropout.shard(
                 ((parallel_config.data_parallel, parallel_config.model_parallel, 1, 1),))
             self.softmax = nn.Softmax().to_float(softmax_compute_type)
-            self.softmax.softmax.shard(((parallel_config.data_parallel, parallel_config.model_parallel, 1),))
-            self.expand_dims = P.ExpandDims().shard(((parallel_config.data_parallel, 1, 1),))
+            self.softmax.softmax.shard(
+                ((parallel_config.data_parallel, parallel_config.model_parallel, 1),))
+            self.expand_dims = P.ExpandDims().shard(
+                ((parallel_config.data_parallel, 1, 1),))
 
             # Query
             self.dense1 = _Linear(hidden_size,
@@ -1039,9 +1059,11 @@ class MultiHeadAttention(Cell):
             if self.use_past:
                 # operators used for state reuse
                 seq_range = np.arange(src_seq_length).reshape(1, 1, -1)
-                self.range = Tensor(np.tile(seq_range, (batch_size, 1, 1)), mstype.int32)
+                self.range = Tensor(
+                    np.tile(seq_range, (batch_size, 1, 1)), mstype.int32)
                 self.seq_length = src_seq_length
-                self.attention_mask = Tensor(np.tril(np.ones(shape=(self.seq_length, self.seq_length))), mstype.int32)
+                self.attention_mask = Tensor(
+                    np.tril(np.ones(shape=(self.seq_length, self.seq_length))), mstype.int32)
                 self.slice = P.StridedSlice().shard(((1, 1, 1, 1),))
                 self.not_equal = P.NotEqual().shard(((1, 1, 1, 1), ()))
                 self.reducesum = P.ReduceSum().shard(((1, 1, 1, 1),))
@@ -1095,10 +1117,13 @@ class MultiHeadAttention(Cell):
             # The first graph with the input size of (bs, seq_length)
             if self.is_first_iteration:
                 # Get the valid input length without padding
-                valid_length_vector = F.cast(self.less(self.range, batch_valid_length.view(-1, 1, 1)), self.dtype)
+                valid_length_vector = F.cast(
+                    self.less(self.range, batch_valid_length.view(-1, 1, 1)), self.dtype)
                 # Cover the key and value numbers corresponding to the padding position
-                key_present = self.mul1(key, self.expand_dims(valid_length_vector, 2))
-                value_present = self.mul1(value, self.expand_dims(valid_length_vector, 3))
+                key_present = self.mul1(
+                    key, self.expand_dims(valid_length_vector, 2))
+                value_present = self.mul1(
+                    value, self.expand_dims(valid_length_vector, 3))
             # The second graph with the inpus size of (bs, 1)
             # the shape of query is (bs, num_heads, 1, size_per_head)
             # the shape of key is   (bs, num_heads, size_per_head, 1)
@@ -1111,7 +1136,8 @@ class MultiHeadAttention(Cell):
                                                                                (1, 1, 1, 1)),
                                                                     0), mstype.float32), (1, 2, 3))
                 valid_length = F.reshape(valid_length, (-1, 1, 1))
-                valid_length_vector = F.cast(self.equal(valid_length, self.range), self.dtype)
+                valid_length_vector = F.cast(self.equal(
+                    valid_length, self.range), self.dtype)
                 # Pad the key and value to seq_length with only the position index not zero
                 current_key = self.mul1(self.tile(key, (1, 1, 1, self.seq_length)),
                                         self.expand_dims(valid_length_vector, 2))
@@ -1123,7 +1149,8 @@ class MultiHeadAttention(Cell):
                 # Update key_present and value_present for state update
                 key_present = key
                 value_present = value
-                attention_mask = F.reshape(self.attention_mask, (self.seq_length, self.seq_length, 1, 1))
+                attention_mask = F.reshape(
+                    self.attention_mask, (self.seq_length, self.seq_length, 1, 1))
 
         layer_present = (key_present, value_present)
         # multi head attention considering attention mask
@@ -1160,10 +1187,14 @@ class MultiHeadAttention(Cell):
             _check_shape_equal(F.shape(attention_mask), "attention_mask", self.cls_name,
                                [[self.batch_size, 1, self.tgt_seq_length], [self.batch_size, self.hidden_size]])
 
-        _check_input_dtype(F.dtype(query_tensor), "query_tensor", [mstype.float32, mstype.float16], self.cls_name)
-        _check_input_dtype(F.dtype(key_tensor), "key_tensor", [mstype.float32, mstype.float16], self.cls_name)
-        _check_input_dtype(F.dtype(value_tensor), "value_tensor", [mstype.float32, mstype.float16], self.cls_name)
-        _check_input_dtype(F.dtype(attention_mask), "attention_mask", [mstype.float32, mstype.float16], self.cls_name)
+        _check_input_dtype(F.dtype(query_tensor), "query_tensor", [
+                           mstype.float32, mstype.float16], self.cls_name)
+        _check_input_dtype(F.dtype(key_tensor), "key_tensor", [
+                           mstype.float32, mstype.float16], self.cls_name)
+        _check_input_dtype(F.dtype(value_tensor), "value_tensor", [
+                           mstype.float32, mstype.float16], self.cls_name)
+        _check_input_dtype(F.dtype(attention_mask), "attention_mask", [
+                           mstype.float32, mstype.float16], self.cls_name)
 
         key_is_tensor = isinstance(key_past, Tensor)
         value_is_tensor = isinstance(value_past, Tensor)
@@ -1180,12 +1211,16 @@ class MultiHeadAttention(Cell):
         if self.use_past:
             _check_shape_equal(F.shape(key_past), "key_past", self.cls_name,
                                [self.batch_size, self.n_head, self.size_per_head, self.tgt_seq_length])
-            _check_input_dtype(F.dtype(key_past), "key_past", [mstype.float16], self.cls_name)
+            _check_input_dtype(F.dtype(key_past), "key_past", [
+                               mstype.float16], self.cls_name)
             _check_shape_equal(F.shape(value_past), "value_past", self.cls_name,
                                [self.batch_size, self.n_head, self.tgt_seq_length, self.size_per_head])
-            _check_input_dtype(F.dtype(value_past), "value_past", [mstype.float16], self.cls_name)
-            _check_shape_equal(F.shape(batch_valid_length), "batch_valid_length", self.cls_name, [self.batch_size])
-            _check_input_dtype(F.dtype(batch_valid_length), "batch_valid_length", [mstype.int32], self.cls_name)
+            _check_input_dtype(F.dtype(value_past), "value_past", [
+                               mstype.float16], self.cls_name)
+            _check_shape_equal(F.shape(
+                batch_valid_length), "batch_valid_length", self.cls_name, [self.batch_size])
+            _check_input_dtype(F.dtype(batch_valid_length), "batch_valid_length", [
+                               mstype.int32], self.cls_name)
         return True
 
     def _convert_to_2d_tensor(self, query_tensor, key_tensor, value_tensor, attention_mask):
@@ -1239,18 +1274,20 @@ class MultiHeadAttention(Cell):
         score = P.Cast()(score, self.softmax_dtype)
 
         # for input size of (bs, 1) namely the second graph,
-        # the shape of attention_mask matrix should be (bs, 1, 1, seq_length)
+        # the shape of attention_mask matrix must be (bs, 1, 1, seq_length)
         if self.use_past and not self.is_first_iteration:
             # Calculate the current total token
             current_index = self.reducesum(F.cast(self.not_equal(self.slice(key, (0, 0, 0, 0),
-                                                                            (F.shape(query)[0], 1, 1, self.seq_length),
+                                                                            (F.shape(query)[
+                                                                             0], 1, 1, self.seq_length),
                                                                             (1, 1, 1, 1)),
                                                                  0), mstype.float32), (1, 2, 3))
             # Get the precise position index
             index = self.sub1(F.cast(current_index, mstype.int32), 1)
             index = F.reshape(index, (-1, 1, 1))
             # Calculate the attention_mask matrix via the position index
-            attention_mask = F.cast(self.tensor_le(self.range, index), mstype.int32)
+            attention_mask = F.cast(self.tensor_le(
+                self.range, index), mstype.int32)
             attention_mask = self.expand_dims(attention_mask, 2)
 
         # Minus 10000 for the position where masked to exclude them from softmax
@@ -1291,11 +1328,11 @@ class TransformerEncoderLayer(Cell):
             hidden_dropout_rate(float): The dropout rate of the final output of the layer. Default:0.1.
             post_layernorm_residual(bool): Do residuals adds before the layernorm. Default False.
             layernorm_compute_type(dtype.Number): The computation type of the layernorm.
-                Should be dtype.float32 or dtype.float16. Default dtype.float32.
+                must be dtype.float32 or dtype.float16. Default dtype.float32.
             softmax_compute_type(dtype.Number): The computation type of the softmax in the attention.
-                Should be dtype.float32 or dtype.float16. Default mstype.float32.
+                must be dtype.float32 or dtype.float16. Default mstype.float32.
             param_init_type(dtype.Number): The parameter initialization type of the module.
-                Should be dtype.float32 or dtype.float16. Default dtype.float32.
+                must be dtype.float32 or dtype.float16. Default dtype.float32.
             hidden_act(str): The activation of the internal feedforward layer. Supports 'relu',
                 'relu6', 'tanh', 'gelu', 'fast_gelu', 'elu', 'sigmoid', 'prelu', 'leakyrelu', 'hswish',
                 'hsigmoid', 'logsigmoid' and so on. Default: gelu.
@@ -1313,11 +1350,11 @@ class TransformerEncoderLayer(Cell):
                 an instance of `OpParallelConfig` with default args.
 
         Inputs:
-            - **x** (Tensor) - Float Tensor, shape should be [batch_size, seq_length, hidden_size] or
+            - **x** (Tensor) - Float Tensor, shape must be [batch_size, seq_length, hidden_size] or
               [batch_size * seq_length, hidden_size], if the use_past is False or is_first_iteration=True. Otherwise,
-              should be [batch_size, 1, hidden_size]
+              must be [batch_size, 1, hidden_size]
             - **input_mask** (Tensor) - Float Tensor, attention mask with shape [batch_size, seq_length, seq_length],
-              if the use_past is False or is_first_iteration=True. Otherwise, should be [batch_size, 1, hidden_size]
+              if the use_past is False or is_first_iteration=True. Otherwise, must be [batch_size, 1, hidden_size]
             - **init_reset** (Tensor) - A bool tensor with shape [1], used to clear the past key parameter and
               past value parameter used in the incremental prediction. Only valid when use_past is True. Default True.
             - **batch_valid_length** (Tensor) - Int32 tensor with shape [batch_size] the past calculated the index.
@@ -1390,7 +1427,8 @@ class TransformerEncoderLayer(Cell):
                                 seq_length=Validator.check_positive_int,
                                 attention_dropout_rate=Validator.check_non_negative_float,
                                 hidden_dropout_rate=Validator.check_non_negative_float,
-                                hidden_act=_valid_type_checks([str], "TransformerEncoderLayer"),
+                                hidden_act=_valid_type_checks(
+                                    [str], "TransformerEncoderLayer"),
                                 post_layernorm_residual=Validator.check_bool,
                                 layernorm_compute_type=_valid_value_checks([mstype.float32, mstype.float16],
                                                                            "TransformerEncoderLayer"),
@@ -1442,8 +1480,10 @@ class TransformerEncoderLayer(Cell):
             self.seq_length = seq_length
             self.hidden_size = hidden_size
             self.batch_size = batch_size
-            self.layernorm1 = _LayerNorm((hidden_size,)).to_float(layernorm_compute_type)
-            self.layernorm2 = _LayerNorm((hidden_size,)).to_float(layernorm_compute_type)
+            self.layernorm1 = _LayerNorm(
+                (hidden_size,)).to_float(layernorm_compute_type)
+            self.layernorm2 = _LayerNorm(
+                (hidden_size,)).to_float(layernorm_compute_type)
 
             self.attention = MultiHeadAttention(batch_size=batch_size,
                                                 src_seq_length=seq_length,
@@ -1474,8 +1514,10 @@ class TransformerEncoderLayer(Cell):
                                           hidden_act=hidden_act,
                                           parallel_config=parallel_config)
             self.post_layernorm_residual = post_layernorm_residual
-            self.add = P.Add().shard(((parallel_config.data_parallel, 1), (parallel_config.data_parallel, 1)))
-            self.add_3d = P.Add().shard(((parallel_config.data_parallel, 1, 1), (parallel_config.data_parallel, 1, 1)))
+            self.add = P.Add().shard(((parallel_config.data_parallel, 1),
+                                      (parallel_config.data_parallel, 1)))
+            self.add_3d = P.Add().shard(((parallel_config.data_parallel, 1, 1),
+                                         (parallel_config.data_parallel, 1, 1)))
             self.dtype = mstype.float16
             self.key_past = None
             self.value_past = None
@@ -1486,11 +1528,15 @@ class TransformerEncoderLayer(Cell):
                 self.not_equal = P.NotEqual().shard(((1, 1, 1, 1), ()))
                 self.slice = P.StridedSlice().shard(((1, 1, 1, 1),))
                 size_per_head = int(hidden_size / num_heads)
-                self.key_shape = (batch_size, num_heads, size_per_head, seq_length)
-                self.value_shape = (batch_size, num_heads, seq_length, size_per_head)
+                self.key_shape = (batch_size, num_heads,
+                                  size_per_head, seq_length)
+                self.value_shape = (batch_size, num_heads,
+                                    seq_length, size_per_head)
                 # parameters saving key and value states
-                self.key_past = Parameter(Tensor(np.zeros(shape=self.key_shape), self.dtype), name="key_past")
-                self.value_past = Parameter(Tensor(np.zeros(shape=self.value_shape), self.dtype), name="value_past")
+                self.key_past = Parameter(
+                    Tensor(np.zeros(shape=self.key_shape), self.dtype), name="key_past")
+                self.value_past = Parameter(
+                    Tensor(np.zeros(shape=self.value_shape), self.dtype), name="value_past")
                 self.tile = P.Tile().shard(((1, 1),))
                 self.mul = P.Mul().shard(((1, 1, 1, 1), (1,)))
                 self.assign = P.Assign().shard(((1, 1, 1, 1), (1, 1, 1, 1)))
@@ -1518,9 +1564,11 @@ class TransformerEncoderLayer(Cell):
             self.seq_length = seq_length
             self.hidden_size = hidden_size
             self.batch_size = batch_size
-            self.layernorm1 = _LayerNorm((hidden_size,)).to_float(layernorm_compute_type)
+            self.layernorm1 = _LayerNorm(
+                (hidden_size,)).to_float(layernorm_compute_type)
             self.layernorm1.shard(((parallel_config.data_parallel, 1),))
-            self.layernorm2 = _LayerNorm((hidden_size,)).to_float(layernorm_compute_type)
+            self.layernorm2 = _LayerNorm(
+                (hidden_size,)).to_float(layernorm_compute_type)
             self.layernorm2.shard(((parallel_config.data_parallel, 1),))
 
             self.attention = MultiHeadAttention(batch_size=batch_size,
@@ -1552,8 +1600,10 @@ class TransformerEncoderLayer(Cell):
                                           hidden_act=hidden_act,
                                           parallel_config=parallel_config)
             self.post_layernorm_residual = post_layernorm_residual
-            self.add = P.Add().shard(((parallel_config.data_parallel, 1), (parallel_config.data_parallel, 1)))
-            self.add_3d = P.Add().shard(((parallel_config.data_parallel, 1, 1), (parallel_config.data_parallel, 1, 1)))
+            self.add = P.Add().shard(((parallel_config.data_parallel, 1),
+                                      (parallel_config.data_parallel, 1)))
+            self.add_3d = P.Add().shard(((parallel_config.data_parallel, 1, 1),
+                                         (parallel_config.data_parallel, 1, 1)))
             self.dtype = mstype.float16
             self.key_past = None
             self.value_past = None
@@ -1564,11 +1614,15 @@ class TransformerEncoderLayer(Cell):
                 self.not_equal = P.NotEqual().shard(((1, 1, 1, 1), ()))
                 self.slice = P.StridedSlice().shard(((1, 1, 1, 1),))
                 size_per_head = int(hidden_size / num_heads)
-                self.key_shape = (batch_size, num_heads, size_per_head, seq_length)
-                self.value_shape = (batch_size, num_heads, seq_length, size_per_head)
+                self.key_shape = (batch_size, num_heads,
+                                  size_per_head, seq_length)
+                self.value_shape = (batch_size, num_heads,
+                                    seq_length, size_per_head)
                 # parameters saving key and value states
-                self.key_past = Parameter(Tensor(np.zeros(shape=self.key_shape), self.dtype), name="key_past")
-                self.value_past = Parameter(Tensor(np.zeros(shape=self.value_shape), self.dtype), name="value_past")
+                self.key_past = Parameter(
+                    Tensor(np.zeros(shape=self.key_shape), self.dtype), name="key_past")
+                self.value_past = Parameter(
+                    Tensor(np.zeros(shape=self.value_shape), self.dtype), name="value_past")
                 self.tile = P.Tile().shard(((1, 1),))
                 self.mul = P.Mul().shard(((1, 1, 1, 1), (1,)))
                 self.assign = P.Assign().shard(((1, 1, 1, 1), (1, 1, 1, 1)))
@@ -1589,8 +1643,10 @@ class TransformerEncoderLayer(Cell):
 
         if self.use_past:
             # reset states, init_reset True for reuse and False for reset
-            key_reset = self.assign(self.key_past, self.mul(self.key_past, F.cast(init_reset, self.dtype)))
-            value_reset = self.assign(self.value_past, self.mul(self.value_past, F.cast(init_reset, self.dtype)))
+            key_reset = self.assign(self.key_past, self.mul(
+                self.key_past, F.cast(init_reset, self.dtype)))
+            value_reset = self.assign(self.value_past, self.mul(
+                self.value_past, F.cast(init_reset, self.dtype)))
             # add dependency for desired execution order
             input_x = F.depend(input_x, key_reset)
             input_x = F.depend(input_x, value_reset)
@@ -1658,11 +1714,14 @@ class TransformerEncoderLayer(Cell):
             _check_shape_equal(F.shape(input_mask), "input_mask", self.cls_name,
                                [self.batch_size, self.seq_length, self.seq_length])
         else:
-            _check_shape_equal(F.shape(x), "x", self.cls_name, [self.batch_size, 1, self.hidden_size])
+            _check_shape_equal(F.shape(x), "x", self.cls_name, [
+                               self.batch_size, 1, self.hidden_size])
             _check_shape_equal(F.shape(input_mask), "input_mask", self.cls_name,
                                [self.batch_size, 1, self.seq_length])
-        _check_input_dtype(F.dtype(x), "x", [mstype.float32, mstype.float16], self.cls_name)
-        _check_input_dtype(F.dtype(input_mask), "input_mask", [mstype.float32, mstype.float16], self.cls_name)
+        _check_input_dtype(F.dtype(x), "x", [
+                           mstype.float32, mstype.float16], self.cls_name)
+        _check_input_dtype(F.dtype(input_mask), "input_mask", [
+                           mstype.float32, mstype.float16], self.cls_name)
 
         init_reset_is_tensor = isinstance(init_reset, Tensor)
         init_reset_is_default = init_reset is True
@@ -1674,10 +1733,14 @@ class TransformerEncoderLayer(Cell):
                                     batch_valid_length_is_tensor, batch_is_default)
 
         if self.use_past:
-            _check_shape_equal(F.shape(init_reset), "init_reset", self.cls_name, [1])
-            _check_input_dtype(F.dtype(init_reset), "init_reset", [mstype.bool_], self.cls_name)
-            _check_shape_equal(F.shape(batch_valid_length), "batch_valid_length", self.cls_name, [self.batch_size])
-            _check_input_dtype(F.dtype(batch_valid_length), "batch_valid_length", [mstype.int32], self.cls_name)
+            _check_shape_equal(F.shape(init_reset),
+                               "init_reset", self.cls_name, [1])
+            _check_input_dtype(F.dtype(init_reset), "init_reset", [
+                               mstype.bool_], self.cls_name)
+            _check_shape_equal(F.shape(
+                batch_valid_length), "batch_valid_length", self.cls_name, [self.batch_size])
+            _check_input_dtype(F.dtype(batch_valid_length), "batch_valid_length", [
+                               mstype.int32], self.cls_name)
         return True
 
 
@@ -1699,11 +1762,11 @@ class TransformerDecoderLayer(Cell):
             post_layernorm_residual(bool): Do residuals adds before the layernorm. Default False.
             use_past(bool): Use the past state to compute, used for incremental prediction. Default False.
             layernorm_compute_type(dtype.Number): The computation type of the layernorm.
-                Should be dtype.float32 or dtype.float16. Default dtype.float32.
+                must be dtype.float32 or dtype.float16. Default dtype.float32.
             softmax_compute_type(dtype.Number): The computation type of the softmax in the attention.
-                Should be dtype.float32 or dtype.float16. Default mstype.float32.
+                must be dtype.float32 or dtype.float16. Default mstype.float32.
             param_init_type(dtype.Number): The parameter initialization type of the module.
-                Should be dtype.float32 or dtype.float16. Default dtype.float32.
+                must be dtype.float32 or dtype.float16. Default dtype.float32.
             hidden_act(str): The activation of the internal feedforward layer. Supports 'relu',
                 'relu6', 'tanh', 'gelu', 'fast_gelu', 'elu', 'sigmoid', 'prelu', 'leakyrelu', 'hswish',
                 'hsigmoid', 'logsigmoid' and so on. Default: gelu.
@@ -1775,7 +1838,8 @@ class TransformerDecoderLayer(Cell):
                                 tgt_seq_length=Validator.check_positive_int,
                                 attention_dropout_rate=Validator.check_non_negative_float,
                                 hidden_dropout_rate=Validator.check_non_negative_float,
-                                hidden_act=_valid_type_checks([str], "TransformerDecoderLayer"),
+                                hidden_act=_valid_type_checks(
+                                    [str], "TransformerDecoderLayer"),
                                 post_layernorm_residual=Validator.check_bool,
                                 layernorm_compute_type=_valid_value_checks([mstype.float32, mstype.float16],
                                                                            "TransformerDecoderLayer"),
@@ -1824,7 +1888,8 @@ class TransformerDecoderLayer(Cell):
             _check_moe_config(moe_config, parallel_config)
             self.use_moe = (moe_config.expert_num > 1)
             if use_past:
-                raise ValueError(f"The {self.cls_name} does not support use_past=True.")
+                raise ValueError(
+                    f"The {self.cls_name} does not support use_past=True.")
             self.batch_size = batch_size
             self.use_past = use_past
             self.softmax_compute_type = softmax_compute_type
@@ -1834,8 +1899,10 @@ class TransformerDecoderLayer(Cell):
             self.use_past = use_past
             self.hidden_size = hidden_size
 
-            self.layernorm1 = _LayerNorm((hidden_size,)).to_float(layernorm_compute_type)
-            self.layernorm2 = _LayerNorm((hidden_size,)).to_float(layernorm_compute_type)
+            self.layernorm1 = _LayerNorm(
+                (hidden_size,)).to_float(layernorm_compute_type)
+            self.layernorm2 = _LayerNorm(
+                (hidden_size,)).to_float(layernorm_compute_type)
             self.attention = MultiHeadAttention(hidden_size=hidden_size,
                                                 num_heads=num_heads,
                                                 batch_size=batch_size,
@@ -1893,11 +1960,15 @@ class TransformerDecoderLayer(Cell):
                 self.not_equal = P.NotEqual().shard(((1, 1, 1, 1), ()))
                 self.slice = P.StridedSlice().shard(((1, 1, 1, 1),))
                 size_per_head = int(hidden_size / num_heads)
-                self.key_shape = (batch_size, num_heads, size_per_head, tgt_seq_length)
-                self.value_shape = (batch_size, num_heads, tgt_seq_length, size_per_head)
+                self.key_shape = (batch_size, num_heads,
+                                  size_per_head, tgt_seq_length)
+                self.value_shape = (batch_size, num_heads,
+                                    tgt_seq_length, size_per_head)
                 # parameters saving key and value states
-                self.key_past = Parameter(Tensor(np.zeros(shape=self.key_shape), self.dtype), name="key_past")
-                self.value_past = Parameter(Tensor(np.zeros(shape=self.value_shape), self.dtype), name="value_past")
+                self.key_past = Parameter(
+                    Tensor(np.zeros(shape=self.key_shape), self.dtype), name="key_past")
+                self.value_past = Parameter(
+                    Tensor(np.zeros(shape=self.value_shape), self.dtype), name="value_past")
                 self.tile = P.Tile().shard(((1, 1),))
                 self.mul = P.Mul().shard(((1, 1, 1, 1), (1,)))
                 self.assign = P.Assign().shard(((1, 1, 1, 1), (1, 1, 1, 1)))
@@ -1922,7 +1993,8 @@ class TransformerDecoderLayer(Cell):
             _check_moe_config(moe_config, parallel_config)
             self.use_moe = (moe_config.expert_num > 1)
             if use_past:
-                raise ValueError(f"The {self.cls_name} does not support use_past=True.")
+                raise ValueError(
+                    f"The {self.cls_name} does not support use_past=True.")
             self.batch_size = batch_size
             self.use_past = use_past
             self.softmax_compute_type = softmax_compute_type
@@ -1932,9 +2004,11 @@ class TransformerDecoderLayer(Cell):
             self.use_past = use_past
             self.hidden_size = hidden_size
 
-            self.layernorm1 = _LayerNorm((hidden_size,)).to_float(layernorm_compute_type)
+            self.layernorm1 = _LayerNorm(
+                (hidden_size,)).to_float(layernorm_compute_type)
             self.layernorm1.shard(((parallel_config.data_parallel, 1),))
-            self.layernorm2 = _LayerNorm((hidden_size,)).to_float(layernorm_compute_type)
+            self.layernorm2 = _LayerNorm(
+                (hidden_size,)).to_float(layernorm_compute_type)
             self.layernorm2.shard(((parallel_config.data_parallel, 1),))
             self.attention = MultiHeadAttention(hidden_size=hidden_size,
                                                 num_heads=num_heads,
@@ -1964,7 +2038,8 @@ class TransformerDecoderLayer(Cell):
                                                       if self.use_moe else parallel_config)
             self.cross_attention_layernorm = _LayerNorm((hidden_size,)).to_float(
                 layernorm_compute_type)
-            self.cross_attention_layernorm.shard(((parallel_config.data_parallel, 1),))
+            self.cross_attention_layernorm.shard(
+                ((parallel_config.data_parallel, 1),))
 
             if self.use_moe:
                 self.output = MoE(hidden_size=hidden_size,
@@ -1983,8 +2058,10 @@ class TransformerDecoderLayer(Cell):
                                           param_init_type=param_init_type,
                                           parallel_config=parallel_config)
             self.post_layernorm_residual = post_layernorm_residual
-            self.add = P.Add().shard(((parallel_config.data_parallel, 1), (parallel_config.data_parallel, 1)))
-            self.add_3d = P.Add().shard(((parallel_config.data_parallel, 1, 1), (parallel_config.data_parallel, 1, 1)))
+            self.add = P.Add().shard(((parallel_config.data_parallel, 1),
+                                      (parallel_config.data_parallel, 1)))
+            self.add_3d = P.Add().shard(((parallel_config.data_parallel, 1, 1),
+                                         (parallel_config.data_parallel, 1, 1)))
             self.dtype = mstype.float16
             self.key_past = None
             self.value_past = None
@@ -1994,11 +2071,15 @@ class TransformerDecoderLayer(Cell):
                 self.not_equal = P.NotEqual().shard(((1, 1, 1, 1), ()))
                 self.slice = P.StridedSlice().shard(((1, 1, 1, 1),))
                 size_per_head = int(hidden_size / num_heads)
-                self.key_shape = (batch_size, num_heads, size_per_head, tgt_seq_length)
-                self.value_shape = (batch_size, num_heads, tgt_seq_length, size_per_head)
+                self.key_shape = (batch_size, num_heads,
+                                  size_per_head, tgt_seq_length)
+                self.value_shape = (batch_size, num_heads,
+                                    tgt_seq_length, size_per_head)
                 # parameters saving key and value states
-                self.key_past = Parameter(Tensor(np.zeros(shape=self.key_shape), self.dtype), name="key_past")
-                self.value_past = Parameter(Tensor(np.zeros(shape=self.value_shape), self.dtype), name="value_past")
+                self.key_past = Parameter(
+                    Tensor(np.zeros(shape=self.key_shape), self.dtype), name="key_past")
+                self.value_past = Parameter(
+                    Tensor(np.zeros(shape=self.value_shape), self.dtype), name="value_past")
                 self.tile = P.Tile().shard(((1, 1),))
                 self.mul = P.Mul().shard(((1, 1, 1, 1), (1,)))
                 self.assign = P.Assign().shard(((1, 1, 1, 1), (1, 1, 1, 1)))
@@ -2011,7 +2092,8 @@ class TransformerDecoderLayer(Cell):
                   encoder_output=None,
                   memory_mask=None,
                   init_reset=True, batch_valid_length=None):
-        self._check_input(hidden_stats, decoder_mask, encoder_output, memory_mask, init_reset, batch_valid_length)
+        self._check_input(hidden_stats, decoder_mask, encoder_output,
+                          memory_mask, init_reset, batch_valid_length)
         # the returned shape is [bs, seq_length, embedding_size] or [bs * seq_length, embedding_size]
         hidden_shape = F.shape(hidden_stats)
         hidden_stats = F.reshape(hidden_stats, (-1, hidden_shape[-1]))
@@ -2023,8 +2105,10 @@ class TransformerDecoderLayer(Cell):
         value_reset = None
         if self.use_past:
             # reset states, init_reset True for reuse and False for reset
-            key_reset = self.assign(self.key_past, self.mul(self.key_past, F.cast(init_reset, self.dtype)))
-            value_reset = self.assign(self.value_past, self.mul(self.value_past, F.cast(init_reset, self.dtype)))
+            key_reset = self.assign(self.key_past, self.mul(
+                self.key_past, F.cast(init_reset, self.dtype)))
+            value_reset = self.assign(self.value_past, self.mul(
+                self.value_past, F.cast(init_reset, self.dtype)))
             # add dependency for desired execution order
             input_x = F.depend(input_x, key_reset)
             input_x = F.depend(input_x, value_reset)
@@ -2111,8 +2195,10 @@ class TransformerDecoderLayer(Cell):
                                [self.batch_size, 1, self.hidden_size])
             _check_shape_equal(F.shape(attention_mask), "attention_mask", self.cls_name,
                                [self.batch_size, 1, self.tgt_seq_length])
-        _check_input_dtype(F.dtype(hidden_states), "hidden_states", [mstype.float32, mstype.float16], self.cls_name)
-        _check_input_dtype(F.dtype(attention_mask), "attention_mask", [mstype.float32, mstype.float16], self.cls_name)
+        _check_input_dtype(F.dtype(hidden_states), "hidden_states", [
+                           mstype.float32, mstype.float16], self.cls_name)
+        _check_input_dtype(F.dtype(attention_mask), "attention_mask", [
+                           mstype.float32, mstype.float16], self.cls_name)
         if encoder_output is not None:
             _check_shape_equal(F.shape(encoder_output), "encoder_output", self.cls_name,
                                [[self.batch_size, self.src_seq_length, self.hidden_size],
@@ -2135,10 +2221,14 @@ class TransformerDecoderLayer(Cell):
                                     batch_valid_length_is_tensor, batch_is_default)
 
         if self.use_past:
-            _check_shape_equal(F.shape(init_reset), "init_reset", self.cls_name, [1])
-            _check_input_dtype(F.dtype(init_reset), "init_reset", [mstype.bool_], self.cls_name)
-            _check_shape_equal(F.shape(batch_valid_length), "batch_valid_length", self.cls_name, [self.batch_size])
-            _check_input_dtype(F.dtype(batch_valid_length), "batch_valid_length", [mstype.int32], self.cls_name)
+            _check_shape_equal(F.shape(init_reset),
+                               "init_reset", self.cls_name, [1])
+            _check_input_dtype(F.dtype(init_reset), "init_reset", [
+                               mstype.bool_], self.cls_name)
+            _check_shape_equal(F.shape(
+                batch_valid_length), "batch_valid_length", self.cls_name, [self.batch_size])
+            _check_input_dtype(F.dtype(batch_valid_length), "batch_valid_length", [
+                               mstype.int32], self.cls_name)
         return True
 
 
@@ -2166,11 +2256,13 @@ def _get_lambda_func(total_layer=None):
             layers = total_layer
         # Used for the pipeline's stages setting
         if layers < parallel_config.pipeline_stage:
-            raise ValueError(f"layers {layers} must be larger than pipeline stage {parallel_config.pipeline_stage}")
+            raise ValueError(
+                f"layers {layers} must be larger than pipeline stage {parallel_config.pipeline_stage}")
 
         pp_dis = max(int(layers / parallel_config.pipeline_stage), 1)
         # the pipeline stage must be in [0, parallel_config.pipeline_stage - 1]
-        pp_id = min((layer_id + offset) // pp_dis, parallel_config.pipeline_stage - 1)
+        pp_id = min((layer_id + offset) // pp_dis,
+                    parallel_config.pipeline_stage - 1)
         network.pipeline_stage = pp_id
         logger.info(f"pipeline stage id is {pp_id}")
 
@@ -2210,11 +2302,11 @@ class TransformerEncoder(Cell):
                 'hsigmoid', 'logsigmoid' and so on. Default: gelu.
             post_layernorm_residual(bool): Do residuals adds before the layernorm. Default False.
             layernorm_compute_type(dtype.Number): The computation type of the layernorm.
-                Should be dtype.float32 or dtype.float16. Default dtype.float32.
+                must be dtype.float32 or dtype.float16. Default dtype.float32.
             softmax_compute_type(dtype.Number): The computation type of the softmax in the attention.
-                Should be dtype.float32 or dtype.float16. Default mstype.float32.
+                must be dtype.float32 or dtype.float16. Default mstype.float32.
             param_init_type(dtype.Number): The parameter initialization type of the module.
-                Should be dtype.float32 or dtype.float16. Default dtype.float32.
+                must be dtype.float32 or dtype.float16. Default dtype.float32.
             lambda_func: A function can determine the fusion index, pipeline stages and recompute attribute. If the
                 user wants to determine the pipeline stage and gradient aggregation fusion, the user can pass a
                 function that accepts `network`, `layer_id`, `offset`, `parallel_config`, `layers`. The `network(Cell)`
@@ -2237,9 +2329,9 @@ class TransformerEncoder(Cell):
                 an instance of `TransformerOpParallelConfig` with default args.
 
         Inputs:
-            - **hidden_states** (Tensor) - Tensor, shape should be [batch_size, seq_length, hidden_size] or
+            - **hidden_states** (Tensor) - Tensor, shape must be [batch_size, seq_length, hidden_size] or
               [batch_size * seq_length, hidden_size], if the use_past is False or is_first_iteration=True. Otherwise,
-              should be [batch_size, 1, hidden_size].
+              must be [batch_size, 1, hidden_size].
             - **attention_mask** (Tensor) - Tensor, attention mask with shape [batch_size, seq_length, seq_length]
             - **init_reset** (Tensor) - A bool tensor with shape [1], used to clear the past key parameter and
               past value parameter used in the incremental prediction. Only valid when use_past is True. Default True.
@@ -2316,7 +2408,8 @@ class TransformerEncoder(Cell):
                                 offset=Validator.check_non_negative_int,
                                 attention_dropout_rate=Validator.check_non_negative_float,
                                 hidden_dropout_rate=Validator.check_non_negative_float,
-                                hidden_act=_valid_type_checks([str], "TransformerEncoder"),
+                                hidden_act=_valid_type_checks(
+                                    [str], "TransformerEncoder"),
                                 post_layernorm_residual=Validator.check_bool,
                                 layernorm_compute_type=_valid_value_checks([mstype.float32, mstype.float16],
                                                                            "TransformerEncoder"),
@@ -2459,11 +2552,11 @@ class TransformerDecoder(Cell):
             hidden_dropout_rate(float): The dropout rate of the final output of the layer. Default:0.1.
             post_layernorm_residual(bool): Do residuals adds before the layernorm. Default False.
             layernorm_compute_type(dtype.Number): The computation type of the layernorm.
-                Should be dtype.float32 or dtype.float16. Default dtype.float32.
+                must be dtype.float32 or dtype.float16. Default dtype.float32.
             softmax_compute_type(dtype.Number): The computation type of the softmax in the attention.
-                Should be dtype.float32 or dtype.float16. Default mstype.float32.
+                must be dtype.float32 or dtype.float16. Default mstype.float32.
             param_init_type(dtype.Number): The parameter initialization type of the module.
-                Should be dtype.float32 or dtype.float16. Default dtype.float32.
+                must be dtype.float32 or dtype.float16. Default dtype.float32.
             hidden_act(str): The activation of the internal feedforward layer. Supports 'relu',
                 'relu6', 'tanh', 'gelu', 'fast_gelu', 'elu', 'sigmoid', 'prelu', 'leakyrelu', 'hswish',
                 'hsigmoid', 'logsigmoid' and so on. Default: gelu.
@@ -2548,7 +2641,8 @@ class TransformerDecoder(Cell):
                                 offset=Validator.check_non_negative_int,
                                 attention_dropout_rate=Validator.check_non_negative_float,
                                 hidden_dropout_rate=Validator.check_non_negative_float,
-                                hidden_act=_valid_type_checks([str], "TransformerDecoder"),
+                                hidden_act=_valid_type_checks(
+                                    [str], "TransformerDecoder"),
                                 post_layernorm_residual=Validator.check_bool,
                                 layernorm_compute_type=_valid_value_checks([mstype.float32, mstype.float16],
                                                                            "TransformerDecoder"),
@@ -2712,11 +2806,11 @@ class Transformer(Cell):
                 'hsigmoid', 'logsigmoid' and so on. Default: gelu.
             post_layernorm_residual(bool): Do residuals adds before the layernorm. Default False.
             layernorm_compute_type(dtype.Number): The computation type of the layernorm.
-                Should be dtype.float32 or dtype.float16. Default dtype.float32.
+                must be dtype.float32 or dtype.float16. Default dtype.float32.
             softmax_compute_type(dtype.Number): The computation type of the softmax in the attention.
-                Should be dtype.float32 or dtype.float16. Default mstype.float32.
+                must be dtype.float32 or dtype.float16. Default mstype.float32.
             param_init_type(dtype.Number): The parameter initialization type of the module.
-                Should be dtype.float32 or dtype.float16. Default dtype.float32.
+                must be dtype.float32 or dtype.float16. Default dtype.float32.
             lambda_func: A function can determine the fusion index, pipeline stages and recompute attribute. If the user
                 wants to determine the pipeline stage and gradient aggregation fusion, the user can pass a function
                 that accepts `network`, `layer_id`, `offset`, `parallel_config`, `layers`. The `network(Cell)`
@@ -2736,13 +2830,13 @@ class Transformer(Cell):
             - **encoder_masks** (Tensor) - The attention mask for decoder with shape
               [batch_size, seq_length, seq_length].
             - **decoder_inputs** (Tensor) - The output of the encoder with shape [batch_size, seq_length, hidden_size]
-              or [batch_size * seq_length, hidden_size], this should be none if the decoder layer is 0.
+              or [batch_size * seq_length, hidden_size], this must be none if the decoder layer is 0.
             - **decoder_masks** (Tensor) - The attention mask for decoder with shape
               [batch_size, seq_length, seq_length]
             - **memory_mask** (Tensor) - The memory mask of the cross attention with shape [batch, tgt_seq_length,
               src_seq_length]
               where tgt_seq_length is the length of the decoder. The output of the encoder with shape [batch_size,
-              seq_length, hidden_size], this should be none if the decoder layer is 0.
+              seq_length, hidden_size], this must be none if the decoder layer is 0.
             - **init_reset** (Tensor) - A bool tensor with shape [1], used to clear the past key parameter and
               past value parameter used in the incremental prediction. Only valid when use_past is True. Default True.
             - **batch_valid_length** (Tensor) - Int32 tensor with shape [batch_size] the past calculated the index.
@@ -2815,14 +2909,17 @@ class Transformer(Cell):
                                 tgt_seq_length=Validator.check_positive_int,
                                 attention_dropout_rate=Validator.check_non_negative_float,
                                 hidden_dropout_rate=Validator.check_non_negative_float,
-                                hidden_act=_valid_type_checks([str], "Transformer"),
+                                hidden_act=_valid_type_checks(
+                                    [str], "Transformer"),
                                 post_layernorm_residual=Validator.check_bool,
                                 layernorm_compute_type=_valid_value_checks([mstype.float32, mstype.float16],
                                                                            "Transformer"),
                                 softmax_compute_type=_valid_value_checks([mstype.float32, mstype.float16],
                                                                          "Transformer"),
-                                param_init_type=_valid_value_checks([mstype.float32, mstype.float16], "Transformer"),
-                                parallel_config=_valid_type_checks([TransformerOpParallelConfig], "Transformer"),
+                                param_init_type=_valid_value_checks(
+                                    [mstype.float32, mstype.float16], "Transformer"),
+                                parallel_config=_valid_type_checks(
+                                    [TransformerOpParallelConfig], "Transformer"),
                                 use_past=Validator.check_bool)
     def __init__(self,
                  hidden_size,
@@ -2856,10 +2953,12 @@ class Transformer(Cell):
                 raise ValueError(f"Transformer doest support encoder layer {encoder_layers} and decoder"
                                  f"layer {decoder_layers}, please use TransformerDecoder")
             if encoder_layers > 0 and decoder_layers > 0 and use_past:
-                raise ValueError(f"The {self.cls_name} with encoder and decoder does not support use_past=True.")
+                raise ValueError(
+                    f"The {self.cls_name} with encoder and decoder does not support use_past=True.")
             # The shard setting of Transformer is set within the TransformerEncoderLayer
             if not lambda_func:
-                lambda_func = _get_lambda_func(total_layer=encoder_layers + decoder_layers)
+                lambda_func = _get_lambda_func(
+                    total_layer=encoder_layers + decoder_layers)
             _check_moe_config(moe_config, parallel_config)
             self.use_moe = (moe_config.expert_num > 1)
             self.add = P.Add()
@@ -2919,14 +3018,16 @@ class Transformer(Cell):
                 raise ValueError(f"Transformer doest support encoder layer {encoder_layers} and decoder"
                                  f"layer {decoder_layers}, please use TransformerDecoder")
             if encoder_layers > 0 and decoder_layers > 0 and use_past:
-                raise ValueError(f"The {self.cls_name} with encoder and decoder does not support use_past=True.")
+                raise ValueError(
+                    f"The {self.cls_name} with encoder and decoder does not support use_past=True.")
             logger.warning("For parallel mode, sharding propagation is recommended, you can use it by setting "
                            "'set_auto_parallel_context(parallel_mode=ParallelMode.AUTO_PARALLEL, "
                            "search_mode=\"sharding_propagation\")' and "
                            "'set_algo_parameters(elementwise_op_strategy_follow=False, fully_use_devices=False)'")
             # The shard setting of Transformer is set within the TransformerEncoderLayer
             if not lambda_func:
-                lambda_func = _get_lambda_func(total_layer=encoder_layers + decoder_layers)
+                lambda_func = _get_lambda_func(
+                    total_layer=encoder_layers + decoder_layers)
             _check_moe_config(moe_config, parallel_config)
             self.use_moe = (moe_config.expert_num > 1)
             self.add = P.Add().shard(((), ()))
@@ -3003,7 +3104,7 @@ class Transformer(Cell):
             output = encoder_output
 
         if self.decoder is not None:
-            # decoder mask should be created outside of the model
+            # decoder mask must be created outside of the model
             if self.use_moe:
                 decoder_output, decoder_layer_present, decoder_aux_loss = self.decoder(decoder_inputs, decoder_masks,
                                                                                        encoder_output, memory_mask,

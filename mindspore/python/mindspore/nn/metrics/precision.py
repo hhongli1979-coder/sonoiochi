@@ -54,6 +54,7 @@ class Precision(EvaluationBase):
         [0.5 1. ]
 
     """
+
     def __init__(self, eval_type='classification'):
         super(Precision, self).__init__(eval_type)
         self.eps = sys.float_info.min
@@ -124,10 +125,13 @@ class Precision(EvaluationBase):
         true_positives = (y * y_pred).sum(axis=0)
 
         if self._type == "multilabel":
-            self._true_positives_average += np.sum(true_positives / (positives + self.eps))
+            self._true_positives_average += np.sum(
+                true_positives / (positives + self.eps))
             self._positives_average += len(positives)
-            self._true_positives = np.concatenate((self._true_positives, true_positives), axis=0)
-            self._positives = np.concatenate((self._positives, positives), axis=0)
+            self._true_positives = np.concatenate(
+                (self._true_positives, true_positives), axis=0)
+            self._positives = np.concatenate(
+                (self._positives, positives), axis=0)
 
         else:
             self._true_positives += true_positives
@@ -148,11 +152,13 @@ class Precision(EvaluationBase):
                                "please check whether your inputs (predicted value, true value) are empty, or "
                                "has called update method before calling eval method.")
 
-        validator.check_value_type("average", average, [bool], self.__class__.__name__)
+        validator.check_value_type(
+            "average", average, [bool], self.__class__.__name__)
         result = self._true_positives / (self._positives + self.eps)
 
         if average:
             if self._type == "multilabel":
-                result = self._true_positives_average / (self._positives_average + self.eps)
+                result = self._true_positives_average / \
+                    (self._positives_average + self.eps)
             return result.mean()
         return result

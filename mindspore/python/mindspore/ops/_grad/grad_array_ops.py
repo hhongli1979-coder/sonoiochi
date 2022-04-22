@@ -152,6 +152,7 @@ def get_bprop_dynamicshape(self):
 
     return bprop
 
+
 @bprop_getters.register(P.TensorShape)
 def get_bprop_tensorshape(self):
     """Generate bprop for TensorShape"""
@@ -278,7 +279,7 @@ def get_bprop_tile(self):
         shapex = shape_op(x)
         if -1 in shapex:
             shapex = dyn_shape_op(x)
-        # if shapex or multiples not tuple, it should be dynamic shape.
+        # if shapex or multiples not tuple, it must be dynamic shape.
         if isinstance(multiples, tuple) and isinstance(shapex, tuple):
             r_shape = _tile_shape(multiples, shapex)
         else:
@@ -407,11 +408,11 @@ def get_bprop_concat(self):
             if is_uniform:
                 dx_tuple = P.Split(axis, input_nums)(dout)
                 for _, i in enumerate(dx_tuple):
-                    dx = dx + [i,]
+                    dx = dx + [i, ]
             else:
                 for i in range(input_nums):
                     slice_out = P.Slice()(dout, out_offset[i], input_shapes[i])
-                    dx = dx + [slice_out,]
+                    dx = dx + [slice_out, ]
         else:
             dx = ()
             if is_uniform:
@@ -427,7 +428,8 @@ def get_bprop_concat(self):
 
 @constexpr
 def _slice_grad_pad(begins, sizes, shapes):
-    pads = tuple((begin, shape - begin - size) for begin, size, shape in zip(begins, sizes, shapes))
+    pads = tuple((begin, shape - begin - size)
+                 for begin, size, shape in zip(begins, sizes, shapes))
     return pads
 
 
@@ -484,9 +486,11 @@ def get_bprop_gather_v2(self):
         perm_1 = generate_shape_index(out_shp, ind_shp, axis)
         values_transpose = transpose(dout, perm_1)
         if -1 in shape_op(x):
-            params_grad = unsorted_segment_sum(values_transpose, indices, dyn_shape_op(x)[axis])
+            params_grad = unsorted_segment_sum(
+                values_transpose, indices, dyn_shape_op(x)[axis])
         else:
-            params_grad = unsorted_segment_sum(values_transpose, indices, shape_op(x)[axis])
+            params_grad = unsorted_segment_sum(
+                values_transpose, indices, shape_op(x)[axis])
         # Example: out_shape:(3,2,3) axis 2 -> (1,2,0)
         perm_2 = _generate_inverse_index(x_shp, axis)
         params_grad = transpose(params_grad, perm_2)
@@ -506,12 +510,14 @@ def get_bprop_gather_d(self):
 
     return bprop
 
+
 @bprop_getters.register(G.GatherDGrad)
 def get_bprop_gather_d_grad(self):
     """Generate bprop for GatherDGrad"""
     op = P.Gather()
     dim = self.dim
     x_shp = self.out_shape
+
     def bprop(index, x, out, dout):
         index_shp = shape_op(index)
         dim_before_axis = 1
@@ -536,6 +542,7 @@ def get_bprop_gather_d_grad(self):
         return zeros_like(index), dx
 
     return bprop
+
 
 @bprop_getters.register(P.SparseGatherV2)
 def get_bprop_sparse_gather_v2(self):
@@ -562,7 +569,8 @@ def get_bprop_sparse_gather_v2(self):
         # Example: out_shape:(3,2,3) axis 1 -> (1,0,2)
         perm_1 = generate_shape_index(out_shp, ind_shp, axis)
         values_transpose = transpose(dout, perm_1)
-        params_grad = unsorted_segment_sum(values_transpose, indices, shape_op(x)[axis])
+        params_grad = unsorted_segment_sum(
+            values_transpose, indices, shape_op(x)[axis])
         # Example: out_shape:(3,2,3) axis 2 -> (1,2,0)
         perm_2 = _generate_inverse_index(x_shp, axis)
         params_grad = transpose(params_grad, perm_2)
@@ -576,7 +584,8 @@ def _get_transposition(axis, rank):
     """helper function for grad of Sort"""
     if axis < 0:
         axis += rank
-    transposition = np.r_[np.arange(axis), [rank - 1], np.arange(axis + 1, rank - 1), [axis]]
+    transposition = np.r_[
+        np.arange(axis), [rank - 1], np.arange(axis + 1, rank - 1), [axis]]
     trans = tuple(transposition.tolist())
     return trans
 
@@ -618,7 +627,8 @@ def get_bprop_sort(self):
         outer_dim = ind_2d.shape[0]
 
         indices_dtype = dtype(indices)
-        range_flatten_index = range_op(0, outer_dim * in_lastdim, in_lastdim, indices_dtype)
+        range_flatten_index = range_op(
+            0, outer_dim * in_lastdim, in_lastdim, indices_dtype)
 
         # expand_dims to (k, 1), then broadcast
         ind = reshape_op(ind_2d + expand_dims(range_flatten_index, -1), (-1,))
@@ -630,7 +640,8 @@ def get_bprop_sort(self):
                 scatter(expand_dims(ind, -1), reshape_op(dvalue, (-1,)), x_shape_1d), top_k_input_shape)
             dx = tranpose(out_grad, invert_permutation(transposition))
         else:
-            dx = reshape_op(scatter(expand_dims(ind, -1), reshape_op(dvalue, (-1,)), x_shape_1d), top_k_input_shape)
+            dx = reshape_op(scatter(expand_dims(
+                ind, -1), reshape_op(dvalue, (-1,)), x_shape_1d), top_k_input_shape)
         if not descending:
             dx = neg(dx)
         return (dx,)
@@ -946,7 +957,8 @@ def _gather_drop_negatives(params,
             broadcastable_shape += (1,)
         is_positive = reshape(is_positive, broadcastable_shape)
         gathered_shape = shape_op(gathered)
-        is_positive = logical_and(is_positive, fill(mstype.bool_, gathered_shape, 1))
+        is_positive = logical_and(is_positive, fill(
+            mstype.bool_, gathered_shape, 1))
     zero_slice = zeros_like(gathered)
     return (select(is_positive, gathered, zero_slice), zero_clipped_indices, is_positive)
 
@@ -959,7 +971,8 @@ def _unsorted_segment_min_or_max_grad(x, segment_ids, num_segments, out, dout):
     get_dtype = P.DType()
     select = P.Select()
 
-    gathered_outputs, zero_clipped_indices, is_positive = _gather_drop_negatives(out, segment_ids, None, None)
+    gathered_outputs, zero_clipped_indices, is_positive = _gather_drop_negatives(
+        out, segment_ids, None, None)
     is_selected = equal(x, gathered_outputs)
     is_selected = logical_and(is_selected, is_positive)
     num_selected = unsorted_segment_sum(cast(is_selected, get_dtype(dout)),
@@ -977,7 +990,7 @@ def get_bprop_unsorted_segment_sum(self):
 
     def bprop(x, segment_ids, num_segments, out, dout):
         return _gather_drop_negatives(dout, segment_ids, None, None)[0], zeros_like(segment_ids), \
-               zeros_like(num_segments)
+            zeros_like(num_segments)
 
     return bprop
 
@@ -1016,16 +1029,20 @@ def get_bprop_unsorted_segment_prod(self):
 
     def bprop(x, segment_ids, num_segments, out, dout):
         is_zero = equal(x, 0)
-        num_zero = unsorted_segment_sum(cast(is_zero, mstype.int32), segment_ids, num_segments)
+        num_zero = unsorted_segment_sum(
+            cast(is_zero, mstype.int32), segment_ids, num_segments)
         grad = select(greater(num_zero, 1), zeros_like(dout), dout)
         non_zero_data = select(is_zero, ones_like(x), x)
-        non_zero_prod = unsorted_segment_prod(non_zero_data, segment_ids, num_segments)
+        non_zero_prod = unsorted_segment_prod(
+            non_zero_data, segment_ids, num_segments)
         zero_clipped_indices = maximum(segment_ids, zeros_like(segment_ids))
         gathered_prod = gather(out, zero_clipped_indices, 0)
         gathered_non_zero_prod = gather(non_zero_prod, zero_clipped_indices, 0)
         prod_divided_by_x = gathered_prod / x
-        partial_derivative = select(is_zero, gathered_non_zero_prod, prod_divided_by_x)
-        gathered_grad, _, _ = _gather_drop_negatives(grad, segment_ids, zero_clipped_indices, None)
+        partial_derivative = select(
+            is_zero, gathered_non_zero_prod, prod_divided_by_x)
+        gathered_grad, _, _ = _gather_drop_negatives(
+            grad, segment_ids, zero_clipped_indices, None)
         dx = gathered_grad * partial_derivative
         return dx, zeros_like(segment_ids), zeros_like(num_segments)
 
@@ -1103,7 +1120,8 @@ def get_bprop_broadcast_to(self):
 @bprop_getters.register(P.ReverseSequence)
 def get_bprop_reverse_sequence(self):
     """Generate bprop for ReverseSequence"""
-    reverse_sequence_grad = P.ReverseSequence(batch_dim=self.batch_dim_, seq_dim=self.seq_dim_)
+    reverse_sequence_grad = P.ReverseSequence(
+        batch_dim=self.batch_dim_, seq_dim=self.seq_dim_)
 
     def bprop(x, seq_lengths, out, dout):
         dx = reverse_sequence_grad(dout, seq_lengths)

@@ -41,13 +41,13 @@ def _mod_tensor(x, y):
 
 @mod.register("Tensor", "Number")
 def _tensor_mod_scalar(x, y):
-    """Returns x % y where x is a tensor and y is a scalar. x and y should have same dtype."""
+    """Returns x % y where x is a tensor and y is a scalar. x and y must have same dtype."""
     return F.tensor_mod(x, y)
 
 
 @mod.register("Number", "Tensor")
 def _scalar_mod_tensor(x, y):
-    """Returns x % y where x is a scalar and y is a tensor. x and y should have same dtype."""
+    """Returns x % y where x is a scalar and y is a tensor. x and y must have same dtype."""
     return F.tensor_mod(x, y)
 
 

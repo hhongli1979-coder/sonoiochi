@@ -59,17 +59,22 @@ def _error_feedback(input_shape):
                      ((24, 128, 128), (24, 128, 128), "float32", False, True),
                      ((32, 128, 128), (32, 128, 128), 'float32', False, True)]
     if input_shape not in support_shape:
-        raise RuntimeError("input_shape %s is not supported" % str(input_shape))
+        raise RuntimeError("input_shape %s is not supported" %
+                           str(input_shape))
 
 
 def _inner_matmul_new(tik_instance, dtype, input_info, res, res_index):
     """_inner_matmul_new"""
     input1, input1_index, input2, input2_index = input_info
-    input_1_local_ub = tik_instance.Tensor(dtype, [128], name="input_1_local_ub", scope=tik.scope_ubuf)
-    t_1_0_local_ub = tik_instance.Tensor(dtype, [64 * 128], name="t_1_0_local_ub", scope=tik.scope_ubuf)
-    tik_instance.data_move(input_1_local_ub, input1[input1_index], 0, 1, 16, 0, 0)
+    input_1_local_ub = tik_instance.Tensor(
+        dtype, [128], name="input_1_local_ub", scope=tik.scope_ubuf)
+    t_1_0_local_ub = tik_instance.Tensor(
+        dtype, [64 * 128], name="t_1_0_local_ub", scope=tik.scope_ubuf)
+    tik_instance.data_move(
+        input_1_local_ub, input1[input1_index], 0, 1, 16, 0, 0)
     with tik_instance.for_range(0, 2) as vec_i:
-        tik_instance.vadds(64, t_1_0_local_ub[vec_i * 64], input_1_local_ub[vec_i * 64], 0, 64, 1, 1, 16, 0)
+        tik_instance.vadds(
+            64, t_1_0_local_ub[vec_i * 64], input_1_local_ub[vec_i * 64], 0, 64, 1, 1, 16, 0)
     with tik_instance.for_range(0, 2, thread_num=2) as thread_idx2:
         input_2_local_ub = tik_instance.Tensor(dtype, [64 * 128], name="input_2_local_ub",
                                                scope=tik.scope_ubuf)
@@ -81,11 +86,14 @@ def _inner_matmul_new(tik_instance, dtype, input_info, res, res_index):
                                                                  name="matmul_hybrid_f_t_local_ub_dst_tmp",
                                                                  scope=tik.scope_ubuf)
         tik_instance.vector_dup(64, matmul_hybrid_f_t_local_ub, 0, 1, 1, 8)
-        tik_instance.data_move(input_2_local_ub, input2[input2_index + thread_idx2 * 8192], 0, 1, 1024, 0, 0)
-        tik_instance.vmul(64, t_1_local_ub, t_1_0_local_ub, input_2_local_ub, 128, 1, 1, 1, 8, 8, 8)
+        tik_instance.data_move(
+            input_2_local_ub, input2[input2_index + thread_idx2 * 8192], 0, 1, 1024, 0, 0)
+        tik_instance.vmul(64, t_1_local_ub, t_1_0_local_ub,
+                          input_2_local_ub, 128, 1, 1, 1, 8, 8, 8)
         tik_instance.vadd(64, bisec_last_axis_local_ub, t_1_local_ub, t_1_local_ub[64], 64, 1, 1, 1,
                           16, 16, 16)
-        tik_instance.vector_dup(64, matmul_hybrid_f_t_local_ub_dst_tmp, 0, 1, 1, 8)
+        tik_instance.vector_dup(
+            64, matmul_hybrid_f_t_local_ub_dst_tmp, 0, 1, 1, 8)
         with tik_instance.for_range(0, 64) as cc6:
             tik_instance.vcadd(64, matmul_hybrid_f_t_local_ub_dst_tmp[cc6], bisec_last_axis_local_ub[cc6 * 128],
                                1, 1, 1, 8)
@@ -98,16 +106,20 @@ def _inner_matmul_new(tik_instance, dtype, input_info, res, res_index):
 def _inner_matmul_new_1_64_32_64(tik_instance, dtype, input_info, res, res_index):
     """_inner_matmul_new_1_64_32_64"""
     input1, input1_index, input2, input2_index = input_info
-    input_1_local_ub = tik_instance.Tensor(dtype, [64], name="input_1_local_ub", scope=tik.scope_ubuf)
-    tik_instance.data_move(input_1_local_ub, input1[input1_index], 0, 1, 8, 0, 0)
+    input_1_local_ub = tik_instance.Tensor(
+        dtype, [64], name="input_1_local_ub", scope=tik.scope_ubuf)
+    tik_instance.data_move(
+        input_1_local_ub, input1[input1_index], 0, 1, 8, 0, 0)
     with tik_instance.for_range(0, 2, thread_num=2) as thread_idx2:
         input_2_local_ub = tik_instance.Tensor(dtype, [32 * 64], name="input_2_local_ub",
                                                scope=tik.scope_ubuf)
         t_1_local_ub = input_2_local_ub
         matmul_hybrid_f_t_local_ub = tik_instance.Tensor(dtype, [32], name="matmul_hybrid_f_t_local_ub",
                                                          scope=tik.scope_ubuf)
-        tik_instance.data_move(input_2_local_ub, input2[input2_index + thread_idx2 * 2048], 0, 1, 256, 0, 0)
-        tik_instance.vmul(64, t_1_local_ub, input_1_local_ub, input_2_local_ub, 32, 1, 1, 1, 8, 0, 8)
+        tik_instance.data_move(
+            input_2_local_ub, input2[input2_index + thread_idx2 * 2048], 0, 1, 256, 0, 0)
+        tik_instance.vmul(64, t_1_local_ub, input_1_local_ub,
+                          input_2_local_ub, 32, 1, 1, 1, 8, 0, 8)
         with tik_instance.for_range(0, 32) as cc6:
             tik_instance.vcadd(64, matmul_hybrid_f_t_local_ub[cc6], t_1_local_ub[cc6 * 64],
                                1, 1, 1, 8)
@@ -129,7 +141,7 @@ def process_input_shape_640(input_shape, tik_instance, dtype, total_input, res):
                                                  scope=tik.scope_ubuf)
             tik_instance.data_move(input_1_local_ub, input1[
                 (block_idx // 6) * 16384 + (block_idx % 6) * 2816 + cc1_db * 256 + thread_idx * 128], 0, 1,
-                                   16, 0, 0)
+                16, 0, 0)
             with tik_instance.for_range(0, 2) as vec_i:
                 tik_instance.vadds(64, t_1_0_local_ub[vec_i * 64], input_1_local_ub[vec_i * 64], 0,
                                    64, 1, 1, 16, 0)
@@ -145,15 +157,18 @@ def process_input_shape_640(input_shape, tik_instance, dtype, total_input, res):
                     dtype, [64],
                     name="matmul_hybrid_f_t_local_ub_dst_tmp",
                     scope=tik.scope_ubuf)
-                tik_instance.vector_dup(64, matmul_hybrid_f_t_local_ub, 0, 1, 1, 8)
+                tik_instance.vector_dup(
+                    64, matmul_hybrid_f_t_local_ub, 0, 1, 1, 8)
                 tik_instance.data_move(input_2_local_ub,
-                                       input2[(block_idx // 6) * 16384 + thread_idx2 * 8192], 0, 1,
+                                       input2[(block_idx // 6) * 16384 +
+                                              thread_idx2 * 8192], 0, 1,
                                        1024, 0, 0)
                 tik_instance.vmul(64, t_1_local_ub, t_1_0_local_ub,
                                   input_2_local_ub, 128, 1, 1, 1, 8, 8, 8)
                 tik_instance.vadd(64, bisec_last_axis_local_ub, t_1_local_ub,
                                   t_1_local_ub[64], 64, 1, 1, 1, 16, 16, 16)
-                tik_instance.vector_dup(64, matmul_hybrid_f_t_local_ub_dst_tmp, 0, 1, 1, 8)
+                tik_instance.vector_dup(
+                    64, matmul_hybrid_f_t_local_ub_dst_tmp, 0, 1, 1, 8)
                 with tik_instance.for_range(0, 64) as cc6:
                     tik_instance.vcadd(64, matmul_hybrid_f_t_local_ub_dst_tmp[cc6],
                                        bisec_last_axis_local_ub[cc6 * 128],
@@ -172,17 +187,23 @@ def process_input_shape_1152(input_shape, tik_instance, dtype, total_input, res)
     if input_shape == ((9, 128, 128), (9, 128, 128), "float32", False, True):
         with tik_instance.for_range(0, 27, block_num=27) as block_idx:
             with tik_instance.for_range(0, 42, thread_num=2) as cc0:
-                input1_index = (block_idx // 3) * 16384 + (block_idx % 3) * 5504 + cc0 * 128
+                input1_index = (block_idx // 3) * 16384 + \
+                    (block_idx % 3) * 5504 + cc0 * 128
                 input2_index = (block_idx // 3) * 16384
-                res_index = (block_idx // 3) * 16384 + (block_idx % 3) * 5504 + cc0 * 128
+                res_index = (block_idx // 3) * 16384 + \
+                    (block_idx % 3) * 5504 + cc0 * 128
                 input_info = input1, input1_index, input2, input2_index
-                _inner_matmul_new(tik_instance, dtype, input_info, res, res_index)
+                _inner_matmul_new(tik_instance, dtype,
+                                  input_info, res, res_index)
             with tik_instance.if_scope((block_idx % 3) < 2):
-                input1_index = (block_idx // 3) * 16384 + (block_idx % 3) * 5504 + 42 * 128
+                input1_index = (block_idx // 3) * 16384 + \
+                    (block_idx % 3) * 5504 + 42 * 128
                 input2_index = (block_idx // 3) * 16384
-                res_index = (block_idx // 3) * 16384 + (block_idx % 3) * 5504 + 42 * 128
+                res_index = (block_idx // 3) * 16384 + \
+                    (block_idx % 3) * 5504 + 42 * 128
                 input_info = input1, input1_index, input2, input2_index
-                _inner_matmul_new(tik_instance, dtype, input_info, res, res_index)
+                _inner_matmul_new(tik_instance, dtype,
+                                  input_info, res, res_index)
 
 
 @op_info_register(cus_batchmatmul_op_info)
@@ -199,16 +220,19 @@ def cus_batch_matmul(input_x1, input_x2, output, transpose_a=False,
     if dtype != input_x2.get("dtype").lower():
         raise RuntimeError("dtype of input_x1 and input_x2 must be same, but got %s vs %s" % (
             dtype, input_x2.get("dtype").lower()))
-    input_shape = (tuple(x1_shape), tuple(x2_shape), dtype, transpose_a, transpose_b)
+    input_shape = (tuple(x1_shape), tuple(x2_shape),
+                   dtype, transpose_a, transpose_b)
 
     _error_feedback(input_shape)
 
     batch, m, k = x1_shape
 
     input1_shape = _get_flattern_shape(x1_shape)
-    input1 = tik_instance.Tensor(dtype, input1_shape, name="input1", scope=tik.scope_gm)
+    input1 = tik_instance.Tensor(
+        dtype, input1_shape, name="input1", scope=tik.scope_gm)
     input2_shape = _get_flattern_shape(x2_shape)
-    input2 = tik_instance.Tensor(dtype, input2_shape, name="input2", scope=tik.scope_gm)
+    input2 = tik_instance.Tensor(
+        dtype, input2_shape, name="input2", scope=tik.scope_gm)
 
     output_shape = x1_shape
     res_shape = _get_flattern_shape(output_shape)
@@ -236,7 +260,8 @@ def cus_batch_matmul(input_x1, input_x2, output, transpose_a=False,
             input_info = input1, input1_index, input2, input2_index
             _inner_matmul_new(tik_instance, dtype, input_info, res, res_index)
 
-    process_input_shape_1152(input_shape, tik_instance, dtype, total_input, res)
+    process_input_shape_1152(input_shape, tik_instance,
+                             dtype, total_input, res)
 
     if input_shape == ((1, 64, 64), (1, 64, 64), "float32", False, True):
         with tik_instance.for_range(0, 32, block_num=32) as block_idx, \
@@ -266,7 +291,8 @@ def cus_batch_matmul(input_x1, input_x2, output, transpose_a=False,
                 tik_instance.for_range(0, loop_time, thread_num=thread_num) as cc0:
             input1_index = block_idx * block_process_ele_num + cc0 * input1_unit_size
             if batch > 1:
-                input2_index = block_idx // (block_num // batch) * input2_unint_size
+                input2_index = block_idx // (block_num //
+                                             batch) * input2_unint_size
             else:
                 input2_index = 0
             res_index = block_idx * block_process_ele_num + cc0 * input1_unit_size

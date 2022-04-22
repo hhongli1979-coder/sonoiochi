@@ -49,11 +49,13 @@ def opt_init_args_register(fn):
             setattr(self, 'init_params', dict({"params": arguments['params']}))
             arguments.pop('params')
         if 'optimizer' in arguments.keys():
-            setattr(self, 'init_params', dict({"params": arguments['optimizer'].init_params["params"]}))
+            setattr(self, 'init_params', dict(
+                {"params": arguments['optimizer'].init_params["params"]}))
             arguments.pop('optimizer')
         if 'learning_rate' in arguments.keys():
             if isinstance(arguments['learning_rate'], Tensor):
-                arguments['learning_rate'] = arguments['learning_rate'].asnumpy().tolist()
+                arguments['learning_rate'] = arguments['learning_rate'].asnumpy(
+                ).tolist()
             if isinstance(arguments['learning_rate'], Cell):
                 setattr(self, 'init_learning_rate', None)
             else:
@@ -81,11 +83,11 @@ class Optimizer(Cell):
     Args:
         learning_rate (Union[float, int, Tensor, Iterable, LearningRateSchedule]):
 
-            - float: The fixed learning rate value. Must be equal to or greater than 0.
+            - float: The fixed learning rate value. must be equal to or greater than 0.
 
-            - int: The fixed learning rate value. Must be equal to or greater than 0. It will be converted to float.
+            - int: The fixed learning rate value. must be equal to or greater than 0. It will be converted to float.
 
-            - Tensor: Its value should be a scalar or a 1-D vector. For scalar, fixed learning rate will be applied.
+            - Tensor: Its value must be a scalar or a 1-D vector. For scalar, fixed learning rate will be applied.
               For vector, learning rate is dynamic, then the i-th step will take the i-th value as the learning rate.
 
             - Iterable: Learning rate is dynamic. The i-th step will take the i-th value as the learning rate.
@@ -93,7 +95,7 @@ class Optimizer(Cell):
             - LearningRateSchedule: Learning rate is dynamic. During training, the optimizer calls the instance of
               LearningRateSchedule with step as the input to get the learning rate of current step.
 
-        parameters (Union[list[Parameter], list[dict]]): Must be list of `Parameter` or list of `dict`. When the
+        parameters (Union[list[Parameter], list[dict]]): must be list of `Parameter` or list of `dict`. When the
             `parameters` is a list of `dict`, the string "params", "lr", "weight_decay", "grad_centralization" and
             "order_params" are the keys can be parsed.
 
@@ -105,12 +107,12 @@ class Optimizer(Cell):
             - weight_decay: Optional. If "weight_decay" in the keys, the value of corresponding weight decay
               will be used. If not, the `weight_decay` in the optimizer will be used.
 
-            - grad_centralization: Optional. Must be Boolean. If "grad_centralization" is in the keys, the set value
+            - grad_centralization: Optional. must be Boolean. If "grad_centralization" is in the keys, the set value
               will be used. If not, the `grad_centralization` is False by default. This configuration only works on the
               convolution layer.
 
             - order_params: Optional. When parameters is grouped, this usually is used to maintain the order of
-              parameters that appeared in the network to improve performance. The value should be parameters whose
+              parameters that appeared in the network to improve performance. The value must be parameters whose
               order will be followed in optimizer.
               If `order_params` in the keys, other keys will be ignored and the element of 'order_params' must be in
               one group of `params`.
@@ -150,7 +152,8 @@ class Optimizer(Cell):
 
         if isinstance(loss_scale, int):
             loss_scale = float(loss_scale)
-        validator.check_value_type("loss_scale", loss_scale, [float], self.cls_name)
+        validator.check_value_type("loss_scale", loss_scale, [
+                                   float], self.cls_name)
         validator.check_positive_float(loss_scale, "loss_scale", self.cls_name)
         self.loss_scale = loss_scale
         self.dynamic_weight_decay = False
@@ -161,7 +164,8 @@ class Optimizer(Cell):
         self._use_flattened_params = False
         self.dynamic_lr = False
         self.assignadd = P.AssignAdd()
-        self.global_step = Parameter(initializer(0, [1], mindspore.int32), name='global_step')
+        self.global_step = Parameter(initializer(
+            0, [1], mindspore.int32), name='global_step')
         self.is_group = False
         self.is_group_lr = False
         self.is_group_params_ordered = False
@@ -173,7 +177,8 @@ class Optimizer(Cell):
             self.group_lr = []
             self.group_weight_decay = []
             self.group_grad_centralization = []
-            self._init_group_params(parameters, learning_rate, weight_decay, self.grad_centralization)
+            self._init_group_params(
+                parameters, learning_rate, weight_decay, self.grad_centralization)
 
         self._init_opt_attrs(learning_rate, parameters, weight_decay)
 
@@ -184,19 +189,23 @@ class Optimizer(Cell):
             self.learning_rate = CellList(self.group_lr, auto_prefix=False) if self.dynamic_lr \
                 else ParameterTuple(self.group_lr)
         else:
-            self.learning_rate = self._build_single_lr(learning_rate, 'learning_rate')
+            self.learning_rate = self._build_single_lr(
+                learning_rate, 'learning_rate')
 
         if self.is_group:
             self.parameters = ParameterTuple(self.group_params)
             self._parameters = self.parameters
-            decay_filter = lambda x: isinstance(x, Cell) or x > 0
-            dynamic_decay_filter = lambda x: isinstance(x, Cell)
-            self.decay_flags = tuple(decay_filter(x) for x in self.group_weight_decay)
-            self.dynamic_decay_flags = tuple(dynamic_decay_filter(x) for x in self.group_weight_decay)
+            def decay_filter(x): return isinstance(x, Cell) or x > 0
+            def dynamic_decay_filter(x): return isinstance(x, Cell)
+            self.decay_flags = tuple(decay_filter(x)
+                                     for x in self.group_weight_decay)
+            self.dynamic_decay_flags = tuple(
+                dynamic_decay_filter(x) for x in self.group_weight_decay)
             self.weight_decay = tuple(x if flag else Tensor(x, mstype.float32)
                                       for x, flag in zip(self.group_weight_decay, self.dynamic_decay_flags))
             self.exec_weight_decay = any(self.decay_flags)
-            self.grad_centralization_flags = tuple(self.group_grad_centralization)
+            self.grad_centralization_flags = tuple(
+                self.group_grad_centralization)
         else:
             self.parameters = ParameterTuple(parameters)
             flat_params = self._get_flattened_params(parameters)
@@ -204,11 +213,15 @@ class Optimizer(Cell):
                 self._parameters = ParameterTuple(flat_params)
             else:
                 self._parameters = self.parameters
-            decay_filter = lambda x: 'beta' not in x.name and 'gamma' not in x.name
+
+            def decay_filter(
+                x): return 'beta' not in x.name and 'gamma' not in x.name
             self.decay_flags = tuple(decay_filter(x) for x in self._parameters)
             self.dynamic_decay_flags = isinstance(weight_decay, Cell)
-            self.exec_weight_decay = isinstance(weight_decay, Cell) or weight_decay > 0
-            self.weight_decay = Tensor(weight_decay, mstype.float32) if not self.dynamic_decay_flags else weight_decay
+            self.exec_weight_decay = isinstance(
+                weight_decay, Cell) or weight_decay > 0
+            self.weight_decay = Tensor(
+                weight_decay, mstype.float32) if not self.dynamic_decay_flags else weight_decay
         # when a parameter has been unique, there is no need do another unique in optimizer.
         for param in self._parameters:
             if param.unique:
@@ -217,9 +230,10 @@ class Optimizer(Cell):
         # set user's parameters as local parameters
         for param in self._parameters:
             self._user_parameters.append(param.name)
-        ps_filter = lambda x: x.is_param_ps
+
+        def ps_filter(x): return x.is_param_ps
         self.ps_parameters = tuple(ps_filter(x) for x in self._parameters)
-        cache_filter = lambda x: x.cache_enable
+        def cache_filter(x): return x.cache_enable
         self.cache_enable = tuple(cache_filter(x) for x in self._parameters)
         self.reciprocal_scale = Tensor(1.0 / self.loss_scale, mstype.float32)
         self.need_scale = self.loss_scale != 1.0
@@ -243,10 +257,12 @@ class Optimizer(Cell):
             # Parameters are not flattened.
             return parameters
         # Try to get chunk tensors from flattened parameters.
-        chunk_tensors = Tensor._get_flattened_tensors(parameters)  # pylint: disable=W0212
+        chunk_tensors = Tensor._get_flattened_tensors(
+            parameters)  # pylint: disable=W0212
         if not chunk_tensors:
             # Failed to get chunk tensors.
-            logger.warning("Parameters are not properly falttened, fallback to not flattened parameters.")
+            logger.warning(
+                "Parameters are not properly falttened, fallback to not flattened parameters.")
             return parameters
         # Convert chunk tensors to parameters.
         self._use_flattened_params = True
@@ -276,7 +292,8 @@ class Optimizer(Cell):
                 raise RuntimeError("Parallel optimizer can not be applied when the number of parameters {} is"
                                    " less than the number of devices {}".format(self.param_length, self.dev_num))
             self.param_rank = self._get_parameter_group_id()
-            self.optim_filter = tuple(map(lambda x: x == _get_global_rank(), self.param_rank))
+            self.optim_filter = tuple(
+                map(lambda x: x == _get_global_rank(), self.param_rank))
             self.param_names = []
             for param in self._parameters:
                 self.param_names.append(param.name)
@@ -320,7 +337,7 @@ class Optimizer(Cell):
     @staticmethod
     def _preprocess_grad_centralization(grad_centralization):
         if not isinstance(grad_centralization, bool):
-            raise TypeError("For 'Optimizer', the 'gradients_centralization' should be bool type, "
+            raise TypeError("For 'Optimizer', the 'gradients_centralization' must be bool type, "
                             "but got {}.".format(type(grad_centralization)))
         return grad_centralization
 
@@ -328,14 +345,16 @@ class Optimizer(Cell):
     def _parameters_base_check(parameters, param_info):
         """Parameters base check."""
         if parameters is None:
-            raise ValueError(f"For 'Optimizer', the argument {param_info} can not be None.")
+            raise ValueError(
+                f"For 'Optimizer', the argument {param_info} can not be None.")
         if not isinstance(parameters, Iterable):
             raise TypeError(f"For 'Optimizer', the argument {param_info} must be Iterable type, "
                             f"but got {type(parameters)}.")
         parameters = list(parameters)
 
         if not parameters:
-            raise ValueError(f"For 'Optimizer', the argument {param_info} must not be empty.")
+            raise ValueError(
+                f"For 'Optimizer', the argument {param_info} must not be empty.")
         return parameters
 
     def flatten_gradients(self, gradients):
@@ -374,9 +393,11 @@ class Optimizer(Cell):
             params = self._parameters
             weight_decay = self.get_weight_decay()
             if self.is_group:
-                gradients = self.map_(F.partial(_apply_decay), weight_decay, self.decay_flags, params, gradients)
+                gradients = self.map_(
+                    F.partial(_apply_decay), weight_decay, self.decay_flags, params, gradients)
             else:
-                gradients = self.map_(F.partial(_apply_decay, weight_decay), self.decay_flags, params, gradients)
+                gradients = self.map_(
+                    F.partial(_apply_decay, weight_decay), self.decay_flags, params, gradients)
 
         return gradients
 
@@ -395,7 +416,8 @@ class Optimizer(Cell):
             tuple[Tensor], The gradients after gradients centralization.
         """
         if self.is_group:
-            gradients = self.map_(F.partial(_apply_grad_centralization), self.grad_centralization_flags, gradients)
+            gradients = self.map_(F.partial(
+                _apply_grad_centralization), self.grad_centralization_flags, gradients)
 
         return gradients
 
@@ -414,7 +436,8 @@ class Optimizer(Cell):
 
         """
         if self.need_scale:
-            gradients = self.map_(F.partial(_grad_scale, self.reciprocal_scale), gradients)
+            gradients = self.map_(
+                F.partial(_grad_scale, self.reciprocal_scale), gradients)
 
         return gradients
 
@@ -424,7 +447,8 @@ class Optimizer(Cell):
         optimizer operation.
         """
         if not isinstance(value, str):
-            raise TypeError("For 'Optimizer', the property 'target' must be string, but got {}".format(type(value)))
+            raise TypeError(
+                "For 'Optimizer', the property 'target' must be string, but got {}".format(type(value)))
 
         if value not in ('CPU', 'Ascend', 'GPU'):
             raise ValueError("For 'Optimizer', the property 'target' must be one of ['CPU', 'Ascend' ,'GPU'], "
@@ -455,13 +479,14 @@ class Optimizer(Cell):
         """preprocess weight decay"""
         if isinstance(weight_decay, (float, int)):
             weight_decay = float(weight_decay)
-            validator.check_non_negative_float(weight_decay, "weight_decay", self.cls_name)
+            validator.check_non_negative_float(
+                weight_decay, "weight_decay", self.cls_name)
             weight_decay = weight_decay * self.loss_scale
         elif isinstance(weight_decay, Cell):
             self.dynamic_weight_decay = True
             weight_decay = _WrappedWeightDecay(weight_decay, self.loss_scale)
         else:
-            raise TypeError("For 'Optimizer', the argument 'Weight_decay' should be int, "
+            raise TypeError("For 'Optimizer', the argument 'Weight_decay' must be int, "
                             "float or Cell.but got {}".format(type(weight_decay)))
         return weight_decay
 
@@ -469,7 +494,8 @@ class Optimizer(Cell):
         """Check lr value, and convert lr to a float, a Tensor or a LearningRateSchedule."""
         if isinstance(learning_rate, (float, int)):
             learning_rate = float(learning_rate)
-            validator.check_non_negative_float(learning_rate, "learning rate", self.cls_name)
+            validator.check_non_negative_float(
+                learning_rate, "learning rate", self.cls_name)
             return learning_rate
         if isinstance(learning_rate, Tensor) and learning_rate.ndim == 0:
             return learning_rate
@@ -489,13 +515,14 @@ class Optimizer(Cell):
             return learning_rate
         if isinstance(learning_rate, LearningRateSchedule):
             return learning_rate
-        raise TypeError("For 'Optimizer', the argument 'learning_rate' should be int, float, Tensor, Iterable or "
+        raise TypeError("For 'Optimizer', the argument 'learning_rate' must be int, float, Tensor, Iterable or "
                         "LearningRateSchedule, but got {}.".format(type(learning_rate)))
 
     def _build_single_lr(self, learning_rate, name):
         """Build learning rate value, convert learning rate to a Parameter or a LearningRateSchedule."""
         if isinstance(learning_rate, float):
-            learning_rate = Parameter(Tensor(learning_rate, mstype.float32), name)
+            learning_rate = Parameter(
+                Tensor(learning_rate, mstype.float32), name)
             if self.is_group_lr and self.dynamic_lr:
                 learning_rate = _ConvertToCell(learning_rate)
             return learning_rate
@@ -510,11 +537,13 @@ class Optimizer(Cell):
 
     def _check_group_params(self, parameters):
         """Check group params."""
-        parse_keys = ['params', 'lr', 'weight_decay', 'order_params', 'grad_centralization']
+        parse_keys = ['params', 'lr', 'weight_decay',
+                      'order_params', 'grad_centralization']
         for group_param in parameters:
-            invalid_key = list(filter(lambda x: x not in parse_keys, group_param.keys()))
+            invalid_key = list(
+                filter(lambda x: x not in parse_keys, group_param.keys()))
             if invalid_key:
-                raise KeyError(f"For 'Optimizer', the key in group params should be one of in {parse_keys}, "
+                raise KeyError(f"For 'Optimizer', the key in group params must be one of in {parse_keys}, "
                                f"but got {invalid_key}.")
 
             if 'order_params' in group_param.keys():
@@ -526,7 +555,8 @@ class Optimizer(Cell):
                                     "be Iterable type, but got {}.".format(type(group_param['order_params'])))
                 continue
 
-            parameters = self._parameters_base_check(group_param['params'], "group `params`")
+            parameters = self._parameters_base_check(
+                group_param['params'], "group `params`")
             for index, param in enumerate(parameters):
                 if not isinstance(param, Parameter):
                     raise TypeError(f"For 'Optimizer', the elemeter in group parameters must be Parameter type, "
@@ -546,7 +576,7 @@ class Optimizer(Cell):
                     raise ValueError(f"For 'Optimizer', the order params dict in group parameters should only include "
                                      f"the 'order_params' key, but got {group_param.keys()}.")
                 if not isinstance(group_param['order_params'], Iterable):
-                    raise TypeError("For 'Optimizer', the value of 'order_params' in group parameters should be "
+                    raise TypeError("For 'Optimizer', the value of 'order_params' in group parameters must be "
                                     "Iterable type, but got {}.".format(type(group_param['order_params'])))
                 self.is_group_params_ordered = True
                 continue
@@ -560,7 +590,7 @@ class Optimizer(Cell):
                     if tensor_lr_length == 0:
                         tensor_lr_length = group_lr_length
                     elif group_lr_length != tensor_lr_length:
-                        raise ValueError("For 'Optimizer', the Tensor type dynamic learning rate in group should be "
+                        raise ValueError("For 'Optimizer', the Tensor type dynamic learning rate in group must be "
                                          "the same size as the argument 'learning_rate'.")
 
     def _init_group_params(self, parameters, learning_rate, weight_decay, grad_centralization):
@@ -584,14 +614,17 @@ class Optimizer(Cell):
                 lr = default_lr
 
             if 'weight_decay' in group_param.keys():
-                weight_decay_ = self._preprocess_weight_decay(group_param['weight_decay'])
+                weight_decay_ = self._preprocess_weight_decay(
+                    group_param['weight_decay'])
             else:
                 weight_decay_ = self._preprocess_weight_decay(weight_decay)
 
             if 'grad_centralization' in group_param.keys():
-                self.grad_centralization = self._preprocess_grad_centralization(group_param['grad_centralization'])
+                self.grad_centralization = self._preprocess_grad_centralization(
+                    group_param['grad_centralization'])
                 for param in group_param['params']:
-                    validator.check_value_type("parameter", param, [Parameter], self.cls_name)
+                    validator.check_value_type(
+                        "parameter", param, [Parameter], self.cls_name)
                     grad_centralization_ = self.grad_centralization
             else:
                 grad_centralization_ = grad_centralization
@@ -602,7 +635,8 @@ class Optimizer(Cell):
                                    f"the key should in ['params', 'lr', 'weight_decay', 'grad_centralization']")
 
             for param in group_param['params']:
-                validator.check_value_type("parameter", param, [Parameter], self.cls_name)
+                validator.check_value_type(
+                    "parameter", param, [Parameter], self.cls_name)
                 if param.name in params_store:
                     raise RuntimeError(f"For 'Optimizer', the {param.name} parameter already exists, it does not "
                                        f"support repeated setting. Please check whether the optimizer parameter "
@@ -623,7 +657,7 @@ class Optimizer(Cell):
         params_length = len(self.group_params)
         if len(ordered_parameters) != len(self.group_params):
             raise ValueError(f"For 'Optimizer',"
-                             f"the length of order parameters should be the same as the length of group parameters, "
+                             f"the length of order parameters must be the same as the length of group parameters, "
                              f"but got order parameters' length {len(ordered_parameters)}, "
                              f"group parameters' length {len(self.group_params)}.")
 
@@ -659,7 +693,8 @@ class Optimizer(Cell):
             if self.is_group:
                 weight_decay = ()
                 for weight_decay_, flag_ in zip(self.weight_decay, self.dynamic_decay_flags):
-                    current_weight_decay = weight_decay_(self.global_step) if flag_ else weight_decay_
+                    current_weight_decay = weight_decay_(
+                        self.global_step) if flag_ else weight_decay_
                     weight_decay += (current_weight_decay,)
                 return weight_decay
             return self.weight_decay(self.global_step)
@@ -729,7 +764,8 @@ class Optimizer(Cell):
         lr = []
         ids = [id(p) for p in self._parameters]
         for p in param_list:
-            validator.check_value_type("parameter", p, [Parameter], self.cls_name)
+            validator.check_value_type(
+                "parameter", p, [Parameter], self.cls_name)
             if id(p) not in ids:
                 raise ValueError(f"For 'get_lr_parameter', the parameter {p.name} is not in optimizer, please check "
                                  f"whether the argument 'param' is correct.")
@@ -782,7 +818,8 @@ class Optimizer(Cell):
         for _ in range(self.dev_num):
             param_group.append(F.make_tuple())
         for i in range(self.param_length):
-            param_group[self.param_rank[i]] = param_group[self.param_rank[i]] + (self._parameters[i],)
+            param_group[self.param_rank[i]
+                        ] = param_group[self.param_rank[i]] + (self._parameters[i],)
         new_param_group = []
         for root in range(self.dev_num):
             if root > 0:
@@ -813,7 +850,8 @@ def _tensor_apply_decay_with_sparse(weight_decay, if_apply, weight, gradient):
     """Get grad with weight_decay."""
     if if_apply:
         indices = gradient.indices
-        values = op_add((op_gather(weight, indices, 0) * F.cast(weight_decay, F.dtype(weight)), gradient.values))
+        values = op_add((op_gather(weight, indices, 0) *
+                        F.cast(weight_decay, F.dtype(weight)), gradient.values))
         shape = gradient.dense_shape
         return RowTensor(indices, values, shape)
     return gradient
@@ -891,7 +929,8 @@ def rowtensor_deduplicate_indices_slices(grad):
     values = grad.values
 
     unique_indices, index_position = P.Unique()(indices)
-    summed_values = P.UnsortedSegmentSum()(values, index_position, P.TensorShape()(unique_indices)[0])
+    summed_values = P.UnsortedSegmentSum()(
+        values, index_position, P.TensorShape()(unique_indices)[0])
 
     return RowTensor(unique_indices, summed_values, grad.dense_shape)
 
@@ -926,7 +965,7 @@ class _IteratorLearningRate(LearningRateSchedule):
                 raise ValueError(f"For 'Optimizer', the dimension of the argument 'learning_rate' should "
                                  f"be 1, but got {learning_rate.ndim}.")
         else:
-            raise TypeError("For 'Optimizer', the argument 'learning_rate' should be Tensor, "
+            raise TypeError("For 'Optimizer', the argument 'learning_rate' must be Tensor, "
                             "but got {}.".format(type(learning_rate)))
 
         self.learning_rate = Parameter(learning_rate, name)

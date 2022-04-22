@@ -94,7 +94,8 @@ class EnvReset(PrimitiveWithInfer):
     def __init__(self, handle, state_shape, state_dtype):
         super(EnvReset, self).__init__(self.__class__.__name__)
         validator.check_value_type("handle", handle, [int], self.name)
-        validator.check_value_type("state_shape", state_shape, [list, tuple], self.name)
+        validator.check_value_type("state_shape", state_shape, [
+                                   list, tuple], self.name)
 
     def infer_shape(self, *args):
         return self.state_shape
@@ -140,8 +141,10 @@ class EnvStep(PrimitiveWithInfer):
     def __init__(self, handle, state_shape, state_dtype, reward_shape, reward_dtype):
         super(EnvStep, self).__init__(self.__class__.__name__)
         validator.check_value_type("handle", handle, [int], self.name)
-        validator.check_value_type("state_shape", state_shape, [list, tuple], self.name)
-        validator.check_value_type("reward_shape", reward_shape, [list, tuple], self.name)
+        validator.check_value_type("state_shape", state_shape, [
+                                   list, tuple], self.name)
+        validator.check_value_type("reward_shape", reward_shape, [
+                                   list, tuple], self.name)
 
     def infer_shape(self, action_shape):
         return self.state_shape, self.reward_shape, (self.state_shape[0],)
@@ -183,28 +186,33 @@ class DiscountedReturn(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, gamma):
-        self.init_prim_io_names(inputs=['reward', 'done', 'last_state_value'], outputs=['output'])
-        validator.check_float_range(gamma, 0, 1, Rel.INC_RIGHT, "gamma", self.name)
+        self.init_prim_io_names(
+            inputs=['reward', 'done', 'last_state_value'], outputs=['output'])
+        validator.check_float_range(
+            gamma, 0, 1, Rel.INC_RIGHT, "gamma", self.name)
 
     def infer_shape(self, reward_shape, done_shape, last_state_value_shape):
         if len(reward_shape) != len(done_shape):
-            raise ValueError(f'{self.name} len(reward) and len(done) should be same, ',
+            raise ValueError(f'{self.name} len(reward) and len(done) must be same, ',
                              f'but got {len(reward_shape)} and {len(done_shape)}.')
 
         if reward_shape[0] != done_shape[0]:
-            raise ValueError(f'{self.name} timestep of reward and done should be same, ',
+            raise ValueError(f'{self.name} timestep of reward and done must be same, ',
                              f'but got {reward_shape[0]} and {done_shape[0]}.')
 
         if reward_shape[1:] != last_state_value_shape:
-            raise ValueError(f'{self.name} state value shape should be match, ',
+            raise ValueError(f'{self.name} state value shape must be match, ',
                              f'but got {reward_shape[1:]} and {last_state_value_shape}.')
         return reward_shape
 
     def infer_dtype(self, reward_dtype, done_dtype, last_state_value_dtype):
         valid_dtypes = (mstype.float16, mstype.float32)
-        args = {"reward": reward_dtype, "last_state_value": last_state_value_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, valid_dtypes, self.name)
-        validator.check_tensor_dtype_valid('done_dtype', done_dtype, [mstype.bool_], self.name)
+        args = {"reward": reward_dtype,
+                "last_state_value": last_state_value_dtype}
+        validator.check_tensors_dtypes_same_and_valid(
+            args, valid_dtypes, self.name)
+        validator.check_tensor_dtype_valid(
+            'done_dtype', done_dtype, [mstype.bool_], self.name)
         return reward_dtype
 
 
@@ -275,13 +283,20 @@ class CudnnGRU(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, input_size, hidden_size, num_layers, has_bias, bidirectional, dropout):
         """Initialize GRU."""
-        self.input_size = validator.check_positive_int(input_size, "input_size", self.name)
-        self.hidden_size = validator.check_positive_int(hidden_size, "hidden_size", self.name)
-        self.num_layers = validator.check_positive_int(num_layers, "num_layers", self.name)
-        self.has_bias = validator.check_value_type("has_bias", has_bias, (bool,), self.name)
-        self.bidirectional = validator.check_value_type("bidirectional", bidirectional, (bool,), self.name)
-        self.dropout = validator.check_value_type("dropout", dropout, [float], self.name)
-        self.dropout = validator.check_float_range(dropout, 0, 1, Rel.INC_BOTH, 'dropout', self.name)
+        self.input_size = validator.check_positive_int(
+            input_size, "input_size", self.name)
+        self.hidden_size = validator.check_positive_int(
+            hidden_size, "hidden_size", self.name)
+        self.num_layers = validator.check_positive_int(
+            num_layers, "num_layers", self.name)
+        self.has_bias = validator.check_value_type(
+            "has_bias", has_bias, (bool,), self.name)
+        self.bidirectional = validator.check_value_type(
+            "bidirectional", bidirectional, (bool,), self.name)
+        self.dropout = validator.check_value_type(
+            "dropout", dropout, [float], self.name)
+        self.dropout = validator.check_float_range(
+            dropout, 0, 1, Rel.INC_BOTH, 'dropout', self.name)
 
         if bidirectional:
             self.num_directions = 2
@@ -290,15 +305,19 @@ class CudnnGRU(PrimitiveWithInfer):
 
     def infer_shape(self, x_shape, h_shape, w_shape):
         validator.check_equal_int(len(x_shape), 3, "x rank", self.name)
-        validator.check_equal_int(x_shape[2], self.input_size, "x[2]", self.name)
+        validator.check_equal_int(
+            x_shape[2], self.input_size, "x[2]", self.name)
 
         validator.check_equal_int(len(h_shape), 3, "h rank", self.name)
 
-        validator.check_int(h_shape[0], self.num_layers * self.num_directions, Rel.EQ, "h[0]", self.name)
+        validator.check_int(
+            h_shape[0], self.num_layers * self.num_directions, Rel.EQ, "h[0]", self.name)
         validator.check_equal_int(h_shape[1], x_shape[1], "h[1]", self.name)
-        validator.check_int(h_shape[2], self.hidden_size, Rel.EQ, "h[2]", self.name)
+        validator.check_int(
+            h_shape[2], self.hidden_size, Rel.EQ, "h[2]", self.name)
 
-        y_shape = (x_shape[0], x_shape[1], self.hidden_size * self.num_directions)
+        y_shape = (x_shape[0], x_shape[1],
+                   self.hidden_size * self.num_directions)
 
         # set arbitrary shape for reserved space
         reserved_shape = (1, 1)
@@ -307,7 +326,8 @@ class CudnnGRU(PrimitiveWithInfer):
 
     def infer_dtype(self, x_dtype, h_dtype, w_dtype):
         args = {'x': x_dtype, 'h': h_dtype, 'w': w_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, (mstype.float32, mstype.float16), self.name)
+        validator.check_tensors_dtypes_same_and_valid(
+            args, (mstype.float32, mstype.float16), self.name)
         return x_dtype, x_dtype, x_dtype, x_dtype
 
 
@@ -343,8 +363,10 @@ class PriorityReplayBufferCreate(PrimitiveWithInfer):
         validator.check_int(capacity, 1, Rel.GE, "capacity", self.name)
         validator.check_float_range(alpha, 0.0, 1.0, Rel.INC_BOTH)
         validator.check_float_range(beta, 0.0, 1.0, Rel.INC_BOTH)
-        validator.check_value_type("shape of init data", shapes, [tuple, list], self.name)
-        validator.check_value_type("dtypes of init data", dtypes, [tuple, list], self.name)
+        validator.check_value_type("shape of init data", shapes, [
+                                   tuple, list], self.name)
+        validator.check_value_type("dtypes of init data", dtypes, [
+                                   tuple, list], self.name)
         validator.check_non_negative_int(seed0, "seed0", self.name)
         validator.check_non_negative_int(seed1, "seed1", self.name)
 
@@ -418,8 +440,10 @@ class PriorityReplayBufferSample(PrimitiveWithInfer):
         """Initialize PriorityReplaBufferSample."""
         validator.check_int(handle, 0, Rel.GE, "capacity", self.name)
         validator.check_int(batch_size, 1, Rel.GE, "batch_size", self.name)
-        validator.check_value_type("shape of init data", shapes, [tuple, list], self.name)
-        validator.check_value_type("dtypes of init data", dtypes, [tuple, list], self.name)
+        validator.check_value_type("shape of init data", shapes, [
+                                   tuple, list], self.name)
+        validator.check_value_type("dtypes of init data", dtypes, [
+                                   tuple, list], self.name)
 
         schema = []
         for shape, dtype in zip(shapes, dtypes):
@@ -526,24 +550,27 @@ class BatchAssign(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, lock=True):
         """Initialize BatchAssign."""
-        self.lock = validator.check_value_type("lock", lock, (bool,), self.name)
+        self.lock = validator.check_value_type(
+            "lock", lock, (bool,), self.name)
         self.add_prim_attr("lock", self.lock)
         self.add_prim_attr('side_effect_mem', True)
         if context.get_context('device_target') == "Ascend":
             self.add_prim_attr('device_target', "CPU")
 
     def infer_shape(self, dst_shape, source_shape):
-        validator.check_equal_int(len(dst_shape), len(source_shape), "inputs elements", self.name)
+        validator.check_equal_int(len(dst_shape), len(
+            source_shape), "inputs elements", self.name)
         for i, shp in enumerate(dst_shape):
             if shp != source_shape[i]:
-                raise ValueError(f'{self.name} element should be same, ',
+                raise ValueError(f'{self.name} element must be same, ',
                                  f'but got {shp} and {dst_shape[i]}.')
         return []
 
     def infer_dtype(self, dst_dtype, source_dtype):
         for i, dst_type in enumerate(dst_dtype):
             args = {'dst': dst_type, 'source': source_dtype[i]}
-            validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type + (mstype.bool_,), self.name)
+            validator.check_tensors_dtypes_same_and_valid(
+                args, mstype.number_type + (mstype.bool_,), self.name)
         return mstype.int64
 
 
@@ -579,7 +606,8 @@ class TensorsQueueCreate(PrimitiveWithInfer):
     """
     @prim_attr_register
     def __init__(self, dtype, shapes, size=0, name="Q"):
-        validator.check_type_name("dtype", dtype, mstype.number_type + (mstype.bool_,), self.name)
+        validator.check_type_name(
+            "dtype", dtype, mstype.number_type + (mstype.bool_,), self.name)
         validator.check_int(size, 0, Rel.GE, "size", self.name)
         elements_num = len(shapes)
         validator.check_int(elements_num, 1, Rel.GE, "elements_num", self.name)
@@ -628,24 +656,28 @@ class TensorsQueuePut(PrimitiveWithInfer):
     """
     @prim_attr_register
     def __init__(self, dtype, shapes):
-        validator.check_type_name("dtype", dtype, mstype.number_type + (mstype.bool_,), self.name)
+        validator.check_type_name(
+            "dtype", dtype, mstype.number_type + (mstype.bool_,), self.name)
         elements_num = len(shapes)
-        self.elements_num = validator.check_positive_int(elements_num, "elements_num", self.name)
+        self.elements_num = validator.check_positive_int(
+            elements_num, "elements_num", self.name)
         self.shapes = shapes
         self.add_prim_attr('dtype', dtype)
         self.add_prim_attr('elements_num', elements_num)
         self.add_prim_attr('side_effect_mem', True)
 
     def infer_shape(self, handle_shape, elements_shape):
-        validator.check_equal_int(len(elements_shape), self.elements_num, "inputs elements", self.name)
+        validator.check_equal_int(
+            len(elements_shape), self.elements_num, "inputs elements", self.name)
         for i, shape in enumerate(elements_shape):
             if tuple(shape) != self.shapes[i]:
-                raise ValueError(f'{self.name} init shape and ipnut shape should be same, ',
+                raise ValueError(f'{self.name} init shape and ipnut shape must be same, ',
                                  f'but got {self.shapes[i]} and input {shape} in position {i}.')
         return ()
 
     def infer_dtype(self, handle_type, elements_type):
-        validator.check_type_name("handle", handle_type, (mstype.int64), self.name)
+        validator.check_type_name(
+            "handle", handle_type, (mstype.int64), self.name)
         return mstype.int64
 
 
@@ -680,9 +712,11 @@ class TensorsQueueGet(PrimitiveWithInfer):
     """
     @prim_attr_register
     def __init__(self, dtype, shapes, pop_after_get=False):
-        validator.check_type_name("dtype", dtype, mstype.number_type + (mstype.bool_,), self.name)
+        validator.check_type_name(
+            "dtype", dtype, mstype.number_type + (mstype.bool_,), self.name)
         elements_num = len(shapes)
-        self.elements_num = validator.check_positive_int(elements_num, "elements_num", self.name)
+        self.elements_num = validator.check_positive_int(
+            elements_num, "elements_num", self.name)
         validator.check_bool(pop_after_get, "pop_after_get", self.name)
         self.shapes = shapes
         self.dtype = dtype
@@ -696,7 +730,8 @@ class TensorsQueueGet(PrimitiveWithInfer):
         return tuple(self.shapes)
 
     def infer_dtype(self, handle_type):
-        validator.check_type_name("handle", handle_type, (mstype.int64), self.name)
+        validator.check_type_name(
+            "handle", handle_type, (mstype.int64), self.name)
         out_shape = []
         for _ in range(self.elements_num):
             out_shape.append(self.dtype)
@@ -735,7 +770,8 @@ class TensorsQueueClose(PrimitiveWithInfer):
         return ()
 
     def infer_dtype(self, handle_type):
-        validator.check_type_name("handle", handle_type, (mstype.int64), self.name)
+        validator.check_type_name(
+            "handle", handle_type, (mstype.int64), self.name)
         return mstype.int64
 
 
@@ -772,7 +808,8 @@ class TensorsQueueSize(PrimitiveWithInfer):
         return ()
 
     def infer_dtype(self, handle_type):
-        validator.check_type_name("handle", handle_type, (mstype.int64), self.name)
+        validator.check_type_name(
+            "handle", handle_type, (mstype.int64), self.name)
         return mstype.int64
 
 
@@ -808,5 +845,6 @@ class TensorsQueueClear(PrimitiveWithInfer):
         return ()
 
     def infer_dtype(self, handle_type):
-        validator.check_type_name("handle", handle_type, (mstype.int64), self.name)
+        validator.check_type_name(
+            "handle", handle_type, (mstype.int64), self.name)
         return mstype.int64

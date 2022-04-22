@@ -239,7 +239,7 @@ class LogNormal(msd.TransformedDistribution):
         Evaluate cross entropy between lognormal distributions.
 
         Args:
-            dist (str): The type of the distributions. Should be "LogNormal" in this case.
+            dist (str): The type of the distributions. must be "LogNormal" in this case.
             loc_b (Tensor): The loc of distribution b.
             scale_b (Tensor): The scale of distribution b.
             loc_a (Tensor): The loc of distribution a. Default: None.
@@ -253,7 +253,7 @@ class LogNormal(msd.TransformedDistribution):
         Evaluate LogNormal-LogNormal kl divergence, i.e. KL(a||b).
 
         Args:
-            dist (str): The type of the distributions. Should be "LogNormal" in this case.
+            dist (str): The type of the distributions. must be "LogNormal" in this case.
             loc_b (Tensor): The loc of distribution b.
             scale_b (Tensor): The scale of distribution b.
             loc_a (Tensor): The loc of distribution a. Default: None.

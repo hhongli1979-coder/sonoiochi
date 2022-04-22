@@ -40,6 +40,7 @@ class Loss(Metric):
         >>> print(result)
         0.20000000298023224
     """
+
     def __init__(self):
         super(Loss, self).__init__()
         self.clear()
@@ -63,7 +64,8 @@ class Loss(Metric):
             ValueError: If the dimension of loss is not 1 or 0.
         """
         if len(inputs) != 1:
-            raise ValueError("For 'Loss.update', it needs 1 input (loss), but got {}".format(len(inputs)))
+            raise ValueError(
+                "For 'Loss.update', it needs 1 input (loss), but got {}".format(len(inputs)))
 
         loss = self._convert_data(inputs[0])
 

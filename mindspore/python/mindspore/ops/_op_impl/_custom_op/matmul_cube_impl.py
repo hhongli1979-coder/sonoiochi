@@ -79,7 +79,8 @@ def cus_matmul_cube(input_x1, input_x2, bias=None, output_y=None, trans_a=False,
     None
     """
     util.check_kernel_name(kernel_name)
-    shape_a, shape_b, trans_a, trans_b = _get_shape_a_b(input_x1, input_x2, trans_a, trans_b)
+    shape_a, shape_b, trans_a, trans_b = _get_shape_a_b(
+        input_x1, input_x2, trans_a, trans_b)
 
     shape_bias = ()
     if bias is not None and bool(bias):
@@ -90,7 +91,8 @@ def cus_matmul_cube(input_x1, input_x2, bias=None, output_y=None, trans_a=False,
     src_dtype = input_x1.get("dtype").lower()
     dst_dtype = output_y.get("dtype").lower()
     if src_dtype in ("float32", "int32"):
-        matmul_vector_cce(shape_a, shape_b, src_dtype, trans_a, trans_b, shape_bias, kernel_name)
+        matmul_vector_cce(shape_a, shape_b, src_dtype, trans_a,
+                          trans_b, shape_bias, kernel_name)
         return
     _shape_check(shape_a, shape_b, shape_bias, src_dtype, trans_a, trans_b)
 
@@ -190,30 +192,38 @@ def _get_format(input_x1, input_x2, trans_a, trans_b, block_in, block_out, shape
     if input_x1.get("dtype").lower() == "float16":
         block_reduce = cce.BLOCK_REDUCE
     if trans_a:
-        shape_a_temp = (m_shape // block_reduce, km_shape // block_in, block_reduce, block_in)
+        shape_a_temp = (m_shape // block_reduce, km_shape //
+                        block_in, block_reduce, block_in)
     else:
-        shape_a_temp = (m_shape // block_in, km_shape // block_reduce, block_in, block_reduce)
+        shape_a_temp = (m_shape // block_in, km_shape //
+                        block_reduce, block_in, block_reduce)
 
     if trans_b:
-        shape_b_temp = (kn_shape // block_out, n_shape // block_reduce, block_reduce, block_out)
+        shape_b_temp = (kn_shape // block_out, n_shape //
+                        block_reduce, block_reduce, block_out)
     else:
-        shape_b_temp = (kn_shape // block_reduce, n_shape // block_out, block_out, block_reduce)
+        shape_b_temp = (kn_shape // block_reduce, n_shape //
+                        block_out, block_out, block_reduce)
 
     if input_x1.get("format") == "FORMAT_FRACTAL_Z":
-        shape_a_temp = (shape_a_temp[0], shape_a_temp[1], shape_a_temp[2], shape_a_temp[3])
+        shape_a_temp = (shape_a_temp[0], shape_a_temp[1],
+                        shape_a_temp[2], shape_a_temp[3])
         format_a = "fractal"
     elif input_x1.get("format") == "FRACTAL_NZ":
-        shape_a_temp = (shape_a_temp[0], shape_a_temp[1], shape_a_temp[2], shape_a_temp[3])
+        shape_a_temp = (shape_a_temp[0], shape_a_temp[1],
+                        shape_a_temp[2], shape_a_temp[3])
         format_a = "FRACTAL_NZ"
     else:
         shape_a_temp = (shape_a[len(shape_a) - 2], shape_a[len(shape_a) - 1])
         format_a = "ND"
 
     if input_x2.get("format") == "FORMAT_FRACTAL_Z":
-        shape_b_temp = (shape_b_temp[0], shape_b_temp[1], shape_b_temp[2], shape_b_temp[3])
+        shape_b_temp = (shape_b_temp[0], shape_b_temp[1],
+                        shape_b_temp[2], shape_b_temp[3])
         format_b = "fractal"
     elif input_x2.get("format") == "FRACTAL_NZ":
-        shape_b_temp = (shape_b_temp[0], shape_b_temp[1], shape_b_temp[2], shape_b_temp[3])
+        shape_b_temp = (shape_b_temp[0], shape_b_temp[1],
+                        shape_b_temp[2], shape_b_temp[3])
         format_b = "FRACTAL_NZ"
     else:
         shape_b_temp = (shape_b[len(shape_b) - 2], shape_b[len(shape_b) - 1])

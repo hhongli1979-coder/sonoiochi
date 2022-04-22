@@ -62,7 +62,7 @@ class Conv2dBnAct(Cell):
             Initializer for more details. Default: 'zeros'.
         has_bn (bool): Specifies to used batchnorm or not. Default: False.
         momentum (float): Momentum for moving average for batchnorm, must be [0, 1]. Default:0.997
-        eps (float): Term added to the denominator to improve numerical stability for batchnorm, should be greater
+        eps (float): Term added to the denominator to improve numerical stability for batchnorm, must be greater
             than 0. Default: 1e-5.
         activation (Union[str, Cell, Primitive]): Specifies activation type. The optional values are as following:
             'softmax', 'logsoftmax', 'relu', 'relu6', 'tanh', 'gelu', 'sigmoid',
@@ -129,13 +129,15 @@ class Conv2dBnAct(Cell):
                               bias_init=bias_init)
         self.has_bn = Validator.check_bool(has_bn, "has_bn", self.cls_name)
         self.has_act = activation is not None
-        self.after_fake = Validator.check_bool(after_fake, "after_fake", self.cls_name)
+        self.after_fake = Validator.check_bool(
+            after_fake, "after_fake", self.cls_name)
         if has_bn:
             self.batchnorm = BatchNorm2d(out_channels, eps, momentum)
         if activation == "leakyrelu":
             self.activation = LeakyReLU(alpha)
         else:
-            self.activation = get_activation(activation) if isinstance(activation, str) else activation
+            self.activation = get_activation(activation) if isinstance(
+                activation, str) else activation
             if activation is not None and not isinstance(self.activation, (Cell, Primitive)):
                 raise TypeError(f"For '{self.cls_name}', the 'activation' must be str or Cell or Primitive, "
                                 f"but got {type(activation).__name__}.")
@@ -165,7 +167,7 @@ class DenseBnAct(Cell):
         has_bias (bool): Specifies whether the layer uses a bias vector. Default: True.
         has_bn (bool): Specifies to use batchnorm or not. Default: False.
         momentum (float): Momentum for moving average for batchnorm, must be [0, 1]. Default:0.9
-        eps (float): Term added to the denominator to improve numerical stability for batchnorm, should be greater
+        eps (float): Term added to the denominator to improve numerical stability for batchnorm, must be greater
             than 0. Default: 1e-5.
         activation (Union[str, Cell, Primitive]): Specifies activation type. The optional values are as following:
             'softmax', 'logsoftmax', 'relu', 'relu6', 'tanh', 'gelu', 'sigmoid',
@@ -220,13 +222,15 @@ class DenseBnAct(Cell):
             has_bias)
         self.has_bn = Validator.check_bool(has_bn, "has_bn", self.cls_name)
         self.has_act = activation is not None
-        self.after_fake = Validator.check_bool(after_fake, "after_fake", self.cls_name)
+        self.after_fake = Validator.check_bool(
+            after_fake, "after_fake", self.cls_name)
         if has_bn:
             self.batchnorm = BatchNorm1d(out_channels, eps, momentum)
         if activation == "leakyrelu":
             self.activation = LeakyReLU(alpha)
         else:
-            self.activation = get_activation(activation) if isinstance(activation, str) else activation
+            self.activation = get_activation(activation) if isinstance(
+                activation, str) else activation
             if activation is not None and not isinstance(self.activation, (Cell, Primitive)):
                 raise TypeError(f"For '{self.cls_name}', the 'activation' must be str or Cell or Primitive, "
                                 f"but got {type(activation).__name__}.")

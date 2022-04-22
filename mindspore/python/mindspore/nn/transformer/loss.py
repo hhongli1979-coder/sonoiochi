@@ -159,9 +159,12 @@ class CrossEntropyLoss(Cell):
         _check_is_tensor('logits', logits, self.cls_name)
         _check_is_tensor('label', label, self.cls_name)
         _check_is_tensor('input_mask', input_mask, self.cls_name)
-        _check_input_dtype(F.dtype(logits), "logits", [mstype.float32, mstype.float16], self.cls_name)
-        _check_input_dtype(F.dtype(label), "label", [mstype.int32], self.cls_name)
-        _check_input_dtype(F.dtype(input_mask), "input_mask", [mstype.float32], self.cls_name)
+        _check_input_dtype(F.dtype(logits), "logits", [
+                           mstype.float32, mstype.float16], self.cls_name)
+        _check_input_dtype(F.dtype(label), "label", [
+                           mstype.int32], self.cls_name)
+        _check_input_dtype(F.dtype(input_mask), "input_mask", [
+                           mstype.float32], self.cls_name)
         _check_input_shape(F.shape(logits), "logits", self.cls_name, 2)
         _check_input_shape(F.shape(label), "label", self.cls_name, 1)
         _check_input_shape(F.shape(input_mask), "input_mask", self.cls_name, 1)

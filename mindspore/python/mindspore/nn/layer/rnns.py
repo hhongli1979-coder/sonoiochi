@@ -61,7 +61,7 @@ def _check_input_dtype_same_and_valid(args_name, args_value, valid_values, cls_n
 def _check_is_tensor(param_name, input_data, cls_name):
     """Internal function, used to check whether the input data is Tensor."""
     if input_data is not None and not isinstance(P.typeof(input_data), mstype.tensor_type):
-        raise TypeError(f"For '{cls_name}', the '{param_name}' should be '{mstype.tensor_type}', "
+        raise TypeError(f"For '{cls_name}', the '{param_name}' must be '{mstype.tensor_type}', "
                         f"but got '{P.typeof(input_data)}'")
 
 
@@ -69,7 +69,7 @@ def _check_is_tensor(param_name, input_data, cls_name):
 def _check_is_tuple(param_name, input_data, cls_name):
     """Internal function, used to check whether the input data is Tensor."""
     if input_data is not None and not isinstance(P.typeof(input_data), mstype.Tuple):
-        raise TypeError(f"For '{cls_name}', the '{param_name}' should be '{mstype.Tuple}', "
+        raise TypeError(f"For '{cls_name}', the '{param_name}' must be '{mstype.Tuple}', "
                         f"but got '{P.typeof(input_data)}'")
 
 
@@ -77,14 +77,14 @@ def _check_is_tuple(param_name, input_data, cls_name):
 def _check_tuple_length(param_name, input_data, length, cls_name):
     """Internal function, used to check whether the input data is Tensor."""
     if input_data is not None and len(input_data) != length:
-        raise TypeError(f"For '{cls_name}', the length of '{param_name}' should be '{length}', "
+        raise TypeError(f"For '{cls_name}', the length of '{param_name}' must be '{length}', "
                         f"but got '{len(input_data)}'")
 
 
 @constexpr
 def _check_seq_length_size(batch_size_x, seq_length_size, cls_name):
     if batch_size_x != seq_length_size:
-        raise ValueError(f"For '{cls_name}' batch size of x and seq_length should be equal, "
+        raise ValueError(f"For '{cls_name}' batch size of x and seq_length must be equal, "
                          f"but got {batch_size_x} of x and {seq_length_size} of seq_length.")
 
 
@@ -104,7 +104,8 @@ def select_by_mask(inputs, mask):
 def get_hidden(output, seq_length):
     """get hidden state by seq_length"""
     batch_index = arange(0, seq_length.shape[0], 1, seq_length.dtype)
-    indices = P.Concat(1)((seq_length.view(-1, 1) - 1, batch_index.view(-1, 1)))
+    indices = P.Concat(1)(
+        (seq_length.view(-1, 1) - 1, batch_index.view(-1, 1)))
     return P.GatherNd()(output, indices)
 
 
@@ -240,7 +241,8 @@ class _DynamicGRUCPUGPU(Cell):
                 weights.astype(x.dtype)
             )
         else:
-            output, h_n = _DynamicRNNBase('GRU')(x, h_0, seq_length, w_ih, w_hh, b_ih, b_hh)
+            output, h_n = _DynamicRNNBase('GRU')(
+                x, h_0, seq_length, w_ih, w_hh, b_ih, b_hh)
 
         return output, h_n
 
@@ -258,11 +260,13 @@ class _DynamicGRUAscend(Cell):
         if b_ih is None:
             b_ih = P.Zeros()(w_ih.shape[0], w_ih.dtype)
             b_hh = P.Zeros()(w_ih.shape[0], w_ih.dtype)
-        outputs, _, _, _, _, _ = self.gru(self.cast(x, self.dtype), \
-                                          self.cast(self.transpose(w_ih, (1, 0)), self.dtype), \
-                                          self.cast(self.transpose(w_hh, (1, 0)), self.dtype), \
-                                          self.cast(b_ih, self.dtype), \
-                                          self.cast(b_hh, self.dtype), \
+        outputs, _, _, _, _, _ = self.gru(self.cast(x, self.dtype),
+                                          self.cast(self.transpose(
+                                              w_ih, (1, 0)), self.dtype),
+                                          self.cast(self.transpose(
+                                              w_hh, (1, 0)), self.dtype),
+                                          self.cast(b_ih, self.dtype),
+                                          self.cast(b_hh, self.dtype),
                                           None, self.cast(h_0, self.dtype))
         if seq_length is not None:
             h = get_hidden(outputs, seq_length)
@@ -285,7 +289,8 @@ class _DynamicLSTMCPUGPU(Cell):
         gate_size, input_size = w_ih.shape
         hidden_size = gate_size // 4
         if seq_length is not None:
-            output, (h_n, c_n) = _DynamicRNNBase('LSTM')(x, h_0, seq_length, w_ih, w_hh, b_ih, b_hh)
+            output, (h_n, c_n) = _DynamicRNNBase('LSTM')(
+                x, h_0, seq_length, w_ih, w_hh, b_ih, b_hh)
         else:
             if b_ih is None:
                 weights = self.concat((
@@ -342,15 +347,18 @@ class _DynamicLSTMAscend(Cell):
         else:
             b_ih_i, b_ih_f, b_ih_g, b_ih_o = self.split(b_ih)
             b_hh_i, b_hh_f, b_hh_g, b_hh_o = self.split(b_hh)
-            bias = self.concat_dim0((b_ih_i + b_hh_i, \
-                                     b_ih_g + b_hh_g, \
-                                     b_ih_f + b_hh_f, \
+            bias = self.concat_dim0((b_ih_i + b_hh_i,
+                                     b_ih_g + b_hh_g,
+                                     b_ih_f + b_hh_f,
                                      b_ih_o + b_hh_o))
 
-        outputs, h, c, _, _, _, _, _ = self.lstm(self.cast(x, self.dtype), \
-                                                 self.cast(self.transpose(weight, (1, 0)), self.dtype), \
-                                                 self.cast(bias, self.dtype), None, \
-                                                 self.cast(P.ExpandDims()(h_0[0], 0), self.dtype), \
+        outputs, h, c, _, _, _, _, _ = self.lstm(self.cast(x, self.dtype),
+                                                 self.cast(self.transpose(
+                                                     weight, (1, 0)), self.dtype),
+                                                 self.cast(
+                                                     bias, self.dtype), None,
+                                                 self.cast(P.ExpandDims()(
+                                                     h_0[0], 0), self.dtype),
                                                  self.cast(P.ExpandDims()(h_0[1], 0), self.dtype))
         if seq_length is not None:
             h = get_hidden(h, seq_length)
@@ -374,11 +382,13 @@ class _RNNBase(Cell):
         validator.check_positive_int(num_layers, "num_layers", self.cls_name)
         validator.check_is_float(dropout, "dropout", self.cls_name)
         validator.check_value_type("has_bias", has_bias, [bool], self.cls_name)
-        validator.check_value_type("batch_first", batch_first, [bool], self.cls_name)
-        validator.check_value_type("bidirectional", bidirectional, [bool], self.cls_name)
+        validator.check_value_type(
+            "batch_first", batch_first, [bool], self.cls_name)
+        validator.check_value_type(
+            "bidirectional", bidirectional, [bool], self.cls_name)
 
         if not 0 <= dropout < 1:
-            raise ValueError(f"For '{self.cls_name}', the 'dropout' should be a number in range [0, 1) "
+            raise ValueError(f"For '{self.cls_name}', the 'dropout' must be a number in range [0, 1) "
                              f"representing the probability of an element being zeroed, but got {dropout}.")
 
         if dropout > 0 and num_layers == 1:
@@ -404,7 +414,7 @@ class _RNNBase(Cell):
             gate_size = hidden_size
             self.rnn = _DynamicRNNRelu()
         else:
-            raise ValueError(f"For '{self.cls_name}', the 'mode' should be in ['RNN_RELU', 'RNN_TANH', 'LSTM', 'GRU'], "
+            raise ValueError(f"For '{self.cls_name}', the 'mode' must be in ['RNN_RELU', 'RNN_TANH', 'LSTM', 'GRU'], "
                              f"but got {mode}.")
 
         if context.get_context("device_target") == "CPU":
@@ -434,17 +444,21 @@ class _RNNBase(Cell):
                 suffix = '_reverse' if direction == 1 else ''
 
                 self.w_ih_list.append(Parameter(
-                    Tensor(np.random.uniform(-stdv, stdv, (gate_size, layer_input_size)).astype(np.float32)),
+                    Tensor(np.random.uniform(-stdv, stdv,
+                           (gate_size, layer_input_size)).astype(np.float32)),
                     name='weight_ih_l{}{}'.format(layer, suffix)))
                 self.w_hh_list.append(Parameter(
-                    Tensor(np.random.uniform(-stdv, stdv, (gate_size, hidden_size)).astype(np.float32)),
+                    Tensor(np.random.uniform(-stdv, stdv,
+                           (gate_size, hidden_size)).astype(np.float32)),
                     name='weight_hh_l{}{}'.format(layer, suffix)))
                 if has_bias:
                     self.b_ih_list.append(Parameter(
-                        Tensor(np.random.uniform(-stdv, stdv, (gate_size)).astype(np.float32)),
+                        Tensor(np.random.uniform(-stdv, stdv,
+                               (gate_size)).astype(np.float32)),
                         name='bias_ih_l{}{}'.format(layer, suffix)))
                     self.b_hh_list.append(Parameter(
-                        Tensor(np.random.uniform(-stdv, stdv, (gate_size)).astype(np.float32)),
+                        Tensor(np.random.uniform(-stdv, stdv,
+                               (gate_size)).astype(np.float32)),
                         name='bias_hh_l{}{}'.format(layer, suffix)))
         self.w_ih_list = ParameterTuple(self.w_ih_list)
         self.w_hh_list = ParameterTuple(self.w_hh_list)
@@ -468,7 +482,8 @@ class _RNNBase(Cell):
                     self.b_ih_list[offset + 1], self.b_hh_list[offset + 1]
             else:
                 w_f_ih, w_f_hh = self.w_ih_list[offset], self.w_hh_list[offset]
-                w_b_ih, w_b_hh = self.w_ih_list[offset + 1], self.w_hh_list[offset + 1]
+                w_b_ih, w_b_hh = self.w_ih_list[offset +
+                                                1], self.w_hh_list[offset + 1]
                 b_f_ih, b_f_hh, b_b_ih, b_b_hh = None, None, None, None
             if self.is_lstm:
                 h_f_i = (h[0][offset], h[1][offset])
@@ -480,14 +495,17 @@ class _RNNBase(Cell):
                 x_b = self.reverse(pre_layer)
             else:
                 x_b = self.reverse_sequence(pre_layer, seq_length)
-            output_f, h_t_f = self.rnn(pre_layer, h_f_i, seq_length, w_f_ih, w_f_hh, b_f_ih, b_f_hh)
-            output_b, h_t_b = self.rnn(x_b, h_b_i, seq_length, w_b_ih, w_b_hh, b_b_ih, b_b_hh)
+            output_f, h_t_f = self.rnn(
+                pre_layer, h_f_i, seq_length, w_f_ih, w_f_hh, b_f_ih, b_f_hh)
+            output_b, h_t_b = self.rnn(
+                x_b, h_b_i, seq_length, w_b_ih, w_b_hh, b_b_ih, b_b_hh)
             if seq_length is None:
                 output_b = self.reverse(output_b)
             else:
                 output_b = self.reverse_sequence(output_b, seq_length)
             output = P.Concat(2)((output_f, output_b))
-            pre_layer = self.dropout_op(output) if (self.dropout != 0 and i < self.num_layers - 1) else output
+            pre_layer = self.dropout_op(output) if (
+                self.dropout != 0 and i < self.num_layers - 1) else output
             if self.is_lstm:
                 h_n += (h_t_f[0], h_t_b[0],)
                 c_n += (h_t_f[1], h_t_b[1],)
@@ -518,8 +536,10 @@ class _RNNBase(Cell):
                 h_i = (h[0][i], h[1][i])
             else:
                 h_i = h[i]
-            output, h_t = self.rnn(pre_layer, h_i, seq_length, w_ih, w_hh, b_ih, b_hh)
-            pre_layer = self.dropout_op(output) if (self.dropout != 0 and i < self.num_layers - 1) else output
+            output, h_t = self.rnn(
+                pre_layer, h_i, seq_length, w_ih, w_hh, b_ih, b_hh)
+            pre_layer = self.dropout_op(output) if (
+                self.dropout != 0 and i < self.num_layers - 1) else output
             if self.is_lstm:
                 h_n += (h_t[0],)
                 c_n += (h_t[1],)
@@ -543,21 +563,23 @@ class _RNNBase(Cell):
         if hx is not None:
             if not self.is_lstm:
                 _check_is_tensor("h", hx, self.cls_name)
-                _check_input_dtype_same_and_valid(['x', 'hx'], [x_dtype, hx.dtype], \
+                _check_input_dtype_same_and_valid(['x', 'hx'], [x_dtype, hx.dtype],
                                                   [mstype.float32, mstype.float16], self.cls_name)
             else:
                 _check_is_tuple('hx', hx, self.cls_name)
                 _check_tuple_length('hx', hx, 2, self.cls_name)
                 _check_is_tensor('hx[0]', hx[0], self.cls_name)
                 _check_is_tensor('hx[1]', hx[1], self.cls_name)
-                _check_input_dtype_same_and_valid(['x', 'hx[0]', 'hx[1]'], [x_dtype, hx[0].dtype, hx[1].dtype], \
-                                                 [mstype.float32, mstype.float16], self.cls_name)
+                _check_input_dtype_same_and_valid(['x', 'hx[0]', 'hx[1]'], [x_dtype, hx[0].dtype, hx[1].dtype],
+                                                  [mstype.float32, mstype.float16], self.cls_name)
         else:
-            hx = _init_state((self.num_layers * num_directions, max_batch_size, self.hidden_size), \
+            hx = _init_state((self.num_layers * num_directions, max_batch_size, self.hidden_size),
                              x_dtype, self.is_lstm)
         if seq_length is not None:
-            _check_input_dtype(seq_length.dtype, "seq_length", [mstype.int32, mstype.int64], self.cls_name)
-            _check_seq_length_size(max_batch_size, seq_length.shape[0], self.cls_name)
+            _check_input_dtype(seq_length.dtype, "seq_length", [
+                               mstype.int32, mstype.int64], self.cls_name)
+            _check_seq_length_size(
+                max_batch_size, seq_length.shape[0], self.cls_name)
         if self.batch_first:
             x = P.Transpose()(x, (1, 0, 2))
         if self.bidirectional:
@@ -644,7 +666,7 @@ class RNN(_RNNBase):
             elif kwargs['nonlinearity'] == 'relu':
                 mode = 'RNN_RELU'
             else:
-                raise ValueError(f"For '{self.cls_name}', the 'nonlinearity' should be in ['tanh', 'relu'], "
+                raise ValueError(f"For '{self.cls_name}', the 'nonlinearity' must be in ['tanh', 'relu'], "
                                  f"but got {kwargs['nonlinearity']}.")
             del kwargs['nonlinearity']
         else:
@@ -664,7 +686,7 @@ class GRU(_RNNBase):
     Given an input :math:`x_t` at time :math:`t`, a hidden state :math:`h_{t-1}`, the update and reset gate at
     time :math:`t` is computed using a gating mechanism. Update gate :math:`z_t` is designed to protect the cell
     from perturbation by irrelevant inputs and past hidden state. Reset gate :math:`r_t` determines how much
-    information should be reset from old hidden state. New memory state :math:`{n}_t` is
+    information must be reset from old hidden state. New memory state :math:`{n}_t` is
     calculated with the current input, on which the reset gate will be applied. Finally, current hidden state
     :math:`h_{t}` is computed with the calculated update grate and new memory state. The complete
     formulation is as follows.

@@ -22,22 +22,23 @@ from .optimizer import opt_init_args_register
 
 _proximal_ada_grad_opt = C.MultitypeFuncGraph("proximal_ada_grad_opt")
 
+
 @_proximal_ada_grad_opt.register("Function", "Function", "Tensor", "Tensor", "Tensor", "RowTensor", "Tensor",
                                  "Tensor")
-
 def _tensor_run_opt_with_sparse(opt, sparse_opt, l1, l2, learning_rate, gradient, weight, accum):
     """Apply sparse proximal_ada_grad optimizer to the weight parameter."""
     success = True
-    success = F.depend(success, sparse_opt(weight, accum, learning_rate, l1, l2, gradient.values, gradient.indices))
+    success = F.depend(success, sparse_opt(
+        weight, accum, learning_rate, l1, l2, gradient.values, gradient.indices))
     return success
 
 
 @_proximal_ada_grad_opt.register("Function", "Function", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor")
-
 def _tensor_run_opt(opt, sparse_opt, l1, l2, learning_rate, gradient, weight, accum):
     """Apply proximal_ada_grad optimizer to the weight parameter."""
     success = True
-    success = F.depend(success, opt(weight, accum, learning_rate, l1, l2, gradient))
+    success = F.depend(success, opt(
+        weight, accum, learning_rate, l1, l2, gradient))
     return success
 
 
@@ -83,7 +84,7 @@ class ProximalAdagrad(Optimizer):
         applied.
 
     Args:
-        params (Union[list[Parameter], list[dict]]): Must be list of `Parameter` or list of `dict`. When the
+        params (Union[list[Parameter], list[dict]]): must be list of `Parameter` or list of `dict`. When the
             `params` is a list of `dict`, the string "params", "lr", "weight_decay", "grad_centralization" and
             "order_params" are the keys can be parsed.
 
@@ -93,18 +94,18 @@ class ProximalAdagrad(Optimizer):
               If not, the `learning_rate` in optimizer will be used. Fixed and dynamic learning rate are supported.
 
             - weight_decay: Optional. If "weight_decay" in the keys, the value of corresponding weight decay
-              will be used. If not, the `weight_decay` in the optimizer will be used. It should be noted that weight
+              will be used. If not, the `weight_decay` in the optimizer will be used. It must be noted that weight
               decay can be a constant value or a Cell. It is a Cell only when dynamic weight decay is applied. Dynamic
               weight decay is similar to dynamic learning rate, users need to customize a weight decay schedule only
               with global step as input, and during training, the optimizer calls the instance of WeightDecaySchedule
               to get the weight decay value of current step.
 
-            - grad_centralization: Optional. Must be Boolean. If "grad_centralization" is in the keys, the set value
+            - grad_centralization: Optional. must be Boolean. If "grad_centralization" is in the keys, the set value
               will be used. If not, the `grad_centralization` is False by default. This configuration only works on the
               convolution layer.
 
             - order_params: Optional. When parameters are grouped, this usually is used to maintain the order of
-              parameters that appeared in the network to improve performance. The value should be parameters whose
+              parameters that appeared in the network to improve performance. The value must be parameters whose
               order will be followed in optimizer.
               If `order_params` in the keys, other keys will be ignored and the element of 'order_params' must be in
               one group of `params`.
@@ -112,11 +113,11 @@ class ProximalAdagrad(Optimizer):
         accum (float): The starting value for accumulators `accum`, must be zero or positive values. Default: 0.1.
         learning_rate (Union[float, int, Tensor, Iterable, LearningRateSchedule]): Default: 0.001.
 
-            - float: The fixed learning rate value. Must be equal to or greater than 0.
+            - float: The fixed learning rate value. must be equal to or greater than 0.
 
-            - int: The fixed learning rate value. Must be equal to or greater than 0. It will be converted to float.
+            - int: The fixed learning rate value. must be equal to or greater than 0. It will be converted to float.
 
-            - Tensor: Its value should be a scalar or a 1-D vector. For scalar, fixed learning rate will be applied.
+            - Tensor: Its value must be a scalar or a 1-D vector. For scalar, fixed learning rate will be applied.
               For vector, learning rate is dynamic, then the i-th step will take the i-th value as the learning rate.
 
             - Iterable: Learning rate is dynamic. The i-th step will take the i-th value as the learning rate.
@@ -134,9 +135,9 @@ class ProximalAdagrad(Optimizer):
             Default: 1.0.
         weight_decay (Union[float, int, Cell]): Weight decay (L2 penalty). Default: 0.0.
 
-            - float: The fixed weight decay value. Must be equal to or greater than 0.
+            - float: The fixed weight decay value. must be equal to or greater than 0.
 
-            - int: The fixed weight decay value. Must be equal to or greater than 0. It will be converted to float.
+            - int: The fixed weight decay value. must be equal to or greater than 0. It will be converted to float.
 
             - Cell: Weight decay is dynamic. During training, the optimizer calls the instance of
               the Cell with step as the input to get the weight decay value of current step.
@@ -186,7 +187,8 @@ class ProximalAdagrad(Optimizer):
     @opt_init_args_register
     def __init__(self, params, accum=0.1, learning_rate=0.001, l1=0.0, l2=0.0,
                  use_locking=False, loss_scale=1.0, weight_decay=0.0):
-        super(ProximalAdagrad, self).__init__(learning_rate, params, weight_decay, loss_scale)
+        super(ProximalAdagrad, self).__init__(
+            learning_rate, params, weight_decay, loss_scale)
         _check_param_value(accum, l1, l2, use_locking, self.cls_name)
         self.accum = self._parameters.clone(prefix="accum", init=accum)
         self.l1 = Tensor(l1, mstype.float32)
@@ -228,7 +230,8 @@ class ProximalAdagrad(Optimizer):
                              "but got {}.".format(value))
 
         if value == 'CPU':
-            self.sparse_opt = P.FusedSparseProximalAdagrad(self.use_locking).add_prim_attr("primitive_target", "CPU")
+            self.sparse_opt = P.FusedSparseProximalAdagrad(
+                self.use_locking).add_prim_attr("primitive_target", "CPU")
         else:
             self.sparse_opt = P.SparseApplyProximalAdagrad(self.use_locking)
 

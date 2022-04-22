@@ -239,7 +239,7 @@ class Bernoulli(Distribution):
         Evaluate cross entropy between Bernoulli distributions.
 
         Args:
-            dist (str): The type of the distributions. Should be "Bernoulli" in this case.
+            dist (str): The type of the distributions. must be "Bernoulli" in this case.
             probs1_b (Tensor): `probs1` of distribution b.
             probs1_a (Tensor): `probs1` of distribution a. Default: self.probs.
         """
@@ -301,7 +301,7 @@ class Bernoulli(Distribution):
         Evaluate bernoulli-bernoulli kl divergence, i.e. KL(a||b).
 
         Args:
-            dist (str): The type of the distributions. Should be "Bernoulli" in this case.
+            dist (str): The type of the distributions. must be "Bernoulli" in this case.
             probs1_b (Union[Tensor, numbers.Number]): `probs1` of distribution b.
             probs1_a (Union[Tensor, numbers.Number]): `probs1` of distribution a. Default: self.probs.
 

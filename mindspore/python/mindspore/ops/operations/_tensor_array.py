@@ -55,7 +55,8 @@ class TensorArray(PrimitiveWithInfer):
     """
     @prim_attr_register
     def __init__(self, dtype, element_shape, dynamic_size=True, size=0, name="TA"):
-        validator.check_type_name("dtype", dtype, mstype.number_type + (mstype.bool_,), self.name)
+        validator.check_type_name(
+            "dtype", dtype, mstype.number_type + (mstype.bool_,), self.name)
         validator.check_int(size, 0, Rel.GE, "size", self.name)
         self.add_prim_attr('dtype', dtype)
         self.add_prim_attr('element_shape', element_shape)
@@ -106,8 +107,10 @@ class TensorArrayWrite(PrimitiveWithInfer):
 
     def infer_dtype(self, handle_type, index_type, value_type):
         validator.check_type_name("handle", handle_type, (ms.int64), self.name)
-        validator.check_type_name("index", index_type, (int, ms.int64), self.name)
-        validator.check_type_name("value", value_type, mstype.number_type + (mstype.bool_,), self.name)
+        validator.check_type_name(
+            "index", index_type, (int, ms.int64), self.name)
+        validator.check_type_name(
+            "value", value_type, mstype.number_type + (mstype.bool_,), self.name)
         return mstype.int64
 
 
@@ -146,7 +149,8 @@ class TensorArrayRead(PrimitiveWithInfer):
     """
     @prim_attr_register
     def __init__(self, dtype, element_shape):
-        validator.check_type_name("dtype", dtype, mstype.number_type + (mstype.bool_,), self.name)
+        validator.check_type_name(
+            "dtype", dtype, mstype.number_type + (mstype.bool_,), self.name)
         self.add_prim_attr('dtype', dtype)
         self.add_prim_attr('element_shape', element_shape)
         self.add_prim_attr('side_effect_mem', True)
@@ -158,7 +162,8 @@ class TensorArrayRead(PrimitiveWithInfer):
 
     def infer_dtype(self, handle_type, index_type):
         validator.check_type_name("handle", handle_type, (ms.int64), self.name)
-        validator.check_type_name("index", index_type, (int, ms.int64), self.name)
+        validator.check_type_name(
+            "index", index_type, (int, ms.int64), self.name)
         return self.dtype
 
 
@@ -344,14 +349,15 @@ class TensorArrayGather(PrimitiveWithInfer):
     """
     @prim_attr_register
     def __init__(self, dtype, element_shape):
-        self.init_prim_io_names(inputs=['handle', 'indices'], outputs=['value'])
+        self.init_prim_io_names(
+            inputs=['handle', 'indices'], outputs=['value'])
         self.add_prim_attr("side_effect_mem", True)
         self.dtype = dtype
         self.element_shape = element_shape
 
     def infer_shape(self, handle, indices):
         if len(indices) != 1:
-            return ValueError("indices dimension should be equal to 1")
+            return ValueError("indices dimension must be equal to 1")
         return [indices[0]] + list(self.element_shape)
 
     def infer_dtype(self, handle, indices):

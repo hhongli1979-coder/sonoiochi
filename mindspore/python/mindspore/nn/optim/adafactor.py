@@ -80,13 +80,15 @@ def _run_opt_with_one_number(eps, clip_threshold, beta1, beta2t, weight_decay, s
         exp_avg_sq_row_update = P.Mul()(exp_avg_sq_row_update, beta2t)
         update_mean = reduce_mean_keep_alive(update, -1) * (1.0 - beta2t)
         exp_avg_sq_row_update = P.Add()(exp_avg_sq_row_update, update_mean)
-        exp_avg_sq_row_update = F.assign(exp_avg_sq_row, F.cast(exp_avg_sq_row_update, F.dtype(exp_avg_sq_row)))
+        exp_avg_sq_row_update = F.assign(exp_avg_sq_row, F.cast(
+            exp_avg_sq_row_update, F.dtype(exp_avg_sq_row)))
 
         exp_avg_sq_col_update = F.cast(exp_avg_sq_col, grad_dtype)
         exp_avg_sq_col_update = P.Mul()(exp_avg_sq_col_update, beta2t)
         update_mean = reduce_mean_keep_alive(update, -2) * (1.0 - beta2t)
         exp_avg_sq_col_update = P.Add()(exp_avg_sq_col_update, update_mean)
-        exp_avg_sq_col_update = F.assign(exp_avg_sq_col, F.cast(exp_avg_sq_col_update, F.dtype(exp_avg_sq_col)))
+        exp_avg_sq_col_update = F.assign(exp_avg_sq_col, F.cast(
+            exp_avg_sq_col_update, F.dtype(exp_avg_sq_col)))
 
         update = _approx_sq_grad(exp_avg_sq_row_update, exp_avg_sq_col_update)
         update = P.Mul()(update, grad)
@@ -94,7 +96,8 @@ def _run_opt_with_one_number(eps, clip_threshold, beta1, beta2t, weight_decay, s
         exp_avg_sq_update = F.cast(exp_avg_sq, grad_dtype)
         update = update * (1.0 - beta2t)
         exp_avg_sq_update = P.Add()(P.Mul()(exp_avg_sq_update, beta2t), update)
-        exp_avg_sq_update = F.assign(exp_avg_sq, F.cast(exp_avg_sq_update, F.dtype(exp_avg_sq)))
+        exp_avg_sq_update = F.assign(exp_avg_sq, F.cast(
+            exp_avg_sq_update, F.dtype(exp_avg_sq)))
         exp_avg_sq_update = 1.0 / P.Sqrt()(exp_avg_sq_update)
         update = P.Mul()(exp_avg_sq_update, grad)
 
@@ -197,7 +200,7 @@ class AdaFactor(Optimizer):
 
     Note:
         The learning rate depending of this optimizer will be control by the *scale_parameter*, *relative_step* and
-        *warmup_init* options. To use a manual (external) learning rate schedule, it should be
+        *warmup_init* options. To use a manual (external) learning rate schedule, it must be
         set `scale_parameter=False` and `relative_step=False`.
 
         If parameters is not used in the network, please do not add it to the optimizer,
@@ -217,7 +220,7 @@ class AdaFactor(Optimizer):
         clip_threshold (Union[float, Tensor]): The threshold of root mean square of final gradient update. default: 1.0
         decay_rate (Union[float, Tensor]): The coefficient used to compute running averages of square gradient.
             default: 0.8
-        beta1 (float): The coefficient to computing running averages of gradient. Should be in range (0.0, 1.0).
+        beta1 (float): The coefficient to computing running averages of gradient. must be in range (0.0, 1.0).
                Default: None.
         weight_decay (float): Weight decay (L2 penalty). It must be equal to or greater than 0. Default: 0.0.
         scale_parameter (bool): If True, learning rate is scaled by root mean square of parameter. default: True
@@ -227,7 +230,7 @@ class AdaFactor(Optimizer):
             initialization is being used. default: False
         compression (bool): If True, the data type of the running averages exponent will be compression to float16.
             default: False
-        loss_scale (float): A floating point value for the loss scale. Should be greater than 0. In general, use the
+        loss_scale (float): A floating point value for the loss scale. must be greater than 0. In general, use the
             default value. Only when `FixedLossScaleManager` is used for training and the `drop_overflow_update` in
             `FixedLossScaleManager` is set to False, then this value needs to be the same as the `loss_scale` in
             `FixedLossScaleManager`. Refer to class :class:`mindspore.FixedLossScaleManager` for more details.
@@ -284,11 +287,13 @@ class AdaFactor(Optimizer):
                  loss_scale=1.0):
 
         if learning_rate is not None and relative_step:
-            raise ValueError("Cannot combine manual lr and relative_step options", learning_rate)
+            raise ValueError(
+                "cannot combine manual lr and relative_step options", learning_rate)
         if warmup_init and not relative_step:
             raise ValueError("warmup_init requires relative_step=True")
         if learning_rate is None and not relative_step:
-            raise ValueError("Cannot learning_rate is None and relative_step=False")
+            raise ValueError(
+                "cannot learning_rate is None and relative_step=False")
         if learning_rate is None:
             learning_rate = 0.0
         if beta1 is None:
@@ -297,25 +302,38 @@ class AdaFactor(Optimizer):
         if not isinstance(learning_rate, (float, int)) and learning_rate is not None:
             self.scale_lr = False
             if relative_step or scale_parameter:
-                logging.warning("When learning_rate is learning scheduler, it not support update learning rate!")
+                logging.warning(
+                    "When learning_rate is learning scheduler, it not support update learning rate!")
 
-        super(AdaFactor, self).__init__(learning_rate, params, weight_decay, loss_scale)
+        super(AdaFactor, self).__init__(
+            learning_rate, params, weight_decay, loss_scale)
         validator.check_value_type("eps", eps, [list, tuple], self.cls_name)
         if len(eps) != 2:
             raise ValueError("eps must have 2 value: (eps1, eps2).")
         for i, ele in enumerate(eps):
-            validator.check_value_type("eps{}".format(i), ele, [float], self.cls_name)
-            validator.check_non_negative_float(ele, "eps{}".format(i), self.cls_name)
-        validator.check_value_type("clip_threshold", clip_threshold, [float], self.cls_name)
-        validator.check_non_negative_float(clip_threshold, "clip_threshold", self.cls_name)
-        validator.check_value_type("decay_rate", decay_rate, [float], self.cls_name)
-        validator.check_float_range(decay_rate, 0, 1, Rel.INC_NEITHER, "decay_rate", self.cls_name)
-        validator.check_float_range(weight_decay, 0, 1, Rel.INC_LEFT, "weight_decay", self.cls_name)
-        validator.check_value_type("scale_parameter", scale_parameter, [bool], self.cls_name)
-        validator.check_value_type("relative_step", relative_step, [bool], self.cls_name)
-        validator.check_value_type("compression", compression, [bool], self.cls_name)
+            validator.check_value_type("eps{}".format(i), ele, [
+                                       float], self.cls_name)
+            validator.check_non_negative_float(
+                ele, "eps{}".format(i), self.cls_name)
+        validator.check_value_type("clip_threshold", clip_threshold, [
+                                   float], self.cls_name)
+        validator.check_non_negative_float(
+            clip_threshold, "clip_threshold", self.cls_name)
+        validator.check_value_type("decay_rate", decay_rate, [
+                                   float], self.cls_name)
+        validator.check_float_range(
+            decay_rate, 0, 1, Rel.INC_NEITHER, "decay_rate", self.cls_name)
+        validator.check_float_range(
+            weight_decay, 0, 1, Rel.INC_LEFT, "weight_decay", self.cls_name)
+        validator.check_value_type(
+            "scale_parameter", scale_parameter, [bool], self.cls_name)
+        validator.check_value_type(
+            "relative_step", relative_step, [bool], self.cls_name)
+        validator.check_value_type(
+            "compression", compression, [bool], self.cls_name)
         validator.check_value_type("beta1", beta1, [int, float], self.cls_name)
-        validator.check_non_negative_float(float(beta1), "beta1", self.cls_name)
+        validator.check_non_negative_float(
+            float(beta1), "beta1", self.cls_name)
         self.eps = trans_to_tensor(eps)
         self.clip_threshold = trans_to_tensor(clip_threshold)
         self.decay_rate = trans_to_tensor(-decay_rate)
@@ -323,7 +341,8 @@ class AdaFactor(Optimizer):
         self.weight_decay = trans_to_tensor(weight_decay)
         self.weight_decay_flag = bool(weight_decay)
 
-        self.step = Parameter(Tensor(0, dtype=mstype.float32), name="train_step")
+        self.step = Parameter(
+            Tensor(0, dtype=mstype.float32), name="train_step")
         self.scale_parameter = scale_parameter
         self.relative_step = relative_step
         self.warmup_init = warmup_init
@@ -331,7 +350,8 @@ class AdaFactor(Optimizer):
         if not self.scale_lr:
             self.scale_parameter = False
         self.init_ada_factor_state(beta1)
-        self.step = Parameter(initializer(0, [1], mstype.float32), name='afactor_step')
+        self.step = Parameter(initializer(
+            0, [1], mstype.float32), name='afactor_step')
         self.fused_ada_factor = P.FusedAdaFactor(enable_scale_parameter=self.scale_parameter,
                                                  enable_first_moment=self.use_first_moment,
                                                  enable_weight_decay=self.weight_decay_flag)
@@ -345,10 +365,12 @@ class AdaFactor(Optimizer):
         """init adafactor variables"""
         if beta1 > 0:
             self.use_first_moment = True
-            self.exp_avg = self._parameters.clone(prefix="exp_avg", init='zeros')
+            self.exp_avg = self._parameters.clone(
+                prefix="exp_avg", init='zeros')
         else:
             self.use_first_moment = False
-            self.exp_avg = ParameterTuple([Parameter(Tensor(0.0))] * len(self._parameters))
+            self.exp_avg = ParameterTuple(
+                [Parameter(Tensor(0.0))] * len(self._parameters))
 
         self.exp_avg_sq = []
         self.exp_avg_sq_col = []

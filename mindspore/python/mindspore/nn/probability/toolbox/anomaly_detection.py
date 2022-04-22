@@ -56,7 +56,8 @@ class VAEAnomalyDetection:
             Cell, the trained model.
         """
         net_loss = ELBO()
-        optimizer = Adam(params=self.vae.trainable_params(), learning_rate=0.001)
+        optimizer = Adam(params=self.vae.trainable_params(),
+                         learning_rate=0.001)
         net_with_loss = WithLossCell(self.vae, net_loss)
         vi = SVI(net_with_loss=net_with_loss, optimizer=optimizer)
         self.vae = vi.run(train_dataset, epochs)
@@ -73,7 +74,7 @@ class VAEAnomalyDetection:
             float, the predicted outlier score of the sample.
         """
         if not isinstance(sample_x, Tensor):
-            raise TypeError("The sample_x should be Tensor type.")
+            raise TypeError("The sample_x must be Tensor type.")
         reconstructed_sample = self.vae.reconstruct_sample(sample_x)
         return self._calculate_euclidean_distance(sample_x.asnumpy(), reconstructed_sample.asnumpy())
 

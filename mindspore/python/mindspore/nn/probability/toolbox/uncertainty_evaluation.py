@@ -99,10 +99,10 @@ class UncertaintyEvaluation:
         self.sum = P.ReduceSum()
         self.pow = P.Pow()
         if not isinstance(model, Cell):
-            raise TypeError('The model should be Cell type.')
+            raise TypeError('The model must be Cell type.')
         if task_type not in ('regression', 'classification'):
             raise ValueError(
-                'The task should be regression or classification.')
+                'The task must be regression or classification.')
         if task_type == 'classification':
             self.num_classes = Validator.check_positive_int(num_classes)
         else:
@@ -110,7 +110,7 @@ class UncertaintyEvaluation:
         if save_model:
             if epi_uncer_model_path is None or ale_uncer_model_path is None:
                 raise ValueError("If save_model is True, the epi_uncer_model_path and "
-                                 "ale_uncer_model_path should not be None.")
+                                 "ale_uncer_model_path cannot be None.")
 
     def _get_epistemic_uncertainty_model(self):
         """
@@ -171,7 +171,7 @@ class UncertaintyEvaluation:
         """
         if self.ale_train_dataset is None:
             raise ValueError(
-                'The train dataset should not be None when evaluating aleatoric uncertainty.')
+                'The train dataset cannot be None when evaluating aleatoric uncertainty.')
         if self.ale_uncer_model is None:
             self.ale_uncer_model = AleatoricUncertaintyModel(
                 self.ale_model, self.num_classes, self.task_type)

@@ -59,7 +59,6 @@ class _JvpFirstGradSingleValue(Cell):
         return self.first_grad_single_value_op(fn)(*first_grad_single_value_input, u)
 
 
-
 class Jvp(Cell):
     """
     Compute the jacobian-vector-product of the given fn. Jvp is equivalent to forward mode autodiff.
@@ -97,6 +96,7 @@ class Jvp(Cell):
         [[ 4. 13.]
          [28. 49.]]
     """
+
     def __init__(self, fn):
         super(Jvp, self).__init__()
         self.fn = fn
@@ -125,7 +125,8 @@ class Jvp(Cell):
             u = self.oneslike(output)
 
         if self.tuple_len(jvp_input) == 1:
-            second_gradient_net = self.second_grad_op(self.first_grad_single_value)
+            second_gradient_net = self.second_grad_op(
+                self.first_grad_single_value)
             gradient_output = second_gradient_net(u, jvp_input, v)
         else:
             second_gradient_net = self.second_grad_op(self.first_grad)
@@ -138,6 +139,7 @@ class _JvpInner(Cell):
     Compute the jacobian-vector-product of the given network. Jvp is equivalent to forward mode autodiff.
     This class implements the inner process of function jvp.
     """
+
     def __init__(self):
         super(_JvpInner, self).__init__()
         self.oneslike = P.OnesLike()
@@ -165,7 +167,8 @@ class _JvpInner(Cell):
             u = self.oneslike(output)
 
         if self.tuple_len(jvp_input) == 1:
-            second_gradient_net = self.second_grad_op(self.first_grad_single_value)
+            second_gradient_net = self.second_grad_op(
+                self.first_grad_single_value)
             gradient_output = second_gradient_net(u, fn, jvp_input, v)
         else:
             second_gradient_net = self.second_grad_op(self.first_grad)
@@ -182,7 +185,7 @@ class Vjp(Cell):
         fn (Cell): The fn that takes Tensor inputs and returns a tuple of Tensors or a Tensor.
 
     Inputs:
-        - **inputs** (Tensors) - The inputs to `fn`. Must be a tuple or a list.
+        - **inputs** (Tensors) - The inputs to `fn`. must be a tuple or a list.
         - **v** (Tensors or Tuple of Tensors) - The vector for which the vector Jacobian product is computed.
           Must have the same size as the output of `fn`.
 

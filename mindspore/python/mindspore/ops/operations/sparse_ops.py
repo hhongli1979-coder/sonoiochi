@@ -29,11 +29,11 @@ class SparseToDense(PrimitiveWithInfer):
 
     Inputs:
         - **indices** (Tensor) - A 2-D Tensor, represents the position of the element in the sparse tensor.
-          Support int32, int64, each element value should be a non-negative int number. The shape is :math:`(n, 2)`.
+          Support int32, int64, each element value must be a non-negative int number. The shape is :math:`(n, 2)`.
         - **values** (Tensor) - A 1-D Tensor, represents the value corresponding to the position in the `indices`.
-          The shape should be :math:`(n,)`.
+          The shape must be :math:`(n,)`.
         - **sparse_shape** (tuple(int)) - A positive int tuple which specifies the shape of sparse tensor,
-          should have 2 elements, represent sparse tensor shape is :math:`(N, C)`.
+          must have 2 elements, represent sparse tensor shape is :math:`(N, C)`.
 
     Returns:
         Tensor, converted from sparse tensor. The dtype is same as `values`, and the shape is `sparse_shape`.
@@ -60,11 +60,14 @@ class SparseToDense(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize SparseToDense."""
-        self.init_prim_io_names(inputs=['indices', 'values', 'dense_shape'], outputs=['output'])
+        self.init_prim_io_names(
+            inputs=['indices', 'values', 'dense_shape'], outputs=['output'])
 
     def __infer__(self, indices, values, sparse_shape):
-        validator.check_tensor_dtype_valid('indices', indices['dtype'], [mstype.int32, mstype.int64], self.name)
-        validator.check_tensor_dtype_valid('values', values['dtype'], mstype.number_type + (mstype.bool_,), self.name)
+        validator.check_tensor_dtype_valid('indices', indices['dtype'], [
+                                           mstype.int32, mstype.int64], self.name)
+        validator.check_tensor_dtype_valid(
+            'values', values['dtype'], mstype.number_type + (mstype.bool_,), self.name)
         indices_shape = indices['shape']
         if len(indices_shape) != 2:
             raise ValueError(f"For '{self.name}', the 'indices' must be a 2-D tensor, "
@@ -80,7 +83,7 @@ class SparseToDense(PrimitiveWithInfer):
                 raise ValueError(f"For '{self.name}', all elements in 'sparse_shape' must be "
                                  f"positive int number, but got 'sparse_shape': {sparse_shape_v}.")
         if len(sparse_shape_v) != indices_shape[1]:
-            raise ValueError(f"For '{self.name}', the length of 'sparse_shape' should be equal to the second dimension "
+            raise ValueError(f"For '{self.name}', the length of 'sparse_shape' must be equal to the second dimension "
                              f"length of 'indices', but got the second dimension length of 'indices': "
                              f"{indices_shape[1]}, length of 'sparse_shape': {len(sparse_shape_v)}.")
         out = {'shape': sparse_shape['value'],
@@ -100,11 +103,11 @@ class SparseTensorDenseMatmul(PrimitiveWithInfer):
 
     Inputs:
         - **indices** (Tensor) - A 2-D Tensor, represents the position of the element in the sparse tensor.
-          Support int32, int64, each element value should be a non-negative int number. The shape is :math:`(n, 2)`.
+          Support int32, int64, each element value must be a non-negative int number. The shape is :math:`(n, 2)`.
         - **values** (Tensor) - A 1-D Tensor, represents the value corresponding to the position in the `indices`.
-          Support float16, float32, float64, int32, int64. The shape should be :math:`(n,)`.
+          Support float16, float32, float64, int32, int64. The shape must be :math:`(n,)`.
         - **sparse_shape** (tuple(int)) - A positive int tuple which specifies the shape of sparse tensor,
-          should have 2 elements, represent sparse tensor shape is :math:`(N, C)`.
+          must have 2 elements, represent sparse tensor shape is :math:`(N, C)`.
         - **dense** (Tensor) - A 2-D Tensor, the dtype is same as `values`.
           If `adjoint_st` is False and `adjoint_dt` is False, the shape must be :math:`(C, M)`.
           If `adjoint_st` is False and `adjoint_dt` is True, the shape must be :math:`(M, C)`.
@@ -151,10 +154,13 @@ class SparseTensorDenseMatmul(PrimitiveWithInfer):
         validator.check_value_type("adjoint_dt", adjoint_dt, [bool], self.name)
 
     def __infer__(self, indices, values, sparse_shape, dense):
-        validator.check_tensor_dtype_valid('indices', indices['dtype'], [mstype.int32, mstype.int64], self.name)
-        valid_types = (mstype.float16, mstype.float32, mstype.float64, mstype.int32, mstype.int64)
+        validator.check_tensor_dtype_valid('indices', indices['dtype'], [
+                                           mstype.int32, mstype.int64], self.name)
+        valid_types = (mstype.float16, mstype.float32,
+                       mstype.float64, mstype.int32, mstype.int64)
         args = {'values': values['dtype'], 'dense': dense['dtype']}
-        validator.check_tensors_dtypes_same_and_valid(args, valid_types, self.name)
+        validator.check_tensors_dtypes_same_and_valid(
+            args, valid_types, self.name)
         indices_shape = indices['shape']
         if len(indices_shape) != 2 or indices_shape[1] != 2:
             raise ValueError(f"For '{self.name}', the 'indices' must be a 2-D tensor and "
@@ -164,7 +170,8 @@ class SparseTensorDenseMatmul(PrimitiveWithInfer):
             raise ValueError(f"For '{self.name}', the 'values' must be a 1-D tensor and "
                              f"the first dimension length must be equal to the first dimension length of 'indices', "
                              f"but got 'indices' shape: {indices_shape}, 'values' shape: {values_shape}.")
-        a_shape = sparse_shape['value'][::-1] if self.adjoint_st else sparse_shape['value']
+        a_shape = sparse_shape['value'][::-
+                                        1] if self.adjoint_st else sparse_shape['value']
         b_shape = dense['shape'][::-1] if self.adjoint_dt else dense['shape']
         for i in a_shape:
             if isinstance(i, bool) or not isinstance(i, int) or i <= 0:
@@ -172,7 +179,7 @@ class SparseTensorDenseMatmul(PrimitiveWithInfer):
                                  f"positive int number, but got 'sparse_shape': {a_shape}.")
         if len(a_shape) != 2 or len(b_shape) != 2:
             raise ValueError(f"For '{self.name}', both the length of 'sparse_shape' and the tensor "
-                             f"rank of 'dense' should be equal to 2, but got the length of "
+                             f"rank of 'dense' must be equal to 2, but got the length of "
                              f"'sparse_shape': {len(a_shape)}, "
                              f"the tensor rank of 'dense': {len(b_shape)}.")
         if a_shape[1] != b_shape[0]:

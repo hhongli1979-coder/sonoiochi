@@ -89,11 +89,14 @@ class CropAndResize(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, method="bilinear", extrapolation_value=0.0):
         """Initialize CropAndResize"""
-        self.init_prim_io_names(inputs=['x', 'boxes', 'box_index', 'crop_size'], outputs=['y'])
+        self.init_prim_io_names(
+            inputs=['x', 'boxes', 'box_index', 'crop_size'], outputs=['y'])
         validator.check_value_type("method", method, [str], self.name)
-        validator.check_string(method, ["bilinear", "nearest", "bilinear_v2"], "method", self.name)
+        validator.check_string(
+            method, ["bilinear", "nearest", "bilinear_v2"], "method", self.name)
         self.method = method
-        validator.check_value_type("extrapolation_value", extrapolation_value, [float], self.name)
+        validator.check_value_type(
+            "extrapolation_value", extrapolation_value, [float], self.name)
         self.extrapolation_value = extrapolation_value
         self.is_ge = context.get_context("enable_ge")
 
@@ -104,7 +107,8 @@ class CropAndResize(PrimitiveWithInfer):
         box_index_shape = list(box_index['shape'])
         # get value
         if crop_size['value'] is None:
-            raise ValueError(f"For '{self.name}', the 'crop_size' cannot be None, but got {crop_size['value']}.")
+            raise ValueError(
+                f"For '{self.name}', the 'crop_size' cannot be None, but got {crop_size['value']}.")
         crop_size_value = crop_size['value']
         # get dtype
         x_dtype = x['dtype']
@@ -115,19 +119,30 @@ class CropAndResize(PrimitiveWithInfer):
         validator.check_tensor_dtype_valid("x", x_dtype,
                                            [mstype.int8, mstype.int16, mstype.int32, mstype.int64, mstype.float16,
                                             mstype.float32, mstype.float64, mstype.uint8, mstype.uint16], self.name)
-        validator.check_tensor_dtype_valid("boxes", boxes_dtype, [mstype.float32], self.name)
-        validator.check_tensor_dtype_valid("box_index", box_index_dtype, [mstype.int32], self.name)
-        validator.check_value_type("crop_size", crop_size_value, [tuple], self.name)
+        validator.check_tensor_dtype_valid(
+            "boxes", boxes_dtype, [mstype.float32], self.name)
+        validator.check_tensor_dtype_valid(
+            "box_index", box_index_dtype, [mstype.int32], self.name)
+        validator.check_value_type(
+            "crop_size", crop_size_value, [tuple], self.name)
         # check input shape rank
-        validator.check("x rank", len(x_shape), "expected", 4, Rel.EQ, self.name)
-        validator.check("boxes rank", len(boxes_shape), "expected", 2, Rel.EQ, self.name)
-        validator.check("box_index rank", len(box_index_shape), "expected", 1, Rel.EQ, self.name)
-        validator.check("crop_size size", len(crop_size_value), "expected", 2, Rel.EQ, self.name)
-        validator.check("boxes dim_0", boxes_shape[0], "box_index dim_0", box_index_shape[0], Rel.EQ, self.name)
-        validator.check("boxes dim_1", boxes_shape[1], "expected", 4, Rel.EQ, self.name)
+        validator.check("x rank", len(x_shape),
+                        "expected", 4, Rel.EQ, self.name)
+        validator.check("boxes rank", len(boxes_shape),
+                        "expected", 2, Rel.EQ, self.name)
+        validator.check("box_index rank", len(box_index_shape),
+                        "expected", 1, Rel.EQ, self.name)
+        validator.check("crop_size size", len(crop_size_value),
+                        "expected", 2, Rel.EQ, self.name)
+        validator.check(
+            "boxes dim_0", boxes_shape[0], "box_index dim_0", box_index_shape[0], Rel.EQ, self.name)
+        validator.check(
+            "boxes dim_1", boxes_shape[1], "expected", 4, Rel.EQ, self.name)
         # check crop_size_value
-        validator.check("crop_height", crop_size_value[0], "minimum", 0, Rel.GT, self.name)
-        validator.check("crop_width", crop_size_value[1], "minimum", 0, Rel.GT, self.name)
+        validator.check(
+            "crop_height", crop_size_value[0], "minimum", 0, Rel.GT, self.name)
+        validator.check(
+            "crop_width", crop_size_value[1], "minimum", 0, Rel.GT, self.name)
         # check crop_size element type
         validator.check("crop_height dtype", crop_size_dtype[0], "expected", [mstype.int32, mstype.int64], Rel.IN,
                         self.name)
@@ -211,7 +226,7 @@ class NonMaxSuppressionV3(Primitive):
 
 class HSVToRGB(Primitive):
     """
-    Convert one or more images from HSV to RGB. The format of the image(s) should be NHWC.
+    Convert one or more images from HSV to RGB. The format of the image(s) must be NHWC.
 
     Inputs:
         - **x** (Tensor) - The input image must be a 4-D tensor of shape [batch, image_height, image_width, channel].
@@ -307,7 +322,8 @@ class CropAndResizeGradBoxes(Primitive):
     @prim_attr_register
     def __init__(self, method="bilinear"):
         """Initialize CropAndResizeGradBoxes"""
-        self.init_prim_io_names(inputs=['grads', 'images', 'boxes', 'box_index'], outputs=['y'])
+        self.init_prim_io_names(
+            inputs=['grads', 'images', 'boxes', 'box_index'], outputs=['y'])
         validator.check_value_type("method", method, [str], self.name)
         validator.check_string(method, ["bilinear"], "method", self.name)
         self.method = method

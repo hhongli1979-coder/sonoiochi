@@ -52,7 +52,7 @@ class ASGD(Optimizer):
         are grouped, each group can set `weight_decay`, if not, the `weight_decay` in optimizer will be applied.
 
     Args:
-        params (Union[list[Parameter], list[dict]]): Must be list of `Parameter` or list of `dict`. When the
+        params (Union[list[Parameter], list[dict]]): must be list of `Parameter` or list of `dict`. When the
             `parameters` is a list of `dict`, the "params", "lr", "weight_decay", "grad_centralization" and
             "order_params" are the keys can be parsed.
 
@@ -62,29 +62,29 @@ class ASGD(Optimizer):
               If not, the `learning_rate` in optimizer will be used. Fixed and dynamic learning rate are supported.
 
             - weight_decay: Optional. If "weight_decay" in the keys, the value of corresponding weight decay
-              will be used. If not, the `weight_decay` in the optimizer will be used. It should be noted that weight
+              will be used. If not, the `weight_decay` in the optimizer will be used. It must be noted that weight
               decay can be a constant value or a Cell. It is a Cell only when dynamic weight decay is applied. Dynamic
               weight decay is similar to dynamic learning rate, users need to customize a weight decay schedule only
               with global step as input, and during training, the optimizer calls the instance of WeightDecaySchedule
               to get the weight decay value of current step.
 
-            - grad_centralization: Optional. Must be Boolean. If "grad_centralization" is in the keys, the set value
+            - grad_centralization: Optional. must be Boolean. If "grad_centralization" is in the keys, the set value
               will be used. If not, the `grad_centralization` is False by default. This configuration only works on the
               convolution layer.
 
             - order_params: Optional. When parameters is grouped, this usually is used to maintain the order of
-              parameters that appeared in the network to improve performance. The value should be parameters whose
+              parameters that appeared in the network to improve performance. The value must be parameters whose
               order will be followed in optimizer.
               If `order_params` in the keys, other keys will be ignored and the element of 'order_params' must be in
               one group of `params`.
 
         learning_rate (Union[float, int, Tensor, Iterable, LearningRateSchedule]):
 
-            - float: The fixed learning rate value. Must be equal to or greater than 0.
+            - float: The fixed learning rate value. must be equal to or greater than 0.
 
-            - int: The fixed learning rate value. Must be equal to or greater than 0. It will be converted to float.
+            - int: The fixed learning rate value. must be equal to or greater than 0. It will be converted to float.
 
-            - Tensor: Its value should be a scalar or a 1-D vector. For scalar, fixed learning rate will be applied.
+            - Tensor: Its value must be a scalar or a 1-D vector. For scalar, fixed learning rate will be applied.
               For vector, learning rate is dynamic, then the i-th step will take the i-th value as the learning rate.
 
             - Iterable: Learning rate is dynamic. The i-th step will take the i-th value as the learning rate.
@@ -97,9 +97,9 @@ class ASGD(Optimizer):
         t0 (float): The point of starting averaging. Default: 1e6.
         weight_decay (Union[float, int, Cell]): Weight decay (L2 penalty). Default: 0.0.
 
-            - float: The fixed weight decay value. Must be equal to or greater than 0.
+            - float: The fixed weight decay value. must be equal to or greater than 0.
 
-            - int: The fixed weight decay value. Must be equal to or greater than 0. It will be converted to float.
+            - int: The fixed weight decay value. must be equal to or greater than 0. It will be converted to float.
 
             - Cell: Weight decay is dynamic. During training, the optimizer calls the instance of
               the Cell with step as the input to get the weight decay value of current step.
@@ -158,8 +158,10 @@ class ASGD(Optimizer):
         self.t0 = Tensor([t0], dtype=mstype.float32)
         mu, eta = [], []
         for param in self._parameters:
-            mu.append(Parameter(Tensor(1., dtype=mstype.float32), name='%s%s' % ("mu_", param.name)))
-            eta.append(Parameter(Tensor(0., dtype=mstype.float32), name='%s%s' % ("eta_", param.name)))
+            mu.append(Parameter(Tensor(1., dtype=mstype.float32),
+                      name='%s%s' % ("mu_", param.name)))
+            eta.append(Parameter(Tensor(0., dtype=mstype.float32),
+                       name='%s%s' % ("eta_", param.name)))
         self.lens = len(self._parameters)
         self.mu = mindspore.ParameterTuple(mu)
         self.eta = mindspore.ParameterTuple(eta)
@@ -192,12 +194,14 @@ class ASGD(Optimizer):
             param_fp32 = self.cast(param, mstype.float32)
             gradient_fp32 = self.cast(grad, mstype.float32)
             ax_fp32 = self.cast(ax, mstype.float32)
-            param_fp32 = param_fp32 * (1. - self.lambd * eta) - eta * gradient_fp32
+            param_fp32 = param_fp32 * \
+                (1. - self.lambd * eta) - eta * gradient_fp32
 
             self.assign(param, self.cast(param_fp32, param.dtype))
 
             if mu != 1:
-                self.assignadd(ax, self.cast((param_fp32 - ax_fp32) * mu, ax.dtype))
+                self.assignadd(ax, self.cast(
+                    (param_fp32 - ax_fp32) * mu, ax.dtype))
             else:
                 self.assign(ax, param)
 

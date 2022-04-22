@@ -141,6 +141,7 @@ def pack(x):
           ".")
     return stack(x)
 
+
 partial = P.Partial()
 # depend: mount a node to another node
 depend = P.Depend()
@@ -153,7 +154,7 @@ def _convert_grad_position_type(grad_position):
     if isinstance(grad_position, tuple):
         for gp in grad_position:
             if not isinstance(gp, int):
-                raise TypeError(f"For 'F.grad', the element in 'grad_position' should be int, "
+                raise TypeError(f"For 'F.grad', the element in 'grad_position' must be int, "
                                 f"but got {type(gp).__name__}")
             if gp < 0:
                 raise ValueError("The element in grad_position must be >= 0.")
@@ -162,13 +163,15 @@ def _convert_grad_position_type(grad_position):
             raise ValueError("grad_position must be >= 0.")
         grad_position = (grad_position,)
     else:
-        raise TypeError(f"For 'F.grad', the 'grad_position' should be int or tuple, "
+        raise TypeError(f"For 'F.grad', the 'grad_position' must be int or tuple, "
                         f"but got {type(grad_position).__name__}")
     return grad_position
 
 
-grad_by_position = _Grad(get_by_list=False, sens_param=False, get_by_position=True)
-grad_by_position_with_sens = _Grad(get_by_list=False, sens_param=True, get_by_position=True)
+grad_by_position = _Grad(
+    get_by_list=False, sens_param=False, get_by_position=True)
+grad_by_position_with_sens = _Grad(
+    get_by_list=False, sens_param=True, get_by_position=True)
 
 
 def grad(fn, grad_position=0, sens_param=False):
@@ -221,7 +224,7 @@ def _trans_jet_inputs(primals_item, series_item):
     """Trans inputs of jet"""
     value_type = [mstype.int32, mstype.int64, mstype.float32, mstype.float64]
     if not dtype(primals_item) in value_type or dtype(primals_item) != dtype(series_item):
-        raise TypeError(f"For `F.jet`, the elements' types of primals and series should be the same and belong to "
+        raise TypeError(f"For `F.jet`, the elements' types of primals and series must be the same and belong to "
                         f"`mstype.int32, mstype.int64, mstype.float32, mstype.float64`, but got"
                         f" {dtype(primals_item).__name__} and {dtype(series_item).__name__}.")
     if dtype(primals_item) in [mstype.int32, mstype.int64]:
@@ -233,15 +236,17 @@ def _trans_jet_inputs(primals_item, series_item):
 def _check_jet_inputs(primals, series):
     """Check inputs of jet"""
     if not isinstance(primals, type(series)) or not isinstance(primals, (Tensor, tuple)):
-        raise TypeError(f"For 'F.jet', the 'primals' and `series` should be both Tensor or tuple, "
+        raise TypeError(f"For 'F.jet', the 'primals' and `series` must be both Tensor or tuple, "
                         f"but got {type(primals).__name__} and {type(series).__name__}.")
     if isinstance(primals, Tensor):
         if primals.shape != series.shape[1:]:
-            raise ValueError("The shape of each element should be the same as the primals.")
+            raise ValueError(
+                "The shape of each element must be the same as the primals.")
         return _trans_jet_inputs(primals, series)
     if isinstance(primals, tuple):
         if len(primals) != len(series):
-            raise ValueError("The lengths of primals and series should be the same.")
+            raise ValueError(
+                "The lengths of primals and series must be the same.")
         check_primals = []
         check_series = []
         for i, j in zip(primals, series):
@@ -264,7 +269,7 @@ def jet(fn, primals, series):
     Args:
         fn (Union(Cell, function)): Function to do TaylorOperation.
         primals (Union(Tensor, Tuple of Tensors)): The inputs to `fn`.
-        series (Union(Tensor, Tuple of Tensors)): If tuple, the length and type of series should be the same as inputs.
+        series (Union(Tensor, Tuple of Tensors)): If tuple, the length and type of series must be the same as inputs.
             For each Tensor, the length of first dimension `i` represents the `1` to `i+1`-th order of derivative of
             output with respect to the inputs will be figured out.
 
@@ -305,7 +310,8 @@ def jet(fn, primals, series):
     derivative_fn = _taylor(fn)
     concat_op = P.Concat()
     if isinstance(primals, list) and list_len(primals) > 1:
-        inputs = list(map(lambda x, y: concat_op(((expand_dims(x, 0), y))), primals, series))
+        inputs = list(map(lambda x, y: concat_op(
+            ((expand_dims(x, 0), y))), primals, series))
         outputs = derivative_fn(*inputs)
     else:
         inputs = concat_op((expand_dims(primals, 0), series))
@@ -324,7 +330,7 @@ def _trans_derivative_inputs(primals_item):
     """Trans inputs of derivative"""
     value_type = [mstype.int32, mstype.int64, mstype.float32, mstype.float64]
     if not dtype(primals_item) in value_type:
-        raise TypeError(f"For `F.derivative`, the elements of primals should belong to "
+        raise TypeError(f"For `F.derivative`, the elements of primals must belong to "
                         f"`mstype.int32, mstype.int64, mstype.float32, mstype.float64`, but got"
                         f" {dtype(primals_item).__name__}.")
     if dtype(primals_item) in [mstype.int32, mstype.int64]:
@@ -382,9 +388,11 @@ def derivative(fn, primals, order):
     series_one = 1
     if isinstance(primals, tuple):
         trans_primals = [_trans_derivative_inputs(item) for item in primals]
-        inputs = list(map(lambda x: concat_op((expand_dims(x, 0), ones((1,) + x.shape, dtype(x)))), trans_primals))
+        inputs = list(map(lambda x: concat_op(
+            (expand_dims(x, 0), ones((1,) + x.shape, dtype(x)))), trans_primals))
         if order > 1:
-            inputs = list(map(lambda x: concat_op((x, zeros((order - 1,) + x[0].shape, dtype(x)))), inputs))
+            inputs = list(map(lambda x: concat_op(
+                (x, zeros((order - 1,) + x[0].shape, dtype(x)))), inputs))
         outputs = derivative_fn(*inputs)
     else:
         primals = _trans_derivative_inputs(primals)
@@ -409,7 +417,7 @@ def jvp(fn, inputs, v):
         fn (Union[Function, Cell]): The function or net that takes Tensor inputs and returns single tensor or tuple of
             Tensors.
         inputs (Union[Tensor, Tuple or List of Tensors]): The inputs to `fn`.
-        v (Union[Tensor, Tuple or or List of Tensors]): The shape and type of v should be the same as inputs.
+        v (Union[Tensor, Tuple or or List of Tensors]): The shape and type of v must be the same as inputs.
 
     Returns:
         Tuple, tuple of output and jvp.
@@ -465,7 +473,7 @@ def vjp(fn, inputs, v):
         fn (Union[Function, Cell]): The function or net that takes Tensor inputs and returns single tensor or tuple of
             Tensors.
         inputs (Union[Tensor, Tuple or List of Tensors]): The inputs to `fn`.
-        v (Union[Tensor, Tuple or List of Tensors]): The shape and type of v should be the same as outputs.
+        v (Union[Tensor, Tuple or List of Tensors]): The shape and type of v must be the same as outputs.
 
     Returns:
         Tuple, tuple of output and vjp.
@@ -651,7 +659,8 @@ def narrow(inputs, axis, start, length):
     """
     validator.check_axis_in_range(axis, inputs.ndim)
     validator.check_int_range(start, 0, inputs.shape[axis], Rel.INC_LEFT)
-    validator.check_int_range(length, 1, inputs.shape[axis] - start, Rel.INC_BOTH)
+    validator.check_int_range(
+        length, 1, inputs.shape[axis] - start, Rel.INC_BOTH)
 
     begins = [0] * inputs.ndim
     begins[axis] = start
@@ -662,7 +671,8 @@ def narrow(inputs, axis, start, length):
 
 @constexpr
 def _raise_type_error():
-    raise TypeError("The inputs type should be a Tensor, tuple or list of Tensors.")
+    raise TypeError(
+        "The inputs type must be a Tensor, tuple or list of Tensors.")
 
 
 @constexpr
@@ -678,13 +688,15 @@ def _check_select_type_match(scalar, tensor_type, scalar_name, tensor_name):
 @constexpr
 def _check_select_shape_match(input_shape, cond_shape, tensor_name):
     if input_shape != cond_shape:
-        raise ValueError(f"For functional operator[select], the cond shape must be same as {tensor_name} shape.")
+        raise ValueError(
+            f"For functional operator[select], the cond shape must be same as {tensor_name} shape.")
 
 
 @constexpr
 def _check_select_type(is_cond_tensor, is_x_scalar, is_y_scalar, is_x_tensor, is_y_tensor):
     if not is_cond_tensor:
-        raise TypeError(f"For functional operator[select], the input[cond] must be a Tensor.")
+        raise TypeError(
+            f"For functional operator[select], the input[cond] must be a Tensor.")
     if is_x_scalar and not is_y_tensor:
         raise TypeError(f"For functional operator[select], the input[x] is int or float, "
                         f"then the input[y] must be a Tensor.")
@@ -765,7 +777,8 @@ def select(cond, x, y):
     is_x_tensor = isinstance(x, Tensor)
     is_y_tensor = isinstance(y, Tensor)
     is_cond_tensor = isinstance(cond, Tensor)
-    _check_select_type(is_cond_tensor, is_x_scalar, is_y_scalar, is_x_tensor, is_y_tensor)
+    _check_select_type(is_cond_tensor, is_x_scalar,
+                       is_y_scalar, is_x_tensor, is_y_tensor)
     input_x = x
     input_y = y
     if is_x_scalar:
@@ -815,7 +828,7 @@ def vmap(fn, in_axes=0, out_axes=0):
     Args:
         fn (Function or Cell): Function to be mapped over batch axes, which takes at least one argument and returns
             one or more Tensors or the type of data supported by the MindSpore Tensor.
-        in_axes (int or nested structure): Specifies which dimensions (axes) of the inputs should be mapped over.
+        in_axes (int or nested structure): Specifies which dimensions (axes) of the inputs must be mapped over.
             If `in_axes` is an integer, all arguments of `fn` are mapped over according to this axis. If `in_axes`
             is a tuple or list, which composed of integers or Nones and the length should equal to the number of
             positional arguments to `fn`, indicates which axis to map for each corresponding positional argument.
@@ -948,7 +961,7 @@ def print_info(info):
 
 def make_sparse_tensor(indices, values, dense_shape):
     """Call make_coo_tensor in this function."""
-    print_info("WARNING: 'SparseTensor' is deprecated from version 1.7 and will be removed in a future version. " + \
+    print_info("WARNING: 'SparseTensor' is deprecated from version 1.7 and will be removed in a future version. " +
                "Please use 'COOTensor' instead.")
     return make_coo_tensor(indices, values, dense_shape)
 
@@ -1014,7 +1027,8 @@ tensor_operator_registry.register('csr_reduce_sum', csr_reduce_sum)
 tensor_operator_registry.register('narrow', narrow)
 tensor_operator_registry.register('sort', sort)
 tensor_operator_registry.register('zeros', zeros)
-tensor_operator_registry.register('tensor_scatter_update', tensor_scatter_update)
+tensor_operator_registry.register(
+    'tensor_scatter_update', tensor_scatter_update)
 tensor_operator_registry.register('tensor_scatter_add', tensor_scatter_add)
 __all__ = [name for name in dir() if name[0] != "_"]
 __all__.remove('Primitive')

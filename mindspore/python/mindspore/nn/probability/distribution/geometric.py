@@ -246,7 +246,7 @@ class Geometric(Distribution):
         Evaluate cross entropy between Geometric distributions.
 
         Args:
-            dist (str): The type of the distributions. Should be "Geometric" in this case.
+            dist (str): The type of the distributions. must be "Geometric" in this case.
             probs1_b (Tensor): The probability of success of distribution b.
             probs1_a (Tensor): The probability of success of distribution a. Default: self.probs.
         """
@@ -302,7 +302,7 @@ class Geometric(Distribution):
         Evaluate Geometric-Geometric kl divergence, i.e. KL(a||b).
 
         Args:
-            dist (str): The type of the distributions. Should be "Geometric" in this case.
+            dist (str): The type of the distributions. must be "Geometric" in this case.
             probs1_b (Tensor): The probability of success of distribution b.
             probs1_a (Tensor): The probability of success of distribution a. Default: self.probs.
 

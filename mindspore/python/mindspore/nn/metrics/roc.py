@@ -27,7 +27,7 @@ class ROC(Metric):
         class_num (int): The number of classes. It is not necessary to provide this argument under the binary
                             classification scenario. Default: None.
         pos_label (int): Determine the integer of positive class. For binary problems, it is translated to 1 by default.
-                            For multiclass problems, this argument should not be set, as it will
+                            For multiclass problems, this argument cannot be set, as it will
                             iteratively changed in the range [0,num_classes-1]. Default: None.
 
     Supported Platforms:
@@ -68,10 +68,13 @@ class ROC(Metric):
         [array([1.28, 0.28, 0.2, 0.1, 0.05]), array([1.55, 0.55, 0.2, 0.05]), array([1.15, 0.15, 0.05]),
         array([1.75, 0.75, 0.05])]
     """
+
     def __init__(self, class_num=None, pos_label=None):
         super().__init__()
-        self.class_num = class_num if class_num is None else validator.check_value_type("class_num", class_num, [int])
-        self.pos_label = pos_label if pos_label is None else validator.check_value_type("pos_label", pos_label, [int])
+        self.class_num = class_num if class_num is None else validator.check_value_type(
+            "class_num", class_num, [int])
+        self.pos_label = pos_label if pos_label is None else validator.check_value_type(
+            "pos_label", pos_label, [int])
         self.clear()
 
     def clear(self):
@@ -99,7 +102,8 @@ class ROC(Metric):
         y_pred = self._convert_data(inputs[0])
         y = self._convert_data(inputs[1])
 
-        y_pred, y, class_num, pos_label = _precision_recall_curve_update(y_pred, y, self.class_num, self.pos_label)
+        y_pred, y, class_num, pos_label = _precision_recall_curve_update(
+            y_pred, y, self.class_num, self.pos_label)
 
         self.y_pred = y_pred
         self.y = y
@@ -110,7 +114,8 @@ class ROC(Metric):
     def _roc_eval(self, y_pred, y, class_num, pos_label, sample_weights=None):
         """Computes the ROC curve."""
         if class_num == 1:
-            fps, tps, thresholds = _binary_clf_curve(y_pred, y, sample_weights=sample_weights, pos_label=pos_label)
+            fps, tps, thresholds = _binary_clf_curve(
+                y_pred, y, sample_weights=sample_weights, pos_label=pos_label)
             tps = np.squeeze(np.hstack([np.zeros(1, dtype=tps.dtype), tps]))
             fps = np.squeeze(np.hstack([np.zeros(1, dtype=fps.dtype), fps]))
             thresholds = np.hstack([thresholds[0][None] + 1, thresholds])
@@ -130,7 +135,8 @@ class ROC(Metric):
         fpr, tpr, thresholds = [], [], []
         for c in range(class_num):
             preds_c = y_pred[:, c]
-            res = self._roc(preds_c, y, class_num=1, pos_label=c, sample_weights=sample_weights)
+            res = self._roc(preds_c, y, class_num=1, pos_label=c,
+                            sample_weights=sample_weights)
             fpr.append(res[0])
             tpr.append(res[1])
             thresholds.append(res[2])
@@ -149,12 +155,13 @@ class ROC(Metric):
             class_num (int): Integer with the number of classes. For the problem of binary classification, it is not
                 necessary to provide this argument. Default: None.
             pos_label (int): Determine the integer of positive class. Default: None. For binary problems, it is
-                translated to 1. For multiclass problems, this argument should not be set, as it is iteratively changed
+                translated to 1. For multiclass problems, this argument cannot be set, as it is iteratively changed
                 in the range [0,num_classes-1]. Default: None.
             sample_weights (Union[None, np.ndarray]): If sample_weights is None, the weight value is 1.
                 If sample_weights is ndarray, the weight value is the ndarray value.
         """
-        y_pred, y, class_num, pos_label = _precision_recall_curve_update(y_pred, y, class_num, pos_label)
+        y_pred, y, class_num, pos_label = _precision_recall_curve_update(
+            y_pred, y, class_num, pos_label)
 
         return self._roc_eval(y_pred, y, class_num, pos_label, sample_weights)
 
@@ -178,7 +185,8 @@ class ROC(Metric):
 
         """
         if self._is_update is False:
-            raise RuntimeError("Please call the 'update' method before calling 'eval' method.")
+            raise RuntimeError(
+                "Please call the 'update' method before calling 'eval' method.")
 
         y_pred = np.squeeze(self.y_pred)
         y = np.squeeze(self.y)
@@ -196,7 +204,7 @@ def _precision_recall_curve_update(y_pred, y, class_num, pos_label):
     if len(y_pred.shape) == len(y.shape):
         if class_num is not None and class_num != 1:
             raise ValueError(f"For 'ROC', when predicted value (input[0]) and true value (input[1]) have the same "
-                             f"shape, the 'class_num' should be 1, but got {class_num}.")
+                             f"shape, the 'class_num' must be 1, but got {class_num}.")
         class_num = 1
         if pos_label is None:
             pos_label = 1
@@ -207,7 +215,7 @@ def _precision_recall_curve_update(y_pred, y, class_num, pos_label):
     elif len(y_pred.shape) == len(y.shape) + 1:
         if pos_label is not None:
             raise ValueError(f"For 'ROC', when the dimension of predicted value (input[0]) equals the dimension "
-                             f"of true value (input[1]) add 1, the 'pos_label' should be None, "
+                             f"of true value (input[1]) add 1, the 'pos_label' must be None, "
                              f"but got {pos_label}.")
         if class_num != y_pred.shape[1]:
             raise ValueError("For 'ROC', the 'class_num' should equal the number of classes from predicted value "

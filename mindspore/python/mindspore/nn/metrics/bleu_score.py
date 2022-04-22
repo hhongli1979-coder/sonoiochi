@@ -47,6 +47,7 @@ class BleuScore(Metric):
         >>> print(bleu_score)
         0.5946035575013605
     """
+
     def __init__(self, n_gram=4, smooth=False):
         super().__init__()
         self.n_gram = validator.check_value_type("n_gram", n_gram, [int])
@@ -110,7 +111,7 @@ class BleuScore(Metric):
         reference_corpus = inputs[1]
         if len(candidate_corpus) != len(reference_corpus):
             raise ValueError("For 'BleuScore.update', 'translate_corpus' (inputs[0]) and 'reference_corpus' "
-                             "(inputs[1]) should be equal in length, but got {}, {}"
+                             "(inputs[1]) must be equal in length, but got {}, {}"
                              .format(len(candidate_corpus), len(reference_corpus)))
 
         for (candidate, references) in zip(candidate_corpus, reference_corpus):
@@ -127,10 +128,12 @@ class BleuScore(Metric):
             ngram_counter_clip = translation_counter & reference_counter
 
             for counter_clip in ngram_counter_clip:
-                self._numerator[len(counter_clip) - 1] += ngram_counter_clip[counter_clip]
+                self._numerator[len(counter_clip) -
+                                1] += ngram_counter_clip[counter_clip]
 
             for counter in translation_counter:
-                self._denominator[len(counter) - 1] += translation_counter[counter]
+                self._denominator[len(counter) -
+                                  1] += translation_counter[counter]
 
         self._trans_len = np.array(self._c)
         self._ref_len = np.array(self._r)
@@ -148,7 +151,8 @@ class BleuScore(Metric):
 
         """
         if self._is_update is False:
-            raise RuntimeError("Please call the 'update' method before calling 'eval' method.")
+            raise RuntimeError(
+                "Please call the 'update' method before calling 'eval' method.")
         if min(self._numerator) == 0.0:
             return np.array(0.0)
 
@@ -158,9 +162,11 @@ class BleuScore(Metric):
         else:
             precision_scores = self._numerator / self._denominator
 
-        log_precision_scores = np.array([1.0 / self.n_gram] * self.n_gram) * np.log(precision_scores)
+        log_precision_scores = np.array(
+            [1.0 / self.n_gram] * self.n_gram) * np.log(precision_scores)
         geometric_mean = np.exp(np.sum(log_precision_scores))
-        brevity_penalty = np.array(1.0) if self._c > self._r else np.exp(1 - (self._ref_len / self._trans_len))
+        brevity_penalty = np.array(1.0) if self._c > self._r else np.exp(
+            1 - (self._ref_len / self._trans_len))
         bleu = brevity_penalty * geometric_mean
 
         return bleu

@@ -30,7 +30,7 @@ class Fbeta(Metric):
                 {(1+\beta^2) \cdot true\_positive +\beta^2 \cdot false\_negative + false\_positive}
 
     Args:
-        beta (Union[float, int]): Beta coefficient in the F measure. `beta` should be greater than 0.
+        beta (Union[float, int]): Beta coefficient in the F measure. `beta` must be greater than 0.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -48,11 +48,13 @@ class Fbeta(Metric):
         >>> print(fbeta)
         [0.66666667 0.66666667]
     """
+
     def __init__(self, beta):
         super(Fbeta, self).__init__()
         self.eps = sys.float_info.min
         if not beta > 0:
-            raise ValueError("For 'Fbeta', the argument 'beta' must be greater than 0, but got {}.".format(beta))
+            raise ValueError(
+                "For 'Fbeta', the argument 'beta' must be greater than 0, but got {}.".format(beta))
         self.beta = beta
         self.clear()
 
@@ -121,7 +123,8 @@ class Fbeta(Metric):
         Returns:
             numpy.ndarray or numpy.float64, the computed result.
         """
-        validator.check_value_type("average", average, [bool], self.__class__.__name__)
+        validator.check_value_type(
+            "average", average, [bool], self.__class__.__name__)
         if self._class_num == 0:
             raise RuntimeError("The 'Fbeta' can not be calculated, because the number of samples is 0, "
                                "please check whether your inputs(predicted value, true value) are empty, "
@@ -158,5 +161,6 @@ class F1(Fbeta):
         >>> print(result)
         [0.66666667 0.66666667]
     """
+
     def __init__(self):
         super(F1, self).__init__(1.0)

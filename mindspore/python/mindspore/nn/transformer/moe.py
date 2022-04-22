@@ -44,7 +44,7 @@ class MoEConfig:
                 which is >=1.0. Default: 1.1.
             aux_loss_factor (float): The factor is used to indicate how much the load balance loss (produced by the
                 router) to be added to the entire model loss, which is < 1.0. Default: 0.05.
-            num_experts_chosen (int): The number of experts is chosen by each token and it should not be larger
+            num_experts_chosen (int): The number of experts is chosen by each token and it cannot be larger
                 than expert_num. Default: 1.
         Supported Platforms:
             ``Ascend``
@@ -61,13 +61,13 @@ class MoEConfig:
         Validator.check_positive_float(aux_loss_factor, "aux_loss_factor")
         Validator.check_positive_int(num_experts_chosen, "num_experts_chosen")
         if capacity_factor < 1.0:
-            raise ValueError(f"'capacity_factor' should be equal to or greater than 1.0, "
+            raise ValueError(f"'capacity_factor' must be equal to or greater than 1.0, "
                              f"but got {capacity_factor}.")
         if aux_loss_factor >= 1.0:
-            raise ValueError(f"'aux_loss_factor' should be less than 1.0, "
+            raise ValueError(f"'aux_loss_factor' must be less than 1.0, "
                              f"but got {aux_loss_factor}.")
         if num_experts_chosen > expert_num:
-            raise ValueError(f"'num_experts_chosen' should not be larger than 'expert_num', "
+            raise ValueError(f"'num_experts_chosen' cannot be larger than 'expert_num', "
                              f"but got {num_experts_chosen}.")
         self.expert_num = expert_num
         self.capacity_factor = capacity_factor
@@ -83,7 +83,8 @@ def _check_moe_config(moe_config=None, parallel_config=None):
         check if MoE with right configuration.
     """
     if not isinstance(moe_config, MoEConfig):
-        raise TypeError(f"'moe_config' should be an instance of MoEConfig, but got {type(moe_config).__name__}.")
+        raise TypeError(
+            f"'moe_config' must be an instance of MoEConfig, but got {type(moe_config).__name__}.")
     use_moe = (moe_config.expert_num > 1)
     if use_moe is False:
         return
@@ -95,15 +96,15 @@ def _check_moe_config(moe_config=None, parallel_config=None):
 
     device_num = D.get_group_size()
     if device_num % parallel_config.expert_parallel != 0:
-        raise ValueError(f"device_num: {device_num} should be a multiple of expert_parallel: "
+        raise ValueError(f"device_num: {device_num} must be a multiple of expert_parallel: "
                          f"{parallel_config.expert_parallel}.")
     if parallel_config.data_parallel % parallel_config.expert_parallel != 0:
-        raise ValueError(f"data parallel: {parallel_config.data_parallel} should be a multiple of "
+        raise ValueError(f"data parallel: {parallel_config.data_parallel} must be a multiple of "
                          f"expert_parallel: {parallel_config.expert_parallel} when using MoE.")
     if parallel_config.data_parallel * parallel_config.model_parallel > device_num:
         raise ValueError(f"The product of the data parallel: {parallel_config.data_parallel} and "
                          f"model parallel: {parallel_config.model_parallel} "
-                         f"should be less than device_num: {device_num}.")
+                         f"must be less than device_num: {device_num}.")
 
 
 @constexpr
@@ -131,7 +132,7 @@ class MoE(Cell):
             Default `default_moeparallel_config`, an instance of `MoEParallelConfig` with default args.
 
     Inputs:
-        - **x** (Tensor) - should be `[batch, seq_length, hidden_size]`. Float tensor.
+        - **x** (Tensor) - must be `[batch, seq_length, hidden_size]`. Float tensor.
 
     Outputs:
         Tensor, the output of this layer after mapping. The shape is `[batch, seq_length, hidden_size]`.
@@ -211,7 +212,8 @@ class MoE(Cell):
         input_tensor = self.reshape(input_tensor, (-1, self.hidden_size))
         bs_and_dmodel = self.shape(input_tensor)
         tokens_per_group = bs_and_dmodel[0] // self.dp_group
-        input_tensor = self.reshape(input_tensor, (self.dp_group, tokens_per_group, self.hidden_size))
+        input_tensor = self.reshape(
+            input_tensor, (self.dp_group, tokens_per_group, self.hidden_size))
 
         expert_capacity = calculate_expert_capacity(self.num_experts_chosen, tokens_per_group,
                                                     self.capacity_factor, self.expert_dim)
@@ -267,7 +269,8 @@ class MoE(Cell):
         combined_output = self.batch_mm2(expert_output, combine_tensor)
         # combined_output's shape: (self.dp_group, tokens_per_group, self.hidden_size)
         combined_output = self.transpose_3dim(combined_output, (0, 2, 1))
-        combined_output = self.reshape(combined_output, (bs_and_dmodel[0], bs_and_dmodel[1]))
+        combined_output = self.reshape(
+            combined_output, (bs_and_dmodel[0], bs_and_dmodel[1]))
         combined_output = self.reshape(combined_output, input_shape)
 
         aux_loss = self.mul(self.aux_loss_factor, aux_loss)
@@ -276,7 +279,7 @@ class MoE(Cell):
 
 class Router(Cell):
     r"""
-        A router backbone used to calculate logits of each token, which should be cascaded by router implementations
+        A router backbone used to calculate logits of each token, which must be cascaded by router implementations
         mapping tokens to experts.
         when moe_config.num_experts_chosen = 1, use top1 routing;
         when moe_config.num_experts_chosen > 1, use topk routing
@@ -309,11 +312,14 @@ class Router(Cell):
             self.num_experts_chosen = moe_config.num_experts_chosen
             self.training = training
             self.routing_policy = routing_policy
-            self.noisy_policy = None  # candidate: ["jitter", "rsample", "None"]
+            # candidate: ["jitter", "rsample", "None"]
+            self.noisy_policy = None
             self.noisy_epsilon = 1e-2
-            self.noise = Tensor(np.random.uniform(1 - self.noisy_epsilon, 1 + self.noisy_epsilon, (d_model,)))
+            self.noise = Tensor(np.random.uniform(
+                1 - self.noisy_epsilon, 1 + self.noisy_epsilon, (d_model,)))
 
-            self.dense = Dense(in_channels=self.d_model, out_channels=self.expert_dim, has_bias=False)
+            self.dense = Dense(in_channels=self.d_model,
+                               out_channels=self.expert_dim, has_bias=False)
             self.mul = P.Mul()
             self.cast = P.Cast()
 
@@ -330,11 +336,14 @@ class Router(Cell):
             self.num_experts_chosen = moe_config.num_experts_chosen
             self.training = training
             self.routing_policy = routing_policy
-            self.noisy_policy = None  # candidate: ["jitter", "rsample", "None"]
+            # candidate: ["jitter", "rsample", "None"]
+            self.noisy_policy = None
             self.noisy_epsilon = 1e-2
-            self.noise = Tensor(np.random.uniform(1 - self.noisy_epsilon, 1 + self.noisy_epsilon, (d_model,)))
+            self.noise = Tensor(np.random.uniform(
+                1 - self.noisy_epsilon, 1 + self.noisy_epsilon, (d_model,)))
 
-            self.dense = Dense(in_channels=self.d_model, out_channels=self.expert_dim, has_bias=False)
+            self.dense = Dense(in_channels=self.d_model,
+                               out_channels=self.expert_dim, has_bias=False)
             self.dense.matmul.shard(((dp, 1), (1, 1)))
             self.mul = P.Mul().shard(((dp, 1, 1), (dp,)))
             self.cast = P.Cast()
@@ -442,7 +451,8 @@ class TopkRouter(Cell):
             self.reshape = P.Reshape()
             self.shape = P.Shape()
             self.softmax = P.Softmax(axis=-1).shard(((dp, 1, 1,),))
-            self.argmax = P.ArgMaxWithValue(axis=-1, keep_dims=False).shard(((dp, 1, 1),))
+            self.argmax = P.ArgMaxWithValue(
+                axis=-1, keep_dims=False).shard(((dp, 1, 1),))
             self.num_experts_chosen = moe_config.num_experts_chosen
             self.onehot = P.OneHot().shard(((dp, 1, 1), (), ()))
             self.onehot2 = P.OneHot().shard(((dp, 1, 1), (), ()))
@@ -450,8 +460,10 @@ class TopkRouter(Cell):
             self.on_value = Tensor(1.0, mstype.float32)
             self.off_value = Tensor(0.0, mstype.float32)
 
-            self.reduce_mean = P.ReduceMean(keep_dims=False).shard(((dp, 1, 1),))
-            self.reduce_mean2 = P.ReduceMean(keep_dims=False).shard(((dp, 1, 1),))
+            self.reduce_mean = P.ReduceMean(
+                keep_dims=False).shard(((dp, 1, 1),))
+            self.reduce_mean2 = P.ReduceMean(
+                keep_dims=False).shard(((dp, 1, 1),))
             self.reduce_mean3 = P.ReduceMean(keep_dims=False).shard(((dp, 1),))
             self.mul = P.Mul().shard(((dp, 1), (dp, 1)))
             self.mul2 = P.Mul().shard(((), ()))
@@ -475,8 +487,10 @@ class TopkRouter(Cell):
             self.cumsum = P.CumSum(exclusive=True).shard(((dp, 1, 1),))
             self.less = P.Less().shard(((dp, 1, 1), ()))
             self.reduce_sum = P.ReduceSum(keep_dims=False).shard(((dp, 1, 1),))
-            self.reduce_sum_keep = P.ReduceSum(keep_dims=True).shard(((dp, 1, 1),))
-            self.reduce_sum_keep2 = P.ReduceSum(keep_dims=True).shard(((dp, 1, 1, 1),))
+            self.reduce_sum_keep = P.ReduceSum(
+                keep_dims=True).shard(((dp, 1, 1),))
+            self.reduce_sum_keep2 = P.ReduceSum(
+                keep_dims=True).shard(((dp, 1, 1, 1),))
             self.expand = P.ExpandDims().shard(((dp, 1),))
             self.expand2 = P.ExpandDims().shard(((dp, 1, 1),))
 
@@ -511,45 +525,53 @@ class TopkRouter(Cell):
         # Mask out the experts that have overflowed the expert_capacity.
         # expert_gate's shape: (dp_group, tokens_per_group)
         expert_gate = self.mul6(expert_gate, expert_mask_flat)
-        output = (expert_mask, expert_gate, expert_mask_flat, position_in_expert)
+        output = (expert_mask, expert_gate,
+                  expert_mask_flat, position_in_expert)
         return output
 
     def construct(self, router_logits):
         router_logits_shape = self.shape(router_logits)
-        router_logits = self.reshape(router_logits, (-1, router_logits_shape[-1]))
+        router_logits = self.reshape(
+            router_logits, (-1, router_logits_shape[-1]))
         logits_shape = self.shape(router_logits)
         tokens_per_group = logits_shape[0] // self.dp_group
         expert_capacity = calculate_expert_capacity(self.num_experts_chosen, tokens_per_group, self.capacity_factor,
                                                     self.expert_dim)
-        router_logits = self.reshape(router_logits, (self.dp_group, tokens_per_group, self.expert_dim))
+        router_logits = self.reshape(
+            router_logits, (self.dp_group, tokens_per_group, self.expert_dim))
 
         accum_expert_mask = 0
         accum_expert_gate = 0
         loss = 0
         mask_count = 0
         accum_combine_tensor = 0
-        # Probabilities for each token of what expert is should be sent to
+        # Probabilities for each token of what expert is must be sent to
         router_prob = self.softmax(router_logits)
 
         for expert_chosen_index in range(self.num_experts_chosen):
             # for each token, set the router_prob of the selected experts to zero
-            router_prob = self.mul4(router_prob, self.sub(self.on_value, accum_expert_mask))
+            router_prob = self.mul4(router_prob, self.sub(
+                self.on_value, accum_expert_mask))
             # shape is : (dp_group, tokens_per_group)
             expert_index, expert_gate = self.argmax(router_prob)
             # expert_mask's shape: (dp_group, tokens_per_group, self.expert_dim)
-            expert_mask = self.onehot(expert_index, self.expert_dim, self.on_value, self.off_value)
+            expert_mask = self.onehot(
+                expert_index, self.expert_dim, self.on_value, self.off_value)
             # renormalize the rest prob to be of sum 1
-            router_prob_normal = self.div1(router_prob, self.add1(self.reduce_sum_keep(router_prob, -1), 1e-9))
+            router_prob_normal = self.div1(router_prob, self.add1(
+                self.reduce_sum_keep(router_prob, -1), 1e-9))
 
             # the balance loss is computed at each routing step
             loss += self._auxiliary_loss(expert_mask, router_prob_normal)
 
             output = self._maskout_overflowed_tokens(expert_mask, expert_capacity, expert_gate,
                                                      mask_count, expert_chosen_index)
-            expert_mask, expert_gate, expert_mask_flat, position_in_expert = output[0], output[1], output[2], output[3]
+            expert_mask, expert_gate, expert_mask_flat, position_in_expert = output[
+                0], output[1], output[2], output[3]
             accum_expert_mask = self.add(accum_expert_mask, expert_mask)
             accum_expert_gate = self.add3(accum_expert_gate, expert_gate)
-            mask_count = self.add(mask_count, self.reduce_sum_keep(expert_mask, 1))
+            mask_count = self.add(
+                mask_count, self.reduce_sum_keep(expert_mask, 1))
 
             # combine_tensor's shape: (dp_group, tokens_per_group)
             combine_tensor = self.mul7(expert_gate, expert_mask_flat)
@@ -560,11 +582,14 @@ class TopkRouter(Cell):
             combine_tensor = self.mul9(self.expand2(combine_tensor, -1),
                                        self.onehot3(self.cast(position_in_expert, mstype.int32), expert_capacity,
                                                     self.on_value, self.off_value))
-            accum_combine_tensor = self.add2(accum_combine_tensor, combine_tensor)
+            accum_combine_tensor = self.add2(
+                accum_combine_tensor, combine_tensor)
 
         # expert weights normalization
-        combine_tensor_sum = self.reduce_sum_keep2(self.reduce_sum_keep2(accum_combine_tensor, -1), -2)
-        accum_combine_tensor = self.div2(accum_combine_tensor, self.add4(combine_tensor_sum, 1e-9))
+        combine_tensor_sum = self.reduce_sum_keep2(
+            self.reduce_sum_keep2(accum_combine_tensor, -1), -2)
+        accum_combine_tensor = self.div2(
+            accum_combine_tensor, self.add4(combine_tensor_sum, 1e-9))
         # dispatch_tensor is of boolean type. Here, using NotEqual instead of Cast, for that 'Cast to bool' has
         # bad performance
         dispatch_tensor = self.not_equal(accum_combine_tensor, 0.0)

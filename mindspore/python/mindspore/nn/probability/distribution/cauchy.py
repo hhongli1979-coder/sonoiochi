@@ -330,7 +330,7 @@ class Cauchy(Distribution):
         Evaluate Cauchy-Cauchy kl divergence, i.e. KL(a||b).
 
         Args:
-            dist (str): The type of the distributions. Should be "Cauchy" in this case.
+            dist (str): The type of the distributions. must be "Cauchy" in this case.
             loc_b (Tensor): The loc of distribution b.
             scale_b (Tensor): The scale of distribution b.
             loc (Tensor): The loc of distribution a. Default: self.loc.
@@ -356,7 +356,7 @@ class Cauchy(Distribution):
         Evaluate cross entropy between Cauchy distributions.
 
         Args:
-            dist (str): The type of the distributions. Should be "Cauchy" in this case.
+            dist (str): The type of the distributions. must be "Cauchy" in this case.
             loc_b (Tensor): The loc of distribution b.
             scale_b (Tensor): The scale of distribution b.
             loc (Tensor): The loc of distribution a. Default: self.loc.

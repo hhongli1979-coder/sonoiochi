@@ -30,7 +30,7 @@ FIFOReplayBuffer::FIFOReplayBuffer(size_t capacity, const std::vector<size_t> &s
   for (const auto &size : schema) {
     size_t alloc_size = size * capacity;
     if (alloc_size == 0) {
-      MS_LOG(ERROR) << "Malloc size can not be 0.";
+      MS_LOG(ERROR) << "Malloc size cannot be 0.";
       return;
     }
 

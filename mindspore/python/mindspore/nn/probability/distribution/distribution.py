@@ -161,8 +161,8 @@ class Distribution(Cell):
         # cast value to a tensor if it is not None
         value_t = None if value is None else cast_to_tensor(
             value, self.parameter_type)
-        self.default_parameters += [value_t,]
-        self.parameter_names += [name,]
+        self.default_parameters += [value_t, ]
+        self.parameter_names += [name, ]
         return value_t
 
     def _check_param_type(self, *args):

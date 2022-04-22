@@ -45,7 +45,7 @@ class PowerTransform(Bijector):
         - **forward_log_jacobian**
         - **inverse_log_jacobian**
 
-        It should be notice that the inputs to APIs of the PowerTransform bijector should be always a tensor,
+        It must be notice that the inputs to APIs of the PowerTransform bijector must be always a tensor,
         with a shape that can be broadcasted to that of `power`.
         For more details of all APIs, including the inputs and outputs of the PowerTransform bijector,
         please refer to :class:`mindspore.nn.probability.bijector.Bijector`, and examples below.

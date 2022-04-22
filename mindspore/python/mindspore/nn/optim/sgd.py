@@ -28,7 +28,8 @@ _sgd_opt = C.MultitypeFuncGraph("sgd_opt")
 def _tensor_run_opt_ext(opt, momentum, learning_rate, gradient, weight, accum, stat):
     """Apply sgd optimizer to the weight parameter using Tensor."""
     success = True
-    success = F.depend(success, opt(weight, gradient, learning_rate, accum, momentum, stat))
+    success = F.depend(success, opt(
+        weight, gradient, learning_rate, accum, momentum, stat))
     return success
 
 
@@ -58,7 +59,7 @@ class SGD(Optimizer):
     Here : where p, v and u denote the parameters, accum, and momentum respectively.
 
     Args:
-        params (Union[list[Parameter], list[dict]]): Must be list of `Parameter` or list of `dict`. When the
+        params (Union[list[Parameter], list[dict]]): must be list of `Parameter` or list of `dict`. When the
             `params` is a list of `dict`, the string "params", "lr", "grad_centralization" and
             "order_params" are the keys can be parsed.
 
@@ -69,23 +70,23 @@ class SGD(Optimizer):
 
             - weight_decay: Using different `weight_decay` by grouping parameters is currently not supported.
 
-            - grad_centralization: Optional. Must be Boolean. If "grad_centralization" is in the keys, the set value
+            - grad_centralization: Optional. must be Boolean. If "grad_centralization" is in the keys, the set value
               will be used. If not, the `grad_centralization` is False by default. This configuration only works on the
               convolution layer.
 
             - order_params: Optional. When parameters is grouped, this usually is used to maintain the order of
-              parameters that appeared in the network to improve performance. The value should be parameters whose
+              parameters that appeared in the network to improve performance. The value must be parameters whose
               order will be followed in optimizer.
               If `order_params` in the keys, other keys will be ignored and the element of 'order_params' must be in
               one group of `params`.
 
         learning_rate (Union[float, int, Tensor, Iterable, LearningRateSchedule]): Default: 0.1.
 
-            - float: The fixed learning rate value. Must be equal to or greater than 0.
+            - float: The fixed learning rate value. must be equal to or greater than 0.
 
-            - int: The fixed learning rate value. Must be equal to or greater than 0. It will be converted to float.
+            - int: The fixed learning rate value. must be equal to or greater than 0. It will be converted to float.
 
-            - Tensor: Its value should be a scalar or a 1-D vector. For scalar, fixed learning rate will be applied.
+            - Tensor: Its value must be a scalar or a 1-D vector. For scalar, fixed learning rate will be applied.
               For vector, learning rate is dynamic, then the i-th step will take the i-th value as the learning rate.
 
             - Iterable: Learning rate is dynamic. The i-th step will take the i-th value as the learning rate.
@@ -144,26 +145,27 @@ class SGD(Optimizer):
     def __init__(self, params, learning_rate=0.1, momentum=0.0, dampening=0.0, weight_decay=0.0, nesterov=False,
                  loss_scale=1.0):
 
-        super(SGD, self).__init__(learning_rate, params, weight_decay, loss_scale)
+        super(SGD, self).__init__(learning_rate,
+                                  params, weight_decay, loss_scale)
 
         if isinstance(momentum, int):
             momentum = float(momentum)
         if not isinstance(momentum, float):
-            raise TypeError("For 'SGD', the argument 'momentum' should be float type, "
+            raise TypeError("For 'SGD', the argument 'momentum' must be float type, "
                             "but got {}.".format(type(momentum)))
 
         if isinstance(momentum, float) and momentum < 0.0:
-            raise ValueError("For 'SGD', the argument 'momentum' should be at least 0.0, "
+            raise ValueError("For 'SGD', the argument 'momentum' must be at least 0.0, "
                              "but got {}".format(momentum))
 
         if isinstance(dampening, int):
             dampening = float(dampening)
         if not isinstance(dampening, float):
-            raise TypeError("For 'SGD', the argument 'dampening' should be float type, "
+            raise TypeError("For 'SGD', the argument 'dampening' must be float type, "
                             "but got {}.".format(type(dampening)))
 
         if dampening < 0.0:
-            raise ValueError("For 'SGD', the argument 'dampening' should be at least 0.0, "
+            raise ValueError("For 'SGD', the argument 'dampening' must be at least 0.0, "
                              "but got 'dampening' {}".format(dampening))
         self.dampening = dampening
 
@@ -179,7 +181,8 @@ class SGD(Optimizer):
 
         self.opt = P.SGD(dampening, weight_decay, nesterov)
 
-        self.momentum = Parameter(Tensor(momentum, mstype.float32), name="momentum")
+        self.momentum = Parameter(
+            Tensor(momentum, mstype.float32), name="momentum")
         self.accum = self._parameters.clone(prefix="accum", init='zeros')
         self.stat = self._parameters.clone(prefix="stat", init='ones')
 

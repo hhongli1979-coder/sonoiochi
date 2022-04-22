@@ -46,11 +46,12 @@ class TopKCategoricalAccuracy(Metric):
         >>> print(output)
         0.6666666666666666
     """
+
     def __init__(self, k):
         super(TopKCategoricalAccuracy, self).__init__()
         if not isinstance(k, int):
             raise TypeError("For 'TopKCategoricalAccuracy', the type of "
-                            "the argument 'k' should be int, but got 'k' type: {}.".format(type(k)))
+                            "the argument 'k' must be int, but got 'k' type: {}.".format(type(k)))
         if k < 1:
             raise ValueError("For 'TopKCategoricalAccuracy', "
                              "the argument 'k' must be at least 1, but got 'k' value: {}.".format(k))
@@ -129,6 +130,7 @@ class Top1CategoricalAccuracy(TopKCategoricalAccuracy):
         >>> print(output)
         0.0
     """
+
     def __init__(self):
         super(Top1CategoricalAccuracy, self).__init__(1)
 
@@ -155,5 +157,6 @@ class Top5CategoricalAccuracy(TopKCategoricalAccuracy):
         >>> print(output)
         1.0
     """
+
     def __init__(self):
         super(Top5CategoricalAccuracy, self).__init__(5)

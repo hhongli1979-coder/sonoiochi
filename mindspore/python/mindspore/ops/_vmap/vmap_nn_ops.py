@@ -52,23 +52,26 @@ def _get_bias_broadcast_shape(x_shape, bias_shape, bias_dim, data_format):
         # In the 'NHWC' data format ('BN**C' actually), the last dimension is channel axis.
         x_channel = x_shape[-1]
         if x_channel != bias_channel:
-            raise ValueError("For 'BiadAdd, bias_channel should be equal to x_channel, "
+            raise ValueError("For 'BiadAdd, bias_channel must be equal to x_channel, "
                              "but got date format: {}, got bias_channel: {}, "
                              "x_channel: {}.".format(data_format, bias_channel, x_channel))
         if bias_dim is None:
-            bias_broadcast_shape = (1,) * (x_rank - bias_rank) + (bias_channel,)
+            bias_broadcast_shape = (
+                1,) * (x_rank - bias_rank) + (bias_channel,)
         else:
-            bias_broadcast_shape = (bias_batch,) + (1,) * (x_rank - bias_rank) + (bias_channel,)
+            bias_broadcast_shape = (bias_batch,) + (1,) * \
+                (x_rank - bias_rank) + (bias_channel,)
     else:
         # In the 'NCHW' or 'NCDHW' data format ('BNC**' actually), the third dimension is channel axis.
         x_channel = x_shape[2]
         if x_channel != bias_channel:
-            raise ValueError("For 'BiadAdd, bias_channel should be equal to x_channel, but got date format: "
+            raise ValueError("For 'BiadAdd, bias_channel must be equal to x_channel, but got date format: "
                              "{}, got bias_channel: {}, x_channel: {}.".format(data_format, bias_channel, x_channel))
         bias_broadcast_shape = (bias_batch, 1, bias_channel)
         if x_rank == x_min_rank:
             return bias_broadcast_shape
-        bias_broadcast_shape = bias_broadcast_shape + (1,) * (x_rank - x_min_rank)
+        bias_broadcast_shape = bias_broadcast_shape + \
+            (1,) * (x_rank - x_min_rank)
     return bias_broadcast_shape
 
 
@@ -83,7 +86,8 @@ def get_bias_add_vmap_rule(prim, axis_size):
     add_op = P.Add()
 
     def vmap_rule(input_bdim, bias_bdim):
-        is_all_none, result = vmap_general_preprocess(prim, input_bdim, bias_bdim)
+        is_all_none, result = vmap_general_preprocess(
+            prim, input_bdim, bias_bdim)
         if is_all_none:
             return result
 
@@ -94,23 +98,30 @@ def get_bias_add_vmap_rule(prim, axis_size):
             bias = _bdim_at_front(bias, bias_dim, axis_size)
         x_shape = F.shape(input_x)
         bias_shape = F.shape(bias)
-        bias_broadcast_shape = _get_bias_broadcast_shape(x_shape, bias_shape, bias_dim, data_format)
+        bias_broadcast_shape = _get_bias_broadcast_shape(
+            x_shape, bias_shape, bias_dim, data_format)
         bias = F.reshape(bias, bias_broadcast_shape)
         out = add_op(input_x, bias)
         return (out, 0)
 
     return vmap_rule
 
+
 get_unop_vmap_rule = vmap_rules_getters.register(P.Elu)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.ReLU)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.ReLU6)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.SeLU)(get_unop_vmap_rule)
-get_unop_vmap_rule = vmap_rules_getters.register(P.HSigmoid)(get_unop_vmap_rule)
-get_unop_vmap_rule = vmap_rules_getters.register(P.Softplus)(get_unop_vmap_rule)
-get_unop_vmap_rule = vmap_rules_getters.register(P.SoftShrink)(get_unop_vmap_rule)
+get_unop_vmap_rule = vmap_rules_getters.register(
+    P.HSigmoid)(get_unop_vmap_rule)
+get_unop_vmap_rule = vmap_rules_getters.register(
+    P.Softplus)(get_unop_vmap_rule)
+get_unop_vmap_rule = vmap_rules_getters.register(
+    P.SoftShrink)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.HShrink)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.GeLU)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.Gelu)(get_unop_vmap_rule)
-get_unop_vmap_rule = vmap_rules_getters.register(P.FastGeLU)(get_unop_vmap_rule)
-get_unop_vmap_rule = vmap_rules_getters.register(P.FastGelu)(get_unop_vmap_rule)
+get_unop_vmap_rule = vmap_rules_getters.register(
+    P.FastGeLU)(get_unop_vmap_rule)
+get_unop_vmap_rule = vmap_rules_getters.register(
+    P.FastGelu)(get_unop_vmap_rule)
 get_unop_vmap_rule = vmap_rules_getters.register(P.HSwish)(get_unop_vmap_rule)

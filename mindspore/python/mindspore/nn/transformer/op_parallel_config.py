@@ -55,7 +55,8 @@ class MoEParallelConfig(_Config):
         Validator.check_positive_int(data_parallel, "data_parallel")
         Validator.check_positive_int(model_parallel, "model_parallel")
         Validator.check_positive_int(expert_parallel, "expert_parallel")
-        self._dpmp = OpParallelConfig(data_parallel=data_parallel, model_parallel=model_parallel)
+        self._dpmp = OpParallelConfig(
+            data_parallel=data_parallel, model_parallel=model_parallel)
         self.expert_parallel = expert_parallel
 
     @property
@@ -189,18 +190,20 @@ def _check_config(config):
             f" in the config.")
 
     # make sure the following is in auto parallel mode
-    is_auto_parallel = _get_parallel_mode() in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL)
+    is_auto_parallel = _get_parallel_mode() in (
+        ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL)
     if not is_auto_parallel:
         return
 
     device_num = D.get_group_size()
-    optimizer_shard = context.get_auto_parallel_context("enable_parallel_optimizer")
+    optimizer_shard = context.get_auto_parallel_context(
+        "enable_parallel_optimizer")
 
     if config.data_parallel * config.model_parallel * pipeline_stage > device_num:
         raise ValueError(f"The product of the data parallel {config.data_parallel}, "
                          f"model parallel {config.model_parallel} "
                          f"pipeline stages {pipeline_stage} "
-                         f"should be less than device_num {device_num}.")
+                         f"must be less than device_num {device_num}.")
 
     # the config optimizer_shard is same with context.optimizer_shard
     if hasattr(config, "optimizer_shard") and optimizer_shard and optimizer_shard != config.optimizer_shard:

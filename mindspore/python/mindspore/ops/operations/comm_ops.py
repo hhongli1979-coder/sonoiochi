@@ -127,7 +127,7 @@ class AllReduce(PrimitiveWithInfer):
         ``Ascend`` ``GPU``
 
     Examples:
-        >>> # This example should be run with two devices. Refer to the tutorial > Distributed Training on mindspore.cn
+        >>> # This example must be run with two devices. Refer to the tutorial > Distributed Training on mindspore.cn
         >>> import numpy as np
         >>> from mindspore.communication import init
         >>> from mindspore import Tensor
@@ -156,9 +156,10 @@ class AllReduce(PrimitiveWithInfer):
     def __init__(self, op=ReduceOp.SUM, group=GlobalComm.WORLD_COMM_GROUP):
         """Initialize AllReduce."""
         if not isinstance(op, type(ReduceOp.SUM)):
-            raise TypeError(f"For '{self.name}', the 'op' should be str, but got {type(op).__name__}.")
+            raise TypeError(
+                f"For '{self.name}', the 'op' must be str, but got {type(op).__name__}.")
         if not isinstance(_get_group(group), str):
-            raise TypeError(f"For '{self.name}', the 'group' should be str, "
+            raise TypeError(f"For '{self.name}', the 'group' must be str, "
                             f"but got {type(_get_group(group)).__name__}.")
         check_hcom_group_valid(group, prim_name=self.name)
         self.op = op
@@ -171,7 +172,8 @@ class AllReduce(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, target_dtypes, self.name)
+        validator.check_tensor_dtype_valid(
+            'x', x_dtype, target_dtypes, self.name)
         return x_dtype
 
 
@@ -204,7 +206,7 @@ class AllGather(PrimitiveWithInfer):
         ``Ascend`` ``GPU``
 
     Examples:
-        >>> # This example should be run with two devices. Refer to the tutorial > Distributed Training on mindspore.cn
+        >>> # This example must be run with two devices. Refer to the tutorial > Distributed Training on mindspore.cn
         >>> import numpy as np
         >>> import mindspore.ops as ops
         >>> import mindspore.nn as nn
@@ -234,10 +236,12 @@ class AllGather(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, group=GlobalComm.WORLD_COMM_GROUP):
         """Initialize AllGather."""
-        validator.check_value_type('group', _get_group(group), (str,), self.name)
+        validator.check_value_type(
+            'group', _get_group(group), (str,), self.name)
         self.rank = get_rank(_get_group(group))
         self.rank_size = get_group_size(_get_group(group))
-        validator.check('rank', self.rank, 'rank_size', self.rank_size, Rel.LT, self.name)
+        validator.check('rank', self.rank, 'rank_size',
+                        self.rank_size, Rel.LT, self.name)
         self.add_prim_attr('rank_size', self.rank_size)
         self.add_prim_attr('group', _get_group(group))
         self.add_prim_attr('fusion', 0)
@@ -251,7 +255,8 @@ class AllGather(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, target_dtypes, self.name)
+        validator.check_tensor_dtype_valid(
+            'x', x_dtype, target_dtypes, self.name)
         return x_dtype
 
     def __call__(self, tensor):
@@ -271,10 +276,12 @@ class _MiniStepAllGather(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, group=GlobalComm.WORLD_COMM_GROUP, grad_accumulation_step=None, mean_flag=None):
         """Initialize _MiniStepAllGather."""
-        validator.check_value_type('group', _get_group(group), (str,), self.name)
+        validator.check_value_type(
+            'group', _get_group(group), (str,), self.name)
         self.rank = get_rank(_get_group(group))
         self.rank_size = get_group_size(_get_group(group))
-        validator.check('rank', self.rank, 'rank_size', self.rank_size, Rel.LT, self.name)
+        validator.check('rank', self.rank, 'rank_size',
+                        self.rank_size, Rel.LT, self.name)
         self.add_prim_attr('rank_size', self.rank_size)
         self.add_prim_attr('group', _get_group(group))
         self.add_prim_attr('fusion', 1)
@@ -289,7 +296,8 @@ class _MiniStepAllGather(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_dtype, z_shape):
-        validator.check_tensor_dtype_valid('x', x_dtype, target_dtypes, self.name)
+        validator.check_tensor_dtype_valid(
+            'x', x_dtype, target_dtypes, self.name)
         return x_dtype
 
 
@@ -304,10 +312,12 @@ class _MicroStepAllGather(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, group=GlobalComm.WORLD_COMM_GROUP, mean_flag=None):
-        validator.check_value_type('group', _get_group(group), (str,), self.name)
+        validator.check_value_type(
+            'group', _get_group(group), (str,), self.name)
         self.rank = get_rank(_get_group(group))
         self.rank_size = get_group_size(_get_group(group))
-        validator.check('rank', self.rank, 'rank_size', self.rank_size, Rel.LT, self.name)
+        validator.check('rank', self.rank, 'rank_size',
+                        self.rank_size, Rel.LT, self.name)
         self.add_prim_attr('rank_size', self.rank_size)
         self.add_prim_attr('group', _get_group(group))
         self.add_prim_attr('fusion', 1)
@@ -322,7 +332,8 @@ class _MicroStepAllGather(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_dtype, z_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, target_dtypes, self.name)
+        validator.check_tensor_dtype_valid(
+            'x', x_dtype, target_dtypes, self.name)
         return x_dtype
 
 
@@ -355,11 +366,13 @@ class _HostAllGather(PrimitiveWithInfer):
     def __init__(self, group=None):
         """Initialize _HostAllGather."""
         if group is None:
-            raise ValueError(f"For '{self.name}', the 'group' cannot be None, but got {group}.")
+            raise ValueError(
+                f"For '{self.name}', the 'group' cannot be None, but got {group}.")
         validator.check_value_type('group', group, (tuple, list), self.name)
         validator.check_int(len(group), 2, Rel.GE, "group size", self.name)
         for r in group:
-            validator.check_int_range(r, 0, 7, Rel.INC_BOTH, "rank_id", self.name)
+            validator.check_int_range(
+                r, 0, 7, Rel.INC_BOTH, "rank_id", self.name)
             validator.check_value_type("rank_id", r, (int,), self.name)
         self.group_size = len(group)
         self.add_prim_attr('group', group)
@@ -373,7 +386,8 @@ class _HostAllGather(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, target_dtypes, self.name)
+        validator.check_tensor_dtype_valid(
+            'x', x_dtype, target_dtypes, self.name)
         return x_dtype
 
     def __call__(self, tensor):
@@ -404,7 +418,7 @@ class ReduceScatter(PrimitiveWithInfer):
         ``Ascend`` ``GPU``
 
     Examples:
-        >>> # This example should be run with two devices. Refer to the tutorial > Distributed Training on mindspore.cn
+        >>> # This example must be run with two devices. Refer to the tutorial > Distributed Training on mindspore.cn
         >>> from mindspore import Tensor, context
         >>> from mindspore.communication import init
         >>> from mindspore.ops import ReduceOp
@@ -436,7 +450,8 @@ class ReduceScatter(PrimitiveWithInfer):
     def __init__(self, op=ReduceOp.SUM, group=GlobalComm.WORLD_COMM_GROUP):
         """Initialize ReduceScatter."""
         validator.check_value_type('op', op, (type(ReduceOp.SUM),), self.name)
-        validator.check_value_type('group', _get_group(group), (str,), self.name)
+        validator.check_value_type(
+            'group', _get_group(group), (str,), self.name)
         self.op = op
         self.rank_size = get_group_size(_get_group(group))
         self.add_prim_attr('rank_size', self.rank_size)
@@ -446,15 +461,17 @@ class ReduceScatter(PrimitiveWithInfer):
 
     def infer_shape(self, x_shape):
         if self.rank_size == 0:
-            raise ValueError(f"For '{self.name}', the 'rank_size' cannot be zero, but got {self.rank_size}.")
+            raise ValueError(
+                f"For '{self.name}', the 'rank_size' cannot be zero, but got {self.rank_size}.")
         if x_shape[0] % self.rank_size != 0:
-            raise ValueError(f"For '{self.name}', the first dimension of 'x_shape' should be divided by 'rank_size', "
+            raise ValueError(f"For '{self.name}', the first dimension of 'x_shape' must be divided by 'rank_size', "
                              f"but got 'x_shape[0]': {x_shape[0]}, 'rank_size': {self.rank_size}.")
         x_shape[0] = int(x_shape[0] / self.rank_size)
         return x_shape
 
     def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, target_dtypes, self.name)
+        validator.check_tensor_dtype_valid(
+            'x', x_dtype, target_dtypes, self.name)
         return x_dtype
 
     def __call__(self, tensor):
@@ -487,12 +504,14 @@ class _HostReduceScatter(PrimitiveWithInfer):
     def __init__(self, op=ReduceOp.SUM, group=None):
         """Initialize _HostReduceScatter."""
         if group is None:
-            raise ValueError(f"For '{self.name}', the 'group' cannot be None, but got {group}.")
+            raise ValueError(
+                f"For '{self.name}', the 'group' cannot be None, but got {group}.")
         validator.check_value_type('op', op, (type(ReduceOp.SUM),), self.name)
         validator.check_value_type('group', group, (tuple, list), self.name)
         validator.check_int(len(group), 2, Rel.GE, "group size", self.name)
         for r in group:
-            validator.check_int_range(r, 0, 7, Rel.INC_BOTH, "rank_id", self.name)
+            validator.check_int_range(
+                r, 0, 7, Rel.INC_BOTH, "rank_id", self.name)
             validator.check_value_type("rank_id", r, (int,), self.name)
         self.op = op
         self.group_size = len(group)
@@ -502,13 +521,14 @@ class _HostReduceScatter(PrimitiveWithInfer):
 
     def infer_shape(self, x_shape):
         if x_shape[0] % self.group_size != 0:
-            raise ValueError(f"For '{self.name}', the first dimension of 'x_shape' should be divided by 'group_size', "
+            raise ValueError(f"For '{self.name}', the first dimension of 'x_shape' must be divided by 'group_size', "
                              f"but got 'x_shape[0]': {x_shape[0]}, 'rank_size': {self.group_size}.")
         x_shape[0] = int(x_shape[0] / self.group_size)
         return x_shape
 
     def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, target_dtypes, self.name)
+        validator.check_tensor_dtype_valid(
+            'x', x_dtype, target_dtypes, self.name)
         return x_dtype
 
     def __call__(self, tensor):
@@ -544,7 +564,7 @@ class Broadcast(PrimitiveWithInfer):
         ``Ascend`` ``GPU``
 
     Examples:
-        >>> # This example should be run with multiple processes.
+        >>> # This example must be run with multiple processes.
         >>> # Please refer to the Programming Guide > Distributed Training -> Distributed Parallel Usage Example
         >>> # on mindspore.cn and focus on the contents of these three parts: Configuring Distributed Environment
         >>> # Variables, Calling the Collective Communication Library, Running The Script.
@@ -578,7 +598,8 @@ class Broadcast(PrimitiveWithInfer):
     def __init__(self, root_rank, group=GlobalComm.WORLD_COMM_GROUP):
         """Initialize Broadcast."""
         validator.check_value_type('root_rank', root_rank, (int,), self.name)
-        validator.check_value_type('group', _get_group(group), (str,), self.name)
+        validator.check_value_type(
+            'group', _get_group(group), (str,), self.name)
         check_hcom_group_valid(group, prim_name=self.name)
         self.add_prim_attr('group', _get_group(group))
         self.add_prim_attr('no_eliminate', True)
@@ -588,9 +609,11 @@ class Broadcast(PrimitiveWithInfer):
 
     def infer_dtype(self, x_dtype):
         if not isinstance(x_dtype, tuple):
-            raise TypeError(f"For '{self.name}', the 'input_x' should be a tuple, but got {type(x_dtype).__name__}!")
+            raise TypeError(
+                f"For '{self.name}', the 'input_x' must be a tuple, but got {type(x_dtype).__name__}!")
         for _ele in x_dtype:
-            validator.check_tensor_dtype_valid('x', _ele, target_dtypes, self.name)
+            validator.check_tensor_dtype_valid(
+                'x', _ele, target_dtypes, self.name)
         return x_dtype
 
 
@@ -625,22 +648,28 @@ class _AllSwap(PrimitiveWithCheck):
     @prim_attr_register
     def __init__(self, group=GlobalComm.WORLD_COMM_GROUP):
         """Initialize _AllSwap"""
-        validator.check_value_type('group', _get_group(group), (str,), self.name)
-        self.init_prim_io_names(inputs=['tensor_in', 'send_size', 'recv_size'], outputs=['tensor_out'])
+        validator.check_value_type(
+            'group', _get_group(group), (str,), self.name)
+        self.init_prim_io_names(
+            inputs=['tensor_in', 'send_size', 'recv_size'], outputs=['tensor_out'])
         self.add_prim_attr('group', _get_group(group))
         self.add_prim_attr('no_eliminate', True)
         self.add_prim_attr('order_enforce_skip', True)
 
     def __check__(self, tensor_in, send_size, recv_size):
-        validator.check_subclass("tensor_in", tensor_in['dtype'], mstype.tensor, self.name)
+        validator.check_subclass(
+            "tensor_in", tensor_in['dtype'], mstype.tensor, self.name)
         validator.check_tensor_dtype_valid("send_size", send_size['dtype'], [mstype.int64],
                                            self.name)
         validator.check_tensor_dtype_valid("recv_size", recv_size['dtype'], [mstype.int64],
                                            self.name)
 
-        validator.check_equal_int(len(tensor_in['shape']), 2, "tensor_in", self.name)
-        validator.check_equal_int(len(send_size['shape']), 1, "send_size", self.name)
-        validator.check_equal_int(len(recv_size['shape']), 1, "recv_size", self.name)
+        validator.check_equal_int(
+            len(tensor_in['shape']), 2, "tensor_in", self.name)
+        validator.check_equal_int(
+            len(send_size['shape']), 1, "send_size", self.name)
+        validator.check_equal_int(
+            len(recv_size['shape']), 1, "recv_size", self.name)
 
         out_shape = [-1] + [tensor_in['shape'][1]]
         out = {'shape': out_shape,
@@ -678,7 +707,7 @@ class NeighborExchange(Primitive):
         ``Ascend``
 
     Example:
-        >>> # This example should be run with 2 devices. Refer to the tutorial > Distributed Training on mindspore.cn
+        >>> # This example must be run with 2 devices. Refer to the tutorial > Distributed Training on mindspore.cn
         >>> import os
         >>> import mindspore as ms
         >>> from mindspore import Tensor
@@ -755,7 +784,7 @@ class AlltoAll(PrimitiveWithInfer):
         ``Ascend``
 
     Example:
-        >>> # This example should be run with 8 devices. Refer to the tutorial > Distributed Training on mindspore.cn
+        >>> # This example must be run with 8 devices. Refer to the tutorial > Distributed Training on mindspore.cn
         >>> import os
         >>> import mindspore as ms
         >>> from mindspore import Tensor
@@ -786,7 +815,8 @@ class AlltoAll(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, split_count, split_dim, concat_dim, group=GlobalComm.WORLD_COMM_GROUP):
         """Initialize AlltoAll"""
-        validator.check_value_type('group', _get_group(group), (str,), self.name)
+        validator.check_value_type(
+            'group', _get_group(group), (str,), self.name)
         validator.check_is_int(split_count, int)
         validator.check_is_int(split_dim, int)
         validator.check_is_int(concat_dim, int)
@@ -805,11 +835,13 @@ class AlltoAll(PrimitiveWithInfer):
             raise ValueError(f"For '{self.name}', the 'split_count' must be divisible by 'rank_size', "
                              f"but got 'split_count' {self.split_count}, 'rank_size' {x_shape[self.split_dim]}.")
         x_shape[self.concat_dim] = x_shape[self.concat_dim] * self.split_count
-        x_shape[self.split_dim] = int(x_shape[self.split_dim] / self.split_count)
+        x_shape[self.split_dim] = int(
+            x_shape[self.split_dim] / self.split_count)
         return x_shape
 
     def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, target_dtypes, self.name)
+        validator.check_tensor_dtype_valid(
+            'x', x_dtype, target_dtypes, self.name)
         return x_dtype
 
     def __call__(self, tensor):
@@ -849,7 +881,7 @@ class NeighborExchangeV2(Primitive):
         ``Ascend``
 
     Example:
-        >>> # This example should be run with 2 devices. Refer to the tutorial > Distributed Training on mindspore.cn
+        >>> # This example must be run with 2 devices. Refer to the tutorial > Distributed Training on mindspore.cn
         >>> import os
         >>> import mindspore as ms
         >>> from mindspore import Tensor
@@ -1123,5 +1155,6 @@ class _GetTensorSlice(PrimitiveWithInfer):
     def infer_value(self, x, dev_mat, tensor_map):
         from mindspore.parallel._tensor import _load_tensor
         validator.check_value_type("dev_mat", dev_mat, [tuple], self.name)
-        validator.check_value_type("tensor_map", tensor_map, [tuple], self.name)
+        validator.check_value_type(
+            "tensor_map", tensor_map, [tuple], self.name)
         return Tensor(_load_tensor(x, dev_mat, tensor_map))

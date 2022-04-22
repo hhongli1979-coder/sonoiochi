@@ -51,18 +51,18 @@ def _check_mn_shape(m_shape, n_shape, km_shape, kn_shape):
 
     if m_shape % cce.BLOCK_IN != 0 and m_shape != 1:
         raise RuntimeError(
-            "input shape M should be 1 or multiple of %d" % cce.BLOCK_IN)
+            "input shape M must be 1 or multiple of %d" % cce.BLOCK_IN)
 
     if m_shape != 1:
         if n_shape == 1 and km_shape % (cce.BLOCK_IN * cce.BLOCK_IN) != 0:
-            raise RuntimeError("input shape K1 should be multiple of %d"
+            raise RuntimeError("input shape K1 must be multiple of %d"
                                % (cce.BLOCK_IN * cce.BLOCK_IN))
         if km_shape % cce.BLOCK_REDUCE != 0:
             raise RuntimeError(
-                "input shape K1 should be multiple of %d" % cce.BLOCK_IN)
+                "input shape K1 must be multiple of %d" % cce.BLOCK_IN)
     else:
         if km_shape % (cce.BLOCK_IN * cce.BLOCK_IN) != 0:
-            raise RuntimeError("input shape K1 should be multiple of %d"
+            raise RuntimeError("input shape K1 must be multiple of %d"
                                % (cce.BLOCK_IN * cce.BLOCK_IN))
 
 
@@ -73,14 +73,18 @@ def _check_bias(shape_bias, shape_a, shape_b, m_shape, n_shape):
     if shape_bias:
         if len(shape_bias) == 1:
             if (is_gevm or is_gemv) and shape_bias[0] != m_shape * n_shape:
-                raise RuntimeError("broadcast case shape bias for gemv must be equal m*n")
+                raise RuntimeError(
+                    "broadcast case shape bias for gemv must be equal m*n")
             if shape_bias[0] != n_shape:
-                raise RuntimeError("broadcast bias shape must be equal to shape n")
+                raise RuntimeError(
+                    "broadcast bias shape must be equal to shape n")
         elif len(shape_bias) == len(shape_a):
             if [i for i in shape_bias[-2:]] != [m_shape, n_shape]:
-                raise RuntimeError("non broadcast bias shape must be same as output shape")
+                raise RuntimeError(
+                    "non broadcast bias shape must be same as output shape")
         else:
-            raise RuntimeError("Unsupported input shape now for batch bias case")
+            raise RuntimeError(
+                "Unsupported input shape now for batch bias case")
 
 
 def _shape_check(shape_a, shape_b, shape_bias, src_dtype, trans_a, trans_b):
@@ -119,10 +123,12 @@ def _shape_check(shape_a, shape_b, shape_bias, src_dtype, trans_a, trans_b):
         raise RuntimeError(
             "length of shape must be 2, more than 2 dimensions should use batch_matmul now!")
 
-    m_shape, km_shape, n_shape, kn_shape = _get_km_kn_shape(shape_a, shape_b, trans_a, trans_b)
+    m_shape, km_shape, n_shape, kn_shape = _get_km_kn_shape(
+        shape_a, shape_b, trans_a, trans_b)
 
     if n_shape % cce.BLOCK_IN != 0 and n_shape != 1:
-        raise RuntimeError("input shape N should be 1 or multiple of %d" % cce.BLOCK_IN)
+        raise RuntimeError(
+            "input shape N must be 1 or multiple of %d" % cce.BLOCK_IN)
     _check_mn_shape(m_shape, n_shape, km_shape, kn_shape)
     _check_bias(shape_bias, shape_a, shape_b, m_shape, n_shape)
 

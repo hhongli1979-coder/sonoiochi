@@ -246,7 +246,8 @@ class VariableUsage(ast.NodeVisitor):
         # If it is from the argument list or loop variable, we do not worry about it!
         if node.id in self.args_index.keys():
             return
-        fors = list(loop.target.id for loop in self.scope_level if isinstance(loop, ast.For))
+        fors = list(
+            loop.target.id for loop in self.scope_level if isinstance(loop, ast.For))
         if node.id in fors:
             # The loop variable cannot be overwritten when iteration
             if isinstance(node.ctx, ast.Store):
@@ -314,12 +315,12 @@ class VariableUsage(ast.NodeVisitor):
                     "but get {}".format(self.func_name, len(context_expr.args)))
             if not isinstance(context_expr.args[0], ast.Str):
                 raise ValueError(
-                    "In the function {} written in the Hybrid DSL, the first input of 'attr' should be a string, "
+                    "In the function {} written in the Hybrid DSL, the first input of 'attr' must be a string, "
                     "but get {}".format(self.func_name, type(context_expr.args[0])))
             if not (isinstance(context_expr.args[1], (ast.Str, ast.Num, ast.NameConstant)) and
                     context_expr.args[1].value is not None):
                 raise ValueError(
-                    "In the function {} written in the Hybrid DSL, the second input of 'attr' should be a string, "
+                    "In the function {} written in the Hybrid DSL, the second input of 'attr' must be a string, "
                     "number or bool value, but get {}".format(self.func_name, type(context_expr.args[1])))
         elif context_expr.func.id == "block_realize":
             if len(context_expr.args) != 1:
@@ -328,7 +329,7 @@ class VariableUsage(ast.NodeVisitor):
                     "but get {}".format(self.func_name, len(context_expr.args)))
             if not isinstance(context_expr.args[0], ast.Name):
                 raise ValueError(
-                    "In the function {} written in the Hybrid DSL, the input of 'block_realize' should be "
+                    "In the function {} written in the Hybrid DSL, the input of 'block_realize' must be "
                     "a tensor name, but get {}".format(self.func_name, type(context_expr.args[0])))
 
         else:
@@ -428,17 +429,17 @@ class VariableUsage(ast.NodeVisitor):
         else:
             if not isinstance(node.value, ast.Tuple):
                 raise TypeError(
-                    "In the function {} written in the Hybrid DSL, the return value should be "
+                    "In the function {} written in the Hybrid DSL, the return value must be "
                     "either a single tensor or a tuple, but get a {}.".format(self.func_name, type(node.value)))
             for i in node.value.elts:
                 if not isinstance(i, ast.Name):
                     raise TypeError("In the function {} written in the Hybrid DSL, the element in the return value "
-                                    "should be the name of a tensor, but get a {}.".format(self.func_name, type(i)))
+                                    "must be the name of a tensor, but get a {}.".format(self.func_name, type(i)))
             symbols = list(i.id for i in node.value.elts)
         for sy in symbols:
             if not sy in list(self.args_index.keys()) + self.output_tensor:
                 raise TypeError("In the function {} written in the Hybrid DSL, the element in the return value "
-                                "should be either an input tensor or a tensor allocated by output_tensor, "
+                                "must be either an input tensor or a tensor allocated by output_tensor, "
                                 "but get name: {}".format(self.func_name, sy))
         for sy in self.output_tensor:
             if not sy in symbols:
@@ -528,12 +529,12 @@ def ms_hybrid(fn=None, reg_info=None, compile_attrs=None):
         ...     return c
         ...
         >>> # We can use the function directly as a python function.
-        >>> # In this case, the inputs should be numpy arrays.
+        >>> # In this case, the inputs must be numpy arrays.
         >>> result = outer_product(input_x, input_y)
         ...
         >>> # Create a custom op with mode "hybrid" (default value) by the Hybrid DSL function.
         >>> # In this case, we will enjoy the automatic dtype/shape infer for free.
-        >>> # The inputs should be mindspore tensors.
+        >>> # The inputs must be mindspore tensors.
         >>> test_op_hybrid = ops.Custom(outer_product)
         >>> output = test_op_hybrid(Tensor(input_x), Tensor(input_y))
     """
@@ -541,17 +542,17 @@ def ms_hybrid(fn=None, reg_info=None, compile_attrs=None):
         compile_attrs = {}
 
     if not isinstance(compile_attrs, dict):
-        raise TypeError("The input 'compile_attrs' of @ms_hybrid should be a dict, "
+        raise TypeError("The input 'compile_attrs' of @ms_hybrid must be a dict, "
                         "but get a {}".format(type(compile_attrs)))
 
     for key in compile_attrs.keys():
         if not isinstance(key, str):
-            raise TypeError("The key of 'compile_attrs' of @ms_hybrid should be a str, "
+            raise TypeError("The key of 'compile_attrs' of @ms_hybrid must be a str, "
                             "but get a {}".format(type(key)))
 
     if reg_info is not None and not isinstance(reg_info, (str, dict, tuple)):
         raise TypeError(
-            "The input 'reg_info' of @ms_hybrid should be one of "
+            "The input 'reg_info' of @ms_hybrid must be one of "
             "str, dict and tuple, but get a {}".format(type(reg_info)))
 
     def wrap_ms_hybrid(func):

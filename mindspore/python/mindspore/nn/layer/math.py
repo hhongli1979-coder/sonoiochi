@@ -99,8 +99,10 @@ class ReduceLogSumExp(Cell):
     def __init__(self, axis, keep_dims=False):
         """Initialize ReduceLogSumExp."""
         super(ReduceLogSumExp, self).__init__()
-        validator.check_value_type('axis', axis, [int, list, tuple], self.cls_name)
-        validator.check_value_type('keep_dims', keep_dims, [bool], self.cls_name)
+        validator.check_value_type(
+            'axis', axis, [int, list, tuple], self.cls_name)
+        validator.check_value_type(
+            'keep_dims', keep_dims, [bool], self.cls_name)
         self.axis = axis
         self.exp = P.Exp()
         self.sum = P.ReduceSum(keep_dims)
@@ -148,7 +150,8 @@ class Range(Cell):
         """Initialize Range."""
         super(Range, self).__init__()
         if delta == 0:
-            raise ValueError(f"For '{self.cls_name}', the 'delta' can not be zero.")
+            raise ValueError(
+                f"For '{self.cls_name}', the 'delta' can not be zero.")
         data = np.arange(start, limit, delta)
         if data.dtype == np.float:
             self.ms_dtype = mstype.float32
@@ -227,7 +230,8 @@ class LGamma(Cell):
         self.log_pi = np.log(np.pi)
         self.log_sqrt_two_pi = (self.log_2 + self.log_pi) / self.two
         self.lanczos_gamma_plus_one_half = self.k_lanczos_gamma + 0.5
-        self.log_lanczos_gamma_plus_one_half = np.log(self.lanczos_gamma_plus_one_half)
+        self.log_lanczos_gamma_plus_one_half = np.log(
+            self.lanczos_gamma_plus_one_half)
 
         # operations
         self.log = P.Log()
@@ -247,7 +251,8 @@ class LGamma(Cell):
 
     def construct(self, x):
         input_dtype = self.dtype(x)
-        _check_input_dtype("x", input_dtype, [mstype.float16, mstype.float32], self.cls_name)
+        _check_input_dtype("x", input_dtype, [
+                           mstype.float16, mstype.float32], self.cls_name)
         infinity = self.fill(input_dtype, self.shape(x), self.inf)
 
         need_to_reflect = self.less(x, 0.5)
@@ -261,23 +266,27 @@ class LGamma(Cell):
                 product_ = k_lanczos_coefficients[i] / (z + i + 1)
                 reflex_x = product_ + reflex_x
             return reflex_x
-        reflex_x = _calculate_reflected_x(z, self.k_base_lanczos_coeff, self.k_lanczos_coefficients)
+        reflex_x = _calculate_reflected_x(
+            z, self.k_base_lanczos_coeff, self.k_lanczos_coefficients)
 
         t = z + self.lanczos_gamma_plus_one_half
-        log_t = self.log1p(z / self.lanczos_gamma_plus_one_half) + self.log_lanczos_gamma_plus_one_half
+        log_t = self.log1p(z / self.lanczos_gamma_plus_one_half) + \
+            self.log_lanczos_gamma_plus_one_half
 
-        log_y = self.log(reflex_x) + (z + self.one_half - t / log_t) * log_t + self.log_sqrt_two_pi
+        log_y = self.log(reflex_x) + (z + self.one_half - t /
+                                      log_t) * log_t + self.log_sqrt_two_pi
 
         abs_input = self.abs(x)
         abs_frac_input = abs_input - self.floor(abs_input)
-        x = self.select(self.lessequal(x, 0.0), self.select(self.equal(abs_frac_input, 0.0), infinity, x), x)
+        x = self.select(self.lessequal(x, 0.0), self.select(
+            self.equal(abs_frac_input, 0.0), infinity, x), x)
         reduced_frac_input = self.select(self.greater(abs_frac_input, 0.5),
                                          1 - abs_frac_input, abs_frac_input)
         reflection_denom = self.log(self.sin(self.pi * reduced_frac_input))
 
         reflection = self.select(self.isfinite(reflection_denom),
-                                 -reflection_denom - log_y + self.log_pi, # pylint: disable=invalid-unary-operand-type
-                                 -reflection_denom) # pylint: disable=invalid-unary-operand-type
+                                 -reflection_denom - log_y + self.log_pi,  # pylint: disable=invalid-unary-operand-type
+                                 -reflection_denom)  # pylint: disable=invalid-unary-operand-type
 
         result = self.select(need_to_reflect, reflection, log_y)
 
@@ -333,7 +342,8 @@ class DiGamma(Cell):
         self.nan = np.nan
         self.pi = np.pi
         self.lanczos_gamma_plus_one_half = self.k_lanczos_gamma + 0.5
-        self.log_lanczos_gamma_plus_one_half = np.log(self.lanczos_gamma_plus_one_half)
+        self.log_lanczos_gamma_plus_one_half = np.log(
+            self.lanczos_gamma_plus_one_half)
 
         # operations
         self.log1p = P.Log1p()
@@ -351,7 +361,8 @@ class DiGamma(Cell):
 
     def construct(self, x):
         input_dtype = self.dtype(x)
-        _check_input_dtype("x", input_dtype, [mstype.float16, mstype.float32], self.cls_name)
+        _check_input_dtype("x", input_dtype, [
+                           mstype.float16, mstype.float32], self.cls_name)
         need_to_reflect = self.less(x, 0.5)
         neg_input = -x
         z = self.select(need_to_reflect, neg_input, x - 1)
@@ -361,18 +372,23 @@ class DiGamma(Cell):
             num = 0
             denom = k_base_lanczos_coeff
             for i in range(8):
-                num = num - k_lanczos_coefficients[i] / ((z + i + 1) * (z + i + 1))
+                num = num - \
+                    k_lanczos_coefficients[i] / ((z + i + 1) * (z + i + 1))
                 denom = denom + k_lanczos_coefficients[i] / (z + i + 1)
             return num, denom
-        num, denom = _calculate_num_denom(z, self.k_base_lanczos_coeff, self.k_lanczos_coefficients)
+        num, denom = _calculate_num_denom(
+            z, self.k_base_lanczos_coeff, self.k_lanczos_coefficients)
 
         t = z + self.lanczos_gamma_plus_one_half
-        log_t = self.log1p(z / self.lanczos_gamma_plus_one_half) + self.log_lanczos_gamma_plus_one_half
+        log_t = self.log1p(z / self.lanczos_gamma_plus_one_half) + \
+            self.log_lanczos_gamma_plus_one_half
 
         y = log_t + num / denom - self.k_lanczos_gamma / t
 
         reduced_input = x + self.abs(self.floor(x + 0.5))
-        reflection = y - self.pi * self.cos(self.pi * reduced_input) / self.sin(self.pi * reduced_input)
+        reflection = y - self.pi * \
+            self.cos(self.pi * reduced_input) / \
+            self.sin(self.pi * reduced_input)
         real_result = self.select(need_to_reflect, reflection, y)
         nan = self.fill(self.dtype(x), self.shape(x), np.nan)
 
@@ -485,12 +501,14 @@ def _igammac_continued_fraction(ax, x, a, enabled):
         qk_is_nonzero = notequal(qk, 0)
         r = pk / qk
 
-        t = select(qk_is_nonzero, abs_x((ans - r) / r), fill(dtype(t), shape(t), 1))
+        t = select(qk_is_nonzero, abs_x((ans - r) / r),
+                   fill(dtype(t), shape(t), 1))
         ans = select(qk_is_nonzero, r, ans)
 
         dpk_da = dpkm1_da * z - pkm1 - dpkm2_da * yc + pkm2 * c
         dqk_da = dqkm1_da * z - qkm1 - dqkm2_da * yc + qkm2 * c
-        dans_da_new = select(qk_is_nonzero, (dpk_da - ans * dqk_da) / qk, dans_da)
+        dans_da_new = select(
+            qk_is_nonzero, (dpk_da - ans * dqk_da) / qk, dans_da)
         grad_conditional = select(qk_is_nonzero,
                                   abs_x(dans_da_new - dans_da),
                                   fill(dtype(dans_da), shape(dans_da), 1))
@@ -522,8 +540,10 @@ def _igammac_continued_fraction(ax, x, a, enabled):
                 select(enabled, y, vals[3]), select(enabled, z, vals[4]),
                 c, select(enabled, pkm1, vals[6]),
                 select(enabled, qkm1, vals[7]), select(enabled, pkm2, vals[8]),
-                select(enabled, qkm2, vals[9]), select(enabled, dpkm2_da, vals[10]),
-                select(enabled, dqkm2_da, vals[11]), select(enabled, dpkm1_da, vals[12]),
+                select(enabled, qkm2, vals[9]), select(
+                    enabled, dpkm2_da, vals[10]),
+                select(enabled, dqkm2_da, vals[11]), select(
+                    enabled, dpkm1_da, vals[12]),
                 select(enabled, dqkm1_da, vals[13]), select(enabled, dans_da_new, vals[14]))
 
     y = 1 - a
@@ -540,7 +560,8 @@ def _igammac_continued_fraction(ax, x, a, enabled):
     dpkm1_da = fill(dtype(x), shape(x), 0)
     dqkm1_da = -x
     dans_da = (dpkm1_da - ans * dqkm1_da) / qkm1
-    vals = (enabled, ans, t, y, z, c, pkm1, qkm1, pkm2, qkm2, dpkm2_da, dqkm2_da, dpkm1_da, dqkm1_da, dans_da)
+    vals = (enabled, ans, t, y, z, c, pkm1, qkm1, pkm2, qkm2,
+            dpkm2_da, dqkm2_da, dpkm1_da, dqkm1_da, dans_da)
     vals = _while_helper_func(cond, body, vals)
     ans = vals[1]
     return ans * ax
@@ -593,7 +614,8 @@ class IGamma(Cell):
         super(IGamma, self).__init__()
         # const numbers
         # If more data types are supported, this float max value need to be selected.
-        self.log_maxfloat32 = Tensor(np.log(np.finfo(np.float32).max), mstype.float32)
+        self.log_maxfloat32 = Tensor(
+            np.log(np.finfo(np.float32).max), mstype.float32)
 
         # operations
         self.logicaland = P.LogicalAnd()
@@ -631,12 +653,16 @@ class IGamma(Cell):
         log_maxfloat = self.log_maxfloat32
         underflow = self.less(ax, self.neg(log_maxfloat))
         ax = self.exp(ax)
-        enabled = self.logicalnot(self.logicalor(self.logicalor(x_is_zero, domain_error), underflow))
+        enabled = self.logicalnot(self.logicalor(
+            self.logicalor(x_is_zero, domain_error), underflow))
         output = self.select(use_igammac,
-                             1 - _igammac_continued_fraction(ax, x, a, self.logicaland(enabled, use_igammac)),
+                             1 -
+                             _igammac_continued_fraction(
+                                 ax, x, a, self.logicaland(enabled, use_igammac)),
                              _igamma_series(ax, x, a, self.logicaland(enabled, self.logicalnot(use_igammac))))
         output = self.select(x_is_zero, self.zeroslike(output), output)
-        output = self.select(domain_error, self.fill(self.dtype(a), self.shape(a), np.nan), output)
+        output = self.select(domain_error, self.fill(
+            self.dtype(a), self.shape(a), np.nan), output)
         return output
 
 
@@ -704,7 +730,8 @@ class LBeta(Cell):
     def construct(self, x, y):
         x_dtype = self.dtype(x)
         y_dtype = self.dtype(y)
-        _check_input_dtype("x", x_dtype, [mstype.float16, mstype.float32], self.cls_name)
+        _check_input_dtype(
+            "x", x_dtype, [mstype.float16, mstype.float32], self.cls_name)
         _check_input_dtype("y", y_dtype, x_dtype, self.cls_name)
         x_plus_y = x + y
         para_shape = self.shape(x_plus_y)
@@ -725,16 +752,22 @@ class LBeta(Cell):
                 accum = accum * inverse_x_squared + minimax_coeff[i]
             return accum * inverse_x
 
-        log_gamma_correction_x = _log_gamma_correction(x_min, self.minimax_coeff)
-        log_gamma_correction_y = _log_gamma_correction(y_max, self.minimax_coeff)
-        log_gamma_correction_x_y = _log_gamma_correction(x_plus_y, self.minimax_coeff)
+        log_gamma_correction_x = _log_gamma_correction(
+            x_min, self.minimax_coeff)
+        log_gamma_correction_y = _log_gamma_correction(
+            y_max, self.minimax_coeff)
+        log_gamma_correction_x_y = _log_gamma_correction(
+            x_plus_y, self.minimax_coeff)
 
         # Two large arguments case: y >= x >= 8.
         log_beta_two_large = self.const(0.5 * self.log_2pi, x_dtype) - 0.5 * self.log(y_max) \
-                             + log_gamma_correction_x + log_gamma_correction_y - log_gamma_correction_x_y \
-                             + (x_min - 0.5) * self.log(x_min / (x_min + y_max)) - y_max * self.log1p(x_min / y_max)
+            + log_gamma_correction_x + log_gamma_correction_y - log_gamma_correction_x_y \
+            + (x_min - 0.5) * self.log(x_min / (x_min +
+                                                y_max)) - y_max * self.log1p(x_min / y_max)
 
-        cancelled_stirling = -1 * (x_min + y_max - 0.5) * self.log1p(x_min / y_max) - x_min * self.log(y_max) + x_min
+        cancelled_stirling = -1 * \
+            (x_min + y_max - 0.5) * self.log1p(x_min / y_max) - \
+            x_min * self.log(y_max) + x_min
         correction = log_gamma_correction_y - log_gamma_correction_x_y
         log_gamma_difference_big_y = correction + cancelled_stirling
 
@@ -742,7 +775,8 @@ class LBeta(Cell):
         log_beta_one_large = self.lgamma(x_min) + log_gamma_difference_big_y
 
         # Small arguments case: x <= y < 8.
-        log_beta_small = self.lgamma(x_min) + self.lgamma(y_max) - self.lgamma(x_min + y_max)
+        log_beta_small = self.lgamma(
+            x_min) + self.lgamma(y_max) - self.lgamma(x_min + y_max)
         comp_xless8 = self.less(x_min, 8)
         comp_yless8 = self.less(y_max, 8)
         temp = self.select(comp_yless8, log_beta_small, log_beta_one_large)
@@ -754,7 +788,7 @@ def get_broadcast_matmul_shape(x_shape, y_shape, prim_name=None):
     """get broadcast_matmul shape"""
     msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
     if (len(x_shape) < 2) or (len(y_shape) < 2):
-        raise ValueError(f"{msg_prefix} length of 'x_shape' and 'y_shape' should be equal to or greater than 2, "
+        raise ValueError(f"{msg_prefix} length of 'x_shape' and 'y_shape' must be equal to or greater than 2, "
                          f"but got the length of 'x_shape': {len(x_shape)} and the length of 'y_shape': "
                          f"{len(y_shape)}.")
     x_shape_batch = x_shape[:-2]
@@ -773,13 +807,16 @@ def get_broadcast_matmul_shape(x_shape, y_shape, prim_name=None):
         elif x_shape[i] == y_shape[i]:
             broadcast_shape_back.append(x_shape[i])
         else:
-            raise ValueError(f"{msg_prefix} 'x_shape[{i}]' should be equal to 1, or the 'y_shape[{i}]' should be equal "
-                             f"to 1, or the 'x_shape[{i}]' should be equal to 'y_shape[{i}]', but got "
+            raise ValueError(f"{msg_prefix} 'x_shape[{i}]' must be equal to 1, or the 'y_shape[{i}]' must be equal "
+                             f"to 1, or the 'x_shape[{i}]' must be equal to 'y_shape[{i}]', but got "
                              f"'x_shape[{i}]': {x_shape[i]}, 'y_shape[{i}]': {y_shape[i]}.")
 
-    broadcast_shape_front = y_shape[0: y_len - length] if length == x_len else x_shape[0: x_len - length]
-    x_broadcast_shape = broadcast_shape_front + tuple(broadcast_shape_back) + x_shape[-2:]
-    y_broadcast_shape = broadcast_shape_front + tuple(broadcast_shape_back) + y_shape[-2:]
+    broadcast_shape_front = y_shape[0: y_len -
+                                    length] if length == x_len else x_shape[0: x_len - length]
+    x_broadcast_shape = broadcast_shape_front + \
+        tuple(broadcast_shape_back) + x_shape[-2:]
+    y_broadcast_shape = broadcast_shape_front + \
+        tuple(broadcast_shape_back) + y_shape[-2:]
     return x_broadcast_shape, y_broadcast_shape
 
 
@@ -795,10 +832,12 @@ def check_col_row_equal(x1_shape, x2_shape, transpose_x1, transpose_x2, prim_nam
         x2_shape = x2_shape + (1,)
     x1_last = x1_shape[-2:]
     x2_last = x2_shape[-2:]
-    x1_col = x1_last[not transpose_x1]  # x1_col = x1_last[1] if (not transpose_a) else x1_last[0]
-    x2_row = x2_last[transpose_x2]  # x2_row = x2_last[0] if (not transpose_b) else x2_last[1]
+    # x1_col = x1_last[1] if (not transpose_a) else x1_last[0]
+    x1_col = x1_last[not transpose_x1]
+    # x2_row = x2_last[0] if (not transpose_b) else x2_last[1]
+    x2_row = x2_last[transpose_x2]
     if x1_col != x2_row:
-        raise ValueError(f"{msg_prefix} column of matrix dimensions of 'x1' should be equal to "
+        raise ValueError(f"{msg_prefix} column of matrix dimensions of 'x1' must be equal to "
                          f"the row of matrix dimensions of 'x2', but got 'x1_col' {x1_col} and 'x2_row' {x2_row}.")
 
 
@@ -833,8 +872,10 @@ class MatMul(Cell):
         """Initialize MatMul."""
         super(MatMul, self).__init__()
 
-        validator.check_value_type('transpose_x1', transpose_x1, [bool], self.cls_name)
-        validator.check_value_type('transpose_x2', transpose_x2, [bool], self.cls_name)
+        validator.check_value_type(
+            'transpose_x1', transpose_x1, [bool], self.cls_name)
+        validator.check_value_type(
+            'transpose_x2', transpose_x2, [bool], self.cls_name)
         self.transpose_x1 = transpose_x1
         self.transpose_x2 = transpose_x2
         self.shape_op = P.Shape()
@@ -846,8 +887,10 @@ class MatMul(Cell):
     def construct(self, x1, x2):
         x1_shape = self.shape_op(x1)
         x2_shape = self.shape_op(x2)
-        check_col_row_equal(x1_shape, x2_shape, self.transpose_x1, self.transpose_x2, self.cls_name)
-        matmul_op = matmul_op_select(x1_shape, x2_shape, self.transpose_x1, self.transpose_x2)
+        check_col_row_equal(x1_shape, x2_shape, self.transpose_x1,
+                            self.transpose_x2, self.cls_name)
+        matmul_op = matmul_op_select(
+            x1_shape, x2_shape, self.transpose_x1, self.transpose_x2)
 
         x1_dim, x2_dim = len(x1_shape), len(x2_shape)
         if x1_dim == x2_dim and x2_dim == 1:
@@ -859,7 +902,8 @@ class MatMul(Cell):
             x2 = self.expand_op(x2, 1)
             x2_shape = self.shape_op(x2)
 
-        x1_broadcast_shape, x2_broadcast_shape = get_broadcast_matmul_shape(x1_shape, x2_shape)
+        x1_broadcast_shape, x2_broadcast_shape = get_broadcast_matmul_shape(
+            x1_shape, x2_shape)
         x1_broadcast_to = P.BroadcastTo(x1_broadcast_shape)
         x2_broadcast_to = P.BroadcastTo(x2_broadcast_shape)
         if x1_broadcast_shape != x1_shape:
@@ -947,11 +991,14 @@ class Moments(Cell):
             axis = ()
         if isinstance(axis, tuple):
             for idx, item in enumerate(axis):
-                validator.check_value_type("axis[%d]" % idx, item, [int], self.cls_name)
-        self.axis = validator.check_value_type('axis', axis, [int, tuple], self.cls_name)
+                validator.check_value_type(
+                    "axis[%d]" % idx, item, [int], self.cls_name)
+        self.axis = validator.check_value_type(
+            'axis', axis, [int, tuple], self.cls_name)
         if keep_dims is None:
             keep_dims = False
-        self.keep_dims = validator.check_value_type('keep_dims', keep_dims, [bool], self.cls_name)
+        self.keep_dims = validator.check_value_type(
+            'keep_dims', keep_dims, [bool], self.cls_name)
         self.cast = P.Cast()
         self.reduce_mean = P.ReduceMean(keep_dims=True)
         self.square_diff = P.SquaredDifference()
@@ -959,11 +1006,13 @@ class Moments(Cell):
 
     def construct(self, x):
         tensor_dtype = F.dtype(x)
-        _check_input_dtype("input x", tensor_dtype, [mstype.float16, mstype.float32], self.cls_name)
+        _check_input_dtype("input x", tensor_dtype, [
+                           mstype.float16, mstype.float32], self.cls_name)
         if tensor_dtype == mstype.float16:
             x = self.cast(x, mstype.float32)
         mean = self.reduce_mean(x, self.axis)
-        variance = self.reduce_mean(self.square_diff(x, F.stop_gradient(mean)), self.axis)
+        variance = self.reduce_mean(self.square_diff(
+            x, F.stop_gradient(mean)), self.axis)
         if not self.keep_dims:
             mean = self.squeeze(mean)
             variance = self.squeeze(variance)
@@ -1000,6 +1049,7 @@ class MatInverse(Cell):
          [-13.555558  3.7777784  -0.5555557]
          [2.1111116  -0.5555557  0.11111113]]
     """
+
     def __init__(self):
         """Initialize MatInverse."""
         super(MatInverse, self).__init__()
@@ -1009,7 +1059,8 @@ class MatInverse(Cell):
 
     def construct(self, a):
         input_dtype = self.dtype(a)
-        _check_input_dtype("input_a", input_dtype, [mstype.float16, mstype.float32], self.cls_name)
+        _check_input_dtype("input_a", input_dtype, [
+                           mstype.float16, mstype.float32], self.cls_name)
         l_inverse = self.choleskytrsm(a)
         a_inverse = self.matmul(l_inverse, l_inverse)
         return a_inverse
@@ -1039,6 +1090,7 @@ class MatDet(Cell):
         >>> print(output)
         35.999996
     """
+
     def __init__(self):
         """Initialize MatDet."""
         super(MatDet, self).__init__()
@@ -1049,7 +1101,8 @@ class MatDet(Cell):
 
     def construct(self, a):
         input_dtype = self.dtype(a)
-        _check_input_dtype("input_a", input_dtype, [mstype.float16, mstype.float32], self.cls_name)
+        _check_input_dtype("input_a", input_dtype, [
+                           mstype.float16, mstype.float32], self.cls_name)
         l = self.cholesky(a)
         l_det = self.det_triangle(l)
         a_det = self.square(l_det)

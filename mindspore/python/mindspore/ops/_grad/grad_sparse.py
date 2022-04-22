@@ -70,14 +70,16 @@ def get_bprop_sparse_tensor_dense_matmul(self):
     sparse_tensor_dense_mat_mul = P.SparseTensorDenseMatmul(not adj_s)
 
     def bprop(indices, values, dense_shape, dense, out, dout):
-        dense_grad = sparse_tensor_dense_mat_mul(indices, values, dense_shape, dout)
+        dense_grad = sparse_tensor_dense_mat_mul(
+            indices, values, dense_shape, dout)
         perm = (1, 0)
         if adj_d:
             dense_grad = F.transpose(dense_grad, perm)
         rows = indices[:, 0]
         cols = indices[:, 1]
         parts_a = F.gather(dout, cols if adj_s else rows, 0)
-        parts_b = F.gather(F.transpose(dense, perm) if adj_d else dense, rows if adj_s else cols, 0)
+        parts_b = F.gather(F.transpose(dense, perm)
+                           if adj_d else dense, rows if adj_s else cols, 0)
         values_grad = F.reduce_sum(parts_a * parts_b, 1)
         return zeros_like(indices), values_grad, zeros_like(dense_shape), dense_grad
     return bprop
@@ -127,7 +129,8 @@ def get_bprop_csr_reduce_sum(self):
 
         output_shape_kept_dims = F.reduced_shape(shape, axis)
         tile_scaling = F.tuple_div(shape, output_shape_kept_dims)
-        values_grad_dense = F.tile(F.reshape(dout, output_shape_kept_dims), tile_scaling)
+        values_grad_dense = F.tile(
+            F.reshape(dout, output_shape_kept_dims), tile_scaling)
         values_grad = F.csr_gather(indptr, indices, values_grad_dense, shape)
         return F.make_csr_tensor(indptr, indices, values_grad, shape), zeros_like(axis)
     return bprop
@@ -166,7 +169,7 @@ def get_bprop_csr_mul(self):
     Back-propagation for CSRMul.
     Note: Broadcast of first dimension of the dense input is not supported for `CSRDiv`,
     because this would require sparse reduce sum on the first axis, which is not logically contiguous
-    for the CSR storage format. If broadcast of first dimension should be desired, the operator `/`
+    for the CSR storage format. If broadcast of first dimension must be desired, the operator `/`
     could be used instead, which bypass the constraint by making use of the indices in the CSR input
     to index the dense input.
     """
@@ -176,10 +179,13 @@ def get_bprop_csr_mul(self):
         values = csr_tensor.values
         shape = csr_tensor.shape
 
-        csr_tensor_grad_value = F.csr_mul(F.make_csr_tensor(indptr, indices, dout, shape), dense)
-        csr_tensor_grad = F.make_csr_tensor(indptr, indices, csr_tensor_grad_value, shape)
+        csr_tensor_grad_value = F.csr_mul(
+            F.make_csr_tensor(indptr, indices, dout, shape), dense)
+        csr_tensor_grad = F.make_csr_tensor(
+            indptr, indices, csr_tensor_grad_value, shape)
         dense_grad_value = F.mul(dout, values)
-        dense_grad = F.make_csr_tensor(indptr, indices, dense_grad_value, shape)
+        dense_grad = F.make_csr_tensor(
+            indptr, indices, dense_grad_value, shape)
         if len(dense.shape) == 1 or dense.shape[0] == 1:
             raise ValueError(
                 "Backpropagation for CSRMul with broadcast for the first dimension is not supported! Use `*` instead")
@@ -188,7 +194,8 @@ def get_bprop_csr_mul(self):
         else:
             row = F.csr2coo(indptr, indices.shape[0])
             coo_idx = P.Stack(-1)((row, indices))
-            dense_grad = F.tensor_scatter_update(zeros_like(dense), coo_idx, dense_grad_value)
+            dense_grad = F.tensor_scatter_update(
+                zeros_like(dense), coo_idx, dense_grad_value)
         return csr_tensor_grad, dense_grad
     return bprop
 
@@ -199,7 +206,7 @@ def get_bprop_csr_div(self):
     Back-propagation for CSRDiv.
     Note: Broadcast of first dimension of the dense input is not supported for `CSRDiv`,
     because this would require sparse reduce sum on the first axis, which is not logically contiguous
-    for the CSR storage format. If broadcast of first dimension should be desired, the operator `/`
+    for the CSR storage format. If broadcast of first dimension must be desired, the operator `/`
     could be used instead, which bypass the constraint by making use of the indices in the CSR input
     to index the dense input.
     """
@@ -209,21 +216,27 @@ def get_bprop_csr_div(self):
         shape = csr_tensor.shape
 
         batch_dim_csr_start = 2
-        batch_dim_dense_start = len(dense.shape) - (len(shape) - batch_dim_csr_start)
+        batch_dim_dense_start = len(dense.shape) - \
+            (len(shape) - batch_dim_csr_start)
         if batch_dim_dense_start < 0:
             batch_dim_dense_start = 0
-        feature_dim = infer_out_shape(shape[:batch_dim_csr_start], dense.shape[:batch_dim_dense_start])
+        feature_dim = infer_out_shape(
+            shape[:batch_dim_csr_start], dense.shape[:batch_dim_dense_start])
 
         shape_x = feature_dim + shape[batch_dim_csr_start:]
         shape_y = feature_dim + shape[batch_dim_dense_start:]
         reduce_x, reduce_y = F.broadcast_gradient_args(shape_x, shape_y)
 
-        csr_tensor_grad_value = F.csr_div(F.make_csr_tensor(indptr, indices, dout, shape), dense)
+        csr_tensor_grad_value = F.csr_div(
+            F.make_csr_tensor(indptr, indices, dout, shape), dense)
         if reduce_x:
-            csr_tensor_grad_value = P.ReduceSum(True)(csr_tensor_grad_value, reduce_x)
-        csr_tensor_grad = F.make_csr_tensor(indptr, indices, csr_tensor_grad_value, shape)
+            csr_tensor_grad_value = P.ReduceSum(
+                True)(csr_tensor_grad_value, reduce_x)
+        csr_tensor_grad = F.make_csr_tensor(
+            indptr, indices, csr_tensor_grad_value, shape)
         dense_grad_value = F.neg_tensor(F.mul(out, csr_tensor_grad_value))
-        dense_grad = F.make_csr_tensor(indptr, indices, dense_grad_value, shape)
+        dense_grad = F.make_csr_tensor(
+            indptr, indices, dense_grad_value, shape)
         if len(dense.shape) == 1 or dense.shape[0] == 1:
             raise ValueError(
                 "Backpropagation for CSRDiv with broadcast for the first dimension is not supported! Use `/` instead")
@@ -232,7 +245,8 @@ def get_bprop_csr_div(self):
         else:
             row = F.csr2coo(indptr, indices.shape[0])
             coo_idx = P.Stack(-1)((row, indices))
-            dense_grad = F.tensor_scatter_update(zeros_like(dense), coo_idx, dense_grad_value)
+            dense_grad = F.tensor_scatter_update(
+                zeros_like(dense), coo_idx, dense_grad_value)
         if reduce_y:
             dense_grad = P.ReduceSum(True)(csr_tensor_grad_value, reduce_y)
         return csr_tensor_grad, dense_grad

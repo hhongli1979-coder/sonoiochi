@@ -80,7 +80,7 @@ def _zeros_like_type_type(x):
 
 @zeros_like_leaf.register("None")
 def _zeros_like_type_none(x):
-    """Returns None where x is and should be None. This is usually used in backprop progress."""
+    """Returns None where x is and must be None. This is usually used in backprop progress."""
     return x
 
 
