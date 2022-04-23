@@ -20,7 +20,7 @@
 
 from ..._checkparam import Validator as validator
 from ...common import dtype as mstype
-from ..primitive import PrimitiveWithInfer, prim_attr_register
+from ..primitive import Primitive, PrimitiveWithInfer, prim_attr_register
 
 
 class SparseToDense(PrimitiveWithInfer):
@@ -185,3 +185,68 @@ class SparseTensorDenseMatmul(PrimitiveWithInfer):
                'dtype': values['dtype'],
                'value': None}
         return out
+
+class DenseToDenseSetOperation(Primitive):
+    """
+    Applies set operation along last dimension of 2 `Tensor` inputs.
+    Iterate over groups in set x1 and set x2, applying `ApplySetOperation` to each,
+    and outputting the result `SparseTensor`. A "group" is a collection of values
+    with the same first n-1 dimensions in x1 and x2.
+
+    Args:
+        set_operation (str): The type of set operation, supports four kinds of inputs, case insensitive. Default: None.
+            "a-b": Get the difference set of x1 to x2
+            "b-a": Get the difference set of x2 to x1
+            "intersection": Get the intersection set of x2 to x1
+            "union": Get the union set of x2 to x1
+        validate_indices (bool): Optional attributes for DenseToDenseSetOperation.  Default: True.
+
+    Inputs:
+        - **x1** (Tensor) - Tensor` with rank `n`. 1st `n-1` dimensions must be the same as `x2`.
+          Dimension `n` contains values in a set, duplicates are allowed but ignored.
+          Support int8, int16, int32, int64, uint8, uint16.
+        - **x2** (Tensor) - `Tensor` with rank `n`. 1st `n-1` dimensions must be the same as `x1`.
+          Dimension `n` contains values in a set, duplicates are allowed but ignored.
+          Support int8, int16, int32, int64, uint8, uint16.
+
+    Outputs:
+        - **y_indices** (Tensor) - int64_t 2D indices of a `SparseTensor`.
+        - **y_values** (Tensor) - The dtype is same as input. 1D values of a `SparseTensor`.
+        - **y_shape** (Tensor) - int64_t 1D `Tensor` shape of a `SparseTensor`. `y_shape[0...n-1]` is
+          the same as the 1st `n-1` dimensions of `x1` and `x2`, `y_shape[n]`
+          is the max result set size across all `0...n-1` dimensions.
+
+    Raises:
+        TypeError: If the type of input is not valid.
+            If the type of `x1` is not the same as `x2`.
+        ValueError: If the group shape of `x1` or `x2` mismatch with each other
+            If the rank of `x1` or `x2` is less than 2
+            If the value of attr set_operation is not a valid value.
+
+    Supported Platforms:
+        ``ASCEND``
+        ``CPU``
+
+    Examples:
+        >>> x1 = Tensor([[2, 2, 0], [2, 2, 1], [0, 2, 2]], dtype=mstype.int32)
+        >>> x2 = Tensor([[2, 2, 1], [0, 2, 0], [0, 1, 1]], dtype=mstype.int32)
+        >>> dtod=P.DenseToDenseSetOperation(set_operation="a-b",validate_indices=True)
+        >>> res=dtod(x1,x2)
+        >>> print(res)
+        (Tensor(shape=[3, 2], dtype=Int64, value=[[0, 0],[1, 0],[2, 0]]), 
+         Tensor(shape=[3], dtype=Int32, value= [0, 1, 2]), 
+         Tensor(shape=[2], dtype=Int64, value= [3, 1]))
+    """
+    
+    @prim_attr_register 
+    def __init__(self,set_operation="",validate_indices=True):
+        """Initialize DenseToDenseSetOperation."""
+        self.add_prim_attr("cust_aicpu", self.name)
+        self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['y_indices','y_values','y_shape'])
+        self.set_operation=set_operation
+        self.validate_indices=validate_indices
+        self.add_prim_attr('set_operation', self.set_operation)
+        self.add_prim_attr('validate_indices', self.validate_indices)
+
+        validator.check_value_type("set_operation", set_operation, [str], self.name)
+        validator.check_value_type("validate_indices", validate_indices, [bool], self.name)
