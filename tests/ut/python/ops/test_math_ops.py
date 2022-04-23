@@ -438,6 +438,12 @@ test_case_math_ops = [
         'desc_inputs': [Tensor(np.array([[1.0, 2.0, 4.0]], np.float32))],
         'desc_bprop': [Tensor(np.array([[1.0, 2.0, 4.0]], np.float32))],
     }),
+    ('DenseToDenseSetOperation', {
+        'block': P.DenseToDenseSetOperation(set_operation="a-b",validate_indices=True),
+        'desc_inputs': [Tensor(np.array([[1, 2, 4],[3, 4, 5]], np.int32)),Tensor(np.array([[3, 2, 5],[1, 4, 7]], np.int32))],
+        'desc_bprop': [Tensor(np.array([[1, 2, 4],[3, 4, 5]], np.int32)),Tensor(np.array([[3, 2, 5],[1, 4, 7]], np.int32))],
+        'skip': ['backward']
+    }),
 ]
 
 test_case_lists = [test_case_math_ops]
