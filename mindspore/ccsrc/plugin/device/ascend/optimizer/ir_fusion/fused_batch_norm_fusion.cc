@@ -43,8 +43,7 @@ void GetBNOutput(const FuncGraphPtr &func_graph, const AnfNodePtr &bn, std::vect
   auto manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
   if (manager->node_users().find(bn) == manager->node_users().end()) {
-    MS_LOG(EXCEPTION) << "The bn node " << bn->DebugString() << " should has some outputs"
-                      << trace::DumpSourceLines(bn);
+    MS_LOG(EXCEPTION) << "The bn node " << bn->DebugString() << " must have some outputs" << trace::DumpSourceLines(bn);
   }
   for (const auto &node_index : manager->node_users()[bn]) {
     const AnfNodePtr &output = node_index.first;
@@ -132,7 +131,7 @@ void FusedBatchNormFusion::GetBNTrainingUpdateAbstractList(const EquivPtr &equiv
   auto bn_abstract_tuple = dyn_cast<abstract::AbstractTuple>(bn->abstract());
   MS_EXCEPTION_IF_NULL(bn_abstract_tuple);
   if (bn_abstract_tuple->elements().size() < kBnOutputNum) {
-    MS_LOG(EXCEPTION) << "The abstract size of node bn must not be less than " << kBnOutputNum << ", but it is "
+    MS_LOG(EXCEPTION) << "The abstract size of node bn can not be less than " << kBnOutputNum << ", but it is "
                       << bn_abstract_tuple->elements().size() << trace::DumpSourceLines(bn);
   }
   auto variable_input0 = GetAnfNodeByVar(equiv, variable_input0_var_);

@@ -134,7 +134,7 @@ class EinsumGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     for (size_t idx = 0; idx < input_num; ++idx) {
       TypeId cur_type_id = AnfAlgo::GetInputDeviceDataType(kernel_node, idx);
       if (cur_type_id != type_id_) {
-        MS_LOG(ERROR) << "For " << node_name << ", input types should be the same, but it does not.";
+        MS_LOG(ERROR) << "For " << node_name << ", input types must be the same, but it does not.";
         return false;
       }
       std::vector<size_t> in_shape = AnfAlgo::GetInputDeviceShape(kernel_node, idx);

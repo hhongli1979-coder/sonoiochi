@@ -31,7 +31,7 @@ bool NvidiaCommunicationGroup::Initialize(void *root_info) {
   // The unique id is broadcasted by the root rank.
   unique_id_ = *(static_cast<ncclUniqueId *>(root_info));
   uint32_t group_rank = GetGroupRank(global_rank_);
-  // Initialize the NCCL communicator while the group created. Pay attention that 'ncclCommInitRank' should be called
+  // Initialize the NCCL communicator while the group created. Pay attention that 'ncclCommInitRank' must be called
   // after GPU device id is set.
   CHECK_RET(ncclCommInitRank(&comm_, static_cast<int>(size_), unique_id_, static_cast<int>(group_rank)), ncclSuccess,
             "Initializing NCCL communicator failed.");

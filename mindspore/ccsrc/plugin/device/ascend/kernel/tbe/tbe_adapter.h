@@ -79,7 +79,7 @@ class TbeAdapter {
     } else {
       if (op_name == kMinimumGradOpName || op_name == kMaximumGradOpName) {
         if (inputs_list.size() < kIndex3) {
-          MS_LOG(EXCEPTION) << "Op " << op_name << " should have at least " << kIndex3 << " inputs, but got "
+          MS_LOG(EXCEPTION) << "Op " << op_name << " must have at least " << kIndex3 << " inputs, but got "
                             << inputs_list.size();
         }
         inputs_json->push_back(inputs_list[kIndex2]);
@@ -92,7 +92,7 @@ class TbeAdapter {
         // Parameter order of ApplyCenteredRMSProp's TBE implementation is different from python API, so map
         // TBE parameter to correspond python API parameter by latter's index using hardcode
         if (inputs_list.size() < kIndex9) {
-          MS_LOG(EXCEPTION) << "Op " << op_name << " should have at least " << kIndex9 << " inputs, but got "
+          MS_LOG(EXCEPTION) << "Op " << op_name << " must have at least " << kIndex9 << " inputs, but got "
                             << inputs_list.size();
         }
         inputs_json->push_back(inputs_list[kIndex0]);
@@ -111,7 +111,7 @@ class TbeAdapter {
         inputs_json->push_back(inputs_list[kIndex0]);
       } else {
         if (inputs_list.size() < kIndex2) {
-          MS_LOG(EXCEPTION) << "Op " << op_name << " should have at least " << kIndex2 << " inputs, but got "
+          MS_LOG(EXCEPTION) << "Op " << op_name << " must have at least " << kIndex2 << " inputs, but got "
                             << inputs_list.size();
         }
         inputs_json->push_back(inputs_list[kIndex1]);

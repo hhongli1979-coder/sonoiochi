@@ -119,7 +119,7 @@ AnfNodePtr SplitFission::DoFission(const FuncGraphPtr &func_graph, const CNodePt
 
   auto size_splits = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, kAttrSizeSplits);
   if (size_splits.size() != LongToSize(num_split)) {
-    MS_LOG(EXCEPTION) << "The size of size_splits should be equal to num_split[" << num_split << "], but got "
+    MS_LOG(EXCEPTION) << "The size of size_splits must be equal to num_split[" << num_split << "], but got "
                       << size_splits.size() << ", node: " << cnode->fullname_with_scope()
                       << trace::DumpSourceLines(cnode);
   }

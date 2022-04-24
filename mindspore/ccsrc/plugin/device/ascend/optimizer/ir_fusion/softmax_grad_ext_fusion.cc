@@ -61,7 +61,7 @@ const AnfNodePtr SoftmaxGradExtFusion::Process(const FuncGraphPtr &graph, const 
   auto input2 = GetAnfNodeByVar(equiv, input2_);
   auto sum = GetAnfNodeByVar(equiv, sum_var_);
   if (!GetBoolAttr(sum, kAttrKeepDims)) {
-    MS_LOG(INFO) << "sum's attr keep_dims should be true if do fusion";
+    MS_LOG(INFO) << "sum's attr keep_dims must be true if do fusion";
     return nullptr;
   }
 

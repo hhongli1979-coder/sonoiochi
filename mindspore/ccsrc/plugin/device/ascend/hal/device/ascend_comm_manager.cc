@@ -33,20 +33,20 @@ namespace {
     }                                                           \
   } while (0)
 
-#define HCCL_GROUP_CHECK_EMPTY(group)                              \
-  do {                                                             \
-    if (group.length() == 0) {                                     \
-      MS_LOG(ERROR) << "The length of group name should not be 0"; \
-      return false;                                                \
-    }                                                              \
+#define HCCL_GROUP_CHECK_EMPTY(group)                           \
+  do {                                                          \
+    if (group.length() == 0) {                                  \
+      MS_LOG(ERROR) << "The length of group name can not be 0"; \
+      return false;                                             \
+    }                                                           \
   } while (0)
 
-#define HCCL_GROUP_CHECK_IS_WORLD(group)                                   \
-  do {                                                                     \
-    if (group == kHcclWorldGroup) {                                        \
-      MS_LOG(ERROR) << "The group name should not be " << kHcclWorldGroup; \
-      return false;                                                        \
-    }                                                                      \
+#define HCCL_GROUP_CHECK_IS_WORLD(group)                                \
+  do {                                                                  \
+    if (group == kHcclWorldGroup) {                                     \
+      MS_LOG(ERROR) << "The group name can not be " << kHcclWorldGroup; \
+      return false;                                                     \
+    }                                                                   \
   } while (0)
 
 class AscendCommManager : public CommManager {

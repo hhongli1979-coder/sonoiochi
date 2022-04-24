@@ -208,7 +208,7 @@ void TbeAdapter::CastAttrJsonPrePass(const AnfNodePtr &anf_node, std::vector<OpA
     return;
   }
   if (op_info_attrs->size() != 1) {
-    MS_LOG(INFO) << "cast node should has dst_type attr";
+    MS_LOG(INFO) << "cast node must have dst_type attr";
     return;
   }
   auto attr_name = (*op_info_attrs)[0]->name();

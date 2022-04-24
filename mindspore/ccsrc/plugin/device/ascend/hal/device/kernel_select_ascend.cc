@@ -122,7 +122,7 @@ string GetPriorityMatchFormat(const CNodePtr &cnode) {
 bool PriorityChooseItem(const std::vector<int> &cur_item, std::vector<int> *best_item) {
   MS_EXCEPTION_IF_NULL(best_item);
   if (cur_item.size() != best_item->size()) {
-    MS_LOG(ERROR) << "Item size should be same!";
+    MS_LOG(ERROR) << "Item size must be the same!";
     return false;
   }
   // Update the best_item by comparing the cur_item and best_item
@@ -502,7 +502,7 @@ KernelSelectStatus SelectCustomKernelInfo(const CNodePtr &kernel_node, KernelTyp
   } else if (func_type == kCustomTypeAICPU) {
     *kernel_type = KernelType::AICPU_KERNEL;
   } else {
-    MS_LOG(EXCEPTION) << "Unsupported func type for Custom operator on Ascend, it should be 'tbe', 'ir_builder', "
+    MS_LOG(EXCEPTION) << "Unsupported func type for Custom operator on Ascend, it must be 'tbe', 'ir_builder', "
                       << "'tvm_compute' or 'hybrid', but got [" << func_type << "]"
                       << " for Custom operator [" << op_name << "]";
   }
@@ -737,7 +737,7 @@ void ConvertAttrToInput(const CNodePtr &kernel_node, std::vector<std::pair<strin
       } else if (value->isa<ValueTuple>()) {
         tensor_ptr = opt::CreateTupleTensor(value->cast<ValueTuplePtr>());
       } else {
-        MS_LOG(INFO) << "The value of attr[" << attr_name << "] should be a tensor or scalar or value tuple.";
+        MS_LOG(INFO) << "The value of attr[" << attr_name << "] must be a tensor or scalar or value tuple.";
         return;
       }
       if (tensor_ptr == nullptr) {

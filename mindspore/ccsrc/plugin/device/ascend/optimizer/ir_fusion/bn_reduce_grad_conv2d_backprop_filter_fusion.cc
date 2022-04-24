@@ -40,7 +40,7 @@ bool CheckSupported(const CNodePtr &conv_back_filter) {
   auto x_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(conv_back_filter, 1);
   auto out_shape = common::AnfAlgo::GetOutputInferShape(conv_back_filter, 0);
   if (y_shape.size() != kNCHWShapeSize || x_shape.size() != kNCHWShapeSize || out_shape.size() != kNCHWShapeSize) {
-    MS_LOG(EXCEPTION) << "The dim of Conv2dBackpropFilter's input and output should be 4, but got y_shape is "
+    MS_LOG(EXCEPTION) << "The dim of Conv2dBackpropFilter's input and output must be 4, but got y_shape is "
                       << y_shape.size() << "-D, x_shape is " << x_shape.size() << "-D, out_shape is "
                       << out_shape.size() << trace::DumpSourceLines(conv_back_filter);
   }

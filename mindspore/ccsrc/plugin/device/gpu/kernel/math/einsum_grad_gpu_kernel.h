@@ -74,14 +74,14 @@ class EinsumGradGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     node_name_ = node_name;
     size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num < INPUT_NUM_MIN) {
-      MS_LOG(ERROR) << "For " << node_name_ << ", input number should be no less than 2, but got " << input_num;
+      MS_LOG(ERROR) << "For " << node_name_ << ", input number must be no less than 2, but got " << input_num;
       return false;
     }
     type_id_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
     for (size_t idx = 0; idx < input_num - 1; ++idx) {
       TypeId cur_type_id = AnfAlgo::GetInputDeviceDataType(kernel_node, idx);
       if (cur_type_id != type_id_) {
-        MS_LOG(ERROR) << "For " << node_name_ << ", input types should be the same, but it does not.";
+        MS_LOG(ERROR) << "For " << node_name_ << ", input types must be the same, but it does not.";
         return false;
       }
       std::vector<size_t> in_shape = AnfAlgo::GetInputDeviceShape(kernel_node, idx);
