@@ -104,16 +104,16 @@ extern "C" EXPORT_WRAPPER void GetBroadcastGraph(const mindspore::transform::DfG
                                                  mindspore::transform::DfGraphPtr *df_graph);
 
 extern "C" EXPORT_WRAPPER void BuildGraph(const mindspore::transform::DfGraphConvertorPtr &convertor,
-                                          mindspore::transform::DfGraphPtr *df_graph);
+                                          mindspore::transform::DfGraphConvertorPtr *df_graph);
 
 extern "C" EXPORT_WRAPPER void ConvertAllNode(const mindspore::transform::DfGraphConvertorPtr &convertor,
-                                              mindspore::transform::DfGraphPtr *df_graph);
+                                              mindspore::transform::DfGraphConvertorPtr *df_graph);
 
 extern "C" EXPORT_WRAPPER void GetSaveCheckpointGraph(const mindspore::transform::DfGraphConvertorPtr &convertor,
                                                       mindspore::transform::DfGraphPtr *df_graph);
 
 extern "C" EXPORT_WRAPPER void GenerateCheckpointGraph(const mindspore::transform::DfGraphConvertorPtr &convertor,
-                                                       mindspore::transform::DfGraphPtr *df_graph);
+                                                       mindspore::transform::DfGraphConvertorPtr *df_graph);
 
 extern "C" EXPORT_WRAPPER void InitParam(const mindspore::transform::DfGraphConvertorPtr &convertor,
                                          const mindspore::transform::TensorOrderMap &tensors);

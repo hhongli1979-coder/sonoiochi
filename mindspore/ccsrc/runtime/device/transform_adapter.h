@@ -41,8 +41,8 @@ ORIGIN_METHOD(GetDataTypeSize, size_t, const transform::MeDataType &);
 ORIGIN_METHOD(ConvertDataType, ge::DataType, const transform::MeDataType &);
 ORIGIN_METHOD(ConvertGeTensors, void, const std::vector<transform::GeTensorPtr> &, const std::vector<ShapeVector> &,
               std::vector<transform::MeTensorPtr> *);
-ORIGIN_METHOD(ConvertInputTensors, void, const std::vector<transform::MeTensorPtr> &,
-              const std::string &, std::vector<transform::GeTensorPtr> *);
+ORIGIN_METHOD(ConvertInputTensors, void, const std::vector<transform::MeTensorPtr> &, const std::string &,
+              std::vector<transform::GeTensorPtr> *);
 
 // df_graph_manger
 ORIGIN_METHOD(ClearGraph, void);
@@ -60,15 +60,23 @@ ORIGIN_METHOD(SetGeSession, void, const std::shared_ptr<ge::Session> &);
 
 // convert
 ORIGIN_METHOD(InitConvert, void, mindspore::transform::AnfGraphPtr &, mindspore::transform::DfGraphConvertorPtr *);
-ORIGIN_METHOD(GetInitGraph, void, mindspore::transform::DfGraphPtr *);
-ORIGIN_METHOD(GetComputeGraph, void,mindspore::transform::DfGraphPtr *);
-ORIGIN_METHOD(GetBroadcastGraph, void,mindspore::transform::DfGraphPtr *);
-ORIGIN_METHOD(BuildGraph, void,mindspore::transform::DfGraphPtr *);
-ORIGIN_METHOD(ConvertAllNode, void,mindspore::transform::DfGraphPtr *);
-ORIGIN_METHOD(GetSaveCheckpointGraph, void,mindspore::transform::DfGraphPtr *);
-ORIGIN_METHOD(GenerateCheckpointGraph, void,mindspore::transform::DfGraphPtr *);
-ORIGIN_METHOD(InitParam, void, const transform::TensorOrderMap &);
-ORIGIN_METHOD(GenerateBroadcastGraph, void, const transform::TensorOrderMap &);
+ORIGIN_METHOD(GetInitGraph, void, const transform::DfGraphConvertorPtr &, mindspore::transform::DfGraphPtr *);
+ORIGIN_METHOD(GetComputeGraph, void, const transform::DfGraphConvertorPtr &, mindspore::transform::DfGraphPtr *);
+ORIGIN_METHOD(GetBroadcastGraph, void, const transform::DfGraphConvertorPtr &, mindspore::transform::DfGraphPtr *);
+ORIGIN_METHOD(BuildGraph, void, const transform::DfGraphConvertorPtr &, mindspore::transform::DfGraphConvertorPtr *);
+ORIGIN_METHOD(ConvertAllNode, void, const transform::DfGraphConvertorPtr &,
+              mindspore::transform::DfGraphConvertorPtr *);
+
+ORIGIN_METHOD(GetSaveCheckpointGraph, void, const transform::DfGraphConvertorPtr &, mindspore::transform::DfGraphPtr *);
+
+ORIGIN_METHOD(GenerateCheckpointGraph, void, const transform::DfGraphConvertorPtr &,
+              mindspore::transform::DfGraphConvertorPtr *);
+
+ORIGIN_METHOD(InitParam, void, const mindspore::transform::DfGraphConvertorPtr &, const transform::TensorOrderMap &);
+
+ORIGIN_METHOD(GenerateBroadcastGraph, void, const mindspore::transform::DfGraphConvertorPtr &,
+              const transform::TensorOrderMap &);
+
 ORIGIN_METHOD(FindAdapter, void, const std::string &, transform::OpAdapterPtr *, bool train);
 
 // graph_builder

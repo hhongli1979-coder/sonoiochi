@@ -192,16 +192,16 @@ transform::DfGraphPtr TransFormAdapter::GetBroadcastGraph() {
 
 transform::DfGraphConvertor TransFormAdapter::BuildGraph() {
   MS_EXCEPTION_IF_NULL(build_graph_);
-  mindspore::transform::DfGraphPtr df_graph;
+  mindspore::transform::DfGraphConvertorPtr df_graph;
   build_graph_(convert_, &df_graph);
-  return df_graph;
+  return df_graph.get();
 }
 
 transform::DfGraphConvertor TransFormAdapter::ConvertAllNode() {
   MS_EXCEPTION_IF_NULL(convert_all_node_);
-  mindspore::transform::DfGraphPtr df_graph;
+  mindspore::transform::DfGraphConvertorPtr df_graph;
   convert_all_node_(convert_, &df_graph);
-  return df_graph;
+  return df_graph.get();
 }
 
 transform::DfGraphPtr TransFormAdapter::GetSaveCheckpointGraph() {
@@ -213,9 +213,9 @@ transform::DfGraphPtr TransFormAdapter::GetSaveCheckpointGraph() {
 
 transform::DfGraphConvertor TransFormAdapter::GenerateCheckpointGraph() {
   MS_EXCEPTION_IF_NULL(generate_checkpoint_graph_);
-  mindspore::transform::DfGraphPtr df_graph;
+  mindspore::transform::DfGraphConvertorPtr df_graph;
   generate_checkpoint_graph_(convert_, &df_graph);
-  return df_graph;
+  return df_graph.get();
 }
 
 void TransFormAdapter::InitParam(const transform::TensorOrderMap &tensors) {

@@ -40,7 +40,7 @@ size_t GetDataTypeSize(const mindspore::transform::MeDataType &type) {
 }
 
 // df_graph_manger
-void GetGeSession(mindspore::transformGeSessionPtr *session) {
+void GetGeSession(mindspore::transform::GeSessionPtr *session) {
   auto ge_session = mindspore::transform::DfGraphManager::GetInstance().GetGeSession();
   *session = ge_session;
 }
@@ -116,9 +116,9 @@ void InitParam(const mindspore::transform::DfGraphConvertorPtr &convertor,
 }
 
 void GenerateCheckpointGraph(const mindspore::transform::DfGraphConvertorPtr &convertor,
-                             mindspore::transform::DfGraphPtr *df_graph) {
+                             mindspore::transform::DfGraphConvertorPtr *df_graph) {
   auto graph = convertor->GenerateCheckpointGraph();
-  *df_graph = graph;
+  df_graph->get() = graph;
 }
 
 void FindAdapter(const std::string &op_name, mindspore::transform::OpAdapterPtr *adapter, bool train) {
@@ -138,9 +138,9 @@ void GetInitGraph(const mindspore::transform::DfGraphConvertorPtr &convertor,
 }
 
 void BuildGraph(const mindspore::transform::DfGraphConvertorPtr &convertor,
-                mindspore::transform::DfGraphPtr *df_graph) {
+                mindspore::transform::DfGraphConvertorPtr *df_graph) {
   auto graph = convertor->BuildGraph();
-  *df_graph = graph;
+  df_graph->get() = graph;
 }
 
 void GetComputeGraph(const mindspore::transform::DfGraphConvertorPtr &convertor,
@@ -156,9 +156,9 @@ void GetBroadcastGraph(const mindspore::transform::DfGraphConvertorPtr &converto
 }
 
 void ConvertAllNode(const mindspore::transform::DfGraphConvertorPtr &convertor,
-                    mindspore::transform::DfGraphPtr *df_graph) {
+                    mindspore::transform::DfGraphConvertorPtr *df_graph) {
   auto graph = convertor->ConvertAllNode();
-  *df_graph = graph;
+  df_graph->get() = graph;
 }
 
 void GetSaveCheckpointGraph(const mindspore::transform::DfGraphConvertorPtr &convertor,
