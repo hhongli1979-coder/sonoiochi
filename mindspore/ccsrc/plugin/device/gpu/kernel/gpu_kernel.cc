@@ -376,14 +376,15 @@ bool BroadCastSameShape(const size_t back_dim, std::vector<size_t> *broadcast_sh
     return false;
   }
   for (size_t idx = 0; idx < broadcast_shape1->size() - back_dim; ++idx) {
-    if (broadcast_shape1[idx] != broadcast_shape2[idx] && broadcast_shape1[idx] != 1 && broadcast_shape2[idx] != 1) {
+    if ((*broadcast_shape1)[idx] != (*broadcast_shape2)[idx] && (*broadcast_shape1)[idx] != 1 &&
+        (*broadcast_shape2)[idx] != 1) {
       return false;
     }
-    size_t val = (broadcast_shape1[idx] == 1) ? broadcast_shape2[idx] : broadcast_shape1[idx];
-    *shape1_is_broadcast |= (val != broadcast_shape1[idx]);
-    *shape2_is_broadcast |= (val != broadcast_shape2[idx]);
-    broadcast_shape1[idx] = val;
-    broadcast_shape2[idx] = val;
+    size_t val = ((*broadcast_shape1)[idx] == 1) ? (*broadcast_shape2)[idx] : (*broadcast_shape1)[idx];
+    *shape1_is_broadcast |= (val != (*broadcast_shape1)[idx]);
+    *shape2_is_broadcast |= (val != (*broadcast_shape2)[idx]);
+    (*broadcast_shape1)[idx] = val;
+    (*broadcast_shape2)[idx] = val;
   }
   return true;
 }
