@@ -45,27 +45,32 @@ void TransFormAdapter::InitPlugin() {
 }
 
 /**=========utils.h=======*/
-size_t TransFormAdapter::GetDataTypeSize(const MeDataType &type) {
+size_t TransFormAdapter::GetDataTypeSize(const transform::MeDataType &type) {
   MS_EXCEPTION_IF_NULL(get_data_type_size_);
   return get_data_type_size_(type);
 }
 
-GeDataType TransFormAdapter::ConvertDataType(const MeDataType &type) {
+ge::DataType TransFormAdapter::ConvertDataType(const transform::MeDataType &type) {
   MS_EXCEPTION_IF_NULL(convert_data_type_);
   returrn convert_data_type_(type);
 }
 
-std::vector<MeTensorPtr> TransFormAdapter::ConvertGeTensors(const std::vector<GeTensorPtr> &ge_tensors,
-                                                            const std::vector<ShapeVector> &request_dims) {
+std::vector<transform::MeTensorPtr> TransFormAdapter::ConvertGeTensors(
+  const std::vector<transform::GeTensorPtr> &ge_tensors, const std::vector<transform::ShapeVector> &request_dims) {
   MS_EXCEPTION_IF_NULL(convert_ge_tensors_);
-  return convert_ge_tensors_(ge_tensors, request_dims);
+  std::vector<transform::MeTensorPtr> me_tensors;
+  convert_ge_tensors_(ge_tensors, request_dims, &me_tensors);
+  return me_tensors;
 }
 
-std::vector<GeTensorPtr> TransFormAdapter::ConvertInputTensors(const std::vector<MeTensorPtr> &me_tensors,
-                                                               const std::string &format) {
+std::vector<transform::GeTensorPtr> TransFormAdapter::ConvertInputTensors(
+  const std::vector<transform::MeTensorPtr> &me_tensors, const std::string &format) {
   MS_EXCEPTION_IF_NULL(convert_input_tensors_);
-  return convert_input_tensors_(me_tensors, format);
+  std::vector<mindspore::transform::GeTensorPtr> ge_tensors;
+  convert_input_tensors_(me_tensors, format, &ge_tensors);
+  return ge_tensors;
 }
+
 /**=========df_graph_manger.h=======*/
 void TransFormAdapter::ClearGraph() {
   MS_EXCEPTION_IF_NULL(clear_graph_);
@@ -89,30 +94,37 @@ void TransFormAdapter::DeleteGraphRunner() {
 
 std::shared_ptr<ge::Session> TransFormAdapter::GetGeSession() {
   MS_EXCEPTION_IF_NULL(get_ge_session_);
-  return get_ge_session_();
+  std::shared_ptr<ge::Session> ge_session;
+  get_ge_session_(&ge_session);
+  return ge_session;
 }
 
-DfGraphWrapperPtr TransFormAdapter::GetGraphByName(const std::string &name) {
+transform::DfGraphWrapperPtr TransFormAdapter::GetGraphByName(const std::string &name) {
   MS_EXCEPTION_IF_NULL(get_graph_by_name_);
-  return get_graph_by_name_(name);
+  transform::DfGraphWrapperPtr df_graph;
+  get_graph_by_name_(name, &df_graph);
+  return df_graph;
 }
 
-std::shared_ptr<GraphRunner> TransFormAdapter::GetGraphRunner() {
+std::shared_ptr<transform::GraphRunner> TransFormAdapter::GetGraphRunner() {
   MS_EXCEPTION_IF_NULL(get_graph_runner_);
-  return get_graph_runner_();
+  transform::GrapgRunnerPtr runner;
+  get_graph_runner_(&runner);
+  return runner;
 }
 
-void TransFormAdapter::SetAnfGraph(const std::string &name, const AnfGraphPtr &anf_graph_ptr) {
+void TransFormAdapter::SetAnfGraph(const std::string &name, const transform::AnfGraphPtr &anf_graph_ptr) {
   MS_EXCEPTION(set_anf_graph_);
   set_anf_graph_(name, anf_graph_ptr);
 }
 
-void TransFormAdapter::SetGraphRunner(const std::shared_ptr<GraphRunner> &graph_runner_ptr) {
+void TransFormAdapter::SetGraphRunner(const std::shared_ptr<transform::GraphRunner> &graph_runner_ptr) {
   MS_EXCEPTION_IF_NULL(set_graph_runner_);
   set_graph_runner_(graph_runner_ptr);
 }
 
-Status TransFormAdapter::AddGraph(const std::string &name, const DfGraphPtr &graph, const OptionMap &options = {}) {
+transform::Status TransFormAdapter::AddGraph(const std::string &name, const transform::DfGraphPtr &graph,
+                                             const transform::OptionMap &options = {}) {
   MS_EXCEPTION_IF_NULL(add_graph_);
   return add_graph_(name, graph, options);
 }
@@ -124,75 +136,97 @@ void TransFormAdapter::SetGeSession(const int &sess_ptr) {
 
 /**=========df_graph_manger.h=======*/
 // graph_builder
-Status TransFormAdapter::BuildDatasetGraph(const DatasetGraphParam &param, const std::string &phase = "dataset") {
+transform::Status TransFormAdapter::BuildDatasetGraph(const DatasetGraphParam &param,
+                                                      const std::string &phase = "dataset") {
   MS_EXCEPTION_IF_NULL(build_dataset_graph_);
   return build_dataset_graph_(param, phase);
 }
 
 // graph_runner
-std::shared_ptr<ge::Session> TransFormAdapter::NewSession(const SessionOptions &sess_options) {
+std::shared_ptr<ge::Session> TransFormAdapter::NewSession(const transform::SessionOptions &sess_options) {
   MS_EXCEPTION_IF_NULL(new_session_);
-  return new_session_(sess_options);
+  mindspore::transform::GeSessionPtr ge_session;
+  new_session_(sess_options, &ge_session);
+  return ge_session;
 }
 
-std::shared_ptr<transform::GraphRunner> TransFormAdapter::GraphRunner(const GraphRunnerOptions &options) {
+std::shared_ptr<transform::GraphRunner> TransFormAdapter::GraphRunner(const transform::GraphRunnerOptions &options) {
   MS_EXCEPTION_IF_NULL(graph_runner_);
-  return graph_runner_(options);
+  mindspore::transform::GrapgRunnerPtr runner;
+  graph_runner_(options, &runner);
+  return runner;
 }
 
-mindspore::HashMap<std::string, std::shared_ptr<OpAdapterDesc>> &TransFormAdapter::get() {
+mindspore::HashMap<std::string, std::shared_ptr<transform::OpAdapterDesc>> TransFormAdapter::get() {
   MS_EXCEPTION_IF_NULL(get_);
-  return get_();
+  mindspore::HashMap<std::string, std::shared_ptr<transform::OpAdapterDesc>> adapter_map;
+  get_(&adapter_map);
+  return adapter_map;
 }
 
 // convert
-DfGraphPtr TransFormAdapter::GetInitGraph() {
+transform::DfGraphPtr TransFormAdapter::GetInitGraph() {
   MS_EXCEPTION_IF_NULL(get_init_graph_);
-  return get_init_graph_();
+  mindspore::transform::DfGraphPtr df_graph;
+  get_init_graph_(&df_graph);
+  return df_graph;
 }
 
-DfGraphPtr TransFormAdapter::GetComputeGraph() {
+transform::DfGraphPtr TransFormAdapter::GetComputeGraph() {
   MS_EXCEPTION_IF_NULL(get_compute_graph_);
-  return get_compute_graph_();
+  mindspore::transform::DfGraphPtr df_graph;
+  get_compute_graph_(&df_graph);
+  return df_graph;
 }
 
-DfGraphPtr TransFormAdapter::GetBroadcastGraph() {
+transform::DfGraphPtr TransFormAdapter::GetBroadcastGraph() {
   MS_EXCEPTION_IF_NULL(get_broadcast_graph_);
-  return get_broadcast_graph_();
+  mindspore::transform::DfGraphPtr df_graph;
+  get_broadcast_graph_(&df_graph);
+  return df_graph;
 }
 
-DfGraphConvertor &TransFormAdapter::BuildGraph() {
+transform::DfGraphConvertor TransFormAdapter::BuildGraph() {
   MS_EXCEPTION_IF_NULL(build_graph_);
-  return build_graph_();
+  mindspore::transform::DfGraphPtr df_graph;
+  build_graph_(&df_graph);
+  return df_graph;
 }
 
-DfGraphConvertor &TransFormAdapter::ConvertAllNode() {
+transform::DfGraphConvertor TransFormAdapter::ConvertAllNode() {
   MS_EXCEPTION_IF_NULL(convert_all_node_);
-  return convert_all_node_();
+  mindspore::transform::DfGraphPtr df_graph;
+  convert_all_node_(&df_graph);
+  return df_graph;
 }
 
-DfGraphPtr &TransFormAdapter::GetSaveCheckpointGraph() {
+transform::DfGraphPtr TransFormAdapter::GetSaveCheckpointGraph() {
   MS_EXCEPTION_IF_NULL(get_save_checkpoint_);
-  return get_save_checkpoint_();
+  mindspore::transform::DfGraphPtr df_graph;
+  get_save_checkpoint_(&df_graph);
+  return df_graph;
 }
 
-DfGraphConvertor &TransFormAdapter::GenerateCheckpointGraph() {
+transform::DfGraphConvertor TransFormAdapter::GenerateCheckpointGraph() {
   MS_EXCEPTION_IF_NULL(generate_checkpoint_graph_);
-  return generate_checkpoint_graph_();
+  mindspore::transform::DfGraphPtr df_graph;
+  generate_checkpoint_graph_(&df_graph);
+  return df_graph;
 }
-DfGraphConvertor &TransFormAdapter::InitParam(const TensorOrderMap &tensors) {
+
+void TransFormAdapter::InitParam(const transform::TensorOrderMap &tensors) {
   MS_EXCEPTION_IF_NULL(init_param_);
-  return init_param_(tensors);
+  init_param_(tensors);
 }
 
-DfGraphConvertor &TransFormAdapter::GenerateBroadcastGraph(const TensorOrderMap &tensors) {
+void TransFormAdapter::GenerateBroadcastGraph(const transform::TensorOrderMap &tensors) {
   MS_EXCEPTION_IF_NULL(generate_broadcast_graph_);
-  return generate_broadcast_graph_(tensors);
+  generate_broadcast_graph_(tensors);
 }
 
-OpAdapterPtr TransFormAdapter::FindAdapter(const std::string &op_name, bool train = false) {
+void TransFormAdapter::FindAdapter(const std::string &op_name, bool train = false) {
   MS_EXCEPTION_IF_NULL(find_adapter_);
-  return find_adapter_(op_name, train);
+  find_adapter_(op_name, train);
 }
 
 void TransFormAdapter::InitAllHandle() {

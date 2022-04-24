@@ -25,79 +25,69 @@
 #include "include/backend/visible.h"
 #include "ir/dtype/type_id.h"
 #include "include/common/utils/config_manager.h"
+#include "include/transform/graph_ir/convert.h"
+#include "include/transform/graph_ir/df_graph_manager.h"
+#include "include/transform/graph_ir/graph_runner.h"
+#include "include/transform/graph_ir/graph_builder.h"
+#include "include/transform/graph_ir/op_adapter_map.h"
+#include "include/transform/graph_ir/util.h"
+#include "include/transform/graph_ir/types.h"
 #include "graph/tensor.h"
 #include "external/ge/ge_api.h"
 namespace mindspore {
 namespace transform_adapter {
-using GeDataType = ge::DataType;
-using DfGraph = ge::Graph;
-using DfGraphPtr = std::shared_ptr<DfGraph>;
-using AnfGraphPtr = FuncGraphPtr;
-using MeDataType = mindspore::TypeId;
-using GeTensor = ge::Tensor;
-using GeTensorPtr = std::shared_ptr<GeTensor>;
-using MeTensor = mindspore::tensor::Tensor;
-using MeTensorPtr = std::shared_ptr<MeTensor>;
-using SessionOptions = std::map<std::string, std::string>;
-using TensorOrderMap = std::map<std::string, std::shared_ptr<tensor::Tensor>>;
-using DfGraphConvertor = mindspore::transform::DfGraphConvertor;
-using OpAdapterDesc = mindspore::transform::OpAdapterDesc;
-using BaseOpAdapter = mindspore::transform::BaseOpAdapter;
-using GraphRunner mindspore::transform::GraphRunner;
-using OpAdapterPtr = std::shared_ptr<BaseOpAdapter>;
-using GraphRunnerOptions = mindspore::transform::GraphRunnerOptions;
-enum Status : int { SUCCESS = 0, FAILED, INVALID_ARGUMENT, ALREADY_EXISTS, NOT_FOUND };
-using OptionMap = std::map<std::string, std::string>;
-using DfGraphWrapperPtr = std::shared_ptr<mindspore::transform::DfGraphWrapper>;
-
 // utils
-ORIGIN_METHOD(GetDataTypeSize, size_t, const MeDataType &);
-ORIGIN_METHOD(ConvertDataType, GeDataType, const MeDataType &);
-ORIGIN_METHOD(ConvertGeTensors, std::vector<MeTensorPtr>, const std::vector<GeTensorPtr> &,
-              const std::vector<ShapeVector> &);
-ORIGIN_METHOD(ConvertInputTensors, std::vector<GeTensorPtr>, const std::vector<MeTensorPtr> &, const std::string &);
+ORIGIN_METHOD(GetDataTypeSize, size_t, const transform::MeDataType &);
+ORIGIN_METHOD(ConvertDataType, ge::DataType, const transform::MeDataType &);
+ORIGIN_METHOD(ConvertGeTensors, void, const std::vector<transform::GeTensorPtr> &, const std::vector<ShapeVector> &,
+              std::vector<transform::MeTensorPtr> *);
+ORIGIN_METHOD(ConvertInputTensors, void, const std::vector<transform::MeTensorPtr> &,
+              const std::string &, std::vector<transform::GeTensorPtr> *);
 
-// convert
-ORIGIN_METHOD(GetInitGraph, DfGraphPtr);
-ORIGIN_METHOD(GetComputeGraph, DfGraphPtr);
-ORIGIN_METHOD(GetBroadcastGraph, DfGraphPtr);
-ORIGIN_METHOD(BuildGraph, DfGraphConvertor &);
-ORIGIN_METHOD(ConvertAllNode, DfGraphConvertor &);
-ORIGIN_METHOD(GetSaveCheckpointGraph, DfGraphPtr);
-ORIGIN_METHOD(GenerateCheckpointGraph, DfGraphConvertor &);
-ORIGIN_METHOD(InitParam, DfGraphConvertor &, const TensorOrderMap &);
-ORIGIN_METHOD(GenerateBroadcastGraph, DfGraphConvertor &, const TensorOrderMap);
-ORIGIN_METHOD(FindAdapter, OpAdapterPtr, const std::string &, bool train);
 // df_graph_manger
 ORIGIN_METHOD(ClearGraph, void);
 ORIGIN_METHOD(EraseAnfGraph, void);
 ORIGIN_METHOD(DeleteGeSession, void);
 ORIGIN_METHOD(DeleteGraphRunner, void);
-ORIGIN_METHOD(GetGeSession, std::shared_ptr<ge::Session>);
-ORIGIN_METHOD(GetGraphByName, DfGraphWrapperPtr, const std::string &);
-ORIGIN_METHOD(GetGraphRunner, std::shared_ptr<GraphRunner>);
-ORIGIN_METHOD(SetAnfGraph, void, const std::string &, const AnfGraphPtr &);
-ORIGIN_METHOD(SetGraphRunner, void, const std::shared_ptr<GraphRunner> &);
-ORIGIN_METHOD(AddGraph, Status, const std::string &, const DfGraphPtr &, const OptionMap &);
+ORIGIN_METHOD(GetGeSession, void, std::shared_ptr<ge::Session> *);
+ORIGIN_METHOD(GetGraphByName, void, const std::string &, transform::DfGraphWrapperPtr *);
+ORIGIN_METHOD(GetGraphRunner, void);
+ORIGIN_METHOD(SetAnfGraph, void, const std::string &, const transform::AnfGraphPtr &);
+ORIGIN_METHOD(SetGraphRunner, void, const std::shared_ptr<transform::GraphRunner> &);
+ORIGIN_METHOD(AddGraph, transform::Status, const std::string &, const transform::DfGraphPtr &,
+              const transform::OptionMap &);
 ORIGIN_METHOD(SetGeSession, void, const std::shared_ptr<ge::Session> &);
 
-// graph_builder
-ORIGIN_METHOD(BuildDatasetGraph, Status, const DatasetGraphParam &, const std::string &);
-// graph_runner
-ORIGIN_METHOD(NewSession, std::shared_ptr<ge::Session>, const SessionOptions &);
-ORIGIN_METHOD(GraphRunner, std::shared_ptr<GraphRunner>, const GraphRunnerOptions &);
+// convert
+ORIGIN_METHOD(GetInitGraph, void, mindspore::transform::DfGraphPtr *);
+ORIGIN_METHOD(GetComputeGraph, void,mindspore::transform::DfGraphPtr *);
+ORIGIN_METHOD(GetBroadcastGraph, void,mindspore::transform::DfGraphPtr *);
+ORIGIN_METHOD(BuildGraph, void,mindspore::transform::DfGraphPtr *);
+ORIGIN_METHOD(ConvertAllNode, void,mindspore::transform::DfGraphPtr *);
+ORIGIN_METHOD(GetSaveCheckpointGraph, void,mindspore::transform::DfGraphPtr *);
+ORIGIN_METHOD(GenerateCheckpointGraph, void,mindspore::transform::DfGraphPtr *);
+ORIGIN_METHOD(InitParam, void, const transform::TensorOrderMap &);
+ORIGIN_METHOD(GenerateBroadcastGraph, void, const transform::TensorOrderMap &);
+ORIGIN_METHOD(FindAdapter, void, const std::string &, transform::OpAdapterPtr *, bool train);
 
-ORIGIN_METHOD(get, mindspore::HashMap<std::string, std::shared_ptr<OpAdapterDesc>> &);
+// graph_builder
+ORIGIN_METHOD(BuildDatasetGraph, transform::Status, const DatasetGraphParam &, const std::string &);
+// graph_runner
+ORIGIN_METHOD(NewSession, void, const transform::SessionOptions &, transform::GeSessionPtr *);
+ORIGIN_METHOD(GraphRunner, void, const transform::GraphRunnerOptions &, std::shared_ptr<transform::GraphRunner> *);
+
+ORIGIN_METHOD(get, void, mindspore::HashMap<std::string, std::shared_ptr<transform::OpAdapterDesc>> *);
 
 class BACKEND_EXPORT TransFormAdapter {
  public:
   static TransFormAdapter &GetInstance();
   // utils
-  size_t GetDataTypeSize(const MeDataType &type);
-  GeDataType ConvertDataType(const MeDataType &type);
-  std::vector<MeTensorPtr> ConvertGeTensors(const std::vector<GeTensorPtr> &ge_tensors,
-                                            const std::vector<ShapeVector> &request_dims);
-  std::vector<GeTensorPtr> ConvertInputTensors(const std::vector<MeTensorPtr> &me_tensors, const std::string &format);
+  size_t GetDataTypeSize(const transform::MeDataType &type);
+  ge::DataType ConvertDataType(const transform::MeDataType &type);
+  std::vector<transform::MeTensorPtr> ConvertGeTensors(const std::vector<transform::GeTensorPtr> &ge_tensors,
+                                                       const std::vector<ShapeVector> &request_dims);
+  std::vector<transform::GeTensorPtr> ConvertInputTensors(const std::vector<transform::MeTensorPtr> &me_tensors,
+                                                          const std::string &format);
 
   // df_graph_manger
   void ClearGraph();
@@ -105,30 +95,31 @@ class BACKEND_EXPORT TransFormAdapter {
   void DeleteGeSession();
   void DeleteGraphRunner();
   std::shared_ptr<ge::Session> GetGeSession();
-  DfGraphWrapperPtr GetGraphByName(const std::string &name);
-  std::shared_ptr<GraphRunner> GetGraphRunner();
-  void SetAnfGraph(const std::string &name, const AnfGraphPtr &anf_graph_ptr);
-  void SetGraphRunner(const std::shared_ptr<GraphRunner> &graph_runner_ptr);
-  Status AddGraph(const std::string &name, const DfGraphPtr &graph, const OptionMap &options = {});
+  transform::DfGraphWrapperPtr GetGraphByName(const std::string &name);
+  std::shared_ptr<transform::GraphRunner> GetGraphRunner();
+  void SetAnfGraph(const std::string &name, const transform::AnfGraphPtr &anf_graph_ptr);
+  void SetGraphRunner(const std::shared_ptr<transform::GraphRunner> &graph_runner_ptr);
+  transform::Status AddGraph(const std::string &name, const transform::DfGraphPtr &graph,
+                             const transform::OptionMap &options = {});
   void SetGeSession(const std::shared_ptr<ge::Session> &sess_ptr);
   // graph_builder
-  Status BuildDatasetGraph(const DatasetGraphParam &param, const std::string &phase = "dataset");
+  transform::Status BuildDatasetGraph(const DatasetGraphParam &param, const std::string &phase = "dataset");
   // graph_runner
-  std::shared_ptr<ge::Session> NewSession(const SessionOptions &sess_options);
-  std::shared_ptr<GraphRunner> GraphRunner(const GraphRunnerOptions &options);
+  std::shared_ptr<ge::Session> NewSession(const transform::SessionOptions &sess_options);
+  std::shared_ptr<transform::GraphRunner> GraphRunner(const transform::GraphRunnerOptions &options);
   //
-  mindspore::HashMap<std::string, std::shared_ptr<OpAdapterDesc>> &get();
+  mindspore::HashMap<std::string, std::shared_ptr<transform::OpAdapterDesc>> get();
   // convert
-  DfGraphPtr GetInitGraph();
-  DfGraphPtr GetComputeGraph();
-  DfGraphPtr GetBroadcastGraph();
-  DfGraphConvertor &BuildGraph();
-  DfGraphConvertor &ConvertAllNode();
-  DfGraphPtr &GetSaveCheckpointGraph();
-  DfGraphConvertor &GenerateCheckpointGraph();
-  DfGraphConvertor &InitParam(const TensorOrderMap &tensors);
-  DfGraphConvertor &GenerateBroadcastGraph(const TensorOrderMap &tensors);
-  OpAdapterPtr FindAdapter(const std::string &op_name, bool train = false);
+  transform::DfGraphPtr GetInitGraph();
+  transform::DfGraphPtr GetComputeGraph();
+  transform::DfGraphPtr GetBroadcastGraph();
+  transform::DfGraphConvertor BuildGraph();
+  transform::DfGraphConvertor ConvertAllNode();
+  transform::DfGraphPtr GetSaveCheckpointGraph();
+  transform::DfGraphConvertor GenerateCheckpointGraph();
+  void InitParam(const transform::TensorOrderMap &tensors);
+  void GenerateBroadcastGraph(const transform::TensorOrderMap &tensors);
+  void FindAdapter(const std::string &op_name, bool train = false);
 
  private:
   TransFormAdapter() = default;

@@ -58,6 +58,7 @@ class COMMON_EXPORT GraphRunner {
   transform::GraphRunnerOptions options_;
   DfGraphManager &graph_manager_;
 };
+using GrapgRunnerPtr = std::shared_ptr<GraphRunner>;
 }  // namespace transform
 }  // namespace mindspore
 
