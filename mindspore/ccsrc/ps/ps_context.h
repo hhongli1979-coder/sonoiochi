@@ -253,6 +253,9 @@ class BACKEND_EXPORT PSContext {
   void set_continuous_failure_times(uint32_t continuous_failure_times);
   uint32_t continuous_failure_times();
 
+  void set_scheduler_manage_host(const std::string &scheduler_manage_host);
+  std::string scheduler_manage_host() const;
+
  private:
   PSContext()
       : ps_enabled_(false),
@@ -312,7 +315,8 @@ class BACKEND_EXPORT PSContext {
         checkpoint_dir_(""),
         instance_name_(""),
         participation_time_level_("5,15"),
-        continuous_failure_times_(10) {}
+        continuous_failure_times_(10),
+        scheduler_manage_host_("") {}
   bool ps_enabled_;
   bool is_worker_;
   bool is_pserver_;
@@ -463,6 +467,9 @@ class BACKEND_EXPORT PSContext {
 
   // The times of iteration continuous failure
   uint32_t continuous_failure_times_;
+
+  // Http host of federated learning scheduler manager.
+  std::string scheduler_manage_host_;
 };
 }  // namespace ps
 }  // namespace mindspore
