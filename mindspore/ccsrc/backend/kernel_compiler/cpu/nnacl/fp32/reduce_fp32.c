@@ -23,27 +23,63 @@
 #include "nnacl/reduce_parameter.h"
 #endif
 
+#define REGISTER_ELEMENT_NUM_FP32 4
+int ReduceMeanCalcFp32(const int inner_size, const int axis_size, const float *src_data, float *dst_data, int count) {
+  if (src_data == NULL || dst_data == NULL || axis_size == 0) {
+    return NNACL_NULL_PTR;
+  }
+  int i = 0;
+#if defined(ENABLE_NEON) || defined(ENABLE_SSE)
+  MS_FLOAT32X4 axis_dim = MS_MOVQ_F32(axis_size);
+  int c32 = (count / C32NUM) * C32NUM;
+  for (; i < c32; i += C32NUM) {
+    float *outer_dst = dst_data + i;
+    MS_SET1_128X8_F32(sum, 0.f);
+    for (int j = 0; j < axis_size; ++j) {
+      const float *in_ptr = src_data + j * inner_size + i;
+      LOAD128X8_F32(in, in_ptr, REGISTER_ELEMENT_NUM_FP32)
+      MS_ADD128X8_F32(sum, in, sum);
+    }
+    MS_DIV_S128X8_F32(sum, axis_dim, sum);
+    STORE128X8_F32(outer_dst, REGISTER_ELEMENT_NUM_FP32, sum)
+  }
+#endif
+
+  // remaining
+  for (; i < count; ++i) {
+    float sum = 0.f;
+    for (int j = 0; j < axis_size; ++j) {
+      sum += src_data[j * inner_size + i];
+    }
+    dst_data[i] = (sum / axis_size);
+  }
+
+  return NNACL_OK;
+}
+
 int ReduceMean(int outer_size, int inner_size, int axis_size, const float *src_data, float *dst_data, int tid,
                int thread_num) {
   if (src_data == NULL || dst_data == NULL) {
     return NNACL_NULL_PTR;
   }
-  if (thread_num == 0) {
-    return NNACL_PARAM_INVALID;
+  if (axis_size == 0) {
+    return NNACL_ERR;
   }
-  int i, j, k;
-  for (j = tid; j < outer_size; j += thread_num) {
-    const float *outer_src = src_data + j * axis_size * inner_size;
-    float *outer_dst = dst_data + j * inner_size;
-    for (k = 0; k < inner_size; k++) {
-      const float *inner_src = outer_src + k;
-      float *inner_dst = outer_dst + k;
-      float tmp = 0.0f;
-      for (i = 0; i < axis_size; i++) {
-        tmp += inner_src[i * inner_size];
-      }
-      *inner_dst = tmp / (float)axis_size;
-    }
+
+  int inter = outer_size / thread_num;
+  for (int i = tid * inter; i < (tid + 1) * inter; ++i) {
+    const float *outer_src = src_data + i * axis_size * inner_size;
+    float *outer_dst = dst_data + i * inner_size;
+    ReduceMeanCalcFp32(inner_size, axis_size, outer_src, outer_dst, inner_size);
+  }
+
+  // optimize outer_size < thread_num
+  int stride = UP_DIV(inner_size, thread_num);
+  int count = MSMIN(stride, inner_size - stride * tid);
+  for (int i = inter * thread_num; i < outer_size; ++i) {
+    const float *outer_src = src_data + i * axis_size * inner_size + tid * stride;
+    float *outer_dst = dst_data + i * inner_size + tid * stride;
+    ReduceMeanCalcFp32(inner_size, axis_size, outer_src, outer_dst, count);
   }
   return NNACL_OK;
 }

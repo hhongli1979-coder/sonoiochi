@@ -155,4 +155,53 @@ static inline float32x4_t MS_VMLAL_F16(float16x4_t x, float16x4_t dy, float32x4_
   return vmlaq_f32(sum, x_fp32, dy_fp32);
 }
 
+#define MS_SET1_128X8_F16(dst, num)       \
+  MS_FLOAT16X8 dst##1 = MS_MOVQ_F16(num); \
+  MS_FLOAT16X8 dst##2 = MS_MOVQ_F16(num); \
+  MS_FLOAT16X8 dst##3 = MS_MOVQ_F16(num); \
+  MS_FLOAT16X8 dst##4 = MS_MOVQ_F16(num); \
+  MS_FLOAT16X8 dst##5 = MS_MOVQ_F16(num); \
+  MS_FLOAT16X8 dst##6 = MS_MOVQ_F16(num); \
+  MS_FLOAT16X8 dst##7 = MS_MOVQ_F16(num); \
+  MS_FLOAT16X8 dst##8 = MS_MOVQ_F16(num);
+
+#define MS_LOAD128X8_F16(src, input_ptr, num)            \
+  MS_FLOAT16X8 src##1 = MS_LDQ_F16(input_ptr + 0 * num); \
+  MS_FLOAT16X8 src##2 = MS_LDQ_F16(input_ptr + 1 * num); \
+  MS_FLOAT16X8 src##3 = MS_LDQ_F16(input_ptr + 2 * num); \
+  MS_FLOAT16X8 src##4 = MS_LDQ_F16(input_ptr + 3 * num); \
+  MS_FLOAT16X8 src##5 = MS_LDQ_F16(input_ptr + 4 * num); \
+  MS_FLOAT16X8 src##6 = MS_LDQ_F16(input_ptr + 5 * num); \
+  MS_FLOAT16X8 src##7 = MS_LDQ_F16(input_ptr + 6 * num); \
+  MS_FLOAT16X8 src##8 = MS_LDQ_F16(input_ptr + 7 * num);
+
+#define STORE128X8_F16(output_ptr, num, dst) \
+  MS_STQ_F16(output_ptr + 0 * num, dst##1);  \
+  MS_STQ_F16(output_ptr + 1 * num, dst##2);  \
+  MS_STQ_F16(output_ptr + 2 * num, dst##3);  \
+  MS_STQ_F16(output_ptr + 3 * num, dst##4);  \
+  MS_STQ_F16(output_ptr + 4 * num, dst##5);  \
+  MS_STQ_F16(output_ptr + 5 * num, dst##6);  \
+  MS_STQ_F16(output_ptr + 6 * num, dst##7);  \
+  MS_STQ_F16(output_ptr + 7 * num, dst##8);
+
+#define MS_ADD128X8_F16(src1, src2, dst)  \
+  dst##1 = MS_ADDQ_F16(src1##1, src2##1); \
+  dst##2 = MS_ADDQ_F16(src1##2, src2##2); \
+  dst##3 = MS_ADDQ_F16(src1##3, src2##3); \
+  dst##4 = MS_ADDQ_F16(src1##4, src2##4); \
+  dst##5 = MS_ADDQ_F16(src1##5, src2##5); \
+  dst##6 = MS_ADDQ_F16(src1##6, src2##6); \
+  dst##7 = MS_ADDQ_F16(src1##7, src2##7); \
+  dst##8 = MS_ADDQ_F16(src1##8, src2##8);
+
+#define MS_DIV_S128X8_F16(src1, src2, dst) \
+  dst##1 = MS_DIVQ_F16(src1##1, src2);     \
+  dst##2 = MS_DIVQ_F16(src1##2, src2);     \
+  dst##3 = MS_DIVQ_F16(src1##3, src2);     \
+  dst##4 = MS_DIVQ_F16(src1##4, src2);     \
+  dst##5 = MS_DIVQ_F16(src1##5, src2);     \
+  dst##6 = MS_DIVQ_F16(src1##6, src2);     \
+  dst##7 = MS_DIVQ_F16(src1##7, src2);     \
+  dst##8 = MS_DIVQ_F16(src1##8, src2);
 #endif  // MINDSPORE_NNACL_INTRINSICS_MS_SIMD_INSTRUCTIONS_FP16_H_

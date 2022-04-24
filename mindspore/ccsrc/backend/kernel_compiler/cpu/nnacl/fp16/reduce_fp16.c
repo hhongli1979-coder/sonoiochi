@@ -17,6 +17,43 @@
 #include <float.h>
 #include "nnacl/fp16/reduce_fp16.h"
 #include "nnacl/errorcode.h"
+#include "nnacl/intrinsics/ms_simd_instructions_fp16.h"
+
+#define REGISTER_ELEMENT_NUM_FP16 8
+int ReduceMeanCalcFp16(const int inner_size, const int axis_size, const float16_t *src_data, float16_t *dst_data,
+                       int count) {
+  if (src_data == NULL || dst_data == NULL || axis_size == 0) {
+    return NNACL_NULL_PTR;
+  }
+  int i = 0;
+#ifdef ENABLE_NEON
+  MS_FLOAT16X8 axis_dim = MS_MOVQ_F16(axis_size);
+  int c64 = (count / C64NUM) * C64NUM;
+  for (; i < c64; i += C64NUM) {
+    float16_t *outer_dst = dst_data + i;
+    MS_SET1_128X8_F16(sum, 0.f);
+
+    for (int j = 0; j < axis_size; ++j) {
+      const float16_t *in_ptr = src_data + j * inner_size + i;
+      MS_LOAD128X8_F16(in, in_ptr, REGISTER_ELEMENT_NUM_FP16);
+      MS_ADD128X8_F16(sum, in, sum);
+    }
+    MS_DIV_S128X8_F16(sum, axis_dim, sum);
+    STORE128X8_F16(outer_dst, REGISTER_ELEMENT_NUM_FP16, sum);
+  }
+#endif
+
+  // remaining
+  for (; i < count; ++i) {
+    float sum = 0.f;
+    for (int j = 0; j < axis_size; ++j) {
+      sum += src_data[j * inner_size + i];
+    }
+    dst_data[i] = (float16_t)(sum / axis_size);
+  }
+
+  return NNACL_OK;
+}
 
 int ReduceMeanFp16(int outer_size, int inner_size, int axis_size, const float16_t *src_data, float16_t *dst_data,
                    int tid, int thread_num) {
@@ -26,6 +63,16 @@ int ReduceMeanFp16(int outer_size, int inner_size, int axis_size, const float16_
   if (axis_size == 0) {
     return NNACL_ERR;
   }
+
+  /*
+  if (outer_size == 1) {
+    int stride = UP_DIV(inner_size, thread_num);
+    int count = MSMIN(stride, inner_size - stride * tid);
+    const float16_t *outer_src = src_data + tid * stride;
+    float16_t *outer_dst = dst_data + tid * stride;
+    return ReduceMeanCalcFp16(inner_size, axis_size, outer_src, outer_dst, count);
+  }
+
   int i, j, k;
   for (j = tid; j < outer_size; j += thread_num) {
     const float16_t *outer_src = src_data + j * axis_size * inner_size;
@@ -39,6 +86,21 @@ int ReduceMeanFp16(int outer_size, int inner_size, int axis_size, const float16_
       }
       *inner_dst = (float16_t)(tmp / axis_size);
     }
+  }*/
+  int inter = outer_size / thread_num;
+  for (int i = tid * inter; i < (tid + 1) * inter; ++i) {
+    const float16_t *outer_src = src_data + i * axis_size * inner_size;
+    float16_t *outer_dst = dst_data + i * inner_size;
+    ReduceMeanCalcFp16(inner_size, axis_size, outer_src, outer_dst, inner_size);
+  }
+
+  // optimize outer_size < thread_num
+  int stride = UP_DIV(inner_size, thread_num);
+  int count = MSMIN(stride, inner_size - stride * tid);
+  for (int i = inter * thread_num; i < outer_size; ++i) {
+    const float16_t *outer_src = src_data + i * axis_size * inner_size + tid * stride;
+    float16_t *outer_dst = dst_data + i * inner_size + tid * stride;
+    ReduceMeanCalcFp16(inner_size, axis_size, outer_src, outer_dst, count);
   }
   return NNACL_OK;
 }
