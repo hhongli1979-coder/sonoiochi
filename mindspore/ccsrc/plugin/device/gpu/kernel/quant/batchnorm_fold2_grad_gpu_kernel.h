@@ -95,7 +95,7 @@ class BatchNormFold2GradGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     InitResource();
     size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != INPUT_NUM) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be " << INPUT_NUM << ", but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be " << INPUT_NUM << ", but got "
                         << input_num;
     }
 
@@ -107,7 +107,7 @@ class BatchNormFold2GradGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     }
 
     if (input_shape.size() != 4) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of input should be 4, but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of input must be 4, but got "
                         << input_shape.size();
     }
     batch_size_ = input_shape[0];

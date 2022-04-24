@@ -45,7 +45,7 @@ class IOUGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     const size_t block_size_0 = inputs[0]->size / sizeof(T);
     const size_t block_size_1 = inputs[1]->size / sizeof(T);
     if ((block_size_0 % coordinate) != 0 || (block_size_1 % coordinate) != 0) {
-      MS_LOG(ERROR) << "For '" << kernel_name_ << ", the size of the box should be a multiple of 4.";
+      MS_LOG(ERROR) << "For '" << kernel_name_ << ", the size of the box must be a multiple of 4.";
       return false;
     }
 
@@ -61,7 +61,7 @@ class IOUGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     kernel_node_ = kernel_node;
     if (input_num != 2) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 2, but got " << input_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be 2, but got " << input_num;
     }
     gt_boxes_size_ = sizeof(T);
     anchor_boxes_size_ = sizeof(T);

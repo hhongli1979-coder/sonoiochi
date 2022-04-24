@@ -92,7 +92,7 @@ const AnfNodePtr SliceGradUnifyMindIR::Process(const FuncGraphPtr &graph, const 
   }
   if (x_shape.size() != begins.size() || begins.size() != sizes.size()) {
     MS_LOG(EXCEPTION)
-      << "For SliceGrad, x_shape dim number should be equal to len(begin) and len(size), but got x_shape dim: "
+      << "For SliceGrad, x_shape dim number must be equal to len(begin) and len(size), but got x_shape dim: "
       << x_shape.size() << ", len(begin): " << begins.size() << ", len(size): " << sizes.size()
       << trace::DumpSourceLines(node);
   }

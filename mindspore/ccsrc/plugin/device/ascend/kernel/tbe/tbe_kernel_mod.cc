@@ -31,12 +31,12 @@ bool TbeKernelMod::Launch(const std::vector<mindspore::kernel::AddressPtr> &inpu
                           const std::vector<mindspore::kernel::AddressPtr> &workspace,
                           const std::vector<mindspore::kernel::AddressPtr> &outputs, void *stream_ptr) {
   if (stream_ptr == nullptr) {
-    MS_LOG(ERROR) << "stream_ptr should not be nullptr.";
+    MS_LOG(ERROR) << "stream_ptr can not be nullptr.";
     return false;
   }
 
   if (kernel_pack_ == nullptr) {
-    MS_LOG(ERROR) << "kernel pack should not be nullptr.";
+    MS_LOG(ERROR) << "kernel pack can not be nullptr.";
     return false;
   }
   if (stream_ == nullptr) {
@@ -90,7 +90,7 @@ std::vector<TaskInfoPtr> TbeKernelMod::GenTask(const std::vector<AddressPtr> &in
                                                const std::vector<AddressPtr> &workspaces,
                                                const std::vector<AddressPtr> &outputs, uint32_t stream_id) {
   if (kernel_pack_ == nullptr) {
-    MS_EXCEPTION(ArgumentError) << "kernel pack should not be nullptr.";
+    MS_EXCEPTION(ArgumentError) << "kernel pack can not be nullptr.";
   }
 
   std::vector<uint8_t> args;

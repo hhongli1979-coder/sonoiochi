@@ -316,7 +316,7 @@ bool AscendDeviceAddress::SyncDeviceToHostAndConvertFormatBasedOnTransData(const
   auto output_addr_vec = launch_transdata_->GetKernelOutputAddr();
   if (output_addr_vec.size() != 1) {
     launch_transdata_->FreeLaunchDeviceMem();
-    MS_LOG(EXCEPTION) << "Launch transdata outputs should have only one output";
+    MS_LOG(EXCEPTION) << "Launch transdata outputs must have only one output";
     return false;
   }
   if (type_id_ == type) {

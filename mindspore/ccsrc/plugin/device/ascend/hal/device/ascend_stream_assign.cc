@@ -1823,7 +1823,7 @@ void AscendStreamAssign::GetNeedActiveStreams(const NotNull<KernelGraphPtr> &gra
   CNodePtr cur_cnode_ptr = nullptr;
   auto cnode_ptr_list = graph_ptr->execution_order();
 
-  // 1)stream witch kStreamNeedActivedFirst attr should be activated;
+  // 1)stream witch kStreamNeedActivedFirst attr must be activated;
   for (size_t i = 0; i < cnode_ptr_list.size(); ++i) {
     cur_cnode_ptr = cnode_ptr_list[i];
     MS_EXCEPTION_IF_NULL(cur_cnode_ptr);
@@ -1859,7 +1859,7 @@ void AscendStreamAssign::GetNeedActiveStreams(const NotNull<KernelGraphPtr> &gra
     }
   }
 
-  // 4)first stream 0 should be activated first;
+  // 4)first stream 0 must be activated first;
   auto it = std::find(need_first_active_streams_.begin(), need_first_active_streams_.end(), 0);
   if (it == need_first_active_streams_.end()) {
     need_first_active_streams_.emplace_back(0);
@@ -1907,7 +1907,7 @@ void AscendStreamAssign::CheckStreamAssign(const NotNull<KernelGraphPtr> &graph_
     }
     uint32_t assigned_stream_num = resource_manager.cur_stream_num();
     if ((max_stream != assigned_stream_num - 1) || (streams.size() != assigned_stream_num)) {
-      MS_LOG(EXCEPTION) << "Stream should be consecutive, max stream id:" << max_stream
+      MS_LOG(EXCEPTION) << "Stream must be consecutive, max stream id:" << max_stream
                         << "; alloc stream nums:" << assigned_stream_num << "; streams size:" << streams.size();
     }
   }
@@ -1947,18 +1947,18 @@ void AscendStreamAssign::CheckEventAssign(const NotNull<KernelGraphPtr> &graph_p
     }
     uint32_t assigned_event_num = resource_manager.cur_event_num();
     if ((max_event_id != assigned_event_num - 1) || (event_map.size() != assigned_event_num)) {
-      MS_LOG(EXCEPTION) << "Event should be consecutive, however, assigned event num is: " << assigned_event_num
+      MS_LOG(EXCEPTION) << "Event must be consecutive, however, assigned event num is: " << assigned_event_num
                         << ", max event id:" << max_event_id << ", event map is:" << event_map;
     }
     for (const auto &item : event_map) {
       if (item.second.size() != 2) {
-        MS_LOG(EXCEPTION) << "Send/recv should be in pair and share one event id, invalid event id is:" << item.first
+        MS_LOG(EXCEPTION) << "Send/recv must be in pair and share one event id, invalid event id is:" << item.first
                           << ", event size is:" << item.second.size();
       }
       auto first_name = common::AnfAlgo::GetCNodeName(item.second[0]);
       auto second_name = common::AnfAlgo::GetCNodeName(item.second[1]);
       if (!(first_name == kSendOpName && second_name == kRecvOpName)) {
-        MS_LOG(EXCEPTION) << "Send should be before recv, invalid event id is:" << item.first;
+        MS_LOG(EXCEPTION) << "Send must be before recv, invalid event id is:" << item.first;
       }
     }
   }
@@ -2455,7 +2455,7 @@ void AscendStreamAssign::FindEventRelations(const NotNull<KernelGraphPtr> &graph
 
 // section12
 void AscendStreamAssign::AdjustAtomicAddrCleanOrder(const NotNull<KernelGraphPtr> &graph_ptr) {
-  // Eg:[atomic, recv, memcpy] should be [recv, atomic, memcpy]
+  // Eg:[atomic, recv, memcpy] must be [recv, atomic, memcpy]
   std::vector<CNodePtr> update_orders;
   auto &exe_orders = graph_ptr->execution_order();
   size_t i = 0;

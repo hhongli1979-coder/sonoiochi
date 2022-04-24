@@ -93,7 +93,7 @@ using Subgraph = std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList>;
 // The result contain inputs, output and function graph:
 // Inputs: actual arguments of function.
 // Outputs: user nodes in root graph.
-// Function graph: including formal parameter, cnodes, and return node. It should be noted that the parameters will
+// Function graph: including formal parameter, cnodes, and return node. It can not beed that the parameters will
 // copy the name and default value of the actual arguments for building Trt graph latter.
 class GraphPartitioner {
  public:

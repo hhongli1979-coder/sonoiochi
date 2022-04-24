@@ -358,7 +358,7 @@ CNodePtr CreateRealDiv(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax
   CheckCNodeInputSize(sparse_softmax_node, kSparseSoftmaxCrossEntropyWithLogitsInputTensorNum);
   std::vector<size_t> labels_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(sparse_softmax_node, 1);
   if (labels_shape.size() != 1) {
-    MS_LOG(EXCEPTION) << "Label's shape should be 1-D, but got " << labels_shape.size()
+    MS_LOG(EXCEPTION) << "Label's shape must be 1-D, but got " << labels_shape.size()
                       << trace::DumpSourceLines(sparse_softmax_node);
   }
   auto y_value = static_cast<float>(labels_shape[0]);
@@ -406,7 +406,7 @@ CNodePtr CreateMul(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax_nod
   MS_EXCEPTION_IF_NULL(softmax_output_node);
   auto softmax_output_shape = common::AnfAlgo::GetOutputInferShape(softmax_output_node, 0);
   if (softmax_output_shape.size() != softmax_output_shape_size) {
-    MS_LOG(EXCEPTION) << "SoftmaxCrossEntropyWithLogits the second output shape size should be "
+    MS_LOG(EXCEPTION) << "SoftmaxCrossEntropyWithLogits the second output shape size must be "
                       << softmax_output_shape_size << ", but got " << softmax_output_shape.size()
                       << trace::DumpSourceLines(softmax_output_node);
   }
@@ -414,7 +414,7 @@ CNodePtr CreateMul(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax_nod
   tensor_shape.emplace_back(softmax_output_shape[0]);
   tensor_shape.emplace_back(1);
   if (softmax_output_shape[0] == 0) {
-    MS_LOG(EXCEPTION) << "output_shape[0] of softmax should not be 0" << trace::DumpSourceLines(softmax_output_node);
+    MS_LOG(EXCEPTION) << "output_shape[0] of softmax can not be 0" << trace::DumpSourceLines(softmax_output_node);
   }
   std::vector<float> tensor_value(softmax_output_shape[0], 1.0 / softmax_output_shape[0]);
   auto buf_size = sizeof(float) * tensor_value.size();
@@ -458,7 +458,7 @@ CNodePtr CreateCast(const FuncGraphPtr &graph, const CNodePtr &cast, const AnfNo
 bool IsSparseSoftmaxCrossEntropyWithLogitsGrad(const CNodePtr &sparse, const string &pass_name) {
   MS_EXCEPTION_IF_NULL(sparse);
   if (common::AnfAlgo::GetCNodeName(sparse) != kSparseSoftmaxCrossEntropyWithLogitsOpName) {
-    MS_LOG(EXCEPTION) << "The pass of " << pass_name << "'s input node should be "
+    MS_LOG(EXCEPTION) << "The pass of " << pass_name << "'s input node must be "
                       << kSparseSoftmaxCrossEntropyWithLogitsOpName << ", but got "
                       << common::AnfAlgo::GetCNodeName(sparse) << trace::DumpSourceLines(sparse);
   }

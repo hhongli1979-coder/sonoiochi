@@ -34,15 +34,15 @@ bool NeedFusion(const AnfNodePtr &sum_anf, const AnfNodePtr &input0, const AnfNo
   }
   auto reduce_sum = sum_anf->cast<CNodePtr>();
   if (!GetBoolAttr(reduce_sum, kAttrKeepDims)) {
-    MS_LOG(INFO) << "ReduceSum's attr keep_dims should be true if do fusion. Otherwise the calculation will be wrong.";
+    MS_LOG(INFO) << "ReduceSum's attr keep_dims must be true if do fusion. Otherwise the calculation will be wrong.";
     return false;
   }
 
-  // check axis should be last dim
+  // check axis must be last dim
   auto prim = common::AnfAlgo::GetCNodePrimitive(reduce_sum);
   MS_EXCEPTION_IF_NULL(prim);
   if (!prim->HasAttr(kAttrAxis)) {
-    MS_LOG(INFO) << "ReduceSum should have attr axis if do fusion.";
+    MS_LOG(INFO) << "ReduceSum must have attr axis if do fusion.";
     return false;
   }
   auto axis_value = prim->GetAttr(kAttrAxis);
@@ -52,7 +52,7 @@ bool NeedFusion(const AnfNodePtr &sum_anf, const AnfNodePtr &input0, const AnfNo
   } else if (axis_value->isa<ValueTuple>()) {
     auto axis_tuple = GetValue<std::vector<int64_t>>(axis_value);
     if (axis_tuple.size() != 1) {
-      MS_LOG(INFO) << "ReduceSum's attr axis size should be 1 if do fusion.";
+      MS_LOG(INFO) << "ReduceSum's attr axis size must be 1 if do fusion.";
       return false;
     }
     axis = axis_tuple[0];
@@ -62,12 +62,12 @@ bool NeedFusion(const AnfNodePtr &sum_anf, const AnfNodePtr &input0, const AnfNo
   auto sum_input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(reduce_sum, 0);
   auto sum_input_size = SizeToLong(sum_input_shape.size());
   if (sum_input_size == 0) {
-    MS_LOG(INFO) << "ReduceSum's input should not be a scalar if do fusion.";
+    MS_LOG(INFO) << "ReduceSum's input can not be a scalar if do fusion.";
     return false;
   }
   axis = axis < 0 ? axis + sum_input_size : axis;
   if (axis % sum_input_size != sum_input_size - 1) {
-    MS_LOG(INFO) << "ReduceSum's attr axis should be last dim if do fusion.";
+    MS_LOG(INFO) << "ReduceSum's attr axis must be last dim if do fusion.";
     return false;
   }
 

@@ -107,7 +107,7 @@ bool CheckInputNamesSize(const CNodePtr &cnode) {
 bool CheckOutputShape(const AnfNodePtr &node) {
   auto shape = common::AnfAlgo::GetPrevNodeOutputInferShape(node, 0);
   if (shape.empty()) {
-    MS_LOG(INFO) << "The output shape of topk to split must not be empty";
+    MS_LOG(INFO) << "The output shape of topk to split can not be empty";
     return false;
   }
   auto last_dim = shape[shape.size() - 1];

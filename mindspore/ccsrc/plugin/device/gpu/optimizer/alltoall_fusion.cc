@@ -98,7 +98,7 @@ CNodePtr CreateAllToAllvNode(const FuncGraphPtr &graph, const CNodePtr &all_to_a
   std::vector<AnfNodePtr> split_outputs;
   CreateMultipleOutputsOfAnfNode(graph, split, split_count, &split_outputs);
   if (split_outputs.empty()) {
-    MS_LOG(EXCEPTION) << "The node " << split->DebugString() << " should have at least one output, but got 0.";
+    MS_LOG(EXCEPTION) << "The node " << split->DebugString() << " must have at least one output, but got 0.";
   }
 
   // Make a all_to_all_v CNode.
@@ -136,7 +136,7 @@ CNodePtr CreateConcatNode(const FuncGraphPtr &graph, const CNodePtr &all_to_all,
   std::vector<AnfNodePtr> all_to_all_v_outputs;
   CreateMultipleOutputsOfAnfNode(graph, all_to_all_v, split_count, &all_to_all_v_outputs);
   if (all_to_all_v_outputs.empty()) {
-    MS_LOG(EXCEPTION) << "The node " << all_to_all_v->DebugString() << " should have at least one output, but got 0.";
+    MS_LOG(EXCEPTION) << "The node " << all_to_all_v->DebugString() << " must have at least one output, but got 0.";
   }
 
   // Make a Concat CNode.

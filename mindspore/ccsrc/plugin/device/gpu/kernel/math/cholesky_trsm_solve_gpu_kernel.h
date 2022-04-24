@@ -82,10 +82,10 @@ class CholeskyTrsmGpuKernelMod : public DeprecatedNativeGpuKernelMod {
       }
     } else {
       if (in_shape.size() != 2) {
-        MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input only should be 2";
+        MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input must be 2";
       }
       if (in_shape[0] != in_shape[1]) {
-        MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the shape of input should be square matrix";
+        MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the shape of input must be square matrix";
       }
       InitDimOthers(kernel_node, in_shape);
     }
@@ -197,19 +197,19 @@ class CholeskyTrsmGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     if (in_shape.size() == 2) {
       batch_ = 1;
       if (in_shape[0] != in_shape[1]) {
-        MS_LOG(ERROR) << "For '" << kernel_name_ << "', shape0 should be equal to " << in_shape[1] << ", but got "
+        MS_LOG(ERROR) << "For '" << kernel_name_ << "', shape0 must be equal to " << in_shape[1] << ", but got "
                       << in_shape[0];
         return false;
       }
     } else if (in_shape.size() == 3) {
       batch_ = SizeToInt(in_shape[0]);
       if (in_shape[1] != in_shape[2]) {
-        MS_LOG(ERROR) << "For '" << kernel_name_ << "', shape1 should be equal to " << in_shape[2] << ", but got "
+        MS_LOG(ERROR) << "For '" << kernel_name_ << "', shape1 must be equal to " << in_shape[2] << ", but got "
                       << in_shape[1];
         return false;
       }
     } else {
-      MS_LOG(ERROR) << "For '" << kernel_name_ << "', the dimension of input only should be 2 or 3";
+      MS_LOG(ERROR) << "For '" << kernel_name_ << "', the dimension of input must be 2 or 3";
       return false;
     }
 

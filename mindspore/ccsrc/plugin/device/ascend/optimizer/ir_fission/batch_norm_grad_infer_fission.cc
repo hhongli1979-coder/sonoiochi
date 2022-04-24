@@ -30,7 +30,7 @@ bool CheckOutputsIndex(const FuncGraphPtr &func_graph, const AnfNodePtr &node) {
   auto manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
   if (manager->node_users().find(node) == manager->node_users().end()) {
-    MS_LOG(DEBUG) << "The node " << node->DebugString() << " should have some outputs";
+    MS_LOG(DEBUG) << "The node " << node->DebugString() << " must have some outputs";
     return false;
   }
   for (const auto &node_index : manager->node_users()[node]) {
@@ -86,7 +86,7 @@ AnfNodePtr BatchNormGradInferFission::CreateBNInferGrad(const FuncGraphPtr &func
   auto bn_grad_abstract_tuple = dyn_cast<abstract::AbstractTuple>(bn_grad->abstract());
   MS_EXCEPTION_IF_NULL(bn_grad_abstract_tuple);
   if (bn_grad_abstract_tuple->elements().empty()) {
-    MS_LOG(EXCEPTION) << "The abstract tuple of node " << bn_grad->DebugString() << "should not be empty"
+    MS_LOG(EXCEPTION) << "The abstract tuple of node " << bn_grad->DebugString() << "can not be empty"
                       << trace::DumpSourceLines(bn_grad);
   }
   bn_infer_grad->set_abstract(bn_grad_abstract_tuple->elements()[0]);
@@ -132,7 +132,7 @@ AnfNodePtr BatchNormGradInferFission::CreateBNTrainingUpdateGrad(const FuncGraph
   auto bn_grad_abstract_tuple = dyn_cast<abstract::AbstractTuple>(bn_grad->abstract());
   MS_EXCEPTION_IF_NULL(bn_grad_abstract_tuple);
   if (bn_grad_abstract_tuple->elements().size() < kBatchNormGradInferOutputNum) {
-    MS_LOG(EXCEPTION) << "The abstract tuple of node " << bn_grad->DebugString() << "should not be less than 3"
+    MS_LOG(EXCEPTION) << "The abstract tuple of node " << bn_grad->DebugString() << "can not be less than 3"
                       << trace::DumpSourceLines(bn_grad);
   }
   std::vector<AbstractBasePtr> abstract_list{bn_grad_abstract_tuple->elements()[kIndex1],
@@ -154,7 +154,7 @@ const AnfNodePtr BatchNormGradInferFission::Process(const FuncGraphPtr &func_gra
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(node);
   if (!common::AnfAlgo::HasNodeAttr(kAttrIsTraining, node->cast<CNodePtr>())) {
-    MS_LOG(DEBUG) << "The BatchNormGrad " << node->DebugString() << " has no is_training attr, should not be changed";
+    MS_LOG(DEBUG) << "The BatchNormGrad " << node->DebugString() << " has no is_training attr, can not be changed";
     return nullptr;
   }
   if (common::AnfAlgo::GetNodeAttr<bool>(node, kAttrIsTraining)) {
@@ -171,7 +171,7 @@ const AnfNodePtr BatchNormGradInferFission::Process(const FuncGraphPtr &func_gra
   CreateMultipleOutputsOfAnfNode(func_graph, bn_training_update_grad, kBNTrainingUpdateGradOutputNum,
                                  &bn_training_update_grad_outputs);
   if (bn_training_update_grad_outputs.size() != kBNTrainingUpdateGradOutputNum) {
-    MS_LOG(EXCEPTION) << "The output size of " << bn_training_update_grad << " should be "
+    MS_LOG(EXCEPTION) << "The output size of " << bn_training_update_grad << " must be "
                       << kBNTrainingUpdateGradOutputNum << ", but it is " << bn_training_update_grad_outputs.size()
                       << trace::DumpSourceLines(node);
   }
