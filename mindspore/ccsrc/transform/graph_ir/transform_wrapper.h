@@ -29,46 +29,50 @@
 #define TRANSFORM_EXPORT_WRAPPER __attribute__((visibility("default")))
 #endif
 
-extern "C" {
-struct mindspore::transform::GraphRunnerOptions;
-struct mindspore::transform::DfGraphWrapper;
-class mindspore::transform::DfGraphConvertor;
-class mindspore::transform::BaseOpAdapter;
-class mindspore::transform::OpAdapterDesc;
-class mindspore::transform::GraphRunner;
-}  // extern C
+//extern "C" {
+//struct mindspore::transform::GraphRunnerOptions;
+//struct mindspore::transform::DfGraphWrapper;
+//class mindspore::transform::DfGraphConvertor;
+//class mindspore::transform::BaseOpAdapter;
+//class mindspore::transform::OpAdapterDesc;
+//class mindspore::transform::GraphRunner;
+//}  // extern C
 
 // utils
-extern "C" TRANSFORM_EXPORT_WRAPPER size_t GetDataTypeSize(const MeDataType &type);
-extern "C" TRANSFORM_EXPORT_WRAPPER GeDataType ConvertDataType(const MeDataType &type);
+extern "C" TRANSFORM_EXPORT_WRAPPER size_t GetDataTypeSize(const mindspore::transform::MeDataType &type);
+extern "C" TRANSFORM_EXPORT_WRAPPER GeDataType ConvertDataType(const mindspore::transform::MeDataType &type);
 extern "C" TRANSFORM_EXPORT_WRAPPER std::vector<MeTensorPtr> ConvertGeTensors(
-  const std::vector<GeTensorPtr> &ge_tensors, const std::vector<ShapeVector> &request_dims);
-extern "C" TRANSFORM_EXPORT_WRAPPER std::vector<GeTensorPtr> ConvertInputTensors(
-  const std::vector<MeTensorPtr> &me_tensors, const std::string &format);
+  const std::vector<mindspore::transform::GeTensorPtr> &ge_tensors, const std::vector<ShapeVector> &request_dims);
+extern "C" TRANSFORM_EXPORT_WRAPPER std::vector<mindspore::transform::GeTensorPtr> ConvertInputTensors(
+  const std::vector<mindspore::transform::MeTensorPtr> &me_tensors, const std::string &format);
 // df_graph_manger
 extern "C" TRANSFORM_EXPORT_WRAPPER void ClearGraph();
 extern "C" TRANSFORM_EXPORT_WRAPPER void EraseAnfGraph();
 extern "C" TRANSFORM_EXPORT_WRAPPER void DeleteGeSession();
 extern "C" TRANSFORM_EXPORT_WRAPPER void DeleteGraphRunner();
 extern "C" TRANSFORM_EXPORT_WRAPPER std::shared_ptr<ge::Session> GetGeSession();
-extern "C" TRANSFORM_EXPORT_WRAPPER std::shared_ptr<transform::GraphRunner> GetGraphRunner();
+extern "C" TRANSFORM_EXPORT_WRAPPER std::shared_ptr<mindspore::transform::GraphRunner> GetGraphRunner();
 extern "C" TRANSFORM_EXPORT_WRAPPER DfGraphWrapperPtr GetGraphByName(const std::string &name);
-extern "C" TRANSFORM_EXPORT_WRAPPER void SetAnfGraph(const std::string &name, const AnfGraphPtr &anf_graph_ptr);
+extern "C" TRANSFORM_EXPORT_WRAPPER void SetAnfGraph(const std::string &name,
+                                                     const mindspore::transform::AnfGraphPtr &anf_graph_ptr);
 extern "C" TRANSFORM_EXPORT_WRAPPER void SetGraphRunner(
-  const std::shared_ptr<transform::GraphRunner> &graph_runner_ptr);
+  const std::shared_ptr<mindspore::transform::GraphRunner> &graph_runner_ptr);
 extern "C" TRANSFORM_EXPORT_WRAPPER Status AddGraph(const std::string &name, const DfGraphPtr &graph,
-                                                    const OptionMap &options = {});
+                                                    const mindspore::transform::OptionMap &options = {});
 extern "C" TRANSFORM_EXPORT_WRAPPER void SetGeSession(const std::shared_ptr<ge::Session> &sess_ptr);
 
 // graph_builder
-extern "C" TRANSFORM_EXPORT_WRAPPER Status BuildDatasetGraph(const DatasetGraphParam &param,
+extern "C" TRANSFORM_EXPORT_WRAPPER Status BuildDatasetGraph(const mindspore::DatasetGraphParam &param,
                                                              const std::string &phase = "dataset");
 // graph_runner
-extern "C" TRANSFORM_EXPORT_WRAPPER std::shared_ptr<ge::Session> NewSession(const SessionOptions &sess_options);
-extern "C" TRANSFORM_EXPORT_WRAPPER std::shared_ptr<transform::GraphRunner> GraphRunner(
-  const transform::GraphRunnerOptions &options);
+extern "C" TRANSFORM_EXPORT_WRAPPER std::shared_ptr<ge::Session> NewSession(
+  const mindspore::transform::SessionOptions &sess_options);
+extern "C" TRANSFORM_EXPORT_WRAPPER std::shared_ptr<mindspore::transform::GraphRunner> GraphRunner(
+  const mindspore::transform::GraphRunnerOptions &options);
 //
-extern "C" TRANSFORM_EXPORT_WRAPPER mindspore::HashMap<std::string, std::shared_ptr<OpAdapterDesc>> &get();
+extern "C" TRANSFORM_EXPORT_WRAPPER
+  mindspore::HashMap<std::string, std::shared_ptr<mindspore::transform::OpAdapterDesc>>
+    &get();
 
 // convert
 extern "C" TRANSFORM_EXPORT_WRAPPER DfGraphPtr GetInitGraph();
@@ -78,8 +82,9 @@ extern "C" TRANSFORM_EXPORT_WRAPPER DfGraphConvertor &BuildGraph();
 extern "C" TRANSFORM_EXPORT_WRAPPER DfGraphConvertor &ConvertAllNode();
 extern "C" TRANSFORM_EXPORT_WRAPPER DfGraphPtr &GetSaveCheckpointGraph();
 extern "C" TRANSFORM_EXPORT_WRAPPER DfGraphConvertor &GenerateCheckpointGraph();
-extern "C" TRANSFORM_EXPORT_WRAPPER DfGraphConvertor &InitParam(const TensorOrderMap &tensors);
-extern "C" TRANSFORM_EXPORT_WRAPPER DfGraphConvertor &GenerateBroadcastGraph(const TensorOrderMap &tensors);
+extern "C" TRANSFORM_EXPORT_WRAPPER DfGraphConvertor &InitParam(const mindspore::transform::TensorOrderMap &tensors);
+extern "C" TRANSFORM_EXPORT_WRAPPER DfGraphConvertor &GenerateBroadcastGraph(
+  const mindspore::transform::TensorOrderMap &tensors);
 extern "C" TRANSFORM_EXPORT_WRAPPER OpAdapterPtr FindAdapter(const std::string &op_name, bool train = false);
 
 #endif  // MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_TRANSFORM_WRAPPER_H_

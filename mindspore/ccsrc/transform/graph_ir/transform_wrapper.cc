@@ -18,20 +18,23 @@
 
 extern "C" {
 // utils
-GeDataType ConvertDataType(const MeDataType &type) {
+GeDataType ConvertDataType(const mindspore::transform::MeDataType &type) {
   return mindspore::transform::TransformUtil::ConvertDataType(type);
 }
 
-std::vector<MeTensorPtr> ConvertGeTensors(const std::vector<GeTensorPtr> &ge_tensors,
+std::vector<MeTensorPtr> ConvertGeTensors(const std::vector<mindspore::transform::GeTensorPtr> &ge_tensors,
                                           const std::vector<ShapeVector> &request_dims) {
   return mindspore::transform::TransformUtil::ConvertGeTensor(ge_tensors, request_dims);
 }
 
-std::vector<GeTensorPtr> ConvertInputTensors(const std::vector<MeTensorPtr> &me_tensors, const std::string &format) {
+std::vector<GeTensorPtr> ConvertInputTensors(const std::vector<mindspore::transform::MeTensorPtr> &me_tensors,
+                                             const std::string &format) {
   return mindspore::transform::TransformUtil::ConvertInputTensors(me_tensors, format);
 }
 
-size_t GetDataTypeSize(const MeDataType &type) { return mindspore::transform::TransformUtil::GetDataTypeSize(type); }
+size_t GetDataTypeSize(const mindspore::transform::MeDataType &type) {
+  return mindspore::transform::TransformUtil::GetDataTypeSize(type);
+}
 
 // df_graph_manger
 std::shared_ptr<ge::Session> GetGeSession() {
@@ -50,11 +53,11 @@ DfGraphWrapperPtr GetGraphByName(const std::string &name) {
   return mindspore::transform::DfGraphManager::GetInstance().GetGraphByName(name);
 }
 
-void SetAnfGraph(const std::string &name, const AnfGraphPtr &anf_graph_ptr) {
+void SetAnfGraph(const std::string &name, const mindspore::transform::AnfGraphPtr &anf_graph_ptr) {
   mindspore::transform::DfGraphManager::GetInstance().SetAnfGraph(name, anf_graph_ptr);
 }
 
-void SetGraphRunner(const std::shared_ptr<transform::GraphRunner> &graph_runner_ptr) {
+void SetGraphRunner(const std::shared_ptr<mindspore::transform::GraphRunner> &graph_runner_ptr) {
   mindspore::transform::DfGraphManager::GetInstance().SetGraphRunner(graph_runner_ptr);
 }
 
@@ -64,34 +67,35 @@ void EraseAnfGraph() { mindspore::transform::DfGraphManager::GetInstance().Erase
 
 void DeleteGeSession() { mindspore::transform::DfGraphManager::GetInstance().DeleteGeSession(); }
 
-Status AddGraph(const std::string &name, const DfGraphPtr &graph, const OptionMap &options = {}) {
+Status AddGraph(const std::string &name, const mindspore::transform::DfGraphPtr &graph,
+                const mindspore::transform::OptionMap &options = {}) {
   return mindspore::transform::DfGraphManager::GetInstance().AddGraph(name, graph, options);
 }
 
 void DeleteGraphRunner() { mindspore::transform::DfGraphManager::GetInstance().DeleteGraphRunner(); }
 
 // graph_builder
-Status BuildDatasetGraph(const DatasetGraphParam &param, const std::string &phase = "dataset") {
+Status BuildDatasetGraph(const mindspore::DatasetGraphParam &param, const std::string &phase = "dataset") {
   return mindspore::transform::BuildDatasetGraph(param, phase);
 }
 
 // graph_runner
-std::shared_ptr<ge::Session> NewSession(const SessionOptions &sess_options) {
+std::shared_ptr<ge::Session> NewSession(const mindspore::transform::SessionOptions &sess_options) {
   return mindspore::transform::GraphRunner::NewSession(sess_options);
 }
 
-std::shared_ptr<transform::GraphRunner> GraphRunner(const transform::GraphRunnerOptions &options) {
-  auto graph_runner = std::make_shared<transform::GraphRunner>(options);
+std::shared_ptr<transform::GraphRunner> GraphRunner(const mindspore::transform::GraphRunnerOptions &options) {
+  auto graph_runner = std::make_shared<mindspore::transform::GraphRunner>(options);
   return graph_runner;
 }
 
 //
-mindspore::HashMap<std::string, std::shared_ptr<OpAdapterDesc>> &get() {
+mindspore::HashMap<std::string, std::shared_ptr<mindspore::transform::OpAdapterDesc>> &get() {
   return mindspore::transform::OpAdapterMap::get();
 }
 
 // convert
-DfGraphConvertor &InitParam(const TensorOrderMap &tensors) {
+DfGraphConvertor &InitParam(const mindspore::transform::TensorOrderMap &tensors) {
   return mindspore::transform::DfGraphConvertor::InitParam(tensors);
 }
 
@@ -103,7 +107,7 @@ OpAdapterPtr FindAdapter(const std::string &op_name, bool train = false) {
   return mindspore::transform::DfGraphConvertor::FindAdapter(op_name, train);
 }
 
-DfGraphConvertor &GenerateBroadcastGraph(const TensorOrderMap &tensors) {
+DfGraphConvertor &GenerateBroadcastGraph(const mindspore::transform::TensorOrderMap &tensors) {
   return mindspore::transform::DfGraphConvertor::GenerateBroadcastGraph(tensors);
 }
 

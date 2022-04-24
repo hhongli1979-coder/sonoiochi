@@ -41,7 +41,7 @@ using MeTensorPtr = std::shared_ptr<MeTensor>;
 using SessionOptions = std::map<std::string, std::string>;
 using TensorOrderMap = std::map<std::string, std::shared_ptr<tensor::Tensor>>;
 using DfGraphConvertor = mindspore::transform::DfGraphConvertor;
-using OpAdapterDesc mindspore::transform::OpAdapterDesc;
+using OpAdapterDesc = mindspore::transform::OpAdapterDesc;
 using BaseOpAdapter = mindspore::transform::BaseOpAdapter;
 using GraphRunner mindspore::transform::GraphRunner;
 using OpAdapterPtr = std::shared_ptr<BaseOpAdapter>;

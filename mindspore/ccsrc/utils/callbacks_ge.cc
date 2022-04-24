@@ -22,6 +22,7 @@
 #include "pipeline/jit/parse/data_converter.h"
 #include "include/common/utils/python_adapter.h"
 #include "utils/shape_utils.h"
+#include "runtime/device/transform_adapter.h"
 
 namespace mindspore {
 namespace callbacks {
@@ -68,6 +69,7 @@ bool GetParameterShape(const FuncGraphPtr &graph, const std::string &param_name,
 
 static tensor::TensorPtr GetMeTensorTransformed(uint32_t graph_id, const std::string &parameter_name,
                                                 const std::shared_ptr<ge::Tensor> &ge_tensor_ptr) {
+  // FuncGraphPtr abf_graph = transform_adapter::TransFormAdapter::GetInstance();
   FuncGraphPtr anf_graph = transform::DfGraphManager::GetInstance().GetAnfGraph(graph_id);
   if (anf_graph == nullptr) {
     MS_LOG(ERROR) << "Get anf graph failed during callback";
