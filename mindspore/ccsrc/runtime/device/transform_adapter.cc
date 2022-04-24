@@ -124,7 +124,7 @@ void TransFormAdapter::SetGraphRunner(const std::shared_ptr<transform::GraphRunn
 }
 
 transform::Status TransFormAdapter::AddGraph(const std::string &name, const transform::DfGraphPtr &graph,
-                                             const transform::OptionMap &options = {}) {
+                                             const transform::OptionMap &options) {
   MS_EXCEPTION_IF_NULL(add_graph_);
   return add_graph_(name, graph, options);
 }
@@ -136,8 +136,7 @@ void TransFormAdapter::SetGeSession(const int &sess_ptr) {
 
 /**=========df_graph_manger.h=======*/
 // graph_builder
-transform::Status TransFormAdapter::BuildDatasetGraph(const DatasetGraphParam &param,
-                                                      const std::string &phase = "dataset") {
+transform::Status TransFormAdapter::BuildDatasetGraph(const DatasetGraphParam &param, const std::string &phase) {
   MS_EXCEPTION_IF_NULL(build_dataset_graph_);
   return build_dataset_graph_(param, phase);
 }
@@ -165,66 +164,71 @@ mindspore::HashMap<std::string, std::shared_ptr<transform::OpAdapterDesc>> Trans
 }
 
 // convert
+void TransFormAdapter::InitConvert(const transform::AnfGraphPtr &anf_graph) {
+  MS_EXCEPTION_IF_NULL(init_convert_);
+  init_convert_(anf_graph, &convert_);
+}
+
 transform::DfGraphPtr TransFormAdapter::GetInitGraph() {
   MS_EXCEPTION_IF_NULL(get_init_graph_);
   mindspore::transform::DfGraphPtr df_graph;
-  get_init_graph_(&df_graph);
+  get_init_graph_(convert_, &df_graph);
   return df_graph;
 }
 
 transform::DfGraphPtr TransFormAdapter::GetComputeGraph() {
   MS_EXCEPTION_IF_NULL(get_compute_graph_);
   mindspore::transform::DfGraphPtr df_graph;
-  get_compute_graph_(&df_graph);
+  get_compute_graph_(convert_, &df_graph);
   return df_graph;
 }
 
 transform::DfGraphPtr TransFormAdapter::GetBroadcastGraph() {
   MS_EXCEPTION_IF_NULL(get_broadcast_graph_);
   mindspore::transform::DfGraphPtr df_graph;
-  get_broadcast_graph_(&df_graph);
+  get_broadcast_graph_(convert_, &df_graph);
   return df_graph;
 }
 
 transform::DfGraphConvertor TransFormAdapter::BuildGraph() {
   MS_EXCEPTION_IF_NULL(build_graph_);
   mindspore::transform::DfGraphPtr df_graph;
-  build_graph_(&df_graph);
+  build_graph_(convert_, &df_graph);
   return df_graph;
 }
 
 transform::DfGraphConvertor TransFormAdapter::ConvertAllNode() {
   MS_EXCEPTION_IF_NULL(convert_all_node_);
   mindspore::transform::DfGraphPtr df_graph;
-  convert_all_node_(&df_graph);
+  convert_all_node_(convert_, &df_graph);
   return df_graph;
 }
 
 transform::DfGraphPtr TransFormAdapter::GetSaveCheckpointGraph() {
   MS_EXCEPTION_IF_NULL(get_save_checkpoint_);
   mindspore::transform::DfGraphPtr df_graph;
-  get_save_checkpoint_(&df_graph);
+  get_save_checkpoint_(convert_, &df_graph);
   return df_graph;
 }
 
 transform::DfGraphConvertor TransFormAdapter::GenerateCheckpointGraph() {
   MS_EXCEPTION_IF_NULL(generate_checkpoint_graph_);
   mindspore::transform::DfGraphPtr df_graph;
-  generate_checkpoint_graph_(&df_graph);
+  generate_checkpoint_graph_(convert_, &df_graph);
   return df_graph;
 }
 
 void TransFormAdapter::InitParam(const transform::TensorOrderMap &tensors) {
   MS_EXCEPTION_IF_NULL(init_param_);
-  init_param_(tensors);
+  init_param_(convert_, tensors);
 }
 
 void TransFormAdapter::GenerateBroadcastGraph(const transform::TensorOrderMap &tensors) {
   MS_EXCEPTION_IF_NULL(generate_broadcast_graph_);
-  generate_broadcast_graph_(tensors);
+  generate_broadcast_graph_(convert_, tensors);
 }
 
-void TransFormAdapter::FindAdapter(const std::string &op_name, bool train = false) {
+void TransFormAdapter::FindAdapter(const std::string &op_name, bool train) {
   MS_EXCEPTION_IF_NULL(find_adapter_);
   find_adapter_(op_name, train);
 }
@@ -253,6 +257,7 @@ void TransFormAdapter::InitAllHandle() {
   new_session_ = DlsymFuncObj(NewSession, handle_);
   graph_runner_ = DlsymFuncObj(GraphRunner, handle_);
   // convert
+  init_convert_ = DlsymFuncObj(InitConvert, handle_);
   get_init_graph_ = DlsymFuncObj(GetInitGraph, handle_);
   get_compute_graph_ = DlsymFuncObj(GetComputeGraph, handle_);
   get_broadcast_graph_ = DlsymFuncObj(GetBroadcastGraph, handle_);

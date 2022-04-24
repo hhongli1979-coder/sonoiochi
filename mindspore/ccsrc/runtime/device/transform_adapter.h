@@ -59,6 +59,7 @@ ORIGIN_METHOD(AddGraph, transform::Status, const std::string &, const transform:
 ORIGIN_METHOD(SetGeSession, void, const std::shared_ptr<ge::Session> &);
 
 // convert
+ORIGIN_METHOD(InitConvert, void, mindspore::transform::AnfGraphPtr &, mindspore::transform::DfGraphConvertorPtr *);
 ORIGIN_METHOD(GetInitGraph, void, mindspore::transform::DfGraphPtr *);
 ORIGIN_METHOD(GetComputeGraph, void,mindspore::transform::DfGraphPtr *);
 ORIGIN_METHOD(GetBroadcastGraph, void,mindspore::transform::DfGraphPtr *);
@@ -110,6 +111,7 @@ class BACKEND_EXPORT TransFormAdapter {
   //
   mindspore::HashMap<std::string, std::shared_ptr<transform::OpAdapterDesc>> get();
   // convert
+  void InitConvert(const transform::AnfGraphPtr &anf_graph);
   transform::DfGraphPtr GetInitGraph();
   transform::DfGraphPtr GetComputeGraph();
   transform::DfGraphPtr GetBroadcastGraph();
@@ -128,6 +130,7 @@ class BACKEND_EXPORT TransFormAdapter {
   void InitPlugin();
   static bool init_;
   void *handle_ = nullptr;
+  transform::DfGraphConvertorPtr convert_ = nullptr;
   // utils
   GetDataTypeSizeFunObj get_data_type_size_ = nullptr;
   ConvertDataTypeFunObj convert_data_type_ = nullptr;
@@ -151,6 +154,7 @@ class BACKEND_EXPORT TransFormAdapter {
   NewSessionFunObj new_session_ = nullptr;
   GraphRunnerFunObj graph_runner_ = nullptr;
   // convert
+  InitConvertFunObj init_convert_ = nullptr;
   GetInitGraphFunObj get_init_graph_ = nullptr;
   GetComputeGraphFunObj get_compute_graph_ = nullptr;
   GetBroadcastGraphFunObj get_broadcast_graph_ = nullptr;

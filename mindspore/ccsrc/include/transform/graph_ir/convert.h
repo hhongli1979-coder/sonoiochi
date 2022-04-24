@@ -224,6 +224,7 @@ class COMMON_EXPORT DfGraphConvertor {
   bool distribute_ = false;
   bool use_inputs_ = false;
 };
+using DfGraphConvertorPtr = std::shared_ptr<DfGraphConvertor>;
 }  // namespace transform
 }  // namespace mindspore
 
