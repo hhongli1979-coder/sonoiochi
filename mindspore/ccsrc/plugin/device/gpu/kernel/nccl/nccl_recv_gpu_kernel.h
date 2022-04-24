@@ -47,7 +47,7 @@ class NcclRecvGpuKernel : public NcclGpuKernelMod {
     kernel_node_ = kernel_node;
     size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs should be 1, but got " << output_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs must be 1, but got " << output_num;
     }
     src_rank_ = static_cast<int>(GetAttr<int64_t>(kernel_node, "src_rank"));
     group_name_ = GetAttr<std::string>(kernel_node, kAttrGroup);

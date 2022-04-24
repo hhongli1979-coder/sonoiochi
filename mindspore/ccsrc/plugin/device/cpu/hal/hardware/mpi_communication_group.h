@@ -37,7 +37,7 @@ class MPICommunicationGroup : public CommunicationGroup {
   bool Initialize(void *) override { return true; }
   bool Finalize() override;
 
-  // The OpenMPI groups should be created from the world group.
+  // The OpenMPI groups must be created from the world group.
   bool Initialize(const MPI_Group &world_group);
 
  private:

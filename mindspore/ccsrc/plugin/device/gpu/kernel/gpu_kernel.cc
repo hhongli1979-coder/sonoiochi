@@ -392,7 +392,7 @@ std::optional<std::vector<int64_t>> GetDynamicAttrIntValue(
   const auto &data_format = inputs[input_index]->GetFormat();
   if (data_format != mindspore::Format::DEFAULT_FORMAT && data_format != mindspore::Format::NCHW) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name << "',  the format of the " << input_index
-                      << "th input currently should be the default format and does not support " << data_format;
+                      << "th input currently must be the default format and does not support " << data_format;
   }
   return GetTensorIntValue(input_tensor, input_index, kernel_name);
 }

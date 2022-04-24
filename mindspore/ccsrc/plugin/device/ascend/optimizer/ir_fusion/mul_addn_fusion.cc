@@ -32,7 +32,7 @@ CNodePtr MulAddNFusion::CreateFusionNode(const FuncGraphPtr &graph, const CNodeP
   std::vector<AnfNodePtr> inputs = {NewValueNode(prim)};
   inputs.push_back(mul->input(kMulInputTensorNum + 1 - lossscale_input_index));
   inputs.push_back(addn->input(kIndex2));
-  // scalar input should be 3rd input
+  // scalar input must be 3rd input
   inputs.push_back(mul->input(lossscale_input_index));
   auto fusion_node = NewCNode(inputs, graph);
   MS_EXCEPTION_IF_NULL(fusion_node);

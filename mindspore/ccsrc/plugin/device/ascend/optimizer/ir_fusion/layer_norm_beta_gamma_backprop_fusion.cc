@@ -36,7 +36,7 @@ void GetOutputCastNodes(const FuncGraphPtr &func_graph, const AnfNodePtr &node, 
     auto output_cnode = output->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(output_cnode);
     if (common::AnfAlgo::GetCNodeName(output_cnode) != prim::kPrimTupleGetItem->name()) {
-      MS_LOG(EXCEPTION) << "The output of node " << node->DebugString() << " should be "
+      MS_LOG(EXCEPTION) << "The output of node " << node->DebugString() << " must be "
                         << prim::kPrimTupleGetItem->name() << trace::DumpSourceLines(node);
     }
     if (manager->node_users().find(output) == manager->node_users().end() ||
@@ -104,7 +104,7 @@ bool CheckLayernormBetaGammaBackprop(const FuncGraphPtr &func_graph, const CNode
   for (const auto &cast : *cast_nodes) {
     if (AnfAlgo::GetInputDeviceDataType(cast, 0) != kNumberTypeFloat16 ||
         AnfAlgo::GetOutputDeviceDataType(cast, 0) != kNumberTypeFloat32) {
-      MS_LOG(INFO) << "The cast " << cast->DebugString() << " should be fp16->fp32";
+      MS_LOG(INFO) << "The cast " << cast->DebugString() << " must be fp16->fp32";
       return false;
     }
   }

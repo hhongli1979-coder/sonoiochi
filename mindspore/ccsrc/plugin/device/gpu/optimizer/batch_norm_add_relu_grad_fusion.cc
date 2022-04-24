@@ -95,7 +95,7 @@ void ReplaceOutput(const FuncGraphPtr &graph, const AnfNodePtr &bn_grad, const A
   std::vector<AnfNodePtr> bn_outputs;
   if (!GetBatchNormOutputs(graph, bn_grad, &bn_outputs)) {
     MS_LOG(INFO) << "The " << prim::kPrimBatchNormGrad
-                 << " node should only have output 0, 1 and 2. The node should not be changed";
+                 << " node should only have output 0, 1 and 2. The node can not be changed";
     return;
   }
 

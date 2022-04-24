@@ -47,7 +47,7 @@ class SharderNonBlock {
    * Shards the "total" unit of work refer "perUintSize"
    * @param total Total unit of work
    * @param per_unit_size Minimum shard unit
-   * @param work should be a callable taking (int64, int64) arguments.
+   * @param work must be a callable taking (int64, int64) arguments.
                  work(start, limit) computes the work units from [start, limit),
                  i.e., [start, limit) is a shard.
    */
@@ -57,7 +57,7 @@ class SharderNonBlock {
    * Shards the unit of work refer for hash
    * @param total, Total unit of work
    * @param cpu_nums Number of cpu cores
-   * @param work should be a callable taking (int64, int64) arguments.
+   * @param work must be a callable taking (int64, int64) arguments.
                  work(cur, cpu_nums) computes the work units with input hash with (cpu_nums-1) equals cur,
                  i.e. specially used by parallel unique op
    */
@@ -115,7 +115,7 @@ extern "C" {
  * Shards the "total" unit of work refer "perUintSize"
  * @param total Total unit of work
  * @param per_unit_size Minimum shard unit
- * @param work should be a callable taking (int64, int64) arguments.
+ * @param work must be a callable taking (int64, int64) arguments.
                  work(start, limit) computes the work units from [start, limit),
                 i.e., [start, limit) is a shard.
  */

@@ -113,7 +113,7 @@ status_t SetOpname(const std::string &opname) {
   }
   // maintenance function, if failed just print event log
   AICPU_LOGEVENT(
-    "set op name[%s] failed, thread index[%u] should be less than total aicpu core count[%u],"
+    "set op name[%s] failed, thread index[%u] must be less than total aicpu core count[%u],"
     " and ops name array addr[%p] cannot null",
     opname.c_str(), g_thread_index, g_aicpu_core_cnt, g_opsname.get());
   return AICPU_ERROR_NONE;
@@ -127,7 +127,7 @@ status_t GetOpname(uint32_t thread_index, std::string *opname) {
   }
   // maintenance function, if failed just print event log
   AICPU_LOGEVENT(
-    "get op name failed, thread index[%u] should be less than total aicpu core count[%u],"
+    "get op name failed, thread index[%u] must be less than total aicpu core count[%u],"
     " and ops name array addr[%p] cannot null",
     g_thread_index, g_aicpu_core_cnt, g_opsname.get());
   return AICPU_ERROR_NONE;

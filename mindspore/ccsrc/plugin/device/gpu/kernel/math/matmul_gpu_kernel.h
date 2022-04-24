@@ -50,7 +50,7 @@ class MatMulGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     auto input2_addr = GetDeviceAddress<T>(inputs, 1);
     auto output_addr = GetDeviceAddress<T>(outputs, 0);
 
-    // The alpha & beta should be float if the inputs are half, else should keep the same type with inputs.
+    // The alpha & beta must be float if the inputs are half, else should keep the same type with inputs.
     // The kernel registration is responsible for types consistency.
     S alpha = static_cast<S>(1.0f);
     S beta = static_cast<S>(0.0f);

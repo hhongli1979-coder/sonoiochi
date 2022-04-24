@@ -78,7 +78,7 @@ CNodePtr GatherV2DsFission::CreatePad(const FuncGraphPtr &graph, const CNodePtr 
   }
   if (shape[shape.size() - 1] == -1) {
     MS_LOG(EXCEPTION) << "The node [" << origin_node->DebugString()
-                      << "]'s first input should not be dynamic, but got shape:" << shape
+                      << "]'s first input can not be dynamic, but got shape:" << shape
                       << trace::DumpSourceLines(origin_node);
   }
   shape[shape.size() - 1] = SizeToLong(pad_dim_size);
@@ -118,7 +118,7 @@ CNodePtr GatherV2DsFission::CreateGatherV2Ds(const FuncGraphPtr &graph, const CN
   MS_EXCEPTION_IF_NULL(origin_node);
   MS_EXCEPTION_IF_NULL(pad);
   if (origin_node->size() != kGatherInputNum) {
-    MS_LOG(EXCEPTION) << "In dynamic shape scene, gatherv2 should have 3 inputs, but got " << origin_node->size()
+    MS_LOG(EXCEPTION) << "In dynamic shape scene, gatherv2 must have 3 inputs, but got " << origin_node->size()
                       << trace::DumpSourceLines(origin_node);
   }
   std::vector<AnfNodePtr> gatherv2_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimGather->name())), pad,

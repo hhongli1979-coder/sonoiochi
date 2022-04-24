@@ -39,7 +39,7 @@ int CalShapesSizeInBytes(const std::vector<std::vector<int64_t>> &shapes, const 
                          const std::string kernel_name, const std::string param_name,
                          std::vector<size_t> *shapes_size) {
   if (shape_num != shapes.size()) {
-    MS_LOG(ERROR) << "For '" << kernel_name << "', the number of " << param_name << "should be equal to " << shape_num
+    MS_LOG(ERROR) << "For '" << kernel_name << "', the number of " << param_name << "must be equal to " << shape_num
                   << ", but got " << shapes.size();
     return -1;
   }

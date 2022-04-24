@@ -407,7 +407,7 @@ std::pair<bool, std::string> SetKernelInfoWithMsg(const CNodePtr &kernel_node) {
           op_name, []() { return std::make_shared<kernel::CustomJULIACpuKernelMod>(); });
       } else {
         MS_LOG(EXCEPTION)
-          << "Unsupported func type for Custom operator on CPU, it should be 'pyfunc' or 'aot' or 'julia', "
+          << "Unsupported func type for Custom operator on CPU, it must be 'pyfunc' or 'aot' or 'julia', "
           << "but got [" << tp << "] for Custom operator [" << op_name << "]";
       }
     }

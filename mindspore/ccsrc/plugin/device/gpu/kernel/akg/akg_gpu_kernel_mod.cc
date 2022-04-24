@@ -109,11 +109,11 @@ bool AkgGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::v
   const int TY = 4;
   const int TZ = 5;
   if (stream_ptr == 0) {
-    MS_LOG(ERROR) << "stream_ptr should not be nullptr. Kernel name: " << kernel_name_;
+    MS_LOG(ERROR) << "stream_ptr can not be nullptr. Kernel name: " << kernel_name_;
     return false;
   }
   if (kernel_pack_ == nullptr) {
-    MS_LOG(ERROR) << "kernel pack should not be nullptr. Kernel name: " << kernel_name_;
+    MS_LOG(ERROR) << "kernel pack can not be nullptr. Kernel name: " << kernel_name_;
     return false;
   }
   CUresult result;

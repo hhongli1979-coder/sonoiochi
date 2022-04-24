@@ -53,7 +53,7 @@ class CustomAOTGpuKernelMod : public DeprecatedNativeGpuKernelMod {
       handle_ = dlopen(file_path_.c_str(), RTLD_LAZY | RTLD_LOCAL);
       if (!handle_) {
         MS_LOG(ERROR) << "For '" << kernel_name_ << "' on GPU, dlopen file '" << file_path_
-                      << "' should be successful, but error occurs! Error message is: " << dlerror();
+                      << "' must be successful, but error occurs! Error message is: " << dlerror();
         return false;
       }
     }
