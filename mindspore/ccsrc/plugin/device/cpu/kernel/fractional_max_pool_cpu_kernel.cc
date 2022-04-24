@@ -163,7 +163,7 @@ bool FractionalMaxPoolCpuKernelMod::FractionalMaxPoolLaunch(const std::vector<Ad
   for (size_t i = 0; i < kInputDims; i++) {
     output_shape_[i] = static_cast<size_t>(std::floor(input_shape_[i] / pooling_ratio_[i]));
     if (output_shape_[i] <= 0) {
-      MS_EXCEPTION(ValueError) << "FractionalMaxPool kernel outputsize[" << i << "] cannot be 0.";
+      MS_EXCEPTION(ValueError) << "FractionalMaxPool kernel outputsize[" << i << "] can not be 0.";
     }
   }
   std::random_device rd;
@@ -178,7 +178,7 @@ bool FractionalMaxPoolCpuKernelMod::FractionalMaxPoolLaunch(const std::vector<Ad
     }
   } else {
     if ((seed_ != 0) || (seed2_ != 0)) {
-      MS_EXCEPTION(ValueError) << "Both seed and seed2 should be 0 if deterministic is false.";
+      MS_EXCEPTION(ValueError) << "Both seed and seed2 must be 0 if deterministic is false.";
     }
   }
   if (seed_ == 0 && seed2_ != 0) {
