@@ -49,8 +49,7 @@ void MirrorPadCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   } else if (mode == "SYMMETRIC") {
     mode_ = 1;
   } else {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'mode' should be 'REFLECT' or 'SYMMETRIC', but got "
-                      << mode;
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'mode' must be 'REFLECT' or 'SYMMETRIC', but got " << mode;
   }
 
   std::vector<size_t> input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
@@ -84,7 +83,7 @@ void MirrorPadCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   }
   if (output_shape_[(output_shape_.size() - 2)] > max_height ||
       output_shape_[(output_shape_.size() - 2) + 1] > max_width) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the output.shape[-1] and output.shape[-2] cannot be greater "
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the output.shape[-1] and output.shape[-2] can not be greater "
                       << "than input_x.shape[-1], but got output.shape: " << output_shape_
                       << ", input_x.shape: " << input_shape_;
   }
@@ -122,8 +121,8 @@ bool MirrorPadCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs
     LaunchKernel<int, int64_t>(inputs, outputs);
   } else {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the dtype of 'input_x' should be float16, float32, float64, or int32, and the dtype of "
-                         "'paddings' should be int32 or int64, but got "
+                      << "', the dtype of 'input_x' must be float16, float32, float64, or int32, and the dtype of "
+                         "'paddings' must be int32 or int64, but got "
                       << TypeIdLabel(dtype_) << " and " << TypeIdLabel(pad_dtype_);
   }
   return true;

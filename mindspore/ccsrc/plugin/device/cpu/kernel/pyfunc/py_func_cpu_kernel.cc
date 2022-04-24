@@ -327,7 +327,7 @@ bool PyFuncCpuKernelMod::ExecuteKernel(const std::vector<AddressPtr> &inputs, co
     if (result.is_none()) {
       return true;
     } else {
-      MS_LOG(ERROR) << "This CustomPyfunc should have no outputs, but got 1";
+      MS_LOG(ERROR) << "This CustomPyfunc must have no outputs, but got 1";
       return false;
     }
   }
@@ -344,13 +344,13 @@ py::function PyFuncCpuKernelMod::GetPythonFunc() {
   py::module module = py::module::import(module_name.c_str());
   py::object get_pyfunc_obj = module.attr(entrance.c_str());
   if (get_pyfunc_obj.is_none()) {
-    MS_LOG(EXCEPTION) << "Cannot find a python function named " << entrance << "in module" << module_name;
+    MS_LOG(EXCEPTION) << "can not find a python function named " << entrance << "in module" << module_name;
   }
 
   py::function get_pyfunc = get_pyfunc_obj.cast<py::function>();
   py::object py_func_obj = get_pyfunc(py::int_(func_id_));
   if (py_func_obj.is_none()) {
-    MS_LOG(EXCEPTION) << "Cannot find python func with id: " << func_id_;
+    MS_LOG(EXCEPTION) << "can not find python func with id: " << func_id_;
   }
 
   return py_func_obj.cast<py::function>();
