@@ -20,7 +20,7 @@
 #include <string>
 #include <vector>
 
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "ops/op_utils.h"
 #include "utils/tensor_construct_utils.h"
 
@@ -228,7 +228,7 @@ TuplePtr SparseConcatInferType(const PrimitivePtr &prim,
   return std::make_shared<Tuple>(type_tuple);
 }
 }  // namespace
-MIND_API_BASE_IMPL(SparseConcat, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(SparseConcat,  BaseOperator);
 
 AbstractBasePtr SparseConcatInfer(
     const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

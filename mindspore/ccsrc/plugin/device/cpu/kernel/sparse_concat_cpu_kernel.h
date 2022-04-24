@@ -31,7 +31,7 @@ namespace mindspore {
 namespace kernel {
 
 
-class SparseConcatCpuKernelMod : public NativeCpuKernelMod {
+class SparseConcatCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   SparseConcatCpuKernelMod() = default;
   ~SparseConcatCpuKernelMod() = default;
