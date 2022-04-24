@@ -301,7 +301,7 @@ int64_t HcclAdapter::CalcWorkspaceSize(const AnfNodePtr &node, HcclDataType data
 
   auto workspace_sizes = op->GetWorkspaceBytes();
   if (workspace_sizes.size() != 1) {
-    MS_LOG(EXCEPTION) << "Unexpected workspace size " << workspace_sizes.size() << ", which should be 1.";
+    MS_LOG(EXCEPTION) << "Unexpected workspace size " << workspace_sizes.size() << ", which must be 1.";
   }
   int64_t workspace_size = workspace_sizes[0];
   MS_LOG(INFO) << "Node " << node->DebugString() << " workspace size is " << workspace_size;

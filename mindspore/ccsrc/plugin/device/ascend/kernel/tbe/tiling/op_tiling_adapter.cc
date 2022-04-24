@@ -201,7 +201,7 @@ std::vector<std::tuple<std::size_t, ge::NodePtr>> OpTilingCalculateAdapter::Conv
   }
   auto has_input_name_attr = common::AnfAlgo::HasNodeAttr("input_names", node);
   if (!has_input_name_attr) {
-    MS_LOG(EXCEPTION) << "Node should has attr: input_names. " << node->fullname_with_scope();
+    MS_LOG(EXCEPTION) << "Node must have attr: input_names. " << node->fullname_with_scope();
   }
 
   auto input_names_attr = common::AnfAlgo::GetNodeAttr<std::vector<std::string>>(node, "input_names");
@@ -209,12 +209,12 @@ std::vector<std::tuple<std::size_t, ge::NodePtr>> OpTilingCalculateAdapter::Conv
   std::vector<std::tuple<std::size_t, ge::NodePtr>> constant_ops;
   for (auto index : depends_list_me) {
     if (LongToSize(index) > input_names_attr.size()) {
-      MS_LOG(EXCEPTION) << "Input index " << index << " should not be greater than input_names' size "
+      MS_LOG(EXCEPTION) << "Input index " << index << " can not be greater than input_names' size "
                         << input_names_attr.size();
     }
     auto iter = depend_tensor_map.find(LongToSize(index));
     if (iter == depend_tensor_map.end()) {
-      MS_LOG(EXCEPTION) << "Input index " << index << " should be less than depend_tensor_map' size "
+      MS_LOG(EXCEPTION) << "Input index " << index << " must be less than depend_tensor_map' size "
                         << input_names_attr.size();
     }
     auto depend_name = input_names_attr[index];
@@ -256,7 +256,7 @@ void OpTilingCalculateAdapter::InitOpIoName(const CNodePtr &node) {
     MS_EXCEPTION_IF_NULL(item);
     if (item->param_type() == PARAM_DYNAMIC) {
       if (dynamic_input_index > dynamic_inputs_list.size()) {
-        MS_LOG(EXCEPTION) << "Dynamic input index should be less than the dynamic input's size.";
+        MS_LOG(EXCEPTION) << "Dynamic input index must be less than the dynamic input's size.";
       }
       auto real_inputs_num = dynamic_inputs_list[dynamic_input_index];
       for (auto k = 0; k < real_inputs_num; k++) {

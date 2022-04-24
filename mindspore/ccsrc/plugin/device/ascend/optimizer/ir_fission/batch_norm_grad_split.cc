@@ -61,7 +61,7 @@ void BatchNormGradSplit::CreateOutputsOfReduceGrad(const FuncGraphPtr &graph, co
   const auto &bn_grad_inputs = bn_grad_node->inputs();
   CheckCNodeInputSize(bn_grad_node, kBNGradInputTensorNum);
   if (bn_update_grad_outputs.size() != kBNTrainingUpdateGradOutputNum) {
-    MS_LOG(EXCEPTION) << "Outputs of BNTrainingReduceGrad has wrong size, should be " << kBNTrainingUpdateGradOutputNum
+    MS_LOG(EXCEPTION) << "Outputs of BNTrainingReduceGrad has wrong size, must be " << kBNTrainingUpdateGradOutputNum
                       << ", but got " << bn_update_grad_outputs.size() << trace::DumpSourceLines(bn_grad_node);
   }
   std::vector<AnfNodePtr> bn_reduce_grad_inputs = {
@@ -112,14 +112,14 @@ const AnfNodePtr BatchNormGradSplit::Process(const FuncGraphPtr &func_graph, con
   std::vector<AnfNodePtr> bn_update_grad_outputs;
   CreateOutputsOfUpdateGrad(func_graph, cnode, &bn_update_grad_outputs);
   if (bn_update_grad_outputs.size() != kBNTrainingUpdateGradOutputNum) {
-    MS_LOG(EXCEPTION) << "Outputs of bn_update_grad has wrong size, should be " << kBNTrainingUpdateGradOutputNum
+    MS_LOG(EXCEPTION) << "Outputs of bn_update_grad has wrong size, must be " << kBNTrainingUpdateGradOutputNum
                       << ", but got " << bn_update_grad_outputs.size() << trace::DumpSourceLines(node);
   }
 
   std::vector<AnfNodePtr> bn_reduce_grad_outputs;
   CreateOutputsOfReduceGrad(func_graph, cnode, bn_update_grad_outputs, &bn_reduce_grad_outputs);
   if (bn_reduce_grad_outputs.size() != kSingleOutputNum) {
-    MS_LOG(EXCEPTION) << "Outputs of bn_reduce_grad has wrong size, should be " << kSingleOutputNum << ", but got "
+    MS_LOG(EXCEPTION) << "Outputs of bn_reduce_grad has wrong size, must be " << kSingleOutputNum << ", but got "
                       << bn_reduce_grad_outputs.size() << trace::DumpSourceLines(node);
   }
 

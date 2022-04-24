@@ -215,7 +215,7 @@ class CholeskyGpuKernelMod : public DeprecatedNativeGpuKernelMod {
         kernel_node_, cusolverDnDpotrfBatched(handle_, uplo_, m_, d_array_addr, lda_, d_info_array_addr, outer_batch_),
         "cusolver cholesky batched Fail");
     } else {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the data type only should be float or double, right now.";
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the data type must be float or double, right now.";
     }
     size_t output_elements = outputs.at(kDim0)->size / unit_size_;
     // copy results from original input's matrix to output's matrix by up or lower flag.
@@ -252,7 +252,7 @@ class CholeskyGpuKernelMod : public DeprecatedNativeGpuKernelMod {
         kernel_node_, cusolverDnDpotrfBatched(handle_, uplo_, m_, d_array_addr, lda_, d_info_array_addr, outer_batch_),
         "cusolver cholesky batched Fail");
     } else {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the data type only should be float or double, right now.";
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the data type must be float or double, right now.";
     }
     size_t output_elements = outputs.at(kDim0)->size / unit_size_;
     // copy results from original input's matrix to output's matrix by up or lower flag.

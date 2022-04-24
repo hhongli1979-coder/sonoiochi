@@ -50,7 +50,7 @@ void ReLUV2CpuKernelFunc<T>::InitFunc(const CNodePtr &kernel_node) {
   std::vector<size_t> input_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
   MS_EXCEPTION_IF_CHECK_FAIL(
     input_shape.size() == kInputDims,
-    "The input shape dims of ReluGradV2 should be 4, but got : " + std::to_string(input_shape.size()));
+    "The input shape dims of ReluGradV2 must be 4, but got : " + std::to_string(input_shape.size()));
 }
 
 template <typename T>

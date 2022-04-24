@@ -587,7 +587,7 @@ class EinsumHelper {
         ++cur_element;
         if (cur_element >= input_shapes.size()) {
           MS_LOG(ERROR) << "For " << node_name_
-                        << ", the number of inputs should be equal to the number of inputs and equation's operand, but "
+                        << ", the number of inputs must be equal to the number of inputs and equation's operand, but "
                            "it does not.";
           return false;
         }
@@ -601,7 +601,7 @@ class EinsumHelper {
     if (cur_element != input_shapes.size() - 1) {
       MS_LOG(ERROR)
         << "For " << node_name_
-        << ", the number of inputs should be equal to the number of inputs and equation's operand, but it does not.";
+        << ", the number of inputs must be equal to the number of inputs and equation's operand, but it does not.";
       return false;
     }
     for (size_t i = 0; i < left_elements_.size(); ++i) {

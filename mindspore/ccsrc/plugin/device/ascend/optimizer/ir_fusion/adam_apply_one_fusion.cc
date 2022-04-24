@@ -277,8 +277,8 @@ const AnfNodePtr AdamApplyOneFusion::Process(const FuncGraphPtr &func_graph, con
   std::vector<AnfNodePtr> new_node_outputs;
   CreateMultipleOutputsOfAnfNode(func_graph, new_node, kAdamApplyOneOutputNum, &new_node_outputs);
   if (new_node_outputs.size() != kAdamApplyOneOutputNum) {
-    MS_LOG(EXCEPTION) << "The output size of node " << new_node->DebugString() << " should be "
-                      << kAdamApplyOneOutputNum << trace::DumpSourceLines(node);
+    MS_LOG(EXCEPTION) << "The output size of node " << new_node->DebugString() << " must be " << kAdamApplyOneOutputNum
+                      << trace::DumpSourceLines(node);
   }
   auto manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);

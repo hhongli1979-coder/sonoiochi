@@ -65,7 +65,7 @@ bool AllReduceLauncher::RingAllReduce(const void *input_data, void *const output
   size_t chunk_size = data_num / rank_size_;
   size_t remainder_size = data_num % rank_size_;
   std::vector<size_t> chunk_sizes(rank_size_, chunk_size);
-  // The rest of the data should be assigned to each chunk.
+  // The rest of the data must be assigned to each chunk.
   for (size_t i = 0; i < remainder_size; i++) {
     chunk_sizes[i]++;
   }

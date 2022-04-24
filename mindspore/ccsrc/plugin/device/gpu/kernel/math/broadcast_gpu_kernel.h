@@ -94,7 +94,7 @@ class BroadcastOpGpuKernelMod : public DeprecatedNativeGpuKernelMod {
         if (i < MAX_DIMS) {
           output_shape_[i] = shape3[i];
         } else {
-          MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the index of output should be less than " << MAX_DIMS
+          MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the index of output must be less than " << MAX_DIMS
                             << ", but got " << i;
         }
       }

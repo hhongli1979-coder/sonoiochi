@@ -57,7 +57,7 @@ class CorrectionMulGradGpuKernelMod : public DeprecatedNativeGpuKernelMod {
 
     size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 4) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be 4, but got " << input_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be 4, but got " << input_num;
     }
 
     auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
@@ -67,7 +67,7 @@ class CorrectionMulGradGpuKernelMod : public DeprecatedNativeGpuKernelMod {
       return true;
     }
     if (input_shape.size() != 4) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of input should be 4, but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of input must be 4, but got "
                         << input_shape.size();
     }
     batch_size_ = input_shape[0];

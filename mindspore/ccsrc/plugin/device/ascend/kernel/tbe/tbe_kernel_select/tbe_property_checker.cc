@@ -85,7 +85,7 @@ static bool CheckStridedSlice(const CNodePtr &cnode) {
       ValuePtr input_value = input->cast<ValueNodePtr>()->value();
       MS_EXCEPTION_IF_NULL(input_value);
       if (!input_value->isa<Tensor>()) {
-        MS_LOG(EXCEPTION) << "For 'StrideSlice', the first input value should be a tensor, but got "
+        MS_LOG(EXCEPTION) << "For 'StrideSlice', the first input value must be a tensor, but got "
                           << input_value->ToString() << trace::DumpSourceLines(cnode);
       }
       input_dims = SizeToInt(input_value->cast<TensorPtr>()->shape().size());
@@ -93,12 +93,12 @@ static bool CheckStridedSlice(const CNodePtr &cnode) {
       AbstractBasePtr input_abstract = input->abstract();
       MS_EXCEPTION_IF_NULL(input_abstract);
       if (!input_abstract->isa<AbstractTensor>()) {
-        MS_LOG(EXCEPTION) << "For 'StrideSlice', the first input value should be a tensor, but got "
+        MS_LOG(EXCEPTION) << "For 'StrideSlice', the first input value must be a tensor, but got "
                           << input_abstract->ToString() << trace::DumpSourceLines(cnode);
       }
       input_dims = SizeToInt(input_abstract->cast<AbstractTensorPtr>()->shape()->shape().size());
     } else {
-      MS_LOG(EXCEPTION) << "For 'StrideSlice', the first input node should be a 'ValueNode' or a 'CNode', but got "
+      MS_LOG(EXCEPTION) << "For 'StrideSlice', the first input node must be a 'ValueNode' or a 'CNode', but got "
                         << input->ToString() << trace::DumpSourceLines(cnode);
     }
     const int base_number = 2;
@@ -114,7 +114,7 @@ static bool CheckTopK(const CNodePtr &cnode) {
     auto sorted = common::AnfAlgo::GetNodeAttr<bool>(cnode, kAttrSorted);
     return sorted;
   }
-  MS_LOG(EXCEPTION) << "For 'TopK', it should be have attribute 'sorted'." << trace::DumpSourceLines(cnode);
+  MS_LOG(EXCEPTION) << "For 'TopK', it must have attribute 'sorted'." << trace::DumpSourceLines(cnode);
 }
 
 bool TbePropertyChecker::CheckTbeProperties(const mindspore::CNodePtr &cnode) {

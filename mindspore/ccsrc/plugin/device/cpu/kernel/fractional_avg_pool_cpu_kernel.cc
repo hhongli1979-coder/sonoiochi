@@ -181,7 +181,7 @@ bool FractionalAvgPoolCpuKernelMod::FractionalAvgPoolLaunch(const std::vector<Ad
     }
   } else {
     if ((seed != 0) || (seed2 != 0)) {
-      MS_EXCEPTION(ValueError) << "Both seed and seed2 should be 0 if deterministic is false.";
+      MS_EXCEPTION(ValueError) << "Both seed and seed2 must be 0 if deterministic is false.";
     }
   }
   if (seed == 0 && seed2 != 0) {

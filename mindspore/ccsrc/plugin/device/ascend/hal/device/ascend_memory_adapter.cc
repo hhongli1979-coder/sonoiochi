@@ -76,7 +76,7 @@ bool AscendMemAdapter::Initialize() {
     if (user_define_ms_size >= device_hbm_free_size_) {
       MS_LOG(EXCEPTION)
         << "The Free Device Memory Size is " << (SizeToFloat(device_hbm_free_size_) / kGBToByte)
-        << " GB, variable_memory_max_size/max_device_memory should be in range (0-"
+        << " GB, variable_memory_max_size/max_device_memory must be in range (0-"
         << (SizeToFloat(device_hbm_free_size_) / kMBToByte) << "]MB, but got "
         << (SizeToFloat(user_define_ms_size) / kMBToByte)
         << "MB, please set the context key 'variable_memory_max_size'/'max_device_memory' in valid range.";

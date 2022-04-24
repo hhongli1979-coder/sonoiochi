@@ -168,7 +168,7 @@ void UpdateFracNZReduceOp(const CNodePtr &cnode) {
         if (item->isa<Int64Imm>()) {
           default_axis.push_back(GetValue<int64_t>(item));
         } else {
-          MS_LOG(EXCEPTION) << "GetValue type should be int64";
+          MS_LOG(EXCEPTION) << "GetValue type must be int64";
         }
       }
     } else if (axis_value->isa<ValueTuple>()) {
@@ -177,7 +177,7 @@ void UpdateFracNZReduceOp(const CNodePtr &cnode) {
         if (item->isa<Int64Imm>()) {
           default_axis.push_back(GetValue<int64_t>(item));
         } else {
-          MS_LOG(EXCEPTION) << "GetValue type should be int64";
+          MS_LOG(EXCEPTION) << "GetValue type must be int64";
         }
       }
     } else {

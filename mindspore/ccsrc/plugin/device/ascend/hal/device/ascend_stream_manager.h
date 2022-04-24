@@ -56,7 +56,7 @@ class AscendStreamMng {
 
   uint32_t GetCurAllocStreamId() {
     if (!cur_stream_num_) {
-      MS_LOG(EXCEPTION) << "stream nums is 0, no stream id should be get";
+      MS_LOG(EXCEPTION) << "stream nums is 0, no stream id must be get";
     }
     return cur_stream_num_ - 1;
   }

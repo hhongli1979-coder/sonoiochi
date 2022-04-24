@@ -184,7 +184,7 @@ class MatrixTriangularSolveGpuKernelMod : public DeprecatedNativeGpuKernelMod {
       } else if (trans == "C") {
         trans_ = CUBLAS_OP_N;
       } else {
-        MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', trans should be in [N, T, C], but got [" << trans << "].";
+        MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', trans must be in [N, T, C], but got [" << trans << "].";
       }
     }
 

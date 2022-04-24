@@ -36,7 +36,7 @@ bool AicpuExtInfoHandler::Parse(const std::string &ext_info) {
 
   ext_info_len_ = ext_info.size();
   if (ext_info_len_ <= 0) {
-    MS_LOG(ERROR) << "The ext_info_len_ should be > 0";
+    MS_LOG(ERROR) << "The ext_info_len_ must be > 0";
     return false;
   }
   ext_info_.reset(new (std::nothrow) uint8_t[ext_info_len_]);

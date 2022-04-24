@@ -52,7 +52,7 @@ class ConcatOffsetGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     auto rank_int = SizeToInt(rank);
     auto axis = static_cast<int>(GetAttr<int64_t>(kernel_node, "axis"));
     if (axis < -rank_int || axis >= rank_int) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'axis' should be in the range [-" << rank << "," << rank
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'axis' must be in the range [-" << rank << "," << rank
                         << "), but got " << axis;
     }
     if (axis < 0) {
@@ -60,7 +60,7 @@ class ConcatOffsetGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     }
     size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num == 0) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of input should be greater than 0";
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of input must be greater than 0";
     }
     for (size_t i = 0; i < input_num; i++) {
       size_t input_size = 1;
@@ -76,7 +76,7 @@ class ConcatOffsetGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     for (size_t i = 1; i < input_num; i++) {
       input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, i);
       if (input_shape.size() != rank) {
-        MS_LOG(EXCEPTION) << "For '" << kernel_name_ << " the dimension of input should be equal, but got:"
+        MS_LOG(EXCEPTION) << "For '" << kernel_name_ << " the dimension of input must be equal, but got:"
                           << " the dimension of the " << i << "'th input: " << input_shape.size()
                           << " and the dimension of the first input:  " << rank;
       }
@@ -86,18 +86,18 @@ class ConcatOffsetGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     constexpr size_t kConcatOffsetOutputShapeSize = 2;
     auto output_shape = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
     if (output_shape.size() != kConcatOffsetOutputShapeSize) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of output should be "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of output must be "
                         << kConcatOffsetOutputShapeSize << ", but got:" << output_shape.size();
     }
     if (output_shape[0] != input_num) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                        << "', the first dimension value of output should be equal to "
+                        << "', the first dimension value of output must be equal to "
                            "the number of input, but got the first dimension value of output: "
                         << output_shape[0] << ", and the number of input: " << input_num;
     }
     if (output_shape[1] != rank) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                        << "', the second dimension value of output should be equal to "
+                        << "', the second dimension value of output must be equal to "
                            "the dimension of input, but got the second dimension value of output: "
                         << output_shape[1] << ", and the dimension of input: " << rank;
     }
@@ -123,7 +123,7 @@ class ConcatOffsetGpuKernelMod : public DeprecatedNativeGpuKernelMod {
   bool CheckParam(const CNodePtr &kernel_node) {
     size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs should be 1, but got " << output_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs must be 1, but got " << output_num;
     }
     return true;
   }
