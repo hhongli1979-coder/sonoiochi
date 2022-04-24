@@ -372,7 +372,7 @@ bool ShapeEqual(const std::vector<size_t> &s1, const std::vector<int64_t> &s2) {
 
 bool BroadCastSameShape(const size_t back_dim, std::vector<size_t> *broadcast_shape1, bool *shape1_is_broadcast,
                         std::vector<size_t> *broadcast_shape2, bool *shape2_is_broadcast) {
-  if (broadcast_shape1->size() != broadcast_shape2->size() || dim > broadcast_shape1->size()) {
+  if (broadcast_shape1->size() != broadcast_shape2->size() || back_dim > broadcast_shape1->size()) {
     return false;
   }
   for (size_t idx = 0; idx < broadcast_shape1->size() - back_dim; ++idx) {
@@ -418,8 +418,7 @@ bool BroadCastShape(const size_t back_dim, const std::vector<size_t> &shape1, co
     shape_size = shape1.size();
     std::copy(shape1.begin(), shape1.end(), broadcast_shape1->begin());
     init_broadcast_vector(broadcast_shape2, shape2);
-  }
-  else {
+  } else {
     std::copy(shape2.begin(), shape2.end(), broadcast_shape2->begin());
     init_broadcast_vector(broadcast_shape1, shape1);
   }
