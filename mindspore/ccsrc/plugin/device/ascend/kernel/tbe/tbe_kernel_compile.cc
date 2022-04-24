@@ -62,7 +62,9 @@ constexpr auto kTune = "Tune";
 constexpr auto kOfflineTune = "offlineTune";
 constexpr auto kCheckSupport = "CheckSupport";
 constexpr auto kSelectFormat = "SelectFormat";
+constexpr auto kGetOpInfo = "GetOpInfo";
 constexpr auto kFullySupported = "FULLY_SUPPORTED";
+constexpr auto kNotSupported = "NOT_SUPPORTED";
 constexpr auto kLevel = "level";
 constexpr auto kMessage = "message";
 constexpr auto kErrorCode = "errCode";
@@ -477,7 +479,7 @@ void TbeKernelCompileManager::QueryProcess(const std::string &type, const std::s
     }
     return;
   }
-  MS_LOG(EXCEPTION) << "Query job failed.";
+  MS_LOG(EXCEPTION) << "Query job failed, result: " << job_result;
 }
 
 void TbeKernelCompileManager::Query(const std::string &type) {
@@ -803,6 +805,23 @@ std::string TbeKernelCompileManager::TbeOpSelectFormat(const CNodePtr &node) {
   return ParseSelectAndCheckResult(json_ret, node);
 }
 
+std::string TbeKernelCompileManager::GetOpInfo(const CNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto full_name = node->fullname_with_scope();
+  MS_LOG(DEBUG) << "Op select format start for op [" << full_name << "]";
+  auto json_creator = std::make_shared<BuildTbeJsonCreator>();
+  MS_EXCEPTION_IF_NULL(json_creator);
+  nlohmann::json kernel_info;
+  nlohmann::json select_json;
+  if (!json_creator->GenJson(node, &kernel_info)) {
+    MS_LOG(EXCEPTION) << "Gen select json failed. [" << full_name << "]" << trace::DumpSourceLines(node);
+  }
+  JsonAssemble(kGetOpInfo, kernel_info, &select_json);
+  auto select_ret = DispatchCompileTask(select_json);
+  auto json_ret = TurnStrToJson(select_ret);
+  return ParseSelectAndCheckResult(json_ret, node);
+}
+
 bool TbeKernelCompileManager::TbeOpCheckSupported(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto full_name = node->fullname_with_scope();
@@ -818,7 +837,7 @@ bool TbeKernelCompileManager::TbeOpCheckSupported(const CNodePtr &node) {
   auto check_ret = DispatchCompileTask(check_json);
   auto json_ret = TurnStrToJson(check_ret);
   std::string check_info = ParseSelectAndCheckResult(json_ret, node);
-  return check_info == kFullySupported;
+  return !(check_info == kNotSupported);
 }
 
 void TbeKernelCompileManager::TbeInitialize() {
