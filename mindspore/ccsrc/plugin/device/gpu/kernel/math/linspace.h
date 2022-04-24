@@ -51,11 +51,11 @@ class LinSpaceGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     kernel_node_ = kernel_node;
     if (input_num != 3) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be 3, but got " << input_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be 3, but got " << input_num;
     }
     size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs should be 1, but got " << output_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs must be 1, but got " << output_num;
     }
     auto input_1 = AnfAlgo::GetInputDeviceShapeAdaptively(kernel_node, 0);
     auto input_2 = AnfAlgo::GetInputDeviceShapeAdaptively(kernel_node, 1);
@@ -69,12 +69,12 @@ class LinSpaceGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     }
     // error checking input data
     if ((input_1.size() != 0) || (input_2.size() != 0)) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', both start and end should be 0-D Tensors, but got dimension "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', both start and end must be 0-D Tensors, but got dimension "
                         << "of start: " << input_1.size() << " and dimension of end: " << input_2.size();
     }
 
     if (value_count.size() != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of output should be 1, but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of output must be 1, but got "
                         << value_count.size();
     }
     value_count_ = value_count[0];

@@ -41,7 +41,7 @@ void *GPUTensorArray::AllocateMemory(const size_t size) {
 void GPUTensorsQueue::CopyTensor(const mindspore::kernel::AddressPtr &dst, const mindspore::kernel::AddressPtr &src,
                                  void *stream) {
   if (dst->size != src->size) {
-    MS_LOG(EXCEPTION) << "For TensorsQueue Put/Get function, each tensor in element should have the same size, but get "
+    MS_LOG(EXCEPTION) << "For TensorsQueue Put/Get function, each tensor in element must have the same size, but get "
                       << src->size << ", not equal to dst " << dst->size;
   }
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(

@@ -74,7 +74,7 @@ const AnfNodePtr MatMulBiasAddFusion::Process(const FuncGraphPtr &graph, const A
   MS_EXCEPTION_IF_NULL(w_input);
   MS_EXCEPTION_IF_NULL(bias_input);
 
-  // The `Matmul` node should have an unique user.
+  // The `Matmul` node must have an unique user.
   const AnfNodePtr &matmul = common::AnfAlgo::GetInputNode(utils::cast<CNodePtr>(node), 0);
   MS_EXCEPTION_IF_NULL(matmul);
   auto outlist = GetRealNodeUsedList(graph, matmul);

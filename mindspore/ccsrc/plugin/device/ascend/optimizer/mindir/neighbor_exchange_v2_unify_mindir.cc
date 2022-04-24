@@ -70,7 +70,7 @@ int64_t CalSplitAttrs(const std::vector<size_t> &base_shape, const bool is_first
   MS_EXCEPTION_IF_NULL(max_shape);
   MS_EXCEPTION_IF_NULL(min_shape);
   if (SizeToLong(base_shape.size()) != kShapeSize) {
-    MS_LOG(EXCEPTION) << "Wrong base_shape size: " << base_shape.size() << ", it should be equal to 4.";
+    MS_LOG(EXCEPTION) << "Wrong base_shape size: " << base_shape.size() << ", it must be equal to 4.";
   }
   if (split_dim >= kShapeSize) {
     MS_LOG(EXCEPTION) << "Wrong split_dim: " << split_dim << ", it should less than 4.";
@@ -161,7 +161,7 @@ std::vector<std::vector<size_t>> CalAllToAllvOutputShape(const std::vector<size_
                                                          const std::vector<int64_t> &recv_lens,
                                                          const std::vector<int64_t> &recv_rank_ids) {
   if (SizeToLong(base_shape.size()) != kShapeSize) {
-    MS_LOG(EXCEPTION) << "Wrong base_shape size: " << base_shape.size() << ", it should be equal to 4.";
+    MS_LOG(EXCEPTION) << "Wrong base_shape size: " << base_shape.size() << ", it must be equal to 4.";
   }
   std::vector<std::vector<size_t>> shapes = {};
   std::vector<std::vector<size_t>> ori_shapes = {
@@ -322,7 +322,7 @@ CNodePtr CreateAllToAllvNode(const FuncGraphPtr &graph, const CNodePtr &neighbor
       CreateMultipleOutputsOfAnfNode(graph, split_nodes[i], static_cast<size_t>(split_num[i]), &output);
       if (output.empty()) {
         MS_LOG(EXCEPTION) << "The node " << split_nodes[i]->DebugString()
-                          << " should have at least one output, but got 0." << trace::DumpSourceLines(split_nodes[i]);
+                          << " must have at least one output, but got 0." << trace::DumpSourceLines(split_nodes[i]);
       }
     }
     (void)split_outputs.emplace_back(output);
@@ -419,7 +419,7 @@ std::vector<CNodePtr> NeighborExchangeV2UnifyMindIR::CreateSplitNodes(const Func
 
   if (neighbor_exchange_v2->size() <= kNeighborExchangeV2InputIdx) {
     MS_LOG(EXCEPTION) << "Invalid cnode " << neighbor_exchange_v2->DebugString() << " input size "
-                      << neighbor_exchange_v2->size() << ", should be " << kNeighborExchangeV2InputIdx
+                      << neighbor_exchange_v2->size() << ", must be " << kNeighborExchangeV2InputIdx
                       << trace::DumpSourceLines(neighbor_exchange_v2);
   }
   std::vector<CNodePtr> split_nodes = {};
@@ -470,14 +470,14 @@ std::vector<CNodePtr> NeighborExchangeV2UnifyMindIR::CreateSplitNodes(const Func
   if (split_nodes[0] != nullptr) {
     CreateMultipleOutputsOfAnfNode(graph, split_nodes[0], static_cast<size_t>((*split_num)[0]), &split_outputs_top);
     if (split_outputs_top.empty()) {
-      MS_LOG(EXCEPTION) << "The node " << split_nodes[0]->DebugString() << " should have at least one output, but got 0"
+      MS_LOG(EXCEPTION) << "The node " << split_nodes[0]->DebugString() << " must have at least one output, but got 0"
                         << trace::DumpSourceLines(split_nodes[0]);
     }
   }
   if (split_nodes[1] != nullptr) {
     CreateMultipleOutputsOfAnfNode(graph, split_nodes[1], static_cast<size_t>((*split_num)[1]), &split_outputs_bottom);
     if (split_outputs_bottom.empty()) {
-      MS_LOG(EXCEPTION) << "The node " << split_nodes[1]->DebugString() << " should have at least one output, but got 0"
+      MS_LOG(EXCEPTION) << "The node " << split_nodes[1]->DebugString() << " must have at least one output, but got 0"
                         << trace::DumpSourceLines(split_nodes[1]);
     }
   }
@@ -676,7 +676,7 @@ CNodePtr NeighborExchangeV2UnifyMindIR::CreateConcatNodes(const FuncGraphPtr &gr
   CreateMultipleOutputsOfAnfNode(graph, all_to_all_v, static_cast<size_t>(all_to_all_output_num),
                                  &all_to_all_v_outputs);
   if (all_to_all_v_outputs.empty()) {
-    MS_LOG(EXCEPTION) << "The node " << all_to_all_v->DebugString() << " should have at least one output, but got 0."
+    MS_LOG(EXCEPTION) << "The node " << all_to_all_v->DebugString() << " must have at least one output, but got 0."
                       << trace::DumpSourceLines(all_to_all_v);
   }
 
@@ -713,7 +713,7 @@ CNodePtr NeighborExchangeV2UnifyMindIR::CreateConcatNodes(const FuncGraphPtr &gr
     std::vector<AnfNodePtr> concat_left_outputs;
     CreateMultipleOutputsOfAnfNode(graph, concat_left, 1, &concat_left_outputs);
     if (concat_left_outputs.empty()) {
-      MS_LOG(EXCEPTION) << "The node " << concat_left->DebugString() << " should have at least one output, but got 0."
+      MS_LOG(EXCEPTION) << "The node " << concat_left->DebugString() << " must have at least one output, but got 0."
                         << trace::DumpSourceLines(concat_left);
     }
     (void)concat_input_all.insert(concat_input_all.end(), concat_left_outputs.begin(), concat_left_outputs.end());
@@ -725,7 +725,7 @@ CNodePtr NeighborExchangeV2UnifyMindIR::CreateConcatNodes(const FuncGraphPtr &gr
   std::vector<AnfNodePtr> concat_middle_outputs;
   CreateMultipleOutputsOfAnfNode(graph, concat_middle, 1, &concat_middle_outputs);
   if (concat_middle_outputs.empty()) {
-    MS_LOG(EXCEPTION) << "The node " << concat_middle->DebugString() << " should have at least one output, but got 0."
+    MS_LOG(EXCEPTION) << "The node " << concat_middle->DebugString() << " must have at least one output, but got 0."
                       << trace::DumpSourceLines(concat_middle);
   }
   (void)concat_input_all.insert(concat_input_all.end(), concat_middle_outputs.begin(), concat_middle_outputs.end());
@@ -738,7 +738,7 @@ CNodePtr NeighborExchangeV2UnifyMindIR::CreateConcatNodes(const FuncGraphPtr &gr
     std::vector<AnfNodePtr> concat_right_outputs;
     CreateMultipleOutputsOfAnfNode(graph, concat_right, 1, &concat_right_outputs);
     if (concat_right_outputs.empty()) {
-      MS_LOG(EXCEPTION) << "The node " << concat_right->DebugString() << " should have at least one output, but got 0."
+      MS_LOG(EXCEPTION) << "The node " << concat_right->DebugString() << " must have at least one output, but got 0."
                         << trace::DumpSourceLines(concat_right);
     }
     (void)concat_input_all.insert(concat_input_all.end(), concat_right_outputs.begin(), concat_right_outputs.end());
@@ -766,7 +766,7 @@ std::vector<CNodePtr> NeighborExchangeV2GradUnifyMindIR::CreateSplitNodesForGrad
 
   if (neighbor_exchange_v2_grad->size() <= kNeighborExchangeV2InputIdx) {
     MS_LOG(EXCEPTION) << "Invalid cnode " << neighbor_exchange_v2_grad->DebugString() << " input size "
-                      << neighbor_exchange_v2_grad->size() << ", should be " << kNeighborExchangeV2InputIdx
+                      << neighbor_exchange_v2_grad->size() << ", must be " << kNeighborExchangeV2InputIdx
                       << trace::DumpSourceLines(neighbor_exchange_v2_grad);
   }
 
@@ -805,8 +805,8 @@ std::vector<CNodePtr> NeighborExchangeV2GradUnifyMindIR::CreateSplitNodesForGrad
   if (split_nodes[0] != nullptr) {
     CreateMultipleOutputsOfAnfNode(graph, split_nodes[0], static_cast<size_t>(num_split_h), &split_outputs_top_bottom);
     if (split_outputs_top_bottom.empty()) {
-      MS_LOG(EXCEPTION) << "The node " << split_nodes[0]->DebugString()
-                        << " should have at least one output, but got 0." << trace::DumpSourceLines(split_nodes[0]);
+      MS_LOG(EXCEPTION) << "The node " << split_nodes[0]->DebugString() << " must have at least one output, but got 0."
+                        << trace::DumpSourceLines(split_nodes[0]);
     }
     size_split_h = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(split_nodes[0], kAttrSizeSplits);
   } else {
@@ -913,7 +913,7 @@ CNodePtr NeighborExchangeV2GradUnifyMindIR::CreateSplitGradNodes(const FuncGraph
   CreateMultipleOutputsOfAnfNode(graph, all_to_all_v, static_cast<size_t>(all_to_all_output_num),
                                  &all_to_all_v_outputs);
   if (all_to_all_v_outputs.empty()) {
-    MS_LOG(EXCEPTION) << "The node " << all_to_all_v->DebugString() << " should have at least one output, but got 0."
+    MS_LOG(EXCEPTION) << "The node " << all_to_all_v->DebugString() << " must have at least one output, but got 0."
                       << trace::DumpSourceLines(all_to_all_v);
   }
   // create pad nodes
@@ -959,7 +959,7 @@ CNodePtr NeighborExchangeV2GradUnifyMindIR::CreateSplitGradNodes(const FuncGraph
     std::vector<AnfNodePtr> pad_outputs;
     CreateMultipleOutputsOfAnfNode(graph, pad, 1, &pad_outputs);
     if (pad_outputs.empty()) {
-      MS_LOG(EXCEPTION) << "The node " << pad->DebugString() << " should have at least one output, but got 0."
+      MS_LOG(EXCEPTION) << "The node " << pad->DebugString() << " must have at least one output, but got 0."
                         << trace::DumpSourceLines(pad);
     }
     (void)addn_inputs.insert(addn_inputs.end(), pad_outputs.begin(), pad_outputs.end());

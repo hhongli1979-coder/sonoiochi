@@ -78,7 +78,7 @@ TensorsQueuePutKernelMod::TensorsQueuePutKernelMod() : elements_num_(0) {}
 bool TensorsQueuePutKernelMod::Init(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_node_ = kernel_node;
-  // Current all the tensor in one element should have the same type.
+  // Current all the tensor in one element must have the same type.
   type_ = AnfAlgo::GetInputDeviceDataType(kernel_node, kSecondInputIndex);
   elements_num_ = GetAttr<int64_t>(kernel_node, "elements_num");
 
@@ -128,7 +128,7 @@ TensorsQueueGetKernelMod::TensorsQueueGetKernelMod() : elements_num_(0), pop_aft
 bool TensorsQueueGetKernelMod::Init(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_node_ = kernel_node;
-  // Current all the tensor in one element should have the same type.
+  // Current all the tensor in one element must have the same type.
   TypePtr type = GetAttr<TypePtr>(kernel_node, "dtype");
   elements_num_ = GetAttr<int64_t>(kernel_node, "elements_num");
   pop_after_get_ = GetAttr<bool>(kernel_node, "pop_after_get");

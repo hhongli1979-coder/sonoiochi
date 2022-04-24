@@ -100,12 +100,11 @@ const AnfNodePtr SingleBatchNormFission::Process(const FuncGraphPtr &func_graph,
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   if (cnode->size() < kBatchNormRealInputNum + 1) {
-    MS_LOG(INFO) << "The input num of BatchNorm less than" << kBatchNormRealInputNum
-                 << ". The node should not be changed";
+    MS_LOG(INFO) << "The input num of BatchNorm less than" << kBatchNormRealInputNum << ". The node can not be changed";
     return nullptr;
   }
   if (!GetBoolAttr(cnode, kAttrIsTraining)) {
-    MS_LOG(INFO) << "Attr is_training should be true if do fusion";
+    MS_LOG(INFO) << "Attr is_training must be true if do fusion";
     return nullptr;
   }
   AnfNodePtr bn_training_reduce = CreateBNTrainingReduce(func_graph, node);

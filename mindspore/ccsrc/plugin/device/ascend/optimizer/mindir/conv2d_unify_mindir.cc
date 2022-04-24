@@ -61,7 +61,7 @@ bool NeedUpdate(const CNodePtr &conv2d, std::vector<size_t> in_shape, std::vecto
     MS_LOG(EXCEPTION) << "Conv2D only supports NCHW when group > 1" << trace::DumpSourceLines(conv2d);
   }
   if (in_shape.size() != kConv2DAxisNum || out_shape.size() != kConv2DAxisNum) {
-    MS_LOG(EXCEPTION) << "Conv2D's input and output should have 4 axis, but got input axis num: " << in_shape.size()
+    MS_LOG(EXCEPTION) << "Conv2D's input and output must have 4 axis, but got input axis num: " << in_shape.size()
                       << "output axis num: " << out_shape.size() << trace::DumpSourceLines(conv2d);
   }
   auto in_channel = in_shape[kDim1];
@@ -120,8 +120,8 @@ CNodePtr CreateTranspose(const FuncGraphPtr &graph, const CNodePtr &conv2d, cons
     auto types = {common::AnfAlgo::GetOutputInferDataType(input_node, 0)};
     auto out_shape = common::AnfAlgo::GetOutputInferShape(input_node, 0);
     if (out_shape.size() != kConv2DAxisNum) {
-      MS_LOG(EXCEPTION) << "Conv2D's output axis number should be " << kConv2DAxisNum << ", but got "
-                        << out_shape.size() << trace::DumpSourceLines(conv2d);
+      MS_LOG(EXCEPTION) << "Conv2D's output axis number must be " << kConv2DAxisNum << ", but got " << out_shape.size()
+                        << trace::DumpSourceLines(conv2d);
     }
     std::swap(out_shape[kDim0], out_shape[kDim1]);
     if (AnfUtils::IsShapeDynamic(out_shape)) {
@@ -286,7 +286,7 @@ const AnfNodePtr Conv2DBackpropInputUnifyMindIR::Process(const FuncGraphPtr &gra
   auto input_size = AnfUtils::GetInputTensorNum(conv2d_backin);
   // In pynative mode, input_sizes input will be convert to attr if Conv2DBackpropInput is a forward op.
   if (input_size != kConv2DBackpropInputNum && input_size != kConv2DBackpropInputNum - 1) {
-    MS_LOG(EXCEPTION) << "Conv2DBackpropInput's input number should be " << kConv2DBackpropInputNum << " or "
+    MS_LOG(EXCEPTION) << "Conv2DBackpropInput's input number must be " << kConv2DBackpropInputNum << " or "
                       << (kConv2DBackpropInputNum - 1) << ", but got " << input_size << trace::DumpSourceLines(node);
   }
   auto transpose = CreateTranspose(graph, conv2d_backin, conv2d_backin->input(kIndex2), true, *this);
@@ -300,7 +300,7 @@ CNodePtr Conv2DBackpropFilterUnifyMindIR::CreateDepthwiseConv2DBackpropFilter(co
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(conv2d_backfil);
   if (AnfUtils::GetInputTensorNum(conv2d_backfil) != kConv2DBackpropInputNum) {
-    MS_LOG(EXCEPTION) << "Conv2DBackpropFilter's input number should be " << kConv2DBackpropInputNum << ", but got "
+    MS_LOG(EXCEPTION) << "Conv2DBackpropFilter's input number must be " << kConv2DBackpropInputNum << ", but got "
                       << AnfUtils::GetInputTensorNum(conv2d_backfil) << trace::DumpSourceLines(conv2d_backfil);
   }
   auto filter_size_node = conv2d_backfil->input(kIndex3);
@@ -310,7 +310,7 @@ CNodePtr Conv2DBackpropFilterUnifyMindIR::CreateDepthwiseConv2DBackpropFilter(co
   auto filter_size = GetValue<std::vector<int64_t>>(filter_size_vnode->value());
   if (filter_size.size() < kConv2DFilterSize) {
     MS_LOG(EXCEPTION) << "Filter size input of node[" << conv2d_backfil->fullname_with_scope()
-                      << "] should be 4-D, but got " << filter_size;
+                      << "] must be 4-D, but got " << filter_size;
   }
   std::swap(filter_size[0], filter_size[1]);
   auto new_filter_size_vnode = CreateShapeValueNode(graph, filter_size);
@@ -325,7 +325,7 @@ CNodePtr Conv2DBackpropFilterUnifyMindIR::CreateDepthwiseConv2DBackpropFilter(co
   auto types = {common::AnfAlgo::GetOutputInferDataType(conv2d_backfil, 0)};
   std::vector<size_t> out_shape = common::AnfAlgo::GetOutputInferShape(conv2d_backfil, 0);
   if (out_shape.size() != kConv2DAxisNum) {
-    MS_LOG(EXCEPTION) << "Conv2DBackpropFilter's output axis number should be " << kConv2DAxisNum << ", but got "
+    MS_LOG(EXCEPTION) << "Conv2DBackpropFilter's output axis number must be " << kConv2DAxisNum << ", but got "
                       << out_shape.size() << trace::DumpSourceLines(conv2d_backfil);
   }
   std::swap(out_shape[0], out_shape[1]);

@@ -31,7 +31,7 @@ void TensorShapeKernelMod::Execute() {
   MS_EXCEPTION_IF_NULL(cnode);
   auto input_num = common::AnfAlgo::GetInputTensorNum(cnode);
   if (input_num != 1) {
-    MS_LOG(EXCEPTION) << "Op [" << cnode->DebugString() << "] has invalid input num, should be 1, but got " << input_num
+    MS_LOG(EXCEPTION) << "Op [" << cnode->DebugString() << "] has invalid input num, must be 1, but got " << input_num
                       << trace::DumpSourceLines(cnode);
   }
 
@@ -82,7 +82,7 @@ void TensorShapeKernelMod::Execute(const std::vector<AddressPtr> &inputs, const 
   MS_EXCEPTION_IF_NULL(cnode);
   auto input_num = common::AnfAlgo::GetInputTensorNum(cnode);
   if (input_num != 1) {
-    MS_LOG(EXCEPTION) << "Op [" << cnode->DebugString() << "] has invalid input num, should be 1, but got " << input_num
+    MS_LOG(EXCEPTION) << "Op [" << cnode->DebugString() << "] has invalid input num, must be 1, but got " << input_num
                       << trace::DumpSourceLines(cnode);
   }
 

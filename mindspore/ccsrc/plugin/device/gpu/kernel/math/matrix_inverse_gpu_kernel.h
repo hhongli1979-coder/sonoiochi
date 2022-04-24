@@ -110,7 +110,7 @@ class MatrixInverseGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     }
     size_t last_index = input_shape.size() - 1;
     if (input_shape[last_index] != input_shape[last_index - 1]) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the last two dimensions of the input matrix should be equal, "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the last two dimensions of the input matrix must be equal, "
                         << "but got one: " << input_shape[last_index] << ", another: " << input_shape[last_index - 1];
     }
     size_ = input_shape[last_index];

@@ -198,7 +198,7 @@ void DynamicBroadcastGradientArgsKernelMod::Execute() {
   MS_EXCEPTION_IF_NULL(cnode);
   auto input_num = common::AnfAlgo::GetInputTensorNum(cnode);
   if (input_num != kInputNum) {
-    MS_LOG(EXCEPTION) << "Invalid input num, should be " << kInputNum << ", but got " << input_num
+    MS_LOG(EXCEPTION) << "Invalid input num, must be " << kInputNum << ", but got " << input_num
                       << trace::DumpSourceLines(cnode);
   }
 

@@ -121,7 +121,7 @@ std::string GetOpDebugLevel() {
   if (!env_level.empty()) {
     if (!TbeUtils::IsOneOf(value_ranges, std::stoul(env_level.c_str()))) {
       MS_LOG(WARNING) << "Invalid environment variable '" << kCOMPILER_OP_LEVEL << "': " << env_level
-                      << ", the value should be in [0, 1, 2, 3, 4], now using the default value 3."
+                      << ", the value must be in [0, 1, 2, 3, 4], now using the default value 3."
                          "Get more detail info at https://www.mindspore.cn/docs/zh-CN/master/note/env_var_list.html";
     } else {
       op_debug_level = env_level;
@@ -227,7 +227,7 @@ KernelPackPtr TbeUtils::SearchCache(const std::string &kernel_name, const bool i
 KernelPackPtr TbeUtils::InsertCache(const std::string &kernel_name, const std::string &processor, const bool is_akg) {
   MS_LOG(INFO) << "kernel name:  " << kernel_name << ", processr:" << processor;
   if (processor != kProcessorAiCore) {
-    MS_LOG(EXCEPTION) << "process type should be aicore, actually is: " << processor;
+    MS_LOG(EXCEPTION) << "process type must be aicore, actually is: " << processor;
   }
   return SearchCache(kernel_name, is_akg);
 }
@@ -395,7 +395,7 @@ void TbeUtils::GetCompileInfo(const AnfNodePtr &node, std::string *compile_info,
   auto config_path = TbeUtils::GetOpDebugPath();
   std::string path = config_path + kCceKernelMeta + json_name + kJsonSuffix;
   if (path.size() > PATH_MAX) {
-    MS_LOG(WARNING) << "File path length should be smaller than " << PATH_MAX << ", but got " << path;
+    MS_LOG(WARNING) << "File path length must be smaller than " << PATH_MAX << ", but got " << path;
     *get_flag = false;
     return;
   }
@@ -424,7 +424,7 @@ void TbeUtils::SaveCompileInfo(const std::string &json_name, const std::string &
   auto config_path = TbeUtils::GetOpDebugPath();
   std::string path = config_path + kCceKernelMeta + json_name + kJsonSuffix;
   if (path.size() > PATH_MAX) {
-    MS_LOG(WARNING) << "File path length should be smaller than " << PATH_MAX << ", but got " << path;
+    MS_LOG(WARNING) << "File path length must be smaller than " << PATH_MAX << ", but got " << path;
     *save_flag = false;
     return;
   }
@@ -463,7 +463,7 @@ bool TbeUtils::CheckOfflineTune() {
       offline_tune[j] = tolower(offline_tune[j]);
     }
     if (!(offline_tune == "true" || offline_tune == "false")) {
-      MS_LOG(ERROR) << "Invalid environment variable 'ENABLE_TUNE_DUMP', it should be 'true' or 'false', but got "
+      MS_LOG(ERROR) << "Invalid environment variable 'ENABLE_TUNE_DUMP', it must be 'true' or 'false', but got "
                     << offline_tune;
     }
     offline = (offline_tune == "true");
