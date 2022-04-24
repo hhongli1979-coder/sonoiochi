@@ -223,6 +223,15 @@ class CpuKernelFunc {
   virtual bool RunFunc(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                        const std::vector<AddressPtr> &outputs) = 0;
   virtual void InitFunc(const CNodePtr &kernel_node) {}
+  virtual bool InitFunc(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                        const std::vector<KernelTensorPtr> &outputs) {
+    return true;
+  }
+  virtual int ResizeFunc(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                         const std::vector<KernelTensorPtr> &outputs,
+                         const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+    return KRET_OK;
+  }
   virtual void InitInputOutputSize(const CNodePtr &kernel_node, std::vector<size_t> *input_size_list,
                                    std::vector<size_t> *output_size_list, std::vector<size_t> *workspace_size_list) {}
   ParallelSearchInfo parallel_search_info_;
