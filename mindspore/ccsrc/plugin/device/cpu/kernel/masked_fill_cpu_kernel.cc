@@ -32,7 +32,7 @@ void MaskedFillCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   auto mask_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
   if (input_shape != mask_shape) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the input shape should equal to mask shape, but got input shape: " << input_shape
+                      << "', the input shape must be equal to mask shape, but got input shape: " << input_shape
                       << ", mask shape: " << mask_shape;
   }
   shape_size_ = 1;

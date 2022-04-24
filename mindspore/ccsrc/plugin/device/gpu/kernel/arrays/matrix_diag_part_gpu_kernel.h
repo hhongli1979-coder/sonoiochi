@@ -55,7 +55,7 @@ class MatrixDiagPartGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     }
     dim_size_ = shapes_.size();
     if (shapes_.size() < kDim2) {
-      MS_LOG(EXCEPTION) << "Wrong array shape, matrix shape should not less than 2.";
+      MS_LOG(EXCEPTION) << "Wrong array shape, matrix shape can not less than 2.";
     }
     m_ = shapes_[dim_size_ - kDim2];
     n_ = shapes_[dim_size_ - kDim1];
@@ -107,7 +107,7 @@ class MatrixDiagPartGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     int64_t u = k_range[1];
     // New diagonal matrix m*n matrix, m dimension ;
     if (l > u) {
-      MS_LOG(EXCEPTION) << "The k[1] must not less than k[0].";
+      MS_LOG(EXCEPTION) << "The k[1] can not be less than k[0].";
     }
     u = std::min(u, static_cast<int64_t>(n_) - 1);
     l = std::max(-(static_cast<int64_t>(m_) - 1), l);

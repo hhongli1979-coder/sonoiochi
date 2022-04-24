@@ -56,7 +56,7 @@ bool TrtKernelMod::Init(const CNodePtr &kernel_node) {
   engine_ = TrtPtr(runtime_->deserializeCudaEngine(serialize_.c_str(), serialize_.size(), nullptr));
   MS_EXCEPTION_IF_NULL(engine_);
   if (SizeToInt(input_num + output_num) != engine_->getNbBindings()) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs add the number of outputs should be "
+    MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs add the number of outputs must be "
                       << engine_->getNbBindings() << ", but got " << (input_num + output_num);
   }
 

@@ -31,7 +31,7 @@ void CPUTensorArray::FreeMemory(const DeviceMemPtr addr) { CPUMemoryPool::GetIns
 
 void CPUTensorsQueue::CopyTensor(const mindspore::kernel::AddressPtr &dst, const mindspore::kernel::AddressPtr &src) {
   if (dst->size != src->size) {
-    MS_LOG(EXCEPTION) << "For TensorsQueue Put/Get function, each tensor in element should have the same size, but get "
+    MS_LOG(EXCEPTION) << "For TensorsQueue Put/Get function, each tensor in element must have the same size, but get "
                       << src->size << " not equal to dst " << dst->size;
   }
   if (memcpy_s(dst->addr, dst->size, src->addr, src->size) != EOK) {

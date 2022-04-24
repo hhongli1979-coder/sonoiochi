@@ -190,12 +190,12 @@ bool DynamicTbeKernelMod::CopyTilingToDevice(void *stream_ptr) {
 bool DynamicTbeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                                  const std::vector<AddressPtr> &outputs, void *stream_ptr) {
   if (stream_ptr == nullptr) {
-    MS_LOG(ERROR) << "The stream_ptr should not be nullptr.";
+    MS_LOG(ERROR) << "The stream_ptr can not be nullptr.";
     return false;
   }
 
   if (kernel_pack_ == nullptr) {
-    MS_LOG(ERROR) << "The kernel_pack should not be nullptr.";
+    MS_LOG(ERROR) << "The kernel_pack can not be nullptr.";
     return false;
   }
   if (stream_ == nullptr) {

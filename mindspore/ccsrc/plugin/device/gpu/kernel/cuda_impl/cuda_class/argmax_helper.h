@@ -102,7 +102,7 @@ class ArgMaxHelperGpuKernel : public GpuKernelHelperBase {
     axis_ = attr_ptr_->axis;
     int64_t dims = static_cast<int64_t>(input_shape_.size());
     if (axis_ < -dims || axis_ >= dims) {
-      MS_LOG(ERROR) << "For '" << kernel_name_ << "', the 'axis' should be in the range [-" << dims << "," << dims
+      MS_LOG(ERROR) << "For '" << kernel_name_ << "', the 'axis' must be in the range [-" << dims << "," << dims
                     << "), but got " << axis_;
       return -1;
     }
@@ -111,7 +111,7 @@ class ArgMaxHelperGpuKernel : public GpuKernelHelperBase {
     }
     bound_ = static_cast<S>(input_shape_[axis_]);
     if (input_shape_[axis_] != static_cast<int64_t>(bound_)) {
-      MS_LOG(ERROR) << "For '" << kernel_name_ << "', the value of input_shape[axis] should be "
+      MS_LOG(ERROR) << "For '" << kernel_name_ << "', the value of input_shape[axis] must be "
                     << static_cast<int64_t>(bound_) << ", but got " << input_shape_[axis_];
       return -1;
     }

@@ -55,7 +55,7 @@ class CumSumGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     kernel_node_ = kernel_node;
     if (input_num != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be 1, but got " << input_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be 1, but got " << input_num;
     }
     input_size_0_ = sizeof(T);
     shape_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
@@ -69,7 +69,7 @@ class CumSumGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     reverse_ = GetAttr<bool>(kernel_node, "reverse");
     int input_dim_length = SizeToInt(shape_.size());
     if (axis_ >= input_dim_length) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the value of 'axis' should be less than " << input_dim_length
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the value of 'axis' must be less than " << input_dim_length
                         << ", but got " << axis_;
     }
     while (axis_ < 0) {

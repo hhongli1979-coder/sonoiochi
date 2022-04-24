@@ -68,7 +68,7 @@ void BnGradSplit::CreateOutputsOfReduceGrad(const FuncGraphPtr &graph, const CNo
   auto bn_grad_inputs = bn_grad_node->inputs();
   CheckCNodeInputSize(bn_grad_node, kBNGradInputTensorNum);
   if (bn_update_grad_outputs.size() != kBNTrainingUpdateGradOutputNum) {
-    MS_LOG(EXCEPTION) << "Outputs of bn_update_grad has wrong size, should be " << kBNTrainingUpdateGradOutputNum
+    MS_LOG(EXCEPTION) << "Outputs of bn_update_grad has wrong size, must be " << kBNTrainingUpdateGradOutputNum
                       << ", but got " << bn_update_grad_outputs.size() << trace::DumpSourceLines(bn_grad_node);
   }
   std::vector<AnfNodePtr> bn_reduce_grad_inputs = {
@@ -107,14 +107,14 @@ CNodePtr BnGradSplit::BNGradSplitForTBE(const FuncGraphPtr &func_graph, const CN
   std::vector<AnfNodePtr> bn_update_grad_outputs;
   CreateOutputsOfUpdateGrad(func_graph, cnode, &bn_update_grad_outputs, is_dynamic);
   if (bn_update_grad_outputs.size() != kBNTrainingUpdateGradOutputNum) {
-    MS_LOG(EXCEPTION) << "Outputs of bn_update_grad has wrong size, should be " << kBNTrainingUpdateGradOutputNum
+    MS_LOG(EXCEPTION) << "Outputs of bn_update_grad has wrong size, must be " << kBNTrainingUpdateGradOutputNum
                       << ", but got " << bn_update_grad_outputs.size() << trace::DumpSourceLines(cnode);
   }
 
   std::vector<AnfNodePtr> bn_reduce_grad_outputs;
   CreateOutputsOfReduceGrad(func_graph, cnode, bn_update_grad_outputs, &bn_reduce_grad_outputs, is_dynamic);
   if (bn_reduce_grad_outputs.size() != 1) {
-    MS_LOG(EXCEPTION) << "Outputs of bn_reduce_grad has wrong size, should be " << 1 << ", but got "
+    MS_LOG(EXCEPTION) << "Outputs of bn_reduce_grad has wrong size, must be " << 1 << ", but got "
                       << bn_reduce_grad_outputs.size() << trace::DumpSourceLines(cnode);
   }
 
@@ -133,7 +133,7 @@ CNodePtr SyncBnGradSplit::SyncBNGradSplitForTBE(const FuncGraphPtr &func_graph, 
   bool is_dynamic = common::AnfAlgo::IsDynamicShape(cnode);
   CreateOutputsOfUpdateGrad(func_graph, cnode, &bn_update_grad_outputs, is_dynamic);
   if (bn_update_grad_outputs.size() != kBNTrainingUpdateGradOutputNum) {
-    MS_LOG(EXCEPTION) << "Outputs of bn_update_grad has wrong size, should be " << kBNTrainingUpdateGradOutputNum
+    MS_LOG(EXCEPTION) << "Outputs of bn_update_grad has wrong size, must be " << kBNTrainingUpdateGradOutputNum
                       << ", but got " << bn_update_grad_outputs.size() << trace::DumpSourceLines(cnode);
   }
 
@@ -146,7 +146,7 @@ CNodePtr SyncBnGradSplit::SyncBNGradSplitForTBE(const FuncGraphPtr &func_graph, 
   std::vector<AnfNodePtr> bn_reduce_grad_outputs;
   CreateOutputsOfReduceGrad(func_graph, cnode, allreduce_mul_outputs, &bn_reduce_grad_outputs, is_dynamic);
   if (bn_reduce_grad_outputs.size() != 1) {
-    MS_LOG(EXCEPTION) << "Outputs of bn_reduce_grad has wrong size, should be " << 1 << ", but got "
+    MS_LOG(EXCEPTION) << "Outputs of bn_reduce_grad has wrong size, must be " << 1 << ", but got "
                       << bn_reduce_grad_outputs.size() << trace::DumpSourceLines(cnode);
   }
 
@@ -166,7 +166,7 @@ const AnfNodePtr BnGradSplit::Process(const FuncGraphPtr &func_graph, const AnfN
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
   if (!GetBoolAttr(cnode, kAttrIsTraining)) {
-    MS_LOG(INFO) << "Attr is_training should be true if do fusion";
+    MS_LOG(INFO) << "Attr is_training must be true if do fusion";
     return nullptr;
   }
   return BNGradSplitForTBE(func_graph, cnode);

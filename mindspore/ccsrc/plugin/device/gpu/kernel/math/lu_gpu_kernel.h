@@ -80,7 +80,7 @@ class LUGpuKernelMod : public DeprecatedNativeGpuKernelMod {
                                      cusolverDnDgetrf_bufferSize(handle_, m_, n_, batch_output_addr, lda_, &lwork_),
                                      "cusolver query lu work size fail");
     } else {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the data type only should be float or double, right now.";
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the data type must be float or double, right now.";
     }
     // 5. malloc device working space of getrf
     d_work_ = reinterpret_cast<T *>(device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(unit_size_ * lwork_));
@@ -109,7 +109,7 @@ class LUGpuKernelMod : public DeprecatedNativeGpuKernelMod {
           cusolverDnDgetrf(handle_, m_, n_, dev_transpose_work, lda_, d_work_, piv_output_addr, info_output_addr),
           "cusolver lu fail");
       } else {
-        MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the data type only should be float or double, right now.";
+        MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the data type must be float or double, right now.";
       }
 
       size_t host_wk_transpose_shape[shape_2d] = {n_, m_};

@@ -42,7 +42,7 @@ const AnfNodePtr DiagPartFission::Process(const FuncGraphPtr &func_graph, const 
   auto input_shape = common::AnfAlgo::GetOutputInferShape(diag_part_cnode->inputs()[kIndex1], 0);
   constexpr size_t kDiagPartInputMaxDim = 8;
   if (input_shape.size() > kDiagPartInputMaxDim) {
-    MS_EXCEPTION(ValueError) << "For DiagPart, rank of input should be 2, 4, 6 or 8, but got: " << input_shape.size();
+    MS_EXCEPTION(ValueError) << "For DiagPart, rank of input must be 2, 4, 6 or 8, but got: " << input_shape.size();
   }
   std::vector<AnfNodePtr> new_node_inputs{NewValueNode(std::make_shared<Primitive>(prim::kPrimDiagPart->name()))};
   auto assist_node = CreateAssistNode(func_graph, diag_part_cnode, out_shape);

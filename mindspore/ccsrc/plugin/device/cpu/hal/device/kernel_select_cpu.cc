@@ -474,9 +474,9 @@ std::pair<bool, std::string> SetKernelInfoWithMsg(const CNodePtr &kernel_node) {
         kernel::Factory<kernel::NativeCpuKernelMod>::Instance().Register(
           op_name, []() { return std::make_shared<kernel::CustomJULIACpuKernelMod>(); });
       } else {
-        MS_LOG(EXCEPTION) << "Unsupported func type for Custom operator on CPU, it should be "
-                          << "'hybrid', 'akg', 'pyfunc' or 'aot' or 'julia', "
-                          << "but got [" << tp << "] for Custom operator [" << op_name << "]";
+        MS_LOG(EXCEPTION)
+          << "Unsupported func type for Custom operator on CPU, it must be 'pyfunc' or 'aot' or 'julia', "
+          << "but got [" << tp << "] for Custom operator [" << op_name << "]";
       }
     }
     // If Custom op has not set reg info, then infer info from inputs

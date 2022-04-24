@@ -105,7 +105,7 @@ std::string GetRankIdStr() {
   }
   auto rank_id_str = common::GetEnv("RANK_ID");
   if (rank_id_str.empty()) {
-    MS_LOG(EXCEPTION) << "Invalid environment variable 'RANK_ID', it should not be empty.";
+    MS_LOG(EXCEPTION) << "Invalid environment variable 'RANK_ID', it can not be empty.";
   }
   return rank_id_str;
 }
@@ -1264,7 +1264,7 @@ bool AscendKernelRuntime::HcclInit() {
   }
   if (strlen(config_path_str) >= kPathMax) {
     MS_LOG(ERROR) << "Invalid environment variable 'MINDSPORE_HCCL_CONFIG_PATH' or 'RANK_TABLE_FILE', the path length"
-                  << " should be smaller than " << kPathMax << ", but got " << config_path_str;
+                  << " must be smaller than " << kPathMax << ", but got " << config_path_str;
     return false;
   }
   auto full_path = realpath(config_path_str, nullptr);

@@ -176,7 +176,7 @@ AnfNodePtr CreateValueNodeOfDeviceNumReciprocal(const FuncGraphPtr &graph, const
   }
   auto device_num = common::AnfAlgo::GetNodeAttr<int64_t>(sync_bn_cnode, kDeviceNum);
   if (device_num == 0) {
-    MS_LOG(EXCEPTION) << "The device_num attr of node [" << sync_bn_cnode->DebugString() << "] should not be 0."
+    MS_LOG(EXCEPTION) << "The device_num attr of node [" << sync_bn_cnode->DebugString() << "] can not be 0."
                       << trace::DumpSourceLines(sync_bn_cnode);
   }
   MS_LOG(INFO) << "Got device_num value: " << device_num;
@@ -222,7 +222,7 @@ AnfNodePtr CreateAllReduceAndMul(const FuncGraphPtr &graph, const AnfNodePtr &al
   // Cast input to fp32, this can reduce the number of cast node. Since the input of AllReduce,
   // BNTrainingReduce/BNTrainingUpdateGrad op only support fp32 output, when inferred output is fp16, it will
   // insert cast: output_fp32->cast_fp16->allreduce&mul->cast_fp32. Add this cast can eliminate above cast.
-  // Should be removed if BNTrainingReduce/BNTrainingUpdateGrad op support fp16 output.
+  // Must be removed if BNTrainingReduce/BNTrainingUpdateGrad op support fp16 output.
   AnfNodePtr input_node = InsertCast(graph, allreduce_input, kNumberTypeFloat32);
 
   // create AllReduce
@@ -241,7 +241,7 @@ AnfNodePtr CreateAllReduceAndMul(const FuncGraphPtr &graph, const AnfNodePtr &al
                       << trace::DumpSourceLines(sync_bn_cnode);
   }
   int64_t opid = std::stol(sync_bn_opname.substr(opid_pos + kPositionOffset));
-  // user defined fusion should be greater than 1
+  // user defined fusion must be greater than 1
   if (opid < kFusionNumThreshold) {
     opid = opid - kFusionNumThreshold + std::numeric_limits<int64_t>::max();
   }
@@ -257,7 +257,7 @@ AnfNodePtr CreateAllReduceAndMul(const FuncGraphPtr &graph, const AnfNodePtr &al
   mul->set_scope(allreduce_input->scope());
 
   // Cast output to origin datatype to reduce the number of cast node.
-  // Should be removed if BNTrainingReduce/BNTrainingUpdateGrad op support fp16 output.
+  // Must be removed if BNTrainingReduce/BNTrainingUpdateGrad op support fp16 output.
   return InsertCast(graph, mul, common::AnfAlgo::GetOutputInferDataType(allreduce_input, 0));
 }
 
@@ -269,7 +269,7 @@ const BaseRef BnSplit::DefinePattern() const {
 
 const AnfNodePtr BnSplit::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node, const EquivPtr &) const {
   if (!GetBoolAttr(node, kAttrIsTraining)) {
-    MS_LOG(INFO) << "Attr is_training should be true if do fusion";
+    MS_LOG(INFO) << "Attr is_training must be true if do fusion";
     return nullptr;
   }
   return SplitBatchNormForTBE(func_graph, node);

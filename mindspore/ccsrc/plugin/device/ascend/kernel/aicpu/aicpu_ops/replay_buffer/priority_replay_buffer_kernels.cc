@@ -152,7 +152,7 @@ uint32_t PriorityReplayBufferUpdate::ParseKernelParam() {
 
   const size_t &num_input = node_def_.inputs_size();
   if (num_input != kUpdateOpInputNum) {
-    AICPU_LOGE("The input num should be 2, get: %d.", num_input);
+    AICPU_LOGE("The input num must be 2, get: %d.", num_input);
     return AICPU_KERNEL_STATE_INTERNAL_ERROR;
   }
   for (size_t i = 0; i < num_input; i++) {

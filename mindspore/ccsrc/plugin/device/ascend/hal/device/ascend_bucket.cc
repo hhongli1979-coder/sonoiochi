@@ -82,7 +82,7 @@ void AscendBucket::LaunchAllReduce() {
     MS_LOG(EXCEPTION) << "No tensor type found";
   }
 
-  // AllReduce inputs data type should be same
+  // AllReduce inputs data type must be the same
   auto type = tensor_type_list_[0];
   if (std::any_of(tensor_type_list_.begin(), tensor_type_list_.end(),
                   [&type](TypeId tensor_type) { return type != tensor_type; })) {

@@ -48,7 +48,7 @@ void CollectiveInitializer::InitCollective() {
     MS_EXCEPTION_IF_NULL(mpi_init_funcptr);
     (*mpi_init_funcptr)();
 
-    // Because this method InitCollective is static, the non-static member variables should be accessed by
+    // Because this method InitCollective is static, the non-static member variables must be accessed by
     // CollectiveInitializer::instance().
     CollectiveInitializer::instance().use_mpi_ = true;
     CollectiveInitializer::instance().collective_handle_ = handle;

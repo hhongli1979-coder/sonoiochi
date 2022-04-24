@@ -123,7 +123,7 @@ class LuSolveGpuKernelMod : public DeprecatedNativeGpuKernelMod {
                                                         dev_transpose_b_work, ldb_, info_output_addr),
                                        "cusolver lu fail");
       } else {
-        MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the data type only should be float or double, right now.";
+        MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the data type must be float or double, right now.";
       }
       CalTranspose(a_col_ * b_col_, dev_transpose_b_work, dev_transpose_b_shape, dev_transpose_b_axis, shape_2d,
                    output_addr, reinterpret_cast<cudaStream_t>(stream_ptr));

@@ -52,7 +52,7 @@ void ReluGradV2CpuKernelFunc<T>::InitFunc(const CNodePtr &kernel_node) {
   auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
   MS_EXCEPTION_IF_CHECK_FAIL(
     input_shape.size() == kInputDims,
-    "The input shape dims of ReluGradV2 should be 4, but got : " + std::to_string(input_shape.size()));
+    "The input shape dims of ReluGradV2 must be 4, but got : " + std::to_string(input_shape.size()));
 }
 
 template <typename T>

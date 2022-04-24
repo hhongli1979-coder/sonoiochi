@@ -183,7 +183,7 @@ AnfNodePtr MergeCastToNextOp(const FuncGraphPtr &graph, const CNodePtr &node, co
   if (common::AnfAlgo::GetInputTensorNum(node) < kCastInputTensorNum) {
     MS_LOG(EXCEPTION) << "Op[" << node->DebugString()
                       << "] has wrong input num:" << common::AnfAlgo::GetInputTensorNum(node)
-                      << ", should be not less than " << kCastInputTensorNum << trace::DumpSourceLines(node);
+                      << ", can not be less than " << kCastInputTensorNum << trace::DumpSourceLines(node);
   }
   return node->input(1);
 }

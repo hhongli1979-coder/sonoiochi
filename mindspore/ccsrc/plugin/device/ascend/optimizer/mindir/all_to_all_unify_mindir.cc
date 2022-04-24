@@ -40,7 +40,7 @@ void ChangePrimitiveToAllToAllV(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(neighbor_exchange);
 
   if (neighbor_exchange->size() == kCNodePrimitiveIdx) {
-    MS_LOG(EXCEPTION) << "Inputs should not be empty for cnode " << node->DebugString()
+    MS_LOG(EXCEPTION) << "Inputs can not be empty for cnode " << node->DebugString()
                       << trace::DumpSourceLines(neighbor_exchange);
   }
 
@@ -66,7 +66,7 @@ CNodePtr AllToAllUnifyMindIR::CreateSplitNode(const FuncGraphPtr &graph, const C
   int64_t split_dim = common::AnfAlgo::GetNodeAttr<int64_t>(all_to_all, kAttrSplitDim);
 
   if (all_to_all->size() <= kAllToAllInputIdx) {
-    MS_LOG(EXCEPTION) << "Inputs should not be empty for cnode " << all_to_all->DebugString()
+    MS_LOG(EXCEPTION) << "Inputs can not be empty for cnode " << all_to_all->DebugString()
                       << trace::DumpSourceLines(all_to_all);
   }
   auto all_to_all_input = all_to_all->input(kAllToAllInputIdx);
@@ -124,7 +124,7 @@ CNodePtr AllToAllUnifyMindIR::CreateAllToAllvNode(const FuncGraphPtr &graph, con
   std::vector<AnfNodePtr> split_outputs;
   CreateMultipleOutputsOfAnfNode(graph, split, static_cast<size_t>(split_count), &split_outputs);
   if (split_outputs.empty()) {
-    MS_LOG(EXCEPTION) << "The node " << split->DebugString() << " should have at least one output, but got 0."
+    MS_LOG(EXCEPTION) << "The node " << split->DebugString() << " must have at least one output, but got 0."
                       << trace::DumpSourceLines(split);
   }
   std::vector<AnfNodePtr> all_to_all_v_input = {NewValueNode(std::make_shared<Primitive>(kAllToAllVOpName))};
@@ -160,7 +160,7 @@ CNodePtr AllToAllUnifyMindIR::CreateConcatNode(const FuncGraphPtr &graph, const 
   std::vector<AnfNodePtr> all_to_all_v_outputs;
   CreateMultipleOutputsOfAnfNode(graph, all_to_all_v, static_cast<size_t>(split_count), &all_to_all_v_outputs);
   if (all_to_all_v_outputs.empty()) {
-    MS_LOG(EXCEPTION) << "The node " << all_to_all_v->DebugString() << " should have at least one output, but got 0."
+    MS_LOG(EXCEPTION) << "The node " << all_to_all_v->DebugString() << " must have at least one output, but got 0."
                       << trace::DumpSourceLines(all_to_all_v);
   }
   std::vector<AnfNodePtr> concat_input = {NewValueNode(std::make_shared<Primitive>(kConcatOpName))};
