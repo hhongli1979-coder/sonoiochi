@@ -76,12 +76,12 @@ class EighcGpuKernelMod : public DeprecatedNativeGpuKernelMod {
       return true;
     }
     if (A_shape.size() != kShape2dDims) {
-      MS_LOG(EXCEPTION) << "Wrong array shape. For '" << kernel_name_ << "', a should be 2D, but got ["
-                        << A_shape.size() << "] dimensions.";
+      MS_LOG(EXCEPTION) << "Wrong array shape. For '" << kernel_name_ << "', a must be 2D, but got [" << A_shape.size()
+                        << "] dimensions.";
     }
     if (A_shape[kDim0] != A_shape[kDim1]) {
       MS_LOG(EXCEPTION) << "Wrong array shape, For '" << kernel_name_
-                        << "', a should be a squre matrix like [N X N], but got shape [" << A_shape[kDim0] << " X "
+                        << "', a must be a squre matrix like [N X N], but got shape [" << A_shape[kDim0] << " X "
                         << A_shape[kDim1] << "].";
     }
     m_ = A_shape[0];

@@ -107,7 +107,7 @@ void GetAttrs(const AnfNodePtr &node, std::vector<int64_t> *pad_list, bool *coun
               int64_t *divisor_override) {
   MS_EXCEPTION_IF_NULL(node);
   if (!common::AnfAlgo::HasNodeAttr("pad_list", node->cast<CNodePtr>())) {
-    MS_LOG(EXCEPTION) << "AvgPool3D should has attr pad_list" << trace::DumpSourceLines(node);
+    MS_LOG(EXCEPTION) << "AvgPool3D must have attr pad_list" << trace::DumpSourceLines(node);
   }
   *pad_list = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(node, "pad_list");
   if (common::AnfAlgo::HasNodeAttr("count_include_pad", node->cast<CNodePtr>())) {
@@ -188,7 +188,7 @@ AnfNodePtr ConstructMultiplier(const FuncGraphPtr &func_graph, int64_t fn, int64
             auto vaild_kernel = v_kd * v_kh * v_kw;
             auto valid_dividend = count_include_pad ? vaild_kernel : vaild_data;
             if (valid_dividend == 0) {
-              MS_LOG(EXCEPTION) << "Dividend 'valid_dividend' should not be 0.";
+              MS_LOG(EXCEPTION) << "Dividend 'valid_dividend' can not be 0.";
             }
             float val = 1.0 / valid_dividend;
             *tensor_data = float16(val);

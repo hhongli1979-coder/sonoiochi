@@ -108,7 +108,7 @@ class CholeskySolveGpuKernelMod : public DeprecatedNativeGpuKernelMod {
                                                              d_b_array_addr, ldb_, d_info_array_addr, outer_batch_),
                                      "cusolver cholesky solve batched Fail");
     } else {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the data type only should be float or double, right now.";
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the data type must be float or double, right now.";
     }
     size_t output_elements = outputs.at(kDim0)->size / unit_size_;
     // Copy results from written input's matrix to output's matrix.
@@ -157,7 +157,7 @@ class CholeskySolveGpuKernelMod : public DeprecatedNativeGpuKernelMod {
       b_row = in_b_shape.back();
     }
     if (cho_row_ != b_row) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', right hand matrix should be equal to left matrix";
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', right hand matrix must be equal to left matrix";
     }
     m_ = SizeToInt(cho_row_);
     lda_ = m_;

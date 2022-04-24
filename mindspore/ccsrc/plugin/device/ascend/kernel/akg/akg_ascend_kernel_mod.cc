@@ -46,12 +46,12 @@ AkgKernelMod::AkgKernelMod(const KernelPackPtr &kernel_pack) : kernel_pack_(kern
 bool AkgKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                           const std::vector<AddressPtr> &outputs, void *stream_ptr) {
   if (stream_ptr == nullptr) {
-    MS_LOG(ERROR) << "stream_ptr should not be nullptr. Kernel name: " << kernel_name_;
+    MS_LOG(ERROR) << "stream_ptr can not be nullptr. Kernel name: " << kernel_name_;
     return false;
   }
 
   if (kernel_pack_ == nullptr) {
-    MS_LOG(ERROR) << "kernel pack should not be nullptr. Kernel name: " << kernel_name_;
+    MS_LOG(ERROR) << "kernel pack can not be nullptr. Kernel name: " << kernel_name_;
     return false;
   }
   if (stream_ == nullptr) {
@@ -92,7 +92,7 @@ std::vector<TaskInfoPtr> AkgKernelMod::GenTask(const std::vector<AddressPtr> &in
                                                const std::vector<AddressPtr> &workspace,
                                                const std::vector<AddressPtr> &outputs, uint32_t stream_id) {
   if (kernel_pack_ == nullptr) {
-    MS_LOG(EXCEPTION) << "kernel pack should not be nullptr. Kernel name: " << kernel_name_;
+    MS_LOG(EXCEPTION) << "kernel pack can not be nullptr. Kernel name: " << kernel_name_;
   }
 
   std::vector<uint8_t> args;

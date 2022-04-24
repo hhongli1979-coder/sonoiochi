@@ -32,7 +32,7 @@ std::vector<size_t> CalCdistBroadCastShape(std::vector<size_t> x_shape, std::vec
   (void)x_shape.insert(x_shape.end() + kInputXDimP, 1);
   (void)y_shape.insert(y_shape.end() + kInputYDimR, 1);
   if (x_shape.size() != y_shape.size()) {
-    MS_EXCEPTION(ValueError) << "For Cdist, input_x and input_y should have the same rank.";
+    MS_EXCEPTION(ValueError) << "For Cdist, input_x and input_y must have the same rank.";
   }
   if (x_shape == y_shape) {
     return x_shape;

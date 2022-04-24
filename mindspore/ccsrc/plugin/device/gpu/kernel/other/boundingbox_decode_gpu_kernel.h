@@ -44,7 +44,7 @@ class BoundingBoxDecodeGpuKernelMod : public DeprecatedNativeGpuKernelMod {
 
     if (inputs[0]->size != inputs[1]->size) {
       MS_LOG(ERROR) << "For '" << kernel_name_
-                    << "', rois box size must equal with deltas box size: " << inputs[1]->size << ", but got "
+                    << "', rois box size must be equal with deltas box size: " << inputs[1]->size << ", but got "
                     << inputs[0]->size;
       return false;
     }
@@ -52,7 +52,7 @@ class BoundingBoxDecodeGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     const size_t coordinate = 4;
     const size_t block_size = inputs[0]->size / sizeof(T);
     if ((block_size % coordinate) != 0) {
-      MS_LOG(ERROR) << "For '" << kernel_name_ << ", the size of the box should be a multiple of 4.";
+      MS_LOG(ERROR) << "For '" << kernel_name_ << ", the size of the box must be a multiple of 4.";
       return false;
     }
 
@@ -68,7 +68,7 @@ class BoundingBoxDecodeGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     MS_EXCEPTION_IF_NULL(kernel_node);
     size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 2) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 2, but got " << input_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be 2, but got " << input_num;
     }
     rois_size_ = sizeof(T);
     deltas_size_ = sizeof(T);

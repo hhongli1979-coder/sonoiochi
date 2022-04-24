@@ -31,12 +31,12 @@ bool MinMaxUpdatePerChannelGpuKernelMod::Init(const CNodePtr &kernel_node) {
   size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
   kernel_node_ = kernel_node;
   if (input_num != 3) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be 3, but got " << input_num;
+    MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be 3, but got " << input_num;
   }
 
   size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
   if (output_num != 2) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs should be 2, but got " << output_num;
+    MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs must be 2, but got " << output_num;
   }
 
   auto prim = common::AnfAlgo::GetCNodePrimitive(kernel_node);

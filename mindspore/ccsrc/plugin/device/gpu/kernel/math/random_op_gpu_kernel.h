@@ -115,7 +115,7 @@ class RandomOpGpuKernelMod : public DeprecatedNativeGpuKernelMod {
                               inputs[2]->size / sizeof(T), output_addr, outputs[0]->size / sizeof(T),
                               reinterpret_cast<cudaStream_t>(stream_ptr));
         if (!ret) {
-          MS_LOG(ERROR) << "For '" << kernel_name_ << "', `minval` should be strictly less than `maxval`";
+          MS_LOG(ERROR) << "For '" << kernel_name_ << "', `minval` must be strictly less than `maxval`";
           return false;
         }
         break;
@@ -162,14 +162,14 @@ class RandomOpGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     }
     size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     if ((random_op_type_ == RANDOM_OP_NORMAL || random_op_type_ == RANDOM_OP_UNIFORM_REAL) && input_num != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be 1, but got " << input_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be 1, but got " << input_num;
     }
     if (random_op_type_ == RANDOM_OP_UNIFORM_INT && input_num != 3) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be 3, but got " << input_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be 3, but got " << input_num;
     }
     size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs should be 1, but got " << output_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs must be 1, but got " << output_num;
     }
     auto input_shape_0 = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     auto output_shape = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);

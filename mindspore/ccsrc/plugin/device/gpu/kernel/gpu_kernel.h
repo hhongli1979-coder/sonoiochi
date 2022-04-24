@@ -72,7 +72,7 @@ static std::map<int, int> kNHWCToNCHWAxisMap = {
   {3, 1},
 };
 
-static auto Anyone = [](auto &&k, auto &&... args) { return ((args == k) || ...); };
+static auto Anyone = [](auto &&k, auto &&...args) { return ((args == k) || ...); };
 
 inline int CeilDivide(int m, int n) { return (m + n - 1) / n; }
 
@@ -445,7 +445,7 @@ class DeprecatedNativeGpuKernelMod : public NativeGpuKernelMod {
     const auto &data_format = AnfAlgo::GetInputFormat(kernel_node, input_index);
     if (data_format != kOpFormat_DEFAULT && data_format != kOpFormat_NCHW) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "',  the format of the " << input_index
-                        << "th input currently should be the default format and does not support " << data_format;
+                        << "th input currently must be the default format and does not support " << data_format;
     }
     *attr_value = GetTensorIntValue(input_tensor, input_index, kernel_name_);
     return true;

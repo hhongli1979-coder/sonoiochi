@@ -146,11 +146,11 @@ class NcclP2PGpuKernel : public NcclGpuKernelMod {
     // send_rank_id and recv rank_id size needs to be equal to input_list size
     if (send_rank_ids.size() != input_size_list_.size()) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << ", trying to use AlltoAllv, the size of  send_rank_ids vector "
-                        << "should be " << input_size_list_.size() << ", but got " << send_rank_ids.size();
+                        << "must be " << input_size_list_.size() << ", but got " << send_rank_ids.size();
     }
     if (recv_rank_ids.size() != output_size_list_.size()) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << ", trying to use AlltoAllv, the size of  recv_rank_ids vector "
-                        << "should be " << output_size_list_.size() << ", but got " << recv_rank_ids.size();
+                        << "must be " << output_size_list_.size() << ", but got " << recv_rank_ids.size();
     }
 
     // This implementation refers to NVIDIA NCCL 2.11 doc.
