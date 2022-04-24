@@ -280,7 +280,7 @@ void SparseSplitCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
 
 template <typename T>
 void SparseSplitCpuKernelMod::InitIOSize(const CNodePtr &kernel_node) {
-  NativeCpuKernelMod::InitInputOutputSize(kernel_node);
+  DeprecatedNativeCpuKernelMod::InitInputOutputSize(kernel_node);
   (void)workspace_size_list_.emplace_back((sizeof(int64_t *) * num_split_));
   (void)workspace_size_list_.emplace_back((sizeof(T *) * num_split_));
   (void)workspace_size_list_.emplace_back((sizeof(int64_t *) * num_split_));
