@@ -6676,50 +6676,7 @@ class SearchSorted(PrimitiveWithInfer):
         return mstype.tensor_type(mstype.int32) if self.out_int32 else mstype.tensor_type(mstype.int64)
 
 
-class _TensorScatterOp(PrimitiveWithInfer):
-    """
-    Defines TensorScatter Base Operators
-    """
-
-    def infer_shape(self, input_x_shape, indices_shape, updates_shape):
-        if len(indices_shape) < 2:
-            raise ValueError(f"For '{self.name}', the dimension of 'indices' cannot be less than 2,"
-                             f" but got {len(indices_shape)}.")
-
-        if indices_shape[-1] > len(input_x_shape):
-            raise ValueError(f"For '{self.name}', the last dimension of 'indices' must be less than or equal to "
-                             f"the dimension of 'input_x', but got the "
-                             f"last dimension of 'indices': {indices_shape[-1]} and the dimension of 'input_x': "
-                             f"{len(input_x_shape)}.")
-
-        updates_shape_check = indices_shape[:-1] + input_x_shape[indices_shape[-1]:]
-        if self._check_shape(updates_shape_check, updates_shape) is False:
-            raise ValueError(f"For '{self.name}', the shape of 'update' must be equal to updates_shape_check, "
-                             f"where updates_shape_check = indices_shape[:-1] + input_x_shape[indices_shape[-1]:] "
-                             f"but got the shape of 'update': {updates_shape}, "
-                             f"updates_shape_check: {updates_shape_check}, indices_shape: {indices_shape} and "
-                             f"input_x_shape: {input_x_shape}. Please check input_x_shape and indices_shape.")
-
-        return input_x_shape
-
-    def infer_dtype(self, input_x_dtype, indices_dtype, updates_dtype):
-        validator.check_tensor_dtype_valid('indices', indices_dtype, [mstype.int32, mstype.int64], self.name)
-        args = {"input_x": input_x_dtype, "updates": updates_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
-        return input_x_dtype
-
-    def _check_shape(self, expect, real):
-        if len(expect) != len(real):
-            return False
-        for a, b in zip(expect, real):
-            if a == -1 or b == -1:
-                continue
-            if a != b:
-                return False
-        return True
-
-
-class TensorScatterUpdate(_TensorScatterOp):
+class TensorScatterUpdate(Primitive):
     """
     Creates a new tensor by updating the positions in `input_x` indicated by
     `indices`, with values from `update`. This operation is almost equivalent to using
@@ -6800,7 +6757,7 @@ class TensorScatterUpdate(_TensorScatterOp):
         return input_x_dtype
 
 
-class TensorScatterMax(_TensorScatterOp):
+class TensorScatterMax(Primitive):
     """
     By comparing the value at the position indicated by the index in input_x with the value in the update,
     the value at the index will eventually be equal to the largest one to create a new tensor.
@@ -6857,7 +6814,7 @@ class TensorScatterMax(_TensorScatterOp):
         self.init_prim_io_names(inputs=['input_x', 'indices', 'updates'], outputs=['y'])
 
 
-class TensorScatterMin(_TensorScatterOp):
+class TensorScatterMin(Primitive):
     """
     By comparing the value at the position indicated by the index in input_x with the value in the `updates`,
     the value at the index will eventually be equal to the smallest one to create a new tensor.
@@ -6914,7 +6871,7 @@ class TensorScatterMin(_TensorScatterOp):
         self.init_prim_io_names(inputs=['input_x', 'indices', 'updates'], outputs=['y'])
 
 
-class TensorScatterSub(_TensorScatterOp):
+class TensorScatterSub(Primitive):
     """
     Creates a new tensor by subtracting the values from the positions in `input_x` indicated by
     `indices`, with values from `updates`. When multiple values are provided for the same
@@ -6973,7 +6930,7 @@ class TensorScatterSub(_TensorScatterOp):
         self.init_prim_io_names(inputs=['input_x', 'indices', 'updates'], outputs=['y'])
 
 
-class TensorScatterAdd(_TensorScatterOp):
+class TensorScatterAdd(Primitive):
     """
     Creates a new tensor by adding the values from the positions in `input_x` indicated by
     `indices`, with values from `updates`. When multiple values are given for the same
@@ -7012,7 +6969,7 @@ class TensorScatterAdd(_TensorScatterOp):
         self.init_prim_io_names(inputs=['input_x', 'indices', 'updates'], outputs=['y'])
 
 
-class TensorScatterMul(_TensorScatterOp):
+class TensorScatterMul(Primitive):
     """
     Creates a new tensor by multiplying the values from the positions in `input_x` indicated by
     `indices`, with values from `updates`. When multiple values are provided for the same
@@ -7071,7 +7028,7 @@ class TensorScatterMul(_TensorScatterOp):
         self.init_prim_io_names(inputs=['input_x', 'indices', 'updates'], outputs=['y'])
 
 
-class TensorScatterDiv(_TensorScatterOp):
+class TensorScatterDiv(Primitive):
     """
     Creates a new tensor by dividing the values from the positions in `input_x` indicated by
     `indices`, with values from `updates`. When divided values are provided for the same
