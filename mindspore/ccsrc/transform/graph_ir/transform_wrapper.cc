@@ -129,9 +129,50 @@ void get(mindspore::HashMap<std::string, std::shared_ptr<mindspore::transform::O
 
 // convert
 void InitConvert(const mindspore::transform::AnfGraphPtr &anf_graph,
-                 mindspore::transform::DfGraphConvertorPtr *convertor) {
-  auto df_convert = std::make_shared<mindspore::transform::DfGraphConvertor>(anf_graph);
-  *convertor = df_convert;
+                 mindspore::transform::DfGraphConvertor *convertor) {
+  mindspore::transform::DfGraphConvertor df_convert(anf_graph);
+  convertor = &df_convert;
+}
+
+void set_training(mindspore::transform::DfGraphConvertor *convert, bool train) { convert->set_training(train); }
+void DrawComputeGraph(mindspore::transform::DfGraphConvertor *convert, const std::string &name) {
+  convert->DrawComputeGraph(name);
+}
+void DrawInitGraph(mindspore::transform::DfGraphConvertor *convert, const std::string &name) {
+  convert->DrawInitGraph(name);
+}
+void DrawSaveCheckpointGraph(mindspore::transform::DfGraphConvertor *convert, const std::string &name) {
+  convert->DrawSaveCheckpointGraph(name);
+}
+void ErrCode(mindspore::transform::DfGraphConvertor *convert, int *code) { *code = convert->ErrCode(); }
+
+void ConvertAllNode(mindspore::transform::DfGraphConvertor *convert) { *convert = convert->ConvertAllNode(); }
+
+void BuildGraph(mindspore::transform::DfGraphConvertor *convert) { *convert = convert->BuildGraph(); }
+
+void GenerateCheckpointGraph(mindspore::transform::DfGraphConvertor *convert) {
+  *convert = convert->GenerateCheckpointGraph();
+}
+
+void InitParam(const mindspore::transform::TensorOrderMap &tensors, mindspore::transform::DfGraphConvertor *convert) {
+  *convert = convert->InitParam(tensors);
+}
+
+void GenerateBroadcastGraph(const mindspore::transform::TensorOrderMap &tensors,
+                            mindspore::transform::DfGraphConvertor *convert) {
+  *convert = convert->GenerateBroadcastGraph(tensors);
+}
+
+void GetComputeGraph(mindspore::transform::DfGraphConvertor *convert, mindspore::transform::DfGraphPtr *df_ptr) {
+  *df_ptr = convert->GetComputeGraph();
+}
+
+void GetInitGraph(mindspore::transform::DfGraphConvertor *convert, mindspore::transform::DfGraphPtr *df_ptr) {
+  *df_ptr = convert->GetInitGraph();
+}
+
+void GetSaveCheckpointGraph(mindspore::transform::DfGraphConvertor *convert, mindspore::transform::DfGraphPtr *df_ptr) {
+  *df_ptr = convert->GetSaveCheckpointGraph();
 }
 
 void FindAdapter(const std::string &op_name, mindspore::transform::OpAdapterPtr *adapter, bool train) {
