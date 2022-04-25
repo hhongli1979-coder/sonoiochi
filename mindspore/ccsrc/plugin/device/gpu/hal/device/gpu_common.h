@@ -128,6 +128,26 @@ namespace gpu {
     }                                                                                         \
   }
 
+#define CHECK_CUDNN_RET_FLAG(kernel_name, expression, message)                                                       \
+  do {                                                                                                               \
+    cudnnStatus_t status = (expression);                                                                             \
+    if (status != CUDNN_STATUS_SUCCESS) {                                                                            \
+      MS_LOG(ERROR) << "For " << kernel_name << ", cuDNN Error: " << message << " | Error Number: " << status << " " \
+                    << cudnnGetErrorString(status);                                                                  \
+      return false;                                                                                                  \
+    }                                                                                                                \
+  } while (0)
+
+#define CHECK_CUBLAS_RET_FLAG(kernel_name, expression, message)                                                       \
+  do {                                                                                                                \
+    cublasStatus_t status = (expression);                                                                             \
+    if (status != CUBLAS_STATUS_SUCCESS) {                                                                            \
+      MS_LOG(ERROR) << "For " << kernel_name << ", cuBLAS Error: " << message << " | Error Number: " << status << " " \
+                    << mindspore::device::gpu::cuBlasGetErrorString(status);                                          \
+      return false;                                                                                                   \
+    }                                                                                                                 \
+  } while (0)
+
 #define CHECK_CUDNN_RET_WITH_ERROR_NOTRACE(expression, message)                           \
   {                                                                                       \
     cudnnStatus_t status = (expression);                                                  \
@@ -268,6 +288,22 @@ inline bool CheckShapeNull(const std::vector<size_t> &shape, std::string kernel_
 
 #define CHECK_SHAPE_NULL(shape, kernel_name, param_name) \
   mindspore::device::gpu::CheckShapeNull(shape, kernel_name, param_name)
+
+inline bool CheckInt64ShapeNull(const std::vector<int64_t> &shape, std::string kernel_name, std::string param_name) {
+  // If input_shape.size() == 0, it means a scalar input; If input_shape.size() != 0 and input_shape contains 0,
+  // it means a null input. Just return a null output.
+  if (shape.size() != 0) {
+    if (std::any_of(shape.begin(), shape.end(), [](size_t i) { return i == 0; })) {
+      MS_LOG(WARNING) << "For '" << kernel_name << "', the shape of " << param_name << " cannot contain zero, but got "
+                      << CONVERT_VECTOR_TO_STRING(shape);
+      return true;
+    }
+  }
+  return false;
+}
+
+#define CHECK_INT64_SHAPE_NULL(shape, kernel_name, param_name) \
+  mindspore::device::gpu::CheckInt64ShapeNull(shape, kernel_name, param_name)
 
 inline const char *CurandGetErrorString(curandStatus_t status) {
   switch (status) {
