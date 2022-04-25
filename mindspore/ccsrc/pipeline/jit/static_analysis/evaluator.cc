@@ -302,6 +302,7 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
 }
 
 void BroadenArgs(const AbstractBasePtrList &args_spec_list, AbstractBasePtrList *broaded_args) {
+  MS_LOG(ERROR) << "Broaden args";
   MS_EXCEPTION_IF_NULL(broaded_args);
   (void)std::transform(args_spec_list.begin(), args_spec_list.end(), std::back_inserter(*broaded_args),
                        [](const AbstractBasePtr &arg) -> AbstractBasePtr {
@@ -311,6 +312,7 @@ void BroadenArgs(const AbstractBasePtrList &args_spec_list, AbstractBasePtrList 
                          }
                          return arg;
                        });
+  MS_LOG(ERROR) << "Broaden args end";
 }
 
 AbstractBasePtrList FuncGraphEvaluator::NormalizeArgs(const AbstractBasePtrList &args_spec_list) const {
@@ -452,6 +454,7 @@ EvalResultPtr Evaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args
 
 EvalResultPtr TrivialPrimEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                                         const AnfNodeConfigPtr &) {
+  MS_LOG(ERROR) << "Start";
   AbstractBasePtrList args_spec_list;
   auto is_py_eval = (identifier_ == "PythonPrimEvaluator");
   (void)std::transform(args_conf_list.begin(), args_conf_list.end(), std::back_inserter(args_spec_list),
@@ -462,10 +465,11 @@ EvalResultPtr TrivialPrimEvaluator::Run(AnalysisEnginePtr engine, const ConfigPt
                          // Broaden the ref_key, while infer python prim for cache
                          if (is_py_eval && abstract->isa<AbstractRef>()) {
                            auto abs_ref = abstract->cast<AbstractRefPtr>();
-                           abstract = std::make_shared<AbstractRef>(abs_ref->ref_key()->Broaden(), abs_ref);
+                           abstract = std::make_shared<AbstractRef>(abs_ref, std::string("evaluator.cc"), abs_ref->ref_key_value());
                          }
                          return abstract;
                        });
+  MS_LOG(ERROR) << "Finish";
   return EvalPrim(engine, args_spec_list);
 }
 
@@ -641,7 +645,9 @@ AbstractBasePtr ReduceDim(int *axis, const AbstractBasePtr &orig_abs, int *axis_
   }
   (void)orig_shape.erase(orig_shape.begin() + *axis);
   BaseShapePtr new_shape = std::make_shared<abstract::Shape>(orig_shape);
+  MS_LOG(ERROR) << "Start";
   AbstractBasePtr abs_clone = orig_abs->Clone()->Broaden();
+  MS_LOG(ERROR) << "End";
   abs_clone->set_shape(new_shape);
   return abs_clone;
 }
@@ -700,7 +706,9 @@ AbstractBasePtr ExtendDim(int *axis, const AbstractBasePtr &orig_abs, int axis_s
   (void)orig_shape.insert(orig_shape.begin() + *axis, axis_size);
   BaseShapePtr new_shape = std::make_shared<abstract::Shape>(orig_shape);
   if (orig_abs->isa<abstract::AbstractTensor>()) {
+    MS_LOG(ERROR) << "Start";
     out_abs = orig_abs->Clone()->Broaden();
+    MS_LOG(ERROR) << "End";
     out_abs->set_shape(new_shape);
   } else if (orig_abs->isa<AbstractScalar>()) {
     out_abs = std::make_shared<abstract::AbstractTensor>(orig_abs, new_shape);

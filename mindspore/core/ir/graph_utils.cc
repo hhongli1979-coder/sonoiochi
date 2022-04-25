@@ -297,4 +297,12 @@ IncludeType IncludeBelongGraph(const FuncGraphPtr &fg, const AnfNodePtr &node) {
     return EXCLUDE;
   }
 }
+
+bool IsFuncGraphCallNode(const AnfNodePtr &node) {
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  return !IsValueNode<Primitive>(cnode->input(kAnfPrimitiveIndex));
+}
 }  // namespace mindspore

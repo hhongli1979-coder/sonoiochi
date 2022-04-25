@@ -76,6 +76,8 @@ std::vector<FuncGraphPtr> BroadFirstSearchGraphUsed(const FuncGraphPtr &root);
 
 MS_CORE_API CNodePtr BroadFirstSearchFirstOf(const std::vector<CNodePtr> &starts, const MatchFunc &match_predicate);
 
+MS_CORE_API bool IsFuncGraphCallNode(const AnfNodePtr &node);
+
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_IR_GRAPH_UTILS_H_

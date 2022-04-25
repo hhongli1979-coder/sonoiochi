@@ -1295,7 +1295,7 @@ using AbstractEllipsisPtr = std::shared_ptr<AbstractEllipsis>;
 class MS_CORE_API AbstractRefKey final : public AbstractBase {
  public:
   /// \brief Constructor of AbstractRefKey.
-  AbstractRefKey() : AbstractBase(), ref_key_value_(nullptr) { set_type(std::make_shared<RefKeyType>()); }
+  AbstractRefKey() : AbstractBase(){ set_type(std::make_shared<RefKeyType>()); }
 
   /// \brief Destructor of AbstractRefKey.
   ~AbstractRefKey() override = default;
@@ -1318,25 +1318,9 @@ class MS_CORE_API AbstractRefKey final : public AbstractBase {
     return cloned;
   }
 
-  inline void set_value(const ValuePtr &value) {
-    AbstractBase::set_value(value);
-    if (value != nullptr) {
-      ref_key_value_ = value->cast<RefKeyPtr>();
-    }
-  }
-
-  /// \brief Get the ref key.
-  ///
-  /// \param[in] The pointer to RefKey.
-  RefKeyPtr ref_key_value() const { return ref_key_value_; }
-
   AbstractBasePtr Join(const AbstractBasePtr &other) override;
 
   std::string ToString() const override;
-
- private:
-  // cache for ref_key after build value, when value is null, return nullptr.
-  RefKeyPtr ref_key_value_{nullptr};
 };
 using AbstractRefKeyPtr = std::shared_ptr<AbstractRefKey>;
 
@@ -1347,7 +1331,7 @@ class MS_CORE_API AbstractRef final : public AbstractTensor {
   ///
   /// \param[in] ref_key The ref key of tensor.
   /// \param[in] ref_value The tensor.
-  AbstractRef(const AbstractBasePtr &ref_key, const AbstractTensorPtr &ref_value);
+  AbstractRef(const AbstractTensorPtr &ref_value , const std::string &name,const  RefKeyPtr &ref_key_value = nullptr);
 
   /// \brief Destructor of AbstractEllipsis.
   ~AbstractRef() override = default;
@@ -1364,13 +1348,7 @@ class MS_CORE_API AbstractRef final : public AbstractTensor {
 
   bool operator==(const AbstractBase &other) const override;
 
-  AbstractBasePtr Clone() const override {
-    auto abs_tensor = AbstractTensor::Clone()->cast<AbstractTensorPtr>();
-    if (abs_tensor == nullptr) {
-      return nullptr;
-    }
-    return std::make_shared<AbstractRef>(ref_key_->Clone(), abs_tensor);
-  }
+  AbstractBasePtr Clone() const override;
 
   /// \brief Use parent's AbstractTensor::Clone() to clone an abstract.
   ///
@@ -1387,28 +1365,22 @@ class MS_CORE_API AbstractRef final : public AbstractTensor {
   /// \brief Get the ref key.
   ///
   /// \return A pointer to the abstract key.
-  inline AbstractBasePtr ref_key() const { return ref_key_; }
+//  inline AbstractBasePtr ref_key() const { return ref_key_; }
 
   /// \brief Get the ref key value.
   ///
   /// \return A point to the RefKey.
   inline RefKeyPtr ref_key_value() const { return ref_key_value_; }
 
-  AbstractBasePtr Broaden() const override {
-    // always broaden for ref
-    auto abs_tensor = AbstractTensor::Broaden()->cast<AbstractTensorPtr>();
-    if (abs_tensor == nullptr) {
-      return nullptr;
-    }
-    return std::make_shared<AbstractRef>(ref_key_->Broaden(), abs_tensor);
-  }
+  AbstractBasePtr Broaden() const override;
 
   AbstractBasePtr Join(const AbstractBasePtr &other) override;
 
   AbstractBasePtr PartialBroaden() const override;
 
+  std::string name_;
+
  private:
-  AbstractBasePtr ref_key_;
   // cache for ref_key after build value, when value is null, return nullptr.
   RefKeyPtr ref_key_value_;
 };

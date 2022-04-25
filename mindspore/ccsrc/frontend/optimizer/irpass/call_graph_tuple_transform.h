@@ -35,13 +35,6 @@
 namespace mindspore {
 namespace opt {
 namespace irpass {
-bool IsFuncGraphCallNode(const AnfNodePtr &node) {
-  if (!node->isa<CNode>()) {
-    return false;
-  }
-  auto cnode = node->cast<CNodePtr>();
-  return !IsValueNode<Primitive>(cnode->input(kAnfPrimitiveIndex));
-}
 
 bool FlattenArgs(const FuncGraphPtr &fg, const AnfNodePtrList &args, size_t start_idx, AnfNodePtrList *new_args) {
   bool change = false;
