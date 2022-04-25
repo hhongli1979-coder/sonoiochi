@@ -65,7 +65,7 @@ def step_lr(lr, epoch_size, steps_per_epoch, max_epoch, gamma=0.1):
 
 def warmup_cosine_annealing_lr(lr, steps_per_epoch, warmup_epochs, max_epoch, T_max, eta_min=0):
     r"""Cosine annealing learning rate.
-    
+
     Warmup Cosine annealing learning rate is divided into two stages: warm-up and cosine annealing.
     When the number of steps < warmup_ steps,the learning rate increases linearly from 0 to lr.
     When the number of steps >= warmup_ steps,the learning rate conforms to the cosine annealing function.
