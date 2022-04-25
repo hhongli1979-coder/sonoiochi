@@ -64,7 +64,47 @@ def step_lr(lr, epoch_size, steps_per_epoch, max_epoch, gamma=0.1):
 
 
 def warmup_cosine_annealing_lr(lr, steps_per_epoch, warmup_epochs, max_epoch, T_max, eta_min=0):
-    """Cosine annealing learning rate."""
+    """
+    Warmup Cosine annealing learning rate is divided into two stages: warm-up and cosine annealing.
+    When the number of steps < warmup_ steps,the learning rate increases linearly from 0 to lr.
+    When the number of steps >= warmup_ steps,the learning rate conforms to the cosine annealing function.
+
+    Refer to paper `SGDR: Stochastic Gradient Descent with Warm Restarts <https://arxiv.org/abs/1608.03983>`_.
+
+    The formulas are as follows,
+
+   .. math::
+        \eta_{t}=\left\{
+            \begin{array}{c}
+            T_{cur} * \frac{\eta_{\max}}{T_{warmup}} \quad T_{cur} < T_{warmup} \\
+            \eta_{\min} + \frac{1}{2}\left(\eta_{\max }-\eta_{\min}\right)\left(1+\cos \left(\frac{T_{c u r}}{T_{\max}} \pi\right)\right) 
+                \quad T_{cur} \geq T_{warmup}
+            \end{array}
+        \right.
+    
+    :math:`\eta_{t}` represents learning rate of current iteration, 
+    :math:`T_{cur}` represents current iterations,
+    :math:`\eta_{\max}` represents maximum learning rate, 
+    :math:`T_{warmup}` represents number of iterations in warmup stage,
+    :math:`\eta_{\min}` represents minimum learning rate,
+    :math:`T_{\max}` represents maximum number of iterations.
+
+    Args:
+        lr (float): Maximum learning rate during warmup `\eta_{\min }`.
+        steps_per_epoch (int): Number of iterations per epoch.
+        warmup_epochs (int): Epoch number in warmup stage.
+        max_epoch (int): Maximum number of epochs.
+        T_max (int): Maximum number of iterations.
+        eta_min (float,optional): Minimum learning rate. Default: 0.
+
+    Returns:
+        List.
+
+    Examples:
+        >>> lr_each_step = warmup_cosine_annealing_lr(0.0005,10000,10,30,300000,0)
+        >>> print(lr_each_step)
+        [5.0000000e-09 9.9999999e-09 1.4999999e-08 ... 4.9999997e-04 4.9999997e-04 4.9999997e-04]
+    """
     base_lr = lr
     warmup_init_lr = 0
     total_steps = int(max_epoch * steps_per_epoch)
