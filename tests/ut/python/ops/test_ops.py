@@ -3355,6 +3355,10 @@ test_case_other_ops = [
                         Tensor(np.random.randint(0, 4, size=(4)).astype(np.int32))
                         ],
         'skip': ['backward']}),
+    ('SparseConcat',{
+        'block': P.SparseConcat(concat_dim = 0,N = 2),
+        'desc_inputs': [[[0,0]],[[0,1]],[4],[5],[3,3],[4,3]],
+        'skip': ['backward']})
 ]
 
 test_case_quant_ops = [
