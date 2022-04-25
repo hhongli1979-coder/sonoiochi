@@ -24,14 +24,12 @@
 #include "include/common/utils/config_manager.h"
 #include "utils/ms_utils.h"
 #include "utils/convert_utils_base.h"
+#include "runtime/device/transform_adapter.h"
 #ifndef NO_DLIB
 #include "acl/acl_tdt.h"
 #include "runtime/dev.h"
 #include "toolchain/plog.h"
 #include "common/util/error_manager/error_manager.h"
-#endif
-#ifdef ENABLE_D
-#include "include/transform/graph_ir/df_graph_manager.h"
 #endif
 #include "profiler/device/profiling.h"
 
@@ -39,10 +37,6 @@ namespace py = pybind11;
 
 namespace mindspore {
 namespace context {
-#ifdef ENABLE_D
-using mindspore::transform::DfGraphManager;
-#endif
-
 constexpr auto kUnknowErrorString = "Unknown error occurred";
 
 #ifndef NO_DLIB
@@ -330,6 +324,7 @@ bool FinalizeGe(const std::shared_ptr<MsContext> &ms_context_ptr, bool force) {
   if (ms_context_ptr == nullptr) {
     MS_LOG(EXCEPTION) << "nullptr";
   }
+
 #ifdef ENABLE_D
   if (ms_context_ptr->backend_policy() != "ge") {
     return true;
@@ -341,8 +336,8 @@ bool FinalizeGe(const std::shared_ptr<MsContext> &ms_context_ptr, bool force) {
   if (force || ms_context_ptr->get_param<uint32_t>(MS_CTX_GE_REF) == 0) {
     ms_context_ptr->set_param<uint32_t>(MS_CTX_GE_REF, 0);
     try {
-      DfGraphManager::GetInstance().DeleteGraphRunner();
-      DfGraphManager::GetInstance().DeleteGeSession();
+      transform_adapter::TransFormAdapter::GetInstance().DeleteGraphRunner();
+      transform_adapter::TransFormAdapter::GetInstance().DeleteGeSession();
     } catch (const std::exception &e) {
       MS_LOG(ERROR) << "Error occurred when deleting GE graph runner and session fail. Error: " << e.what();
     } catch (...) {

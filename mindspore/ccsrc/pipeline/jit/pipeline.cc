@@ -59,6 +59,7 @@
 #include "backend/graph_compiler/segment_runner.h"
 #include "backend/common/session/executor_manager.h"
 #include "runtime/hardware/device_context_manager.h"
+#include "runtime/device/transform_adapter.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "runtime/pynative/op_executor.h"
 #include "runtime/device/stream_synchronizer.h"
@@ -80,9 +81,6 @@
 #endif
 
 #include "pipeline/jit/pipeline_ge.h"
-#include "include/transform/graph_ir/convert.h"
-#include "include/transform/graph_ir/df_graph_manager.h"
-#include "include/transform/graph_ir/op_adapter_map.h"
 #include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
 #include "plugin/device/ascend/hal/device/distribute/ascend_collective.h"
 
@@ -99,7 +97,6 @@ using Tensor = mindspore::tensor::Tensor;
 using MetaTensor = mindspore::tensor::MetaTensor;
 using CSRTensor = mindspore::tensor::CSRTensor;
 using COOTensor = mindspore::tensor::COOTensor;
-using TensorOrderMap = std::map<std::string, std::shared_ptr<Tensor>>;
 using mindspore::abstract::AbstractTensor;
 using mindspore::abstract::AbstractTensorPtr;
 using mindspore::abstract::AbstractTuple;
@@ -516,9 +513,9 @@ void GraphExecutorPy::DelNetRes(const py::set &id) {
   if (device_target == kAscendDevice) {
     if (backend == "ge" && !id.empty() && info_.size() == 0) {
       // because Ge only support one Session exist at the same time ,so we delete the old one
-      transform::DfGraphManager::GetInstance().DeleteGraphRunner();
-      transform::DfGraphManager::GetInstance().EraseAnfGraph();
-      transform::DfGraphManager::GetInstance().DeleteGeSession();
+      transform_adapter::TransFormAdapter::GetInstance().DeleteGraphRunner();
+      transform_adapter::TransFormAdapter::GetInstance().EraseAnfGraph();
+      transform_adapter::TransFormAdapter::GetInstance().DeleteGeSession();
     }
   }
 }
@@ -1665,8 +1662,8 @@ void ClearResAtexit() {
 
   if (device_target == kAscendDevice) {
     if (ms_context->backend_policy() == "ge") {
-      transform::DfGraphManager::GetInstance().ClearGraph();
-      transform::OpAdapterMap::get().clear();
+      transform_adapter::TransFormAdapter::GetInstance().ClearGraph();
+      transform_adapter::TransFormAdapter::GetInstance().get().clear();
     }
   } else {
     MS_LOG(INFO) << "Start clear ConfigManager...";

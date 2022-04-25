@@ -40,8 +40,6 @@ extern const std::string kPythonCheckpointFuncName;
 const int kCallbackOk = 0;
 const int kCallbackFalied = 1;
 
-bool GetParameterShape(const FuncGraphPtr &anf_graph, const std::string &param_name,
-                       const std::shared_ptr<std::vector<int>> &shape);
 COMMON_EXPORT uint32_t SummarySaveCallback(uint32_t, const std::map<std::string, TensorPtr> &);
 }  // namespace callbacks
 }  // namespace mindspore

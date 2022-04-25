@@ -41,8 +41,12 @@ ORIGIN_METHOD(GetDataTypeSize, size_t, const transform::MeDataType &);
 ORIGIN_METHOD(ConvertDataType, ge::DataType, const transform::MeDataType &);
 ORIGIN_METHOD(ConvertGeTensors, void, const std::vector<transform::GeTensorPtr> &, const std::vector<ShapeVector> &,
               std::vector<transform::MeTensorPtr> *);
+ORIGIN_METHOD(ConvertGeTensor, void, const transform::GeTensorPtr &, const std::vector<ShapeVector> &,
+              transform::MeTensorPtr *);
+ORIGIN_METHOD(ConvertSingleGeTensor, void, const transform::GeTensorPtr &, transform::MeTensorPtr *);
 ORIGIN_METHOD(ConvertInputTensors, void, const std::vector<transform::MeTensorPtr> &, const std::string &,
               std::vector<transform::GeTensorPtr> *);
+ORIGIN_METHOD(ConvertGeTensorsNoDim, void, const std::vector<GeTensorPtr> &, std::vector<transform::MeTensorPtr> *);
 
 // df_graph_manger
 ORIGIN_METHOD(ClearGraph, void);
@@ -52,6 +56,7 @@ ORIGIN_METHOD(DeleteGraphRunner, void);
 ORIGIN_METHOD(GetGeSession, void, std::shared_ptr<ge::Session> *);
 ORIGIN_METHOD(GetGraphByName, void, const std::string &, transform::DfGraphWrapperPtr *);
 ORIGIN_METHOD(GetGraphRunner, void);
+ORIGIN_METHOD(GetAnfGraph, void, uint32_t, transform::AnfGraphPtr *);
 ORIGIN_METHOD(SetAnfGraph, void, const std::string &, const transform::AnfGraphPtr &);
 ORIGIN_METHOD(SetGraphRunner, void, const std::shared_ptr<transform::GraphRunner> &);
 ORIGIN_METHOD(AddGraph, transform::Status, const std::string &, const transform::DfGraphPtr &,
@@ -60,22 +65,23 @@ ORIGIN_METHOD(SetGeSession, void, const std::shared_ptr<ge::Session> &);
 
 // convert
 ORIGIN_METHOD(InitConvert, void, mindspore::transform::AnfGraphPtr &, mindspore::transform::DfGraphConvertorPtr *);
-//ORIGIN_METHOD(GetInitGraph, void, const transform::DfGraphConvertorPtr &, mindspore::transform::DfGraphPtr *);
-//ORIGIN_METHOD(GetComputeGraph, void, const transform::DfGraphConvertorPtr &, mindspore::transform::DfGraphPtr *);
-//ORIGIN_METHOD(GetBroadcastGraph, void, const transform::DfGraphConvertorPtr &, mindspore::transform::DfGraphPtr *);
-//ORIGIN_METHOD(BuildGraph, void, const transform::DfGraphConvertorPtr &, mindspore::transform::DfGraphConvertorPtr *);
-//ORIGIN_METHOD(ConvertAllNode, void, const transform::DfGraphConvertorPtr &,
-//              mindspore::transform::DfGraphConvertorPtr *);
+// ORIGIN_METHOD(GetInitGraph, void, const transform::DfGraphConvertorPtr &, mindspore::transform::DfGraphPtr *);
+// ORIGIN_METHOD(GetComputeGraph, void, const transform::DfGraphConvertorPtr &, mindspore::transform::DfGraphPtr *);
+// ORIGIN_METHOD(GetBroadcastGraph, void, const transform::DfGraphConvertorPtr &, mindspore::transform::DfGraphPtr *);
+// ORIGIN_METHOD(BuildGraph, void, const transform::DfGraphConvertorPtr &, mindspore::transform::DfGraphConvertorPtr *);
+// ORIGIN_METHOD(ConvertAllNode, void, const transform::DfGraphConvertorPtr &,
+//               mindspore::transform::DfGraphConvertorPtr *);
 //
-//ORIGIN_METHOD(GetSaveCheckpointGraph, void, const transform::DfGraphConvertorPtr &, mindspore::transform::DfGraphPtr *);
+// ORIGIN_METHOD(GetSaveCheckpointGraph, void, const transform::DfGraphConvertorPtr &, mindspore::transform::DfGraphPtr
+// *);
 //
-//ORIGIN_METHOD(GenerateCheckpointGraph, void, const transform::DfGraphConvertorPtr &,
-//              mindspore::transform::DfGraphConvertorPtr *);
+// ORIGIN_METHOD(GenerateCheckpointGraph, void, const transform::DfGraphConvertorPtr &,
+//               mindspore::transform::DfGraphConvertorPtr *);
 //
-//ORIGIN_METHOD(InitParam, void, const mindspore::transform::DfGraphConvertorPtr &, const transform::TensorOrderMap &);
+// ORIGIN_METHOD(InitParam, void, const mindspore::transform::DfGraphConvertorPtr &, const transform::TensorOrderMap &);
 //
-//ORIGIN_METHOD(GenerateBroadcastGraph, void, const mindspore::transform::DfGraphConvertorPtr &,
-//              const transform::TensorOrderMap &);
+// ORIGIN_METHOD(GenerateBroadcastGraph, void, const mindspore::transform::DfGraphConvertorPtr &,
+//               const transform::TensorOrderMap &);
 
 ORIGIN_METHOD(FindAdapter, void, const std::string &, transform::OpAdapterPtr *, bool train);
 
@@ -93,8 +99,13 @@ class BACKEND_EXPORT TransFormAdapter {
   // utils
   size_t GetDataTypeSize(const transform::MeDataType &type);
   ge::DataType ConvertDataType(const transform::MeDataType &type);
+  transform::MeTensorPtr ConvertGeTensor(const transform::GeTensorPtr &ge_tensors);
+  transform::MeTensorPtr ConvertGeTensor(const transform::GeTensorPtr &ge_tensors,
+                                         const std::vector<ShapeVector> &request_dims);
   std::vector<transform::MeTensorPtr> ConvertGeTensors(const std::vector<transform::GeTensorPtr> &ge_tensors,
                                                        const std::vector<ShapeVector> &request_dims);
+  std::vector<transform::MeTensorPtr> ConvertGeTensors(const std::vector<transform::GeTensorPtr> &ge_tensors);
+
   std::vector<transform::GeTensorPtr> ConvertInputTensors(const std::vector<transform::MeTensorPtr> &me_tensors,
                                                           const std::string &format);
 
@@ -106,6 +117,7 @@ class BACKEND_EXPORT TransFormAdapter {
   std::shared_ptr<ge::Session> GetGeSession();
   transform::DfGraphWrapperPtr GetGraphByName(const std::string &name);
   std::shared_ptr<transform::GraphRunner> GetGraphRunner();
+  transform::AnfGraphPtr GetAnfGraph(uint32_t graph_id);
   void SetAnfGraph(const std::string &name, const transform::AnfGraphPtr &anf_graph_ptr);
   void SetGraphRunner(const std::shared_ptr<transform::GraphRunner> &graph_runner_ptr);
   transform::Status AddGraph(const std::string &name, const transform::DfGraphPtr &graph,
@@ -119,7 +131,7 @@ class BACKEND_EXPORT TransFormAdapter {
   //
   mindspore::HashMap<std::string, std::shared_ptr<transform::OpAdapterDesc>> get();
   // convert
-  void InitConvert(const transform::AnfGraphPtr &anf_graph);
+  transform::DfGraphConvertorPtr InitConvert(const transform::AnfGraphPtr &anf_graph);
   transform::DfGraphPtr GetInitGraph();
   transform::DfGraphPtr GetComputeGraph();
   transform::DfGraphPtr GetBroadcastGraph();
@@ -129,7 +141,7 @@ class BACKEND_EXPORT TransFormAdapter {
   transform::DfGraphConvertor GenerateCheckpointGraph();
   void InitParam(const transform::TensorOrderMap &tensors);
   void GenerateBroadcastGraph(const transform::TensorOrderMap &tensors);
-  void FindAdapter(const std::string &op_name, bool train = false);
+  transform::OpAdapterPtr FindAdapter(const std::string &op_name, bool train = false);
 
  private:
   TransFormAdapter() = default;
@@ -143,6 +155,9 @@ class BACKEND_EXPORT TransFormAdapter {
   GetDataTypeSizeFunObj get_data_type_size_ = nullptr;
   ConvertDataTypeFunObj convert_data_type_ = nullptr;
   ConvertGeTensorsFunObj convert_ge_tensors_ = nullptr;
+  ConvertGeTensorFunObj convert_ge_tensor_ = nullptr;
+  ConvertGeTensorsNoDimFunObj convert_ge_tensors_no_dim_ - nullptr;
+  ConvertSingleGeTensorFunObj convert_single_ge_tensor_ = nullptr;
   ConvertInputTensorsFunObj convert_input_tensors_ = nullptr;
   // df_graph_manger
   ClearGraphFunObj clear_graph_ = nullptr;
@@ -152,6 +167,7 @@ class BACKEND_EXPORT TransFormAdapter {
   GetGeSessionFunObj get_ge_session_ = nullptr;
   GetGraphByNameFunObj get_graph_by_name_ = nullptr;
   GetGraphRunnerFunObj get_graph_runner_ = nullptr;
+  GetAnfGraphFunObj get_anf_graph_ = nullptr;
   SetAnfGraphFunObj set_anf_graph_ = nullptr;
   SetGraphRunnerFunObj set_graph_runner_ = nullptr;
   AddGraphFunObj add_graph_ = nullptr;
@@ -163,15 +179,15 @@ class BACKEND_EXPORT TransFormAdapter {
   GraphRunnerFunObj graph_runner_ = nullptr;
   // convert
   InitConvertFunObj init_convert_ = nullptr;
-//  GetInitGraphFunObj get_init_graph_ = nullptr;
-//  GetComputeGraphFunObj get_compute_graph_ = nullptr;
-//  GetBroadcastGraphFunObj get_broadcast_graph_ = nullptr;
-//  BuildGraphFunObj build_graph_ = nullptr;
-//  ConvertAllNodeFunObj convert_all_node_ = nullptr;
-//  GetSaveCheckpointGraphFunObj get_save_checkpoint_ = nullptr;
-//  GenerateCheckpointGraphFunObj generate_checkpoint_graph_ = nullptr;
-//  InitParamFunObj init_param_ = nullptr;
-//  GenerateBroadcastGraphFunObj generate_broadcast_graph_ = nullptr;
+  //  GetInitGraphFunObj get_init_graph_ = nullptr;
+  //  GetComputeGraphFunObj get_compute_graph_ = nullptr;
+  //  GetBroadcastGraphFunObj get_broadcast_graph_ = nullptr;
+  //  BuildGraphFunObj build_graph_ = nullptr;
+  //  ConvertAllNodeFunObj convert_all_node_ = nullptr;
+  //  GetSaveCheckpointGraphFunObj get_save_checkpoint_ = nullptr;
+  //  GenerateCheckpointGraphFunObj generate_checkpoint_graph_ = nullptr;
+  //  InitParamFunObj init_param_ = nullptr;
+  //  GenerateBroadcastGraphFunObj generate_broadcast_graph_ = nullptr;
   FindAdapterFunObj find_adapter_ = nullptr;
   getFunObj get_ = nullptr;
 };

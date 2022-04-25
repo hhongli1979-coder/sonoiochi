@@ -28,9 +28,7 @@
 #include "utils/ms_context.h"
 #include "ps/ps_context.h"
 #include "utils/anf_utils.h"
-#ifdef ENABLE_D
-#include "include/transform/graph_ir/convert.h"
-#endif
+#include "runtime/device/transform_adapter.h"
 namespace mindspore {
 const char kMsConvert[] = "ms";
 const char kMsVm[] = "vm";
@@ -658,7 +656,8 @@ bool GraphPartition::IsCut(const AnfNodePtr &node) {
 #ifdef ENABLE_D
     if (backend_name_ == kGeVm) {
       auto name = GetCNodeFuncName(cnode);
-      auto adpt = transform::DfGraphConvertor::FindAdapter(name);
+      auto adpt =
+      auto adpt = transform_adapter::TransFormAdapter::GetInstance().FindAdapter(name);
       if (adpt == nullptr) {
         return true;
       }

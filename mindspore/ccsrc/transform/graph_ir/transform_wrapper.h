@@ -48,6 +48,16 @@ extern "C" EXPORT_WRAPPER void ConvertGeTensors(const std::vector<mindspore::tra
                                                 const std::vector<ShapeVector> &request_dims,
                                                 std::vector<mindspore::transform::MeTensorPtr> *me_tensors);
 
+extern "C" EXPORT_WRAPPERvoid ConvertGeTensorsNoDim(const std::vector<mindspore::transform::GeTensorPtr> &ge_tensors,
+                                                    std::vector<mindspore::transform::MeTensorPtr> *me_tensors);
+
+extern "C" EXPORT_WRAPPER void ConvertGeTensor(const mindspore::transform::GeTensorPtr &ge_tensor,
+                                               const std::vector<ShapeVector> &request_dims,
+                                               mindspore::transform::MeTensorPtr *me_tensor);
+
+extern "C" EXPORT_WRAPPER void ConvertSingleGeTensor(const mindspore::transform::GeTensorPtr &ge_tensor,
+                                                     mindspore::transform::MeTensorPtr *me_tensor);
+
 extern "C" EXPORT_WRAPPER void ConvertInputTensors(const std::vector<mindspore::transform::MeTensorPtr> &me_tensors,
                                                    const std::string &format,
                                                    std::vector<mindspore::transform::GeTensorPtr> *ge_tensors);
@@ -62,6 +72,8 @@ extern "C" EXPORT_WRAPPER void GetGraphRunner(mindspore::transform::GrapgRunnerP
 
 extern "C" EXPORT_WRAPPER void GetGraphByName(const std::string &name,
                                               mindspore::transform::DfGraphWrapperPtr *df_graph);
+
+extern "C" EXPORT_WRAPPER void GetAnfGraph(uint32_t graph_id, mindspore::transform::AnfGraphPtr *anf_graph_ptr);
 
 extern "C" EXPORT_WRAPPER void SetAnfGraph(const std::string &name,
                                            const mindspore::transform::AnfGraphPtr &anf_graph_ptr);
@@ -94,32 +106,32 @@ extern "C" EXPORT_WRAPPER void get(
 extern "C" EXPORT_WRAPPER void InitConvert(mindspore::transform::AnfGraphPtr &anf_graph,
                                            mindspore::transform::DfGraphConvertorPtr *convertor);
 
-//extern "C" EXPORT_WRAPPER void GetInitGraph(const mindspore::transform::DfGraphConvertorPtr &convertor,
-//                                            mindspore::transform::DfGraphPtr *df_graph);
+// extern "C" EXPORT_WRAPPER void GetInitGraph(const mindspore::transform::DfGraphConvertorPtr &convertor,
+//                                             mindspore::transform::DfGraphPtr *df_graph);
 //
-//extern "C" EXPORT_WRAPPER void GetComputeGraph(const mindspore::transform::DfGraphConvertorPtr &convertor,
-//                                               mindspore::transform::DfGraphPtr *df_graph);
+// extern "C" EXPORT_WRAPPER void GetComputeGraph(const mindspore::transform::DfGraphConvertorPtr &convertor,
+//                                                mindspore::transform::DfGraphPtr *df_graph);
 //
-//extern "C" EXPORT_WRAPPER void GetBroadcastGraph(const mindspore::transform::DfGraphConvertorPtr &convertor,
-//                                                 mindspore::transform::DfGraphPtr *df_graph);
+// extern "C" EXPORT_WRAPPER void GetBroadcastGraph(const mindspore::transform::DfGraphConvertorPtr &convertor,
+//                                                  mindspore::transform::DfGraphPtr *df_graph);
 //
-//extern "C" EXPORT_WRAPPER void BuildGraph(const mindspore::transform::DfGraphConvertorPtr &convertor,
-//                                          mindspore::transform::DfGraphConvertorPtr *df_graph);
+// extern "C" EXPORT_WRAPPER void BuildGraph(const mindspore::transform::DfGraphConvertorPtr &convertor,
+//                                           mindspore::transform::DfGraphConvertorPtr *df_graph);
 //
-//extern "C" EXPORT_WRAPPER void ConvertAllNode(const mindspore::transform::DfGraphConvertorPtr &convertor,
-//                                              mindspore::transform::DfGraphConvertorPtr *df_graph);
+// extern "C" EXPORT_WRAPPER void ConvertAllNode(const mindspore::transform::DfGraphConvertorPtr &convertor,
+//                                               mindspore::transform::DfGraphConvertorPtr *df_graph);
 //
-//extern "C" EXPORT_WRAPPER void GetSaveCheckpointGraph(const mindspore::transform::DfGraphConvertorPtr &convertor,
-//                                                      mindspore::transform::DfGraphPtr *df_graph);
+// extern "C" EXPORT_WRAPPER void GetSaveCheckpointGraph(const mindspore::transform::DfGraphConvertorPtr &convertor,
+//                                                       mindspore::transform::DfGraphPtr *df_graph);
 //
-//extern "C" EXPORT_WRAPPER void GenerateCheckpointGraph(const mindspore::transform::DfGraphConvertorPtr &convertor,
-//                                                       mindspore::transform::DfGraphConvertor *df_graph);
+// extern "C" EXPORT_WRAPPER void GenerateCheckpointGraph(const mindspore::transform::DfGraphConvertorPtr &convertor,
+//                                                        mindspore::transform::DfGraphConvertor *df_graph);
 //
-//extern "C" EXPORT_WRAPPER void InitParam(const mindspore::transform::DfGraphConvertorPtr &convertor,
-//                                         const mindspore::transform::TensorOrderMap &tensors);
+// extern "C" EXPORT_WRAPPER void InitParam(const mindspore::transform::DfGraphConvertorPtr &convertor,
+//                                          const mindspore::transform::TensorOrderMap &tensors);
 //
-//extern "C" EXPORT_WRAPPER void GenerateBroadcastGraph(const mindspore::transform::DfGraphConvertorPtr &convertor,
-//                                                      const mindspore::transform::TensorOrderMap &tensors);
+// extern "C" EXPORT_WRAPPER void GenerateBroadcastGraph(const mindspore::transform::DfGraphConvertorPtr &convertor,
+//                                                       const mindspore::transform::TensorOrderMap &tensors);
 
 extern "C" EXPORT_WRAPPER void FindAdapter(const std::string &op_name, mindspore::transform::OpAdapterPtr *adapter,
                                            bool train = false);
