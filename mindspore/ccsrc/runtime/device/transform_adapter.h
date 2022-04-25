@@ -89,7 +89,7 @@ ORIGIN_METHOD(FindAdapter, void, const std::string &, transform::OpAdapterPtr *,
 // graph_builder
 ORIGIN_METHOD(BuildDatasetGraph, transform::Status, const DatasetGraphParam &, const std::string &);
 // graph_runner
-ORIGIN_METHOD(NewSession, void, const transform::SessionOptions &, transform::GeSessionPtr *);
+ORIGIN_METHOD(NewSession, void, const transform::SessionOptions &, std::shared_ptr<ge::Session> *);
 ORIGIN_METHOD(GraphRunner, void, const transform::GraphRunnerOptions &, std::shared_ptr<transform::GraphRunner> *);
 
 ORIGIN_METHOD(get, void, mindspore::HashMap<std::string, std::shared_ptr<transform::OpAdapterDesc>> *);
@@ -132,15 +132,6 @@ class BACKEND_EXPORT TransFormAdapter {
   mindspore::HashMap<std::string, std::shared_ptr<transform::OpAdapterDesc>> get();
   // convert
   transform::DfGraphConvertorPtr InitConvert(const transform::AnfGraphPtr &anf_graph);
-  transform::DfGraphPtr GetInitGraph();
-  transform::DfGraphPtr GetComputeGraph();
-  transform::DfGraphPtr GetBroadcastGraph();
-  transform::DfGraphConvertor BuildGraph();
-  transform::DfGraphConvertor ConvertAllNode();
-  transform::DfGraphPtr GetSaveCheckpointGraph();
-  transform::DfGraphConvertor GenerateCheckpointGraph();
-  void InitParam(const transform::TensorOrderMap &tensors);
-  void GenerateBroadcastGraph(const transform::TensorOrderMap &tensors);
   transform::OpAdapterPtr FindAdapter(const std::string &op_name, bool train = false);
 
  private:
@@ -179,15 +170,6 @@ class BACKEND_EXPORT TransFormAdapter {
   GraphRunnerFunObj graph_runner_ = nullptr;
   // convert
   InitConvertFunObj init_convert_ = nullptr;
-  //  GetInitGraphFunObj get_init_graph_ = nullptr;
-  //  GetComputeGraphFunObj get_compute_graph_ = nullptr;
-  //  GetBroadcastGraphFunObj get_broadcast_graph_ = nullptr;
-  //  BuildGraphFunObj build_graph_ = nullptr;
-  //  ConvertAllNodeFunObj convert_all_node_ = nullptr;
-  //  GetSaveCheckpointGraphFunObj get_save_checkpoint_ = nullptr;
-  //  GenerateCheckpointGraphFunObj generate_checkpoint_graph_ = nullptr;
-  //  InitParamFunObj init_param_ = nullptr;
-  //  GenerateBroadcastGraphFunObj generate_broadcast_graph_ = nullptr;
   FindAdapterFunObj find_adapter_ = nullptr;
   getFunObj get_ = nullptr;
 };

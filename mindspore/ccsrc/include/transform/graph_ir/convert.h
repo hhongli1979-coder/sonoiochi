@@ -51,7 +51,7 @@ using TensorOrderMap = std::map<std::string, std::shared_ptr<tensor::Tensor>>;
 using HcomBroadcast = ge::op::HcomBroadcast;
 using OpAdapterPtr = std::shared_ptr<BaseOpAdapter>;
 
-class BACKEND_EXPORT DfGraphConvertor {
+class DfGraphConvertor {
  public:
   explicit DfGraphConvertor(const AnfGraphPtr &anf_graph) : anf_graph_(anf_graph) {
     MS_EXCEPTION_IF_NULL(anf_graph);

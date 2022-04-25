@@ -35,6 +35,8 @@ namespace py = pybind11;
 #endif
 namespace mindspore {
 namespace transform {
+constexpr auto kSummary = "Summary";
+constexpr auto kCheckPoint = "Save";
 std::shared_ptr<ge::Session> GraphRunner::NewSession(const SessionOptions &sess_options) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -74,11 +76,11 @@ GraphRunner::GraphRunner(const GraphRunnerOptions &options)
   if (device_target == kAscendDevice) {
     if (ms_context->backend_policy() == "ge") {
       // register the callback function
-      if (sess_->RegisterCallBackFunc(callbacks::kCheckPoint, callbacks::CheckpointSaveCallback) != ge::GRAPH_SUCCESS) {
+      if (sess_->RegisterCallBackFunc(kCheckPoint, callbacks::CheckpointSaveCallback) != ge::GRAPH_SUCCESS) {
         MS_LOG(EXCEPTION) << "register callback failed!";
       }
 
-      if (sess_->RegisterCallBackFunc(callbacks::kSummary, callbacks::SummarySaveCallback) != ge::GRAPH_SUCCESS) {
+      if (sess_->RegisterCallBackFunc(kSummary, callbacks::SummarySaveCallback) != ge::GRAPH_SUCCESS) {
         MS_LOG(EXCEPTION) << "register summary callback failed!";
       }
     }

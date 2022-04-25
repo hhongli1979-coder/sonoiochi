@@ -31,8 +31,12 @@
 #include "include/common/visible.h"
 
 namespace mindspore {
+namespace callbacks {
+
+}  // namespace callbacks
+
 namespace transform {
-class BACKEND_EXPORT TransformUtil {
+class TransformUtil {
  public:
   /*
    * Parameters:

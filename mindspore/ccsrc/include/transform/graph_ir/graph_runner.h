@@ -45,7 +45,7 @@ struct RunOptions {
   std::string name;
 };
 
-class BACKEND_EXPORT GraphRunner {
+class GraphRunner {
  public:
   explicit GraphRunner(const GraphRunnerOptions &options);
   ~GraphRunner() { sess_ = nullptr; }

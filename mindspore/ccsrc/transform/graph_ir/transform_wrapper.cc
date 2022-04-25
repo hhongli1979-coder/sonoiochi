@@ -134,60 +134,8 @@ void InitConvert(const mindspore::transform::AnfGraphPtr &anf_graph,
   *convertor = df_convert;
 }
 
-// void InitParam(const mindspore::transform::DfGraphConvertorPtr &convertor,
-//                const mindspore::transform::TensorOrderMap &tensors) {
-//   convertor->InitParam(tensors);
-// }
-//
-// void GenerateCheckpointGraph(const mindspore::transform::DfGraphConvertorPtr &convertor,
-//                              mindspore::transform::DfGraphConvertor *df_graph) {
-//   auto graph = convertor->GenerateCheckpointGraph();
-//   *df_graph = graph;
-// }
-
 void FindAdapter(const std::string &op_name, mindspore::transform::OpAdapterPtr *adapter, bool train) {
   auto op_adapter = mindspore::transform::DfGraphConvertor::FindAdapter(op_name, train);
   *adapter = op_adapter;
 }
-
-// void GenerateBroadcastGraph(const mindspore::transform::DfGraphConvertorPtr &convertor,
-//                             const mindspore::transform::TensorOrderMap &tensors) {
-//   convertor->GenerateBroadcastGraph(tensors);
-// }
-//
-// void GetInitGraph(const mindspore::transform::DfGraphConvertorPtr &convertor,
-//                   mindspore::transform::DfGraphPtr *df_graph) {
-//   auto graph = convertor->GetInitGraph();
-//   *df_graph = graph;
-// }
-//
-// void BuildGraph(const mindspore::transform::DfGraphConvertorPtr &convertor,
-//                 mindspore::transform::DfGraphConvertorPtr *df_graph) {
-//   auto graph = convertor->BuildGraph();
-//   df_graph->get() = graph;
-// }
-//
-// void GetComputeGraph(const mindspore::transform::DfGraphConvertorPtr &convertor,
-//                      mindspore::transform::DfGraphPtr *df_graph) {
-//   auto graph = convertor->GetComputeGraph();
-//   *df_graph = graph;
-// }
-//
-// void GetBroadcastGraph(const mindspore::transform::DfGraphConvertorPtr &convertor,
-//                        mindspore::transform::DfGraphPtr *df_graph) {
-//   auto graph = convertor->GetBroadcastGraph();
-//   *df_graph = graph;
-// }
-//
-// void ConvertAllNode(const mindspore::transform::DfGraphConvertorPtr &convertor,
-//                     mindspore::transform::DfGraphConvertorPtr *df_graph) {
-//   auto graph = convertor->ConvertAllNode();
-//   df_graph->get() = graph;
-// }
-//
-// void GetSaveCheckpointGraph(const mindspore::transform::DfGraphConvertorPtr &convertor,
-//                             mindspore::transform::DfGraphPtr *df_graph) {
-//   auto graph = convertor->GetSaveCheckpointGraph();
-//   *df_graph = graph;
-// }
 }
