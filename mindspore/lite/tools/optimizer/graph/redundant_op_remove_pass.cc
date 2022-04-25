@@ -367,6 +367,29 @@ int RemoveRedundantOpPass::RemoveInvalidTransposeOp(const AnfNodePtr &anf_node, 
   return ReplaceOp(anf_node, manager);
 }
 
+int RemoveRedundantOpPass::RemoveCastOp(const AnfNodePtr &anf_node, const FuncGraphManagerPtr &manager) {
+  auto cast_cnode = anf_node->cast<CNodePtr>();
+  MS_CHECK_TRUE_RET(cast_cnode->inputs().size() == 3, lite::RET_NO_CHANGE);
+  TypeId first_type, second_type;
+  if (opt::GetDataTypeFromAnfNode(cast_cnode->input(1), &first_type) != RET_OK) {
+    MS_LOG(ERROR) << "Failed to get " << anf_node->fullname_with_scope() << " output tensor data type.";
+    return lite::RET_NO_CHANGE;
+  }
+
+  auto dst_type_tensor = cast_cnode->input(2)->cast<ParameterPtr>();
+  MS_CHECK_TRUE_RET(dst_type_tensor != nullptr, lite::RET_NO_CHANGE);
+  auto tensor_info = std::dynamic_pointer_cast<tensor::Tensor>(dst_type_tensor->default_param());
+  MS_CHECK_TRUE_RET(tensor_info != nullptr, lite::RET_NO_CHANGE);
+  MS_CHECK_TRUE_RET(tensor_info->ElementsNum() == 1, lite::RET_NO_CHANGE);
+
+  second_type = static_cast<TypeId>(static_cast<int *>(tensor_info->data_c())[0]);
+  if (first_type == second_type) {
+    MS_LOG(DEBUG) << "Cast node " << anf_node->fullname_with_scope() << " is eliminated.";
+    return ReplaceOp(anf_node, manager);
+  }
+  return RET_OK;
+}
+
 bool RemoveRedundantOpPass::Run(const FuncGraphPtr &func_graph) {
   MS_ASSERT(func_graph != nullptr);
   auto manager = func_graph->manager();
@@ -411,6 +434,9 @@ bool RemoveRedundantOpPass::Run(const FuncGraphPtr &func_graph) {
         return false;
       }
       (void)Run(sub_func_graph);
+    }
+    if (CheckPrimitiveType(node, prim::kPrimCast)) {
+      status = RemoveCastOp(node, manager);
     }
     if (status != lite::RET_OK && status != lite::RET_NO_CHANGE) {
       MS_LOG(ERROR) << "remove identity pass is failed.";
