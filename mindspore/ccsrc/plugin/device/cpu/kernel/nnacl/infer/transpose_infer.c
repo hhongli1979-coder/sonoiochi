@@ -15,9 +15,11 @@
  */
 
 #include "nnacl/infer/transpose_infer.h"
+
 #include "nnacl/infer/infer_register.h"
 
-bool CheckPermTransFormat(const int *perm, const int *perm_transformat, const int size) {
+bool CheckPermTransFormat(const int *perm, const int *perm_transformat,
+                          const int size) {
   for (int i = 0; i < size; ++i) {
     if (perm[i] != perm_transformat[i]) {
       return false;
@@ -26,8 +28,8 @@ bool CheckPermTransFormat(const int *perm, const int *perm_transformat, const in
   return true;
 }
 
-int SetOutputShape(int perms_num, const TensorC *input, TensorC *output, const int *perm, size_t perm_size,
-                   int *out_shape) {
+int SetOutputShape(int perms_num, const TensorC *input, TensorC *output,
+                   const int *perm, size_t perm_size, int *out_shape) {
   // set output shape
   size_t in_shape_size = input->shape_size_;
   output->shape_size_ = in_shape_size;
@@ -52,9 +54,11 @@ int SetOutputShape(int perms_num, const TensorC *input, TensorC *output, const i
   return NNACL_OK;
 }
 
-int TransposeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
+int TransposeInferShape(const TensorC *const *inputs, size_t inputs_size,
+                        TensorC **outputs, size_t outputs_size,
                         OpParameter *parameter) {
-  int check_ret = CheckAugmentNullSize(inputs, inputs_size, outputs, outputs_size, parameter, 2, 1);
+  int check_ret = CheckAugmentNullSize(inputs, inputs_size, outputs,
+                                       outputs_size, parameter, 2, 1);
   if (check_ret != NNACL_OK) {
     return check_ret;
   }
@@ -84,13 +88,16 @@ int TransposeInferShape(const TensorC *const *inputs, size_t inputs_size, Tensor
     const int nchw2nhwc[4] = {0, 2, 3, 1};
     const int nhwc2nchw[4] = {0, 3, 1, 2};
     const int trans3d[3] = {0, 2, 1};
-    if (input->format_ == Format_NCHW && CheckPermTransFormat(perm, nchw2nhwc, perms_num)) {
+    if (input->format_ == Format_NCHW &&
+        CheckPermTransFormat(perm, nchw2nhwc, perms_num)) {
       output->format_ = Format_NHWC;
-    } else if ((input->format_ == Format_NHWC || input->format_ == Format_KHWC) &&
+    } else if ((input->format_ == Format_NHWC ||
+                input->format_ == Format_KHWC) &&
                CheckPermTransFormat(perm, nhwc2nchw, perms_num)) {
       output->format_ = Format_NCHW;
     }
-    // though the perm is 4d in default, the input can be a 3d tensor. The op implementation should be adapted to this.
+    // though the perm is 4d in default, the input can be a 3d tensor. The op
+    // implementation must be adapted to this.
     if (input->shape_size_ == 3) {
       ShapeSet(perm, &perm_size, trans3d, 3);
     }
