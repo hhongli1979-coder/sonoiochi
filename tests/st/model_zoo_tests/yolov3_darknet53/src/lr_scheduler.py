@@ -64,7 +64,7 @@ def step_lr(lr, epoch_size, steps_per_epoch, max_epoch, gamma=0.1):
 
 
 def warmup_cosine_annealing_lr(lr, steps_per_epoch, warmup_epochs, max_epoch, T_max, eta_min=0):
-    """
+    r"""
     Warmup Cosine annealing learning rate is divided into two stages: warm-up and cosine annealing.
     When the number of steps < warmup_ steps,the learning rate increases linearly from 0 to lr.
     When the number of steps >= warmup_ steps,the learning rate conforms to the cosine annealing function.
@@ -77,14 +77,15 @@ def warmup_cosine_annealing_lr(lr, steps_per_epoch, warmup_epochs, max_epoch, T_
         \eta_{t}=\left\{
             \begin{array}{c}
             T_{cur} * \frac{\eta_{\max}}{T_{warmup}} \quad T_{cur} < T_{warmup} \\
-            \eta_{\min} + \frac{1}{2}\left(\eta_{\max }-\eta_{\min}\right)\left(1+\cos \left(\frac{T_{c u r}}{T_{\max}} \pi\right)\right) 
+            \eta_{\min} + \frac{1}{2}\left(\eta_{\max }-\eta_{\min}\right)\left(1+\cos
+            \left(\frac{T_{c u r}}{T_{\max}} \pi\right)\right)
                 \quad T_{cur} \geq T_{warmup}
             \end{array}
         \right.
-    
-    :math:`\eta_{t}` represents learning rate of current iteration, 
+
+    :math:`\eta_{t}` represents learning rate of current iteration,
     :math:`T_{cur}` represents current iterations,
-    :math:`\eta_{\max}` represents maximum learning rate, 
+    :math:`\eta_{\max}` represents maximum learning rate,
     :math:`T_{warmup}` represents number of iterations in warmup stage,
     :math:`\eta_{\min}` represents minimum learning rate,
     :math:`T_{\max}` represents maximum number of iterations.
