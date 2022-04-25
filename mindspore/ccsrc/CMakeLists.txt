@@ -260,7 +260,6 @@ set_property(SOURCE ${SUB_OBJECTS_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID
 add_library(mindspore STATIC ${SUB_OBJECTS_SRC})
 
 set(COMMON_SUB_COMP
-        transform/graph_ir
         utils
         common
         common/debug
@@ -304,6 +303,7 @@ set(BACKEND_SUB_COMP
         backend/common/session
         backend/common/somas
         common/graph_kernel
+        transform/graph_ir
         backend/graph_compiler
         runtime/collective
         runtime/device

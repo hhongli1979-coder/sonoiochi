@@ -47,7 +47,7 @@ struct DfGraphWrapper {
 
 using DfGraphWrapperPtr = std::shared_ptr<DfGraphWrapper>;
 
-class COMMON_EXPORT DfGraphManager {
+class BACKEND_EXPORT DfGraphManager {
  public:
   ~DfGraphManager();
   void ClearGraph() noexcept;

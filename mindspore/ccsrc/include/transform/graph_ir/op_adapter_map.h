@@ -352,7 +352,7 @@ constexpr const char kNameTensorMove[] = "TensorMove";
 
 class OpAdapterDesc;
 
-class COMMON_EXPORT OpAdapterMap {
+class BACKEND_EXPORT OpAdapterMap {
  public:
   static mindspore::HashMap<std::string, std::shared_ptr<OpAdapterDesc>> &get();
 };

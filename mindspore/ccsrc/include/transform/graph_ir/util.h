@@ -32,7 +32,7 @@
 
 namespace mindspore {
 namespace transform {
-class COMMON_EXPORT TransformUtil {
+class BACKEND_EXPORT TransformUtil {
  public:
   /*
    * Parameters:

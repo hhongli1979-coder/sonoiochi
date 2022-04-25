@@ -48,8 +48,8 @@ extern "C" EXPORT_WRAPPER void ConvertGeTensors(const std::vector<mindspore::tra
                                                 const std::vector<ShapeVector> &request_dims,
                                                 std::vector<mindspore::transform::MeTensorPtr> *me_tensors);
 
-extern "C" EXPORT_WRAPPERvoid ConvertGeTensorsNoDim(const std::vector<mindspore::transform::GeTensorPtr> &ge_tensors,
-                                                    std::vector<mindspore::transform::MeTensorPtr> *me_tensors);
+extern "C" EXPORT_WRAPPER void ConvertGeTensorsNoDim(const std::vector<mindspore::transform::GeTensorPtr> &ge_tensors,
+                                                     std::vector<mindspore::transform::MeTensorPtr> *me_tensors);
 
 extern "C" EXPORT_WRAPPER void ConvertGeTensor(const mindspore::transform::GeTensorPtr &ge_tensor,
                                                const ShapeVector &request_dims,
