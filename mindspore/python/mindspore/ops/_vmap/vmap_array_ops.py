@@ -16,6 +16,8 @@
 """array_ops vmap impl."""
 
 import mindspore.numpy as mnp
+from mindspore import Tensor
+from mindspore import dtype as mstype
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.ops import constexpr
@@ -239,5 +241,47 @@ def get_tensor_shape_vmap_rule(prim, axis_size):
         out = prim(sub_x)
 
         return (out, None)
+
+    return vmap_rule
+
+
+def _broadcast_to_same_shape(x, y):
+    x_shape = F.shape(x)
+    y_shape = F.shape(y)
+    if x_shape == y_shape:
+        return x, y
+    x_shape_sum = F.reduce_sum(Tensor(x_shape, mstype.int32))
+    y_shape_sum = F.reduce_sum(Tensor(y_shape, mstype.int32))
+    if x_shape_sum > y_shape_sum:
+        y = F.reshape(y, y_shape + (1, ) * (len(x_shape) - len(y_shape)))
+        y = P.BroadcastTo(x_shape)(y)
+    else:
+        x = F.reshape(x, x_shape + (1, ) * (len(y_shape) - len(x_shape)))
+        x = P.BroadcastTo(y_shape)(x)
+    return x, y
+    
+
+@vmap_rules_getters.register(P.MaskedFill)
+def get_masked_fill_vmap_rule(prim, axis_size):
+    """VmapRule for `MaskedFill` operation."""
+    def vmap_rule(input_bdim, mask_bdim, value_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, input_bdim)
+        if is_all_none:
+            return result
+
+        inputs, inputs_dim = input_bdim
+        mask, mask_dim = mask_bdim
+        value, value_dim = value_bdim
+        value_rank = F.rank(value)
+        if value_rank != 1 or value_dim != 0:
+            _raise_value_error("The `value` in `P.MaskedFill` must be constant value, thus the value only "
+                               "can be rank: 1 with source axis: 0 in vmap scope, but got value rank: "
+                               "{} with source axis: {}.".format(value_rank, value_dim))
+        inputs = _bdim_at_front(inputs, inputs_dim, axis_size)
+        mask = _bdim_at_front(mask, mask_dim, axis_size)
+        inputs, mask = _broadcast_to_same_shape(inputs, mask)
+        inputs, value = _broadcast_to_same_shape(inputs, value)
+        out = P.Select()(mask, value, inputs)
+        return (out, 0)
 
     return vmap_rule
