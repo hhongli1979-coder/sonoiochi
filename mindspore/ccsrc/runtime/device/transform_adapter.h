@@ -55,7 +55,7 @@ ORIGIN_METHOD(DeleteGeSession, void);
 ORIGIN_METHOD(DeleteGraphRunner, void);
 ORIGIN_METHOD(GetGeSession, void, std::shared_ptr<ge::Session> *);
 ORIGIN_METHOD(GetGraphByName, void, const std::string &, transform::DfGraphWrapperPtr *);
-ORIGIN_METHOD(GetGraphRunner, void);
+ORIGIN_METHOD(GetGraphRunner, void, transform::GrapgRunnerPtr *);
 ORIGIN_METHOD(GetAnfGraph, void, uint32_t, transform::AnfGraphPtr *);
 ORIGIN_METHOD(SetAnfGraph, void, const std::string &, const transform::AnfGraphPtr &);
 ORIGIN_METHOD(SetGraphRunner, void, const std::shared_ptr<transform::GraphRunner> &);
@@ -64,7 +64,8 @@ ORIGIN_METHOD(AddGraph, transform::Status, const std::string &, const transform:
 ORIGIN_METHOD(SetGeSession, void, const std::shared_ptr<ge::Session> &);
 
 // convert
-ORIGIN_METHOD(InitConvert, void, mindspore::transform::AnfGraphPtr &, mindspore::transform::DfGraphConvertorPtr *);
+ORIGIN_METHOD(InitConvert, void, const mindspore::transform::AnfGraphPtr &,
+              mindspore::transform::DfGraphConvertorPtr *);
 // ORIGIN_METHOD(GetInitGraph, void, const transform::DfGraphConvertorPtr &, mindspore::transform::DfGraphPtr *);
 // ORIGIN_METHOD(GetComputeGraph, void, const transform::DfGraphConvertorPtr &, mindspore::transform::DfGraphPtr *);
 // ORIGIN_METHOD(GetBroadcastGraph, void, const transform::DfGraphConvertorPtr &, mindspore::transform::DfGraphPtr *);
@@ -100,8 +101,7 @@ class BACKEND_EXPORT TransFormAdapter {
   size_t GetDataTypeSize(const transform::MeDataType &type);
   ge::DataType ConvertDataType(const transform::MeDataType &type);
   transform::MeTensorPtr ConvertGeTensor(const transform::GeTensorPtr &ge_tensors);
-  transform::MeTensorPtr ConvertGeTensor(const transform::GeTensorPtr &ge_tensors,
-                                         const ShapeVector &request_dims);
+  transform::MeTensorPtr ConvertGeTensor(const transform::GeTensorPtr &ge_tensors, const ShapeVector &request_dims);
   std::vector<transform::MeTensorPtr> ConvertGeTensors(const std::vector<transform::GeTensorPtr> &ge_tensors,
                                                        const std::vector<ShapeVector> &request_dims);
   std::vector<transform::MeTensorPtr> ConvertGeTensors(const std::vector<transform::GeTensorPtr> &ge_tensors);

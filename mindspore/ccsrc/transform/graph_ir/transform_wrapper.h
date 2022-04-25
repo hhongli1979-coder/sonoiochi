@@ -103,7 +103,7 @@ extern "C" EXPORT_WRAPPER void get(
   mindspore::HashMap<std::string, std::shared_ptr<mindspore::transform::OpAdapterDesc>> *adapter_map);
 
 // convert
-extern "C" EXPORT_WRAPPER void InitConvert(mindspore::transform::AnfGraphPtr &anf_graph,
+extern "C" EXPORT_WRAPPER void InitConvert(const mindspore::transform::AnfGraphPtr &anf_graph,
                                            mindspore::transform::DfGraphConvertorPtr *convertor);
 
 // extern "C" EXPORT_WRAPPER void GetInitGraph(const mindspore::transform::DfGraphConvertorPtr &convertor,

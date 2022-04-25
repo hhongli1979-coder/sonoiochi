@@ -128,7 +128,8 @@ void get(mindspore::HashMap<std::string, std::shared_ptr<mindspore::transform::O
 }
 
 // convert
-void InitConvert(mindspore::transform::AnfGraphPtr &anf_graph, mindspore::transform::DfGraphConvertorPtr *convertor) {
+void InitConvert(const mindspore::transform::AnfGraphPtr &anf_graph,
+                 mindspore::transform::DfGraphConvertorPtr *convertor) {
   auto df_convert = std::make_shared<mindspore::transform::DfGraphConvertor>(anf_graph);
   *convertor = df_convert;
 }
