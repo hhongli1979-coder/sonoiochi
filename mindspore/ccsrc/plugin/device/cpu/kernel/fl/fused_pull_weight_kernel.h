@@ -83,10 +83,37 @@ class FusedPullWeightKernelMod : public NativeCpuKernelMod {
         std::this_thread::sleep_for(std::chrono::milliseconds(kRetryDurationOfPullWeights));
         continue;
       }
-      MS_EXCEPTION_IF_NULL(pull_weight_rsp_msg);
+      if (pull_weight_rsp_msg == nullptr || pull_weight_rsp_msg->data() == nullptr) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(kRetryDurationOfPullWeights));
+        fbb = std::make_shared<fl::FBBuilder>();
+        if (!BuildPullWeightReq(fbb)) {
+          MS_LOG(ERROR) << "Building request for FusedPullWeight failed.";
+        }
+        continue;
+      }
+      auto pull_weight_rsp_data = reinterpret_cast<const uint8_t *>(pull_weight_rsp_msg->data());
+
+      flatbuffers::Verifier verifier(pull_weight_rsp_data, sizeof(unsigned char) * pull_weight_rsp_msg->size());
+      if (!verifier.VerifyBuffer<schema::ResponsePullWeight>()) {
+        MS_LOG(ERROR) << "The schema of ResponsePullWeight is invalid.";
+        std::this_thread::sleep_for(std::chrono::milliseconds(kRetryDurationOfPullWeights));
+        fbb = std::make_shared<fl::FBBuilder>();
+        if (!BuildPullWeightReq(fbb)) {
+          MS_LOG(ERROR) << "Building request for FusedPullWeight failed.";
+        }
+        continue;
+      }
 
       pull_weight_rsp = flatbuffers::GetRoot<schema::ResponsePullWeight>(pull_weight_rsp_msg->data());
-      MS_EXCEPTION_IF_NULL(pull_weight_rsp);
+      if (pull_weight_rsp == nullptr) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(kRetryDurationOfPullWeights));
+        fbb = std::make_shared<fl::FBBuilder>();
+        if (!BuildPullWeightReq(fbb)) {
+          MS_LOG(ERROR) << "Building request for FusedPullWeight failed.";
+        }
+        continue;
+      }
+
       retcode = pull_weight_rsp->retcode();
       if (retcode == schema::ResponseCode_SucNotReady) {
         std::this_thread::sleep_for(std::chrono::milliseconds(kRetryDurationOfPullWeights));
