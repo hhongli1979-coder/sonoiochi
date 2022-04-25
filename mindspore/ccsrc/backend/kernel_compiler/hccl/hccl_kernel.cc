@@ -67,7 +67,7 @@ HcclKernelFactory &HcclKernelFactory::Get() {
 HcclKernel::HcclKernel()
     : hccl_count_(0), op_type_(::HcclReduceOp::HCCL_REDUCE_SUM), root_id_(0), src_rank_(0), dest_rank_(0) {}
 HcclKernel::HcclKernel(const AnfNodePtr &anf_node)
-    : AscendKernelMod(),
+    : AscendKernelMod(anf_node),
       hccl_count_(0),
       op_type_(::HcclReduceOp::HCCL_REDUCE_SUM),
       root_id_(0),
@@ -338,7 +338,7 @@ bool HcclKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector
   op_info.outputPtr = outputs[0]->addr;
   op_info.dataType = static_cast<HcclDataType>(data_type);
   op_info.opType = static_cast<HcclReduceOp>(op_type_);
-  op_info.root = IntToUint(root_id_);
+  op_info.root = root_id_;
   op_info.count = hccl_count_;
 
   auto callback = [this](HcclResult status) {

@@ -259,7 +259,7 @@ class ShapeRangeTransfer {
  public:
   ShapeRangeTransfer() = default;
   ~ShapeRangeTransfer() = default;
-  RangePair GetRealRange(const RangePair &ori_range, const std::string &format, const TypeId &type);
+  static RangePair GetRealRange(const RangePair &ori_range, const std::string &format, const TypeId &type);
 
  private:
   static RangePair NHWCRange(const RangePair &ori_range, const TypeId &);

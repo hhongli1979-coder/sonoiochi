@@ -29,7 +29,6 @@ class DynamicShapeKernel : public HostDynamicKernel {
   DynamicShapeKernel(void *stream, const CNodePtr &cnode_ptr) : HostDynamicKernel(stream, cnode_ptr) {}
   ~DynamicShapeKernel() override = default;
   void Execute() override;
-  void Execute(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
 };
 
 class DynamicShapeKernelMod : public HostKernelMod {
