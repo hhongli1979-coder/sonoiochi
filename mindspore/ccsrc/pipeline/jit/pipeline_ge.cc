@@ -217,7 +217,7 @@ bool AddDFGraph(const std::map<std::string, ExecutorInfoPtr> &info, const py::di
   } else {
     (void)transform_adapter::TransFormAdapter::GetInstance().AddGraph(phase, convert->GetComputeGraph());
   }
-  (void)transform_adapter::TransFormAdapter::GetInstance().AddGraph(init_graph, conver->GetInitGraph());
+  (void)transform_adapter::TransFormAdapter::GetInstance().AddGraph(init_graph, convert->GetInitGraph());
   (void)transform_adapter::TransFormAdapter::GetInstance().AddGraph(BROADCAST_GRAPH_NAME, convert->GetBroadcastGraph());
 
   Status ret =
@@ -290,7 +290,7 @@ void RunGEInitGraph(const py::dict &init_params, const std::string &phase) {
     MS_LOG(WARNING) << "Can not find " << phase << " sub graph, don't need data init subgraph in INFER mode.";
     return;
   }
-  auto graph_runner = transform_adapter::TransFormAdapter::GetInstance().GraphRunner();
+  auto graph_runner = transform_adapter::TransFormAdapter::GetInstance().GetGraphRunner();
   if (graph_runner == nullptr) {
     MS_LOG(EXCEPTION) << "Can not found GraphRunner.";
   }
@@ -403,7 +403,7 @@ std::shared_ptr<py::object> DoExecGraph(const FuncGraphPtr &graph, const std::ve
   std::vector<GeTensorPtr> ge_outputs;
   transform::RunOptions run_options;
   run_options.name = phase;
-  auto graph_runner = transform_adapter::TransFormAdapter::GetInstance().GraphRunner();
+  auto graph_runner = transform_adapter::TransFormAdapter::GetInstance().GetGraphRunner();
   if (graph_runner == nullptr) {
     MS_LOG(EXCEPTION) << "Can not found GraphRunner.";
   }

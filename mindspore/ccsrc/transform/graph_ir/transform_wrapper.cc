@@ -22,7 +22,7 @@ mindspore::transform::GeDataType ConvertDataType(const mindspore::transform::MeD
   return mindspore::transform::TransformUtil::ConvertDataType(type);
 }
 
-void ConvertGeTensor(const mindspore::transform::GeTensorPtr &ge_tensor, const std::vector<ShapeVector> &request_dims,
+void ConvertGeTensor(const mindspore::transform::GeTensorPtr &ge_tensor, const ShapeVector &request_dims,
                      mindspore::transform::MeTensorPtr *me_tensor) {
   auto tensor = mindspore::transform::TransformUtil::ConvertGeTensor(ge_tensor, request_dims);
   *me_tensor = tensor;

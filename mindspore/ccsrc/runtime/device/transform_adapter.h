@@ -41,12 +41,12 @@ ORIGIN_METHOD(GetDataTypeSize, size_t, const transform::MeDataType &);
 ORIGIN_METHOD(ConvertDataType, ge::DataType, const transform::MeDataType &);
 ORIGIN_METHOD(ConvertGeTensors, void, const std::vector<transform::GeTensorPtr> &, const std::vector<ShapeVector> &,
               std::vector<transform::MeTensorPtr> *);
-ORIGIN_METHOD(ConvertGeTensor, void, const transform::GeTensorPtr &, const std::vector<ShapeVector> &,
-              transform::MeTensorPtr *);
+ORIGIN_METHOD(ConvertGeTensor, void, const transform::GeTensorPtr &, const ShapeVector &, transform::MeTensorPtr *);
 ORIGIN_METHOD(ConvertSingleGeTensor, void, const transform::GeTensorPtr &, transform::MeTensorPtr *);
 ORIGIN_METHOD(ConvertInputTensors, void, const std::vector<transform::MeTensorPtr> &, const std::string &,
               std::vector<transform::GeTensorPtr> *);
-ORIGIN_METHOD(ConvertGeTensorsNoDim, void, const std::vector<GeTensorPtr> &, std::vector<transform::MeTensorPtr> *);
+ORIGIN_METHOD(ConvertGeTensorsNoDim, void, const std::vector<transform::GeTensorPtr> &,
+              std::vector<transform::MeTensorPtr> *);
 
 // df_graph_manger
 ORIGIN_METHOD(ClearGraph, void);
@@ -101,7 +101,7 @@ class BACKEND_EXPORT TransFormAdapter {
   ge::DataType ConvertDataType(const transform::MeDataType &type);
   transform::MeTensorPtr ConvertGeTensor(const transform::GeTensorPtr &ge_tensors);
   transform::MeTensorPtr ConvertGeTensor(const transform::GeTensorPtr &ge_tensors,
-                                         const std::vector<ShapeVector> &request_dims);
+                                         const ShapeVector &request_dims);
   std::vector<transform::MeTensorPtr> ConvertGeTensors(const std::vector<transform::GeTensorPtr> &ge_tensors,
                                                        const std::vector<ShapeVector> &request_dims);
   std::vector<transform::MeTensorPtr> ConvertGeTensors(const std::vector<transform::GeTensorPtr> &ge_tensors);
@@ -156,7 +156,7 @@ class BACKEND_EXPORT TransFormAdapter {
   ConvertDataTypeFunObj convert_data_type_ = nullptr;
   ConvertGeTensorsFunObj convert_ge_tensors_ = nullptr;
   ConvertGeTensorFunObj convert_ge_tensor_ = nullptr;
-  ConvertGeTensorsNoDimFunObj convert_ge_tensors_no_dim_ - nullptr;
+  ConvertGeTensorsNoDimFunObj convert_ge_tensors_no_dim_ = nullptr;
   ConvertSingleGeTensorFunObj convert_single_ge_tensor_ = nullptr;
   ConvertInputTensorsFunObj convert_input_tensors_ = nullptr;
   // df_graph_manger

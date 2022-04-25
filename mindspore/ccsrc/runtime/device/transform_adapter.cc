@@ -63,7 +63,7 @@ transform::MeTensorPtr TransFormAdapter::ConvertGeTensor(const transform::GeTens
 }
 
 transform::MeTensorPtr TransFormAdapter::ConvertGeTensor(const transform::GeTensorPtr &ge_tensors,
-                                                         const std::vector<ShapeVector> &request_dims) {
+                                                         const ShapeVector &request_dims) {
   MS_EXCEPTION_IF_NULL(convert_ge_tensor_);
   transform::MeTensorPtr me_tensor = nullptr;
   convert_ge_tensor_(ge_tensors, request_dims, &me_tensors);

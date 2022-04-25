@@ -66,7 +66,7 @@ bool GetParameterShape(const FuncGraphPtr &graph, const std::string &param_name,
 
 static tensor::TensorPtr GetMeTensorTransformed(uint32_t graph_id, const std::string &parameter_name,
                                                 const std::shared_ptr<ge::Tensor> &ge_tensor_ptr) {
-  FuncGraphPtr abf_graph = transform_adapter::TransFormAdapter::GetInstance().GetAnfGraph(graph_id);
+  FuncGraphPtr anf_graph = transform_adapter::TransFormAdapter::GetInstance().GetAnfGraph(graph_id);
   if (anf_graph == nullptr) {
     MS_LOG(ERROR) << "Get anf graph failed during callback";
     return nullptr;
