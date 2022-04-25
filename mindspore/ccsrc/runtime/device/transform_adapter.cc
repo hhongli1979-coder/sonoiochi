@@ -171,61 +171,70 @@ void TransFormAdapter::InitConvert(const transform::AnfGraphPtr &anf_graph) {
 
 transform::DfGraphPtr TransFormAdapter::GetInitGraph() {
   MS_EXCEPTION_IF_NULL(get_init_graph_);
-  mindspore::transform::DfGraphPtr df_graph;
-  get_init_graph_(convert_, &df_graph);
-  return df_graph;
+//  mindspore::transform::DfGraphPtr df_graph;
+//  get_init_graph_(convert_, &df_graph);
+//  return df_graph;
+  return convert_->GetInitGraph();
 }
 
 transform::DfGraphPtr TransFormAdapter::GetComputeGraph() {
   MS_EXCEPTION_IF_NULL(get_compute_graph_);
-  mindspore::transform::DfGraphPtr df_graph;
-  get_compute_graph_(convert_, &df_graph);
-  return df_graph;
+//  mindspore::transform::DfGraphPtr df_graph;
+//  get_compute_graph_(convert_, &df_graph);
+//  return df_graph;
+  return convert_->GetComputeGraph();
 }
 
 transform::DfGraphPtr TransFormAdapter::GetBroadcastGraph() {
   MS_EXCEPTION_IF_NULL(get_broadcast_graph_);
-  mindspore::transform::DfGraphPtr df_graph;
-  get_broadcast_graph_(convert_, &df_graph);
-  return df_graph;
+//  mindspore::transform::DfGraphPtr df_graph;
+//  get_broadcast_graph_(convert_, &df_graph);
+//  return df_graph;
+  return convert_->GetBroadcastGraph();
 }
 
 transform::DfGraphConvertor TransFormAdapter::BuildGraph() {
   MS_EXCEPTION_IF_NULL(build_graph_);
-  mindspore::transform::DfGraphConvertorPtr df_graph;
-  build_graph_(convert_, &df_graph);
-  return df_graph.get();
+//  mindspore::transform::DfGraphConvertorPtr df_graph;
+//  build_graph_(convert_, &df_graph);
+//  return df_graph.get();
+  return convert_->BuildGraph();
 }
 
 transform::DfGraphConvertor TransFormAdapter::ConvertAllNode() {
   MS_EXCEPTION_IF_NULL(convert_all_node_);
-  mindspore::transform::DfGraphConvertorPtr df_graph;
-  convert_all_node_(convert_, &df_graph);
-  return df_graph.get();
+//  mindspore::transform::DfGraphConvertorPtr df_graph;
+//  convert_all_node_(convert_, &df_graph);
+//  return df_graph.get();
+  return convert_->ConvertAllNode();
 }
 
 transform::DfGraphPtr TransFormAdapter::GetSaveCheckpointGraph() {
   MS_EXCEPTION_IF_NULL(get_save_checkpoint_);
-  mindspore::transform::DfGraphPtr df_graph;
-  get_save_checkpoint_(convert_, &df_graph);
-  return df_graph;
+//  mindspore::transform::DfGraphPtr df_graph;
+//  get_save_checkpoint_(convert_, &df_graph);
+//  return df_graph;
+  return convert_->GetSaveCheckpointGraph();
 }
 
 transform::DfGraphConvertor TransFormAdapter::GenerateCheckpointGraph() {
   MS_EXCEPTION_IF_NULL(generate_checkpoint_graph_);
-  mindspore::transform::DfGraphConvertorPtr df_graph;
-  generate_checkpoint_graph_(convert_, &df_graph);
-  return df_graph.get();
+//  mindspore::transform::DfGraphConvertor df_graph;
+//  generate_checkpoint_graph_(convert_, &df_graph);
+//  return df_graph.get();
+  return convert_->GenerateCheckpointGraph();
 }
 
 void TransFormAdapter::InitParam(const transform::TensorOrderMap &tensors) {
   MS_EXCEPTION_IF_NULL(init_param_);
-  init_param_(convert_, tensors);
+//  init_param_(convert_, tensors);
+  convert_->InitParam(tensors);
 }
 
 void TransFormAdapter::GenerateBroadcastGraph(const transform::TensorOrderMap &tensors) {
   MS_EXCEPTION_IF_NULL(generate_broadcast_graph_);
-  generate_broadcast_graph_(convert_, tensors);
+//  generate_broadcast_graph_(convert_, tensors);
+  convert_->GenerateBroadcastGraph(tensors);
 }
 
 void TransFormAdapter::FindAdapter(const std::string &op_name, bool train) {
@@ -258,15 +267,15 @@ void TransFormAdapter::InitAllHandle() {
   graph_runner_ = DlsymFuncObj(GraphRunner, handle_);
   // convert
   init_convert_ = DlsymFuncObj(InitConvert, handle_);
-  get_init_graph_ = DlsymFuncObj(GetInitGraph, handle_);
-  get_compute_graph_ = DlsymFuncObj(GetComputeGraph, handle_);
-  get_broadcast_graph_ = DlsymFuncObj(GetBroadcastGraph, handle_);
-  build_graph_ = DlsymFuncObj(BuildGraph, handle_);
-  convert_all_node_ = DlsymFuncObj(ConvertAllNode, handle_);
-  get_save_checkpoint_ = DlsymFuncObj(GetSaveCheckpointGraph, handle_);
-  generate_checkpoint_graph_ = DlsymFuncObj(GenerateCheckpointGraph, handle_);
-  init_param_ = DlsymFuncObj(InitParam, handle_);
-  generate_broadcast_graph_ = DlsymFuncObj(GenerateBroadcastGraph, handle_);
+//  get_init_graph_ = DlsymFuncObj(GetInitGraph, handle_);
+//  get_compute_graph_ = DlsymFuncObj(GetComputeGraph, handle_);
+//  get_broadcast_graph_ = DlsymFuncObj(GetBroadcastGraph, handle_);
+//  build_graph_ = DlsymFuncObj(BuildGraph, handle_);
+//  convert_all_node_ = DlsymFuncObj(ConvertAllNode, handle_);
+//  get_save_checkpoint_ = DlsymFuncObj(GetSaveCheckpointGraph, handle_);
+//  generate_checkpoint_graph_ = DlsymFuncObj(GenerateCheckpointGraph, handle_);
+//  init_param_ = DlsymFuncObj(InitParam, handle_);
+//  generate_broadcast_graph_ = DlsymFuncObj(GenerateBroadcastGraph, handle_);
   find_adapter_ = DlsymFuncObj(FindAdapter, handle_);
   get_ = DlsymFuncObj(getFunObj, handle_);
 }
