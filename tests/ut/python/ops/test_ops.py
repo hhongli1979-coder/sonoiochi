@@ -38,6 +38,7 @@ from mindspore.ops.operations.array_ops import Triu
 from mindspore.ops.operations.array_ops import MatrixDiagV3
 from mindspore.ops.operations.array_ops import MatrixDiagPartV3
 from mindspore.ops.operations.array_ops import MatrixSetDiagV3
+from mindspore.ops.operations.math_ops import RaggedRange
 from mindspore.ops.operations.nn_ops import FractionalMaxPool
 from mindspore.ops.operations._grad_ops import FractionalMaxPoolGrad
 from mindspore.ops.operations.nn_ops import FractionalMaxPool3DWithFixedKsize
@@ -2662,6 +2663,12 @@ test_case_array_ops = [
         'desc_inputs': [Tensor(np.array([1, 2, 3]), mstype.int32),
                         Tensor(np.array([5, 2, 3]), mstype.int32)],
         'skip': ['backward']}),
+    ('RaggedRange', {
+        'block': RaggedRange(Tsplits=mstype.int32),
+        'desc_inputs': [Tensor(np.array([2, 5, 8]), mstype.int32),
+                        Tensor(np.array([3, 5, 12]), mstype.int32),
+                        Tensor(np.array([1, 1, 1]), mstype.int32)],
+        'skip': ['backward']}),
     ('BitwiseAnd', {
         'block': P.BitwiseAnd(),
         'desc_inputs': [Tensor(np.array([0, 0, 1, -1, 1, 1, 1]), mstype.int16),
@@ -3010,7 +3017,7 @@ test_case_array_ops = [
         'skip': ['backward'],
     }),
     ('Cummax', {
-        'block': P.Cummax(dim=-1),
+        'block': P.Cummax(axis=0),
         'desc_inputs': [Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]])],
         'skip': ['backward'],
     }),

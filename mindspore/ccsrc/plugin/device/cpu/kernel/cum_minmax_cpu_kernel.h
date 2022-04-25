@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_CUM_OP_CPU_KERNEL_H_
-#define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_CUM_OP_CPU_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_CUM_MINMAX_CPU_KERNEL_H_
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_CUM_MINMAX_CPU_KERNEL_H_
 
 #include <vector>
 #include <utility>
@@ -27,12 +27,14 @@
 
 namespace mindspore {
 namespace kernel {
+constexpr auto kCummin = "Cummin";
+constexpr auto kCummax = "Cummax";
 constexpr auto kUnKnown = "UnKnown";
-class CumOpCpuKernelMod : public NativeCpuKernelMod {
+class CumMinMaxCpuKernelMod : public NativeCpuKernelMod {
  public:
-  CumOpCpuKernelMod() = default;
-  explicit CumOpCpuKernelMod(const std::string &kernel_type) : kernel_type_(kernel_type) {}
-  ~CumOpCpuKernelMod() override = default;
+  CumMinMaxCpuKernelMod() = default;
+  explicit CumMinMaxCpuKernelMod(const std::string &kernel_type) : kernel_type_(kernel_type) {}
+  ~CumMinMaxCpuKernelMod() override = default;
 
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs) override;
@@ -54,9 +56,9 @@ class CumOpCpuKernelMod : public NativeCpuKernelMod {
   template <typename T, typename S>
   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs);
 
-  using CumMinMaxLaunchFunc = std::function<bool(CumOpCpuKernelMod *, const std::vector<kernel::AddressPtr> &,
+  using CumMinMaxLaunchFunc = std::function<bool(CumMinMaxCpuKernelMod *, const std::vector<kernel::AddressPtr> &,
                                                  const std::vector<kernel::AddressPtr> &)>;
-  static std::vector<std::pair<KernelAttr, CumMinMaxLaunchFunc>> func_list_;
+  static std::map<std::string, std::vector<std::pair<KernelAttr, CumMinMaxLaunchFunc>>> func_list_;
   CumMinMaxLaunchFunc kernel_func_;
   BaseOperatorPtr base_operator_;
   int64_t inner_size_{1};
@@ -69,4 +71,4 @@ class CumOpCpuKernelMod : public NativeCpuKernelMod {
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_CUM_OP_CPU_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_CUM_MINMAX_CPU_KERNEL_H_

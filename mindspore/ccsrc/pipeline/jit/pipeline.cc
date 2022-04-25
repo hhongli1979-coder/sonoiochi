@@ -750,14 +750,13 @@ std::vector<ActionItem> GetPipeline(const ResourcePtr &resource, const std::stri
   if (distributed::cluster::ClusterContext::instance()->initialized()) {
     auto node = distributed::cluster::ClusterContext::instance()->node();
     MS_EXCEPTION_IF_NULL(node);
-    MS_LOG(INFO) << "Cluster is initialized. This node role is " << node->role();
-    switch (node->role()) {
-      case ps::core::NodeRole::SERVER:
-        return PServerPipeline(resource);
-      case ps::core::NodeRole::SCHEDULER:
-        return PSchedulerPipeline(resource);
-      default:
-        break;
+    const auto &cluster_ctx = distributed::cluster::ClusterContext::instance();
+    MS_EXCEPTION_IF_NULL(cluster_ctx);
+    MS_LOG(INFO) << "Cluster is initialized. This node role is " << cluster_ctx->node_role();
+    if (cluster_ctx->node_role() == distributed::kEnvRoleOfServer) {
+      return PServerPipeline(resource);
+    } else if (cluster_ctx->node_role() == distributed::kEnvRoleOfScheduler) {
+      return PSchedulerPipeline(resource);
     }
   }
 #endif
@@ -896,7 +895,6 @@ void GraphExecutorPy::ReleaseResource(const py::object &phase) {
   // Python threads is released.
   parse::data_converter::ClearObjectCache();
   parse::Parser::CleanParserResource();
-  parse::CleanDataClassToClassMap();
   trace::ClearTraceStack();
   // Reclaim all resource used by optimizer;
   ReclaimOptimizer();
@@ -1569,7 +1567,6 @@ void MemoryRecycle() {
   // Python threads is released.
   parse::data_converter::ClearObjectCache();
   parse::Parser::CleanParserResource();
-  parse::CleanDataClassToClassMap();
   trace::ClearTraceStack();
   FuncGraphLoopBreaker::Inst().BreakLoop();
 }
@@ -1657,9 +1654,6 @@ void ClearResAtexit() {
 #endif
 
   ReleaseGeTsd();
-  MS_LOG(INFO) << "Start clear python_adapter...";
-  python_adapter::ResetPythonScope();
-  MS_LOG(INFO) << "End clear python_adapter.";
 
   MS_LOG(INFO) << "Start clear AnalysisResultCacheMgr...";
   abstract::AnalysisResultCacheMgr::GetInstance().Clear();
@@ -1672,6 +1666,11 @@ void ClearResAtexit() {
   MS_LOG(INFO) << "Start clear AnalysisSchedule...";
   abstract::AnalysisSchedule::GetInstance().Stop();
   MS_LOG(INFO) << "End clear AnalysisSchedule...";
+
+  // Python object needs to be freed after AnalysisResultCacheMgr and AnalysisContext.
+  MS_LOG(INFO) << "Start clear python_adapter...";
+  python_adapter::ResetPythonScope();
+  MS_LOG(INFO) << "End clear python_adapter.";
 #ifdef ENABLE_DEBUGGER
   Debugger::GetInstance()->Reset();
 #endif
@@ -1685,10 +1684,6 @@ void ClearResAtexit() {
   MS_LOG(INFO) << "Start clear Parser...";
   parse::Parser::CleanParserResource();
   MS_LOG(INFO) << "End clear Parser...";
-
-  MS_LOG(INFO) << "Start CleanDataClassToClassMap...";
-  parse::CleanDataClassToClassMap();
-  MS_LOG(INFO) << "End CleanDataClassToClassMap...";
 
   MS_LOG(INFO) << "Start ClearTraceStack...";
   trace::ClearTraceStack();
