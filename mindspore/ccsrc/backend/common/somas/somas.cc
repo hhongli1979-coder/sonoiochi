@@ -955,6 +955,7 @@ void Somas::RefNodeProcess(const session::KernelGraph *graph) {
           union_tensors_list_.push_back(refnode_input_output);
           MS_LOG(INFO) << "RefNode: input " << input_tensor->GetId() << " output " << output_tensor->GetId();
         } else {
+          output_tensor->type_ = kGraphInput;
           output_tensor->aligned_size_ = 0;
         }
       }
@@ -1082,6 +1083,17 @@ void Somas::CommunicationNodeProcess(const session::KernelGraph *graph) {
                           << " has same output tensor, please double check node output tensors.";
       }
       contiguous_tensors_list_.push_back(outputs);
+    }
+
+    // check the tensors of the list
+    std::set<size_t> all_contiguous_tensors_set;
+    size_t all_contiguous_tensors_num = 0;
+    for (auto &tensors : contiguous_tensors_list_) {
+      all_contiguous_tensors_num += tensors.size();
+      all_contiguous_tensors_set.insert(tensors.begin(), tensors.end());
+    }
+    if (all_contiguous_tensors_num != all_contiguous_tensors_set.size()) {
+      MS_LOG(EXCEPTION) << "Please check the CommunicationNodes, some tensor are in multiple contiguous list";
     }
   }
 }
