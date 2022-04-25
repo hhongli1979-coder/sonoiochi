@@ -839,6 +839,9 @@ void MindRTBackend::RunGraphBySingleOp(const ActorInfo &actor_info, const GraphC
         device_address->SetNodeIndex(value_node, i);
         runtime::DeviceTensorStore::GetInstance().Insert(front_node.get(), device_address);
         runtime::UpdateRefCount(device_address.get(), true);
+
+        // For task args update
+        AnfAlgo::SetOutputAddr(device_address, 0, value_node.get());
       }
     }
 

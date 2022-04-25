@@ -27,7 +27,8 @@ TbeTask::TbeTask(const ModelContext &model_context, const std::shared_ptr<TbeTas
       task_info_(task_info),
       stream_(nullptr),
       stub_func_(nullptr),
-      args_(nullptr) {
+      args_(nullptr),
+      args_size_(0) {
   MS_EXCEPTION_IF_NULL(task_info);
 
   auto stream_list = model_context.stream_list();
@@ -52,6 +53,31 @@ TbeTask::~TbeTask() {
   }
 }
 
+bool TbeTask::UpdateArgs(const std::vector<void *> &inputs, const std::vector<void *> &outputs,
+                         const std::vector<void *> &workspaces, void *stream) {
+  MS_LOG(INFO) << "UpdateArgs for " << task_name() << " start";
+  std::vector<void *> tensor_device_addrs;
+  tensor_device_addrs.insert(tensor_device_addrs.end(), inputs.begin(), inputs.end());
+  tensor_device_addrs.insert(tensor_device_addrs.end(), task_info_->output_data_addrs().begin(),
+                             task_info_->output_data_addrs().end());
+  tensor_device_addrs.insert(tensor_device_addrs.end(), task_info_->workspace_addrs().begin(),
+                             task_info_->workspace_addrs().end());
+  auto args_size = static_cast<uint32_t>(tensor_device_addrs.size() * sizeof(void *));
+  if (args_size != args_size_) {
+    MS_LOG(ERROR) << "Update args_size:" << args_size << " is not equal to origin args_size_:" << args_size_;
+    return false;
+  }
+
+  auto rt_ret = rtMemcpyAsync(args_, args_size_, reinterpret_cast<void *>(tensor_device_addrs.data()), args_size_,
+                         RT_MEMCPY_HOST_TO_DEVICE_EX, stream);
+  if (rt_ret != RT_ERROR_NONE) {
+    MS_LOG(ERROR) << "rtMemcpyAsync failed, ret:" << rt_ret;
+    return false;
+  }
+  MS_LOG(INFO) << "UpdateArgs for " << task_name() << " end";
+  return true;
+}
+
 void TbeTask::Distribute() {
   MS_LOG(INFO) << "InitTbeTask start.";
   MS_EXCEPTION_IF_NULL(stream_);
@@ -74,14 +100,14 @@ void TbeTask::Distribute() {
                              task_info_->output_data_addrs().end());
   tensor_device_addrs.insert(tensor_device_addrs.end(), task_info_->workspace_addrs().begin(),
                              task_info_->workspace_addrs().end());
-  auto args_size = static_cast<uint32_t>(tensor_device_addrs.size() * sizeof(void *));
+  args_size_ = static_cast<uint32_t>(tensor_device_addrs.size() * sizeof(void *));
 
-  rt_ret = rtMalloc(&args_, args_size, RT_MEMORY_HBM);
+  rt_ret = rtMalloc(&args_, args_size_, RT_MEMORY_HBM);
   if (rt_ret != RT_ERROR_NONE) {
-    MS_LOG(EXCEPTION) << "Call rt api rtMalloc failed, ret: " << rt_ret << " mem size " << args_size;
+    MS_LOG(EXCEPTION) << "Call rt api rtMalloc failed, ret: " << rt_ret << " mem size " << args_size_;
   }
 
-  rt_ret = aclrtMemcpy(args_, args_size, reinterpret_cast<void *>(tensor_device_addrs.data()), args_size,
+  rt_ret = aclrtMemcpy(args_, args_size_, reinterpret_cast<void *>(tensor_device_addrs.data()), args_size_,
                        ACL_MEMCPY_HOST_TO_DEVICE);
   if (rt_ret != RT_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "Call rt api rtMemcpy failed, ret: " << rt_ret;
@@ -91,10 +117,10 @@ void TbeTask::Distribute() {
   auto dump_flag = task_info_->dump_flag() ? RT_KERNEL_DUMPFLAG : RT_KERNEL_DEFAULT;
   rtArgsEx_t args_info = {};
   args_info.args = args_;
-  args_info.argsSize = args_size;
+  args_info.argsSize = args_size_;
   rt_ret = rtKernelLaunchWithFlagV2(stub_func_, task_info_->block_dim(), &args_info, nullptr, stream_, dump_flag);
   if (rt_ret != RT_ERROR_NONE) {
-    MS_LOG(EXCEPTION) << "Call rt api rtKernelLaunch failed, ret: " << rt_ret << " mem size " << args_size;
+    MS_LOG(EXCEPTION) << "Call rt api rtKernelLaunch failed, ret: " << rt_ret << " mem size " << args_size_;
   }
   MS_LOG(INFO) << "[DataDump] task name: " << task_info_->op_name() << " dump_flag: " << dump_flag;
 }

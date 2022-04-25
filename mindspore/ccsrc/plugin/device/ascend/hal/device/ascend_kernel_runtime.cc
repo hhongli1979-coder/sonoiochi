@@ -499,6 +499,63 @@ bool AscendKernelRuntime::GenTask(const session::KernelGraph &graph) {
   return true;
 }
 
+bool AscendKernelRuntime::UpdateTaskArgs(const session::KernelGraph &graph) {
+  const auto &nodes = graph.execution_order();
+  auto iter = graph_model_map_.find(graph.graph_id());
+  if (iter == graph_model_map_.end()) {
+    MS_LOG(ERROR) << "Cannot find rtModel with graph:" << graph.graph_id();
+    return false;
+  }
+
+  auto task_list = ModelRunner::Instance().GetTaskList(iter->first);
+
+  auto node_size = nodes.size();
+  if (node_size != task_list.size()) {
+    MS_LOG(ERROR) << "graph nodes size:" << node_size << " task list size:" << task_list.size() << " not equal";
+    return false;
+  }
+
+  for (size_t i = 0; i < node_size; ++i) {
+    auto node = nodes[i];
+    auto kernel_mod = AnfAlgo::GetKernelMod(node);
+    MS_EXCEPTION_IF_NULL(kernel_mod);
+    KernelLaunchInfo kernel_launch_info;
+    GenLaunchArgs(*kernel_mod, node, &kernel_launch_info);
+
+    std::vector<void *> inputs;
+    std::transform(kernel_launch_info.inputs_.begin(), kernel_launch_info.inputs_.end(), std::back_inserter(inputs), [](const AddressPtr &address){
+      return address->addr;
+    });
+
+    std::vector<void *> outputs;
+    std::transform(kernel_launch_info.outputs_.begin(), kernel_launch_info.outputs_.end(), std::back_inserter(outputs), [](const AddressPtr &address){
+      return address->addr;
+    });
+
+    std::vector<void *> workspaces;
+    std::transform(kernel_launch_info.workspaces_.begin(), kernel_launch_info.workspaces_.end(), std::back_inserter(workspaces), [](const AddressPtr &address){
+      return address->addr;
+    });
+
+    auto task = task_list[i];
+    if (!task->UpdateArgs(inputs, outputs, workspaces, compute_stream())) {
+      MS_LOG(ERROR) << "task UpdateArgs failed";
+      return false;
+    }
+  }
+  // TODO(jojo): Insert Event between compute_stream and rtModel stream
+  auto event = CreateDeviceEvent();
+  auto model_stream = GetModelStream(graph.graph_id());
+  MS_EXCEPTION_IF_NULL(event);
+  event->set_wait_stream(model_stream);
+  event->set_record_stream(compute_stream());
+  event->RecordEvent();
+  event->WaitEvent();
+  // Update graph->evnet pair
+  graph_event_[graph.graph_id()] = event;
+  return true;
+}
+
 bool AscendKernelRuntime::LoadTask(const session::KernelGraph &graph) {
   SetCurrentContext();
   if (graph.is_dynamic_shape()) {
@@ -1086,6 +1143,11 @@ bool AscendKernelRuntime::RunTask(const session::KernelGraph &graph) {
 
   if (!CheckGraphIdValid(graph.graph_id())) {
     MS_LOG(ERROR) << "GraphId:" << graph.graph_id() << " Invalid! Graph RunTask without GenTask.";
+    return false;
+  }
+
+  if (!UpdateTaskArgs(graph)) {
+    MS_LOG(ERROR) << "Update task args failed, graph:" << graph.graph_id();
     return false;
   }
 
