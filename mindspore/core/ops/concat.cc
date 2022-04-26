@@ -25,6 +25,13 @@
 namespace mindspore {
 namespace ops {
 namespace {
+bool IsEmptyShape(const std::vector<int64_t> &shape) {
+  if (shape[0] == 0) {
+    return true;
+  }
+  return false;
+}
+
 abstract::ShapePtr ConcatInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
@@ -42,16 +49,30 @@ abstract::ShapePtr ConcatInferShape(const PrimitivePtr &primitive, const std::ve
   auto element0 = elements[0]->cast<abstract::AbstractTensorPtr>();
   MS_EXCEPTION_IF_NULL(element0);
   auto element0_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(element0->BuildShape())[kShape];
+  if (IsEmptyShape(element0_shape)) {
+    for (size_t i = 0; i < elements.size(); ++i) {
+      auto shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(
+        elements[i]->cast<abstract::AbstractTensorPtr>()->BuildShape())[kShape];
+      if (shape.size() != 0 && shape[0] > 0) {
+        element0_shape = shape;
+        break;
+      }
+    }
+  }
+
   auto element0_rank = element0_shape.size();
   auto axis_temp = GetValue<int64_t>(primitive->GetAttr(kAxis));
   CheckAndConvertUtils::CheckInRange<int64_t>("Concat axis", axis_temp, kIncludeBoth,
                                               {-SizeToLong(element0_rank), SizeToLong(element0_rank) - kOneNum},
                                               prim_name);
   auto axis = axis_temp < 0 ? LongToSize(axis_temp + element0_rank) : LongToSize(axis_temp);
-  int64_t all_shp = element0_shape[axis];
-  for (size_t i = 1; i < elements.size(); ++i) {
+  int64_t all_shp = 0;
+  for (size_t i = 0; i < elements.size(); ++i) {
     std::string elementi = "element" + std::to_string(i);
     auto elementi_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(elements[i]->BuildShape())[kShape];
+    if (elementi_shape.size() == 0 || elementi_shape[0] == 0) {
+      continue;
+    }
     (void)CheckAndConvertUtils::CheckInteger(elementi + " shape rank", SizeToLong(elementi_shape.size()), kEqual,
                                              SizeToLong(element0_shape.size()), prim_name);
     for (size_t j = 0; j < element0_rank; ++j) {
