@@ -377,3 +377,11 @@ class Series(PlanOpMixin):
 
     def isnull(self):
         return self.isna()
+
+    def max(self, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):    
+        result = self._qc.max(self, axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
+        return result
+
+    def min(self, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):      
+        result = self._qc.min(self, axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
+        return result

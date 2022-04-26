@@ -558,7 +558,11 @@ class EagerFrame(BaseFrame):
 
     def fold(self, fold_func, axis=0):
         output_partitions = self.ops.reduce(self.partitions, fold_func, axis)
-        return EagerFrame(output_partitions)
+        #if output_partitions only contain one scalar, return the scalar directly
+        if output_partitions.size==1 and np.isscalar(output_partitions[0][0]):
+            return output_partitions[0][0]    
+        else:
+            return EagerFrame(output_partitions)   
 
     def get_internal_loc(self, loc, axis, allow_append=False):
         """Get the partition location and location inside the partition given a global location.

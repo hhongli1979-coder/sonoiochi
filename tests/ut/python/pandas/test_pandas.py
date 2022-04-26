@@ -259,15 +259,60 @@ def test_max():
 
     TESTUTIL.compare(test_max_fn, TESTUTIL.create_df_gaussian)
 
+def test_series_max():
+    """
+    Test series max
+    """
+
+    def test_series_max_fn(s):
+        s = s.max()
+        return s
+
+    TESTUTIL.compare(test_series_max_fn, TESTUTIL.create_series_dup)
+    TESTUTIL.compare(test_series_max_fn, TESTUTIL.create_series_range)
+    TESTUTIL.compare(test_series_max_fn, TESTUTIL.create_series_unique)
+    TESTUTIL.compare(test_series_max_fn, TESTUTIL.create_series_large)
+
+def test_hierarchical_series_max():
+    """
+    Test hierarchical series max
+    """
+    def test_hierarchical_series_max_fn(s):
+        s = s.max(level='blooded')
+        return s
+    TESTUTIL.compare(test_hierarchical_series_max_fn, TESTUTIL.create_hierarchical_series)  
+
 def test_min():
     """
-    Test max
+    Test min
     """
     def test_min_fn(df):
         df = df.min()
         return df
 
     TESTUTIL.compare(test_min_fn, TESTUTIL.create_df_gaussian)
+
+def test_series_min():
+    """
+    Test series min
+    """
+    def test_series_min_fn(s):
+        s = s.min()
+        return s
+
+    TESTUTIL.compare(test_series_min_fn, TESTUTIL.create_series_dup)
+    TESTUTIL.compare(test_series_min_fn, TESTUTIL.create_series_range)
+    TESTUTIL.compare(test_series_min_fn, TESTUTIL.create_series_unique)
+    TESTUTIL.compare(test_series_min_fn, TESTUTIL.create_series_large)
+
+def test_hierarchical_series_min():
+    """
+    Test hierarchical series min
+    """
+    def test_hierarchical_series_min_fn(s):
+        s = s.min(level='blooded')
+        return s
+    TESTUTIL.compare(test_hierarchical_series_min_fn, TESTUTIL.create_hierarchical_series)
 
 def test_align():
     """
@@ -1533,6 +1578,8 @@ if __name__ == "__main__":
     test_where()
     test_mask()
     test_series_value_counts()
+    test_series_max()
+    test_series_min()
     test_median()
     test_todict()
     test_tolist()

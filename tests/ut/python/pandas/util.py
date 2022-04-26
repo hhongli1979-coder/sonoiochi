@@ -243,6 +243,17 @@ class TestUtil:
         ser = module.Series(range(1000))
         return ser
 
+    def create_hierarchical_series(self, module):
+        idx = pd.MultiIndex.from_arrays([['warm', 'warm', 'cold', 'cold'], ['fox', 'lion', 'snake', 'spider']], names=['blooded', 'animal'])
+        ser = module.Series([4,4,0,8], name="legs", index=idx)
+        return ser
+
+
+    def create_series_large(self, module):
+        np.random.seed(100)
+        ser = module.Series(np.random.randint(0, 100, size = 100000))
+        return ser
+
     def create_series_unique(self, module):
         ser = module.Series([1])
         return ser
@@ -320,9 +331,13 @@ class TestUtil:
                 assert np.array_equal(lazy_result, df_ms)
         else:
             ## compare scalar
-            assert df == df_ms
             if lazy_result is not None:
-                assert lazy_result == df_ms
+                df = lazy_result
+            if type(df) == type(df_ms):
+                assert df==df_ms
+            else:
+                assert False
+            
 
 
     def run_all_compare_time(self, function, create_fn=None, prep_fn=None):

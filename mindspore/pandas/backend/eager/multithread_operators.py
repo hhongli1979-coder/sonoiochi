@@ -93,6 +93,9 @@ def reduce(partitions, reduce_func, axis=0):
         else:
             data_r, data_c = (len(data), 1)
         data = reduce_func(data)
+        #if result is scalar, return directly
+        if np.isscalar(data):
+            return data
         if isinstance(data, pandas.Series):
             data = data.to_frame()
         if is_series:

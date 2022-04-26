@@ -123,18 +123,24 @@ class QueryCompiler:
     @classmethod
     def max(cls, input_dataframe, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):
         fold_func = ff.max(axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
-
-        frame = input_dataframe.backend_frame.fold(fold_func)
-        return mpd.Series(backend_frame=frame)
+        result = input_dataframe.backend_frame.fold(fold_func)
+        if is_scalar(result):
+            return result
+        else:
+            if result.series_like:
+                return mpd.Series(backend_frame=result)
+            return mpd.DataFrame(backend_frame=result)
 
     @classmethod
     def min(cls, input_dataframe, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):
         fold_func = ff.min(axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
-
-        frame = input_dataframe.backend_frame.fold(fold_func)
-        if frame.series_like:
-            return mpd.Series(backend_frame=frame)
-        return mpd.Series(backend_frame=frame)
+        result = input_dataframe.backend_frame.fold(fold_func)
+        if is_scalar(result):
+            return result
+        else:
+            if result.series_like:
+                return mpd.Series(backend_frame=result)
+            return mpd.DataFrame(backend_frame=result)
 
     @classmethod
     def from_numpy(cls, input_array):
@@ -1385,7 +1391,6 @@ class QueryCompiler:
         frame.set_index(new_index)
         if not inplace:
             return mpd.DataFrame(backend_frame=frame)
-
 
 def get_groupby_reduce_functions(groupby_method_name, by_names):
     groupby_reduce_functions = {
