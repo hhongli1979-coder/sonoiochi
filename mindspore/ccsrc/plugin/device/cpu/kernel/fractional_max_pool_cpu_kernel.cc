@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "plugin/device/cpu/kernel/fractional_max_pool_cpu_kernel.h"
+#include "plugin/device/cpu/kernel/fractional_max_pool_grad_cpu_kernel.h"
 #include <algorithm>
 #include <utility>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
@@ -22,11 +22,10 @@
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr size_t kInputsNum = 1;
-constexpr size_t kOutputsNum = 3;
-constexpr size_t kInputDims = 4;
-constexpr size_t kPoolingRatioIndex0 = 0;
-constexpr size_t kPoolingRatioIndex3 = 3;
+constexpr size_t kInputsNum = 5;
+constexpr size_t kOutputsNum = 1;
+constexpr int kInvalidMaxPoolingIndex = -1;
+constexpr size_t tensor_in_and_out_dims = 4;
 constexpr size_t kInputShapeIndexN = 0;
 constexpr size_t kInputShapeIndexH = 1;
 constexpr size_t kInputShapeIndexW = 2;
@@ -35,39 +34,23 @@ constexpr size_t kOutputShapeIndexN = 0;
 constexpr size_t kOutputShapeIndexH = 1;
 constexpr size_t kOutputShapeIndexW = 2;
 constexpr size_t kOutputShapeIndexC = 3;
+constexpr size_t kInputIndex2 = 2;
+constexpr size_t kInputIndex3 = 3;
+constexpr size_t kInputIndex4 = 4;
 }  // namespace
 
-void FractionalMaxPoolCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
+void FractionalMaxPoolGradCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
-  input_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  output_shape_ = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
-  if (input_shape_.size() != kInputDims) {
-    MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', the input 'x' must be 4-dimensional.";
-  }
-  for (size_t i = 0; i < input_shape_.size(); i++) {
-    if (input_shape_[i] <= 0) {
-      MS_EXCEPTION(ValueError) << "For '" << kernel_name_
-                               << "', expected input have non-empty spatial dimensions, "
-                                  "but input has sizes "
-                               << input_shape_[i] << " with dimension " << i << " being empty.";
-    }
-  }
-  pooling_ratio_ = common::AnfAlgo::GetNodeAttr<std::vector<float>>(kernel_node, "pooling_ratio");
-  if (pooling_ratio_.size() != kInputDims) {
-    MS_EXCEPTION(ValueError) << "For '" << kernel_name_
-                             << "', the size of parameter 'pooling_ratio' must be 4, but got " << pooling_ratio_.size()
-                             << ".";
-  }
-  if (pooling_ratio_[kPoolingRatioIndex0] != 1.0 || pooling_ratio_[kPoolingRatioIndex3] != 1.0) {
-    MS_EXCEPTION(ValueError) << "For '" << kernel_name_
-                             << "', the first and last elements of parameter 'pooling_ratio' must be 1.0.";
-  }
-  pseudo_random_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, "pseudo_random");
   overlapping_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, "overlapping");
-  deterministic_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, "deterministic");
-  seed_ = static_cast<int>(common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, "seed"));
-  seed2_ = static_cast<int>(common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, "seed2"));
+  tensor_in_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+  if (tensor_in_shape_.size() != tensor_in_and_out_dims) {
+    MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', input 'orig_input' must be a tensor of rank 4.";
+  }
+  tensor_out_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
+  if (tensor_out_shape_.size() != tensor_in_and_out_dims) {
+    MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', input 'orig_output' must be a tensor of rank 4.";
+  }
 
   auto kernel_attr = GetKernelAttrFromNode(kernel_node);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
@@ -78,213 +61,171 @@ void FractionalMaxPoolCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   kernel_func_ = func_list_[index].second;
 }
 
-static std::vector<int64_t> GeneratePoolingSequencePseudoRandom(size_t input_length, size_t output_length, int seed) {
-  std::vector<int64_t> cum_seq(output_length + 1, 0);
-  std::vector<int64_t> diff(output_length, 0);
-  if (output_length == 0) {
-    MS_EXCEPTION(ValueError) << "For FractionalAvgPool, output_length got 0, please check it.";
-  } else {
-    // generate random number u which is in (0,1)
-    double alpha = static_cast<double>(input_length) / output_length;
-    int k = input_length / output_length;
-    double u_max1 = (k + 2) / alpha - 1;
-    if ((alpha - (output_length - 1)) == 0) {
-      MS_EXCEPTION(ValueError) << "For FractionalAvgPool, the input_length and output_length is wrong, please check "
-                                  "the parameter 'pooling ratio'.";
-    } else {
-      double u_max2 = (input_length + 1 - k) / alpha - (output_length - 1);
-      double max_u = std::min(u_max1, u_max2);
-      std::default_random_engine random(seed);
-      std::uniform_real_distribution<double> dis2(0.0, 1.0);
-      const double u = dis2(random) * max_u;
-      cum_seq[0] = 1;
-      cum_seq[output_length] = input_length + 1;
-      for (size_t i = 1; i < output_length; ++i) {
-        cum_seq[i] = static_cast<int>(ceil(alpha * (i + u)));
-      }
-      for (size_t i = 0; i < output_length; ++i) {
-        diff[i] = cum_seq[i + 1] - cum_seq[i];
-      }
-      return diff;
-    }
-  }
-}
-
-static std::vector<int64_t> GeneratePoolingSequenceRandom(size_t input_length, size_t output_length, int seed) {
-  if (output_length == 0) {
-    MS_EXCEPTION(ValueError) << "For FractionalAvgPool, output_length got 0, please check it.";
-  } else {
-    int k = input_length / output_length;
-    size_t num_random_spot = input_length % output_length;
-    std::vector<int64_t> diff(output_length, k);
-    for (size_t i = 0; i < num_random_spot; ++i) {
-      diff[i] += 1;
-    }
-    std::shuffle(diff.begin(), diff.end(), std::default_random_engine(seed));
-    return diff;
-  }
-}
-
-std::vector<int64_t> GeneratePoolingSequence(size_t input_length, size_t output_length, bool pseudo_random, int seed) {
-  std::vector<int64_t> diff;
-  if (output_length == 0) {
-    MS_EXCEPTION(ValueError) << "For FractionalAvgPool, output_length got 0, please check it.";
-  } else {
-    if (input_length % output_length == 0) {
-      diff = std::vector<int64_t>(output_length, input_length / output_length);
-    } else {
-      if (pseudo_random) {
-        diff = GeneratePoolingSequencePseudoRandom(input_length, output_length, seed);
-      } else {
-        diff = GeneratePoolingSequenceRandom(input_length, output_length, seed);
-      }
-    }
-    int k = input_length / output_length;
-    for (size_t i = 0; i < output_length; i++) {
-      if (diff[i] < k || diff[i] > k + 1) {
-        MS_EXCEPTION(ValueError) << "For FractionalAvgPool, GeneratePoolingSequence diff[" << i << "] is error";
-      }
-    }
-    std::vector<int64_t> cum_seq(output_length + 1, 0);
-    for (size_t i = 1; i < cum_seq.size(); ++i) {
-      cum_seq[i] = cum_seq[i - 1] + diff[i - 1];
-    }
-    return cum_seq;
-  }
-}
-
 template <typename T>
-bool FractionalMaxPoolCpuKernelMod::FractionalMaxPoolLaunch(const std::vector<AddressPtr> &inputs,
-                                                            const std::vector<AddressPtr> &outputs) {
-  T *input_ptr = reinterpret_cast<T *>(inputs[0]->addr);
-  MS_EXCEPTION_IF_NULL(input_ptr);
-  T *output_ptr = reinterpret_cast<T *>(outputs[0]->addr);
-  MS_EXCEPTION_IF_NULL(output_ptr);
-  int64_t *row_pooling_sequence_ptr = reinterpret_cast<int64_t *>(outputs[1]->addr);
-  MS_EXCEPTION_IF_NULL(row_pooling_sequence_ptr);
-  int64_t *col_pooling_sequence_ptr = reinterpret_cast<int64_t *>(outputs[2]->addr);
-  MS_EXCEPTION_IF_NULL(col_pooling_sequence_ptr);
-  for (size_t i = 0; i < kInputDims; i++) {
-    output_shape_[i] = static_cast<size_t>(std::floor(input_shape_[i] / pooling_ratio_[i]));
-    if (output_shape_[i] <= 0) {
-      MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', outputsize[" << i << "] cannot be 0.";
-    }
+bool FractionalMaxPoolGradCpuKernelMod::FractionalMaxPoolGradLaunch(const std::vector<AddressPtr> &inputs,
+                                                                    const std::vector<AddressPtr> &outputs) {
+  typedef Eigen::Map<const Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>> ConstEigenMatrixMap;
+  typedef Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>> EigenMatrixMap;
+  typedef Eigen::Map<Eigen::Matrix<int64_t, Eigen::Dynamic, Eigen::Dynamic>> EigenIndexMatrixMap;
+  T *tensor_in = reinterpret_cast<T *>(inputs[0]->addr);
+  MS_EXCEPTION_IF_NULL(tensor_in);
+  T *tensor_out = reinterpret_cast<T *>(inputs[1]->addr);
+  MS_EXCEPTION_IF_NULL(tensor_out);
+  T *out_backprop = reinterpret_cast<T *>(inputs[2]->addr);
+  MS_EXCEPTION_IF_NULL(out_backprop);
+  int64_t *row_seq = reinterpret_cast<int64_t *>(inputs[3]->addr);
+  MS_EXCEPTION_IF_NULL(row_seq);
+  int64_t *col_seq = reinterpret_cast<int64_t *>(inputs[4]->addr);
+  MS_EXCEPTION_IF_NULL(col_seq);
+  T *output = reinterpret_cast<T *>(outputs[0]->addr);
+  MS_EXCEPTION_IF_NULL(output);
+  size_t tensor_in_num = inputs[0]->size / sizeof(T);
+  size_t tensor_out_num = inputs[1]->size / sizeof(T);
+  size_t back_in_nums = inputs[kInputIndex2]->size / sizeof(T);
+  size_t row_seq_num = inputs[kInputIndex3]->size / sizeof(int64_t);
+  size_t col_seq_num = inputs[kInputIndex4]->size / sizeof(int64_t);
+  size_t output_nums = outputs[0]->size / sizeof(T);
+  std::vector<T> tensor_output(tensor_out_num);
+  std::vector<int64_t> tensor_out_index(tensor_out_num);
+  for (size_t i = 0; i < tensor_out_num; i++) {
+    tensor_output[i] = std::numeric_limits<T>::lowest();
+    tensor_out_index[i] = -1;
   }
-  std::random_device rd;
-  std::mt19937 generator(rd());
-  int seed = seed_;
-  int seed2 = seed2_;
-  if (deterministic_) {
-    // If both seeds are not set when deterministic is true, force set seeds.
-    if ((seed_ == 0) && (seed2_ == 0)) {
-      seed = generator();
-      seed2 = generator();
-    }
-  } else {
-    if ((seed_ != 0) || (seed2_ != 0)) {
-      MS_EXCEPTION(ValueError) << "For '" << kernel_name_
-                               << "', both 'seed' and 'seed2' should be 0 if 'deterministic' is false.";
-    }
-  }
-  if (seed_ == 0 && seed2_ != 0) {
-    seed = seed2;
-  }
-  // Generate pooling sequence.
-  std::vector<int64_t> height_cum_seq;
-  std::vector<int64_t> width_cum_seq;
-  height_cum_seq =
-    GeneratePoolingSequence(input_shape_[kInputShapeIndexH], output_shape_[kOutputShapeIndexH], pseudo_random_, seed);
-  width_cum_seq =
-    GeneratePoolingSequence(input_shape_[kInputShapeIndexW], output_shape_[kOutputShapeIndexW], pseudo_random_, seed);
-  for (size_t i = 0; i < height_cum_seq.size(); ++i) {
-    *(row_pooling_sequence_ptr + i) = height_cum_seq[i];
-  }
-  for (size_t i = 0; i < width_cum_seq.size(); ++i) {
-    *(col_pooling_sequence_ptr + i) = width_cum_seq[i];
-  }
-  const int64_t height_max = input_shape_[kInputShapeIndexH] - 1;
-  auto task = [this, input_ptr, output_ptr, height_cum_seq, width_cum_seq, height_max](size_t start, size_t end) {
+  // Find arg_max for each tensor_out
+  ConstEigenMatrixMap tensor_in_mat(
+    reinterpret_cast<T *>(tensor_in), tensor_in_shape_[kInputShapeIndexC],
+    tensor_in_shape_[kInputShapeIndexW] * tensor_in_shape_[kInputShapeIndexH] * tensor_in_shape_[kInputShapeIndexN]);
+  EigenMatrixMap output_mat(tensor_output.data(), tensor_out_shape_[kOutputShapeIndexC],
+                            tensor_out_shape_[kOutputShapeIndexW] * tensor_out_shape_[kOutputShapeIndexH] *
+                              tensor_out_shape_[kOutputShapeIndexN]);
+  EigenIndexMatrixMap output_index_mat(tensor_out_index.data(), tensor_out_shape_[kOutputShapeIndexC],
+                                       tensor_out_shape_[kOutputShapeIndexW] * tensor_out_shape_[kOutputShapeIndexH] *
+                                         tensor_out_shape_[kOutputShapeIndexN]);
+  /**
+   * Now walk through the process of fractional max pooling again.
+   * For both input and output,
+   * 0: batch
+   * 1: height / row
+   * 2: width / col
+   * 3: depth / channel
+   */
+  const int64_t height_max = tensor_in_shape_[kInputShapeIndexH] - 1;
+  auto task = [this, row_seq_num, row_seq, col_seq_num, col_seq, height_max, tensor_in_mat, output_mat,
+               output_index_mat](size_t start, size_t end) {
     for (size_t b = start; b < end; ++b) {
       // height sequence.
-      for (size_t hs = 0; hs < height_cum_seq.size() - 1; ++hs) {
+      for (size_t hs = 0; hs < row_seq_num - 1; ++hs) {
         // height start and end.
-        const int64_t height_start = height_cum_seq[hs];
-        int64_t height_end = overlapping_ ? height_cum_seq[hs + 1] : height_cum_seq[hs + 1] - 1;
-        height_end = std::min(height_end, height_max);
-        FractionalMaxPoolDoCompute(input_ptr, output_ptr, b, hs, height_start, height_end, width_cum_seq);
+        const int64_t row_start = *(row_seq + hs);
+        int64_t row_end = overlapping_ ? *(row_seq + hs + 1) : *(row_seq + hs + 1) - 1;
+        row_end = std::min(row_end, height_max);
+        // width sequence.
+        FractionalMaxPoolGradCompute(row_start, row_end, col_seq_num, b, hs, col_seq, tensor_in_mat, output_mat,
+                                     output_index_mat);
       }
     }
   };
-  CPUKernelUtils::ParallelFor(task, input_shape_[kInputShapeIndexN]);
+  CPUKernelUtils::ParallelFor(task, tensor_in_shape_[kInputShapeIndexN]);
+  FractionalMaxPoolGradOutput(tensor_in_num, output, out_backprop, back_in_nums, output_nums, tensor_out_index);
   return true;
 }
 
 template <typename T>
-bool FractionalMaxPoolCpuKernelMod::FractionalMaxPoolDoCompute(T *input_ptr, T *output_ptr, size_t b, size_t hs,
-                                                               const int64_t height_start, int64_t height_end,
-                                                               std::vector<int64_t> width_cum_seq) {
-  const int64_t width_max = input_shape_[kInputShapeIndexW] - 1;
-  const int64_t depth_max = input_shape_[kInputShapeIndexC] - 1;
+bool FractionalMaxPoolGradCpuKernelMod::FractionalMaxPoolGradCompute(
+  const int64_t row_start, int64_t row_end, size_t col_seq_num, size_t b, size_t hs, int64_t *col_seq,
+  Eigen::Map<const Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>> tensor_in_mat,
+  Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>> output_mat,
+  Eigen::Map<Eigen::Matrix<int64_t, Eigen::Dynamic, Eigen::Dynamic>> output_index_mat) {
   // width sequence.
-  for (size_t ws = 0; ws < width_cum_seq.size() - 1; ++ws) {
-    for (int64_t c = 0; c <= depth_max; ++c) {
-      const int64_t out_offset = ((b * output_shape_[kInputShapeIndexH] + hs) * output_shape_[kInputShapeIndexW] + ws) *
-                                   output_shape_[kInputShapeIndexC] +
-                                 c;
-      // Initializes the output tensor with MIN<T>.
-      T max = std::numeric_limits<T>::lowest();
-      // width start and end.
-      const int64_t width_start = width_cum_seq[ws];
-      int64_t width_end = overlapping_ ? width_cum_seq[ws + 1] : width_cum_seq[ws + 1] - 1;
-      width_end = std::min(width_end, width_max);
-      for (int64_t h = height_start; h <= height_end; ++h) {
-        for (int64_t w = width_start; w <= width_end; ++w) {
-          const int64_t in_offset = ((b * input_shape_[kInputShapeIndexH] + h) * input_shape_[kInputShapeIndexW] + w) *
-                                      output_shape_[kInputShapeIndexC] +
-                                    c;
-          max = max > *(input_ptr + in_offset) ? max : *(input_ptr + in_offset);
+  const int64_t width_max = tensor_in_shape_[kInputShapeIndexW] - 1;
+  for (size_t ws = 0; ws < col_seq_num - 1; ++ws) {
+    const int64_t output_index =
+      (b * tensor_out_shape_[kOutputShapeIndexH] + hs) * tensor_out_shape_[kOutputShapeIndexW] + ws;
+    // width start and end.
+    const int64_t col_start = *(col_seq + ws);
+    int64_t col_end = overlapping_ ? *(col_seq + ws + 1) : *(col_seq + ws + 1) - 1;
+    col_end = std::min(col_end, width_max);
+    for (int64_t h = row_start; h <= row_end; ++h) {
+      for (int64_t w = col_start; w <= col_end; ++w) {
+        const int64_t input_index =
+          (b * tensor_in_shape_[kInputShapeIndexH] + h) * tensor_in_shape_[kInputShapeIndexW] + w;
+        // Walk through each channel (depth).
+        for (size_t d = 0; d < tensor_in_shape_[kInputShapeIndexC]; ++d) {
+          const T &input_ref = tensor_in_mat.coeffRef(d, input_index);
+          T &output_ref = output_mat.coeffRef(d, output_index);
+          int64_t &output_index_ref = output_index_mat.coeffRef(d, output_index);
+          if (output_ref < input_ref || output_index_ref == kInvalidMaxPoolingIndex) {
+            output_ref = input_ref;
+            int input_offset = input_index * tensor_in_shape_[kInputShapeIndexC] + d;
+            output_index_ref = input_offset;
+          }
         }
       }
-      *(output_ptr + out_offset) = max;
     }
   }
   return true;
 }
 
-std::vector<std::pair<KernelAttr, FractionalMaxPoolCpuKernelMod::FractionalMaxPoolFunc>>
-  FractionalMaxPoolCpuKernelMod::func_list_ = {{KernelAttr()
-                                                  .AddInputAttr(kNumberTypeFloat32)
-                                                  .AddOutputAttr(kNumberTypeFloat32)
-                                                  .AddOutputAttr(kNumberTypeInt64)
-                                                  .AddOutputAttr(kNumberTypeInt64),
-                                                &FractionalMaxPoolCpuKernelMod::FractionalMaxPoolLaunch<float>},
-                                               {KernelAttr()
-                                                  .AddInputAttr(kNumberTypeFloat64)
-                                                  .AddOutputAttr(kNumberTypeFloat64)
-                                                  .AddOutputAttr(kNumberTypeInt64)
-                                                  .AddOutputAttr(kNumberTypeInt64),
-                                                &FractionalMaxPoolCpuKernelMod::FractionalMaxPoolLaunch<double>},
-                                               {KernelAttr()
-                                                  .AddInputAttr(kNumberTypeInt32)
-                                                  .AddOutputAttr(kNumberTypeInt32)
-                                                  .AddOutputAttr(kNumberTypeInt64)
-                                                  .AddOutputAttr(kNumberTypeInt64),
-                                                &FractionalMaxPoolCpuKernelMod::FractionalMaxPoolLaunch<int32_t>},
-                                               {KernelAttr()
-                                                  .AddInputAttr(kNumberTypeInt64)
-                                                  .AddOutputAttr(kNumberTypeInt64)
-                                                  .AddOutputAttr(kNumberTypeInt64)
-                                                  .AddOutputAttr(kNumberTypeInt64),
-                                                &FractionalMaxPoolCpuKernelMod::FractionalMaxPoolLaunch<int64_t>}};
+template <typename T>
+bool FractionalMaxPoolGradCpuKernelMod::FractionalMaxPoolGradOutput(int tensor_in_num, T *output, T *out_backprop,
+                                                                    int back_in_nums, int output_nums,
+                                                                    std::vector<int64_t> tensor_out_index) {
+  for (int i = 0; i < tensor_in_num; i++) {
+    *(output + i) = 0;
+  }
+  for (int index = 0; index < back_in_nums; ++index) {
+    int input_index = tensor_out_index[index];
+    if (input_index < 0 || input_index >= output_nums)
+      MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', invalid input 'out_backprop' index:[" << input_index
+                               << "], the maximum number of output is: [" << output_nums << "].";
+    *(output + input_index) += *(out_backprop + index);
+  }
+  return true;
+}
 
-std::vector<KernelAttr> FractionalMaxPoolCpuKernelMod::GetOpSupport() {
+std::vector<std::pair<KernelAttr, FractionalMaxPoolGradCpuKernelMod::FractionalMaxPoolGradFunc>>
+  FractionalMaxPoolGradCpuKernelMod::func_list_ = {
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeFloat32),
+     &FractionalMaxPoolGradCpuKernelMod::FractionalMaxPoolGradLaunch<float>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeFloat64)
+       .AddInputAttr(kNumberTypeFloat64)
+       .AddInputAttr(kNumberTypeFloat64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeFloat64),
+     &FractionalMaxPoolGradCpuKernelMod::FractionalMaxPoolGradLaunch<double>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt64),
+     &FractionalMaxPoolGradCpuKernelMod::FractionalMaxPoolGradLaunch<int64_t>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt32)
+       .AddInputAttr(kNumberTypeInt32)
+       .AddInputAttr(kNumberTypeInt32)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt32),
+     &FractionalMaxPoolGradCpuKernelMod::FractionalMaxPoolGradLaunch<int32_t>}};
+
+std::vector<KernelAttr> FractionalMaxPoolGradCpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;
   std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
-                 [](const std::pair<KernelAttr, FractionalMaxPoolFunc> &pair) { return pair.first; });
+                 [](const std::pair<KernelAttr, FractionalMaxPoolGradFunc> &pair) { return pair.first; });
 
   return support_list;
 }
 
-MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, FractionalMaxPool, FractionalMaxPoolCpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, FractionalMaxPoolGrad, FractionalMaxPoolGradCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore
