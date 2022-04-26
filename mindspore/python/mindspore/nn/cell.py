@@ -20,6 +20,7 @@ import time
 from collections import OrderedDict
 from types import FunctionType, MethodType
 import numpy
+import mindspore.dataset as ds
 
 from mindspore._checkparam import args_type_check
 from mindspore import log as logger
@@ -910,9 +911,12 @@ class Cell(Cell_):
             This is an experimental interface that is subject to change or deletion.
         """
         self._dynamic_shape_inputs = inputs
+        self._check_construct_args(*inputs)
         for ele in self._dynamic_shape_inputs:
             if isinstance(ele, (str, int, dict)):
                 raise TypeError(f"For element in 'set_inputs', the type must be Tensor, but got {type(ele)}.")
+        if self._dynamic_shape_inputs:
+            ds.config.set_dynamic_shape(True)
 
     def get_inputs(self):
         """
@@ -2170,12 +2174,15 @@ class Cell(Cell_):
                     f"{i_dynamic_shape_inputs.dtype}."
                 )
             set_inputs_shape = list(i_dynamic_shape_inputs.shape)
-            inputs_shape = list(i_inputs.shape)
-            if len(inputs_shape) != len(set_inputs_shape):
-                raise ValueError(
-                    f"For 'set_inputs' the Dimension of Tensor shape must be {len(inputs_shape)}, but got "
-                    f"{len(set_inputs_shape)}."
-                )
+            if i_inputs.shape == ():
+                inputs_shape = i_inputs
+            else:
+                inputs_shape = list(i_inputs.shape)
+                if len(inputs_shape) != len(set_inputs_shape):
+                    raise ValueError(
+                        f"For 'set_inputs' the Dimension of Tensor shape must be {len(inputs_shape)}, but got "
+                        f"{len(set_inputs_shape)}."
+                    )
             for shape_index in i_dynamic_shape_inputs.shape:
                 if shape_index != -1:
                     dynamic_index = i_dynamic_shape_inputs.shape.index(shape_index)
