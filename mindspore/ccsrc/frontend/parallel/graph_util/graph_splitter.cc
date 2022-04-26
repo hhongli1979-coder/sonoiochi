@@ -23,7 +23,7 @@
 #include <algorithm>
 #include <memory>
 #include "include/common/utils/utils.h"
-#include "base/core_ops.h"
+#include "mindspore/core/ops/core_ops.h"
 #include "mindspore/core/utils/ms_context.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/debug/draw.h"
@@ -72,6 +72,27 @@ ValueNodePtr CreateFakeValueNode(bool use_origin_node, const AnfNodePtr &origin_
   MS_EXCEPTION_IF_NULL(fake_value);
   fake_value->set_abstract(fake_tensor->ToAbstract());
   return fake_value;
+}
+
+CNodePtr CreateTupleGetItemNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node_with_tuple_output,
+                                size_t item_index) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  MS_EXCEPTION_IF_NULL(node_with_tuple_output);
+  const auto &tuple_abstract = node_with_tuple_output->abstract();
+  MS_EXCEPTION_IF_NULL(tuple_abstract);
+  if (!tuple_abstract->isa<abstract::AbstractTuple>()) {
+    MS_LOG(EXCEPTION) << "Only create TupleGetItem for tuple output.";
+  }
+
+  auto item_index_value_node = NewValueNode(MakeValue(UlongToLong(item_index)));
+  MS_EXCEPTION_IF_NULL(item_index_value_node);
+
+  std::vector<AnfNodePtr> tuple_get_item_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kTupleGetItem)),
+                                                   node_with_tuple_output, item_index_value_node};
+  CNodePtr tuple_get_item_node = func_graph->NewCNode(tuple_get_item_inputs);
+  MS_EXCEPTION_IF_NULL(tuple_get_item_node);
+  tuple_get_item_node->set_abstract(tuple_abstract->cast<abstract::AbstractTuplePtr>()->elements()[item_index]);
+  return tuple_get_item_node;
 }
 
 void SetSendNodeAttr(const AnfNodePtr &send_node, const InterProcessOpEdge &inter_process_edge) {
@@ -135,8 +156,15 @@ CNodePtr CreateSendNode(const FuncGraphPtr &func_graph, const InterProcessOpEdge
     send_inputs.push_back(mock_value);
     send_inputs.push_back(src_node);
   } else {
-    send_inputs.push_back(src_node);
-    mock_value = CreateFakeValueNode(true, src_node);
+    if (src_node->abstract()->isa<abstract::AbstractTuple>()) {
+      // If src_node's output is a tuple, get the first element of the tuple as Send's input.
+      auto tuple_get_item_node = CreateTupleGetItemNode(func_graph, src_node, kIndex0);
+      send_inputs.push_back(tuple_get_item_node);
+      mock_value = CreateFakeValueNode(true, tuple_get_item_node);
+    } else {
+      send_inputs.push_back(src_node);
+      mock_value = CreateFakeValueNode(true, src_node);
+    }
   }
   CNodePtr send_node = func_graph->NewCNode(send_inputs);
   MS_EXCEPTION_IF_NULL(send_node);
@@ -202,6 +230,41 @@ CNodePtr CreateRecvNode(const FuncGraphPtr &func_graph, const InterProcessOpEdge
   return recv_node;
 }
 
+std::map<size_t, size_t> GetRealIndexToSeg(const std::vector<size_t> &split_segment, size_t real_size) {
+  std::map<size_t, size_t> result;
+  // If split_segment is empty, return an empty map.
+  if (split_segment.empty()) {
+    return result;
+  }
+
+  // Check whether the vector of indices is valid.
+  std::vector<size_t> tmp = split_segment;
+  std::sort(tmp.begin(), tmp.end());
+  if (split_segment != tmp) {
+    MS_LOG(EXCEPTION) << "Indices of segments is not in a ascending order: " << split_segment;
+  }
+
+  size_t real_index = 0;
+  for (size_t seg_index = 0; seg_index < split_segment.size(); seg_index++) {
+    size_t upper_bound = split_segment[seg_index];
+    for (; real_index < real_size; real_index++) {
+      if (real_index <= upper_bound) {
+        result[real_index] = seg_index;
+      } else {
+        break;
+      }
+    }
+  }
+
+  // Map the rest of real index to a segment.
+  if (real_size > (*split_segment.rbegin()) + 1) {
+    for (; real_index < real_size; real_index++) {
+      result[real_index] = split_segment.size();
+    }
+  }
+  return result;
+}
+
 void ParameterServerMode::PreBuildDistributedGraph() {
   MS_LOG(INFO) << "Start pre-building distribtued graph in Parameter Server mode.";
   MS_EXCEPTION_IF_NULL(node_labels_);
@@ -211,51 +274,8 @@ void ParameterServerMode::PreBuildDistributedGraph() {
 
 FusedInterProcessOpPairMap ParameterServerMode::DoRpcNodeFusion(InterProcessOpEdgesInfo *comm_edges_ptr) {
   MS_EXCEPTION_IF_NULL(comm_edges_ptr);
-  InterProcessOpEdgesInfo &comm_edges = *comm_edges_ptr;
-
-  // Only edges with the same peers(with same OperatorLabels) can be fused.
-  std::map<std::pair<OperatorLabel, OperatorLabel>, std::vector<InterProcessOpPair>> rpc_nodes_list_need_to_be_fused;
-  for (auto &comm_edge_info : comm_edges) {
-    const InterProcessOpEdge &edge = comm_edge_info.first;
-    const InterProcessOpPair &node_pair = comm_edge_info.second;
-    rpc_nodes_list_need_to_be_fused[std::make_pair(edge.src_label, edge.dst_label)].emplace_back(node_pair);
-  }
-
-  FusedInterProcessOpPairMap fused_inter_process_op_pairs;
-  for (auto &rpc_nodes_fuse_info : rpc_nodes_list_need_to_be_fused) {
-    // Reorder the rpc node pairs list. Place monad inputs to the end of the list so that rpc send/recv nodes can be
-    // built.
-    std::vector<InterProcessOpPair> &inter_process_pairs = rpc_nodes_fuse_info.second;
-    std::vector<InterProcessOpPair> monad_pairs;
-    std::vector<InterProcessOpPair> no_monad_pairs;
-    std::for_each(inter_process_pairs.begin(), inter_process_pairs.end(), [&](const auto &op_pair) {
-      if (HasAbstractMonad(std::get<1>(op_pair))) {
-        monad_pairs.emplace_back(op_pair);
-      } else {
-        no_monad_pairs.emplace_back(op_pair);
-      }
-    });
-    no_monad_pairs.insert(no_monad_pairs.end(), monad_pairs.begin(), monad_pairs.end());
-    inter_process_pairs = no_monad_pairs;
-
-    std::vector<CNodePtr> rpc_send_nodes, rpc_recv_nodes;
-    (void)std::for_each(inter_process_pairs.begin(), inter_process_pairs.end(),
-                        [&rpc_send_nodes, &rpc_recv_nodes](const auto &node_pair) {
-                          rpc_send_nodes.emplace_back(std::get<0>(node_pair));
-                          rpc_recv_nodes.emplace_back(std::get<1>(node_pair));
-                        });
-    CNodePtr fused_send_node = FuseRpcSendNodes(rpc_send_nodes);
-    CNodePtr fused_recv_node = FuseRpcRecvNodes(rpc_recv_nodes);
-
-    std::vector<FusedInterProcessOpPair> fused_pairs;
-    for (size_t i = 0; i < inter_process_pairs.size(); i++) {
-      FusedInterProcessOpPair fused_inter_process_pair = std::make_tuple(
-        fused_send_node, fused_recv_node, i, std::get<2>(inter_process_pairs[i]), std::get<3>(inter_process_pairs[i]));
-      fused_pairs.emplace_back(fused_inter_process_pair);
-    }
-    fused_inter_process_op_pairs[rpc_nodes_fuse_info.first] = fused_pairs;
-  }
-  return fused_inter_process_op_pairs;
+  InterProcessOpEdgesInfo comm_edges_of_server_optimizer = FilterCommEdgesOfServerOptimizer(*comm_edges_ptr);
+  return FuseRpcNodesForSplitOptimizer(comm_edges_of_server_optimizer);
 }
 
 void ParameterServerMode::PostBuildDistributedGraph(const InterProcessOpEdgesInfo &comm_edges) {
@@ -276,10 +296,7 @@ void ParameterServerMode::PostBuildDistributedGraph(const InterProcessOpEdgesInf
   }
 
   MS_EXCEPTION_IF_NULL(func_graph_);
-  auto return_node = func_graph_->get_return();
-  MS_EXCEPTION_IF_NULL(return_node);
-  std::vector<AnfNodePtr> nodes = FuncGraph::TopoSort(return_node);
-  std::vector<CNodePtr> ps_optimizer_node_list = FilterServerAwareOptimizerList(nodes);
+  std::vector<CNodePtr> ps_optimizer_node_list = FilterServerAwareOptimizerList();
 
   // Duplicate out degrees for ps optimizers because defaultly there's only one edge to the rank 0 worker.
   for (const auto &ps_optimizer : ps_optimizer_node_list) {
@@ -324,10 +341,7 @@ void ParameterServerMode::PostBuildDistributedGraph(const FusedInterProcessOpPai
   }
 
   MS_EXCEPTION_IF_NULL(func_graph_);
-  auto return_node = func_graph_->get_return();
-  MS_EXCEPTION_IF_NULL(return_node);
-  std::vector<AnfNodePtr> nodes = FuncGraph::TopoSort(return_node);
-  std::vector<CNodePtr> ps_optimizer_node_list = FilterServerAwareOptimizerList(nodes);
+  std::vector<CNodePtr> ps_optimizer_node_list = FilterServerAwareOptimizerList();
   if (ps_optimizer_node_list.empty()) {
     MS_LOG(INFO) << "This process has no ps optimizer on it. No need to do post building.";
     return;
@@ -340,6 +354,13 @@ void ParameterServerMode::PostBuildDistributedGraph(const FusedInterProcessOpPai
     // Node's inputs except primtive value node.
     std::vector<AnfNodePtr> fused_send_node_inputs = fused_send_node->inputs();
     (void)fused_send_node_inputs.erase(fused_send_node_inputs.begin());
+
+    // Only handle the edge whose src_node is optimizer.
+    if (std::find_if(ps_optimizer_node_list.begin(), ps_optimizer_node_list.end(), [&](const auto &ps_optimizer) {
+          return ps_optimizer.get() == fused_send_node_inputs[0].get();
+        }) == ps_optimizer_node_list.end()) {
+      continue;
+    }
 
     std::vector<AnfNodePtr> new_make_tuple_inputs = {NewValueNode(prim::kPrimMakeTuple), fused_send_node};
     for (uint32_t i = 1; i < worker_num; i++) {
@@ -366,6 +387,9 @@ void ParameterServerMode::PostBuildDistributedGraph(const FusedInterProcessOpPai
 }
 
 void ParameterServerMode::ProcessForSplitOptimizer() {
+  MS_EXCEPTION_IF_NULL(func_graph_);
+  std::vector<CNodePtr> ps_optimizer_node_list = FilterServerAwareOptimizerList();
+
   // Judge the node role number validation.
   uint32_t worker_num = ClusterContext::instance()->node_num(distributed::kEnvRoleOfWorker);
   if (worker_num == 0) {
@@ -380,14 +404,8 @@ void ParameterServerMode::ProcessForSplitOptimizer() {
     return;
   }
 
-  MS_EXCEPTION_IF_NULL(func_graph_);
-  auto return_node = func_graph_->get_return();
-  MS_EXCEPTION_IF_NULL(return_node);
-  std::vector<AnfNodePtr> nodes = FuncGraph::TopoSort(return_node);
-  std::vector<CNodePtr> ps_optimizer_node_list = FilterServerAwareOptimizerList(nodes);
   for (const auto &ps_optimizer : ps_optimizer_node_list) {
     MS_EXCEPTION_IF_NULL(ps_optimizer);
-
     // Load attributes for this optimizer.
     size_t gradient_index = common::AnfAlgo::HasNodeAttr(kAttrGradientInputIndex, ps_optimizer)
                               ? common::AnfAlgo::GetNodeAttr<int64_t>(ps_optimizer, kAttrGradientInputIndex)
@@ -422,6 +440,8 @@ void ParameterServerMode::ProcessForSplitOptimizer() {
         node_labels_->insert(std::make_pair(real_div_node, node_labels_->at(ps_optimizer)));
         common::AnfAlgo::SetNodeAttr(kAttrPrimitiveTarget, MakeValue(opt_device_target), accum_node);
         common::AnfAlgo::SetNodeAttr(kAttrPrimitiveTarget, MakeValue(opt_device_target), real_div_node);
+        common::AnfAlgo::SetNodeAttr(kAttrInterProcessEdgeLabel, MakeValue(kPSOptimizerEdgeLabel), accum_node);
+        common::AnfAlgo::SetNodeAttr(kAttrInterProcessEdgeLabel, MakeValue(kPSOptimizerEdgeLabel), real_div_node);
       } else if (i == indices_index) {
         // Create the node to replace origin indices.
         AnfNodePtr new_indices_input = CreateNodeWithInterProcessEdgeOnPServer(
@@ -430,6 +450,7 @@ void ParameterServerMode::ProcessForSplitOptimizer() {
         func_graph_->manager()->SetEdge(ps_optimizer, i + 1, new_indices_input);
         node_labels_->insert(std::make_pair(new_indices_input, node_labels_->at(ps_optimizer)));
         common::AnfAlgo::SetNodeAttr(kAttrPrimitiveTarget, MakeValue(opt_device_target), new_indices_input);
+        common::AnfAlgo::SetNodeAttr(kAttrInterProcessEdgeLabel, MakeValue(kPSOptimizerEdgeLabel), new_indices_input);
       } else {
         std::pair<CNodePtr, CNodePtr> make_tuple_get_item_nodes =
           CreateNodesForMakeTuple(input, (role_ == distributed::kEnvRoleOfWorker) ? rank_id_ : 0, worker_num);
@@ -441,13 +462,20 @@ void ParameterServerMode::ProcessForSplitOptimizer() {
         node_labels_->insert(std::make_pair(tuple_get_item_node, node_labels_->at(ps_optimizer)));
         common::AnfAlgo::SetNodeAttr(kAttrPrimitiveTarget, MakeValue(opt_device_target), make_tuple_node);
         common::AnfAlgo::SetNodeAttr(kAttrPrimitiveTarget, MakeValue(opt_device_target), tuple_get_item_node);
+        common::AnfAlgo::SetNodeAttr(kAttrInterProcessEdgeLabel, MakeValue(kPSOptimizerEdgeLabel), make_tuple_node);
+        common::AnfAlgo::SetNodeAttr(kAttrInterProcessEdgeLabel, MakeValue(kPSOptimizerEdgeLabel), tuple_get_item_node);
       }
     }
   }
 }
 
-std::vector<CNodePtr> ParameterServerMode::FilterServerAwareOptimizerList(const std::vector<AnfNodePtr> &nodes) {
+std::vector<CNodePtr> ParameterServerMode::FilterServerAwareOptimizerList() {
+  MS_EXCEPTION_IF_NULL(func_graph_);
+  auto return_node = func_graph_->get_return();
+  MS_EXCEPTION_IF_NULL(return_node);
+
   std::vector<CNodePtr> ps_optim_list;
+  std::vector<AnfNodePtr> nodes = FuncGraph::TopoSort(return_node);
   for (const auto &node : nodes) {
     if (!node->isa<CNode>()) {
       continue;
@@ -455,6 +483,7 @@ std::vector<CNodePtr> ParameterServerMode::FilterServerAwareOptimizerList(const 
     const auto &cnode = node->cast<CNodePtr>();
     if (common::AnfAlgo::HasNodeAttr(kAttrUpdateParameter, cnode)) {
       ps_optim_list.emplace_back(cnode);
+      common::AnfAlgo::SetNodeAttr(kAttrInterProcessEdgeLabel, MakeValue(kPSOptimizerEdgeLabel), cnode);
     }
   }
   return ps_optim_list;
@@ -508,18 +537,9 @@ std::pair<CNodePtr, CNodePtr> ParameterServerMode::CreateNodesForMakeTuple(const
   CNodePtr make_tuple_node = CreateNodeWithInterProcessEdgeOnPServer(
     prim::kMakeTuple, input, (role_ == distributed::kEnvRoleOfWorker) ? rank_id_ : 0, total_inputs_number);
   MS_EXCEPTION_IF_NULL(make_tuple_node);
-  abstract::AbstractTuplePtr tuple_abstract = make_tuple_node->abstract()->cast<abstract::AbstractTuplePtr>();
-
   // For MakeTuple node on Parameter Server, we get the first input as its abstract because the other inputs are
   // supposed to be the same as the first one.
-  size_t item_index = 0;
-  auto item_index_value_node = NewValueNode(MakeValue(UlongToLong(item_index)));
-  MS_EXCEPTION_IF_NULL(item_index_value_node);
-  std::vector<AnfNodePtr> tuple_get_item_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kTupleGetItem)),
-                                                   make_tuple_node, item_index_value_node};
-  CNodePtr tuple_get_item_node = func_graph_->NewCNode(tuple_get_item_inputs);
-  MS_EXCEPTION_IF_NULL(tuple_get_item_node);
-  tuple_get_item_node->set_abstract(tuple_abstract->elements()[0]);
+  CNodePtr tuple_get_item_node = CreateTupleGetItemNode(func_graph_, make_tuple_node, kIndex0);
   return std::make_pair(make_tuple_node, tuple_get_item_node);
 }
 
@@ -585,6 +605,83 @@ CNodePtr ParameterServerMode::CreateNodeWithInterProcessEdgeOnPServer(const std:
     new_node->set_abstract(real_input->abstract());
   }
   return new_node;
+}
+
+FusedInterProcessOpPairMap ParameterServerMode::FuseRpcNodesForSplitOptimizer(
+  const InterProcessOpEdgesInfo &comm_edges_of_server_optimizer) {
+  InterProcessOpPairMap comm_edges_with_same_peer;
+  for (const auto &comm_edge_info : comm_edges_of_server_optimizer) {
+    const InterProcessOpEdge &edge = comm_edge_info.first;
+    const InterProcessOpPair &node_pair = comm_edge_info.second;
+    comm_edges_with_same_peer[{edge.src_label, edge.dst_label, 0}].emplace_back(node_pair);
+  }
+
+  InterProcessOpPairMap comm_edges_segments;
+  for (const auto &comm_edge_info : comm_edges_with_same_peer) {
+    InterProcessEdgeWithIndex edge_with_index = comm_edge_info.first;
+    const std::vector<InterProcessOpPair> &op_pair_list = comm_edge_info.second;
+    std::map<size_t, size_t> real_index_to_segment =
+      GetRealIndexToSeg(ps_optimizer_fusion_segments_, op_pair_list.size());
+    if (real_index_to_segment.empty()) {
+      comm_edges_segments[edge_with_index] = op_pair_list;
+      continue;
+    } else {
+      if (real_index_to_segment.size() != op_pair_list.size()) {
+        MS_LOG(EXCEPTION) << "Real index to segment index map is invalid: size not matched.";
+      }
+      for (size_t i = 0; i < op_pair_list.size(); i++) {
+        edge_with_index.index = real_index_to_segment[i];
+        comm_edges_segments[edge_with_index].emplace_back(op_pair_list[i]);
+      }
+    }
+  }
+
+  FusedInterProcessOpPairMap results;
+  for (auto &rpc_nodes_fuse_info : comm_edges_segments) {
+    // Reorder the rpc node pairs list. Place monad inputs to the end of the list so that rpc send/recv nodes can be
+    // built.
+    std::vector<InterProcessOpPair> &inter_process_pairs = rpc_nodes_fuse_info.second;
+    std::vector<InterProcessOpPair> monad_pairs;
+    std::vector<InterProcessOpPair> no_monad_pairs;
+    std::for_each(inter_process_pairs.begin(), inter_process_pairs.end(), [&](const auto &op_pair) {
+      if (HasAbstractMonad(std::get<1>(op_pair))) {
+        monad_pairs.emplace_back(op_pair);
+      } else {
+        no_monad_pairs.emplace_back(op_pair);
+      }
+    });
+    no_monad_pairs.insert(no_monad_pairs.end(), monad_pairs.begin(), monad_pairs.end());
+    inter_process_pairs = no_monad_pairs;
+
+    std::vector<CNodePtr> rpc_send_nodes, rpc_recv_nodes;
+    (void)std::for_each(inter_process_pairs.begin(), inter_process_pairs.end(),
+                        [&rpc_send_nodes, &rpc_recv_nodes](const auto &node_pair) {
+                          rpc_send_nodes.emplace_back(std::get<0>(node_pair));
+                          rpc_recv_nodes.emplace_back(std::get<1>(node_pair));
+                        });
+    CNodePtr fused_send_node = FuseRpcSendNodes(rpc_send_nodes);
+    CNodePtr fused_recv_node = FuseRpcRecvNodes(rpc_recv_nodes);
+
+    std::vector<FusedInterProcessOpPair> fused_pairs;
+    for (size_t i = 0; i < inter_process_pairs.size(); i++) {
+      FusedInterProcessOpPair fused_inter_process_pair = std::make_tuple(
+        fused_send_node, fused_recv_node, i, std::get<2>(inter_process_pairs[i]), std::get<3>(inter_process_pairs[i]));
+      fused_pairs.emplace_back(fused_inter_process_pair);
+    }
+    results[rpc_nodes_fuse_info.first] = fused_pairs;
+  }
+  return results;
+}
+
+InterProcessOpEdgesInfo ParameterServerMode::FilterCommEdgesOfServerOptimizer(
+  const InterProcessOpEdgesInfo &comm_edges) {
+  InterProcessOpEdgesInfo comm_edges_of_server_optimizer;
+  for (const auto &edge_info : comm_edges) {
+    if (edge_info.first.edge_label.label_name == kPSOptimizerEdgeLabel) {
+      comm_edges_of_server_optimizer.insert(edge_info);
+    }
+  }
+  return comm_edges_of_server_optimizer;
 }
 
 CNodePtr ParameterServerMode::FuseRpcSendNodes(const std::vector<CNodePtr> &rpc_send_nodes) {
@@ -697,6 +794,7 @@ void GraphSplitter::Run() {
   // Step 4: Create inter-process operators for segments with different labels.
   InterProcessOpEdgesInfo comm_edges = GenerateInterProcessOperators();
 
+  need_fuse_rpc_nodes_ = common::GetEnv(kEnvNeedFusion).empty() ? false : true;
   if (need_fuse_rpc_nodes_) {
     // Step 5: Fuse the rpc nodes to improve performance.
     const FusedInterProcessOpPairMap &fused_inter_process_op_pairs = exec_mode_->DoRpcNodeFusion(&comm_edges);
@@ -885,7 +983,8 @@ InterProcessOpEdgesInfo GraphSplitter::GenerateInterProcessOpsForNodeInputs(cons
       continue;
     }
 
-    InterProcessOpEdge edge = {input_i, node_labels_[input_i], cnode, node_labels_[cnode]};
+    InterProcessEdgeLabel edge_label = GenerateEdgeLabel(input_i, cnode);
+    InterProcessOpEdge edge = {input_i, node_labels_[input_i], cnode, node_labels_[cnode], edge_label};
 
     auto send_node = CreateSendNode(func_graph_, edge);
     MS_EXCEPTION_IF_NULL(send_node);
@@ -901,6 +1000,33 @@ InterProcessOpEdgesInfo GraphSplitter::GenerateInterProcessOpsForNodeInputs(cons
     (void)comm_edges.insert(std::make_pair(edge, comm_node_pair));
   }
   return comm_edges;
+}
+
+InterProcessEdgeLabel GraphSplitter::GenerateEdgeLabel(const AnfNodePtr &src_node, const AnfNodePtr &dst_node) {
+  MS_EXCEPTION_IF_NULL(src_node);
+  MS_EXCEPTION_IF_NULL(dst_node);
+  std::string src_node_edge_label = common::AnfAlgo::HasNodeAttr(kAttrInterProcessEdgeLabel, src_node->cast<CNodePtr>())
+                                      ? common::AnfAlgo::GetNodeAttr<std::string>(src_node, kAttrInterProcessEdgeLabel)
+                                      : "";
+  std::string dst_node_edge_label = common::AnfAlgo::HasNodeAttr(kAttrInterProcessEdgeLabel, dst_node->cast<CNodePtr>())
+                                      ? common::AnfAlgo::GetNodeAttr<std::string>(dst_node, kAttrInterProcessEdgeLabel)
+                                      : "";
+  if (!src_node_edge_label.empty() && !dst_node_edge_label.empty()) {
+    if (src_node_edge_label != dst_node_edge_label) {
+      MS_LOG(EXCEPTION) << "The edge label name of src node and dst node should be same."
+                        << src_node->fullname_with_scope() << "->" << dst_node->fullname_with_scope();
+    }
+  }
+  InterProcessEdgeLabel edge_label;
+  if (!src_node_edge_label.empty()) {
+    edge_label.label_name = src_node_edge_label;
+  } else if (!dst_node_edge_label.empty()) {
+    edge_label.label_name = dst_node_edge_label;
+  } else {
+    MS_LOG(DEBUG) << "Edge label is empty for " << src_node->fullname_with_scope() << "->"
+                  << dst_node->fullname_with_scope();
+  }
+  return edge_label;
 }
 
 std::vector<AnfNodePtr> GraphSplitter::FindInterProcessInDegree(const std::vector<AnfNodePtr> &nodes,
@@ -1049,8 +1175,8 @@ void GraphSplitter::EliminateExtraNodes(const InterProcessOpEdgesInfo &comm_edge
 void GraphSplitter::ReplaceOriginNodesWithRecv(const FusedInterProcessOpPairMap &fused_inter_process_op_pairs) {
   MS_EXCEPTION_IF_NULL(func_graph_);
   for (const auto &op_pair_info : fused_inter_process_op_pairs) {
-    const OperatorLabel &send_label = op_pair_info.first.first;
-    const OperatorLabel &recv_label = op_pair_info.first.second;
+    const OperatorLabel &send_label = op_pair_info.first.src_label;
+    const OperatorLabel &recv_label = op_pair_info.first.dst_label;
     const std::vector<FusedInterProcessOpPair> &op_pairs = op_pair_info.second;
     if (op_pairs.empty()) {
       MS_LOG(EXCEPTION) << "Fused inter-process ops should not be empty for edge " << send_label.to_string() << "->"
@@ -1064,14 +1190,7 @@ void GraphSplitter::ReplaceOriginNodesWithRecv(const FusedInterProcessOpPairMap 
     if (recv_label == this_process_label_) {
       for (const auto &send_recv_pair : op_pairs) {
         int output_index = std::get<2>(send_recv_pair);
-        auto index_node = NewValueNode(MakeValue(IntToLong(output_index)));
-        MS_EXCEPTION_IF_NULL(index_node);
-        std::vector<AnfNodePtr> tuple_get_item_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kTupleGetItem)),
-                                                         fused_recv_node, index_node};
-        CNodePtr tuple_get_item_node = func_graph_->NewCNode(tuple_get_item_inputs);
-        MS_EXCEPTION_IF_NULL(tuple_get_item_node);
-        tuple_get_item_node->set_abstract(
-          fused_recv_node->abstract()->cast<abstract::AbstractTuplePtr>()->elements()[output_index]);
+        CNodePtr tuple_get_item_node = CreateTupleGetItemNode(func_graph_, fused_recv_node, IntToSize(output_index));
 
         const auto &user_node = std::get<3>(send_recv_pair);
         int user_node_index = std::get<4>(send_recv_pair);
@@ -1085,8 +1204,8 @@ void GraphSplitter::AddDependencyForSend(const FusedInterProcessOpPairMap &fused
   std::vector<AnfNodePtr> fused_send_node_tuple_inputs = {NewValueNode(prim::kPrimMakeTuple)};
   MS_EXCEPTION_IF_NULL(func_graph_);
   for (const auto &op_pair_info : fused_inter_process_op_pairs) {
-    const OperatorLabel &send_label = op_pair_info.first.first;
-    const OperatorLabel &recv_label = op_pair_info.first.second;
+    const OperatorLabel &send_label = op_pair_info.first.src_label;
+    const OperatorLabel &recv_label = op_pair_info.first.dst_label;
     const std::vector<FusedInterProcessOpPair> &op_pairs = op_pair_info.second;
     if (op_pairs.empty()) {
       MS_LOG(EXCEPTION) << "Fused inter-process ops should not be empty for edge " << send_label.to_string() << "->"

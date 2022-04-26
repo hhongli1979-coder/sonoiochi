@@ -48,7 +48,9 @@
 #include "debug/debugger/debugger.h"
 #endif
 #include "backend/common/pass/optimize_updatestate.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
+#include "common/graph_kernel/adapter/expander.h"
+#include "common/graph_kernel/value_graph_binder.h"
 
 namespace mindspore {
 namespace device {
@@ -250,7 +252,7 @@ void GPUDeviceContext::OptimizeGraph(const KernelGraphPtr &graph) const {
   OptimizeGraphWithoutDeviceInfo(graph);
 
   FormatTransformChecker::GetInstance().CheckSupportFormatTransform(graph);
-  SetOperatorInfo(graph->execution_order());
+  SetOperatorInfo(graph);
 
   // Optimization pass which is relevant to device type or format.
   OptimizeGraphWithDeviceInfo(graph);
@@ -395,7 +397,7 @@ void GPUDeviceContext::OptimizeSingleOpGraph(const KernelGraphPtr &graph) const 
   RunOpOptimize(graph);
 
   FormatTransformChecker::GetInstance().CheckSupportFormatTransform(graph);
-  SetOperatorInfo(graph->execution_order());
+  SetOperatorInfo(graph);
 
   RunOpHardwareOptimize(graph);
 
@@ -403,9 +405,38 @@ void GPUDeviceContext::OptimizeSingleOpGraph(const KernelGraphPtr &graph) const 
   RunOpRemoveNopNode(graph);
 }
 
-void GPUDeviceContext::SetOperatorInfo(const std::vector<CNodePtr> &nodes) const {
-  for (const auto &node : nodes) {
-    SetKernelInfo(node);
+void GPUDeviceContext::SetOperatorInfo(const KernelGraphPtr &graph) const {
+  bool do_expand = false;
+  auto &node_list = graph->execution_order();
+  for (auto &node : node_list) {
+    auto [msg, etype] = SetKernelInfoWithMsg(node);
+    if (msg.empty()) {
+      continue;
+    }
+    auto expand_fg = GetCNodeFuncGraph(graphkernel::GetExpander(node)->Run(node));
+    bool try_expand = true;
+    if (expand_fg != nullptr) {
+      auto todos = TopoSort(expand_fg->get_return());
+      for (const auto &n : todos) {
+        auto cnode = n->cast<CNodePtr>();
+        if (cnode == nullptr || !AnfUtils::IsRealKernel(cnode)) continue;
+        auto res = SetKernelInfoWithMsg(cnode);
+        if (!res.first.empty()) {
+          try_expand = false;
+          break;
+        }
+      }
+    }
+    if (expand_fg == nullptr || !try_expand) {
+      MS_EXCEPTION(etype) << msg;
+    }
+    do_expand = true;
+    MS_LOG(INFO) << msg << " but expand success.";
+    graphkernel::InlineExpandFuncGraph(node, expand_fg);
+  }
+  if (do_expand) {
+    graphkernel::BindValueToGraph().Run(graph);
+    graph->SetExecOrderByDefault();
   }
 }
 
@@ -435,7 +466,10 @@ void GPUDeviceContext::UpdateDynamicShape(const CNodePtr &kernel) const {
   MS_EXCEPTION_IF_NULL(func_graph);
   if (!(func_graph->has_attr(kAttrHasCustomOp) && GetValue<bool>(func_graph->get_attr(kAttrHasCustomOp)))) {
     opt::dynamic_shape::InferOp(kernel);
-    gpu_kernel->InitOp(kernel->user_data<kernel::InitOpArgs>());
+    auto args = kernel::GetArgsFromCNode(kernel);
+    if (!gpu_kernel->Resize(args->op, args->inputs, args->outputs, args->depend_tensor_map)) {
+      MS_LOG(EXCEPTION) << "Node " << kernel->fullname_with_scope() << " Resize failed.";
+    }
   }
 }
 
@@ -490,15 +524,6 @@ bool GPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<Ad
     return false;
   }
 
-  // Processing after execution of dynamic kernel to update output shape.
-  auto func_graph = kernel->func_graph();
-  MS_EXCEPTION_IF_NULL(func_graph);
-  if (is_dynamic_shape &&
-      !(func_graph->has_attr(kAttrHasCustomOp) && GetValue<bool>(func_graph->get_attr(kAttrHasCustomOp)))) {
-    kernel::NativeGpuKernelMod *gpu_kernel = dynamic_cast<kernel::NativeGpuKernelMod *>(kernel_mod);
-    MS_EXCEPTION_IF_NULL(gpu_kernel);
-    gpu_kernel->UpdateOp();
-  }
   return ret;
 }
 #ifndef ENABLE_SECURITY

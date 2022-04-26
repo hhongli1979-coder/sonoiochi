@@ -60,13 +60,15 @@ DynamicTbeKernelMod::~DynamicTbeKernelMod() {
   }
 }
 
-void DynamicTbeKernelMod::UpdateOp() {
+void DynamicTbeKernelMod::Wait() {
   if (need_skip_execute_) {
-    AscendKernelMod::UpdateOp();
+    AscendKernelMod::Wait();
   }
 }
 
-void DynamicTbeKernelMod::InitOp(const std::shared_ptr<InitOpArgs> &args) {
+bool DynamicTbeKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                 const std::vector<KernelTensorPtr> &outputs,
+                                 const std::map<uint32_t, tensor::TensorPtr> &others) {
   auto node = anf_node_.lock();
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
@@ -78,7 +80,7 @@ void DynamicTbeKernelMod::InitOp(const std::shared_ptr<InitOpArgs> &args) {
 
   if (!atomic_clean_nodes_.empty()) {
     for (const auto &atomic_clean_node : atomic_clean_nodes_) {
-      AnfAlgo::GetKernelMod(atomic_clean_node.lock())->InitOp(nullptr);
+      (void)AnfAlgo::GetKernelMod(atomic_clean_node.lock())->Resize(nullptr, {}, {});
     }
   } else {
     // update output size after InferShape.
@@ -88,7 +90,7 @@ void DynamicTbeKernelMod::InitOp(const std::shared_ptr<InitOpArgs> &args) {
 
   need_skip_execute_ = AnfAlgo::IsDynamicShapeSkipExecute(cnode);
   if (need_skip_execute_) {
-    return;
+    return true;
   }
 
   // gen FuncStub
@@ -111,8 +113,7 @@ void DynamicTbeKernelMod::InitOp(const std::shared_ptr<InitOpArgs> &args) {
   optiling::utils::OpRunInfo op_run_info_v2(-1, true, 0);
   device::tiling::OpTilingCalculateAdapter converter;
   ::ge::ComputeGraphPtr ge_graph = std::make_shared<::ge::ComputeGraph>("default");
-  const std::map<uint32_t, tensor::TensorPtr> &depend_tensor_map =
-    (args == nullptr) ? std::map<uint32_t, tensor::TensorPtr>{} : args->depend_tensor_map;
+  const std::map<uint32_t, tensor::TensorPtr> &depend_tensor_map = others;
   auto ge_node = converter.AnfNodeToGeNodeAdapter(cnode, &ge_graph, depend_tensor_map, op_compile_info_);
   auto ret = optiling::OpParaCalculateV2(ge_node, op_run_info_v2);
   if (ret != ::ge::GRAPH_SUCCESS) {
@@ -129,6 +130,7 @@ void DynamicTbeKernelMod::InitOp(const std::shared_ptr<InitOpArgs> &args) {
   workspace_size_list_.resize(workspace_size_list.size());
   std::transform(workspace_size_list.begin(), workspace_size_list.end(), workspace_size_list_.begin(),
                  [](int64_t size) { return static_cast<size_t>(size); });
+  return true;
 }
 
 std::string DynamicTbeKernelMod::ParseCompileJson(const CNodePtr &cnode) {

@@ -608,13 +608,14 @@ class Tensor(Tensor_):
 
     def view(self, *shape):
         """
-        Reshape the tensor according to the input shape.
+        Reshape the tensor according to the input shape. It's the same as :func:`mindspore.Tensor.reshape`,
+        implemented by the underlying reshape operator.
 
         Args:
             shape (Union[tuple(int), int]): Dimension of the output tensor.
 
         Returns:
-            Tensor, has the same dimension as the input shape.
+            Tensor, which dimension is the input shape's value.
 
         Examples:
             >>> from mindspore import Tensor
@@ -2457,7 +2458,8 @@ class COOTensor(COOTensor_):
     Args:
         indices (Tensor): A 2-D integer Tensor of shape `[N, ndims]`,
             where N and ndims are the number of `values` and number of dimensions in
-            the COOTensor, respectively. Please make sure that the indices are in range of the given shape.
+            the COOTensor, respectively. Currently, `ndims` must be 2.
+            Please make sure that the indices are in range of the given shape.
         values (Tensor): A 1-D tensor of any type and shape `[N]`, which
             supplies the values for each element in `indices`.
         shape (tuple(int)): A integer tuple of size `ndims`,

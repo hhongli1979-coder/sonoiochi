@@ -45,19 +45,25 @@ void CheckDeviceSm(const KernelAttr &kernel_attr) {
 }
 }  // namespace
 
-void DeprecatedNativeGpuKernelMod::InitOp(const std::shared_ptr<InitOpArgs> &args) {
+bool DeprecatedNativeGpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                                          const std::vector<KernelTensorPtr> &inputs,
+                                          const std::vector<KernelTensorPtr> &outputs,
+                                          const std::map<uint32_t, tensor::TensorPtr> &others) {
   auto cnode = kernel_node_.lock();
-  MS_EXCEPTION_IF_NULL(cnode);
+  if (cnode == nullptr) {
+    MS_LOG(ERROR) << "kernel_node_ is not a cnode.";
+    return false;
+  }
   if (!common::AnfAlgo::GetBooleanAttr(cnode, kAttrInputIsDynamicShape) &&
       common::AnfAlgo::GetBooleanAttr(cnode, kAttrOutputIsDynamicShape) &&
       abstract::GetDependsFormMap(common::AnfAlgo::GetCNodeName(cnode), input_size_list_.size()).empty()) {
-    return;
+    return true;
   }
 
   MS_LOG(INFO) << "Update Args: " << cnode->fullname_with_scope();
   DestroyResource();
   ResetResource();
-  Init(cnode);
+  return Init(cnode);
 }
 
 void DeprecatedNativeGpuKernelMod::SetGpuRefMapToKernelInfo(const CNodePtr &apply_kernel) {
@@ -362,6 +368,33 @@ bool ShapeEqual(const std::vector<size_t> &s1, const std::vector<int64_t> &s2) {
   std::vector<size_t> s2_trans;
   std::transform(s2.begin(), s2.end(), std::back_inserter(s2_trans), [](const int64_t &e) { return LongToSize(e); });
   return std::equal(s1.begin(), s1.end(), s2_trans.begin(), s2_trans.end());
+}
+
+std::optional<std::vector<int64_t>> GetDynamicAttrIntValue(
+  const std::vector<KernelTensorPtr> &inputs, const size_t input_index,
+  const std::map<uint32_t, tensor::TensorPtr> &depend_tensor_map, const std::string &kernel_name) {
+  // The value of dynamic attr can only be obtained after the InferOp() is executed
+  if (depend_tensor_map.empty()) {
+    MS_LOG(DEBUG) << "For '" << kernel_name << "', the depend_tensor_map is currently empty";
+    return std::nullopt;
+  }
+  auto depend_iter = depend_tensor_map.find(input_index);
+  if (depend_iter == depend_tensor_map.end()) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name << "', fail to find the " << input_index
+                      << "th input in the depend_tensor_map";
+  }
+  auto input_tensor = depend_iter->second;
+  const auto &input_shape = inputs[input_index]->GetShapeVector();
+  if (input_shape != input_tensor->shape()) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the " << input_index
+                      << "th input is different between the InferShape and the TensorShape";
+  }
+  const auto &data_format = inputs[input_index]->GetFormat();
+  if (data_format != mindspore::Format::DEFAULT_FORMAT && data_format != mindspore::Format::NCHW) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name << "',  the format of the " << input_index
+                      << "th input currently should be the default format and does not support " << data_format;
+  }
+  return GetTensorIntValue(input_tensor, input_index, kernel_name);
 }
 }  // namespace kernel
 }  // namespace mindspore

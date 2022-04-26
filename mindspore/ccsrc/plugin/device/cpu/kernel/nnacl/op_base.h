@@ -60,7 +60,6 @@
 
 #define UP_DIV(x, y) (((x) + (y) - (1)) / (y))
 #define UP_ROUND(x, y) (((x) + (y) - (1)) / (y) * (y))
-#define UP_ROUND_DIV(x, y) (x % y == 0 ? (x / y) : (x / y) + 1)
 #define DOWN_DIV(x, y) ((x) / (y))
 #define DOWN_ROUND(x, y) ((x) / (y) * (y))
 
@@ -114,6 +113,9 @@
 #define kNCHW_C 1
 #define kNCHW_H 2
 #define kNCHW_W 3
+#define kHWCN_C 2
+#define kHWNC_N 2
+#define kHWCN_N 3
 #define kNDHWC_N 0
 #define kNDHWC_D 1
 #define kNDHWC_H 2
@@ -124,7 +126,6 @@
 #define MAX_AXIS_SIZE 6
 #define MAX_LEN 256
 #define FLT16_MAX 65504
-#define NNACL_NC4HW4 13
 #define kDefaulLiteMaxSpinCount 300000
 #define kDefaulLiteMinSpinCount 1
 #define kDefaulLiteIosSpinCount 1
@@ -495,8 +496,9 @@ enum PrimType {
   PrimType_RandomNormal = 206,
   PrimType_NLLLoss = 207,
   PrimType_NLLLossGrad = 208,
+  PrimType_FormatTranspose = 209,
   PrimType_MIN = PrimType_NONE,
-  PrimType_MAX = PrimType_NLLLossGrad + 1,
+  PrimType_MAX = PrimType_FormatTranspose + 1,
 
   // inner operators.
   PrimType_Inner_ToFormat = 10000,
@@ -509,6 +511,7 @@ enum PrimType {
 };
 
 typedef enum FormatC {
+  DEFAULT_FORMAT = -1,
   Format_NCHW = 0,
   Format_NHWC = 1,
   Format_NHWC4 = 2,
@@ -523,11 +526,13 @@ typedef enum FormatC {
   Format_NC = 11,
   Format_NC4 = 12,
   Format_NC4HW4 = 13,
-  Format_NUM_OF_FORMAT = 14,  // compatibility with schema ops_type::Format
-  Format_NCDHW,
-  Format_NWC,
-  Format_NCW,
-  Format_NC16HW16,
+  Format_NONE = 14,  // The origin Format_NUM_OF_FORMAT can't be used.
+  Format_NCDHW = 15,
+  Format_NWC = 16,
+  Format_NCW = 17,
+  Format_NDHWC = 18,
+  Format_NC8HW8 = 19,
+  Format_NC16HW16 = 20,
   Format_MAX,
   Format_MIN = Format_NCHW
 } FormatC;

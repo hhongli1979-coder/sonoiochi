@@ -20,7 +20,7 @@
 #include <map>
 #include <string>
 #include <vector>
-#include "include/lite_utils.h"
+#include "include/api/types.h"
 #include "include/api/dual_abi_helper.h"
 
 namespace mindspore {
@@ -32,6 +32,7 @@ enum MS_API FmkType : int {
   kFmkTypeOnnx = 2,
   kFmkTypeMs = 3,
   kFmkTypeTflite = 4,
+  kFmkTypePytorch = 5,
 };
 
 /// \brief ConverterParameters defined read-only converter parameters used by users in ModelParser.

@@ -30,7 +30,7 @@
 #include "kernel/kernel.h"
 #include "kernel/common_utils.h"
 #include "utils/ms_context.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 
 namespace mindspore {
 namespace opt::dynamic_shape {
@@ -166,92 +166,42 @@ bool IsRealCNode(const BaseRef &n) {
   return false;
 }
 
-AnfNodePtr GenInferNode(const AnfNodePtr &node, bool fake_flag) {
+AnfNodePtr GenInferNode(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
-  AnfUtils::CustomActorCallback actor_func;
-  if (fake_flag) {
-    actor_func = [](void *) -> void { return; };
-  } else {
-    actor_func = [cnode](void *) { InferOp(cnode); };
-  }
-
-  auto infer_node = AnfUtils::NewInferActorNode(actor_func, cnode, fake_flag);
+  auto infer_node = AnfUtils::NewInferActorNode([cnode](void *) { InferOp(cnode); }, cnode);
   infer_node->set_kernel_info(std::make_shared<device::KernelInfo>());
   return infer_node;
 }
 
-AnfNodePtr GenInitNode(const AnfNodePtr &node, bool fake_flag) {
+AnfNodePtr GenInitNode(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
-  AnfUtils::CustomActorCallback actor_func;
-  if (fake_flag) {
-    actor_func = [](void *) -> void { return; };
-  } else {
-    auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
-    MS_EXCEPTION_IF_NULL(kernel_mod);
-    actor_func = [kernel_mod, cnode](void *) {
-      auto init_op_args = cnode->user_data<kernel::InitOpArgs>();
-      if (init_op_args == nullptr) {
-        init_op_args = std::make_shared<kernel::InitOpArgs>();
-        cnode->set_user_data(init_op_args);
-      }
-      if (kernel_mod->GetKernelModType() == kernel::KernelModType::NativeGpuKernelMod ||
-          kernel_mod->GetKernelModType() == kernel::KernelModType::NativeCpuKernelMod) {
-        std::tie(init_op_args->base_operator, init_op_args->inputs, init_op_args->outputs) =
-          kernel::GetArgsFromCNode(cnode);
-      }
-      kernel_mod->InitOp(init_op_args);
-    };
-  }
 
-  auto init_node = AnfUtils::NewInitActorNode(actor_func, cnode, fake_flag);
+  auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  AnfUtils::CustomActorCallback actor_func = [kernel_mod, cnode](void *) {
+    auto args = cnode->user_data<kernel::KernelArgs>();
+    if (kernel_mod->GetKernelModType() == kernel::KernelModType::NativeGpuKernelMod ||
+        kernel_mod->GetKernelModType() == kernel::KernelModType::NativeCpuKernelMod) {
+      auto update = kernel::AbstractArgsFromCNode(cnode);
+      if (args == nullptr) {
+        args = std::make_shared<kernel::KernelArgs>();
+      }
+      args->op = update.op;
+      update.depend_tensor_map = args->depend_tensor_map;
+      kernel::SetArgsToCNode(cnode, update);
+    }
+    if (!kernel_mod->Resize(args->op, args->inputs, args->outputs, args->depend_tensor_map)) {
+      MS_LOG(EXCEPTION) << "Node " << cnode->fullname_with_scope() << " Resize failed.";
+    }
+  };
+
+  auto init_node = AnfUtils::NewInitActorNode(actor_func, cnode);
   init_node->set_kernel_info(std::make_shared<device::KernelInfo>());
   return init_node;
-}
-
-AnfNodePtr GenUpdateNode(const AnfNodePtr &node) {
-  // Some not dynamic shape node should sync after launch for latter node.
-  // Use a flag `just_sync_flag` to distinguish them with dynamic ones.
-  MS_EXCEPTION_IF_NULL(node);
-  auto cnode = node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
-  auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
-  MS_EXCEPTION_IF_NULL(kernel_mod);
-  auto update_node = AnfUtils::NewUpdateActorNode(
-    [cnode, kernel_mod](void *) {
-      kernel_mod->UpdateOp();
-      auto output_tensor = kernel_mod->GetDynamicShapeOutputs();
-      if (output_tensor.empty()) {
-        return;
-      }
-      std::vector<TypeId> type_ids;
-      std::vector<std::vector<size_t>> shapes;
-      size_t output_num = output_tensor.size();
-      for (size_t i = 0; i < output_num; ++i) {
-        MS_EXCEPTION_IF_NULL(output_tensor[i]);
-        auto out_shape = output_tensor[i]->GetShapeVector();
-        std::vector<size_t> u_out_shape;
-        std::transform(out_shape.begin(), out_shape.end(), std::back_inserter(u_out_shape), LongToSize);
-        shapes.emplace_back(std::move(u_out_shape));
-        type_ids.emplace_back(output_tensor[i]->GetDtype());
-      }
-      common::AnfAlgo::SetOutputInferTypeAndShape(type_ids, shapes, cnode.get());
-    },
-    cnode);
-  update_node->set_kernel_info(std::make_shared<device::KernelInfo>());
-  return update_node;
-}
-
-bool IsNeedUpdateOp(const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  auto cnode = node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
-  auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
-  MS_EXCEPTION_IF_NULL(kernel_mod);
-  return kernel_mod->IsNeedUpdateOp();
 }
 
 void InferOp(const CNodePtr &cnode) {
@@ -266,9 +216,9 @@ void InferOp(const CNodePtr &cnode) {
     std::vector<TypeId> dtypes{common::AnfAlgo::GetOutputInferDataType(cnode, 0)};
     common::AnfAlgo::SetOutputInferTypeAndShape(dtypes, {AnfAlgo::GetInputDeviceShape(cnode, 0)}, cnode.get());
   } else {
-    auto init_op_args = std::make_shared<kernel::InitOpArgs>();
-    InferShape(cnode, &init_op_args->depend_tensor_map);
-    cnode->set_user_data(init_op_args);
+    kernel::KernelArgs args;
+    InferShape(cnode, &args.depend_tensor_map);
+    kernel::SetArgsToCNode(cnode, args);
   }
 }
 

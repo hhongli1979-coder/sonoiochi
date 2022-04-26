@@ -33,6 +33,8 @@ enum UnaryOptype {
   UNARY_OP_ERFC,
   UNARY_OP_NEG,
   UNARY_OP_RECIPROCAL,
+  UNARY_OP_INV,
+  UNARY_OP_INVERT,
   UNARY_OP_SQUARE,
   UNARY_OP_SQRT,
   UNARY_OP_RSQRT,
@@ -60,6 +62,7 @@ static const std::map<std::string, UnaryOptype> kUnaryOpTypeMap = {
   {"Log", UNARY_OP_LOG},       {"Log1p", UNARY_OP_LOG1P},
   {"Erf", UNARY_OP_ERF},       {"Erfc", UNARY_OP_ERFC},
   {"Neg", UNARY_OP_NEG},       {"Reciprocal", UNARY_OP_RECIPROCAL},
+  {"Inv", UNARY_OP_INV},       {"Invert", UNARY_OP_INVERT},
   {"Square", UNARY_OP_SQUARE}, {"Sqrt", UNARY_OP_SQRT},
   {"Rsqrt", UNARY_OP_RSQRT},   {"Sin", UNARY_OP_SIN},
   {"Cos", UNARY_OP_COS},       {"Cosh", UNARY_OP_COSH},
@@ -75,17 +78,17 @@ template <typename T>
 class UnaryHelperGpuKernel : public GpuKernelHelperBase {
  public:
   explicit UnaryHelperGpuKernel(const std::string &kernel_name, const uint32_t &device_id)
-      : GpuKernelHelperBase(kernel_name, device_id_) {
+      : GpuKernelHelperBase(kernel_name, device_id) {
     unary_op_type_ = UNARY_OP_INVALID_TYPE;
   }
   virtual ~UnaryHelperGpuKernel() = default;
   int CalMemSize(const std::vector<std::vector<int64_t>> &input_shapes,
                  const std::vector<std::vector<int64_t>> &output_shapes) override {
+    ResetResource();
     auto iter = kUnaryOpTypeMap.find(kernel_name_);
     if (iter == kUnaryOpTypeMap.end()) {
-      MS_LOG(ERROR) << "For '" << kernel_name_ << ", only support these types: Exp, Expm1, Log, Log1p, Erf, Erfc,"
-                    << " Neg, Reciprocal, Square, Sqrt, Rsqrt, Sin, Cos, Asin, ACos, Atan, Asinh, Acosh, Abs, "
-                    << "Floor, Rint, Round, Real, Imag, Sign, Conj currently, but got " << kernel_name_;
+      MS_LOG(ERROR) << "For 'UnaryOp', only support these types: " << kernel::Map2Str(kUnaryOpTypeMap)
+                    << " currently, but got " << kernel_name_;
       return -1;
     }
     unary_op_type_ = iter->second;
@@ -108,6 +111,7 @@ class UnaryHelperGpuKernel : public GpuKernelHelperBase {
       {UNARY_OP_LOG, Logarithm<T>},   {UNARY_OP_LOG1P, Log1p<T>},
       {UNARY_OP_ERF, Erf<T>},         {UNARY_OP_ERFC, Erfc<T>},
       {UNARY_OP_NEG, Negative<T>},    {UNARY_OP_RECIPROCAL, Reciprocal<T>},
+      {UNARY_OP_INV, Inv<T>},         {UNARY_OP_INVERT, Invert<T>},
       {UNARY_OP_SQUARE, Square<T>},   {UNARY_OP_SQRT, Sqrt<T>},
       {UNARY_OP_RSQRT, Rsqrt<T>},     {UNARY_OP_SIN, Sin<T>},
       {UNARY_OP_COS, Cos<T>},         {UNARY_OP_COSH, Cosh<T>},
@@ -132,9 +136,8 @@ class UnaryHelperGpuKernel : public GpuKernelHelperBase {
       iter->second(input_addr, output_addr, input_size_list_[0] / sizeof(T),
                    reinterpret_cast<cudaStream_t>(cuda_stream));
     } else {
-      MS_LOG(ERROR) << "For '" << kernel_name_ << ", only support these types: Exp, Expm1, Log, Log1p, Erf, Erfc,"
-                    << " Neg, Reciprocal, Square, Sqrt, Rsqrt, Sin, Cos, Asin, ACos, Atan, Asinh, Acosh, Abs, "
-                    << "Floor, Rint, Round, Real, Imag, Sign, Conj currently, but got " << unary_op_type_;
+      MS_LOG(ERROR) << "For 'UnaryOp', only support these types: " << kernel::Map2Str(kUnaryOpTypeMap)
+                    << " currently, but got " << kernel_name_;
       return -1;
     }
 

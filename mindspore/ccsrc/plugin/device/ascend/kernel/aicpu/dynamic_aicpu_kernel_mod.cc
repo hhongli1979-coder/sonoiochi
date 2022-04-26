@@ -52,7 +52,9 @@ DynamicAicpuOpKernelMod::~DynamicAicpuOpKernelMod() {
   }
 }
 
-void DynamicAicpuOpKernelMod::InitOp(const std::shared_ptr<InitOpArgs> &args) {
+bool DynamicAicpuOpKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                     const std::vector<KernelTensorPtr> &outputs,
+                                     const std::map<uint32_t, tensor::TensorPtr> &others) {
   auto node = anf_node_.lock();
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
@@ -70,7 +72,7 @@ void DynamicAicpuOpKernelMod::InitOp(const std::shared_ptr<InitOpArgs> &args) {
   auto output_num = common::AnfAlgo::GetOutputTensorNum(cnode);
   if (input_num == 0 && output_num == 0) {
     MS_LOG(INFO) << "Node:" << cnode->fullname_with_scope() << " no need to update output shape";
-    return;
+    return true;
   }
 
   // Parse aicpu ext info
@@ -83,7 +85,7 @@ void DynamicAicpuOpKernelMod::InitOp(const std::shared_ptr<InitOpArgs> &args) {
 
   if (ext_info_.empty()) {
     MS_LOG(INFO) << "No need to copy to device, ext_info_ is empty. ";
-    return;
+    return true;
   }
 
   for (size_t i = 0; i < input_num; ++i) {
@@ -99,6 +101,8 @@ void DynamicAicpuOpKernelMod::InitOp(const std::shared_ptr<InitOpArgs> &args) {
       }
     }
   }
+
+  return true;
 }
 
 void DynamicAicpuOpKernelMod::AllocateExtInfoDeviceAddr(const CNodePtr &cnode) {
@@ -180,7 +184,7 @@ bool DynamicAicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, cons
   return true;
 }
 
-void DynamicAicpuOpKernelMod::UpdateOp() {
+void DynamicAicpuOpKernelMod::Wait() {
   auto node = anf_node_.lock();
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();

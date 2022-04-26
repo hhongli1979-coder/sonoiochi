@@ -97,13 +97,9 @@ void FunctionBlock::WriteVariable(const std::string &var_name, const AnfNodePtr 
       AddIsolatedNode(hidden_node);
     }
     iter->second = std::make_pair(node, false);
-    if (use_fallback) {
-      UpdateLocalPyParam(var_name, node);
-    }
-  } else {
-    if (use_fallback) {
-      AddLocalPyParam(var_name, node);
-    }
+  }
+  if (use_fallback) {
+    UpdateLocalPyParam(var_name, node);
   }
 }
 
@@ -123,14 +119,18 @@ AnfNodePtr FunctionBlock::ReadLocalVariable(const std::string &var_name) {
 // Read variable from predecessors
 AnfNodePtr FunctionBlock::ReadVariable(const std::string &var_name) {
   MS_LOG(DEBUG) << "Read begin, var: " << var_name << ", block: " << ToString();
-  // Get var node if it is found
-  auto node = ReadLocalVariable(var_name);
-  if (node != nullptr) {
-    return node;
-  }
   // The fallback feature is enabled in default.
   // Not support change the flag during the process is alive.
   static const auto use_fallback = (parser_.support_fallback() != "0");
+  // Get var node if it is found
+  auto node = ReadLocalVariable(var_name);
+  if (node != nullptr) {
+    if (use_fallback) {
+      UpdateLocalPyParam(var_name, node);
+    }
+    return node;
+  }
+
   // Get var from predecessor block, if can't get then make a resolve node to it
   if (matured_) {
     // If only one predecessor block, read the definition of var from it.
@@ -144,8 +144,7 @@ AnfNodePtr FunctionBlock::ReadVariable(const std::string &var_name) {
                       << ",\nCurrent: " << py::str(const_cast<py::dict &>(global_py_params()))
                       << "\nInsert: " << py::str(const_cast<py::dict &>(block->global_py_params()));
         UpdateGlobalPyParam(block->global_py_params());
-        const auto &[keys, values] = block->local_py_params();
-        UpdateLocalPyParam(keys, values);
+        UpdateLocalPyParam(var_name, res);
       }
       return res;
     } else if (prev_blocks_.empty()) {

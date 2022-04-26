@@ -23,7 +23,7 @@
 #include "pipeline/jit/parse/parse_base.h"
 #include "include/common/utils/python_adapter.h"
 #include "frontend/operator/ops.h"
-#include "base/core_ops.h"
+#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
 namespace prim {
@@ -183,11 +183,6 @@ TEST_F(TestOps, MakeListTest) {
   ASSERT_EQ(prim->name(), kPrimMakeList->name());
 }
 
-TEST_F(TestOps, MakeRecordTest) {
-  auto prim = std::make_shared<Primitive>("make_record");
-  ASSERT_EQ(prim->name(), kPrimMakeRecord->name());
-}
-
 TEST_F(TestOps, TupleGetItemTest) {
   auto prim = std::make_shared<Primitive>(kTupleGetItem);
   ASSERT_EQ(prim->name(), kPrimTupleGetItem->name());
@@ -241,11 +236,6 @@ TEST_F(TestOps, ListLenTest) {
 TEST_F(TestOps, ArrayLenTest) {
   auto prim = std::make_shared<Primitive>("array_len");
   ASSERT_EQ(prim->name(), kPrimArrayLen->name());
-}
-
-TEST_F(TestOps, ListMapTest) {
-  auto prim = std::make_shared<Primitive>("list_map");
-  ASSERT_EQ(prim->name(), kPrimListMap->name());
 }
 
 TEST_F(TestOps, ListReduceTest) {

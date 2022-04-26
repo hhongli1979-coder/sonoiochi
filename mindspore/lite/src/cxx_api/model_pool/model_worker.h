@@ -26,6 +26,7 @@
 #include "include/api/model.h"
 #include "src/cxx_api/model_pool/predict_task_queue.h"
 namespace mindspore {
+class PredictTaskQueue;
 class ModelWorker {
  public:
   ModelWorker() = default;
@@ -43,16 +44,24 @@ class ModelWorker {
 
   void Run(int node_id, const std::shared_ptr<PredictTaskQueue> &predict_task_queue);
 
+  bool IsAvailable();
+
  private:
   std::pair<std::vector<std::vector<int64_t>>, bool> GetModelResize(const std::vector<MSTensor> &model_inputs,
                                                                     const std::vector<MSTensor> &inputs);
   Status ResizeInit();
 
+  Status CopyOutputTensor(std::vector<MSTensor> model_outputs, std::vector<MSTensor> *user_outputs);
+
  private:
   bool need_init_resize_ = true;
   std::shared_ptr<mindspore::Model> model_ = nullptr;
-  std::mutex mtx_model_;
+  std::mutex mtx_worker_;
   bool need_copy_output_ = true;
+  std::atomic_bool available_ = true;
+  std::shared_ptr<PredictTaskQueue> predict_task_queue_ = nullptr;
+  std::vector<MSTensor> origin_worker_inputs_;
+  std::vector<MSTensor> origin_worker_outputs_;
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_CXX_API_MODEL_POOL_MODEL_WORKER_H_

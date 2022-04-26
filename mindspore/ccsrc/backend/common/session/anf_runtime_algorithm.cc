@@ -21,7 +21,7 @@
 #include <functional>
 #include <numeric>
 #include "ir/anf.h"
-#include "base/core_ops.h"
+#include "mindspore/core/ops/core_ops.h"
 #include "utils/shape_utils.h"
 #include "include/common/utils/utils.h"
 #include "include/common/utils/parallel_context.h"
@@ -1069,6 +1069,8 @@ void AnfRuntimeAlgorithm::InsertMakeTupleForOutput(const NotNull<KernelGraphPtr>
   }
   auto make_tuple = root_graph->NewCNode(
     {NewValueNode(std::make_shared<Primitive>(prim::kPrimMakeTuple->name())), root_graph->output()});
+  MS_EXCEPTION_IF_NULL(root_graph->output());
+  make_tuple->set_abstract({root_graph->output()->abstract()});
   root_graph->set_output(make_tuple);
 }
 
@@ -1243,6 +1245,13 @@ bool AnfRuntimeAlgorithm::IsDynamicShapeSkipExecute(const CNodePtr &cnode) {
     }
   }
   return false;
+}
+
+bool AnfRuntimeAlgorithm::IsNeedUpdateShapeAndTypeAfterLaunch(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto kernel_mod = GetKernelMod(node);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  return kernel_mod->IsNeedWait();
 }
 }  // namespace session
 }  // namespace mindspore

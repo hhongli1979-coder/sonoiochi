@@ -23,9 +23,11 @@
 #include "utils/ms_context.h"
 #include "runtime/device/kernel_runtime.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
+#include "plugin/device/ascend/hal/device/distribute/ascend_collective.h"
 
 using HcclTaskInfoPtr = std::shared_ptr<mindspore::ge::model_runner::HcclTaskInfo>;
 using mindspore::ge::model_runner::HcclTaskInfo;
+using HcclCollectiveGroup = mindspore::device::ascend::collective::HcclCollectiveGroup;
 
 namespace {
 static std::map<std::string, std::string> kMsOpNameToHcomHcclType = {
@@ -136,6 +138,11 @@ bool HcclKernel::Init(const AnfNodePtr &anf_node) {
     }
   }
   HcomUtil::GetHcomGroup(NOT_NULL(anf_node), NOT_NULL(&group_));
+  if (common::UseMPI()) {
+    auto comm = HcclCollectiveGroup::instance().GetGroupComm(group_);
+    MS_EXCEPTION_IF_NULL(comm);
+    common::AnfAlgo::SetNodeAttr(kAttrComm, MakeValue<int64_t>((int64_t)comm), anf_node);
+  }
   anf_node_ = anf_node;
   return true;
 }
@@ -339,7 +346,9 @@ bool HcclKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector
   return true;
 }
 
-void HcclKernel::InitOp(const std::shared_ptr<InitOpArgs> &args) {
+bool HcclKernel::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                        const std::vector<KernelTensorPtr> &outputs,
+                        const std::map<uint32_t, tensor::TensorPtr> &others) {
   auto node = anf_node_.lock();
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
@@ -347,7 +356,7 @@ void HcclKernel::InitOp(const std::shared_ptr<InitOpArgs> &args) {
 
   if (!common::AnfAlgo::IsDynamicShape(cnode)) {
     MS_LOG(DEBUG) << "The node is not dynamic shape: " << cnode->fullname_with_scope();
-    return;
+    return true;
   }
 
   MS_LOG(INFO) << "Start to InitOp. Node info: " << cnode->DebugString();
@@ -367,6 +376,7 @@ void HcclKernel::InitOp(const std::shared_ptr<InitOpArgs> &args) {
     MS_LOG(EXCEPTION) << "GetHcomCount fail! Node info: " << cnode->DebugString();
   }
   MS_LOG(INFO) << "Update Hccl count:" << hccl_count_;
+  return true;
 }
 }  // namespace kernel
 }  // namespace mindspore

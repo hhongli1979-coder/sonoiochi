@@ -20,7 +20,7 @@ CPU_TRAIN_MAPPING_OUTPUT_FILE=${CROPPER_OUTPUT_DIR}/cropper_mapping_cpu_train.cf
 [ -n "${CPU_TRAIN_MAPPING_OUTPUT_FILE}" ] && rm -f ${CPU_TRAIN_MAPPING_OUTPUT_FILE}
 
 ops_list=()
-DEFINE_STR="-DENABLE_ANDROID -DENABLE_ARM -DENABLE_ARM64 -DENABLE_NEON -DNO_DLIB -DUSE_ANDROID_LOG -DANDROID -DENABLE_FP16"
+DEFINE_STR="-DENABLE_ANDROID -DENABLE_ARM -DENABLE_ARM64 -DENABLE_NEON -DNO_DLIB -DUSE_ANDROID_LOG -DANDROID -DENABLE_FP16 -DMSLITE_ENABLE_EXPERIMENTAL_KERNEL -DENABLE_MINDRT"
 # get the flatbuffers path
 if [ ${MSLIBS_CACHE_PATH} ]; then
   FLATBUFFERS_LIST=()
@@ -65,7 +65,7 @@ getDeep() {
       if [[ "$4" != "train_source" ]] ; then
         echo "${1},${3},${file_split%h*}cc.o" >>${MAPPING_OUTPUT_FILE_NAME_TMP}
       fi
-      echo "${1},${3},${file_split%h*}cc.o" >>${MAPPING_OUTPUT_FILE_NAME_TRAIN_TMP} 
+      echo "${1},${3},${file_split%h*}cc.o" >>${MAPPING_OUTPUT_FILE_NAME_TRAIN_TMP}
     fi
     if [[ -e ${array_deep_file%h*}c ]]; then
       file_split=$(echo ${array_deep_file} | awk -F '/' '{print $NF}')
@@ -138,7 +138,7 @@ getFilesFromArr() {
         getDeep "CommonFile" ${array_runtime_file%h*}c "common" $2 &
       fi
     done
-  done  
+  done
 }
 
 getCommonFile() {
@@ -153,6 +153,7 @@ getCommonFile() {
   while IFS='' read -r line; do common_files_h+=("$line"); done < <(ls mindspore/lite/src/common/*.h)
   runtime_files_h=()
   while IFS='' read -r line; do runtime_files_h+=("$line"); done < <(ls mindspore/lite/src/runtime/*.h)
+  while IFS='' read -r line; do runtime_files_h+=("$line"); done < <(ls mindspore/lite/src/runtime/pass/*.h)
   train_files_h=()
   while IFS='' read -r line; do train_files_h+=("$line"); done < <(ls mindspore/lite/include/train/*.h)
   while IFS='' read -r line; do train_files_h+=("$line"); done < <(ls mindspore/lite/src/train/*.h)
@@ -170,6 +171,10 @@ getCommonFile() {
     mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/infer/infer.h
     mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/tensor_c.h
     mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/errorcode.h
+    mindspore/lite/src/runtime/kernel/cpu/base/format_transpose.h
+    mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/base/format_transpose.h
+    mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/fp32/pack_fp32.h
+    mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/fp16/pack_fp16.h
   )
   all_files_h=("${include_h[@]}" "${regist_include_h[@]}" "${src_files_h[@]}" "${common_files_h[@]}"
                "${runtime_files_h[@]}" "${others_files_h[@]}"
@@ -192,6 +197,7 @@ getCommonFile() {
   while IFS='' read -r line; do mindrt_files+=("$line"); done < <(ls mindspore/core/mindrt/src/*.cc)
   while IFS='' read -r line; do mindrt_files+=("$line"); done < <(ls mindspore/core/mindrt/src/async/*.cc)
   while IFS='' read -r line; do mindrt_files+=("$line"); done < <(ls mindspore/core/mindrt/src/actor/*.cc)
+  while IFS='' read -r line; do mindrt_files+=("$line"); done < <(ls mindspore/core/mindrt/src/thread/*.cc)
   src_files=()
   while IFS='' read -r line; do src_files+=("$line"); done < <(ls mindspore/lite/src/*.cc)
   regist_files=()
@@ -200,6 +206,7 @@ getCommonFile() {
   while IFS='' read -r line; do common_files+=("$line"); done < <(ls mindspore/lite/src/common/*.cc)
   runtime_files_cc=()
   while IFS='' read -r line; do runtime_files_cc+=("$line"); done < <(ls mindspore/lite/src/runtime/*.cc)
+  while IFS='' read -r line; do runtime_files_cc+=("$line"); done < <(ls mindspore/lite/src/runtime/pass/*.cc)
   # sava all assembly files
   assembly_files=()
   while IFS='' read -r line; do assembly_files+=("$line"); done < <(ls mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/assembly/*/*.S)
@@ -212,6 +219,10 @@ getCommonFile() {
     mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/infer/shape_fusion_infer.c
     mindspore/lite/src/runtime/kernel/cpu/fp32/shape_fusion_fp32.cc
     mindspore/core/utils/status.cc
+    mindspore/lite/src/runtime/kernel/cpu/base/format_transpose.cc
+    mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/base/format_transpose.c
+    mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/fp32/pack_fp32.c
+    mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/fp16/pack_fp16.c
   )
   # save train files
   train_files=()

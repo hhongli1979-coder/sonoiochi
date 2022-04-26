@@ -86,17 +86,26 @@ class MS_CORE_API AbstractBase : public Base {
   /// \brief Set the value for the AbstractBase.
   ///
   /// \param[in] value The value of an anf node.
-  void set_value(const ValuePtr &value) { value_ = value; }
+  void set_value(const ValuePtr &value) {
+    MS_EXCEPTION_IF_NULL(value);
+    value_ = value;
+  }
 
   /// \brief Set the type for the AbstractBase.
   ///
   /// \param[in] value The type of an anf node.
-  void set_type(const TypePtr &type) { type_ = type; }
+  void set_type(const TypePtr &type) {
+    MS_EXCEPTION_IF_NULL(type);
+    type_ = type;
+  }
 
   /// \brief Set the shape for the AbstractBase.
   ///
   /// \param[in] value The shape of an anf node.
-  virtual void set_shape(const BaseShapePtr &shape) { shape_ = shape; }
+  virtual void set_shape(const BaseShapePtr &shape) {
+    MS_EXCEPTION_IF_NULL(shape);
+    shape_ = shape;
+  }
 
   /// \brief Set the value description for the AbstractBase.
   ///
@@ -190,6 +199,12 @@ class MS_CORE_API AbstractBase : public Base {
   bool value_mutable() const { return value_mutable_; }
 
   void set_value_mutable(bool value_mutable) { value_mutable_ = value_mutable; }
+
+  /// \brief Process the abstract with InterpretedObject.
+  using InterpretBoolChecker = std::pair<bool, bool> (*)(const AbstractBasePtr &cond);
+  static inline InterpretBoolChecker interpret_bool_checker_ = nullptr;
+  static void set_interpret_bool_checker(InterpretBoolChecker checker) { interpret_bool_checker_ = checker; }
+  static inline InterpretBoolChecker interpret_bool_checker() { return interpret_bool_checker_; }
 
  protected:
   /// \brief Build a value when value is not set.
@@ -605,18 +620,18 @@ class MS_CORE_API AbstractTensor : public AbstractUndetermined {
   explicit AbstractTensor(const AbstractBasePtr &element, const BaseShapePtr &shape = std::make_shared<Shape>())
       : AbstractUndetermined(element, shape) {}
 
-  /// \brief Constructor of AbstractScalar.
+  /// \brief Constructor of AbstractTensor.
   ///
   /// \param[in] element_type The type of abstract tensor.
   /// \param[in] shape A vector of the tensor's shape.
   AbstractTensor(const TypePtr &element_type, const ShapeVector &shape) : AbstractUndetermined(element_type, shape) {}
 
-  /// \brief Constructor of AbstractScalar.
+  /// \brief Constructor of AbstractTensor.
   ///
   /// \param[in] tensor The tensor to be abstracted.
   explicit AbstractTensor(const tensor::TensorPtr &tensor) : AbstractUndetermined(tensor->Dtype(), tensor->shape()) {}
 
-  /// \brief Constructor of AbstractScalar.
+  /// \brief Constructor of AbstractTensor.
   ///
   /// \param[in] element_type The type of a tensor.
   /// \param[in] shape The dimension of a tensor.
@@ -763,7 +778,10 @@ class MS_CORE_API AbstractSequence : public AbstractBase {
   ///
   /// \return A size_t.
   std::size_t size() const { return elements_.size(); }
-
+  /// \brief Get the size of the stored elements.
+  ///
+  /// \return A size_t.
+  bool empty() const { return elements_.empty(); }
   /// \brief Get the stored elements.
   ///
   /// \return A vector of elements.
@@ -947,78 +965,6 @@ class MS_CORE_API AbstractList final : public AbstractSequence {
   ValuePtr RealBuildValue() const override { return ElementsBuildValue<ValueList>(); }
 };
 using AbstractListPtr = std::shared_ptr<AbstractList>;
-
-/// \brief Class AbstractClass describes a class node's abstract value.
-class MS_CORE_API AbstractClass final : public AbstractBase {
- public:
-  /// \brief Constructor of AbstractClass.
-  ///
-  /// \param[in] tag The name of the class.
-  /// \param[in] attributes The abstracts of the attributes of the class.
-  /// \param[in] methods The methods of the class.
-  AbstractClass(const Named &tag, const std::vector<AbstractAttribute> &attributes,
-                const mindspore::HashMap<std::string, ValuePtr> &methods)
-      : attributes_(attributes), tag_(tag), methods_(methods) {}
-
-  /// \brief Destructor of AbstractClass.
-  ~AbstractClass() override = default;
-  MS_DECLARE_PARENT(AbstractClass, AbstractBase)
-
-  TypePtr BuildType() const override;
-
-  /// \brief Overwrite the operator '==' to compare other abstract class.
-  ///
-  /// \param[in] other The other instance of AbstractClass.
-  ///
-  /// \return A boolean, which indicates whether the other abstract is same.
-  bool operator==(const AbstractClass &other) const;
-
-  bool operator==(const AbstractBase &other) const override;
-
-  /// \brief Get the attributes.
-  ///
-  /// \return A vector of the attributes.
-  const std::vector<AbstractAttribute> &attributes() const { return attributes_; }
-
-  /// \brief get the methods of the class.
-  ///
-  /// \return A map of the method names and methods.
-  mindspore::HashMap<std::string, ValuePtr> methods() { return methods_; }
-
-  /// \brief Get a attribute by name.
-  ///
-  /// \param[in] name The attribute name of the class.
-  /// \return A pointer to the abstract.
-  AbstractBasePtr GetAttribute(const std::string &name);
-
-  /// \brief Get a method by name.
-  ///
-  /// \param[in] name The attribute name of the class.
-  /// \return A pointer to the value.
-  ValuePtr GetMethod(const std::string &name);
-
-  AbstractBasePtr Clone() const override;
-
-  AbstractBasePtr Broaden() const override;
-
-  std::string ToString() const override;
-
-  /// \brief Get the tag in the class.
-  ///
-  /// \return An instance of Named.
-  Named tag() const { return tag_; }
-
-  std::size_t hash() const override;
-
- protected:
-  ValuePtr RealBuildValue() const override;
-
- private:
-  std::vector<AbstractAttribute> attributes_;
-  Named tag_;
-  mindspore::HashMap<std::string, ValuePtr> methods_;
-};
-using AbstractClassPtr = std::shared_ptr<AbstractClass>;
 
 /// \brief Class AbstractDictionary describes a dictionary node's abstract value.
 class MS_CORE_API AbstractDictionary final : public AbstractBase {

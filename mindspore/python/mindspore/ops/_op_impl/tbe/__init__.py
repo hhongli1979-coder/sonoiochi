@@ -224,6 +224,7 @@ from .reduce_max import _reduce_max_tbe
 from .reduce_min import _reduce_min_tbe
 from .reduce_sum import _reduce_sum_tbe
 from .reduce_sum_ds import _reduce_sum_ds_tbe
+from .reduce_std import _reduce_std_tbe
 from .round import _round_tbe
 from .tanh import _tanh_tbe
 from .tanh_ds import _tanh_ds_tbe
@@ -387,6 +388,7 @@ from .bn_training_update_v2 import _bn_training_update_v2_tbe
 from .bn_training_update_v3 import _bn_training_update_v3_tbe
 from .square_sum_all import _square_sum_all_tbe
 from .pack import _pack_tbe
+from .pack_ds import _pack_ds_tbe
 from .unpack import _unpack_tbe
 from .scatter_update import _scatter_update_tbe
 from .scatter_update_ds import _scatter_update_ds_tbe
@@ -529,6 +531,7 @@ from .lamb_apply_weight_assign import _lamb_apply_weight_assign_tbe
 from .nll_loss import _nll_loss_tbe
 from .nll_loss_grad import _nll_loss_grad_tbe
 from .masked_fill import _masked_fill_tbe
+from .masked_fill_ds import _masked_fill_ds_tbe
 from .mish import _mish_tbe
 from .mul_no_nan import _mul_no_nan_tbe
 from .mul_no_nan_ds import _mul_no_nan_ds_tbe

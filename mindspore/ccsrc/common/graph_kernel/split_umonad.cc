@@ -20,7 +20,7 @@
 #include <algorithm>
 #include <memory>
 
-#include "base/core_ops.h"
+#include "mindspore/core/ops/core_ops.h"
 #include "include/common/utils/utils.h"
 #include "runtime/device/kernel_info.h"
 #include "backend/common/optimizer/helper.h"
@@ -71,14 +71,14 @@ const AnfNodePtr SplitAssign::Process(const FuncGraphPtr &, const AnfNodePtr &no
   return ProcessNode(node->func_graph(), node, 1);
 }
 
-AnfNodePtr OpUMonadExpander::Run(const AnfNodePtr &node) {
+AnfNodePtr OpUMonadExpanderDeco::Run(const AnfNodePtr &node) {
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
+  auto new_node = node;
   // assume the UMonad node is the last input
   if (cnode->size() > 1 && HasAbstractUMonad(cnode->inputs().back())) {
-    auto new_node = ProcessNode(node->func_graph(), node, input_idx_);
-    return DefaultExpander::Run(new_node);
+    new_node = ProcessNode(node->func_graph(), node, input_idx_);
   }
-  return DefaultExpander::Run(node);
+  return decorated_->Run(new_node);
 }
 }  // namespace mindspore::graphkernel

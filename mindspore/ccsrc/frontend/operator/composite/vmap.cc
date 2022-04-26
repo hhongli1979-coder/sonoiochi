@@ -21,7 +21,7 @@
 #include "pybind11/pybind11.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
-#include "base/core_ops.h"
+#include "mindspore/core/ops/core_ops.h"
 #include "abstract/abstract_value.h"
 #include "abstract/abstract_function.h"
 #include "pipeline/jit/parse/parse_base.h"
@@ -369,12 +369,6 @@ FuncGraphPtr VmapGeneralPreprocess::GenerateFuncGraph(const AbstractBasePtrList 
   }
   return fg;
 }
-
-REGISTER_PYBIND_DEFINE(VmapGeneralPreprocess_, ([](const py::module *m) {
-                         (void)py::class_<VmapGeneralPreprocess, MetaFuncGraph, std::shared_ptr<VmapGeneralPreprocess>>(
-                           *m, "VmapGeneralPreprocess_")
-                           .def(py::init<std::string &>(), py::arg("fn"));
-                       }));
 
 CNodeInpusList VmapGeneralRule::ConstructMapInput(const InputsAbstractList &tuple_elements_abstract, bool wrapped_tuple,
                                                   int64_t args_size) {

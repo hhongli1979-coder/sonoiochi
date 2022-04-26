@@ -27,8 +27,11 @@
 
 namespace mindspore {
 namespace kernel {
-void NativeCpuKernelMod::InitInputOutputSize(const std::vector<KernelTensorPtr> &inputs,
-                                             const std::vector<KernelTensorPtr> &outputs) {
+bool NativeCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                const std::vector<KernelTensorPtr> &outputs,
+                                const std::map<uint32_t, tensor::TensorPtr> &others) {
+  workspace_size_list_.clear();
+  input_size_list_.clear();
   for (auto &input : inputs) {
     size_t type_size = GetTypeByte(TypeIdToType(input->GetDtype()));
     auto shape = input->GetShapeVector();
@@ -37,6 +40,7 @@ void NativeCpuKernelMod::InitInputOutputSize(const std::vector<KernelTensorPtr> 
     tensor_size = std::max(tensor_size, type_size);
     input_size_list_.emplace_back(tensor_size);
   }
+  output_size_list_.clear();
   for (auto &output : outputs) {
     size_t type_size = GetTypeByte(TypeIdToType(output->GetDtype()));
     auto shape = output->GetShapeVector();
@@ -45,6 +49,7 @@ void NativeCpuKernelMod::InitInputOutputSize(const std::vector<KernelTensorPtr> 
     tensor_size = std::max(tensor_size, type_size);
     output_size_list_.emplace_back(tensor_size);
   }
+  return true;
 }
 
 std::vector<KernelAttr> NativeCpuKernelMod::GetAllSupportedList(const std::string &kernel_name) {
@@ -71,17 +76,19 @@ std::vector<KernelAttr> NativeCpuKernelMod::GetAllSupportedList(const std::strin
 std::vector<KernelAttr> NativeCpuKernelMod::GetSupportFromOpLib(const std::string &kernel_name) {
   static std::set<std::string> same_op_name = {"Concat", "Pack", "Stack",        "Split",        "Transpose",
                                                "Unpack", "AddN", "ConcatOffset", "DynamicStitch"};
+  std::vector<KernelAttr> support_kernel_attrs;
   auto op_info = mindspore::kernel::OpLib::FindOp(kernel_name, kernel::OpImplyType::kCPU);
   if (op_info == nullptr) {
-    MS_LOG(EXCEPTION) << "Not find op[" << kernel_name << "] in cpu. For more details, "
-                      << "please refer to the list of supported cpu operations at https://www.mindspore.cn.";
+    MS_LOG(WARNING) << "Not find op[" << kernel_name << "] in cpu. For more details, "
+                    << "please refer to the list of supported cpu operations at https://www.mindspore.cn.";
+    return support_kernel_attrs;
   }
 
-  std::vector<KernelAttr> support_kernel_attrs;
   auto inputs_ptr = op_info->inputs_ptr();
   auto outputs_ptr = op_info->outputs_ptr();
   if (outputs_ptr.empty()) {
-    MS_LOG(EXCEPTION) << "The output dimension of operator '" << kernel_name << "' should not be zero.";
+    MS_LOG(WARNING) << "The output dimension of operator '" << kernel_name << "' should not be zero.";
+    return support_kernel_attrs;
   }
 
   auto support_size = outputs_ptr[0]->dtypes().size();
@@ -109,18 +116,22 @@ std::vector<KernelAttr> NativeCpuKernelMod::GetSupportFromOpLib(const std::strin
 std::map<std::string, std::vector<KernelAttr>> NativeCpuKernelMod::support_map_{};
 std::set<std::string> NativeCpuKernelMod::initialize_{};
 
-void DeprecatedNativeCpuKernelMod::InitOp(const std::shared_ptr<InitOpArgs> &args) {
+bool DeprecatedNativeCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                                          const std::vector<KernelTensorPtr> &inputs,
+                                          const std::vector<KernelTensorPtr> &outputs,
+                                          const std::map<uint32_t, tensor::TensorPtr> &others) {
   auto cnode = cnode_ptr_.lock();
   MS_EXCEPTION_IF_NULL(cnode);
   if (!common::AnfAlgo::GetBooleanAttr(cnode, kAttrInputIsDynamicShape) &&
       common::AnfAlgo::GetBooleanAttr(cnode, kAttrOutputIsDynamicShape) &&
       abstract::GetDependsFormMap(common::AnfAlgo::GetCNodeName(cnode), input_size_list_.size()).empty()) {
-    return;
+    return true;
   }
 
   MS_LOG(INFO) << "Update Args: " << cnode->fullname_with_scope();
 
   Init(cnode);
+  return true;
 }
 
 void DeprecatedNativeCpuKernelMod::InitInputOutputSize(const CNodePtr &kernel_node) {
@@ -189,6 +200,8 @@ void DeprecatedNativeCpuKernelMod::SetCpuRefMapToKernelInfo(const CNodePtr &appl
   auto kernel_attr = GetKernelAttrFromNode(apply_kernel);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, kernel_attrs);
   if (kernel_attrs[0].GetSkipCheck()) {
+    // If kernel skips attr check, we need to synchronize the ref map in case it's discarded.
+    SyncOutInRef(kernel_attrs[0], &kernel_attr);
     kernel_attrs[0] = kernel_attr;
     is_match = true;
     index = 0;
@@ -313,6 +326,7 @@ ActorThreadPool *GetActorMgrInnerThreadPool() {
     thread_pool = actor_manager->GetActorThreadPool();
     MS_EXCEPTION_IF_NULL(thread_pool);
   }
+  thread_pool->SetKernelThreadMaxSpinCount(kDefaultKernelSpinCount);
   return thread_pool;
 }
 

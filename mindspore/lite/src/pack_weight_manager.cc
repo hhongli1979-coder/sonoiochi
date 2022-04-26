@@ -14,17 +14,19 @@
  * limitations under the License.
  */
 #include "src/pack_weight_manager.h"
-#include "src/common/graph_util.h"
 namespace mindspore::lite {
+namespace {
+#ifndef __ANDROID__
+constexpr size_t kMemAlignSize = 64;
+#endif
+}  // namespace
 PackWeightManager *PackWeightManager::GetInstance() {
   static PackWeightManager instance;
   return &instance;
 }
 
 STATUS PackWeightManager::InitByBuf(const char *model_buf, size_t model_size, int numa_id) {
-#ifndef SHARING_MODEL_WEIGHT
-  return RET_OK;
-#endif
+#ifdef SHARING_MODEL_WEIGHT
   if (pack_weight_ == nullptr) {
     pack_weight_ = std::make_shared<PackWeight>();
     if (pack_weight_ == nullptr) {
@@ -37,20 +39,20 @@ STATUS PackWeightManager::InitByBuf(const char *model_buf, size_t model_size, in
     MS_LOG(ERROR) << "InitWeightManagerByBuf failed.";
     return RET_ERROR;
   }
+#endif
   return RET_OK;
 }
 
 char *PackWeightManager::GetNumaModelBuf(int numa_id) {
-#ifndef SHARING_MODEL_WEIGHT
-  return nullptr;
+#ifdef SHARING_MODEL_WEIGHT
+  return pack_weight_->GetNumaModelBuf(numa_id);
 #endif
-  auto ret = pack_weight_->GetNumaModelBuf(numa_id);
-  return ret;
+  return nullptr;
 }
 
 STATUS PackWeightManager::StoreOriginTensorData(Model *model) {
-  MS_CHECK_TRUE_MSG(model != nullptr, RET_ERROR, "model is nullptr in pack weight manager.");
 #ifdef SHARING_MODEL_WEIGHT
+  MS_CHECK_TRUE_MSG(model != nullptr, RET_ERROR, "model is nullptr in pack weight manager.");
   if (pack_weight_ == nullptr) {
     MS_LOG(DEBUG) << "define SHARING_MODEL_WEIGHT but not use parallel predict.";
     return RET_OK;
@@ -73,34 +75,64 @@ STATUS PackWeightManager::StoreOriginTensorData(Model *model) {
       }
     }
   }
-  return RET_OK;
 #endif
   return RET_OK;
 }
 
-void *PackWeightManager::GetPackedTensor(const void *tensor_data, const size_t size, bool *is_packed) {
+void *PackWeightManager::MallocData(size_t size) {
   if (size > MAX_MALLOC_SIZE || size == 0) {
     MS_LOG(ERROR) << "malloc size is wrong.";
     return nullptr;
   }
+  void *data = nullptr;
+#ifdef _WIN32
+  size_t round_size = (size + kMemAlignSize - 1) & (~(kMemAlignSize - 1));
+  data = _aligned_malloc(round_size, kMemAlignSize);
+#elif defined(__ANDROID__)
+  data = malloc(size);
+#else
+  size_t round_size = (size + kMemAlignSize - 1) & (~(kMemAlignSize - 1));
+  auto ret = posix_memalign(&data, kMemAlignSize, round_size);
+  if (ret != 0) {
+    MS_LOG(ERROR) << "posix_memalign failed.";
+    return nullptr;
+  }
+#endif
+  return data;
+}
+
+void *PackWeightManager::GetPackData(const void *tensor_data, const size_t size, bool *is_packed) {
+#ifdef SHARING_MODEL_WEIGHT
   if (pack_weight_ == nullptr) {
-    void *data = malloc(size);
+    void *data = MallocData(size);
     *is_packed = false;
     return data;
   }
-#ifdef SHARING_MODEL_WEIGHT
-  return pack_weight_->GetPackedTensor(tensor_data, size, is_packed);
+  return pack_weight_->GetPackData(tensor_data, size, is_packed);
 #endif
-  return nullptr;
+  void *data = MallocData(size);
+  *is_packed = false;
+  return data;
+}
+
+void PackWeightManager::FreeData(void *tensor_data) {
+  if (tensor_data != nullptr) {
+#ifdef _WIN32
+    _aligned_free(tensor_data);
+#else
+    free(tensor_data);
+#endif
+    tensor_data = nullptr;
+  }
 }
 
 void PackWeightManager::Free(void *tensor_data) {
 #ifdef SHARING_MODEL_WEIGHT
+  if (pack_weight_ == nullptr) {
+    FreeData(tensor_data);
+  }
   return;
 #endif
-  if (tensor_data != nullptr) {
-    free(tensor_data);
-    tensor_data = nullptr;
-  }
+  FreeData(tensor_data);
 }
 }  // namespace mindspore::lite

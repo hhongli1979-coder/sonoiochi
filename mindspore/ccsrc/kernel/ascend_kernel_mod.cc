@@ -40,16 +40,7 @@ void AscendKernelMod::UpdateOutputSizeList() {
   }
 }
 
-void AscendKernelMod::UpdateOp() {
-  MS_EXCEPTION_IF_NULL(stream_);
-  // cppcheck-suppress unreadVariable
-  auto lock = device::KernelRuntime::LockRuntime();
-  if (RT_ERROR_NONE != rtStreamSynchronize(stream_)) {
-    MS_LOG(EXCEPTION) << "Call runtime rtStreamSynchronize failed.";
-  }
-}
-
-bool AscendKernelMod::IsNeedUpdateOp() {
+bool AscendKernelMod::IsNeedWait() {
   auto node = anf_node_.lock();
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
@@ -57,9 +48,9 @@ bool AscendKernelMod::IsNeedUpdateOp() {
 
   auto op_name = common::AnfAlgo::GetCNodeName(cnode);
   if (kComputeDepend.find(op_name) != kComputeDepend.end()) {
-    is_need_updateop_ = true;
+    is_need_wait_ = true;
   }
-  return is_need_updateop_;
+  return is_need_wait_;
 }
 }  // namespace kernel
 }  // namespace mindspore

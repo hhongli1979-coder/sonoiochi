@@ -750,14 +750,13 @@ std::vector<ActionItem> GetPipeline(const ResourcePtr &resource, const std::stri
   if (distributed::cluster::ClusterContext::instance()->initialized()) {
     auto node = distributed::cluster::ClusterContext::instance()->node();
     MS_EXCEPTION_IF_NULL(node);
-    MS_LOG(INFO) << "Cluster is initialized. This node role is " << node->role();
-    switch (node->role()) {
-      case ps::core::NodeRole::SERVER:
-        return PServerPipeline(resource);
-      case ps::core::NodeRole::SCHEDULER:
-        return PSchedulerPipeline(resource);
-      default:
-        break;
+    const auto &cluster_ctx = distributed::cluster::ClusterContext::instance();
+    MS_EXCEPTION_IF_NULL(cluster_ctx);
+    MS_LOG(INFO) << "Cluster is initialized. This node role is " << cluster_ctx->node_role();
+    if (cluster_ctx->node_role() == distributed::kEnvRoleOfServer) {
+      return PServerPipeline(resource);
+    } else if (cluster_ctx->node_role() == distributed::kEnvRoleOfScheduler) {
+      return PSchedulerPipeline(resource);
     }
   }
 #endif
@@ -896,7 +895,6 @@ void GraphExecutorPy::ReleaseResource(const py::object &phase) {
   // Python threads is released.
   parse::data_converter::ClearObjectCache();
   parse::Parser::CleanParserResource();
-  parse::CleanDataClassToClassMap();
   trace::ClearTraceStack();
   // Reclaim all resource used by optimizer;
   ReclaimOptimizer();
@@ -972,13 +970,14 @@ void CheckInterpretNodeLineInfos() {
     return;
   }
   std::stringstream ss;
-  ss << "Found unsupported syntax in Graph mode, those codes would be fallen back to Python interpreter:\n";
+  ss << "Found unsupported syntax in graph mode, those codes would be fallen back to Python interpreter:\n";
+  ss << "-----\n";
   size_t num = 1;
   for (auto &line : line_infos) {
-    ss << "\t#" << num << ": " << line << "\n";
+    ss << "# No. " << num << ":\n" << line << "\n";
     ++num;
   }
-  ss << "\n";
+  ss << "-----\n";
   // Print the codes run in JIT Fallback.
   MS_LOG(INFO) << ss.str();
   InterpretNodeRecorder::GetInstance().Clear();
@@ -1436,13 +1435,9 @@ void InitHccl() {
   mindspore::python_adapter::set_python_env_flag(true);
   uint32_t device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
 #if ENABLE_D
-  bool task_sink = true;
-  auto single_op = common::GetEnv(kGraphOpRun);
-  if (single_op == "1") {
-    task_sink = false;
-  }
-  auto mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
-  if (!task_sink && mode == kGraphMode) {
+  if (common::UseMPI()) {
+    MS_LOG(INFO) << "The process are launched with OpenMPI, the environment variable for rank table will be ignored "
+                    "even if set by users.";
     MS_LOG(INFO) << "mpi collective init.";
     if (!HcclCollectiveGroup::instance().InitCollective()) {
       MS_LOG(EXCEPTION) << "Mpi init failed, please check if mpirun is used correctly.";
@@ -1450,8 +1445,8 @@ void InitHccl() {
     auto rank_id = HcclCollectiveGroup::instance().GetRankId(kHcclWorldGroup);
     common::SetEnv(kRankID, std::to_string(rank_id).c_str());
     device_id = IntToUint(HcclCollectiveGroup::instance().GetDeviceId());
+    common::SetEnv("DEVICE_ID", std::to_string(device_id).c_str());
     ms_context->set_param<uint32_t>(MS_CTX_DEVICE_ID, device_id);
-    ms_context->set_param<bool>(MS_CTX_ENABLE_TASK_SINK, false);
   }
 #endif
   std::string device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
@@ -1572,7 +1567,6 @@ void MemoryRecycle() {
   // Python threads is released.
   parse::data_converter::ClearObjectCache();
   parse::Parser::CleanParserResource();
-  parse::CleanDataClassToClassMap();
   trace::ClearTraceStack();
   FuncGraphLoopBreaker::Inst().BreakLoop();
 }
@@ -1660,9 +1654,6 @@ void ClearResAtexit() {
 #endif
 
   ReleaseGeTsd();
-  MS_LOG(INFO) << "Start clear python_adapter...";
-  python_adapter::ResetPythonScope();
-  MS_LOG(INFO) << "End clear python_adapter.";
 
   MS_LOG(INFO) << "Start clear AnalysisResultCacheMgr...";
   abstract::AnalysisResultCacheMgr::GetInstance().Clear();
@@ -1675,6 +1666,11 @@ void ClearResAtexit() {
   MS_LOG(INFO) << "Start clear AnalysisSchedule...";
   abstract::AnalysisSchedule::GetInstance().Stop();
   MS_LOG(INFO) << "End clear AnalysisSchedule...";
+
+  // Python object needs to be freed after AnalysisResultCacheMgr and AnalysisContext.
+  MS_LOG(INFO) << "Start clear python_adapter...";
+  python_adapter::ResetPythonScope();
+  MS_LOG(INFO) << "End clear python_adapter.";
 #ifdef ENABLE_DEBUGGER
   Debugger::GetInstance()->Reset();
 #endif
@@ -1688,10 +1684,6 @@ void ClearResAtexit() {
   MS_LOG(INFO) << "Start clear Parser...";
   parse::Parser::CleanParserResource();
   MS_LOG(INFO) << "End clear Parser...";
-
-  MS_LOG(INFO) << "Start CleanDataClassToClassMap...";
-  parse::CleanDataClassToClassMap();
-  MS_LOG(INFO) << "End CleanDataClassToClassMap...";
 
   MS_LOG(INFO) << "Start ClearTraceStack...";
   trace::ClearTraceStack();

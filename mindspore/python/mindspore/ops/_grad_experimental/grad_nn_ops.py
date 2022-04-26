@@ -15,12 +15,20 @@
 
 
 """Define the grad rules of neural network related operations."""
+from mindspore import Tensor
+from mindspore.ops.primitive import constexpr
+from mindspore.common import dtype as mstype
 from .._grad.grad_base import bprop_getters
 from .. import operations as P
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from ..operations import _grad_ops as G
 from ..operations.nn_ops import FractionalMaxPool
 from ..operations._grad_ops import FractionalMaxPoolGrad
+from ..operations.nn_ops import FractionalMaxPool3DWithFixedKsize
+from ..operations._grad_ops import FractionalMaxPool3DGradWithFixedKsize
+from ..operations.nn_ops import FractionalAvgPool
+from ..operations._grad_ops import FractionalAvgPoolGrad
+from ..operations.nn_ops import NthElement
 
 
 @bprop_getters.register(P.CTCLossV2)
@@ -96,6 +104,22 @@ def get_bprop_grid_sampler_3d(self):
     def bprop(input_x, grid, out, dout):
         dx, dgrid = grad(dout, input_x, grid)
         return dx, dgrid
+    return bprop
+
+
+@bprop_getters.register(NthElement)
+def get_bprop_nth_element(self):
+    """Grad definition for `NthElement` operation."""
+    expand_dims = P.ExpandDims()
+    cast = P.Cast()
+    equal = P.Equal()
+    reduce_sum = P.ReduceSum()
+    divide = P.Div()
+    def bprop(input_x, n, out, dout):
+        indicators = cast(equal(expand_dims(out, -1), input_x), input_x.dtype)
+        dout = expand_dims(dout, -1)
+        num_select = expand_dims(reduce_sum(indicators, -1), -1)
+        return divide(indicators, num_select) * dout, None
 
     return bprop
 
@@ -107,6 +131,35 @@ def get_bprop_fractional_max_pool(self):
 
     def bprop(x, out, dout):
         dx = fractional_max_pool_grad(x, out[0], dout[0], out[1], out[2])
+        return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(FractionalMaxPool3DWithFixedKsize)
+def get_bprop_fractional_max_pool3d_with_fixed_ksize(self):
+    """Grad definition for `FractionalMaxPool3DWithFixedKsize` operation."""
+    fractional_max_pool3d_grad_with_fixed_ksize = FractionalMaxPool3DGradWithFixedKsize(data_format=self.data_format)
+
+    def bprop(x, random_samples, out, dout):
+        dx = fractional_max_pool3d_grad_with_fixed_ksize(x, dout[0], out[1])
+        return (dx, zeros_like(random_samples))
+
+    return bprop
+
+
+@constexpr
+def _create_tensor(x_shape):
+    return Tensor(x_shape, mstype.int64)
+
+
+@bprop_getters.register(FractionalAvgPool)
+def get_bprop_fractional_avg_pool(self):
+    """Grad definition for `FractionalAvgPool` operation."""
+    fractional_avg_pool_grad = FractionalAvgPoolGrad(overlapping=self.overlapping)
+
+    def bprop(x, out, dout):
+        dx = fractional_avg_pool_grad(_create_tensor(x.shape), dout[0], out[1], out[2])
         return (dx,)
 
     return bprop

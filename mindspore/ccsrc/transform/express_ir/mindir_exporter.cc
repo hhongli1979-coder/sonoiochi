@@ -25,7 +25,7 @@
 #include "ir/tensor.h"
 #include "ir/param_info.h"
 #include "ir/func_graph.h"
-#include "base/core_ops.h"
+#include "mindspore/core/ops/core_ops.h"
 #include "proto/mind_ir.pb.h"
 #include "utils/check_convert_utils.h"
 #include "include/common/debug/dump_proto.h"
@@ -200,6 +200,11 @@ std::string IrExportBuilder::GetPrimitiveUniqueName(const PrimitivePtr &primitiv
   auto it = primitive_name_map_.find(primitive_ptr);
   if (it != primitive_name_map_.end()) {
     return it->second;
+  }
+  // Remove this check if we find a way to handle save/load training model with flattened parameters.
+  if (IsPrimitiveEquals(primitive_ptr, prim::kPrimFlattenConcat)) {
+    MS_LOG(EXCEPTION) << "Export model with operator '" << primitive_ptr->name() << "' is not supported yet.\n"
+                      << "Please remove 'net.flatten_weights()' in your script and try again.";
   }
   auto answer = primitive_ptr->name() + ":" + std::to_string(GetUniqueID());
   primitive_name_map_[primitive_ptr] = answer;

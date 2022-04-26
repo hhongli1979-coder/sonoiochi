@@ -43,6 +43,7 @@
 #include "frontend/optimizer/slice_activation_in_recompute.h"
 #include "frontend/optimizer/comm_op_attrs.h"
 #include "frontend/optimizer/environ_conversion.h"
+#include "frontend/optimizer/batchnorm_transform.h"
 #include "utils/log_adapter.h"
 #include "pipeline/jit/pipeline_split.h"
 #include "pipeline/pynative/pynative_execute.h"
@@ -81,6 +82,20 @@ void UpdateArgsSpec(const FuncGraphPtr &func_graph, const ResourcePtr &res) {
   res->set_args_spec(args_spec);
 }
 }  // namespace
+
+bool BatchNormTransformPass(const ResourcePtr &res) {
+  // Transform only work in train process;
+  auto env_ge = common::GetEnv("MS_GE_TRAIN");
+  if (env_ge != "1") {
+    MS_LOG(INFO) << "no need transfer batch norm in inference process";
+    return true;
+  }
+  MS_EXCEPTION_IF_NULL(res);
+  FuncGraphPtr func_graph = res->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  opt::BatchNormTransform(func_graph, res->manager());
+  return true;
+}
 
 bool SimplifyDataStructuresPass(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res);
@@ -281,7 +296,6 @@ opt::OptPassConfig GetOptPassA1(const opt::irpass::OptimizeIRPassLib &irpass) {
     irpass.tile_eliminate_,
     irpass.transpose_eliminate_,
     irpass.minmaximum_grad_,
-    irpass.get_make_ref_eliminate_,
 
     // Arithmetic simplifications
     irpass.arithmetic_simplify_,
@@ -348,8 +362,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
     false, true);
   opt::OptPassConfig accelerated_algorithm = opt::OptPassConfig({irpass.less_batch_normalization_});
   opt::OptPassConfig virtual_dataset = opt::OptPassConfig({irpass.virtual_dataset_eliminate_});
-  opt::OptPassConfig after_resolve_pass =
-    opt::OptPassConfig({irpass.get_make_ref_eliminate_, irpass.replace_old_param_});
+  opt::OptPassConfig after_resolve_pass = opt::OptPassConfig({irpass.replace_old_param_});
   opt::OptPassConfig updatestate_depend_eliminate = opt::OptPassConfig(opt::irpass::UpdatestateDependEliminater());
   opt::OptPassConfig updatestate_assign_eliminate = opt::OptPassConfig(opt::irpass::UpdatestateAssignEliminater());
   opt::OptPassConfig updatestate_loads_eliminate = opt::OptPassConfig(opt::irpass::UpdatestateLoadsEliminater());
@@ -450,7 +463,6 @@ OptPassGroupMap GetOptPassesB(const opt::irpass::OptimizeIRPassLib &irpass) {
                                                irpass.load_eliminater_,
                                                irpass.stopgrad_eliminater_,
                                                irpass.special_op_eliminate_,
-                                               irpass.get_make_ref_eliminate_,
                                                irpass.incorporate_environ_get_,
                                                irpass.incorporate_environ_get_switch_,
                                                irpass.environ_get_eliminate_,
@@ -465,9 +477,6 @@ OptPassGroupMap GetOptPassesB(const opt::irpass::OptimizeIRPassLib &irpass) {
                                                irpass.mirror_micro_step_},
                                               false, true);
   opt::OptPassConfig b_2 = opt::OptPassConfig({
-    irpass.replace_refkey_by_param_,
-    irpass.make_ref_eliminate_,
-    irpass.get_ref_param_eliminate_,
     irpass.row_tensor_eliminate_,
   });
   opt::OptPassConfig updatestate_depend_eliminate = opt::OptPassConfig(opt::irpass::UpdatestateDependEliminater());
@@ -812,6 +821,7 @@ std::vector<PassItem> kVmPasses = {
 };
 
 std::vector<PassItem> kGePasses = {{"simplify_data_structures", SimplifyDataStructuresPass},
+                                   {"batchnorm_transform", BatchNormTransformPass},
                                    {"opt_a", OptPassAGroup},
                                    {"clean_after_opta", CleanAfterOptAPass},
                                    {"opt_b", OptPassBGroup},

@@ -19,7 +19,7 @@
 #include <set>
 #include <exception>
 #include "utils/hash_set.h"
-#include "base/core_ops.h"
+#include "mindspore/core/ops/core_ops.h"
 #include "ir/param_info.h"
 #include "include/common/utils/utils.h"
 #include "utils/check_convert_utils.h"
@@ -1267,7 +1267,8 @@ void KernelGraph::CacheGraphOutputToFrontNodeWithIndex(const std::vector<AnfNode
 
   if (backend_output_nodes.size() != front_output_nodes.size()) {
     MS_LOG(WARNING) << "The size(" << backend_output_nodes.size() << ") of backend outputs: "
-                    << " is not equal to the size(" << front_output_nodes.size() << ") of front outputs.";
+                    << " is not equal to the size(" << front_output_nodes.size()
+                    << ") of front outputs for graph:" << ToString();
     return;
   }
 

@@ -27,7 +27,7 @@
 #include "ir/manager.h"
 #include "abstract/utils.h"
 #include "kernel/common_utils.h"
-#include "base/core_ops.h"
+#include "mindspore/core/ops/core_ops.h"
 #include "base/base_ref_utils.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "include/common/utils/config_manager.h"
@@ -486,7 +486,10 @@ bool ExistGraphCaller(const AnfNodePtr &partial_node) {
   auto partial_cnode = partial_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(partial_cnode);
   auto partial_graph = GetValueNode<FuncGraphPtr>(partial_cnode->input(kFirstDataInputIndex));
-  MS_EXCEPTION_IF_NULL(partial_graph);
+  // If graph is nullptr, it means that the funcgraph in the partial node is a deadnode, and the processing is skipped.
+  if (partial_graph == nullptr) {
+    return false;
+  }
   auto graph_nodes = TopoSort(partial_graph->get_return());
   return std::any_of(graph_nodes.begin(), graph_nodes.end(), IsValueNode<FuncGraph>);
 }
@@ -1354,7 +1357,8 @@ OpRunInfo SessionBasic::GetSingleOpRunInfo(const CNodePtr &cnode, const GraphInf
                 [cnode](const std::pair<KernelWithIndex, std::vector<std::vector<size_t>>> &output_index) {
                   return output_index.first.first == cnode;
                 });
-  OpRunInfo op_run_info = {.is_gradient_out = is_gradient_out,
+  OpRunInfo op_run_info = {.is_infer = false,
+                           .is_gradient_out = is_gradient_out,
                            .op_name = primitive->name(),
                            .primitive = primitive.get(),
                            .abstract = abstract,
@@ -1442,9 +1446,6 @@ void SessionBasic::GetForwardOpOutputRefCount(const KernelGraph *graph, const st
                                               std::map<std::string, size_t> *forward_op_output_tensor_id) {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER)) {
-    return;
-  }
   // Cpu can not clear device address, because it's device address and host address is the same
   if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice) {
     return;
@@ -1453,10 +1454,7 @@ void SessionBasic::GetForwardOpOutputRefCount(const KernelGraph *graph, const st
     MS_LOG(INFO) << "Graph " << graph->ToString() << " has no forward op output id attr, skip.";
     return;
   }
-  auto forward_op_output_id_vec =
-    common::AnfAlgo::GetNodeAttr<std::vector<std::string>>(graph->get_return(), kAttrForwardOpOutputId);
-  std::set<std::string> forward_op_output_id(forward_op_output_id_vec.begin(), forward_op_output_id_vec.end());
-  MS_LOG(DEBUG) << "Total forward op out put size " << forward_op_output_id.size();
+
   MS_EXCEPTION_IF_NULL(forward_op_output_tensor_id);
   for (const auto &kernel : graph->execution_order()) {
     const auto input_tensor_num = common::AnfAlgo::GetInputTensorNum(kernel);
@@ -1470,7 +1468,7 @@ void SessionBasic::GetForwardOpOutputRefCount(const KernelGraph *graph, const st
         if (tensor == nullptr) {
           continue;
         }
-        if (forward_op_output_id.find(tensor->id()) != forward_op_output_id.end()) {
+        if (tensor->is_forward_output()) {
           (*forward_op_output_tensor_id)[tensor->id()] += 1;
         }
       }
@@ -1478,7 +1476,7 @@ void SessionBasic::GetForwardOpOutputRefCount(const KernelGraph *graph, const st
   }
   // Forward op output use as sens, so need add reference
   for (const auto &tensor : inputs) {
-    if (forward_op_output_id.find(tensor->id()) != forward_op_output_id.end()) {
+    if (tensor->is_forward_output()) {
       (*forward_op_output_tensor_id)[tensor->id()] += 1;
     }
   }
@@ -2210,7 +2208,10 @@ std::string SessionBasic::AddPartialParametersMap(const AnfNodePtr &partial_node
   auto partial_cnode = partial_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(partial_cnode);
   auto partial_graph = GetValueNode<FuncGraphPtr>(partial_cnode->input(kFirstDataInputIndex));
-  MS_EXCEPTION_IF_NULL(partial_graph);
+  // If graph is nullptr, it means that the funcgraph in the partial node is a deadnode, and the processing is skipped.
+  if (partial_graph == nullptr) {
+    return kNoTarget;
+  }
   auto parameters = partial_graph->parameters();
   auto partial_inputs = partial_cnode->inputs();
   const size_t kNonParameterNum = 2;
@@ -2330,7 +2331,17 @@ CNodePtr SessionBasic::ConstructOutput(const AnfNodePtrList &outputs, const std:
   output_args.push_back(NewValueNode(prim::kPrimMakeTuple));
   (void)std::transform(outputs.begin(), outputs.end(), std::back_inserter(output_args),
                        [&](const AnfNodePtr &out) -> AnfNodePtr { return FindEqu(out); });
-  return graph->NewCNode(output_args);
+  auto output_node = graph->NewCNode(output_args);
+
+  // Create abstract for output maketuple node.
+  AbstractBasePtrList output_abs_list;
+  const auto &inputs = output_node->inputs();
+  (void)std::transform(inputs.begin() + 1, inputs.end(), std::back_inserter(output_abs_list),
+                       [](const AnfNodePtr &input) { return input->abstract(); });
+  auto abstract_tuple = std::make_shared<abstract::AbstractTuple>(output_abs_list);
+  MS_EXCEPTION_IF_NULL(abstract_tuple);
+  output_node->set_abstract(abstract_tuple);
+  return output_node;
 }
 
 void SessionBasic::CreateOutputNode(const CNodePtr &cnode, const std::shared_ptr<KernelGraph> &graph) {

@@ -858,6 +858,11 @@ std::unique_ptr<schema::PrimitiveT> NLLLossGradPrimitiveCreator(const AnfNodePtr
   return ms_primc != nullptr ? ops::MSOp2SchemaOp(ms_primc.get()) : nullptr;
 }
 
+std::unique_ptr<schema::PrimitiveT> FormatTransposePrimitiveCreator(const AnfNodePtr &node) {
+  auto ms_primc = GetOperator<mindspore::ops::FormatTranspose>(node);
+  return ms_primc != nullptr ? ops::MSOp2SchemaOp(ms_primc.get()) : nullptr;
+}
+
 std::unique_ptr<schema::PrimitiveT> CustomPrimitiveCreator(const AnfNodePtr &node) {
   auto ms_primc = GetOperator<mindspore::ops::Custom>(node);
   auto schema_op = std::make_unique<schema::CustomT>();
@@ -887,6 +892,11 @@ std::unique_ptr<schema::PrimitiveT> CustomPrimitiveCreator(const AnfNodePtr &nod
   prim->value.value = schema_op.release();
   prim->value.type = schema::PrimitiveType_Custom;
   return prim;
+}
+
+std::unique_ptr<schema::PrimitiveT> UniformRealPrimitiveCreator(const AnfNodePtr &node) {
+  auto ms_primc = GetOperator<mindspore::ops::UniformReal>(node);
+  return ms_primc != nullptr ? ops::MSOp2SchemaOp(ms_primc.get()) : nullptr;
 }
 
 RegistryMSOps g_absPrimitiveCreatorRegistry("Abs", AbsPrimitiveCreator);
@@ -1125,6 +1135,8 @@ RegistryMSOps g_RandomNormalCreatorRegistry("RandomNormal", RandomNormalPrimitiv
 RegistryMSOps g_NLLLossCreatorRegistry("NLLLoss", NLLLossPrimitiveCreator);
 RegistryMSOps g_NLLLossGradCreatorRegistry("NLLLossGrad", NLLLossGradPrimitiveCreator);
 RegistryMSOps g_CustomPrimitiveCreatorRegistry("Custom", CustomPrimitiveCreator);
+RegistryMSOps g_UniformRealPrimitiveCreatorRegistry("UniformReal", UniformRealPrimitiveCreator);
+RegistryMSOps g_FormatTransposePrimitiveCreatorRegistry("FormatTranspose", FormatTransposePrimitiveCreator);
 }  // namespace lite
 }  // namespace mindspore
 

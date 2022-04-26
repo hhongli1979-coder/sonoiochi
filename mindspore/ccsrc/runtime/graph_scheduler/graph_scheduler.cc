@@ -52,7 +52,7 @@
 #else
 #include "distributed/cluster/dummy_cluster_context.h"
 #endif
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 
 namespace mindspore {
 namespace runtime {
@@ -234,7 +234,7 @@ bool SendFinishTransform(const std::string &actor_set_name) {
   MS_EXCEPTION_IF_NULL(output);
   (void)resp_msg.ParseFromArray(output->data(), SizeToInt(output->size()));
   if (!resp_msg.is_success()) {
-    MS_LOG(ERROR) << "Send finish transform to scheduler failed.";
+    MS_LOG(ERROR) << "Send finish transform to scheduler failed, error msg: " << resp_msg.error();
     return false;
   }
   return true;
@@ -378,6 +378,12 @@ void GraphScheduler::ClearActorData(const ActorSet *actor_set) {
 
   // Clear the member of DeviceTensorCopyStore.
   DeviceTensorCopyStore::GetInstance().Clear();
+
+  // Clear the output tensors of output actor.
+  if (actor_set->output_actor_ != nullptr) {
+    actor_set->output_actor_->outputs_.clear();
+    actor_set->output_actor_->outputs_.resize(actor_set->output_actor_->outputs_num_);
+  }
 
   for (auto &super_kernel_actor : actor_set->super_kernel_actors_) {
     MS_EXCEPTION_IF_NULL(super_kernel_actor);
@@ -588,6 +594,9 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<DeviceCont
   MS_EXCEPTION_IF_NULL(ActorMgr::GetActorMgrRef());
   auto thread_pool = ActorMgr::GetActorMgrRef()->GetActorThreadPool();
   MS_EXCEPTION_IF_NULL(thread_pool);
+  if (actor_set->is_multi_thread_execution_) {
+    thread_pool->SetSpinCountMaxValue();
+  }
   ActorDispatcher::is_multi_thread_execution(actor_set->is_multi_thread_execution_);
   double start_time = GetTime();
   ActorDispatcher::Send(actor_set->data_prepare_actor_->GetAID(), &DataPrepareActor::PrepareData, input_tensors,
@@ -597,6 +606,7 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<DeviceCont
   auto result_future = result[0].GetFuture();
   result_future.Wait();
   MsException::Instance().CheckException();
+  thread_pool->SetSpinCountMinValue();
   if (!result_future.IsOK()) {
 #ifdef ENABLE_DUMP_IR
     mindspore::RDR::TriggerAll();
@@ -1308,14 +1318,11 @@ void GraphScheduler::LinkDataArrowForInternalParameter(AbstractActor *const, Abs
   // Record the internal parameter of dynamic shape kernel.
   if (common::AnfAlgo::IsDynamicShape(real_from_kernel_with_output_idx.first)) {
     AbstractActor *dynamic_shape_actor = nullptr;
-    auto from_update_node = AnfUtils::GetCustomUpdateopNode(real_from_kernel_with_output_idx.first);
     auto from_infer_node = AnfUtils::GetCustomInferopNode(real_from_kernel_with_output_idx.first);
-    if (from_update_node != nullptr) {
-      dynamic_shape_actor = FetchActor(AnfUtils::GetCustomActorName(from_update_node));
-    } else if (from_infer_node != nullptr) {
-      dynamic_shape_actor = FetchActor(AnfUtils::GetCustomActorName(from_infer_node));
-    } else {
+    if (AnfAlgo::IsNeedUpdateShapeAndTypeAfterLaunch(real_from_kernel_with_output_idx.first)) {
       dynamic_shape_actor = real_from_actor;
+    } else {
+      dynamic_shape_actor = FetchActor(AnfUtils::GetCustomActorName(from_infer_node));
     }
     MS_EXCEPTION_IF_NULL(dynamic_shape_actor);
     dynamic_shape_actor->internal_parameters_[real_from_kernel_with_output_idx.second] = internal_parameter;
@@ -1447,13 +1454,6 @@ void GraphScheduler::LinkDataArrowForCopyActor(AbstractActor *const from_actor, 
 
     // Link between from actor and copy actor.
     AddDataArrow(from_actor, copy_actor, from_kernel, from_kernel_with_output_idx.second, 0);
-    // Link control arrow between custom update actor and copy actor if the custom update actor exists.
-    auto custom_update_node = AnfUtils::GetCustomUpdateopNode(from_kernel);
-    if (custom_update_node != nullptr) {
-      auto custom_update_actor = FetchActor(AnfUtils::GetCustomActorName(custom_update_node));
-      MS_EXCEPTION_IF_NULL(custom_update_actor);
-      AddControlArrow(custom_update_actor, copy_actor);
-    }
   }
 
   // If the copy actor already exists, only need link between copy actor and to actor.
@@ -1729,14 +1729,11 @@ void GraphScheduler::LinkControlArrowForCustomActor(ActorSet *const actor_set,
           continue;
         }
         auto real_from_node = graph_output_to_actor_[front_output_with_index].second.first;
-        auto from_update_node = AnfUtils::GetCustomUpdateopNode(real_from_node);
         auto from_infer_node = AnfUtils::GetCustomInferopNode(real_from_node);
-        if (from_update_node != nullptr) {
-          from_actor = FetchActor(AnfUtils::GetCustomActorName(from_update_node));
-        } else if (from_infer_node != nullptr) {
-          from_actor = FetchActor(AnfUtils::GetCustomActorName(from_infer_node));
-        } else {
+        if (AnfAlgo::IsNeedUpdateShapeAndTypeAfterLaunch(real_from_node)) {
           from_actor = graph_output_to_actor_[front_output_with_index].first;
+        } else {
+          from_actor = FetchActor(AnfUtils::GetCustomActorName(from_infer_node));
         }
         MS_EXCEPTION_IF_NULL(from_actor);
         MS_LOG(INFO) << "Custom actor link control arrow by internal parameter, front node: "

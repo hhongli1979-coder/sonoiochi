@@ -116,6 +116,7 @@ class PyObjectWrapper : public Named {
   // the object that needs to be resolved
   py::object obj_;
 };
+using PyObjectWrapperPtr = std::shared_ptr<PyObjectWrapper>;
 
 // InterpretedObject class wrappers interpreted python object.
 class InterpretedObject final : public PyObjectWrapper {
@@ -137,21 +138,9 @@ class MsClassObject final : public PyObjectWrapper {
       : PyObjectWrapper(obj, "MsClassObject: \'" + name + "\'") {}
   ~MsClassObject() override = default;
   MS_DECLARE_PARENT(MsClassObject, PyObjectWrapper);
-  abstract::AbstractBasePtr ToAbstract() override {
-    return std::make_shared<abstract::AbstractScalar>(shared_from_base<MsClassObject>(), std::make_shared<External>());
-  }
-};
-using MsClassObjectPtr = std::shared_ptr<MsClassObject>;
-
-// ClassObject class wrappers dataclass
-class ClassObject final : public PyObjectWrapper {
- public:
-  explicit ClassObject(const py::object &obj, const std::string &name = "Python dataclass")
-      : PyObjectWrapper(obj, name) {}
-  ~ClassObject() override = default;
-  MS_DECLARE_PARENT(ClassObject, PyObjectWrapper);
   abstract::AbstractBasePtr ToAbstract() override;
 };
+using MsClassObjectPtr = std::shared_ptr<MsClassObject>;
 
 // ClassType class wrappers class name in python
 class ClassType final : public PyObjectWrapper {
@@ -164,23 +153,14 @@ class ClassType final : public PyObjectWrapper {
 };
 using ClassTypePtr = std::shared_ptr<ClassType>;
 
-// Get python object with index from a list or the whole list if the index is not fixed.
-py::object GetObjectFromSequence(const NameSpacePtr &name_space, const SymbolPtr &symbol, const AnfNodePtr &node,
-                                 const AnfNodePtr &index_node);
-std::pair<parse::NameSpacePtr, parse::SymbolPtr> GetNamespaceAndSymbol(const AnfNodePtr &node);
-
-// Get resolved python object by namespace and symbol.
-py::object GetSymbolObject(const NameSpacePtr &name_space, const SymbolPtr &symbol, const AnfNodePtr &node);
 // Resolve symbol in namespace.
 AnfNodePtr ResolveSymbol(const FuncGraphManagerPtr &manager, const NameSpacePtr &name_space, const SymbolPtr &symbol,
                          const AnfNodePtr &node);
-// Resolve Cell with attr name.
-AnfNodePtr ResolveCellWithAttr(const FuncGraphManagerPtr &manager, const py::object &obj, const AnfNodePtr &node,
-                               const AnfNodePtr &attr);
-AnfNodePtr ResolveSequenceWithAttr(const FuncGraphManagerPtr &manager, const py::object &obj,
-                                   const AnfNodePtr &resolve_node, const AnfNodePtr &attr,
-                                   const CNodePtr &operand_cnode);
-AnfNodePtr ResolveMsClassWithAttr(const FuncGraphManagerPtr &manager, const MsClassObjectPtr &ms_class,
+AnfNodePtr ResolveSymbolWithAttr(const FuncGraphManagerPtr &manager, const AnfNodePtr &object_node,
+                                 const AnfNodePtr &attr_node, const AnfNodePtr &node);
+AnfNodePtr ResolveGetItemWithAttr(const FuncGraphManagerPtr &manager, const AnfNodePtr &getitem_node,
+                                  const AnfNodePtr &attr_node, const AnfNodePtr &node);
+AnfNodePtr ResolveMsClassWithAttr(const FuncGraphManagerPtr &manager, const py::object &ms_class,
                                   const std::string &attr, const AnfNodePtr &node);
 
 // Check if node is cnode with getitem.

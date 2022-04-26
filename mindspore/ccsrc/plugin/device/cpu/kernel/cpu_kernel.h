@@ -143,8 +143,12 @@ class BACKEND_EXPORT NativeCpuKernelMod : public CpuKernelMod {
   virtual bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                       const std::vector<AddressPtr> &outputs) = 0;
 
+  bool Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+              const std::vector<KernelTensorPtr> &outputs,
+              const std::map<uint32_t, tensor::TensorPtr> &others = std::map<uint32_t, tensor::TensorPtr>()) override;
+
   // Should be called before Init.
-  void SetThreadPool(ActorThreadPool *pool) { pool_ = pool; }
+  void SetThreadPool(ThreadPool *pool) { pool_ = pool; }
 
   static std::vector<KernelAttr> GetCpuSupportedList(const std::string &kernel_name) {
     auto temp_mod = kernel::Factory<NativeCpuKernelMod>::Instance().Create(kernel_name);
@@ -161,10 +165,7 @@ class BACKEND_EXPORT NativeCpuKernelMod : public CpuKernelMod {
   ParallelSearchInfo parallel_search_info_;
 
  protected:
-  virtual void InitInputOutputSize(const std::vector<KernelTensorPtr> &inputs,
-                                   const std::vector<KernelTensorPtr> &outputs);
-
-  ActorThreadPool *pool_{nullptr};
+  ThreadPool *pool_{nullptr};
 
  private:
   std::vector<KernelAttr> GetAllSupportedList(const std::string &kernel_name);
@@ -178,7 +179,9 @@ class BACKEND_EXPORT DeprecatedNativeCpuKernelMod : public NativeCpuKernelMod {
   DeprecatedNativeCpuKernelMod() = default;
   ~DeprecatedNativeCpuKernelMod() override = default;
 
-  void InitOp(const std::shared_ptr<InitOpArgs> &args) override;
+  bool Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+              const std::vector<KernelTensorPtr> &outputs,
+              const std::map<uint32_t, tensor::TensorPtr> &others = std::map<uint32_t, tensor::TensorPtr>()) override;
   virtual void Init(const CNodePtr &kernel_node);
   virtual void InitKernel(const CNodePtr &kernel_node) = 0;
 
@@ -308,11 +311,24 @@ void ParallelLaunch(const std::vector<common::Task> &tasks, Content content = nu
 void ParallelLaunchAutoSearch(const CTask &task, size_t count, Content content,
                               ParallelSearchInfo *parallel_search_info);
 
+// Deal with pytorch style axis iteration, to iterate every value on specific axis
 class AxisIterator {
  public:
   AxisIterator() = default;
   virtual ~AxisIterator() = default;
   void Init(const std::vector<size_t> &input_shape, size_t axis);
+  // Iterate index through outer_size_ * inner_size_, combine inner iteration and outer iteration
+  // into one single iteration to fit ParallelLaunchAutoSearch
+  // Possible usage:
+  // for (i = 0; i < outer_size_ * inner_size_; i ++) {
+  //    axisIterator.SetOffset(i);
+  //    // Do computation
+  // }
+  inline void SetOffset(size_t index) {
+    size_t outer_index = index / inner_size_;
+    size_t inner_index = index % inner_size_;
+    axis_offset_ = outer_index * axis_size_ * inner_size_ + inner_index;
+  }
 
   inline void SetOffset(size_t outer_index, size_t inner_index) {
     axis_offset_ = outer_index * axis_size_ * inner_size_ + inner_index;

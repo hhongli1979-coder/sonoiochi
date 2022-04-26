@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_CCSRC_FRONTEND_PARALLEL_OPS_INFO_OPS_UTILS_H_
 #define MINDSPORE_CCSRC_FRONTEND_PARALLEL_OPS_INFO_OPS_UTILS_H_
 
-#include "base/core_ops.h"
+#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
 namespace parallel {
@@ -518,7 +518,6 @@ constexpr char MAKE_TUPLE[] = "MakeTuple";
 constexpr char MAKE_LIST[] = "make_list";
 constexpr char MAKE_DICT[] = "make_dict";
 constexpr char MAKE_SLICE[] = "make_slice";
-constexpr char MAKE_RECORD[] = "make_record";
 constexpr char LIST_GETITEM[] = "list_getitem";
 constexpr char ARRAY_GETITEM[] = "array_getitem";
 constexpr char TUPLE_SETITEM[] = "tuple_setitem";
@@ -541,11 +540,6 @@ constexpr char IDENTITY[] = "identity";
 constexpr char PARTIAL[] = "partial";
 constexpr char ENVIRONSET[] = "EnvironSet";
 constexpr char ENVIRONADD[] = "EnvironAdd";
-constexpr char MAKEREFKEY[] = "MakeRefKey";
-constexpr char MAKEREF[] = "make_ref";
-constexpr char GETREFKEY[] = "get_ref_key";
-constexpr char GETREFVALUE[] = "get_ref_value";
-constexpr char GETREFORIGIN[] = "get_ref_origin";
 constexpr char STATESETITEM[] = "state_setitem";
 constexpr char SCALARSUMMARY[] = "ScalarSummary";
 constexpr char IMAGESUMMARY[] = "ImageSummary";

@@ -228,6 +228,7 @@ class Parser {
   // Check if the node need interpreting.
   AnfNodePtr HandleInterpret(const FunctionBlockPtr &block, const AnfNodePtr &value_node,
                              const py::object &value_object);
+  bool CheckNeedConvertInterpret(const FunctionBlockPtr &block, const AnfNodePtr &node, const string &script_text);
   // Handle interpret for augassign expression.
   AnfNodePtr HandleInterpretForAugassign(const FunctionBlockPtr &block, const AnfNodePtr &augassign_node,
                                          const py::object &op_object, const py::object &target_object,
@@ -291,6 +292,8 @@ class Parser {
                                     const std::vector<AnfNodePtr> &packed_arguments,
                                     const std::vector<AnfNodePtr> &group_arguments, bool need_unpack) const;
   ScopePtr GetScopeForParseFunction();
+  // Check the value is subscript is reference type
+  bool IsSubscriptReferenceType(const py::object &obj);
   void BuildMethodMap();
   FunctionBlockPtr MakeFunctionBlock(const Parser &parse) {
     FunctionBlockPtr block = std::make_shared<FunctionBlock>(parse);

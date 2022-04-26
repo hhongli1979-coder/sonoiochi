@@ -279,15 +279,34 @@ std::pair<bool, size_t> MatchKernelAttr(const KernelAttr &kernel_attr, const std
 KernelAttr GetKernelAttrFromBuildInfo(const KernelBuildInfoPtr &build_info);
 KernelAttr GetKernelAttrFromNode(const AnfNodePtr &kernel_node);
 
-using KernelArgs = std::tuple<BaseOperatorPtr, std::vector<KernelTensorPtr>, std::vector<KernelTensorPtr>>;
-KernelArgs GetArgsFromCNode(const CNodePtr &cnode);
+struct KernelArgs {
+  BaseOperatorPtr op;
+  std::vector<KernelTensorPtr> inputs;
+  std::vector<KernelTensorPtr> outputs;
+  std::map<uint32_t, tensor::TensorPtr> depend_tensor_map;  // dynamic shape kernel may need this map
+  // cppcheck-suppress unusedStructMember
+  constexpr static char key[] = "KernelArgs";
+};
+KernelArgs AbstractArgsFromCNode(const CNodePtr &cnode);
 
 KernelAttr GetKernelAttrFromTensors(const std::vector<KernelTensorPtr> &inputs,
                                     const std::vector<KernelTensorPtr> &outputs);
 
-void SetCpuRefMapToKernelInfo(const CNodePtr &apply_kernel, const std::vector<KernelAttr> &kernel_attrs);
+void SetCpuRefMapToKernelInfo(const CNodePtr &apply_kernel, const std::vector<KernelAttr> &apply_kernel_attrs);
 Format GetFormatFromStrToEnum(const std::string &format_str);
 std::string GetFormatFromEnumToStr(Format format);
+void UpdateNodeShape(const CNodePtr &cnode);
+// Synchronize the output and input reference map between two kernel attrs.
+void SyncOutInRef(const KernelAttr &from_kernel_attr, KernelAttr *to_kernel_attr);
+std::shared_ptr<KernelArgs> GetArgsFromCNode(const CNodePtr &cnode);
+void SetArgsToCNode(const CNodePtr &cnode, const KernelArgs &args);
+inline std::map<uint32_t, tensor::TensorPtr> GetKernelDepends(const CNodePtr &cnode) {
+  auto args = GetArgsFromCNode(cnode);
+  if (args) {
+    return args->depend_tensor_map;
+  }
+  return std::map<uint32_t, tensor::TensorPtr>();
+}
 
 #define CHECK_KERNEL_INPUTS_NUM(actual_inputs_num, expect_inputs_num, kernel_name)                     \
   do {                                                                                                 \

@@ -17,9 +17,7 @@
 #include "src/lite_session.h"
 #include <set>
 #include "src/pack_weight_manager.h"
-#ifndef RUNTIME_PASS_CLIP
 #include "src/runtime/runtime_pass.h"
-#endif
 #if defined(LINUX_RUNTIME)
 #include <malloc.h>
 #endif
@@ -208,17 +206,8 @@ int LiteSession::ConvertTensorsData(const lite::LiteModel *model, size_t tensor_
 
   /* tensor list convert */
   if (dst_tensor->data_type() == kObjectTypeTensorType) {
-#ifndef CONTROLFLOW_TENSORLIST_CLIP
-    auto tensor_list = reinterpret_cast<TensorList *>(dst_tensor);
-    if (tensor_list->Decode(reinterpret_cast<const int *>(src_tensor->data())) != RET_OK) {
-      MS_LOG(ERROR) << "Decode tensorlist data failed";
-      return RET_ERROR;
-    }
-    return RET_OK;
-#else
-    MS_LOG(ERROR) << unsupport_controlflow_tensorlist_log;
-    return RET_NOT_SUPPORT;
-#endif
+    const int *src_data = reinterpret_cast<const int *>(src_tensor->data());
+    return DecodeTensorLsit(dst_tensor, src_data);
   }
 
   /* normal tensor check */
@@ -271,18 +260,8 @@ lite::Tensor *LiteSession::ConvertTensor(const schema::Tensor &src_tensor) {
   }
   lite::Tensor *dst_tensor = nullptr;
   if (TypeId(data_type) == kObjectTypeTensorType) {
-#ifndef CONTROLFLOW_TENSORLIST_CLIP
-    dst_tensor = new (std::nothrow) TensorList(shape, std::vector<int>(), src_category);
-    // set tensor list datatype
-    auto tensor_list = reinterpret_cast<TensorList *>(dst_tensor);
-    MS_CHECK_TRUE_RET(tensor_list != nullptr, nullptr);
-    if (src_tensor.data() != nullptr) {
-      auto tensor_data_type = TypeId(reinterpret_cast<const int *>(src_tensor.data()->data())[0]);
-      tensor_list->set_tensors_data_type(tensor_data_type);
-    }
-#else
-    MS_LOG(ERROR) << unsupport_controlflow_tensorlist_log;
-#endif
+    auto src_data = src_tensor.data()->data();
+    dst_tensor = CreateTensorList(shape, src_category, src_data);
   } else {
     dst_tensor = new (std::nothrow)
       Tensor(TypeId(data_type), shape, static_cast<mindspore::Format>(src_tensor.format()), src_category);
@@ -755,14 +734,11 @@ int LiteSession::SetTensorInitRefCount(const Model *model) {
   AdjustModelOutputTensorInitRefCount(model);
 
   if (!non_tail_call_kernels_.empty()) {
-#ifndef CONTROLFLOW_TENSORLIST_CLIP
     return SetNonTaiCallSubgraphOutputInitRefCount(non_tail_call_kernels_);
-#endif
   }
   return RET_OK;
 }
 
-#ifndef CONTROLFLOW_TENSORLIST_CLIP
 int LiteSession::SetNonTaiCallSubgraphOutputInitRefCount(
   const std::vector<kernel::KernelExec *> &non_tail_call_kernels) {
   for (auto call_kernel : non_tail_call_kernels_) {
@@ -785,7 +761,6 @@ int LiteSession::SetNonTaiCallSubgraphOutputInitRefCount(
   }
   return RET_OK;
 }
-#endif
 
 std::vector<mindspore::tensor::MSTensor *> LiteSession::GetInputs() const { return this->input_vec_; }
 
@@ -894,7 +869,7 @@ int LiteSession::CreateTensorRTDelegate() {
 
 int LiteSession::CreateNPUDelegate() {
 #if SUPPORT_NPU
-  delegate_ = std::make_shared<NPUDelegate>(context_->GetNpuInfo());
+  delegate_ = std::make_shared<NPUDelegate>(context_->GetDeviceInfo(DT_NPU).npu_device_info_);
   if (delegate_ == nullptr) {
     MS_LOG(ERROR) << "New delegate_ failed";
     return RET_ERROR;
@@ -911,14 +886,14 @@ int LiteSession::DelegateInit() {
     delegate_ = context_->delegate;
     delegate_device_type_ = -1;
   } else {
-    if (context_->IsNpuEnabled()) {
+    if (context_->IsDeviceTypeEnabled(DT_NPU)) {
       auto ret = CreateNPUDelegate();
       if (ret != RET_OK) {
         return ret;
       }
     }
 
-    if (context_->IsGpuEnabled()) {
+    if (context_->IsDeviceTypeEnabled(DT_GPU)) {
       auto ret = CreateTensorRTDelegate();
       if (ret != RET_OK) {
         return ret;
@@ -1180,7 +1155,7 @@ int LiteSession::ReSizeKernels(const std::vector<kernel::KernelExec *> &kernels,
 #ifdef ENABLE_OPENGL_TEXTURE
 int LiteSession::BindGLTexture2DMemory(const std::map<std::string, GLuint> &inputGLTexture,
                                        std::map<std::string, GLuint> *outputGLTexture) {
-  if (!this->context_->GetGpuInfo().enable_gl_texture_) {
+  if (!this->context_->GetDeviceInfo(DT_GPU).gpu_device_info_.enable_gl_texture_) {
     MS_LOG(ERROR) << "the context isn't set to support OpenGL texture";
     return RET_ERROR;
   }
@@ -1262,13 +1237,12 @@ int LiteSession::Resize(const std::vector<mindspore::tensor::MSTensor *> &inputs
     is_running_.store(false);
     return RET_ERROR;
   }
-#ifndef RUNTIME_PASS_CLIP
+
   auto status = GraphOptimizePass(&kernels_);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "GraphOptimizePass failed.";
     return RET_ERROR;
   }
-#endif
 
   is_running_.store(false);
 #if defined(LINUX_RUNTIME)
@@ -1302,7 +1276,7 @@ int LiteSession::PreCheck(Model *model) {
   }
 
 #ifndef ENABLE_FP16
-  if (context_->GetCpuInfo().enable_float16_) {
+  if (context_->GetDeviceInfo(DT_CPU).cpu_device_info_.enable_float16_) {
     MS_LOG(WARNING) << unsupport_fp16_log;
   }
 #endif
@@ -1351,6 +1325,11 @@ int LiteSession::RuntimeAllocatorValid() {
 
 #ifndef ENABLE_MINDRT
   MS_LOG(DEBUG) << "Not support runtime allocator in converter.";
+  return RET_ERROR;
+#endif
+
+#ifdef BFC_MEMORY
+  MS_LOG(DEBUG) << "Not support runtime allocator when BFC_MEMORY on.";
   return RET_ERROR;
 #endif
 
@@ -1531,8 +1510,8 @@ int LiteSession::RuntimeAllocatorSetData() {
 }
 
 int LiteSession::InitGPURuntime() {
-  if (context_->IsCpuEnabled()) {
-    CpuBindMode cpu_bind_mode = context_->GetCpuDeviceInfo()->cpu_bind_mode_;
+  if (context_->IsDeviceTypeEnabled(DT_CPU)) {
+    CpuBindMode cpu_bind_mode = context_->GetDeviceInfo(DT_CPU).cpu_device_info_.cpu_bind_mode_;
     ThreadPool *thread_pool = this->context_->thread_pool();
     if (thread_pool == nullptr) {
       MS_LOG(ERROR) << "thread pool is nullptr";
@@ -1542,13 +1521,13 @@ int LiteSession::InitGPURuntime() {
     thread_pool->SetProcessAffinity(static_cast<BindMode>(cpu_bind_mode));
   }
 #if GPU_OPENCL
-  if (this->context_->IsGpuEnabled()) {
+  if (this->context_->IsDeviceTypeEnabled(DT_GPU)) {
     opencl_runtime_wrapper_ = new (std::nothrow) opencl::OpenCLRuntimeInnerWrapper();
     if (opencl_runtime_wrapper_ == nullptr) {
       MS_LOG(ERROR) << "create OpenCLRuntimeInnerWrapper failed";
       return RET_ERROR;
     }
-    auto gpu_device_info = this->context_->GetGpuInfo();
+    const auto &gpu_device_info = this->context_->GetDeviceInfo(DT_GPU).gpu_device_info_;
     auto opencl_runtime = opencl_runtime_wrapper_->GetInstance();
     opencl_runtime->SetFp16Enable(gpu_device_info.enable_float16_);
 #ifdef ENABLE_OPENGL_TEXTURE
@@ -1583,7 +1562,7 @@ int LiteSession::InitGPURuntime() {
   }
 #endif
   // Setting the binding core will affect the opencl drive scheduling.
-  if (context_->IsCpuEnabled()) {
+  if (context_->IsDeviceTypeEnabled(DT_CPU)) {
     ThreadPool *thread_pool = this->context_->thread_pool();
     thread_pool->SetProcessAffinity(static_cast<BindMode>(NO_BIND));
   }

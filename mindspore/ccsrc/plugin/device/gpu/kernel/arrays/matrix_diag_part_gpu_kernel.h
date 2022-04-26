@@ -55,7 +55,7 @@ class MatrixDiagPartGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     }
     dim_size_ = shapes_.size();
     if (shapes_.size() < kDim2) {
-      MS_LOG(EXCEPTION) << "Wrong array shape, matrix shape should not less than 2.";
+      MS_LOG(EXCEPTION) << "Wrong array shape, matrix shape can not less than 2.";
     }
     m_ = shapes_[dim_size_ - kDim2];
     n_ = shapes_[dim_size_ - kDim1];
@@ -66,11 +66,11 @@ class MatrixDiagPartGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     InitSizeLists();
     alignment_ = GetAlignments(common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, kAlignment));
     kernel_node_ = kernel_node;
-    is_need_updateop_ = true;
+    is_need_wait_ = true;
     return true;
   }
 
-  void UpdateOp() override {
+  void Wait() override {
     auto output_shape = AnfAlgo::GetOutputDeviceShapeAdaptively(kernel_node_.lock(), 0);
     output_shape[shapes_.size() - kDim1] = max_diag_len_;
     // If the out shape m' * n', the m' dimension is 1, then remove this dimension

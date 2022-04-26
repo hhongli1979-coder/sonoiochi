@@ -40,6 +40,7 @@
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/ps_cache/ps_cache_manager.h"
 #endif
+#include "kernel/common_utils.h"
 
 using mindspore::kernel::Address;
 using mindspore::kernel::AddressPtr;
@@ -1335,7 +1336,7 @@ bool KernelRuntime::LaunchKernelWithPynativeProfiling(kernel::KernelMod *kernel_
   start->set_record_stream(stream);
   end->set_record_stream(stream);
   start->RecordEvent();
-  bool ret = kernel_mod->LaunchKernel(kernel_launch_info, stream);
+  bool ret = kernel_mod->Launch(kernel_launch_info, stream);
   if (!ret) {
     MS_LOG(EXCEPTION) << "Launch kernel failed, kernel name is : " << op_name;
   }
@@ -1564,7 +1565,7 @@ bool KernelRuntime::LaunchKernel(const session::KernelGraph &graph, const AnfNod
     if (pynative_mode_profiling_flag_) {
       ret = LaunchKernelWithPynativeProfiling(kernel_mod, kernel->fullname_with_scope(), kernel_launch_info, stream);
     } else {
-      ret = kernel_mod->LaunchKernel(kernel_launch_info, stream);
+      ret = kernel_mod->Launch(kernel_launch_info, stream);
     }
     if (!ret) {
       return ret;
@@ -1608,7 +1609,10 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph, bool mock
       auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
       MS_EXCEPTION_IF_NULL(kernel_mod);
       opt::dynamic_shape::InferOp(kernel);
-      kernel_mod->InitOp(kernel->user_data<kernel::InitOpArgs>());
+      auto args = kernel::GetArgsFromCNode(kernel);
+      if (!kernel_mod->Resize(args->op, args->inputs, args->outputs, args->depend_tensor_map)) {
+        MS_LOG(EXCEPTION) << "Node " << kernel->fullname_with_scope() << " Resize  failed.";
+      }
       KernelLaunchInfo kernel_launch_info;
       device::KernelRuntime::GenLaunchArgs(*kernel_mod, kernel, &kernel_launch_info);
 
@@ -1650,7 +1654,7 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph, bool mock
         MS_LOG(ERROR) << "SyncStream failed";
         return false;
       }
-      kernel_mod->UpdateOp();
+      kernel::UpdateNodeShape(kernel);
     } else {
       // Skip transpose kernel with "nop_op" attr which is not hidden or removed in PyNative infer scenario. Transpose
       // kernel, which is not supposed to be executed, is generated in TransDataSplit to support specific Transdata.

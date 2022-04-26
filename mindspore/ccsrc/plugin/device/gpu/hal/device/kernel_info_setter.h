@@ -28,7 +28,7 @@
 #include "kernel/kernel.h"
 #include "backend/common/session/kernel_graph.h"
 #include "kernel/common_utils.h"
-#include "base/core_ops.h"
+#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
 namespace device {
@@ -70,6 +70,8 @@ static std::map<std::string, std::pair<std::vector<size_t>, std::vector<size_t>>
 };
 
 void SetKernelInfo(const CNodePtr &kernel_node, KernelType kernel_type = KernelType::UNKNOWN_KERNEL_TYPE);
+std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kernel_node,
+                                                           KernelType kernel_type = KernelType::UNKNOWN_KERNEL_TYPE);
 
 class FormatTransformChecker {
  public:

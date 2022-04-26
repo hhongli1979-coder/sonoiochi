@@ -33,9 +33,7 @@
 
 namespace mindspore::lite {
 #ifdef ENABLE_MINDRT
-#ifndef OPERATOR_PARALLELISM
 constexpr int kDefaultParallelNum = 2;
-#endif
 #endif
 struct InnerContext : public Context {
  public:
@@ -53,23 +51,13 @@ struct InnerContext : public Context {
   bool IsGLTextureEnabled() const;
 #endif
 
-  bool IsCpuEnabled() const;
-
-  const CpuDeviceInfo *GetCpuDeviceInfo() const;
-
-  bool IsGpuEnabled() const;
-
-  bool IsNpuEnabled() const;
+  bool IsDeviceTypeEnabled(DeviceType type) const;
 
   bool IsProviderEnabled() const;
 
   std::set<std::string> GetProviders() const;
 
-  CpuDeviceInfo GetCpuInfo() const;
-
-  GpuDeviceInfo GetGpuInfo() const;
-
-  NpuDeviceInfo GetNpuInfo() const;
+  DeviceInfo GetDeviceInfo(DeviceType type) const;
 
   int IsValid() const;
 
@@ -96,12 +84,6 @@ struct InnerContext : public Context {
 
   bool IsCpuBindModeInvalid() const;
 
-  bool IsUserSetCpu() const;
-
-  bool IsUserSetGpu() const;
-
-  bool IsUserSetNpu() const;
-
   void SetContextDevice(const Context *context);
 
   void InitDeviceFp16();
@@ -122,7 +104,7 @@ struct InnerContext : public Context {
   std::unordered_map<void *, std::set<void *>> link_info_{};
 };
 
-int ParallelLaunch(const Context *context, const TaskFunc &func, Content content, int task_num);
+int ParallelLaunch(const Context *context, const Func &func, Content content, int task_num);
 }  // namespace mindspore::lite
 
 #endif  // MINDSPORE_LITE_SRC_INNER_CONTEXT_H

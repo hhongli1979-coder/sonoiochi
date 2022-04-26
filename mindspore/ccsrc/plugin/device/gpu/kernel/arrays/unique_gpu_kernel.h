@@ -19,6 +19,7 @@
 
 #include <vector>
 #include <memory>
+#include <map>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_class/unique_helper.h"
@@ -50,9 +51,11 @@ class UniqueGpuKernelMod : public NativeGpuKernelMod {
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs) override;
 
-  void InitOp(const std::shared_ptr<InitOpArgs> &args) override;
-  void UpdateOp() override;
-  std::vector<KernelTensorPtr> GetDynamicShapeOutputs() override { return outputs_; }
+  bool Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+              const std::vector<KernelTensorPtr> &outputs,
+              const std::map<uint32_t, tensor::TensorPtr> &others = std::map<uint32_t, tensor::TensorPtr>()) override;
+  void Wait() override;
+  std::vector<KernelTensorPtr> GetOutputs() override { return outputs_; }
 
   void ResetResource() noexcept {
     is_null_input_ = false;
@@ -75,7 +78,6 @@ class UniqueGpuKernelMod : public NativeGpuKernelMod {
   void *stream_ptr_;
   bool is_null_input_;
   std::unique_ptr<cukernel::GpuKernelHelperBase> helper_ptr_ = nullptr;
-  uint32_t deprecated_id_;
   std::optional<bool> is_input_dynamic_shape_ = {};
   BaseOperatorPtr base_operator_ = nullptr;
   std::vector<KernelTensorPtr> inputs_ = {};

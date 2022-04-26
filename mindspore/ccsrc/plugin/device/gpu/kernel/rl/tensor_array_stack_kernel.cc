@@ -48,6 +48,7 @@ bool TensorArrayStackKernelMod::Init(const CNodePtr &kernel_node) {
   }
   if (is_dynamic_) {
     value_size_ = ele_size_ * LongToSize(max_element);
+    is_need_wait_ = true;
   } else {
     if (size <= 0) {
       MS_LOG(EXCEPTION) << "Size should larger than 0 when is_dynamic_shape = false, but get " << size;
@@ -55,11 +56,10 @@ bool TensorArrayStackKernelMod::Init(const CNodePtr &kernel_node) {
     value_size_ = ele_size_ * LongToSize(size);
   }
   InitSizeLists();
-  is_need_updateop_ = true;
   return true;
 }
 
-void TensorArrayStackKernelMod::UpdateOp() {
+void TensorArrayStackKernelMod::Wait() {
   CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_, cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream_ptr_)),
                              "TensorArrayStack cudaStreamSynchronized failed");
   TensorArrayPtr tensors_ = TensorArrayMgr::GetInstance().GetTensorArray(handle_);

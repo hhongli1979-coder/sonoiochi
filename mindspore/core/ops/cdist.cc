@@ -18,7 +18,7 @@
 
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -57,6 +57,12 @@ TypePtr CdistInferType(const PrimitivePtr &primitive, const std::vector<Abstract
   return CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, primitive->name());
 }
 }  // namespace
+
+float Cdist::get_p() const {
+  auto value_ptr = this->GetAttr(kP);
+  return GetValue<float>(value_ptr);
+}
+void Cdist::set_p(const float p) { (void)this->AddAttr(kP, api::MakeValue(p)); }
 
 MIND_API_OPERATOR_IMPL(Cdist, BaseOperator);
 AbstractBasePtr CdistInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

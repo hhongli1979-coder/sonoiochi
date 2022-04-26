@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,6 +15,7 @@
  */
 
 #define USE_DEPRECATED_API
+
 #include "mindspore/lite/tools/converter/quantizer/quantize_util.h"
 #include <cmath>
 #include <string>
@@ -253,13 +254,18 @@ std::string NodePrimitiveType(const CNodePtr &cnode) {
   return primitive_c->name();
 }
 
-SessionModel CreateSessionByFuncGraph(const FuncGraphPtr &func_graph, const converter::Flags &flags, int thread_num,
-                                      int *size) {
-  SessionModel sm;
+Status BuildModelByFuncGraph(const std::shared_ptr<mindspore::Model> &model, const FuncGraphPtr &func_graph,
+                             const converter::Flags &flags) {
+  int size = 0;
+  return BuildModelByFuncGraph(model, func_graph, flags, &size);
+}
+
+Status BuildModelByFuncGraph(const std::shared_ptr<mindspore::Model> &model, const FuncGraphPtr &func_graph,
+                             const converter::Flags &flags, int *size) {
   auto meta_graph = Export(func_graph, true, true);
   if (meta_graph == nullptr) {
     MS_LOG(ERROR) << "Export to meta_graph failed";
-    return sm;
+    return kLiteNullptr;
   }
 
   // transform
@@ -269,7 +275,7 @@ SessionModel CreateSessionByFuncGraph(const FuncGraphPtr &func_graph, const conv
   if (status != RET_OK) {
     MS_LOG(ERROR) << "FBTransform model failed";
     delete meta_graph;
-    return sm;
+    return kLiteError;
   }
   meta_graph->version = Version();
 
@@ -282,45 +288,43 @@ SessionModel CreateSessionByFuncGraph(const FuncGraphPtr &func_graph, const conv
   if (content == nullptr) {
     MS_LOG(ERROR) << "GetBufferPointer return null";
     delete meta_graph;
-    return sm;
+    return kLiteNullptr;
   }
-  auto model = lite::Model::Import(content, *size);
-  if (model == nullptr) {
-    MS_LOG(ERROR) << "Import model failed";
+  auto context = std::make_shared<mindspore::Context>();
+  context->SetThreadAffinity(kCpuBindMode);
+  if (context == nullptr) {
+    MS_LOG(ERROR) << "New context failed while running.";
     delete meta_graph;
-    return sm;
+    return kLiteNullptr;
   }
-  Context ctx;
-  ctx.thread_num_ = thread_num;
-  MS_ASSERT(!ctx.device_list_.empty());
-  ctx.device_list_.front().device_info_.cpu_device_info_.cpu_bind_mode_ = HIGHER_CPU;
-  auto session = session::LiteSession::CreateSession(&ctx);
-  if (session == nullptr) {
-    MS_LOG(ERROR) << "create session failed.";
-    model->Free();
-    delete meta_graph;
-    delete model;
-    return sm;
-  }
-
-  status = session->CompileGraph(model);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "CompileGraph error";
-    model->Free();
-    delete meta_graph;
-    delete session;
-    delete model;
-    return sm;
-  }
+  std::shared_ptr<CPUDeviceInfo> device_info = std::make_shared<CPUDeviceInfo>();
+  auto &device_list = context->MutableDeviceInfo();
+  device_list.push_back(device_info);
+  auto ret = model->Build(content, *size, kMindIR, context);
   delete meta_graph;
-  sm.session = session;
-  sm.model = model;
-  return sm;
+  return ret;
 }
 
-SessionModel CreateSessionByFuncGraph(const FuncGraphPtr &func_graph, const converter::Flags &flags, int thread_num) {
-  int size = 0;
-  return CreateSessionByFuncGraph(func_graph, flags, thread_num, &size);
+mindspore::tensor::MSTensor *MSTensorToLiteTensor(const MSTensor &tensor) {
+  if (tensor.impl() == nullptr) {
+    MS_LOG(ERROR) << "Tensor " << tensor.Name() << " is nullptr.";
+    return static_cast<lite::Tensor *>(nullptr);
+  }
+  auto lite_impl = std::static_pointer_cast<LiteTensorImpl>(tensor.impl());
+  return static_cast<tensor::MSTensor *>(lite_impl->lite_tensor());
+}
+
+std::vector<mindspore::tensor::MSTensor *> MSTensorToLiteTensors(const std::vector<MSTensor> &srcTensors) {
+  std::vector<mindspore::tensor::MSTensor *> dstTensors;
+  dstTensors.reserve(srcTensors.size());
+  for (auto inTensor : srcTensors) {
+    auto tensor = MSTensorToLiteTensor(inTensor);
+    if (tensor == nullptr) {
+      return {};
+    }
+    dstTensors.emplace_back(tensor);
+  }
+  return dstTensors;
 }
 
 void GetLiteParameter(const AnfNodePtr &node, ParameterPtr *param_node, tensor::TensorPtr *tensor_info) {
@@ -463,8 +467,9 @@ int CalChannels(const std::vector<int> &dims, int channel_cnt, bool *channel_at_
   return channels;
 }
 
-int GetPreferredDim(const CNodePtr &cnode, const PrimitivePtr &primitive, int input_index,
-                    const std::vector<int> &dims) {
+int GetPreferredDim(const CNodePtr &cnode, int input_index, const std::vector<int> &dims) {
+  auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
+  CHECK_NULL_RETURN(primitive);
   if (primitive->name() == ops::kNameMatMulFusion) {
     return GetMatMulPreferredDim(primitive, input_index, dims);
   } else if (primitive->name() == ops::kNameConv2dTransposeFusion) {
@@ -692,9 +697,9 @@ int DoParameterBiasQuant(const ParameterPtr &bias, const PrimitivePtr &primitive
   return RET_OK;
 }
 
-int DeQuantData(mindspore::tensor::MSTensor *tensor, std::vector<double> *dequant_data, int preferred_dim) {
-  return DeQuantData(static_cast<int8_t *>(tensor->data()), tensor->ElementsNum(), tensor->quant_params(), dequant_data,
-                     preferred_dim);
+int DeQuantData(mindspore::MSTensor *tensor, std::vector<double> *dequant_data, int preferred_dim) {
+  return DeQuantData(reinterpret_cast<const int8_t *>(tensor->Data().get()), tensor->ElementNum(),
+                     tensor->QuantParams(), dequant_data, preferred_dim);
 }
 
 int DoBitPack(const size_t &bit_num, schema::TensorT *tensor_input) {
@@ -734,6 +739,44 @@ int DoBitPack(const size_t &bit_num, schema::TensorT *tensor_input) {
       MS_LOG(ERROR) << "memcpy_s failed. " << status;
       return RET_ERROR;
     }
+  }
+  return RET_OK;
+}
+
+int GetElementNumFromShape(const std::vector<int> &dims, int *total_size) {
+  CHECK_NULL_RETURN(total_size);
+  *total_size = 1;
+  for (auto dim : dims) {
+    MS_CHECK_FALSE_MSG(INT_MUL_OVERFLOW(*total_size, dim), RET_ERROR, "Int mul overflow.");
+    *total_size *= dim;
+  }
+  return RET_OK;
+}
+
+int GetBucketAllIndex(const std::vector<int> &dims, int preferred_dim,
+                      std::vector<std::vector<int>> *buckets_data_index) {
+  int outer = 1;
+  for (int i = 0; i < preferred_dim; i++) {
+    outer *= dims[i];
+  }
+  int bucket_count = dims[preferred_dim];
+  int inner = 1;
+  for (size_t i = preferred_dim + 1; i < dims.size(); i++) {
+    inner *= dims[i];
+  }
+  if (inner <= 0 || outer <= 0 || bucket_count <= 0) {
+    return RET_ERROR;
+  }
+  for (int i = 0; i < bucket_count; i++) {
+    auto index = i * inner;
+    std::vector<int> bucket_index(inner * outer);
+    for (int j = 0; j < outer; j++) {
+      for (int k = 0; k < inner; k++) {
+        bucket_index[j * inner + k] = index + k;
+      }
+      index += bucket_count * inner;
+    }
+    buckets_data_index->push_back(bucket_index);
   }
   return RET_OK;
 }

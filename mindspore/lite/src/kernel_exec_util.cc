@@ -25,11 +25,8 @@
 #include "src/runtime/kernel/opencl/opencl_subgraph.h"
 #include "src/runtime/gpu/opencl/opencl_runtime.h"
 #endif
-#ifndef CONTROLFLOW_TENSORLIST_CLIP
-#include "src/control_flow/entrance_subgraph_kernel.h"
-#include "src/control_flow/exit_subgraph_kernel.h"
+#include "src/control_flow/control_subgraph_creator.h"
 #include "src/runtime/kernel/cpu/base/partial_fusion.h"
-#endif
 
 namespace mindspore::kernel {
 using mindspore::lite::RET_ERROR;
@@ -201,6 +198,281 @@ void KernelExecUtil::InitTensorInitRefCount(const std::vector<KernelExec *> &ker
   }
 }
 
+KernelExec *KernelExecUtil::GetInputsSpecificNode(const KernelExec *kernel,
+                                                  const schema::PrimitiveType &primitive_type) {
+  for (auto input : kernel->in_kernels()) {
+    if (input->type() == primitive_type) {
+      return input;
+    }
+  }
+  return nullptr;
+}
+
+bool KernelExecUtil::InputsContainsSpecificNode(const KernelExec *kernel, const schema::PrimitiveType &primitive_type) {
+  if (GetInputsSpecificNode(kernel, primitive_type)) {
+    return true;
+  }
+  return false;
+}
+
+void KernelExecUtil::FindAllInoutKernels(const std::vector<KernelExec *> &kernels) {
+  std::unordered_map<lite::Tensor *, KernelExec *> tensor_pre_kernel;
+  std::unordered_map<lite::Tensor *, std::vector<KernelExec *>> tensor_post_kernels;
+  for (auto *kernel : kernels) {
+    for (auto *tensor : kernel->out_tensors()) {
+      tensor_pre_kernel[tensor] = kernel;
+    }
+    for (auto *tensor : kernel->in_tensors()) {
+      (tensor_post_kernels[tensor]).push_back(kernel);
+    }
+  }
+
+  for (auto *kernel : kernels) {
+    kernel->set_in_kernels({});
+    for (auto *tensor : kernel->in_tensors()) {
+      auto iter = tensor_pre_kernel.find(tensor);
+      if (iter != tensor_pre_kernel.end() && kernel != iter->second) {
+        kernel->AddInKernel(iter->second);
+      }
+    }
+    kernel->set_out_kernels({});
+    for (auto *tensor : kernel->out_tensors()) {
+      auto iter = tensor_post_kernels.find(tensor);
+      if (iter != tensor_post_kernels.end()) {
+        for (auto *find_kernel : iter->second) {
+          if (kernel == find_kernel) {
+            continue;
+          }
+          kernel->AddOutKernel(find_kernel);
+        }
+      }
+    }
+  }
+}
+
+void KernelExecUtil::FindAllInoutKernelsInSubgraphKernel(const std::vector<KernelExec *> &kernels) {
+  std::vector<KernelExec *> all_kernels;
+  for (auto kernel : kernels) {
+#ifndef DELEGATE_CLIP
+    if (kernel->desc().arch == kDelegate) {
+      all_kernels.push_back(kernel);
+      continue;
+    }
+#endif
+    auto sub_graph = reinterpret_cast<SubGraphKernel *>(kernel);
+    MS_ASSERT(sub_graph != nullptr);
+    auto kernel_in_subgraph = sub_graph->nodes();
+    all_kernels.insert(all_kernels.end(), kernel_in_subgraph.begin(), kernel_in_subgraph.end());
+  }
+
+  KernelExecUtil::FindAllInoutKernels(all_kernels);
+}
+
+KernelExec *KernelExecUtil::FindInKernelForInTensor(KernelExec *kernel, lite::Tensor *tensor) {
+  for (auto in_kernel : kernel->in_kernels()) {
+    if (lite::IsContain(in_kernel->out_tensors(), tensor)) {
+      return in_kernel;
+    }
+  }
+  return nullptr;
+}
+
+std::vector<KernelExec *> KernelExecUtil::FindOutKernelsForOutTensor(KernelExec *kernel, lite::Tensor *tensor) {
+  std::vector<KernelExec *> out_kernels;
+  for (auto out_kernel : kernel->out_kernels()) {
+    if (lite::IsContain(out_kernel->in_tensors(), tensor)) {
+      out_kernels.push_back(out_kernel);
+    }
+  }
+  return out_kernels;
+}
+
+int KernelExecUtil::SetKernelTensorDataType(kernel::KernelExec *kernel) {
+  CHECK_NULL_RETURN(kernel);
+  if (kernel->desc().arch != kernel::KERNEL_ARCH::kCPU) {
+    return RET_OK;
+  }
+  if (kernel->desc().data_type == kNumberTypeFloat16) {
+    for (auto tensor : kernel->out_tensors()) {
+      if (tensor->data_type() == kNumberTypeFloat32) {
+        tensor->set_data_type(kNumberTypeFloat16);
+      }
+    }
+  } else if (kernel->desc().data_type == kNumberTypeFloat32) {
+    for (auto tensor : kernel->in_tensors()) {
+      if (!tensor->IsConst() && tensor->data_type() == kNumberTypeFloat16) {
+        tensor->set_data_type(kNumberTypeFloat32);
+      }
+    }
+    for (auto tensor : kernel->out_tensors()) {
+      if (tensor->data_type() == kNumberTypeFloat16 && kernel->type() != schema::PrimitiveType_Cast) {
+        tensor->set_data_type(kNumberTypeFloat32);
+      }
+    }
+  }
+  return RET_OK;
+}
+
+bool KernelExecUtil::IsOutputSubGraph(KernelExec *subgraph_kernel) {
+  return !subgraph_kernel->out_tensors().empty() &&
+         std::all_of(subgraph_kernel->out_tensors().begin(), subgraph_kernel->out_tensors().end(),
+                     [](lite::Tensor *tensor) { return tensor->IsGraphOutput(); });
+}
+
+namespace {
+SubGraphKernel *CreateCustomSubGraph(std::vector<KernelExec *> &&input_kernels,
+                                     std::vector<KernelExec *> &&output_kernels,
+                                     const std::vector<KernelExec *> &kernels, Kernel *kernel) {
+  auto sub_kernel = new (std::nothrow) CustomSubGraph(input_kernels, output_kernels, kernels, kernel);
+  if (sub_kernel == nullptr) {
+    MS_LOG(ERROR) << "create custom subgraph failed!";
+    return nullptr;
+  }
+  return sub_kernel;
+}
+}  // namespace
+
+SubGraphKernel *KernelExecUtil::CreateSubGraphKernel(const std::vector<KernelExec *> &kernels,
+                                                     const std::vector<lite::Tensor *> *in_tensors,
+                                                     const std::vector<lite::Tensor *> *out_tensors, SubGraphType type,
+                                                     const lite::InnerContext &context, int schema_version) {
+  std::vector<lite::Tensor *> input_tensors;
+  std::vector<lite::Tensor *> output_tensors;
+  if (in_tensors != nullptr) {
+    input_tensors = *in_tensors;
+  } else {
+    input_tensors = SubgraphInputTensors(kernels);
+  }
+  if (out_tensors != nullptr) {
+    output_tensors = *out_tensors;
+  } else {
+    output_tensors = SubgraphOutputTensors(kernels);
+  }
+  auto lite_kernel = new (std::nothrow) LiteKernel(nullptr, input_tensors, output_tensors, &context);
+  if (lite_kernel == nullptr) {
+    return nullptr;
+  }
+  std::vector<KernelExec *> input_kernels = SubgraphInputNodes(kernels);
+  std::vector<KernelExec *> output_kernels = SubgraphOutputNodes(kernels);
+  SubGraphKernel *sub_graph = nullptr;
+  switch (type) {
+    case kCpuFP32SubGraph: {
+      sub_graph = new (std::nothrow) CpuFp32SubGraph(input_kernels, output_kernels, kernels, lite_kernel);
+    } break;
+    case kCpuFP16SubGraph: {
+#ifdef ENABLE_FP16
+      sub_graph = new (std::nothrow) CpuFp16SubGraph(input_kernels, output_kernels, kernels, lite_kernel);
+      for (auto out_tensor : output_tensors) {
+        if (out_tensor->data_type() == kNumberTypeFloat32) {
+          out_tensor->set_data_type(kNumberTypeFloat16);
+        }
+      }
+#endif
+    } break;
+    case kGpuFp32SubGraph:
+    case kGpuFp16SubGraph: {
+#if GPU_OPENCL
+      sub_graph = new (std::nothrow) OpenCLSubGraph(input_kernels, output_kernels, kernels, lite_kernel);
+#endif
+    } break;
+    case kCustomSubGraph: {
+      sub_graph = CreateCustomSubGraph(std::move(input_kernels), std::move(output_kernels), kernels, lite_kernel);
+    } break;
+    case kEntranceSubGraph:
+    case kExitSubGraph: {
+      sub_graph = lite::CreateControlSubgraph(type, lite_kernel);
+    } break;
+    default: {
+      MS_LOG(ERROR) << "not support subgraph type: " << type;
+      delete lite_kernel;
+      return nullptr;
+    }
+  }
+  if (sub_graph == nullptr) {
+    delete lite_kernel;
+    MS_LOG(ERROR) << "create subgraph type " << type << "failed.";
+    return nullptr;
+  }
+  sub_graph->set_context(&context);
+  sub_graph->SetSchemaVersion(schema_version);
+  return sub_graph;
+}
+
+int KernelExecUtil::ReplaceSubGraphNodesInTensor(KernelExec *kernel, const lite::Tensor *old_tensor,
+                                                 lite::Tensor *new_tensor) {
+  int ref_count = 0;
+#ifndef DELEGATE_CLIP
+  /* set op input for calculate */
+  if (kernel->desc().arch == kDelegate) {
+    ref_count++;
+  } else {
+#endif
+    auto subgraph_kernel = reinterpret_cast<SubGraphKernel *>(kernel);
+    if (subgraph_kernel == nullptr) {
+      MS_LOG(ERROR) << "cast to subgraph kernel failed.";
+      return RET_ERROR;
+    }
+    for (auto in_node : reinterpret_cast<SubGraphKernel *>(kernel)->in_nodes()) {
+      for (size_t node_in_index = 0; node_in_index < in_node->in_tensors().size(); node_in_index++) {
+        if (old_tensor == in_node->in_tensors()[node_in_index]) {
+          in_node->set_in_tensor(new_tensor, node_in_index);
+          ref_count++;
+        }
+      }
+    }
+#ifndef DELEGATE_CLIP
+  }
+#endif
+  new_tensor->set_init_ref_count(ref_count);
+  return RET_OK;
+}
+
+int KernelExecUtil::ReplaceSubGraphNodesOutTensor(KernelExec *kernel, const lite::Tensor *old_tensor,
+                                                  lite::Tensor *new_tensor) {
+  int ref_count = 0;
+#ifndef DELEGATE_CLIP
+  /* set op output for calculate */
+  if (kernel->desc().arch == kDelegate) {
+    ref_count++;
+  } else {
+#endif
+    auto subgraph_kernel = reinterpret_cast<SubGraphKernel *>(kernel);
+    if (subgraph_kernel == nullptr) {
+      MS_LOG(ERROR) << "cast to subgraph kernel failed.";
+      return RET_ERROR;
+    }
+    for (auto out_node : reinterpret_cast<SubGraphKernel *>(kernel)->out_nodes()) {
+      for (size_t node_out_index = 0; node_out_index < out_node->out_tensors().size(); node_out_index++) {
+        if (old_tensor == out_node->out_tensors()[node_out_index]) {
+          out_node->set_out_tensor(new_tensor, node_out_index);
+          ref_count++;
+        }
+      }
+    }
+#ifndef DELEGATE_CLIP
+  }
+#endif
+  new_tensor->set_init_ref_count(ref_count);
+  return RET_OK;
+}
+
+SubGraphKernel *KernelExecUtil::BelongToWhichSubGraph(const std::vector<KernelExec *> &subgraphs, KernelExec *kernel) {
+  for (auto &item : subgraphs) {
+    if (item->subgraph_type() == kernel::kNotSubGraph) {
+      continue;
+    }
+    auto subgraph = reinterpret_cast<kernel::SubGraphKernel *>(item);
+    if (subgraph == nullptr) {
+      continue;
+    }
+    if (std::any_of(subgraph->nodes().begin(), subgraph->nodes().end(),
+                    [&kernel](KernelExec *node) { return node == kernel; })) {
+      return subgraph;
+    }
+  }
+  return nullptr;
+}
+
 #ifndef CONTROLFLOW_TENSORLIST_CLIP
 bool KernelExecUtil::IsSwitchTypeCall(KernelExec *kernel) {
 #ifndef DELEGATE_CLIP
@@ -355,239 +627,26 @@ KernelExec *KernelExecUtil::GetPartialOutputCall(KernelExec *partial_node) {
   }
   return call_node;
 }
+
+#else
+
+bool KernelExecUtil::IsSwitchTypeCall(KernelExec *kernel) { return false; }
+
+bool KernelExecUtil::IsNonTailCall(KernelExec *node) { return false; }
+
+bool KernelExecUtil::IsTailCall(KernelExec *node) { return false; }
+
+bool KernelExecUtil::IsNonTailCallSubGraph(KernelExec *kernel) { return false; }
+
+bool KernelExecUtil::IsTailCallSubGraph(KernelExec *kernel) { return false; }
+
+std::vector<KernelExec *> KernelExecUtil::GetCallInputPartials(KernelExec *call_node) { return {}; }
+
+std::vector<KernelExec *> KernelExecUtil::GetCallInputPartialsCorrespondingOutputSubgraph(KernelExec *call_node) {
+  return {};
+}
+
+KernelExec *KernelExecUtil::GetPartialOutputCall(KernelExec *partial_node) { return nullptr; }
+
 #endif
-
-KernelExec *KernelExecUtil::GetInputsSpecificNode(const KernelExec *kernel,
-                                                  const schema::PrimitiveType &primitive_type) {
-  for (auto input : kernel->in_kernels()) {
-    if (input->type() == primitive_type) {
-      return input;
-    }
-  }
-  return nullptr;
-}
-
-bool KernelExecUtil::InputsContainsSpecificNode(const KernelExec *kernel, const schema::PrimitiveType &primitive_type) {
-  if (GetInputsSpecificNode(kernel, primitive_type)) {
-    return true;
-  }
-  return false;
-}
-
-void KernelExecUtil::FindAllInoutKernels(const std::vector<KernelExec *> &kernels) {
-  std::unordered_map<lite::Tensor *, KernelExec *> tensor_pre_kernel;
-  std::unordered_map<lite::Tensor *, std::vector<KernelExec *>> tensor_post_kernels;
-  for (auto *kernel : kernels) {
-    for (auto *tensor : kernel->out_tensors()) {
-      tensor_pre_kernel[tensor] = kernel;
-    }
-    for (auto *tensor : kernel->in_tensors()) {
-      (tensor_post_kernels[tensor]).push_back(kernel);
-    }
-  }
-
-  for (auto *kernel : kernels) {
-    kernel->set_in_kernels({});
-    for (auto *tensor : kernel->in_tensors()) {
-      auto iter = tensor_pre_kernel.find(tensor);
-      if (iter != tensor_pre_kernel.end() && kernel != iter->second) {
-        kernel->AddInKernel(iter->second);
-      }
-    }
-    kernel->set_out_kernels({});
-    for (auto *tensor : kernel->out_tensors()) {
-      auto iter = tensor_post_kernels.find(tensor);
-      if (iter != tensor_post_kernels.end()) {
-        for (auto *find_kernel : iter->second) {
-          if (kernel == find_kernel) {
-            continue;
-          }
-          kernel->AddOutKernel(find_kernel);
-        }
-      }
-    }
-  }
-}
-
-void KernelExecUtil::FindAllInoutKernelsInSubgraphKernel(const std::vector<KernelExec *> &kernels) {
-  std::vector<KernelExec *> all_kernels;
-  for (auto kernel : kernels) {
-#ifndef DELEGATE_CLIP
-    if (kernel->desc().arch == kDelegate) {
-      all_kernels.push_back(kernel);
-      continue;
-    }
-#endif
-    auto sub_graph = reinterpret_cast<SubGraphKernel *>(kernel);
-    MS_ASSERT(sub_graph != nullptr);
-    auto kernel_in_subgraph = sub_graph->nodes();
-    all_kernels.insert(all_kernels.end(), kernel_in_subgraph.begin(), kernel_in_subgraph.end());
-  }
-
-  KernelExecUtil::FindAllInoutKernels(all_kernels);
-}
-
-bool KernelExecUtil::IsOutputSubGraph(KernelExec *subgraph_kernel) {
-  return !subgraph_kernel->out_tensors().empty() &&
-         std::all_of(subgraph_kernel->out_tensors().begin(), subgraph_kernel->out_tensors().end(),
-                     [](lite::Tensor *tensor) { return tensor->IsGraphOutput(); });
-}
-
-namespace {
-SubGraphKernel *CreateCustomSubGraph(std::vector<KernelExec *> &&input_kernels,
-                                     std::vector<KernelExec *> &&output_kernels,
-                                     const std::vector<KernelExec *> &kernels, Kernel *kernel) {
-  auto sub_kernel = new (std::nothrow) CustomSubGraph(input_kernels, output_kernels, kernels, kernel);
-  if (sub_kernel == nullptr) {
-    MS_LOG(ERROR) << "create custom subgraph failed!";
-    return nullptr;
-  }
-  return sub_kernel;
-}
-}  // namespace
-
-SubGraphKernel *KernelExecUtil::CreateSubGraphKernel(const std::vector<KernelExec *> &kernels,
-                                                     const std::vector<lite::Tensor *> *in_tensors,
-                                                     const std::vector<lite::Tensor *> *out_tensors, SubGraphType type,
-                                                     const lite::InnerContext &context, int schema_version) {
-  std::vector<lite::Tensor *> input_tensors;
-  std::vector<lite::Tensor *> output_tensors;
-  if (in_tensors != nullptr) {
-    input_tensors = *in_tensors;
-  } else {
-    input_tensors = SubgraphInputTensors(kernels);
-  }
-  if (out_tensors != nullptr) {
-    output_tensors = *out_tensors;
-  } else {
-    output_tensors = SubgraphOutputTensors(kernels);
-  }
-  auto lite_kernel = new (std::nothrow) LiteKernel(nullptr, input_tensors, output_tensors, &context);
-  if (lite_kernel == nullptr) {
-    return nullptr;
-  }
-  std::vector<KernelExec *> input_kernels = SubgraphInputNodes(kernels);
-  std::vector<KernelExec *> output_kernels = SubgraphOutputNodes(kernels);
-  SubGraphKernel *sub_graph = nullptr;
-  switch (type) {
-    case kCpuFP32SubGraph: {
-      sub_graph = new (std::nothrow) CpuFp32SubGraph(input_kernels, output_kernels, kernels, lite_kernel);
-    } break;
-    case kCpuFP16SubGraph: {
-#ifdef ENABLE_FP16
-      sub_graph = new (std::nothrow) CpuFp16SubGraph(input_kernels, output_kernels, kernels, lite_kernel);
-      for (auto out_tensor : output_tensors) {
-        if (out_tensor->data_type() == kNumberTypeFloat32) {
-          out_tensor->set_data_type(kNumberTypeFloat16);
-        }
-      }
-#endif
-    } break;
-    case kGpuFp32SubGraph:
-    case kGpuFp16SubGraph: {
-#if GPU_OPENCL
-      sub_graph = new (std::nothrow) OpenCLSubGraph(input_kernels, output_kernels, kernels, lite_kernel);
-#endif
-    } break;
-    case kCustomSubGraph: {
-      sub_graph = CreateCustomSubGraph(std::move(input_kernels), std::move(output_kernels), kernels, lite_kernel);
-    } break;
-#ifndef CONTROLFLOW_TENSORLIST_CLIP
-    case kEntranceSubGraph: {
-      sub_graph = EntranceSubGraphKernel::Create(lite_kernel);
-    } break;
-    case kExitSubGraph: {
-      sub_graph = ExitSubGraphKernel::Create(lite_kernel);
-    } break;
-#endif
-    default: {
-      MS_LOG(ERROR) << "not support subgraph type: " << type;
-      delete lite_kernel;
-      return nullptr;
-    }
-  }
-  if (sub_graph == nullptr) {
-    delete lite_kernel;
-    MS_LOG(ERROR) << "create subgraph type " << type << "failed.";
-    return nullptr;
-  }
-  sub_graph->set_context(&context);
-  sub_graph->SetSchemaVersion(schema_version);
-  return sub_graph;
-}
-
-int KernelExecUtil::ReplaceSubGraphNodesInTensor(KernelExec *kernel, const lite::Tensor *old_tensor,
-                                                 lite::Tensor *new_tensor) {
-  int ref_count = 0;
-#ifndef DELEGATE_CLIP
-  /* set op input for calculate */
-  if (kernel->desc().arch == kDelegate) {
-    ref_count++;
-  } else {
-#endif
-    auto subgraph_kernel = reinterpret_cast<SubGraphKernel *>(kernel);
-    if (subgraph_kernel == nullptr) {
-      MS_LOG(ERROR) << "cast to subgraph kernel failed.";
-      return RET_ERROR;
-    }
-    for (auto in_node : reinterpret_cast<SubGraphKernel *>(kernel)->in_nodes()) {
-      for (size_t node_in_index = 0; node_in_index < in_node->in_tensors().size(); node_in_index++) {
-        if (old_tensor == in_node->in_tensors()[node_in_index]) {
-          in_node->set_in_tensor(new_tensor, node_in_index);
-          ref_count++;
-        }
-      }
-    }
-#ifndef DELEGATE_CLIP
-  }
-#endif
-  new_tensor->set_init_ref_count(ref_count);
-  return RET_OK;
-}
-
-int KernelExecUtil::ReplaceSubGraphNodesOutTensor(KernelExec *kernel, const lite::Tensor *old_tensor,
-                                                  lite::Tensor *new_tensor) {
-  int ref_count = 0;
-#ifndef DELEGATE_CLIP
-  /* set op output for calculate */
-  if (kernel->desc().arch == kDelegate) {
-    ref_count++;
-  } else {
-#endif
-    auto subgraph_kernel = reinterpret_cast<SubGraphKernel *>(kernel);
-    if (subgraph_kernel == nullptr) {
-      MS_LOG(ERROR) << "cast to subgraph kernel failed.";
-      return RET_ERROR;
-    }
-    for (auto out_node : reinterpret_cast<SubGraphKernel *>(kernel)->out_nodes()) {
-      for (size_t node_out_index = 0; node_out_index < out_node->out_tensors().size(); node_out_index++) {
-        if (old_tensor == out_node->out_tensors()[node_out_index]) {
-          out_node->set_out_tensor(new_tensor, node_out_index);
-          ref_count++;
-        }
-      }
-    }
-#ifndef DELEGATE_CLIP
-  }
-#endif
-  new_tensor->set_init_ref_count(ref_count);
-  return RET_OK;
-}
-
-SubGraphKernel *KernelExecUtil::BelongToWhichSubGraph(const std::vector<KernelExec *> &subgraphs, KernelExec *kernel) {
-  for (auto &item : subgraphs) {
-    if (item->subgraph_type() == kernel::kNotSubGraph) {
-      continue;
-    }
-    auto subgraph = reinterpret_cast<kernel::SubGraphKernel *>(item);
-    if (subgraph == nullptr) {
-      continue;
-    }
-    if (std::any_of(subgraph->nodes().begin(), subgraph->nodes().end(),
-                    [&kernel](KernelExec *node) { return node == kernel; })) {
-      return subgraph;
-    }
-  }
-  return nullptr;
-}
 }  // namespace mindspore::kernel

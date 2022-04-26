@@ -53,8 +53,9 @@ option(MSLITE_ENABLE_DYNAMIC_THREAD_DISTRIBUTE "enable distribute thread dynamic
 option(MSLITE_ENABLE_BFC_MEMORY "enable distribute BFC memory" off)
 option(MSLITE_ENABLE_PARALLEL_INFERENCE "enable parallel inference interface" off)
 option(MSLITE_ENABLE_SHARING_MODEL_WEIGHT "enable sharing model weight" off)
-option(MSLITE_ENABLE_EXPERIMENTAL_KERNEL "enable experimental kernel" off)
+option(MSLITE_ENABLE_EXPERIMENTAL_KERNEL "enable experimental kernel" on)
 option(MSLITE_ENABLE_GRAPH_KERNEL "enable graph kernel" off)
+option(MSLITE_ENABLE_CONVERT_PYTORCH_MODEL "enable to convert pytorch model" off)
 
 #Option that can be configured through manually
 option(ENABLE_VERBOSE "" off)
@@ -175,6 +176,11 @@ if(DEFINED ENV{MSLITE_ENABLE_SERVING})
     set(MSLITE_ENABLE_SERVING $ENV{MSLITE_ENABLE_SERVING})
 endif()
 
+if(DEFINED ENV{MSLITE_ENABLE_CONVERT_PYTORCH_MODEL} AND DEFINED ENV{LIB_TORCH_PATH})
+    set(ENABLE_CONVERT_PYTORCH_MODEL $ENV{MSLITE_ENABLE_CONVERT_PYTORCH_MODEL})
+    set(LIB_TORCH_PATH $ENV{LIB_TORCH_PATH})
+endif()
+
 if(MACHINE_LINUX_ARM64)
     add_compile_definitions(MACHINE_LINUX_ARM64)
     add_compile_definitions(LINUX_RUNTIME)
@@ -263,6 +269,7 @@ if(MSLITE_ENABLE_SERVER_INFERENCE)
     set(MSLITE_ENABLE_PARALLEL_INFERENCE on)
     set(MSLITE_ENABLE_SHARING_MODEL_WEIGHT on)
     set(MSLITE_ENABLE_RUNTIME_GLOG on)
+    set(MSLITE_ENABLE_AVX512 on)
     add_compile_definitions(SERVER_INFERENCE)
 endif()
 

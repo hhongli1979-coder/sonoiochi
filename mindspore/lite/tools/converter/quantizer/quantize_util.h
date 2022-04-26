@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,8 +18,11 @@
 #define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANTIZE_UTIL_H_
 
 #ifndef _MSC_VER
+
 #include <dirent.h>
+
 #endif
+
 #include <sys/stat.h>
 #include <memory>
 #include <string>
@@ -50,6 +53,7 @@
 #include "tools/converter/graphdef_transform.h"
 #include "src/common/file_utils.h"
 #include "src/common/quant_utils.h"
+#include "include/api/model.h"
 
 namespace mindspore::lite::quant {
 enum WeightQuantType {
@@ -65,14 +69,12 @@ constexpr size_t k32Bit = 32;
 constexpr size_t kMaxNum1024 = 1024;
 constexpr float kPercentBase = 100.0;
 constexpr size_t kMillisecondsBase = 10;
-constexpr float delta = 0.1;
-constexpr float ratio = 10.0;
-constexpr int percent = 10;
-
-struct SessionModel {
-  session::LiteSession *session{nullptr};
-  Model *model{nullptr};
-};
+constexpr float kDelta = 0.1;
+constexpr float kRatio = 10.0;
+constexpr int kPercent = 10;
+constexpr int kCpuBindMode = 1;
+constexpr int kAnfWeightIndex = 2;
+constexpr int kAnfBiasIndex = 3;
 
 QuantParamHolderPtr GetCNodeQuantHolder(const PrimitivePtr &primitive);
 
@@ -92,28 +94,27 @@ int MixedBitQuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPt
 
 int CalChannels(const std::vector<int> &dims, int channel_cnt, bool *channel_at_first);
 
-int GetPreferredDim(const CNodePtr &cnode, const PrimitivePtr &primitive, int input_index,
-                    const std::vector<int> &dims);
+int GetPreferredDim(const CNodePtr &cnode, int input_index, const std::vector<int> &dims);
 
 std::vector<int> ConvertShapeVectorToInt32(const ShapeVector &dims);
 
 int DoParameterBiasQuant(const ParameterPtr &bias, const PrimitivePtr &primitive);
 
-int DeQuantData(mindspore::tensor::MSTensor *tensor, std::vector<double> *dequant_data, int preferred_dim = 0);
+int DeQuantData(mindspore::MSTensor *tensor, std::vector<double> *dequant_data, int preferred_dim = 0);
 
 int DoBitPack(const size_t &bit_num, schema::TensorT *tensor_input);
 
 int GetQuantType(const CNodePtr &cnode);
 
 template <typename T>
-int DeQuantData(const int8_t *tensor_data, int64_t elements_num, std::vector<lite::LiteQuantParam> quant_params,
+int DeQuantData(const int8_t *tensor_data, int64_t elements_num, std::vector<mindspore::QuantParam> quant_params,
                 std::vector<T> *dequant_data, int preferred_dim = 0) {
   if (quant_params.size() != 1) {
     MS_LOG(ERROR) << "unexpected quant_params size: " << quant_params.size() << " only support per-layer now.";
     return RET_ERROR;
   }
   auto scale = quant_params[0].scale;
-  auto zp = quant_params[0].zeroPoint;
+  auto zp = quant_params[0].zero_point;
   dequant_data->resize(elements_num);
   for (int64_t i = 0; i < elements_num; i++) {
     dequant_data->at(i) = scale * (tensor_data[i] - zp);
@@ -174,16 +175,6 @@ int FixedBitQuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPt
     MS_LOG(ERROR) << "UpdateTensorDataAndSize error";
     return RET_ERROR;
   }
-
-#ifdef HUFFMAN_ENCODE
-  auto huffman_encode = std::make_unique<lite::HuffmanEncode>();
-  ret = huffman_encode->DoHuffmanEncode(weight, primitive, quant_datas.data(), bit_num);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Do huffman encode failed.";
-    return ret;
-  }
-#endif
-
   if (quant_params.empty()) {
     MS_LOG(ERROR) << "quant_params empty";
     return RET_ERROR;
@@ -196,14 +187,26 @@ int FixedBitQuantFilter(const AnfNodePtr &parameter_node, const tensor::TensorPt
 
 std::string NodePrimitiveType(const CNodePtr &cnode);
 
-SessionModel CreateSessionByFuncGraph(const FuncGraphPtr &func_graph, const converter::Flags &flags, int thread_num);
-SessionModel CreateSessionByFuncGraph(const FuncGraphPtr &func_graph, const converter::Flags &flags, int thread_num,
-                                      int *size);
+Status BuildModelByFuncGraph(const std::shared_ptr<mindspore::Model> &model, const FuncGraphPtr &func_graph,
+                             const converter::Flags &flags);
+
+Status BuildModelByFuncGraph(const std::shared_ptr<mindspore::Model> &model, const FuncGraphPtr &func_graph,
+                             const converter::Flags &flags, int *size);
+
+mindspore::tensor::MSTensor *MSTensorToLiteTensor(const MSTensor &tensor);
+
+std::vector<mindspore::tensor::MSTensor *> MSTensorToLiteTensors(const std::vector<MSTensor> &srcTensors);
+
 void GetLiteParameter(const AnfNodePtr &node, ParameterPtr *param_node, tensor::TensorPtr *tensor_info);
 
 bool CheckNodeInSet(const CNodePtr &cnode, const std::set<PrimitivePtr> &support_primitive_types);
 
 std::string BoolVectorToString(const std::vector<bool> &bool_vec);
+
+int GetElementNumFromShape(const std::vector<int> &dims, int *total_size);
+
+int GetBucketAllIndex(const std::vector<int> &dims, int preferred_dim,
+                      std::vector<std::vector<int>> *buckets_data_index);
 
 template <typename T>
 bool IndexingCompress(const std::set<T> &quant_data_set, const std::map<T, size_t> &unique_value_index_map,

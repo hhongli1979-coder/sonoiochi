@@ -35,6 +35,8 @@
 #include "backend/common/pass/replace_node_by_proxy.h"
 #include "backend/common/pass/erase_visit_attr.h"
 #include "common/graph_kernel/adapter/graph_kernel_optimization.h"
+#include "common/graph_kernel/adapter/expander.h"
+#include "common/graph_kernel/value_graph_binder.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "profiler/device/cpu/cpu_profiling.h"
@@ -138,7 +140,7 @@ void CPUDeviceContext::OptimizeGraph(const KernelGraphPtr &graph) const {
   // Update Graph Dynamic Shape Attr.
   opt::AddDynamicShapeAttrPass(graph);
 
-  SetOperatorInfo(graph->execution_order());
+  SetOperatorInfo(graph);
   OptimizeGraphImpl(graph);
 
   // Run final optimization.
@@ -155,7 +157,7 @@ void CPUDeviceContext::OptimizeGraph(const KernelGraphPtr &graph) const {
 
 void CPUDeviceContext::OptimizeSingleOpGraph(const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
-  SetOperatorInfo(graph->execution_order());
+  SetOperatorInfo(graph);
   OptimizeGraphImpl(graph);
 }
 
@@ -200,17 +202,52 @@ void SetControlOpInfo(const CNodePtr &kernel_node) {
 }
 }  // namespace
 
-void CPUDeviceContext::SetOperatorInfo(const std::vector<CNodePtr> &nodes) const {
-  for (const auto &node : nodes) {
-    MS_EXCEPTION_IF_NULL(node);
+void CPUDeviceContext::SetOperatorInfo(const KernelGraphPtr &graph) const {
+#ifdef ENABLE_AKG
+  bool do_expand = false;
+#endif
+  auto &node_list = graph->execution_order();
+  for (auto &node : node_list) {
     if (!common::AnfAlgo::IsControlOpExecInBackend(node)) {
-      SetKernelInfo(node);
+      auto [msg, etype] = SetKernelInfoWithMsg(node);
+      if (msg.empty()) {
+        continue;
+      }
+#ifdef ENABLE_AKG
+      auto expand_fg = GetCNodeFuncGraph(graphkernel::GetExpander(node)->Run(node));
+      bool try_expand = true;
+      if (expand_fg != nullptr) {
+        auto todos = TopoSort(expand_fg->get_return());
+        for (const auto &n : todos) {
+          auto cnode = n->cast<CNodePtr>();
+          if (cnode == nullptr || !AnfUtils::IsRealKernel(cnode)) continue;
+          auto res = SetKernelInfoWithMsg(cnode);
+          if (!res.first.empty()) {
+            try_expand = false;
+            break;
+          }
+        }
+      }
+      if (expand_fg == nullptr || !try_expand) {
+        MS_EXCEPTION(etype) << msg;
+      }
+      do_expand = true;
+      MS_LOG(INFO) << msg << " but expand success.";
+      graphkernel::InlineExpandFuncGraph(node, expand_fg);
+#else
+      MS_EXCEPTION(etype) << msg;
+#endif
     } else {
       SetControlOpInfo(node);
     }
   }
+#ifdef ENABLE_AKG
+  if (do_expand) {
+    graphkernel::BindValueToGraph().Run(graph);
+    graph->SetExecOrderByDefault();
+  }
+#endif
 }
-
 void CPUDeviceContext::CreateKernel(const std::vector<CNodePtr> &nodes) const {
   kernel::KernelMeta *bin_map = kernel::KernelMeta::GetInstance();
   MS_EXCEPTION_IF_NULL(bin_map);
@@ -247,10 +284,13 @@ void CPUDeviceContext::CreateKernel(const std::vector<CNodePtr> &nodes) const {
       kernel::SetCpuRefMapToKernelInfo(node, kernel_attrs);
       auto thread_pool = kernel::GetActorMgrInnerThreadPool();
       cpu_kernel->SetThreadPool(thread_pool);
-      auto [base_operator, input_tensors, output_tensors] = kernel::GetArgsFromCNode(node);
-      auto ret = cpu_kernel->Init(base_operator, input_tensors, output_tensors);
+      auto args = kernel::AbstractArgsFromCNode(node);
+      auto ret = cpu_kernel->Init(args.op, args.inputs, args.outputs);
       if (!ret) {
         MS_LOG(EXCEPTION) << trace::DumpSourceLines(node);
+      }
+      if (!cpu_kernel->Resize(args.op, args.inputs, args.outputs, kernel::GetKernelDepends(node))) {
+        MS_LOG(EXCEPTION) << "CPU kernel op [" << node->fullname_with_scope() << "] Resize failed.";
       }
       AnfAlgo::SetKernelMod(cpu_kernel, node.get());
     }
@@ -278,7 +318,10 @@ void CPUDeviceContext::UpdateDynamicShape(const CNodePtr &kernel) const {
     kernel::DeprecatedNativeCpuKernelMod *cpu_kernel = dynamic_cast<kernel::DeprecatedNativeCpuKernelMod *>(kernel_mod);
     MS_EXCEPTION_IF_NULL(cpu_kernel);
     opt::dynamic_shape::InferOp(kernel);
-    cpu_kernel->InitOp(kernel->user_data<kernel::InitOpArgs>());
+    auto args = kernel::GetArgsFromCNode(kernel);
+    if (!kernel_mod->Resize(args->op, args->inputs, args->outputs, args->depend_tensor_map)) {
+      MS_LOG(EXCEPTION) << "Node " << kernel->fullname_with_scope() << " Resize failed.";
+    }
   }
 }
 
@@ -331,7 +374,7 @@ bool CPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<Ad
 }
 
 bool CPUDeviceContext::LoadCollectiveCommLib() {
-  bool using_mpi = common::CheckUseMPI();
+  bool using_mpi = common::UseMPI();
   if (using_mpi) {
     std::string mpi_comm_lib_name = "libmpi_collective.so";
     auto loader = std::make_shared<CollectiveCommLibLoader>(mpi_comm_lib_name);

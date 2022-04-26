@@ -31,7 +31,7 @@
 #include "utils/ms_utils.h"
 #include "ir/manager.h"
 #include "ir/meta_tensor.h"
-#include "base/core_ops.h"
+#include "mindspore/core/ops/core_ops.h"
 #include "ir/graph_utils.h"
 #include "utils/ms_context.h"
 #include "utils/trace_base.h"
@@ -39,6 +39,7 @@
 
 namespace mindspore {
 namespace kernel {
+namespace {
 constexpr char kAxis[] = "axis";
 constexpr char kTypeInt32[] = "Int32";
 constexpr auto kStridedSliceMaxDims = 8;
@@ -103,7 +104,7 @@ const std::unordered_map<FusionType, std::string> fusion_type_name_maps = {
   {FusionType::CONFUSION_TRANSPOSE, "confusiontranspose"},
   {FusionType::DROPOUT_DOMASKV3D, "DropOutDoMaskV3D"},
   {FusionType::UNKNOWN_FUSION_TYPE, ""}};
-
+}  // namespace
 std::pair<MatrixDiag::Alignment, MatrixDiag::Alignment> GetAlignments(const std::string &alignment) {
   auto alignment_iter = MatrixDiag::AlignmentMap.find(alignment);
   if (alignment_iter == MatrixDiag::AlignmentMap.end()) {
@@ -1113,27 +1114,26 @@ KernelAttr GetKernelAttrFromNode(const AnfNodePtr &kernel_node) {
   return GetKernelAttrFromBuildInfo(build_info);
 }
 
-const std::map<std::string, Format> format_relation_map = {
-  {"DefaultFormat", Format::DEFAULT_FORMAT},
-  {"NCHW", Format::NCHW},
-  {"NHWC", Format::NHWC},
-  {"NHWC4", Format::NHWC4},
-  {"HWKC", Format::HWKC},
-  {"HWCK", Format::HWCK},
-  {"KCHW", Format::KCHW},
-  {"CKHW", Format::CKHW},
-  {"KHWC", Format::KHWC},
-  {"CHWK", Format::CHWK},
-  {"HW", Format::HW},
-  {"HW4", Format::HW4},
-  {"NC", Format::NC},
-  {"NC4", Format::NC4},
-  {"NC4HW4", Format::NC4HW4},
-  {"NUM_OF_FORMAT", Format::NUM_OF_FORMAT},
-  {"NCDHW", Format::NCDHW},
-  {"NWC", Format::NWC},
-  {"NCW", Format::NCW},
-};
+const std::map<std::string, Format> format_relation_map = {{"DefaultFormat", Format::DEFAULT_FORMAT},
+                                                           {"NCHW", Format::NCHW},
+                                                           {"NHWC", Format::NHWC},
+                                                           {"NHWC4", Format::NHWC4},
+                                                           {"HWKC", Format::HWKC},
+                                                           {"HWCK", Format::HWCK},
+                                                           {"KCHW", Format::KCHW},
+                                                           {"CKHW", Format::CKHW},
+                                                           {"KHWC", Format::KHWC},
+                                                           {"CHWK", Format::CHWK},
+                                                           {"HW", Format::HW},
+                                                           {"HW4", Format::HW4},
+                                                           {"NC", Format::NC},
+                                                           {"NC4", Format::NC4},
+                                                           {"NC4HW4", Format::NC4HW4},
+                                                           {"NUM_OF_FORMAT", Format::NUM_OF_FORMAT},
+                                                           {"NCDHW", Format::NCDHW},
+                                                           {"NWC", Format::NWC},
+                                                           {"NCW", Format::NCW},
+                                                           {"NDHWC", Format::NDHWC}};
 
 Format GetFormatFromStrToEnum(const std::string &format_str) {
   auto iter = format_relation_map.find(format_str);
@@ -1154,7 +1154,7 @@ std::string GetFormatFromEnumToStr(Format format) {
   return format_str;
 }
 
-KernelArgs GetArgsFromCNode(const CNodePtr &cnode) {
+KernelArgs AbstractArgsFromCNode(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
   auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
   MS_EXCEPTION_IF_NULL(prim);
@@ -1233,7 +1233,8 @@ KernelArgs GetArgsFromCNode(const CNodePtr &cnode) {
     output_tensors.push_back(output_tensor);
   }
 
-  return std::make_tuple(base_operator, input_tensors, output_tensors);
+  KernelArgs args = {base_operator, input_tensors, output_tensors};
+  return args;
 }
 
 KernelAttr GetKernelAttrFromTensors(const std::vector<KernelTensorPtr> &inputs,
@@ -1248,13 +1249,21 @@ KernelAttr GetKernelAttrFromTensors(const std::vector<KernelTensorPtr> &inputs,
   return kernel_attr;
 }
 
-void SetCpuRefMapToKernelInfo(const CNodePtr &apply_kernel, const std::vector<KernelAttr> &kernel_attrs) {
+void SetCpuRefMapToKernelInfo(const CNodePtr &apply_kernel, const std::vector<KernelAttr> &apply_kernel_attrs) {
+  auto kernel_attrs = apply_kernel_attrs;
   if (kernel_attrs.empty()) {
     return;
   }
 
   auto kernel_attr = GetKernelAttrFromNode(apply_kernel);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, kernel_attrs);
+  if (kernel_attrs[0].GetSkipCheck()) {
+    // If kernel skips attr check, we need to synchronize the ref map in case it's discarded.
+    SyncOutInRef(kernel_attrs[0], &kernel_attr);
+    kernel_attrs[0] = kernel_attr;
+    is_match = true;
+    index = 0;
+  }
   if (!is_match) {
     MS_LOG(EXCEPTION) << common::AnfAlgo::GetCNodeName(apply_kernel)
                       << " does not support this kernel data type: " << kernel_attr;
@@ -1267,6 +1276,57 @@ void SetCpuRefMapToKernelInfo(const CNodePtr &apply_kernel, const std::vector<Ke
   if (!matched_kernel_attr.GetOutInRefMap().empty() || matched_kernel_attr.GetAllOutInRef()) {
     kernel_info->set_ref_map(matched_kernel_attr.GetAllOutInRef(), matched_kernel_attr.GetOutInRefMap());
   }
+}
+
+std::shared_ptr<KernelArgs> GetArgsFromCNode(const CNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto args = cnode->user_data<KernelArgs>();
+  return args;
+}
+
+void SetArgsToCNode(const CNodePtr &cnode, const KernelArgs &args) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto dst = cnode->user_data<KernelArgs>();
+  if (dst == nullptr) {
+    dst = std::make_shared<KernelArgs>();
+    cnode->set_user_data<KernelArgs>(dst);
+  }
+  dst->inputs = args.inputs;
+  dst->outputs = args.outputs;
+  dst->op = args.op;
+  dst->depend_tensor_map = args.depend_tensor_map;
+}
+
+void UpdateNodeShape(const CNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  kernel_mod->Wait();
+  auto output_tensor = kernel_mod->GetOutputs();
+  if (output_tensor.empty()) {
+    return;
+  }
+  std::vector<TypeId> type_ids;
+  std::vector<std::vector<size_t>> shapes;
+  size_t output_num = output_tensor.size();
+  for (size_t i = 0; i < output_num; ++i) {
+    MS_EXCEPTION_IF_NULL(output_tensor[i]);
+    auto out_shape = output_tensor[i]->GetShapeVector();
+    std::vector<size_t> u_out_shape;
+    std::transform(out_shape.begin(), out_shape.end(), std::back_inserter(u_out_shape), LongToSize);
+    shapes.emplace_back(std::move(u_out_shape));
+    type_ids.emplace_back(output_tensor[i]->GetDtype());
+  }
+  common::AnfAlgo::SetOutputInferTypeAndShape(type_ids, shapes, cnode.get());
+}
+
+void SyncOutInRef(const KernelAttr &from_kernel_attr, KernelAttr *to_kernel_attr) {
+  const auto &out_in_ref = from_kernel_attr.GetOutInRefMap();
+  bool all_out_in_ref = from_kernel_attr.GetAllOutInRef();
+  for (const auto &ref : out_in_ref) {
+    to_kernel_attr->AddOutInRef(ref.first, ref.second);
+  }
+  to_kernel_attr->AddAllOutInRef(all_out_in_ref);
 }
 }  // namespace kernel
 }  // namespace mindspore

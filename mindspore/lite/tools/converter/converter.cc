@@ -69,6 +69,7 @@ FuncGraphPtr Converter::BuildFuncGraph(const converter::Flags &flag) {
   } else {
     model_parser_ = registry::ModelParserRegistry::GetModelParser(flag.fmk);
     if (model_parser_ == nullptr) {
+      MS_LOG(ERROR) << "Unsupported to converter models with fmk: " << flag.fmkIn;
       return nullptr;
     }
     converter::ConverterParameters converter_parameters;
@@ -118,6 +119,15 @@ schema::MetaGraphT *Converter::Convert(const std::unique_ptr<converter::Flags> &
   if (graph == nullptr) {
     MS_LOG(ERROR) << "Parser/Import model return nullptr";
     return nullptr;
+  }
+  MS_CHECK_TRUE_MSG(funcgraph_transform_ != nullptr, nullptr, "funcgraph_transform init failed.");
+  // funcgraph_transform
+  graph = funcgraph_transform_->Transform(graph, flag.get());
+  MS_CHECK_TRUE_MSG(graph != nullptr, nullptr, "Transform anf graph return nullptr.");
+  // export protobuf
+  auto status = MindIRSerialize(flag, graph);
+  if (status != RET_OK) {
+    MS_LOG(WARNING) << "Export to mindir proto return nullptr.";
   }
   return TransferFuncGraph(flag, graph);
 }

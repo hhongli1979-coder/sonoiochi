@@ -32,12 +32,8 @@
 #ifndef DELEGATE_CLIP
 #include "include/api/delegate.h"
 #endif
-#ifndef CONTROLFLOW_TENSORLIST_CLIP
 #include "src/control_flow/control_flow_scheduler.h"
-#endif
-#ifndef RUNTIME_PASS_CLIP
 #include "src/runtime/runtime_shape_fusion_pass.h"
-#endif
 
 namespace mindspore::lite {
 constexpr int kDefaultDeviceType = -1;
@@ -122,7 +118,6 @@ class Scheduler {
 
   // other methods
   static TypeId GetFirstFp32Fp16OrInt8Type(const std::vector<Tensor *> &in_tensors);
-  static void SetKernelTensorDataType(kernel::KernelExec *kernel);
   int CopyPartialShapeToSubGraph(const lite::Model::Node *partial_node);
   int RestoreSubGraphInput(const lite::Model::Node *partial_node);
 
@@ -131,13 +126,11 @@ class Scheduler {
 #ifdef ENABLE_FP16
   int SubGraphPreferDataType(const int &subgraph_index, TypeId *prefer_data_type);
 #endif
-#ifndef CONTROLFLOW_TENSORLIST_CLIP
   int InferSwitchShape(const Model::Node *node);
   Model::Node *NodeInputIsSwitchType(const Model::Node *node);
   bool SubGraphHasScheduled(const int &index);
   void SubGraphMarkScheduled(const int &index);
   int ConstructControlFlowMainGraph(std::vector<kernel::KernelExec *> *kernels);
-#endif
 
 #ifndef DELEGATE_CLIP
   /* delegate related */
@@ -146,9 +139,9 @@ class Scheduler {
 #endif
 
 #ifdef ENABLE_OPENGL_TEXTURE
-  bool GetEnableGLTexture() { return context_->GetGpuInfo().enable_gl_texture_; }
-  void *GetGLContext() { return context_->GetGpuInfo().gl_context_; }
-  void *GetGLDisplay() { return context_->GetGpuInfo().gl_display_; }
+  bool GetEnableGLTexture() { return context_->GetDeviceInfo(DT_GPU).gpu_device_info_.enable_gl_texture_; }
+  void *GetGLContext() { return context_->GetDeviceInfo(DT_GPU).gpu_device_info_.gl_context_; }
+  void *GetGLDisplay() { return context_->GetDeviceInfo(DT_GPU).gpu_device_info_.gl_display_; }
 #endif
 
  protected:
@@ -171,21 +164,14 @@ class Scheduler {
   int delegate_device_type_ = -1;
   std::deque<int> subgraphs_to_schedule_{};
   std::unordered_map<size_t, kernel::KernelExec *> subgraph_index_subgraph_kernel_map_{};
-#ifndef CONTROLFLOW_TENSORLIST_CLIP
   std::set<int> scheduled_subgraph_index_{};
   std::unordered_map<kernel::KernelExec *, size_t> partial_kernel_subgraph_index_map_{};
   std::set<lite::Model::Node *> partial_cnode_inferred_{};
   ControlFlowSchedulerPtr control_flow_scheduler_ = nullptr;
-#endif
   int schema_version_ = SCHEMA_VERSION::SCHEMA_CUR;
   std::map<std::string, TypeId> *execution_plan_ = nullptr;
   const std::map<std::string, std::map<std::string, std::string>> *config_info_ = nullptr;
-#ifndef RUNTIME_PASS_CLIP
   std::shared_ptr<ShapeFusionPass> shape_fusion_pass_ = nullptr;
-#ifndef DELEGATE_CLIP
-  std::vector<Tensor *> shape_fusion_outputs_;
-#endif
-#endif
 };
 }  // namespace mindspore::lite
 

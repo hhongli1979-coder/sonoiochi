@@ -31,7 +31,8 @@ MsCollectiveCommLib::MsCollectiveCommLib() {
 
 bool MsCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_rank_size) {
   if (initialized_) {
-    return false;
+    MS_LOG(WARNING) << "MsCollectiveCommLib has already been initialized.";
+    return true;
   }
 
   global_rank_id_ = global_rank;
@@ -44,8 +45,8 @@ bool MsCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_rank_
 bool MsCollectiveCommLib::CreateCommunicationGroup(const std::string &group_name,
                                                    const std::vector<uint32_t> &group_ranks) {
   if (groups_.count(group_name) != 0) {
-    MS_LOG(ERROR) << "The group " << group_name << " has already existed.";
-    return false;
+    MS_LOG(WARNING) << "The group " << group_name << " has already existed.";
+    return true;
   }
 
   MsCommunicationGroupPtr group = std::make_shared<MsCommunicationGroup>(group_name, group_ranks, global_rank_id_);
@@ -121,7 +122,7 @@ bool MsCollectiveCommLib::SendHostHashName(size_t host_hash_name) const {
   CHECK_IF_NULL(output);
   (void)resp_msg.ParseFromArray(output->data(), SizeToInt(output->size()));
   if (!resp_msg.is_success()) {
-    MS_LOG(WARNING) << "Send host hash name to scheduler failed.";
+    MS_LOG(WARNING) << "Send host hash name to scheduler failed, error msg: " << resp_msg.error();
     return false;
   }
   return true;
@@ -183,7 +184,7 @@ bool MsCollectiveCommLib::SendUniqueID(const std::string &group_name, size_t roo
   CHECK_IF_NULL(output);
   (void)resp_msg.ParseFromArray(output->data(), SizeToInt(output->size()));
   if (!resp_msg.is_success()) {
-    MS_LOG(WARNING) << "Send unique id to scheduler failed.";
+    MS_LOG(WARNING) << "Send unique id to scheduler failed, error msg: " << resp_msg.error();
     return false;
   }
   return true;

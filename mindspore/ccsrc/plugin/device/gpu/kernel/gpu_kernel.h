@@ -30,6 +30,7 @@
 #include <algorithm>
 #include <tuple>
 #include <set>
+#include <optional>
 #include "kernel/kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_mod.h"
 #include "plugin/factory/ms_factory.h"
@@ -79,6 +80,28 @@ inline int GetPad(int input, int kernel, int stride) {
   return std::max<int>(0, (CeilDivide(input, stride) - 1) * stride + kernel - input);
 }
 
+inline std::vector<int64_t> GetTensorIntValue(const tensor::TensorPtr input_tensor, const size_t input_index,
+                                              const std::string &kernel_name) {
+  std::vector<int64_t> tensor_value;
+  MS_EXCEPTION_IF_NULL(input_tensor);
+  size_t data_size = input_tensor->DataSize();
+  auto tensor_type = input_tensor->Dtype();
+  if (tensor_type->type_id() == kNumberTypeInt32) {
+    auto tensor_data = reinterpret_cast<int32_t *>(input_tensor->data_c());
+    MS_EXCEPTION_IF_NULL(tensor_data);
+    tensor_value.assign(tensor_data, tensor_data + data_size);
+  } else if (tensor_type->type_id() == kNumberTypeInt64) {
+    auto tensor_data = reinterpret_cast<int64_t *>(input_tensor->data_c());
+    MS_EXCEPTION_IF_NULL(tensor_data);
+    tensor_value.assign(tensor_data, tensor_data + data_size);
+  } else {
+    MS_EXCEPTION(TypeError) << "For '" << kernel_name << "', the " << input_index
+                            << "th input must be a Tensor[Int64] or Tensor[Int32] type, but got "
+                            << input_tensor->ToString();
+  }
+  return tensor_value;
+}
+
 class NativeGpuKernelMod : public GpuKernelMod {
  public:
   using ReduceDetail = std::tuple<size_t, TypeId, TypeId>;
@@ -117,7 +140,9 @@ class DeprecatedNativeGpuKernelMod : public NativeGpuKernelMod {
 
   void SetGpuRefMapToKernelInfo(const CNodePtr &apply_kernel);
   bool IsDynamicShape() { return common::AnfAlgo::IsDynamicShape(kernel_node_.lock()); }
-  void InitOp(const std::shared_ptr<InitOpArgs> &args) override;
+  bool Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+              const std::vector<KernelTensorPtr> &outputs,
+              const std::map<uint32_t, tensor::TensorPtr> &others = std::map<uint32_t, tensor::TensorPtr>()) override;
   enum KernelModType GetKernelModType() const override { return KernelModType::DeprecatedNativeGpuKernelMod; }
 
  protected:
@@ -392,27 +417,6 @@ class DeprecatedNativeGpuKernelMod : public NativeGpuKernelMod {
     return type->second;
   }
 
-  inline std::vector<int64_t> GetTensorIntValue(const tensor::TensorPtr input_tensor, const size_t input_index) {
-    std::vector<int64_t> tensor_value;
-    MS_EXCEPTION_IF_NULL(input_tensor);
-    size_t data_size = input_tensor->DataSize();
-    auto tensor_type = input_tensor->Dtype();
-    if (tensor_type->type_id() == kNumberTypeInt32) {
-      auto tensor_data = reinterpret_cast<int32_t *>(input_tensor->data_c());
-      MS_EXCEPTION_IF_NULL(tensor_data);
-      tensor_value.assign(tensor_data, tensor_data + data_size);
-    } else if (tensor_type->type_id() == kNumberTypeInt64) {
-      auto tensor_data = reinterpret_cast<int64_t *>(input_tensor->data_c());
-      MS_EXCEPTION_IF_NULL(tensor_data);
-      tensor_value.assign(tensor_data, tensor_data + data_size);
-    } else {
-      MS_EXCEPTION(TypeError) << "For '" << kernel_name_ << "', the " << input_index
-                              << "th input must be a Tensor[Int64] or Tensor[Int32] type, but got "
-                              << input_tensor->ToString();
-    }
-    return tensor_value;
-  }
-
   inline bool ShapeEqual(const std::vector<size_t> &s1, const std::vector<int64_t> &s2) {
     std::vector<size_t> s2_trans;
     std::transform(s2.begin(), s2.end(), std::back_inserter(s2_trans), [](const int64_t &e) { return LongToSize(e); });
@@ -420,14 +424,15 @@ class DeprecatedNativeGpuKernelMod : public NativeGpuKernelMod {
   }
 
   inline bool GetDynamicAttrIntValue(const CNodePtr &kernel_node, const size_t input_index,
-                                     std::vector<int64_t> *attr_value, const std::shared_ptr<InitOpArgs> &args) {
+                                     std::vector<int64_t> *attr_value,
+                                     const std::map<uint32_t, tensor::TensorPtr> &depends) {
     // The value of dynamic attr can only be obtained after the InferShape() is executed
-    if (args == nullptr || args->depend_tensor_map.empty()) {
+    if (depends.empty()) {
       MS_LOG(DEBUG) << "For '" << kernel_name_ << "', the depend_tensor_map is currently empty";
       return false;
     }
-    auto depend_iter = args->depend_tensor_map.find(input_index);
-    if (depend_iter == args->depend_tensor_map.end()) {
+    auto depend_iter = depends.find(input_index);
+    if (depend_iter == depends.end()) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', fail to find the " << input_index
                         << "th input in the depend_tensor_map";
     }
@@ -442,7 +447,7 @@ class DeprecatedNativeGpuKernelMod : public NativeGpuKernelMod {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "',  the format of the " << input_index
                         << "th input currently should be the default format and does not support " << data_format;
     }
-    *attr_value = GetTensorIntValue(input_tensor, input_index);
+    *attr_value = GetTensorIntValue(input_tensor, input_index, kernel_name_);
     return true;
   }
 };
@@ -511,6 +516,36 @@ bool ShapeEqual(const std::vector<size_t> &s1, const std::vector<int64_t> &s2);
 // problem by writing uchar when calling these macros, and expanding uchar after the
 // variable has been created.
 using uchar = unsigned char;
+
+std::optional<std::vector<int64_t>> GetDynamicAttrIntValue(const std::vector<KernelTensorPtr> &inputs,
+                                                           const size_t input_index,
+                                                           const std::map<uint32_t, tensor::TensorPtr> &depends,
+                                                           const std::string &kernel_name);
+
+inline bool GetDynamicAttrIntValue(const std::vector<KernelTensorPtr> &inputs, const size_t input_index,
+                                   const std::map<uint32_t, tensor::TensorPtr> &depends, const std::string &kernel_name,
+                                   int64_t *attr_value) {
+  auto res = GetDynamicAttrIntValue(inputs, input_index, depends, kernel_name);
+  if (!res.has_value()) {
+    return false;
+  }
+  if (res.value().empty()) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name << "', value of the dynamic attr is empty!";
+  }
+  *attr_value = res.value()[0];
+  return true;
+}
+
+inline bool GetDynamicAttrIntValue(const std::vector<KernelTensorPtr> &inputs, const size_t input_index,
+                                   const std::map<uint32_t, tensor::TensorPtr> &depends, const std::string &kernel_name,
+                                   std::vector<int64_t> *attr_value) {
+  auto res = GetDynamicAttrIntValue(inputs, input_index, depends, kernel_name);
+  if (!res.has_value()) {
+    return false;
+  }
+  *attr_value = res.value();
+  return true;
+}
 }  // namespace kernel
 }  // namespace mindspore
 

@@ -55,10 +55,10 @@ class StridedSliceGradGpuKernelMod : public DeprecatedNativeGpuKernelMod, public
       is_dynamic_attr_ = true;
     }
     if (is_dynamic_attr_) {
-      GetDynamicAttrIntValue(kernel_node, kShapexIndex_, &shapex_, kernel_node->user_data<kernel::InitOpArgs>());
-      GetDynamicAttrIntValue(kernel_node, kBeginIndex_, &begin_, kernel_node->user_data<kernel::InitOpArgs>());
-      GetDynamicAttrIntValue(kernel_node, kEndIndex_, &end_, kernel_node->user_data<kernel::InitOpArgs>());
-      GetDynamicAttrIntValue(kernel_node, kStrideIndex_, &strides_, kernel_node->user_data<kernel::InitOpArgs>());
+      GetDynamicAttrIntValue(kernel_node, kShapexIndex_, &shapex_, kernel::GetKernelDepends(kernel_node));
+      GetDynamicAttrIntValue(kernel_node, kBeginIndex_, &begin_, kernel::GetKernelDepends(kernel_node));
+      GetDynamicAttrIntValue(kernel_node, kEndIndex_, &end_, kernel::GetKernelDepends(kernel_node));
+      GetDynamicAttrIntValue(kernel_node, kStrideIndex_, &strides_, kernel::GetKernelDepends(kernel_node));
     } else {
       shapex_ = GetAttr<std::vector<int64_t>>(kernel_node, "shapex");
     }

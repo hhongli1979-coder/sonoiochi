@@ -19,7 +19,6 @@ Primitive operator classes.
 A collection of operators to build neural networks or to compute functions.
 """
 
-from ..function.array_func import (unique)
 from . import _quant_ops
 from ._embedding_cache_ops import (CacheSwapTable, UpdateCache, MapCacheIdx, SubAndFilter,
                                    MapUniform, DynamicAssign, PadAndShift)
@@ -39,7 +38,7 @@ from .array_ops import (Argmax, Argmin, Cast, Concat, Pack, Stack, Unpack, Unsta
                         SameTypeShape, ScatterAdd, ScatterSub, ScatterMul, ScatterDiv, ScatterMax, ScatterMin,
                         ScatterUpdate, ScalarToArray, ScalarToTensor, ScatterNd, ScatterNdUpdate, Select,
                         Shape, DynamicShape, TensorShape, Size, Slice, Split, SplitV, TransShape, ParallelConcat,
-                        Padding, UniqueWithPad,
+                        Padding, UniqueWithPad, ScatterNdMax, ScatterNdMin,
                         ScatterNdAdd, ScatterNdSub, ScatterNdMul, ScatterNdDiv, ScatterNonAliasingAdd, ReverseV2, Rint,
                         Squeeze, StridedSlice, Tile, EditDistance, Sort, Transpose, TruncatedNormal, TupleToArray,
                         UnsortedSegmentMin, UnsortedSegmentMax,
@@ -47,7 +46,7 @@ from .array_ops import (Argmax, Argmin, Cast, Concat, Pack, Stack, Unpack, Unsta
                         BatchToSpace, SpaceToBatchND, BatchToSpaceND, BroadcastTo, InplaceUpdate, ReverseSequence,
                         EmbeddingLookup, Unique, GatherD, Identity, Range, MaskedFill, MaskedSelect, SearchSorted,
                         TensorScatterUpdate, TensorScatterMax, TensorScatterMin, TensorScatterAdd, TensorScatterSub,
-                        TensorScatterMul,
+                        TensorScatterMul, TensorScatterDiv,
                         ScatterElements, ExtractVolumePatches, LowerBound, UpperBound, Cummax)
 from .comm_ops import (AllGather, AllReduce, NeighborExchange, NeighborExchangeV2, AlltoAll, _AllSwap, ReduceScatter,
                        Broadcast,
@@ -60,7 +59,6 @@ from .debug_ops import (ImageSummary, InsertGradientOf, HookBackward, ScalarSumm
                         TensorSummary, HistogramSummary, Print, Assert)
 from .image_ops import (CropAndResize, NonMaxSuppressionV3, HSVToRGB)
 from .inner_ops import (ScalarCast, Randperm, NoRepeatNGram, LambApplyOptimizerAssign, LambApplyWeightAssign,
-                        MakeRefKey,
                         FusedWeightScaleApplyMomentum, FusedCastAdamWeightDecay, FusedAdaFactor,
                         FusedAdaFactorWithGlobalNorm)
 from .math_ops import (Abs, ACos, Asin, Asinh, AddN, AccumulateNV2, AssignAdd, AssignSub, Atan2, BatchMatMul,
@@ -129,7 +127,6 @@ from .sponge_update_ops import (ConstrainForceCycleWithVirial, RefreshUintCrd, L
                                 ConstrainForceVirial, ConstrainForce, Constrain)
 
 __all__ = [
-    'unique',
     'HSVToRGB',
     'CeLU',
     'Ger',
@@ -345,6 +342,8 @@ __all__ = [
     'ScatterNdSub',
     'ScatterNdDiv',
     'ScatterNdMul',
+    'ScatterNdMax',
+    'ScatterNdMin',
     'ScatterNonAliasingAdd',
     'ReverseV2',
     'Rint',
@@ -359,7 +358,6 @@ __all__ = [
     'NMSWithMask',
     'IOU',
     'Partial',
-    'MakeRefKey',
     'Depend',
     'UpdateState',
     'identity',
@@ -499,9 +497,10 @@ __all__ = [
     'TensorScatterUpdate',
     "TensorScatterMax",
     "TensorScatterMin",
-    'TensorScatterAdd',
+    "TensorScatterAdd",
     "TensorScatterSub",
-    'TensorScatterMul',
+    "TensorScatterMul",
+    "TensorScatterDiv",
     "ScatterElements",
     "NonZero",
     "SoftShrink",
