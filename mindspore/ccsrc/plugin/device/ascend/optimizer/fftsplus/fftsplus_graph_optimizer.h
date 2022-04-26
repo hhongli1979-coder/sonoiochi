@@ -40,7 +40,6 @@ class FFTSPlusGraphOptimizer {
  private:
   HashMap<int64_t, AnfNodePtrList> GetScopeNodes(const KernelGraphPtr &graph);
 
-  void PrePartitionGraph(const KernelGraphPtr &graph, std::vector<KernelGraphPtr> *sub_graphs);
 
   bool KnowledgeLibQuery(const KernelGraphPtr &graph);
 
@@ -49,8 +48,6 @@ class FFTSPlusGraphOptimizer {
   void ModifyGraph(const KernelGraphPtr &graph);
 
   void GenerateFFTSNode(const KernelGraphPtr &graph);
-
-  void MergeSubGraph(const KernelGraphPtr &graph);
 
   HashMap<size_t, FFTSKnowledgeLibPtr> ffts_knowledge_libs_;
 };
