@@ -29,7 +29,6 @@ namespace mindspore {
 namespace profiler {
 namespace cpu {
 std::shared_ptr<CPUProfiler> CPUProfiler::profiler_inst_ = std::make_shared<CPUProfiler>();
-
 std::shared_ptr<CPUProfiler> &CPUProfiler::GetInstance() { return profiler_inst_; }
 
 void CPUProfiler::Init(const std::string &profileDataPath = "") {
@@ -168,6 +167,9 @@ void CPUProfiler::SaveProfileData() {
     MS_EXCEPTION_IF_NULL(cpu_data_saver_inst);
     cpu_data_saver_inst->ParseOpInfo(op_info_map_);
     cpu_data_saver_inst->WriteFile(profile_data_path_);
+    if (!all_kernel_info_.empty()) {
+      cpu_data_saver_inst->WriteFrameWork(profile_data_path_, all_kernel_info_);
+    }
   }
 }
 

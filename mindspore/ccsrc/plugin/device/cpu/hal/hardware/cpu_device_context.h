@@ -65,6 +65,8 @@ class CPUDeviceContext : public DeviceContext {
 
   bool LoadCollectiveCommLib() override;
 
+  void RecordFrameWorkInfo(const CNodePtr &kernel) const;
+
   bool LaunchCustomFunc(const AnfNodePtr &kernel) const override;
 
  private:

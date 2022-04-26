@@ -357,6 +357,7 @@ bool CPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<Ad
 #ifndef ENABLE_SECURITY
   const auto &profiler_inst = profiler::cpu::CPUProfiler::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_inst);
+  std::lock_guard<std::mutex> locker(launch_mutex_);
   if (profiler_inst->GetEnableFlag()) {
     return LaunchKernelWithProfiling(kernel, inputs, workspace, outputs);
   }
@@ -406,8 +407,28 @@ bool CPUDeviceContext::LaunchKernelWithProfiling(const CNodePtr &kernel, const s
   profiler_inst->OpDataProducerBeginParallel(kernel->fullname_with_scope(), pid);
   bool ret = DoLaunchKernel(kernel_mod, inputs, workspace, outputs);
   profiler_inst->OpDataProducerEndParallel(kernel->fullname_with_scope());
+  RecordFrameWorkInfo(kernel);
 
   return ret;
+}
+
+void CPUDeviceContext::RecordFrameWorkInfo(const CNodePtr &kernel) const {
+  auto profiler_inst = profiler::cpu::CPUProfiler::GetInstance();
+  MS_EXCEPTION_IF_NULL(profiler_inst);
+  auto op_name = kernel->fullname_with_scope();
+  auto op_type_begin_iter = op_name.rfind('/') + 1;
+  auto op_type_end_iter = op_name.rfind('-');
+  profiler::cpu::cur_kernel_info_.op_type = op_name.substr(op_type_begin_iter, op_type_end_iter - op_type_begin_iter);
+  profiler::cpu::cur_kernel_info_.op_name = op_name.substr(op_type_begin_iter, op_name.length() - op_type_begin_iter);
+  for (uint32_t i = 0; i < (uint32_t)kernel->inputs().size(); i++) {
+    if (kernel->input(i)->Shape() != 0) {
+      profiler::cpu::cur_kernel_input_info_.input_id = i;
+      profiler::cpu::cur_kernel_input_info_.shape = kernel->input(i)->Shape()->DumpText();
+      profiler::cpu::cur_kernel_info_.cur_kernel_all_inputs_info.push_back(profiler::cpu::cur_kernel_input_info_);
+    }
+  }
+  profiler_inst->all_kernel_info_.push_back(profiler::cpu::cur_kernel_info_);
+  profiler::cpu::cur_kernel_info_.cur_kernel_all_inputs_info.clear();
 }
 
 bool CPUDeviceContext::DoLaunchKernel(KernelMod *const kernel_mod, const std::vector<AddressPtr> &inputs,
