@@ -17,7 +17,6 @@
 #ifndef GRAPH_PARTITION_H
 #define GRAPH_PARTITION_H
 #include "backend/common/session/kernel_graph.h"
-
 #include <set>
 #include <unordered_map>
 #include <utility>

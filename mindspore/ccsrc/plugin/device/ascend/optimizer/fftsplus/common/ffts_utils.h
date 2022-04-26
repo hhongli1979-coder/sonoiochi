@@ -14,14 +14,15 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_FFTS_UTILS_H_
-#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_FFTS_UTILS_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_FFTSPLUS_COMMON_FFTS_UTILS_H_
+#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_FFTSPLUS_COMMON_FFTS_UTILS_H_
 #include <string>
 #include <vector>
 #include <utility>
 #include <nlohmann/json.hpp>
 #include "base/base.h"
 #include "ir/anf.h"
+#include "ir/dtype/type_id.h"
 
 namespace mindspore {
 namespace opt {
@@ -42,12 +43,12 @@ struct OpCut {
 struct ThreadSliceInfo {
   uint32_t thread_mode = NONE;
   uint32_t thread_scope_id;
-  bool is_first_node = false;     // whether is the first node of slice cluster, means the input node is not sliced
-  bool is_last_node = false;      // whether is the last node of slice cluster, means the output node is not sliced
-  std::string orig_node;  // fullname of original node
-  size_t slice_num = 1;       // total slice size
-  uint32_t window_size;   // window size
-  size_t slice_id;        // slice index of sliced nodes
+  bool is_first_node = false;  // whether is the first node of slice cluster, means the input node is not sliced
+  bool is_last_node = false;   // whether is the last node of slice cluster, means the output node is not sliced
+  std::string orig_node;       // fullname of original node
+  size_t slice_num = 1;        // total slice size
+  uint32_t window_size;        // window size
+  size_t slice_id;             // slice index of sliced nodes
   std::vector<OpCut> cut_type;
   std::vector<std::vector<std::vector<size_t>>> input_shapes;   // input shapes of sliced nodes
   std::vector<std::vector<std::vector<size_t>>> output_shapes;  // output shapes of sliced nodes
@@ -74,11 +75,12 @@ void SetThreadSliceInfoToNode(const AnfNodePtr &node, const ThreadSliceInfo &sli
 
 bool GetThreadSliceInfoFromNode(const AnfNodePtr &node, ThreadSliceInfo *slice_info);
 
-void GetPhonySplitOutputNode(const AnfNodePtr &node, std::vector<KernelWithIndex> *split_node_list);
+bool GetThreadScopeIdFromNode(const AnfNodePtr &node, uint32_t *thread_scope_id);
 
-void GetPhonySplitOutputInfo(const AnfNodePtr &node, std::vector<std::tuple<size_t, int64_t, int64_t>> *split_info);
+void GetNodesBuildInfo(const AnfNodePtrList &nodes, std::vector<std::string> *formats,
+                       std::vector<TypeId> *device_types, std::vector<std::string> *reshape_types);
 
-void AssignPhonySplitAttr(const AnfNodePtr &node);
+AnfNodePtr CopyPrimNodeWithAttrs(const CNodePtr &node);
 }  // namespace opt
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_FFTS_UTILS_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_FFTSPLUS_COMMON_FFTS_UTILS_H_

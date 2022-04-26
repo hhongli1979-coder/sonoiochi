@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_FFTS_FFTS_KNOWLEDGE_LIB_MANAGER_H_
-#define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_FFTS_FFTS_KNOWLEDGE_LIB_MANAGER_H_
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_FFTSPLUS_FFTS_KNOWLEDGE_LIB_MANAGER_H_
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_FFTSPLUS_FFTS_KNOWLEDGE_LIB_MANAGER_H_
 #include <vector>
 #include <string>
 #include <utility>
@@ -23,25 +23,28 @@
 #include "utils/hash_map.h"
 #include "base/base.h"
 #include "ir/anf.h"
-#include "plugin/device/ascend/optimizer/ffts/ffts_knowledge_lib.h"
+#include "backend/common/session/kernel_graph.h"
+#include "plugin/device/ascend/optimizer/fftsplus/knowledge_lib/ffts_knowledge_lib.h"
 
 namespace mindspore {
 namespace opt {
+typedef enum { EXACT_MODE, FUZZY_MODE } MatchMode;
+
 class FFTSKnowledgeLibManager {
  public:
-  static FFTSKnowledgeLibManager &Instance();
+  static FFTSKnowledgeLibManager &GetInstance();
 
-  void Load();
-
-  bool Query(size_t graph_id, FFTSKnowledgeLibPtr *knowledge_lib);
+  bool Query(const KernelGraphPtr &graph, FFTSKnowledgeLibPtr *knowledge_lib, MatchMode match_mode = EXACT_MODE);
 
  private:
   FFTSKnowledgeLibManager() = default;
   ~FFTSKnowledgeLibManager() = default;
   DISABLE_COPY_AND_ASSIGN(FFTSKnowledgeLibManager);
 
+  void Load();
+
   HashMap<size_t, FFTSKnowledgeLibPtr> knowledge_lib_map_;
 };
 }  // namespace opt
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_FFTS_FFTS_KNOWLEDGE_LIB_MANAGER_H_
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_FFTSPLUS_FFTS_KNOWLEDGE_LIB_MANAGER_H_

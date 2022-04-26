@@ -23,7 +23,7 @@
 #include "backend/common/session/ascend_auto_monad.h"
 #include "common/graph_kernel/graph_kernel_flags.h"
 #include "plugin/device/ascend/hal/device/kernel_select_ascend.h"
-#include "plugin/device/ascend/optimizer/ffts/ffts_utils.h"
+#include "plugin/device/ascend/optimizer/fftsplus/common/phony_node.h"
 #include "runtime/device/kernel_adjust.h"
 
 #ifndef ENABLE_SECURITY

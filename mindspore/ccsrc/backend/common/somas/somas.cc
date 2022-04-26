@@ -464,8 +464,7 @@ void Somas::InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph
 
     // WorkSpace Tensor
     auto workspace_sizes = kernel_mod->GetWorkspaceSizeList();
-    MS_LOG(INFO) << "Current Node:" << kernel->DebugString()
-                 << "---" << workspace_sizes.size();
+    MS_LOG(INFO) << "Current Node:" << kernel->DebugString() << "---" << workspace_sizes.size();
     index = 0;
     for (const auto &size : workspace_sizes) {
       auto workspace_tensor_index = tensor_index;
