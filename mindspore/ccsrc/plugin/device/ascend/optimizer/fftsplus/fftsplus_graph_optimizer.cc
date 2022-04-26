@@ -37,17 +37,6 @@ HashMap<int64_t, AnfNodePtrList> FFTSPlusGraphOptimizer::GetScopeNodes(const Ker
   return scope_nodes;
 }
 
-void FFTSPlusGraphOptimizer::PrePartitionGraph(const KernelGraphPtr &graph, std::vector<KernelGraphPtr> *sub_graphs) {
-  MS_LOG(INFO) << "[FFTSPlus] Start pre partition graph by different kernel type.";
-
-  MS_EXCEPTION_IF_NULL(graph);
-  auto partitioner = GraphPartition::GetInstance();
-  partitioner.Partition(graph);
-  *sub_graphs = partitioner.GetSubComputeGraph(graph);
-
-  MS_LOG(INFO) << "[FFTSPlus] End pre partition graph by different kernel type.";
-}
-
 bool FFTSPlusGraphOptimizer::KnowledgeLibQuery(const KernelGraphPtr &graph) {
   MS_LOG(INFO) << "[FFTSPlus] Start query knowledge lib for graph " << graph->graph_id() << ".";
 
@@ -95,22 +84,12 @@ void FFTSPlusGraphOptimizer::GenerateFFTSNode(const KernelGraphPtr &graph) {
   MS_LOG(INFO) << "[FFTSPlus] End create ffts node for graph " << graph->graph_id() << ".";
 }
 
-void FFTSPlusGraphOptimizer::MergeSubGraph(const KernelGraphPtr &graph) {
-  MS_LOG(INFO) << "[FFTSPlus] Start merge subgraph.";
-
-  MS_EXCEPTION_IF_NULL(graph);
-  auto partitioner = GraphPartition::GetInstance();
-  partitioner.MergeSubGraph(graph);
-
-  MS_LOG(INFO) << "[FFTSPlus] End merge subgraph.";
-}
-
 void FFTSPlusGraphOptimizer::OptimizeGraph(const KernelGraphPtr &kernel_graph) {
   MS_LOG(INFO) << "[FFTSPlus] Start Optimize graph " << kernel_graph->graph_id() << ".";
   MS_EXCEPTION_IF_NULL(kernel_graph);
   // Step1: Pre partition
-  std::vector<KernelGraphPtr> subgraph_list;
-  PrePartitionGraph(kernel_graph, &subgraph_list);
+  auto partition = GraphPartition();
+  auto subgraph_list = partition.Partition(kernel_graph);
 
   // Step2: TODO Multi-threads
   for (const auto &subgraph : subgraph_list) {
@@ -136,7 +115,7 @@ void FFTSPlusGraphOptimizer::OptimizeGraph(const KernelGraphPtr &kernel_graph) {
   }
 
   // Step10: Merge subgraph.
-  MergeSubGraph(kernel_graph);
+  partition.MergeSubGraph(kernel_graph);
   MS_LOG(INFO) << "[FFTSPlus] End Optimize graph " << kernel_graph->graph_id() << ".";
 }
 }  // namespace opt
