@@ -73,7 +73,7 @@ def warmup_cosine_annealing_lr(lr, steps_per_epoch, warmup_epochs, max_epoch, T_
 
     The formulas are as follows,
 
-   .. math::
+    .. math::
         \eta_{t}=\left\{
             \begin{array}{c}
             T_{cur} * \frac{\eta_{\max}}{T_{warmup}} \quad T_{cur} < T_{warmup} \\
