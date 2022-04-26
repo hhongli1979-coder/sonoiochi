@@ -300,9 +300,10 @@ bool FFTWithSizeGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const s
   return true;
 }
 
-bool FFTWithSizeGpuKernelMod::Reinit(const std::vector<KernelTensorPtr> &inputs,
+bool FFTWithSizeGpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                                     const std::vector<KernelTensorPtr> &inputs,
                                      const std::vector<KernelTensorPtr> &outputs,
-                                     const std::shared_ptr<ReinitArgs> &args) { return true; }
+                                     const std::map<uint32_t, tensor::TensorPtr> &others) { return true; }
 
 bool FFTWithSizeGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                                      const std::vector<AddressPtr> &outputs, void *stream_ptr) {
