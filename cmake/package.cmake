@@ -366,3 +366,8 @@ install(
     COMPONENT mindspore
 )
 
+install(
+    DIRECTORY ${CMAKE_SOURCE_DIR}/config/graph_tiling_lib
+    DESTINATION ${INSTALL_CFG_DIR}
+    COMPONENT mindspore
+)

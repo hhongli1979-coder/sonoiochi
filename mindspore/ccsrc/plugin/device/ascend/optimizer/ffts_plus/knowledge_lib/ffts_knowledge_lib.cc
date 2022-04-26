@@ -17,12 +17,104 @@
 #include "plugin/device/ascend/optimizer/ffts_plus/knowledge_lib/ffts_knowledge_lib.h"
 #include <vector>
 #include <string>
+#include <fstream>
+#include <limits>
+#include <sys/stat.h>
+#include "include/common/debug/common.h"
+#include "include/common/utils/utils.h"
 #include "utils/hash_map.h"
+#include "utils/ms_utils.h"
 #include "base/base.h"
 #include "ir/anf.h"
+#include "plugin/device/ascend/optimizer/ffts_plus/common/ffts_utils.h"
 
 namespace mindspore {
 namespace opt {
+namespace {
+constexpr size_t kJsonSuffixSize = 5;
+}  // namespace
+
+void from_json(const nlohmann::json &json, FFTSNodeInfo &value) {
+  json.at("core_num").get_to(value.core_num);
+  json.at("cut_type").get_to(value.cut_type);
+  json.at("cut_value").get_to(value.cut_value);
+  json.at("ffts_mode").get_to(value.ffts_mode);
+  json.at("scope_id").get_to(value.scope_id);
+  json.at("node_id").get_to(value.node_id);
+  json.at("node_name").get_to(value.node_name);
+  json.at("window_size").get_to(value.window_size);
+  json.at("dependencies").get_to(value.dependencies);
+}
+
+void to_json(nlohmann::json &json, const FFTSNodeInfo &value) {
+  json = nlohmann::json{
+    {"core_num", value.core_num},   {"cut_type", value.cut_type},       {"cut_value", value.cut_value},
+    {"ffts_mode", value.ffts_mode}, {"scope_id", value.scope_id},       {"node_id", value.node_id},
+    {"node_name", value.node_name}, {"window_size", value.window_size}, {"dependencies", value.dependencies}};
+}
+
+bool FFTSKnowledgeLib::LoadFromJson(const nlohmann::json &json) {
+  try {
+    json.at("graph_name").get_to(graph_name_);
+    json.at("graph_id").get_to(graph_id_);
+    json.at("strategy").at("nodes").get_to(node_info_list_);
+  } catch (...) {
+    MS_LOG(WARNING) << "Load from json failed, please check json content: " << json.dump();
+    return false;
+  }
+  return true;
+}
+
+nlohmann::json FFTSKnowledgeLib::ToJson() {
+  auto json = nlohmann::json{{"graph_name", graph_name_}, {"graph_id", graph_id_}};
+  json["strategy"]["nodes"] = node_info_list_;
+  return json;
+}
+
+void FFTSKnowledgeLib::SaveToFileWithPath(const std::string &dir_path) {
+  std::string file_name = graph_name_ + "_" + std::to_string(graph_id_) + kJsonSuffix;
+  std::string file_path = dir_path + "/" + file_name;
+
+  ChangeFileMode(file_path, S_IWUSR);
+  std::ofstream fout(file_path);
+  if (!fout.is_open()) {
+    MS_LOG(WARNING) << "Open file '" << file_path << "' failed!" << ErrnoToString(errno);
+    return;
+  }
+  fout << ToJson();
+  fout.close();
+  MS_LOG(INFO) << "Save graph tiling lib file `" << file_path << "`.";
+  ChangeFileMode(file_path, S_IRUSR);
+}
+
+void FFTSKnowledgeLib::SaveToFile() {
+  auto dir_path = GetLibDirPath();
+  SaveToFileWithPath(dir_path);
+}
+
+bool FFTSKnowledgeLib::LoadFromFile(const std::string &file_path) {
+  char real_path_mem[PATH_MAX] = {0};
+  if (realpath(common::SafeCStr(file_path), real_path_mem) == nullptr) {
+    MS_LOG(INFO) << "Can not get graph tiling lib file path `" << file_path << "`.";
+    return false;
+  }
+  std::string real_path(real_path_mem);
+  if (real_path.size() <= kJsonSuffixSize || real_path.find(kJsonSuffix) != real_path.size() - kJsonSuffixSize) {
+    MS_LOG(INFO) << "Graph tiling lib file path `" << file_path << "` is invalid.";
+    return false;
+  }
+
+  std::ifstream fin(real_path);
+  nlohmann::json slice_info_json;
+  try {
+    fin >> slice_info_json;
+  } catch (...) {
+    MS_LOG(WARNING) << "Parse graph tiling lib file `" << file_path << "` failed, please check the file content.";
+    return false;
+  }
+  return LoadFromJson(slice_info_json);
+}
+
 void FFTSKnowledgeLib::AddNodesInfo(const std::vector<FFTSNodeInfo> &nodes_info) {
   for (const auto &node_info : nodes_info) {
     AddNodeInfo(node_info.node_name, node_info);
@@ -30,6 +122,7 @@ void FFTSKnowledgeLib::AddNodesInfo(const std::vector<FFTSNodeInfo> &nodes_info)
 }
 
 void FFTSKnowledgeLib::AddNodeInfo(const std::string &node_name, const FFTSNodeInfo &node_info) {
+  node_info_list_.push_back(node_info);
   nodes_info_map_[node_name] = node_info;
 }
 
@@ -39,6 +132,16 @@ bool FFTSKnowledgeLib::GetNodeInfo(const std::string &node_name, FFTSNodeInfo *n
   }
   *node_info = nodes_info_map_[node_name];
   return true;
+}
+
+void FFTSKnowledgeLib::UpdateNodeInfoMap(const HashGraphPtr &hash_graph) {
+  MS_EXCEPTION_IF_NULL(hash_graph);
+  for (const auto &node_info : node_info_list_) {
+    CNodePtr node;
+    if (hash_graph->GetNodeByHashValue(node_info.node_id, &node)) {
+      nodes_info_map_.emplace(node->fullname_with_scope(), node_info);
+    }
+  }
 }
 }  // namespace opt
 }  // namespace mindspore

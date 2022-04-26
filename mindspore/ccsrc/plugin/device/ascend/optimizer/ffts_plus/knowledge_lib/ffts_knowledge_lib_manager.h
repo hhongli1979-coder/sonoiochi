@@ -41,6 +41,8 @@ class FFTSKnowledgeLibManager {
   ~FFTSKnowledgeLibManager() = default;
   DISABLE_COPY_AND_ASSIGN(FFTSKnowledgeLibManager);
 
+  void LoadStub();
+  void LoadWithPath(const std::string &dir_path);
   void Load();
 
   HashMap<size_t, FFTSKnowledgeLibPtr> knowledge_lib_map_;

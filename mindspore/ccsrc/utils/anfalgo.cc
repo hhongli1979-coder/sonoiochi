@@ -1513,9 +1513,8 @@ bool AnfAlgo::IsPhonyNode(const CNodePtr &node) {
 }
 
 bool AnfAlgo::IsNonTaskOp(const CNodePtr &node) {
-  const std::set<std::string> non_task_opset = {kSplitOpName, kSplitVOpName, kPhonyConcatOpName, kPhonySplitOpName};
+  const std::set<std::string> non_task_opset = {kSplitOpName, kSplitVOpName};
   auto op_name = GetCNodeName(node);
-  return non_task_opset.find(op_name) != non_task_opset.end() && AnfAlgo::HasNodeAttr(kAttrNonTask, node);
   return (non_task_opset.find(op_name) != non_task_opset.end() || IsPhonyNode(node)) &&
          AnfAlgo::HasNodeAttr(kAttrNonTask, node);
 }

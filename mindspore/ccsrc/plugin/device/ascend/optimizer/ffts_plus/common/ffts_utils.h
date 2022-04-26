@@ -81,6 +81,12 @@ void GetNodesBuildInfo(const AnfNodePtrList &nodes, std::vector<std::string> *fo
                        std::vector<TypeId> *device_types, std::vector<std::string> *reshape_types);
 
 AnfNodePtr CopyPrimNodeWithAttrs(const CNodePtr &node);
+
+std::optional<std::string> GetDefaultLibDirPath();
+
+std::optional<std::string> GetCustomLibDirPath();
+
+std::string GetLibDirPath();
 }  // namespace opt
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_FFTSPLUS_COMMON_FFTS_UTILS_H_

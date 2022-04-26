@@ -129,6 +129,7 @@ package_data = {
         'lib/*.dylib*',
         '.commit_id',
         'config/*',
+        'config/graph_tiling_lib/*',
         'ops/bprop_mindir/*',
         'include/*',
         'include/*/*',
