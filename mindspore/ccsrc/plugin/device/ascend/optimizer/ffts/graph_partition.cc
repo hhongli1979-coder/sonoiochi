@@ -432,6 +432,7 @@ void GraphPartition::RemoveEndPld(const KernelGraphPtr &root_graph) {
       MS_LOG(EXCEPTION) << "pld node's user size is not 1, user size is " << pld_users.size()
                         << ", node: " << pld_node->fullname_with_scope();
     }
+    manager->SetEdge(end_node, kEndInputNodeIndex, NewValueNode(1));
     manager->SetEdge(pld_users.begin()->first, pld_users.begin()->second, end_user);
   }
   MS_LOG(INFO) << "End RemoveEndPld.";
