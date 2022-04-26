@@ -43,6 +43,7 @@
 #include "graph/tensor.h"
 #include "ops/hcom_ops.h"
 #include "include/common/visible.h"
+#include "include/backend/visible.h"
 
 namespace mindspore {
 namespace transform {

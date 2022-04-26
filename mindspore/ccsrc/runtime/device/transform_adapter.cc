@@ -14,7 +14,9 @@
  * limitations under the License.
  */
 
+#ifndef _WIN32
 #include <dlfcn.h>
+#else
 #include <vector>
 #include <map>
 #include <string>
@@ -26,13 +28,14 @@ bool TransFormAdapter::init_ = false;
 
 void ConvertAdapter::Init(const transform::AnfGraphPtr &anf_graph) {
   init_handle_ = DlsymFuncObj(InitConvert, handle_);
-  init_handle_(anf_graph, &convert_handle_);
+  convert_handle_ = static_cast<transform::DfGraphConvertor *>(init_handle_(anf_graph));
   set_train_handle_ = DlsymFuncObj(set_training, handle_);
   convert_all_node_handle_ = DlsymFuncObj(ConvertAllNode, handle_);
   build_graph_handle_ = DlsymFuncObj(BuildGraph, handle_);
   generate_checkpoint_handle_ = DlsymFuncObj(GenerateCheckpointGraph, handle_);
   get_compute_graph_handle_ = DlsymFuncObj(GetComputeGraph, handle_);
   get_init_graph_handle_ = DlsymFuncObj(GetInitGraph, handle_);
+  get_broadcast_graph_handle_ = DlsymFuncObj(GetBroadcastGraph, handle_);
   get_save_checkpoint_graph_handle_ = DlsymFuncObj(GetSaveCheckpointGraph, handle_);
   init_param_handle_ = DlsymFuncObj(InitParam, handle_);
   generate_broadcast_graph_handle_ = DlsymFuncObj(GenerateBroadcastGraph, handle_);
@@ -44,73 +47,81 @@ void ConvertAdapter::Init(const transform::AnfGraphPtr &anf_graph) {
 
 void ConvertAdapter::set_training(bool is_training) { set_train_handle_(convert_handle_, is_training); }
 
-transform::DfGraphConvertor &ConvertAdapter::ConvertAllNode() {
-  convert_all_node_handle_(&convert_handle_);
-  return *convert_handle_;
+ConvertAdapter &ConvertAdapter::ConvertAllNode() {
+  MS_EXCEPTION_IF_NULL(convert_all_node_handle_);
+  convert_handle_ = static_cast<transform::DfGraphConvertor *>(convert_all_node_handle_(convert_handle_));
+  return *this;
 }
 
-transform::DfGraphConvertor &ConvertAdapter::InitParam(const transform::TensorOrderMap &tensors) {
+ConvertAdapter &ConvertAdapter::InitParam(const transform::TensorOrderMap &tensors) {
   MS_EXCEPTION_IF_NULL(init_param_handle_);
-  init_param_handle_(tensors, &convert_handle_);
-  return *convert_handle_;
+  convert_handle_ = static_cast<transform::DfGraphConvertor *>(init_param_handle_(tensors, convert_handle_));
+  return *this;
 }
-transform::DfGraphConvertor &ConvertAdapter::BuildGraph() {
+
+ConvertAdapter &ConvertAdapter::BuildGraph() {
   MS_EXCEPTION_IF_NULL(build_graph_handle_);
-  build_graph_handle_(&convert_handle_);
-  return *convert_handle_;
+  convert_handle_ = static_cast<transform::DfGraphConvertor *>(build_graph_handle_(convert_handle_));
+  return *this;
 }
 
-transform::DfGraphConvertor &ConvertAdapter::GenerateBroadcastGraph(const transform::TensorOrderMap &tensors) {
+ConvertAdapter &ConvertAdapter::GenerateBroadcastGraph(const transform::TensorOrderMap &tensors) {
   MS_EXCEPTION_IF_NULL(generate_broadcast_graph_handle_);
-  generate_broadcast_graph_handle_(tensors, &convert_handle_);
-  return *convert_handle_;
+  convert_handle_ =
+    static_cast<transform::DfGraphConvertor *>(generate_broadcast_graph_handle_(tensors, convert_handle_));
+  return *this;
 }
 
-transform::DfGraphConvertor &ConvertAdapter::GenerateCheckpointGraph() {
+ConvertAdapter &ConvertAdapter::GenerateCheckpointGraph() {
   MS_EXCEPTION_IF_NULL(generate_checkpoint_handle_);
-  generate_checkpoint_handle_(&convert_handle_);
-  return *convert_handle_;
+  convert_handle_ = static_cast<transform::DfGraphConvertor *>(generate_checkpoint_handle_(convert_handle_));
+  return *this;
 }
 
 transform::DfGraphPtr ConvertAdapter::GetComputeGraph() {
   MS_EXCEPTION_IF_NULL(get_compute_graph_handle_);
   auto df_ptr = std::make_shared<ge::Graph>();
-  get_compute_graph_handle_(&convert_handle_, &df_ptr);
+  get_compute_graph_handle_(convert_handle_, &df_ptr);
   return df_ptr;
 }
 
 transform::DfGraphPtr ConvertAdapter::GetInitGraph() {
   MS_EXCEPTION_IF_NULL(get_init_graph_handle_);
   auto df_ptr = std::make_shared<ge::Graph>();
-  get_init_graph_handle_(&convert_handle_, &df_ptr);
+  get_init_graph_handle_(convert_handle_, &df_ptr);
+  return df_ptr;
+}
+
+transform::DfGraphPtr ConvertAdapter::GetBroadcastGraph() {
+  MS_EXCEPTION_IF_NULL(get_broadcast_graph_handle_);
+  auto df_ptr = std::make_shared<ge::Graph>();
+  get_broadcast_graph_handle_(convert_handle_, &df_ptr);
   return df_ptr;
 }
 
 transform::DfGraphPtr ConvertAdapter::GetSaveCheckpointGraph() {
   MS_EXCEPTION_IF_NULL(get_save_checkpoint_graph_handle_);
   auto df_ptr = std::make_shared<ge::Graph>();
-  get_save_checkpoint_graph_handle_(&convert_handle_, &df_ptr);
+  get_save_checkpoint_graph_handle_(convert_handle_, &df_ptr);
   return df_ptr;
 }
 
 void ConvertAdapter::DrawComputeGraph(const std::string &name) {
   MS_EXCEPTION_IF_NULL(draw_compute_graph_handle_);
-  draw_compute_graph_handle_(&convert_handle_, name);
+  draw_compute_graph_handle_(convert_handle_, name);
 }
 
 void ConvertAdapter::DrawInitGraph(const std::string &name) {
   MS_EXCEPTION_IF_NULL(draw_init_graph_handle_);
-  draw_init_graph_handle_(&convert_handle_, name);
+  draw_init_graph_handle_(convert_handle_, name);
 }
 void ConvertAdapter::DrawSaveCheckpointGraph(const std::string &name) {
   MS_EXCEPTION_IF_NULL(draw_save_checkpoint_graph_handle_);
-  draw_save_checkpoint_graph_handle_(&convert_handle_, name);
+  draw_save_checkpoint_graph_handle_(convert_handle_, name);
 }
 int ConvertAdapter::ErrCode() {
   MS_EXCEPTION_IF_NULL(error_code_handle_);
-  transform::Status ret = transform::Status::SUCCESS;
-  error_code_handle_(&convert_handle_, &ret);
-  return ret;
+  return error_code_handle_(convert_handle_);
 }
 
 TransFormAdapter &TransFormAdapter::GetInstance() {

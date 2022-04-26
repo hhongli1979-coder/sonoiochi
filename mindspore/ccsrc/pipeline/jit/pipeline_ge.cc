@@ -167,19 +167,20 @@ void ConvertObjectToTensors(const py::dict &dict, TensorOrderMap *const tensors)
 bool AddDFGraph(const std::map<std::string, ExecutorInfoPtr> &info, const py::dict &init_params,
                 const std::string &phase, const py::object &broadcast_params) {
   FuncGraphPtr anf_graph = info.at(phase)->func_graph;
-  transform_adapter::ConvertAdapter convert(anf_graph);
+//  transform_adapter::ConvertAdapter convert(anf_graph);
+  auto convert = std::make_shared<transform_adapter::ConvertAdapter>(anf_graph);
 
   size_t pos = phase.find('.');
   std::string net_id = ((pos == std::string::npos || pos == phase.size() - 1) ? phase : phase.substr(pos + 1));
   std::string phase_prefix = phase.substr(0, pos);
   if (phase_prefix == "export") {
     MS_LOG(INFO) << "Set DfGraphConvertor training : false";
-    convert.set_training(false);
+    convert->set_training(false);
   }
 
   TensorOrderMap init_tensors{};
   ConvertObjectToTensors(init_params, &init_tensors);
-  convert.ConvertAllNode().InitParam(init_tensors).BuildGraph();
+  convert->ConvertAllNode().InitParam(init_tensors).BuildGraph();
 
   if (!broadcast_params.is_none()) {
     if (!py::isinstance<py::dict>(broadcast_params)) {
@@ -188,40 +189,40 @@ bool AddDFGraph(const std::map<std::string, ExecutorInfoPtr> &info, const py::di
     }
     py::dict broadcast = broadcast_params.cast<py::dict>();
     if (broadcast.empty()) {
-      (void)convert.GenerateBroadcastGraph(init_tensors);
+      (void)convert->GenerateBroadcastGraph(init_tensors);
     } else {
       TensorOrderMap broadcast_tensors{};
       ConvertObjectToTensors(broadcast, &broadcast_tensors);
-      (void)convert.GenerateBroadcastGraph(broadcast_tensors);
+      (void)convert->GenerateBroadcastGraph(broadcast_tensors);
     }
     MS_LOG(INFO) << "Generate broadcast graph with params and broadcast_empty is " << broadcast.empty();
   }
-  (void)convert.GenerateCheckpointGraph();
-  if (convert.ErrCode() != 0) {
+  (void)convert->GenerateCheckpointGraph();
+  if (convert->ErrCode() != 0) {
     transform_adapter::TransFormAdapter::GetInstance().ClearGraph();
-    MS_LOG(ERROR) << "Convert df graph failed, err:" << convert.ErrCode();
+    MS_LOG(ERROR) << "Convert df graph failed, err:" << convert->ErrCode();
     return false;
   }
 #ifdef ENABLE_DUMP_IR
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
-    convert.DrawComputeGraph(GetSaveGraphsPathName("ge_graph.dot"));                      // for debug
-    convert.DrawInitGraph(GetSaveGraphsPathName("init_graph.dot"));                       // for debug
-    convert.DrawSaveCheckpointGraph(GetSaveGraphsPathName("save_checkpoint_graph.dot"));  // for debug
+    convert->DrawComputeGraph(GetSaveGraphsPathName("ge_graph.dot"));                      // for debug
+    convert->DrawInitGraph(GetSaveGraphsPathName("init_graph.dot"));                       // for debug
+    convert->DrawSaveCheckpointGraph(GetSaveGraphsPathName("save_checkpoint_graph.dot"));  // for debug
   }
 #endif
   std::string init_graph = "init_subgraph." + net_id;
   std::string checkpoint_name = "save." + net_id;
   if (phase.find("train") != std::string::npos) {
-    (void)transform_adapter::TransFormAdapter::GetInstance().AddGraph(phase, convert.GetComputeGraph(),
+    (void)transform_adapter::TransFormAdapter::GetInstance().AddGraph(phase, convert->GetComputeGraph(),
                                                                       {{"ge.exec.variable_acc", "1"}});
   } else {
-    (void)transform_adapter::TransFormAdapter::GetInstance().AddGraph(phase, convert.GetComputeGraph());
+    (void)transform_adapter::TransFormAdapter::GetInstance().AddGraph(phase, convert->GetComputeGraph());
   }
-  (void)transform_adapter::TransFormAdapter::GetInstance().AddGraph(init_graph, convert.GetInitGraph());
-  (void)transform_adapter::TransFormAdapter::GetInstance().AddGraph(BROADCAST_GRAPH_NAME, convert.GetBroadcastGraph());
+  (void)transform_adapter::TransFormAdapter::GetInstance().AddGraph(init_graph, convert->GetInitGraph());
+  (void)transform_adapter::TransFormAdapter::GetInstance().AddGraph(BROADCAST_GRAPH_NAME, convert->GetBroadcastGraph());
 
   Status ret =
-    transform_adapter::TransFormAdapter::GetInstance().AddGraph(checkpoint_name, convert.GetSaveCheckpointGraph());
+    transform_adapter::TransFormAdapter::GetInstance().AddGraph(checkpoint_name, convert->GetSaveCheckpointGraph());
   if (ret == Status::SUCCESS) {
     transform_adapter::TransFormAdapter::GetInstance().SetAnfGraph(checkpoint_name, anf_graph);
   }

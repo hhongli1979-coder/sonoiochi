@@ -74,56 +74,58 @@ ORIGIN_METHOD(GraphRunner, void, const transform::GraphRunnerOptions &, std::sha
 
 ORIGIN_METHOD(get, void, mindspore::HashMap<std::string, std::shared_ptr<transform::OpAdapterDesc>> *);
 // convert
-ORIGIN_METHOD(InitConvert, void, const mindspore::transform::AnfGraphPtr &,
-              mindspore::transform::DfGraphConvertor *);
+ORIGIN_METHOD(InitConvert, void *, const mindspore::transform::AnfGraphPtr &);
 ORIGIN_METHOD(set_training, void, transform::DfGraphConvertor *, const bool &);
-ORIGIN_METHOD(ConvertAllNode, void, mindspore::transform::DfGraphConvertor *);
-ORIGIN_METHOD(BuildGraph, void, mindspore::transform::DfGraphConvertor *);
-ORIGIN_METHOD(GenerateCheckpointGraph, void, mindspore::transform::DfGraphConvertor *);
-ORIGIN_METHOD(InitParam, void, transform::TensorOrderMap &, transform::DfGraphConvertor *);
-ORIGIN_METHOD(GenerateBroadcastGraph, void, const transform::TensorOrderMap &, transform::DfGraphConvertor *);
+ORIGIN_METHOD(ConvertAllNode, void *, mindspore::transform::DfGraphConvertor *);
+ORIGIN_METHOD(BuildGraph, void *, mindspore::transform::DfGraphConvertor *);
+ORIGIN_METHOD(GenerateCheckpointGraph, void *, mindspore::transform::DfGraphConvertor *);
+ORIGIN_METHOD(InitParam, void *, const transform::TensorOrderMap &, transform::DfGraphConvertor *);
+ORIGIN_METHOD(GenerateBroadcastGraph, void *, const transform::TensorOrderMap &, transform::DfGraphConvertor *);
 
 ORIGIN_METHOD(GetComputeGraph, void, mindspore::transform::DfGraphConvertor *, transform::DfGraphPtr *);
 ORIGIN_METHOD(GetInitGraph, void, mindspore::transform::DfGraphConvertor *, transform::DfGraphPtr *);
+ORIGIN_METHOD(GetBroadcastGraph, void, mindspore::transform::DfGraphConvertor *, transform::DfGraphPtr *);
 ORIGIN_METHOD(GetSaveCheckpointGraph, void, mindspore::transform::DfGraphConvertor *, transform::DfGraphPtr *);
 ORIGIN_METHOD(DrawComputeGraph, void, mindspore::transform::DfGraphConvertor *, const std::string &);
 ORIGIN_METHOD(DrawInitGraph, void, mindspore::transform::DfGraphConvertor *, const std::string &);
 ORIGIN_METHOD(DrawSaveCheckpointGraph, void, mindspore::transform::DfGraphConvertor *, const std::string &);
-ORIGIN_METHOD(ErrCode, void, mindspore::transform::DfGraphConvertor *, int *);
+ORIGIN_METHOD(ErrCode, int, mindspore::transform::DfGraphConvertor *);
 
 class BACKEND_EXPORT ConvertAdapter {
  public:
-  explicit ConvertAdapter(const transform::AnfGraphPtr &anf_graph) {
+  explicit ConvertAdapter(const transform::AnfGraphPtr &anf_graph) : anf_graph_(anf_graph) {
     void *handle = dlopen(kBackendLibFileName, RTLD_NOW);
     if (handle == nullptr) {
       MS_LOG(EXCEPTION) << "load error";
     }
     handle_ = handle;
-    Init(anf_graph);
+    Init(anf_graph_);
   }
   void set_training(bool is_training);
 
-  transform::DfGraphConvertor &ConvertAllNode();
-  transform::DfGraphConvertor &InitParam(const transform::TensorOrderMap &tensors);
-  transform::DfGraphConvertor &BuildGraph();
-  transform::DfGraphConvertor &GenerateBroadcastGraph(const transform::TensorOrderMap &tensors);
-  transform::DfGraphConvertor &GenerateCheckpointGraph();
+  ConvertAdapter &ConvertAllNode();
+  ConvertAdapter &InitParam(const transform::TensorOrderMap &tensors);
+  ConvertAdapter &BuildGraph();
+  ConvertAdapter &GenerateBroadcastGraph(const transform::TensorOrderMap &tensors);
+  ConvertAdapter &GenerateCheckpointGraph();
 
   transform::DfGraphPtr GetComputeGraph();
   transform::DfGraphPtr GetInitGraph();
   transform::DfGraphPtr GetSaveCheckpointGraph();
+  transform::DfGraphPtr GetBroadcastGraph();
 
   void DrawComputeGraph(const std::string &name);
   void DrawInitGraph(const std::string &name);
   void DrawSaveCheckpointGraph(const std::string &name);
   int ErrCode();
 
-
  private:
   void Init(const transform::AnfGraphPtr &anf_graph);
   void *handle_ = nullptr;
-  transform::DfGraphConvertor convert_handle_;
+  std::shared_ptr<transform::AnfGraph> anf_graph_{nullptr};
+  transform::DfGraphConvertor *convert_handle_ = nullptr;
   InitConvertFunObj init_handle_ = nullptr;
+  GetBroadcastGraphFunObj get_broadcast_graph_handle_ = nullptr;
   set_trainingFunObj set_train_handle_ = nullptr;
   ConvertAllNodeFunObj convert_all_node_handle_ = nullptr;
   BuildGraphFunObj build_graph_handle_ = nullptr;
