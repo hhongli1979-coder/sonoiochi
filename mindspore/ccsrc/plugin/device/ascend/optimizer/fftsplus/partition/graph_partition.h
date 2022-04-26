@@ -14,14 +14,15 @@
  * limitations under the License.
  */
 
-#ifndef GRAPH_PARTITION_H
-#define GRAPH_PARTITION_H
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_FFTSPLUS_PARTITION_GRAPH_PARTITION_H
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_FFTSPLUS_PARTITION_GRAPH_PARTITION_H
 #include "backend/common/session/kernel_graph.h"
 #include <set>
 #include <unordered_map>
 #include <utility>
 
-namespace mindspore::opt {
+namespace mindspore {
+namespace opt {
 using ClusterSet = std::set<size_t>;
 using NodeList = std::list<AnfNodePtr>;
 using NodeToNodeMap = std::unordered_map<AnfNodePtr, AnfNodePtr>;
@@ -40,16 +41,10 @@ using ClusterPtr = std::shared_ptr<Cluster>;
 
 class GraphPartition {
  public:
-  static GraphPartition &GetInstance() {
-    static GraphPartition partition;
-    return partition;
-  }
   GraphPartition() = default;
   ~GraphPartition() = default;
-  bool Partition(const KernelGraphPtr &root_graph);
+  std::set<KernelGraphPtr> Partition(const KernelGraphPtr &root_graph);
   bool MergeSubGraph(const KernelGraphPtr &root_graph);
-  std::vector<KernelGraphPtr> GetSubComputeGraph(const KernelGraphPtr &root_graph);
-  void Clear();
 
  private:
   void Initialize(const KernelGraphPtr &root_graph);
@@ -94,24 +89,10 @@ class GraphPartition {
 
     std::unordered_map<size_t, ClusterPtr> clusters_;             // all clusters for root graph nodes
     std::unordered_map<AnfNodePtr, ClusterPtr> node_to_cluster_;  // all nodes for root graph
-
-    void Clear() {
-      sub_graphs_.clear();
-      cluster_to_subgraph_.clear();
-      node_to_subgraph_.clear();
-      node_to_origin_graph.clear();
-      clusters_.clear();
-      node_to_cluster_.clear();
-      end_to_pld_.clear();
-      pld_to_end_.clear();
-    }
   };
-  // Intermediate information for graph partition and graph merge, so need to clear graph_info_ before each graph
-  // partition and graph merge.
   GraphPartitionInfo graph_info_;
-  std::map<KernelGraphPtr, std::vector<KernelGraphPtr>> graph_to_sub_compute_graph_;
-  std::map<KernelGraphPtr, GraphPartitionInfo> graph_to_graph_partition_info_;
 };
-}  // namespace mindspore::opt
+}  // namespace opt
+}  // namespace mindspore
 
 #endif  // MINDSPORE_PARTITION_H

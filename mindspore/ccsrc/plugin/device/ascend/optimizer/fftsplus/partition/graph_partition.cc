@@ -29,25 +29,28 @@ constexpr auto kClusterTypeAny = "cluster_type_any";
 constexpr auto kEnd = "End";
 constexpr auto kPlaceHolder = "PlaceHolder";
 constexpr size_t kEndInputNodeIndex = 1;
+
+std::map<int, std::string> kernel_type_to_cluster_type{
+  {AKG_KERNEL, "AKG_KERNEL"},   {AICPU_KERNEL, "AICPU_KERNEL"}, {RT_KERNEL, "RT_KERNEL"},
+  {HCCL_KERNEL, "HCCL_KERNEL"}, {TBE_KERNEL, "TBE_KERNEL"},     {HOST_KERNEL, "HOST_KERNEL"},
+  {CPU_KERNEL, "CPU_KERNEL"},   {GPU_KERNEL, "GPU_KERNEL"},     {FFTS_PLUS_KERNEL, "FFTS_PLUS_KERNEL"}};
+
 }  // namespace
 
-bool GraphPartition::Partition(const KernelGraphPtr &root_graph) {
+std::set<KernelGraphPtr> GraphPartition::Partition(const KernelGraphPtr &root_graph) {
   MS_EXCEPTION_IF_NULL(root_graph);
   MS_LOG(INFO) << "Start Partition, graph id: " << root_graph->graph_id();
-  graph_info_.Clear();
   Initialize(root_graph);
   MarkCluster(root_graph);
   SplitSubGraph(root_graph);
   SetSubGraphInfo(root_graph);
+#ifdef ENABLE_DUMP_IR
   DumpAllGraph(root_graph);
+#endif
+  // TODO(jiaorui): debug function, remember to delete
   PrintAllCluster();
-  graph_to_graph_partition_info_[root_graph] = graph_info_;
-  std::vector<KernelGraphPtr> sub_graphs;
-  std::transform(graph_info_.sub_graphs_.begin(), graph_info_.sub_graphs_.end(), std::back_inserter(sub_graphs),
-                 [](const KernelGraphPtr &sub_graph) { return sub_graph; });
-  graph_to_sub_compute_graph_[root_graph] = sub_graphs;
   MS_LOG(INFO) << "End Partition.";
-  return true;
+  return graph_info_.sub_graphs_;
 }
 
 // Initialize cluster: create new cluster for each node in graph and initialize the relation between clusters according
@@ -395,7 +398,12 @@ std::string GraphPartition::GetClusterType(const AnfNodePtr &node) {
   if (node->isa<ValueNode>() || node->isa<Parameter>()) {
     cluster_type = kClusterTypeData;
   } else if (AnfUtils::IsRealKernel(node)) {
-    cluster_type = std::to_string(AnfAlgo::GetKernelType(node));
+    auto kernel_type = AnfAlgo::GetKernelType(node);
+    if (kernel_type_to_cluster_type.find(kernel_type) != kernel_type_to_cluster_type.end()) {
+      cluster_type = kernel_type_to_cluster_type[kernel_type];
+    } else {
+      MS_LOG(EXCEPTION) << "Unknown kernel type: " << kernel_type << ", node:" << node->fullname_with_scope();
+    }
   }
   MS_LOG(INFO) << "node: " << node->fullname_with_scope() << ", cluster type: " << cluster_type;
   return cluster_type;
@@ -404,14 +412,11 @@ std::string GraphPartition::GetClusterType(const AnfNodePtr &node) {
 bool GraphPartition::MergeSubGraph(const KernelGraphPtr &root_graph) {
   MS_EXCEPTION_IF_NULL(root_graph);
   MS_LOG(INFO) << "Start MergeSubGraph, graph id: " << root_graph->graph_id();
-  if (graph_to_graph_partition_info_.find(root_graph) == graph_to_graph_partition_info_.end()) {
-    MS_LOG(WARNING) << "Can not find graph " << root_graph->graph_id() << " in graph_to_graph_partition_info_map_.";
-    return true;
-  }
-  graph_info_ = graph_to_graph_partition_info_[root_graph];
   MergeAllNodes(root_graph);
   RemoveEndPld(root_graph);
+#ifdef ENABLE_DUMP_IR
   DumpIR("hwopt_d_ffts_after_graph_merge_" + std::to_string(root_graph->graph_id()) + ".ir", root_graph, true);
+#endif
   MS_LOG(INFO) << "End MergeSubGraph.";
   return true;
 }
@@ -426,14 +431,14 @@ void GraphPartition::RemoveEndPld(const KernelGraphPtr &root_graph) {
     auto pld_node = end_pld_item.second;
     auto end_cnode = end_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(end_cnode);
-    auto end_user = end_cnode->input(kEndInputNodeIndex);
+    auto end_input = end_cnode->input(kEndInputNodeIndex);
     auto pld_users = manager->node_users()[pld_node];
     if (pld_users.size() != 1) {
       MS_LOG(EXCEPTION) << "pld node's user size is not 1, user size is " << pld_users.size()
                         << ", node: " << pld_node->fullname_with_scope();
     }
     manager->SetEdge(end_node, kEndInputNodeIndex, NewValueNode(1));
-    manager->SetEdge(pld_users.begin()->first, pld_users.begin()->second, end_user);
+    manager->SetEdge(pld_users.begin()->first, pld_users.begin()->second, end_input);
   }
   MS_LOG(INFO) << "End RemoveEndPld.";
 }
@@ -466,13 +471,6 @@ void GraphPartition::MergeAllNodes(const KernelGraphPtr &root_graph) {
     }
   }
   MS_LOG(INFO) << "End MergeAllNodes.";
-}
-
-std::vector<KernelGraphPtr> GraphPartition::GetSubComputeGraph(const KernelGraphPtr &root_graph) {
-  if (graph_to_sub_compute_graph_.find(root_graph) != graph_to_sub_compute_graph_.end()) {
-    return graph_to_sub_compute_graph_[root_graph];
-  }
-  MS_LOG(EXCEPTION) << "Can not find graph: " << root_graph->graph_id() << " in graph_to_output_sub_graph_.";
 }
 
 ClusterPtr GraphPartition::GetClusterByIndex(size_t index) {
@@ -560,11 +558,5 @@ void GraphPartition::PrintAllCluster() {
   for (const auto &cluster_graph : graph_info_.cluster_to_subgraph_) {
     MS_LOG(INFO) << "Cluster Info:\n" << DumpCluster(cluster_graph.first);
   }
-}
-
-void GraphPartition::Clear() {
-  graph_to_sub_compute_graph_.clear();
-  graph_to_graph_partition_info_.clear();
-  graph_info_.Clear();
 }
 }  // namespace mindspore::opt
