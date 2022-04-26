@@ -40,7 +40,6 @@ class FFTSPlusGraphOptimizer {
  private:
   HashMap<int64_t, AnfNodePtrList> GetScopeNodes(const KernelGraphPtr &graph);
 
-
   bool KnowledgeLibQuery(const KernelGraphPtr &graph);
 
   void VerifyPreProcess(const KernelGraphPtr &graph);

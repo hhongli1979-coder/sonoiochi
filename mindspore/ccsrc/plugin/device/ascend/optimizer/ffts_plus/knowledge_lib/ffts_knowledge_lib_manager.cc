@@ -17,10 +17,12 @@
 #include "plugin/device/ascend/optimizer/ffts_plus/knowledge_lib/ffts_knowledge_lib_manager.h"
 #include <vector>
 #include <string>
+#include <dirent.h>
 #include "utils/hash_map.h"
 #include "base/base.h"
 #include "ir/anf.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/knowledge_lib/match/exact_match/hash_graph.h"
+#include "plugin/device/ascend/optimizer/ffts_plus/common/ffts_utils.h"
 
 namespace mindspore {
 namespace opt {
@@ -29,10 +31,9 @@ FFTSKnowledgeLibManager &FFTSKnowledgeLibManager::GetInstance() {
   return instance;
 }
 
-// TODO
-void FFTSKnowledgeLibManager::Load() {
-  FFTSKnowledgeLibPtr test = std::make_shared<FFTSKnowledgeLib>("test_ffts_convrelu");
-  // size_t graph_id = std::stoul("17055721488822568802");
+// TODO: deleted
+void FFTSKnowledgeLibManager::LoadStub() {
+  FFTSKnowledgeLibPtr test = std::make_shared<FFTSKnowledgeLib>("convrelu");
   size_t graph_id = std::stoul("394590069716394394");
   // size_t graph_id = std::stoul("14228869973019074669");
   test->set_graph_id(graph_id);
@@ -42,7 +43,6 @@ void FFTSKnowledgeLibManager::Load() {
   conv_info.cut_value = {2};
   conv_info.ffts_mode = 2;
   conv_info.scope_id = 2;
-  // conv_info.node_id = std::stoul("6359830591603265197");
   conv_info.node_id = std::stoul("4218518117463134775");
   // conv_info.node_id = std::stoul("8281125627457383030");
   conv_info.node_name = "Default/conv2d-Conv2d/Conv2D-op1";
@@ -72,9 +72,43 @@ void FFTSKnowledgeLibManager::Load() {
   knowledge_lib_map_.emplace(graph_id, test);
 }
 
+void FFTSKnowledgeLibManager::LoadWithPath(const std::string &dir_path) {
+  DIR *dir = opendir(common::SafeCStr(dir_path));
+  if (dir == 0) {
+    MS_LOG(WARNING) << "Can not open directory `" << dir_path << "`.";
+    return;
+  }
+
+  MS_LOG(INFO) << "Load graph tiling libs from " << dir_path;
+  struct dirent *filename;
+  while ((filename = readdir(dir)) != 0) {
+    std::string filename_str(filename->d_name);
+    if (filename_str.find(kJsonSuffix) != std::string::npos) {
+      auto knowledge_lib = std::make_shared<FFTSKnowledgeLib>();
+      if (knowledge_lib->LoadFromFile(dir_path + "/" + filename_str)) {
+        knowledge_lib_map_.emplace(knowledge_lib->graph_id(), knowledge_lib);
+      }
+    }
+  }
+}
+
+void FFTSKnowledgeLibManager::Load() {
+  auto default_path = GetDefaultLibDirPath();
+  if (default_path.has_value()) {
+    LoadWithPath(default_path.value());
+  }
+  auto custom_path = GetCustomLibDirPath();
+  if (custom_path.has_value()) {
+    LoadWithPath(custom_path.value());
+  }
+}
+
 bool FFTSKnowledgeLibManager::Query(const KernelGraphPtr &graph, FFTSKnowledgeLibPtr *knowledge_lib, MatchMode) {
-  // CJ TODO: 不要重复加载。
-  Load();
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(knowledge_lib);
+  if (knowledge_lib_map_.empty()) {
+    Load();
+  }
 
   auto hash_graph = std::make_shared<HashGraph>(graph);
   hash_graph->DebugHashValue();
@@ -83,6 +117,7 @@ bool FFTSKnowledgeLibManager::Query(const KernelGraphPtr &graph, FFTSKnowledgeLi
     return false;
   }
   *knowledge_lib = knowledge_lib_map_[graph_id];
+  (*knowledge_lib)->UpdateNodeInfoMap(hash_graph);
   return true;
 }
 }  // namespace opt
