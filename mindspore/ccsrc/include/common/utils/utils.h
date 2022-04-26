@@ -358,6 +358,7 @@ constexpr auto kPriorityReplayBufferCreate = "PriorityReplayBufferCreate";
 constexpr auto kPriorityReplayBufferPush = "PriorityReplayBufferPush";
 constexpr auto kPriorityReplayBufferSample = "PriorityReplayBufferSample";
 constexpr auto kPriorityReplayBufferUpdate = "PriorityReplayBufferUpdate";
+constexpr auto kSparseSplitOpName ="SparseSplit";
 
 // Communication world group
 constexpr auto kNcclWorldGroup = "nccl_world_group";
@@ -792,6 +793,7 @@ const std::set<std::string> kComputeDepend = {kUniqueOpName,
                                               kNonMaxSuppressionV3OpName,
                                               kCoalesceOpName,
                                               kNonDeterministicInts,
+                                              kSparseSplitOpName,
                                               kFractionalAvgPoolGradOpName};
 
 const std::set<std::string> k3DFormatSet = {kOpFormat_NCDHW, kOpFormat_NDC1HWC0, kOpFormat_FRACTAL_Z_3D,
