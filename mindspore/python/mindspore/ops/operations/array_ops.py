@@ -2290,7 +2290,7 @@ class UnsortedSegmentSum(PrimitiveWithInfer):
                 'value': None}
 
 
-class UnsortedSegmentMin(PrimitiveWithCheck):
+class UnsortedSegmentMin(Primitive):
     r"""
     Computes the minimum of a tensor along segments.
 
