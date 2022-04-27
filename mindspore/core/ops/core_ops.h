@@ -95,6 +95,7 @@ constexpr auto kGer = "Ger";
 
 // Math
 constexpr auto kCross = "Cross";
+constexpr auto kSparseSegmentSqrtNGrad = "SparseSegmentSqrtNGrad";
 
 // Arrays
 constexpr auto kDynamicShape = "DynamicShape";
@@ -411,6 +412,7 @@ GVAR_DEF(PrimitivePtr, kPrimCummax, std::make_shared<Primitive>(kCummax));
 GVAR_DEF(PrimitivePtr, kPrimRightShift, std::make_shared<Primitive>(kRightShift));
 GVAR_DEF(PrimitivePtr, kPrimTril, std::make_shared<Primitive>(kTril));
 GVAR_DEF(PrimitivePtr, kPrimTriu, std::make_shared<Primitive>(kTriu));
+GVAR_DEF(PrimitivePtr, kPrimSparseSegmentSqrtNGrad, std::make_shared<Primitive>("SparseSegmentSqrtNGrad"));
 
 // image
 GVAR_DEF(PrimitivePtr, kPrimCropAndResizeGradBoxes, std::make_shared<Primitive>(kCropAndResizeGradBoxes));

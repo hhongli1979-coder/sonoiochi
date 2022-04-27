@@ -77,6 +77,7 @@ std::set<int64_t> GetDependsFormMap(const std::string &prim_name, size_t input_n
   static const auto &kSlice = prim::kPrimSlice->name();
   static const auto &kNonDeterministicInts = prim::kPrimNonDeterministicInts->name();
   static const auto &kSliceGrad = prim::kPrimSliceGrad->name();
+  static const auto &kSparseSegmentSqrtNGrad = prim::kPrimSparseSegmentSqrtNGrad->name();
   static const auto &kReshape = prim::kPrimReshape->name();
   static const auto &kTruncatedNormal = prim::kPrimTruncatedNormal->name();
   static const auto &kFillV2 = prim::kPrimFillV2->name();
@@ -100,6 +101,7 @@ std::set<int64_t> GetDependsFormMap(const std::string &prim_name, size_t input_n
                                                         {kDropoutGenMask, ShapeSet{0}},
                                                         {kStridedSlice, ShapeSet{1, 2, 3}},
                                                         {kStridedSliceGrad, ShapeSet{1, 2, 3, 4}},
+                                                        {kSparseSegmentSqrtNGrad, ShapeSet{0, 3}},
                                                         {kTile, ShapeSet{1}},
                                                         {kReshape, ShapeSet{1}},
                                                         {kSlice, ShapeSet{1, 2}},

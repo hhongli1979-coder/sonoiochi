@@ -1149,6 +1149,15 @@ class NthElementNet(nn.Cell):
         return out
 
 
+class SparseSegmentSqrtNGradNet(nn.Cell):
+    def __init__(self):
+        super(SparseSegmentSqrtNGradNet, self).__init__()
+        self.SparseSegmentSqrtNGrad = G.SparseSegmentSqrtNGrad()
+
+    def construct(self, dout, indices, segment_ids, output_dim0):
+        return self.SparseSegmentSqrtNGrad(dout, indices, segment_ids, output_dim0)
+
+
 test_case_math_ops = [
     ('Cross', {
         'block': P.Cross(dim=1),
@@ -2345,6 +2354,13 @@ test_case_nn_ops = [
         'block': SparseApplyProximalAdagradNet(),
         'desc_inputs': [[3, 3], Tensor(np.ones((3,), np.int32))],
         'skip': ['backward']}),
+    ('SparseSegmentSqrtNGrad', {
+        'block': G.SparseSegmentSqrtNGrad(),
+        'desc_inputs': [Tensor(np.array([[1, 2, 4], [2, 4, 5], [2, 2, 6]]).astype(np.float32)),
+                        Tensor(np.array([0, 1]).astype(np.int32)),
+                        Tensor(np.array([0, 1]).astype(np.int32)),
+                        Tensor(np.array(3).astype(np.int32))],
+        'skip': ['backward']})
     ('ApplyAdaMax', {
         'block': ApplyAdaMaxNet(),
         'desc_inputs': [[3, 3]],
