@@ -268,19 +268,19 @@
     MS_SIMD_RUN_SSEORNEON128(function, __VA_ARGS__); \
   } while (0)
 
+#define MS_SIMD_RUN_X86_NO_SCALAR(function, ...) \
+  do {                                           \
+    MS_SIMD_RUN_AVX512(function, __VA_ARGS__);   \
+    MS_SIMD_RUN_AVX(function, __VA_ARGS__);      \
+    MS_SIMD_RUN_SSE(function, __VA_ARGS__);      \
+  } while (0)
+
 #define MS_SIMD_RUN_X86(function, ...)         \
   do {                                         \
     MS_SIMD_RUN_AVX512(function, __VA_ARGS__); \
     MS_SIMD_RUN_AVX(function, __VA_ARGS__);    \
     MS_SIMD_RUN_SSE(function, __VA_ARGS__);    \
     MS_SIMD_RUN_SCALAR(function, __VA_ARGS__); \
-  } while (0)
-
-#define MS_SIMD_RUN_X86_NO_SCALAR(function, ...) \
-  do {                                           \
-    MS_SIMD_RUN_AVX512(function, __VA_ARGS__);   \
-    MS_SIMD_RUN_AVX(function, __VA_ARGS__);      \
-    MS_SIMD_RUN_SSE(function, __VA_ARGS__);      \
   } while (0)
 
 #endif  // MINDSPORE_NNACL_INTRINSICS_MS_SIMD_INSTRUCTIONS_H_

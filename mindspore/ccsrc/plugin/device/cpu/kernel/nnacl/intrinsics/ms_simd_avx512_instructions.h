@@ -47,10 +47,10 @@
 #define MS_MIN512_EPI32 _mm512_min_epi32
 #define MS_SQRT512_F32 _mm512_sqrt_ps
 #define MS_RSQRT512_F32 _mm512_rsqrt14_ps
-#define MS_LOG512_F32 _mm512_log_ps
-#define MS_COS512_F32 _mm512_cos_ps
-#define MS_SIN512_F32 _mm512_sin_ps
-#define MS_ERF512_F32 _mm512_erf_ps
+// #define MS_LOG512_F32 _mm512_log_ps
+// #define MS_COS512_F32 _mm512_cos_ps
+// #define MS_SIN512_F32 _mm512_sin_ps
+// #define MS_ERF512_F32 _mm512_erf_ps
 #define MS_ABS512_F32 _mm512_abs_ps
 #define MS_ROUND512_F32(src) \
   _mm512_add_round_ps(src, _mm512_set1_ps(0.0f), _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC)
