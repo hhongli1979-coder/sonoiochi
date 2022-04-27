@@ -22,7 +22,7 @@
 #include <vector>
 
 #include "minddata/dataset/engine/datasetops/source/coco_op.h"
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/dataset/engine/serdes.h"
 #endif
 
@@ -196,7 +196,7 @@ Status CocoNode::to_json(nlohmann::json *out_json) {
   return Status::OK();
 }
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 Status CocoNode::from_json(nlohmann::json json_obj, std::shared_ptr<DatasetNode> *ds) {
   RETURN_IF_NOT_OK(ValidateParamInJson(json_obj, "num_parallel_workers", kCocoNode));
   RETURN_IF_NOT_OK(ValidateParamInJson(json_obj, "connector_queue_size", kCocoNode));

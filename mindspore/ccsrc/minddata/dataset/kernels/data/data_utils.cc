@@ -700,7 +700,7 @@ Status Concatenate(const TensorRow &input, TensorRow *output, int8_t axis, std::
   return Status::OK();
 }
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 Status BatchTensorToCVTensorVector(const std::shared_ptr<Tensor> &input,
                                    std::vector<std::shared_ptr<CVTensor>> *output) {
   std::vector<int64_t> tensor_shape = input->shape().AsVector();
@@ -766,7 +766,7 @@ template <typename T>
 struct UniqueOpHashMap {
   using map_type = std::unordered_map<T, int32_t>;
 };
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 template <>
 struct UniqueOpHashMap<float16> {
   using map_type = std::unordered_map<float16, int32_t>;

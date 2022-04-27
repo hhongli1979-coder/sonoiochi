@@ -17,7 +17,7 @@
 
 #include "minddata/dataset/kernels/ir/vision/random_color_adjust_ir.h"
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/dataset/kernels/image/random_color_adjust_op.h"
 #endif
 
@@ -31,7 +31,7 @@ constexpr size_t dimension_zero = 0;
 constexpr size_t dimension_one = 1;
 constexpr size_t size_two = 2;
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 // RandomColorAdjustOperation.
 RandomColorAdjustOperation::RandomColorAdjustOperation(const std::vector<float> &brightness,
                                                        const std::vector<float> &contrast,

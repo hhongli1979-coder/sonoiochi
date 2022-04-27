@@ -30,7 +30,7 @@
 #endif
 #include "minddata/dataset/engine/tree_adapter.h"
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/mindrecord/include/shard_index_generator.h"
 #include "minddata/mindrecord/include/shard_header.h"
 #include "minddata/mindrecord/include/shard_writer.h"
@@ -376,7 +376,7 @@ Status TreeConsumer::Reset(int64_t step) {
   return Status::OK();
 }
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 // SaveToDisk
 Status SaveToDisk::ValidateParams() {
   if (dataset_path_.empty()) {

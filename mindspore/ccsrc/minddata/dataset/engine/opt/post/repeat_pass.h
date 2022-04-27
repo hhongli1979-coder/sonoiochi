@@ -49,7 +49,7 @@ class RepeatPass : public IRNodePass {
   /// \return Status The status code returned
   Status Visit(std::shared_ptr<EpochCtrlNode> node, bool *const modified) override;
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   /// \brief Identifies the subtree below this node as being in a cache merge path
   /// \param[in] node The node being visited
   /// \param[in,out] modified Indicator if the node was changed at all
@@ -75,7 +75,7 @@ class RepeatPass : public IRNodePass {
   /// \return Status The status code returned
   Status VisitAfter(std::shared_ptr<EpochCtrlNode> node, bool *const modified) override;
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   /// \brief CacheNode removes previous leaf ops and replaces them with itself
   /// \param[in] node The node being visited
   /// \param[in,out] modified Indicator if the node was changed at all

@@ -101,7 +101,7 @@ class MapNode : public DatasetNode {
   /// \return Status of the function
   Status to_json(nlohmann::json *out_json) override;
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   /// \brief Function for read dataset operation from json
   /// \param[in] json_obj The JSON object to be deserialized
   /// \param[in] ds dataset node constructed

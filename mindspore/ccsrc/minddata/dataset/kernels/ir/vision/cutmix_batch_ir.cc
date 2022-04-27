@@ -17,7 +17,7 @@
 
 #include "minddata/dataset/kernels/ir/vision/cutmix_batch_ir.h"
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/dataset/kernels/image/cutmix_batch_op.h"
 #endif
 
@@ -27,7 +27,7 @@
 namespace mindspore {
 namespace dataset {
 namespace vision {
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 // CutMixBatchOperation
 CutMixBatchOperation::CutMixBatchOperation(ImageBatchFormat image_batch_format, float alpha, float prob)
     : image_batch_format_(image_batch_format), alpha_(alpha), prob_(prob) {}

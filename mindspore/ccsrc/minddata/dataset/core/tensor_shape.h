@@ -22,7 +22,7 @@
 #include <string>
 #include <vector>
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include <opencv2/core/mat.hpp>
 #endif
 
@@ -107,7 +107,7 @@ class TensorShape {
   /// \return
   TensorShape AppendDim(dsize_t dim) const;
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   /// \brief Create a shape based on OpenCV shape and type
   /// \param[in] cv_size
   /// \param[in] type int that represent the type in OpenCV, example CV_8U, CV_64S

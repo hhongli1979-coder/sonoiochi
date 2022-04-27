@@ -20,7 +20,7 @@
 #include <limits>
 
 #include "utils/ms_utils.h"
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "utils/log_adapter.h"
 #else
 #include "mindspore/lite/src/common/log_adapter.h"
@@ -96,7 +96,7 @@ TensorShape::TensorShape(py::list l)
 }
 #endif
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 TensorShape::TensorShape(cv::MatSize cv_size, uint32_t type)
     : raw_shape_(*GlobalContext::Instance()->int_allocator()), strides_(*GlobalContext::Instance()->int_allocator()) {
   for (int i = 0; i < cv_size.dims(); i++) {

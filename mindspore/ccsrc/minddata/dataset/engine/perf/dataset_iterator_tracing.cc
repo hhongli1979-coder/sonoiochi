@@ -16,7 +16,7 @@
 #include "minddata/dataset/engine/perf/dataset_iterator_tracing.h"
 #include <fstream>
 #include <string>
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "utils/log_adapter.h"
 #else
 #include "mindspore/lite/src/common/log_adapter.h"

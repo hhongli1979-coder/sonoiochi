@@ -25,7 +25,7 @@
 
 #include "minddata/dataset/engine/ir/datasetops/source/samplers/samplers_ir.h"
 #include "include/api/status.h"
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/mindrecord/include/shard_operator.h"
 #endif
 
@@ -38,7 +38,7 @@ class PreBuiltSamplerObj : public SamplerObj {
  public:
   explicit PreBuiltSamplerObj(std::shared_ptr<SamplerRT> sampler);
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   explicit PreBuiltSamplerObj(std::shared_ptr<mindrecord::ShardOperator> sampler);
 #endif
 
@@ -46,7 +46,7 @@ class PreBuiltSamplerObj : public SamplerObj {
 
   Status SamplerBuild(std::shared_ptr<SamplerRT> *const sampler) override;
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   std::shared_ptr<mindrecord::ShardOperator> BuildForMindDataset() override;
 #endif
 
@@ -58,7 +58,7 @@ class PreBuiltSamplerObj : public SamplerObj {
 
  private:
   std::shared_ptr<SamplerRT> sp_;
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   std::shared_ptr<mindrecord::ShardOperator> sp_minddataset_;
 #endif
 };

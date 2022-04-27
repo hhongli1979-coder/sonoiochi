@@ -17,7 +17,7 @@
 
 #include "minddata/dataset/kernels/ir/vision/swap_red_blue_ir.h"
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/dataset/kernels/image/swap_red_blue_op.h"
 #endif
 
@@ -26,7 +26,7 @@
 namespace mindspore {
 namespace dataset {
 namespace vision {
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 // SwapRedBlueOperation.
 SwapRedBlueOperation::SwapRedBlueOperation() {}
 

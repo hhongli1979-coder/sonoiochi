@@ -18,7 +18,7 @@
 #include "minddata/dataset/engine/datasetops/source/sampler/sampler.h"
 #include "minddata/dataset/core/config_manager.h"
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/dataset/util/random.h"
 #include "minddata/mindrecord/include/shard_distributed_sample.h"
 #include "minddata/mindrecord/include/shard_operator.h"
@@ -36,7 +36,7 @@ PreBuiltSamplerObj::PreBuiltSamplerObj(std::shared_ptr<SamplerRT> sampler) : sp_
 // Destructor
 PreBuiltSamplerObj::~PreBuiltSamplerObj() = default;
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 PreBuiltSamplerObj::PreBuiltSamplerObj(std::shared_ptr<mindrecord::ShardOperator> sampler)
     : sp_minddataset_(std::move(sampler)) {}
 #endif
@@ -52,12 +52,12 @@ Status PreBuiltSamplerObj::SamplerBuild(std::shared_ptr<SamplerRT> *const sample
   return s;
 }
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 std::shared_ptr<mindrecord::ShardOperator> PreBuiltSamplerObj::BuildForMindDataset() { return sp_minddataset_; }
 #endif
 
 std::shared_ptr<SamplerObj> PreBuiltSamplerObj::SamplerCopy() {
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   if (sp_minddataset_ != nullptr) {
     auto sampler = std::make_shared<PreBuiltSamplerObj>(sp_minddataset_);
     for (const auto &child : children_) {

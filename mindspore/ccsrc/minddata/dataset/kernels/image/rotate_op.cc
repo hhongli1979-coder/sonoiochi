@@ -16,7 +16,7 @@
 
 #include "minddata/dataset/kernels/image/rotate_op.h"
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/dataset/kernels/image/image_utils.h"
 #else
 #include "minddata/dataset/kernels/image/lite_image_utils.h"
@@ -55,7 +55,7 @@ RotateOp::RotateOp(float degrees, InterpolationMode resample, bool expand, std::
 Status RotateOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
   IO_CHECK(input, output);
   RETURN_IF_NOT_OK(ValidateImageRank("Rotate", static_cast<int32_t>(input->shape().Size())));
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   return Rotate(input, output, center_, degrees_, interpolation_, expand_, fill_r_, fill_g_, fill_b_);
 #else
   return Rotate(input, output, angle_id_);
@@ -63,7 +63,7 @@ Status RotateOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<T
 }
 
 Status RotateOp::OutputShape(const std::vector<TensorShape> &inputs, std::vector<TensorShape> &outputs) {
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   RETURN_IF_NOT_OK(TensorOp::OutputShape(inputs, outputs));
   outputs.clear();
   int32_t outputH = -1, outputW = -1;

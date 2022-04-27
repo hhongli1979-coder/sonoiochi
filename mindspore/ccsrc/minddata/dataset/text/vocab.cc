@@ -23,7 +23,7 @@
 #include "minddata/dataset/include/dataset/text.h"
 #include "minddata/dataset/util/status.h"
 #include "utils/file_utils.h"
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "utils/log_adapter.h"
 #else
 #include "mindspore/lite/src/common/log_adapter.h"

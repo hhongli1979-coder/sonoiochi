@@ -259,7 +259,7 @@ class TypeCastOperation : public TensorOperation {
   DataType data_type_;
 };
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 class UniqueOperation : public TensorOperation {
  public:
   UniqueOperation() = default;

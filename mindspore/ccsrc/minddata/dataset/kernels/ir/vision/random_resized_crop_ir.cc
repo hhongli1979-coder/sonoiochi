@@ -17,7 +17,7 @@
 
 #include "minddata/dataset/kernels/ir/vision/random_resized_crop_ir.h"
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/dataset/kernels/image/random_crop_and_resize_op.h"
 #endif
 
@@ -27,7 +27,7 @@
 namespace mindspore {
 namespace dataset {
 namespace vision {
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 RandomResizedCropOperation::RandomResizedCropOperation(const RandomResizedCropOperation &) = default;
 
 // RandomResizedCropOperation

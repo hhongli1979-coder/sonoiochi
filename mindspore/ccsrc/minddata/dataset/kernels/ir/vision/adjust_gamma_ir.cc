@@ -15,7 +15,7 @@
  */
 #include "minddata/dataset/kernels/ir/vision/adjust_gamma_ir.h"
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/dataset/kernels/image/adjust_gamma_op.h"
 #endif
 
@@ -25,7 +25,7 @@
 namespace mindspore {
 namespace dataset {
 namespace vision {
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 
 // AdjustGammaOperation
 AdjustGammaOperation::AdjustGammaOperation(float gamma, float gain) : gamma_(gamma), gain_(gain) {}

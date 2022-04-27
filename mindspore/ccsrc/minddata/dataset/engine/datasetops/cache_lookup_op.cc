@@ -18,7 +18,7 @@
 #include "minddata/dataset/include/dataset/constants.h"
 #include "minddata/dataset/core/global_context.h"
 #include "minddata/dataset/engine/execution_tree.h"
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "utils/log_adapter.h"
 #else
 #include "mindspore/lite/src/common/log_adapter.h"

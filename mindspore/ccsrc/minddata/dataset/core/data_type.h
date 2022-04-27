@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_CORE_DATA_TYPE_H_
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_CORE_DATA_TYPE_H_
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include <opencv2/core/hal/interface.h>
 #endif
 
@@ -81,7 +81,7 @@ class DataType {
     {"string", 0, "bytes", "S", kCVInvalidType}                                          // DE_STRING
   };
 #else
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   static inline const TypeInfo kTypeInfo[] = {
     // name, sizeInBytes, pybindTypem formatDescriptor, openCV
     {"unknown", 0, "object", "", kCVInvalidType},  // DE_UNKNOWN
@@ -154,7 +154,7 @@ class DataType {
   /// \return the number of bytes of the type.
   uint8_t SizeInBytes() const;
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   // Convert from DataType to OpenCV type
   /// \return
   uint8_t AsCVType() const;

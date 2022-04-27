@@ -17,7 +17,7 @@
  */
 
 #include "include/api/status.h"
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include <thread>
 #endif
 #include <map>
@@ -110,7 +110,7 @@ Status::Status(enum StatusCode code, int line_of_code, const char *file_name, co
   data_->err_description = CharToString(extra);
 
   std::ostringstream ss;
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #ifdef DEBUG
   ss << "Thread ID " << std::this_thread::get_id() << " " << CodeAsString(code) << ". ";
 #else
@@ -176,7 +176,7 @@ std::vector<char> Status::SetErrDescription(const std::vector<char> &err_descrip
   }
   data_->err_description = CharToString(err_description);
   std::ostringstream ss;
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #ifdef DEBUG
   ss << "Thread ID " << std::this_thread::get_id() << " " << CodeAsString(data_->status_code) << ". ";
 #else

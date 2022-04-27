@@ -27,7 +27,7 @@
 #include "minddata/dataset/engine/datasetops/source/sampler/sampler.h"
 
 #include "minddata/dataset/engine/operator_connector.h"
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "utils/system/crc32c.h"
 #include "utils/log_adapter.h"
 #else
@@ -373,7 +373,7 @@ Status DatasetOp::FetchRemoveSampler(std::shared_ptr<SamplerRT> *sampler) {
   return Status::OK();
 }
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 uint32_t DatasetOp::GenerateCRC(const std::shared_ptr<DatasetOp> &op) {
   std::stringstream ss;
   op->tree_->Print(ss, op);

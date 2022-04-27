@@ -19,7 +19,7 @@
 #include <mutex>
 
 #include "minddata/dataset/core/config_manager.h"
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/dataset/core/cv_tensor.h"
 #endif
 #include "minddata/dataset/core/device_tensor.h"
@@ -61,7 +61,7 @@ Status GlobalContext::Init() {
 
   // Create some tensor allocators for the different types and hook them into the pool.
   tensor_allocator_ = std::make_unique<Allocator<Tensor>>(mem_pool_);
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   cv_tensor_allocator_ = std::make_unique<Allocator<CVTensor>>(mem_pool_);
 #endif
   device_tensor_allocator_ = std::make_unique<Allocator<DeviceTensor>>(mem_pool_);

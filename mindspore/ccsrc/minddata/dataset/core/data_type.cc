@@ -18,7 +18,7 @@
 #include "minddata/dataset/core/pybind_support.h"
 #endif
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "utils/log_adapter.h"
 #else
 #include "mindspore/lite/src/common/log_adapter.h"
@@ -43,7 +43,7 @@ py::dtype DataType::AsNumpyType() const {
 }
 #endif
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 uint8_t DataType::AsCVType() const {
   uint8_t res = kCVInvalidType;
   if (type_ < DataType::NUM_OF_TYPES) {

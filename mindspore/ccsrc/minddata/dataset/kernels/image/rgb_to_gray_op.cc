@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include "minddata/dataset/kernels/image/rgb_to_gray_op.h"
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/dataset/kernels/image/image_utils.h"
 #else
 #include "minddata/dataset/kernels/image/lite_image_utils.h"

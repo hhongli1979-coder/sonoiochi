@@ -194,7 +194,7 @@ class ProfilingManager {
   // @return Status The status code returned
   Status ChangeFileMode(const std::string &dir_path, const std::string &rank_id);
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   /// \brief API to get User CPU utilization for the system
   /// \param [in] epoch_num The epoch number for which results are requested
   /// \param [out] result A vector with the sampled User CPU Utilization for the entire system

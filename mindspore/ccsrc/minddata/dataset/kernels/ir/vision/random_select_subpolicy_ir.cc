@@ -17,7 +17,7 @@
 
 #include "minddata/dataset/kernels/ir/vision/random_select_subpolicy_ir.h"
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/dataset/engine/serdes.h"
 #include "minddata/dataset/kernels/image/random_select_subpolicy_op.h"
 #endif
@@ -28,7 +28,7 @@
 namespace mindspore {
 namespace dataset {
 namespace vision {
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 // RandomSelectSubpolicyOperation.
 RandomSelectSubpolicyOperation::RandomSelectSubpolicyOperation(
   const std::vector<std::vector<std::pair<std::shared_ptr<TensorOperation>, double>>> &policy)

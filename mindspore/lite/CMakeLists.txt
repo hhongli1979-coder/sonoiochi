@@ -712,7 +712,7 @@ endif()
 
 if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "lite" OR MSLITE_MINDDATA_IMPLEMENT STREQUAL "full"
         OR MSLITE_MINDDATA_IMPLEMENT STREQUAL "wrapper")
-    add_compile_definitions(ENABLE_ANDROID)
+    add_compile_definitions(MINDDATA_LITE)
     if(NOT PLATFORM_ARM32 AND NOT PLATFORM_ARM64)
         add_compile_definitions(ENABLE_MD_LITE_X86_64)
     endif()
@@ -720,7 +720,7 @@ if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "lite" OR MSLITE_MINDDATA_IMPLEMENT STREQU
 endif()
 
 if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "lite_cv")
-    add_compile_definitions(ENABLE_ANDROID)
+    add_compile_definitions(MINDDATA_LITE)
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/minddata)
 endif()
 

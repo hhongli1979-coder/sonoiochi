@@ -133,7 +133,7 @@ class IteratorConsumer : public TreeConsumer {
   std::map<int32_t, std::string> column_order_;  // key: column id, val: column name
 };
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 /// Consumer that iterates over the dataset and writes it to disk
 class SaveToDisk : public TreeConsumer {
  public:

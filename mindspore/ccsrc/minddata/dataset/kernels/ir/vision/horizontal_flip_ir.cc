@@ -15,14 +15,14 @@
  */
 #include "minddata/dataset/kernels/ir/vision/horizontal_flip_ir.h"
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/dataset/kernels/image/horizontal_flip_op.h"
 #endif
 
 namespace mindspore {
 namespace dataset {
 namespace vision {
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 
 // VerticalFlipOperation
 HorizontalFlipOperation::HorizontalFlipOperation() {}

@@ -21,7 +21,7 @@
 #include <string>
 #include <vector>
 #include "./securec.h"
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "utils/log_adapter.h"
 #else
 #include "mindspore/lite/src/common/log_adapter.h"
@@ -44,7 +44,7 @@
 #include "minddata/dataset/core/de_tensor.h"
 #include "minddata/dataset/util/status.h"
 #include "utils/ms_utils.h"
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "proto/example.pb.h"
 #endif
 
@@ -130,7 +130,7 @@ class Tensor {
   static Status CreateFromNpArray(const py::array &arr, TensorPtr *out);
 #endif
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   /// Create a tensor of type DE_STRING from a BytesList.
   /// \param[in] bytes_list protobuf's Bytelist
   /// \param[in] shape shape of the output tensor

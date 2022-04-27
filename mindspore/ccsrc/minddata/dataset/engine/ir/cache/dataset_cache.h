@@ -42,7 +42,7 @@ class DatasetCache {
 
   virtual Status to_json(nlohmann::json *out_json) { return Status::OK(); }
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   static Status from_json(nlohmann::json json_obj, std::shared_ptr<DatasetCache> *cache);
 #endif
 };

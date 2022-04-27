@@ -20,13 +20,13 @@
 
 #include "minddata/dataset/engine/ir/datasetops/source/samplers/samplers_ir.h"
 #include "include/api/status.h"
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/mindrecord/include/shard_reader.h"
 #endif
 
 namespace mindspore {
 namespace dataset {
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 class MindRecordSamplerObj : public SamplerObj {
  public:
   /// \brief Constructor

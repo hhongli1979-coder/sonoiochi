@@ -15,7 +15,7 @@
  */
 #include "minddata/dataset/kernels/ir/vision/random_auto_contrast_ir.h"
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/dataset/kernels/image/random_auto_contrast_op.h"
 #endif
 
@@ -25,7 +25,7 @@
 namespace mindspore {
 namespace dataset {
 namespace vision {
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 // RandomAutoContrastOperation
 RandomAutoContrastOperation::RandomAutoContrastOperation(float cutoff, const std::vector<uint32_t> &ignore, float prob)
     : cutoff_(cutoff), ignore_(ignore), probability_(prob) {}

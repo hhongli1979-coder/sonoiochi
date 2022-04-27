@@ -21,26 +21,26 @@
 
 // Kernel data headers (in alphabetical order)
 #include "minddata/dataset/kernels/data/compose_op.h"
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/dataset/kernels/data/concatenate_op.h"
 #endif
 #include "minddata/dataset/kernels/data/duplicate_op.h"
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/dataset/kernels/data/fill_op.h"
 #include "minddata/dataset/kernels/data/mask_op.h"
 #endif
 #include "minddata/dataset/kernels/data/one_hot_op.h"
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/dataset/kernels/data/pad_end_op.h"
 #endif
 #include "minddata/dataset/kernels/data/random_apply_op.h"
 #include "minddata/dataset/kernels/data/random_choice_op.h"
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/dataset/kernels/data/slice_op.h"
 #endif
 #include "minddata/dataset/kernels/data/type_cast_op.h"
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/dataset/kernels/data/unique_op.h"
 #include "minddata/dataset/kernels/plugin_op.h"
 #endif
@@ -75,7 +75,7 @@ std::shared_ptr<TensorOp> ComposeOperation::Build() {
   return std::make_shared<ComposeOp>(tensor_ops);
 }
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 // ConcatenateOperation
 ConcatenateOperation::ConcatenateOperation(int8_t axis, const std::shared_ptr<Tensor> &prepend,
                                            const std::shared_ptr<Tensor> &append)
@@ -114,7 +114,7 @@ Status DuplicateOperation::ValidateParams() { return Status::OK(); }
 
 std::shared_ptr<TensorOp> DuplicateOperation::Build() { return std::make_shared<DuplicateOp>(); }
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 
 // FillOperation
 FillOperation::FillOperation(const std::shared_ptr<Tensor> &fill_value) : fill_value_(fill_value) {}
@@ -186,7 +186,7 @@ Status OneHotOperation::from_json(nlohmann::json op_params, std::shared_ptr<Tens
   return Status::OK();
 }
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 // PadEndOperation
 PadEndOperation::PadEndOperation(const TensorShape &pad_shape, const std::shared_ptr<Tensor> &pad_value)
     : pad_shape_(pad_shape), pad_value_(pad_value) {}
@@ -248,7 +248,7 @@ std::shared_ptr<TensorOp> RandomChoiceOperation::Build() {
   return std::make_shared<RandomChoiceOp>(tensor_ops);
 }
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 // SliceOperation
 SliceOperation::SliceOperation(const std::vector<SliceOption> &slice_input) : slice_input_(slice_input) {}
 
@@ -292,7 +292,7 @@ Status TypeCastOperation::from_json(nlohmann::json op_params, std::shared_ptr<Te
   return Status::OK();
 }
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 // UniqueOperation
 Status UniqueOperation::ValidateParams() { return Status::OK(); }
 
