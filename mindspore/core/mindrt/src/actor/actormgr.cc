@@ -93,7 +93,7 @@ void ActorMgr::SetActorReady(const ActorReference &actor) const {
                   << ", actor: " << actor->GetAID().Name();
     return;
   }
-  pool->PushActorToQueue(actor.get());
+  (pool->*(pool->PushActorToQueue))(actor.get());
 }
 
 const std::string ActorMgr::GetUrl(const std::string &protocol) {

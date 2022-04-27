@@ -37,11 +37,16 @@ void ParallelWorker::Run() {
 #endif
   while (alive_) {
     // only run either local KernelTask or PoolQueue ActorTask
-    if (RunLocalKernelTask() || RunQueueActorTask()) {
+    if (RunParallelTask() || RunQueueActorTask()) {
       spin_count_ = 0;
     } else {
       if (++spin_count_ > max_spin_count_) {
-        WaitUntilActive();
+        {
+          std::unique_lock<std::mutex> _l(mutex_);
+          if (alive_) {
+            cond_var_.wait(_l);
+          }
+        }
         spin_count_ = 0;
       } else {
         std::this_thread::yield();
@@ -50,14 +55,8 @@ void ParallelWorker::Run() {
   }
 }
 
-void ParallelWorker::WaitUntilActive() {
-  std::unique_lock<std::mutex> _l(mutex_);
-  if (alive_) {
-    cond_var_.wait(_l);
-  }
-}
 
-bool ParallelWorker::RunLocalKernelTask() { return parallel_pool_->RunParallel(); }
+bool ParallelWorker::RunParallelTask() { return parallel_pool_->RunParallel(); }
 
 bool ParallelWorker::RunQueueActorTask() {
   if (worker_id_ < parallel_pool_->tasks_size()) {
