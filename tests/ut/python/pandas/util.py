@@ -248,6 +248,12 @@ class TestUtil:
         ser = module.Series([4,4,0,8], name="legs", index=idx)
         return ser
 
+    def create_hierarchical_series_large(self, module):
+        idx = pd.MultiIndex.from_arrays([sorted(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'] * 5),
+                                         ['A', 'B', 'C', 'D', 'E'] * 10], names=['first', 'second'])
+        ser = module.Series([0, 0, 0, 1, 1] * 10, index=idx)
+        return ser
+
 
     def create_series_large(self, module):
         np.random.seed(100)
@@ -260,6 +266,20 @@ class TestUtil:
 
     def create_series_dup(self, module):
         ser = module.Series([3, 1, 2, 3, 4, np.nan])
+        return ser
+
+    def create_series_bool(self, module):
+        np.random.seed(100)
+        bools = np.random.randint(2, size=1000)
+        ser = module.Series(bools)
+        return ser
+
+    def create_series_nan(self, module):
+        ser = module.Series([np.nan] * self.rows)
+        return ser
+
+    def create_series_zero(self, module):
+        ser = module.Series([0] * self.rows)
         return ser
 
     ##built in function and performance compare functions

@@ -1,5 +1,6 @@
 import copy
 import pandas
+from numpy import isscalar
 
 
 class Partition(object):
@@ -20,6 +21,8 @@ class Partition(object):
         output_data = apply_func(self.data, *args, **kwargs)
         if type(output_data) == pandas.DataFrame:
             new_num_rows, new_num_columns = output_data.shape
+        elif isscalar(output_data):
+            new_num_rows, new_num_columns = 1, 1
         else:
             new_num_rows = len(output_data)
             new_num_columns = 1
