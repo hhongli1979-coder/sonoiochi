@@ -34,7 +34,10 @@
 #include "minddata/dataset/kernels/tensor_op.h"
 #include "minddata/dataset/util/status.h"
 
+#define CHANNEL_INDEX 2
+#define DEFAULT_IMAGE_RANK 3
 #define MAX_PIXEL_VALUE 255
+#define MIN_IMAGE_DIMENSION 2
 
 namespace mindspore {
 namespace dataset {
