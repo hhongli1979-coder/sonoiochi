@@ -116,12 +116,12 @@ abstract::AbstractBasePtr ClassType::ToAbstract() {
 }
 
 namespace {
-std::string GetPyObjId(const py::object &obj) {
+size_t GetPyObjId(const py::object &obj) {
   py::object out = python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE, parse::PYTHON_MOD_GET_OBJ_ID, obj);
   if (py::isinstance<py::none>(out)) {
     MS_LOG(EXCEPTION) << "Get pyobj failed";
   }
-  return out.cast<std::string>();
+  return out.cast<size_t>();
 }
 // If any mixed precision flag add a cast node after the parameter node.
 // argument obj should be python Parameter object
@@ -143,8 +143,8 @@ AnfNodePtr ResolveParameterObj(const FuncGraphPtr &func_graph, const py::object 
   if (py::isinstance<py::none>(name_attr)) {
     MS_LOG(EXCEPTION) << "Parameter object should have name attribute";
   }
-  auto obj_id = GetPyObjId(obj);
-  static std::vector<std::string> param_obj_ids;
+  size_t obj_id = GetPyObjId(obj);
+  static std::vector<size_t> param_obj_ids;
   auto param_name = py::cast<std::string>(name_attr);
   auto top_func_graph = Parser::GetTopFuncGraph();
   // If the parameter node has been created , return it.

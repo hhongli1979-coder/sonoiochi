@@ -292,7 +292,7 @@ def is_class_member(node):
 
 def get_obj_id(obj):
     """Get the obj id."""
-    return str(id(obj))
+    return id(obj)
 
 
 def get_obj_type(obj):
