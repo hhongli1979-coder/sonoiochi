@@ -88,8 +88,14 @@ void FFTSPlusGraphOptimizer::OptimizeGraph(const KernelGraphPtr &kernel_graph) {
   MS_LOG(INFO) << "[FFTSPlus] Start Optimize graph " << kernel_graph->graph_id() << ".";
   MS_EXCEPTION_IF_NULL(kernel_graph);
   // Step1: Pre partition
+  std::vector<KernelGraphPtr> subgraph_list;
   auto partition = GraphPartition();
-  auto subgraph_list = partition.Partition(kernel_graph);
+  // TODO(jiaorui), debug and remember to delete
+  if (common::GetEnv("DISABLE_PRE_PARTITION") == "1") {
+    subgraph_list.push_back(kernel_graph);
+  } else {
+    subgraph_list = partition.Partition(kernel_graph);
+  }
 
   // Step2: TODO Multi-threads
   for (const auto &subgraph : subgraph_list) {
@@ -115,7 +121,9 @@ void FFTSPlusGraphOptimizer::OptimizeGraph(const KernelGraphPtr &kernel_graph) {
   }
 
   // Step10: Merge subgraph.
-  partition.MergeSubGraph(kernel_graph);
+  if (common::GetEnv("DISABLE_PRE_PARTITION") != "1") {
+    partition.MergeSubGraph(kernel_graph);
+  }
   MS_LOG(INFO) << "[FFTSPlus] End Optimize graph " << kernel_graph->graph_id() << ".";
 }
 }  // namespace opt

@@ -19,25 +19,21 @@
 #include <vector>
 #include <stack>
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "ir/func_graph.h"
 #include "include/common/debug/anf_ir_dump.h"
 
 namespace mindspore::opt {
 namespace {
-constexpr auto kClusterTypeData = "cluster_type_data";
-constexpr auto kClusterTypeAny = "cluster_type_any";
 constexpr auto kEnd = "End";
-constexpr auto kPlaceHolder = "PlaceHolder";
+constexpr auto kPlaceHolder = "Placeholder";
+constexpr auto kAttrAdditionalNode = "additional_node";
 constexpr size_t kEndInputNodeIndex = 1;
-
-std::map<int, std::string> kernel_type_to_cluster_type{
-  {AKG_KERNEL, "AKG_KERNEL"},   {AICPU_KERNEL, "AICPU_KERNEL"}, {RT_KERNEL, "RT_KERNEL"},
-  {HCCL_KERNEL, "HCCL_KERNEL"}, {TBE_KERNEL, "TBE_KERNEL"},     {HOST_KERNEL, "HOST_KERNEL"},
-  {CPU_KERNEL, "CPU_KERNEL"},   {GPU_KERNEL, "GPU_KERNEL"},     {FFTS_PLUS_KERNEL, "FFTS_PLUS_KERNEL"}};
+std::set<int> supported_ffts_plus_kernel_type{TBE_KERNEL};
 
 }  // namespace
 
-std::set<KernelGraphPtr> GraphPartition::Partition(const KernelGraphPtr &root_graph) {
+std::vector<KernelGraphPtr> GraphPartition::Partition(const KernelGraphPtr &root_graph) {
   MS_EXCEPTION_IF_NULL(root_graph);
   MS_LOG(INFO) << "Start Partition, graph id: " << root_graph->graph_id();
   Initialize(root_graph);
@@ -50,7 +46,7 @@ std::set<KernelGraphPtr> GraphPartition::Partition(const KernelGraphPtr &root_gr
   // TODO(jiaorui): debug function, remember to delete
   PrintAllCluster();
   MS_LOG(INFO) << "End Partition.";
-  return graph_info_.sub_graphs_;
+  return GetFFTSPlusSupportedGraphs();
 }
 
 // Initialize cluster: create new cluster for each node in graph and initialize the relation between clusters according
@@ -220,7 +216,7 @@ size_t GraphPartition::MergeTwoClusters(size_t parent_index, size_t child_index)
   }
 
   // Set the cluster type to a higher limit type
-  if (small_cluster->cluster_type_ == kClusterTypeAny) {
+  if (small_cluster->cluster_type_ == ClusterType::ANY) {
     small_cluster->cluster_type_ = big_cluster->cluster_type_;
   }
   graph_info_.clusters_[big_cluster_index] = small_cluster;
@@ -228,10 +224,10 @@ size_t GraphPartition::MergeTwoClusters(size_t parent_index, size_t child_index)
   return small_cluster_index;
 }
 
-bool GraphPartition::IsMergeAbleByClusterType(const std::string &cluster_type1, const std::string &cluster_type2) {
+bool GraphPartition::IsMergeAbleByClusterType(ClusterType cluster_type1, ClusterType cluster_type2) {
   MS_LOG(DEBUG) << "cluster type1: " << cluster_type1 << ", cluster type2: " << cluster_type2;
 
-  if (cluster_type1 == kClusterTypeData || cluster_type2 == kClusterTypeData) {
+  if (cluster_type1 == ClusterType::DATA || cluster_type2 == ClusterType::DATA) {
     return false;
   }
 
@@ -239,10 +235,20 @@ bool GraphPartition::IsMergeAbleByClusterType(const std::string &cluster_type1, 
     return true;
   }
 
-  if (cluster_type1 == kClusterTypeAny || cluster_type2 == kClusterTypeAny) {
+  if (cluster_type1 == ClusterType::ANY || cluster_type2 == ClusterType::ANY) {
     return true;
   }
   return false;
+}
+
+std::vector<KernelGraphPtr> GraphPartition::GetFFTSPlusSupportedGraphs() {
+  std::vector<KernelGraphPtr> ffts_plus_supported_graphs;
+  for (auto cluster_to_graph : graph_info_.cluster_to_subgraph_) {
+    if (cluster_to_graph.first->cluster_type_ == ClusterType::FFTS_PLUS_SUPPORTED) {
+      ffts_plus_supported_graphs.push_back(cluster_to_graph.second);
+    }
+  }
+  return ffts_plus_supported_graphs;
 }
 
 void GraphPartition::SplitSubGraph(const KernelGraphPtr &root_graph) {
@@ -253,7 +259,7 @@ void GraphPartition::SplitSubGraph(const KernelGraphPtr &root_graph) {
   for (const auto &node : TopoSort(root_graph->get_return())) {
     auto cur_cluster = GetClusterByNode(node);
     // Don't create new graph for data node, and keep data node in root_graph.
-    if (cur_cluster->cluster_type_ == kClusterTypeData) {
+    if (cur_cluster->cluster_type_ == ClusterType::DATA) {
       continue;
     }
     auto corresponding_graph = GetOrCreateKernelGraphForCluster(cur_cluster);
@@ -276,7 +282,7 @@ void GraphPartition::SplitSubGraph(const KernelGraphPtr &root_graph) {
       auto parent_cluster = GetClusterByNode(inputs[i]);
       // Add place_holder and end for nodes belong to different cluster
       // Only create place_holder and end for CNode, data node ues original graph directly.
-      if (parent_cluster != cur_cluster && parent_cluster->cluster_type_ != kClusterTypeData) {
+      if (parent_cluster != cur_cluster && parent_cluster->cluster_type_ != ClusterType::DATA) {
         AddPlaceHolderEnd(inputs[i], cnode, i);
       }
     }
@@ -340,7 +346,10 @@ bool GraphPartition::SetKernelGraphOutput(const ClusterPtr &cluster, const Kerne
   output_nodes.insert(output_nodes.begin(), NewValueNode(prim::kPrimMakeTuple));
   auto make_tuple = sub_graph->NewCNode(output_nodes);
   MS_EXCEPTION_IF_NULL(make_tuple);
+  AnfUtils::SetNodeAttr(kAttrAdditionalNode, MakeValue(true), make_tuple);
   sub_graph->set_output(make_tuple);
+  auto return_node = sub_graph->get_return();
+  AnfUtils::SetNodeAttr(kAttrAdditionalNode, MakeValue(true), return_node);
   return true;
 }
 
@@ -382,7 +391,8 @@ bool GraphPartition::AddPlaceHolderEnd(const AnfNodePtr &src_node, const AnfNode
   //  auto place_holder_node = dst_graph->NewCNode(place_holder_inputs);
   //  place_holder_node->set_abstract(src_node->abstract());
   auto place_holder_node = dst_graph->NewParameter(src_node->abstract());
-  place_holder_node->set_name("place_holder_node");
+  auto name = src_node->fullname_with_scope();
+  place_holder_node->set_name("pld_" + name.substr(name.rfind("/") + 1));
   manager->SetEdge(dst_node, input_index, place_holder_node);
 
   graph_info_.end_to_pld_[end_node] = place_holder_node;
@@ -391,19 +401,15 @@ bool GraphPartition::AddPlaceHolderEnd(const AnfNodePtr &src_node, const AnfNode
   return true;
 }
 
-std::string GraphPartition::GetClusterType(const AnfNodePtr &node) {
-  // TODO clutster type: string or enum?
+ClusterType GraphPartition::GetClusterType(const AnfNodePtr &node) {
+  ClusterType cluster_type = ClusterType::ANY;
   // data node: parameter and value node
-  std::string cluster_type = kClusterTypeAny;
   if (node->isa<ValueNode>() || node->isa<Parameter>()) {
-    cluster_type = kClusterTypeData;
+    cluster_type = ClusterType::DATA;
   } else if (AnfUtils::IsRealKernel(node)) {
-    auto kernel_type = AnfAlgo::GetKernelType(node);
-    if (kernel_type_to_cluster_type.find(kernel_type) != kernel_type_to_cluster_type.end()) {
-      cluster_type = kernel_type_to_cluster_type[kernel_type];
-    } else {
-      MS_LOG(EXCEPTION) << "Unknown kernel type: " << kernel_type << ", node:" << node->fullname_with_scope();
-    }
+    auto result = supported_ffts_plus_kernel_type.find(AnfAlgo::GetKernelType(node));
+    cluster_type = result == supported_ffts_plus_kernel_type.end() ? ClusterType::FFTS_PLUS_UNSUPPORTED
+                                                                   : ClusterType::FFTS_PLUS_SUPPORTED;
   }
   MS_LOG(INFO) << "node: " << node->fullname_with_scope() << ", cluster type: " << cluster_type;
   return cluster_type;
@@ -454,19 +460,23 @@ void GraphPartition::MergeAllNodes(const KernelGraphPtr &root_graph) {
       if (!node->isa<CNode>()) {
         continue;
       }
+      auto cnode = node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+
+      // Nodes that have the attr of kAttrAdditionalNode do not belong to original graph, they are inserted in the
+      // phase of partition graph. So they are not merged to original graph.
+      if (common::AnfAlgo::HasNodeAttr(kAttrAdditionalNode, cnode) &&
+          common::AnfAlgo::GetNodeAttr<bool>(cnode, kAttrAdditionalNode)) {
+        continue;
+      }
 
       // node belong to other graph, but used by the root graph, so need set origin graph to the node.
-      if (graph_info_.node_to_origin_graph.find(node) == graph_info_.node_to_origin_graph.end()) {
-        auto cnode = node->cast<CNodePtr>();
-        MS_EXCEPTION_IF_NULL(cnode);
-        // TODO : ffts node
-        if (AnfUtils::GetCNodeName(cnode) == "FFTS") {
-          node->set_func_graph(root_graph);
-          continue;
-        }
-        MS_LOG(INFO) << "node " << node->fullname_with_scope() << " doesn't belong to any graph.";
+      if (graph_info_.node_to_origin_graph.find(cnode) == graph_info_.node_to_origin_graph.end()) {
+        cnode->set_func_graph(root_graph);
+        MS_LOG(INFO) << "node " << cnode->fullname_with_scope()
+                     << " is a new node and set root_graph as the func graph.";
       } else {
-        node->set_func_graph(graph_info_.node_to_origin_graph[node]);
+        cnode->set_func_graph(graph_info_.node_to_origin_graph[cnode]);
       }
     }
   }
@@ -519,8 +529,8 @@ void GraphPartition::DumpAllGraph(const KernelGraphPtr &root_graph) {
 std::string GraphPartition::DumpCluster(size_t cluster_index) {
   auto cluster = GetClusterByIndex(cluster_index);
   std::string print_info = "";
-  print_info = "Cluster index: " + std::to_string(cluster_index) + ", Cluster type:" + cluster->cluster_type_ +
-               "\n\t node list:\n";
+  print_info = "Cluster index: " + std::to_string(cluster_index) +
+               ", Cluster type:" + std::to_string(cluster->cluster_type_) + "\n\t node list:\n";
   for (const auto &node : cluster->node_list_) {
     print_info += "\t\t" + node->fullname_with_scope() + "\n";
   }
@@ -538,8 +548,8 @@ std::string GraphPartition::DumpCluster(size_t cluster_index) {
 std::string GraphPartition::DumpCluster(const ClusterPtr &cluster) {
   MS_EXCEPTION_IF_NULL(cluster);
   std::string print_info = "";
-  print_info = "Cluster index: " + std::to_string(cluster->index_) + ", Cluster type:" + cluster->cluster_type_ +
-               "\n\t node list:\n";
+  print_info = "Cluster index: " + std::to_string(cluster->index_) +
+               ", Cluster type:" + std::to_string(cluster->cluster_type_) + "\n\t node list:\n";
   for (const auto &node : cluster->node_list_) {
     print_info += "\t\t" + node->fullname_with_scope() + "\n";
   }
