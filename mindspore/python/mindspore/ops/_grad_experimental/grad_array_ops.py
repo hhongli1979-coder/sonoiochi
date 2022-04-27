@@ -25,6 +25,7 @@ from ..operations.array_ops import MatrixDiagV3
 from ..operations.array_ops import MatrixDiagPartV3
 from ..operations.array_ops import MatrixSetDiagV3
 from ..operations.array_ops import Triu
+from ..operations.array_ops import RangeV2
 from .. import functional as F
 from .. import operations as P
 from .._utils.utils import is_shape_unknown
@@ -265,6 +266,132 @@ def get_bprop_extract_volume_patches(self):
         dx = P.Transpose()(dx, (3, 4, 0, 1, 2))
         return (dx,)
 
+    return bprop
+
+
+@bprop_getters.register(P.AffineGrid)
+def get_bprop_affinegrid(self):
+    """Generate bprop for AffineGrid"""
+
+    # align_corners = self.align_corners   
+
+    ones = P.Ones()
+    
+    add = P.Add()
+    mul = P.Mul()
+    div = P.Div()
+    sub = P.Sub()
+    zeros = P.Zeros()
+    Transpose = P.Transpose()
+    MatMul = P.MatMul()
+    squeeze = P.Squeeze(0)
+    concat = P.Concat(1)
+    concat_0 = P.Concat()
+    expand_dims = P.ExpandDims()
+    Linspace = P.LinSpace()
+    # Range = P.Range()
+    Range = RangeV2()
+    tile = P.Tile()
+    reshape = P.Reshape()
+
+    def bprop(theta, output_size, out, dout):
+        # print("hello")
+        x_shape = P.Shape()(theta)
+        x_shape = P.Shape()(dout)
+        x_numpy = x_shape[2].asnumpy()
+        print("x_numpy = ", x_numpy)
+        # print("x_shape[2] = ", x_shape[2].asnumpy() + 0)
+        perm1 = (1, 0)
+        perm2 = (0, 2, 1)
+        # print("theta[0] = ", theta.value)
+        output_size_shape = P.Shape()(output_size)
+        out_shape = out.shape 
+        
+        len_output_size = output_size_shape
+        # print("len(output_size) = ", len_output_size[0])
+
+        theta_shape = P.Shape()(theta)
+        # print("output_size[3] = ", output_size[3])
+        # print("output_size[2] = ", output_size[2])
+        # print("theta[3] W= ", theta_shape[3])
+
+        output_size = F.cast(output_size, mstype.int32)
+        # print("output_size[0] = ", output_size)
+
+        # grad_grid = []
+        # dtheta = []
+        # start = Tensor(0, mstype.int32)
+        # limit = Tensor(10, mstype.int32)
+        # delta = Tensor(4, mstype.int32)
+        # output = Range(start, limit, delta)
+        # vecY = []
+        # zero = Tensor(0, mstype.int32)
+        # one = Tensor(1, mstype.int32)
+        # if len_output_size[0] == 4 :
+        #     N = out_shape[0]
+        #     H = out_shape[1]
+        #     W = out_shape[2]
+        #     # vecX = linspace(W, align_corners)
+        #     # vecY = linspace(H, align_corners)
+        #     start = Tensor(-1, mstype.float32)
+        #     stop = Tensor(1, mstype.float32)
+        #     num_2 = Tensor(2, mstype.float32)
+        #     # vecX = Range(start, stop, stop)
+        #     vecX = Range(start, stop, div(num_2, (output_size[2] - one).astype(mstype.float32)))
+        #     vecY = Range(start, stop, div(num_2, (output_size[3] - one).astype(mstype.float32)))
+        #     multiples = (H, 1)
+        #     out = tile(vecX, multiples)
+        #     one = reshape(out, (H*W, 1))
+
+        #     multiples = (W, 1)
+        #     out = tile(vecY, multiples)
+        #     output = Transpose(out, perm1)
+        #     two = reshape(out, (H*W, 1))
+
+        #     tre = ones((H*W, 1),mstype.float32)
+
+        #     output = concat((one, two, tre))
+        #     output = Transpose(output, perm1)
+            # H_W = mul(output_size[3],output_size[2]).asnumpy()
+        #     # output = ones((mul(output_size[2], output_size[3]).asnumpy() + 0, 3), mstype.float32)
+        #     output = ones((H*W, 3), mstype.float32)
+        #     col = 0
+        #     dtheta = []
+        #     for i in Range(zero, output_size[3], one):
+        #         for j in Range(zero, output_size[2], one):
+        #             print("qqqqqqqq")
+        #             output[col][0] = vecX[j]
+        #             output[col][1] = vecY[i]
+        #             output[col][2] = 1
+        #             col = col + 1
+        #     output = Transpose(output, perm1)
+        #     dout_ = dout.view(N, H*W, 2)
+            # for i in range(N):
+            #     grad_grid = dout_[i]
+            #     dtheta_i = MatMul(output, grad_grid)
+            #     dtheta_i = expand_dims(dtheta_i, 0)
+            #     print("pppppppppp")
+            #     if i == 0:
+            #         print("hhhhhhhhhhhhhhhhhhhhhhhhh")
+            #         dtheta = dtheta_i
+            #     else: 
+            #         dtheta = concat_0((dtheta, dtheta_i))
+            # dtheta = Transpose(dtheta, perm2)
+        #     # print(x)
+            # dtheta = Transpose(dtheta, perm2)
+        #     # start = Tensor(0, mstype.int32)
+        #     # limit = Tensor(10, mstype.int32)
+        #     # delta = Tensor(4, mstype.int32)
+        #     # output = Range_1(start, limit, delta)
+
+            
+        #     # col_1 = Range(zero, mul(output_size[3],output_size[2]), one)
+        #     # output = concat_1((col_1, col_1, col_1))
+        #     # col = 0
+
+            # return output_size, output_size
+
+        return theta, x_shape[2]
     return bprop
 
 
