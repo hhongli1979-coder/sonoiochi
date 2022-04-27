@@ -45,20 +45,9 @@ const PrimitiveSet expand_prims{
 };
 const std::set<std::string> kNodeTupleOutSet = {prim::kMakeTuple, prim::kGetNext};
 
-std::vector<size_t> TransShapeToSizet(const abstract::ShapePtr &shape) {
+std::vector<int64_t> TransShapeToSizet(const abstract::ShapePtr &shape) {
   MS_EXCEPTION_IF_NULL(shape);
-  std::vector<size_t> shape_size_t;
-  if (AnfUtils::IsShapeDynamic(shape)) {
-    if (std::all_of(shape->max_shape().begin(), shape->max_shape().end(), [](int64_t s) { return s >= 0; })) {
-      std::transform(shape->max_shape().begin(), shape->max_shape().end(), std::back_inserter(shape_size_t),
-                     LongToSize);
-    } else {
-      MS_LOG(EXCEPTION) << "Invalid Max Shape";
-    }
-  } else {
-    std::transform(shape->shape().begin(), shape->shape().end(), std::back_inserter(shape_size_t), LongToSize);
-  }
-  return shape_size_t;
+  return shape->shape();
 }
 
 enum class ShapeType { kMaxShape, kMinShape };
@@ -577,7 +566,7 @@ KernelWithIndex AnfAlgo::GetPrevNodeOutput(const AnfNodePtr &anf_node, size_t in
   return res;
 }
 
-std::vector<size_t> AnfAlgo::GetOutputInferShape(const AnfNodePtr &node, const abstract::BaseShapePtr &base_shape,
+std::vector<int64_t> AnfAlgo::GetOutputInferShape(const AnfNodePtr &node, const abstract::BaseShapePtr &base_shape,
                                                  size_t output_idx) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(base_shape);
@@ -598,32 +587,32 @@ std::vector<size_t> AnfAlgo::GetOutputInferShape(const AnfNodePtr &node, const a
     if (b_shp->isa<abstract::Shape>()) {
       return TransShapeToSizet(b_shp->cast<abstract::ShapePtr>());
     } else if (b_shp->isa<abstract::NoShape>()) {
-      return std::vector<size_t>();
+      return std::vector<int64_t>();
     } else if (b_shp->isa<abstract::TupleShape>()) {
       // Usually there is no tuple in tuple for the shape of the kernel graph parameter, but there will be such a
       // scenario when dump ir is in the compilation process, here return an empty shape so that dump ir can work
       // normally.
       MS_LOG(INFO) << "The output shape of node:" << node->DebugString() << " index:" << output_idx
                    << " is a TupleShape:" << base_shape->ToString();
-      return std::vector<size_t>();
+      return std::vector<int64_t>();
     } else {
       MS_LOG(EXCEPTION) << "The output type of ApplyKernel index:" << output_idx
                         << " should be a NoShape , ArrayShape or a TupleShape, but it is " << base_shape->ToString()
                         << "node :" << node->DebugString() << "." << trace::DumpSourceLines(node);
     }
   } else if (base_shape->isa<abstract::NoShape>()) {
-    return std::vector<size_t>();
+    return std::vector<int64_t>();
   }
   MS_LOG(EXCEPTION) << "The output type of ApplyKernel should be a NoShape , ArrayShape or a TupleShape, but it is "
                     << base_shape->ToString() << " node : " << node->DebugString() << trace::DumpSourceLines(node);
 }
 
-std::vector<size_t> AnfAlgo::GetOutputInferShape(const AnfNodePtr &node, size_t output_idx) {
+std::vector<int64_t> AnfAlgo::GetOutputInferShape(const AnfNodePtr &node, size_t output_idx) {
   MS_EXCEPTION_IF_NULL(node);
   return GetOutputInferShape(node, node->Shape(), output_idx);
 }
 
-std::vector<size_t> AnfAlgo::GetPrevNodeOutputInferShape(const AnfNodePtr &node, size_t input_idx) {
+std::vector<int64_t> AnfAlgo::GetPrevNodeOutputInferShape(const AnfNodePtr &node, size_t input_idx) {
   KernelWithIndex kernel_with_index = AnfAlgo::GetPrevNodeOutput(node, input_idx);
   return AnfAlgo::GetOutputInferShape(kernel_with_index.first, kernel_with_index.second);
 }
@@ -754,7 +743,7 @@ void AnfAlgo::SetOutputTypeAndDetailShape(const std::vector<TypeId> &types,
 
 // set infer shapes and types of anf node
 void AnfAlgo::SetOutputInferTypeAndShape(const std::vector<TypeId> &types,
-                                         const std::vector<std::vector<size_t>> &shapes, AnfNode *node) {
+                                         const std::vector<std::vector<int64_t>> &shapes, AnfNode *node) {
   MS_EXCEPTION_IF_NULL(node);
   auto node_ptr = node->cast<AnfNodePtr>();
   std::string node_name = "";
@@ -773,33 +762,29 @@ void AnfAlgo::SetOutputInferTypeAndShape(const std::vector<TypeId> &types,
     node->set_abstract(std::make_shared<abstract::AbstractNone>());
   } else if (shapes.size() == 1 && tuple_node == kNodeTupleOutSet.end()) {
     // single output handle
-    ShapeVector shape_int;
     abstract::AbstractTensorPtr abstract = nullptr;
     if (abstract_ptr != nullptr) {
       auto max_shape0 = GetOutputMaxShape(node_ptr, 0);
       auto min_shape0 = GetOutputMinShape(node_ptr, 0);
-      std::transform(shapes[0].begin(), shapes[0].end(), std::back_inserter(shape_int), SizeToLong);
       abstract = std::make_shared<AbstractTensor>(TypeIdToType(types[0]),
-                                                  std::make_shared<abstract::Shape>(shape_int, min_shape0, max_shape0));
+                                                  std::make_shared<abstract::Shape>(shapes[0], min_shape0, max_shape0));
     } else {
-      abstract = std::make_shared<AbstractTensor>(TypeIdToType(types[0]), shape_int);
+      abstract = std::make_shared<AbstractTensor>(TypeIdToType(types[0]), shapes[0]);
     }
     node->set_abstract(abstract);
   } else {
     // multiple output handle
     std::vector<AbstractBasePtr> abstract_list;
     for (size_t i = 0; i < types.size(); ++i) {
-      ShapeVector shape_int;
       abstract::AbstractTensorPtr abstract = nullptr;
       if (abstract_ptr != nullptr) {
         auto max_shape = GetOutputMaxShape(node_ptr, i);
         auto min_shape = GetOutputMinShape(node_ptr, i);
-        std::transform(shapes[i].begin(), shapes[i].end(), std::back_inserter(shape_int), SizeToLong);
         abstract = std::make_shared<AbstractTensor>(TypeIdToType(types[i]),
-                                                    std::make_shared<abstract::Shape>(shape_int, min_shape, max_shape));
+                                                    std::make_shared<abstract::Shape>(shapes[i], min_shape, max_shape));
       } else {
         abstract =
-          std::make_shared<AbstractTensor>(TypeIdToType(types[i]), std::make_shared<abstract::Shape>(shape_int));
+          std::make_shared<AbstractTensor>(TypeIdToType(types[i]), std::make_shared<abstract::Shape>(shapes[i]));
       }
       abstract_list.emplace_back(abstract);
     }

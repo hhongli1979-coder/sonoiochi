@@ -36,7 +36,7 @@ const BaseRef InsertPadForNMSWithMask::DefinePattern() const {
 
 AnfNodePtr InsertPadForNMSWithMask::InsertPadToGraph(const FuncGraphPtr &func_graph, const AnfNodePtr &input,
                                                      const TypeId &origin_type,
-                                                     const std::vector<size_t> &origin_shape) const {
+                                                     const std::vector<int64_t> &origin_shape) const {
   MS_EXCEPTION_IF_NULL(func_graph);
   std::vector<AnfNodePtr> new_pad_inputs;
   auto prim = std::make_shared<Primitive>(prim::kPrimPad->name());

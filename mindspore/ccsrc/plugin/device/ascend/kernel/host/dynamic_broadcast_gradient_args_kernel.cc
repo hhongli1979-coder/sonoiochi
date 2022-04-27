@@ -134,8 +134,8 @@ std::vector<int64_t> GetInputShape(const CNodePtr &cnode, size_t index) {
                       << trace::DumpSourceLines(cnode);
   }
 
-  size_t x_num = shape_x[0];
-  std::vector<int64_t> x{SizeToLong(x_num)};
+  auto x_num = shape_x[0];
+  std::vector<int64_t> x{x_num};
 
   auto x_shape_value = std::make_shared<tensor::Tensor>(type_x, x);
   // The second parameter must be false, otherwise the device address cannot be released and allocated, and the

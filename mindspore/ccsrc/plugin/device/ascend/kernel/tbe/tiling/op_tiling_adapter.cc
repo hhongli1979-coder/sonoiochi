@@ -162,15 +162,12 @@ ge::NodePtr OpTilingCalculateAdapter::NewConstantOp(const CNodePtr &node, const 
   MS_EXCEPTION_IF_NULL(tensor_data);
   ge::OpDescPtr op_desc = std::make_shared<ge::OpDesc>(name, CONSTANTOP);
   auto ms_format = AnfAlgo::GetPrevNodeOutputFormat(node, index);
-  auto ms_ori_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(node, index);
   auto ms_dtype = AnfAlgo::GetPrevNodeOutputDeviceDataType(node, index);
   auto ms_shape = AnfAlgo::GetInputDeviceShape(node, index);
 
   std::vector<int64_t> ge_shape;
-  std::vector<int64_t> ge_ori_shape;
+  std::vector<int64_t> ge_ori_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(node, index);
   std::transform(ms_shape.begin(), ms_shape.end(), std::back_inserter(ge_shape),
-                 [](size_t s) { return static_cast<int64_t>(s); });
-  std::transform(ms_ori_shape.begin(), ms_ori_shape.end(), std::back_inserter(ge_ori_shape),
                  [](size_t s) { return static_cast<int64_t>(s); });
   ge::DataType ge_dtype = ascend::GeTypesConvert::TransTypeIdToGeDataType(ms_dtype);
   ge::Format ge_format = ascend::GeTypesConvert::GetGeFormat(ms_format, ms_shape.size());

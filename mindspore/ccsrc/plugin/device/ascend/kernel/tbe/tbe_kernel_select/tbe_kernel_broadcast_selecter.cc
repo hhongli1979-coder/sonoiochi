@@ -300,11 +300,11 @@ bool TbeKernelBroadCastSelecter::IsBroadCastSupportNDC1HWC0(SupportFormat *suppo
   return true;
 }
 
-bool TbeKernelBroadCastSelecter::Is4DShape(const std::vector<size_t> &shape) const {
+bool TbeKernelBroadCastSelecter::Is4DShape(const std::vector<int64_t> &shape) const {
   return shape.size() == kShape4dDims;
 }
 
-bool TbeKernelBroadCastSelecter::Is5DShape(const std::vector<size_t> &shape) const {
+bool TbeKernelBroadCastSelecter::Is5DShape(const std::vector<int64_t> &shape) const {
   return shape.size() == kShape5dDims;
 }
 
@@ -323,14 +323,14 @@ bool TbeKernelBroadCastSelecter::IsSameShape() const {
   return true;
 }
 
-void TbeKernelBroadCastSelecter::PadScalarShape(std::vector<size_t> *shape) const {
+void TbeKernelBroadCastSelecter::PadScalarShape(std::vector<int64_t> *shape) const {
   MS_EXCEPTION_IF_NULL(shape);
   if (shape->empty()) {
     shape->emplace_back(1);
   }
 }
 
-bool TbeKernelBroadCastSelecter::IsScalarShape(const std::vector<size_t> &shape) const {
+bool TbeKernelBroadCastSelecter::IsScalarShape(const std::vector<int64_t> &shape) const {
   return (shape.size() == 1 && shape[0] == 1);
 }
 

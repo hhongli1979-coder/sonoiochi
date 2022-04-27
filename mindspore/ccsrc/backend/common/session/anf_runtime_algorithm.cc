@@ -363,7 +363,7 @@ std::vector<int64_t> AnfRuntimeAlgorithm::GetInputDeviceShapeForTbeBuild(const A
   return trans::TransShapeToDevice(infer_shape, format, node, input_idx, dtype, false);
 }
 
-std::vector<size_t> AnfRuntimeAlgorithm::GetInputDeviceShape(const AnfNodePtr &node, size_t input_idx) {
+std::vector<int64_t> AnfRuntimeAlgorithm::GetInputDeviceShape(const AnfNodePtr &node, size_t input_idx) {
   auto format = GetInputFormat(node, input_idx);
   auto infer_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(node, input_idx);
   if (infer_shape.empty()) {

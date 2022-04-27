@@ -103,7 +103,7 @@ void UpdateKernelInfo(const std::vector<AnfNodePtr> &node_list) {
   }
 }
 
-bool CanConvertDefaultShapeToNZ(const std::vector<size_t> &shape) {
+bool CanConvertDefaultShapeToNZ(const std::vector<int64_t> &shape) {
   for (size_t i = 1; i <= shape.size(); ++i) {
     if (i > 2) {
       break;
@@ -115,7 +115,7 @@ bool CanConvertDefaultShapeToNZ(const std::vector<size_t> &shape) {
   return true;
 }
 
-std::vector<int64_t> DefaultToFracNZAxis(const std::vector<size_t> &ori_shape, const std::vector<int64_t> &axis) {
+std::vector<int64_t> DefaultToFracNZAxis(const std::vector<int64_t> &ori_shape, const std::vector<int64_t> &axis) {
   std::vector<int64_t> frac_nz_axis = axis;
   auto shape_len = ori_shape.size();
   for (size_t i = 0; i < axis.size(); ++i) {

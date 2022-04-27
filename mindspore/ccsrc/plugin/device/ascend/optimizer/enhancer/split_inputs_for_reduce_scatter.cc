@@ -39,7 +39,7 @@ std::vector<AnfNodePtr> SplitInputsForReduceScatter::InsertSplitForInput(const F
     std::vector<TypeId> dtypes(rank_size, common::AnfAlgo::GetPrevNodeOutputInferDataType(node, i));
 
     std::vector<int> size_splits;
-    std::vector<size_t> output_node_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(node, i);
+    auto output_node_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(node, i);
     output_node_shape[0] /= rank_size_t;
     if (AnfUtils::IsShapeDynamic(output_node_shape)) {
       auto min_shape = common::AnfAlgo::GetInputMinShape(node, i);
@@ -52,7 +52,7 @@ std::vector<AnfNodePtr> SplitInputsForReduceScatter::InsertSplitForInput(const F
       std::vector<BaseShapePtr> shapes(rank_size_t, std::make_shared<abstract::Shape>(shape_tmp, min_shape, max_shape));
       common::AnfAlgo::SetOutputTypeAndDetailShape(dtypes, shapes, split.get());
     } else {
-      std::vector<std::vector<size_t>> shapes(rank_size_t, output_node_shape);
+      std::vector<std::vector<int64_t>> shapes(rank_size_t, output_node_shape);
       common::AnfAlgo::SetOutputInferTypeAndShape(dtypes, shapes, split.get());
     }
 

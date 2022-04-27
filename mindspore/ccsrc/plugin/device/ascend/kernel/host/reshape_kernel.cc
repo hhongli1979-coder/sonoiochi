@@ -45,8 +45,8 @@ std::vector<int64_t> GetInputValue(const CNodePtr &cnode, size_t index) {
                       << trace::DumpSourceLines(cnode);
   }
 
-  size_t x_num = shape_x[0];
-  std::vector<int64_t> x{SizeToLong(x_num)};
+  int64_t x_num = shape_x[0];
+  std::vector<int64_t> x{x_num};
 
   auto x_shape_value = std::make_shared<tensor::Tensor>(type_x, x);
   x_shape_value->set_device_address(address_x);

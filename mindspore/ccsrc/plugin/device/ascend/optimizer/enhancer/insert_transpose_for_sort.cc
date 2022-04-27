@@ -26,8 +26,8 @@ const BaseRef InsertTransposeForSort::DefinePattern() const {
   return VectorRef({prim, Xs});
 }
 
-std::vector<size_t> InferTransposeOutputShape(const std::vector<size_t> &shape, const std::vector<int64_t> &perm) {
-  std::vector<size_t> out_shape;
+std::vector<int64_t> InferTransposeOutputShape(const std::vector<int64_t> &shape, const std::vector<int64_t> &perm) {
+  std::vector<int64_t> out_shape;
   if (shape.size() != perm.size()) {
     MS_LOG(EXCEPTION) << "Length of input shape and perm must be same, bug got input shape: " << shape
                       << ", perm: " << perm;
@@ -113,7 +113,7 @@ AnfNodePtr InsertForOutput(const FuncGraphPtr &func_graph, const CNodePtr &orig_
   return make_tuple;
 }
 
-AnfNodePtr InsertTranspose(const FuncGraphPtr &func_graph, const CNodePtr &node, const std::vector<size_t> &in_shape,
+AnfNodePtr InsertTranspose(const FuncGraphPtr &func_graph, const CNodePtr &node, const std::vector<int64_t> &in_shape,
                            int64_t axis) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(node);

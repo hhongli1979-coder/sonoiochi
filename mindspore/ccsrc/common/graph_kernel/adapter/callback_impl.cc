@@ -48,10 +48,7 @@ ShapeVector CallbackImpl::GetOutputShape(const AnfNodePtr &node, size_t i) {
 }
 
 ShapeVector CallbackImpl::GetInputInferShape(const AnfNodePtr &node, size_t i) {
-  auto vec = common::AnfAlgo::GetPrevNodeOutputInferShape(node, i);
-  ShapeVector ret;
-  (void)std::transform(vec.begin(), vec.end(), std::back_inserter(ret), SizeToLong);
-  return ret;
+  return common::AnfAlgo::GetPrevNodeOutputInferShape(node, i);
 }
 
 ShapeVector CallbackImpl::GetOutputInferShape(const AnfNodePtr &node, size_t i) {
