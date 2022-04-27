@@ -362,6 +362,20 @@ mindspore.Tensor
 
         与输入的张量具有相同的数据类型的Tensor。
 
+    .. py:method:: ger(x)
+
+        此Tensor 和 `x` 的Ger乘积。计算两个一维向量的外积。如果此Tensor是shape为 :math:`(m,)` 的一维张量，`x` 是shape为 :math:`(n,)` 的一维张量，那么输出就是一个shape为 :math:`(m*n)` 的张量。
+
+        更多参考详见 :func:`mindspore.ops.ger`。
+
+        **参数：**
+
+        - **x** (Tensor) - 一维输入张量，数据类型为float16或float32。
+
+        **返回：**
+
+        Tensor，是一个与此Tensor相同数据类型的输出矩阵。当此Tensor是shape为 :math:`(m,)` ， `x` shape为 :math:`(n,)` ，那么输出shape为 :math:`(m*n)` 。
+
     .. py:method:: has_init
         :property:
 
