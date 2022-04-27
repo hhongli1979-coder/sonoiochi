@@ -7573,6 +7573,58 @@ class RightShift(Primitive):
         self.init_prim_io_names(inputs=['input_x', 'input_y'], outputs=['output'])
 
 
+class AffineGrid(Primitive):
+    r"""
+    Generates a 2D or 3D flow field (sampling grid), given a batch of affine matrices theta.
+
+    Args:
+        align_corners (bool): If True, consider -1 and 1 to refer to the centers of the corner pixels rather
+                              than the image corners. The default value is False.
+
+    Inputs:
+        - **theta** (Tensor) - The input tensor whose dtype is float16, float32. 
+          Input batch of affine matrices with shape [N, 2, 3] for 2D grid or [N, 3, 4] for 3D grid.
+        - **output_size** (Tensor[int32]) - The input is a  1-dimensional Tensor. The shape of target
+          output with format [N, C, H, W] for 2D grid or [N, D, C, H, W] for 3D grid.
+
+    Outputs:
+        Tensor, a tensor whose data type is same as 'theta', and the shape is [N, H, W, 2] for 2D grid
+        or [N, H, W, 3] for 3D grid.
+
+    Raises:
+        TypeError: If `theta` or `output_size` is not a Tensor.
+        ValueError: If the shape of `theta` is not [N, 2, 3] or [N, 3, 4].
+        ValueError: the dimension of `output_size` is not 1;
+                    the size of `output_size` is not 4 or 5.
+        ValueError: If the shape of `theta` is [N, 2, 3], the dimension of `output_size` is not 5;
+                    If the shape of `theta` is [N, 3, 4], the dimension of `output_size` is not 4.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> affinegrid = ops.AffineGrid(align_corners=False)
+        >>> theta = Tensor([[[0.8, 0.5, 0],[-0.5, 0.8, 0]]], mindspore.float32)
+        >>> out_size = Tensor([1,3,2,3], mindspore.int32)
+        >>> output = affinegrid(theta, out_size)
+        >>> print(output)
+        [[[[-0.78333336 -0.06666666]
+        [-0.25       -0.4       ]
+        [ 0.28333336 -0.73333335]]
+        [[-0.28333336  0.73333335]
+        [ 0.25        0.4       ]
+        [ 0.78333336  0.06666666]]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, align_corners=False):
+        """Initialize AffineGrid."""
+        validator.check_value_type("align_corners", align_corners, [bool], self.name)
+        self.init_prim_io_names(inputs=['theta', 'output_size'], outputs=['y'])
+        self.add_prim_attr("max_length", 30000000)
+        self.add_prim_attr('cust_aicpu', self.name)
+
+
 class Tril(Primitive):
     """
     Returns the lower triangular part of the matrix (2-D tensor) or batch of matrices input,
