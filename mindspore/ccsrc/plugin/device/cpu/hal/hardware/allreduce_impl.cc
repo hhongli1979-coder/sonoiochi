@@ -33,7 +33,9 @@ AllReduceLauncher::AllReduceLauncher() {
   if (abs_node_ == nullptr) {
     MS_LOG(EXCEPTION) << "The abstract node is nullptr when init AllReduceLauncher.";
   }
-  rank_id_ = abs_node_->rank_id();
+  auto node_base = distributed::cluster::ClusterContext::instance()->node_base();
+  MS_EXCEPTION_IF_NULL(node_base);
+  rank_id_ = node_base->rank_id();
   rank_size_ = IntToSize(abs_node_->worker_num());
 
   const auto &cluster_ctx = distributed::cluster::ClusterContext::instance();

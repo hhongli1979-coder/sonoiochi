@@ -41,13 +41,17 @@ bool Initialize() {
       auto abstract_node =
         std::dynamic_pointer_cast<ps::core::AbstractNode>(cluster::ClusterContext::instance()->node());
       MS_EXCEPTION_IF_NULL(abstract_node);
-      collective::CollectiveManager::instance()->set_global_rank_id(abstract_node->rank_id());
+
+      auto node_base = cluster::ClusterContext::instance()->node_base();
+      MS_EXCEPTION_IF_NULL(node_base);
+
+      collective::CollectiveManager::instance()->set_global_rank_id(node_base->rank_id());
       auto global_rank_size =
         (cluster_ctx->node_role() == kEnvRoleOfWorker) ? abstract_node->worker_num() : abstract_node->server_num();
       collective::CollectiveManager::instance()->set_global_rank_size(global_rank_size);
 
       if (RecoveryContext::GetInstance()->enable_recovery()) {
-        RecoveryContext::GetInstance()->set_global_rank_id(abstract_node->rank_id());
+        RecoveryContext::GetInstance()->set_global_rank_id(node_base->rank_id());
         RecoveryContext::GetInstance()->set_global_rank_size(global_rank_size);
       }
 
