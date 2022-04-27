@@ -230,6 +230,7 @@ Optimizer
     mindspore.nn.Rprop
     mindspore.nn.SGD
     mindspore.nn.thor
+    mindspore.nn.PowerSign
 
 Evaluation Metrics
 ------------------

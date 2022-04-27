@@ -115,7 +115,7 @@ class PowerSign(Optimizer):
 
             - Tensor: A tensor with float32 or float16 data type.
 
-        beta (Union[float, Tensor]):
+        beta (Union[float, Tensor]): Range (0.0, 1.0).
 
             - float: A scalar with float data type.
 
@@ -143,13 +143,12 @@ class PowerSign(Optimizer):
         tuple[bool]. All elements are True.
 
     Raises:
-        TypeError: If dtype of `logbase`, `sign_decay`, `beta` is neither float16 nor float32.
         TypeError: If `learning_rate` is not one of int, float, Tensor, Iterable, LearningRateSchedule.
-        TypeError: If `logbase`, `sign_decay` or `beta` is neither a Number nor a Tensor.
         TypeError: If element of `parameters` is neither Parameter nor dict.
-        TypeError: If `loss_scale` is not a float.
+        TypeError: If dtype of `logbase`, `sign_decay`, `beta` or `loss_scale` is neither float16 nor float32.
         TypeError: If `weight_decay` is neither float nor int.
         ValueError: If `loss_scale` is less than or equal to 0.
+        ValueError: If `beta` is not in range (0.0, 1.0)..
         ValueError: If `weight_decay` is less than 0.
 
     Supported Platforms:
