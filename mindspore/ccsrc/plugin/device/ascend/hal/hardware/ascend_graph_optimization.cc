@@ -140,7 +140,7 @@ void AscendGraphOptimization::OptimizeExecutionOrder(const KernelGraphPtr &graph
       MS_EXCEPTION_IF_NULL(ffts_graph);
       for (const auto &sub_node : ffts_graph->execution_order()) {
         if (sub_node->isa<CNode>() && IsPrimitiveCNode(sub_node->cast<CNodePtr>(), prim::kPrimPhonySplit)) {
-          opt::AssignPhonySplitAttr(node);
+          opt::AssignPhonySplitAttr(sub_node);
         }
       }
     }
