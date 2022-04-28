@@ -76,6 +76,7 @@ class KernelInfo : public KernelInfoDevice {
   // Set output and input reference. If all_ref is set true, each output is a reference to the input with the same
   // index.
   void set_ref_map(const bool &all_ref, const OutputInputRefMap &ref_map);
+
   const OutputInputRefMap &out_in_ref_map() const { return out_in_ref_map_; }
 
  private:

@@ -19,6 +19,7 @@
 #include <map>
 #include <utility>
 #include <algorithm>
+#include <functional>
 #include "runtime/graph_scheduler/graph_scheduler.h"
 #include "runtime/pynative/op_executor.h"
 #include "runtime/device/device_address.h"
@@ -31,6 +32,8 @@
 #include "backend/common/optimizer/helper.h"
 #include "base/base_ref_utils.h"
 #include "include/common/debug/dump_proto.h"
+#include "kernel/common_utils.h"
+
 #ifdef ENABLE_DEBUGGER
 #include "debug/debugger/debugger.h"
 #endif
@@ -573,6 +576,9 @@ GraphId GraphCompiler::CompileGraph(const session::OpRunInfo &op_run_info, bool 
   MS_EXCEPTION_IF_NULL(device_context);
   device_context->OptimizeSingleOpGraph(graph);
 
+  // Update ref info of graph.
+  UpdateRefInfoBeforeCreateKernel(op_run_info, graph);
+
   // Create device address for all anf nodes of graph.
   CreateDeviceAddressWithoutWorkspace(graph, device_context, op_run_info.is_gradient_out);
 
@@ -589,6 +595,18 @@ GraphId GraphCompiler::CompileGraph(const session::OpRunInfo &op_run_info, bool 
   UpdateRefCountForGraphOutput(outputs_with_index);
   AnfAlgo::UpdateGraphValidRefPair(graph);
   return graph->graph_id();
+}
+
+void GraphCompiler::UpdateRefInfoBeforeCreateKernel(const session::OpRunInfo &op_run_info,
+                                                    const KernelGraphPtr &graph) {
+  // Building Graph and Create Kernel is async, under pynative mode.Ref info is bind with kernel.
+  // So need to get ref info to generate output addr, before create kernel.
+  if (op_run_info.device_target != "CPU" && op_run_info.device_target != "GPU") {
+    // just ascend ref mode is diff with cpu and gpu
+    return;
+  }
+
+  AddOutInRefToGraph(graph);
 }
 
 void GraphCompiler::BuildSingleOpGraphs(const std::vector<KernelGraphPtr> &graphs,
