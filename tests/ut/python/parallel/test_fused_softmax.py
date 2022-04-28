@@ -161,7 +161,7 @@ def test_softmax_hybrid_with_repeat_parallel():
     compile_net(net)
 
 
-def test_softmax_hybrid_with_repeat_parallel():
+def test_softmax_hybrid_with_half_repeat_parallel():
     """
     Feature: distribute operator softmax in auto parallel.
     Description: hybrid parallel with half repeate softmax net in auto parallel.
