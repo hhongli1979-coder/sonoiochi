@@ -199,9 +199,9 @@ def test_gatherv_and_softmax_9():
     strategy1 = ((8,), (1, 1))
     strategy2 = ((4, 2), (4, 2))
     strategy3 = ((8, 1, 1),)
-    net = GradWrap(NetWithLoss(Net(0, strategy1, strategy2, strategy3))
-    x=Tensor(np.ones([64]), dtype=ms.float32)
-    y=Tensor(np.ones([64, 64]), dtype=ms.float32)
+    net = GradWrap(NetWithLoss(Net(0, strategy1, strategy2, strategy3)))
+    x = Tensor(np.ones([64]), dtype=ms.float32)
+    y = Tensor(np.ones([64, 64]), dtype=ms.float32)
     compile_graph(net, 8, "semi_auto_parallel", x, y)
 
 
@@ -211,14 +211,14 @@ def test_gather_softmax_forward_all_reduce():
     Description: gather net using forward all_reduce in semi auto parallel, gather axis is 0.
     Expectation: compile done without error.
     """
-    strategy1=((8, 1), (1, 1))
-    strategy2=((2, 4, 1), (2, 4, 1))
-    strategy3=((8, 1, 1),)
+    strategy1 = ((8, 1), (1, 1))
+    strategy2 = ((2, 4, 1), (2, 4, 1))
+    strategy3 = ((8, 1, 1),)
     context.set_auto_parallel_context(dataset_strategy="full_batch")
-    net=GradWrap(NetWithLoss(
+    net = GradWrap(NetWithLoss(
         Net(0, strategy1, strategy2, strategy3, shape=[2, 64])))
-    x=Tensor(np.ones([64, 64]), dtype=ms.float32)
-    y=Tensor(np.ones([2, 64, 64]), dtype=ms.float32)
+    x = Tensor(np.ones([64, 64]), dtype=ms.float32)
+    y = Tensor(np.ones([2, 64, 64]), dtype=ms.float32)
     compile_graph(net, 8, "semi_auto_parallel", x, y)
 
 
@@ -228,14 +228,14 @@ def test_gather_softmax_shard_batch_and_axis():
     Description: gather net with batch and axis sharding strategy in semi auto parallel, gather axis is 0.
     Expectation: compile done without error.
     """
-    strategy1=((4, 1), (2, 1))
-    strategy2=((2, 4, 1), (2, 4, 1))
-    strategy3=((8, 1, 1),)
+    strategy1 = ((4, 1), (2, 1))
+    strategy2 = ((2, 4, 1), (2, 4, 1))
+    strategy3 = ((8, 1, 1),)
     context.set_auto_parallel_context(dataset_strategy="full_batch")
-    net=GradWrap(NetWithLoss(
+    net = GradWrap(NetWithLoss(
         Net(0, strategy1, strategy2, strategy3, shape=[2, 64])))
-    x=Tensor(np.ones([64, 64]), dtype=ms.float32)
-    y=Tensor(np.ones([2, 64, 64]), dtype=ms.float32)
+    x = Tensor(np.ones([64, 64]), dtype=ms.float32)
+    y = Tensor(np.ones([2, 64, 64]), dtype=ms.float32)
     compile_graph(net, 8, "semi_auto_parallel", x, y)
 
 
@@ -245,14 +245,14 @@ def test_gather_softmax_split_axis_0_repeat_calc():
     Description: gather net with repeat calculate strategy in semi auto parallel, gather axis is 0.
     Expectation: compile done without error.
     """
-    strategy1=((4, 1), (1, 1))
-    strategy2=((2, 4, 1), (2, 4, 1))
-    strategy3=((8, 1, 1),)
+    strategy1 = ((4, 1), (1, 1))
+    strategy2 = ((2, 4, 1), (2, 4, 1))
+    strategy3 = ((8, 1, 1),)
     context.set_auto_parallel_context(dataset_strategy="full_batch")
-    net=GradWrap(NetWithLoss(
+    net = GradWrap(NetWithLoss(
         Net(0, strategy1, strategy2, strategy3, shape=[2, 64])))
-    x=Tensor(np.ones([64, 64]), dtype=ms.float32)
-    y=Tensor(np.ones([2, 64, 64]), dtype=ms.float32)
+    x = Tensor(np.ones([64, 64]), dtype=ms.float32)
+    y = Tensor(np.ones([2, 64, 64]), dtype=ms.float32)
     compile_graph(net, 8, "semi_auto_parallel", x, y)
 
 
@@ -262,9 +262,9 @@ def test_gather_softmax_auto0():
     Description: gather net without strategy in auto parallel, gather axis is 0.
     Expectation: compile done without error.
     """
-    net=GradWrap(NetWithLoss(Net(0)))
-    x=Tensor(np.ones([64, 32]), dtype=ms.float32)
-    y=Tensor(np.ones([64, 64, 32]), dtype=ms.float32)
+    net = GradWrap(NetWithLoss(Net(0)))
+    x = Tensor(np.ones([64, 32]), dtype=ms.float32)
+    y = Tensor(np.ones([64, 64, 32]), dtype=ms.float32)
     compile_graph(net, 8, "auto_parallel", x, y)
 
 
@@ -274,9 +274,9 @@ def test_gather_softmax_auto1():
     Description: gather net without strategy in auto parallel, gather axis is 1.
     Expectation: compile done without error.
     """
-    net=GradWrap(NetWithLoss(Net(1)))
-    x=Tensor(np.ones([64, 32]), dtype=ms.float32)
-    y=Tensor(np.ones([64, 64, 64]), dtype=ms.float32)
+    net = GradWrap(NetWithLoss(Net(1)))
+    x = Tensor(np.ones([64, 32]), dtype=ms.float32)
+    y = Tensor(np.ones([64, 64, 64]), dtype=ms.float32)
     compile_graph(net, 8, "auto_parallel", x, y)
 
 
@@ -286,14 +286,14 @@ def test_gather_softmax_out_strategy_allreduce():
     Description: axis is 0, split axis with device num and out strategy use allreduce.
     Expectation: compile done without error.
     """
-    strategy1=((8, 1), (1, 1))
-    out_strategy=((1, 1, 1),)
-    strategy2=((2, 4, 1), (2, 4, 1))
-    strategy3=((8, 1, 1),)
-    net=GradWrap(NetWithLoss(
+    strategy1 = ((8, 1), (1, 1))
+    out_strategy = ((1, 1, 1),)
+    strategy2 = ((2, 4, 1), (2, 4, 1))
+    strategy3 = ((8, 1, 1),)
+    net = GradWrap(NetWithLoss(
         Net(0, strategy1, strategy2, strategy3, gather_out_strategy=out_strategy)))
-    x=Tensor(np.ones([64, 64]), dtype=ms.float32)
-    y=Tensor(np.ones([64, 64, 64]), dtype=ms.float32)
+    x = Tensor(np.ones([64, 64]), dtype=ms.float32)
+    y = Tensor(np.ones([64, 64, 64]), dtype=ms.float32)
     compile_graph(net, 8, "semi_auto_parallel", x, y)
 
 
@@ -303,15 +303,15 @@ def test_gather_softmax_out_strategy_allreduce_repeat_calc():
     Description: axis is 0, split axis, split num small than device num and out strategy use allreduce.
     Expectation: compile done without error.
     """
-    strategy1=((4, 1), (1, 1))
-    out_strategy=((1, 1, 1),)
-    strategy2=((2, 4, 1), (2, 4, 1))
-    strategy3=((8, 1, 1),)
+    strategy1 = ((4, 1), (1, 1))
+    out_strategy = ((1, 1, 1),)
+    strategy2 = ((2, 4, 1), (2, 4, 1))
+    strategy3 = ((8, 1, 1),)
 
-    net=GradWrap(NetWithLoss(
+    net = GradWrap(NetWithLoss(
         Net(0, strategy1, strategy2, strategy3, gather_out_strategy=out_strategy)))
-    x=Tensor(np.ones([64, 64]), dtype=ms.float32)
-    y=Tensor(np.ones([64, 64, 64]), dtype=ms.float32)
+    x = Tensor(np.ones([64, 64]), dtype=ms.float32)
+    y = Tensor(np.ones([64, 64, 64]), dtype=ms.float32)
     compile_graph(net, 8, "semi_auto_parallel", x, y)
 
 
@@ -321,14 +321,14 @@ def test_gather_softmax_out_strategy_reducescatter():
     Description: axis is 0, split axis with device num and out strategy use reducescatter.
     Expectation: compile done without error.
     """
-    strategy1=((8, 1), (1, 1))
-    out_strategy=((8, 1, 1),)
-    strategy2=((2, 4, 1), (2, 4, 1))
-    strategy3=((8, 1, 1),)
-    net=GradWrap(NetWithLoss(
+    strategy1 = ((8, 1), (1, 1))
+    out_strategy = ((8, 1, 1),)
+    strategy2 = ((2, 4, 1), (2, 4, 1))
+    strategy3 = ((8, 1, 1),)
+    net = GradWrap(NetWithLoss(
         Net(0, strategy1, strategy2, strategy3, gather_out_strategy=out_strategy)))
-    x=Tensor(np.ones([64, 64]), dtype=ms.float32)
-    y=Tensor(np.ones([64, 64, 64]), dtype=ms.float32)
+    x = Tensor(np.ones([64, 64]), dtype=ms.float32)
+    y = Tensor(np.ones([64, 64, 64]), dtype=ms.float32)
     compile_graph(net, 8, "semi_auto_parallel", x, y)
 
 
@@ -338,14 +338,14 @@ def test_gatherv2_out_strategy_reducescatter_repeat_calc():
     Description: axis is 0, split axis, split num small than device num and out strategy use reducescatter.
     Expectation: compile done without error.
     """
-    strategy1=((4, 1), (1, 1))
-    out_strategy=((4, 1, 1),)
-    strategy2=((2, 4, 1), (2, 4, 1))
-    strategy3=((8, 1, 1),)
-    net=GradWrap(NetWithLoss(
+    strategy1 = ((4, 1), (1, 1))
+    out_strategy = ((4, 1, 1),)
+    strategy2 = ((2, 4, 1), (2, 4, 1))
+    strategy3 = ((8, 1, 1),)
+    net = GradWrap(NetWithLoss(
         Net(0, strategy1, strategy2, strategy3, gather_out_strategy=out_strategy)))
-    x=Tensor(np.ones([64, 64]), dtype=ms.float32)
-    y=Tensor(np.ones([64, 64, 64]), dtype=ms.float32)
+    x = Tensor(np.ones([64, 64]), dtype=ms.float32)
+    y = Tensor(np.ones([64, 64, 64]), dtype=ms.float32)
     compile_graph(net, 8, "semi_auto_parallel", x, y)
 
 
@@ -355,14 +355,14 @@ def test_gatherv2_shard_batch_and_axis_out_strategy_allreduce():
     Description: axis is 0, split axis and batch, out strategy use allreduce.
     Expectation: compile done without error.
     """
-    strategy1=((4, 1), (2, 1))
-    out_strategy=((2, 1, 1),)
-    strategy2=((2, 4, 1), (2, 4, 1))
-    strategy3=((8, 1, 1),)
-    net=GradWrap(NetWithLoss(
+    strategy1 = ((4, 1), (2, 1))
+    out_strategy = ((2, 1, 1),)
+    strategy2 = ((2, 4, 1), (2, 4, 1))
+    strategy3 = ((8, 1, 1),)
+    net = GradWrap(NetWithLoss(
         Net(0, strategy1, strategy2, strategy3, gather_out_strategy=out_strategy)))
-    x=Tensor(np.ones([64, 64]), dtype=ms.float32)
-    y=Tensor(np.ones([64, 64, 64]), dtype=ms.float32)
+    x = Tensor(np.ones([64, 64]), dtype=ms.float32)
+    y = Tensor(np.ones([64, 64, 64]), dtype=ms.float32)
     compile_graph(net, 8, "semi_auto_parallel", x, y)
 
 
@@ -372,14 +372,14 @@ def test_gatherv2_shard_batch_and_axis_out_strategy_reducescatter():
     Description: axis is 0, split axis and batch, out strategy use reducescatter.
     Expectation: compile done without error.
     """
-    strategy1=((4, 1), (2, 1))
-    out_strategy=((8, 1, 1),)
-    strategy2=((2, 4, 1), (2, 4, 1))
-    strategy3=((8, 1, 1),)
-    net=GradWrap(NetWithLoss(
+    strategy1 = ((4, 1), (2, 1))
+    out_strategy = ((8, 1, 1),)
+    strategy2 = ((2, 4, 1), (2, 4, 1))
+    strategy3 = ((8, 1, 1),)
+    net = GradWrap(NetWithLoss(
         Net(0, strategy1, strategy2, strategy3, gather_out_strategy=out_strategy)))
-    x=Tensor(np.ones([64, 64]), dtype=ms.float32)
-    y=Tensor(np.ones([64, 64, 64]), dtype=ms.float32)
+    x = Tensor(np.ones([64, 64]), dtype=ms.float32)
+    y = Tensor(np.ones([64, 64, 64]), dtype=ms.float32)
     compile_graph(net, 8, "semi_auto_parallel", x, y)
 
 
@@ -389,14 +389,14 @@ def test_gatherv2_target_cpu_reducescatter():
     Description: axis is 0, split axis and batch, out strategy use reducescatter.
     Expectation: compile done without error.
     """
-    strategy1=((8, 1), (1, 1))
-    out_strategy=((8, 1, 1),)
-    strategy2=((2, 4, 1), (2, 4, 1))
-    strategy3=((8, 1, 1),)
-    net=GradWrap(NetWithLoss(Net(0, strategy1, strategy2, strategy3,
+    strategy1 = ((8, 1), (1, 1))
+    out_strategy = ((8, 1, 1),)
+    strategy2 = ((2, 4, 1), (2, 4, 1))
+    strategy3 = ((8, 1, 1),)
+    net = GradWrap(NetWithLoss(Net(0, strategy1, strategy2, strategy3,
                                    target="CPU", gather_out_strategy=out_strategy)))
-    x=Tensor(np.ones([64, 64]), dtype=ms.float32)
-    y=Tensor(np.ones([64, 64, 64]), dtype=ms.float32)
+    x = Tensor(np.ones([64, 64]), dtype=ms.float32)
+    y = Tensor(np.ones([64, 64, 64]), dtype=ms.float32)
     compile_graph(net, 8, "semi_auto_parallel", x, y)
 
 
@@ -406,12 +406,12 @@ def test_gatherv2_target_cpu_allreduce():
     Description: axis is 0, split axis and batch, out strategy use allreduce.
     Expectation: compile done without error.
     """
-    strategy1=((8, 1), (1, 1))
-    out_strategy=((1, 1, 1),)
-    strategy2=((2, 4, 1), (2, 4, 1))
-    strategy3=((8, 1, 1),)
-    net=GradWrap(NetWithLoss(Net(0, strategy1, strategy2, strategy3,
+    strategy1 = ((8, 1), (1, 1))
+    out_strategy = ((1, 1, 1),)
+    strategy2 = ((2, 4, 1), (2, 4, 1))
+    strategy3 = ((8, 1, 1),)
+    net = GradWrap(NetWithLoss(Net(0, strategy1, strategy2, strategy3,
                                    target="CPU", gather_out_strategy=out_strategy)))
-    x=Tensor(np.ones([64, 64]), dtype=ms.float32)
-    y=Tensor(np.ones([64, 64, 64]), dtype=ms.float32)
+    x = Tensor(np.ones([64, 64]), dtype=ms.float32)
+    y = Tensor(np.ones([64, 64, 64]), dtype=ms.float32)
     compile_graph(net, 8, "semi_auto_parallel", x, y)
