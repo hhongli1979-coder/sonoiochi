@@ -41,25 +41,6 @@ class Net(Cell):
         return out
 
 
-class Net2(Cell):
-    def __init__(self, mul_weight, strategy1=None, strategy2=None, strategy3=None):
-        super().__init__()
-        self.begin_norm_axis = 2
-        self.begin_params_axis = 1
-        self.mul = P.Mul().shard(strategy1)
-        self.softmax = P.Softmax().shard(strategy2)
-        self.relu = P.ReLU().shard(strategy2)
-        self.mul2 = P.Mul().shard(strategy3)
-        self.mul_weight = Parameter(mul_weight, "w1")
-        self.normalized_shape = [64, 32, 16]
-
-    def construct(self, x, b):
-        out = self.mul(x, self.mul_weight)
-        out, _, _ = self.softmax(out)
-        out = self.mul2(out, b)
-        return out
-
-
 _x = Tensor(np.ones([16, 64, 32, 16]), dtype=ms.float32)
 _w = Tensor(np.ones([16, 64, 32, 16]), dtype=ms.float32)
 _b = Tensor(np.ones([16, 64, 32, 16]), dtype=ms.float32)
