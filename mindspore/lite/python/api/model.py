@@ -27,9 +27,15 @@ class ModelType(Enum):
 
 class Model:
     """
-    Model Class
+    Model defines model in MindSpore for compiling and running.
 
     Args:
+    Examples:
+            >>> import mindspore_lite as mslite
+            >>> model = mslite.model.Model()
+
+            >>> context.append_device_info(mslite.context.CPUDeviceInfo())
+            >>> model.build_from_file("model.ms", mslite.model.ModelType.MINDIR_LITE, context)
     """
     def __init__(self):
         self._model = _c_lite_wrapper.ModelBind()
@@ -41,7 +47,10 @@ class Model:
         return self._model.build_from_file(model_path, _model_type, context._context)
 
     def resize(self, inputs, dims):
-        return self._model.resize(inputs, dims)
+        ret = self._model.resize(inputs, dims)
+        if ret != 0:
+            raise RuntimeError(f"Resize failed! Error code is {ret}")
+        return ret
 
     def predict(self, inputs, outputs, before=None, after=None):
         """model predict"""

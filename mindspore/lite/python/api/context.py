@@ -126,16 +126,47 @@ class GPUDeviceInfo(DeviceInfo):
               f"precision_mode: {self._device_info.get_precision_mode()}."
         return res
 
+    def get_device_type(self):
+        """
+        Get the type of this DeviceInfoContext.
+        """
+        return self._device_info.get_device_type()
+
+    def get_enable_fp16(self):
+        """
+        Get enables to perform the float16 inference
+        """
+        return self._device_info.get_enable_fp16()
+
+    def get_precision_mode(self):
+        """
+        Get the precision mode.
+        """
+        return self._device_info.get_precision_mode()
+
+    def get_device_id(self):
+        """
+        Get the device id.
+        """
+        return self._device_info.get_device_id()
+
     def get_rank_id(self):
+        """
+        Get the distribution rank id.
+        """
         return self._device_info.get_rank_id()
 
     def get_group_size(self):
+        """
+        Get the distribution group size.
+        """
         return self._device_info.get_group_size()
 
 
 class AscendDeviceInfo(DeviceInfo):
     """
     Helper class to set Ascend device infos.
+    Derived from DeviceInfoContext, The configuration of the model running on the Ascend.
 
     Args:
         device_id(int, optional): The device id.
@@ -163,14 +194,20 @@ class AscendDeviceInfo(DeviceInfo):
         super(AscendDeviceInfo, self).__init__()
         self._device_info = _c_lite_wrapper.AscendDeviceInfoBind()
         self._device_info.set_device_id(device_id)
-        self._device_info.set_input_format(input_format)
-        self._device_info.set_input_shape(input_shape)
+        if input_format != None:
+            self._device_info.set_input_format(input_format)
+        if input_shape != None:
+            self._device_info.set_input_shape(input_shape)
         self._device_info.set_precision_mode(precision_mode)
         self._device_info.set_op_select_impl_mode(op_select_impl_mode)
-        self._device_info.set_dynamic_batch_size(dynamic_batch_size)
-        self._device_info.set_dynamic_image_size(dynamic_image_size)
-        self._device_info.set_fusion_switch_config_path(fusion_switch_config_path)
-        self._device_info.set_insert_op_cfg_path(insert_op_cfg_path)
+        if dynamic_batch_size != None:
+            self._device_info.set_dynamic_batch_size(dynamic_batch_size)
+        if dynamic_image_size != None:
+            self._device_info.set_dynamic_image_size(dynamic_image_size)
+        if fusion_switch_config_path != None:
+            self._device_info.set_fusion_switch_config_path(fusion_switch_config_path)
+        if insert_op_cfg_path != None:
+            self._device_info.set_insert_op_cfg_path(insert_op_cfg_path)
 
     def __str__(self):
         res = f"device_type: {self._device_info.get_device_type()}, " \
@@ -184,3 +221,63 @@ class AscendDeviceInfo(DeviceInfo):
               f"fusion_switch_config_path: {self._device_info.get_fusion_switch_config_path()}, " \
               f"insert_op_cfg_path: {self._device_info.get_insert_op_cfg_path()}."
         return res
+
+    def get_device_type(self):
+        """
+        Get the type of this DeviceInfoContext.
+        """
+        return self._device_info.get_device_type()
+
+    def get_device_id(self):
+        """
+        Get the device id.
+        """
+        return self._device_info.get_device_id()
+
+    def get_input_format(self):
+        """
+        Get format of model inputs.
+        """
+        return self._device_info.get_input_format()
+
+    def get_input_shape(self):
+        """
+        Get shape of model inputs.
+        """
+        return self._device_info.get_input_shape()
+
+    def get_precision_mode(self):
+        """
+        Get precision mode of model.
+        """
+        return self._device_info.get_precision_mode()
+
+    def get_op_select_impl_mode(self):
+        """
+        Get op select implementation mode.
+        """
+        return self._device_info.get_op_select_impl_mode()
+
+    def get_dynamic_batch_size(self):
+        """
+        Get dynamic batch size of model inputs.
+        """
+        return self._device_info.get_dynamic_batch_size()
+
+    def get_dynamic_image_size(self):
+        """
+        Get dynamic image size of model inputs.
+        """
+        return self._device_info.get_dynamic_image_size()
+
+    def get_fusion_switch_config_path(self):
+        """
+        Get the path of the fusion switch config file.
+        """
+        return self._device_info.get_fusion_switch_config_path()
+
+    def get_insert_op_cfg_path(self):
+        """
+        Get AIPP configuration file path.
+        """
+        return self._device_info.get_insert_op_cfg_path()
