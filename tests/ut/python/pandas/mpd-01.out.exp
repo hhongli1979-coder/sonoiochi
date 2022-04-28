@@ -114,7 +114,8 @@ Plan:
 ===========
 mdf_sum is 
 ===========
-3
+0    3
+dtype: int64
 ============================================
 TC#6: Create a DataFrame from a dict of data
 ============================================
@@ -362,7 +363,8 @@ Plan:
 |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 == End ==
 
-70
+0    70
+dtype: int64
 =======================================================================
 TC#28: Test a projection followed by a selection and another projection
 =======================================================================
@@ -689,14 +691,10 @@ Plan:
 |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
    col1
-0   NaN
-1   NaN
-2   NaN
-3   NaN
-4   5.0
-5   6.0
-6   7.0
-7   8.0
+4     5
+5     6
+6     7
+7     8
 ===================================================
 TC#32: Disable a rewrite on both SELECT and PROJECT
 ===================================================
@@ -798,12 +796,12 @@ Plan:
 |  |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
-time(compile) = 5.294322967529297 ms
-time(execution) = 5.970001220703125 ms
-time(run_project1) = 1.2326240539550781 ms
-time(run_compop) = 1.956939697265625 ms
-time(run_select) = 1.8756389617919922 ms
-time(run_projectn) = 0.7073879241943359 ms
+time(compile) = 3.632783889770508 ms
+time(execution) = 5.700588226318359 ms
+time(run_project1) = 1.0311603546142578 ms
+time(run_compop) = 1.745462417602539 ms
+time(run_select) = 2.0842552185058594 ms
+time(run_projectn) = 0.6737709045410156 ms
    col1
 4     5
 5     6

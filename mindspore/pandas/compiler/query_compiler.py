@@ -60,7 +60,11 @@ class QueryCompiler:
         drop = as_index
         if hashable(by) and not isinstance(by, pandas.Grouper):
             if axis == 0 and by in input_dataframe.columns:
-                by_dataframe = input_dataframe.backend_frame.get_columns(by)
+                # TODO: Check for 'by' is function and 'by' is dictionary and create test cases
+                if isinstance(by, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
+                    by_dataframe = input_dataframe.backend_frame.get_columns(by, is_series=False)
+                else:
+                    by_dataframe = input_dataframe.backend_frame.get_columns(by, is_series=True)
                 by_names = by
             else:
                 raise NotImplementedError("Current groupby doesn't support the single key not in the columns.")
@@ -69,7 +73,10 @@ class QueryCompiler:
                 raise NotImplementedError(f"Current Groupby doesn't support input type {type(input_dataframe)}.")
             # Implementing all by in the dataframe columns
             if axis == 0 and all((hashable(b) and b in input_dataframe.columns) for b in by):
-                by_dataframe = input_dataframe.backend_frame.get_columns(by)
+                if isinstance(by, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
+                    by_dataframe = input_dataframe.backend_frame.get_columns(by, is_series=False)
+                else:
+                    by_dataframe = input_dataframe.backend_frame.get_columns(by, is_series=True)
                 by_names = by
         elif isinstance(by, pandas.Grouper):
             drop = True
@@ -420,10 +427,11 @@ class QueryCompiler:
             if columns not in df.columns:
                 raise AttributeError(f"{type(df).__name__} object has no attribute '{columns}'")
             columns = [columns]
-        frame = df.backend_frame.get_columns(columns, lhs, op, rhs)
         if output_series:
+            frame = df.backend_frame.get_columns(columns, lhs, op, rhs, is_series=True)
             return mpd.Series(frame)
         else:
+            frame = df.backend_frame.get_columns(columns, lhs, op, rhs, is_series=False)
             return mpd.DataFrame(frame)
 
     @classmethod
@@ -1113,7 +1121,7 @@ class QueryCompiler:
 
         if drop:
             new_columns_list = [i for i in frame.columns_from_partitions() if i not in to_remove]
-            result = frame.get_columns(new_columns_list)
+            result = frame.get_columns(new_columns_list, is_series=False)
         else:
             result = frame.copy()
 
