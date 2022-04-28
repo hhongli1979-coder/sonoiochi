@@ -63,7 +63,7 @@ class AscendDeviceContext : public DeviceContext {
   // Select the matching backend kernels according to the data type and format of input and output for all
   // execution operators, and set final device data type and format information for backend kernels, device
   // data type and format which replace original data type and format will use for executing kernels.
-  void SetOperatorInfo(const std::vector<CNodePtr> &nodes) const override;
+  void SetOperatorInfo(const KernelGraphPtr &graph) const override;
 
   // Generate 'KernelMod' for all kernels and set 'KernelMod' into kernel,
   // 'KernelMod' is real executive object of kernel.
@@ -142,7 +142,8 @@ class AscendDeviceContext : public DeviceContext {
   bool MemoryCopyAsync(const CNodePtr &node, const vector<AddressPtr> &inputs, const vector<AddressPtr> &outputs) const;
   void GenKernelEvents(const NotNull<KernelGraphPtr> &root_graph) const;
   void InsertEventBeforeRunTask(const KernelGraphPtr &graph) const;
-  void SetAtomicCleanToNodes(const KernelGraphPtr &graph) const;
+  void SetAtomicCleanToNodes(const KernelGraphPtr &graph,
+                             const std::map<CNodePtr, std::vector<CNodePtr>> &atomics_node) const;
 
   void ReportErrorMessage() const;
   void ReportWarningMessage() const;

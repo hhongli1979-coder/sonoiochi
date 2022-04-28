@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_CONVERTER_FLAGS_H
-#define MINDSPORE_LITE_TOOLS_CONVERTER_CONVERTER_FLAGS_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_CONVERTER_FLAGS_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_CONVERTER_FLAGS_H_
 
 #include <string>
 #include <vector>
@@ -51,7 +51,7 @@ class Flags : public virtual mindspore::lite::FlagParser {
  public:
   Flags();
 
-  ~Flags() override;
+  ~Flags() = default;
 
   int InitInputOutputDataType();
 
@@ -73,7 +73,11 @@ class Flags : public virtual mindspore::lite::FlagParser {
 
   int InitSaveFP16();
 
+  int InitNoFusion();
+
   void InitAclDefaultOption();
+
+  int InitExportMindIR();
 
   int Init(int argc, const char **argv);
 
@@ -88,6 +92,7 @@ class Flags : public virtual mindspore::lite::FlagParser {
   TypeId outputDataType;
   std::string saveFP16Str = "off";
   bool saveFP16 = false;
+  std::string noFusionStr = "false";
   std::string inputDataTypeStr;
   std::string outputDataTypeStr;
   ParallelSplitConfig parallel_split_config_{};
@@ -105,6 +110,7 @@ class Flags : public virtual mindspore::lite::FlagParser {
   std::string encKeyStr;
   std::string encMode = "AES-GCM";
   std::string inferStr;
+  std::string exportMindIR;
 #ifdef ENABLE_OPENSSL
   std::string encryptionStr = "true";
   bool encryption = true;
@@ -115,6 +121,7 @@ class Flags : public virtual mindspore::lite::FlagParser {
   bool infer = false;
   unsigned char encKey[kEncMaxLen];
   size_t keyLen = 0;
+  bool export_mindir = false;
 
   lite::quant::CommonQuantParam commonQuantParam;
   lite::quant::MixedBitWeightQuantParam mixedBitWeightQuantParam;
@@ -130,4 +137,4 @@ std::string GetStrFromConfigFile(const std::string &file, const std::string &tar
 }  // namespace converter
 }  // namespace mindspore
 
-#endif
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_CONVERTER_FLAGS_H_

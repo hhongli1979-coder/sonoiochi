@@ -26,7 +26,7 @@
 #include "plugin/device/gpu/hal/device/distribution/collective_init.h"
 #include "include/common/utils/convert_utils.h"
 #include "utils/ms_context.h"
-#include "include/common/utils/context/graph_kernel_flags.h"
+#include "common/graph_kernel/graph_kernel_flags.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "plugin/device/gpu/hal/device/gpu_common.h"
 #include "utils/ms_utils.h"
@@ -35,6 +35,7 @@
 #include "plugin/device/gpu/hal/device/gpu_memory_copy_manager.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "ir/dtype.h"
+#include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 #ifndef ENABLE_SECURITY
 #include "profiler/device/gpu/gpu_profiling.h"
 #include "profiler/device/gpu/gpu_profiling_utils.h"
@@ -775,8 +776,11 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
     }
 
     if (common::AnfAlgo::IsDynamicShape(kernel)) {
-      gpu_kernel->InferOp();
-      gpu_kernel->InitOp();
+      opt::dynamic_shape::InferOp(kernel);
+      auto args = kernel::GetArgsFromCNode(kernel);
+      if (!gpu_kernel->Resize(args->op, args->inputs, args->outputs, args->depend_tensor_map)) {
+        MS_LOG(EXCEPTION) << "Node " << kernel->fullname_with_scope() << " Resize failed.";
+      }
     }
 
     AddressPtrList kernel_inputs;
@@ -802,7 +806,7 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
       LaunchKernelWithoutMock(graph, kernel, kernel_inputs, kernel_workspaces, kernel_outputs, profiling);
 
       if (gpu_kernel != nullptr && common::AnfAlgo::IsDynamicShape(kernel)) {
-        gpu_kernel->UpdateOp();
+        kernel::UpdateNodeShape(kernel);
       }
 #ifdef ENABLE_DEBUGGER
       MS_EXCEPTION_IF_NULL(debugger_);
@@ -893,8 +897,11 @@ bool GPUKernelRuntime::RunOpLaunchKernelDynamic(const session::KernelGraph *grap
     }
     // pre-processing for dynamic shape kernel
     if (common::AnfAlgo::IsDynamicShape(kernel)) {
-      gpu_kernel->InferOp();
-      gpu_kernel->InitOp();
+      opt::dynamic_shape::InferOp(kernel);
+      auto args = kernel::GetArgsFromCNode(kernel);
+      if (!gpu_kernel->Resize(args->op, args->inputs, args->outputs, args->depend_tensor_map)) {
+        MS_LOG(EXCEPTION) << "Node " << kernel->fullname_with_scope() << " Resize failed.";
+      }
     }
     // alloc kernel res
     AddressPtrList kernel_inputs;
@@ -903,13 +910,13 @@ bool GPUKernelRuntime::RunOpLaunchKernelDynamic(const session::KernelGraph *grap
     KernelLaunchInfo kernel_launch_info;
     GenLaunchArgs(*kernel_mod, kernel, &kernel_launch_info);
     MS_EXCEPTION_IF_NULL(stream_);
-    auto ret = kernel_mod->LaunchKernel(kernel_launch_info, stream_);
+    auto ret = kernel_mod->Launch(kernel_launch_info, stream_);
     if (!ret) {
       MS_LOG(ERROR) << "Launch kernel failed.";
       return false;
     }
     if (gpu_kernel != nullptr && common::AnfAlgo::IsDynamicShape(kernel)) {
-      gpu_kernel->UpdateOp();
+      kernel::UpdateNodeShape(kernel);
     }
   }
   return true;

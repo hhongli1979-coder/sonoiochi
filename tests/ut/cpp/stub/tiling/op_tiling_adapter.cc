@@ -15,7 +15,7 @@
  */
 
 #include <algorithm>
-#include "plugin/device/ascend/hal/device/executor/tiling/op_tiling_adapter.h"
+#include "plugin/device/ascend/kernel/tbe/tiling/op_tiling_adapter.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_build.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_dynaminc_shape_util.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
@@ -55,6 +55,7 @@ std::string OpTilingCalculateAdapter::GetRealOpType(const std::string &op_type) 
     {"DynamicResizeNearestNeighbor", "ResizeNearestNeighborV2"},
     {"ParallelResizeBilinear", "SyncResizeBilinearV2"},
     {"ParallelResizeBilinearGrad", "SyncResizeBilinearV2Grad"},
+    {"CeLU", "CeluV2"},
   };
   auto iter = kOpTypeMap.find(op_type);
   if (iter == kOpTypeMap.end()) {
@@ -96,11 +97,18 @@ void OpTilingCalculateAdapter::AddEdge(const ge::NodePtr &ge_node,
 
 void OpTilingCalculateAdapter::InitOpIoName(const CNodePtr &node) {}
 
-ge::Operator OpTilingCalculateAdapter::AnfNodeToGeNodeAdapter(
+ge::Operator OpTilingCalculateAdapter::AnfNodeToGeOperatorAdapter(
   const CNodePtr &node, ge::ComputeGraphPtr *ge_graph, const std::map<uint32_t, tensor::TensorPtr> &depend_tensor_map,
   const std::string &op_compile_info) {
   ge::Operator op;
   return op;
+}
+
+ge::NodePtr OpTilingCalculateAdapter::AnfNodeToGeNodeAdapter(
+  const CNodePtr &node, ge::ComputeGraphPtr *ge_graph, const std::map<uint32_t, tensor::TensorPtr> &depend_tensor_map,
+  const std::string &op_compile_info) {
+  ge::NodePtr ge_node;
+  return ge_node;
 }
 }  // namespace tiling
 }  // namespace device

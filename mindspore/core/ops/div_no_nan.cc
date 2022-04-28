@@ -21,7 +21,7 @@
 #include <algorithm>
 #include <set>
 
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "utils/tensor_construct_utils.h"
 #include "utils/check_convert_utils.h"
 #include "ops/op_utils.h"
@@ -163,7 +163,7 @@ ValuePtr DivNoNanInferValue(const PrimitivePtr &prim, const std::vector<Abstract
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(DivNoNan, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(DivNoNan, BaseOperator);
 AbstractBasePtr DivNoNanInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                               const std::vector<AbstractBasePtr> &input_args) {
   auto infer_shape = DivNoNanInferShape(primitive, input_args);

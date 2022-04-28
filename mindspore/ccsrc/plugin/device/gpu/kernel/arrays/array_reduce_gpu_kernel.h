@@ -34,7 +34,7 @@ const std::map<std::string, cudnnReduceTensorOp_t> kReduceTypeMap = {
   {"ReduceProd", CUDNN_REDUCE_TENSOR_MUL},
 };
 template <typename T, typename S = int64_t>
-class ArrayReduceGpuKernelMod : public NativeGpuKernelMod {
+class ArrayReduceGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   ArrayReduceGpuKernelMod() { ResetResource(); }
   ~ArrayReduceGpuKernelMod() override { DestroyResource(); }
@@ -87,13 +87,13 @@ class ArrayReduceGpuKernelMod : public NativeGpuKernelMod {
     auto type_name = TypeIdLabel(type_id);
     auto node_name = common::AnfAlgo::GetCNodeName(kernel_node);
     if ((node_name == kReduceAnyOpName || node_name == kReduceAllOpName) && type_id != kNumberTypeBool) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the input data type should be bool, but got " << type_name;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the input data type must be bool, but got " << type_name;
     }
     data_type_ = GetCudnnDataType(type_name);
     size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     constexpr size_t kDynamicAxisInputNum = 2;
     if (input_num != 1 && input_num != kDynamicAxisInputNum) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 1 or " << kDynamicAxisInputNum
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be 1 or " << kDynamicAxisInputNum
                         << ", but got " << input_num;
     }
     if (input_num == kDynamicAxisInputNum) {
@@ -101,10 +101,10 @@ class ArrayReduceGpuKernelMod : public NativeGpuKernelMod {
     }
     size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs should be 1, but got " << output_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs must be 1, but got " << output_num;
     }
     auto inputA_shape = AnfAlgo::GetInputDeviceShapeAdaptively(kernel_node, 0);
-    if (is_dynamic_axis_ && NeedSkipExecute(kernel_node)) {
+    if (is_dynamic_axis_ && AnfAlgo::IsDynamicShapeSkipExecute(kernel_node)) {
       need_skip_execute_ = true;
       input_size_ = std::accumulate(inputA_shape.begin(), inputA_shape.end(), sizeof(T), std::multiplies<size_t>());
       InitSizeLists();
@@ -114,7 +114,8 @@ class ArrayReduceGpuKernelMod : public NativeGpuKernelMod {
     int input_dim_length = SizeToInt(AnfAlgo::GetInputDeviceShapeAdaptively(kernel_node, 0).size());
     std::vector<int64_t> attr_axis;
     if (is_dynamic_axis_) {
-      get_dynamic_axis_value_ = GetDynamicAttrIntValue(kernel_node, kAxisIndex_, &attr_axis);
+      get_dynamic_axis_value_ =
+        GetDynamicAttrIntValue(kernel_node, kAxisIndex_, &attr_axis, kernel::GetKernelDepends(kernel_node));
       if (!get_dynamic_axis_value_) {
         InitSizeLists();
         return true;

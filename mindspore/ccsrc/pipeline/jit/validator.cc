@@ -30,7 +30,6 @@
 namespace mindspore {
 namespace validator {
 using mindspore::abstract::AbstractBase;
-using mindspore::abstract::AbstractClass;
 using mindspore::abstract::AbstractCOOTensor;
 using mindspore::abstract::AbstractCSRTensor;
 using mindspore::abstract::AbstractError;
@@ -82,7 +81,7 @@ bool CheckAbstractScalar(const AnfNodePtr &node) {
   if (abstract->isa<AbstractScalar>()) {
     TypePtr type = abstract->GetTypeTrack();
     MS_EXCEPTION_IF_NULL(type);
-    if (type->isa<EnvType>()) {
+    if (type->isa<EnvType>() || type->isa<MsClassType>()) {
       MS_LOG(EXCEPTION) << "Illegal type in the graph: " << abstract->ToString() << ", node: " << node->DebugString();
     }
     if (type->isa<Problem>() || type->isa<External>()) {
@@ -107,7 +106,7 @@ void ValidateAbstract(const AnfNodePtr &node) {
     MS_LOG(DEBUG) << "Abstract is null in node: " << node->DebugString();
     return;
   }
-  if (abstract->isa<AbstractClass>() || abstract->isa<AbstractJTagged>()) {
+  if (abstract->isa<AbstractJTagged>()) {
     // Validate a type.
     MS_LOG(EXCEPTION) << "Illegal type in the graph: " << abstract->ToString() << ", node: " << node->DebugString();
   }

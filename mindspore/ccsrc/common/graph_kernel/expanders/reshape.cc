@@ -16,7 +16,7 @@
 #include <memory>
 #include <vector>
 
-#include "common/graph_kernel/expanders/expander_factory.h"
+#include "common/graph_kernel/expanders/op_desc_registry.h"
 
 namespace mindspore::graphkernel::expanders {
 class ExpandDims : public OpDesc {
@@ -32,7 +32,8 @@ class ExpandDims : public OpDesc {
     for (auto x : axis) {
       int64_t rank = static_cast<int64_t>(new_shape.size());
       if (x > rank || x < -rank - 1) {
-        MS_LOG(EXCEPTION) << "ExpandDims axis " << x << " is out of range of [" << (-rank - 1) << ", " << rank << "]";
+        MS_LOG(EXCEPTION) << "ExpandDims attr 'axis' value " << x << " is out of range of [" << (-rank - 1) << ", "
+                          << rank << "]";
       }
       if (x >= 0) {
         (void)new_shape.insert(new_shape.begin() + x, 1LL);
@@ -44,15 +45,52 @@ class ExpandDims : public OpDesc {
   }
 
  protected:
-  NodePtrList Expand() override {
-    const auto &inputs = gb.Get()->inputs();
+  NodePtrList Expand(const NodePtrList &inputs) override {
     const auto &input_x = inputs[0];
-    auto shape = MakeValue(ExpandDims::InferShape(input_x->shape, GetAxisList(this->attrs_["axis"])));
-    auto result = gb.Emit("Reshape", {input_x}, {{"shape", shape}});
+    auto target_shape = ExpandDims::InferShape(input_x->shape, GetAxisList(this->attrs_["axis"]));
+    auto result = gb.Reshape(input_x, target_shape);
     return {result};
   }
 };
-OP_EXPANDER_REGISTER("ExpandDims", ExpandDims);
+EXPANDER_OP_DESC_REGISTER("ExpandDims", ExpandDims);
+
+class Squeeze : public OpDesc {
+ public:
+  Squeeze() {
+    std::initializer_list<std::string> attrs{"axis"};
+    (void)validators_.emplace_back(std::make_unique<CheckAttr>(attrs));
+  }
+  ~Squeeze() = default;
+
+  static ShapeVector InferShape(const ShapeVector &shape, const std::vector<int64_t> &axis) {
+    ShapeVector new_shape;
+    if (axis.size() == 0) {
+      for (auto s : shape) {
+        if (s != 1) {
+          (void)new_shape.emplace_back(s);
+        }
+      }
+    } else {
+      auto ndim = SizeToLong(shape.size());
+      for (int64_t i = 0; i < ndim; i++) {
+        if (std::find(axis.begin(), axis.end(), i) == axis.end() &&
+            std::find(axis.begin(), axis.end(), i - ndim) == axis.end()) {
+          (void)new_shape.emplace_back(shape[i]);
+        }
+      }
+    }
+    return new_shape;
+  }
+
+ protected:
+  NodePtrList Expand(const NodePtrList &inputs) override {
+    const auto &input_x = inputs[0];
+    auto target_shape = Squeeze::InferShape(input_x->shape, GetAxisList(this->attrs_["axis"]));
+    auto result = gb.Reshape(input_x, target_shape);
+    return {result};
+  }
+};
+EXPANDER_OP_DESC_REGISTER("Squeeze", Squeeze);
 
 ShapeVector ExpandDimsInferShape(const ShapeVector &shape, const std::vector<int64_t> &axis) {
   return ExpandDims::InferShape(shape, axis);

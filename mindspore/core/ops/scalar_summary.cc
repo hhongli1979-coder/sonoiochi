@@ -18,7 +18,7 @@
 #include <memory>
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -36,7 +36,7 @@ abstract::ShapePtr ScalarSummaryInferShape(const PrimitivePtr &primitive,
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(ScalarSummary, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(ScalarSummary, BaseOperator);
 void ScalarSummary::set_side_effect_io() { (void)this->AddAttr(kSideEffectIO, api::MakeValue(true)); }
 
 bool ScalarSummary::get_side_effect_io() const {

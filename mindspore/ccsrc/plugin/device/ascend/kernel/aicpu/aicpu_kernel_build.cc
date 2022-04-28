@@ -121,6 +121,10 @@ void ParseAttrValue(const std::string &type, const std::string &attr_name, const
   } else if (type == "float") {
     auto attr_value = GetValue<float>(value);
     (*node_attr)[attr_name].set_f(attr_value);
+  } else if (type == "Type") {
+    auto attr_value = GetValue<TypePtr>(value);
+    auto type_value = static_cast<mindspore::DataType>(kernel::AicpuOpUtil::MsTypeToProtoType(attr_value->type_id()));
+    (*node_attr)[attr_name].set_type(type_value);
   } else if (type == "listInt") {
     std::vector<int64_t> attr_value;
     auto value_type = value->type();
@@ -137,6 +141,24 @@ void ParseAttrValue(const std::string &type, const std::string &attr_name, const
     MS_EXCEPTION_IF_NULL(input_shape_attr_list);
     for (const auto shape : attr_value) {
       input_shape_attr_list->add_i(shape);
+    }
+    (*node_attr)[attr_name] = input_shape_attr;
+  } else if (type == "listFloat") {
+    std::vector<float> attr_value;
+    auto value_type = value->type();
+    MS_EXCEPTION_IF_NULL(value_type);
+    auto value_type_str = value_type->ToString();
+    if (value_type_str == "float") {
+      auto data = GetValue<float>(value);
+      attr_value.push_back(data);
+    } else {
+      attr_value = GetValue<std::vector<float>>(value);
+    }
+    mindspore::AttrValue input_shape_attr;
+    mindspore::AttrValue_ArrayValue *input_shape_attr_list = input_shape_attr.mutable_array();
+    MS_EXCEPTION_IF_NULL(input_shape_attr_list);
+    for (const auto shape : attr_value) {
+      input_shape_attr_list->add_f(shape);
     }
     (*node_attr)[attr_name] = input_shape_attr;
   } else {
@@ -172,6 +194,8 @@ void SetNodeAttr(const std::shared_ptr<AnfNode> &anf_node, mindspore::NodeDef *p
         attr_name = kSeed;
       } else if (attr_name == kSeed1) {
         attr_name = kSeed2;
+      } else if (attr_name == kFormat) {
+        attr_name = kDataFormat;
       }
       std::string type = attr_ptr->type();
       ParseAttrValue(type, attr_name, value, node_attr);

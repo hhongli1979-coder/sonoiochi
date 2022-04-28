@@ -63,7 +63,7 @@ class Tensor(Tensor_):
         >>> import numpy as np
         >>> import mindspore as ms
         >>> from mindspore import Tensor
-        >>> from mindspore.common.initializer import One
+        >>> from mindspore import One
         >>> # initialize a tensor with numpy.ndarray
         >>> t1 = Tensor(np.zeros([1, 2, 3]), ms.float32)
         >>> print(t1)
@@ -608,13 +608,14 @@ class Tensor(Tensor_):
 
     def view(self, *shape):
         """
-        Reshape the tensor according to the input shape.
+        Reshape the tensor according to the input shape. It's the same as :func:`mindspore.Tensor.reshape`,
+        implemented by the underlying reshape operator.
 
         Args:
             shape (Union[tuple(int), int]): Dimension of the output tensor.
 
         Returns:
-            Tensor, has the same dimension as the input shape.
+            Tensor, which dimension is the input shape's value.
 
         Examples:
             >>> from mindspore import Tensor
@@ -634,6 +635,78 @@ class Tensor(Tensor_):
                 raise ValueError(f"Only one tuple is needed, but got {shape}")
             shape = shape[0]
         return tensor_operator_registry.get('reshape')()(self, shape)
+
+    def bitwise_and(self, x):
+        """
+        Returns bitwise `and` of two tensors element-wise.
+
+        Refer to :func:`mindspore.ops.bitwise_and` for more detail.
+
+        Args:
+            x (Tensor): The input tensor.
+
+        Returns:
+            Tensor, has the same type as the `x`.
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> import numpy as np
+            >>> a = Tensor(np.array([0, 0, 1, -1, 1, 1, 1]), mindspore.int16)
+            >>> b = Tensor(np.array([0, 1, 1, -1, -1, 2, 3]), mindspore.int16)
+            >>> output = a.bitwise_and(b)
+            >>> print(output)
+            [ 0  0  1 -1  1  0  1]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('bitwise_and')(self, x)
+
+    def bitwise_or(self, x):
+        """
+        Returns bitwise `or` of two tensors element-wise.
+
+        Refer to :func:`mindspore.ops.bitwise_or` for more detail.
+
+        Args:
+            x (Tensor): The input tensor.
+
+        Returns:
+            Tensor, has the same type as the `x`.
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> import numpy as np
+            >>> a = Tensor(np.array([0, 0, 1, -1, 1, 1, 1]), mindspore.int16)
+            >>> b = Tensor(np.array([0, 1, 1, -1, -1, 2, 3]), mindspore.int16)
+            >>> output = a.bitwise_or(b)
+            >>> print(output)
+            [ 0  1  1 -1 -1  3  3]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('bitwise_or')(self, x)
+
+    def bitwise_xor(self, x):
+        """
+        Returns bitwise `xor` of two tensors element-wise.
+
+        Refer to :func:`mindspore.ops.bitwise_xor` for more detail.
+
+        Args:
+            x (Tensor): The input tensor.
+
+        Returns:
+            Tensor, has the same type as the `x`.
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> import numpy as np
+            >>> a = Tensor(np.array([0, 0, 1, -1, 1, 1, 1]), mindspore.int16)
+            >>> b = Tensor(np.array([0, 1, 1, -1, -1, 2, 3]), mindspore.int16)
+            >>> output = a.bitwise_xor(b)
+            >>> print(output)
+            [ 0  1  0  0 -2  3  2]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('bitwise_xor')(self, x)
 
     def expand_as(self, x):
         """
@@ -1554,8 +1627,9 @@ class Tensor(Tensor_):
 
         Examples:
             >>> import mindspore as ms
-            >>> import mindspore.common.initializer as init
-            >>> x = init.initializer(init.Constant(1), [2, 2], ms.float32)
+            >>> from mindspore import Constant
+            >>> from mindspore.common.initializer import initializer
+            >>> x = initializer(Constant(1), [2, 2], ms.float32)
             >>> out = x.init_data()
             >>> print(out)
             [[1. 1.]
@@ -1629,8 +1703,9 @@ class Tensor(Tensor_):
 
         Examples:
             >>> import mindspore as ms
-            >>> import mindspore.common.initializer as init
-            >>> x = init.initializer(init.Constant(1), [2, 2], ms.float32)
+            >>> from mindspore import Constant
+            >>> from mindspore.common.initializer import initializer
+            >>> x = initializer(Constant(1), [2, 2], ms.float32)
             >>> out = x.to_tensor()
             >>> print(out)
             [[1. 1.]
@@ -2413,18 +2488,13 @@ class SparseTensor(COOTensor_):
         (3, 4)
     """
 
-    def __init__(self, indices=None, values=None, shape=None, coo_tensor=None):
+    def __init__(self, indices, values, shape):
         "Init COOTensor"
         print("WARNING: 'SparseTensor' is deprecated from version 1.7 and will be removed in a future version. " +
               "Please use 'COOTensor' instead.")
-        if indices is None and values is None and shape is None and coo_tensor is not None:
-            if not isinstance(coo_tensor, (COOTensor, COOTensor_)):
-                raise TypeError("If only one input provided, it must be a COOTensor.")
-            COOTensor_.__init__(self, coo_tensor)
-        else:
-            if not (isinstance(indices, Tensor) and isinstance(values, Tensor) and isinstance(shape, tuple)):
-                raise TypeError("Inputs must follow: COOTensor(indices, values, shape).")
-            COOTensor_.__init__(self, indices, values, shape)
+        if not (isinstance(indices, Tensor) and isinstance(values, Tensor) and isinstance(shape, tuple)):
+            raise TypeError("Inputs must follow: COOTensor(indices, values, shape).")
+        COOTensor_.__init__(self, indices, values, shape)
 
     @property
     def indices(self):
@@ -2462,7 +2532,8 @@ class COOTensor(COOTensor_):
     Args:
         indices (Tensor): A 2-D integer Tensor of shape `[N, ndims]`,
             where N and ndims are the number of `values` and number of dimensions in
-            the COOTensor, respectively. Please make sure that the indices are in range of the given shape.
+            the COOTensor, respectively. Currently, `ndims` must be 2.
+            Please make sure that the indices are in range of the given shape.
         values (Tensor): A 1-D tensor of any type and shape `[N]`, which
             supplies the values for each element in `indices`.
         shape (tuple(int)): A integer tuple of size `ndims`,
@@ -2504,7 +2575,7 @@ class COOTensor(COOTensor_):
             validator.check_coo_tensor_input(indices, values, shape)
             validator.check_coo_tensor_shape(indices.shape, values.shape, shape)
             validator.check_coo_tensor_dtype(indices.dtype)
-            if not (indices < Tensor(shape)).all() or (indices < 0).any():
+            if not (indices < Tensor(shape, mstype.int32)).all() or (indices < Tensor(0, mstype.int32)).any():
                 raise ValueError("All the indices should be non-negative integer and in range of the given shape!")
             COOTensor_.__init__(self, indices, values, shape)
         self.init_finished = True
@@ -2590,7 +2661,7 @@ class COOTensor(COOTensor_):
         Return a copy of the COOTensor, cast its values to a specified type.
 
         Args:
-            dtype (:class:`mindspore.dtype`): Designated tensor dtype.
+            dtype (Union[:class:`mindspore.dtype`, numpy.dtype, str]): Designated tensor dtype.
 
         Returns:
             COOTensor.
@@ -2798,7 +2869,7 @@ class CSRTensor(CSRTensor_):
         Return a copy of the CSRTensor, cast its values to a specified type.
 
         Args:
-            dtype (:class:`mindspore.dtype`): Designated tensor dtype.
+            dtype (Union[:class:`mindspore.dtype`, numpy.dtype, str]): Designated tensor dtype.
 
         Returns:
             CSRTensor.
@@ -2825,7 +2896,7 @@ class CSRTensor(CSRTensor_):
         Sparse matrix-vector multiplication.
 
         Args:
-            dense_vector (Tensor) - A dense Tensor, its shape must be (csr_tensor.shape[1], 1)
+            dense_vector (Tensor): A dense Tensor, its shape must be (csr_tensor.shape[1], 1)
 
         Returns:
             Tensor.
@@ -2846,7 +2917,7 @@ class CSRTensor(CSRTensor_):
             [[2.]
             [1.]]
         """
-        validator.check_value_type('dense_vector', dense_vector, (Tensor_,), 'Tensor')
+        validator.check_value_type('dense_vector', dense_vector, (Tensor_,), 'CSRTensor.mv')
         return tensor_operator_registry.get("csr_mv")(self, dense_vector)
 
     def sum(self, axis):
@@ -2854,7 +2925,7 @@ class CSRTensor(CSRTensor_):
         Reduces a dimension of a CSRTensor by summing all elements in the dimension.
 
         Args:
-            axis (int) - The dimensions to reduce.
+            axis (int): The dimensions to reduce.
 
         Returns:
             Tensor, the dtype is the same as `CSRTensor.values`.

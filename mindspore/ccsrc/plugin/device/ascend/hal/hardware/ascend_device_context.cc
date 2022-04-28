@@ -22,7 +22,7 @@
 #include "runtime/dev.h"
 #include "plugin/device/ascend/optimizer/ascend_backend_optimization.h"
 #include "common/graph_kernel/adapter/graph_kernel_optimization.h"
-#include "include/common/utils/context/graph_kernel_flags.h"
+#include "common/graph_kernel/graph_kernel_flags.h"
 #include "include/common/utils/utils.h"
 #include "include/common/utils/parallel_context.h"
 #include "plugin/device/ascend/hal/device/kernel_select_ascend.h"
@@ -32,13 +32,14 @@
 #include "plugin/device/ascend/hal/device/kernel_build_ascend.h"
 #include "plugin/device/ascend/hal/hardware/ascend_graph_optimization.h"
 #include "kernel/ascend_kernel_mod.h"
+#include "kernel/common_utils.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_kernel_load.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_compile.h"
 #include "plugin/device/ascend/hal/device/ascend_bucket.h"
 #include "common/util/error_manager/error_manager.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_adapter.h"
 #include "backend/common/optimizer/common_backend_optimization.h"
-
+#include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 #ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
 #include "toolchain/adx_datadump_server.h"
@@ -327,8 +328,8 @@ void AscendDeviceContext::OptimizeGraph(const KernelGraphPtr &graph) const {
   AscendGraphOptimization::GetInstance().OptimizeGraph(graph);
 }
 
-void AscendDeviceContext::SetOperatorInfo(const std::vector<CNodePtr> &nodes) const {
-  AscendGraphOptimization::GetInstance().SetOperatorInfo(nodes);
+void AscendDeviceContext::SetOperatorInfo(const KernelGraphPtr &graph) const {
+  AscendGraphOptimization::GetInstance().SetOperatorInfo(graph);
 }
 
 void AscendDeviceContext::CreateKernel(const std::vector<CNodePtr> &nodes) const {
@@ -373,15 +374,20 @@ void AscendDeviceContext::GenKernelEvents(const NotNull<KernelGraphPtr> &root_gr
   MS_LOG(INFO) << "Finish!";
 }
 
-void AscendDeviceContext::SetAtomicCleanToNodes(const KernelGraphPtr &graph) const {
+void AscendDeviceContext::SetAtomicCleanToNodes(const KernelGraphPtr &graph,
+                                                const std::map<CNodePtr, std::vector<CNodePtr>> &atomics_node) const {
   // don't clear node_atomics_ in the end, since atomic_clean_nodes_ in kernel.h is weakptr
   MS_EXCEPTION_IF_NULL(graph);
   auto nodes = graph->execution_order();
   for (const auto &node : nodes) {
-    if (node_atomics_.find(node) != node_atomics_.end()) {
-      auto atomics = node_atomics_[node];
+    auto it = atomics_node.find(node);
+    if (it != atomics_node.end()) {
+      const auto &atomics = it->second;
       auto kernel_mod = AnfAlgo::GetKernelMod(node);
-      kernel_mod->SetAtomicCleanNodes(atomics);
+      auto ascend_kernel_mod = dynamic_cast<kernel::AscendKernelMod *>(kernel_mod);
+      if (ascend_kernel_mod != nullptr) {
+        ascend_kernel_mod->SetAtomicCleanNodes(atomics);
+      }
     }
   }
 }
@@ -408,7 +414,7 @@ void AscendDeviceContext::PreprocessBeforeRunGraph(const KernelGraphPtr &graph) 
       AssignOutputNopNodeDeviceAddress(graph);
     } else if (graph->is_dynamic_shape() && IsGraphMode()) {
       device::ascend::InsertAtomicCleanOps(graph->execution_order(), &node_atomics_);
-      SetAtomicCleanToNodes(graph);  // graph mode may can do it too, instead of update execorder
+      SetAtomicCleanToNodes(graph, node_atomics_);  // graph mode may can do it too, instead of update execorder
       opt::DynamicShapeConvertPass(graph);
       AscendStreamAssign::GetInstance().AssignStream(NOT_NULL(graph));
       AssignOutputNopNodeDeviceAddress(graph);
@@ -705,7 +711,11 @@ void AscendDeviceContext::PreprocessBeforeRunSingleOpGraph(const KernelGraphPtr 
     }
 
     // Save the nop_op that needs to be memcpy
-    if (op_name == prim::kPrimTranspose->name() && common::AnfAlgo::HasNodeAttr(kAttrNopOp, node)) {
+    static mindspore::HashSet<std::string> nop_nodes = {prim::kPrimReshape->name(), prim::kPrimExpandDims->name(),
+                                                        prim::kPrimSqueeze->name(), prim::kPrimFlatten->name(),
+                                                        prim::kPrimFlattenGrad->name()};
+    if ((op_name == prim::kPrimTranspose->name() && common::AnfAlgo::HasNodeAttr(kAttrNopOp, node)) ||
+        nop_nodes.find(op_name) != nop_nodes.end()) {
       nop_op_to_memcpy_.insert(node);
     }
   }
@@ -720,6 +730,7 @@ void AscendDeviceContext::PreprocessBeforeRunSingleOpGraph(const KernelGraphPtr 
     }
   }
 
+  SetAtomicCleanToNodes(graph, node_atomics_persistent_cache_);
   CreateKernel(atomic_nodes);
   LaunchDeviceLibrary();
 }
@@ -729,8 +740,11 @@ void AscendDeviceContext::UpdateDynamicShape(const CNodePtr &kernel) const {
   if (!(common::AnfAlgo::GetBooleanAttr(kernel, kAttrMSFunction))) {
     auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
     MS_EXCEPTION_IF_NULL(kernel_mod);
-    kernel_mod->InferOp();
-    kernel_mod->InitOp();
+    opt::dynamic_shape::InferOp(kernel);
+    auto args = kernel->user_data<kernel::KernelArgs>();
+    if (!kernel_mod->Resize(args->op, args->inputs, args->outputs, args->depend_tensor_map)) {
+      MS_LOG(EXCEPTION) << "Node " << kernel->fullname_with_scope() << " Resize failed.";
+    }
   }
 }
 
@@ -858,29 +872,20 @@ bool AscendDeviceContext::LaunchKernel(const CNodePtr &kernel, const vector<Addr
     MemoryCopyAsync(kernel, real_inputs, outputs);
   } else {
     MS_LOG(DEBUG) << "Launch kernel " << kernel->fullname_with_scope();
-    if (is_dynamic_shape && !(common::AnfAlgo::GetBooleanAttr(kernel, kAttrMSFunction))) {
-      ret = kernel_mod->Launch(real_inputs, workspace, outputs, GetKernelStream(kernel));
-      if (!ret) {
-        MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
-        return false;
-      }
-      kernel_mod->UpdateOp();
-    } else {
-      auto stream = GetKernelStream(kernel);
+    auto stream = GetKernelStream(kernel);
 #ifndef ENABLE_SECURITY
-      auto profiler_inst = profiler::ascend::PynativeProfiler::GetInstance();
-      MS_EXCEPTION_IF_NULL(profiler_inst);
-      std::thread::id t_id = std::this_thread::get_id();
-      (void)profiler_inst->OpDataProducerBegin(runtime_instance_, stream, t_id, kernel->fullname_with_scope());
+    auto profiler_inst = profiler::ascend::PynativeProfiler::GetInstance();
+    MS_EXCEPTION_IF_NULL(profiler_inst);
+    std::thread::id t_id = std::this_thread::get_id();
+    (void)profiler_inst->OpDataProducerBegin(runtime_instance_, stream, t_id, kernel->fullname_with_scope());
 #endif
-      ret = kernel_mod->Launch(real_inputs, workspace, outputs, stream);
+    ret = kernel_mod->Launch(real_inputs, workspace, outputs, stream);
 #ifndef ENABLE_SECURITY
-      (void)profiler_inst->OpDataProducerEnd(t_id);
+    (void)profiler_inst->OpDataProducerEnd(t_id);
 #endif
-      if (!ret) {
-        MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
-        return false;
-      }
+    if (!ret) {
+      MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
+      return false;
     }
   }
 

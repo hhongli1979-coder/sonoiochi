@@ -30,7 +30,9 @@
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "ir/anf.h"
-#include "include/common/utils/context/graph_kernel_flags.h"
+#include "common/graph_kernel/graph_kernel_flags.h"
+#include "common/graph_kernel/model/op_node.h"
+#include "common/graph_kernel/model/graph_builder.h"
 
 namespace mindspore::graphkernel {
 // operator which follows commutative rules
@@ -320,7 +322,7 @@ inner::NodePtr PatternTree::AlterGraph(const std::shared_ptr<ParaMap> &para_to_r
   auto res = std::make_shared<PatternNodePtrList>();
   DfsTraverse(res, rhs_root_);
   auto all_attrs = SetAttributes(origin_root);
-  inner::LiteGraph::GraphBuilder gb("");
+  inner::GraphBuilder gb("");
   mindspore::HashMap<PatternNodePtr, inner::NodePtr> pattern_to_ref;
   for (auto &n : (*res)) {
     if (PatternNodeType(n->op()) != inner::NType::Primitive) continue;
@@ -619,12 +621,12 @@ void ReorganizeEmptyGraph(const inner::LiteGraphPtr &litegraph) {
   auto &outputs = litegraph->GetOutputs();
   for (size_t i = 0; i < outputs.size(); i++) {
     if (outputs[i]->NodeType() == inner::NType::Value) {
-      inner::LiteGraph::GraphBuilder gb;
+      inner::GraphBuilder gb;
       std::vector<int64_t> new_shape = {1};
       auto op_ptr = gb.Emit("BroadcastTo", {outputs[i]}, {{"shape", MakeValue(new_shape)}});
       litegraph->SetOutput(i, op_ptr);
     } else if (outputs[i]->NodeType() == inner::NType::Parameter) {
-      inner::LiteGraph::GraphBuilder gb;
+      inner::GraphBuilder gb;
       auto op_ptr = gb.Emit("Reshape", {outputs[i]}, {{"shape", MakeValue(outputs[i]->shape)}});
       litegraph->SetOutput(i, op_ptr);
     }
@@ -650,7 +652,8 @@ bool ArithmeticSimplify::Run(const FuncGraphPtr &func_graph) {
       }
       if (!change_anf_graph) continue;
       ReorganizeEmptyGraph(lg);
-      auto new_funcgraph = GkUtils::LiteGraph2AnfGraph(lg);
+      auto new_funcgraph = GkUtils::LiteGraph2AnfGraph(lg, Callback::Instance());
+      if (new_funcgraph == nullptr) continue;
       new_funcgraph->set_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL, sub_graph->get_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL));
       auto cnode = node->cast<CNodePtr>();
       AnfNodePtrList inputs(cnode->inputs().begin() + 1, cnode->inputs().end());

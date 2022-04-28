@@ -24,7 +24,9 @@ add_library(audio-kernels OBJECT
         flanger_op.cc
         frequency_masking_op.cc
         gain_op.cc
+        griffin_lim_op.cc
         highpass_biquad_op.cc
+        inverse_mel_scale_op.cc
         lfilter_op.cc
         lowpass_biquad_op.cc
         magphase_op.cc

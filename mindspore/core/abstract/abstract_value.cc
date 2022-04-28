@@ -50,7 +50,7 @@ std::string JoinSupplementaryInfo(const AbstractBasePtr &abstract1, const Abstra
 
 inline void AbstractTypeJoinLogging(const AbstractBasePtr &abstract1, const AbstractBasePtr &abstract2) {
   std::ostringstream oss;
-  oss << "Type Join Failed: abstract type " << abstract1->type_name() << " cannot join with " << abstract2->type_name()
+  oss << "Type Join Failed: Abstract type " << abstract1->type_name() << " cannot join with " << abstract2->type_name()
       << ".";
   oss << JoinSupplementaryInfo(abstract1, abstract2);
   MS_EXCEPTION(TypeError) << oss.str();
@@ -158,7 +158,7 @@ std::string AbstractBase::ToString(bool verbose) const {
 AbstractBasePtr AbstractScalar::Broaden() const {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  if (context->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR)) {
+  if (context->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) || value_mutable()) {
     return AbstractBase::Broaden();
   }
   auto type_id = GetTypeTrack()->type_id();
@@ -1116,133 +1116,6 @@ ValuePtr AbstractDictionary::RealBuildValue() const {
   return std::make_shared<ValueDictionary>(key_values);
 }
 
-TypePtr AbstractClass::BuildType() const {
-  ClassAttrVector attributes_type;
-  for (const auto &attr : attributes_) {
-    MS_EXCEPTION_IF_NULL(attr.second);
-    TypePtr type = attr.second->BuildType();
-    std::pair<std::string, TypePtr> elem(attr.first, type);
-    attributes_type.push_back(elem);
-  }
-
-  return std::make_shared<Class>(tag_, attributes_type, methods_);
-}
-
-bool AbstractClass::operator==(const AbstractClass &other) const {
-  if (!(tag_ == other.tag_)) {
-    return false;
-  }
-  if (!common::IsAttrsEqual(attributes_, other.attributes_)) {
-    return false;
-  }
-  return common::IsAttrsEqual(methods_, other.methods_);
-}
-
-bool AbstractClass::operator==(const AbstractBase &other) const {
-  if (this == &other) {
-    return true;
-  }
-  if (!other.isa<AbstractClass>()) {
-    return false;
-  }
-  return *this == static_cast<const AbstractClass &>(other);
-}
-
-AbstractBasePtr AbstractClass::GetAttribute(const std::string &name) {
-  auto it = std::find_if(attributes_.begin(), attributes_.end(),
-                         [name](const AbstractAttribute &pair) -> bool { return pair.first == name; });
-  if (it != attributes_.end()) {
-    return it->second;
-  }
-  return nullptr;
-}
-
-ValuePtr AbstractClass::GetMethod(const std::string &name) {
-  auto method_pair = methods_.find(name);
-  if (method_pair != methods_.end()) {
-    return method_pair->second;
-  }
-  return kAnyValue;
-}
-
-AbstractBasePtr AbstractClass::Clone() const {
-  std::vector<AbstractAttribute> attributes_clone;
-  for (const auto &attr : attributes_) {
-    MS_EXCEPTION_IF_NULL(attr.second);
-    AbstractBasePtr clone = attr.second->Clone();
-    AbstractAttribute elem(attr.first, clone);
-    attributes_clone.push_back(elem);
-  }
-  return std::make_shared<AbstractClass>(tag_, attributes_clone, methods_);
-}
-
-AbstractBasePtr AbstractClass::Broaden() const {
-  std::vector<AbstractAttribute> attributes_clone;
-  for (const auto &attr : attributes_) {
-    MS_EXCEPTION_IF_NULL(attr.second);
-    AbstractBasePtr clone = attr.second->Broaden();
-    AbstractAttribute elem(attr.first, clone);
-    attributes_clone.push_back(elem);
-  }
-  return std::make_shared<AbstractClass>(tag_, attributes_clone, methods_);
-}
-
-std::string AbstractClass::ToString() const {
-  std::ostringstream buffer;
-  buffer << type_name() << "(tag: " << tag_ << ") attrs:(";
-  bool append_comma = false;
-  for (const auto &attr : attributes_) {
-    if (append_comma) {
-      buffer << ", ";
-    } else {
-      append_comma = true;
-    }
-    MS_EXCEPTION_IF_NULL(attr.second);
-    buffer << attr.first << ":" << attr.second->ToString();
-  }
-  buffer << ") method:(";
-  append_comma = false;
-  for (const auto &iter : methods_) {
-    if (append_comma) {
-      buffer << ", ";
-    } else {
-      append_comma = true;
-    }
-    MS_EXCEPTION_IF_NULL(iter.second);
-    buffer << iter.first << ":" << iter.second->ToString();
-  }
-  buffer << ")";
-  return buffer.str();
-}
-
-std::size_t AbstractClass::hash() const {
-  std::size_t hash_sum = std::accumulate(attributes_.begin(), attributes_.end(), hash_combine(tid(), tag_.hash()),
-                                         [](std::size_t hash_sum, const AbstractAttribute &item) {
-                                           MS_EXCEPTION_IF_NULL(item.second);
-                                           return hash_combine(hash_sum, item.second->hash());
-                                         });
-
-  return hash_sum;
-}
-
-ValuePtr AbstractClass::RealBuildValue() const {
-  auto type = BuildType();
-  MS_EXCEPTION_IF_NULL(type);
-  auto cls = type->cast<ClassPtr>();
-  mindspore::HashMap<std::string, ValuePtr> attributes_value_map;
-  for (const auto &attr : attributes_) {
-    MS_EXCEPTION_IF_NULL(attr.second);
-    ValuePtr value = attr.second->BuildValue();
-    MS_EXCEPTION_IF_NULL(value);
-    if (value->isa<AnyValue>()) {
-      return kAnyValue;
-    }
-    attributes_value_map[attr.first] = value;
-  }
-  cls->set_value(attributes_value_map);
-  return cls;
-}
-
 TypePtr AbstractJTagged::BuildType() const {
   MS_EXCEPTION_IF_NULL(element_);
   TypePtr subtype = element_->BuildType();
@@ -1846,6 +1719,36 @@ std::string AbstractCSRTensor::ToString() const {
          << ", indptr: " << indptr_->ToString() << ", indices: " << indices_->ToString() << ", values"
          << values_->ToString() << ", dense_shape: " << dense_shape_->ToString();
   return buffer.str();
+}
+
+const AbstractTensorPtr AbstractCSRTensor::GetAbsTensorAt(size_t index) const {
+  if (index == kIndptrIdx) {
+    return indptr_;
+  } else if (index == kIndicesIdx) {
+    return indices_;
+  } else if (index == kValuesIdx) {
+    return values_;
+  }
+  MS_LOG(EXCEPTION) << "Invalid index: " << index << " for abstract: " << ToString();
+  return nullptr;
+}
+
+const TypeId AbstractCSRTensor::GetTypeIdAt(size_t index) const {
+  if (index == kIndptrIdx) {
+    MS_EXCEPTION_IF_NULL(indptr_);
+    return indptr_->element()->BuildType()->type_id();
+  } else if (index == kIndicesIdx) {
+    MS_EXCEPTION_IF_NULL(indices_);
+    return indices_->element()->BuildType()->type_id();
+  } else if (index == kValuesIdx) {
+    MS_EXCEPTION_IF_NULL(values_);
+    return values_->element()->BuildType()->type_id();
+  } else if (index >= kShapeIdx && index < kShapeIdx + dense_shape_->elements().size()) {
+    MS_EXCEPTION_IF_NULL(dense_shape_);
+    return dense_shape_->elements()[index - kShapeIdx]->BuildType()->type_id();
+  }
+  MS_LOG(EXCEPTION) << "Invalid index: " << index << " for abstract: " << ToString();
+  return kTypeUnknown;
 }
 
 AbstractBasePtr AbstractUMonad::Join(const AbstractBasePtr &other) {

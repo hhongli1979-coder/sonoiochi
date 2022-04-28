@@ -33,6 +33,7 @@ from .._checkparam import Validator
 from ..common import dtype as mstype
 from ..common.api import _cell_graph_executor, _pynative_executor, _check_all_tensor, cells_compile_cache
 from ..common.parameter import Parameter, ParameterTuple
+from ..common.variable import Variable
 from ..common.tensor import Tensor, CSRTensor, COOTensor
 from ..ops.operations import Cast
 from ..ops.primitive import Primitive
@@ -81,17 +82,15 @@ class Cell(Cell_):
         [Parameter (name=weight, shape=(240, 120, 4, 4), dtype=Float32, requires_grad=True)]
     """
 
-    class CellGuard:
+    class _CellGuard:
         """Detecting whether the cell is a top-level cell with the 'with statement'."""
         def __enter__(self):
             """Enter cell and increase recursion depth count."""
             _pynative_executor.set_lazy_build(True)
-            _pynative_executor.enter_cell()
 
         def __exit__(self, exc_type, exc_val, exc_tb):
             """Exit cell and decrease recursion depth count."""
-            _pynative_executor.exit_cell()
-            if _pynative_executor.is_top_cell():
+            if _pynative_executor.is_first_cell():
                 _pynative_executor.set_lazy_build(False)
 
     IGNORE_LIST = ['_scope', '_cell_init_args', '_auto_prefix', '_cells', '_params', '_construct_inputs_names',
@@ -434,7 +433,8 @@ class Cell(Cell_):
     def _check_construct_args(self, *inputs, **kwargs):
         """Check the args needed by the function construct"""
         if kwargs:
-            raise ValueError(f"Expect no kwargs here. Did you pass wrong arguments? args: {inputs}, kwargs: {kwargs}")
+            raise ValueError(f"For 'Cell', expect no kwargs here, "
+                             "maybe you pass wrong arguments, args: {inputs}, kwargs: {kwargs}")
         positional_args = 0
         default_args = 0
         for value in inspect.signature(self.construct).parameters.values():
@@ -547,7 +547,15 @@ class Cell(Cell_):
         return self
 
     def auto_cast_inputs(self, inputs):
-        """Auto cast inputs in mixed precision scenarios."""
+        """
+        Auto cast inputs in mixed precision scenarios.
+
+        Args:
+            inputs (tuple): the inputs of construct.
+
+        Returns:
+            Tuple, the inputs after data type cast.
+        """
         cast_inputs = inputs
         mixed_type = self.get_mixed_precision_type()
         if mixed_type == MixedPrecisionType.FP16:
@@ -560,7 +568,7 @@ class Cell(Cell_):
     def __call__(self, *args, **kwargs):
         if self.__class__.construct is Cell.construct:
             logger.warning(f"The '{self.__class__}' does not override the method 'construct', "
-                           f"will call the super class(Cell) 'construct'.")
+                           f"it will call the super class(Cell) 'construct'.")
         if kwargs:
             bound_arguments = inspect.signature(self.construct).bind(*args, **kwargs)
             bound_arguments.apply_defaults()
@@ -577,7 +585,7 @@ class Cell(Cell_):
             return out
 
         # Run in PyNative mode.
-        if _pynative_executor.is_top_cell():
+        if _pynative_executor.is_first_cell():
             _pynative_executor.set_lazy_build(True)
             _pynative_executor._optimizer = getattr(self, "optimizer", None)
             _pynative_executor._top_cell = self
@@ -591,22 +599,22 @@ class Cell(Cell_):
                 raise TypeError("For 'Cell', inputs should not be numpy array.")
         if self.requires_grad:
             _pynative_executor.set_grad_flag(True)
-        _pynative_executor.new_graph(self, *args, **kwargs)
         cast_inputs = self.auto_cast_inputs(args)
 
-        with self.CellGuard():
+        with self._CellGuard():
             try:
+                _pynative_executor.new_graph(self, *args, **kwargs)
                 output = self._run_construct(cast_inputs, kwargs)
+                _pynative_executor.end_graph(self, output, *args, **kwargs)
             except Exception as err:
                 _pynative_executor.clear_res()
                 raise err
 
-        if _pynative_executor.is_top_cell():
+        if _pynative_executor.is_first_cell():
             _pynative_executor.execute_lazy_task()
 
         if isinstance(output, Parameter):
             output = output.data
-        _pynative_executor.end_graph(self, output, *args, **kwargs)
         return output
 
     def _add_attr(self, name, value):
@@ -665,7 +673,7 @@ class Cell(Cell_):
                 continue
             exist_objs.add(item)
             if item.name == PARAMETER_NAME_DEFAULT:
-                logger.warning("The parameter definition is deprecated.\n"
+                logger.warning("For 'Cell', the parameter definition is deprecated.\n"
                                "Please set a unique name for the parameter in ParameterTuple '{}'.".format(value))
                 item.name = item.name + "$" + str(self._id)
                 self._id += 1
@@ -880,15 +888,15 @@ class Cell(Cell_):
         Examples:
             >>> import numpy as np
             >>> import mindspore
-            >>> from mindspore import nn, Tensor, context
+            >>> from mindspore import nn, Tensor, set_context, GRAPH_MODE
             >>>
-            >>> context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+            >>> set_context(mode=GRAPH_MODE, device_target="Ascend")
             >>> class reluNet(nn.Cell):
-            >>>     def __init__(self):
-            >>>         super(reluNet, self).__init__()
-            >>>         self.relu = nn.ReLU()
-            >>>     def construct(self, x):
-            >>>         return self.relu(x)
+            ...     def __init__(self):
+            ...         super(reluNet, self).__init__()
+            ...         self.relu = nn.ReLU()
+            ...     def construct(self, x):
+            ...         return self.relu(x)
             >>>
             >>> net = reluNet()
             >>> input_dyn = Tensor(shape=[3, None], dtype=mindspore.float32)
@@ -899,10 +907,10 @@ class Cell(Cell_):
         NOTE:
             This is an experimental interface that is subject to change or deletion.
         """
-
         self._dynamic_shape_inputs = inputs
-        if isinstance(self._dynamic_shape_inputs[0], (str, int, dict)):
-            raise TypeError(f"For 'set_inputs, the type must be tuple, but got {type(self._dynamic_shape_inputs[0])}.")
+        for ele in self._dynamic_shape_inputs:
+            if isinstance(ele, (str, int, dict)):
+                raise TypeError(f"For element in 'set_inputs', the type must be Tensor, but got {type(ele)}.")
 
     def get_inputs(self):
         """
@@ -959,10 +967,10 @@ class Cell(Cell_):
                 if i.has_init:
                     i.init_data()
                 new_inputs.append(i)
-            elif isinstance(i, COOTensor):
+            elif isinstance(i, (COOTensor, CSRTensor)):
                 new_inputs.append(i)
-            elif isinstance(i, CSRTensor):
-                new_inputs.append(i)
+            elif isinstance(i, Variable):
+                new_inputs.append(i.value)
             elif context.get_context("grad_for_scalar") and isinstance(i, (int, float)):
                 new_inputs.append(i)
             elif hasattr(self, "enable_tuple_broaden") and self.enable_tuple_broaden and isinstance(i, tuple) and \
@@ -1060,7 +1068,7 @@ class Cell(Cell_):
         """
         if not child_name or '.' in child_name:
             raise KeyError("For 'insert_child_to_cell', the argument 'child_name' should not be None and "
-                           "should not contain \".\"")
+                           "should not contain '.'")
         if hasattr(self, child_name) and child_name not in self._cells:
             raise KeyError("For 'insert_child_to_cell', the {} child cell already exists in the network. Cannot "
                            "insert another child cell with the same name.".format(child_name))
@@ -1128,7 +1136,7 @@ class Cell(Cell_):
 
         def _updata(param):
             if param in replace:
-                return replace[param]
+                return replace.get(param)
             layout = None
             set_sliced = False
             if auto_parallel_mode:
@@ -1635,6 +1643,12 @@ class Cell(Cell_):
         self.add_flags(auto_parallel=True)
         self._get_construct_inputs_number_and_name()
 
+    def flatten_weights(self):
+        """
+        Reset data for weight parameters so that they are using contiguous memory chunks grouped by data type.
+        """
+        Tensor._flatten_tensors(self.trainable_params())  # pylint: disable=W0212
+
     def _run_forward_pre_hook(self, inputs):
         """
         Running forward pre hook function registered on Cell object.
@@ -1693,9 +1707,9 @@ class Cell(Cell_):
             >>> import mindspore
             >>> import mindspore.nn as nn
             >>> from mindspore import Tensor
-            >>> from mindspore import context
+            >>> from mindspore import set_context, PYNATIVE_MODE
             >>> from mindspore.ops import GradOperation
-            >>> context.set_context(mode=context.PYNATIVE_MODE)
+            >>> set_context(mode=PYNATIVE_MODE)
             >>> def forward_pre_hook_fn(cell_id, inputs):
             ...     print("forward inputs: ", inputs)
             ...
@@ -1794,9 +1808,9 @@ class Cell(Cell_):
             >>> import mindspore
             >>> import mindspore.nn as nn
             >>> from mindspore import Tensor
-            >>> from mindspore import context
+            >>> from mindspore import set_context, PYNATIVE_MODE
             >>> from mindspore.ops import GradOperation
-            >>> context.set_context(mode=context.PYNATIVE_MODE)
+            >>> set_context(mode=PYNATIVE_MODE)
             >>> def forward_hook_fn(cell_id, inputs, output):
             ...     print("forward inputs: ", inputs)
             ...     print("forward output: ", output)
@@ -1900,9 +1914,9 @@ class Cell(Cell_):
             >>> import mindspore
             >>> import mindspore.nn as nn
             >>> from mindspore import Tensor
-            >>> from mindspore import context
+            >>> from mindspore import set_context, PYNATIVE_MODE
             >>> from mindspore.ops import GradOperation
-            >>> context.set_context(mode=context.PYNATIVE_MODE)
+            >>> set_context(mode=PYNATIVE_MODE)
             >>> def backward_hook_fn(cell_id, grad_input, grad_output):
             ...     print("backward input: ", grad_input)
             ...     print("backward output: ", grad_output)
@@ -2093,7 +2107,9 @@ class Cell(Cell_):
 
         for key, _ in kwargs.items():
             if key not in ('mp_comm_recompute', 'parallel_optimizer_comm_recompute', 'recompute_slice_activation'):
-                raise ValueError("Recompute keyword %s is not recognized!" % key)
+                raise ValueError("For 'recompute', keyword '%s' is not recognized! "
+                                 "the key kwargs must be 'mp_comm_recompute', "
+                                 "'parallel_optimizer_comm_recompute', 'recompute_slice_activation'" % key)
 
     def infer_param_pipeline_stage(self):
         """
@@ -2215,10 +2231,11 @@ class GraphCell(Cell):
 
         params_init = {} if params_init is None else params_init
         if not isinstance(params_init, dict):
-            raise TypeError(f"The 'params_init' must be a dict, but got {type(params_init)}.")
+            raise TypeError(f"For 'GraphCell', the argument 'params_init' must be a dict, but got {type(params_init)}.")
         for name, value in params_init.items():
             if not isinstance(name, str) or not isinstance(value, Tensor):
-                raise TypeError("The key of the 'params_init' must be str, and the value must be Tensor or Parameter, "
+                raise TypeError("For 'GraphCell', the key of the 'params_init' must be str, "
+                                "and the value must be Tensor or Parameter, "
                                 f"but got the key type: {type(name)}, and the value type: {type(value)}")
 
         params_dict = update_func_graph_hyper_params(self.graph, params_init)

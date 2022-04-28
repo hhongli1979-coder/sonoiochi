@@ -23,6 +23,7 @@
 #include "utils/log_adapter.h"
 #include "distributed/recovery/recovery_context.h"
 #include "distributed/collective/collective_manager.h"
+#include "kernel/common_utils.h"
 
 namespace mindspore {
 namespace runtime {
@@ -42,6 +43,13 @@ void KernelActor::Init() {
   real_input_num_ = common::AnfAlgo::GetInputTensorNum(kernel_);
   kernel_info_ = dynamic_cast<KernelInfo *>(kernel_->kernel_info());
   is_dynamic_shape_ = common::AnfAlgo::IsDynamicShape(kernel_);
+
+  for (size_t i = 0; i < real_input_num_; ++i) {
+    const auto &input_device_tensor = AnfAlgo::GetPrevNodeMutableOutputAddr(kernel_, i, false);
+    MS_EXCEPTION_IF_NULL(input_device_tensor);
+    (void)real_input_data_infos_.emplace_back(
+      std::make_pair(input_device_tensor->format(), input_device_tensor->host_shape()));
+  }
 
   // Init the device tensors and kernel launch info.
   copy_input_device_tensors_.resize(real_input_num_);
@@ -82,26 +90,14 @@ void KernelActor::Init() {
     auto data =
       std::make_unique<OpData<DeviceTensor>>(data_arrow->to_op_id_, device_address, data_arrow->to_input_index_);
     (void)output_data_by_output_index_[data_arrow->from_output_index_].emplace_back(data.get());
-    (void)output_data_.emplace_back(std::move(data));
+    bool is_to_stack = (data_arrow->to_op_id_.Name().find(kStackActorNameSuffix) != std::string::npos);
+    (void)output_data_.emplace_back(std::make_pair(std::move(data), is_to_stack));
   }
 }
 
 void KernelActor::Run(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(device_contexts_[0]);
-  // Infer kernel shape and update abstract info for dynamic_shape. In pipeline & ascend condition, the
-  // UpdateDynamicShape is empty, so no limit here.
-  if (is_dynamic_shape_) {
-    try {
-      device_contexts_[0]->UpdateDynamicShape(kernel_);
-    } catch (const std::exception &e) {
-      if (strategy_ == GraphExecutionStrategy::kPipeline) {
-        MsException::Instance().SetException();
-      }
-      std::string error_info = "Update Dynamic shape exception: " + kernel_->fullname_with_scope();
-      SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, (*context), error_info);
-    }
-  }
 
   FetchInputDeviceTensor(context);
   FetchOutputDeviceTensor(context);
@@ -309,22 +305,24 @@ void KernelActor::CopyInputDeviceTensor(const OpData<DeviceTensor> *input_data,
                                         OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(input_data);
   MS_EXCEPTION_IF_NULL(input_data->data_);
-  const auto &device_tensor = AnfAlgo::GetPrevNodeMutableOutputAddr(kernel_, input_data->index_, false);
-  MS_EXCEPTION_IF_NULL(device_tensor);
-  if ((input_data->data_->DeviceType() == device_tensor->DeviceType()) &&
-      (input_data->data_->format() == device_tensor->format())) {
+  MS_EXCEPTION_IF_NULL(context);
+  MS_EXCEPTION_IF_NULL(device_contexts_[0]);
+  if (IntToSize(input_data->index_) >= real_input_data_infos_.size()) {
+    SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, *context, "The input index is of range.");
+  }
+  auto &real_input_info = real_input_data_infos_[input_data->index_];
+  if ((input_data->data_->DeviceType() == device_contexts_[0]->GetDeviceAddressType()) &&
+      (input_data->data_->format() == real_input_info.first)) {
     return;
   }
 
-  MS_EXCEPTION_IF_NULL(context);
-  MS_EXCEPTION_IF_NULL(device_contexts_[0]);
   if (IntToSize(input_data->index_) >= copy_input_device_tensors_.size()) {
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, *context, "The input index is of range.");
   }
   if (copy_input_device_tensors_[input_data->index_] == nullptr) {
     copy_input_device_tensors_[input_data->index_] =
-      device_contexts_[0]->CreateDeviceAddress(nullptr, device_tensor->GetSize(), device_tensor->format(),
-                                               device_tensor->type_id(), device_tensor->host_shape());
+      device_contexts_[0]->CreateDeviceAddress(nullptr, input_data->data_->GetSize(), real_input_info.first,
+                                               input_data->data_->type_id(), real_input_info.second);
   }
   auto &new_device_tensor = copy_input_device_tensors_[input_data->index_];
   MS_EXCEPTION_IF_NULL(new_device_tensor);
@@ -460,17 +458,10 @@ void KernelActor::PreLaunchKernel(OpContext<DeviceTensor> *) {
 }
 
 void KernelActor::PostLaunchKernel(OpContext<DeviceTensor> *const context) {
-  // The size of output address may be changed in dynamic shape scenario.
   if (is_dynamic_shape_) {
+    kernel::UpdateNodeShape(kernel_);
     UpdateOutputAddrSize(kernel_info_, kernel_);
-    // Update the shape of internal parameter.
-    for (auto &internal_parameter_iter : internal_parameters_) {
-      auto internal_parameter = internal_parameter_iter.second.lock();
-      MS_EXCEPTION_IF_NULL(internal_parameter);
-      common::AnfAlgo::SetOutputInferTypeAndShape(
-        {common::AnfAlgo::GetOutputInferDataType(kernel_, internal_parameter_iter.first)},
-        {common::AnfAlgo::GetOutputInferShape(kernel_, internal_parameter_iter.first)}, internal_parameter.get());
-    }
+    UpdateInternalParameterShape(internal_parameters_, kernel_);
   }
 
   running_dependent_msg_num_ = SizeToInt(input_datas_num_ + input_controls_num_);

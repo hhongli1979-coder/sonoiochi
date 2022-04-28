@@ -31,13 +31,14 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
 #include "plugin/device/gpu/hal/hardware/optimizer.h"
 #include "runtime/device/ms_device_shape_transfer.h"
-#include "include/common/utils/context/graph_kernel_flags.h"
+#include "common/graph_kernel/graph_kernel_flags.h"
 #include "plugin/device/gpu/hal/device/gpu_bucket.h"
 #include "profiler/device/gpu/gpu_profiling.h"
 #include "profiler/device/gpu/gpu_profiling_utils.h"
 #include "backend/common/session/kernel_graph.h"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "backend/common/optimizer/common_backend_optimization.h"
+#include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 #ifdef ENABLE_DUMP_IR
 #include "include/common/debug/rdr/recorder_manager.h"
 #include "debug/rdr/mem_address_recorder.h"
@@ -47,6 +48,9 @@
 #include "debug/debugger/debugger.h"
 #endif
 #include "backend/common/pass/optimize_updatestate.h"
+#include "abstract/ops/primitive_infer_map.h"
+#include "common/graph_kernel/adapter/expander.h"
+#include "common/graph_kernel/value_graph_binder.h"
 
 namespace mindspore {
 namespace device {
@@ -248,7 +252,7 @@ void GPUDeviceContext::OptimizeGraph(const KernelGraphPtr &graph) const {
   OptimizeGraphWithoutDeviceInfo(graph);
 
   FormatTransformChecker::GetInstance().CheckSupportFormatTransform(graph);
-  SetOperatorInfo(graph->execution_order());
+  SetOperatorInfo(graph);
 
   // Optimization pass which is relevant to device type or format.
   OptimizeGraphWithDeviceInfo(graph);
@@ -393,7 +397,7 @@ void GPUDeviceContext::OptimizeSingleOpGraph(const KernelGraphPtr &graph) const 
   RunOpOptimize(graph);
 
   FormatTransformChecker::GetInstance().CheckSupportFormatTransform(graph);
-  SetOperatorInfo(graph->execution_order());
+  SetOperatorInfo(graph);
 
   RunOpHardwareOptimize(graph);
 
@@ -401,9 +405,29 @@ void GPUDeviceContext::OptimizeSingleOpGraph(const KernelGraphPtr &graph) const 
   RunOpRemoveNopNode(graph);
 }
 
-void GPUDeviceContext::SetOperatorInfo(const std::vector<CNodePtr> &nodes) const {
-  for (const auto &node : nodes) {
-    SetKernelInfo(node);
+void GPUDeviceContext::SetOperatorInfo(const KernelGraphPtr &graph) const {
+  bool do_expand = false;
+  auto &node_list = graph->execution_order();
+  for (auto &node : node_list) {
+    auto [msg, etype] = SetKernelInfoWithMsg(node);
+    if (msg.empty()) {
+      continue;
+    }
+    auto f = [](const CNodePtr &n) {
+      auto res = SetKernelInfoWithMsg(n);
+      return res.first.empty();
+    };
+    auto expand_fg = graphkernel::TryExpandCNode(node, f);
+    if (expand_fg == nullptr) {
+      MS_EXCEPTION(etype) << msg;
+    }
+    MS_LOG(INFO) << msg << " but expand success.";
+    graphkernel::InlineExpandFuncGraph(node, expand_fg);
+    do_expand = true;
+  }
+  if (do_expand) {
+    graphkernel::BindValueToGraph().Run(graph);
+    graph->SetExecOrderByDefault();
   }
 }
 
@@ -411,29 +435,29 @@ void GPUDeviceContext::CreateKernel(const std::vector<CNodePtr> &nodes) const { 
 
 void GPUDeviceContext::UpdateDynamicShape(const CNodePtr &kernel) const {
   MS_EXCEPTION_IF_NULL(kernel);
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  bool is_pynative_infer = ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER);
-  bool is_pynative_mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode;
-  auto dynamic_shape_depends = abstract::GetDependsFormMap(kernel);
-  if ((is_pynative_infer || is_pynative_mode) && dynamic_shape_depends.empty()) {
-    return;
-  }
-
-  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
-  MS_EXCEPTION_IF_NULL(kernel_mod);
-
   if (session::AnfRuntimeAlgorithm::GetKernelType(kernel) == KernelType::AKG_KERNEL) {
     MS_LOG(EXCEPTION) << "Akg kernel do not support dynamic shape: " << kernel->fullname_with_scope();
   }
 
-  kernel::NativeGpuKernelMod *gpu_kernel = dynamic_cast<kernel::NativeGpuKernelMod *>(kernel_mod);
-  MS_EXCEPTION_IF_NULL(gpu_kernel);
-
-  if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode ||
-      common::AnfAlgo::GetBooleanAttr(kernel, kAttrSingleOpCompile)) {
-    gpu_kernel->InferOp();
-    gpu_kernel->InitOp();
+  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  auto func_graph = kernel->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  if (!(func_graph->has_attr(kAttrHasCustomOp) && GetValue<bool>(func_graph->get_attr(kAttrHasCustomOp)))) {
+    opt::dynamic_shape::InferOp(kernel);
+    auto args = kernel::GetArgsFromCNode(kernel);
+    if (kernel_mod->GetKernelModType() == kernel::KernelModType::NativeGpuKernelMod) {
+      auto update = kernel::AbstractArgsFromCNode(kernel);
+      if (args == nullptr) {
+        args = std::make_shared<kernel::KernelArgs>();
+      }
+      args->op = update.op;
+      update.depend_tensor_map = args->depend_tensor_map;
+      kernel::SetArgsToCNode(kernel, update);
+    }
+    if (!kernel_mod->Resize(args->op, args->inputs, args->outputs, args->depend_tensor_map)) {
+      MS_LOG(EXCEPTION) << "Node " << kernel->fullname_with_scope() << " Resize failed.";
+    }
   }
 }
 
@@ -488,13 +512,6 @@ bool GPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<Ad
     return false;
   }
 
-  // Processing after execution of dynamic kernel to update output shape.
-  if (is_dynamic_shape && (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode ||
-                           common::AnfAlgo::GetBooleanAttr(kernel, kAttrSingleOpCompile))) {
-    kernel::NativeGpuKernelMod *gpu_kernel = dynamic_cast<kernel::NativeGpuKernelMod *>(kernel_mod);
-    MS_EXCEPTION_IF_NULL(gpu_kernel);
-    gpu_kernel->UpdateOp();
-  }
   return ret;
 }
 #ifndef ENABLE_SECURITY

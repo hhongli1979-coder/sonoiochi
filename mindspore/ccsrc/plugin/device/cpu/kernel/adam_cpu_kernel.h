@@ -25,7 +25,7 @@
 
 namespace mindspore {
 namespace kernel {
-class AdamCpuKernelMod : public NativeCpuKernelMod {
+class AdamCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   AdamCpuKernelMod() = default;
   ~AdamCpuKernelMod() override = default;
@@ -33,6 +33,12 @@ class AdamCpuKernelMod : public NativeCpuKernelMod {
   void InitKernel(const CNodePtr &kernel_node) override;
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
+
+ protected:
+  std::vector<KernelAttr> GetOpSupport() override {
+    static std::vector<KernelAttr> support_list = {KernelAttr().AddSkipCheckAttr(true).AddOutInRef(0, 0)};
+    return support_list;
+  }
 
  private:
   template <typename T>

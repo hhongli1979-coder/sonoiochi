@@ -802,6 +802,38 @@ void FlatValueTupleValue(const ValuePtrList &value, ValuePtrList *flatted_value)
   }
 }
 
+void FlattenValue(const BaseRef &arg, ValuePtrList *flatted_value) {
+  if (utils::isa<ValueSequencePtr>(arg)) {
+    auto value_sequence = utils::cast<ValueSequencePtr>(arg);
+    MS_EXCEPTION_IF_NULL(value_sequence);
+    auto sequence_value = value_sequence->value();
+    for (auto &value : sequence_value) {
+      MS_EXCEPTION_IF_NULL(value);
+      if (value->isa<tensor::Tensor>()) {
+        (void)flatted_value->emplace_back(value);
+      } else {
+        FlattenValue(value, flatted_value);
+      }
+    }
+  } else if (utils::isa<ValueDictionaryPtr>(arg)) {
+    auto value_dict = utils::cast<ValueDictionaryPtr>(arg);
+    MS_EXCEPTION_IF_NULL(value_dict);
+    auto dict_value = value_dict->value();
+    for (auto &iter : dict_value) {
+      auto value = iter.second;
+      MS_EXCEPTION_IF_NULL(value);
+      if (value->isa<tensor::Tensor>()) {
+        (void)flatted_value->emplace_back(value);
+      } else {
+        FlattenValue(value, flatted_value);
+      }
+    }
+  } else {
+    MS_LOG(EXCEPTION) << "The value input to flatten should only contains be sequence or dictionary, but it is "
+                      << arg.ToString();
+  }
+}
+
 void PushTupleTensor(const VectorRef &args, const std::vector<AnfNodePtr> &parameters, const AnfNodePtr &front_node,
                      size_t index, std::vector<tensor::TensorPtr> *input_tensor) {
   const auto &iter = std::find(parameters.begin(), parameters.end(), front_node);
@@ -814,11 +846,8 @@ void PushTupleTensor(const VectorRef &args, const std::vector<AnfNodePtr> &param
     (void)input_tensor->emplace_back(nullptr);
     return;
   }
-  auto value_tuple = utils::cast<ValueTuplePtr>(args[position]);
-  MS_EXCEPTION_IF_NULL(value_tuple);
-  auto value_tuple_value = value_tuple->value();
   ValuePtrList flatted_value_tuple_value;
-  FlatValueTupleValue(value_tuple_value, &flatted_value_tuple_value);
+  FlattenValue(args[position], &flatted_value_tuple_value);
   if (index >= flatted_value_tuple_value.size()) {
     MS_LOG(EXCEPTION) << "Index out of flatted_value_tuple_value range, index value is " << index
                       << " and flatted_value_tuple_value size is " << flatted_value_tuple_value.size() << ".";
@@ -1223,24 +1252,17 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(
                                              runtime::GraphExecutionStrategy::kStep);
 }
 
-void MindRTBackend::EraseSingleOpCache(const ActorInfo &actor_info, const KernelGraphPtr &graph) {
+void MindRTBackend::EraseSingleOpCache(const ActorInfo &actor_info, const std::string &graph_info,
+                                       const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
-  if (graph_info_to_device_context_.empty()) {
-    MS_LOG(EXCEPTION) << "The map graph_info_to_device_context_ is empty.";
-  }
-  const auto &graph_info = graph_info_to_device_context_.begin()->first;
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   graph_compiler_->EraseSingleOpCache(graph_info, graph->graph_id());
   actor_to_graph_compiler_info_.erase(actor_info);
+  graph_info_to_device_context_.erase(graph_info);
 }
 
 void MindRTBackend::ReleaseForwardOutput(const std::vector<TensorPtr> &input_tensors) {
-  // Update forward op output ref counts, release it
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  if (!ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER)) {
-    graph_compiler_->UpdateForwardOpOutputRefCount(input_tensors, &forward_op_output_tensor_id_);
-  }
+  graph_compiler_->UpdateForwardOpOutputRefCount(input_tensors, &forward_op_output_tensor_id_);
 }
 
 void MindRTBackend::CompileSingleOpGraphs(const std::vector<std::shared_ptr<runtime::OpBuildTask>> &build_tasks) {
@@ -1282,7 +1304,9 @@ void MindRTBackend::OpRunCallback(const std::shared_ptr<runtime::OpTaskContext> 
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, context->is_pynative_infer());
   runtime::RunSingleOpGraph(context->graph(), GetTensorWithoutValueMask(context->op_run_info()),
                             context->device_context());
-  ReleaseForwardOutput(context->op_run_info().input_tensors);
+  if (!context->op_run_info().is_infer) {
+    ReleaseForwardOutput(context->op_run_info().input_tensors);
+  }
   ClearGraphDeviceAddress(context->graph(), context->device_context(), context->op_run_info().is_gradient_out);
   ClearInputDeviceAddress(context->graph(), context->device_context());
   // Reset PyNative infer flag.
@@ -1383,10 +1407,12 @@ void MindRTBackend::RunOpImpl(bool single_op_cache_hit, GraphCompilerInfo *graph
 
   auto device_context = graph_compiler_info->device_contexts_.front();
   auto &op_executor = runtime::OpExecutor::GetInstance();
+  bool is_dynamic_shape = op_run_info->output_is_dynamic_shape || op_run_info->input_is_dynamic_shape;
 
-  bool async_exec_disabled = graph_compiler_info->need_erase_ || !op_run_info->lazy_build ||
+  bool async_exec_disabled = is_dynamic_shape || graph_compiler_info->need_erase_ || !op_run_info->lazy_build ||
                              OpInBlackList(*op_run_info) || GetExecutionMode() == kGraphMode ||
                              EnablePyNativeSyncRunning();
+  MS_LOG(DEBUG) << "Pynative async_exec_disabled " << async_exec_disabled;
   if (!async_exec_disabled) {
     MS_LOG(DEBUG) << "Async exec enabled, op:" << op_run_info->op_name;
     DispatchOpTask(single_op_cache_hit, outputs, graph_compiler_info, op_run_info);
@@ -1403,15 +1429,17 @@ void MindRTBackend::RunOpImpl(bool single_op_cache_hit, GraphCompilerInfo *graph
   auto tensors_without_value_mask = GetTensorWithoutValueMask(*op_run_info);
   runtime::UpdateDeviceAddress(graph, tensors_without_value_mask, device_context);
   runtime::RunSingleOpGraph(graph, tensors_without_value_mask, device_context);
-  ReleaseForwardOutput(op_run_info->input_tensors);
+  if (!op_run_info->is_infer) {
+    ReleaseForwardOutput(op_run_info->input_tensors);
+  }
   UpdateOutput(output_nodes, outputs);
   ClearGraphDeviceAddress(graph, device_context, op_run_info->is_gradient_out);
   ClearInputDeviceAddress(graph, device_context);
-  if (op_run_info->is_dynamic_shape) {
+  if (op_run_info->output_is_dynamic_shape) {
     UpdateOutputAbstract(graph, op_run_info);
   }
   if (graph_compiler_info->need_erase_) {
-    EraseSingleOpCache(graph_compiler_info->name_, graph);
+    EraseSingleOpCache(graph_compiler_info->name_, op_run_info->graph_info, graph);
   }
 }
 
@@ -1444,6 +1472,17 @@ void MindRTBackend::RunOp(OpRunInfo *op_run_info, VectorRef *outputs) {
     auto context_ptr = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context_ptr);
     bool enable_cache = context_ptr->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE);
+    // If op not support dynamic shape, op will select static opinfo, update graph dynamic attr
+    bool is_dynamic_shape = op_run_info->output_is_dynamic_shape || op_run_info->input_is_dynamic_shape;
+    if (is_dynamic_shape) {
+      const auto &graph = graph_compiler_->Fetch(op_run_info->graph_info);
+      MS_EXCEPTION_IF_NULL(graph);
+      graph->UpdateGraphDynamicAttr();
+      // Dynamic shape but select static op, must no cache
+      if (!graph->is_dynamic_shape()) {
+        enable_cache = false;
+      }
+    }
     auto graph_compiler_info =
       ConstructGraphCompilerInfo(actor_info, &op_run_info->tensor_mask, &op_run_info->input_tensors, !enable_cache);
     graph_compiler_info_ptr = graph_compiler_info.get();

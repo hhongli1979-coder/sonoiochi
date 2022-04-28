@@ -16,7 +16,7 @@
 #include "tools/converter/quantizer/quant_helper/quant_node_helper.h"
 #include <unordered_map>
 #include <memory>
-#include "mindspore/core/utils/log_adapter.h"
+#include "src/common/log_adapter.h"
 #include "tools/converter/quantizer/quant_helper/bias_add_quant_param_propogator.h"
 #include "tools/converter/quantizer/quant_helper/carry_data_quant_param_propogator.h"
 #include "tools/converter/quantizer/quant_helper/carry_data_quant_type_determiner.h"
@@ -67,7 +67,7 @@ void QuantNodeBase::UpdateQuantParamsNum(const schema::MetaGraphT &graph, const 
 
 bool QuantTypeDeterminer::DetermineQuantAll(const schema::MetaGraphT &graph, schema::CNodeT *node) {
   MS_ASSERT(node != nullptr);
-  kernel::KernelKey desc{kernel::kCPU, kNumberTypeInt8, node->primitive->value.type, ""};
+  kernel::KernelKey desc{kernel::kCPU, kNumberTypeInt8, NHWC, node->primitive->value.type, ""};
   if (!KernelRegistry::GetInstance()->SupportKernel(desc)) {
     return false;
   }

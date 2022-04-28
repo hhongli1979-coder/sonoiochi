@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -108,7 +108,7 @@ class MS_CORE_API TensorData {
   /// \param[in] shape The shape of tensor data.
   /// \param[in] use_comma Whether to use comma.
   /// \return The display information.
-  virtual std::string ToString(const TypeId type, const ShapeVector &shape, bool use_comma) const = 0;
+  virtual std::string ToString(TypeId type, const ShapeVector &shape, bool use_comma) const = 0;
 };
 
 using TensorDataPtr = std::shared_ptr<TensorData>;
@@ -145,6 +145,10 @@ class WaitEvent : public ExceptionListener {
   mutable std::mutex mutex_;
   mutable std::condition_variable cond_var_;
 };
+
+class Tensor;
+using TensorPtr = std::shared_ptr<Tensor>;
+using TensorPtrList = std::vector<std::shared_ptr<Tensor>>;
 
 // Tensor entity class
 class MS_CORE_API Tensor final : public MetaTensor {
@@ -311,7 +315,7 @@ class MS_CORE_API Tensor final : public MetaTensor {
   /// \return The reference to internal data object.
   const TensorData &data() const { return *data_; }
 
-  TypeId set_data_type(const TypeId data_type) override;
+  TypeId set_data_type(TypeId data_type) override;
 
   /// \brief Get information about shape and data type.
   ///
@@ -353,6 +357,16 @@ class MS_CORE_API Tensor final : public MetaTensor {
   ///
   /// \param[in] flag Whether this Tensor is initialized.
   void set_init_flag(bool flag) { init_flag_ = flag; }
+
+  /// \brief Check if this Tensor is forward output.
+  ///
+  /// \return Whether this Tensor is forward output.
+  bool is_forward_output() const { return is_forward_output_; }
+
+  /// \brief Set the forward output flag of this Tensor.
+  ///
+  /// \param[in] is_forward_output Whether this Tensor is forward output.
+  void set_is_forward_output(bool is_forward_output) { is_forward_output_ = is_forward_output; }
 
   /// \brief Get the device address.
   ///
@@ -442,6 +456,16 @@ class MS_CORE_API Tensor final : public MetaTensor {
   void set_cache_tensor_ptr(const std::shared_ptr<Tensor> &cache_tensor_ptr = nullptr) {
     cache_tensor_ptr_ = cache_tensor_ptr;
   }
+
+  /// \brief Get tensor's BaseShape.
+  ///
+  /// \return The BaseShape of this tensor.
+  const BaseShapePtr &base_shape_ptr() const { return base_shape_ptr_; }
+
+  /// \brief Set tensor's BaseShape.
+  ///
+  /// \param[in] BaseShapePtr The tensor's BaseShape.
+  void set_base_shape(const BaseShapePtr &base_shape) { base_shape_ptr_ = base_shape; }
 
   /// \brief Set whether the event needs to wait.
   ///
@@ -544,10 +568,32 @@ class MS_CORE_API Tensor final : public MetaTensor {
   /// \param[in] lazy_callback The callback from backend when lazy build is enabled
   void set_lazy_callback(const std::function<void(void)> &lazy_callback) { lazy_callback_ = lazy_callback; }
 
+  /// \brief Reset tensors data so that they are using contiguous memory chunks grouped by data type.
+  ///
+  /// \param[in] tensors The tensors to be processed.
+  ///
+  /// \return Tensors that data are pointed to each contiguous memory chunks.
+  static TensorPtrList FlattenTensors(const TensorPtrList &tensors);
+
+  /// \brief Check if FlattenTensors called for the input tensors.
+  ///
+  /// \param[in] tensors The tensors to be checked.
+  ///
+  /// \return True if FlattenTensors called for input tensors, false otherwise.
+  static bool IsFlattened(const TensorPtrList &tensors);
+
+  /// \brief Get tensors for each contiguous memory chunks used by the input tensors.
+  ///
+  /// \param[in] tensors The input tensors.
+  ///
+  /// \return Tensors that data are pointed to each contiguous memory chunks, empty if failed.
+  static TensorPtrList GetFlattenedTensors(const TensorPtrList &tensors);
+
  private:
   void ExecuteLazyTask() const;
 
   bool init_flag_{false};
+  bool is_forward_output_{false};
   TensorDataPtr data_{nullptr};
   std::string id_{""};
   mutable std::shared_ptr<WaitEvent> event_{nullptr};
@@ -559,6 +605,8 @@ class MS_CORE_API Tensor final : public MetaTensor {
   // Release device address of graph output tensor or not.
   bool need_release_device_mem_{false};
   bool cache_enable_{false};
+  // Tensor base shape which contain dynamic shape info.
+  BaseShapePtr base_shape_ptr_{nullptr};
   std::shared_ptr<Tensor> cache_tensor_ptr_{nullptr};
   std::shared_ptr<Tensor> hashmap_tensor_ptr_{nullptr};
   std::string padding_type_{""};
@@ -566,8 +614,6 @@ class MS_CORE_API Tensor final : public MetaTensor {
   std::shared_ptr<DeviceEvent> device_event_{nullptr};
   std::function<void(void)> lazy_callback_{nullptr};
 };
-using TensorPtr = std::shared_ptr<Tensor>;
-using TensorPtrList = std::vector<std::shared_ptr<Tensor>>;
 
 // CSRTensor entity class
 class MS_CORE_API CSRTensor : public MetaSparseTensor {
@@ -614,6 +660,8 @@ class MS_CORE_API CSRTensor : public MetaSparseTensor {
     return false;
   }
 
+  const size_t GetSizeAt(size_t index) const;
+
   /// \brief Get display information of this Tensor.
   ///
   /// \return The display information of this Tensor.
@@ -623,6 +671,10 @@ class MS_CORE_API CSRTensor : public MetaSparseTensor {
   TensorPtr indptr_;
   TensorPtr indices_;
   TensorPtr values_;
+  static constexpr size_t kIndptrIdx = 0;
+  static constexpr size_t kIndicesIdx = 1;
+  static constexpr size_t kValuesIdx = 2;
+  static constexpr size_t kShapeIdx = 3;
 };
 using CSRTensorPtr = std::shared_ptr<CSRTensor>;
 

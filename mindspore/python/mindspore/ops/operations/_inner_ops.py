@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -662,6 +662,10 @@ class GpuConvertToDynamicShape(PrimitiveWithCheck):
 
     Examples:
           >>> # make a model, since dynamic shape operators must be in GRAPH_MODE
+          >>> import mindspore.nn as nn
+          >>> from mindspore import set_context, GRAPH_MODE
+          >>> from mindspore.ops.operations import _inner_ops as inner
+          >>> from mindspore.ops import operations as P
           >>> class TestDynamicShapeReshapeNet(nn.Cell):
           >>>     def __init__(self):
           >>>         super(TestDynamicShapeReshapeNet, self).__init__()
@@ -673,7 +677,7 @@ class GpuConvertToDynamicShape(PrimitiveWithCheck):
           >>>         dynamic_shape_input = self.convert_to_dynamic_shape(input)
           >>>         reshaped_input = self.reshape(input, new_shape)
           >>>
-          >>> context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
+          >>> set_context(mode=GRAPH_MODE, device_target="GPU")
           >>> input = Tensor(np.array([0, 1, 2, 3])
           >>> new_shape = (2, 2)
           >>> net = TestDynamicShapeReshapeNet()
@@ -706,6 +710,10 @@ class ErrorOnDynamicShapeInput(PrimitiveWithInfer):
 
     Examples:
           >>> # make a model, since dynamic shape operators must be in GRAPH_MODE
+          >>> import mindspore.nn as nn
+          >>> from mindspore.ops.operations import _inner_ops as inner
+          >>> from mindspore.ops import operations as P
+          >>> from mindspore import set_context, GRAPH_MODE
           >>> class AssertDynamicShapeNet(nn.Cell):
           >>>     def __init__(self):
           >>>         super(AssertDynamicShapeNet, self).__init__()
@@ -716,7 +724,7 @@ class ErrorOnDynamicShapeInput(PrimitiveWithInfer):
           >>>         dynamic_shape_input = self.convert_to_dynamic_shape(input)
           >>>         self.error_on_dynamic_shape_input(dynamic_shape_input)
           >>>
-          >>> context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
+          >>> set_context(mode=GRAPH_MODE, device_target="GPU")
           >>> input = Tensor(np.array([0])
           >>> net = TestDynamicShapeReshapeNet()
           >>> output = net(input, new_shape)
@@ -863,6 +871,7 @@ class SyncBatchNorm(PrimitiveWithInfer):
         validator.check_int(device_num, 2, Rel.GE, "device_num", self.name)
         self.init_prim_io_names(inputs=['x', 'scale', 'offset', 'mean', 'variance'],
                                 outputs=['y', 'batch_mean', 'batch_variance', 'reserve_space_1', 'reserve_space_2'])
+        self.add_prim_attr('side_effect_mem', True)
 
     def infer_shape(self, input_x, scale, bias, mean, variance):
         validator.check_equal_int(len(scale), 1, "scale rank", self.name)
@@ -1509,7 +1518,7 @@ class Cummin(Primitive):
         ValueError:If 'axis' is out the range from -len(`input_x`.shape) to len(`input_x`.shape) - 1
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> from mindspore import Tensor, ops
@@ -1773,10 +1782,10 @@ class CellBackwardHook(PrimitiveWithInfer):
     Examples:
         >>> import mindspore
         >>> from mindspore import Tensor
-        >>> from mindspore import context
+        >>> from mindspore import set_context, PYNATIVE_MODE
         >>> from mindspore.ops import GradOperation
         >>> from mindspore.ops.operations import _inner_ops as inner
-        >>> context.set_context(mode=context.PYNATIVE_MODE)
+        >>> set_context(mode=PYNATIVE_MODE)
         >>> def hook_fn(grad):
         ...     print(grad)
         ...
@@ -1911,3 +1920,35 @@ class Format(PrimitiveWithInfer):
             var_value.append(item["value"])
         value = str_value.format(*var_value)
         return {'dtype': mstype.string, 'shape': [], 'value': value}
+
+
+class FlattenConcat(Primitive):
+    """
+    Flatten input tensors and concatenate them into several chunk tensors grouped by data types.
+
+    Inputs:
+        - **tensors** (tuple[Tensor], list[Tensor]) - The input Tensors to be flattened and concatenated.
+
+    Outputs:
+        tuple[Tensor], result chunk tensors.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> from mindspore.ops.operations import _inner_ops as inner
+        >>> t1 = Tensor(np.array([1]).astype(np.float32))
+        >>> t2 = Tensor(np.array([2]).astype(np.float32))
+        >>> t3 = Tensor(np.array([3]).astype(np.float64))
+        >>> t4 = Tensor(np.array([4]).astype(np.float32))
+        >>> t5 = Tensor(np.array([5]).astype(np.float64))
+        >>> chunks = inner.FlattenConcat()([t1, t2, t2, t3, t4, t5])
+        >>> print(chunks[0].asnumpy())
+        >>> print(chunks[1].asnumpy())
+        [1. 2. 4.]
+        [3. 5.]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize FlattenConcat"""

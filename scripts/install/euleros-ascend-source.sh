@@ -23,6 +23,7 @@
 # Augments:
 #   - PYTHON_VERSION: python version to set up. [3.7(default), 3.8, 3.9]
 #   - OPENMPI: whether to install optional package Open MPI for distributed training. [on, off(default)]
+#   - LOCAL_ASCEND: Ascend AI software package installed path, default /usr/local/Ascend.
 #
 # Usage:
 #   Run script like `bash -i ./euleros-ascend-source.sh`.
@@ -32,10 +33,16 @@ set -e
 
 PYTHON_VERSION=${PYTHON_VERSION:-3.7}
 OPENMPI=${OPENMPI:-off}
+LOCAL_ASCEND=${LOCAL_ASCEND:-/usr/local/Ascend}
 
 available_py_version=(3.7 3.8 3.9)
 if [[ " ${available_py_version[*]} " != *" $PYTHON_VERSION "* ]]; then
     echo "PYTHON_VERSION is '$PYTHON_VERSION', but available versions are [${available_py_version[*]}]."
+    exit 1
+fi
+
+if ! (ls ${LOCAL_ASCEND}/ascend-toolkit/latest/fwkacllib/lib64/topi-*-py3-none-any.whl 1> /dev/null 2>&1); then
+    echo "can not find whl packages in LOCAL_ASCEND=${LOCAL_ASCEND}, please check whether it is a valid path."
     exit 1
 fi
 
@@ -49,11 +56,30 @@ add_env() {
 
 sudo yum install gcc git gmp-devel tcl patch numactl-devel flex -y
 
-curl -s https://packagecloud.io/install/repositories/github/git-lfs/script.rpm.sh | sudo os=el dist=7 bash
-sudo yum install git-lfs -y
-git lfs install
+# git-lfs
+set +e && type git-lfs &>/dev/null
+if [[ $? -eq 0 ]]; then
+    echo "git-lfs has been installed, skip."
+else
+    echo "installing git-lfs"
+    cd /tmp
+    if [[ "$(arch)" == "aarch64" ]]; then
+        file_name=git-lfs-linux-arm64-v3.1.2.tar.gz
+    else
+        file_name=git-lfs-linux-amd64-v3.1.2.tar.gz
+    fi
+    curl -OL https://github.com/git-lfs/git-lfs/releases/download/v3.1.2/$file_name
+    mkdir $HOME/git-lfs
+    tar xf $file_name -C $HOME/git-lfs
+    add_env PATH $HOME/git-lfs
+    source ~/.bashrc
+    cd -
+    git lfs install
+fi
+set -e
 
 install_conda() {
+    echo "installing Miniconda3"
     conda_file_name="Miniconda3-py3${PYTHON_VERSION##*.}_4.10.3-Linux-$(arch).sh"
     cd /tmp
     curl -O https://mirrors.tuna.tsinghua.edu.cn/anaconda/miniconda/$conda_file_name
@@ -91,24 +117,37 @@ set -e
 
 # set up conda env
 env_name=mindspore_py3${PYTHON_VERSION##*.}
-conda create -n $env_name python=${PYTHON_VERSION} -y
+# constraint openssl when py3.9+310
+openssl_constraint=""
+if [[ "$PYTHON_VERSION" == "3.9" ]]; then
+    openssl_constraint="openssl=1.1.1"
+fi
+conda create -n $env_name python=${PYTHON_VERSION} ${openssl_constraint} -c conda-forge -y
 conda activate $env_name
 
 pip install wheel
 pip install -U setuptools
 
+pip install sympy
+pip install ${LOCAL_ASCEND}/ascend-toolkit/latest/fwkacllib/lib64/topi-*-py3-none-any.whl
+pip install ${LOCAL_ASCEND}/ascend-toolkit/latest/fwkacllib/lib64/te-*-py3-none-any.whl
+pip install ${LOCAL_ASCEND}/ascend-toolkit/latest/fwkacllib/lib64/hccl-*-py3-none-any.whl
+
 # cmake
+echo "installing cmake"
 cd /tmp
 cmake_file_name="cmake-3.19.8-Linux-$(arch).sh"
 curl -O "https://cmake.org/files/v3.19/${cmake_file_name}"
-sudo mkdir $HOME/cmake-3.19.8
-sudo bash cmake-3.19.8-Linux-*.sh --prefix=$HOME/cmake-3.19.8 --exclude-subdir
+mkdir $HOME/cmake-3.19.8
+bash cmake-3.19.8-Linux-*.sh --prefix=$HOME/cmake-3.19.8 --exclude-subdir
 add_env PATH $HOME/cmake-3.19.8/bin
-source ~/.bashrc
+set +e && source ~/.bashrc
+set -e
 cd -
 
 # optional openmpi for distributed training
 if [[ X"$OPENMPI" == "Xon" ]]; then
+    echo "installing openmpi"
     origin_wd=$PWD
     cd /tmp
     curl -O https://download.open-mpi.org/release/open-mpi/v4.0/openmpi-4.0.3.tar.gz

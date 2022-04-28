@@ -22,7 +22,7 @@
 #include <list>
 
 #include "utils/hash_set.h"
-#include "base/core_ops.h"
+#include "mindspore/core/ops/core_ops.h"
 #include "base/base_ref_utils.h"
 #include "ir/tensor.h"
 #include "ir/anf.h"
@@ -41,7 +41,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "utils/ms_utils.h"
 #include "include/common/utils/utils.h"
-#include "include/common/utils/context/graph_kernel_flags.h"
+#include "common/graph_kernel/graph_kernel_flags.h"
 #include "backend/common/optimizer/helper.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "runtime/pynative/op_runtime_info.h"
@@ -715,10 +715,6 @@ void AscendSession::LaunchFunc(const KernelGraphPtr &graph,
   BindAddressToTensor(tensor_to_node);
   RunOpGenKernelEvent(graph.get());
 
-  if (is_dynamic_shape) {
-    BuildDynamicKernel(graph);
-  }
-
   LoadInputData(graph, input_tensors);
   Execute(graph, false);
   RunOpMemoryClear(graph.get());
@@ -803,7 +799,7 @@ bool AscendSession::DisableLazyBuild(const OpRunInfo &op_run_info) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   return !op_run_info.lazy_build || ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode ||
-         op_run_info.is_dynamic_shape || ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
+         op_run_info.output_is_dynamic_shape || ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
 }
 
 void AscendSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info,
@@ -828,10 +824,10 @@ void AscendSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_inf
   auto &task_manager = PynativeTaskManager::GetInstance();
   if (!cache_miss && task_manager.QueueEmpty()) {
     // Cache match and there are no task in Queue. Just Launch immediately.
-    LaunchFunc(graph, tensor_to_node, op_run_info->is_dynamic_shape, *input_tensors);
+    LaunchFunc(graph, tensor_to_node, op_run_info->output_is_dynamic_shape, *input_tensors);
   } else {
-    auto run_op_context = std::make_shared<RunOpContext>(graph_info, op_run_info->is_dynamic_shape, graph, tensors_mask,
-                                                         *input_tensors, tensor_to_node);
+    auto run_op_context = std::make_shared<RunOpContext>(graph_info, op_run_info->output_is_dynamic_shape, graph,
+                                                         tensors_mask, *input_tensors, tensor_to_node);
     task_manager.PushLaunchTask(std::make_shared<LaunchTask>(run_op_context));
 
     if (cache_miss || !task_manager.QueueEmpty()) {
@@ -871,10 +867,7 @@ void AscendSession::RunOpImplOrigin(const GraphInfo &graph_info, OpRunInfo *op_r
   RunOpMemoryAlloc(*input_tensors, graph.get(), op_run_info->is_gradient_out);
   RunOpGenKernelEvent(graph.get());
   AnfAlgo::CacheAddrForGraph(graph);
-  // Build dynamic kernel
-  if (op_run_info->is_dynamic_shape) {
-    BuildDynamicKernel(graph);
-  }
+
   // load input data to device
   LoadInputData(graph, *input_tensors);
   // run op
@@ -883,7 +876,7 @@ void AscendSession::RunOpImplOrigin(const GraphInfo &graph_info, OpRunInfo *op_r
   std::map<tensor::TensorPtr, session::KernelWithIndex> tensor_to_node;
   UpdateOutputs(graph, outputs, *input_tensors, &tensor_to_node);
   // update output abstract of dynamic op to op_run_info
-  if (op_run_info->is_dynamic_shape) {
+  if (op_run_info->output_is_dynamic_shape) {
     UpdateOutputAbstract(graph, op_run_info);
   }
   RunOpMemoryClear(graph.get());
@@ -957,9 +950,10 @@ void AscendSession::BuildOpsInGraph(const GraphId &graph_id, const std::map<AnfN
     InputTensorInfo input_tensor_info;
     GetOpInputStubTensors(kernel, parameter_index, graph_inputs, op_output_info, &input_tensor_info);
     // Get OpRunInfo and GraphInfo
-    const GraphInfo &graph_info = GetSingleOpGraphInfo(kernel, input_tensor_info.input_tensors);
+    GraphInfo graph_info;
+    GetSingleOpGraphInfo(kernel, input_tensor_info, &graph_info);
     OpRunInfo op_run_info = GetSingleOpRunInfo(kernel, graph_info, input_tensor_info, nullptr);
-    if (op_run_info.is_dynamic_shape) {
+    if (op_run_info.output_is_dynamic_shape) {
       MS_LOG(INFO) << "BuildOpsInGraph stop, op " << op_run_info.op_name << " is dynamic shape.";
       break;
     }
@@ -976,7 +970,8 @@ void AscendSession::BuildOpsInGraph(const GraphId &graph_id, const std::map<AnfN
     GenOpOutputStubTensor(single_op_graph, kernel, cnode_refcount, &op_output_info);
     opt::HideNopNode(single_op_graph.get());
     // The graph info could have been changed in PreBuildOp
-    const GraphInfo &new_graph_info = GetSingleOpGraphInfo(kernel, input_tensor_info.input_tensors);
+    GraphInfo new_graph_info;
+    GetSingleOpGraphInfo(kernel, input_tensor_info, &new_graph_info);
     single_op_graphs.emplace(single_op_graph, new_graph_info);
     const auto &execution_order = single_op_graph->execution_order();
     std::copy(execution_order.begin(), execution_order.end(), std::back_inserter(kernels));
@@ -1119,24 +1114,6 @@ void AscendSession::BuildKernel(const std::vector<CNodePtr> &kernels) {
   uint64_t cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);
   cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);
   MS_LOG(INFO) << "KernelBuild run in " << cost << " us.";
-}
-
-void AscendSession::BuildDynamicKernel(const std::shared_ptr<KernelGraph> &kernel_graph) const {
-  MS_LOG(DEBUG) << "Start!";
-  MS_EXCEPTION_IF_NULL(kernel_graph);
-  const auto &kernels = kernel_graph->execution_order();
-  auto iter = std::find_if(kernels.begin(), kernels.end(), [](const CNodePtr &kernel) {
-    return common::AnfAlgo::GetBooleanAttr(kernel, kAttrOutputIsDynamicShape);
-  });
-  if (iter == kernels.end()) {
-    return;
-  }
-  auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
-  MS_EXCEPTION_IF_NULL(runtime_instance);
-  if (!runtime_instance->GenDynamicKernel(*kernel_graph)) {
-    MS_LOG(DEBUG) << "Graph:" << kernel_graph->graph_id() << " failed to generate dynamic kernel!";
-  }
-  MS_LOG(DEBUG) << "Finish!";
 }
 
 static CNodePtr GetNextLabelSet(const std::vector<CNodePtr> &kernel_nodes, uint32_t index) {

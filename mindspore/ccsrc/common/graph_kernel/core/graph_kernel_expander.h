@@ -20,25 +20,10 @@
 #include <string>
 #include "backend/common/optimizer/pass.h"
 #include "ir/func_graph.h"
+#include "common/graph_kernel/core/expander.h"
+#include "common/graph_kernel/expanders/op_desc_registry.h"
 
 namespace mindspore::graphkernel {
-class Expander {
- public:
-  virtual AnfNodePtr Run(const AnfNodePtr &node) = 0;
-  virtual ~Expander() = default;
-};
-using ExpanderPtr = std::shared_ptr<Expander>;
-
-class DefaultExpander : public Expander {
- public:
-  AnfNodePtr Run(const AnfNodePtr &node) override;
-  virtual ~DefaultExpander() = default;
-
- protected:
-  virtual AnfNodePtr CreateExpandGraphKernel(const FuncGraphPtr &new_func_graph, const CNodePtr &old_node);
-  virtual FuncGraphPtr CreateExpandFuncGraph(const CNodePtr &node);
-};
-
 class GraphKernelExpander : public opt::Pass {
  public:
   GraphKernelExpander() : Pass("graph_kernel_expander") {}
@@ -47,9 +32,10 @@ class GraphKernelExpander : public opt::Pass {
   bool Run(const FuncGraphPtr &func_graph) override;
 
  protected:
-  virtual ExpanderPtr GetExpander(const AnfNodePtr &node);
+  AnfNodePtr CreateExpandedNode(const CNodePtr &node, const std::string &name);
+  virtual ExpanderPtr InitExpander(const AnfNodePtr &node) = 0;
   virtual std::vector<PrimitivePtr> InitOpList() = 0;
-  virtual bool DoExpand(const FuncGraphPtr &func_graph);
+  bool DoExpand(const FuncGraphPtr &func_graph);
   virtual bool CanExpand(const CNodePtr &node) const {
     return std::any_of(expand_ops_.begin(), expand_ops_.end(),
                        [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); });

@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,6 +13,10 @@
 # limitations under the License.
 
 """aicpu ops"""
+from .fractional_max_pool import _fractional_max_pool_aicpu
+from .fractional_max_pool_grad import _fractional_max_pool_grad_aicpu
+from .fractional_avg_pool import _fractional_avg_pool_aicpu
+from .fractional_avg_pool_grad import _fractional_avg_pool_grad_aicpu
 from .hsv_to_rgb import _hsv_to_rgb_aicpu
 from .unique import _unique_aicpu
 from .lu_solve import _lu_solve_aicpu
@@ -51,6 +55,7 @@ from .sin import _sin_aicpu
 from .cos import _cos_aicpu
 from .sinh import _sinh_aicpu
 from .cosh import _cosh_aicpu
+from .sign import _sign_aicpu
 from .squeeze import _squeeze_aicpu
 from .acos import _acos_aicpu
 from .acos_grad import _acos_grad_aicpu
@@ -79,11 +84,13 @@ from .random_categorical import _random_categorical_aicpu
 from .cast import _cast_aicpu
 from .coalesce import _coalesce_aicpu
 from .mirror_pad import _mirror_pad_aicpu
+from .select import _select_aicpu
 from .masked_select import _masked_select_aicpu
 from .masked_select_grad import _masked_select_grad_aicpu
 from .mirror_pad_grad import _mirror_pad_grad_aicpu
 from .standard_normal import _standard_normal_aicpu
 from .gamma import _gamma_aicpu
+from .sub import _sub_aicpu
 from .poisson import _poisson_aicpu
 from .update_cache import _update_cache_aicpu
 from .cache_swap_table import _cache_swap_table_aicpu
@@ -99,6 +106,7 @@ from .fused_sparse_lazy_adam import _fused_sparse_lazy_adam_aicpu
 from .fused_sparse_ftrl import _fused_sparse_ftrl_aicpu
 from .fused_sparse_proximal_adagrad import _fused_sparse_proximal_adagrad_aicpu
 from .meshgrid import _meshgrid_aicpu
+from .div import _div_aicpu
 from .trans_data import _trans_data_aicpu
 from .stack_push_pop import _stack_init_aicpu
 from .stack_push_pop import _stack_push_aicpu
@@ -106,18 +114,25 @@ from .stack_push_pop import _stack_pop_aicpu
 from .asinh import _asinh_aicpu
 from .asinh_grad import _asinh_grad_aicpu
 from .stack_push_pop import _stack_destroy_aicpu
+from .matrix_diag_v3 import _matrix_diag_v3_aicpu
+from .matrix_diag_part_v3 import _matrix_diag_part_v3_aicpu
+from .matrix_set_diag_v3 import _matrix_set_diag_v3_aicpu
+from .ragged_range import _raggedrange_aicpu
+from .tan import _tan_aicpu
 from .ctc_greedy_decoder import _ctc_greedy_decoder_aicpu
 from .resize_bilinear import _resize_bilinear_aicpu
 from .resize_bilinear_grad import _resize_bilinear_grad_aicpu
 from .scatter_elements import _scatter_elements_aicpu
 from .non_max_suppression import _non_max_suppression_aicpu
 from .square import _square_aicpu
+from .squared_difference import _squared_difference_aicpu
 from .lower_bound import _lower_bound_aicpu
 from .upper_bound import _upper_bound_aicpu
 from .zeros_like import _zeros_like_aicpu
 from .ones_like import _ones_like_aicpu
 from .concat import _concat_aicpu
 from .grid_sampler_3d import _grid_sampler_3d_aicpu
+from .atanh import _atanh_aicpu
 from .grid_sampler_3d_grad import _grid_sampler_3d_grad_aicpu
 from .environ_create import _environ_create_aicpu
 from .environ_set import _environ_set_aicpu
@@ -125,6 +140,8 @@ from .environ_get import _environ_get_aicpu
 from .environ_destroy_all import _environ_destroy_all_aicpu
 from .cross import _cross_aicpu
 from .cummax import _cummax_aicpu
+from .round import _round_aicpu
+from .truncated_normal import _truncated_normal_aicpu
 from .floor_div import _floor_div_aicpu
 from .non_deterministic_ints import _non_deterministic_ints_aicpu
 from .one_hot import _one_hot_aicpu
@@ -133,6 +150,13 @@ from .priority_replay_buffer import _prb_create_op_cpu
 from .priority_replay_buffer import _prb_push_op_cpu
 from .priority_replay_buffer import _prb_sample_op_cpu
 from .priority_replay_buffer import _prb_update_op_cpu
+from .priority_replay_buffer import _prb_destroy_op_cpu
 from .right_shift import _right_shift_aicpu
 from .tril import _tril_aicpu
 from .complex_abs import _complex_abs_aicpu
+from .bucketize import _bucketize_aicpu
+from .triu import _triu_aicpu
+from .fractional_max_pool3d_with_fixed_ksize import _fractional_max_pool3d_with_fixed_ksize_aicpu
+from .fractional_max_pool3d_grad_with_fixed_ksize import _fractional_max_pool3d_grad_with_fixed_ksize_aicpu
+from .nth_element import _nth_element_aicpu
+from .transpose import _transpose_aicpu

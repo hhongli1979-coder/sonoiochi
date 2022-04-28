@@ -28,7 +28,7 @@
 
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
-#include "base/core_ops.h"
+#include "mindspore/core/ops/core_ops.h"
 #include "frontend/optimizer/opt.h"
 #include "frontend/optimizer/optimizer.h"
 #include "frontend/parallel/auto_parallel/dp_algo_costmodel.h"
@@ -179,7 +179,8 @@ bool IsSplittableOperator(const std::string &op_name) {
      RESIZE_NEAREST_NEIGHBOR, CUM_SUM, FAST_GELU, IOU, BOUNDING_BOX_ENCODE, RANDOM_CHOICE_WITH_MASK, CROP_AND_RESIZE,
      ROI_ALIGN, IS_FINITE, RINT, HSHRINK, HSIGMOID, MISH, SELU, SOFT_SHRINK, XLOGY, XDIVY, CUM_PROD, BITWISE_AND,
      BITWISE_OR, BITWISE_XOR, MUL_NO_NAN, TRUNCATE_DIV, TRUNCATE_MOD, INPLACE_ADD, INPLACE_SUB, L2_LOSS, LERP, ADDN,
-     CDIST, SQUARED_DIFFERENCE, ERFINV, MASKED_FILL, SPLITV, GAMMA, KLDIV_LOSS, LIN_SPACE};
+     CDIST, SQUARED_DIFFERENCE, ERFINV, MASKED_FILL, SPLITV, GAMMA, KLDIV_LOSS, LIN_SPACE, CHECK_VALID, INVERT,
+     POPULATION_COUNT};
   // clang-format on
 
   auto iter = splittable_op.find(op_name);
@@ -194,6 +195,9 @@ bool IsAutoParallelCareNode(const CNodePtr &cnode) {
   }
   PrimitivePtr prim = GetValueNode<PrimitivePtr>(prim_node);
   if (prim == nullptr) {
+    return false;
+  }
+  if (prim->name() == SEND || prim->name() == RECEIVE) {
     return false;
   }
   bool bool_result = IsParallelCareNode(cnode) && !IsSplittableOperator(prim->name());
@@ -559,6 +563,7 @@ void SetOperatorToCNode(const OperatorInfoPtr &current_op_ptr, const PrimitivePt
     ModifyInputsTensorNameListIfOperatorInfoCreated(current_op_ptr->name(), cnode->UniqueId());
 
     cnode->set_user_data<OperatorInfo>(current_op_ptr);
+    current_op_ptr->set_cnode(cnode);
     MS_LOG(INFO) << "The CNode with UniqueId: " << cnode->UniqueId()
                  << " and UniqueIdThroughCopy: " << cnode->UniqueIdThroughCopy()
                  << ", CNode fullname_with_scope: " << cnode->fullname_with_scope()
@@ -835,6 +840,10 @@ void AugmentCostGraph(const std::vector<AnfNodePtr> &all_nodes) {
     std::set<std::string> target_without_duplicate;
     for (auto &target : target_set) {
       auto target_cnode = target.first->cast<CNodePtr>();
+      // Eliminate the ops without cost.
+      if (IsSomePrimitive(target_cnode, SEND)) {
+        continue;
+      }
       auto input_index = target.second;
       (void)target_without_duplicate.insert(std::to_string(input_index) +
                                             target_cnode->user_data<OperatorInfo>()->name());

@@ -392,13 +392,13 @@ class BatchNorm2d(_BatchNorm):
     Note:
         The implementation of BatchNorm is different in graph mode and pynative mode, therefore that mode can not be
         changed after net was initialized.
-        Note that the formula for updating the moving_mean and moving_var is
+        Note that the formula for updating the :math:`moving\_mean` and :math:`moving\_var` is
 
         .. math::
             \text{moving_mean}=\text{moving_mean∗momentum}+μ_β\text{∗(1−momentum)}\\
             \text{moving_var}=\text{moving_var∗momentum}+σ^2_β\text{∗(1−momentum)}
 
-        where :math:`moving_mean, moving_var` are the updated mean and variance,
+        where :math:`moving\_mean` is the updated mean, :math:`moving\_var` is the updated variance,
         :math:`μ_β, σ^2_β` are the observed value (mean and variance) of each batch of data.
 
     Args:
@@ -712,16 +712,16 @@ class SyncBatchNorm(_BatchNorm):
         >>> # Variables, Calling the Collective Communication Library, Running the Script.
         >>> import numpy as np
         >>> from mindspore.communication import init
-        >>> from mindspore import context
-        >>> from mindspore.context import ParallelMode
+        >>> from mindspore import set_context, GRAPH_MODE, reset_auto_parallel_context, set_auto_parallel_context
+        >>> from mindspore import ParallelMode
         >>> from mindspore import Tensor
         >>> from mindspore import nn
         >>> from mindspore import dtype as mstype
         >>>
-        >>> context.set_context(mode=context.GRAPH_MODE)
+        >>> set_context(mode=GRAPH_MODE)
         >>> init()
-        >>> context.reset_auto_parallel_context()
-        >>> context.set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL)
+        >>> reset_auto_parallel_context()
+        >>> set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL)
         >>> sync_bn_op = nn.SyncBatchNorm(num_features=3, process_groups=[[0, 1], [2, 3]])
         >>> x = Tensor(np.ones([1, 3, 2, 2]), mstype.float32)
         >>> output = sync_bn_op(x)
@@ -794,7 +794,7 @@ class LayerNorm(Cell):
         epsilon (float): A value added to the denominator for numerical stability. Default: 1e-7.
 
     Inputs:
-        - **x** (Tensor) - The shape of 'x' is :math:`(x_1, x_2, ..., x_R)`,
+        - **x** (Tensor) - The shape of `x` is :math:`(x_1, x_2, ..., x_R)`,
           and `input_shape[begin_norm_axis:]` is equal to `normalized_shape`.
 
     Outputs:
@@ -1009,7 +1009,7 @@ class GroupNorm(Cell):
             'he_uniform', etc. Default: 'zeros'. If beta_init is a Tensor, the shape must be [num_channels].
 
     Inputs:
-        - **x** (Tensor) - The input feature with shape [N, C, H, W].
+        - **x** (Tensor) - The input feature with shape :math:`(N, C, H, W)` .
 
     Outputs:
         Tensor, the normalized and scaled offset tensor, has the same shape and data type as the `x`.

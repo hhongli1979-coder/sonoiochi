@@ -142,6 +142,7 @@ constexpr char kRecoveryTotalNodeNum[] = "total_node_num";
 constexpr char kRecoveryNextWorkerRankId[] = "next_worker_rank_id";
 constexpr char kRecoveryNextServerRankId[] = "next_server_rank_id";
 constexpr char kRecoveryRegisteredNodesInfos[] = "node_ids";
+constexpr char kRecoveryClusterState[] = "cluster_state";
 
 constexpr char kServerCertPath[] = "server_cert_path";
 constexpr char kServerPassword[] = "server_password";
@@ -248,7 +249,12 @@ using BarrierBeforeScaleIn = std::function<void(void)>;
 // is done.
 using HandlerAfterScaleOut = std::function<void(void)>;
 using HandlerAfterScaleIn = std::function<void(void)>;
+using HandlerAfterScaleOutRollback = std::function<void(void)>;
 
+constexpr char kClusterNotReady[] =
+  "The Scheduler's connections are not equal with total node num, Maybe this is because some server nodes are drop "
+  "out or scale in nodes has not been recycled.";
+constexpr char kJobNotReady[] = "The server's training job is not ready.";
 constexpr char kClusterSafeMode[] = "The cluster is in safemode.";
 constexpr char kJobNotAvailable[] = "The server's training job is disabled or finished.";
 

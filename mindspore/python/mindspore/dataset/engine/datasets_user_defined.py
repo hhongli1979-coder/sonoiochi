@@ -16,7 +16,7 @@
 This file contains contains basic classes that help users do flexible dataset loading.
 You can define your own dataset loading class, and use GeneratorDataset to help load data.
 You can refer to the
-`tutorial <https://www.mindspore.cn/docs/programming_guide/en/master/dataset_loading.html#loading-user-defined-dataset>`
+`tutorial <https://www.mindspore.cn/tutorials/zh-CN/master/advanced/dataset/custom.html#loading-user-defined-dataset>`
 to help define your dataset loading.
 After declaring the dataset object, you can further apply dataset operations
 (e.g. filter, skip, concat, map, batch) on it.
@@ -81,11 +81,11 @@ def _generator_fn(generator, num_samples):
                 val = next(gen_iter)
             except StopIteration:
                 return
-            yield val
+            yield _convert_row(val)
     else:
         gen_iter = generator()
         for val in gen_iter:
-            yield val
+            yield _convert_row(val)
 
 
 def _cpp_sampler_fn(sample_ids, dataset):
@@ -133,20 +133,42 @@ def _convert_row(row):
     """
     Convert Op return value to numpy
     """
-    value = []
     if isinstance(row, dict):
-        raise ValueError("Return value in user defined python function should be numpy array, but got dict.")
+        raise TypeError("Input data is expected to be " \
+                        "int, float, str, bytes, numpy.ndarray, Tensor or list/tuple of them, but got dict.")
 
-    # convert each column in row into numpy array
+    # convert single item to np.array
+    prim_type = (int, float, str, bytes, np.ndarray, Tensor)
+    if isinstance(row, prim_type):
+        if isinstance(row, bytes):         # bytes
+            item = np.frombuffer(row, np.uint8)
+        elif isinstance(row, Tensor):      # mindspore.Tensor
+            item = row.asnumpy()
+        else:
+            item = np.array(row, copy=False)
+            if item.dtype == 'object':
+                raise TypeError("Data type of the input or its converted Numpy array is expected to be " \
+                                "int or float or str, but got {}.".format(item.dtype))
+        return tuple([item])
+
+    value = []
+    # convert each item to np.array
+    idx = 0
     for x in row:
-        if isinstance(x, bytes):         # got image bytes from a file
+        idx += 1
+        if isinstance(x, bytes):         # bytes
             value.append(np.frombuffer(x, np.uint8))
-        elif isinstance(x, Tensor):      # got mindspore.Tensor
+        elif isinstance(x, Tensor):      # mindspore.Tensor
             value.append(x.asnumpy())
         elif isinstance(x, dict):
-            raise ValueError("Return value in user defined python function should be numpy array, but got dict.")
+            raise TypeError("The {}th item of input data is expected to be " \
+                            "int, float, str, bytes, numpy.ndarray, Tensor, but got dict.".format(idx))
         else:
-            value.append(np.array(x, copy=False))
+            item = np.array(x, copy=False)
+            if item.dtype == 'object':
+                raise TypeError("Data type of {}th item of the input or its converted Numpy array is expected to be " \
+                                "int or float or str, but got {}.".format(idx, item.dtype))
+            value.append(item)
     return tuple(value)
 
 
@@ -291,11 +313,16 @@ class SamplerFn:
     def _stop_subprocess(self):
         """Only the main process can call join."""
         if self.need_join is True and self.ppid == os.getpid():
-            self.eof.set()
+            if hasattr(self, 'eof') and self.eof is not None and not self.eof.is_set():
+                self.eof.set()
             self.need_join = False
             for w in self.workers:
                 if self.multi_process is True and hasattr(w, '_closed') and w._closed is False:  # pylint: disable=W0212
-                    w.join()
+                    try:
+                        w.join()
+                    except Exception:  # pylint: disable=W0703
+                        # Block all errors when join
+                        continue
             self._abort_watchdog()
 
     def _abort_watchdog(self):
@@ -685,10 +712,14 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
         return new_op
 
     def is_shuffled(self):
-        return self.sampler.is_shuffled()
+        if self.sampler:
+            return self.sampler.is_shuffled()
+        return False
 
     def is_sharded(self):
-        return self.sampler.is_sharded()
+        if self.sampler:
+            return self.sampler.is_sharded()
+        return False
 
     def parse(self, children=None):
         if self.schema is None:

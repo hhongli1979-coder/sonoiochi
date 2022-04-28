@@ -16,13 +16,13 @@
 
 #include "ops/clip.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "ops/op_utils.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
-MIND_API_BASE_IMPL(Clip, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(Clip, BaseOperator);
 void Clip::Init(const float max, const float min) {
   this->set_max(max);
   this->set_min(min);

@@ -43,6 +43,9 @@ class CPUDeviceContext : public DeviceContext {
   void *AllocateMemory(size_t size) const override;
   void FreeMemory(void *const ptr) const override;
 
+  bool AllocateContinuousMemory(const std::vector<DeviceAddressPtr> &addr_list, size_t total_size,
+                                const std::vector<size_t> &size_list) const override;
+
   DeviceAddressPtr CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format, TypeId type_id,
                                        const ShapeVector &shape = ShapeVector()) const override;
   DeviceAddressType GetDeviceAddressType() const override { return DeviceAddressType::kCPU; }
@@ -50,7 +53,7 @@ class CPUDeviceContext : public DeviceContext {
   void OptimizeGraph(const KernelGraphPtr &graph) const override;
   void OptimizeSingleOpGraph(const KernelGraphPtr &graph) const override;
 
-  void SetOperatorInfo(const std::vector<CNodePtr> &nodes) const override;
+  void SetOperatorInfo(const KernelGraphPtr &graph) const override;
   void CreateKernel(const std::vector<CNodePtr> &nodes) const override;
   void UpdateDynamicShape(const CNodePtr &kernel) const override;
 

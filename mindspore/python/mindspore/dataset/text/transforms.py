@@ -56,8 +56,10 @@ from .validators import check_lookup, check_jieba_add_dict, check_to_vectors, \
 from ..core.datatypes import mstype_to_detype
 from ..core.validator_helpers import replace_none
 from ..transforms.c_transforms import TensorOperation
+from ..transforms.validators import invalidate_callable
 
 
+# pylint: disable=super-init-not-called
 class TextTensorOperation(TensorOperation):
     """
     Base class of Text Tensor Ops
@@ -149,6 +151,7 @@ class JiebaTokenizer(TextTensorOperation):
             jieba_tokenizer.add_word(word[0], word[1])
         return jieba_tokenizer
 
+    @invalidate_callable
     @check_jieba_add_word
     def add_word(self, word, freq=None):
         """
@@ -178,6 +181,7 @@ class JiebaTokenizer(TextTensorOperation):
         else:
             self.words.append((word, freq))
 
+    @invalidate_callable
     @check_jieba_add_dict
     def add_dict(self, user_dict):
         """
@@ -684,29 +688,29 @@ if platform.system().lower() != 'windows':
 
     class BasicTokenizer(TextTensorOperation):
         """
-        Tokenize the input UTF-8 string by specific rules.
+        Tokenize the input UTF-8 encoded string by specific rules.
 
         Note:
             `BasicTokenizer` is not supported on Windows platform yet.
 
         Args:
-            lower_case (bool, optional): If True, will apply `CaseFold`, NormalizeForm.NFD mode `NormalizeUTF8`,
-                `RegexReplace` operations on the input to fold the text to lower case and strip accented characters.
-                If False, will only apply `NormalizeUTF8` operation of mode `normalization_form` on the input.
-                Default: False.
+            lower_case (bool, optional): Whether to perform lowercase processing on the text. If True, will fold the
+                text to lower case and strip accented characters. If False, will only perform normalization on the
+                text, with mode specified by `normalization_form`. Default: False.
             keep_whitespace (bool, optional): If True, the whitespace will be kept in the output. Default: False.
-            normalization_form (NormalizeForm, optional): Normalization mode, only valid when `lower_case` is False,
-                can be NormalizeForm.NONE, NormalizeForm.NFC, NormalizeForm.NFKC, NormalizeForm.NFD or
+            normalization_form (NormalizeForm, optional):
+                `Unicode normalization forms <http://unicode.org/reports/tr15/>`_, only valid when `lower_case`
+                is False, can be NormalizeForm.NONE, NormalizeForm.NFC, NormalizeForm.NFKC, NormalizeForm.NFD or
                 NormalizeForm.NFKD. Default: NormalizeForm.NONE.
 
-                - NormalizeForm.NONE, do nothing for input string.
-                - NormalizeForm.NFC, normalize with Normalization Form C.
-                - NormalizeForm.NFKC, normalize with Normalization Form KC.
-                - NormalizeForm.NFD, normalize with Normalization Form D.
-                - NormalizeForm.NFKD, normalize with Normalization Form KD.
+                - NormalizeForm.NONE, no normalization.
+                - NormalizeForm.NFC, Canonical Decomposition, followed by Canonical Composition.
+                - NormalizeForm.NFKC, Compatibility Decomposition, followed by Canonical Composition.
+                - NormalizeForm.NFD, Canonical Decomposition.
+                - NormalizeForm.NFKD, Compatibility Decomposition.
 
-            preserve_unused_token (bool, optional): If True, will not split special tokens like
-                '[CLS]', '[SEP]', '[UNK]', '[PAD]', '[MASK]'. Default: True.
+            preserve_unused_token (bool, optional): Whether to preserve special tokens. If True, will not split special
+                tokens like '[CLS]', '[SEP]', '[UNK]', '[PAD]', '[MASK]'. Default: True.
             with_offsets (bool, optional): Whether to return the offsets of tokens. Default: False.
 
         Raises:
@@ -715,6 +719,7 @@ if platform.system().lower() != 'windows':
             TypeError: If `normalization_form` is not of type :class:`mindspore.dataset.text.NormalizeForm`.
             TypeError: If `preserve_unused_token` is not of type bool.
             TypeError: If `with_offsets` is not of type bool.
+            RuntimeError: If dtype of input Tensor is not str.
 
         Supported Platforms:
             ``CPU``
@@ -742,7 +747,6 @@ if platform.system().lower() != 'windows':
             ...                                                               "offsets_limit"],
             ...                                               column_order=["token", "offsets_start",
             ...                                                             "offsets_limit"])
-
         """
 
         @check_basic_tokenizer
@@ -777,15 +781,23 @@ if platform.system().lower() != 'windows':
             unknown_token (str, optional): The output for unknown words. When set to an empty string, the corresponding
                 unknown word will be directly returned as the output. Otherwise, the set string will be returned as the
                 output. Default: '[UNK]'.
-            lower_case (bool, optional): If True, will apply `CaseFold`, NormalizeForm.NFD mode `NormalizeUTF8`,
-                `RegexReplace` operations on the input to fold the text to lower case and strip accented characters.
-                If False, will only apply `NormalizeUTF8` operation of mode `normalization_form` on the input.
-                Default: False.
+            lower_case (bool, optional): Whether to perform lowercase processing on the text. If True, will fold the
+                text to lower case and strip accented characters. If False, will only perform normalization on the
+                text, with mode specified by `normalization_form`. Default: False.
             keep_whitespace (bool, optional): If True, the whitespace will be kept in the output. Default: False.
-            normalization_form (NormalizeForm, optional): Normalization mode, only valid when `lower_case` is False.
-                See `NormalizeUTF8` for details. Default: NormalizeForm.NONE.
-            preserve_unused_token (bool, optional): If True, will not split special tokens like
-                '[CLS]', '[SEP]', '[UNK]', '[PAD]', '[MASK]'. Default: True.
+            normalization_form (NormalizeForm, optional):
+                `Unicode normalization forms <http://unicode.org/reports/tr15/>`_, only valid when `lower_case`
+                is False, can be NormalizeForm.NONE, NormalizeForm.NFC, NormalizeForm.NFKC, NormalizeForm.NFD or
+                NormalizeForm.NFKD. Default: NormalizeForm.NONE.
+
+                - NormalizeForm.NONE, no normalization.
+                - NormalizeForm.NFC, Canonical Decomposition, followed by Canonical Composition.
+                - NormalizeForm.NFKC, Compatibility Decomposition, followed by Canonical Composition.
+                - NormalizeForm.NFD, Canonical Decomposition.
+                - NormalizeForm.NFKD, Compatibility Decomposition.
+
+            preserve_unused_token (bool, optional): Whether to preserve special tokens. If True, will not split special
+                tokens like '[CLS]', '[SEP]', '[UNK]', '[PAD]', '[MASK]'. Default: True.
             with_offsets (bool, optional): Whether to return the offsets of tokens. Default: False.
 
         Raises:

@@ -23,7 +23,7 @@
 #include "ops/op_utils.h"
 #include "utils/tensor_construct_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -33,8 +33,8 @@ int64_t BNTrainingReduceGetAndCheckFormat(const PrimitivePtr &primitive, const V
   int64_t data_format;
   bool result = CheckAndConvertUtils::GetDataFormatEnumValue(value, &data_format);
   if (!result || (data_format != Format::NHWC && data_format != Format::NCHW && data_format != Format::NCDHW)) {
-    MS_LOG(EXCEPTION) << "For '" << primitive->name()
-                      << "', data format is invalid, only support NCHW, NHWC and NCDHW.";
+    MS_LOG(EXCEPTION) << "For '" << primitive->name() << "', data format should be NCHW, NHWC or NCDHW, but got "
+                      << data_format << ".";
   }
   return data_format;
 }
@@ -79,7 +79,7 @@ TypePtr BNTrainingReduceInferType(const PrimitivePtr &primitive, const std::vect
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(BNTrainingReduce, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(BNTrainingReduce, BaseOperator);
 AbstractBasePtr BNTrainingReduceInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                       const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);

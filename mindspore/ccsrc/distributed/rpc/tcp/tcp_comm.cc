@@ -103,7 +103,8 @@ void OnAccept(int server, uint32_t events, void *arg) {
 
   conn->socket_fd = acceptFd;
   conn->source = tcpmgr->url_;
-  conn->peer = SocketOperation::GetPeer(acceptFd);
+  conn->destination = SocketOperation::GetPeer(acceptFd);
+  conn->peer = conn->destination;
 
   conn->is_remote = true;
   conn->recv_event_loop = tcpmgr->recv_event_loop_;
@@ -129,52 +130,6 @@ void OnAccept(int server, uint32_t events, void *arg) {
     return;
   }
   tcpmgr->conn_pool_->AddConnection(conn);
-}
-
-int DoSend(Connection *conn) {
-  int total_send_bytes = 0;
-  while (!conn->send_message_queue.empty() || conn->total_send_len != 0) {
-    if (conn->total_send_len == 0) {
-      conn->FillSendMessage(conn->send_message_queue.front(), conn->source, false);
-      conn->send_message_queue.pop();
-    }
-    size_t retryCount = 10;
-    size_t sendLen = 0;
-    while (retryCount > 0 && sendLen != conn->total_send_len) {
-      int retval = conn->socket_operation->SendMessage(conn, &conn->send_kernel_msg, conn->total_send_len, &sendLen);
-      if (retval == IO_RW_OK && sendLen > 0) {
-        conn->total_send_len -= sendLen;
-        if (conn->total_send_len == 0) {
-          // update metrics
-          conn->send_metrics->UpdateError(false);
-
-          conn->output_buffer_size -= conn->send_message->body.size();
-          total_send_bytes += conn->send_message->body.size();
-          delete conn->send_message;
-          conn->send_message = nullptr;
-          break;
-        }
-      } else if (retval == IO_RW_OK && sendLen == 0) {
-        // EAGAIN
-        MS_LOG(ERROR) << "Failed to send message and update the epoll event";
-        (void)conn->recv_event_loop->UpdateEpollEvent(conn->socket_fd, EPOLLOUT | EPOLLIN | EPOLLHUP | EPOLLERR);
-        continue;
-      } else {
-        if (--retryCount > 0) {
-          MS_LOG(ERROR) << "Failed to send message and retry(" + std::to_string(retryCount) + ")...";
-          unsigned int time = 1;
-          sleep(time);
-          continue;
-        } else {
-          // update metrics
-          conn->send_metrics->UpdateError(true, conn->error_code);
-          conn->state = ConnectionState::kDisconnecting;
-          break;
-        }
-      }
-    }
-  }
-  return total_send_bytes;
 }
 
 void TCPComm::SetMessageHandler(const MessageHandler &handler) { message_handler_ = handler; }
@@ -270,7 +225,7 @@ void TCPComm::EventCallBack(void *connection) {
 
   if (conn->state == ConnectionState::kConnected) {
     conn->conn_mutex->lock();
-    (void)DoSend(conn);
+    (void)conn->Flush();
     conn->conn_mutex->unlock();
   } else if (conn->state == ConnectionState::kDisconnecting) {
     conn->conn_mutex->lock();
@@ -282,7 +237,7 @@ void TCPComm::WriteCallBack(void *connection) {
   Connection *conn = reinterpret_cast<Connection *>(connection);
   if (conn->state == ConnectionState::kConnected) {
     conn->conn_mutex->lock();
-    (void)DoSend(conn);
+    (void)conn->Flush();
     conn->conn_mutex->unlock();
   }
 }
@@ -380,7 +335,7 @@ ssize_t TCPComm::Send(MessageBase *msg, bool sync) {
     } else {
       (void)conn->send_message_queue.emplace(msg);
     }
-    return DoSend(conn);
+    return conn->Flush();
   };
   if (sync) {
     return task();
@@ -390,62 +345,69 @@ ssize_t TCPComm::Send(MessageBase *msg, bool sync) {
   }
 }
 
-void TCPComm::Connect(const std::string &dst_url) {
-  (void)recv_event_loop_->AddTask([dst_url, this] {
-    std::lock_guard<std::mutex> lock(*conn_mutex_);
+bool TCPComm::Connect(const std::string &dst_url) {
+  std::lock_guard<std::mutex> lock(*conn_mutex_);
 
-    // Search connection by the target address
-    Connection *conn = conn_pool_->FindConnection(dst_url);
+  // Search connection by the target address
+  Connection *conn = conn_pool_->FindConnection(dst_url);
 
+  if (conn == nullptr) {
+    MS_LOG(INFO) << "Can not found link destination: " << dst_url;
+    conn = new (std::nothrow) Connection();
     if (conn == nullptr) {
-      MS_LOG(INFO) << "Can not found link destination: " << dst_url;
-      conn = new (std::nothrow) Connection();
-      if (conn == nullptr) {
-        MS_LOG(ERROR) << "Failed to create new connection and link fail destination: " << dst_url;
-        return false;
-      }
-      conn->source = url_;
-      conn->destination = dst_url;
-
-      conn->recv_event_loop = this->recv_event_loop_;
-      conn->send_event_loop = this->send_event_loop_;
-      conn->conn_mutex = conn_mutex_;
-      conn->message_handler = message_handler_;
-      conn->InitSocketOperation();
-
-      // Create the client socket.
-      SocketAddress addr;
-      if (!SocketOperation::GetSockAddr(dst_url, &addr)) {
-        MS_LOG(ERROR) << "Failed to get socket address to dest url " << dst_url;
-        return false;
-      }
-      int sock_fd = SocketOperation::CreateSocket(addr.sa.sa_family);
-      if (sock_fd < 0) {
-        MS_LOG(ERROR) << "Failed to create client tcp socket to dest url " << dst_url;
-        return false;
-      }
-
-      conn->socket_fd = sock_fd;
-      conn->event_callback = TCPComm::EventCallBack;
-      conn->write_callback = TCPComm::WriteCallBack;
-      conn->read_callback = TCPComm::ReadCallBack;
-
-      int ret = TCPComm::DoConnect(conn, (struct sockaddr *)&addr, sizeof(addr));
-      if (ret < 0) {
-        MS_LOG(ERROR) << "Failed to do connect and link fail destination: " << dst_url;
-        if (conn->socket_operation != nullptr) {
-          delete conn->socket_operation;
-          conn->socket_operation = nullptr;
-        }
-        delete conn;
-        return false;
-      }
-      conn_pool_->AddConnection(conn);
+      MS_LOG(ERROR) << "Failed to create new connection and link fail destination: " << dst_url;
+      return false;
     }
-    conn_pool_->AddConnInfo(conn->socket_fd, dst_url, nullptr);
-    MS_LOG(INFO) << "Connected to destination: " << dst_url;
-    return true;
-  });
+    conn->recv_event_loop = this->recv_event_loop_;
+    conn->send_event_loop = this->send_event_loop_;
+    conn->conn_mutex = conn_mutex_;
+    conn->message_handler = message_handler_;
+    conn->InitSocketOperation();
+
+    // Create the client socket.
+    SocketAddress addr;
+    if (!SocketOperation::GetSockAddr(dst_url, &addr)) {
+      MS_LOG(ERROR) << "Failed to get socket address to dest url " << dst_url;
+      return false;
+    }
+    int sock_fd = SocketOperation::CreateSocket(addr.sa.sa_family);
+    if (sock_fd < 0) {
+      MS_LOG(ERROR) << "Failed to create client tcp socket to dest url " << dst_url;
+      return false;
+    }
+
+    conn->socket_fd = sock_fd;
+    conn->event_callback = TCPComm::EventCallBack;
+    conn->write_callback = TCPComm::WriteCallBack;
+    conn->read_callback = TCPComm::ReadCallBack;
+
+    int ret = TCPComm::DoConnect(conn, (struct sockaddr *)&addr, sizeof(addr));
+    if (ret < 0) {
+      MS_LOG(ERROR) << "Failed to do connect and link fail destination: " << dst_url;
+      if (conn->socket_operation != nullptr) {
+        delete conn->socket_operation;
+        conn->socket_operation = nullptr;
+      }
+      delete conn;
+      return false;
+    }
+    conn->source = SocketOperation::GetLocalIP() + ":" + std::to_string(SocketOperation::GetPort(sock_fd));
+    conn->destination = dst_url;
+
+    // Check the state of this new created connection.
+    uint32_t interval = 3;
+    while (conn->state < ConnectionState::kConnected) {
+      MS_LOG(WARNING) << "Waiting for the state of the connection to " << dst_url << " to be connected...";
+      sleep(interval);
+    }
+    if (conn->state != ConnectionState::kConnected) {
+      return false;
+    }
+    conn_pool_->AddConnection(conn);
+  }
+  conn_pool_->AddConnInfo(conn->socket_fd, dst_url, nullptr);
+  MS_LOG(INFO) << "Connected to destination: " << dst_url;
+  return true;
 }
 
 bool TCPComm::IsConnected(const std::string &dst_url) {
@@ -468,11 +430,8 @@ bool TCPComm::Disconnect(const std::string &dst_url) {
                   << ", because there are still pending tasks to be executed, please try later.";
     return false;
   }
-  (void)recv_event_loop_->AddTask([dst_url, this] {
-    std::lock_guard<std::mutex> lock(*conn_mutex_);
-    conn_pool_->DeleteConnection(dst_url);
-    return true;
-  });
+  std::lock_guard<std::mutex> lock(*conn_mutex_);
+  conn_pool_->DeleteConnection(dst_url);
   return true;
 }
 

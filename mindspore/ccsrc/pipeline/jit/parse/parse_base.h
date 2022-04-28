@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -65,19 +65,21 @@ const char PYTHON_MOD_GET_OBJ_ID[] = "get_obj_id";
 const char PYTHON_MOD_GET_CLASS_INSTANCE_TYPE[] = "get_class_instance_type";
 const char PYTHON_MOD_CREATE_INSTANCE[] = "create_instance";
 const char PYTHON_MOD_IS_SUPPORTED_CREATE_INSTANCE_TYPE[] = "is_supported_create_instance_type";
-const char PYTHON_MOD_GET_DATACLASS_ATTRS[] = "get_dataclass_attributes";
-const char PYTHON_MOD_GET_DATACLASS_METHODS[] = "get_dataclass_methods";
+const char PYTHON_MOD_IS_CLASS_TYPE[] = "is_class_type";
 const char PYTHON_MOD_GET_MS_CLASS_NAME[] = "get_ms_class_name";
-const char PYTHON_MOD_GET_MS_CLASS_ATTR[] = "get_ms_class_attr";
 const char PYTHON_MOD_GET_MODULE_NAMESPACE[] = "get_module_namespace";
 const char PYTHON_MOD_GET_ATTR_NAMESPACE_SYMBOL[] = "get_class_attr_namespace_symbol";
 const char PYTHON_MOD_GET_MEMBER_NAMESPACE_SYMBOL[] = "get_class_member_namespace_symbol";
 const char PYTHON_MOD_GET_PARSE_METHOD[] = "get_parse_method_of_class";
 const char PYTHON_MOD_GET_BPROP_METHOD[] = "get_bprop_method_of_class";
 const char PYTHON_MOD_GET_OBJECT_DESCRIPTION[] = "get_object_description";
+const char PYTHON_MOD_IS_CELL_LIST[] = "is_cell_list";
+const char PYTHON_MOD_CONVERT_CELL_LIST_TO_SEQUENCE[] = "convert_cell_list_to_sequence";
 const char PYTHON_MOD_GET_ITEM_FROM_SEQUENCE[] = "get_obj_from_sequence";
 const char PYTHON_MOD_CONVERT_TO_MS_TENSOR[] = "convert_to_ms_tensor";
 const char PYTHON_MOD_EVAL_PY_SCRIPT[] = "eval_script";
+const char PYTHON_MOD_PYTHON_ISINSTANCE[] = "python_isinstance";
+const char PYTHON_MOD_MS_ISINSTANCE[] = "ms_isinstance";
 
 const char PYTHON_PARSE_GET_ARGS[] = "get_args";
 const char PYTHON_PARSE_GET_ARGS_DEFAULT_VALUES[] = "get_args_default_values";
@@ -157,12 +159,14 @@ const char RESOLVE_NAMESPACE_NAME_MODULE[] = "Module";             // For Module
 
 // Define Resolve type.
 enum ResolveTypeDef : int64_t {
-  RESOLVE_TYPE_NONE = 0,            // Resolve None
-  RESOLVE_TYPE_FUNCTION = 1,        // Resolve function
-  RESOLVE_TYPE_METHOD = 2,          // Resolve class method
-  RESOLVE_TYPE_CLASS_TYPE = 3,      // Resolve class type
-  RESOLVE_TYPE_CLASS_INSTANCE = 4,  // Resolve the class instance of common class
-  RESOLVE_TYPE_INVALID = 0xFF       // Resolve invalid
+  RESOLVE_TYPE_NONE = 0,                // Resolve None
+  RESOLVE_TYPE_FUNCTION = 1,            // Resolve function
+  RESOLVE_TYPE_METHOD = 2,              // Resolve class method
+  RESOLVE_TYPE_CLASS_TYPE = 3,          // Resolve class type
+  RESOLVE_TYPE_CLASS_INSTANCE = 4,      // Resolve the class instance of common class
+  RESOLVE_TYPE_NUMPY_INT_NUMBER = 5,    // Resolve numpy number int type
+  RESOLVE_TYPE_NUMPY_FLOAT_NUMBER = 6,  // Resolve numpy number float type
+  RESOLVE_TYPE_INVALID = 0xFF           // Resolve invalid
 };
 
 // Define the class instance detail type When the type is RESOLVE_TYPE_CLASS_INSTANCE.

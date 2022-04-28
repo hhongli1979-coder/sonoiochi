@@ -40,6 +40,10 @@ PYTHON_VERSION=${PYTHON_VERSION:-3.7}
 CUDA_VERSION=${CUDA_VERSION:-11.1}
 OPENMPI=${OPENMPI:-off}
 LLVM=${LLVM:-off}
+release_info=$(lsb_release -a | grep Release)
+UBUNTU_VERSION=${release_info//[!0-9]/}
+
+[[ "$UBUNTU_VERSION" == "2004" &&  "$CUDA_VERSION" == "10.1" ]] && echo "CUDA 10.1 is not supported on Ubuntu 20.04" && exit 1
 
 available_py_version=(3.7 3.8 3.9)
 if [[ " ${available_py_version[*]} " != *" $PYTHON_VERSION "* ]]; then
@@ -54,7 +58,7 @@ fi
 declare -A minimum_driver_version_map=()
 minimum_driver_version_map["10.1"]="418.39"
 minimum_driver_version_map["11.1"]="450.80.02"
-driver_version=$(modinfo nvidia | grep ^version | awk '{printf $2}')
+driver_version=$(nvidia-smi --query-gpu=driver_version --format=csv,noheader --id=0)
 if [[ $driver_version < ${minimum_driver_version_map[$CUDA_VERSION]} ]]; then
     echo "CUDA $CUDA_VERSION minimum required driver version is ${minimum_driver_version_map[$CUDA_VERSION]}, \
         but current nvidia driver version is $driver_version, please upgrade your driver manually."
@@ -93,6 +97,7 @@ fi
 
 # optional openmpi for distributed training
 if [[ X"$OPENMPI" == "Xon" ]]; then
+    echo "installing openmpi"
     origin_wd=$PWD
     cd /tmp
     curl -O https://download.open-mpi.org/release/open-mpi/v4.0/openmpi-4.0.3.tar.gz
@@ -113,25 +118,25 @@ sudo update-alternatives --install /usr/bin/python python /usr/bin/python$PYTHON
 # pip
 python -m pip install -U pip -i https://pypi.tuna.tsinghua.edu.cn/simple
 echo -e "alias pip='python -m pip'" >> ~/.bashrc
-source ~/.bashrc
-pip config set global.index-url https://pypi.tuna.tsinghua.edu.cn/simple
+python -m pip config set global.index-url https://pypi.tuna.tsinghua.edu.cn/simple
 
 # install cuda/cudnn
 cd /tmp
+echo "installing CUDA and cuDNN"
 declare -A cuda_url_map=()
-cuda_url_map["10.1"]=https://developer.download.nvidia.com/compute/cuda/10.1/Prod/local_installers/cuda_10.1.243_418.87.00_linux.run
-cuda_url_map["11.1"]=https://developer.download.nvidia.com/compute/cuda/11.1.1/local_installers/cuda_11.1.1_455.32.00_linux.run
+cuda_url_map["10.1"]=https://developer.download.nvidia.cn/compute/cuda/10.1/Prod/local_installers/cuda_10.1.243_418.87.00_linux.run
+cuda_url_map["11.1"]=https://developer.download.nvidia.cn/compute/cuda/11.1.1/local_installers/cuda_11.1.1_455.32.00_linux.run
 cuda_url=${cuda_url_map[$CUDA_VERSION]}
 wget $cuda_url
 sudo sh ${cuda_url##*/} --silent --toolkit
 cd -
-sudo apt-key adv --fetch-keys https://developer.download.nvidia.com/compute/cuda/repos/ubuntu1804/x86_64/7fa2af80.pub
-sudo add-apt-repository "deb https://developer.download.nvidia.com/compute/cuda/repos/ubuntu1804/x86_64/ /"
-sudo add-apt-repository "deb https://developer.download.nvidia.cn/compute/machine-learning/repos/ubuntu1804/x86_64/ /"
+sudo apt-key adv --fetch-keys https://developer.download.nvidia.cn/compute/cuda/repos/ubuntu${UBUNTU_VERSION}/x86_64/7fa2af80.pub
+sudo add-apt-repository "deb https://developer.download.nvidia.cn/compute/cuda/repos/ubuntu${UBUNTU_VERSION}/x86_64/ /"
+sudo add-apt-repository "deb https://developer.download.nvidia.cn/compute/machine-learning/repos/ubuntu${UBUNTU_VERSION}/x86_64/ /"
 sudo apt-get update
 declare -A cudnn_name_map=()
 cudnn_name_map["10.1"]="libcudnn7=7.6.5.32-1+cuda10.1 libcudnn7-dev=7.6.5.32-1+cuda10.1"
-cudnn_name_map["11.1"]="libcudnn8=8.0.4.30-1+cuda11.1 libcudnn8-dev=8.0.4.30-1+cuda11.1"
+cudnn_name_map["11.1"]="libcudnn8=8.0.5.39-1+cuda11.1 libcudnn8-dev=8.0.5.39-1+cuda11.1"
 sudo apt-get install --no-install-recommends ${cudnn_name_map[$CUDA_VERSION]} -y
 
 # add cuda to path
@@ -144,8 +149,8 @@ set +e && source ~/.bashrc
 set -e
 
 # wheel
-pip install wheel
+python -m pip install wheel
 # python 3.9 needs setuptools>44.0
-pip install -U setuptools
+python -m pip install -U setuptools
 
 echo "The environment is ready to clone and compile mindspore."

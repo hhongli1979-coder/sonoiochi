@@ -30,6 +30,7 @@ constexpr auto kAsin = "Asin";
 constexpr auto kAsinh = "Asinh";
 constexpr auto kAtan = "Atan";
 constexpr auto kCos = "Cos";
+constexpr auto kCosh = "Cosh";
 constexpr auto kErf = "Erf";
 constexpr auto kErfc = "Erfc";
 constexpr auto kExp = "Exp";
@@ -39,6 +40,8 @@ constexpr auto kLog = "Log";
 constexpr auto kLog1p = "Log1p";
 constexpr auto kNeg = "Neg";
 constexpr auto kReciprocal = "Reciprocal";
+constexpr auto kInv = "Inv";
+constexpr auto kInvert = "Invert";
 constexpr auto kRint = "Rint";
 constexpr auto kRound = "Round";
 constexpr auto kRsqrt = "Rsqrt";
@@ -48,10 +51,12 @@ constexpr auto kSqrt = "Sqrt";
 constexpr auto kSquare = "Square";
 
 template <typename T>
-std::unique_ptr<cukernel::GpuKernelHelperBase> CreateUnaryKernelPtr(const std::string &kernel_name) {
-  return std::make_unique<cukernel::UnaryHelperGpuKernel<T>>(kernel_name);
+std::unique_ptr<cukernel::GpuKernelHelperBase> CreateUnaryKernelPtr(const std::string &kernel_name,
+                                                                    const uint32_t &device_id) {
+  return std::make_unique<cukernel::UnaryHelperGpuKernel<T>>(kernel_name, device_id);
 }
-using UnaryPtrCreatorFunc = std::function<std::unique_ptr<cukernel::GpuKernelHelperBase>(const std::string &)>;
+using UnaryPtrCreatorFunc =
+  std::function<std::unique_ptr<cukernel::GpuKernelHelperBase>(const std::string &, const uint32_t &)>;
 
 const std::map<std::string, std::vector<std::pair<KernelAttr, UnaryPtrCreatorFunc>>> kernel_attr_map = {
   {kExp,
@@ -61,7 +66,8 @@ const std::map<std::string, std::vector<std::pair<KernelAttr, UnaryPtrCreatorFun
    {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateUnaryKernelPtr<float>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), CreateUnaryKernelPtr<half>}}},
   {kLog,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateUnaryKernelPtr<float>},
+   {{KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateUnaryKernelPtr<double>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateUnaryKernelPtr<float>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), CreateUnaryKernelPtr<half>}}},
   {kLog1p,
    {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateUnaryKernelPtr<float>},
@@ -82,6 +88,20 @@ const std::map<std::string, std::vector<std::pair<KernelAttr, UnaryPtrCreatorFun
   {kReciprocal,
    {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateUnaryKernelPtr<float>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), CreateUnaryKernelPtr<half>}}},
+  {kInv,
+   {{KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), CreateUnaryKernelPtr<int>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateUnaryKernelPtr<double>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateUnaryKernelPtr<float>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), CreateUnaryKernelPtr<half>}}},
+  {kInvert,
+   {{KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8), CreateUnaryKernelPtr<char>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8), CreateUnaryKernelPtr<uchar>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), CreateUnaryKernelPtr<int32_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32), CreateUnaryKernelPtr<uint32_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16), CreateUnaryKernelPtr<int16_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeUInt16), CreateUnaryKernelPtr<uint16_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64), CreateUnaryKernelPtr<int64_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64), CreateUnaryKernelPtr<uint64_t>}}},
   {kSquare,
    {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateUnaryKernelPtr<float>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), CreateUnaryKernelPtr<half>}}},
@@ -106,6 +126,9 @@ const std::map<std::string, std::vector<std::pair<KernelAttr, UnaryPtrCreatorFun
    {{KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateUnaryKernelPtr<double>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateUnaryKernelPtr<float>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), CreateUnaryKernelPtr<half>}}},
+  {kCosh,
+   {{KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateUnaryKernelPtr<double>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateUnaryKernelPtr<float>}}},
   {kACos,
    {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateUnaryKernelPtr<float>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), CreateUnaryKernelPtr<half>}}},
@@ -143,10 +166,9 @@ bool UnaryOpGpuKernelMod::Init(const CNodePtr &kernel_node) {
   kernel_node_ = kernel_node;
   std::string kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
   auto index = GetMatchKernelAttrIdxWithException(kernel_node, GetOpSupport());
-  helper_ptr_ = std::move(kernel_attr_map.at(kernel_type_)[index].second(kernel_name));
-  helper_ptr_->ResetResource();
-  std::vector<std::vector<size_t>> input_shapes;
-  std::vector<std::vector<size_t>> output_shapes;
+  helper_ptr_ = std::move(kernel_attr_map.at(kernel_type_)[index].second(kernel_name, device_id_));
+  std::vector<std::vector<int64_t>> input_shapes;
+  std::vector<std::vector<int64_t>> output_shapes;
   auto input_shape = AnfAlgo::GetInputDeviceShapeAdaptively(kernel_node, 0);
   auto output_shape = AnfAlgo::GetOutputDeviceShapeAdaptively(kernel_node, 0);
   is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name, "input");
@@ -155,8 +177,12 @@ bool UnaryOpGpuKernelMod::Init(const CNodePtr &kernel_node) {
     output_size_list_.emplace_back(0);
     return true;
   }
-  input_shapes.emplace_back(input_shape);
-  output_shapes.emplace_back(output_shape);
+  std::vector<int64_t> int64_inp_shape;
+  std::vector<int64_t> int64_out_shape;
+  std::transform(input_shape.begin(), input_shape.end(), std::back_inserter(int64_inp_shape), SizeToLong);
+  std::transform(output_shape.begin(), output_shape.end(), std::back_inserter(int64_out_shape), SizeToLong);
+  input_shapes.emplace_back(int64_inp_shape);
+  output_shapes.emplace_back(int64_out_shape);
   int flag = helper_ptr_->CalMemSize(input_shapes, output_shapes);
   if (flag != 0) {
     return false;
@@ -189,6 +215,8 @@ MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Asinh,
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Atan,
                                  []() { return std::make_shared<UnaryOpGpuKernelMod>(kAtan); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Cos, []() { return std::make_shared<UnaryOpGpuKernelMod>(kCos); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Cosh,
+                                 []() { return std::make_shared<UnaryOpGpuKernelMod>(kCosh); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Erf, []() { return std::make_shared<UnaryOpGpuKernelMod>(kErf); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Erfc,
                                  []() { return std::make_shared<UnaryOpGpuKernelMod>(kErfc); });
@@ -203,6 +231,9 @@ MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Log1p,
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Neg, []() { return std::make_shared<UnaryOpGpuKernelMod>(kNeg); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Reciprocal,
                                  []() { return std::make_shared<UnaryOpGpuKernelMod>(kReciprocal); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Inv, []() { return std::make_shared<UnaryOpGpuKernelMod>(kInv); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Invert,
+                                 []() { return std::make_shared<UnaryOpGpuKernelMod>(kInvert); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Rint,
                                  []() { return std::make_shared<UnaryOpGpuKernelMod>(kRint); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, Round,

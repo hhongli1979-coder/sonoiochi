@@ -18,11 +18,9 @@
 #include "minddata/dataset/core/de_tensor.h"
 #include "minddata/dataset/include/dataset/audio.h"
 #include "minddata/dataset/include/dataset/execute.h"
-#include "minddata/dataset/include/dataset/transforms.h"
-#include "minddata/dataset/include/dataset/audio.h"
-#include "minddata/dataset/include/dataset/vision.h"
-#include "minddata/dataset/include/dataset/audio.h"
 #include "minddata/dataset/include/dataset/text.h"
+#include "minddata/dataset/include/dataset/transforms.h"
+#include "minddata/dataset/include/dataset/vision.h"
 #include "minddata/dataset/text/char_n_gram.h"
 #include "minddata/dataset/text/fast_text.h"
 #include "minddata/dataset/text/glove.h"
@@ -1000,6 +998,29 @@ TEST_F(MindDataTestExecute, TestHighpassBiquadParamCheckSampleRate) {
   ASSERT_FALSE(rc.IsOk());
 }
 
+// Feature: InverseMelScale
+// Description: test InverseMelScale in eager mode
+// Expectation: the data is processed successfully
+TEST_F(MindDataTestExecute, TestInverseMelScale) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestInverseMelScale.";
+  // Original waveform
+  std::vector<float> labels = {
+    2.716064453125000000e-03, 6.347656250000000000e-03, 9.246826171875000000e-03, 1.089477539062500000e-02,
+    1.138305664062500000e-02, 1.156616210937500000e-02, 1.394653320312500000e-02, 1.550292968750000000e-02,
+    1.614379882812500000e-02, 1.840209960937500000e-02, 1.718139648437500000e-02, 1.599121093750000000e-02,
+    1.647949218750000000e-02, 1.510620117187500000e-02, 1.385498046875000000e-02, 1.345825195312500000e-02,
+    1.419067382812500000e-02, 1.284790039062500000e-02, 1.052856445312500000e-02, 9.368896484375000000e-03,
+    1.419067382812500000e-02, 1.284790039062500000e-02, 1.052856445312500000e-02, 9.368896484375000000e-03};
+  std::shared_ptr<Tensor> input;
+  ASSERT_OK(Tensor::CreateFromVector(labels, TensorShape({2, 2, 3, 2}), &input));
+  auto input_ms = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  std::shared_ptr<TensorTransform> inverse_mel_op = std::make_shared<audio::InverseMelScale>(20, 3, 16000, 0, 8000, 10);
+  // apply inverse mel scale
+  mindspore::dataset::Execute trans({inverse_mel_op});
+  Status status = trans(input_ms, &input_ms);
+  EXPECT_TRUE(status.IsOk());
+}
+
 TEST_F(MindDataTestExecute, TestMuLawDecodingEager) {
   MS_LOG(INFO) << "Doing MindDataTestExecute-TestMuLawDecodingEager.";
   // testing
@@ -1434,6 +1455,30 @@ TEST_F(MindDataTestExecute, TestFadeWithBool) {
   Status s01 = Transform01(input_01, &input_01);
   EXPECT_TRUE(s01.IsOk());
 }
+
+
+/// Feature: GriffinLim
+/// Description: test basic usage of GriffinLim
+/// Expectation: success
+TEST_F(MindDataTestExecute, TestGriffinLimDefaultValue) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestGriffinLimDefaultValue.";
+  // Random waveform
+  std::mt19937 gen;
+  std::normal_distribution<float> distribution(1.0, 0.5);
+  std::vector<float> vec;
+  for (int i = 0; i < 1206; ++i) {
+    vec.push_back(distribution(gen));
+  }
+  std::shared_ptr<Tensor> input;
+  ASSERT_OK(Tensor::CreateFromVector(vec, TensorShape({1, 201, 6}), &input));
+  auto input_ms = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  std::shared_ptr<TensorTransform> griffin_lim_op = std::make_shared<audio::GriffinLim>();
+  // apply griffinlim
+  mindspore::dataset::Execute trans({griffin_lim_op});
+  Status status = trans(input_ms, &input_ms);
+  EXPECT_TRUE(status.IsOk());
+}
+
 
 TEST_F(MindDataTestExecute, TestVolDefalutValue) {
   MS_LOG(INFO) << "Doing MindDataTestExecute-TestVolDefalutValue.";

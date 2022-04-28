@@ -238,11 +238,15 @@ static ValueNameToConverterVector value_name_to_converter = {
   {AnyValue::kTypeId, [](const ValuePtr &) -> py::object { return py::none(); }},
   // FuncGraph
   {FuncGraph::kTypeId, [](const ValuePtr &) -> py::object { return py::none(); }},
+  // Primitive
+  {Primitive::kTypeId, [](const ValuePtr &) -> py::object { return py::none(); }},
   // Monad
   {Monad::kTypeId, [](const ValuePtr &) -> py::object { return py::none(); }},
   // Ellipsis
   {Ellipsis::kTypeId, [](const ValuePtr &) -> py::object { return py::ellipsis(); }}};
 
+// When converting data to tensor, ValueToPyData will only return _c_expression Tensor,
+// but not python tensor. If python tensor is needed, call _convert_python_data to the output.
 py::object ValueToPyData(const ValuePtr &value) {
   if (value == nullptr) {
     MS_LOG(EXCEPTION) << "The `value` should not be null";

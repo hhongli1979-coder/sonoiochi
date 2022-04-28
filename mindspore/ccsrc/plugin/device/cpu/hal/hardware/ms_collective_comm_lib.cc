@@ -16,19 +16,23 @@
 
 #include "plugin/device/cpu/hal/hardware/ms_collective_comm_lib.h"
 
+#include "runtime/collective/collective_communication_lib.h"
+#include "plugin/device/cpu/hal/hardware/allreduce_impl.h"
+
 namespace mindspore {
 namespace device {
 namespace cpu {
 MsCollectiveCommLib::MsCollectiveCommLib() {
   node_ = std::dynamic_pointer_cast<ps::core::AbstractNode>(ClusterContext::instance()->node());
   // Generate the global group name with node role.
-  global_group_name_ = ClusterContext::instance()->node_role() + "_" + kMSGlobalGroupName;
+  global_group_name_ = kMCCLGlobalGroupName;
   MS_LOG(INFO) << "Global group name of MindSpore collective communication library is " << global_group_name_;
 }
 
 bool MsCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_rank_size) {
   if (initialized_) {
-    return false;
+    MS_LOG(WARNING) << "MsCollectiveCommLib has already been initialized.";
+    return true;
   }
 
   global_rank_id_ = global_rank;
@@ -41,8 +45,8 @@ bool MsCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_rank_
 bool MsCollectiveCommLib::CreateCommunicationGroup(const std::string &group_name,
                                                    const std::vector<uint32_t> &group_ranks) {
   if (groups_.count(group_name) != 0) {
-    MS_LOG(ERROR) << "The group " << group_name << " has already existed.";
-    return false;
+    MS_LOG(WARNING) << "The group " << group_name << " has already existed.";
+    return true;
   }
 
   MsCommunicationGroupPtr group = std::make_shared<MsCommunicationGroup>(group_name, group_ranks, global_rank_id_);
@@ -73,10 +77,12 @@ bool MsCollectiveCommLib::AllGatherHostHashName(size_t host_hash_name, std::vect
   return true;
 }
 
-bool MsCollectiveCommLib::BroadcastUniqueID(const std::string &group_name, bool is_root_node, size_t root_info_size,
-                                            void *root_info) const {
+bool MsCollectiveCommLib::BroadcastUniqueID(const std::string &group_name, size_t root_info_size, void *root_info) {
   CHECK_IF_NULL(root_info);
-  if (is_root_node) {
+  auto group = GetGroup(group_name);
+  CHECK_IF_NULL(group);
+  uint32_t group_rank_id = group->GetGroupRank(node_->rank_id());
+  if (group_rank_id == 0) {
     while (!SendUniqueID(group_name, root_info_size, root_info)) {
       MS_LOG(WARNING) << "Send unique id to scheduler failed, retrying...";
       if (finalized_.load()) {
@@ -116,7 +122,7 @@ bool MsCollectiveCommLib::SendHostHashName(size_t host_hash_name) const {
   CHECK_IF_NULL(output);
   (void)resp_msg.ParseFromArray(output->data(), SizeToInt(output->size()));
   if (!resp_msg.is_success()) {
-    MS_LOG(WARNING) << "Send host hash name to scheduler failed.";
+    MS_LOG(WARNING) << "Send host hash name to scheduler failed, error msg: " << resp_msg.error();
     return false;
   }
   return true;
@@ -160,11 +166,13 @@ bool MsCollectiveCommLib::SendUniqueID(const std::string &group_name, size_t roo
                                        const void *root_info) const {
   CHECK_IF_NULL(root_info);
   CHECK_IF_NULL(node_);
+
   ps::core::SendUniqueIDMessage send_unique_id_msg;
   send_unique_id_msg.set_node_id(node_->node_id());
-  send_unique_id_msg.set_rank_id(node_->rank_id());
+  send_unique_id_msg.set_rank_id(0);
   send_unique_id_msg.set_group_name(group_name);
   send_unique_id_msg.set_unique_id(root_info, root_info_size);
+
   std::shared_ptr<std::vector<unsigned char>> output = nullptr;
   if (!node_->SendToScheduler(send_unique_id_msg.SerializeAsString().data(),
                               send_unique_id_msg.SerializeAsString().size(), NodeCommand::SEND_UNIQUE_ID, &output)) {
@@ -176,7 +184,7 @@ bool MsCollectiveCommLib::SendUniqueID(const std::string &group_name, size_t roo
   CHECK_IF_NULL(output);
   (void)resp_msg.ParseFromArray(output->data(), SizeToInt(output->size()));
   if (!resp_msg.is_success()) {
-    MS_LOG(WARNING) << "Send unique id to scheduler failed.";
+    MS_LOG(WARNING) << "Send unique id to scheduler failed, error msg: " << resp_msg.error();
     return false;
   }
   return true;
@@ -187,7 +195,6 @@ bool MsCollectiveCommLib::QueryUniqueID(const std::string &group_name, size_t ro
   CHECK_IF_NULL(node_);
   ps::core::QueryUniqueIDMessage query_unique_id_msg;
   query_unique_id_msg.set_node_id(node_->node_id());
-  query_unique_id_msg.set_rank_id(node_->rank_id());
   query_unique_id_msg.set_group_name(group_name);
   std::shared_ptr<std::vector<unsigned char>> output = nullptr;
   if (!node_->SendToScheduler(query_unique_id_msg.SerializeAsString().data(),
@@ -210,6 +217,21 @@ bool MsCollectiveCommLib::QueryUniqueID(const std::string &group_name, size_t ro
     return false;
   }
   return true;
+}
+
+bool MsCollectiveCommLib::AllReduce(const void *send_buff, void *recv_buff, size_t send_count, TypeId data_type,
+                                    CollectiveOpReduceType reduce_op, const std::string &group_name, void *) {
+  CHECK_IF_NULL(send_buff);
+  CHECK_IF_NULL(recv_buff);
+  CHECK_IF_NULL(node_);
+  if (data_type != TypeId::kNumberTypeFloat32) {
+    MS_LOG(EXCEPTION) << "AllReduce only support float32.";
+  }
+  if (reduce_op != CollectiveOpReduceType::Reduce_Sum) {
+    MS_LOG(EXCEPTION) << "AllReduce only support reduce sum.";
+  }
+  bool ret = AllReduceLauncher::GetInstance().Execute(send_buff, recv_buff, send_count);
+  return ret;
 }
 
 bool MsCollectiveCommLib::AllGather(const void *send_buff, void *recv_buff, size_t send_count, TypeId data_type,

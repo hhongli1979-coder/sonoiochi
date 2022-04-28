@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include <map>
 #include <string>
 #include <vector>
 #include <algorithm>
@@ -22,7 +21,7 @@
 #include "ops/lp_norm.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -58,7 +57,8 @@ abstract::ShapePtr LpNormInferShape(const PrimitivePtr &primitive, const std::ve
       (void)temp.erase(idx);
       auto re_idx = std::find(temp.begin(), temp.end(), axis[i]);
       if (re_idx != temp.end()) {
-        MS_EXCEPTION(ValueError) << "For '" << prim_name << "', The element of the axis should be different";
+        MS_EXCEPTION(ValueError) << "For '" << prim_name
+                                 << "', The element of the axis should be different, but got axis: " << axis << ".";
       }
       if (keep_dims == false) {
         output_shape[axis[i]] = -1;
@@ -99,7 +99,7 @@ TypePtr LpNormInferType(const PrimitivePtr &prim, const std::vector<AbstractBase
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(LpNorm, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(LpNorm, BaseOperator);
 AbstractBasePtr LpNormInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                             const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);

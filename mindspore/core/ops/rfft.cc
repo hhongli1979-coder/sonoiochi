@@ -17,7 +17,7 @@
 #include "ops/rfft.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -28,7 +28,7 @@ void Rfft::set_fft_length(const int64_t fft_length) { (void)this->AddAttr(kFftLe
 
 int64_t Rfft::get_fft_length() const { return GetValue<int64_t>(GetAttr(kFftLength)); }
 
-MIND_API_BASE_IMPL(Rfft, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(Rfft, BaseOperator);
 REGISTER_PRIMITIVE_C(kNameRfft, Rfft);
 }  // namespace ops
 }  // namespace mindspore

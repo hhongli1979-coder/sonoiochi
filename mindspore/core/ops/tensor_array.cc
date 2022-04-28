@@ -16,12 +16,12 @@
 
 #include "ops/tensor_array.h"
 #include <vector>
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
-MIND_API_BASE_IMPL(TensorArray, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(TensorArray, BaseOperator);
 constexpr auto kTensorArrayDynamicSize = "dynamic_size";
 constexpr auto kTensorArrayIdenticalElementShapes = "identical_element_shapes";
 constexpr auto kTensorArrayElementShape = "element_shape";

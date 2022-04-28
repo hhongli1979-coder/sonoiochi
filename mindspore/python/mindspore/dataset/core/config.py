@@ -25,6 +25,7 @@ Common imported modules in corresponding API examples are as follows:
 import os
 import platform
 import random
+from pathlib import Path
 import numpy
 import mindspore._c_dataengine as cde
 from mindspore import log as logger
@@ -94,14 +95,12 @@ def _init_device_info():
 
 def set_seed(seed):
     """
-    If the seed is set, the generated random number will be fixed, this helps to
-    produce deterministic results.
+    Set the seed so the random generated number will be fixed for deterministic results.
 
     Note:
         This set_seed function sets the seed in the Python random library and numpy.random library
         for deterministic Python augmentations using randomness. This set_seed function should
-        be called with every iterator created to reset the random seed. In the pipeline, this
-        does not guarantee deterministic results with num_parallel_workers > 1.
+        be called when iterator is created to reset the random seed.
 
     Args:
         seed(int): Random number seed. It is used to generate deterministic random numbers.
@@ -172,6 +171,7 @@ def set_prefetch_size(size):
 def get_prefetch_size():
     """
     Get the prefetch size as for number of rows.
+    If `set_prefetch_size` is never called before, the default value 16 will be returned.
 
     Returns:
         int, total number of rows to be prefetched.
@@ -212,8 +212,7 @@ def set_num_parallel_workers(num):
 def get_num_parallel_workers():
     """
     Get the global configuration of number of parallel workers.
-    This is the DEFAULT num_parallel_workers value used for each operation, it is not related
-    to AutoNumWorker feature.
+    This is the DEFAULT num_parallel_workers value used for each operation.
 
     Returns:
         int, number of parallel workers to be used as a default for each operation.
@@ -286,6 +285,7 @@ def set_monitor_sampling_interval(interval):
 def get_monitor_sampling_interval():
     """
     Get the global configuration of sampling interval of performance monitor.
+    If `set_monitor_sampling_interval` is never called before, the default value(1000) will be returned.
 
     Returns:
         int, interval (in milliseconds) for performance monitor sampling.
@@ -360,7 +360,7 @@ def get_auto_num_workers():
 
     Examples:
         >>> # Get the global configuration of auto number worker feature.
-        >>> num_workers = ds.config.get_auto_num_workers()
+        >>> flag = ds.config.get_auto_num_workers()
     """
     return _config.get_auto_num_workers()
 
@@ -368,7 +368,6 @@ def get_auto_num_workers():
 def set_callback_timeout(timeout):
     """
     Set the default timeout (in seconds) for DSWaitedCallback.
-    In case of a deadlock, the wait function will exit after the timeout period.
 
     Args:
         timeout (int): Timeout (in seconds) to be used to end the wait in DSWaitedCallback in case of a deadlock.
@@ -390,8 +389,7 @@ def set_callback_timeout(timeout):
 
 def get_callback_timeout():
     """
-    Get the default timeout for DSWaitedCallback.
-    In case of a deadlock, the wait function will exit after the timeout period.
+    Get the default timeout for WaitedDSCallback.
 
     Returns:
         int, Timeout (in seconds) to be used to end the wait in DSWaitedCallback in case of a deadlock.
@@ -416,7 +414,7 @@ def __str__():
 
 def load(file):
     """
-    Load the project configuration from the file format.
+    Load the project configuration from the file.
 
     Args:
         file (str): Path of the configuration file to be loaded.
@@ -439,9 +437,9 @@ def load(file):
     _config.load(file)
 
 
-def set_enable_autotune(enable, json_filepath=None):
+def set_enable_autotune(enable, filepath_prefix=None):
     """
-    Set whether to enable AutoTune.
+    Set whether to enable AutoTune. AutoTune is disabled by default.
 
     AutoTune is used to automatically adjust the global configuration of the data pipeline
     according to the workload of environmental resources during the training process to
@@ -452,9 +450,13 @@ def set_enable_autotune(enable, json_filepath=None):
 
     Args:
         enable (bool): Whether to enable AutoTune.
-        json_filepath (str, optional): The filepath to save the optimized global configuration.
+        filepath_prefix (str, optional): The prefix filepath to save the optimized global configuration.
+            The rank id and the json extension will be appended to the filepath_prefix string in multi-device training,
+            rank id will be set to 0 in standalone training.
+            For example, if filepath_prefix="/path/to/some/dir/prefixname" and rank_id is 1, then the path
+            of the generated file will be "/path/to/some/dir/prefixname_1.json"
             If the file already exists, it will be automatically overwritten. Default: None,
-            means not to save the configuration file.
+            means not to save the configuration file, but the tuned result still can be checked through INFO log.
 
     Raises:
         TypeError: If `enable` is not of type boolean.
@@ -465,7 +467,30 @@ def set_enable_autotune(enable, json_filepath=None):
         RuntimeError: If `json_filepath` does not have write permission.
 
     Note:
-        When `enable` is False, `json_filepath` will be ignored.
+        - When `enable` is False, `json_filepath` will be ignored.
+        - The JSON file can be loaded by API `mindspore.dataset.deserialize` to build a tuned pipeline.
+        - In distributed training scenario, set_enable_autotune() must be called after cluster communication has been
+          initialized (mindspore.communication.management.init()), otherwise the AutoTune file will always suffix with
+          rank id 0.
+
+    An example of the generated JSON file is as follows. "remark" file will conclude that if the dataset has been
+    tuned or not. "summary" filed will show the tuned configuration of dataset pipeline. Users can modify scripts
+    based on the tuned result.
+
+    .. code-block::
+
+        {
+            "remark": "The following file has been auto-generated by the Dataset AutoTune.",
+            "summary": [
+                "CifarOp(ID:5)       (num_parallel_workers: 2, prefetch_size:64)",
+                "MapOp(ID:4)         (num_parallel_workers: 2, prefetch_size:64)",
+                "MapOp(ID:3)         (num_parallel_workers: 2, prefetch_size:64)",
+                "BatchOp(ID:2)       (num_parallel_workers: 8, prefetch_size:64)"
+            ],
+            "tree": {
+                ...
+            }
+        }
 
     Examples:
         >>> # enable AutoTune and save optimized data pipeline configuration
@@ -477,20 +502,51 @@ def set_enable_autotune(enable, json_filepath=None):
     if not isinstance(enable, bool):
         raise TypeError("enable must be of type bool.")
 
-    save_autoconfig = bool(enable and json_filepath is not None)
+    save_autoconfig = bool(enable and filepath_prefix is not None)
 
-    if json_filepath and not isinstance(json_filepath, str):
-        raise TypeError("json_filepath must be a str value but was: {}.".format(json_filepath))
+    if filepath_prefix and not isinstance(filepath_prefix, str):
+        raise TypeError("json_filepath must be a str value but was: {}.".format(filepath_prefix))
 
-    if enable and json_filepath == "":
+    if enable and filepath_prefix == "":
         raise RuntimeError("The value of json_filepath cannot be the empty string.")
 
-    if not enable and json_filepath is not None:
+    if not enable and filepath_prefix is not None:
         logger.warning("The value of json_filepath is ignored when enable is False.")
 
-    json_filepath = replace_none(json_filepath, "")
+    if enable and filepath_prefix is None:
+        logger.warning("Dataset AutoTune is enabled but no json path is specified, check INFO log for tuned result.")
+
+    json_filepath = replace_none(filepath_prefix, "")
+
+    rank_id = _get_rank_id()
+
+    path = Path(json_filepath).resolve()
+
+    if not path.is_dir():
+        filename_prefix = path.name
+        # append rank_id and json extension
+        filename = filename_prefix + "_" + rank_id + ".json"
+        json_filepath = str(path.with_name(filename))
 
     _config.set_enable_autotune(enable, save_autoconfig, json_filepath)
+
+
+def _get_rank_id():
+    """
+    INTERNAL USE ONLY
+    Get the rank id
+    :return:rank_id
+    """
+    _init_device_info()
+    rank_id = _config.get_rank_id()
+    # default rank_id is -1 in ConfigManager
+    if rank_id < 0:
+        rank_id = os.getenv("RANK_ID")
+        if not rank_id or not rank_id.isdigit():
+            rank_id = "0"
+    else:
+        rank_id = str(rank_id)
+    return rank_id
 
 
 def get_enable_autotune():
@@ -554,7 +610,7 @@ def get_enable_shared_mem():
         `get_enable_shared_mem` is not supported on Windows and MacOS platforms yet.
 
     Returns:
-        bool, the state of shared mem enabled variable (default=True).
+        bool, the state of shared mem enabled variable.
 
     Examples:
         >>> # Get the flag of shared memory feature.
@@ -718,7 +774,7 @@ def get_multiprocessing_timeout_interval():
 
     Returns:
         int, interval (in seconds) for multiprocessing/multithreading timeout when main process/thread gets data from
-          subprocesses/child threads (default is 300s).
+        subprocesses/child threads (default is 300s).
 
     Examples:
         >>> # Get the global configuration of multiprocessing/multithreading timeout when main process/thread gets data

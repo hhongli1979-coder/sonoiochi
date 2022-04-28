@@ -33,7 +33,7 @@ namespace kernel {
 constexpr int kRetryDurationOfPushMetrics = 500;
 // Retry for 30 minutes.
 constexpr int kMaxRetryTime = 3600;
-class PushMetricsKernelMod : public NativeCpuKernelMod {
+class PushMetricsKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   PushMetricsKernelMod() : fbb_(nullptr), total_iteration_(0) {}
   ~PushMetricsKernelMod() override = default;
@@ -81,7 +81,7 @@ class PushMetricsKernelMod : public NativeCpuKernelMod {
   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
                     const std::vector<kernel::AddressPtr> &) {
     if (inputs.size() != 2) {
-      MS_LOG(EXCEPTION) << "Input number of PushMetricsKernelMod should be " << 2 << ", but got " << inputs.size();
+      MS_LOG(EXCEPTION) << "Input number of PushMetricsKernelMod must be " << 2 << ", but got " << inputs.size();
       return false;
     }
 

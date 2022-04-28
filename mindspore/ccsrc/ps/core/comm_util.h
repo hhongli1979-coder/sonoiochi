@@ -58,6 +58,7 @@
 #include <fstream>
 #include <iostream>
 #include <vector>
+#include <map>
 #include <algorithm>
 
 #include "proto/comm.pb.h"
@@ -86,17 +87,31 @@ constexpr char kLibeventLogPrefix[] = "[libevent log]:";
 
 // Find the corresponding string style of cluster state through the subscript of the enum:ClusterState
 const std::vector<std::string> kClusterState = {
-  "ClUSTER_STARTING",           // Initialization state when the cluster is just started.
-  "CLUSTER_READY",              // The state after all nodes are successfully registered.
-  "CLUSTER_EXIT",               // The state after the cluster exits successfully.
-  "NODE_TIMEOUT",               // When a node has a heartbeat timeout
-  "CLUSTER_SCALE_OUT",          // When the cluster is scale out.
-  "CLUSTER_SCALE_IN",           // When the cluster is scale in.
-  "CLUSTER_NEW_INSTANCE",       // When the cluster is doing NEW_INSTANCE.
-  "CLUSTER_ENABLE_FLS",         // When the cluster is doing ENABLE_FLS.
-  "CLUSTER_DISABLE_FLS",        // When the cluster is doing DISABLE_FLS.
-  "CLUSTER_SCHEDULER_RECOVERY"  // When the cluster is doing SCHEDULER_RECOVERY.
+  "CLUSTER_STARTING",            // Initialization state when the cluster is just started.
+  "CLUSTER_READY",               // The state after all nodes are successfully registered.
+  "CLUSTER_EXIT",                // The state after the cluster exits successfully.
+  "NODE_TIMEOUT",                // When a node has a heartbeat timeout
+  "CLUSTER_SCALE_OUT",           // When the cluster is scale out.
+  "CLUSTER_SCALE_IN",            // When the cluster is scale in.
+  "CLUSTER_NEW_INSTANCE",        // When the cluster is doing NEW_INSTANCE.
+  "CLUSTER_ENABLE_FLS",          // When the cluster is doing ENABLE_FLS.
+  "CLUSTER_DISABLE_FLS",         // When the cluster is doing DISABLE_FLS.
+  "CLUSTER_SCHEDULER_RECOVERY",  // When the cluster is doing SCHEDULER_RECOVERY.
+  "CLUSTER_SCALE_OUT_ROLLBACK",  // When the cluster is scale out rollback.
 };
+
+const std::map<std::string, ClusterState> kClusterStateMap = {
+  {"CLUSTER_STARTING", ClusterState::CLUSTER_STARTING},
+  {"CLUSTER_READY", ClusterState::CLUSTER_READY},
+  {"CLUSTER_EXIT", ClusterState::CLUSTER_EXIT},
+  {"NODE_TIMEOUT", ClusterState::NODE_TIMEOUT},
+  {"CLUSTER_SCALE_OUT", ClusterState::CLUSTER_SCALE_OUT},
+  {"CLUSTER_SCALE_IN", ClusterState::CLUSTER_SCALE_IN},
+  {"CLUSTER_NEW_INSTANCE", ClusterState::CLUSTER_NEW_INSTANCE},
+  {"CLUSTER_ENABLE_FLS", ClusterState::CLUSTER_ENABLE_FLS},
+  {"CLUSTER_DISABLE_FLS", ClusterState::CLUSTER_DISABLE_FLS},
+  {"CLUSTER_SCHEDULER_RECOVERY", ClusterState::CLUSTER_SCHEDULER_RECOVERY},
+  {"CLUSTER_SCALE_OUT_ROLLBACK", ClusterState::CLUSTER_SCALE_OUT_ROLLBACK}};
 
 class CommUtil {
  public:
@@ -125,11 +140,14 @@ class CommUtil {
   // Parse the configuration file according to the key.
   static std::string ParseConfig(const Configuration &config, const std::string &key);
 
+  // Init openssl lib
+  static void InitOpensslLib();
+
   // verify valid of certificate time
   static bool VerifyCertTime(const X509 *cert, int64_t time = 0);
   static bool verifyCertTimeStamp(const X509 *cert);
   // verify valid of equip certificate with CRL
-  static bool VerifyCRL(const X509 *cert, const std::string &crl_path);
+  static bool VerifyCRL(const X509 *cert, const std::string &crl_path, X509_CRL **crl);
   static bool VerifyCommonName(const X509 *caCert, const X509 *subCert);
   static std::vector<std::string> Split(const std::string &s, char delim);
   static bool VerifyCipherList(const std::vector<std::string> &list);

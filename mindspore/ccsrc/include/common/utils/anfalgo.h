@@ -32,7 +32,7 @@
 #include "base/base.h"
 #include "ir/primitive.h"
 #include "ir/kernel_info_dev.h"
-#include "base/core_ops.h"
+#include "mindspore/core/ops/core_ops.h"
 #include "include/common/utils/contract.h"
 #include "utils/anf_utils.h"
 #include "include/common/utils/utils.h"
@@ -116,6 +116,9 @@ class COMMON_EXPORT AnfAlgo {
   // get output data type inferred by ME of anf node
   static TypeId GetOutputInferDataType(const AnfNodePtr &node, size_t output_idx);
   static TypeId GetOutputInferDataType(const TypePtr &type_ptr, size_t output_idx);
+
+  // get all output infer data type
+  static std::vector<TypeId> GetAllOutputInferDataTypes(const AnfNodePtr &node);
   // get output original data type from prev node,input_index is the input index of current node related to prev node
   static TypeId GetPrevNodeOutputInferDataType(const AnfNodePtr &node, size_t input_idx);
   // set infer shapes and types of anf node
@@ -225,6 +228,16 @@ class COMMON_EXPORT AnfAlgo {
   // Get the real output node and indexes of get item, make tuple, depend, load.
   static AnfNodePtr GetTupleIndexes(const AnfNodePtr &node, std::vector<size_t> *index_stack);
   static bool IsNopNode(const AnfNodePtr &node);
+  static bool CheckAbsCSRTensor(const AnfNodePtr &node) {
+    MS_EXCEPTION_IF_NULL(node);
+    MS_EXCEPTION_IF_NULL(node->abstract());
+    return node->abstract()->isa<abstract::AbstractCSRTensor>();
+  }
+  static bool CheckAbsCOOTensor(const AnfNodePtr &node) {
+    MS_EXCEPTION_IF_NULL(node);
+    MS_EXCEPTION_IF_NULL(node->abstract());
+    return node->abstract()->isa<abstract::AbstractCOOTensor>();
+  }
 };
 }  // namespace common
 }  // namespace mindspore

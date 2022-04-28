@@ -30,15 +30,27 @@ namespace topology {
 // The ComputeGraphNode is a separate process representing a sub-graph of the distributed computation graph.
 class ComputeGraphNode : public NodeBase {
  public:
-  explicit ComputeGraphNode(const std::string &node_id) : NodeBase(node_id) {}
+  explicit ComputeGraphNode(const std::string &node_id) : NodeBase(node_id), authenticated_(false) {}
   ~ComputeGraphNode() override = default;
 
   bool Initialize() override;
+  bool Initialized() override;
+
   bool Finalize() override;
+
+  // Send the specified message to the meta server node.
+  bool SendMessageToMSN(const std::string msg_name, const std::string &msg_body);
+
+  // Query the specified message from the meta server node according to the given message name.
+  // Returns nullptr if no message returned after timeout.
+  std::shared_ptr<std::string> RetrieveMessageFromMSN(const std::string &msg_name, uint32_t timeout = 5);
 
  private:
   // Send the register message to the meta server node when this node process startup.
   bool Register();
+
+  // Send the unregister message to the meta server node.
+  bool Unregister();
 
   // Send the heartbeat message to the meta server node.
   bool Heartbeat();
@@ -48,6 +60,9 @@ class ComputeGraphNode : public NodeBase {
 
   // The TCP client is used to send messages to meta server node.
   std::unique_ptr<rpc::TCPClient> tcp_client_;
+
+  // Incidate whether this node is authenticated by meta server node.
+  std::atomic<bool> authenticated_;
 };
 }  // namespace topology
 }  // namespace cluster

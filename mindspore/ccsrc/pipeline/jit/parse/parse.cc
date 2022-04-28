@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -88,6 +88,7 @@ void Parser::BuildMethodMap() {
   stmt_method_map_["Continue"] = &Parser::ParseContinue;
   stmt_method_map_["Pass"] = &Parser::ParsePass;
   stmt_method_map_["Raise"] = &Parser::ParseRaise;
+  stmt_method_map_["Assert"] = &Parser::ParseAssert;
   expr_method_map_["NoneType"] = &Parser::ParseNone;
   expr_method_map_["BinOp"] = &Parser::ParseBinOp;
   expr_method_map_["Name"] = &Parser::ParseName;
@@ -131,9 +132,9 @@ void Parser::CleanParserResource() {
 
 void CheckFuncReturn(const FuncGraphPtr &fn, const std::shared_ptr<ParseFunctionAst> &ast) {
   // Check whether the functions referred by this function and itself are missing 'return' statement
-  auto mng = Manage(fn, false);
+  auto manager = Manage(fn, false);
   MS_EXCEPTION_IF_NULL(ast);
-  for (const auto &func_graph : mng->func_graphs()) {
+  for (const auto &func_graph : manager->func_graphs()) {
     MS_EXCEPTION_IF_NULL(func_graph);
     if (func_graph->get_return() != nullptr) {
       continue;
@@ -151,37 +152,43 @@ void CheckFuncReturn(const FuncGraphPtr &fn, const std::shared_ptr<ParseFunction
   }
 }
 
+std::vector<std::pair<CNodePtr, size_t>> GetFreeVariable(const FuncGraphPtr &func_graph) {
+  // Considering the performance, we didn't use Manager here.
+  std::vector<std::pair<CNodePtr, size_t>> free_variables;
+  std::vector<AnfNodePtr> nodes =
+    TopoSort(func_graph->get_return(), SuccIncoming, [&func_graph](const AnfNodePtr &node) -> IncludeType {
+      MS_EXCEPTION_IF_NULL(node);
+      // Not follow FV's inputs.
+      if (node->func_graph() != nullptr && node->func_graph() != func_graph) {
+        return NOFOLLOW;
+      }
+      return FOLLOW;
+    });
+  for (auto &node : nodes) {
+    // Only check Non-FV CNode.
+    auto cnode = dyn_cast<CNode>(node);
+    if (cnode == nullptr || cnode->func_graph() != func_graph) {
+      continue;
+    }
+
+    for (size_t i = 0; i < cnode->inputs().size(); ++i) {
+      auto &input = cnode->input(i);
+      if (input->func_graph() != nullptr && input->func_graph() != func_graph) {
+        (void)free_variables.emplace_back(std::make_pair(cnode, i));
+        constexpr auto recur_2 = 2;
+        MS_LOG(DEBUG) << "Found FV: input[" << i << "] of " << cnode->DebugString(recur_2);
+      }
+    }
+  }
+  return free_variables;
+}
+
 void Parser::LiftRolledBodyGraphFV() {
   for (auto &rolled_call_pair : rolled_body_calls_) {
     auto rolled_call_cnode = rolled_call_pair.first;
     auto rolled_graph = rolled_call_pair.second->func_graph();
     MS_EXCEPTION_IF_NULL(rolled_graph);
-    std::vector<std::pair<CNodePtr, size_t>> free_variables;
-    std::vector<AnfNodePtr> nodes =
-      TopoSort(rolled_graph->get_return(), SuccIncoming, [&rolled_graph](const AnfNodePtr &node) -> IncludeType {
-        MS_EXCEPTION_IF_NULL(node);
-        // Not follow FV's inputs.
-        if (node->func_graph() != nullptr && node->func_graph() != rolled_graph) {
-          return NOFOLLOW;
-        }
-        return FOLLOW;
-      });
-    for (auto &node : nodes) {
-      // Only check Non-FV CNode.
-      auto cnode = dyn_cast<CNode>(node);
-      if (cnode == nullptr || cnode->func_graph() != rolled_graph) {
-        continue;
-      }
-
-      for (size_t i = 0; i < cnode->inputs().size(); ++i) {
-        auto &input = cnode->input(i);
-        if (input->func_graph() != nullptr && input->func_graph() != rolled_graph) {
-          (void)free_variables.emplace_back(std::pair(cnode, i));
-          constexpr auto recur_2 = 2;
-          MS_LOG(DEBUG) << "Found FV: input[" << i << "] of " << cnode->DebugString(recur_2);
-        }
-      }
-    }
+    const auto &free_variables = GetFreeVariable(rolled_graph);
     for (auto &free_node_pair : free_variables) {
       auto &cnode = free_node_pair.first;
       auto index = free_node_pair.second;
@@ -193,6 +200,46 @@ void Parser::LiftRolledBodyGraphFV() {
       cnode->set_input(index, parameter);
       constexpr auto recur_2 = 2;
       MS_LOG(DEBUG) << "Change FV: " << cnode->DebugString(recur_2);
+    }
+  }
+}
+
+void Parser::LiftIfBranchGraphFV() {
+  for (auto &branch_call_tuple : if_branch_calls_) {
+    auto call_cnode = std::get<0>(branch_call_tuple);
+    auto true_branch_graph = std::get<1>(branch_call_tuple)->func_graph();
+    auto false_branch_graph = std::get<2>(branch_call_tuple)->func_graph();
+    const auto &true_free_variables = GetFreeVariable(true_branch_graph);
+    const auto &false_free_variables = GetFreeVariable(false_branch_graph);
+    // Handle true branch.
+    for (auto &free_node_pair : true_free_variables) {
+      auto &cnode = free_node_pair.first;
+      auto index = free_node_pair.second;
+      // Move the free variable to parent.
+      auto &free_node = cnode->input(index);
+      call_cnode->add_input(free_node);
+      // Change the free variable to the parameter.
+      auto parameter = true_branch_graph->add_parameter();
+      cnode->set_input(index, parameter);
+      // Add a unused parameter in other branch.
+      (void)false_branch_graph->add_parameter();
+      constexpr auto recur_2 = 2;
+      MS_LOG(DEBUG) << "True branch, change FV: " << cnode->DebugString(recur_2);
+    }
+    // Handle false branch.
+    for (auto &free_node_pair : false_free_variables) {
+      auto &cnode = free_node_pair.first;
+      auto index = free_node_pair.second;
+      // Move the free variable to parent.
+      auto &free_node = cnode->input(index);
+      call_cnode->add_input(free_node);
+      // Change the free variable to the parameter.
+      auto parameter = false_branch_graph->add_parameter();
+      cnode->set_input(index, parameter);
+      // Add a unused parameter in other branch.
+      (void)true_branch_graph->add_parameter();
+      constexpr auto recur_2 = 2;
+      MS_LOG(DEBUG) << "False branch, change FV: " << cnode->DebugString(recur_2);
     }
   }
 }
@@ -292,7 +339,7 @@ void Parser::TransformParallelCall() {
     constexpr auto recur_3 = 3;
     MS_LOG(DEBUG) << "Tail call graphs return: {former: " << former_call_graph->get_return()->DebugString(recur_3)
                   << ", middle: " << middle_call_graph->get_return()->DebugString(recur_3) << "}";
-    auto [middle_graph_output_cnode, middle_graph_dependency_node] = GetRealMiddleOutputNodes(middle_call_graph);
+    const auto &[middle_graph_output_cnode, middle_graph_dependency_node] = GetRealMiddleOutputNodes(middle_call_graph);
     auto middle_graph_output_cnode_size = middle_graph_output_cnode->inputs().size();
     if (middle_graph_output_cnode_size <= 1) {
       constexpr auto recur_2 = 2;
@@ -322,6 +369,8 @@ void Parser::TransformParallelCall() {
                   << ", middle: " << middle_call_graph->get_return()->DebugString(recur_3) << "}";
   }
 
+  // Lift inner, then lift outer.
+  LiftIfBranchGraphFV();
   LiftRolledBodyGraphFV();
 }
 
@@ -645,6 +694,12 @@ FunctionBlockPtr Parser::ParseExpr(const FunctionBlockPtr &block, const py::obje
                    << ", block: " << block << "/"
                    << (block->func_graph() ? block->func_graph()->ToString() : "FG(Null)")
                    << ", Line: " << trace::GetDebugInfo(no_return_node->debug_info(), "", kSourceLineTipDiscard);
+      // Some builtin functions need to be implemented using operators.
+      if (call_node->interpret_special_type()) {
+        block->AddIsolatedNode(call_node);
+        return block;
+      }
+      // Some builtin functions need to be implemented using fallback.
       auto isolated_node = HandleInterpret(block, no_return_node, value_object);
       block->AddIsolatedNode(isolated_node);
     } else {
@@ -676,6 +731,12 @@ LocationPtr Parser::GetLocation(const py::object &node) const {
   return location;
 }
 
+void Parser::UpdateBlockPyParams(const FunctionBlockPtr &block, const FunctionBlockPtr &pre_block) {
+  block->UpdateGlobalPyParam(pre_block->global_py_params());
+  const auto &[keys, values] = pre_block->local_py_params();
+  block->UpdateLocalPyParam(keys, values);
+}
+
 void Parser::MakeConditionBlocks(const FunctionBlockPtr &pre_block, const FunctionBlockPtr &true_block,
                                  const FunctionBlockPtr &false_block) {
   MS_EXCEPTION_IF_NULL(true_block);
@@ -685,6 +746,12 @@ void Parser::MakeConditionBlocks(const FunctionBlockPtr &pre_block, const Functi
 
   false_block->AddPrevBlock(pre_block);
   false_block->Mature();
+
+  static const auto use_fallback = (support_fallback() != "0");
+  if (use_fallback) {
+    UpdateBlockPyParams(true_block, pre_block);
+    UpdateBlockPyParams(false_block, pre_block);
+  }
 }
 
 AnfNodePtr Parser::HandelReturnExprNode(const FunctionBlockPtr &block, const AnfNodePtr &return_expr_node,
@@ -759,16 +826,14 @@ AnfNodePtr Parser::ParseBinOp(const FunctionBlockPtr &block, const py::object &n
   AnfNodePtr op_node = block->MakeResolveAstOp(op);
   // Create apply node
   MS_EXCEPTION_IF_NULL(block->func_graph());
-  auto new_node = block->func_graph()->NewCNodeInOrder({op_node, left_node, right_node});
+  AnfNodePtr new_node = block->func_graph()->NewCNodeInOrder({op_node, left_node, right_node});
   UpdateInterpretForUserNode(new_node, {left_node, right_node});
+  new_node = HandleInterpret(block, new_node, node);
   // Handling % symbol in formatted string values by JIT Fallback.
-  // For example, string % var, "The string is: %s." % str  or "The number is: %d." % num
-  if (IsPrimitiveCNode(left_node, prim::kPrimMakeTuple)) {
-    auto inputs = left_node->cast<CNodePtr>()->inputs();
-    if (inputs.size() <= 1) {
-      MS_LOG(EXCEPTION) << "Unexpected maketuple node:" << left_node->DebugString();
-    }
-    auto str_node = inputs[1];
+  // The string AnfNode may be created by ParseJoinedStr or ParseStr.
+  // For example, string % var, f"The string is: %s." % str  or "The number is: %d." % num
+  static const auto use_fallback = (support_fallback() != "0");
+  if (use_fallback) {
     auto op_cnode = op_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(op_cnode);
     const size_t symbol_index = 2;
@@ -776,12 +841,30 @@ AnfNodePtr Parser::ParseBinOp(const FunctionBlockPtr &block, const py::object &n
       MS_LOG(EXCEPTION) << "Unexpected symbol node:" << op_node->DebugString();
     }
     auto mod_node = op_cnode->input(symbol_index);
-    if (IsValueNode<StringImm>(str_node) && IsValueNode<Symbol>(mod_node)) {
-      new_node->set_interpret(true);
-      auto new_interpret_node = HandleInterpret(block, new_node, node);
-      return new_interpret_node;
+    auto symbol = GetValueNode<parse::SymbolPtr>(mod_node);
+    // Only support the pattern (string % xxx) by fallback.
+    if (symbol != nullptr && symbol->symbol() == "mod") {
+      if (IsPrimitiveCNode(left_node, prim::kPrimMakeTuple)) {
+        // left_node created by ParseJoinedStr
+        auto inputs = left_node->cast<CNodePtr>()->inputs();
+        if (inputs.size() <= 1) {
+          MS_LOG(EXCEPTION) << "Unexpected maketuple node:" << left_node->DebugString();
+        }
+        auto str_node = inputs[1];
+        if (IsValueNode<StringImm>(str_node)) {
+          new_node->set_interpret(true);
+          auto new_interpret_node = HandleInterpret(block, new_node, node);
+          return new_interpret_node;
+        }
+      } else if (IsValueNode<StringImm>(left_node)) {
+        // left_node created by ParseStr
+        new_node->set_interpret(true);
+        auto new_interpret_node = HandleInterpret(block, new_node, node);
+        return new_interpret_node;
+      }
     }
   }
+
   return new_node;
 }
 
@@ -790,7 +873,9 @@ AnfNodePtr Parser::ParseName(const FunctionBlockPtr &block, const py::object &no
   auto name_id = py::cast<std::string>(python_adapter::GetPyObjAttr(node, "id"));
   MS_LOG(DEBUG) << "The Name id is " << name_id;
   MS_EXCEPTION_IF_NULL(block);
-  if (block->IsGlobalVar(name_id)) {
+  static const auto use_fallback = (support_fallback() != "0");
+  // The Tensor object will be parsed into an Interpret node. For example, Tensor(0).astype("int32")
+  if (block->IsGlobalVar(name_id) || (use_fallback && name_id == "Tensor")) {
     MS_LOG(DEBUG) << "name_id: " << name_id;
     return block->MakeResolveSymbol(name_id);
   }
@@ -934,6 +1019,8 @@ std::vector<AnfNodePtr> Parser::ParseRaiseCall(const FunctionBlockPtr &block, co
     auto name_id = py::cast<std::string>(python_adapter::GetPyObjAttr(node, "id"));
     if (std::find(exception_types.begin(), exception_types.end(), name_id) != exception_types.end()) {
       return {NewValueNode(name_id)};
+    } else {
+      MS_LOG(EXCEPTION) << "Unsupported exception type: " << name_id << ".";
     }
   }
 
@@ -946,6 +1033,8 @@ std::vector<AnfNodePtr> Parser::ParseRaiseCall(const FunctionBlockPtr &block, co
     MS_LOG(DEBUG) << "The name of call node is: " << name_id;
     if (std::find(exception_types.begin(), exception_types.end(), name_id) != exception_types.end()) {
       return ParseException(block, args, name_id);
+    } else {
+      MS_LOG(EXCEPTION) << "Unsupported exception type: " << name_id << ".";
     }
   }
   return {};
@@ -958,10 +1047,11 @@ AnfNodePtr Parser::ParseCall(const FunctionBlockPtr &block, const py::object &no
   py::object function_ast_node = python_adapter::GetPyObjAttr(node, "func");
   py::list args = python_adapter::GetPyObjAttr(node, "args");
 
+  std::string name_id = "";
   auto arg_type =
     AstSubType(py::cast<int32_t>(ast_->CallParseModFunction(PYTHON_PARSE_GET_AST_TYPE, function_ast_node)));
   if (arg_type == AST_SUB_TYPE_NAME) {
-    auto name_id = py::cast<std::string>(python_adapter::GetPyObjAttr(function_ast_node, "id"));
+    name_id = py::cast<std::string>(python_adapter::GetPyObjAttr(function_ast_node, "id"));
     MS_LOG(DEBUG) << "The name of call node is: " << name_id;
     if (name_id == "super") {
       return ParseSuper(block, args);
@@ -979,10 +1069,29 @@ AnfNodePtr Parser::ParseCall(const FunctionBlockPtr &block, const py::object &no
   bool need_unpack = need_unpack_args || need_unpack_keywords;
 
   auto call_cnode = GenerateAnfNodeForCall(block, call_function_node, packed_arguments, group_arguments, need_unpack);
+  static const auto use_fallback = (support_fallback() != "0");
+  if (!use_fallback) {
+    return call_cnode;
+  }
   UpdateInterpretForUserNode(call_cnode, call_function_node);
   MS_EXCEPTION_IF_NULL(call_cnode);
+  // Process special bulitin function(print).
   if (call_cnode->interpret_special_type() && need_fallback) {
     call_cnode = HandleInterpret(block, call_cnode, node);
+    return call_cnode;
+  }
+  // Process other bulitin function, for example, sum(np.array(xx))
+  py::tuple namespace_info = ast_->CallParserObjMethod(PYTHON_PARSE_GET_BUILTIN_NAMESPACE_SYMBOL, name_id);
+  constexpr size_t namespace_info_size = 4;
+  constexpr size_t symbol_index = 1;
+  constexpr size_t flag_index = 3;
+  if (namespace_info.size() == namespace_info_size) {
+    auto syntax_support = namespace_info[flag_index].cast<int32_t>();
+    SymbolPtr symbol = std::make_shared<Symbol>(namespace_info[symbol_index].cast<std::string>());
+    if (syntax_support == SYNTAX_UNSUPPORTED_NAMESPACE && name_id == symbol->name()) {
+      call_cnode->set_interpret(true);
+      call_cnode = HandleInterpret(block, call_cnode, node);
+    }
   }
   return call_cnode;
 }
@@ -1170,8 +1279,9 @@ AnfNodePtr Parser::ParseCompare(const FunctionBlockPtr &block, const py::object 
   MS_EXCEPTION_IF_NULL(block);
   AnfNodePtr op_node = block->MakeResolveAstOp(ops[0]);
   MS_EXCEPTION_IF_NULL(block->func_graph());
-  auto new_node = block->func_graph()->NewCNodeInOrder({op_node, left_node, right_node});
+  AnfNodePtr new_node = block->func_graph()->NewCNodeInOrder({op_node, left_node, right_node});
   UpdateInterpretForUserNode(new_node, {left_node, right_node});
+  new_node = HandleInterpret(block, new_node, node);
   return new_node;
 }
 
@@ -1223,7 +1333,9 @@ AnfNodePtr Parser::ProcessBoolOpValueList(const FunctionBlockPtr &block, const p
     b1->func_graph()->set_output(rest_node);
     b2->func_graph()->set_output(test_node);
 
-    auto cond_node = block->ForceToBoolNode(test_node);
+    // Interpret node will be converted to scalar, no need to convert to boolean.
+    auto cond_node =
+      IsPrimitiveCNode(test_node, prim::kPrimPyInterpret) ? test_node : block->ForceToBoolNode(test_node);
     auto switch_app =
       block_fg->NewCNodeInOrder({NewValueNode(prim::kPrimSwitch), cond_node, NewValueNode(true_block->func_graph()),
                                  NewValueNode(false_block->func_graph())});
@@ -1506,7 +1618,9 @@ FunctionBlockPtr Parser::ParseIf(const FunctionBlockPtr &block, const py::object
   AnfNodePtr condition_node = ParseExprNode(block, test_node);
   condition_node = HandleInterpret(block, condition_node, test_node);
   MS_EXCEPTION_IF_NULL(block);
-  CNodePtr bool_node = block->ForceToBoolNode(condition_node);
+  AnfNodePtr bool_node = block->ForceToBoolNode(condition_node);
+  UpdateInterpretForUserNode(bool_node, condition_node);
+  bool_node = HandleInterpret(block, bool_node, test_node);
 
   FunctionBlockPtr true_block = nullptr;
   FunctionBlockPtr false_block = nullptr;
@@ -1535,7 +1649,7 @@ FunctionBlockPtr Parser::ParseIf(const FunctionBlockPtr &block, const py::object
     MS_EXCEPTION_IF_NULL(after_block->func_graph());
     after_block->func_graph()->set_flag(FUNC_GRAPH_FLAG_AFTER_BLOCK, true);
   }
-
+  static const auto use_fallback = (support_fallback() != "0");
   // Process the if-true branch
   std::pair<FunctionBlockPtr, FunctionBlockPtr> true_branch_graphs;
   py::object bodyNode = python_adapter::GetPyObjAttr(node, "body");
@@ -1552,6 +1666,10 @@ FunctionBlockPtr Parser::ParseIf(const FunctionBlockPtr &block, const py::object
     }
     MS_LOG(DEBUG) << "The true_end block jump to after, true_block: " << true_block->ToString()
                   << ", true_end: " << true_end->ToString();
+
+    if (use_fallback) {
+      UpdateBlockPyParams(after_block, true_end);
+    }
   }
 
   // Process the orelse branch
@@ -1570,8 +1688,11 @@ FunctionBlockPtr Parser::ParseIf(const FunctionBlockPtr &block, const py::object
     }
     MS_LOG(DEBUG) << "The false_end block jump to after, false_block: " << false_block->ToString()
                   << ", false_end: " << false_end->ToString();
+    if (use_fallback) {
+      UpdateBlockPyParams(after_block, false_end);
+    }
   }
-  block->ConditionalJump(bool_node, true_block, false_block);
+  auto switch_app = block->ConditionalJump(bool_node, true_block, false_block);
 
   // Record the former, middle, latter graphs info.
   if (true_end->func_graph()->get_return() != nullptr || false_end->func_graph()->get_return() != nullptr) {
@@ -1591,6 +1712,12 @@ FunctionBlockPtr Parser::ParseIf(const FunctionBlockPtr &block, const py::object
     (void)parallel_call_graphs_.emplace_back(false_branch_graphs);
     MS_LOG(DEBUG) << "Record tail call graphs, false: {former: " << false_branch_graphs.first->func_graph()->ToString()
                   << ", middle: " << false_branch_graphs.second->func_graph()->ToString() << "}";
+  }
+
+  static const auto transform_for_half_unroll_call = (common::GetEnv("MS_DEV_FOR_HALF_UNROLL") == "1");
+  if (transform_for_half_unroll_call) {
+    // Lift the if branches in for statement.
+    if_branch_calls_.emplace_back(std::make_tuple(switch_app, true_block, false_block));
   }
 
   if (after_block->prev_blocks().empty()) {
@@ -1632,6 +1759,13 @@ FunctionBlockPtr Parser::ParseWhile(const FunctionBlockPtr &block, const py::obj
   condition_node = header_block->ForceToWhileCond(condition_node);
   body_block->Mature();
   header_block->ConditionalJump(condition_node, body_block, after_block);
+
+  static const auto use_fallback = (support_fallback() != "0");
+  if (use_fallback) {
+    UpdateBlockPyParams(header_block, block);
+    UpdateBlockPyParams(body_block, block);
+    UpdateBlockPyParams(after_block, block);
+  }
 
   // Parse loop body statements with loop context.
   LoopContext loop_context{&loops_, header_block, nullptr};
@@ -1851,7 +1985,7 @@ FunctionBlockPtr Parser::ParseForRepeat(const FunctionBlockPtr &block, const py:
                   << ", middle: " << loop_graphs.second->func_graph()->ToString() << "}";
     // Record the rolled body function, for later lifting operation.
     if (rolled_body_call != nullptr) {
-      (void)rolled_body_calls_.emplace_back(std::pair(rolled_body_call, rolled_body_block));
+      (void)rolled_body_calls_.emplace_back(std::make_pair(rolled_body_call, rolled_body_block));
       constexpr int recursive_level = 2;
       MS_LOG(DEBUG) << "Record rolled body call: {CNode: " << rolled_body_call->DebugString(recursive_level)
                     << ", rolled_graph: " << rolled_body_block->ToString() << "}";
@@ -2207,14 +2341,14 @@ void Parser::HandleAssignSubscript(const FunctionBlockPtr &block, const py::obje
   }
   if (AstSubType(py::cast<int32_t>(ast_->CallParseModFunction(PYTHON_PARSE_GET_AST_TYPE, value_obj))) ==
       AST_SUB_TYPE_SUBSCRIPT) {
-    HandleAssignSubscript(block, value_obj, setitem_app);
-    return;
+    if (IsSubscriptReferenceType(value_obj)) {
+      HandleAssignSubscript(block, value_obj, setitem_app);
+      return;
+    }
   }
-  if (!py::hasattr(value_obj, "id")) {
-    MS_EXCEPTION(TypeError) << "Attribute id not found in " << py::str(value_obj).cast<std::string>() << "\n\n"
-                            << trace::GetDebugInfo(value_node->debug_info());
+  if (py::hasattr(value_obj, "id")) {
+    var_name = value_obj.attr("id").cast<std::string>();
   }
-  var_name = value_obj.attr("id").cast<std::string>();
   block->WriteVariable(var_name, setitem_app);
 }
 
@@ -2273,7 +2407,7 @@ void Parser::UpdateInterpretForUserNode(const AnfNodePtr &user_node, const std::
 }
 
 bool Parser::IsScriptInParams(const std::string &script_text, const py::dict &global_dict,
-                              const std::vector<AnfNodePtr> &local_keys, const FuncGraphPtr &func_graph) {
+                              const std::map<std::string, AnfNodePtr> &local_keys, const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   // Check global parameters.
   if (global_dict.contains(script_text)) {
@@ -2282,14 +2416,7 @@ bool Parser::IsScriptInParams(const std::string &script_text, const py::dict &gl
   }
 
   // Check local parameters.
-  auto in_local_params = std::any_of(local_keys.begin(), local_keys.end(), [&script_text](const AnfNodePtr &node) {
-    const auto value_node = dyn_cast<ValueNode>(node);
-    MS_EXCEPTION_IF_NULL(value_node);
-    const StringImmPtr &str_imm = dyn_cast<StringImm>(value_node->value());
-    MS_EXCEPTION_IF_NULL(str_imm);
-    return script_text == str_imm->value();
-  });
-  if (in_local_params) {
+  if (local_keys.find(script_text) != local_keys.end()) {
     MS_LOG(DEBUG) << "[" << func_graph->ToString() << "] Found `" << script_text << "` in local params.";
     return true;
   }
@@ -2317,23 +2444,46 @@ bool Parser::IsTensorType(const AnfNodePtr &node, const std::string &script_text
   return false;
 }
 
+bool Parser::CheckNeedConvertInterpret(const FunctionBlockPtr &block, const AnfNodePtr &node,
+                                       const string &script_text) {
+  MS_EXCEPTION_IF_NULL(block);
+  MS_EXCEPTION_IF_NULL(node);
+  // If the Tensor is present as type, should not convert Interpret node.
+  if (IsTensorType(node, script_text)) {
+    return false;
+  }
+  // Check if script_text is in global/local params.
+  py::dict global_dict = block->global_py_params();
+  auto keys = std::get<0>(block->local_py_params());
+  if (IsScriptInParams(script_text, global_dict, keys, block->func_graph())) {
+    return false;
+  }
+  // If the current node is builtin function(print), and the inputs of node has Tensor,
+  // means that the builtin function can be implemented by using operators in graph mode.
+  bool is_special_node = node->interpret_special_type();
+  if (is_special_node && node->isa<CNode>()) {
+    auto cnode = node->cast<CNodePtr>();
+    auto &inputs = cnode->inputs();
+    for (auto input : inputs) {
+      if (IsPrimitiveCNode(input, prim::kPrimPyInterpret) && input->interpret_internal_type()) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 AnfNodePtr Parser::MakeInterpretNode(const FunctionBlockPtr &block, const AnfNodePtr &value_node,
                                      const string &script_text) {
   MS_EXCEPTION_IF_NULL(block);
   MS_EXCEPTION_IF_NULL(value_node);
-  // Check if script_text is in global/local params.
-  py::dict global_dict = block->global_py_params();
-  auto [keys, values] = block->local_py_params();
-  if (IsTensorType(value_node, script_text)) {
-    return value_node;
-  }
-  bool is_special_node = value_node->interpret_special_type();
-  if (IsScriptInParams(script_text, global_dict, keys, block->func_graph()) && !is_special_node) {
+  if (!CheckNeedConvertInterpret(block, value_node, script_text)) {
     return value_node;
   }
 
   // Prepare global parameters.
   ValuePtr globals_converted_value = nullptr;
+  py::dict global_dict = block->global_py_params();
   if (!ConvertData(global_dict, &globals_converted_value)) {
     MS_LOG(EXCEPTION) << "Convert data failed";
   }
@@ -2341,15 +2491,17 @@ AnfNodePtr Parser::MakeInterpretNode(const FunctionBlockPtr &block, const AnfNod
   // Prepare local parameters.
   // Filter the func_graph node where the current node is located.
   auto current_fg = value_node->func_graph();
+  auto [keys, values] = block->local_py_params();
   std::vector<AnfNodePtr> filter_keys;
   std::vector<AnfNodePtr> filter_values;
-  for (size_t index = 0; index < values.size(); ++index) {
-    auto value = values[index];
+  for (auto iter = values.begin(); iter != values.end(); ++iter) {
+    auto value = iter->second;
     auto fg = GetValueNode<FuncGraphPtr>(value);
     if (fg == current_fg) {
       continue;
     }
-    (void)filter_keys.emplace_back(keys[index]);
+    const std::string &name = iter->first;
+    (void)filter_keys.emplace_back(keys[name]);
     (void)filter_values.emplace_back(value);
   }
   auto local_dict_node = ParseDictByKeysAndValues(block, filter_keys, filter_values);
@@ -2364,7 +2516,7 @@ AnfNodePtr Parser::MakeInterpretNode(const FunctionBlockPtr &block, const AnfNod
 
   // Print a hint for user.
   auto line_info = trace::GetDebugInfo(value_node->debug_info());
-  MS_LOG(INFO) << "Found unsupported syntax in Graph mode, those codes would be fallen back to Python interpreter:"
+  MS_LOG(INFO) << "Found unsupported syntax in graph mode, those codes would be fallen back to Python interpreter:"
                << "\n\n"
                << line_info;
   InterpretNodeRecorder::GetInstance().PushLineInfo(line_info);
@@ -2411,7 +2563,7 @@ FunctionBlockPtr Parser::ParseBreak(const FunctionBlockPtr &block, const py::obj
 FunctionBlockPtr Parser::ParseContinue(const FunctionBlockPtr &block, const py::object &node) {
   if (loops_.empty()) {
     // Report error if loop context not set for the 'continue' statement.
-    MS_LOG(EXCEPTION) << "Unexpected 'continue.";
+    MS_LOG(EXCEPTION) << "Unexpected 'continue'.";
   }
   // Jump to the header of the loop with iterator called.
   Loop &loop = loops_.top();
@@ -2450,6 +2602,50 @@ FunctionBlockPtr Parser::ParseRaise(const FunctionBlockPtr &block, const py::obj
   return block;
 }
 
+FunctionBlockPtr Parser::MakeAssertErrorBlock(const FunctionBlockPtr &block, const py::object &node) {
+  MS_LOG(DEBUG) << "Process make AssertError block";
+  MS_EXCEPTION_IF_NULL(block);
+  const std::string kAssertionError = "AssertionError";
+  std::vector<AnfNodePtr> inputs{NewValueNode(prim::kPrimRaise), NewValueNode(kAssertionError)};
+
+  py::object msg_node = python_adapter::GetPyObjAttr(node, "msg");
+  if (!py::isinstance<py::none>(msg_node)) {
+    auto msg = ParseExprNode(block, msg_node);
+    (void)inputs.emplace_back(msg);
+  }
+
+  auto func_graph = block->func_graph();
+  CNodePtr raise_node = func_graph->NewCNodeInOrder(inputs);
+  CNodePtr return_node = func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimReturn), raise_node});
+  func_graph->set_return(return_node);
+  return block;
+}
+
+// assert expression [, arguments]
+// =>
+// if not expression:
+//     raise AssertionError(arguments)
+FunctionBlockPtr Parser::ParseAssert(const FunctionBlockPtr &block, const py::object &node) {
+  MS_LOG(DEBUG) << "Process ast Assert";
+  py::object test_node = python_adapter::GetPyObjAttr(node, "test");
+  AnfNodePtr condition_node = ParseExprNode(block, test_node);
+  condition_node = HandleInterpret(block, condition_node, test_node);
+  MS_EXCEPTION_IF_NULL(block);
+  CNodePtr bool_node = block->ForceToBoolNode(condition_node);
+
+  FunctionBlockPtr true_block = MakeFunctionBlock(*this);
+  FunctionBlockPtr false_block = MakeFunctionBlock(*this);
+  FunctionBlockPtr after_block = MakeFunctionBlock(*this);
+  MakeConditionBlocks(block, true_block, false_block);
+
+  true_block->Jump(after_block, {});
+  false_block = MakeAssertErrorBlock(false_block, node);
+  block->ConditionalJump(bool_node, true_block, false_block);
+
+  after_block->Mature();
+  return after_block;
+}
+
 AnfNodePtr FindPhis(const mindspore::HashMap<ParameterPtr, AnfNodePtr> &removable_phis, const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   const auto &inp = node->cast<ParameterPtr>();
@@ -2473,13 +2669,13 @@ void Parser::RemoveUnnecessaryPhis() {
   if (removable_phis.empty()) {
     return;
   }
-  auto mng = Manage(func_graph_, false);
+  auto manager = Manage(func_graph_, false);
   // Replace the nodes
   // Remove from inside to outside
   for (int64_t idx = SizeToLong(phis.size() - 1); idx >= 0; idx--) {
     auto phi = phis[LongToSize(idx)];
     auto new_node = FindPhis(removable_phis, phi);
-    mng->Replace(phi, new_node);
+    manager->Replace(phi, new_node);
   }
   // Remove the parameter
   for (FunctionBlockPtr &block : func_block_list_) {
@@ -2764,6 +2960,13 @@ FuncGraphPtr MakeTopGraph(const py::object &cell, const ValuePtr &cell_ptr) {
     func_graph->set_output(call_fn);
   }
   return func_graph;
+}
+
+bool Parser::IsSubscriptReferenceType(const py::object &obj) {
+  py::object slice_node = python_adapter::GetPyObjAttr(obj, "slice");
+  auto node_type = ast_->GetNodeType(slice_node);
+  auto node_name = node_type->node_name();
+  return node_name != "Slice";
 }
 }  // namespace parse
 }  // namespace mindspore

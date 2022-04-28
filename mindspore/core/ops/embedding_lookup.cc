@@ -18,12 +18,12 @@
 #include "ops/embedding_lookup.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
-MIND_API_BASE_IMPL(EmbeddingLookup, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(EmbeddingLookup, BaseOperator);
 void EmbeddingLookup::Init(const bool setattr_flag) { this->set_setattr_flag(setattr_flag); }
 
 void EmbeddingLookup::set_setattr_flag(const bool setattr_flag) {

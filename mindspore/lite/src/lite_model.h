@@ -30,9 +30,6 @@
 #include "src/schema_tensor_wrapper.h"
 #include "nnacl/op_base.h"
 #include "src/common/prim_util.h"
-#ifdef ENABLE_V0
-#include "schema/model_v0_generated.h"
-#endif
 #ifdef ENABLE_MODEL_OBF
 #include "tools/obfuscator/include/deobfuscator.h"
 #endif
@@ -64,12 +61,6 @@ class LiteModel : public Model {
   static int VersionVerify(flatbuffers::Verifier *verify);
 
  private:
-#ifdef ENABLE_V0
-  int ConvertAttrs(Model::Node *node, std::vector<schema::Tensor *> *dst_tensor);
-
-  int ConvertAttrToTensors();
-#endif
-
   bool PrepareInnerTensors();
 
   bool CheckQuantAllInit(const flatbuffers::Vector<flatbuffers::Offset<mindspore::schema::QuantParam>> *quant_params);
@@ -85,14 +76,14 @@ class LiteModel : public Model {
     if (schema_version_ == SCHEMA_VERSION::SCHEMA_CUR) {
       SetNodeDeviceType(node, *c_node);
     }
-#ifdef ENABLE_V0
-    if (schema_version_ == SCHEMA_VERSION::SCHEMA_V0) {
-      SetNodeDeviceType(node, *c_node);
+    std::string version = meta_graph.version() == NULL ? "" : meta_graph.version()->str();
+    const int min_version_length = 5;
+    if (version.length() > min_version_length) {
+      version = version.substr(version.length() - min_version_length, version.length());
     }
-#endif
     bool old_version_weight_quant =
-      ((meta_graph.version() == nullptr || meta_graph.version()->str() < "1.3.0") &&
-       node->quant_type_ == schema::QuantType_QUANT_NONE && CheckNeedWeightQuant(meta_graph, c_node->inputIndex()));
+      ((meta_graph.version() == nullptr || version < "1.3.0") && node->quant_type_ == schema::QuantType_QUANT_NONE &&
+       CheckNeedWeightQuant(meta_graph, c_node->inputIndex()));
     if (node->quant_type_ == schema::QuantType_PostTraining || node->quant_type_ == schema::QuantType_AwareTraining) {
       node->quant_type_ = schema::QuantType_QUANT_ALL;
     } else if (node->quant_type_ == schema::QuantType_WeightQuant || old_version_weight_quant) {
@@ -114,7 +105,7 @@ class LiteModel : public Model {
       bool cur_tensor_init_flag = CheckQuantAllInit(tensor->quantParams());
       global_init_flag = global_init_flag || cur_tensor_init_flag;
       if (tensor->data() == nullptr && cur_tensor_init_flag) {
-        MS_LOG(DEBUG) << tensor->name()->c_str()
+        MS_LOG(DEBUG) << tensor->name()
                       << " is a non-const tensor, but there are quantization parameters, which may belong to full "
                          "quantization.";
         return false;
@@ -199,11 +190,11 @@ class LiteModel : public Model {
     auto tensor_count = meta_graph.allTensors()->size();
     for (uint32_t i = 0; i < tensor_count; ++i) {
       auto *tensor = meta_graph.allTensors()->template GetAs<schema::Tensor>(i);
-      MS_CHECK_TRUE_RET(tensor->format() >= schema::Format_MIN && tensor->format() <= schema::Format_MAX, false);
       if (tensor == nullptr) {
         MS_LOG(ERROR) << i << "the tensor in metagraph is nullptr";
         return false;
       }
+      MS_CHECK_TRUE_RET(tensor->format() >= schema::Format_MIN && tensor->format() <= schema::Format_MAX, false);
       this->all_tensors_.push_back(const_cast<mindspore::schema::Tensor *>(tensor));
     }
     return true;
@@ -296,20 +287,10 @@ class LiteModel : public Model {
         }
       }
     }
-#ifdef ENABLE_V0
-    if (ConvertAttrToTensors() != RET_OK) {
-      MS_LOG(ERROR) << "fail to convert attr to tensor.";
-      return RET_ERROR;
-    }
-#endif
     return RET_OK;
   }
 
   void SetNodeDeviceType(Node *node, const schema::CNode &c_node) { node->device_type_ = c_node.deviceType(); }
-
-#ifdef ENABLE_V0
-  void SetNodeDeviceType(Node *node, const schema::v0::CNode &c_node) { node->device_type_ = -1; }
-#endif
 
   int GenerateModelByVersion();
 

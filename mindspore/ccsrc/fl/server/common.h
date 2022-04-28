@@ -95,7 +95,7 @@ enum class IterationResult {
 
 using mindspore::kernel::Address;
 using mindspore::kernel::AddressPtr;
-using mindspore::kernel::NativeCpuKernelMod;
+using mindspore::kernel::DeprecatedNativeCpuKernelMod;
 using FBBuilder = flatbuffers::FlatBufferBuilder;
 using TimeOutCb = std::function<void(bool, const std::string &)>;
 using StopTimerCb = std::function<void(void)>;
@@ -293,6 +293,7 @@ inline T JsonGetKeyWithException(const nlohmann::json &json, const std::string &
 // Definitions for Federated Learning.
 
 constexpr auto kNetworkError = "Cluster networking failed.";
+constexpr auto KTriggerCounterEventError = "Cluster trigger counter event failed.";
 
 // The result code used for round kernels.
 enum class ResultCode {

@@ -17,13 +17,13 @@
 #include <memory>
 #include "ops/cumsum.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "ops/op_utils.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
-MIND_API_BASE_IMPL(CumSum, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(CumSum, BaseOperator);
 void CumSum::Init(const bool exclusive, const bool reverse) {
   this->set_exclusive(exclusive);
   this->set_reverse(reverse);

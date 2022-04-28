@@ -111,6 +111,9 @@ constexpr char ADJOINT[] = "adjoint";
 constexpr char ALIGNMENT[] = "alignment";
 constexpr char NCHW[] = "NCHW";
 constexpr char NCDHW[] = "NCDHW";
+constexpr char USE_LOCKING[] = "use_locking";
+constexpr char OP[] = "op";
+
 constexpr size_t NC_LEN = 2;
 constexpr size_t SHAPE_4D = 4;
 constexpr size_t SHAPE_5D = 5;
@@ -132,22 +135,21 @@ class BACKEND_EXPORT NativeCpuKernelMod : public CpuKernelMod {
  public:
   NativeCpuKernelMod() = default;
   ~NativeCpuKernelMod() override = default;
-  virtual void Init(const CNodePtr &kernel_node);
-  virtual void InitKernel(const CNodePtr &kernel_node) = 0;
+
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void * /*stream_ptr*/) override {
     return Launch(inputs, workspace, outputs);
-  };
+  }
   virtual bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                       const std::vector<AddressPtr> &outputs) = 0;
 
-  void SetCNodePtr(const CNodePtr &kernel_node) { cnode_ptr_ = kernel_node; }
-  const CNodeWeakPtr &GetCNodePtr() { return cnode_ptr_; }
+  bool Resize(
+    const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+    const std::vector<KernelTensorPtr> &outputs,
+    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
 
-  void InferOp() override;
-  void InitOp() override;
-
-  ParallelSearchInfo parallel_search_info_;
+  // Must be called before Init.
+  void SetThreadPool(ThreadPool *pool) { pool_ = pool; }
 
   static std::vector<KernelAttr> GetCpuSupportedList(const std::string &kernel_name) {
     auto temp_mod = kernel::Factory<NativeCpuKernelMod>::Instance().Create(kernel_name);
@@ -158,18 +160,47 @@ class BACKEND_EXPORT NativeCpuKernelMod : public CpuKernelMod {
     return temp_mod->GetAllSupportedList(kernel_name);
   }
 
+  virtual std::vector<KernelAttr> GetOpSupport() { return {}; }
+  enum KernelModType GetKernelModType() const override { return KernelModType::NativeCpuKernelMod; }
+
+  ParallelSearchInfo parallel_search_info_;
+
+ protected:
+  ThreadPool *pool_{nullptr};
+
+ private:
+  std::vector<KernelAttr> GetAllSupportedList(const std::string &kernel_name);
+  std::vector<KernelAttr> GetSupportFromOpLib(const std::string &kernel_name);
+  static std::map<std::string, std::vector<KernelAttr>> support_map_;
+  static std::set<std::string> initialize_;
+};
+
+class BACKEND_EXPORT DeprecatedNativeCpuKernelMod : public NativeCpuKernelMod {
+ public:
+  DeprecatedNativeCpuKernelMod() = default;
+  ~DeprecatedNativeCpuKernelMod() override = default;
+
+  bool Resize(
+    const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+    const std::vector<KernelTensorPtr> &outputs,
+    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
+  virtual void Init(const CNodePtr &kernel_node);
+  virtual void InitKernel(const CNodePtr &kernel_node) = 0;
+
+  void SetCNodePtr(const CNodePtr &kernel_node) { cnode_ptr_ = kernel_node; }
+  const CNodeWeakPtr &GetCNodePtr() { return cnode_ptr_; }
+
   void SetCpuRefMapToKernelInfo(const CNodePtr &apply_kernel);
+  enum KernelModType GetKernelModType() const override { return KernelModType::DeprecatedNativeCpuKernelMod; }
 
  protected:
   virtual void InitInputOutputSize(const CNodePtr &kernel_node);
-  virtual std::vector<KernelAttr> GetOpSupport() { return {}; }
-
   CNodeWeakPtr cnode_ptr_;
 
   template <typename T>
   inline T *GetDeviceAddress(const std::vector<AddressPtr> &addr_list, size_t index) {
     if (index >= addr_list.size()) {
-      MS_LOG(EXCEPTION) << "Address index should be in range(" << addr_list.size() << "), but got " << index << ".";
+      MS_LOG(EXCEPTION) << "Address index must be in range(" << addr_list.size() << "), but got " << index << ".";
     }
 
     if ((addr_list[index] == nullptr) || (addr_list[index]->addr == nullptr) || (addr_list[index]->size == 0)) {
@@ -181,14 +212,8 @@ class BACKEND_EXPORT NativeCpuKernelMod : public CpuKernelMod {
   }
 
  private:
-  std::vector<KernelAttr> GetAllSupportedList(const std::string &kernel_name);
-  std::vector<KernelAttr> GetSupportFromOpLib(const std::string &kernel_name);
   std::vector<TypeId> GetInputDtypes(const CNodePtr &kernel_node);
-  std::vector<std::string> GetInputFormats(const CNodePtr &kernel_node);
   std::vector<TypeId> GetOutputDtypes(const CNodePtr &kernel_node);
-  std::vector<std::string> GetOutputFormats(const CNodePtr &kernel_node);
-  static std::map<std::string, std::vector<KernelAttr>> support_map_;
-  static std::set<std::string> initialize_;
 };
 
 class CpuKernelFunc {
@@ -241,6 +266,29 @@ class BroadcastIterator {
   int output_dimension_{0};
 };
 
+// Broadcast for multi_inputs and single output
+class MultipleBroadcastIterator {
+ public:
+  using shape_info = std::vector<size_t>;
+  MultipleBroadcastIterator(std::vector<shape_info> multi_inputs, shape_info output_shape);
+  virtual ~MultipleBroadcastIterator() = default;
+  inline size_t GetInputPos(size_t index) const { return input_pos_[index]; }
+  void SetPos(size_t pos);
+  void GenNextPos();
+
+ private:
+  void BroadcastShape();
+  void InitStrides();
+
+  shape_info coordinates_;
+  std::vector<shape_info> multi_inputs_;
+  shape_info output_shape_;
+  std::vector<shape_info> multi_inputs_strides_;
+  std::vector<shape_info> multi_inputs_back_strides_;
+  shape_info input_pos_;
+  int output_dimension_{0};
+};
+
 class TransposeIterator {
  public:
   TransposeIterator(std::vector<size_t> output_shape, std::vector<size_t> axes, const std::vector<size_t> &input_shape);
@@ -260,16 +308,30 @@ class TransposeIterator {
 };
 
 ActorThreadPool *GetActorMgrInnerThreadPool();
-void ParallelLaunch(const CTask &task, size_t count, float block_size = 128.0, Content content = nullptr);
-void ParallelLaunch(const std::vector<common::Task> &tasks, Content content = nullptr);
+void ParallelLaunch(const CTask &task, size_t count, float block_size = 128.0, Content content = nullptr,
+                    ThreadPool *pool = nullptr);
+void ParallelLaunch(const std::vector<common::Task> &tasks, Content content = nullptr, ThreadPool *pool = nullptr);
 void ParallelLaunchAutoSearch(const CTask &task, size_t count, Content content,
-                              ParallelSearchInfo *parallel_search_info);
+                              ParallelSearchInfo *parallel_search_info, ThreadPool *pool = nullptr);
 
+// Deal with pytorch style axis iteration, to iterate every value on specific axis
 class AxisIterator {
  public:
   AxisIterator() = default;
   virtual ~AxisIterator() = default;
   void Init(const std::vector<size_t> &input_shape, size_t axis);
+  // Iterate index through outer_size_ * inner_size_, combine inner iteration and outer iteration
+  // into one single iteration to fit ParallelLaunchAutoSearch
+  // Possible usage:
+  // for (i = 0; i < outer_size_ * inner_size_; i ++) {
+  //    axisIterator.SetOffset(i);
+  //    // Do computation
+  // }
+  inline void SetOffset(size_t index) {
+    size_t outer_index = index / inner_size_;
+    size_t inner_index = index % inner_size_;
+    axis_offset_ = outer_index * axis_size_ * inner_size_ + inner_index;
+  }
 
   inline void SetOffset(size_t outer_index, size_t inner_index) {
     axis_offset_ = outer_index * axis_size_ * inner_size_ + inner_index;

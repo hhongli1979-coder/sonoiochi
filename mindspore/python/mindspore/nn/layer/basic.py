@@ -181,7 +181,7 @@ class Flatten(Cell):
 
     Inputs:
         - **x** (Tensor) - The input Tensor to be flattened. The data type is
-          `number <https://www.mindspore.cn/docs/api/en/master/api_python/mindspore.html#mindspore.dtype>`_ .
+          `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ .
           The shape is :math:`(N, *)` , where :math:`*` means any number of additional dimensions
           and the shape can't be ().
 
@@ -388,7 +388,7 @@ class ClipByNorm(Cell):
     Inputs:
         - **x** (Tensor) - Tensor of shape N-D. The type must be float32 or float16.
         - **clip_norm** (Tensor) - A scalar Tensor of shape :math:`()` or :math:`(1)`.
-          Or a tensor shape can be broadcast to input shape.
+          Or a tensor shape can be broadcast to input `x` shape.
 
     Outputs:
         Tensor, clipped tensor with the same shape as the `x`, whose type is float32.
@@ -706,7 +706,7 @@ class Pad(Cell):
 
     Raises:
         TypeError: If `paddings` is not a tuple.
-        ValueError: If length of `paddings` is more than 4 or its shape is not (n, 2).
+        ValueError: If length of `paddings` is more than 4 or its shape is not (N, 2).
         ValueError: If `mode` is not one of 'CONSTANT', 'REFLECT', 'SYMMETRIC'.
 
     Supported Platforms:
@@ -1027,7 +1027,7 @@ class Tril(Cell):
 
     Inputs:
         - **x** (Tensor) - The input tensor. The data type is
-          `number <https://www.mindspore.cn/docs/api/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+          `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
         - **k** (Int) - The index of diagonal. Default: 0. If the dimensions of the input matrix are d1 and d2,
           the range of k should be in [-min(d1, d2)+1, min(d1, d2)-1], and the output value will be the same as the
           input `x` when `k` is out of range.

@@ -18,9 +18,10 @@
 #define MINDSPORE_CORE_MINDAPI_BASE_FORMAT_H_
 
 #include <cstdint>
-
+#include <map>
 namespace mindspore {
 enum Format : int64_t {
+  DEFAULT_FORMAT = -1,
   NCHW = 0,
   NHWC = 1,
   NHWC4 = 2,
@@ -39,6 +40,8 @@ enum Format : int64_t {
   NCDHW = 15,
   NWC = 16,
   NCW = 17,
+  NDHWC = 18,
+  NC8HW8 = 19
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_MINDAPI_BASE_FORMAT_H_

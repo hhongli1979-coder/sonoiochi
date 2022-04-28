@@ -17,7 +17,7 @@
 #include <memory>
 #include <vector>
 
-#include "common/graph_kernel/expanders/expander_factory.h"
+#include "common/graph_kernel/expanders/op_desc_registry.h"
 #include "ir/dtype.h"
 
 namespace mindspore::graphkernel::expanders {
@@ -27,12 +27,11 @@ class Square : public OpDesc {
   ~Square() = default;
 
  protected:
-  NodePtrList Expand() override {
-    const auto &inputs = gb.Get()->inputs();
+  NodePtrList Expand(const NodePtrList &inputs) override {
     const auto &input_x = inputs[0];
-    auto result = gb.Emit("Mul", {input_x, input_x});
+    auto result = gb.Mul(input_x, input_x);
     return {result};
   }
 };
-OP_EXPANDER_REGISTER("Square", Square);
+EXPANDER_OP_DESC_REGISTER("Square", Square);
 }  // namespace mindspore::graphkernel::expanders

@@ -182,12 +182,12 @@ class RNNCell(RNNCellBase):
         nonlinearity (str): The non-linearity to use. Can be either `tanh` or `relu`. Default: `tanh`.
 
     Inputs:
-        - **x** (Tensor) - Tensor of shape (batch_size, `input_size`).
-        - **hx** (Tensor) - Tensor of data type mindspore.float32 and shape (batch_size, `hidden_size`).
+        - **x** (Tensor) - Tensor of shape :math:`(batch\_size, input\_size)` .
+        - **hx** (Tensor) - Tensor of data type mindspore.float32 and shape :math:`(batch\_size, hidden\_size)` .
           Data type of `hx` must be the same as `x`.
 
     Outputs:
-        - **hx'** (Tensor) - Tensor of shape (batch_size, `hidden_size`).
+        - **hx'** (Tensor) - Tensor of shape :math:`(batch\_size, hidden\_size)` .
 
     Raises:
         TypeError: If `input_size` or `hidden_size` is not an int or not greater than 0.
@@ -332,10 +332,15 @@ class GRUCell(RNNCellBase):
     `Learning Phrase Representations using RNN Encoder–Decoder for Statistical Machine Translation
     <https://aclanthology.org/D14-1179.pdf>`_.
 
+    The LSTMCell can be simplified in NN layer, the following formula:
+
+    .. math::
+        h^{'},c^{'} = LSTMCell(x, (h_0, c_0))
+
     Args:
         input_size (int): Number of features of input.
         hidden_size (int):  Number of features of hidden layer.
-        has_bias (bool): Whether the cell has bias `b_ih` and `b_hh`. Default: True.
+        has_bias (bool): Whether the cell has bias `b_in` and `b_hn`. Default: True.
 
     Inputs:
         - **x** (Tensor) - Tensor of shape (batch_size, `input_size`).

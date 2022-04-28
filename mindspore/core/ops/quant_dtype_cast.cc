@@ -17,12 +17,12 @@
 #include "ops/quant_dtype_cast.h"
 #include "utils/check_convert_utils.h"
 #include "ops/op_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
-MIND_API_BASE_IMPL(QuantDTypeCast, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(QuantDTypeCast, BaseOperator);
 void QuantDTypeCast::set_src_t(const int64_t src_t) { (void)AddAttr(kSrcT, api::MakeValue(src_t)); }
 int64_t QuantDTypeCast::get_src_t() const {
   auto value_ptr = this->GetAttr(kSrcT);

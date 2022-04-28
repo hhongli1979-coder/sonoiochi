@@ -49,6 +49,9 @@ typedef std::shared_ptr<lite::LiteSession>(CreateTrainSessionProto)(std::shared_
                                                                     lite::InnerContext *context);
 CreateTrainSessionProto *CreateTrainSessionCallbackHolder(CreateTrainSessionProto *proto = nullptr);
 
+using ExpressionLoader = std::function<Status(const char *, Graph *)>;
+ExpressionLoader CreateExpressionLoader(ExpressionLoader loader = nullptr);
+
 namespace session {
 class Metrics;
 class TrainLoopCallBack;
@@ -85,13 +88,12 @@ class ModelImpl {
   std::vector<std::string> GetOutputTensorNames();
   MSTensor GetOutputByTensorName(const std::string &name);
   std::vector<MSTensor> GetOutputsByNodeName(const std::string &name);
-#ifdef ENABLE_OPENGL_TEXTURE
-  Status BindGLTexture2DMemory(const std::map<std::string, GLuint> &inputGLTexture,
-                               std::map<std::string, GLuint> *outputGLTexture);
-#endif
+  Status BindGLTexture2DMemory(const std::map<std::string, unsigned int> &inputGLTexture,
+                               std::map<std::string, unsigned int> *outputGLTexture);
 
   static bool CheckModelSupport(const std::string &device_type, ModelType model_type);
   bool IsTrainModel();
+  std::unique_ptr<Graph> BuildTrain(Node *optimizer, std::vector<Expr *> inputs);
   Status SetupVirtualBatch(int virtual_batch_multiplier, float lr, float momentum);
   Status SetLearningRate(float learning_rate);
   float GetLearningRate();
