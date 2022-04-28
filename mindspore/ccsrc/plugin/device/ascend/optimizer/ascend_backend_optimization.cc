@@ -167,7 +167,7 @@ f/**
 #include "plugin/device/ascend/optimizer/mindir/bn_grad_unify_mindir.h"
 #include "plugin/device/ascend/optimizer/mindir/all_to_all_unify_mindir.h"
 #include "plugin/device/ascend/optimizer/mindir/neighbor_exchange_v2_unify_mindir.h"
-#include "plugin/device/ascend/optimizer/fftsplus/fftsplus_graph_optimizer.h"
+#include "plugin/device/ascend/optimizer/ffts_plus/ffts_plus_graph_optimizer.h"
 #include "backend/common/pass/adjust_depend_for_parallel_optimizer_recompute_all_gather.h"
 #include "backend/common/pass/gradients_allreduce_depend_last_send.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_compile.h"
