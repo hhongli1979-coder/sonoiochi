@@ -33,6 +33,17 @@
 namespace mindspore {
 namespace profiler {
 namespace gpu {
+struct CurKernelInputInfo {
+  uint32_t input_id;
+  std::string shape;
+};
+struct CurKernelInfo {
+  std::string op_type;
+  std::string op_name;
+  std::vector<CurKernelInputInfo> cur_kernel_all_inputs_info;
+};
+static CurKernelInputInfo cur_kernel_input_info_;
+static CurKernelInfo cur_kernel_info_;
 enum class CUPTIApiType { kCallback = 0, kActivity = 1 };
 enum class ActivityType {
   kKernel = 0,
@@ -134,6 +145,8 @@ class MS_CORE_API GPUProfiler : public Profiler {
   void SetStepTraceOpName(ProfilingTraceInfo trace_op_name);
   std::string ProfileDataPath() const { return profile_data_path_; }
   bool IsInitialized() { return is_init_; }
+  std::vector<CurKernelInfo> all_kernel_info_;
+  void RecordFrameWorkInfo(const CNodePtr &kernel);
 
  private:
   void SingleOpLaunchTimeProcess(float op_time_elapsed);
