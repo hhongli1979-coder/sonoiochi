@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
+import copy
 import pytest
 import mindspore as ms
 from mindspore.nn import Cell
@@ -385,3 +386,183 @@ def test_parameter_same_name_between_tuple_or_list():
         output = net(x)
         output_expect = Tensor(20, ms.float32)
         assert output == output_expect
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_parameter_clone_1():
+    """
+    Feature: Check the names of parameters.
+    Description: Check the name of parameter in init.
+    Expectation: No exception.
+    """
+    class ParamNet(Cell):
+        def __init__(self):
+            super(ParamNet, self).__init__()
+            self.param_a1 = Parameter(Tensor([1], ms.float32), name="name_a")
+            self.param_b1 = self.param_a1.clone()
+
+        def construct(self):
+            return self.param_a1 + self.param_b1
+
+    with pytest.raises(ValueError, match="its name 'name_a' already exists."):
+        net = ParamNet()
+        assert net.param_b1.name == "name_a"
+        res = net()
+        assert res == 2
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_parameter_clone_2():
+    """
+    Feature: Check the names of parameters.
+    Description: Check the name of parameter in init.
+    Expectation: No exception.
+    """
+    class ParamNet(Cell):
+        def __init__(self):
+            super(ParamNet, self).__init__()
+            self.param_a2 = Parameter(Tensor([1], ms.float32), name="name_a")
+            self.param_b2 = self.param_a2.clone("clone")
+
+        def construct(self):
+            return self.param_a2 + self.param_b2
+
+    net = ParamNet()
+    assert net.param_b2.name == "clone.name_a"
+    res = net()
+    assert res == 2
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_parameter_deepcopy_1():
+    """
+    Feature: Check the names of parameters.
+    Description: Check the name of parameter in init.
+    Expectation: No exception.
+    """
+    class ParamNet(Cell):
+        def __init__(self):
+            super(ParamNet, self).__init__()
+            self.param_a3 = Parameter(Tensor([1], ms.float32), name="name_a")
+            self.param_b3 = self.param_a3.deepcopy()
+
+        def construct(self):
+            return self.param_a3 + self.param_b3
+
+    with pytest.raises(ValueError, match="its name 'name_a' already exists."):
+        net = ParamNet()
+        assert net.param_b3.name == "name_a"
+        res = net()
+        assert res == 2
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_parameter_deepcopy_2():
+    """
+    Feature: Check the names of parameters.
+    Description: Check the name of parameter in init.
+    Expectation: No exception.
+    """
+    class ParamNet(Cell):
+        def __init__(self):
+            super(ParamNet, self).__init__()
+            self.param_a4 = Parameter(Tensor([1], ms.float32), name="name_a")
+            self.param_b4 = self.param_a4.deepcopy("deepcopy")
+
+        def construct(self):
+            return self.param_a4 + self.param_b4
+
+    net = ParamNet()
+    assert net.param_b4.name == "deepcopy.name_a"
+    res = net()
+    assert res == 2
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_parameter_deepcopy_3():
+    """
+    Feature: Check the names of parameters.
+    Description: Check the name of parameter in init.
+    Expectation: No exception.
+    """
+    class ParamNet(Cell):
+        def __init__(self):
+            super(ParamNet, self).__init__()
+            self.param_a5 = Parameter(Tensor([1], ms.float32), name="name_a")
+            self.param_b5 = copy.deepcopy(self.param_a5)
+
+        def construct(self):
+            return self.param_a5 + self.param_b5
+
+    with pytest.raises(ValueError, match="its name 'name_a' already exists."):
+        net = ParamNet()
+        assert net.param_b5.name == "name_a"
+        res = net()
+        assert res == 2
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_parameter_tuple_clone_1():
+    """
+    Feature: Check the names of parameters.
+    Description: Check the name of parameter in init.
+    Expectation: No exception.
+    """
+    class ParamNet(Cell):
+        def __init__(self):
+            super(ParamNet, self).__init__()
+            self.param_a6 = Parameter(Tensor([1], ms.float32), name="name_a")
+            self.param_b6 = ParameterTuple((self.param_a6, self.param_a6.clone()))
+
+        def construct(self):
+            return self.param_a6 + self.param_b6[1]
+
+    with pytest.raises(ValueError, match="its name 'name_a' already exists."):
+        net = ParamNet()
+        res = net()
+        assert res == 2
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_parameter_tuple_clone_2():
+    """
+    Feature: Check the names of parameters.
+    Description: Check the name of parameter in init.
+    Expectation: No exception.
+    """
+    class ParamNet(Cell):
+        def __init__(self):
+            super(ParamNet, self).__init__()
+            self.param_a7 = ParameterTuple((Parameter(Tensor([1], ms.float32), name="name_a"),
+                                            Parameter(Tensor([2], ms.float32), name="name_b")))
+            self.param_b7 = self.param_a7.clone("clone")
+
+        def construct(self):
+            return self.param_a7[0] + self.param_b7[1]
+
+    net = ParamNet()
+    res = net()
+    assert net.param_b7[0].name == "clone.name_a"
+    assert net.param_b7[1].name == "clone.name_b"
+    assert res == 3
