@@ -63,7 +63,7 @@ class Tensor(Tensor_):
         >>> import numpy as np
         >>> import mindspore as ms
         >>> from mindspore import Tensor
-        >>> from mindspore import One
+        >>> from mindspore.common.initializer import One
         >>> # initialize a tensor with numpy.ndarray
         >>> t1 = Tensor(np.zeros([1, 2, 3]), ms.float32)
         >>> print(t1)
@@ -635,6 +635,78 @@ class Tensor(Tensor_):
                 raise ValueError(f"Only one tuple is needed, but got {shape}")
             shape = shape[0]
         return tensor_operator_registry.get('reshape')()(self, shape)
+
+    def bitwise_and(self, x):
+        """
+        Returns bitwise `and` of two tensors element-wise.
+
+        Refer to :func:`mindspore.ops.bitwise_and` for more detail.
+
+        Args:
+            x (Tensor): The input tensor.
+
+        Returns:
+            Tensor, has the same type as the `x`.
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> import numpy as np
+            >>> a = Tensor(np.array([0, 0, 1, -1, 1, 1, 1]), mindspore.int16)
+            >>> b = Tensor(np.array([0, 1, 1, -1, -1, 2, 3]), mindspore.int16)
+            >>> output = a.bitwise_and(b)
+            >>> print(output)
+            [ 0  0  1 -1  1  0  1]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('bitwise_and')(self, x)
+
+    def bitwise_or(self, x):
+        """
+        Returns bitwise `or` of two tensors element-wise.
+
+        Refer to :func:`mindspore.ops.bitwise_or` for more detail.
+
+        Args:
+            x (Tensor): The input tensor.
+
+        Returns:
+            Tensor, has the same type as the `x`.
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> import numpy as np
+            >>> a = Tensor(np.array([0, 0, 1, -1, 1, 1, 1]), mindspore.int16)
+            >>> b = Tensor(np.array([0, 1, 1, -1, -1, 2, 3]), mindspore.int16)
+            >>> output = a.bitwise_or(b)
+            >>> print(output)
+            [ 0  1  1 -1 -1  3  3]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('bitwise_or')(self, x)
+
+    def bitwise_xor(self, x):
+        """
+        Returns bitwise `and` of two tensors element-wise.
+
+        Refer to :func:`mindspore.ops.bitwise_xor` for more detail.
+
+        Args:
+            x (Tensor): The input tensor.
+
+        Returns:
+            Tensor, has the same type as the `x`.
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> import numpy as np
+            >>> a = Tensor(np.array([0, 0, 1, -1, 1, 1, 1]), mindspore.int16)
+            >>> b = Tensor(np.array([0, 1, 1, -1, -1, 2, 3]), mindspore.int16)
+            >>> output = a.bitwise_xor(b)
+            >>> print(output)
+            [ 0  1  0  0 -2  3  2]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('bitwise_xor')(self, x)
 
     def expand_as(self, x):
         """
@@ -1555,9 +1627,8 @@ class Tensor(Tensor_):
 
         Examples:
             >>> import mindspore as ms
-            >>> from mindspore import Constant
-            >>> from mindspore.common.initializer import initializer
-            >>> x = initializer(Constant(1), [2, 2], ms.float32)
+            >>> import mindspore.common.initializer as init
+            >>> x = init.initializer(init.Constant(1), [2, 2], ms.float32)
             >>> out = x.init_data()
             >>> print(out)
             [[1. 1.]
@@ -1631,9 +1702,8 @@ class Tensor(Tensor_):
 
         Examples:
             >>> import mindspore as ms
-            >>> from mindspore import Constant
-            >>> from mindspore.common.initializer import initializer
-            >>> x = initializer(Constant(1), [2, 2], ms.float32)
+            >>> import mindspore.common.initializer as init
+            >>> x = init.initializer(init.Constant(1), [2, 2], ms.float32)
             >>> out = x.to_tensor()
             >>> print(out)
             [[1. 1.]

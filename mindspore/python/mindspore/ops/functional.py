@@ -68,7 +68,6 @@ scatter_nd_add = P.ScatterNdAdd()
 scatter_nd_max = P.ScatterNdMax()
 scatter_nd_min = P.ScatterNdMin()
 scatter_update = P.ScatterUpdate()
-scatter_max = P.ScatterMax()
 tensor_scatter_update = P.TensorScatterUpdate()
 tensor_scatter_min = P.TensorScatterMin()
 tensor_scatter_max = P.TensorScatterMax()
@@ -142,6 +141,7 @@ def pack(x):
           ".")
     return stack(x)
 
+
 partial = P.Partial()
 # depend: mount a node to another node
 depend = P.Depend()
@@ -192,10 +192,10 @@ def grad(fn, grad_position=0, sens_param=False):
     Examples:
         >>> import numpy as np
         >>> import mindspore.nn as nn
-        >>> from mindspore import set_context, GRAPH_MODE
+        >>> import mindspore.context as context
         >>> from mindspore import Tensor
         >>> from mindspore.ops.functional import grad
-        >>> set_context(mode=GRAPH_MODE)
+        >>> context.set_context(mode=context.GRAPH_MODE)
         >>> class Net(nn.Cell):
         ...     def construct(self, x, y, z):
         ...         return x*y*z
@@ -282,11 +282,11 @@ def jet(fn, primals, series):
     Examples:
         >>> import numpy as np
         >>> import mindspore.nn as nn
-        >>> from mindspore import set_context, GRAPH_MODE
+        >>> import mindspore.context as context
         >>> import mindspore.ops as P
         >>> from mindspore import Tensor
         >>> from mindspore.ops.functional import jet
-        >>> set_context(mode=GRAPH_MODE)
+        >>> context.set_context(mode=context.GRAPH_MODE)
         >>> class Net(nn.Cell):
         ...     def __init__(self):
         ...         super().__init__()
@@ -358,11 +358,11 @@ def derivative(fn, primals, order):
     Examples:
         >>> import numpy as np
         >>> import mindspore.nn as nn
-        >>> from mindspore import set_context, GRAPH_MODE
+        >>> import mindspore.context as context
         >>> import mindspore.ops as P
         >>> from mindspore import Tensor
         >>> from mindspore.ops.functional import derivative
-        >>> set_context(mode=GRAPH_MODE)
+        >>> context.set_context(mode=context.GRAPH_MODE)
         >>> class Net(nn.Cell):
         ...     def __init__(self):
         ...         super().__init__()
@@ -970,6 +970,9 @@ tensor_operator_registry.register('broadcast_to', P.BroadcastTo)
 tensor_operator_registry.register('matmul', P.MatMul)
 tensor_operator_registry.register('argmax', P.Argmax)
 tensor_operator_registry.register('cumsum', P.CumSum)
+tensor_operator_registry.register('bitwise_and', bitwise_and)
+tensor_operator_registry.register('bitwise_or', bitwise_or)
+tensor_operator_registry.register('bitwise_xor', bitwise_xor)
 tensor_operator_registry.register('reduce_max', P.ReduceMax)
 tensor_operator_registry.register('reduce_min', P.ReduceMin)
 tensor_operator_registry.register('maximum', P.Maximum)
@@ -979,7 +982,6 @@ tensor_operator_registry.register('tile', P.Tile)
 tensor_operator_registry.register('logical_not', P.LogicalNot)
 tensor_operator_registry.register('sum', P.ReduceSum)
 tensor_operator_registry.register('split', P.Split)
-tensor_operator_registry.register('index_add', P.IndexAdd)
 # ms cannot support Tensor(True) compare
 tensor_operator_registry.register('__eq__', equal)
 tensor_operator_registry.register('__ne__', not_equal)
