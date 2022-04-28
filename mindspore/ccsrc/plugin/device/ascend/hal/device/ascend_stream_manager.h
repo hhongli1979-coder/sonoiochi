@@ -17,6 +17,10 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_ASCEND_STREAM_MANAGER_H_
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_ASCEND_STREAM_MANAGER_H_
 
+#include <memory>
+#include "utils/hash_map.h"
+#include "runtime/event.h"
+
 namespace mindspore {
 namespace device {
 namespace ascend {
@@ -30,11 +34,28 @@ class AscendStreamMng {
   void ResetResource() {
     cur_stream_num_ = 0;
     cur_event_num_ = 0;
+    event_id_rt_res_map_.clear();
   }
 
   uint32_t ApplyNewStream() { return cur_stream_num_++; }
 
   uint32_t ApplyNewEvent() { return cur_event_num_++; }
+
+  rtEvent_t ApplyRtEvent(uint32_t event_id) {
+    auto rt_resource = std::make_shared<rtEvent_t>();
+    auto iter = event_id_rt_res_map_.find(event_id);
+    if (iter == event_id_rt_res_map_.end()) {
+      auto ret = rtEventCreate(rt_resource.get());
+      if (ret != RT_ERROR_NONE) {
+        MS_LOG(ERROR) << "rtEventCreate failed for event id " << event_id << ", ret:" << ret;
+        *rt_resource = nullptr;
+      }
+      event_id_rt_res_map_[event_id] = rt_resource;
+    } else {
+      rt_resource = iter->second;
+    }
+    return *rt_resource;
+  }
 
   void DeleteEvent() {
     if (!cur_event_num_) {
@@ -66,6 +87,7 @@ class AscendStreamMng {
  private:
   uint32_t cur_stream_num_{0};
   uint32_t cur_event_num_{0};
+  mindspore::HashMap<uint32_t, std::shared_ptr<rtEvent_t>> event_id_rt_res_map_;
 };
 }  // namespace ascend
 }  // namespace device
