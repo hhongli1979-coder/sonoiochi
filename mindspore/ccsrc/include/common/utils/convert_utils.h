@@ -92,16 +92,6 @@ const mindspore::HashMap<std::string, int64_t> sparse_attr_map = {
 // make_sparse to make_tuple, used in backend common optimization pass:
 // sparse_process.cc
 const mindspore::HashSet<std::string> make_sparse_set = {{prim::kMakeCSRTensor}, {prim::kMakeCOOTensor}};
-// sparse_op_set records all sparse_compute operators, which takes sparsetensor
-// and (possibly) dense tensors, used in backend common optimization pass:
-// sparse_process.cc
-const mindspore::HashSet<std::string> sparse_op_set = {{prim::kSparseTensorDenseMatmul},
-                                                       {prim::kCSRReduceSum},
-                                                       {prim::kCSRMV},
-                                                       {prim::kCSRMul},
-                                                       {prim::kCSRGather},
-                                                       {prim::kCSR2COO},
-                                                       {prim::kCSRDiv}};
 
 COMMON_EXPORT bool IsAKGSparseOP(const AnfNodePtr &cnode);
 }  // namespace mindspore
