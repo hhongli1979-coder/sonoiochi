@@ -214,7 +214,7 @@ def test_softmax_repeat_calc():
     strategy2 = ((1, 1, 1, 1),)
     strategy3 = ((2, 2, 4, 1), (2, 2, 4, 1))
     net = Net(_w, strategy1, strategy2, strategy3)
-    # compile_net(net)
+    compile_net(net)
 
 
 def test_softmax_wrong_strategy():
