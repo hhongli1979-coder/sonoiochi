@@ -1362,6 +1362,20 @@ class Tensor(Tensor_):
             axis = ()
         return tensor_operator_registry.get('mean')(keep_dims)(self, axis)
 
+
+    def matmul(self, x):
+        """
+        Computes matrix multiplication between two tensors.
+
+        Args:
+            x (Tensor): input tensor.
+
+        Returns:
+            Tensor, matrix multiplication between two tensors.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('matmul')()(self, x)
+
     def select(self, condition, y):
         r"""
         The conditional tensor determines whether the corresponding element in the output must be
