@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -84,8 +84,10 @@ FuncGraphPtr UnpackCall::GenerateFuncGraph(const AbstractBasePtrList &args_spec_
                                {NewValueNode(prim::kPrimMakeKeywordArg), NewValueNode(item.first), dict_get_item});
                            });
     } else {
-      MS_LOG(EXCEPTION) << "The arguments of UnpackCall operator should be tuple, list or dict, but got "
-                        << args_spec_list[index]->ToString();
+      // If construct has required parameters and variable length parameters,
+      // mean has argument that is not tuple, list, dict.
+      AnfNodePtr param = ret_graph->add_parameter();
+      elems.push_back(param);
     }
   }
   // Add to order list to trace if fn_node had side effect.
