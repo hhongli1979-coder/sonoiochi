@@ -23,7 +23,7 @@
 #include "backend/common/session/ascend_auto_monad.h"
 #include "common/graph_kernel/graph_kernel_flags.h"
 #include "plugin/device/ascend/hal/device/kernel_select_ascend.h"
-#include "plugin/device/ascend/optimizer/fftsplus/common/phony_node.h"
+#include "plugin/device/ascend/optimizer/ffts_plus/common/phony_node.h"
 #include "runtime/device/kernel_adjust.h"
 
 #ifndef ENABLE_SECURITY
@@ -140,7 +140,7 @@ void AscendGraphOptimization::OptimizeExecutionOrder(const KernelGraphPtr &graph
       MS_EXCEPTION_IF_NULL(ffts_graph);
       for (const auto &sub_node : ffts_graph->execution_order()) {
         if (sub_node->isa<CNode>() && IsPrimitiveCNode(sub_node->cast<CNodePtr>(), prim::kPrimPhonySplit)) {
-          opt::AssignPhonySplitAttr(node);
+          opt::AssignPhonySplitAttr(sub_node);
         }
       }
     }
