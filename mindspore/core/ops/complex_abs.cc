@@ -49,7 +49,6 @@ TypePtr ComplexAbsInferType(const PrimitivePtr &prim, const std::vector<Abstract
   return input_type;
 }
 
-
 }  // namespace
 AbstractBasePtr ComplexAbsInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) {
