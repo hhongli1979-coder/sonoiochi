@@ -47,7 +47,8 @@ class GradWrap(nn.Cell):
 
 
 class Net(nn.Cell):
-    def __init__(self, axis=0, strategy1=None, strategy2=None, strategy3=None, shape=None, target="", gather_out_strategy=None):
+    def __init__(self, axis=0, strategy1=None, strategy2=None, strategy3=None,
+                 shape=None, target="", gather_out_strategy=None):
         super().__init__()
         if shape is None:
             shape = [64, 64]
