@@ -176,7 +176,7 @@ def test_softmax_hybrid_with_half_repeat_parallel():
     compile_net(net)
 
 
-def test_softmax_hybrid_parallel():
+def test_softmax_hybrid_parallel_with_quater_repeate():
     """
     Feature: distribute operator softmax in auto parallel.
     Description: hybrid parallel softmax net in auto parallel.
@@ -185,7 +185,7 @@ def test_softmax_hybrid_parallel():
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 8, 1, 1), (2, 8, 1, 1))
-    strategy2 = ((16, 1, 1, 1),)
+    strategy2 = ((4, 1, 1, 1),)
     strategy3 = ((2, 8, 1, 1), (2, 8, 1, 1))
     net = Net(_w, strategy1, strategy2, strategy3)
     compile_net(net)
