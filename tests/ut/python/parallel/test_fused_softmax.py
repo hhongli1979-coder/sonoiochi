@@ -14,7 +14,6 @@
 # limitations under the License.
 # ============================================================================
 import numpy as np
-import pytest
 
 import mindspore as ms
 from mindspore import context, Tensor, Parameter
@@ -77,6 +76,11 @@ def compile_net(net):
 
 
 def test_softmax_data_parallel():
+    """
+    Feature: distribute operator softmax in auto parallel.
+    Description: data parallel softmax net in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((16, 1, 1, 1), (16, 1, 1, 1))
@@ -87,6 +91,11 @@ def test_softmax_data_parallel():
 
 
 def test_softmax_model_parallel():
+    """
+    Feature: distribute operator softmax in auto parallel.
+    Description: model parallel softmax net in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((1, 16, 1, 1), (1, 16, 1, 1))
@@ -97,6 +106,11 @@ def test_softmax_model_parallel():
 
 
 def test_softmax_hybrid_parallel():
+    """
+    Feature: distribute operator softmax in auto parallel.
+    Description: hybrid parallel softmax net in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 8, 1, 1), (2, 8, 1, 1))
@@ -107,6 +121,11 @@ def test_softmax_hybrid_parallel():
 
 
 def test_softmax_auto_parallel():
+    """
+    Feature: distribute operator softmax in auto parallel.
+    Description: softmax net in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="auto_parallel", device_num=16, global_rank=0)
     net = Net(_w)
@@ -114,6 +133,11 @@ def test_softmax_auto_parallel():
 
 
 def test_softmax_repeat_calc():
+    """
+    Feature: distribute operator softmax in auto parallel.
+    Description: repeated calculation softmax net in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 2, 4, 1), (2, 2, 4, 1))
@@ -124,6 +148,11 @@ def test_softmax_repeat_calc():
 
 
 def test_softmax_wrong_strategy():
+    """
+    Feature: distribute operator softmax in auto parallel.
+    Description: wrong strategy net in auto parallel.
+    Expectation: compile done without error.
+    """
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 2, 4, 1), (2, 2, 4, 1))
