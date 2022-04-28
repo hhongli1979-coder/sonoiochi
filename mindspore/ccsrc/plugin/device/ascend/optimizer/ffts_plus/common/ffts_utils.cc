@@ -18,13 +18,32 @@
 #include <string>
 #include <vector>
 #include <utility>
+#include <optional>
 #include <nlohmann/json.hpp>
+#include <dlfcn.h>
+#include <sys/stat.h>
 #include "include/common/utils/utils.h"
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 
 namespace mindspore {
 namespace opt {
+namespace {
+constexpr auto kEnvMsCustomGraphTilingLibPath = "MS_CUSTOM_GRAPH_TILING_LIB_PATH";
+
+bool CheckDirPath(char *dir_path) {
+  if (dir_path == nullptr) {
+    return false;
+  }
+
+  struct stat statbuf;
+  if (lstat(dir_path, &statbuf)) {
+    return false;
+  }
+  return S_ISDIR(statbuf.st_mode);
+}
+}  // namespace
+
 void from_json(const nlohmann::json &json, OpCut &value) {
   json.at("split_cut_index").get_to(value.split_cut_index);
   json.at("reduce_cut_index").get_to(value.reduce_cut_index);
@@ -131,6 +150,60 @@ AnfNodePtr CopyPrimNodeWithAttrs(const CNodePtr &node) {
   auto new_prim = std::make_shared<Primitive>(prim->name());
   new_prim->SetAttrs(prim->attrs());
   return NewValueNode(new_prim);
+}
+
+std::optional<std::string> GetDefaultLibDirPath() {
+  Dl_info dl_info;
+  if (dladdr(reinterpret_cast<void *>(GetDefaultLibDirPath), &dl_info) == 0) {
+    MS_LOG(INFO) << "Get dladdr failed, skip.";
+    return std::nullopt;
+  }
+  std::string backend_so_path(dl_info.dli_fname);
+
+  auto pos = backend_so_path.find_last_of('/');
+  if (backend_so_path.empty() || pos == std::string::npos) {
+    MS_LOG(INFO) << "Current path `" << backend_so_path << "` is invalid.";
+    return std::nullopt;
+  }
+  auto default_lib_path = backend_so_path.find("mindspore/python/mindspore") == std::string::npos
+                            ? backend_so_path.substr(0, pos) + "/../config/graph_tiling_lib"
+                            : backend_so_path.substr(0, pos) + "/../../../../config/graph_tiling_lib";
+  if (default_lib_path.size() >= PATH_MAX) {
+    MS_LOG(INFO) << "Graph tiling lib path is too long: " << default_lib_path;
+    return std::nullopt;
+  }
+
+  char real_path_mem[PATH_MAX] = {0};
+  if (realpath(common::SafeCStr(default_lib_path), real_path_mem) == nullptr) {
+    MS_LOG(INFO) << "Graph tiling lib path `" << default_lib_path << "` is invalid.";
+    return std::nullopt;
+  }
+  return std::make_optional<std::string>(real_path_mem);
+}
+
+std::optional<std::string> GetCustomLibDirPath() {
+  std::string dir_path = common::GetEnv(kEnvMsCustomGraphTilingLibPath);
+  if (dir_path.empty()) {
+    return std::nullopt;
+  }
+  char real_path_mem[PATH_MAX] = {0};
+  if (realpath(common::SafeCStr(dir_path), real_path_mem) == nullptr || !CheckDirPath(real_path_mem)) {
+    MS_LOG(EXCEPTION) << "Current path `" << dir_path << "` is not a valid directory path, please check the env `"
+                      << kEnvMsCustomGraphTilingLibPath << "`.";
+  }
+  return std::make_optional<std::string>(dir_path);
+}
+
+std::string GetLibDirPath() {
+  auto dir_path = GetCustomLibDirPath();
+  if (!dir_path.has_value()) {
+    dir_path = GetDefaultLibDirPath();
+  }
+  if (!dir_path.has_value()) {
+    MS_LOG(EXCEPTION) << "Can not get save path for graph tiling lib, please set env `"
+                      << kEnvMsCustomGraphTilingLibPath << "`.";
+  }
+  return dir_path.value();
 }
 }  // namespace opt
 }  // namespace mindspore
