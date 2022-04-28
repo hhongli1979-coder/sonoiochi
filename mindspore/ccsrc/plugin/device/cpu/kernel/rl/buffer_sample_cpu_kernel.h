@@ -67,7 +67,7 @@ class BufferCPUSampleKernelMod : public DeprecatedNativeCpuKernelMod {
     auto head_addr = GetDeviceAddress<int>(inputs, element_nums_ + 1);
 
     if ((head_addr[0] > 0 && SizeToLong(batch_size_) > capacity_) ||
-        (head_addr[0] == 0 && SizeToLong(batch_size_) > count_addr[0])) {
+        (head_addr[0] == 0 && SizeToLong(batch_size_) > count_addr[0] - 1)) {
       MS_LOG(ERROR) << "The batch size " << batch_size_ << " is larger than total buffer size "
                     << std::min(capacity_, IntToLong(count_addr[0]));
     }
