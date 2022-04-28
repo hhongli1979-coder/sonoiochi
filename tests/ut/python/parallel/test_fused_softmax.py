@@ -71,6 +71,21 @@ def test_softmax_data_parallel():
     compile_net(net)
 
 
+def test_softmax_data_parallel_with_half_repeat():
+    """
+    Feature: distribute operator softmax in auto parallel.
+    Description: data parallel and half repeat softmax net in auto parallel.
+    Expectation: compile done without error.
+    """
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
+    strategy1 = ((16, 1, 1, 1), (16, 1, 1, 1))
+    strategy2 = ((8, 1, 1, 1),)
+    strategy3 = ((16, 1, 1, 1), (16, 1, 1, 1))
+    net = Net(_w, strategy1, strategy2, strategy3)
+    compile_net(net)
+
+
 def test_softmax_model_parallel():
     """
     Feature: distribute operator softmax in auto parallel.
@@ -80,7 +95,37 @@ def test_softmax_model_parallel():
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((1, 16, 1, 1), (1, 16, 1, 1))
-    strategy2 = ((1, 16, 1, 1),)
+    strategy2 = ((16, 1, 1, 1),)
+    strategy3 = ((1, 16, 1, 1), (1, 16, 1, 1))
+    net = Net(_w, strategy1, strategy2, strategy3)
+    compile_net(net)
+
+
+def test_softmax_model_parallel_with_repeat():
+    """
+    Feature: distribute operator softmax in auto parallel.
+    Description: model parallel with repeate softmax net in auto parallel.
+    Expectation: compile done without error.
+    """
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
+    strategy1 = ((1, 16, 1, 1), (1, 16, 1, 1))
+    strategy2 = ((1, 1, 1, 1),)
+    strategy3 = ((1, 16, 1, 1), (1, 16, 1, 1))
+    net = Net(_w, strategy1, strategy2, strategy3)
+    compile_net(net)
+
+
+def test_softmax_model_parallel_with_half_repeat():
+    """
+    Feature: distribute operator softmax in auto parallel.
+    Description: model parallel with half repeate softmax net in auto parallel.
+    Expectation: compile done without error.
+    """
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
+    strategy1 = ((1, 16, 1, 1), (1, 16, 1, 1))
+    strategy2 = ((8, 1, 1, 1),)
     strategy3 = ((1, 16, 1, 1), (1, 16, 1, 1))
     net = Net(_w, strategy1, strategy2, strategy3)
     compile_net(net)
@@ -95,7 +140,52 @@ def test_softmax_hybrid_parallel():
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 8, 1, 1), (2, 8, 1, 1))
-    strategy2 = ((2, 8, 1, 1),)
+    strategy2 = ((16, 1, 1, 1),)
+    strategy3 = ((2, 8, 1, 1), (2, 8, 1, 1))
+    net = Net(_w, strategy1, strategy2, strategy3)
+    compile_net(net)
+
+
+def test_softmax_hybrid_with_repeat_parallel():
+    """
+    Feature: distribute operator softmax in auto parallel.
+    Description: hybrid parallel with repat softmax net in auto parallel.
+    Expectation: compile done without error.
+    """
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
+    strategy1 = ((2, 8, 1, 1), (2, 8, 1, 1))
+    strategy2 = ((1, 1, 1, 1),)
+    strategy3 = ((2, 8, 1, 1), (2, 8, 1, 1))
+    net = Net(_w, strategy1, strategy2, strategy3)
+    compile_net(net)
+
+
+def test_softmax_hybrid_with_repeat_parallel():
+    """
+    Feature: distribute operator softmax in auto parallel.
+    Description: hybrid parallel with half repeate softmax net in auto parallel.
+    Expectation: compile done without error.
+    """
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
+    strategy1 = ((2, 8, 1, 1), (2, 8, 1, 1))
+    strategy2 = ((8, 1, 1, 1),)
+    strategy3 = ((2, 8, 1, 1), (2, 8, 1, 1))
+    net = Net(_w, strategy1, strategy2, strategy3)
+    compile_net(net)
+
+
+def test_softmax_hybrid_parallel():
+    """
+    Feature: distribute operator softmax in auto parallel.
+    Description: hybrid parallel softmax net in auto parallel.
+    Expectation: compile done without error.
+    """
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
+    strategy1 = ((2, 8, 1, 1), (2, 8, 1, 1))
+    strategy2 = ((16, 1, 1, 1),)
     strategy3 = ((2, 8, 1, 1), (2, 8, 1, 1))
     net = Net(_w, strategy1, strategy2, strategy3)
     compile_net(net)
@@ -122,7 +212,7 @@ def test_softmax_repeat_calc():
     context.set_auto_parallel_context(
         parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 2, 4, 1), (2, 2, 4, 1))
-    strategy2 = ((2, 2, 1, 1),)
+    strategy2 = ((1, 1, 1, 1),)
     strategy3 = ((2, 2, 4, 1), (2, 2, 4, 1))
     net = Net(_w, strategy1, strategy2, strategy3)
     compile_net(net)
