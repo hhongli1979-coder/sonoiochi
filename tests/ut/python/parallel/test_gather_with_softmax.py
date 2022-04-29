@@ -62,6 +62,7 @@ class Net(nn.Cell):
     def construct(self, x, y):
         out = self.gatherv2(x, self.index, self.axis)
         out = self.mul(out, y)
+        out = self.softmax(out)
         return out
 
 

@@ -14,6 +14,7 @@
 # limitations under the License.
 # ============================================================================
 import numpy as np
+import pytest
 
 import mindspore as ms
 from mindspore import context, Tensor, Parameter
@@ -229,4 +230,5 @@ def test_softmax_wrong_strategy():
     strategy2 = ((1, 2, 1, 2),)
     strategy3 = ((2, 2, 4, 1), (2, 2, 4, 1))
     net = Net(_w, strategy1, strategy2, strategy3)
-    compile_net(net)
+    with pytest.raises(RuntimeError):
+        compile_net(net)
