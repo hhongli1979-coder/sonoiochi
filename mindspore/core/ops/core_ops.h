@@ -174,6 +174,7 @@ constexpr auto kGridSampler3D = "GridSampler3D";
 constexpr auto kGridSampler3DGrad = "GridSampler3DGrad";
 constexpr auto kMish = "Mish";
 constexpr auto kLRN = "LRN";
+constexpr auto KApplyAddSign = "ApplyAddSign";
 
 // CSRTensor
 constexpr auto kMakeCSRTensor = "MakeCSRTensor";
