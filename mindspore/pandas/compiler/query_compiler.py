@@ -200,14 +200,15 @@ class QueryCompiler:
             return mpd.DataFrame(backend_frame=result)
 
     @classmethod
-    def sub(cls, df, other, axis='columns', level=None, fill_value=None):
-        func = ff.sub(axis=axis, level=level, fill_value=fill_value)
+    def math_op(cls, df, op, other, axis='columns', level=None, fill_value=None):
+        func = ff.math_op(op, axis, level, fill_value)
         if is_scalar(other):
             frame = df.backend_frame.injective_map(None, other, func, is_scalar=True)
         else:
             if isinstance(other, pandas.DataFrame):
-                other = mpd.DataFrame(othern)
+                other = mpd.DataFrame(backend_frame=other)
             frame = df.backend_frame.injective_map(None, other.backend_frame, func, is_scalar=False)
+
         return mpd.DataFrame(backend_frame=frame)
 
     @classmethod

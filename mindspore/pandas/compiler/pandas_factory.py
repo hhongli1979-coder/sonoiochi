@@ -210,16 +210,6 @@ class Std:
                                     ddof=self.ddof, numeric_only=self.numeric_only, **self.kwargs)
 
 
-def Sub:
-    def __init__(self, axis='Columns', level=None, fill_value=None):
-        self.axis = axis
-        self.level = level
-        self.fill_value = fill_value
-
-    def __call__(self, df, other):
-        return pandas.DataFrame.sub(df, other, axis=self.axis, level=self.level, fill_value=self.fill_value)
-
-
 class Rename:
     def __init__(self, mapper=None, *, index=None, columns=None, axis=None, copy=True, inplace=False, level=None,
                  errors='ignore'):
@@ -343,6 +333,32 @@ class Min:
                                         level=self.level,
                                         numeric_only=self.numeric_only,
                                         **self.kwargs)
+
+
+class MathOp:
+    def __init__(self, op, axis='columns', level=None, fill_value=None):
+        self.axis = axis
+        self.level = level
+        self.fill_value = fill_value
+        if op == 'add':
+            self.func = pandas.DataFrame.add
+        elif op == 'sub':
+            self.func = pandas.DataFrame.sub
+        elif op == 'mul':
+            self.func = pandas.DataFrame.mul
+        elif op == 'div':
+            self.func = pandas.DataFrame.div
+        elif op == 'truediv':
+            self.func = pandas.DataFrame.truediv
+        elif op == 'floordiv':
+            self.func = pandas.DataFrame.floordiv
+        elif op == 'mod':
+            self.func = pandas.DataFrame.mod
+        elif op == 'pow':
+            self.func = pandas.DataFrame.pow
+
+    def __call__(self, df, other):
+        return self.func(df, other, axis=self.axis, level=self.level, fill_value=self.fill_value)
 
 
 class Series_Comparison:

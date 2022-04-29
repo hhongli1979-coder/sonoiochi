@@ -43,19 +43,19 @@ def test_read_csv_edgecases():
         df = module.read_csv(io.StringIO(data))
         return df
     def read_csv_compress(module):
-        df = module.read_csv("../data/dataset/pandas/compress.csv.gz")
+        df = module.read_csv("../../data/dataset/pandas/compress.csv.gz")
         return df
     def read_csv_empty(module):
-        df = module.read_csv("../data/dataset/pandas/empty.csv")
+        df = module.read_csv("../../data/dataset/pandas/empty.csv")
         return df
     def read_csv_invalid(module):
-        df = module.read_csv("../data/dataset/pandas/test_invalid.csv")
+        df = module.read_csv("../../data/dataset/pandas/test_invalid.csv")
         return df
     def read_csv_type(module):
-        df = module.read_csv("../data/dataset/pandas/test_simple.csv", header=None)
+        df = module.read_csv("../../data/dataset/pandas/test_simple.csv", header=None)
         return df
     def read_csv_symbol(module):
-        df = module.read_csv("../data/dataset/pandas/test_symbol.csv")
+        df = module.read_csv("../../data/dataset/pandas/test_symbol.csv")
         return df
 
     TESTUTIL.compare(read_csv_string, create_fn = create_module)

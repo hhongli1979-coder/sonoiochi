@@ -461,10 +461,52 @@ class DataFrame(PlanOpMixin):
         # return final output
         return output_dataframe
 
+    def add(self, other, axis='columns', level=None, fill_value=None):
+        return self._math_op("add", other, axis, level, fill_value)
+
     def sub(self, other, axis='columns', level=None, fill_value=None):
+        return self._math_op("sub", other, axis, level, fill_value)
+
+    def mul(self, other, axis='columns', level=None, fill_value=None):
+        return self._math_op("mul", other, axis, level, fill_value)
+
+    def div(self, other, axis='columns', level=None, fill_value=None):
+        return self._math_op("div", other, axis, level, fill_value)
+
+    def truediv(self, other, axis='columns', level=None, fill_value=None):
+        return self._math_op("truediv", other, axis, level, fill_value)
+
+    def floordiv(self, other, axis='columns', level=None, fill_value=None):
+        return self._math_op("floordiv", other, axis, level, fill_value)
+
+    def mod(self, other, axis='columns', level=None, fill_value=None):
+        return self._math_op("mod", other, axis, level, fill_value)
+
+    def pow(self, other, axis='columns', level=None, fill_value=None):
+        return self._math_op("pow", other, axis, level, fill_value)
+
+    __add__ = add
+    __sub__ = sub
+    __mul__ = mul
+    __truediv__ = truediv
+    __floordiv__ = floordiv
+    __mod__ = mod
+    __pow__ = pow
+
+    def _math_op(self, op, other, axis='columns', level=None, fill_value=None):
+        if op not in ["add", "sub", "mul", "div", "truediv", "floordiv", "mod", "pow"]:
+            raise NotImplementedError("Operation not supported")
+
         if level is None:
-            return self._qc.sub(self, other, axis=axis, level=level, fill_value=fill_value)
-        return self._qc.default_to_pandas(df=self, df_method='sub', other=other, axis=axis, level=level,
+            if is_scalar(other):
+                return self._qc.math_op(self, op, other, axis, level, fill_value)
+
+            if isinstance(other, (mpd.DataFrame, pandas.DataFrame)):
+                if self.shape == other.shape and self.index.equals(other.index) and self.columns.equals(other.columns):
+                    return self._qc.math_op(self, op, other, axis, level, fill_value)
+
+        # Other situations use pandas for better performance
+        return self._qc.default_to_pandas(df=self, df_method=op, other=other, axis=axis, level=level,
                                           fill_value=fill_value)
 
     def rename(self, mapper=None, *, index=None, columns=None, axis=None, copy=True, inplace=False, level=None, errors='ignore'):
@@ -516,7 +558,7 @@ class DataFrame(PlanOpMixin):
 
         if is_list_like(axis):
             raise TypeError("supplying multiple axes to axis is no longer supported.")
-        
+
         axis = self._get_axis_number(axis)
         if how is None and thresh is None:
             raise TypeError("must specify how or thresh")
