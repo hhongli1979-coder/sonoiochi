@@ -232,7 +232,7 @@ def test_gather_softmax_shard_batch_and_axis():
     """
     strategy1 = ((4, 1), (2, 1))
     strategy2 = ((2, 4, 1), (2, 4, 1))
-    strategy3 = ((8, 1, 1),)
+    strategy3 = ((2, 1, 1),)
     context.set_auto_parallel_context(dataset_strategy="full_batch")
     net = GradWrap(NetWithLoss(
         Net(0, strategy1, strategy2, strategy3, shape=[2, 64])))
@@ -249,7 +249,7 @@ def test_gather_softmax_split_axis_0_repeat_calc():
     """
     strategy1 = ((4, 1), (1, 1))
     strategy2 = ((2, 4, 1), (2, 4, 1))
-    strategy3 = ((8, 1, 1),)
+    strategy3 = ((2, 1, 1),)
     context.set_auto_parallel_context(dataset_strategy="full_batch")
     net = GradWrap(NetWithLoss(
         Net(0, strategy1, strategy2, strategy3, shape=[2, 64])))
