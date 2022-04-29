@@ -43,12 +43,25 @@ bool BiasAddGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::
     MS_LOG(ERROR) << "data format value " << format_ << " is invalid, only support NCHW, NHWC and NCDHW";
     return false;
   }
+
+  is_input_dynamic_shape_ = false;
+  for (const auto &input : inputs) {
+    auto input_shape = input->GetShapeVector();
+    if (std::any_of(input_shape.begin(), input_shape.end(), [](int64_t dim) { return dim < 0; })) {
+      is_input_dynamic_shape_ = true;
+      break;
+    }
+  }
   return true;
 }
 
 bool BiasAddGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                  const std::vector<KernelTensorPtr> &outputs,
                                  const std::map<uint32_t, tensor::TensorPtr> &others) {
+
+  if (is_input_dynamic_shape_) {
+    return false;
+  }
   Reset();
   if (!GetCudnnDataType(TypeIdLabel(inputs[0]->GetDtype()), &cudnn_data_type_)) {
     return false;

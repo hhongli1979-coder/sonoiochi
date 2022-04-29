@@ -80,6 +80,7 @@ class BiasAddGpuKernelMod : public NativeGpuKernelMod {
   void Reset() {
     cudnn_data_type_ = CUDNN_DATA_FLOAT;
     is_null_input_ = false;
+    is_input_dynamic_shape_ = false;
     input_size_list_.clear();
     output_size_list_.clear();
     workspace_size_list_.clear();
@@ -114,6 +115,7 @@ class BiasAddGpuKernelMod : public NativeGpuKernelMod {
   cudnnOpTensorDescriptor_t op_desc_{nullptr};
   bool is_null_input_{false};
   mindspore::Format format_{-1};
+  bool is_input_dynamic_shape_{false};
   using bias_add_func = std::function<bool(BiasAddGpuKernelMod *, const std::vector<AddressPtr> &,
                                            const std::vector<AddressPtr> &, const std::vector<AddressPtr> &, void *)>;
   bias_add_func kernel_func_{nullptr};
