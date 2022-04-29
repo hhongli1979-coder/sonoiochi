@@ -50,6 +50,8 @@ struct ThreadSliceInfo {
   uint32_t window_size;        // window size
   size_t slice_id;             // slice index of sliced nodes
   std::vector<OpCut> cut_type;
+  std::vector<std::vector<size_t>> orig_input_shapes;           // input shapes of orig node
+  std::vector<std::vector<size_t>> orig_output_shapes;          // output shapes of orig node
   std::vector<std::vector<std::vector<size_t>>> input_shapes;   // input shapes of sliced nodes
   std::vector<std::vector<std::vector<size_t>>> output_shapes;  // output shapes of sliced nodes
   // input tensor slice of sliced nodes

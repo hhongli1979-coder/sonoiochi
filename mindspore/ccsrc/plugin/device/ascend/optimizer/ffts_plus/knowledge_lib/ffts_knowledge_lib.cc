@@ -22,7 +22,6 @@
 #include <sys/stat.h>
 #include "include/common/debug/common.h"
 #include "include/common/utils/utils.h"
-#include "utils/hash_map.h"
 #include "utils/ms_utils.h"
 #include "base/base.h"
 #include "ir/anf.h"
@@ -57,7 +56,11 @@ bool FFTSKnowledgeLib::LoadFromJson(const nlohmann::json &json) {
   try {
     json.at("graph_name").get_to(graph_name_);
     json.at("graph_id").get_to(graph_id_);
-    json.at("strategy").at("nodes").get_to(node_info_list_);
+    std::vector<FFTSNodeInfo> nodes_lib_vec;
+    json.at("strategy").at("nodes").get_to(nodes_lib_vec);
+    for (const auto &node_lib : nodes_lib_vec) {
+      nodes_lib_map_.emplace(node_lib.node_id, node_lib);
+    }
   } catch (...) {
     MS_LOG(WARNING) << "Load from json failed, please check json content: " << json.dump();
     return false;
@@ -67,7 +70,11 @@ bool FFTSKnowledgeLib::LoadFromJson(const nlohmann::json &json) {
 
 nlohmann::json FFTSKnowledgeLib::ToJson() {
   auto json = nlohmann::json{{"graph_name", graph_name_}, {"graph_id", graph_id_}};
-  json["strategy"]["nodes"] = node_info_list_;
+  std::vector<FFTSNodeInfo> nodes_lib_vec;
+  for (const auto &node_lib : nodes_lib_map_) {
+    nodes_lib_vec.push_back(node_lib.second);
+  }
+  json["strategy"]["nodes"] = nodes_lib_vec;
   return json;
 }
 
@@ -117,12 +124,15 @@ bool FFTSKnowledgeLib::LoadFromFile(const std::string &file_path) {
 
 void FFTSKnowledgeLib::AddNodesInfo(const std::vector<FFTSNodeInfo> &nodes_info) {
   for (const auto &node_info : nodes_info) {
-    AddNodeInfo(node_info.node_name, node_info);
+    SetNodeInfo(node_info.node_name, node_info);
   }
 }
 
-void FFTSKnowledgeLib::AddNodeInfo(const std::string &node_name, const FFTSNodeInfo &node_info) {
-  node_info_list_.push_back(node_info);
+void FFTSKnowledgeLib::SetNodeInfo(const std::string &node_name, const FFTSNodeInfo &node_info) {
+  if (nodes_info_map_.count(node_name) != 0) {
+    nodes_lib_map_.erase(nodes_info_map_[node_name].node_id);
+  }
+  nodes_lib_map_[node_info.node_id] = node_info;
   nodes_info_map_[node_name] = node_info;
 }
 
@@ -136,10 +146,10 @@ bool FFTSKnowledgeLib::GetNodeInfo(const std::string &node_name, FFTSNodeInfo *n
 
 void FFTSKnowledgeLib::UpdateNodeInfoMap(const HashGraphPtr &hash_graph) {
   MS_EXCEPTION_IF_NULL(hash_graph);
-  for (const auto &node_info : node_info_list_) {
+  for (const auto &node_lib : nodes_lib_map_) {
     CNodePtr node;
-    if (hash_graph->GetNodeByHashValue(node_info.node_id, &node)) {
-      nodes_info_map_.emplace(node->fullname_with_scope(), node_info);
+    if (hash_graph->GetNodeByHashValue(node_lib.first, &node)) {
+      nodes_info_map_.emplace(node->fullname_with_scope(), node_lib.second);
     }
   }
 }

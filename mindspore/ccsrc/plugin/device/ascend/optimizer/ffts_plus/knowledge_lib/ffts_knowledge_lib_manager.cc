@@ -28,6 +28,7 @@ namespace mindspore {
 namespace opt {
 FFTSKnowledgeLibManager &FFTSKnowledgeLibManager::GetInstance() {
   static FFTSKnowledgeLibManager instance{};
+  instance.Load();
   return instance;
 }
 
@@ -65,9 +66,9 @@ void FFTSKnowledgeLibManager::LoadStub() {
   relu_info.node_id = std::stoul("15071791097649633591");
   relu_info.node_name = "Default/ReLU-op2";
   relu_info.window_size = 2;
-  test->AddNodeInfo("Default/conv2d-Conv2d/Conv2D-op43", conv_info);
-  // test->AddNodeInfo(cast_info.node_name, cast_info);
-  test->AddNodeInfo("Default/ReLU-op44", relu_info);
+  test->SetNodeInfo("Default/conv2d-Conv2d/Conv2D-op43", conv_info);
+  // test->SetNodeInfo(cast_info.node_name, cast_info);
+  test->SetNodeInfo("Default/ReLU-op44", relu_info);
 
   knowledge_lib_map_.emplace(graph_id, test);
 }
@@ -93,6 +94,11 @@ void FFTSKnowledgeLibManager::LoadWithPath(const std::string &dir_path) {
 }
 
 void FFTSKnowledgeLibManager::Load() {
+  if (!knowledge_lib_map_.empty()) {
+    // already loaded, return
+    return;
+  }
+
   auto default_path = GetDefaultLibDirPath();
   if (default_path.has_value()) {
     LoadWithPath(default_path.value());
@@ -106,9 +112,6 @@ void FFTSKnowledgeLibManager::Load() {
 bool FFTSKnowledgeLibManager::Query(const KernelGraphPtr &graph, FFTSKnowledgeLibPtr *knowledge_lib, MatchMode) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(knowledge_lib);
-  if (knowledge_lib_map_.empty()) {
-    Load();
-  }
 
   auto hash_graph = std::make_shared<HashGraph>(graph);
   hash_graph->DebugHashValue();
