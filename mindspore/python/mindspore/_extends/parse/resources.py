@@ -20,6 +20,7 @@ import math
 
 from mindspore import RowTensor, SparseTensor, COOTensor, CSRTensor
 from mindspore.ops import functional as F, composite as C
+from mindspore.ops.operations._inner_ops import AbsInner
 from mindspore.ops import Primitive
 from mindspore.ops.composite import multitype_ops
 from mindspore._c_expression import security
@@ -97,6 +98,7 @@ ops_symbol_map = {
 # Escape an object to another object, eg: system function(len,xxx)
 # Some space set aside for readability of code
 convert_object_map = {
+    T.abs:          AbsInner(),
     T.add:          multitype_ops.add,
     T.sub:          multitype_ops.sub,
     T.mul:          multitype_ops.mul,

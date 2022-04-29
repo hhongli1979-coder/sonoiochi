@@ -133,6 +133,7 @@ class OptimizeIRPassLib {
   SubstitutionPtr virtual_accu_grad_;
   SubstitutionPtr virtual_assign_add_;
   SubstitutionPtr mirror_micro_step_;
+  SubstitutionPtr builtin_converter_;
 
   // Convert
   SubstitutionPtr print_tuple_wrapper_;
@@ -239,16 +240,6 @@ inline bool IsCNodeDup(const AnfNodePtr &node) {
 
   auto inp0 = node->cast<CNodePtr>()->input(0);
   return (inp0 != nullptr) && inp0->isa<CNode>();
-}
-
-// check if the cnode is a switch cnode
-inline bool IsCNodeSwitch(const AnfNodePtr &node) {
-  if (node != nullptr) {
-    if (node->isa<CNode>()) {
-      return IsPrimitiveCNode(node, prim::kPrimSwitch);
-    }
-  }
-  return false;
 }
 }  // namespace irpass
 }  // namespace opt

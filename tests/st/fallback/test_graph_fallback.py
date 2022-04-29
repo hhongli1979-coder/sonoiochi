@@ -261,9 +261,7 @@ def test_fallback_tensor_array_astype():
 
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_fallback_tuple_with_mindspore_function():
     """
@@ -283,3 +281,19 @@ def test_fallback_tuple_with_mindspore_function():
         return test_isinstance(np.array(1), (np.ndarray, nn.Cell, Primitive))
 
     assert foo()
+
+
+def test_fallback_abs_cell_variable_tensor():
+    """
+    Feature: JIT Fallback
+    Description: Test abs(Tensor) a variable tensor in construct function in graph mode
+    Expectation: No exception
+    """
+
+    class TestCell(nn.Cell):
+        def construct(self, y):
+            x = Tensor([-1, 2])
+            return abs(x + y)
+
+    test_cell = TestCell()
+    assert np.all(test_cell(Tensor([-1, 2])).asnumpy() == np.array([2, 4]))
