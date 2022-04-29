@@ -376,14 +376,14 @@ class Validator:
         rel_fn = Rel.get_fns(rel)
         if not rel_fn(arg_value, value):
             rel_str = Rel.get_strs(rel).format(value)
-            raise ValueError(f'For \'{prim_name}\' the `{arg_name}` must {rel_str}, but got {arg_value}.')
+            raise ValueError(f'For \'{prim_name}\' the argument `{arg_name}` must {rel_str}, but got {arg_value}.')
         return arg_value
 
     @staticmethod
     def check_isinstance(arg_name, arg_value, classes):
         """Check arg isinstance of classes"""
         if not isinstance(arg_value, classes):
-            raise ValueError(f'The `{arg_name}` should be isinstance of {classes}, but got {arg_value}.')
+            raise ValueError(f'The argument `{arg_name}` should be isinstance of {classes}, but got {arg_value}.')
         return arg_value
 
     @staticmethod
@@ -501,7 +501,7 @@ class Validator:
     def check_valid_input(arg_name, arg_value, prim_name):
         """Checks valid value."""
         if arg_value is None:
-            raise ValueError(f"For \'{prim_name}\', the '{arg_name}' can not be None, but got {arg_value}.")
+            raise ValueError(f"For \'{prim_name}\', the argument '{arg_name}' can not be None, but got {arg_value}.")
         return arg_value
 
     @staticmethod
@@ -627,7 +627,8 @@ class Validator:
         axis = axis if isinstance(axis, Iterable) else (axis,)
         exp_shape = [ori_shape[i] for i in range(len(ori_shape)) if i not in axis]
         if list(shape) != exp_shape:
-            raise ValueError(f"For '{prim_name}', the '{arg_name1}'.shape reduce on 'axis': {axis_origin} should "
+            raise ValueError(f"For '{prim_name}', "
+                             f"the argument '{arg_name1}'.shape reduce on 'axis': {axis_origin} should "
                              f"be equal to '{arg_name2}'.shape: {shape}, but got {ori_shape}.")
 
     @staticmethod
@@ -657,7 +658,8 @@ class Validator:
                 perm = tuple(perm)
             else:
                 if not isinstance(perm, tuple):
-                    raise TypeError(f"The `axes` should be a tuple/list, or series of int, but got {type(axes[0])}")
+                    raise TypeError(f"The argument `axes` should be a tuple/list, "
+                                    f"or series of int, but got {type(axes[0])}")
             return perm
 
         # if multiple arguments provided, it must be `ndim` number of ints
@@ -679,7 +681,8 @@ class Validator:
             else:
                 if not isinstance(new_shape, tuple):
                     raise TypeError(
-                        f"The `shape` should be an int, or tuple/list, or series of int, but got {type(shp[0])}")
+                        f"The argument `shape` should be an int, or tuple/list, "
+                        f"or series of int, but got {type(shp[0])}")
             return new_shape
 
         return shp
@@ -706,7 +709,7 @@ class Validator:
                 Validator.check_axis_in_range(axis, ndim)
             axes = tuple(map(lambda x: x % ndim, axes))
             return axes
-        raise TypeError(f"The axes should be integer, list or tuple for check, but got {type(axes)}.")
+        raise TypeError(f"The argument 'axes' should be integer, list or tuple for check, but got {type(axes)}.")
 
     @staticmethod
     def prepare_shape_for_squeeze(shape, axes):
@@ -881,7 +884,7 @@ class Validator:
     def check_csr_tensor_shape(indptr_shp, indices_shp, values_shp, csr_shp):
         """Checks input tensors' shapes for CSRTensor."""
         if len(csr_shp) != 2:
-            raise ValueError(f"Currently only supports 2-dimensional csr tensor, got `shape length`={len(csr_shp)}.")
+            raise ValueError(f"Currently only supports 2-dimensional csr tensor, but got shape length={len(csr_shp)}.")
         shape_size = 1
         for item in csr_shp:
             if item <= 0:
@@ -921,28 +924,58 @@ class Validator:
     def check_coo_tensor_shape(indices_shp, values_shp, coo_shp):
         """Checks input tensors' shapes for COOTensor."""
         if len(coo_shp) != 2:
-            raise ValueError("Currently only supports 2-dimensional coo tensor.")
-        for item in coo_shp:
-            if item <= 0:
-                raise ValueError(f"The element of shape must be positive, but got {item}")
-            if not isinstance(item, int):
-                raise TypeError(f"The element type of shape must be int, but got {type(item)}")
+            raise ValueError(f"Currently only supports 2-dimensional COOTensor. COOTensor's `shape` should be a " \
+                             f"tuple with length of 2, but got {coo_shp} with length of {len(coo_shp)}.")
+        for sh in coo_shp:
+            if sh <= 0:
+                raise ValueError(f"For COOTensor, the element of `shape` must be positive, but got {sh} in {coo_shp}.")
+            if not isinstance(sh, int):
+                raise TypeError(f"For COOTensor, the element type of `shape` must be int, but got {type(sh)}")
         if len(indices_shp) != 2:
-            raise ValueError(f"Indices must be a 2-dimensional tensor, but got a {len(indices_shp)} dimension tensor.")
+            raise ValueError(f"For COOTensor, `indices` must be a 2-dimensional tensor, but got a {len(indices_shp)}" \
+                             f"dimension tensor.")
         if len(values_shp) != 1:
-            raise ValueError(f"Values must be a 1-dimensional tensor, but got a {len(values_shp)} dimension tensor.")
+            raise ValueError(f"For COOTensor, `values` must be a 1-dimensional tensor, but got a {len(values_shp)}" \
+                             f"dimension tensor.")
         if indices_shp[0] != values_shp[0]:
-            raise ValueError(f"Indices.shape must be (N, 2), where N equals to number of nonzero values in coo tensor.")
+            raise ValueError(f"For COOTensor, `indices.shape[0]` must be euqal to `values.shape[0]`, but got " \
+                             f"`indices.shape[0]` = {indices_shp[0]} and `values.shape[0]` = {values_shp[0]}.")
         if indices_shp[1] != 2:
-            raise ValueError(f"Indices.shape must be (N, 2), where N equals to number of nonzero values in coo tensor.")
-        if min(coo_shp) <= 0:
-            raise ValueError(f"Dense shape must be a tuple of positive integers.")
+            raise ValueError(f"For COOTensor, `indices.shape[1]` must be 2, but got {indices_shp[1]}.")
 
     @staticmethod
     def check_coo_tensor_dtype(indices_dtype):
         """Checks input tensors' data types for COOTensor."""
         if indices_dtype not in (mstype.int16, mstype.int32, mstype.int64):
-            raise TypeError(f"Indices must have int16 or int32 or int64 data type, but got {indices_dtype}.")
+            raise TypeError(f"For COOTensor, `indices` must have int16 or int32 or int64 data type, but got " \
+                            f"{indices_dtype}.")
+
+    @staticmethod
+    def check_dynamic_shape(dyn_inputs, actual_inputs):
+        """Check the consistency of dynamic shape tensors and actual input tensors."""
+        dyn_inputs_size = len(dyn_inputs)
+        actual_inputs_size = len(actual_inputs)
+        if dyn_inputs_size != actual_inputs_size:
+            raise ValueError(f"The number of actual input tensors: {actual_inputs_size} is not equal to the number of "
+                             f"dynamic shape tensors: {dyn_inputs_size}.")
+        for i in range(dyn_inputs_size):
+            if dyn_inputs[i].dtype is not actual_inputs[i].dtype:
+                raise TypeError(f"The data type of index `{i}` args in actual input tensors should be "
+                                f"`{dyn_inputs[i].dtype}`, but got `{actual_inputs[i].dtype}`.")
+            if len(dyn_inputs[i].shape) != len(actual_inputs[i].shape):
+                raise ValueError(f"The dimension of index `{i}` args in actual input tensors should be "
+                                 f"`{len(dyn_inputs[i].shape)}`, but got `{len(actual_inputs[i].shape)}`.")
+            check_dyn_shape_value_equal(i, dyn_inputs[i].shape, actual_inputs[i].shape)
+        return True
+
+
+def check_dyn_shape_value_equal(index, dyn_shape, actual_shape):
+    """Check the consistency of dynamic shape and actual input shape."""
+    for i, x in enumerate(dyn_shape):
+        if x not in (-1, actual_shape[i]):
+            raise ValueError(f"The {i}th value in shape of index `{index}` args should be `{x}`, but got "
+                             f"`{actual_shape[i]}`.")
+    return True
 
 
 def check_input_format(input_param):
@@ -1003,9 +1036,9 @@ def check_input_data(*data, data_class):
                 data_class_str = tuple(i.__name__ if hasattr(i, '__name__') else i for i in data_class) \
                                  if isinstance(data_class, (tuple, list)) else \
                                  (data_class if data_class is None else data_class.__name__)
-                raise ValueError(f'Please provide as model inputs either a single or '
-                                 f'a tuple or a list or a dict of {data_class_str}, '
-                                 f'but got part data type is {item if item is None else type(item).__name__}.')
+                raise TypeError(f'Please provide as model inputs either a single or '
+                                f'a tuple or a list or a dict of {data_class_str}, '
+                                f'but got part data type is {item if item is None else type(item).__name__}.')
 
 
 def check_input_dataset(*dataset, dataset_type):
@@ -1078,7 +1111,7 @@ def args_unreset_check(*unreset_args, **unreset_kwargs):
                 argument_dict = argument_dict["kwargs"]
             for name, value in argument_dict.items():
                 if name in _set_record.keys():
-                    raise TypeError('Argument {} is non-renewable parameter {}.'.format(name, bound_unreset[name]))
+                    raise TypeError('The argument {} is non-renewable parameter {}.'.format(name, bound_unreset[name]))
                 if name in bound_unreset:
                     _set_record[name] = value
             return func(*args, **kwargs)

@@ -33,7 +33,7 @@ namespace mindspore {
 namespace kernel {
 // The duration between two PullWeight requests when return code is ResponseCode_SucNotReady.
 constexpr int kRetryDurationOfPullWeights = 200;
-class FusedPullWeightKernelMod : public NativeCpuKernelMod {
+class FusedPullWeightKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   FusedPullWeightKernelMod()
       : server_num_(0), indices_({}), weight_full_names_({}), fl_iteration_(0), total_iteration_(0) {}
@@ -52,7 +52,7 @@ class FusedPullWeightKernelMod : public NativeCpuKernelMod {
     total_iteration_++;
     uint64_t step_num_per_iteration = fl::worker::FLWorker::GetInstance().worker_step_num_per_iteration();
     if (step_num_per_iteration == 0) {
-      MS_LOG(EXCEPTION) << "step number per iteration should not be 0";
+      MS_LOG(EXCEPTION) << "step number per iteration can not be 0";
     }
     MS_LOG(INFO) << "Try to pull weights. Local step number: " << total_iteration_
                  << ", step number needs to run per iteration: " << step_num_per_iteration;

@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,7 +17,7 @@
 #include <memory>
 #include <vector>
 
-#include "common/graph_kernel/expanders/expander_factory.h"
+#include "common/graph_kernel/expanders/op_desc_registry.h"
 #include "ir/dtype.h"
 
 namespace mindspore::graphkernel::expanders {
@@ -36,16 +36,14 @@ class Softplus : public OpDesc {
     return true;
   }
 
-  NodePtrList Expand() override {
-    const auto &inputs = gb.Get()->inputs();
+  NodePtrList Expand(const NodePtrList &inputs) override {
     const auto &input_x = inputs[0];
-    auto exp_x = gb.Emit("Exp", {input_x});
-    tensor::TensorPtr data = std::make_shared<tensor::Tensor>(static_cast<double>(1.0), TypeIdToType(input_x->type));
-    auto const_one = gb.Value(data);
-    auto exp_x_add_one = gb.Emit("Add", {exp_x, const_one});
-    auto result = gb.Emit("Log", {exp_x_add_one});
+    auto exp_x = gb.Exp(input_x);
+    auto const_one = gb.Const(1.0, input_x->type);
+    auto exp_x_add_one = gb.Add(exp_x, const_one);
+    auto result = gb.Log(exp_x_add_one);
     return {result};
   }
 };
-OP_EXPANDER_REGISTER("Softplus", Softplus);
+EXPANDER_OP_DESC_REGISTER("Softplus", Softplus);
 }  // namespace mindspore::graphkernel::expanders

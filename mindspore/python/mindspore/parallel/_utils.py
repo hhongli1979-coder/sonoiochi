@@ -30,6 +30,12 @@ def _get_parallel_mode():
     return auto_parallel_context().get_parallel_mode()
 
 
+def _is_sharding_propagation():
+    """Is sharding propagation."""
+    return (auto_parallel_context().get_strategy_search_mode() == "sharding_propagation") or (
+        auto_parallel_context().get_sharding_propagation())
+
+
 def _is_in_auto_parallel_mode():
     return _get_parallel_mode() in [ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL]
 
@@ -42,19 +48,6 @@ def _get_full_batch():
 def _get_pipeline_stages():
     """Get pipeline stages"""
     return auto_parallel_context().get_pipeline_stages()
-
-
-def _check_task_sink_envs():
-    """
-    Check whether task_sink environment variables have been exported or not.
-
-    return True if task_sink environment variables have been exported, False otherwise.
-    """
-    import os
-    task_sink = os.getenv("GRAPH_OP_RUN")
-    if task_sink and task_sink.isdigit() and int(task_sink) == 1:
-        return False
-    return True
 
 
 def _check_full_batch():

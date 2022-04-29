@@ -29,7 +29,7 @@ namespace mindspore {
 namespace kernel {
 constexpr size_t kInputNum = 2;
 template <typename T, typename S>
-class DynamicBroadcastGradientArgsGpuKernelMod : public NativeGpuKernelMod {
+class DynamicBroadcastGradientArgsGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   DynamicBroadcastGradientArgsGpuKernelMod() : r0_size_(0), r1_size_(0) { ResetResource(); }
   ~DynamicBroadcastGradientArgsGpuKernelMod() = default;
@@ -78,7 +78,7 @@ class DynamicBroadcastGradientArgsGpuKernelMod : public NativeGpuKernelMod {
     input_size_list_.push_back(s1_size);
     output_size_list_.push_back(r0_shape[0] * sizeof(S));
     output_size_list_.push_back(r1_shape[0] * sizeof(S));
-    is_need_updateop_ = true;
+    is_need_retrieve_output_shape = true;
     return true;
   }
   void ResetResource() noexcept override {
@@ -86,7 +86,9 @@ class DynamicBroadcastGradientArgsGpuKernelMod : public NativeGpuKernelMod {
     output_size_list_.clear();
     workspace_size_list_.clear();
   }
-  void UpdateOp() override {
+
+ protected:
+  void SyncData() override {
     std::vector<size_t> r0_shape{r0_size_};
     std::vector<size_t> r1_shape{r1_size_};
     common::AnfAlgo::SetOutputInferTypeAndShape({TypeId::kNumberTypeInt64, TypeId::kNumberTypeInt64},

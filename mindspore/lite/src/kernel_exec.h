@@ -35,9 +35,7 @@
 #include "include/api/kernel.h"
 #include "src/cxx_api/tensor/tensor_impl.h"
 #include "src/lite_kernel.h"
-#ifndef DELEGATE_CLIP
 #include "include/api/delegate.h"
-#endif
 
 namespace mindspore::kernel {
 enum KERNEL_ARCH { kCPU, kGPU, kAPU, kNPU, kCustom, kDelegate, kKernelArch_MIN = kCPU, kKernelArch_MAX = kAPU };
@@ -46,22 +44,14 @@ static const char *const kBuiltin = "Builtin";
 struct KernelKey {
   KERNEL_ARCH arch = kCPU;
   TypeId data_type = kTypeUnknown;
+  Format format = Format::NHWC;
   int type = 0;
   std::string kernel_arch;
   std::string provider{kBuiltin};
 
-  bool operator<(const KernelKey &dst) const {
-    if (provider != dst.provider) {
-      return provider < dst.provider;
-    } else if (kernel_arch != dst.kernel_arch) {
-      return kernel_arch < dst.kernel_arch;
-    } else if (arch != dst.arch) {
-      return arch < dst.arch;
-    } else if (data_type != dst.data_type) {
-      return data_type < dst.data_type;
-    } else {
-      return type < dst.type;
-    }
+  bool operator==(const KernelKey &dst) const {
+    return type == dst.type && kernel_arch == dst.kernel_arch && provider == dst.provider && arch == dst.arch &&
+           data_type == dst.data_type && format == dst.format;
   }
 };
 
@@ -317,6 +307,32 @@ class KernelExec {
     }
   }
 
+  size_t FindInTensorIndex(lite::Tensor *tensor) {
+    int index = 0;
+    for (size_t i = 0; i < in_tensors().size(); i++) {
+      if (tensor == in_tensors().at(i)) {
+        index = i;
+        break;
+      }
+    }
+    return index;
+  }
+
+  size_t FindOutTensorIndex(lite::Tensor *tensor) {
+    int index = 0;
+    for (size_t i = 0; i < out_tensors().size(); i++) {
+      if (tensor == out_tensors().at(i)) {
+        index = i;
+        break;
+      }
+    }
+    return index;
+  }
+
+  void RemoveInKernel(KernelExec *kernel) { lite::VectorErase(&(this->in_kernels_), kernel); }
+
+  void RemoveOutKernel(KernelExec *kernel) { lite::VectorErase(&(this->out_kernels_), kernel); }
+
   void set_in_kernels(const std::vector<KernelExec *> &kernel) { this->in_kernels_ = kernel; }
 
   void set_out_kernels(const std::vector<KernelExec *> &kernel) { this->out_kernels_ = kernel; }
@@ -343,11 +359,11 @@ class KernelExec {
 
   Kernel *kernel() { return kernel_.get(); }
 
-#ifdef ENABLE_OPENGL_TEXTURE
+  void RepalceKernel(std::shared_ptr<Kernel> kernel);
+
   void SetOpenGLTextureEnable(bool enable) { enable_gl_texture_ = enable; }
 
   bool GetOpenGLTextureEnable() { return enable_gl_texture_; }
-#endif
 
  protected:
   std::shared_ptr<Kernel> kernel_ = nullptr;
@@ -360,9 +376,7 @@ class KernelExec {
   bool is_model_output_ = false;
   SubGraphType subgraph_type_ = kNotSubGraph;
   const lite::InnerContext *context_ = nullptr;
-#ifdef ENABLE_OPENGL_TEXTURE
   bool enable_gl_texture_ = false;
-#endif
 };
 
 typedef LiteKernel *(*KernelCreator)(const std::vector<lite::Tensor *> &inputs,

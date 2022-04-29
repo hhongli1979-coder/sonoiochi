@@ -17,7 +17,7 @@
 #include "ops/apply_add_sign.h"
 #include <algorithm>
 #include <set>
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/tensor_construct_utils.h"
@@ -117,7 +117,7 @@ TuplePtr ApplyAddSignInferType(const PrimitivePtr &prim, const std::vector<Abstr
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(ApplyAddSign, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(ApplyAddSign, BaseOperator);
 AbstractBasePtr ApplyAddSignInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                   const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);

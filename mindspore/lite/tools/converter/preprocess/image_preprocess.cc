@@ -116,7 +116,7 @@ int CenterCrop(cv::Mat *image, int width, int height) {
 }
 
 int PreProcess(const preprocess::DataPreProcessParam &data_pre_process_param, const std::string &input_name,
-               size_t image_index, mindspore::tensor::MSTensor *tensor) {
+               size_t image_index, mindspore::MSTensor *tensor) {
   if (tensor == nullptr) {
     MS_LOG(ERROR) << "tensor is nullptr.";
     return RET_NULL_PTR;
@@ -127,7 +127,7 @@ int PreProcess(const preprocess::DataPreProcessParam &data_pre_process_param, co
     PreProcess(data_pre_process_param, input_name, image_index, reinterpret_cast<void **>(&data_buffer), &size);
   if (data_buffer == nullptr || size == 0) {
     MS_LOG(ERROR) << "data_buffer is nullptr or size == 0";
-    return RET_OK;
+    return RET_ERROR;
   }
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Preprocess failed.";
@@ -140,13 +140,13 @@ int PreProcess(const preprocess::DataPreProcessParam &data_pre_process_param, co
     delete[] data_buffer;
     return RET_NULL_PTR;
   }
-  if (size != tensor->Size()) {
+  if (size != tensor->DataSize()) {
     MS_LOG(ERROR) << "the input data is not consistent with model input, file_size: " << size
-                  << " input tensor size: " << tensor->Size();
+                  << " input tensor size: " << tensor->DataSize();
     delete[] data_buffer;
     return RET_ERROR;
   }
-  if (memcpy_s(data, tensor->Size(), data_buffer, size) != EOK) {
+  if (memcpy_s(data, tensor->DataSize(), data_buffer, size) != EOK) {
     MS_LOG(ERROR) << "memcpy data failed.";
     delete[] data_buffer;
     return RET_ERROR;

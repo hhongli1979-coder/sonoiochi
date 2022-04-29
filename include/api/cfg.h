@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,34 +25,35 @@
 #include "include/api/types.h"
 
 namespace mindspore {
-
+constexpr int iter_th = 1000;
 class MixPrecisionCfg {
  public:
   MixPrecisionCfg() {
     this->dynamic_loss_scale_ = false;
     this->loss_scale_ = 128.0f;
-    this->num_of_not_nan_iter_th_ = 1000;
+    this->keep_batchnorm_fp32_ = true;
+    this->num_of_not_nan_iter_th_ = iter_th;
   }
 
   ~MixPrecisionCfg() = default;
 
-  bool dynamic_loss_scale_ = false;   /**< Enable\disable dynamic loss scale during mix precision training */
+  bool dynamic_loss_scale_ = false;   /**< Enable/disable dynamic loss scale during mix precision training */
   float loss_scale_;                  /**< Initial loss scale factor  */
+  bool keep_batchnorm_fp32_ = true;   /**< Keep batch norm in FP32 while training */
   uint32_t num_of_not_nan_iter_th_;   /**< a threshold for modifying loss scale when dynamic loss scale is enabled */
   bool is_raw_mix_precision_ = false; /**< Is mix precision model export from mindspore  */
 };
 
 class TrainCfg {
  public:
-  TrainCfg() { this->loss_name_ = "_loss_fn"; }
+  TrainCfg() { this->loss_name_.emplace_back("_loss_fn"); }
 
   ~TrainCfg() = default;
 
   OptimizationLevel optimization_level_ = kO0;
-  std::string loss_name_;             /**< Set part of the name that identify a loss kernel */
-  MixPrecisionCfg mix_precision_cfg_; /**< Mix precision configuration */
+  std::vector<std::string> loss_name_; /**< Set part of the name that identify a loss kernel */
+  MixPrecisionCfg mix_precision_cfg_;  /**< Mix precision configuration */
   bool accumulate_gradients_ = false;
 };
-
 }  // namespace mindspore
 #endif  // MINDSPORE_INCLUDE_API_CFG_H

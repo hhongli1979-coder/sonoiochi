@@ -155,6 +155,7 @@ constexpr auto kPadSize = "pad_size";
 constexpr auto kPooledH = "pooled_h";
 constexpr auto kPooledW = "pooled_w";
 constexpr auto kPoolMode = "pool_mode";
+constexpr auto kPoolingRatio = "pooling_ratio";
 constexpr auto kCeilMode = "ceil_mode";
 constexpr auto kCountIncludePad = "count_include_pad";
 constexpr auto kDivisorOverride = "divisor_override";
@@ -258,6 +259,10 @@ constexpr auto kOriginalOpName = "original_op_name";
 constexpr auto kSymmetric = "symmetric";
 constexpr auto kDstType = "dst_type";
 constexpr auto kMean = "mean";
+constexpr auto kIndices = "indices";
+constexpr auto kBegin = "begin";
+constexpr auto kSrcFormat = "src_format";
+constexpr auto kDstFormat = "dst_format";
 
 enum Index : size_t {
   kInputIndex0 = 0,

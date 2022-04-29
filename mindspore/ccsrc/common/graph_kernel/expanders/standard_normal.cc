@@ -17,7 +17,7 @@
 #include <memory>
 #include <vector>
 
-#include "common/graph_kernel/expanders/expander_factory.h"
+#include "common/graph_kernel/expanders/op_desc_registry.h"
 
 namespace mindspore::graphkernel::expanders {
 class StandardNormal : public OpDesc {
@@ -29,8 +29,7 @@ class StandardNormal : public OpDesc {
   ~StandardNormal() {}
 
  protected:
-  NodePtrList Expand() override {
-    const auto &inputs = gb.Get()->inputs();
+  NodePtrList Expand(const NodePtrList &inputs) override {
     const auto &input_x = inputs[0];
     auto shape = MakeValue(outputs_info_[0].shape);
     auto result =
@@ -38,5 +37,5 @@ class StandardNormal : public OpDesc {
     return {result};
   }
 };
-OP_EXPANDER_REGISTER("StandardNormal", StandardNormal);
+EXPANDER_OP_DESC_REGISTER("StandardNormal", StandardNormal);
 }  // namespace mindspore::graphkernel::expanders

@@ -48,10 +48,13 @@ enum class TopoState {
   kInitializing = 0,
 
   // All the nodes of this cluster has been started and registered to the meta server node successfully.
-  kInitialized = 1,
+  kInitialized,
 
   // The topo of this cluster failed to construct at specified time.
-  kFailed = 2
+  kFailed,
+
+  // All the nodes of this cluster have finished their tasks and unregistered successfully.
+  kFinished
 };
 
 // The MetaServerNode is a separate process representing the meta server node which stores all the metadata and status
@@ -59,8 +62,17 @@ enum class TopoState {
 class MetaServerNode : public NodeBase {
  public:
   explicit MetaServerNode(const std::string &node_id, const size_t &node_num)
-      : NodeBase(node_id), total_node_num_(node_num), topo_state_(TopoState::kInitializing), enable_monitor_(true) {}
+      : NodeBase(node_id),
+        total_node_num_(node_num),
+        topo_state_(TopoState::kInitializing),
+        enable_monitor_(true),
+        next_rank_id_(-1) {}
   ~MetaServerNode() override = default;
+
+  bool Initialize() override;
+  bool Initialized() override;
+
+  bool Finalize() override;
 
   // Get the current topology state.
   TopoState TopologyState();
@@ -68,21 +80,25 @@ class MetaServerNode : public NodeBase {
   // Get the number of alive compute graph node.
   size_t GetAliveNodeNum();
 
-  bool Initialize() override;
-  bool Finalize() override;
+  // Register the message handler for the user defined message which is specified by the `name` parameter.
+  bool RegisterMessageHandler(const std::string &name,
+                              std::shared_ptr<std::function<std::string(const std::string &)>> handler);
 
  private:
   // Create and init the tcp server.
   bool InitTCPServer();
 
   // Handle the message received by the tcp server.
-  void HandleMessage(const std::shared_ptr<MessageBase> &message);
+  MessageBase *const HandleMessage(MessageBase *const message);
 
   // Process the received register message sent from compute graph nodes.
-  void ProcessRegister(const std::shared_ptr<MessageBase> &message);
+  MessageBase *const ProcessRegister(MessageBase *const message);
+
+  // Process the received unregister message sent from compute graph nodes.
+  MessageBase *const ProcessUnregister(MessageBase *const message);
 
   // Process the received heartbeat message sent from compute graph nodes.
-  void ProcessHeartbeat(const std::shared_ptr<MessageBase> &message);
+  MessageBase *const ProcessHeartbeat(MessageBase *const message);
 
   // Maintain the state which is type of `TopoState` of this cluster topology.
   void UpdateTopoState();
@@ -93,8 +109,13 @@ class MetaServerNode : public NodeBase {
   // The TCP server is used to process messages sent from compute graph nodes.
   std::unique_ptr<rpc::TCPServer> tcp_server_;
 
-  // All the handlers for compute graph node's messages processing.
-  std::map<MessageName, rpc::MessageHandler> message_handlers_;
+  // All the handlers for compute graph node's system messages processing.
+  // The `system` means the built-in messages used for cluster topology construction.
+  std::map<MessageName, rpc::MessageHandler> system_msg_handlers_;
+
+  // All the handlers for compute graph node's user-defined messages processing.
+  // The `user-defined` means that this kind of message is user defined and has customized message handler.
+  std::map<std::string, std::shared_ptr<std::function<std::string(const std::string &)>>> message_handlers_;
 
   // Stores the registered compute graph nodes.
   std::map<std::string, std::shared_ptr<ComputeGraphNodeState>> nodes_;
@@ -115,6 +136,9 @@ class MetaServerNode : public NodeBase {
 
   // The start time of this meta server node.
   std::chrono::high_resolution_clock::time_point start_time_;
+
+  // The next assignable rank id for new registered compute graph node.
+  std::atomic<size_t> next_rank_id_;
 };
 }  // namespace topology
 }  // namespace cluster

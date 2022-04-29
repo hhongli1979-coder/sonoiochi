@@ -28,11 +28,11 @@ from .utils import BorderType, DensityFunction, FadeShape, GainType, Interpolati
 from .validators import check_allpass_biquad, check_amplitude_to_db, check_band_biquad, check_bandpass_biquad, \
     check_bandreject_biquad, check_bass_biquad, check_biquad, check_complex_norm, check_compute_deltas, \
     check_contrast, check_db_to_amplitude, check_dc_shift, check_deemph_biquad, check_detect_pitch_frequency, \
-    check_dither, check_equalizer_biquad, check_fade, check_flanger, check_gain, check_highpass_biquad, \
-    check_lfilter, check_lowpass_biquad, check_magphase, check_mask_along_axis, check_mask_along_axis_iid, \
-    check_masking, check_mel_scale, check_mu_law_coding, check_overdrive, check_phase_vocoder, check_phaser, \
-    check_riaa_biquad, check_sliding_window_cmn, check_spectral_centroid, check_spectrogram, check_time_stretch, \
-    check_treble_biquad, check_vol
+    check_dither, check_equalizer_biquad, check_fade, check_flanger, check_gain, check_griffin_lim, \
+    check_highpass_biquad, check_inverse_mel_scale, check_lfilter, check_lowpass_biquad, check_magphase, \
+    check_mask_along_axis, check_mask_along_axis_iid, check_masking, check_mel_scale, check_mu_law_coding, \
+    check_overdrive, check_phase_vocoder, check_phaser, check_riaa_biquad, check_sliding_window_cmn, \
+    check_spectral_centroid, check_spectrogram, check_time_stretch, check_treble_biquad, check_vol
 
 
 class AudioTensorOperation(TensorOperation):
@@ -862,7 +862,7 @@ class FrequencyMasking(AudioTensorOperation):
             from [0, freq_mask_param]; When `iid_masks` is False, directly use it as length of the mask.
             The value should be in range of [0, freq_length], where `freq_length` is the length of audio waveform
             in frequency domain. Default: 0.
-        mask_start (int): Starting point to apply mask, only works when `iid_masks` is True. The value should
+        mask_start (int, optional): Starting point to apply mask, only works when `iid_masks` is True. The value should
             be in range of [0, freq_length - freq_mask_param], where `freq_length` is the length of audio waveform
             in frequency domain. Default: 0.
         mask_value (float, optional): Value to assign to the masked columns. Default: 0.0.
@@ -929,6 +929,59 @@ class Gain(AudioTensorOperation):
         return cde.GainOperation(self.gain_db)
 
 
+class GriffinLim(AudioTensorOperation):
+    r"""
+    Approximate magnitude spectrogram inversion using the GriffinLim algorithm.
+
+    .. math::
+        x(n)=\frac{\sum_{m=-\infty}^{\infty} w(m S-n) y_{w}(m S, n)}{\sum_{m=-\infty}^{\infty} w^{2}(m S-n)}
+
+    where w represents the window function, y represents the reconstructed signal of each frame and x represents the
+    whole signal.
+
+    Args:
+        n_fft (int, optional): Size of FFT (default=400).
+        n_iter (int, optional): Number of iteration for phase recovery (default=32).
+        win_length (int, optional): Window size for GriffinLim (default=None, will be set to n_fft).
+        hop_length (int, optional): Length of hop between STFT windows (default=None, will be set to win_length // 2).
+        window_type (WindowType, optional): Window type for GriffinLim, which can be WindowType.BARTLETT,
+            WindowType.BLACKMAN, WindowType.HAMMING, WindowType.HANN or WindowType.KAISER (default=WindowType.HANN).
+            Currently kaiser window is not supported on macOS.
+        power (float, optional): Exponent for the magnitude spectrogram (default=2.0).
+        momentum (float, optional): The momentum for fast Griffin-Lim (default=0.99).
+        length (int, optional): Length of the expected output waveform (default=None, will be set to the value of last
+            dimension of the stft matrix).
+        rand_init (bool, optional): Flag for random phase initialization or all-zero phase initialization
+            (default=True).
+
+    Examples:
+        >>> import numpy as np
+        >>>
+        >>> waveform = np.random.random([201, 6])
+        >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
+        >>> transforms = [audio.GriffinLim(n_fft=400)]
+        >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+    """
+
+    @check_griffin_lim
+    def __init__(self, n_fft=400, n_iter=32, win_length=None, hop_length=None, window_type=WindowType.HANN,
+                 power=2, momentum=0.99, length=None, rand_init=True):
+        self.n_fft = n_fft
+        self.n_iter = n_iter
+        self.win_length = win_length if win_length else self.n_fft
+        self.hop_length = hop_length if hop_length else self.win_length // 2
+        self.window_type = window_type
+        self.power = power
+        self.momentum = momentum
+        self.length = length if length else 0
+        self.rand_init = rand_init
+
+    def parse(self):
+        return cde.GriffinLimOperation(self.n_fft, self.n_iter, self.win_length, self.hop_length,
+                                       DE_C_WINDOW_TYPE.get(self.window_type), self.power, self.momentum, self.length,
+                                       self.rand_init)
+
+
 class HighpassBiquad(AudioTensorOperation):
     """
     Design biquad highpass filter and perform filtering. Similar to SoX implementation.
@@ -955,6 +1008,58 @@ class HighpassBiquad(AudioTensorOperation):
 
     def parse(self):
         return cde.HighpassBiquadOperation(self.sample_rate, self.cutoff_freq, self.Q)
+
+
+class InverseMelScale(AudioTensorOperation):
+    """
+    Solve for a normal STFT form a mel frequency STFT, using a conversion matrix.
+
+    Args:
+        n_stft (int): Number of bins in STFT.
+        n_mels (int, optional): Number of mel filterbanks (default=128).
+        sample_rate (int, optional): Sample rate of audio signal (default=16000).
+        f_min (float, optional): Minimum frequency (default=0.0).
+        f_max (float, optional): Maximum frequency (default=None, will be set to sample_rate // 2).
+        max_iter (int, optional): Maximum number of optimization iterations (default=100000).
+        tolerance_loss (float, optional): Value of loss to stop optimization at (default=1e-5).
+        tolerance_change (float, optional): Difference in losses to stop optimization at (default=1e-8).
+        sgdargs (dict, optional): Arguments for the SGD optimizer (default=None, will be set to
+            {'sgd_lr': 0.1, 'sgd_momentum': 0.9}).
+        norm (NormType, optional): Normalization method, can be NormType.SLANEY or NormType.NONE
+            (default=NormType.NONE).
+        mel_type (MelType, optional): Mel scale to use, can be MelType.SLANEY or MelType.HTK (default=MelType.HTK).
+
+    Examples:
+        >>> import numpy as np
+        >>>
+        >>> waveform = np.random.randn(2, 2, 3, 2)
+        >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
+        >>> transforms = [audio.InverseMelScale(20, 3, 16000, 0, 8000, 10)]
+        >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+    """
+
+    @check_inverse_mel_scale
+    def __init__(self, n_stft, n_mels=128, sample_rate=16000, f_min=0.0, f_max=None, max_iter=100000,
+                 tolerance_loss=1e-5, tolerance_change=1e-8, sgdargs=None, norm=NormType.NONE, mel_type=MelType.HTK):
+        self.n_stft = n_stft
+        self.n_mels = n_mels
+        self.sample_rate = sample_rate
+        self.f_min = f_min
+        self.f_max = f_max if f_max is not None else sample_rate // 2
+        self.max_iter = max_iter
+        self.tolerance_loss = tolerance_loss
+        self.tolerance_change = tolerance_change
+        if sgdargs is None:
+            self.sgdargs = {'sgd_lr': 0.1, 'sgd_momentum': 0.9}
+        else:
+            self.sgdargs = sgdargs
+        self.norm = norm
+        self.mel_type = mel_type
+
+    def parse(self):
+        return cde.InverseMelScaleOperation(self.n_stft, self.n_mels, self.sample_rate, self.f_min, self.f_max,
+                                            self.max_iter, self.tolerance_loss, self.tolerance_change, self.sgdargs,
+                                            DE_C_NORM_TYPE[self.norm], DE_C_MEL_TYPE[self.mel_type])
 
 
 class LFilter(AudioTensorOperation):
@@ -1304,9 +1409,9 @@ class PhaseVocoder(AudioTensorOperation):
     Examples:
         >>> import numpy as np
         >>>
-        >>> waveform = np.random.randn(2, 44, 10, 2)
+        >>> waveform = np.random.random([2, 44, 10, 2])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
-        >>> phase_advance = np.random.randn(44, 1)
+        >>> phase_advance = np.random.random([44, 1])
         >>> transforms = [audio.PhaseVocoder(rate=2, phase_advance=phase_advance)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
     """
@@ -1480,11 +1585,11 @@ class TimeMasking(AudioTensorOperation):
 
     Args:
         iid_masks (bool, optional): Whether to apply different masks to each example/channel. Default: False.
-        time_mask_param (int): When `iid_masks` is True, length of the mask will be uniformly sampled
+        time_mask_param (int, optional): When `iid_masks` is True, length of the mask will be uniformly sampled
             from [0, time_mask_param]; When `iid_masks` is False, directly use it as length of the mask.
             The value should be in range of [0, time_length], where `time_length` is the length of audio waveform
             in time domain. Default: 0.
-        mask_start (int): Starting point to apply mask, only works when `iid_masks` is True. The value should
+        mask_start (int, optional): Starting point to apply mask, only works when `iid_masks` is True. The value should
             be in range of [0, time_length - time_mask_param], where `time_length` is the length of audio waveform
             in time domain. Default: 0.
         mask_value (float, optional): Value to assign to the masked columns. Default: 0.0.
@@ -1556,7 +1661,7 @@ class TimeStretch(AudioTensorOperation):
     Examples:
         >>> import numpy as np
         >>>
-        >>> waveform = np.random.random([1, 30])
+        >>> waveform = np.random.random([44, 10, 2])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.TimeStretch()]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])

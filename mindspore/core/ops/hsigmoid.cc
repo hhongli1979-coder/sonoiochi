@@ -36,7 +36,7 @@ abstract::ShapePtr HSigmoidInferShape(const PrimitivePtr &primitive, const std::
 TypePtr HSigmoidInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   if (std::any_of(input_args.begin(), input_args.end(), [](const AbstractBasePtr &a) { return a == nullptr; })) {
     MS_LOG(EXCEPTION) << "For '" << prim->name()
-                      << "', the input args userd for infer shape and type, can not be a nullptr.";
+                      << "', the input args used for infer shape and type is necessary, but missing it.";
   }
   std::map<std::string, TypePtr> types;
   const std::set<TypePtr> valid_types = {kInt8, kInt16, kInt32, kInt64, kFloat16, kFloat32};
@@ -45,7 +45,7 @@ TypePtr HSigmoidInferType(const PrimitivePtr &prim, const std::vector<AbstractBa
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(HSigmoid, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(HSigmoid, BaseOperator);
 AbstractBasePtr HSigmoidInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                               const std::vector<AbstractBasePtr> &input_args) {
   return std::make_shared<abstract::AbstractTensor>(HSigmoidInferType(primitive, input_args),

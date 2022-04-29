@@ -25,13 +25,15 @@
 #include "ir/tensor.h"
 #include "ir/param_info.h"
 #include "ir/func_graph.h"
-#include "base/core_ops.h"
+#include "mindspore/core/ops/core_ops.h"
 #include "proto/mind_ir.pb.h"
 #include "utils/check_convert_utils.h"
 #include "include/common/debug/dump_proto.h"
 #include "utils/ms_utils.h"
 #include "include/common/utils/utils.h"
+#ifndef MINDIR_EXPORT_TENSOR_LAYOUT_CLIP
 #include "frontend/parallel/tensor_layout/tensor_layout.h"
+#endif
 #include "abstract/abstract_function.h"
 
 namespace mindspore {
@@ -105,7 +107,9 @@ class IrExportBuilder {
   bool BuildModel(const FuncGraphPtr &func_graph);
   ModelProtoPtr Model() { return model_; }
 
+#ifndef MINDIR_EXPORT_TENSOR_LAYOUT_CLIP
   void BuildLayout(const FuncGraphPtr &func_graph);
+#endif
 
   bool BuildFuncGraph(const FuncGraphPtr &func_graph, mind_ir::GraphProto *const graph_proto);
   bool BuildFuncGraphAttrs(const FuncGraphPtr &func_graph, mind_ir::GraphProto *const graph_proto);
@@ -119,6 +123,7 @@ class IrExportBuilder {
   bool SetParamToTensorProto(const ParameterPtr &param, mind_ir::TensorProto *const tensor_proto);
   bool SetTensorProto(const AbstractBasePtr &abstract, mind_ir::TensorProto *const tensor_proto);
   bool SetCSRTensorToProto(const AbstractBasePtr &abstract, mind_ir::AttributeProto *const attr_proto);
+  bool SetCOOTensorToProto(const AbstractBasePtr &abstract, mind_ir::AttributeProto *const attr_proto);
   bool SetAttributeProto(const AnfNodePtr &node, mind_ir::NodeProto *const node_proto);
   bool SetAbstractToNodeProto(const CNodePtr &node, mind_ir::NodeProto *const node_proto);
   bool SetAbstractToNodeProto(const abstract::AbstractBasePtr &abstract, mind_ir::AttributeProto *const attr_proto);
@@ -196,6 +201,11 @@ std::string IrExportBuilder::GetPrimitiveUniqueName(const PrimitivePtr &primitiv
   if (it != primitive_name_map_.end()) {
     return it->second;
   }
+  // Remove this check if we find a way to handle save/load training model with flattened parameters.
+  if (IsPrimitiveEquals(primitive_ptr, prim::kPrimFlattenConcat)) {
+    MS_LOG(EXCEPTION) << "Export model with operator '" << primitive_ptr->name() << "' is not supported yet.\n"
+                      << "Please remove 'net.flatten_weights()' in your script and try again.";
+  }
   auto answer = primitive_ptr->name() + ":" + std::to_string(GetUniqueID());
   primitive_name_map_[primitive_ptr] = answer;
   return answer;
@@ -256,10 +266,12 @@ ModelProtoPtr IrExporter::GetDumpProto(const FuncGraphPtr &func_graph, const Fun
     return nullptr;
   }
 
+#ifndef MINDIR_EXPORT_TENSOR_LAYOUT_CLIP
   // Export layout information
   if (param_layout_fg) {
     builder_->BuildLayout(param_layout_fg);
   }
+#endif
   return builder_->Model();
 }
 
@@ -278,6 +290,7 @@ void IrExportBuilder::BuildModelInfo() {
   model_->set_mind_ir_version(mind_ir::Version_MAX);
 }
 
+#ifndef MINDIR_EXPORT_TENSOR_LAYOUT_CLIP
 void IrExportBuilder::BuildLayout(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   std::vector<AnfNodePtr> graph_params = func_graph->parameters();
@@ -315,6 +328,7 @@ void IrExportBuilder::BuildLayout(const FuncGraphPtr &func_graph) {
     }
   }
 }
+#endif
 
 bool IrExportBuilder::BuildModel(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -541,6 +555,16 @@ bool IrExportBuilder::SetCSRTensorToProto(const AbstractBasePtr &abstract, mind_
   return SetAbstractToNodeProto(csr_tensor_abs->dense_shape(), dense_proto);
 }
 
+bool IrExportBuilder::SetCOOTensorToProto(const AbstractBasePtr &abstract, mind_ir::AttributeProto *const attr_proto) {
+  abstract::AbstractCOOTensorPtr coo_tensor_abs = abstract->cast<abstract::AbstractCOOTensorPtr>();
+  MS_EXCEPTION_IF_NULL(coo_tensor_abs);
+  attr_proto->set_type(mind_ir::AttributeProto_AttributeType_COO_TENSOR);
+  (void)SetTensorProto(coo_tensor_abs->indices(), attr_proto->add_tensors());
+  (void)SetTensorProto(coo_tensor_abs->values(), attr_proto->add_tensors());
+  auto dense_proto = attr_proto->add_values();
+  return SetAbstractToNodeProto(coo_tensor_abs->dense_shape(), dense_proto);
+}
+
 bool IrExportBuilder::SetTensorProto(const AbstractBasePtr &abstract, mind_ir::TensorProto *const tensor_proto) {
   auto type = abstract->BuildType();
   auto shape = abstract->BuildShape();
@@ -704,6 +728,11 @@ bool IrExportBuilder::SetAbstractToNodeProto(const AbstractBasePtr &abs, mind_ir
   } else if (type->isa<CSRTensorType>()) {
     auto csr_tensor_abs = abs->cast<abstract::AbstractCSRTensorPtr>();
     if (!SetCSRTensorToProto(csr_tensor_abs, attr_proto)) {
+      return false;
+    }
+  } else if (type->isa<COOTensorType>()) {
+    auto coo_tensor_abs = abs->cast<abstract::AbstractCOOTensorPtr>();
+    if (!SetCOOTensorToProto(coo_tensor_abs, attr_proto)) {
       return false;
     }
   } else {

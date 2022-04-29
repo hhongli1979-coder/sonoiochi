@@ -183,7 +183,9 @@ class BACKEND_EXPORT SchedulerNode : public Node {
 
   // Handle the scale out rollback http request, then delegate to the leader scaler to
   // process scale out rollback asynchronously.
-  void ProcessScaleoutRollback(const std::shared_ptr<HttpMessageHandler> &resp);
+  void ProcessScaleOutRollback(const std::shared_ptr<HttpMessageHandler> &resp);
+
+  bool QueryNodeScaleState(const std::shared_ptr<HttpMessageHandler> &resp);
 
   // check whether the cluster is in the ready state.
   RequestProcessResult CheckIfClusterReady();
@@ -214,6 +216,8 @@ class BACKEND_EXPORT SchedulerNode : public Node {
   // Responding peer with the general response message.
   void GeneralResponse(const std::shared_ptr<TcpServer> &server, const std::shared_ptr<TcpConnection> &conn,
                        const std::shared_ptr<MessageMeta> &meta, bool is_success, const std::string &error);
+
+  bool BuildingNetwork();
 
   std::shared_ptr<TcpServer> server_;
   std::unique_ptr<std::thread> scheduler_thread_;

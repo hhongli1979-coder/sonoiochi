@@ -159,6 +159,37 @@ std::vector<AnfNodePtr> FetchAllMonadNodeByNode(const AnfNodePtr &node) {
   }
   return results;
 }
+
+// Check whether the exit actor corresponding to the call node to the to actor already exists control arrow.
+bool IsControlArrowExistForCallNode(const AnfNodePtr &node, const AbstractActor *const to_actor,
+                                    const ControlNodeParserPtr &parser) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(to_actor);
+  MS_EXCEPTION_IF_NULL(parser);
+  if (!common::AnfAlgo::IsCallNode(node)) {
+    MS_LOG(EXCEPTION) << "Invalid call node:" << node->DebugString();
+  }
+  int branch_id = parser->FetchBranchIDByCallNode(node);
+
+  const auto &func_graphs = parser->FetchFuncGraphbyCallNode(node);
+  if (func_graphs.empty()) {
+    MS_LOG(EXCEPTION) << "Failed to get funcgraph by call node:" << node->DebugString();
+  }
+  MS_EXCEPTION_IF_NULL(*(func_graphs.begin()));
+  auto actor_name = (*(func_graphs.begin()))->ToString() + kExitActorNameSuffix;
+  const auto &actor = FetchActor(actor_name);
+  MS_EXCEPTION_IF_NULL(actor);
+  const auto &exit_actor = dynamic_cast<ExitActor *>(actor);
+  MS_EXCEPTION_IF_NULL(exit_actor);
+
+  const auto &branch_arrows = exit_actor->output_branch_control_arrows();
+  const auto &arrow_iter = branch_arrows.find(branch_id);
+  if (arrow_iter == branch_arrows.end()) {
+    return false;
+  }
+  const auto &arrows = arrow_iter->second;
+  return std::find(arrows.begin(), arrows.end(), to_actor->GetAID()) != arrows.end();
+}
 }  // namespace
 
 ControlActorSetPtr ControlNodeScheduler::Build(const GraphCompilerInfo &graph_compiler_info,
@@ -202,28 +233,6 @@ std::vector<SwitchActorPtr> ControlNodeScheduler::BuildSwitchActor(const GraphCo
 }
 
 namespace {
-bool IsValidPartialCNode(const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  auto cnode = dyn_cast<CNode>(node);
-  if (cnode == nullptr) {
-    return false;
-  }
-  const auto &inputs = cnode->inputs();
-  if (inputs.size() <= kPartialFuncGraphPos) {
-    return false;
-  }
-  if (!IsPrimitive(inputs[kAnfPrimitiveIndex], prim::kPrimPartial)) {
-    return false;
-  }
-  // Ignore if the node is 'Partial(DeadNode,)'.
-  auto func_value = GetValueNode<StringImmPtr>(inputs[kPartialFuncGraphPos]);
-  if (func_value != nullptr && func_value->value() == kDeadNodeName) {
-    MS_LOG(DEBUG) << "Ignore partial dead node:" << cnode->DebugString();
-    return false;
-  }
-  return true;
-}
-
 bool CheckExitActorInvalid(const ExitActorPtr &exit_actor) {
   MS_EXCEPTION_IF_NULL(exit_actor);
 
@@ -315,7 +324,8 @@ std::vector<GatherActorPtr> ControlNodeScheduler::BuildGatherActor(const GraphCo
 
   for (const auto &control_node : control_nodes) {
     // Partial node and call node will be converted to gather actor.
-    if (IsValidPartialCNode(control_node) || common::AnfAlgo::IsCallNode(control_node)) {
+    if ((common::AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimPartial) && (!IsInvalidPartial(control_node))) ||
+        common::AnfAlgo::IsCallNode(control_node)) {
       const auto &actor_name = GetActorName(control_node);
       const auto &parameters = FetchInputNodeByCNode(control_node);
       const auto &gather_actor =
@@ -536,7 +546,6 @@ void ControlNodeScheduler::BuildStackActorForControlNode(const GraphCompilerInfo
   for (const auto &need_stack_control_node : parser->need_stack_control_nodes_) {
     MS_EXCEPTION_IF_NULL(need_stack_control_node);
     MS_LOG(DEBUG) << "Build stack actor for control node:" << need_stack_control_node->DebugString();
-
     const auto &stack_actor_name = GetActorName(need_stack_control_node) + kStackActorNameSuffix;
     std::vector<KernelWithIndex> formal_parameters;
     std::vector<const DeviceContext *> device_contexts;
@@ -565,7 +574,9 @@ void ControlNodeScheduler::BuildStackActorForControlNode(const GraphCompilerInfo
     size_t control_node_level = iter->second;
 
     auto actor = FetchActor(control_actor_name);
-    MS_EXCEPTION_IF_NULL(actor);
+    if (actor == nullptr) {
+      MS_LOG(EXCEPTION) << "Invalid actor name:" << control_actor_name;
+    }
     auto control_actor = dynamic_cast<ControlActor *>(actor);
     MS_EXCEPTION_IF_NULL(control_actor);
     if (control_actor->formal_parameters_.size() > control_actor->device_contexts_.size()) {
@@ -865,6 +876,13 @@ void ControlNodeScheduler::LinkArrowbyFormalParameter(ControlActor *const to_act
     MS_EXCEPTION_IF_NULL(switch_actor);
     LinkPartialArrow(switch_actor, to_actor, from_node_with_index.second, to_node_with_index.second);
   } else if (common::AnfAlgo::CheckPrimitiveType(from_node, prim::kPrimPartial)) {
+    // If the funcgraph of the partial node is a deadnode, in order to ensure the correspondence between formal
+    // parameters and real parameters, we need to create an empty partial for it.
+    if (IsInvalidPartial(from_node)) {
+      MS_LOG(DEBUG) << "Invalid partial node:" << from_node->DebugString();
+      to_actor->local_partials_[to_node_with_index.second] = std::make_shared<OpPartial>();
+      return;
+    }
     // Link arrow from gather actor
     const auto &actor_name = GetActorName(from_node);
     const auto &actor = FetchActor(actor_name);
@@ -1313,6 +1331,12 @@ void ControlNodeScheduler::LinkControlArrowByAutoMonad(ControlActor *to_actor, c
 
     std::vector<AbstractActor *> from_actors;
     if (common::AnfAlgo::IsCallNode(depend_node)) {
+      // If the actor already exists with control arrow, skip it.
+      if (IsControlArrowExistForCallNode(depend_node, to_actor, parser)) {
+        MS_LOG(DEBUG) << "Control arrow from call node:" << depend_node << " to actor:" << to_actor->GetAID()
+                      << "is exist, skip it";
+        continue;
+      }
       int branch_id = parser->FetchBranchIDByCallNode(depend_node);
       const auto &func_graphs = parser->FetchFuncGraphbyCallNode(depend_node);
       if (func_graphs.empty()) {
@@ -1379,6 +1403,8 @@ void ControlNodeScheduler::LinkControlArrowByKernelGraphGroup(const GraphCompile
     auto to_actor = dynamic_cast<ControlActor *>(stack_actor);
     MS_EXCEPTION_IF_NULL(to_actor);
     for (const auto &monad_input : graph_group->monad_inputs_) {
+      MS_LOG(DEBUG) << "Add monad control arrow for group:" << graph_group->group_name_
+                    << " to actor:" << to_actor->GetAID() << " by monad input:" << monad_input->DebugString();
       LinkControlArrowByAutoMonad(to_actor, monad_input, parser);
     }
   }
@@ -1454,6 +1480,13 @@ void ControlNodeScheduler::LinkDataArrowForKernelActor(const GraphCompilerInfo &
   }
 }
 
+void SetCSRTensorIndex(AnfNodePtr front_node, KernelWithIndex *front_node_with_index) {
+  if (front_node != nullptr && common::AnfAlgo::CheckAbsCSRTensor(front_node)) {
+    MS_EXCEPTION_IF_NULL(front_node_with_index);
+    front_node_with_index->second = kCsrTensorValuesIndex;
+  }
+}
+
 void ControlNodeScheduler::LinkDataArrowByKernelGraph(const KernelGraphPtr &graph, ControlActor *const entrance_actor,
                                                       const ControlNodeParserPtr &parser) {
   MS_EXCEPTION_IF_NULL(graph);
@@ -1493,6 +1526,9 @@ void ControlNodeScheduler::LinkDataArrowByKernelGraph(const KernelGraphPtr &grap
       if (from_node_with_index.first == nullptr) {
         from_node_with_index = tuple_node_with_index;
       }
+
+      // Adapt CSRTensor to new runtime
+      SetCSRTensorIndex(front_node, &from_node_with_index);
 
       if (common::AnfAlgo::CheckPrimitiveType(from_node_with_index.first, prim::kPrimTupleGetItem)) {
         MS_LOG(WARNING) << "Input node:" << from_node_with_index.first->DebugString()
@@ -1803,22 +1839,8 @@ bool ControlNodeScheduler::CheckActorValid(const ActorSet *actor_set) const {
     return true;
   }
 
-  for (const auto &kernel_actor : actor_set->kernel_actors_) {
-    std::string exit_actor_name = "";
-    for (const auto arrow : kernel_actor->output_data_arrows_) {
-      MS_EXCEPTION_IF_NULL(arrow);
-      if (arrow->to_op_id_.Name().find(kExitActorNameSuffix) == std::string::npos) {
-        continue;
-      }
-      if (exit_actor_name == "") {
-        exit_actor_name = arrow->to_op_id_.Name();
-        continue;
-      }
-      if (exit_actor_name != arrow->to_op_id_.Name()) {
-        MS_LOG(EXCEPTION) << "Kernel actor:" << kernel_actor->GetAID() << " link to two exit actor:" << exit_actor_name
-                          << " and:" << arrow->to_op_id_.Name();
-      }
-    }
+  if (!CheckKernelActorValid(actor_set->kernel_actors_)) {
+    return false;
   }
 
   auto control_actors = CollectActors(actor_set->control_actors_);
@@ -1851,6 +1873,44 @@ bool ControlNodeScheduler::CheckActorValid(const ActorSet *actor_set) const {
     MS_EXCEPTION_IF_NULL(exit_actor);
     if (CheckExitActorInvalid(exit_actor)) {
       MS_LOG(EXCEPTION) << "Invalid exit actor:" << exit_actor->GetAID();
+    }
+  }
+
+  // Since some control arrows of stack actors need to be counted according to aid, the input control arrow cannot
+  // be repeated, otherwise the count will be inaccurate. But there are exceptions, if the control arrow does not
+  // need to be counted according to aid, it can be repeated.
+  for (const auto &stack_actor : actor_set->control_actors_->stack_actors_) {
+    MS_EXCEPTION_IF_NULL(stack_actor);
+    const auto &input_control_aids = stack_actor->input_control_arrow_aids();
+    std::set<AID> aid_set;
+    (void)std::for_each(input_control_aids.begin(), input_control_aids.end(),
+                        [&aid_set](const auto &aid) { (void)aid_set.emplace(aid); });
+    if (aid_set.size() != input_control_aids.size()) {
+      MS_LOG(WARNING) << "Stack actor:" << stack_actor->GetAID() << " has duplicate control arrows.";
+    }
+  }
+  return true;
+}
+
+bool ControlNodeScheduler::CheckKernelActorValid(const std::vector<KernelActorPtr> &kernel_actors) const {
+  for (const auto &kernel_actor : kernel_actors) {
+    MS_EXCEPTION_IF_NULL(kernel_actor);
+    std::string exit_actor_name = "";
+
+    for (const auto arrow : kernel_actor->output_data_arrows_) {
+      MS_EXCEPTION_IF_NULL(arrow);
+      if (arrow->to_op_id_.Name().find(kExitActorNameSuffix) == std::string::npos) {
+        continue;
+      }
+      if (exit_actor_name == "") {
+        exit_actor_name = arrow->to_op_id_.Name();
+        continue;
+      }
+      if (exit_actor_name != arrow->to_op_id_.Name()) {
+        MS_LOG(EXCEPTION) << "Kernel actor:" << kernel_actor->GetAID() << " link to two exit actor:" << exit_actor_name
+                          << " and:" << arrow->to_op_id_.Name();
+        return false;
+      }
     }
   }
   return true;

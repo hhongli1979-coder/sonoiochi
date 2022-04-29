@@ -114,6 +114,9 @@ class LossBase(Cell):
                 and must be broadcastable to inputs (i.e., all dimensions must be either `1`,
                 or the same as the corresponding inputs dimension). Default: 1.0.
 
+        Returns:
+            Return the weighted loss.
+
         Examples:
             >>> class Net(nn.LossBase):
             ...     def __init__(self, reduction='mean'):
@@ -330,7 +333,7 @@ class RMSELoss(LossBase):
           and they should be broadcasted to each other.
 
     Outputs:
-        Tensor, weighted loss float tensor and its shape is zero.
+        Tensor, weighted loss float tensor and its shape is ().
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -510,6 +513,8 @@ class SoftMarginLoss(LossBase):
     .. math::
         \text{loss}(x, y) = \sum_i \frac{\log(1 + \exp(-y[i]*x[i]))}{\text{x.nelement}()}
 
+    :math:`x.nelement()` represents the number of element of `x` .
+
     Args:
         reduction (str): Apply specific reduction method to the output: 'none', 'mean', 'sum'. Default: "mean".
 
@@ -651,7 +656,9 @@ class DiceLoss(LossBase):
     The function is shown as follows:
 
     .. math::
-        dice = 1 - \frac{2 * (pred \bigcap true)}{pred \bigcup true}
+        dice = 1 - \frac{2 * |pred \bigcap true|}{|pred| + |true| + smooth}
+
+    :math:`pred` represent `logits`, :math:`true` represent `labels` .
 
     Args:
         smooth (float): A term added to the denominator to improve numerical stability. Should be greater than 0.
@@ -1076,8 +1083,8 @@ class BCELoss(LossBase):
         - **labels** (Tensor) - The label tensor with shape :math:`(N, *)`, the same shape and data type as `logits`.
 
     Outputs:
-        Tensor or Scalar, if `reduction` is 'none', then output is a tensor and has the same shape as `logits`.
-        Otherwise, the output is a scalar.
+        Tensor, has the same dtype as `logits`. if `reduction` is 'none', then it has the same shape as `logits`.
+        Otherwise, it is a scalar Tensor.
 
     Raises:
         TypeError: If dtype of `logits`, `labels` or `weight` (if given) is neither float16 not float32.

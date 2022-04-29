@@ -20,7 +20,6 @@
 
 #include "ir/manager.h"
 #include "ir/param_info.h"
-#include "base/core_ops.h"
 #include "abstract/abstract_function.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
@@ -28,6 +27,7 @@
 #include "utils/ms_context.h"
 #include "ir/graph_utils.h"
 #include "utils/parallel_node_check.h"
+#include "mindspore/core/ops/core_ops.h"
 
 // namespace to support intermediate representation definition
 namespace mindspore {
@@ -300,7 +300,9 @@ void Cloner::GenParameters(const FuncGraphPtr &func_graph) {
     }
     MS_LOG(DEBUG) << "Gen param: " << free_var_node->ToString() << " for func_graph: " << func_graph->ToString();
     auto &fg_params = repl_func_graph_params_[func_graph];
-    (void)fg_params.emplace_back(AddParameter(func_graph, utils::cast<AnfNodePtr>(free_var)));
+    auto fv_parameter = AddParameter(func_graph, utils::cast<AnfNodePtr>(free_var));
+    fv_parameter->set_user_data<bool>("lifted_from_fv", std::make_shared<bool>(true));
+    (void)fg_params.emplace_back(fv_parameter);
   }
 }
 
@@ -313,6 +315,11 @@ void Cloner::CloneParameter(const ParameterPtr &param, const AnfNodePtr &node) {
       param->set_default_param(old_param->default_param());
     }
     param->set_name(old_param->name());
+    constexpr char lifted_user_data_key[] = "lifted_from_fv";
+    auto lifted = param->user_data<bool>(lifted_user_data_key);
+    if (lifted != nullptr && *lifted) {
+      param->set_user_data<bool>(lifted_user_data_key, std::make_shared<bool>(true));
+    }
   }
 }
 
@@ -750,7 +757,9 @@ FuncGraphPtr Cloner::operator[](const FuncGraphPtr &func_graph) {
   MsProfile::StatTime("func_graph_cloner_run.FuncGraphClonerGraph", GetTime() - time);
 #endif
   auto iter = repl_func_graph_.find(func_graph);
-  return ((iter == repl_func_graph_.end()) ? func_graph : iter->second);
+  auto ret = ((iter == repl_func_graph_.end()) ? func_graph : iter->second);
+  ret->set_python_obj(func_graph->python_obj());
+  return ret;
 }
 
 FuncGraphPtr BasicClone(const FuncGraphPtr &func_graph, bool clone_value_nodes, const UpdateInfoPtr update_info) {

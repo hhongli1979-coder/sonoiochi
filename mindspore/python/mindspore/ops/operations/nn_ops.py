@@ -481,7 +481,7 @@ class ReLU(Primitive):
     Inputs:
         - **input_x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
           additional dimensions, data type is
-          `number <https://www.mindspore.cn/docs/api/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+          `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
 
     Outputs:
         Tensor of shape :math:`(N, *)`, with the same type and shape as the `input_x`.
@@ -516,7 +516,7 @@ class Mish(PrimitiveWithInfer):
 
     .. math::
 
-        \text{output} = x * \tan(\log(1 + \exp(\text{x})))
+        \text{output} = x * \tanh(\log(1 + \exp(\text{x})))
 
     See more details in `A Self Regularized Non-Monotonic Neural Activation Function
     <https://arxiv.org/abs/1908.08681>`_.
@@ -529,7 +529,7 @@ class Mish(PrimitiveWithInfer):
         Tensor, with the same type and shape as the `x`.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Raises:
         TypeError: If dtype of `x` is neither float16 nor float32.
@@ -539,21 +539,15 @@ class Mish(PrimitiveWithInfer):
         >>> mish = ops.Mish()
         >>> output = mish(x)
         >>> print(output)
-        [[-0.30273438  3.9974136 -0.015625]
-         [ 1.9439697  -0.02929688 8.999999]]
+        [[-0.3034014  3.9974129 -0.00026832]
+         [ 1.9439590  -0.0033576 9.0000000]]
     """
 
     @prim_attr_register
     def __init__(self):
         """Initialize Mish"""
+        super().__init__("Mish")
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
-
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, [mstype.float16, mstype.float32], self.name)
-        return x_dtype
 
 
 class SeLU(Primitive):
@@ -582,7 +576,7 @@ class SeLU(Primitive):
         Tensor, with the same type and shape as the `input_x`.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Raises:
         TypeError: If dtype of `input_x` is neither float16 nor float32.
@@ -874,24 +868,9 @@ class Tanh(Primitive):
     r"""
     Tanh activation function.
 
-    Computes hyperbolic tangent of input element-wise. The Tanh function is defined as:
+    Computes hyperbolic tangent of input element-wise.
 
-    .. math::
-
-        tanh(x_i) = \frac{\exp(x_i) - \exp(-x_i)}{\exp(x_i) + \exp(-x_i)} = \frac{\exp(2x_i) - 1}{\exp(2x_i) + 1},
-
-    where :math:`x_i` is an element of the input Tensor.
-
-    Inputs:
-        - **input_x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
-          additional dimensions, with float16 or float32 data type.
-
-    Outputs:
-        Tensor, with the same type and shape as the `input_x`.
-
-    Raises:
-        TypeError: If dtype of `input_x` is neither float16 nor float32.
-        TypeError: If `input_x` is not a Tensor.
+    Refer to :func:`mindspore.ops.tanh` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``GPU``  ``CPU``
@@ -1181,6 +1160,8 @@ class BatchNorm(PrimitiveWithInfer):
         """Initialize BatchNorm."""
         if is_training is False:
             self.set_signatures(tuple())
+        else:
+            self.add_prim_attr('side_effect_mem', True)
         validator.check_value_type('is_training', is_training, (bool,), self.name)
         validator.check_float_range(epsilon, 0, 1, Rel.INC_RIGHT, 'epsilon', self.name)
         validator.check_float_range(momentum, 0, 1, Rel.INC_BOTH, 'momentum', self.name)
@@ -1444,9 +1425,9 @@ class DepthwiseConv2dNative(PrimitiveWithInfer):
             pad_top, pad_bottom, pad_left, pad_right = self.padding
 
             h_out = 1 + (x_shape[2] + pad_top + pad_bottom - kernel_size_h - (kernel_size_h - 1) * (dilation_h - 1)) \
-                    / stride_h
+                / stride_h
             w_out = 1 + (x_shape[3] + pad_left + pad_right - kernel_size_w - (kernel_size_w - 1) * (dilation_w - 1)) \
-                    / stride_w
+                / stride_w
             h_out = math.floor(h_out)
             w_out = math.floor(w_out)
 
@@ -1712,7 +1693,7 @@ class MaxPool3D(PrimitiveWithInfer):
         strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
             not only the depth, height of movement but also the width of movement,, or a tuple of three int numbers that
             represent depth, height and width of movement respectively. Default: 1.
-        pad_mode (str): The optional value of pad mode is "same" or "valid".
+        pad_mode (str): The optional value of pad mode is "same", "valid" or "pad".
             Default: "valid".
 
             - same: Adopts the way of completion. The height and width of the output will be the same as
@@ -1724,13 +1705,14 @@ class MaxPool3D(PrimitiveWithInfer):
               will be returned without padding. Extra pixels will be discarded.
 
             - pad: Implicit paddings on both sides of the input in depth, height and width. The number of "pad" will
-              be padded to the input Tensor borders. "pad" must be greater than or equal to 0.
+              be padded to the input Tensor borders. "pad_list" must be greater than or equal to 0.
 
         pad_list (Union(int, tuple[int])): The pad value to be filled. Default: 0. If `pad` is an integer, the paddings
             of head, tail, top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of six
             integers, the padding of head, tail, top, bottom, left and right equals to pad[0], pad[1], pad[2],
             pad[3], pad[4] and pad[5] correspondingly.
-        ceil_mode (bool): Whether to use ceil instead of floor to calculate output shape. Only effective in "pad" mode.
+        ceil_mode (Union[bool, None]): Whether to use ceil instead of floor to calculate output shape.
+            Only effective in "pad" mode.
             When "pad_mode" is "pad" and "ceil_mode" is "None", "ceil_mode" will be set as "False". Default: None.
         data_format (str) : The optional value for data format. Currently only support 'NCDHW'. Default: 'NCDHW'.
 
@@ -3461,7 +3443,8 @@ class GetNext(Primitive):
     Returns the next element in the dataset queue.
 
     Note:
-        The GetNext operation needs to be associated with network and it also depends on the init_dataset interface,
+        The GetNext operation needs to be associated with network and it also depends
+        on the 'dataset' interface, For example, please refer to :class:`mindspore.dataset.MnistDataset` .
         it can't be used directly as a single operation.
         For details, please refer to :class:`mindspore.connect_network_with_dataset` source code.
 
@@ -3469,7 +3452,7 @@ class GetNext(Primitive):
         types (list[:class:`mindspore.dtype`]): The type of the outputs.
         shapes (list[tuple[int]]): The dimensionality of the outputs.
         output_num (int): The output number, length of `types` and `shapes`.
-        shared_name (str): The queue name of `init_dataset` interface.
+        shared_name (str): Queue name to fetch the data.
 
     Inputs:
         No inputs.
@@ -3823,7 +3806,7 @@ class BCEWithLogitsLoss(PrimitiveWithInfer):
         ValueError: If `reduction` is not one of 'none', 'mean' or 'sum'.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> logits = Tensor(np.array([[-0.8, 1.2, 0.7], [-0.1, -0.4, 0.7]]), mindspore.float32)
@@ -3839,6 +3822,7 @@ class BCEWithLogitsLoss(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, reduction='mean'):
         """Initialize BCEWithLogitsLoss"""
+        super().__init__("BCEWithLogitsLoss")
         self.reduction = validator.check_string(reduction, ['none', 'sum', 'mean'], 'reduction', self.name)
 
     def infer_shape(self, logits, label, weight, pos_weight):
@@ -4149,7 +4133,9 @@ class ROIAlign(PrimitiveWithInfer):
             feature map coordinates. Suppose the height of a RoI is `ori_h` in the raw image and `fea_h` in the
             input feature map, the `spatial_scale` must be `fea_h / ori_h`.
         sample_num (int): Number of sampling points. Default: 2.
-        roi_end_mode (int): Number must be 0 or 1. Default: 1.
+        roi_end_mode (int): Number must be 0 or 1. If roi_end_mode=0, use the legacy implementation.
+            If roi_end_mode=1, end pixel of the roi_box will be shifted by +1*spatial_scale. Default: 1.
+
 
     Inputs:
         - **features** (Tensor) - The input features, whose shape must be :math:`(N, C, H, W)`.
@@ -4404,7 +4390,10 @@ class AdamWeightDecay(PrimitiveWithInfer):
 
     def infer_dtype(self, var_dtype, m_dtype, v_dtype, lr_dtype, beta1_dtype, beta2_dtype,
                     epsilon_dtype, decay_dtype, grad_dtype):
-        args = {"var": var_dtype, "m": m_dtype, "v": v_dtype, "grad": grad_dtype}
+        args = {"var": var_dtype, "grad": grad_dtype}
+        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
+
+        args = {"m": m_dtype, "v": v_dtype}
         validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
 
         args = {"lr": lr_dtype, "beta1": beta1_dtype, "beta2": beta2_dtype, "epsilon": epsilon_dtype,
@@ -4583,7 +4572,7 @@ class FusedSparseAdam(PrimitiveWithInfer):
     Outputs:
         Tuple of 3 Tensors, this operator will update the input parameters directly, the outputs are useless.
 
-        - **var** (Tensor) - A Tensor with shape :math:`(1, )`.
+        - **var** (Tensor) - A Tensor with shape :math:`(N, *)`.
         - **m** (Tensor) - A Tensor with shape :math:`(1, )`.
         - **v** (Tensor) - A Tensor with shape :math:`(1, )`.
 
@@ -4658,7 +4647,7 @@ class FusedSparseAdam(PrimitiveWithInfer):
             raise ValueError(f"For '{self.name}', the shape of updates should be [] or "
                              f"grad_shape = indices_shape + var_shape[1:], but got var_shape: {var_shape}, "
                              f"indices_shape: {indices_shape}, grad_shape: {grad_shape}.")
-        return [1], [1], [1]
+        return var_shape, [1], [1]
 
     def infer_dtype(self, var_dtype, m_dtype, v_dtype, beta1_power_dtype, beta2_power_dtype, lr_dtype,
                     beta1_dtype, beta2_dtype, epsilon_dtype, grad_dtype, indices_dtype):
@@ -4733,7 +4722,7 @@ class FusedSparseLazyAdam(PrimitiveWithInfer):
     Outputs:
         Tuple of 3 Tensors, this operator will update the input parameters directly, the outputs are useless.
 
-        - **var** (Tensor) - A Tensor with shape :math:`(1, )`.
+        - **var** (Tensor) - A Tensor with shape :math:`(N, *)`.
         - **m** (Tensor) - A Tensor with shape :math:`(1, )`.
         - **v** (Tensor) - A Tensor with shape :math:`(1, )`.
 
@@ -4809,7 +4798,7 @@ class FusedSparseLazyAdam(PrimitiveWithInfer):
             raise ValueError(f"For '{self.name}', the shape of updates should be [] or "
                              f"grad_shape = indices_shape + var_shape[1:], but got var_shape: {var_shape}, "
                              f"indices_shape: {indices_shape}, grad_shape: {grad_shape}.")
-        return [1], [1], [1]
+        return var_shape, [1], [1]
 
     def infer_dtype(self, var_dtype, m_dtype, v_dtype, beta1_power_dtype, beta2_power_dtype, lr_dtype,
                     beta1_dtype, beta2_dtype, epsilon_dtype, grad_dtype, indices_dtype):
@@ -4853,7 +4842,7 @@ class FusedSparseFtrl(PrimitiveWithInfer):
     Outputs:
         Tuple of 3 Tensor, this operator will update the input parameters directly, the outputs are useless.
 
-        - **var** (Tensor) - A Tensor with shape :math:`(1, )`.
+        - **var** (Tensor) - A Tensor with shape :math:`(N, *)`.
         - **accum** (Tensor) - A Tensor with shape :math:`(1, )`.
         - **linear** (Tensor) - A Tensor with shape :math:`(1, )`.
 
@@ -4923,7 +4912,7 @@ class FusedSparseFtrl(PrimitiveWithInfer):
             validator.check('var_shape[1:]', var_shape[1:], 'grad_shape[1:]', grad_shape[1:], Rel.EQ, self.name)
         validator.check_int(len(indices_shape), 1, Rel.EQ, "indices rank", self.name)
         validator.check('grad_shape[0]', grad_shape[0], 'indices_shape[0]', indices_shape[0], Rel.EQ, self.name)
-        return [1], [1], [1]
+        return var_shape, [1], [1]
 
     def infer_dtype(self, var_dtype, accum_dtype, linear_dtype, grad_dtype, indices_dtype):
         args = {"var_dtype": var_dtype, "accum_dtype": accum_dtype,
@@ -4968,7 +4957,7 @@ class FusedSparseProximalAdagrad(PrimitiveWithInfer):
     Outputs:
         Tuple of 2 Tensors, this operator will update the input parameters directly, the outputs are useless.
 
-        - **var** (Tensor) - A Tensor with shape :math:`(1, )`.
+        - **var** (Tensor) - A Tensor with shape :math:`(N, *)`.
         - **accum** (Tensor) - A Tensor with shape :math:`(1, )`.
 
     Raises:
@@ -5025,7 +5014,7 @@ class FusedSparseProximalAdagrad(PrimitiveWithInfer):
     def infer_shape(self, var_shape, accum_shape, lr_shape, l1_shape, l2_shape,
                     grad_shape, indices_shape):
         validator.check_int(len(indices_shape), 1, Rel.EQ, "indices rank", self.name)
-        return [1], [1]
+        return var_shape, [1]
 
     def infer_dtype(self, var_dtype, accum_dtype, lr_dtype, l1_dtype, l2_dtype,
                     grad_dtype, indices_dtype):
@@ -5191,7 +5180,6 @@ class BinaryCrossEntropy(Primitive):
     def __init__(self, reduction='mean'):
         """Initialize BinaryCrossEntropy."""
         self.reduction = validator.check_string(reduction, ['none', 'mean', 'sum'], 'reduction', self.name)
-
 
 
 class ApplyAdaMax(Primitive):
@@ -6665,8 +6653,7 @@ class Dropout(PrimitiveWithCheck):
         Seed1 (int): Seed1 value for random generating. Default: 0.
 
     Inputs:
-        - **x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
-          additional dimensions, with float16 or float32 data type.
+        - **x** (Tensor) - The input of Dropout, a Tensor of any shape with data type of float16 or float32.
 
     Outputs:
         - **output** (Tensor) - With the same shape and data type as `x`.
@@ -6735,7 +6722,7 @@ class Dropout2D(PrimitiveWithInfer):
                     or if the dim of input is not 4-D.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> dropout = ops.Dropout2D(keep_prob=0.5)
@@ -6748,18 +6735,9 @@ class Dropout2D(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, keep_prob=0.5):
         """Initialize Dropout2D."""
+        super().__init__("Dropout2D")
         self.keep_prob = validator.check_value_type("keep_prob", keep_prob, [float], self.name)
         self.keep_prob = validator.check_float_range(keep_prob, 0.0, 1.0, Rel.INC_BOTH, "keep_prob", self.name)
-
-    def infer_shape(self, x_shape):
-        validator.check_int(len(x_shape), 4, Rel.EQ, "dim of input", self.name)
-        return x_shape, x_shape
-
-    def infer_dtype(self, x_dtype):
-        valid_dtypes = mstype.int_type + (mstype.float16, mstype.float32)
-        validator.check_tensor_dtype_valid("x", x_dtype, valid_dtypes, self.name)
-        mask_dtype = mstype.tensor_type(mstype.bool_)
-        return x_dtype, mask_dtype
 
 
 class Dropout3D(PrimitiveWithInfer):
@@ -6793,7 +6771,7 @@ class Dropout3D(PrimitiveWithInfer):
                     or if the dim of input is not 5-D.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> dropout = ops.Dropout3D(keep_prob=0.5)
@@ -6806,18 +6784,9 @@ class Dropout3D(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, keep_prob=0.5):
         """Initialize Dropout3D."""
+        super().__init__("Dropout3D")
         self.keep_prob = validator.check_value_type("keep_prob", keep_prob, [float], self.name)
         self.keep_prob = validator.check_float_range(keep_prob, 0.0, 1.0, Rel.INC_BOTH, "keep_prob", self.name)
-
-    def infer_shape(self, x_shape):
-        validator.check_int(len(x_shape), 5, Rel.EQ, "dim of input", self.name)
-        return x_shape, x_shape
-
-    def infer_dtype(self, x_dtype):
-        valid_dtypes = mstype.int_type + (mstype.float16, mstype.float32)
-        validator.check_tensor_dtype_valid("x", x_dtype, valid_dtypes, self.name)
-        mask_dtype = mstype.tensor_type(mstype.bool_)
-        return x_dtype, mask_dtype
 
 
 class CTCLoss(Primitive):
@@ -7471,7 +7440,7 @@ class LRN(PrimitiveWithInfer):
         TypeError: If `x` is not a Tensor.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([[[[0.1], [0.2]],
@@ -7488,6 +7457,7 @@ class LRN(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, depth_radius=5, bias=1.0, alpha=1.0, beta=0.5, norm_region="ACROSS_CHANNELS"):
         """Initialize LRN"""
+        super().__init__("LRN")
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
         validator.check_value_type("depth_radius", depth_radius, [int], self.name)
         validator.check_value_type("bias", bias, [float], self.name)
@@ -7496,14 +7466,6 @@ class LRN(PrimitiveWithInfer):
         validator.check_value_type("norm_region", norm_region, [str], self.name)
         validator.check_string(norm_region, ['ACROSS_CHANNELS'], 'norm_region', self.name)
         validator.check_non_negative_int(depth_radius, "depth_radius", self.name)
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid("x", x_dtype, (mstype.float16, mstype.float32,), self.name)
-        return x_dtype
-
-    def infer_shape(self, x_shape):
-        validator.check_int(len(x_shape), 4, Rel.EQ, "x_shape", self.name)
-        return x_shape
 
 
 class AvgPool3D(Primitive):
@@ -7530,8 +7492,8 @@ class AvgPool3D(Primitive):
         strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
             the depth, height and width of movement are both strides, or a tuple of three int numbers that
             represent depth, height and width of movement respectively. Default: 1.
-        pad_mode (str): The optional value for pad mode, is "SAME", "VALID", "PAD".
-            Default: "VALID".
+        pad_mode (str): The optional value for pad mode, is "same", "valid", "pad".
+            Default: "valid".
 
             - same: Adopts the way of completion. The depth, height and width of the output will be the same as
               the input. The total number of padding will be calculated in depth, horizontal and vertical
@@ -9059,3 +9021,307 @@ class GridSampler3D(Primitive):
         validator.check_string(padding_mode, ['zeros', 'border', 'reflection'], 'padding_mode', self.name)
         validator.check_bool(align_corners, 'align_corners', self.name)
         self.init_prim_io_names(inputs=['input_x', 'grid'], outputs=['output'])
+
+
+class FractionalMaxPool(Primitive):
+    r"""
+    Performs fractional max pooling on the input.
+
+    Fractional max pooling is similar to regular max pooling, In regular max pooling, you downsize an
+    input set by taking the maximum value of smaller N x N subsections of the set (often 2x2), and try
+    to reduce the set by a factor of N, where N is an integer. Fractional max pooling, means that the
+    overall reduction ratio N does not have to be an integer.
+    The sizes of the pooling regions are generated randomly but are fairly uniform.
+
+    .. warning::
+        "pooling_ratio", currently only supports row and col dimension and should be >= 1.0, the first
+        and last elements must be 1.0 because we don't allow pooling on batch and channels dimensions.
+
+    Args:
+        pooling_ratio (list(float)): Decide the shape of output, is a list of floats that has length >= 4.
+            Pooling ratio for each dimension of value should be >=0, currently only support for row and col
+            dimension. The first and last elements must be 1.0 because we don't allow pooling on batch and
+            channels dimensions.
+        pseudo_random(bool): An optional bool. Defaults to False. When set to True, generates the pooling
+            sequence in a pseudo random fashion, otherwise, in a random fashion.
+            Check paper Benjamin Graham, Fractional Max-Pooling for difference between pseudo_random and
+            random.
+        overlapping(bool): An optional bool. Defaults to False. When set to True, it means when pooling,
+            the values at the boundary of adjacent pooling cells are used by both cells.
+        deterministic(bool): An optional bool. Defaults to False. When set to True, a fixed pooling region
+            will be used when iterating over a FractionalMaxPool node in the computation graph. Mainly
+            used in unit test to make FractionalMaxPool deterministic.
+        seed(int): An optional int. Defaults to 0. If either seed or seed2 are set to be non-zero, the
+            random number generator is seeded by the given seed. Otherwise, it is seeded by a random seed.
+        seed2(int): An optional int. Defaults to 0. An second seed to avoid seed collision.
+
+    Inputs:
+        - **x** (Tensor) -The data type must be one of the following types: float32, float64, int32, int64.
+          Tensor of shape :math:`(N, H_{in}, W_{in}, C_{in})`.
+
+    Outputs:
+        - **y** (Tensor) - the output of FractionalMaxPool, has the same data type with `x`.
+          Tensor of shape :math:`(N, H_{out}, W_{out}, C_{out})`.
+
+        - **row_pooling_sequence** (Tensor) - A tensor of type int64, the result list of pool boundary rows.
+
+        - **col_pooling_sequence** (Tensor) - A tensor of type int64, the result list of pool boundary cols.
+
+    Raises:
+        TypeError: If data type of `x` is not float32, float64, int32, int64.
+        TypeError: If `x` is not a 4D tensor.
+        ValueError: If element of `x` equals 0 or is less than 0.
+        ValueError: If `pooling_ratio` is a list whose length is not equal to 4.
+        ValueError: If the first and last element of `pooling_ratio` is not equal to 1.0.
+        ValueError: If `seed` or `seed2` not equal to 0 when `deterministic` is false.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = np.array([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]).reshape([1,4,4,1]).astype(np.int64)
+        >>> pooling_ratio=[1.0,1.5,1.5,1.0]
+        >>> fractionalmaxpool_op = ops.FractionalMaxPool(pooling_ratio=pooling_ratio)
+        >>> output = fractionalmaxpool_op(Tensor(x))
+        >>> print(output)
+        (Tensor(shape=[1, 2, 2, 1], dtype=Int64, value=
+        [[[[ 6],
+           [ 8]],
+          [[14],
+           [16]]]]), Tensor(shape=[3], dtype=Int64, value= [0, 2, 4]), Tensor(shape=[3], dtype=Int64, value= [0, 2, 4]))
+    """
+
+    @prim_attr_register
+    def __init__(self, pooling_ratio, pseudo_random=False, overlapping=False, deterministic=False, seed=0, seed2=0):
+        """Initialize FractionalMaxPool."""
+        self.init_prim_io_names(inputs=["x"], outputs=["y", "row_pooling_sequence", "col_pooling_sequence"])
+        validator.check_value_type('pooling_ratio', pooling_ratio, [list], self.name)
+        for item in pooling_ratio:
+            validator.check_value_type("pooling_ratio_item", item, float, self.name)
+        validator.check_value_type("pseudo_random", pseudo_random, [bool], self.name)
+        validator.check_value_type("overlapping", overlapping, [bool], self.name)
+        validator.check_value_type("deterministic", deterministic, [bool], self.name)
+        validator.check_value_type("seed", seed, [int], self.name)
+        validator.check_value_type("seed2", seed2, [int], self.name)
+
+
+class FractionalMaxPool3DWithFixedKsize(Primitive):
+    r"""
+    3D fractional max pooling operation.
+
+    This operator applies a 3D fractional max pooling over an input signal composed of several input planes.
+    The max-pooling operation is applied in kD x kH x kW regions by a stochastic step size determined
+    by the target output size.
+    The number of output features is equal to the number of input planes.
+
+    Refer to the paper `Fractional MaxPooling by Ben Graham <https://arxiv.org/abs/1412.6071>`_  for more details.
+
+    The input and output data format can be "NCDHW" and "NDHWC". N is the batch size, C is the number of channels,
+    D the feature depth, H is the feature height, and W is the feature width.
+
+    Args:
+        ksize (Union[float, tuple]): The target ksize is D x H x W.
+            ksize can be a tuple, or a single K for K x K x K.
+            specifying the window size (D, H, W) of the input tensor.
+
+        output_shape (Union[int, tuple]): The target output_shape is D x H x W.
+            output_shape can be a tuple, or a single H for H x H x H.
+            specifying the size (D, H, W) of the output tensor.
+
+        data_format (str) : The optional value for data format.
+            Currently support 'NCDHW' and 'NHDWC'. Default: 'NCDHW'.
+
+    Inputs:
+        - **x** (Tensor) - The input of FractionalMaxPool3DWithFixedKsize, which is a 4D or 5D tensor.
+          Tensor of data type : float16, float32, double, int32, int64.
+          Supported shape :math:`(N, C, D_{in}, H_{in}, W_{in})` or :math:`(N, D_{in}, H_{in}, W_{in}, C)`.
+
+        - **random_samples** (Tensor) - The random step of FractionalMaxPool3DWithFixedKsize, which is a 3D tensor.
+          Tensor of data type : float16, float32, double, and value is between (0, 1).
+          Supported shape :math:`(N, C, 3)`
+
+    Outputs:
+        Outputs:
+        - **y** (Tensor) - A tensor, the output of FractionalMaxPool3DWithFixedKsize.
+        Has the same data type with `x`.
+        Tensor of shape :math:`(N, C, D_{out}, H_{out}, W_{out})` or :math:`(N, D_{out}, H_{out}, W_{out}, C)`.
+
+        - **argmax** (Tensor) - A tensor, the indices along with the outputs.
+        Has the same shape as the `y` and int32 or int64 data type.
+
+    Raises:
+        TypeError: If `input_x` is not a 4D or 5D tensor.
+        TypeError: If `random_samples` is not a 3D tensor.
+        TypeError: If data type of `x` is not float16, float32, double, int32, int64.
+        TypeError: If dtype of `random_samples` is not float16, float32, double.
+        TypeError: If dtype of `argmax` is not int32, int64.
+        ValueError: If `output_shape` is a tuple and if `output_shape` length is not 3.
+        ValueError: If `ksize` is a tuple and if `ksize` length is not 3.
+        ValueError: If numbers in `output_shape` or `ksize` is not positive.
+        ValueError: If `data_format` is neither 'NCDHW' nor 'NDHWC'.
+        ValueError: If the first dimension size of `input_x` and `random_samples` is not equal.
+        ValueError: If the second dimension size of `input_x` and `random_samples` is not equal.
+        ValueError: If the third dimension size of `random_samples` is not 3.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16])
+        ...       .reshape([1, 1, 2, 2, 4]), mstype.float32)
+        >>> random_samples = Tensor(np.array([0.7, 0.7, 0.7]).reshape([1, 1, 3]), mstype.float32)
+        >>> ksize = (1.0, 1.0, 1.0)
+        >>> output_shape = (1, 1, 2)
+        >>> net = ops.FractionalMaxPool3DWithFixedKsize(ksize = ksize, output_shape = output_shape)
+        >>> output, argmax = net(x, random_samples)
+        >>> print(output)
+        >>> print(argmax)
+        [[[[[13. 16.]]]]]
+        [[[[[12 15]]]]]
+    """
+    @prim_attr_register
+    def __init__(self, ksize, output_shape, data_format="NCDHW"):
+        """Initialize FractionalMaxPool3DWithFixedKsize."""
+        self.init_prim_io_names(inputs=["x", "random_samples"], outputs=["y", "argmax"])
+        validator.check_value_type("ksize", ksize, [float, tuple], self.name)
+        self.ksize = ksize
+        if isinstance(self.ksize, float):
+            self.ksize = (ksize, ksize, ksize)
+        if len(self.ksize) != 3:
+            raise ValueError(f"For '{self.name}', attr 'ksize' should be an positive float number or a tuple of "
+                             f"three float numbers, but got {len(self.ksize)} numbers.")
+        for item in self.ksize:
+            validator.check_positive_float(item, 'ksize item', self.name)
+        self.output_shape = validator.check_value_type("output_shape", output_shape, [int, tuple], self.name)
+        self.data_format = validator.check_string(data_format, ['NCDHW', 'NDHWC'], 'data_format', self.name)
+        self.output_shape = _check_3d_int_or_tuple("output_shape", output_shape,
+                                                   self.name, allow_five=False, ret_five=False)
+        self.add_prim_attr("ksize", self.ksize)
+        self.add_prim_attr("output_shape", self.output_shape)
+
+
+class FractionalAvgPool(Primitive):
+    r"""
+    Performs fractional avg pooling on the input.
+
+    Fractional avg pooling is similar to regular avg pooling, In regular avg pooling, you downsize an
+    input set by taking the avgrage value of smaller N x N subsections of the set (often 2x2), and try
+    to reduce the set by a factor of N, where N is an integer. Fractional avg pooling, means that the
+    overall reduction ratio N does not have to be an integer. In each pooling region, a mean operation
+    is performed.
+
+    .. warning::
+        "pooling_ratio", currently only supports row and col dimension and should be >= 1.0, the first
+        and last elements must be 1.0 because we don't allow pooling on batch and channels dimensions.
+
+    Args:
+        pooling_ratio (list(float)): Decide the shape of output, is a list of floats that has length >= 4.
+            Pooling ratio for each dimension of value should be >=0, currently only support for row and col
+            dimension. The first and last elements must be 1.0 because we don't allow pooling on batch and
+            channels dimensions.
+        pseudo_random(bool): An optional bool. Defaults to False. When set to True, generates the pooling
+            sequence in a pseudorandom fashion, otherwise, in a random fashion.
+            Check paper Benjamin Graham, Fractional Max-Pooling for difference between pseudo_random and
+            random.
+        overlapping(bool): An optional bool. Defaults to False. When set to True, it means when pooling,
+            the values at the boundary of adjacent pooling cells are used by both cells.
+        deterministic(bool): An optional bool. Defaults to False. When set to True, a fixed pooling region
+            will be used when iterating over a FractionalAvgPool node in the computation graph. Mainly
+            used in unit test to make FractionalAvgPool deterministic.
+        seed(int): An optional int. Defaults to 0. If either seed or seed2 are set to be non-zero, the
+            random number generator is seeded by the given seed. Otherwise, it is seeded by a random seed.
+        seed2(int): An optional int. Defaults to 0. An second seed to avoid seed collision.
+
+    Inputs:
+        - **x** (Tensor) -The data type must be one of the following types: float32, float64, int32, int64.
+          Tensor of shape :math:`(N, H_{in}, W_{in}, C_{in})`.
+
+    Outputs:
+        - **y** (Tensor) - A tensor, the output of FractionalAvgPool, has the same data type with `x`.
+          Tensor of shape :math:`(N, H_{out}, W_{out}, C_{out})`.
+
+        - **row_pooling_sequence** (Tensor) - A tensor of type int64, the result list of pool boundary rows.
+
+        - **col_pooling_sequence** (Tensor) - A tensor of type int64, the result list of pool boundary cols.
+
+    Raises:
+        TypeError: If data type of `x` is not float32, float64, int32, int64.
+        TypeError: If `x` is not a 4D tensor.
+        ValueError: If element of `x` equals 0 or is less than 0.
+        ValueError: If `pooling_ratio` is a list whose length is not equal to 4.
+        ValueError: If the first and last element of `pooling_ratio` is not equal to 1.0.
+        ValueError: If seed or seed2 not equals to 0 when deterministic is false.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = np.array([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]).reshape([1,4,4,1]).astype(np.int64)
+        >>> pooling_ratio=[1.0,1.5,1.5,1.0]
+        >>> fractionalavgpool_op = ops.FractionalAvgPool(pooling_ratio=pooling_ratio)
+        >>> output = fractionalavgpool_op(Tensor(x))
+        >>> print(output)
+        (Tensor(shape=[1, 2, 2, 1], dtype=Int64, value=
+        [[[[ 3],
+           [ 5]],
+          [[11],
+           [13]]]]), Tensor(shape=[3], dtype=Int64, value= [0, 2, 4]), Tensor(shape=[3], dtype=Int64, value= [0, 2, 4]))
+    """
+    @prim_attr_register
+    def __init__(self, pooling_ratio, pseudo_random=False, overlapping=False, deterministic=False, seed=0, seed2=0):
+        """Initialize FractionalAvgPool."""
+        self.init_prim_io_names(inputs=["x"], outputs=["y", "row_pooling_sequence", "col_pooling_sequence"])
+        validator.check_value_type('pooling_ratio', pooling_ratio, [list], self.name)
+        for item in pooling_ratio:
+            validator.check_value_type("pooling_ratio_item", item, float, self.name)
+        validator.check_value_type("pseudo_random", pseudo_random, [bool], self.name)
+        validator.check_value_type("overlapping", overlapping, [bool], self.name)
+        validator.check_value_type("deterministic", deterministic, [bool], self.name)
+        validator.check_value_type("seed", seed, [int], self.name)
+        validator.check_value_type("seed2", seed2, [int], self.name)
+
+
+class NthElement(Primitive):
+    r"""
+    Finds values of the n-th order statistic for the last dimension.
+    If the input is a vector (rank-1), finds the entries which is the nth-smallest value in
+    the vector and outputs their values as scalar tensor.
+    For matrices (resp. higher rank input), computes the entries which is the nth-smallest value in
+    each row (resp. vector along the last dimension). Thus, values.shape = input.shape[:-1].
+
+    Args:
+        reverse (bool): An optional bool. Defaults to False. When set to True, find the nth-largest value
+          in the vector and vice versa.
+
+    Inputs:
+        - **input** (Tensor) - A Tensor. 1-D or higher with last dimension at least n+1.
+        - **n** (int or Tensor) -  If the n is a tensor, it should be a 0-D tensor, dtype is int32.
+          Valid range of n is [0, input.shape[-1]).
+
+    Outputs:
+        Tensor, values.shape = input.shape[:-1]. The dtype is same to the input.
+
+    Raises:
+        TypeError: If the type  of input is out of the valid list.
+        TypeError: If the n is not int32 or not a Tensor.
+        ValueError: If n is out of [0, input.shape[-1]).
+
+
+    Supported Platforms:
+         ``Ascend`` ``CPU``
+
+    Examples:
+        >>> input = Tensor(np.array([[1,2,3],[4,5,6]]) , mstype.int8)
+        >>> n = 1
+        >>> net = P.NthElement()
+        >>> out = net(input, n)
+        >>> print(out)
+        [2 5]
+    """
+    @prim_attr_register
+    def __init__(self, reverse=False):
+        """Initialize NthElement."""
+        self.reverse = validator.check_value_type("reverse", reverse, [bool], self.name)
+        self.add_prim_attr("reverse", self.reverse)
+        self.init_prim_io_names(inputs=['input', 'n'],
+                                outputs=['output'])

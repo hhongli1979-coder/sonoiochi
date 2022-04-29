@@ -269,7 +269,8 @@ class ReLU(Cell):
     Activation_function#/media/File:Activation_rectified_linear.svg>`_ .
 
     Inputs:
-        - **x** (Tensor) - The input of ReLU is a Tensor of any dimension. The data type is `number <https://www.mindspore.cn/docs/api/en/master/api_python/mindspore.html#mindspore.dtype>`_ .
+        - **x** (Tensor) - The input of ReLU is a Tensor of any dimension. The data type is `number <https://www.mind
+          spore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ .
 
     Outputs:
         Tensor, with the same type and shape as the `x`.
@@ -307,7 +308,7 @@ class ReLU6(Cell):
 
     .. math::
 
-        \min(\max(0, x), 6).
+        Y = \min(\max(0, x), 6).
 
     The input is a Tensor of any valid shape.
 
@@ -621,7 +622,7 @@ class PReLU(Cell):
 
     .. math::
 
-        prelu(x_i)= \max(0, x_i) + w * \min(0, x_i),
+        PReLU(x_i)= \max(0, x_i) + w * \min(0, x_i),
 
     where :math:`x_i` is an element of an channel of the input.
 

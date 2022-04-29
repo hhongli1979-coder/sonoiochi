@@ -126,9 +126,11 @@ std::vector<int64_t> GetOutputShapes(const CNodePtr &cnode) {
 }
 }  // namespace
 
-void ReshapeKernel::Execute() {
+void ReshapeKernelMod::Execute() {
   MS_LOG(INFO) << "Execute host ReshapeKernel Start";
-  auto cnode = cnode_ptr_.lock();
+  auto node = anf_node_.lock();
+  MS_EXCEPTION_IF_NULL(node);
+  auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
 
   auto address_x = AnfAlgo::GetPrevNodeMutableOutputAddr(cnode, 0);
@@ -148,8 +150,6 @@ void ReshapeKernel::Execute() {
       MS_LOG(EXCEPTION) << "Execute ReshapeKernel memcpy_s failed";
     }
   } else {
-    // cppcheck-suppress unreadVariable
-    auto lock = device::KernelRuntime::LockRuntime();
     if (!output_addr->AsyncDeviceToDevice(output_shapes, input_size_byte, address_x->type_id(), address_x->GetPtr(),
                                           address_x->format())) {
       MS_LOG(EXCEPTION) << "Host Reshape sync device to device failed.";
@@ -158,9 +158,11 @@ void ReshapeKernel::Execute() {
   MS_LOG(INFO) << "Execute host ReshapeKernel End";
 }
 
-void ReshapeKernel::Execute(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs) {
+void ReshapeKernelMod::Execute(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs) {
   MS_LOG(INFO) << "Execute host ReshapeKernel Start";
-  auto cnode = cnode_ptr_.lock();
+  auto node = anf_node_.lock();
+  MS_EXCEPTION_IF_NULL(node);
+  auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
 
   if (inputs.empty() || outputs.empty()) {
@@ -175,17 +177,13 @@ void ReshapeKernel::Execute(const std::vector<AddressPtr> &inputs, const std::ve
 
   size_t input_size_byte = LongToSize(GetArrProd(cnode)) * abstract::TypeIdSize(type_x);
   // cppcheck-suppress unreadVariable
-  auto lock = device::KernelRuntime::LockRuntime();
+  auto lock = device::KernelRuntime::LockRuntime(stream_);
   auto status =
     rtMemcpyAsync(output_addr, outputs[0]->size, address_x, input_size_byte, RT_MEMCPY_DEVICE_TO_DEVICE, stream_);
   if (status != RT_ERROR_NONE) {
     MS_LOG(ERROR) << "Call rtMemcpyAsync failed, ret = 0x" << status;
   }
   MS_LOG(INFO) << "Execute host ReshapeKernel End";
-}
-
-device::DynamicKernelPtr ReshapeKernelMod::GenDynamicKernel(const CNodePtr &cnode_ptr, void *stream_ptr) {
-  return std::make_shared<ReshapeKernel>(stream_ptr, cnode_ptr);
 }
 }  // namespace kernel
 }  // namespace mindspore

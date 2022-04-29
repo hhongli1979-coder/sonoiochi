@@ -66,6 +66,15 @@ namespace pipeline {
 namespace {
 bool ExistControlFlow(const FuncGraphPtr &func_graph) { return !func_graph->func_graphs_used_total().empty(); }
 
+bool EnableGradForScalar(const abstract::AbstractBasePtr &abs) {
+  return MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) && abs->BuildType() != nullptr &&
+         abs->BuildType()->isa<Number>();
+}
+
+bool EnableTupleBroaden(const abstract::AbstractBasePtr &abs) {
+  return abs->isa<abstract::AbstractTuple>() && abs->cast<abstract::AbstractTuplePtr>()->ContainsAllBroadenTensors();
+}
+
 void UpdateFuncGraphParameter(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   std::vector<AnfNodePtr> new_paras;
@@ -78,11 +87,8 @@ void UpdateFuncGraphParameter(const FuncGraphPtr &func_graph) {
     }
     AbstractBasePtr par_abs = param_node->abstract();
     MS_EXCEPTION_IF_NULL(par_abs);
-    if (par_abs->isa<abstract::AbstractUndetermined>() ||
-        (MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) && par_abs->BuildType() != nullptr &&
-         par_abs->BuildType()->isa<Number>()) ||
-        (par_abs->isa<abstract::AbstractTuple>() &&
-         par_abs->cast<abstract::AbstractTuplePtr>()->ContainsAllBroadenTensors())) {
+    if (par_abs->isa<abstract::AbstractUndetermined>() || par_abs->BuildValue() == kAnyValue ||
+        EnableGradForScalar(par_abs) || EnableTupleBroaden(par_abs)) {
       new_paras.push_back(param_node);
     }
   }
@@ -856,9 +862,9 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
     context_ptr->set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, enable_loop_sink);
     backend_ptr->set_is_multi_graph_sink(is_multi_graph_sink);
   };
-
+  auto mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
   // PYNATIVE: no need set any context.
-  if (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+  if (mode == kPynativeMode) {
     MS_LOG(INFO) << "Run graph mode with pynative.";
     set_ctx(false, false, false);
     return;
@@ -879,7 +885,7 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
 
   // GRAPH | Dynamic Shape : KernelByKernel path in MindRT.
   if (IsDynamicShapeGraph(func_graph)) {
-    MS_LOG(INFO) << "Run Graph mode with kernelbykernel(Dynamic Shape).";
+    MS_LOG(INFO) << "Run graph mode with kernelbykernel(Dynamic Shape).";
     set_ctx(false, false, false);
     return;
   }
@@ -921,6 +927,11 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
   // GRAPH | normal network and if/for/switch scenario etc : MultiGraph path in MindRT.
   MS_LOG(INFO) << "Run graph mode with multigraph sink.";
   set_ctx(true, true, true);
+  auto is_task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
+  auto enable_hccl = context_ptr->get_param<bool>(MS_CTX_ENABLE_HCCL);
+  if (!is_task_sink && mode == kGraphMode && enable_hccl && !common::UseMPI()) {
+    MS_LOG(EXCEPTION) << "current execute mode mush launch process with OpenMPI";
+  }
   return;
 }
 
@@ -1192,6 +1203,10 @@ bool StartPSSchedulerAction(const ResourcePtr &) {
 }
 
 bool DistributedSplitAction(const ResourcePtr &res) {
+  // Only run this action when the cluster is initialized.
+  if (!distributed::cluster::ClusterContext::instance()->initialized()) {
+    return true;
+  }
   MS_EXCEPTION_IF_NULL(res);
   FuncGraphPtr func_graph = res->func_graph();
   auto node = distributed::cluster::ClusterContext::instance()->node();
@@ -1447,6 +1462,7 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource) {
   }
 
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
+  (void)actions.emplace_back(std::make_pair("distribtued_split", DistributedSplitAction));
   if (ps::PSContext::instance()->is_worker()) {
     if (distributed::cluster::ClusterContext::instance()->initialized()) {
       MS_LOG(INFO) << "This worker is initialized. No need to add worker action.";

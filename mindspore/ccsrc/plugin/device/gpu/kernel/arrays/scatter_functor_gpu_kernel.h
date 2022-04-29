@@ -28,13 +28,12 @@ namespace mindspore {
 namespace kernel {
 
 static const std::map<std::string, ScatterFunctorType> kScatterFunctorTypeMap = {
-  {"ScatterUpdate", SCATTER_FUNC_UPDATE},
-  {"ScatterAdd", SCATTER_FUNC_ADD},
-  {"ScatterSub", SCATTER_FUNC_SUB},
+  {"ScatterUpdate", SCATTER_FUNC_UPDATE}, {"ScatterAdd", SCATTER_FUNC_ADD}, {"ScatterSub", SCATTER_FUNC_SUB},
+  {"ScatterMax", SCATTER_FUNC_MAX},       {"ScatterMin", SCATTER_FUNC_MIN},
 };
 
 template <typename T, typename S>
-class ScatterFunctorKernelMod : public NativeGpuKernelMod {
+class ScatterFunctorKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   ScatterFunctorKernelMod() { ResetResource(); }
   ~ScatterFunctorKernelMod() override = default;
@@ -59,21 +58,19 @@ class ScatterFunctorKernelMod : public NativeGpuKernelMod {
     std::string kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
     auto iter = kScatterFunctorTypeMap.find(kernel_name);
     if (iter == kScatterFunctorTypeMap.end()) {
-      MS_LOG(EXCEPTION)
-        << "For '" << kernel_name
-        << "Only support these scatter functors: ScatterUpdate, ScatterAdd or ScatterSub currently, but got "
-        << kernel_name;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "Only support these scatter functors: ScatterUpdate, ScatterAdd, "
+                        << "ScatterSub, ScatterMax or ScatterMin currently, but got " << kernel_name;
     } else {
       scatter_functor_type_ = iter->second;
     }
     kernel_node_ = kernel_node;
     size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 3) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be 3, but got " << input_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be 3, but got " << input_num;
     }
     size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs should be 1, but got " << output_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs must be 1, but got " << output_num;
     }
     auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     input_size_ = 1;

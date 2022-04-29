@@ -18,6 +18,7 @@ from copy import copy
 import numbers
 import numpy as np
 from mindspore import log as logger
+from mindspore.log import _LogActionOnce
 from .._c_expression import ParamInfo
 from . import dtype as mstype
 from .. import context
@@ -231,15 +232,15 @@ class Parameter(Tensor_):
         """Set `set_data` of current `Parameter`."""
         if isinstance(data, bool):
             raise ValueError('Parameter data can not be `bool`')
-        if isinstance(data, Tensor) and data.has_init:
+        if isinstance(data, Tensor):
+            if not data.has_init:
+                # make a copy of Tensor to init the parameter.
+                return (Tensor, data.asnumpy())
             if not _is_fl_mode():
                 if _is_in_parallel_mode() or _is_role_worker() or _is_role_sched() or _is_role_pserver():
                     # do not init data while in auto parallel.
                     return (Tensor, None, data.dtype, data.shape, data.init)
-            data = data.init_data().asnumpy()
-        elif isinstance(data, Tensor):
-            # make a copy of Tensor to init the parameter
-            return (Tensor, data.asnumpy(),)
+            return (Tensor, data.init_data())
         if isinstance(data, int):
             return (Tensor, data, mstype.int32)
         if isinstance(data, float):
@@ -514,6 +515,7 @@ class Parameter(Tensor_):
         new_param.param_info = self.param_info
         return new_param
 
+    @_LogActionOnce(logger=logger, key='add_pipeline_stage')
     def add_pipeline_stage(self, stage):
         logger.warning(f"This interface may be deleted in the future.")
         if not isinstance(stage, int) or stage < 0:
@@ -536,6 +538,19 @@ class Parameter(Tensor_):
             if not slice_shape:
                 raise ValueError(f"Can not change the shape of Parameter which has been initialized."
                                  f" Current shape is {current_shape}, and incoming is {data_shape}.")
+
+    @staticmethod
+    def _from_tensor(tensor, *args, **kwargs):
+        """Create a `Parameter` that data is shared from a `Tensor`."""
+        if not isinstance(tensor, Tensor_):
+            raise TypeError(f"The type of input must be Tensor, but got {type(tensor)}.")
+        param = Tensor_.__new__(Parameter)
+        Tensor_.__init__(param, tensor)
+        param.init = None
+        param.init_mode = None
+        param.is_default_input_init = False
+        Parameter.__init__(param, tensor, *args, **kwargs)
+        return param
 
     def set_data(self, data, slice_shape=False):
         """
@@ -670,8 +685,9 @@ class ParameterTuple(tuple):
         names = set()
         for x in data:
             if not isinstance(x, Parameter):
-                raise TypeError(f"ParameterTuple input should be `Parameter` collection."
-                                f"But got a {type(iterable)}, {iterable}")
+                raise TypeError(f"For ParameterTuple initialization, "
+                                f"ParameterTuple input should be 'Parameter' collection, "
+                                f"but got a {type(iterable)}. ")
             if id(x) not in ids:
                 if x.name in names:
                     raise ValueError("The value {} , its name '{}' already exists. "

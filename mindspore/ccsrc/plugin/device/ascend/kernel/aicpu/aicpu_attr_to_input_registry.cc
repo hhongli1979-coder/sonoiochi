@@ -18,7 +18,7 @@
 
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "base/core_ops.h"
+#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
 namespace kernel {
@@ -30,7 +30,9 @@ namespace kernel {
  * }
  */
 std::map<string, std::vector<std::pair<string, size_t>>> AicpuOpAttrToInputMap = {
-  {prim::kPrimOneHot->name(), {{"depth", 1}}}, {prim::kPrimConcat->name(), {{"axis", 0}}}};
+  {prim::kPrimOneHot->name(), {{"depth", 1}}},
+  {prim::kPrimConcat->name(), {{"axis", 0}}},
+  {prim::kPrimTranspose->name(), {{"perm", 1}}}};
 
 bool GetAicpuOpAttrToInputInfo(const CNodePtr &kernel_node, std::vector<std::pair<string, size_t>> *info) {
   std::string op_name = common::AnfAlgo::GetCNodeName(kernel_node);

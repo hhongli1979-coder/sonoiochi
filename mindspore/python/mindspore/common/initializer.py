@@ -94,7 +94,8 @@ class Zero(Initializer):
 
     Examples:
         >>> import mindspore
-        >>> from mindspore.common.initializer import initializer, Zero
+        >>> from mindspore import Zero
+        >>> from mindspore.common.initializer import initializer
         >>> tensor1 = initializer(Zero(), [1, 2, 3], mindspore.float32)
         >>> tensor2 = initializer('zeros', [1, 2, 3], mindspore.float32)
     """
@@ -109,7 +110,8 @@ class One(Initializer):
 
     Examples:
         >>> import mindspore
-        >>> from mindspore.common.initializer import initializer, One
+        >>> from mindspore import One
+        >>> from mindspore.common.initializer import initializer
         >>> tensor1 = initializer(One(), [1, 2, 3], mindspore.float32)
         >>> tensor2 = initializer('ones', [1, 2, 3], mindspore.float32)
     """
@@ -189,12 +191,14 @@ def _calculate_gain(nonlinearity, param=None):
             # True/False are instances of int, hence check above
             negative_slope = param
         else:
-            raise ValueError("'negative_slope' {} is not a valid number. When 'nonlinearity' has been set to "
+            raise ValueError("For 'HeUniform', 'negative_slope' {} is not a valid number."
+                             "When 'nonlinearity' has been set to "
                              "'leaky_relu', 'negative_slope' should be int or float type, but got "
                              "{}.".format(param, type(param)))
         res = math.sqrt(2.0 / (1 + negative_slope ** 2))
     else:
-        raise ValueError("The argument 'nonlinearity' should be one of ['sigmoid', 'tanh', 'relu' or 'leaky_relu'], "
+        raise ValueError("For 'HeUniform', the argument 'nonlinearity' should be one of "
+                         "['sigmoid', 'tanh', 'relu' or 'leaky_relu'], "
                          "but got {}.".format(nonlinearity))
     return res
 
@@ -245,7 +249,8 @@ class XavierUniform(Initializer):
 
     Examples:
         >>> import mindspore
-        >>> from mindspore.common.initializer import initializer, XavierUniform
+        >>> from mindspore import XavierUniform
+        >>> from mindspore.common.initializer import initializer
         >>> tensor1 = initializer(XavierUniform(), [1, 2, 3], mindspore.float32)
         >>> tensor2 = initializer('xavier_uniform', [1, 2, 3], mindspore.float32)
     """
@@ -289,7 +294,8 @@ class HeUniform(Initializer):
 
     Examples:
         >>> import mindspore
-        >>> from mindspore.common.initializer import initializer, HeUniform
+        >>> from mindspore import HeUniform
+        >>> from mindspore.common.initializer import initializer
         >>> tensor1 = initializer(HeUniform(), [1, 2, 3], mindspore.float32)
         >>> tensor2 = initializer('he_uniform', [1, 2, 3], mindspore.float32)
     """
@@ -335,7 +341,8 @@ class HeNormal(Initializer):
 
     Examples:
         >>> import mindspore
-        >>> from mindspore.common.initializer import initializer, HeNormal
+        >>> from mindspore import HeNormal
+        >>> from mindspore.common.initializer import initializer
         >>> tensor1 = initializer(HeNormal(), [1, 2, 3], mindspore.float32)
         >>> tensor2 = initializer('he_normal', [1, 2, 3], mindspore.float32)
     """
@@ -386,7 +393,8 @@ class Identity(Initializer):
 
     Examples:
         >>> import mindspore
-        >>> from mindspore.common.initializer import initializer, Identity
+        >>> from mindspore import Identity
+        >>> from mindspore.common.initializer import initializer
         >>> tensor1 = initializer(Identity(), [2, 3], mindspore.float32)
         >>> tensor2 = initializer('identity', [2, 3], mindspore.float32)
     """
@@ -413,7 +421,8 @@ class Sparse(Initializer):
 
     Examples:
         >>> import mindspore
-        >>> from mindspore.common.initializer import initializer, Sparse
+        >>> from mindspore import Sparse
+        >>> from mindspore.common.initializer import initializer
         >>> tensor1 = initializer(Sparse(sparsity=0.1, sigma=0.01), [5, 8], mindspore.float32)
     """
     def __init__(self, sparsity, sigma=0.01):
@@ -450,7 +459,8 @@ class Dirac(Initializer):
 
     Examples:
         >>> import mindspore
-        >>> from mindspore.common.initializer import initializer, Dirac
+        >>> from mindspore import Dirac
+        >>> from mindspore.common.initializer import initializer
         >>> tensor1 = initializer(Dirac(groups=2), [6, 4, 3, 3], mindspore.float32)
         >>> tensor2 = initializer("dirac", [6, 4, 3, 3], mindspore.float32)
     """
@@ -469,8 +479,8 @@ class Dirac(Initializer):
         shapes = arr.shape
         if shapes[0] % self.groups != 0:
             raise ValueError("For Dirac initializer, the first dimension of"
-                             "the initialized tensor must be divisible by group, "
-                             "but got {}/{}.".format(shapes[0], self.groups))
+                             "the initialized tensor must be divisible by groups, "
+                             "but got first dimension{}, groups{}.".format(shapes[0], self.groups))
 
         out_channel_per_group = shapes[0] // self.groups
         min_dim = min(out_channel_per_group, shapes[1])
@@ -501,7 +511,8 @@ class Orthogonal(Initializer):
 
     Examples:
         >>> import mindspore
-        >>> from mindspore.common.initializer import initializer, Orthogonal
+        >>> from mindspore import Orthogonal
+        >>> from mindspore.common.initializer import initializer
         >>> tensor1 = initializer(Orthogonal(gain=2.), [2, 3, 4], mindspore.float32)
         >>> tensor2 = initializer('orthogonal', [2, 3, 4], mindspore.float32)
     """
@@ -538,10 +549,10 @@ class VarianceScaling(Initializer):
     Generates an random array with scaling in order to initialize a tensor.
     When `distribution` is 'truncated_normal' or 'untruncated_normal', the value will be sampled from truncated or
     untruncated normal distribution with a mean of 0 and a scaled standard deviation
-    :math:`stddev = \sqrt{\scale{6}{n}}`. :math:`n` will be the number of input units if `mode` is 'fan_in',
+    :math:`stddev = \sqrt{\frac{scale}{n}}`. :math:`n` will be the number of input units if `mode` is 'fan_in',
     the number of output units if `mode` is 'fan_out', the average of 'fan_in' and 'fan_out' if `mode` is 'fan_avg'.
     When `distribution` is 'uniform', the value will be sampled from a uniform distribution within the limit of
-    :math:`[-\sqrt{\scale{3*scale}{n}}, \sqrt{\scale{3*scale}{n}}]`.
+    :math:`[-\sqrt{\frac{3*scale}{n}}, \sqrt{\frac{3*scale}{n}}]`.
 
     Args:
         scale (float): The scaling factor. Default: 1.0.
@@ -556,7 +567,8 @@ class VarianceScaling(Initializer):
 
     Examples:
         >>> import mindspore
-        >>> from mindspore.common.initializer import initializer, VarianceScaling
+        >>> from mindspore import VarianceScaling
+        >>> from mindspore.common.initializer import initializer
         >>> tensor1 = initializer(VarianceScaling(scale=1.0, mode='fan_out',
         ...                                       distribution='untruncated_normal'), [2, 3], mindspore.float32)
         >>> tensor2 = initializer('varianceScaling', [2, 3], mindspore.float32)
@@ -564,15 +576,16 @@ class VarianceScaling(Initializer):
     def __init__(self, scale=1.0, mode='fan_in', distribution='truncated_normal'):
         super(VarianceScaling, self).__init__(scale=scale, mode=mode, distribution=distribution)
         if scale <= 0.:
-            raise ValueError("For VarianceScaling initializer, scale must be greater than 0, but got {}.".format(scale))
+            raise ValueError("For VarianceScaling initializer, "
+                             "the argument 'scale' must be greater than 0, but got {}.".format(scale))
 
         if mode not in ['fan_in', 'fan_out', 'fan_avg']:
-            raise ValueError('For VarianceScaling initializer, mode must be fan_in, '
-                             'fan_out or fan_avg, but got {}.'.format(mode))
+            raise ValueError("For VarianceScaling initializer, the argument 'mode' must be fan_in, "
+                             "fan_out or fan_avg, but got {}.".format(mode))
 
         if distribution not in ['uniform', 'truncated_normal', 'untruncated_normal']:
-            raise ValueError('For VarianceScaling initializer, distribution must be uniform, '
-                             'truncated_norm or untruncated_norm, but got {}.'.format(distribution))
+            raise ValueError("For VarianceScaling initializer, the argument 'distribution' must be uniform, "
+                             "truncated_norm or untruncated_norm, but got {}.".format(distribution))
 
         self.scale = scale
         self.mode = mode
@@ -612,7 +625,8 @@ class Uniform(Initializer):
 
     Examples:
         >>> import mindspore
-        >>> from mindspore.common.initializer import initializer, Uniform
+        >>> from mindspore import Uniform
+        >>> from mindspore.common.initializer import initializer
         >>> tensor1 = initializer(Uniform(), [1, 2, 3], mindspore.float32)
         >>> tensor2 = initializer('uniform', [1, 2, 3], mindspore.float32)
     """
@@ -640,7 +654,8 @@ class Normal(Initializer):
 
     Examples:
         >>> import mindspore
-        >>> from mindspore.common.initializer import initializer, Normal
+        >>> from mindspore import Normal
+        >>> from mindspore.common.initializer import initializer
         >>> tensor1 = initializer(Normal(), [1, 2, 3], mindspore.float32)
         >>> tensor2 = initializer('normal', [1, 2, 3], mindspore.float32)
     """
@@ -668,7 +683,8 @@ class TruncatedNormal(Initializer):
 
     Examples:
         >>> import mindspore
-        >>> from mindspore.common.initializer import initializer, TruncatedNormal
+        >>> from mindspore import TruncatedNormal
+        >>> from mindspore.common.initializer import initializer
         >>> tensor1 = initializer(TruncatedNormal(), [1, 2, 3], mindspore.float32)
         >>> tensor2 = initializer('truncatedNormal', [1, 2, 3], mindspore.float32)
     """
@@ -712,7 +728,8 @@ def initializer(init, shape=None, dtype=mstype.float32):
         >>> import numpy as np
         >>> import mindspore
         >>> from mindspore import Tensor
-        >>> from mindspore.common.initializer import initializer, One
+        >>> from mindspore import One
+        >>> from mindspore.common.initializer import initializer
         >>> data = Tensor(np.zeros([1, 2, 3]), mindspore.float32)
         >>> tensor1 = initializer(data, [1, 2, 3], mindspore.float32)
         >>> tensor2 = initializer('ones', [1, 2, 3], mindspore.float32)
@@ -720,14 +737,15 @@ def initializer(init, shape=None, dtype=mstype.float32):
         >>> tensor4 = initializer(0, [1, 2, 3], mindspore.float32)
     """
     if not isinstance(init, (Tensor, numbers.Number, str, Initializer)):
-        raise TypeError("The type of the 'init' argument should be 'Tensor', 'number', 'string' "
+        raise TypeError("For 'initializer', the type of the 'init' argument should be 'Tensor', 'number', 'string' "
                         "or 'initializer', but got {}.".format(type(init)))
 
     if isinstance(init, Tensor):
         init_shape = init.shape
         shape = shape if isinstance(shape, (tuple, list)) else [shape]
         if shape is not None and init_shape != tuple(shape):
-            raise ValueError("The shape of the 'init' argument should be same as the argument 'shape', but got the "
+            raise ValueError("For 'initializer', the shape of the 'init' argument should be same as "
+                             "the argument 'shape', but got the "
                              "'init' shape {} and the 'shape' {}.".format(list(init.shape), shape))
         return init
 
@@ -738,7 +756,8 @@ def initializer(init, shape=None, dtype=mstype.float32):
 
     for value in shape if shape is not None else ():
         if not isinstance(value, int) or value <= 0:
-            raise ValueError(f"The argument 'shape' is invalid, the value of 'shape' must be positive integer, "
+            raise ValueError(f"For 'initializer', the argument 'shape' is invalid, the value of 'shape' "
+                             f"must be positive integer, "
                              f"but got {shape}")
 
     if isinstance(init, str):

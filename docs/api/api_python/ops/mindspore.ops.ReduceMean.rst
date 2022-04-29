@@ -3,7 +3,7 @@ mindspore.ops.ReduceMean
 
 .. py:class:: mindspore.ops.ReduceMean(keep_dims=False)
 
-    默认情况下，输出张量各维度上的平均值，以达到对所有维度进行归约的目的。也可以对指定维度进行求平均值归约。
+    默认情况下，输出Tensor各维度上的平均值，以达到对所有维度进行归约的目的。也可以对指定维度进行求平均值归约。
 
     通过指定 `keep_dims` 参数，来控制输出和输入的维度是否相同。
 
@@ -24,7 +24,7 @@ mindspore.ops.ReduceMean
 
     - 如果轴为int，取值为2，并且keep_dims为False，则输出的shape为 :math:`(x_1, x_3, ..., x_R)` 。
 
-    - 如果轴为int，取值为2，并且keep_dims为False，则输出的shape为 :math:`(x_1, x_4, ..., x_R)` 。
+    - 如果轴为tuple(int)或list(int)，取值为(2, 3)，并且keep_dims为False，则输出的shape为 :math:`(x_1, x_4, ..., x_R)` 。
 
     **异常：**
 

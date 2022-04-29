@@ -44,6 +44,7 @@
 #include "src/delegate/tensorrt/op/allgather_tensorrt.h"
 #include "src/delegate/tensorrt/op/lstm_tensorrt.h"
 #include "src/delegate/tensorrt/op/fullyconnected_tensorrt.h"
+#include "src/delegate/tensorrt/op/normalize_tensorrt.h"
 
 namespace mindspore::lite {
 TensorRTDelegate::~TensorRTDelegate() {
@@ -92,6 +93,7 @@ Status TensorRTDelegate::Init() {
     {schema::PrimitiveType_Conv2dTransposeFusion, GetTensorRTOp<DeconvolutionTensorRT>},
     {schema::PrimitiveType_SubFusion, GetTensorRTOp<ElementWiseTensorRT>},
     {schema::PrimitiveType_DivFusion, GetTensorRTOp<ElementWiseTensorRT>},
+    {schema::PrimitiveType_RealDiv, GetTensorRTOp<ElementWiseTensorRT>},
     {schema::PrimitiveType_PowFusion, GetTensorRTOp<ElementWiseTensorRT>},
     {schema::PrimitiveType_AddFusion, GetTensorRTOp<ElementWiseTensorRT>},
     {schema::PrimitiveType_MulFusion, GetTensorRTOp<ElementWiseTensorRT>},
@@ -103,6 +105,7 @@ Status TensorRTDelegate::Init() {
     {schema::PrimitiveType_Gather, GetTensorRTOp<GatherTensorRT>},
     {schema::PrimitiveType_LSTM, GetTensorRTOp<LSTMTensorRT>},
     {schema::PrimitiveType_MatMulFusion, GetTensorRTOp<MatMulTensorRT>},
+    {schema::PrimitiveType_LayerNormFusion, GetTensorRTOp<NormalizeTensorRT>},
     {schema::PrimitiveType_FullConnection, GetTensorRTOp<FullyConnectedTensorRT>},
     {schema::PrimitiveType_AvgPoolFusion, GetTensorRTOp<PoolTensorRT>},
     {schema::PrimitiveType_MaxPoolFusion, GetTensorRTOp<PoolTensorRT>},

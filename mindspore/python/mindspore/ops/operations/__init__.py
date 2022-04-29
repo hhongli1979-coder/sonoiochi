@@ -19,7 +19,6 @@ Primitive operator classes.
 A collection of operators to build neural networks or to compute functions.
 """
 
-from ..function.array_func import (unique)
 from . import _quant_ops
 from ._embedding_cache_ops import (CacheSwapTable, UpdateCache, MapCacheIdx, SubAndFilter,
                                    MapUniform, DynamicAssign, PadAndShift)
@@ -39,15 +38,16 @@ from .array_ops import (Argmax, Argmin, Cast, Concat, Pack, Stack, Unpack, Unsta
                         SameTypeShape, ScatterAdd, ScatterSub, ScatterMul, ScatterDiv, ScatterMax, ScatterMin,
                         ScatterUpdate, ScalarToArray, ScalarToTensor, ScatterNd, ScatterNdUpdate, Select,
                         Shape, DynamicShape, TensorShape, Size, Slice, Split, SplitV, TransShape, ParallelConcat,
-                        Padding,
-                        UniqueWithPad, ScatterNdAdd, ScatterNdSub, ScatterNonAliasingAdd, ReverseV2, Rint,
-                        Squeeze, StridedSlice, Tile, TensorScatterUpdate, TensorScatterAdd, EditDistance, Sort,
-                        Transpose, ConjugateTranspose, TruncatedNormal, TupleToArray, UnsortedSegmentMin, UnsortedSegmentMax,
+                        Padding, UniqueWithPad, ScatterNdMax, ScatterNdMin,
+                        ScatterNdAdd, ScatterNdSub, ScatterNdMul, ScatterNdDiv, ScatterNonAliasingAdd, ReverseV2, Rint,
+                        Squeeze, StridedSlice, Tile, EditDistance, Sort, Transpose, ConjugateTranspose, TupleToArray,
+                        UnsortedSegmentMin, UnsortedSegmentMax,
                         UnsortedSegmentProd, UnsortedSegmentSum, SpaceToDepth, DepthToSpace, SpaceToBatch,
                         BatchToSpace, SpaceToBatchND, BatchToSpaceND, BroadcastTo, InplaceUpdate, ReverseSequence,
                         EmbeddingLookup, Unique, GatherD, Identity, Range, MaskedFill, MaskedSelect, SearchSorted,
-                        TensorScatterMax, TensorScatterMin, TensorScatterSub, ScatterElements, ExtractVolumePatches,
-                        LowerBound, UpperBound, Cummax)
+                        TensorScatterUpdate, TensorScatterMax, TensorScatterMin, TensorScatterAdd, TensorScatterSub,
+                        TensorScatterMul, TensorScatterDiv,
+                        ScatterElements, ScatterAddWithAxis, ExtractVolumePatches, LowerBound, UpperBound, Cummax)
 from .comm_ops import (AllGather, AllReduce, NeighborExchange, NeighborExchangeV2, AlltoAll, _AllSwap, ReduceScatter,
                        Broadcast,
                        _MirrorOperator, _MirrorMiniStepOperator, _MiniStepAllGather, ReduceOp, _VirtualDataset,
@@ -59,7 +59,6 @@ from .debug_ops import (ImageSummary, InsertGradientOf, HookBackward, ScalarSumm
                         TensorSummary, HistogramSummary, Print, Assert)
 from .image_ops import (CropAndResize, NonMaxSuppressionV3, HSVToRGB)
 from .inner_ops import (ScalarCast, Randperm, NoRepeatNGram, LambApplyOptimizerAssign, LambApplyWeightAssign,
-                        MakeRefKey,
                         FusedWeightScaleApplyMomentum, FusedCastAdamWeightDecay, FusedAdaFactor,
                         FusedAdaFactorWithGlobalNorm)
 from .math_ops import (Abs, ACos, Asin, Asinh, AddN, AccumulateNV2, AssignAdd, AssignSub, Atan2, BatchMatMul,
@@ -76,7 +75,7 @@ from .math_ops import (Abs, ACos, Asin, Asinh, AddN, AccumulateNV2, AssignAdd, A
                        Sin, Sqrt, Rsqrt, BesselI0, BesselI1, BesselI0e, BesselI1e, TruncateDiv, TruncateMod, Addcdiv,
                        Addcmul, Square, Sub, TensorAdd, Add, Sign, Round, SquareSumAll, Atan, Atanh, Cosh, Sinh, Eps,
                        Tan, MatrixInverse, IndexAdd, Erfinv, Conj, Real, Imag, Complex, Trunc, IsClose, LuSolve,
-                       CholeskyInverse)
+                       CholeskyInverse, BesselJ0, BesselJ1)
 from .nn_ops import (LSTM, SGD, Adam, AdamWeightDecay, FusedSparseAdam, FusedSparseLazyAdam, AdamNoUpdateParam,
                      ApplyMomentum, BatchNorm, BiasAdd, Conv2D, Conv3D, Conv2DTranspose, Conv3DTranspose,
                      DepthwiseConv2dNative,
@@ -128,7 +127,6 @@ from .sponge_update_ops import (ConstrainForceCycleWithVirial, RefreshUintCrd, L
                                 ConstrainForceVirial, ConstrainForce, Constrain)
 
 __all__ = [
-    'unique',
     'HSVToRGB',
     'CeLU',
     'Ger',
@@ -249,7 +247,6 @@ __all__ = [
     'DivNoNan',
     'Inv',
     'Invert',
-    'TruncatedNormal',
     'Fill',
     'Ones',
     'Zeros',
@@ -343,6 +340,10 @@ __all__ = [
     'ScatterMin',
     'ScatterNdAdd',
     'ScatterNdSub',
+    'ScatterNdDiv',
+    'ScatterNdMul',
+    'ScatterNdMax',
+    'ScatterNdMin',
     'ScatterNonAliasingAdd',
     'ReverseV2',
     'Rint',
@@ -351,15 +352,12 @@ __all__ = [
     'Pad',
     'MirrorPad',
     'GatherNd',
-    'TensorScatterUpdate',
-    'TensorScatterAdd',
     'ScatterUpdate',
     'ScatterNdUpdate',
     'Floor',
     'NMSWithMask',
     'IOU',
     'Partial',
-    'MakeRefKey',
     'Depend',
     'UpdateState',
     'identity',
@@ -465,6 +463,8 @@ __all__ = [
     "BesselI1",
     "BesselI0e",
     "BesselI1e",
+    "BesselJ0",
+    "BesselJ1",
     "Atan",
     "Atanh",
     "Tan",
@@ -496,10 +496,15 @@ __all__ = [
     "SearchSorted",
     "IndexAdd",
     "AdaptiveAvgPool2D",
+    'TensorScatterUpdate',
     "TensorScatterMax",
     "TensorScatterMin",
+    "TensorScatterAdd",
     "TensorScatterSub",
+    "TensorScatterMul",
+    "TensorScatterDiv",
     "ScatterElements",
+    "ScatterAddWithAxis",
     "NonZero",
     "SoftShrink",
     "FFT3D",

@@ -18,6 +18,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include "fl/server/iteration.h"
 
 namespace mindspore {
 namespace fl {
@@ -26,7 +27,7 @@ void DistributedMetadataStore::Initialize(const std::shared_ptr<ps::core::Server
   MS_EXCEPTION_IF_NULL(server_node);
   server_node_ = server_node;
   local_rank_ = server_node_->rank_id();
-  server_num_ = ps::PSContext::instance()->initial_server_num();
+  server_num_ = server_node->server_num();
   InitHashRing();
   return;
 }
@@ -85,7 +86,7 @@ void DistributedMetadataStore::ResetMetadata(const std::string &name) {
   return;
 }
 
-bool DistributedMetadataStore::UpdateMetadata(const std::string &name, const PBMetadata &meta, std::string *reason) {
+bool DistributedMetadataStore::UpdateMetadata(const std::string &name, const PBMetadata &meta) {
   if (router_ == nullptr) {
     MS_LOG(WARNING) << "The consistent hash ring is not initialized yet.";
     return false;
@@ -106,9 +107,7 @@ bool DistributedMetadataStore::UpdateMetadata(const std::string &name, const PBM
     if (!communicator_->SendPbRequest(metadata_with_name, stored_rank, ps::core::TcpUserCommand::kUpdateMetadata,
                                       &update_meta_rsp_msg)) {
       MS_LOG(WARNING) << "Sending updating metadata message to server " << stored_rank << " failed.";
-      if (reason != nullptr) {
-        *reason = kNetworkError;
-      }
+      Iteration::GetInstance().NotifyNext(false, kNetworkError);
       return false;
     }
 

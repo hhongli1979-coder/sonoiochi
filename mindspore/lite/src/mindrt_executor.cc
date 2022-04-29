@@ -203,6 +203,9 @@ void MindrtExecutor::TransferGraphOutput() {
   for (auto tensor_map : *isolate_output_map_) {
     auto dst_tensor = tensor_map.second;
     auto src_tensor = tensor_map.first;
+    if (dst_tensor->data_type() == kNumberTypeGLUInt && src_tensor->data_type() == kNumberTypeGLUInt) {
+      continue;
+    }
     dst_tensor->set_shape(src_tensor->shape());
     /* dst tensor free in FreeOutputTensor */
 #ifdef ENABLE_FP16
@@ -215,8 +218,12 @@ void MindrtExecutor::TransferGraphOutput() {
       if (dst_tensor->allocator() != src_tensor->allocator()) {
         dst_tensor->set_allocator(src_tensor->allocator());
       }
-      dst_tensor->set_data(src_tensor->data());
-      if (IS_RUNTIME_ALLOCATOR(src_tensor->allocator()) == false) {
+      if (src_tensor->allocator() != nullptr) {
+        src_tensor->allocator()->IncRefCount(src_tensor->data(), dst_tensor->ref_count());
+        dst_tensor->set_data(src_tensor->data());
+        dst_tensor->set_own_data(src_tensor->own_data());
+      } else {
+        dst_tensor->set_data(src_tensor->data());
         src_tensor->set_data(nullptr);
       }
 #ifdef ENABLE_FP16
@@ -231,6 +238,9 @@ void MindrtExecutor::FreeOutputTensor() {
   for (auto tensor_map : *isolate_output_map_) {
     auto src_tensor = tensor_map.first;
     auto dst_tensor = tensor_map.second;
+    if (dst_tensor->data_type() == kNumberTypeGLUInt && src_tensor->data_type() == kNumberTypeGLUInt) {
+      continue;
+    }
     if (dst_tensor->allocator() != nullptr) {
       dst_tensor->FreeData();
     } else {

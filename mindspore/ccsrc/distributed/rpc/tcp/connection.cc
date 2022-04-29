@@ -212,12 +212,8 @@ void Connection::Close() {
       MS_LOG(ERROR) << "Failed to delete epoll event " << socket_fd;
     }
   }
-  if (!destination.empty()) {
-    if (recv_message != nullptr) {
-      delete recv_message;
-      recv_message = nullptr;
-    }
-  }
+
+  // There's no need to release the recv_message because the lifecycle of this data is passed to the caller.
 
   if (total_send_len != 0 && send_message != nullptr) {
     delete send_message;
@@ -254,12 +250,14 @@ int Connection::ReceiveMessage() {
     return 0;
   }
 
-  std::shared_ptr<MessageBase> msg(recv_message);
-  recv_message = nullptr;
-
   // Call msg handler if set
   if (message_handler) {
-    message_handler(msg);
+    auto result = message_handler(recv_message);
+    if (result != rpc::NULL_MSG) {
+      // Send the result message back to the tcp client if any.
+      FillSendMessage(result, "", false);
+      (void)Flush();
+    }
   } else {
     MS_LOG(INFO) << "Message handler was not found";
   }
@@ -354,7 +352,6 @@ void Connection::FillSendMessage(MessageBase *msg, const std::string &advertiseU
       // update metrics
       send_metrics->UpdateMax(msg->body.size());
       send_metrics->last_send_msg_name = msg->name;
-
       return;
     } else {
       if (advertise_addr_.empty()) {
@@ -419,7 +416,46 @@ void Connection::FillRecvMessage() {
   recv_kernel_msg.msg_iov = recv_io_vec;
   recv_kernel_msg.msg_iovlen = IntToSize(i);
   total_recv_len = msg->name.size() + recv_to.size() + recv_from.size() + msg->body.size();
+
+  // There is no need to delete recv_message first because the recv_message has already been returned to the caller and
+  // it's the caller's responsibility to release the received message after using it.
   recv_message = msg;
+}
+
+int Connection::Flush() {
+  int total_send_bytes = 0;
+  while (!send_message_queue.empty() || total_send_len != 0) {
+    if (total_send_len == 0) {
+      FillSendMessage(send_message_queue.front(), source, false);
+      send_message_queue.pop();
+    }
+    size_t sendLen = 0;
+    int retval = socket_operation->SendMessage(this, &send_kernel_msg, total_send_len, &sendLen);
+    if (retval == IO_RW_OK && sendLen > 0) {
+      total_send_len -= sendLen;
+      if (total_send_len == 0) {
+        // update metrics
+        send_metrics->UpdateError(false);
+
+        output_buffer_size -= send_message->body.size();
+        total_send_bytes += send_message->body.size();
+        delete send_message;
+        send_message = nullptr;
+        break;
+      }
+    } else if (retval == IO_RW_OK && sendLen == 0) {
+      // EAGAIN
+      MS_LOG(ERROR) << "Failed to send message and update the epoll event";
+      (void)recv_event_loop->UpdateEpollEvent(socket_fd, EPOLLOUT | EPOLLIN | EPOLLHUP | EPOLLERR);
+      continue;
+    } else {
+      // update metrics
+      send_metrics->UpdateError(true, error_code);
+      state = ConnectionState::kDisconnecting;
+      break;
+    }
+  }
+  return total_send_bytes;
 }
 
 int Connection::AddConnnectEventHandler() {

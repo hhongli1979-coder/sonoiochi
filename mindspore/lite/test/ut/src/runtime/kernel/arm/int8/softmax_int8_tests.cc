@@ -18,7 +18,7 @@
 #include <memory>
 #include "schema/inner/model_generated.h"
 #include "common/common_test.h"
-#include "mindspore/lite/src/runtime/kernel/arm/int8/softmax_int8.h"
+#include "mindspore/lite/src/runtime/kernel/cpu/int8/softmax_int8.h"
 #include "nnacl/softmax_parameter.h"
 #include "mindspore/lite/src/kernel_registry.h"
 
@@ -72,7 +72,7 @@ TEST_F(TestSoftmaxInt8, SoftmaxInt8) {
 
   auto ctx = std::make_shared<lite::InnerContext>();
   ASSERT_EQ(lite::RET_OK, ctx->Init());
-  kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeInt8, schema::PrimitiveType_Softmax};
+  kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeInt8, NHWC, schema::PrimitiveType_Softmax};
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   ASSERT_NE(creator, nullptr);
 

@@ -19,7 +19,7 @@
 #include <set>
 #include "abstract/param_validator.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -54,7 +54,7 @@ TypePtr FastGeLUGradInferType(const PrimitivePtr &prim, const std::vector<Abstra
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(FastGeLUGrad, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(FastGeLUGrad, BaseOperator);
 AbstractBasePtr FastGeLUGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                   const std::vector<AbstractBasePtr> &input_args) {
   auto infer_type = FastGeLUGradInferType(primitive, input_args);

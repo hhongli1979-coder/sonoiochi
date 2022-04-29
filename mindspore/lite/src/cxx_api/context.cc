@@ -26,11 +26,9 @@
 namespace mindspore {
 constexpr auto kModelOptionCpuEnableFP16 = "mindspore.option.cpu.enable_fp16";
 constexpr auto kModelOptionGPUEnableFP16 = "mindspore.option.gpu.enable_fp16";
-#ifdef ENABLE_OPENGL_TEXTURE
 constexpr auto kModelOptionGPUEnableGLTexture = "mindspore.option.gpu.enable_gl_texture_";
 constexpr auto kModelOptionGPUGLContext = "mindspore.option.gpu.gl_context_";
 constexpr auto kModelOptionGPUGLDisplay = "mindspore.option.gpu.gl_display_";
-#endif
 constexpr auto kModelOptionGPUDeviceID = "mindspore.option.gpu.device_id";
 constexpr auto kModelOptionGPURankID = "mindspore.option.gpu.rank_id";
 constexpr auto kModelOptionGPUGroupSize = "mindspore.option.gpu.group_size";
@@ -78,6 +76,22 @@ void Context::SetThreadNum(int32_t thread_num) {
     return;
   }
   data_->thread_num = thread_num;
+}
+
+void Context::SetInterOpParallelNum(int32_t parallel_num) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->inter_op_parallel_num_ = parallel_num;
+}
+
+int32_t Context::GetInterOpParallelNum() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return 0;
+  }
+  return data_->inter_op_parallel_num_;
 }
 
 int32_t Context::GetThreadNum() const {
@@ -269,7 +283,6 @@ bool GPUDeviceInfo::GetEnableFP16() const {
   return GetValue<bool>(data_, kModelOptionGPUEnableFP16);
 }
 
-#ifdef ENABLE_OPENGL_TEXTURE
 void GPUDeviceInfo::SetEnableGLTexture(bool is_enable_gl_texture) {
   if (data_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
@@ -317,25 +330,6 @@ void *GPUDeviceInfo::GetGLDisplay() const {
   }
   return GetValue<void *>(data_, kModelOptionGPUGLDisplay);
 }
-#else
-void GPUDeviceInfo::SetEnableGLTexture(bool is_enable_gl_texture) { MS_LOG(ERROR) << "Unsupported Feature."; }
-bool GPUDeviceInfo::GetEnableGLTexture() const {
-  MS_LOG(ERROR) << "Unsupported Feature.";
-  return false;
-}
-
-void GPUDeviceInfo::SetGLContext(void *gl_context) { MS_LOG(ERROR) << "Unsupported Feature."; }
-void *GPUDeviceInfo::GetGLContext() const {
-  MS_LOG(ERROR) << "Unsupported Feature.";
-  return nullptr;
-}
-
-void GPUDeviceInfo::SetGLDisplay(void *gl_display) { MS_LOG(ERROR) << "Unsupported Feature."; }
-void *GPUDeviceInfo::GetGLDisplay() const {
-  MS_LOG(ERROR) << "Unsupported Feature.";
-  return nullptr;
-}
-#endif
 
 void KirinNPUDeviceInfo::SetFrequency(int frequency) {
   if (data_ == nullptr) {

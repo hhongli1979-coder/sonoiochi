@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,7 +19,7 @@
 
 #include "ops/op_utils.h"
 #include "utils/tensor_construct_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
 
@@ -42,22 +42,22 @@ abstract::ShapePtr MatrixDeterminantInferShape(const PrimitivePtr &primitive,
 }
 
 TypePtr MatrixDeterminantInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  const std::set<TypePtr> valid_types = {kFloat32};
+  const std::set<TypePtr> valid_types = {kFloat32, kFloat64};
   auto infer_type = input_args[0]->BuildType();
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", infer_type, valid_types, prim->name());
   return infer_type;
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(MatrixDeterminant, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(MatrixDeterminant, BaseOperator);
 AbstractBasePtr MatrixDeterminantInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                        const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t input_num = 1;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
-  auto infertype = MatrixDeterminantInferType(primitive, input_args);
-  auto infershape = MatrixDeterminantInferShape(primitive, input_args);
-  return abstract::MakeAbstract(infershape, infertype);
+  auto infer_type = MatrixDeterminantInferType(primitive, input_args);
+  auto infer_shape = MatrixDeterminantInferShape(primitive, input_args);
+  return abstract::MakeAbstract(infer_shape, infer_type);
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(MatrixDeterminant, prim::kPrimMatrixDeterminant, MatrixDeterminantInfer, nullptr, true);
 }  // namespace ops

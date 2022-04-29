@@ -28,7 +28,6 @@ namespace mindspore {
 namespace parallel {
 Status BatchParallelInfo::CheckStrategy(const StrategyPtr &strategy) {
   if (CheckStrategyValue(strategy, inputs_shape_) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << " : Invalid strategy.";
     return FAILED;
   }
 
@@ -74,19 +73,10 @@ Status BatchParallelInfo::InferTensorMap() {
     return SUCCESS;
   }
 
-  if (strategy[0].empty()) {
-    MS_LOG(INFO) << name_ << ": the first element of strategy is empty";
-    return FAILED;
-  }
-
-  if (strategy[0][0] != stage_device_size_) {
-    MS_LOG(ERROR) << name_ << ": It is not a valid data parallel strategy.";
-    return FAILED;
-  }
   for (size_t i = 0; i < inputs_shape_.size(); i++) {
     Shape tensor_map_index;
     for (size_t j = 0; j < inputs_shape_[i].size(); ++j) {
-      if (strategy[i][j] == stage_device_size_ && j == 0) {
+      if (strategy[i][j] > 1 && j == 0) {
         tensor_map_index.push_back(0);
       } else {
         tensor_map_index.push_back(MAP_NONE);
@@ -133,6 +123,8 @@ Status BatchParallelInfo::SetCostUnderStrategy(const StrategyPtr &strategy) {
 std::vector<StrategyPtr> BatchParallelInfo::GenerateOpStrategies(int64_t stage_id) {
   StrategyPtr sp;
   Strategys strategy;
+  ComputeBatchSplitFlagList();
+
   for (size_t i = 0; i < inputs_shape_.size(); i++) {
     Shape temp(inputs_shape_[i].size(), 1);
     if (split_flag_list_[i]) {
@@ -146,12 +138,6 @@ std::vector<StrategyPtr> BatchParallelInfo::GenerateOpStrategies(int64_t stage_i
   return sp_vector;
 }
 
-void SparseSoftmaxCrossEntropyWithLogitsInfo::ReComputeBatchSplitFlagList() {
-  for (size_t i = 0; i < inputs_shape_.size(); i++) {
-    split_flag_list_[i] = true;
-  }
-}
-
 Status BatchParallelInfo::InferAsLossDivisor() {
   as_loss_divisor_ = 1;
   return SUCCESS;
@@ -162,24 +148,58 @@ void BatchParallelInfo::ReplaceNodeInputOrAttrs() {
     return;
   }
 
-  auto cnode = cnode_;
-  MS_EXCEPTION_IF_NULL(cnode);
-  if (cnode->size() != 2) {
-    MS_LOG(EXCEPTION) << name_ << ": The size of tile cnode's inputs must be 2";
+  for (auto &cnode : cnodes_) {
+    MS_EXCEPTION_IF_NULL(cnode);
+    if (cnode->size() != 2) {
+      MS_LOG(EXCEPTION) << name_ << ": The size of tile cnode's inputs must be 2";
+    }
+
+    if (!IsValueNode<ValueTuple>(cnode->input(1))) {
+      MS_LOG(EXCEPTION) << name_ << ": The input[1] of tile cnode is not ValueTuple.";
+    }
+
+    auto func_graph = cnode->func_graph();
+    MS_EXCEPTION_IF_NULL(func_graph);
+    auto manager = func_graph->manager();
+    MS_EXCEPTION_IF_NULL(manager);
+
+    ValuePtr replace_shape = MakeValue(replace_shape_);
+    AnfNodePtr val = NewValueNode(replace_shape);
+    (void)manager->Replace(cnode->input(1), val);
   }
-
-  if (!IsValueNode<ValueTuple>(cnode->input(1))) {
-    MS_LOG(EXCEPTION) << name_ << ": The input[1] of tile cnode is not ValueTuple.";
-  }
-
-  auto func_graph = cnode->func_graph();
-  MS_EXCEPTION_IF_NULL(func_graph);
-  auto manager = func_graph->manager();
-  MS_EXCEPTION_IF_NULL(manager);
-
-  ValuePtr replace_shape = MakeValue(replace_shape_);
-  AnfNodePtr val = NewValueNode(replace_shape);
-  (void)manager->Replace(cnode->input(1), val);
 }
+
+void SparseSoftmaxCrossEntropyWithLogitsInfo::ReComputeBatchSplitFlagList() {
+  for (size_t i = 0; i < inputs_shape_.size(); i++) {
+    split_flag_list_[i] = true;
+  }
+}
+
+Status CheckValidInfo::CheckStrategy(const StrategyPtr &strategy) {
+  if (CheckStrategyValue(strategy, inputs_shape_) != SUCCESS) {
+    MS_LOG(ERROR) << name_ << " : Invalid strategy.";
+    return FAILED;
+  }
+
+  Strategys stra = strategy->GetInputDim();
+  if (stra[0][1] != 1) {
+    MS_LOG(ERROR) << name_ << ": The second dimension of the first input can not be split, but got " << stra[0][1];
+    return FAILED;
+  }
+
+  if (stra[1][0] != 1) {
+    MS_LOG(ERROR) << name_ << ": The second input can not be split, but got " << stra[1][0];
+    return FAILED;
+  }
+  return SUCCESS;
+}
+
+Status CheckValidInfo::InferDevMatrixShape() {
+  Strategys stra = strategy_->GetInputDim();
+  dev_matrix_shape_.push_back(stra[0][0]);
+  return SUCCESS;
+}
+
+void CheckValidInfo::ReComputeBatchSplitFlagList() { split_flag_list_[0] = true; }
 }  // namespace parallel
 }  // namespace mindspore

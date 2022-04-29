@@ -3,7 +3,7 @@
 
 .. py:class:: mindspore.ops.Cast
 
-    返回指定新数据类型后的Tensor
+    转换输入Tensor的数据类型。
 
     **输入：**
     
@@ -16,5 +16,5 @@
 
     **异常：**
     
-    - **TypeError** - `input_x` 既不是Tensor也不是Number。
-    - **TypeError** - `type` 不是Number。
+    - **TypeError** - `input_x` 既不是Tensor也不是数值型。
+    - **TypeError** - `type` 不是数值型。

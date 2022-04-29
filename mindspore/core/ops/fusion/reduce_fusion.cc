@@ -22,12 +22,12 @@
 #include "ops/fusion/reduce_fusion.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
-MIND_API_BASE_IMPL(ReduceFusion, PrimitiveC, Reduce);
+MIND_API_OPERATOR_IMPL(ReduceFusion, Reduce);
 void ReduceFusion::set_keep_dims(const bool keep_dims) { (void)this->AddAttr(kKeepDims, api::MakeValue(keep_dims)); }
 
 void ReduceFusion::set_mode(const ReduceMode mode) {

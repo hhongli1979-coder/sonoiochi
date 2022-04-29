@@ -57,7 +57,6 @@ bool SchedulerNode::Start(const uint32_t &timeout) {
     MS_LOG(ERROR) << "Start Scheduler node timeout!";
     return false;
   }
-  node_manager_.UpdateClusterState(ClusterState::CLUSTER_READY);
 
   StartUpdatePersistentCommandTimer();
   MS_LOG(INFO) << "[Scheduler start]: 4. Successfully start scheduler, there are " << node_manager_.worker_num()
@@ -85,7 +84,26 @@ void SchedulerNode::RunRecovery() {
     MS_LOG(WARNING) << "There is no registered nodes in scheduler!";
     return;
   }
-  MS_LOG(INFO) << "The scheduler start run recovery!";
+  MS_LOG(INFO) << "The scheduler start run recovery!"
+               << " The worker num:" << clusterConfig.initial_worker_num
+               << ", the server num:" << clusterConfig.initial_server_num
+               << ", the scheduler ip:" << clusterConfig.scheduler_host
+               << ", the scheduler port:" << clusterConfig.scheduler_port
+               << ", the initial total node num:" << clusterConfig.initial_total_node_num
+               << ", the initial next worker rank id:" << clusterConfig.initial_next_worker_rank_id
+               << ", the initial next server rank id:" << clusterConfig.initial_next_server_rank_id
+               << ", the initial cluster state:" << kClusterState.at(clusterConfig.initial_cluster_state);
+
+  if (!clusterConfig.initial_registered_nodes_infos.empty()) {
+    for (const auto kvs : clusterConfig.initial_registered_nodes_infos) {
+      MS_LOG(INFO) << "The ip:" << kvs.second.ip_ << ", the port:" << kvs.second.port_
+                   << ", the node_id:" << kvs.second.node_id_
+                   << ", the node_role:" << CommUtil::NodeRoleToString(kvs.second.node_role_)
+                   << ", the rank_id_:" << kvs.second.rank_id_
+                   << ", the is_alive:" << CommUtil::BoolToString(kvs.second.is_alive);
+    }
+  }
+
   uint32_t worker_num = clusterConfig.initial_worker_num;
   uint32_t server_num = clusterConfig.initial_server_num;
 
@@ -94,6 +112,11 @@ void SchedulerNode::RunRecovery() {
   node_manager_.set_next_worker_rank_id(clusterConfig.initial_next_worker_rank_id);
   node_manager_.set_next_server_rank_id(clusterConfig.initial_next_server_rank_id);
   node_manager_.set_total_node_num(clusterConfig.initial_total_node_num);
+  if (clusterConfig.initial_cluster_state == ClusterState::CLUSTER_DISABLE_FLS) {
+    MS_LOG(WARNING) << "Scheduler recover and update cluster state from recovery file, cluster state is "
+                    << CommUtil::ClusterStateToString(clusterConfig.initial_cluster_state);
+    node_manager_.UpdateClusterState(clusterConfig.initial_cluster_state);
+  }
 
   for (const auto &kvs : initial_node_infos) {
     auto &node_id = kvs.first;
@@ -311,7 +334,6 @@ void SchedulerNode::ProcessRegister(const std::shared_ptr<TcpServer> &server,
       return;
     }
 
-    MS_LOG(INFO) << "The node id is registered.";
     if (connected_nodes_.count(node_id)) {
       (void)connected_nodes_.erase(node_id);
     }
@@ -344,45 +366,65 @@ void SchedulerNode::ProcessRegister(const std::shared_ptr<TcpServer> &server,
 
   if (node_manager_.IsAllNodesRegistered()) {
     if (!node_manager_.IsAllNodesAlive()) {
-      MS_LOG(ERROR) << "Do not broadcast nodes info because some server nodes are not alive.";
+      MS_LOG(ERROR)
+        << "Do not broadcast nodes info because some server nodes are not alive, and cluster will exit later.";
       return;
     }
-    is_ready_ = true;
-    MS_LOG(INFO) << "There are " << node_manager_.worker_num() << " workers and " << node_manager_.server_num()
-                 << " servers registered to scheduer, so the scheduler send meta data to worker/server.";
-    if (node_manager_.GetClusterState() == ClusterState::CLUSTER_SCALE_IN) {
-      auto nodes = node_manager_.nodes_info();
-      for (const auto &id : scale_in_node_ids_) {
-        MS_LOG(INFO) << "The scheduler send metadata to scale in node:" << id;
-        if (nodes.count(id)) {
-          auto scale_in_client = GetOrCreateClient(nodes[id]);
-          SendMetadata(scale_in_client, nodes[id].rank_id_);
-          node_manager_.UpdateHeartbeat(id);
-        }
-        if (connected_nodes_.count(id)) {
-          MS_LOG(INFO) << "remove scale in node id: " << id << " connection.";
-          connected_nodes_.erase(id);
-        }
+    if (!node_manager_.VerifyClusterNodesParam()) {
+      MS_LOG(ERROR) << "Do not broadcast nodes info because some server nodes info are not inconsistent, and cluster "
+                       "will exit later.";
+      return;
+    }
+    if (!BuildingNetwork()) {
+      MS_LOG(ERROR) << "Building network failed! Cluster will exit later.";
+    }
+  }
+}
+
+bool SchedulerNode::BuildingNetwork() {
+  if (node_manager_.GetClusterState() == ClusterState::CLUSTER_SCALE_IN) {
+    auto nodes = node_manager_.nodes_info();
+    for (const auto &id : scale_in_node_ids_) {
+      MS_LOG(INFO) << "The scheduler send metadata to scale in node:" << id;
+      if (nodes.count(id)) {
+        auto scale_in_client = GetOrCreateClient(nodes[id]);
+        SendMetadata(scale_in_client, nodes[id].rank_id_);
+        node_manager_.UpdateHeartbeat(id);
+      }
+      if (connected_nodes_.count(id)) {
+        MS_LOG(INFO) << "remove scale in node id: " << id << " connection.";
+        connected_nodes_.erase(id);
       }
     }
-    node_manager_.UpdateNodesInfo();
-    auto node_infos = node_manager_.nodes_info();
-    bool res = SendPrepareBuildingNetwork(node_infos);
-    if (!res) {
-      MS_LOG(ERROR) << "Prepare for building network failed!";
-      return;
-    }
-    MS_LOG(INFO) << "Prepare for building network success.";
-    for (const auto &kvs : node_infos) {
-      auto client = GetOrCreateClient(kvs.second);
-      MS_EXCEPTION_IF_NULL(client);
-      SendMetadata(client, kvs.second.rank_id_);
-      node_manager_.UpdateHeartbeat(kvs.first);
-    }
-    node_manager_.UpdateClusterState(ClusterState::CLUSTER_READY);
-    PersistMetaData();
-    wait_start_cond_.notify_all();
   }
+  node_manager_.UpdateNodesInfo();
+  auto node_infos = node_manager_.nodes_info();
+  bool res = SendPrepareBuildingNetwork(node_infos);
+  if (!res) {
+    MS_LOG(ERROR) << "Prepare for building network failed!";
+    return false;
+  }
+  is_ready_ = true;
+  MS_LOG(INFO) << "Prepare for building network success. There are " << node_manager_.worker_num() << " workers and "
+               << node_manager_.server_num()
+               << " servers registered to scheduer, so the scheduler send meta data to worker/server.";
+
+  for (const auto &kvs : node_infos) {
+    auto client = GetOrCreateClient(kvs.second);
+    MS_EXCEPTION_IF_NULL(client);
+    SendMetadata(client, kvs.second.rank_id_);
+    node_manager_.UpdateHeartbeat(kvs.first);
+  }
+
+  if (node_manager_.GetClusterState() == ClusterState::CLUSTER_DISABLE_FLS) {
+    MS_LOG(WARNING)
+      << "Cluster state is CLUSTER_DISABLE_FLS, do not need to change to CLUSTER_READY when building network.";
+  } else {
+    node_manager_.UpdateClusterState(ClusterState::CLUSTER_READY);
+  }
+  PersistMetaData();
+  wait_start_cond_.notify_all();
+  return true;
 }
 
 void SchedulerNode::ProcessFinish(const std::shared_ptr<TcpServer> &server, const std::shared_ptr<TcpConnection> &conn,
@@ -702,7 +744,7 @@ void SchedulerNode::StartUpdateClusterStateTimer() {
         node_manager_.UpdateClusterState(ClusterState::CLUSTER_EXIT);
       }
       std::this_thread::sleep_for(std::chrono::seconds(PSContext::instance()->cluster_config().heartbeat_interval));
-      node_manager_.UpdateCluster();
+      node_manager_.UpdateCluster(is_ready_);
       HandleNodeTimeoutForRecovery(node_manager_.QueryTimeOutNodesInfo());
 
       if (node_manager_.GetClusterState() == ClusterState::CLUSTER_EXIT) {
@@ -820,7 +862,7 @@ bool SchedulerNode::Finish(const uint32_t &) {
   return true;
 }
 
-void SchedulerNode::ProcessScaleoutRollback(const std::shared_ptr<HttpMessageHandler> &resp) {
+void SchedulerNode::ProcessScaleOutRollback(const std::shared_ptr<HttpMessageHandler> &resp) {
   MS_EXCEPTION_IF_NULL(resp);
   RequestProcessResult status(RequestProcessResultCode::kSuccess);
   if (node_manager_.GetClusterState() != ClusterState::CLUSTER_SCALE_OUT) {
@@ -829,8 +871,21 @@ void SchedulerNode::ProcessScaleoutRollback(const std::shared_ptr<HttpMessageHan
     resp->ErrorResponse(HTTP_BADREQUEST, status);
     return;
   }
-  // set the last worker num and last server num
+
+  if (node_manager_.GetClusterState() == ClusterState::CLUSTER_SCALE_OUT_ROLLBACK) {
+    std::string message =
+      "The cluster state is already in CLUSTER_SCALE_OUT_ROLLBACK, does not need to rollback again.";
+    ERROR_STATUS(status, RequestProcessResultCode::kSystemError, message);
+    resp->ErrorResponse(HTTP_BADREQUEST, status);
+    return;
+  }
+
+  if (!QueryNodeScaleState(resp)) {
+    return;
+  }
+
   ClusterConfig &clusterConfig = PSContext::instance()->cluster_config();
+  // set the last worker num and last server num and start cluster scale out rollback
   node_manager_.set_worker_num(clusterConfig.initial_worker_num);
   node_manager_.set_server_num(clusterConfig.initial_server_num);
   node_manager_.set_total_node_num(clusterConfig.initial_total_node_num);
@@ -838,17 +893,17 @@ void SchedulerNode::ProcessScaleoutRollback(const std::shared_ptr<HttpMessageHan
   MS_LOG(INFO) << "After scale out rollback, the last worker num:" << clusterConfig.initial_worker_num
                << ", the last server num:" << clusterConfig.initial_server_num;
 
+  node_manager_.UpdateClusterState(ClusterState::CLUSTER_SCALE_OUT_ROLLBACK);
   auto node_infos = node_manager_.nodes_info();
   node_manager_.ResetMetadata();
   for (const auto &kvs : node_infos) {
     auto client = GetOrCreateClient(kvs.second);
     MS_EXCEPTION_IF_NULL(client);
     MS_EXCEPTION_IF_NULL(leader_scaler_);
-    leader_scaler_->ScaleOutAsync(client, node_manager_);
+    leader_scaler_->ScaleOutRollbackAsync(client, node_manager_);
   }
 
   MS_LOG(INFO) << "Scheduler send scale out rollback successful.";
-  node_manager_.UpdateClusterState(ClusterState::CLUSTER_SCALE_OUT);
   nlohmann::json js;
   js["message"] = "Cluster scale out rollback success.";
   js["code"] = kSuccessCode;
@@ -857,6 +912,57 @@ void SchedulerNode::ProcessScaleoutRollback(const std::shared_ptr<HttpMessageHan
 
   resp->SetRespCode(HTTP_OK);
   resp->SendResponse();
+}
+
+bool SchedulerNode::QueryNodeScaleState(const std::shared_ptr<HttpMessageHandler> &resp) {
+  ClusterConfig &clusterConfig = PSContext::instance()->cluster_config();
+  uint64_t request_id = AddMessageTrack(clusterConfig.initial_server_num);
+  std::unordered_map<uint32_t, VectorPtr> outputs;
+
+  set_message_callback(request_id, [&]() {
+    receive_messages_mutex_.lock();
+    outputs = receive_messages_[request_id];
+    (void)receive_messages_.erase(request_id);
+    receive_messages_mutex_.unlock();
+  });
+
+  auto node_infos = node_manager_.nodes_info();
+  for (const auto &kvs : node_infos) {
+    if (kvs.second.node_role_ == NodeRole::SERVER) {
+      auto client = GetOrCreateClient(kvs.second);
+      MS_EXCEPTION_IF_NULL(client);
+      MS_EXCEPTION_IF_NULL(instance_manager_);
+      instance_manager_->QueryNodeScaleState(client, node_manager_, request_id, kvs.second);
+    }
+  }
+
+  bool res = Wait(request_id);
+  if (!res) {
+    std::string message = "The query node scale state is timeout.";
+    RequestProcessResult result(RequestProcessResultCode::kSystemError, message);
+    MS_LOG(WARNING) << message;
+    resp->ErrorResponse(HTTP_BADREQUEST, result);
+    return false;
+  }
+
+  for (const auto &output : outputs) {
+    std::string data = std::string(reinterpret_cast<char *>(output.second->data()), output.second->size());
+    nlohmann::json dataJson = nlohmann::json::parse(data);
+    if (dataJson["node_scale_state"] != "kWaiting") {
+      res = false;
+      break;
+    }
+  }
+
+  if (!res) {
+    std::string message =
+      "Cluster servers are ready for scaling rollback. Please process server scaling rollback later.";
+    RequestProcessResult result(RequestProcessResultCode::kSystemError, message);
+    MS_LOG(WARNING) << message;
+    resp->ErrorResponse(HTTP_BADREQUEST, result);
+    return false;
+  }
+  return true;
 }
 
 void SchedulerNode::ProcessScaleOut(const std::shared_ptr<HttpMessageHandler> &resp) {
@@ -1108,7 +1214,7 @@ void SchedulerNode::ProcessNewInstance(const std::shared_ptr<HttpMessageHandler>
       auto client = GetOrCreateClient(kvs.second);
       MS_EXCEPTION_IF_NULL(client);
       MS_EXCEPTION_IF_NULL(instance_manager_);
-      instance_manager_->NewInstanceAsync(client, node_manager_, body, request_id, node_info_);
+      instance_manager_->NewInstanceAsync(client, node_manager_, body, request_id, kvs.second);
     }
   }
   bool res = Wait(request_id);
@@ -1119,15 +1225,27 @@ void SchedulerNode::ProcessNewInstance(const std::shared_ptr<HttpMessageHandler>
     return;
   }
 
-  node_manager_.UpdateClusterState(ClusterState::CLUSTER_READY);
-  nlohmann::json js;
-  js["message"] = "Start new instance successful.";
-  js["code"] = kSuccessCode;
   for (const auto &output : outputs) {
     std::string data = std::string(reinterpret_cast<char *>(output.second->data()), output.second->size());
-    js["result"][output.first] = data;
+    nlohmann::json dataJson = nlohmann::json::parse(data);
+    if (!dataJson["result"]) {
+      res = false;
+      break;
+    }
   }
 
+  nlohmann::json js;
+  if (res) {
+    js["message"] = "Start new instance successful.";
+    js["code"] = kSuccessCode;
+    js["result"] = true;
+  } else {
+    js["message"] = "Start new instance failed.";
+    js["code"] = kErrorCode;
+    js["result"] = false;
+  }
+
+  node_manager_.UpdateClusterState(ClusterState::CLUSTER_READY);
   resp->AddRespString(js.dump());
   resp->AddRespHeadParam("Content-Type", "application/json");
 
@@ -1163,7 +1281,7 @@ void SchedulerNode::ProcessQueryInstance(const std::shared_ptr<HttpMessageHandle
       auto client = GetOrCreateClient(kvs.second);
       MS_EXCEPTION_IF_NULL(client);
       MS_EXCEPTION_IF_NULL(instance_manager_);
-      instance_manager_->QueryInstanceAsync(client, node_manager_, request_id, node_info_);
+      instance_manager_->QueryInstanceAsync(client, node_manager_, request_id, kvs.second);
     }
   }
   bool res = Wait(request_id);
@@ -1172,7 +1290,6 @@ void SchedulerNode::ProcessQueryInstance(const std::shared_ptr<HttpMessageHandle
     resp->ErrorResponse(HTTP_BADREQUEST, status);
     return;
   }
-
   nlohmann::json js;
   js["message"] = "Query Instance successful.";
   js["code"] = kSuccessCode;
@@ -1194,9 +1311,15 @@ void SchedulerNode::ProcessEnableFLS(const std::shared_ptr<HttpMessageHandler> &
   MS_EXCEPTION_IF_NULL(resp);
 
   RequestProcessResult status(RequestProcessResultCode::kSuccess);
+  if (CheckIfNodeDisconnected()) {
+    ERROR_STATUS(status, RequestProcessResultCode::kSystemError, kClusterNotReady);
+    resp->ErrorResponse(HTTP_BADREQUEST, status);
+    return;
+  }
 
-  status = CheckIfClusterReady();
-  if (status != RequestProcessResultCode::kSuccess) {
+  if (node_manager_.GetClusterState() != ClusterState::CLUSTER_DISABLE_FLS) {
+    std::string message = "The cluster state is not CLUSTER_DISABLE_FLS, does not need to enable fls.";
+    ERROR_STATUS(status, RequestProcessResultCode::kSystemError, message);
     resp->ErrorResponse(HTTP_BADREQUEST, status);
     return;
   }
@@ -1220,7 +1343,7 @@ void SchedulerNode::ProcessEnableFLS(const std::shared_ptr<HttpMessageHandler> &
       auto client = GetOrCreateClient(kvs.second);
       MS_EXCEPTION_IF_NULL(client);
       MS_EXCEPTION_IF_NULL(instance_manager_);
-      instance_manager_->EnableFLSAsync(client, node_manager_, request_id, node_info_);
+      instance_manager_->EnableFLSAsync(client, node_manager_, request_id, kvs.second);
     }
   }
   bool res = Wait(request_id);
@@ -1231,15 +1354,27 @@ void SchedulerNode::ProcessEnableFLS(const std::shared_ptr<HttpMessageHandler> &
     return;
   }
 
-  node_manager_.UpdateClusterState(ClusterState::CLUSTER_READY);
-  nlohmann::json js;
-  js["message"] = "start enabling FL-Server successful.";
-  js["code"] = kSuccessCode;
   for (const auto &output : outputs) {
     std::string data = std::string(reinterpret_cast<char *>(output.second->data()), output.second->size());
-    js["result"][output.first] = data;
+    nlohmann::json dataJson = nlohmann::json::parse(data);
+    if (!dataJson["result"]) {
+      res = false;
+      break;
+    }
   }
 
+  nlohmann::json js;
+  if (res) {
+    js["message"] = "start enabling FL-Server successful.";
+    js["code"] = kSuccessCode;
+    js["result"] = true;
+    node_manager_.UpdateClusterState(ClusterState::CLUSTER_READY);
+    PersistMetaData();
+  } else {
+    js["message"] = "start enabling FL-Server failed.";
+    js["code"] = kErrorCode;
+    js["result"] = false;
+  }
   resp->AddRespString(js.dump());
   resp->AddRespHeadParam("Content-Type", "application/json");
 
@@ -1251,6 +1386,12 @@ void SchedulerNode::ProcessDisableFLS(const std::shared_ptr<HttpMessageHandler> 
   MS_EXCEPTION_IF_NULL(resp);
 
   RequestProcessResult status(RequestProcessResultCode::kSuccess);
+  if (node_manager_.GetClusterState() == ClusterState::CLUSTER_DISABLE_FLS) {
+    std::string message = "The cluster state is already in CLUSTER_DISABLE_FLS.";
+    ERROR_STATUS(status, RequestProcessResultCode::kSystemError, message);
+    resp->ErrorResponse(HTTP_BADREQUEST, status);
+    return;
+  }
 
   status = CheckIfClusterReady();
   if (status != RequestProcessResultCode::kSuccess) {
@@ -1258,10 +1399,7 @@ void SchedulerNode::ProcessDisableFLS(const std::shared_ptr<HttpMessageHandler> 
     return;
   }
 
-  node_manager_.UpdateClusterState(ClusterState::CLUSTER_DISABLE_FLS);
-
   uint64_t request_id = AddMessageTrack(node_manager_.server_num());
-
   std::unordered_map<uint32_t, VectorPtr> outputs;
 
   set_message_callback(request_id, [&]() {
@@ -1277,26 +1415,37 @@ void SchedulerNode::ProcessDisableFLS(const std::shared_ptr<HttpMessageHandler> 
       auto client = GetOrCreateClient(kvs.second);
       MS_EXCEPTION_IF_NULL(client);
       MS_EXCEPTION_IF_NULL(instance_manager_);
-      instance_manager_->DisableFLSAsync(client, node_manager_, request_id, node_info_);
+      instance_manager_->DisableFLSAsync(client, node_manager_, request_id, kvs.second);
     }
   }
   bool res = Wait(request_id);
   if (!res) {
     ERROR_STATUS(status, RequestProcessResultCode::kInvalidInputs, "The disable FLS is timeout.");
     resp->ErrorResponse(HTTP_BADREQUEST, status);
-    node_manager_.UpdateClusterState(ClusterState::CLUSTER_READY);
     return;
   }
 
-  node_manager_.UpdateClusterState(ClusterState::CLUSTER_READY);
-  nlohmann::json js;
-  js["message"] = "start disabling FL-Server successful.";
-  js["code"] = kSuccessCode;
   for (const auto &output : outputs) {
     std::string data = std::string(reinterpret_cast<char *>(output.second->data()), output.second->size());
-    js["result"][output.first] = data;
+    nlohmann::json dataJson = nlohmann::json::parse(data);
+    if (!dataJson["result"]) {
+      res = false;
+      break;
+    }
   }
 
+  nlohmann::json js;
+  if (res) {
+    js["message"] = "start disabling FL-Server successful.";
+    js["code"] = kSuccessCode;
+    js["result"] = true;
+    node_manager_.UpdateClusterState(ClusterState::CLUSTER_DISABLE_FLS);
+    PersistMetaData();
+  } else {
+    js["message"] = "start disabling FL-Server failed.";
+    js["code"] = kErrorCode;
+    js["result"] = false;
+  }
   resp->AddRespString(js.dump());
   resp->AddRespHeadParam("Content-Type", "application/json");
 
@@ -1306,9 +1455,14 @@ void SchedulerNode::ProcessDisableFLS(const std::shared_ptr<HttpMessageHandler> 
 
 RequestProcessResult SchedulerNode::CheckIfClusterReady() {
   RequestProcessResult result(RequestProcessResultCode::kSuccess);
-  if (node_manager_.GetClusterState() != ClusterState::CLUSTER_READY || CheckIfNodeDisconnected()) {
+  if (node_manager_.GetClusterState() != ClusterState::CLUSTER_READY) {
     std::string message = "The cluster is not ready.";
     ERROR_STATUS(result, RequestProcessResultCode::kSystemError, message);
+    return result;
+  }
+
+  if (CheckIfNodeDisconnected()) {
+    ERROR_STATUS(result, RequestProcessResultCode::kSystemError, kClusterNotReady);
     return result;
   }
   return result;
@@ -1387,7 +1541,7 @@ void SchedulerNode::StartRestfulServer(const std::string &address, std::uint16_t
   callbacks_["/disableFLS"] = disable_fls;
   (void)http_server_->RegisterRoute("/disableFLS", &callbacks_["/disableFLS"]);
 
-  OnRequestReceive scale_out_rollback = std::bind(&SchedulerNode::ProcessScaleoutRollback, this, std::placeholders::_1);
+  OnRequestReceive scale_out_rollback = std::bind(&SchedulerNode::ProcessScaleOutRollback, this, std::placeholders::_1);
   callbacks_["/scaleoutRollback"] = scale_out_rollback;
   (void)http_server_->RegisterRoute("/scaleoutRollback", &callbacks_["/scaleoutRollback"]);
 
@@ -1395,7 +1549,7 @@ void SchedulerNode::StartRestfulServer(const std::string &address, std::uint16_t
     MS_LOG(EXCEPTION) << "The scheduler init http server failed.";
   }
 
-  if (!http_server_->Start(false)) {
+  if (!http_server_->Start()) {
     MS_LOG(EXCEPTION) << "The scheduler start http server failed.";
   }
   restful_thread_ = std::make_unique<std::thread>([&]() { http_server_->Wait(); });
@@ -1448,6 +1602,7 @@ void SchedulerNode::PersistMetaData() {
     return;
   }
   if (!is_ready_) {
+    MS_LOG(WARNING) << "Cluster is not building network successful, do not persist meta data";
     return;
   }
   if (config_->Exists(kKeyRecovery)) {
@@ -1459,6 +1614,7 @@ void SchedulerNode::PersistMetaData() {
     clusterConfig.initial_next_server_rank_id = node_manager_.next_server_rank_id();
     clusterConfig.initial_registered_nodes_infos.clear();
     clusterConfig.initial_registered_nodes_infos = node_manager_.registered_nodes_info();
+    clusterConfig.initial_cluster_state = node_manager_.GetClusterState();
 
     scheduler_recovery_->Persist(clusterConfig);
     scheduler_recovery_->PersistNodesInfo(clusterConfig);

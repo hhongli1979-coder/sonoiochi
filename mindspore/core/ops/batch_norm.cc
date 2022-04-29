@@ -19,14 +19,14 @@
 #include <set>
 #include <vector>
 #include "ops/batch_norm.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "utils/check_convert_utils.h"
 #include "ops/op_utils.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
-MIND_API_BASE_IMPL(BatchNorm, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(BatchNorm, BaseOperator);
 void BatchNorm::Init(const bool is_training, const float epsilon, const float momentum, const Format &format) {
   set_is_training(is_training);
   set_epsilon(epsilon);

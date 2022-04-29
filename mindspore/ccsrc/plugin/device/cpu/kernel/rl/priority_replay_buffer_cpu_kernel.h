@@ -28,7 +28,7 @@
 
 namespace mindspore {
 namespace kernel {
-class PriorityReplayBufferCreateCpuKernel : public NativeCpuKernelMod {
+class PriorityReplayBufferCreateCpuKernel : public DeprecatedNativeCpuKernelMod {
  public:
   PriorityReplayBufferCreateCpuKernel() = default;
   ~PriorityReplayBufferCreateCpuKernel() override = default;
@@ -51,7 +51,7 @@ class PriorityReplayBufferCreateCpuKernel : public NativeCpuKernelMod {
   std::shared_ptr<PriorityReplayBuffer> prioriory_replay_buffer_{nullptr};
 };
 
-class PriorityReplayBufferPushCpuKernel : public NativeCpuKernelMod {
+class PriorityReplayBufferPushCpuKernel : public DeprecatedNativeCpuKernelMod {
  public:
   PriorityReplayBufferPushCpuKernel() = default;
   ~PriorityReplayBufferPushCpuKernel() override = default;
@@ -68,7 +68,7 @@ class PriorityReplayBufferPushCpuKernel : public NativeCpuKernelMod {
   std::shared_ptr<PriorityReplayBuffer> prioriory_replay_buffer_{nullptr};
 };
 
-class PriorityReplayBufferSampleCpuKernel : public NativeCpuKernelMod {
+class PriorityReplayBufferSampleCpuKernel : public DeprecatedNativeCpuKernelMod {
  public:
   PriorityReplayBufferSampleCpuKernel() = default;
   ~PriorityReplayBufferSampleCpuKernel() override = default;
@@ -87,7 +87,7 @@ class PriorityReplayBufferSampleCpuKernel : public NativeCpuKernelMod {
   std::shared_ptr<PriorityReplayBuffer> prioriory_replay_buffer_{nullptr};
 };
 
-class PriorityReplayBufferUpdateCpuKernel : public NativeCpuKernelMod {
+class PriorityReplayBufferUpdateCpuKernel : public DeprecatedNativeCpuKernelMod {
  public:
   PriorityReplayBufferUpdateCpuKernel() = default;
   ~PriorityReplayBufferUpdateCpuKernel() override = default;
@@ -111,6 +111,28 @@ class PriorityReplayBufferUpdateCpuKernel : public NativeCpuKernelMod {
   std::vector<size_t> indices_shape_;
   std::vector<size_t> priorities_shape_;
   std::shared_ptr<PriorityReplayBuffer> prioriory_replay_buffer_{nullptr};
+};
+
+class PriorityReplayBufferDestroyCpuKernel : public DeprecatedNativeCpuKernelMod {
+ public:
+  PriorityReplayBufferDestroyCpuKernel() = default;
+  ~PriorityReplayBufferDestroyCpuKernel() override = default;
+
+  // Collect and prepare kernel algorithm parameter.
+  void InitKernel(const CNodePtr &kernel_node);
+
+  // Execute kernel.
+  bool Launch(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
+              const std::vector<AddressPtr> &) override;
+
+ protected:
+  std::vector<KernelAttr> GetOpSupport() override {
+    static std::vector<KernelAttr> support_list = {KernelAttr().AddOutputAttr(kNumberTypeInt64)};
+    return support_list;
+  }
+
+ private:
+  int64_t handle_{-1};
 };
 }  // namespace kernel
 }  // namespace mindspore

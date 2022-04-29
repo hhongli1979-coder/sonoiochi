@@ -1,17 +1,5 @@
 approvers:
-- john_tzanakakis
-- ouwenchang
-- robingrosman
-- yelihua
-- wuxuejian
-- gaoxiong1
-- ckey_dou
-- anyrenwei
-- dayschan
+- liangchenghui
 - liangxhao
 - simson_wu
-reviewers:
-- caifubi
-- lilongfei15
-- wangyue01
-- wenkai_dist
+- li_qi_liang

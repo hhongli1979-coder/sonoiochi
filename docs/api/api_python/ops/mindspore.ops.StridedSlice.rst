@@ -5,7 +5,7 @@
 
     输入Tensor根据步长和索引进行切片提取。
 
-    给定一个输入Tensor，此操作会插入长度为1的维度。从给定的'input_tensor'中提取大小为(end-begin)/stride的片段。从起始位置开始，根据步长和索引进行提取，直到所有维度都不小于结束位置为止。
+    给定一个输入Tensor，此操作会插入长度为1的维度。从给定的 `input_tensor` 中提取大小为 `(end-begin)/stride` 的片段。从起始位置开始，根据步长和索引进行提取，直到所有维度都不小于结束位置为止。
 
     给定一个 `input_x[m1, m2, ...、mn]` 。 `begin` 、 `end` 和 `strides` 是长度为n的向量。
 
@@ -21,7 +21,7 @@
 
     如果设置了 `new_ax_mask` 的第i位，则忽略 `begin` 、 `end` 和 `strides` ，并在输出Tensor的指定位置添加新的长度为1的维度。
 
-    对于5*6*7的Tensor， `x[:2, newaxis, :6]` 将产生一个shape为(2, 1, 7)的Tensor。
+    对于5*6*7的Tensor， `x[:2, newaxis, :6]` 将产生一个shape为 :math:`(2, 1, 7)` 的Tensor。
 
     如果设置了 `shrink_ax_mask` 的第i位，则第i个大小将维度收缩1，并忽略 `begin[i]` 、 `end[i]` 和 `strides[i]` 索引处的值。
 
@@ -43,7 +43,7 @@
     - **input_x** (Tensor) - 需要切片处理的输入Tensor。
     - **begin** (tuple[int]) - 指定开始切片的索引。输入为一个tuple，仅支持常量值。
     - **end** (tuple[int]) - 指定结束切片的索引。输入为一个tuple，仅支持常量值。
-    - **strides** (tuple[int]) - tuple，指定各维度切片的步长。仅支持常量值。
+    - **strides** (tuple[int]) - 指定各维度切片的步长。输入为一个tuple，仅支持常量值。
 
     **输出：**
 

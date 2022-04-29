@@ -21,7 +21,7 @@
 #include <vector>
 #include "ops/relu6.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -45,7 +45,7 @@ TypePtr ReLU6InferType(const PrimitivePtr &prim, const std::vector<AbstractBaseP
   const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
   if (std::any_of(input_args.begin(), input_args.end(), [](const AbstractBasePtr &a) { return a == nullptr; })) {
     MS_LOG(EXCEPTION) << "For '" << prim->name()
-                      << ", the input args userd for infer shape and type, can not be a nullptr.";
+                      << ", the input args used for infer shape and type is necessary, but missing it.";
   }
   std::map<std::string, TypePtr> types;
   (void)types.emplace("x", input_args[0]->BuildType());
@@ -53,7 +53,7 @@ TypePtr ReLU6InferType(const PrimitivePtr &prim, const std::vector<AbstractBaseP
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(ReLU6, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(ReLU6, BaseOperator);
 AbstractBasePtr ReLU6Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args) {
   return abstract::MakeAbstract(ReLU6InferShape(primitive, input_args), ReLU6InferType(primitive, input_args));

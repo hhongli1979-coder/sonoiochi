@@ -31,7 +31,7 @@
 #include "src/kernel_registry.h"
 #include "src/inner_context.h"
 #include "src/tensor.h"
-#include "src/ops/ops_utils.h"
+#include "src/ops/anf_utils.h"
 #include "src/runtime/infer_manager.h"
 #include "tools/optimizer/graph/lite_tensor_extractor.h"
 
@@ -90,10 +90,11 @@ kernel::KernelExec *GetKernelExec(std::vector<Tensor *> inputs, std::vector<Tens
     return nullptr;
   }
   auto data_type = inputs.front()->data_type();
-  kernel::KernelKey desc{kernel::KERNEL_ARCH::kCPU, data_type, static_cast<schema::PrimitiveType>(parameter->type_)};
+  kernel::KernelKey desc{kernel::KERNEL_ARCH::kCPU, data_type, NHWC,
+                         static_cast<schema::PrimitiveType>(parameter->type_)};
   kernel::KernelExec *kernel_exec = nullptr;
-  ret = lite::KernelRegistry::GetInstance()->GetKernel(inputs, *outputs, context, ms_context, desc, parameter,
-                                                       &kernel_exec);
+  ret = lite::KernelRegistry::GetInstance()->GetKernelExec(inputs, *outputs, context, ms_context, desc, parameter,
+                                                           &kernel_exec);
   if (ret != lite::RET_OK) {
     if (parameter->destroy_func_ != nullptr) {
       parameter->destroy_func_(parameter);

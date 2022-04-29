@@ -23,7 +23,7 @@
 #include "ops/op_utils.h"
 #include "ir/dtype/tensor_type.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -219,7 +219,7 @@ static void element_map_shape(const std::string &prim_name, const std::vector<st
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(Einsum, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(Einsum, BaseOperator);
 void Einsum::Init(const std::string &equation) { this->set_equation(equation); }
 
 void Einsum::set_equation(const std::string &equation) { (void)this->AddAttr(kEquation, api::MakeValue(equation)); }

@@ -242,14 +242,17 @@ mindspore.Tensor
         沿指定轴扩展Tensor维度。
 
         **参数：**
-            - **axis** (int) - 扩展维度指定的轴。
+
+        - **axis** (int) - 扩展维度指定的轴。
 
         **返回：**
-            Tensor, 指定轴上扩展的维度为1。
+
+        Tensor, 指定轴上扩展的维度为1。
 
         **异常：**
-            - **TypeError** - axis不是int类型。
-            - **ValueError** - axis的取值不在[-self.ndim - 1, self.ndim + 1)。
+
+        - **TypeError** - axis不是int类型。
+        - **ValueError** - axis的取值不在[-self.ndim - 1, self.ndim + 1)。
 
     .. py:method:: fill(value)
 
@@ -374,16 +377,19 @@ mindspore.Tensor
         根据mask矩阵，将值为True对应位置填充为value值。mask矩阵的shape必须与原Tensor相同。
 
         **参数：**
-            - **mask** (Tensor[bool]) - mask矩阵，值为bool类型的Tensor。
-            - **value** (Union[int, float]) - 填充值，可以为int或float类型。
+
+        - **mask** (Tensor[bool]) - mask矩阵，值为bool类型的Tensor。
+        - **value** (Union[int, float]) - 填充值，可以为int或float类型。
 
         **返回：**
-            Tensor, shape和dtype与原Tensor相同。
+
+        Tensor, shape和dtype与原Tensor相同。
 
         **异常：**
-            - **TypeError** - mask不是Tensor。
-            - **TypeError** - mask不是bool类型的Tensor。
-            - **TypeError** - value不是int或float类型。
+
+        - **TypeError** - mask不是Tensor。
+        - **TypeError** - mask不是bool类型的Tensor。
+        - **TypeError** - value不是int或float类型。
 
     .. py:method:: max(axis=None, keepdims=False, initial=None, where=True)
 
@@ -441,20 +447,23 @@ mindspore.Tensor
         沿指定轴，指定起始位置获取指定长度的Tensor。
 
         **参数：**
-            - **axis** (int) - 指定的轴。
-            - **start** (int) - 指定的起始位置。
-            - **length** (int) - 指定的长度。
+
+        - **axis** (int) - 指定的轴。
+        - **start** (int) - 指定的起始位置。
+        - **length** (int) - 指定的长度。
 
         **返回：**
-            Tensor。
+
+        Tensor。
 
         **异常：**
-            - **TypeError** - axis不是int类型。
-            - **TypeError** - start不是int类型。
-            - **TypeError** - length不是int类型。
-            - **ValueError** - axis取值不在[0, ndim-1]范围内。
-            - **ValueError** - start取值不在[0, shape[axis]-1]范围内。
-            - **ValueError** - start+length超出Tensor的维度范围shape[axis]-1。
+
+        - **TypeError** - axis不是int类型。
+        - **TypeError** - start不是int类型。
+        - **TypeError** - length不是int类型。
+        - **ValueError** - axis取值不在[0, ndim-1]范围内。
+        - **ValueError** - start取值不在[0, shape[axis]-1]范围内。
+        - **ValueError** - start+length超出Tensor的维度范围shape[axis]-1。
 
     .. py:method:: nbytes
         :property:
@@ -759,7 +768,7 @@ mindspore.Tensor
 
     .. py:method:: view(*shape)
 
-        根据输入shape重新创建一个Tensor，与原Tensor数据相同。
+        根据输入shape重新创建一个Tensor，与原Tensor数据相同。该方法与reshape方法相同，都是依靠底层reshape算子实现的。
 
         **参数：**
 
@@ -767,4 +776,82 @@ mindspore.Tensor
 
         **返回：**
 
-        Tensor，具有与输入shape相同的维度。
+        Tensor，具有与入参 `shape` 相同的维度。
+
+    .. py:method:: bitwise_and(x)
+
+        逐元素计算 :math:`x & y` 的值。
+
+        .. math::
+
+            out_i = x_{i} \wedge y_{i}
+
+        .. note::
+            - 输入 `x` 和 `y` 遵循 `隐式类型转换规则 <https://www.mindspore.cn/docs/zh-CN/master/note/operator_list_implicit.html>`_ ，使数据类型保持一致。
+            - 输入必须是两个Tensor。
+
+        **参数：**
+
+        - **x** (Tensor) - 第一个输入，是一个数据类型为uint8、uint16、unint32、uint64、int8、int16、int32或int64的Tensor。
+        - **y** (Tensor) - 第二个输入，是一个与 `x` 相同类型的Tensor。
+
+        **返回：**
+
+        Tensor，是一个与`x` 相同类型的Tensor。
+
+        **异常：**
+
+        - **TypeError** - `x` 或 `y` 不是Tensor。
+        - **RuntimeError** - 输入的 `x` 与 `y` 不符合参数类型转换规则。
+
+    .. py:method:: bitwise_or(x)
+
+        逐元素计算 :math:`x | y` 的值。
+
+        .. math::
+
+            out_i = x_{i} \mid y_{i}
+
+        .. note::
+            - 输入 `x` 和 `y` 遵循 `隐式类型转换规则 <https://www.mindspore.cn/docs/zh-CN/master/note/operator_list_implicit.html>`_ ，使数据类型保持一致。
+            - 输入必须是两个Tensor。
+
+        **参数：**
+
+        - **x** (Tensor) - 第一个输入，是一个数据类型为uint8、uint16、unint32、uint64、int8、int16、int32或int64的Tensor。
+        - **y** (Tensor) - 第二个输入，是一个与 `x` 相同类型的Tensor。
+
+        **返回：**
+
+        Tensor，是一个与`x` 相同类型的Tensor。
+
+        **异常：**
+
+        - **TypeError** - `x` 或 `y` 不是Tensor。
+        - **RuntimeError** - 输入的 `x` 与 `y` 不符合参数类型转换规则。
+
+    .. py:method:: bitwise_xor(x)
+
+        逐元素计算 :math:`x ^ y` 的值。
+
+        .. math::
+
+            out_i = x_{i} \oplus y_{i}
+
+        .. note::
+            - 输入 `x` 和 `y` 遵循 `隐式类型转换规则 <https://www.mindspore.cn/docs/zh-CN/master/note/operator_list_implicit.html>`_ ，使数据类型保持一致。
+            - 输入必须是两个Tensor。
+
+        **参数：**
+
+        - **x** (Tensor) - 第一个输入，是一个数据类型为uint8、uint16、unint32、uint64、int8、int16、int32或int64的Tensor。
+        - **y** (Tensor) - 第二个输入，是一个与 `x` 相同类型的Tensor。
+
+        **返回：**
+
+        Tensor，是一个与`x` 相同类型的Tensor。
+
+        **异常：**
+
+        - **TypeError** - `x` 或 `y` 不是Tensor。
+        - **RuntimeError** - 输入的 `x` 与 `y` 不符合参数类型转换规则。

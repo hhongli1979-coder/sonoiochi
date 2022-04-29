@@ -21,6 +21,8 @@ import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore.ops import operations as P
 
+context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+
 
 class MaskedFillNet(nn.Cell):
     def __init__(self):
@@ -32,7 +34,6 @@ class MaskedFillNet(nn.Cell):
 
 
 def maskedfill_fun(ntype):
-    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
     maskedfill_net = MaskedFillNet()
 
     inputs = Tensor(np.array([[1, 2, 3, 4], [5, 6, 7, 8]]).astype(ntype))
@@ -42,17 +43,22 @@ def maskedfill_fun(ntype):
     output = maskedfill_net(inputs, mask, value)
     assert (output.asnumpy() == expect).all()
 
-    inputs = Tensor(np.array([[1, 2, 3, 4], [5, 6, 7, 8]]).astype(ntype))
     mask = Tensor(np.array([[True, True, True, True], [True, True, True, True]]).astype(np.bool))
     value = Tensor(np.array(1).astype(ntype))
     expect = np.array([[1, 1, 1, 1], [1, 1, 1, 1]]).astype(ntype)
     output = maskedfill_net(inputs, mask, value)
     assert (output.asnumpy() == expect).all()
 
-    inputs = Tensor(np.array([[1, 2, 3, 4], [5, 6, 7, 8]]).astype(ntype))
     mask = Tensor(np.array([[False, False, False, False], [False, False, False, False]]).astype(np.bool))
     value = Tensor(np.array(22).astype(ntype))
     expect = np.array([[1, 2, 3, 4], [5, 6, 7, 8]]).astype(ntype)
+    output = maskedfill_net(inputs, mask, value)
+    assert (output.asnumpy() == expect).all()
+
+    # BroadCast
+    mask = Tensor(np.array([True, True, False, True]).astype(np.bool))
+    value = Tensor(np.array(22).astype(ntype))
+    expect = np.array([[22, 22, 3, 22], [22, 22, 7, 22]]).astype(ntype)
     output = maskedfill_net(inputs, mask, value)
     assert (output.asnumpy() == expect).all()
 
@@ -105,6 +111,15 @@ def test_maskedfill_int8():
     maskedfill_fun(np.int8)
 
 
+def maskedfill_value(value):
+    maskedfill_net = MaskedFillNet()
+    inputs = Tensor(np.array([1, 2, 3, 4]).astype(np.float32))
+    mask = Tensor(np.array([True, True, False, True]).astype(np.bool))
+    expect = np.array([0.5, 0.5, 3, 0.5]).astype(np.float32)
+    output = maskedfill_net(inputs, mask, value)
+    assert (output.asnumpy() == expect).all()
+
+
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -114,15 +129,7 @@ def test_maskedfill_float_value():
     Description: Test MaskedFill with float value.
     Expectation: The result match to expect.
     """
-    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
-    maskedfill_net = MaskedFillNet()
-
-    inputs = Tensor(np.array([1, 2, 3, 4]).astype(np.float32))
-    mask = Tensor(np.array([True, True, False, True]).astype(np.bool))
-    value = 0.5
-    expect = np.array([0.5, 0.5, 3, 0.5]).astype(np.float32)
-    output = maskedfill_net(inputs, mask, value)
-    assert (output.asnumpy() == expect).all()
+    maskedfill_value(0.5)
 
 
 @pytest.mark.level0
@@ -134,12 +141,4 @@ def test_maskedfill_tensor_value():
     Description: Test MaskedFill with tensor input.
     Expectation: The result match to expect.
     """
-    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
-    maskedfill_net = MaskedFillNet()
-
-    inputs = Tensor(np.array([1, 2, 3, 4]).astype(np.float32))
-    mask = Tensor(np.array([True, True, False, True]).astype(np.bool))
-    value = Tensor(0.5)
-    expect = np.array([0.5, 0.5, 3, 0.5]).astype(np.float32)
-    output = maskedfill_net(inputs, mask, value)
-    assert (output.asnumpy() == expect).all()
+    maskedfill_value(Tensor(0.5))

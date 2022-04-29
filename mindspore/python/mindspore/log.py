@@ -276,12 +276,12 @@ def _get_env_config():
 def _check_directory_by_regular(target, reg=None, flag=re.ASCII, prim_name=None):
     """Check whether directory is legitimate."""
     if not isinstance(target, str):
-        raise ValueError("Args directory {} must be string, please check it".format(target))
+        raise ValueError("The directory {} must be string, but got {}, please check it".format(target, type(target)))
     if reg is None:
         reg = r"^[\/0-9a-zA-Z\_\-\.\:\\]+$"
     if re.match(reg, target, flag) is None:
         prim_name = f'in `{prim_name}`' if prim_name else ""
-        raise ValueError("'{}' {} is illegal, it should be match regular'{}' by flags'{}'".format(
+        raise ValueError("'{}' {} is illegal, it should be match regular'{}' by flag'{}'".format(
             target, prim_name, reg, flag))
 
 
@@ -476,14 +476,7 @@ def _get_stack_info(frame):
 
 
 def _get_rank_id():
-    """
-    get rank id
-    ascend, CPU: RANK_ID
-    GPU: OMPI_COMM_WORLD_RANK
-    Both RANK_ID and OMPI_COMM_WORLD_RANK exist, Report to the police, default: RANK_ID
-    Returns:
-        rank.
-    """
+    """Get rank id."""
     rank_id = os.getenv('RANK_ID')
     gpu_rank_id = os.getenv('OMPI_COMM_WORLD_RANK')
     rank = '0'
@@ -612,10 +605,11 @@ class _LogActionOnce:
         logger (logging): The logger object.
 
     """
-    __is_logged__ = False
+    __is_logged__ = dict()
 
-    def __init__(self, logger):
+    def __init__(self, logger, key):
         self.logger = logger
+        self.key = key
 
     def __call__(self, func):
         def wrapper(*args, **kwargs):
@@ -623,10 +617,10 @@ class _LogActionOnce:
                 return func(*args, **kwargs)
 
             _old_ = self.logger.warning
-            if _LogActionOnce.__is_logged__:
+            if self.key in _LogActionOnce.__is_logged__:
                 self.logger.warning = lambda x: x
             else:
-                _LogActionOnce.__is_logged__ = True
+                _LogActionOnce.__is_logged__[self.key] = True
             res = func(*args, **kwargs)
             if hasattr(self.logger, 'warning'):
                 self.logger.warning = _old_

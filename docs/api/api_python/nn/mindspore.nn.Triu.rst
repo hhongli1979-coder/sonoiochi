@@ -12,8 +12,8 @@ mindspore.nn.Triu
 
     **输入：**
 
-    - **x** (Tensor) - Triu的输入，任意维度的Tensor，其数据类型为Number。
-    - **k** (Int) - 对角线的索引。默认值：0。
+    - **x** (Tensor) - Triu的输入，任意维度的Tensor，其数据类型为数值型。
+    - **k** (int) - 对角线的索引。默认值：0。
 
     **输出：**
 

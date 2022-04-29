@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_ARITHMETIC_CPU_KERNEL_H_
 
 #include <vector>
+#include <complex>
 #include <memory>
 #include <string>
 
@@ -27,7 +28,9 @@
 
 namespace mindspore {
 namespace kernel {
-class ArithmeticCpuKernelMod : public NativeCpuKernelMod {
+using complex64 = std::complex<float>;
+using complex128 = std::complex<double>;
+class ArithmeticCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   ArithmeticCpuKernelMod() = default;
   explicit ArithmeticCpuKernelMod(const std::string &kernel_type) : kernel_type_(kernel_type) {}

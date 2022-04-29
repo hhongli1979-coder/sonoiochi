@@ -18,7 +18,7 @@
 #include "ops/tile.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -39,9 +39,10 @@ std::vector<int64_t> GetInferShape(const PrimitivePtr &prim, const std::vector<i
     multiples_w = multiples_v;
   }
   if (len_sub < 0) {
-    MS_EXCEPTION(ValueError) << "For '" << prim->name()
-                             << "', the length of multiples can not be smaller than the"
-                                "length of dimension in input_x";
+    MS_EXCEPTION(ValueError)
+      << "For '" << prim->name()
+      << "', 'multiples' length cannot be smaller than 'input_x' dimension length, but got 'multiples' length:"
+      << multiples_v.size() << ", 'input_x' dimension length: " << input_shape.size() << ".";
   }
   for (size_t i = 0; i < multiples_w.size(); i++) {
     if (infer_shape[i] == abstract::Shape::SHP_ANY) {
@@ -107,7 +108,7 @@ TypePtr TileInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePt
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(Tile, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(Tile, BaseOperator);
 AbstractBasePtr TileInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) {
   return abstract::MakeAbstract(TileInferShape(primitive, input_args), TileInferType(primitive, input_args));

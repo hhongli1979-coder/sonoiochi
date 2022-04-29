@@ -17,13 +17,13 @@
 #include <memory>
 #include "ops/grad/batch_norm_grad.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "ops/op_utils.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
-MIND_API_BASE_IMPL(BatchNormGrad, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(BatchNormGrad, BaseOperator);
 void BatchNormGrad::Init(const bool is_training, const float epsilon) {
   this->set_is_training(is_training);
   this->set_epsilon(epsilon);

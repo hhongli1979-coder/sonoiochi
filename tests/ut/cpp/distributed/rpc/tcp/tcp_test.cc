@@ -154,7 +154,10 @@ TEST_F(TCPTest, SendOneMessage) {
   bool ret = server->Initialize(server_url);
   ASSERT_TRUE(ret);
 
-  server->SetMessageHandler([](const std::shared_ptr<MessageBase> &message) -> void { IncrDataMsgNum(1); });
+  server->SetMessageHandler([](MessageBase *const message) -> MessageBase *const {
+    IncrDataMsgNum(1);
+    return NULL_MSG;
+  });
 
   // Start the tcp client.
   auto client_url = "127.0.0.1:1234";
@@ -193,7 +196,10 @@ TEST_F(TCPTest, SendTwoMessages) {
   bool ret = server->Initialize(server_url);
   ASSERT_TRUE(ret);
 
-  server->SetMessageHandler([](const std::shared_ptr<MessageBase> &message) -> void { IncrDataMsgNum(1); });
+  server->SetMessageHandler([](MessageBase *const message) -> MessageBase *const {
+    IncrDataMsgNum(1);
+    return NULL_MSG;
+  });
 
   // Start the tcp client.
   auto client_url = "127.0.0.1:1234";
@@ -245,7 +251,10 @@ TEST_F(TCPTest, SendSyncMessage) {
   bool ret = server->Initialize(server_url);
   ASSERT_TRUE(ret);
 
-  server->SetMessageHandler([](const std::shared_ptr<MessageBase> &message) -> void { IncrDataMsgNum(1); });
+  server->SetMessageHandler([](MessageBase *const message) -> MessageBase *const {
+    IncrDataMsgNum(1);
+    return NULL_MSG;
+  });
 
   // Start the tcp client.
   auto client_url = "127.0.0.1:1234";
@@ -283,7 +292,10 @@ TEST_F(TCPTest, SendLargeMessages) {
   bool ret = server->Initialize();
   ASSERT_TRUE(ret);
 
-  server->SetMessageHandler([](const std::shared_ptr<MessageBase> &message) -> void { IncrDataMsgNum(1); });
+  server->SetMessageHandler([](MessageBase *const message) -> MessageBase *const {
+    IncrDataMsgNum(1);
+    return NULL_MSG;
+  });
 
   // Start the tcp client.
   auto client_url = "127.0.0.1:1234";
@@ -336,7 +348,10 @@ TEST_F(TCPTest, CreateManyConnectionPairs) {
     auto port = server->GetPort();
     ASSERT_TRUE(ret);
 
-    server->SetMessageHandler([](const std::shared_ptr<MessageBase> &message) -> void { IncrDataMsgNum(1); });
+    server->SetMessageHandler([](MessageBase *const message) -> MessageBase *const {
+      IncrDataMsgNum(1);
+      return NULL_MSG;
+    });
 
     // Start the tcp client.
     auto client_url = "127.0.0.1:1234";
@@ -373,6 +388,45 @@ TEST_F(TCPTest, CreateManyConnectionPairs) {
     clients[i]->Finalize();
     servers[i]->Finalize();
   }
+}
+
+/// Feature: test multi clients connecting to one single server.
+/// Description: start a socket server and multi clients.
+/// Expectation: these clients connected to the server successfully.
+TEST_F(TCPTest, SingleServerMultiClients) {
+  Init();
+
+  // Start the tcp server.
+  auto server_url = "127.0.0.1:8081";
+  std::unique_ptr<TCPServer> server = std::make_unique<TCPServer>();
+  bool ret = server->Initialize(server_url);
+  ASSERT_TRUE(ret);
+
+  server->SetMessageHandler([](MessageBase *const message) -> MessageBase *const {
+    IncrDataMsgNum(1);
+    return NULL_MSG;
+  });
+
+  // Start the tcp client.
+  std::vector<std::shared_ptr<TCPClient>> clients;
+  uint32_t client_num = 8;
+
+  for (uint32_t i = 0; i < client_num; ++i) {
+    std::shared_ptr<TCPClient> client = std::make_shared<TCPClient>();
+    clients.push_back(client);
+
+    auto ret = client->Initialize();
+    ASSERT_TRUE(ret);
+    ret = client->Connect(server_url);
+    ASSERT_TRUE(ret);
+  }
+
+  // Destroy
+  for (uint32_t i = 0; i < client_num; ++i) {
+    clients[i]->Disconnect(server_url);
+    clients[i]->Finalize();
+  }
+  server->Finalize();
 }
 }  // namespace rpc
 }  // namespace distributed

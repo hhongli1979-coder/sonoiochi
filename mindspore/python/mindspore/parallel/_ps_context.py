@@ -197,7 +197,8 @@ def _set_ps_context(**kwargs):
         ValueError: If input key is not the attribute in parameter server training mode context.
 
     Examples:
-        >>> context.set_ps_context(enable_ps=True, enable_ssl=True, client_password='123456', server_password='123456')
+        >>> from mindspore import set_ps_context
+        >>> set_ps_context(enable_ps=True, enable_ssl=True, client_password='123456', server_password='123456')
     """
     kwargs = _check_conflict_value(kwargs)
     for key, value in kwargs.items():
@@ -322,7 +323,7 @@ def _check_value(key, value):
 
 
 def _check_conflict_value(kwargs):
-    if "upload_compress_type" in kwargs and " encrypt_type" in kwargs:
+    if "upload_compress_type" in kwargs and "encrypt_type" in kwargs:
         if kwargs["upload_compress_type"] != "NO_COMPRESS" and kwargs["encrypt_type"] in ("SIGNDS", "PW_ENCRYPT"):
             logger.warning("The '{}' and '{}' are conflicted, and in '{}' mode the"
                            " 'upload_compress_type' will be 'NO_COMPRESS'".format(kwargs["encrypt_type"],

@@ -255,7 +255,7 @@ For DNN researchers who are unfamiliar with Bayesian models, MDP provides high-l
 1. Define a Deep Neural Network. The LeNet is used in this example.
 
 ```python
-from mindspore.common.initializer import TruncatedNormal
+from mindspore import TruncatedNormal
 import mindspore.nn as nn
 import mindspore.ops.operations as P
 
@@ -441,7 +441,7 @@ In classification task, for example, the model is lenet model. The MNIST dateset
 
 ```python
 from mindspore.nn.probability.toolbox.uncertainty_evaluation import UncertaintyEvaluation
-from mindspore.train.serialization import load_checkpoint, load_param_into_net
+from mindspore import load_checkpoint, load_param_into_net
 
 network = LeNet5()
 param_dict = load_checkpoint('checkpoint_lenet.ckpt')

@@ -30,9 +30,24 @@ from mindspore.ops.operations.image_ops import CropAndResizeGradBoxes
 from mindspore.ops.operations import _grad_ops as G
 from mindspore.ops.operations import _inner_ops as inner
 from mindspore.ops.operations import _quant_ops as Q
+from mindspore.ops.operations.math_ops import BesselK0, BesselK1, BesselK0e, BesselK1e, Bucketize
+from mindspore.ops.operations.math_ops import ReduceStd
 from mindspore.ops.operations import nn_ops as nps
 from mindspore.ops.operations.array_ops import Tril
 from mindspore.ops.operations.random_ops import NonDeterministicInts
+from mindspore.ops.operations.random_ops import TruncatedNormal
+from mindspore.ops.operations.array_ops import Triu
+from mindspore.ops.operations.array_ops import MatrixDiagV3
+from mindspore.ops.operations.array_ops import MatrixDiagPartV3
+from mindspore.ops.operations.array_ops import MatrixSetDiagV3
+from mindspore.ops.operations.math_ops import RaggedRange
+from mindspore.ops.operations.nn_ops import FractionalMaxPool
+from mindspore.ops.operations._grad_ops import FractionalMaxPoolGrad
+from mindspore.ops.operations.nn_ops import FractionalMaxPool3DWithFixedKsize
+from mindspore.ops.operations._grad_ops import FractionalMaxPool3DGradWithFixedKsize
+from mindspore.ops.operations.nn_ops import FractionalAvgPool
+from mindspore.ops.operations._grad_ops import FractionalAvgPoolGrad
+from mindspore.ops.operations.nn_ops import NthElement
 from mindspore.nn.layer import normalization
 from mindspore.ops.operations.array_ops import RightShift
 from mindspore._c_expression import security
@@ -1018,6 +1033,7 @@ class EditDistance(nn.Cell):
         return self.edit_distance(hypothesis_indices, hypothesis_values, self.hypothesis_shape,
                                   truth_indices, truth_values, self.truth_shape)
 
+
 class ApplyAdamWithAmsgradNet(nn.Cell):
     def __init__(self, beta1=0.1, beta2=0.1, epsilon=0.001, use_locking=False):
         super(ApplyAdamWithAmsgradNet, self).__init__()
@@ -1030,6 +1046,7 @@ class ApplyAdamWithAmsgradNet(nn.Cell):
     def construct(self, beta1_power, beta2_power, lr, grad):
         out = self.apply_adam_with_amsgrad(self.var, self.m, self.v, self.vhat, beta1_power, beta2_power, lr, grad)
         return out
+
 
 class SparseApplyAdadeltaNet(nn.Cell):
     def __init__(self, epsilon, use_locking=True):
@@ -1062,6 +1079,40 @@ class ApplyAdagradDANet(nn.Cell):
         return out
 
 
+class MatrixDiagV3Net(nn.Cell):
+    def __init__(self, k, num_rows, num_cols, padding_value, align='LEFT_RIGHT'):
+        super(MatrixDiagV3Net, self).__init__()
+        self.k = k
+        self.num_rows = num_rows
+        self.num_cols = num_cols
+        self.padding_value = padding_value
+        self.matrix_diag_v3 = MatrixDiagV3(align=align)
+
+    def construct(self, x, k, num_rows, num_cols, padding_value):
+        return self.matrix_diag_v3(x, self.k, self.num_rows, self.num_cols, self.padding_value)
+
+
+class MatrixDiagPartV3Net(nn.Cell):
+    def __init__(self, k, padding_value, align='LEFT_RIGHT'):
+        super(MatrixDiagPartV3Net, self).__init__()
+        self.k = k
+        self.padding_value = padding_value
+        self.matrix_diag_dart_v3 = MatrixDiagPartV3(align=align)
+
+    def construct(self, x, k, padding_value):
+        return self.matrix_diag_dart_v3(x, self.k, self.padding_value)
+
+
+class MatrixSetDiagV3Net(nn.Cell):
+    def __init__(self, k, align='LEFT_RIGHT'):
+        super(MatrixSetDiagV3Net, self).__init__()
+        self.k = k
+        self.matrix_set_diag_v3 = MatrixSetDiagV3(align=align)
+
+    def construct(self, x, diagonal, k):
+        return self.matrix_set_diag_v3(x, diagonal, self.k)
+
+
 class SparseApplyRMSPropNet(nn.Cell):
     def __init__(self, rho, momentum, epsilon, use_locking=False):
         super(SparseApplyRMSPropNet, self).__init__()
@@ -1087,6 +1138,17 @@ class ApplyKerasMomentumNet(nn.Cell):
         return out
 
 
+class NthElementNet(nn.Cell):
+    def __init__(self):
+        super(NthElementNet, self).__init__()
+        self.nth_element = NthElement()
+        self.n = Tensor(1, mstype.int32)
+
+    def construct(self, input_x):
+        out = self.nth_element(input_x, self.n)
+        return out
+
+
 test_case_math_ops = [
     ('Cross', {
         'block': P.Cross(dim=1),
@@ -1095,7 +1157,7 @@ test_case_math_ops = [
         'desc_bprop': [Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.int8)]}),
     ('Ger', {
         'block': P.Ger(),
-        'desc_inputs': [[3,], [4,]],
+        'desc_inputs': [[3], [4]],
         'desc_bprop': [[3, 4]]}),
     ('BitwiseAnd', {
         'block': P.BitwiseAnd(),
@@ -1421,12 +1483,6 @@ test_case_math_ops = [
         'block': P.Sub(),
         'desc_inputs': [[3], [3]],
         'desc_bprop': [[3]]}),
-    ('TruncatedNormal', {
-        'block': P.TruncatedNormal(),
-        'desc_const': [(1, 2, 3)],
-        'desc_inputs': [],
-        'skip': ['backward'],
-        'add_fake_input': True}),
     ('Select', {
         'block': P.Select(),
         'desc_inputs': [Tensor(np.array([[True, False, False], [False, True, True]])),
@@ -1744,6 +1800,11 @@ test_case_math_ops = [
         'block': P.Cos(),
         'desc_inputs': [[2, 3]],
         'desc_bprop': [[2, 3]]}),
+    ('ReduceStd', {
+        'block': ReduceStd(axis=0, unbiased=True, keep_dims=True),
+        'desc_inputs': [Tensor(np.array([1, 2, 3]).astype(np.float32))],
+        'desc_bprop': [(Tensor(np.array([1]).astype(np.float32)),
+                        Tensor(np.array([1]).astype(np.float32)))]}),
     ('ReduceAll', {
         'block': P.ReduceAll(),
         'desc_const': [1],
@@ -1768,6 +1829,22 @@ test_case_math_ops = [
         'desc_bprop': [[2, 3]]}),
     ('BesselI1e', {
         'block': P.BesselI1e(),
+        'desc_inputs': [[2, 3]],
+        'desc_bprop': [[2, 3]]}),
+    ('BesselK0', {
+        'block': BesselK0(),
+        'desc_inputs': [[2, 3]],
+        'desc_bprop': [[2, 3]]}),
+    ('BesselK1', {
+        'block': BesselK1(),
+        'desc_inputs': [[2, 3]],
+        'desc_bprop': [[2, 3]]}),
+    ('BesselK0e', {
+        'block': BesselK0e(),
+        'desc_inputs': [[2, 3]],
+        'desc_bprop': [[2, 3]]}),
+    ('BesselK1e', {
+        'block': BesselK1e(),
         'desc_inputs': [[2, 3]],
         'desc_bprop': [[2, 3]]}),
     ('Atan', {
@@ -1862,9 +1939,52 @@ test_case_math_ops = [
         'block': P.Real(),
         'desc_inputs': [[2, 2]],
         'skip': ['backward']}),
+    ('Bucketize', {
+        'block': Bucketize(boundaries=[1., 3., 5., 7., 9.]),
+        'desc_inputs': [Tensor(np.array([[-1, 6, 8], [3, 6, 9]]).astype(np.float))],
+        'skip': ['backward']}),
 ]
 
 test_case_nn_ops = [
+    ('FractionalMaxPool', {
+        'block': FractionalMaxPool(pooling_ratio=[1.0, 1.4, 1.4, 1.0]),
+        'desc_inputs': [([1, 12, 12, 4], {'dtype': np.int64})],
+        'desc_bprop': [([1, 8, 8, 4], {'dtype': np.int64}),
+                       ([9], {'dtype': np.int64}),
+                       ([9], {'dtype': np.int64})]}),
+    ('FractionalMaxPoolGrad', {
+        'block': FractionalMaxPoolGrad(),
+        'desc_inputs': [([1, 12, 12, 4], {'dtype': np.int64}),
+                        ([1, 8, 8, 4], {'dtype': np.int64}),
+                        ([1, 8, 8, 4], {'dtype': np.int64}),
+                        ([9], {'dtype': np.int64}),
+                        ([9], {'dtype': np.int64})],
+        'skip': ['backward']}),
+    ('FractionalAvgPool', {
+        'block': FractionalAvgPool(pooling_ratio=[1.0, 1.4, 1.4, 1.0]),
+        'desc_inputs': [([1, 12, 12, 4], {'dtype': np.int64})],
+        'desc_bprop': [([1, 8, 8, 4], {'dtype': np.int64}),
+                       ([9], {'dtype': np.int64}),
+                       ([9], {'dtype': np.int64})]}),
+    ('FractionalAvgPoolGrad', {
+        'block': FractionalAvgPoolGrad(),
+        'desc_inputs': [Tensor(np.array([1, 12, 12, 4]), mstype.int64),
+                        ([1, 8, 8, 4], {'dtype': np.int64}),
+                        ([9], {'dtype': np.int64}),
+                        ([9], {'dtype': np.int64})],
+        'skip': ['backward']}),
+    ('FractionalMaxPool3DWithFixedKsize', {
+        'block': FractionalMaxPool3DWithFixedKsize(ksize=(1.0, 1.0, 2.0), output_shape=(2, 2, 3)),
+        'desc_inputs': [([1, 1, 4, 4, 7], {'dtype': np.int64}),
+                        ([1, 1, 3], {'dtype': np.float32})],
+        'desc_bprop': [([1, 1, 2, 2, 3], {'dtype': np.int64}),
+                       ([1, 1, 2, 2, 3], {'dtype': np.int64})]}),
+    ('FractionalMaxPool3DGradWithFixedKsize', {
+        'block': FractionalMaxPool3DGradWithFixedKsize(),
+        'desc_inputs': [([1, 1, 4, 4, 7], {'dtype': np.int64}),
+                        ([1, 1, 2, 2, 3], {'dtype': np.int64}),
+                        ([1, 1, 2, 2, 3], {'dtype': np.int64})],
+        'skip': ['backward']}),
     ('CeLU', {
         'block': P.CeLU(),
         'desc_inputs': [[1, 2, 3]],
@@ -2489,6 +2609,10 @@ test_case_nn_ops = [
         'desc_inputs': [Tensor(np.arange(32).reshape((2, 2, 2, 2, 2)).astype(np.float32)),
                         Tensor(np.arange(-0.2, 1, 0.1).reshape((2, 2, 1, 1, 3)).astype(np.float32))],
         'desc_bprop': [Tensor(np.arange(-1, 1, 0.25).reshape((2, 2, 2, 1, 1)).astype(np.float32))]}),
+    ('NthElement', {
+        'block': NthElementNet(),
+        'desc_inputs': [Tensor(np.ones([2, 3, 4], np.float32))],
+        'desc_bprop': [Tensor(np.ones([2, 3], np.float32))]}),
 ]
 
 test_case_array_ops = [
@@ -2555,6 +2679,27 @@ test_case_array_ops = [
         'block': RightShift(),
         'desc_inputs': [Tensor(np.array([1, 2, 3]), mstype.int32),
                         Tensor(np.array([5, 2, 3]), mstype.int32)],
+        'skip': ['backward']}),
+    ('RaggedRange', {
+        'block': RaggedRange(Tsplits=mstype.int32),
+        'desc_inputs': [Tensor(np.array([2, 5, 8]), mstype.int32),
+                        Tensor(np.array([3, 5, 12]), mstype.int32),
+                        Tensor(np.array([1, 1, 1]), mstype.int32)],
+        'skip': ['backward']}),
+    ('BitwiseAnd', {
+        'block': P.BitwiseAnd(),
+        'desc_inputs': [Tensor(np.array([0, 0, 1, -1, 1, 1, 1]), mstype.int16),
+                        Tensor(np.array([0, 1, 1, -1, -1, 2, 3]), mstype.int16)],
+        'skip': ['backward']}),
+    ('BitwiseOr', {
+        'block': P.BitwiseOr(),
+        'desc_inputs': [Tensor(np.array([0, 0, 1, -1, 1, 1, 1]), mstype.int16),
+                        Tensor(np.array([0, 1, 1, -1, -1, 2, 3]), mstype.int16)],
+        'skip': ['backward']}),
+    ('BitwiseXor', {
+        'block': P.BitwiseXor(),
+        'desc_inputs': [Tensor(np.array([0, 0, 1, -1, 1, 1, 1]), mstype.int16),
+                        Tensor(np.array([0, 1, 1, -1, -1, 2, 3]), mstype.int16)],
         'skip': ['backward']}),
     ('Cast', {
         'block': P.Cast(),
@@ -2646,7 +2791,7 @@ test_case_array_ops = [
         'desc_inputs': [Tensor(np.array([1], np.float32)),
                         Tensor(np.array([1], np.float32)),
                         Tensor(np.array([1], np.float32))],
-        'desc_bprop': [[3,]]}),
+        'desc_bprop': [[3]]}),
     ('Stack_0', {
         'block': NetForStackInput(P.Stack()),
         'desc_inputs': [[2, 2], [2, 2], [2, 2]],
@@ -2785,6 +2930,69 @@ test_case_array_ops = [
                         Tensor(np.arange(-12, 0).reshape(3, 2, 2), mstype.float32)],
         'skip': ['backward'],
     }),
+    ('MatrixDiagV3', {
+        'block': MatrixDiagV3Net(k=Tensor(np.array([-1, 1]), mstype.int32), num_rows=Tensor(np.array(3), mstype.int32)
+                                 , num_cols=Tensor(np.array(3), mstype.int32),
+                                 padding_value=Tensor(np.array(11), mstype.float32), align='LEFT_RIGHT'),
+        'desc_inputs': [Tensor(np.array([[[8, 9, 0],
+                                          [1, 2, 3],
+                                          [0, 4, 5]],
+                                         [[2, 3, 0],
+                                          [6, 7, 9],
+                                          [0, 9, 1]]]), mstype.float32),
+                        Tensor(np.array([-1, 1]), mstype.int32),
+                        Tensor(np.array(3), mstype.int32),
+                        Tensor(np.array(3), mstype.int32),
+                        Tensor(np.array(11), mstype.float32)],
+        'desc_bprop': [(Tensor(np.array([[[1, 8, 11],
+                                          [4, 2, 9],
+                                          [11, 5, 3]],
+                                         [[6, 2, 11],
+                                          [9, 7, 3],
+                                          [11, 1, 9]]]), mstype.float32))],
+    }),
+    ('MatrixDiagPartV3', {
+        'block': MatrixDiagPartV3Net(k=Tensor(np.array([1, 3]), mstype.int32),
+                                     padding_value=Tensor(np.array(9), mstype.float32), align='RIGHT_LEFT'),
+        'desc_inputs': [Tensor(np.array([[[1, 2, 3, 4],
+                                          [5, 6, 7, 8],
+                                          [9, 8, 7, 6]],
+                                         [[5, 4, 3, 2],
+                                          [1, 2, 3, 4],
+                                          [5, 6, 7, 8]]]), mstype.float32),
+                        Tensor(np.array([1, 3]), mstype.int32),
+                        Tensor(np.array(9), mstype.float32)],
+        'desc_bprop': [(Tensor(np.array([[[9, 9, 4],
+                                          [9, 3, 8],
+                                          [2, 7, 6]],
+                                         [[9, 9, 2],
+                                          [9, 3, 4],
+                                          [4, 3, 8]]]), mstype.float32))],
+    }),
+    ('MatrixSetDiagV3', {
+        'block': MatrixSetDiagV3Net(k=Tensor(np.array([-1, 2]), mstype.int32), align='RIGHT_LEFT'),
+        'desc_inputs': [Tensor(np.array([[[7, 7, 7, 7],
+                                          [7, 7, 7, 7],
+                                          [7, 7, 7, 7]],
+                                         [[7, 7, 7, 7],
+                                          [7, 7, 7, 7],
+                                          [7, 7, 7, 7]]]), mstype.float32),
+                        Tensor(np.array([[[0, 9, 1],
+                                          [6, 5, 8],
+                                          [1, 2, 3],
+                                          [4, 5, 0]],
+                                         [[0, 1, 2],
+                                          [5, 6, 4],
+                                          [6, 1, 2],
+                                          [3, 4, 0]]]), mstype.float32),
+                        Tensor(np.array([-1, 2]), mstype.int32)],
+        'desc_bprop': [(Tensor(np.array([[[1, 6, 9, 7],
+                                          [4, 2, 5, 1],
+                                          [7, 5, 3, 8]],
+                                         [[6, 5, 1, 7],
+                                          [3, 1, 6, 2],
+                                          [7, 4, 2, 4]]]), mstype.float32))],
+    }),
     ('TransShape', {
         'block': P.TransShape(),
         'desc_const': [(1, 12, 24, 24)],
@@ -2826,12 +3034,17 @@ test_case_array_ops = [
         'skip': ['backward'],
     }),
     ('Cummax', {
-        'block': P.Cummax(dim=-1),
+        'block': P.Cummax(axis=0),
         'desc_inputs': [Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]])],
         'skip': ['backward'],
     }),
     ('Tril', {
         'block': Tril(),
+        'desc_inputs': [Tensor(np.random.rand(3, 8, 9), mstype.float32)],
+        'desc_brop': [Tensor(np.random.rand(5, 6, 6), mstype.float32)]
+    }),
+    ('Triu', {
+        'block': Triu(),
         'desc_inputs': [Tensor(np.random.rand(3, 8, 9), mstype.float32)],
         'desc_brop': [Tensor(np.random.rand(5, 6, 6), mstype.float32)]
     }),
@@ -2856,6 +3069,10 @@ test_case_image_ops = [
 test_case_other_ops = [
     ('NonDeterministicInts', {
         'block': NonDeterministicInts(dtype=mstype.int32),
+        'desc_inputs': [Tensor(np.array([2, 2]), mstype.int32)],
+        'skip': ['backward']}),
+    ('TruncatedNormal', {
+        'block': TruncatedNormal(dtype=mstype.float32, seed=1, seed2=1),
         'desc_inputs': [Tensor(np.array([2, 2]), mstype.int32)],
         'skip': ['backward']}),
     ('ScalarLog', {
@@ -3123,7 +3340,7 @@ test_case_other_ops = [
                         Tensor(np.random.rand(1, 64).astype(np.float16)),
                         Tensor(np.random.rand(1, 64).astype(np.float16)),
                         Tensor(np.random.rand(96, 256).astype(np.float16)),
-                        Tensor(np.random.rand(256,).astype(np.float16))],
+                        Tensor(np.random.rand(256).astype(np.float16))],
         'desc_bprop': [Tensor(np.random.rand(1, 64).astype(np.float16)),
                        Tensor(np.random.rand(1, 64).astype(np.float16)),
                        Tensor(np.random.rand(1, 64).astype(np.float16)),
@@ -3157,7 +3374,7 @@ test_case_other_ops = [
                         Tensor(np.random.randint(0, 10, size=(4, 50, 50, 3)).astype(np.int32)),
                         Tensor(np.random.uniform(0, 1, size=(4, 4)).astype(np.float32)),
                         Tensor(np.random.randint(0, 4, size=(4)).astype(np.int32))
-                       ],
+                        ],
         'skip': ['backward']}),
 ]
 

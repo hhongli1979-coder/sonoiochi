@@ -21,12 +21,12 @@
 #include <memory>
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
-MIND_API_BASE_IMPL(ResizeGrad, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(ResizeGrad, BaseOperator);
 void ResizeGrad::Init(const ResizeMethod method, const bool align_corners) {
   this->set_method(method);
   this->set_align_corners(align_corners);

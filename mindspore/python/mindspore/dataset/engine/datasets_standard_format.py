@@ -418,3 +418,11 @@ class OBSMindDataset(GeneratorDataset):
                 raise ValueError("columns_list: {} can not found in MindRecord fields: {}".format(columns_list,
                                                                                                   full_columns_list))
         super().__init__(source=dataset, column_names=columns_list, num_shards=None, shard_id=None, shuffle=False)
+
+
+    def add_sampler(self, new_sampler):
+        raise NotImplementedError("add_sampler is not supported for OBSMindDataset.")
+
+
+    def use_sampler(self, new_sampler):
+        raise NotImplementedError("use_sampler is not supported for OBSMindDataset.")

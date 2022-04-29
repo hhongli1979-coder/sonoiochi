@@ -42,6 +42,7 @@ constexpr auto kGraphKernelEstimateOps = "estimate_ops";
 constexpr auto kGraphKernelGetNodeCalAmount = "estimate_calculation_amount";
 constexpr auto kGraphKernelSplitFunc = "split_with_json";
 constexpr auto kGetGraphKernelOpExpander = "get_op_expander";
+constexpr auto kGetGraphKernelExpanderOpList = "get_expander_op_list";
 constexpr auto kJsonKeyMultiGraph = "multi_graph";
 constexpr auto kJsonKeyGraphDesc = "graph_desc";
 constexpr auto kJsonKeyGraphMode = "graph_mode";
@@ -86,7 +87,7 @@ ValueNodePtr CreateScalarTensorValueNode(const DataInfo &info, T value, size_t d
   }
 
   if (info.type == nullptr) {
-    MS_LOG(EXCEPTION) << "Data type is needed!!!";
+    MS_LOG(EXCEPTION) << "Data type can not be nullptr when creating scalar tensor!";
   }
 
   tensor::TensorPtr tensor = std::make_shared<tensor::Tensor>(info.type->type_id(), info.shape);

@@ -18,7 +18,7 @@
 #define MINDSPORE_LITE_TOOLS_BENCHMARK_TRAIN_NET_TRAIN_H_
 
 #include <getopt.h>
-#include <signal.h>
+#include <csignal>
 #include <unordered_map>
 #include <fstream>
 #include <iostream>
@@ -30,6 +30,10 @@
 #include <cfloat>
 #include <utility>
 #include <algorithm>
+#include "include/api/model.h"
+#include "include/api/types.h"
+#include "include/api/context.h"
+#include "include/api/cfg.h"
 
 #ifdef ENABLE_FP16
 #include <arm_neon.h>
@@ -37,7 +41,6 @@
 #include "tools/common/flag_parser.h"
 #include "src/common/file_utils.h"
 #include "src/common/utils.h"
-#include "include/lite_session.h"
 
 #ifdef ENABLE_FP16
 static __attribute__((always_inline)) inline bool MS_ISNAN_FP16(float16_t var) {
@@ -53,8 +56,8 @@ constexpr float relativeTolerance = 1e-5;
 constexpr float absoluteTolerance = 1e-8;
 
 template <typename T>
-float TensorSum(void *data, int size) {
-  T *typed_data = reinterpret_cast<T *>(data);
+float TensorSum(const void *data, int size) {
+  const T *typed_data = reinterpret_cast<const T *>(data);
   float sum = 0.f;
   for (int i = 0; i < size; i++) {
     sum += static_cast<float>(typed_data[i]);
@@ -85,6 +88,7 @@ class MS_API NetTrainFlags : public virtual FlagParser {
     AddFlag(&NetTrainFlags::virtual_batch_, "virtualBatch", "use virtual batch", false);
     AddFlag(&NetTrainFlags::resize_dims_in_, "inputShapes",
             "Shape of input data, the format should be NHWC. e.g. 1,32,32,32:1,1,32,32,1", "");
+    AddFlag(&NetTrainFlags::unified_api_, "unifiedApi", "do unified api test", false);
   }
 
   ~NetTrainFlags() override = default;
@@ -117,6 +121,7 @@ class MS_API NetTrainFlags : public virtual FlagParser {
   std::vector<std::vector<int>> resize_dims_;
   std::string loss_name_ = "";
   std::string inference_file_ = "";
+  bool unified_api_ = false;
 };
 
 class MS_API NetTrain {
@@ -126,49 +131,19 @@ class MS_API NetTrain {
 
   int Init();
   int RunNetTrain();
-
- private:
-  // call GenerateInputData or ReadInputFile to init inputTensors
-  int LoadInput(Vector<tensor::MSTensor *> *ms_inputs);
-  void CheckSum(mindspore::tensor::MSTensor *tensor, std::string node_type, int id, std::string in_out);
-  // call GenerateRandomData to fill inputTensors
-  int GenerateInputData(std::vector<mindspore::tensor::MSTensor *> *ms_inputs);
-
-  int GenerateRandomData(mindspore::tensor::MSTensor *tensor);
-
-  int ReadInputFile(std::vector<mindspore::tensor::MSTensor *> *ms_inputs);
-  int CreateAndRunNetwork(const std::string &filename, const std::string &bb_filename, int train_session, int epochs,
-                          bool check_accuracy = true);
-
-  std::unique_ptr<session::LiteSession> CreateAndRunNetworkForInference(const std::string &filename,
-                                                                        const Context &context);
-
-  std::unique_ptr<session::LiteSession> CreateAndRunNetworkForTrain(const std::string &filename,
-                                                                    const std::string &bb_filename,
-                                                                    const Context &context, const TrainCfg &train_cfg,
-                                                                    int epochs);
-
-  int InitCallbackParameter();
-
-  int PrintResult(const std::vector<std::string> &title, const std::map<std::string, std::pair<int, float>> &result);
-
-  template <typename T>
-  void PrintInputData(tensor::MSTensor *input) {
-    MS_ASSERT(input != nullptr);
-    static int i = 0;
-    auto inData = reinterpret_cast<T *>(input->MutableData());
-    size_t tensorSize = input->ElementsNum();
-    size_t len = (tensorSize < 20) ? tensorSize : 20;
-    std::cout << "InData" << i++ << ": ";
-    for (size_t j = 0; j < len; j++) {
-      std::cout << inData[j] << " ";
+  static float *ReadFileBuf(const std::string file, size_t *size);
+  static int SetNr(std::function<int(NetTrainFlags *)> param);
+  static int RunNr(NetTrainFlags *flags) {
+    if (nr_cb_ != nullptr) {
+      return nr_cb_(flags);
     }
-    std::cout << std::endl;
+    MS_LOG(WARNING) << "unified api was not tested";
+    std::cout << "unified api was not tested";
+    return RET_OK;
   }
-
   // tensorData need to be converter first
   template <typename T>
-  float CompareData(const float *refOutput, int size, T *msTensorData) {
+  static float CompareData(const float *refOutput, int size, const T *msTensorData) {
     size_t errorCount = 0;
     float meanError = 0;
     std::cout << "Out tensor size is: " << size << std::endl;
@@ -219,10 +194,59 @@ class MS_API NetTrain {
     return meanError;
   }
 
-  int MarkPerformance(const std::unique_ptr<session::LiteSession> &session);
-  int MarkAccuracy(const std::unique_ptr<session::LiteSession> &session, bool enforce_accuracy = true);
-  int CompareOutput(const session::LiteSession &lite_session);
-  int SaveModels(const std::unique_ptr<session::LiteSession> &session);
+ private:
+  // call GenerateInputData or ReadInputFile to init inputTensors
+  int LoadInput();
+  void CheckSum(MSTensor *tensor, const std::string &node_type, int id, const std::string &in_out);
+  // call GenerateRandomData to fill inputTensors
+  int GenerateInputData();
+
+  int GenerateRandomData(mindspore::MSTensor *tensor);
+
+  int ReadInputFile();
+
+  void InitMSContext(const std::shared_ptr<Context> &context);
+
+  void InitTrainCfg(const std::shared_ptr<TrainCfg> &train_cfg);
+
+  int CreateAndRunNetwork(const std::string &filename, const std::string &bb_filename, bool is_train, int epochs,
+                          bool check_accuracy = true);
+
+  int CreateAndRunNetworkForInference(const std::string &filename, const std::shared_ptr<mindspore::Context> &context);
+
+  int CreateAndRunNetworkForTrain(const std::string &filename, const std::string &bb_filename,
+                                  const std::shared_ptr<mindspore::Context> &context,
+                                  const std::shared_ptr<TrainCfg> &train_cfg, int epochs);
+  int InitCallbackParameter();
+
+  int PrintResult(const std::vector<std::string> &title, const std::map<std::string, std::pair<int, float>> &result);
+
+  template <typename T>
+  void PrintInputData(mindspore::MSTensor *input) {
+    MS_ASSERT(input != nullptr);
+    static int i = 0;
+    auto inData = reinterpret_cast<T *>(input->MutableData());
+    size_t tensorSize = input->ElementNum();
+    size_t len = (tensorSize < 20) ? tensorSize : 20;
+    std::cout << "InData" << i++ << ": ";
+    for (size_t j = 0; j < len; j++) {
+      std::cout << inData[j] << " ";
+    }
+    std::cout << std::endl;
+  }
+
+  template <typename T>
+  std::vector<int64_t> ConverterToInt64Vector(const std::vector<T> &srcDims) {
+    std::vector<int64_t> dims;
+    for (auto shape : srcDims) {
+      dims.push_back(static_cast<int64_t>(shape));
+    }
+    return dims;
+  }
+  int MarkPerformance();
+  int MarkAccuracy(bool enforce_accuracy = true);
+  int CompareOutput();
+  int SaveModels();
   int CheckExecutionOfSavedModels();
   void TensorNan(const float *data, int size) {
     for (int i = 0; i < size; i++) {
@@ -242,8 +266,8 @@ class MS_API NetTrain {
     }
   }
 #endif
-  NetTrainFlags *flags_;
-
+  NetTrainFlags *flags_{nullptr};
+  static std::function<int(NetTrainFlags *)> nr_cb_;
   // callback parameters
   uint64_t op_begin_ = 0;
   int op_call_times_total_ = 0;
@@ -251,8 +275,11 @@ class MS_API NetTrain {
   std::map<std::string, std::pair<int, float>> op_times_by_type_;
   std::map<std::string, std::pair<int, float>> op_times_by_name_;
 
-  mindspore::KernelCallBack before_call_back_;
-  mindspore::KernelCallBack after_call_back_;
+  mindspore::Model ms_model_;
+  std::vector<mindspore::MSTensor> ms_inputs_for_api_;
+
+  mindspore::MSKernelCallBack before_call_back_{nullptr};
+  mindspore::MSKernelCallBack after_call_back_{nullptr};
 };
 
 int MS_API RunNetTrain(int argc, const char **argv);

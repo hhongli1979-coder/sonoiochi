@@ -52,6 +52,14 @@ def TupleGetItem(x, index):
         x = x.asnumpy()
         y = x[index]
         return Tensor(y)
+
+    if isinstance(x, dict):
+        count = 0
+        for value in x.values():
+            if count == index:
+                return value
+            count = count + 1
+
     return x[index]
 
 
@@ -139,11 +147,6 @@ def UpdateState(monad, *exprs):
 
 def Load(value, u=None):
     """Implement `Load`."""
-    return value
-
-
-# only used in PyNative mode
-def make_ref(key, value, ref):
     return value
 
 

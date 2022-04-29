@@ -17,12 +17,12 @@
 #include "ops/split.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
-MIND_API_BASE_IMPL(Split, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(Split, BaseOperator);
 void Split::Init(const int64_t axis, const int64_t output_num) {
   this->set_axis(axis);
   this->set_output_num(output_num);

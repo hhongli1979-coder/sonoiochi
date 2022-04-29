@@ -24,14 +24,15 @@
 #include "schema/model_generated.h"
 #include "include/errorcode.h"
 #include "nnacl/errorcode.h"
-#ifndef CONTROLFLOW_TENSORLIST_CLIP
 #include "src/tensorlist.h"
-#endif
 #include "include/registry/register_kernel_interface.h"
 #include "src/kernel_registry.h"
 
 namespace mindspore {
 namespace lite {
+namespace {
+static const size_t kNumMaxMallocSize = GetMaxMallocSize();
+}
 #ifndef CUSTOM_KERNEL_REGISTRY_CLIP
 int KernelInferShape(const std::vector<lite::Tensor *> &inputs, const std::vector<lite::Tensor *> &outputs,
                      const void *primitive, std::set<std::string> &&providers, int schema_version,
@@ -100,7 +101,11 @@ int CheckInfershapeResult(int result, const std::vector<lite::Tensor *> &inputs,
   }
 
   for (auto output : outputs) {
-    if (static_cast<size_t>(output->ElementsNum()) >= GetMaxMallocSize() / sizeof(int64_t)) {
+    auto element_num = output->ElementsNum();
+    if (element_num < 0) {
+      continue;
+    }
+    if (static_cast<size_t>(element_num) >= kNumMaxMallocSize / sizeof(int64_t)) {
       MS_LOG(ERROR) << "The size of output tensor is too big, output size: " << output->ElementsNum();
       return RET_INFER_ERR;
     }
@@ -123,18 +128,12 @@ int CheckInfershapeResult(int result, const std::vector<lite::Tensor *> &inputs,
 }
 
 int KernelInferShape(const std::vector<lite::Tensor *> &inputs, const std::vector<lite::Tensor *> &outputs,
-                     OpParameter *parameter) {
+                     OpParameter *parameter, std::shared_ptr<Allocator> allocator) {
   MS_ASSERT(parameter != nullptr);
   if (inputs.empty()) {
     MS_LOG(ERROR) << "No input!";
     return RET_ERROR;
   }
-#ifdef CONTROLFLOW_TENSORLIST_CLIP
-  if (parameter->type_ == schema::PrimitiveType_Switch) {
-    MS_LOG(ERROR) << unsupport_controlflow_tensorlist_log;
-    return RET_ERROR;
-  }
-#endif
   std::vector<TensorC *> in_tensors;
   std::vector<TensorC *> out_tensors;
   if (parameter->type_ == schema::PrimitiveType_PartialFusion || parameter->type_ == schema::PrimitiveType_Switch ||
@@ -143,64 +142,59 @@ int KernelInferShape(const std::vector<lite::Tensor *> &inputs, const std::vecto
     return RET_OK;
   }
 
-  int ret = GenerateInTensorC(parameter, inputs, &in_tensors);
+  int ret = GenerateInTensorC(parameter, inputs, &in_tensors, allocator);
   if (ret != RET_OK) {
-    FreeAllTensorC(&in_tensors);
+    FreeAllTensorC(&in_tensors, allocator);
     return RET_ERROR;
   }
-  ret = GenerateOutTensorC(parameter, outputs, &out_tensors);
+  ret = GenerateOutTensorC(parameter, outputs, &out_tensors, allocator);
   if (ret != RET_OK) {
-    FreeAllTensorC(&in_tensors);
-    FreeAllTensorC(&out_tensors);
+    FreeAllTensorC(&in_tensors, allocator);
+    FreeAllTensorC(&out_tensors, allocator);
     return RET_ERROR;
   }
   auto infer_shape_func = GetInferFunc(parameter->type_);
   if (infer_shape_func == nullptr) {
     MS_LOG(ERROR) << "Get infershape func failed! type:" << PrimitiveCurVersionTypeName(parameter->type_);
-    FreeAllTensorC(&in_tensors);
-    FreeAllTensorC(&out_tensors);
+    FreeAllTensorC(&in_tensors, allocator);
+    FreeAllTensorC(&out_tensors, allocator);
     return RET_ERROR;
   }
   ret = infer_shape_func(static_cast<TensorC **>(in_tensors.data()), in_tensors.size(), out_tensors.data(),
                          out_tensors.size(), parameter);
-  FreeAllTensorC(&in_tensors);
+  FreeAllTensorC(&in_tensors, allocator);
   for (size_t i = 0; i < out_tensors.size(); i++) {
     if (out_tensors.at(i) == nullptr) {
       continue;
     }
-#ifndef CONTROLFLOW_TENSORLIST_CLIP
     if (reinterpret_cast<TensorListC *>(out_tensors.at(i))->data_type_ == TypeIdC::kObjectTypeTensorType) {
       auto *tensor_list_c = reinterpret_cast<TensorListC *>(out_tensors.at(i));
-      auto *tensor_list = reinterpret_cast<TensorList *>(outputs.at(i));
-      tensor_list->set_shape({static_cast<int>(tensor_list_c->element_num_)});
-      auto tensor_shape = std::vector<std::vector<int>>(
-        tensor_list_c->element_num_,
-        std::vector<int>(tensor_list_c->element_shape_,
-                         tensor_list_c->element_shape_ + tensor_list_c->element_shape_size_));
-      tensor_list->MallocTensorListData(static_cast<TypeId>(tensor_list_c->data_type_), tensor_shape);
+      auto tensor_list = MallocTensorListDataAccordingToTensorListC(outputs.at(i), tensor_list_c);
+      if (tensor_list == nullptr) {
+        MS_LOG(ERROR) << "get as tensorlist failed";
+        FreeAllTensorC(&out_tensors, allocator);
+        return RET_ERROR;
+      }
       auto tensor_ret = TensorListC2TensorList(tensor_list_c, tensor_list);
       if (tensor_ret != RET_OK) {
         MS_LOG(ERROR) << "TensorCList2TensorList failed";
-        FreeAllTensorC(&out_tensors);
+        FreeAllTensorC(&out_tensors, allocator);
         return tensor_ret;
       }
     } else {
-#endif
-      auto tensor_ret = TensorC2Tensor(out_tensors.at(i), outputs.at(i));
+      auto tensor_ret = TensorC2Tensor(out_tensors.at(i), outputs.at(i), allocator);
       if (tensor_ret != RET_OK) {
         MS_LOG(ERROR) << "TensorC2Tensor failed";
-        FreeAllTensorC(&out_tensors);
+        FreeAllTensorC(&out_tensors, allocator);
         return tensor_ret;
       }
-#ifndef CONTROLFLOW_TENSORLIST_CLIP
     }
-#endif
 
     if (ret == NNACL_INFER_INVALID) {
       outputs.at(i)->set_shape({-1});
     }
   }
-  FreeAllTensorC(&out_tensors);
+  FreeAllTensorC(&out_tensors, allocator);
 
   return CheckInfershapeResult(ret, inputs, outputs, parameter);
 }

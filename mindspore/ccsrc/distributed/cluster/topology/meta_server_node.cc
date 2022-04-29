@@ -15,7 +15,10 @@
  */
 
 #include <functional>
+#include <algorithm>
+#include <string>
 #include "proto/topology.pb.h"
+#include "distributed/rpc/tcp/constants.h"
 #include "distributed/cluster/topology/utils.h"
 #include "distributed/cluster/topology/meta_server_node.h"
 
@@ -38,17 +41,28 @@ bool MetaServerNode::Initialize() {
   return true;
 }
 
-bool MetaServerNode::Finalize() {
-  // Release the TCP server.
-  if (tcp_server_ != nullptr) {
-    tcp_server_->Finalize();
-    tcp_server_.reset();
-  }
+bool MetaServerNode::Initialized() {
+  return topo_state_ == TopoState::kInitialized || topo_state_ == TopoState::kFinished;
+}
 
-  // Stop the topo monitor thread.
-  enable_monitor_ = false;
-  topo_monitor_.join();
-  return true;
+bool MetaServerNode::Finalize() {
+  std::unique_lock<std::shared_mutex> lock(nodes_mutex_);
+  if (topo_state_ != TopoState::kFinished) {
+    MS_LOG(WARNING) << "The meta server node can not be finalized because there are still " << nodes_.size()
+                    << " alive nodes.";
+    return false;
+  } else {
+    // Release the TCP server.
+    if (tcp_server_ != nullptr) {
+      tcp_server_->Finalize();
+      tcp_server_.reset();
+    }
+
+    // Stop the topo monitor thread.
+    enable_monitor_ = false;
+    topo_monitor_.join();
+    return true;
+  }
 }
 
 bool MetaServerNode::InitTCPServer() {
@@ -58,26 +72,47 @@ bool MetaServerNode::InitTCPServer() {
   tcp_server_->SetMessageHandler(std::bind(&MetaServerNode::HandleMessage, this, std::placeholders::_1));
 
   // Configure the message processors for the TCP server.
-  message_handlers_[MessageName::kRegistration] =
+  system_msg_handlers_[MessageName::kRegistration] =
     std::bind(&MetaServerNode::ProcessRegister, this, std::placeholders::_1);
-  message_handlers_[MessageName::kHeartbeat] =
+  system_msg_handlers_[MessageName::kUnregistration] =
+    std::bind(&MetaServerNode::ProcessUnregister, this, std::placeholders::_1);
+  system_msg_handlers_[MessageName::kHeartbeat] =
     std::bind(&MetaServerNode::ProcessHeartbeat, this, std::placeholders::_1);
   return true;
 }
 
-void MetaServerNode::HandleMessage(const std::shared_ptr<MessageBase> &message) {
-  MS_EXCEPTION_IF_NULL(message);
-  const auto &message_name = static_cast<MessageName>(std::stoi(message->Name()));
-  const auto &handler = message_handlers_.find(message_name);
-  if (handler == message_handlers_.end()) {
-    MS_LOG(ERROR) << "Unknown message name: " << message->Name();
+MessageBase *const MetaServerNode::HandleMessage(MessageBase *const message) {
+  const auto &name = message->Name();
+
+  // Handle system messages.
+  if (std::all_of(name.begin(), name.end(), ::isdigit)) {
+    const auto &message_name = static_cast<MessageName>(std::stoi(message->Name()));
+    const auto &handler = system_msg_handlers_.find(message_name);
+    if (handler == system_msg_handlers_.end()) {
+      MS_LOG(ERROR) << "Unknown system message name: " << message->Name();
+      return rpc::NULL_MSG;
+    }
+    return system_msg_handlers_[message_name](message);
+
+    // Handle user defined messages.
+  } else {
+    const auto &handler = message_handlers_.find(name);
+    if (handler == message_handlers_.end()) {
+      MS_LOG(ERROR) << "Unknown message name: " << name;
+      return rpc::NULL_MSG;
+    }
+    const auto &result = (*message_handlers_[name])(message->Body());
+    if (result.length() > 0) {
+      auto rt_msg = CreateMessage(meta_server_addr_.GetUrl(), name, result);
+      MS_EXCEPTION_IF_NULL(rt_msg);
+      return rt_msg.release();
+    } else {
+      return rpc::NULL_MSG;
+    }
   }
-  message_handlers_[message_name](message);
 }
 
-void MetaServerNode::ProcessRegister(const std::shared_ptr<MessageBase> &message) {
-  MS_EXCEPTION_IF_NULL(message);
-
+MessageBase *const MetaServerNode::ProcessRegister(MessageBase *const message) {
   RegistrationMessage registration;
   const std::string &body = message->Body();
   registration.ParseFromArray(body.c_str(), body.length());
@@ -88,15 +123,68 @@ void MetaServerNode::ProcessRegister(const std::shared_ptr<MessageBase> &message
   if (nodes_.find(node_id) == nodes_.end()) {
     std::shared_ptr<ComputeGraphNodeState> node_state = std::make_shared<ComputeGraphNodeState>(node_id);
     nodes_[node_id] = node_state;
+    if (nodes_.size() == total_node_num_) {
+      topo_state_ = TopoState::kInitialized;
+    }
     MS_LOG(INFO) << "The new node: " << node_id << " is registered successfully.";
+
+    RegistrationRespMessage reg_resp_msg;
+    reg_resp_msg.set_success(true);
+    reg_resp_msg.set_rank_id(++next_rank_id_);
+    reg_resp_msg.set_node_num(total_node_num_);
+    std::string content = reg_resp_msg.SerializeAsString();
+
+    auto message = CreateMessage(meta_server_addr_.GetUrl(), MessageName::kSuccess, content);
+    MS_EXCEPTION_IF_NULL(message);
+    return message.release();
   } else {
     MS_LOG(ERROR) << "The node: " << node_id << " have been registered before.";
+
+    RegistrationRespMessage reg_resp_msg;
+    reg_resp_msg.set_success(false);
+    std::string content = reg_resp_msg.SerializeAsString();
+
+    auto response = CreateMessage(meta_server_addr_.GetUrl(), MessageName::kInvalidNode, content);
+    MS_EXCEPTION_IF_NULL(response);
+    return response.release();
   }
 }
 
-void MetaServerNode::ProcessHeartbeat(const std::shared_ptr<MessageBase> &message) {
-  MS_EXCEPTION_IF_NULL(message);
+MessageBase *const MetaServerNode::ProcessUnregister(MessageBase *const message) {
+  UnregistrationMessage unregistration;
+  const std::string &body = message->Body();
+  unregistration.ParseFromArray(body.c_str(), body.length());
 
+  const auto &node_id = unregistration.node_id();
+
+  if (topo_state_ != TopoState::kInitialized) {
+    MS_LOG(ERROR) << "Unable to process unreg message from node " << node_id << " because the state of the topology is "
+                  << topo_state_;
+    auto response = CreateMessage(meta_server_addr_.GetUrl(), MessageName::kUninitTopo,
+                                  std::to_string(static_cast<int>(MessageName::kUninitTopo)));
+    MS_EXCEPTION_IF_NULL(response);
+    return response.release();
+  }
+
+  std::unique_lock<std::shared_mutex> lock(nodes_mutex_);
+  if (nodes_.find(node_id) == nodes_.end()) {
+    MS_LOG(ERROR) << "Received unregistration message from invalid compute graph node: " << node_id;
+    auto response = CreateMessage(meta_server_addr_.GetUrl(), MessageName::kInvalidNode,
+                                  std::to_string(static_cast<int>(MessageName::kInvalidNode)));
+    MS_EXCEPTION_IF_NULL(response);
+    return response.release();
+  }
+  nodes_.erase(node_id);
+  if (nodes_.size() == 0) {
+    topo_state_ = TopoState::kFinished;
+  }
+  auto response = CreateMessage(meta_server_addr_.GetUrl(), MessageName::kSuccess,
+                                std::to_string(static_cast<int>(MessageName::kSuccess)));
+  MS_EXCEPTION_IF_NULL(response);
+  return response.release();
+}
+
+MessageBase *const MetaServerNode::ProcessHeartbeat(MessageBase *const message) {
   HeartbeatMessage heartbeat;
   const std::string &body = message->Body();
   heartbeat.ParseFromArray(body.c_str(), body.length());
@@ -110,6 +198,7 @@ void MetaServerNode::ProcessHeartbeat(const std::shared_ptr<MessageBase> &messag
   } else {
     MS_LOG(ERROR) << "Invalid node: " << node_id << ".";
   }
+  return rpc::NULL_MSG;
 }
 
 void MetaServerNode::UpdateTopoState() {
@@ -120,6 +209,7 @@ void MetaServerNode::UpdateTopoState() {
         MS_LOG(ERROR) << "Failed to initialize the cluster topology after waiting for " << kTopoInitTimeout.count()
                       << " milliseconds.";
         topo_state_ = TopoState::kFailed;
+        continue;
       }
 
       std::shared_lock<std::shared_mutex> lock(nodes_mutex_);
@@ -130,6 +220,11 @@ void MetaServerNode::UpdateTopoState() {
       }
       MS_LOG(INFO) << "The cluster topology is in the process of constructing, current alive node num: ("
                    << nodes_.size() << "/" << total_node_num_ << ")";
+    } else if (topo_state_ == TopoState::kInitialized) {
+      std::shared_lock<std::shared_mutex> lock(nodes_mutex_);
+      if (nodes_.size() == 0) {
+        topo_state_ = TopoState::kFinished;
+      }
     }
     static const size_t interval = 3;
     sleep(interval);
@@ -141,6 +236,16 @@ TopoState MetaServerNode::TopologyState() { return topo_state_; }
 size_t MetaServerNode::GetAliveNodeNum() {
   std::shared_lock<std::shared_mutex> lock(nodes_mutex_);
   return nodes_.size();
+}
+
+bool MetaServerNode::RegisterMessageHandler(const std::string &name,
+                                            std::shared_ptr<std::function<std::string(const std::string &)>> handler) {
+  if (message_handlers_.find(name) != message_handlers_.end()) {
+    MS_LOG(ERROR) << "The message name: " << name << " have already been registered";
+    return false;
+  }
+  message_handlers_[name] = handler;
+  return true;
 }
 }  // namespace topology
 }  // namespace cluster
