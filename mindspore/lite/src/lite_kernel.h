@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_INNER_KERNEL_H_
-#define MINDSPORE_LITE_SRC_INNER_KERNEL_H_
+#ifndef MINDSPORE_LITE_SRC_LITE_KERNEL_H_
+#define MINDSPORE_LITE_SRC_LITE_KERNEL_H_
 #include <string>
 #include <vector>
 #include <memory>
@@ -32,9 +32,12 @@
 #include "include/api/context.h"
 #include "include/api/kernel.h"
 #include "src/thread_cost_model.h"
+#include "model_loader/abstract_kernel.h"
+
+using mindspore::infer::Abstractkernel;
 
 namespace mindspore::kernel {
-class LiteKernel : public Kernel {
+class LiteKernel : public Abstractkernel {
  public:
   LiteKernel() = default;
 
@@ -129,7 +132,7 @@ class LiteKernel : public Kernel {
     return outputs_;
   }
 
-  void set_in_tensors(const std::vector<lite::Tensor *> &in_tensors) { this->in_tensors_ = in_tensors; }
+  virtual void set_in_tensors(const std::vector<lite::Tensor *> &in_tensors) { this->in_tensors_ = in_tensors; }
 
   virtual void set_in_tensor(lite::Tensor *in_tensor, size_t index) {
     if (index >= in_tensors_.size()) {
@@ -139,7 +142,7 @@ class LiteKernel : public Kernel {
     this->in_tensors_[index] = in_tensor;
   }
 
-  void set_out_tensors(const std::vector<lite::Tensor *> &out_tensors) { this->out_tensors_ = out_tensors; }
+  virtual void set_out_tensors(const std::vector<lite::Tensor *> &out_tensors) { this->out_tensors_ = out_tensors; }
 
   virtual void set_out_tensor(lite::Tensor *out_tensor, size_t index) {
     if (index >= out_tensors_.size()) {
@@ -149,9 +152,9 @@ class LiteKernel : public Kernel {
     this->out_tensors_[index] = out_tensor;
   }
 
-  const std::vector<lite::Tensor *> &in_tensors() const { return in_tensors_; }
+  virtual const std::vector<lite::Tensor *> &in_tensors() const { return in_tensors_; }
 
-  const std::vector<lite::Tensor *> &out_tensors() const { return out_tensors_; }
+  virtual const std::vector<lite::Tensor *> &out_tensors() const { return out_tensors_; }
 
   virtual int Train() {
     this->train_mode_ = true;
@@ -206,4 +209,4 @@ class LiteKernel : public Kernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_INNER_KERNEL_H_
+#endif  // MINDSPORE_LITE_SRC_LITE_KERNEL_H_

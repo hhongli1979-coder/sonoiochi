@@ -19,9 +19,15 @@
 #include "include/lite_utils.h"
 
 namespace mindspore::lite {
+typedef enum {
+  ModelType_MSLite,
+  ModelType_MindIR
+} LiteModelType;
+
 struct MS_API Model {
   struct Node {
     String name_;
+    String op_type_;
     int node_type_;
     const void *primitive_ = nullptr;
     Uint32Vector input_indices_;
@@ -45,6 +51,7 @@ struct MS_API Model {
   TensorPtrVector all_tensors_;
   NodePtrVector all_nodes_;
   char *buf = nullptr;
+  size_t buf_size_ = 0;
   SubGraphPtrVector sub_graphs_;
 #ifdef ENABLE_MODEL_OBF
   using NodeStatVector = Vector<uint32_t>;
@@ -55,6 +62,7 @@ struct MS_API Model {
   bool model_obfuscated_ = false;
   PrimVector deobf_prims_;
 #endif
+  LiteModelType model_type_;
 
   /// \brief Static method to create a Model pointer.
   static Model *Import(const char *model_buf, size_t size);
