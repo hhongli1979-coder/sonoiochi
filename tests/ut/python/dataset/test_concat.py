@@ -16,9 +16,8 @@ import numpy as np
 
 import mindspore.common.dtype as mstype
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.c_transforms as C
-import mindspore.dataset.transforms.py_transforms
-import mindspore.dataset.vision.py_transforms as F
+import mindspore.dataset.transforms.transforms as C
+import mindspore.dataset.vision.transforms as F
 from mindspore import log as logger
 
 
@@ -332,9 +331,9 @@ def test_concat_14():
     data1 = ds.ImageFolderDataset(DATA_DIR, num_samples=3)
     data2 = ds.ImageFolderDataset(DATA_DIR2, num_samples=2)
 
-    transforms1 = mindspore.dataset.transforms.py_transforms.Compose([F.Decode(),
-                                                                      F.Resize((224, 224)),
-                                                                      F.ToTensor()])
+    transforms1 = C.Compose([F.Decode(True),
+                            F.Resize((224, 224)),
+                            F.ToTensor()])
 
     data1 = data1.map(operations=transforms1, input_columns=["image"])
     data2 = data2.map(operations=transforms1, input_columns=["image"])

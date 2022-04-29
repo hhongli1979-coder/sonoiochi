@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -55,7 +55,7 @@ from .validators import check_lookup, check_jieba_add_dict, check_to_vectors, \
     check_sentence_piece_tokenizer
 from ..core.datatypes import mstype_to_detype
 from ..core.validator_helpers import replace_none
-from ..transforms.c_transforms import TensorOperation
+from ..transforms.transforms import TensorOperation
 from ..transforms.validators import invalidate_callable
 
 
@@ -132,6 +132,7 @@ class JiebaTokenizer(TextTensorOperation):
 
     @check_jieba_init
     def __init__(self, hmm_path, mp_path, mode=JiebaMode.MIX, with_offsets=False):
+        super().__init__()
         if not isinstance(mode, JiebaMode):
             raise TypeError("Wrong input type for mode, should be JiebaMode.")
 
@@ -296,6 +297,7 @@ class Lookup(TextTensorOperation):
 
     @check_lookup
     def __init__(self, vocab, unknown_token=None, data_type=mstype.int32):
+        super().__init__()
         self.vocab = vocab
         self.unknown_token = unknown_token
         self.data_type = data_type
@@ -346,6 +348,7 @@ class Ngram(TextTensorOperation):
 
     @check_ngram
     def __init__(self, n, left_pad=("", 0), right_pad=("", 0), separator=" "):
+        super().__init__()
         self.ngrams = n
         self.left_pad = left_pad
         self.right_pad = right_pad
@@ -387,6 +390,7 @@ class SentencePieceTokenizer(TextTensorOperation):
 
     @check_sentence_piece_tokenizer
     def __init__(self, mode, out_type):
+        super().__init__()
         self.mode = mode
         self.out_type = out_type
 
@@ -431,6 +435,7 @@ class SlidingWindow(TextTensorOperation):
 
     @check_slidingwindow
     def __init__(self, width, axis=0):
+        super().__init__()
         self.width = width
         self.axis = axis
 
@@ -467,6 +472,7 @@ class ToNumber(TextTensorOperation):
 
     @check_to_number
     def __init__(self, data_type):
+        super().__init__()
         data_type = mstype_to_detype(data_type)
         self.data_type = str(data_type)
 
@@ -504,6 +510,7 @@ class ToVectors(TextTensorOperation):
 
     @check_to_vectors
     def __init__(self, vectors, unk_init=None, lower_case_backup=False):
+        super().__init__()
         self.vectors = vectors
         self.unk_init = unk_init if unk_init is not None else []
         self.lower_case_backup = lower_case_backup
@@ -545,6 +552,7 @@ class TruncateSequencePair(TextTensorOperation):
 
     @check_pair_truncate
     def __init__(self, max_length):
+        super().__init__()
         self.max_length = max_length
 
     def parse(self):
@@ -578,6 +586,7 @@ class UnicodeCharTokenizer(TextTensorOperation):
 
     @check_with_offsets
     def __init__(self, with_offsets=False):
+        super().__init__()
         self.with_offsets = with_offsets
 
     def parse(self):
@@ -626,8 +635,9 @@ class WordpieceTokenizer(TextTensorOperation):
     """
 
     @check_wordpiece_tokenizer
-    def __init__(self, vocab, suffix_indicator='##', max_bytes_per_token=100,
-                 unknown_token='[UNK]', with_offsets=False):
+    def __init__(self, vocab, suffix_indicator='##', max_bytes_per_token=100, unknown_token='[UNK]',
+                 with_offsets=False):
+        super().__init__()
         self.vocab = vocab
         self.suffix_indicator = suffix_indicator
         self.max_bytes_per_token = max_bytes_per_token
@@ -752,6 +762,7 @@ if platform.system().lower() != 'windows':
         @check_basic_tokenizer
         def __init__(self, lower_case=False, keep_whitespace=False, normalization_form=NormalizeForm.NONE,
                      preserve_unused_token=True, with_offsets=False):
+            super().__init__()
             if not isinstance(normalization_form, NormalizeForm):
                 raise TypeError("Wrong input type for normalization_form, should be enum of 'NormalizeForm'.")
 
@@ -848,6 +859,7 @@ if platform.system().lower() != 'windows':
         def __init__(self, vocab, suffix_indicator='##', max_bytes_per_token=100, unknown_token='[UNK]',
                      lower_case=False, keep_whitespace=False, normalization_form=NormalizeForm.NONE,
                      preserve_unused_token=True, with_offsets=False):
+            super().__init__()
             if not isinstance(normalization_form, NormalizeForm):
                 raise TypeError("Wrong input type for normalization_form, should be enum of 'NormalizeForm'.")
 
@@ -942,6 +954,7 @@ if platform.system().lower() != 'windows':
         """
 
         def __init__(self, normalize_form=NormalizeForm.NFKC):
+            super().__init__()
             if not isinstance(normalize_form, NormalizeForm):
                 raise TypeError("Wrong input type for normalization_form, should be enum of 'NormalizeForm'.")
 
@@ -984,6 +997,7 @@ if platform.system().lower() != 'windows':
 
         @check_regex_replace
         def __init__(self, pattern, replace, replace_all=True):
+            super().__init__()
             self.pattern = pattern
             self.replace = replace
             self.replace_all = replace_all
@@ -1035,6 +1049,7 @@ if platform.system().lower() != 'windows':
 
         @check_regex_tokenizer
         def __init__(self, delim_pattern, keep_delim_pattern='', with_offsets=False):
+            super().__init__()
             self.delim_pattern = delim_pattern
             self.keep_delim_pattern = keep_delim_pattern
             self.with_offsets = with_offsets
@@ -1077,6 +1092,7 @@ if platform.system().lower() != 'windows':
 
         @check_unicode_script_tokenizer
         def __init__(self, keep_whitespace=False, with_offsets=False):
+            super().__init__()
             keep_whitespace = replace_none(keep_whitespace, False)
             with_offsets = replace_none(with_offsets, False)
             self.keep_whitespace = keep_whitespace
@@ -1117,6 +1133,7 @@ if platform.system().lower() != 'windows':
 
         @check_with_offsets
         def __init__(self, with_offsets=False):
+            super().__init__()
             self.with_offsets = with_offsets
 
         def parse(self):

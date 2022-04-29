@@ -19,7 +19,7 @@ import numpy as np
 import pytest
 
 import mindspore.dataset as ds
-import mindspore.dataset.vision.c_transforms as c_vision
+import mindspore.dataset.vision.transforms as vision
 from mindspore import log as logger
 
 IMAGE_DATA_DIR = "../data/dataset/testPK/data"
@@ -73,7 +73,7 @@ def test_caltech256_basic():
 
     # case 5: test get_dataset_size, resize and batch
     all_data = ds.Caltech256Dataset(IMAGE_DATA_DIR, num_samples=4)
-    all_data = all_data.map(operations=[c_vision.Decode(), c_vision.Resize((224, 224))], input_columns=["image"],
+    all_data = all_data.map(operations=[vision.Decode(), vision.Resize((224, 224))], input_columns=["image"],
                             num_parallel_workers=1)
 
     assert all_data.get_dataset_size() == 4

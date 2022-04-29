@@ -1,4 +1,4 @@
-# Copyright 2019-2021 Huawei Technologies Co., Ltd
+# Copyright 2019-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -56,10 +56,9 @@ from .validators import check_prob, check_crop, check_center_crop, check_resize_
     check_bounding_box_augment_cpp, check_random_select_subpolicy_op, check_auto_contrast, check_random_affine, \
     check_random_solarize, check_soft_dvpp_decode_random_crop_resize_jpeg, check_positive_degrees, FLOAT_MAX_INTEGER, \
     check_cut_mix_batch_c, check_posterize, check_gaussian_blur, check_rotate, check_slice_patches, check_adjust_gamma
-from ..transforms.c_transforms import TensorOperation
 
 
-class ImageTensorOperation(TensorOperation):
+class ImageTensorOperation():
     """
     Base class of Image Tensor Ops
     """
@@ -69,7 +68,22 @@ class ImageTensorOperation(TensorOperation):
             if not isinstance(tensor, (np.ndarray, Image.Image)):
                 raise TypeError(
                     "Input should be NumPy or PIL image, got {}.".format(type(tensor)))
-        return super().__call__(*input_tensor_list)
+        tensor_row = []
+        for tensor in input_tensor_list:
+            try:
+                tensor_row.append(cde.Tensor(np.asarray(tensor)))
+            except RuntimeError:
+                raise TypeError("Invalid user input. Got {}: {}, cannot be converted into tensor." \
+                                .format(type(tensor), tensor))
+        callable_op = cde.Execute(self.parse())
+        output_tensor_list = callable_op(tensor_row)
+        for i, element in enumerate(output_tensor_list):
+            arr = element.as_array()
+            if arr.dtype.char == 'S':
+                output_tensor_list[i] = np.char.decode(arr)
+            else:
+                output_tensor_list[i] = arr
+        return output_tensor_list[0] if len(output_tensor_list) == 1 else tuple(output_tensor_list)
 
     def parse(self):
         raise NotImplementedError(
@@ -551,7 +565,7 @@ class CutOut(ImageTensorOperation):
         self.num_patches = num_patches
 
     def parse(self):
-        return cde.CutOutOperation(self.length, self.num_patches)
+        return cde.CutOutOperation(self.length, self.num_patches, True)
 
 
 class Decode(ImageTensorOperation):
@@ -807,7 +821,7 @@ class Normalize(ImageTensorOperation):
         self.std = std
 
     def parse(self):
-        return cde.NormalizeOperation(self.mean, self.std)
+        return cde.NormalizeOperation(self.mean, self.std, True)
 
 
 class NormalizePad(ImageTensorOperation):
@@ -849,7 +863,7 @@ class NormalizePad(ImageTensorOperation):
         self.dtype = dtype
 
     def parse(self):
-        return cde.NormalizePadOperation(self.mean, self.std, self.dtype)
+        return cde.NormalizePadOperation(self.mean, self.std, self.dtype, True)
 
 
 class Pad(ImageTensorOperation):
@@ -974,13 +988,15 @@ class RandomAffine(ImageTensorOperation):
             and a shear parallel to Y axis in the range of (shear[2], shear[3]) is applied.
             If None, no shear is applied.
         resample (Inter, optional): An optional resampling filter (default=Inter.NEAREST).
-            It can be any of [Inter.BILINEAR, Inter.NEAREST, Inter.BICUBIC].
+            It can be any of [Inter.BILINEAR, Inter.NEAREST, Inter.BICUBIC, Inter.AREA].
 
             - Inter.BILINEAR, means resample method is bilinear interpolation.
 
             - Inter.NEAREST, means resample method is nearest-neighbor interpolation.
 
             - Inter.BICUBIC, means resample method is bicubic interpolation.
+
+            - Inter.AREA, means resample method is pixel area interpolation.
 
         fill_value (Union[int, tuple[int]], optional): Optional fill_value to fill the area outside the transform
             in the output image. There must be three elements in tuple and the value of single element is [0, 255].
@@ -1863,13 +1879,15 @@ class RandomRotation(ImageTensorOperation):
             If `degrees` is a number, the range will be converted to (-degrees, degrees).
             If `degrees` is a sequence, it should be (min, max).
         resample (Inter, optional): An optional resampling filter (default=Inter.NEAREST).
-            It can be any of [Inter.BILINEAR, Inter.NEAREST, Inter.BICUBIC].
+            It can be any of [Inter.BILINEAR, Inter.NEAREST, Inter.BICUBIC, Inter.AREA].
 
             - Inter.BILINEAR, means resample method is bilinear interpolation.
 
             - Inter.NEAREST, means resample method is nearest-neighbor interpolation.
 
             - Inter.BICUBIC, means resample method is bicubic interpolation.
+
+            - Inter.AREA: means the interpolation method is area interpolation.
 
         expand (bool, optional):  Optional expansion flag (default=False). If set to True, expand the output
             image to make it large enough to hold the entire rotated image.

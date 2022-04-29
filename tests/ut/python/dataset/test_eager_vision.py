@@ -16,8 +16,7 @@ import cv2
 import numpy as np
 import pytest
 from PIL import Image
-import mindspore.dataset.vision.c_transforms as C
-import mindspore.dataset.vision.py_transforms as PY
+import mindspore.dataset.vision.transforms as C
 from mindspore import log as logger
 
 
@@ -51,14 +50,14 @@ def test_eager_decode_py():
     img = np.fromfile("../data/dataset/apple.jpg", dtype=np.uint8)
     logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.size))
 
-    img = PY.Decode()(img)
+    img = C.Decode(to_pil=True)(img)
     logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.size))
     assert img.size == (4032, 2268)
 
     fp = open("../data/dataset/apple.jpg", "rb")
     img2 = fp.read()
 
-    img2 = PY.Decode()(img2)
+    img2 = C.Decode(to_pil=True)(img2)
     logger.info("Image.type: {}, Image.shape: {}".format(type(img2), img2.size))
     assert img2.size == (4032, 2268)
 
@@ -98,7 +97,7 @@ def test_eager_normalize_c():
 
     mean_vec = [100, 100, 100]
     std_vec = [2, 2, 2]
-    img = C.Normalize(mean=mean_vec, std=std_vec)(img)
+    img = C.Normalize(mean=mean_vec, std=std_vec, is_hwc=True)(img)
     logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.shape))
     pixel_normalized = img[0][0][0]
 
@@ -115,11 +114,11 @@ def test_eager_normalize_py():
     logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.size))
     pixel = img.getpixel((0, 0))[0]
 
-    img = PY.ToTensor()(img)
+    img = C.ToTensor()(img)
 
     mean_vec = [.100, .100, .100]
     std_vec = [.2, .2, .2]
-    img = PY.Normalize(mean=mean_vec, std=std_vec)(img)
+    img = C.Normalize(mean=mean_vec, std=std_vec, is_hwc=False)(img)
     pixel_normalized = img[0][0][0]
 
     assert (pixel / 255 - mean_vec[0]) / std_vec[0] == pytest.approx(pixel_normalized, 0.0001)
@@ -148,14 +147,14 @@ def test_eager_pad_c():
 
     img = C.Resize(size=(32, 32))(img)
     logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.size))
-    size = img.shape
+    size = img.size
 
     pad = 4
     img = C.Pad(padding=pad)(img)
     logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.size))
-    size_padded = img.shape
+    size_padded = img.size
 
-    assert size_padded == (size[0] + 2 * pad, size[1] + 2 * pad, size[2])
+    assert size_padded == (size[0] + 2 * pad, size[1] + 2 * pad)
 
 
 def test_eager_pad_py():
@@ -167,12 +166,12 @@ def test_eager_pad_py():
     img = Image.open("../data/dataset/apple.jpg").convert("RGB")
     logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.size))
 
-    img = PY.Resize(size=(32, 32))(img)
+    img = C.Resize(size=(32, 32))(img)
     logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.size))
     size = img.size
 
     pad = 4
-    img = PY.Pad(padding=pad)(img)
+    img = C.Pad(padding=pad)(img)
     logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.size))
     size_padded = img.size
 
@@ -190,13 +189,13 @@ def test_eager_cutout_pil_c():
 
     img = C.Resize(size=(32, 32))(img)
     logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.size))
-    size = img.shape
+    size = img.size
 
     img = C.CutOut(2, 4)(img)
-    logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.size))
+    logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.shape))
     size_cutout = img.shape
 
-    assert size_cutout == size
+    assert (size_cutout[0], size_cutout[1]) == size
 
 
 def test_eager_cutout_pil_py():
@@ -208,13 +207,13 @@ def test_eager_cutout_pil_py():
     img = Image.open("../data/dataset/apple.jpg").convert("RGB")
     logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.size))
 
-    img = PY.Resize(size=(32, 32))(img)
+    img = C.Resize(size=(32, 32))(img)
     logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.size))
 
-    img = PY.ToTensor()(img)
+    img = C.ToTensor()(img)
     logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.size))
 
-    img = PY.Cutout(2, 4)(img)
+    img = C.CutOut(2, 4, is_hwc=False)(img)
     logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.size))
 
     assert img is not None
@@ -231,11 +230,11 @@ def test_eager_cutout_cv_c():
 
     img = C.Resize(size=(32, 32))(img)
     logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.size))
-    size = img.shape
+    size = img.size
 
     img = C.CutOut(2, 4)(img)
     logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.size))
-    size_cutout = img.shape
+    size_cutout = img.size
 
     assert size_cutout == size
 
@@ -262,13 +261,6 @@ def test_eager_exceptions():
     except ValueError as e:
         assert "not within the required interval" in str(e)
 
-    try:
-        img = "../data/dataset/apple.jpg"
-        img = C.Pad(padding=4)(img)
-        assert False
-    except TypeError as e:
-        assert "Input should be NumPy or PIL image" in str(e)
-
 
 def test_eager_exceptions_normalize():
     """
@@ -280,10 +272,10 @@ def test_eager_exceptions_normalize():
         img = Image.open("../data/dataset/apple.jpg").convert("RGB")
         mean_vec = [.100, .100, .100]
         std_vec = [.2, .2, .2]
-        _ = PY.Normalize(mean=mean_vec, std=std_vec)(img)
+        _ = C.Normalize(mean=mean_vec, std=std_vec, is_hwc=False)(img)
         assert False
-    except TypeError as e:
-        assert "img should be NumPy image" in str(e)
+    except RuntimeError as e:
+        assert "Unexpected error. Normalize: number of channels does not match the size of mean and std vectors" in str(e)
 
 
 def test_eager_exceptions_pad():
@@ -294,10 +286,10 @@ def test_eager_exceptions_pad():
     """
     try:
         img = "../data/dataset/apple.jpg"
-        _ = PY.Pad(padding=4)(img)
+        _ = C.Pad(padding=4)(img)
         assert False
-    except TypeError as e:
-        assert "img should be PIL image" in str(e)
+    except RuntimeError as e:
+        assert "tensor should be in shape of <H,W,C> or <H,W>" in str(e)
 
 
 if __name__ == '__main__':
