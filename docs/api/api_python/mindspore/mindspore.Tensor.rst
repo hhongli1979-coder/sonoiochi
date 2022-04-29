@@ -686,6 +686,8 @@ mindspore.Tensor
 
         - **ValueError** - `axis` 超出范围，或 `mode` 被设置为'raise'、'wrap'和'clip'以外的值。
 
+    .. py:method:: tensor_scatter_div(indices, update)
+
     .. py:method:: to_tensor(slice_index=None, shape=None, opt_shard_group=None)
 
         返回init_data()的结果，并获取此Tensor的数据。
