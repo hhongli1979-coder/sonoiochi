@@ -36,7 +36,7 @@ static mindspore::HashMap<TypeId, std::string> g_type_2_lable{
   {kMetaTypeTypeType, MS_TYPE2LABLE(kMetaTypeTypeType)},
   {kMetaTypeProblem, MS_TYPE2LABLE(kMetaTypeProblem)},
   {kMetaTypeExternal, MS_TYPE2LABLE(kMetaTypeExternal)},
-  {kMetaTypeNone, MS_TYPE2LABLE(kMetaTypeNone)},
+  {kMetaTypeNone, "None"},
   {kMetaTypeNull, MS_TYPE2LABLE(kMetaTypeNull)},
   {kMetaTypeEllipsis, MS_TYPE2LABLE(kMetaTypeEllipsis)},
   {kMetaTypeEnd, MS_TYPE2LABLE(kMetaTypeEnd)},
