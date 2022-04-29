@@ -46,6 +46,8 @@ class KernelRegistry {
                     const InnerContext *ctx, const mindspore::Context *ms_ctx, const kernel::KernelKey &key,
                     OpParameter *op_parameter, kernel::KernelExec **kernel, const void *primitive = nullptr);
   int ReplaceKernelExec(kernel::KernelExec *kernel, const kernel::KernelKey &key);
+  void RegOpType(std::string op_name, int op_type);
+  int GetOpType(std::string op_name);
 
  protected:
 #ifndef CUSTOM_KERNEL_REGISTRY_CLIP
@@ -63,6 +65,7 @@ class KernelRegistry {
   static const int inner_op_type_length_{PrimType_InnerOpMax - PrimType_InnerOpMin};
   static const int inner_op_array_size_{device_type_length_ * data_type_length_ * inner_op_type_length_};
   kernel::KernelCreator *inner_op_creator_arrays_ = nullptr;
+  mindspore::HashMap<std::string, int> op_name_to_type_map_;
 
  private:
   void CreatorArraysInit();
@@ -75,6 +78,7 @@ class KernelRegistrar {
  public:
   KernelRegistrar(const kernel::KernelKey &desc, kernel::KernelCreator creator) {
     KernelRegistry::GetInstance()->RegKernel(desc, creator);
+    KernelRegistry::GetInstance()->RegOpType(mindspore::schema::EnumNamePrimitiveType(static_cast<mindspore::schema::PrimitiveType>(desc.type)), desc.type);
   }
   ~KernelRegistrar() = default;
 

@@ -293,4 +293,16 @@ int KernelRegistry::ReplaceKernelExec(kernel::KernelExec *kernel_exec, const ker
   kernel_exec->RepalceKernel(shared_kernel);
   return RET_OK;
 }
+
+void KernelRegistry::RegOpType(std::string op_name, int op_type) {
+  this->op_name_to_type_map_[op_name] = op_type;
+}
+
+int KernelRegistry::GetOpType(std::string op_name) {
+  if (this->op_name_to_type_map_.find(op_name) == this->op_name_to_type_map_.end()) {
+    return mindspore::schema::PrimitiveType_NONE;
+  }
+  return this->op_name_to_type_map_[op_name];
+}
+
 }  // namespace mindspore::lite
