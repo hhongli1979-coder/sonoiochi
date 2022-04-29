@@ -35,7 +35,7 @@ class Net(Cell):
 
     def construct(self, x, b):
         out = self.mul(x, self.mul_weight)
-        out, _, _ = self.softmax(out)
+        out = self.softmax(out)
         out = self.mul2(out, b)
         return out
 
