@@ -14,17 +14,17 @@
  * limitations under the License.
  */
 
-#include "frontend/optimizer/batchnorm_transform.h"
+#include "batchnorm_transform.h"
 
 #include <vector>
 #include <memory>
 
-#include "mindspore/ccsrc/include/common/utils/anfalgo.h"
 #include "pybind_api/pybind_patch.h"
 #include "pybind_api/ir/tensor_py.h"
 #include "pipeline/pynative/base.h"
 #include "pipeline/jit/static_analysis/prim.h"
 #include "include/common/utils/python_adapter.h"
+#include "include/common/utils/anfalgo.h"
 #include "ir/func_graph.h"
 #include "frontend/operator/ops.h"
 

@@ -62,6 +62,9 @@ DECLARE_OP_USE_OUTPUT(DropOutDoMask)
 DECLARE_OP_ADAPTER(SoftmaxCrossEntropyWithLogits)
 DECLARE_OP_USE_OUTPUT(SoftmaxCrossEntropyWithLogits)
 
+DECLARE_OP_ADAPTER(SparseSoftmaxCrossEntropyWithLogits)
+DECLARE_OP_USE_OUTPUT(SparseSoftmaxCrossEntropyWithLogits)
+
 DECLARE_OP_ADAPTER(SoftmaxV2)
 DECLARE_OP_USE_OUTPUT(SoftmaxV2)
 

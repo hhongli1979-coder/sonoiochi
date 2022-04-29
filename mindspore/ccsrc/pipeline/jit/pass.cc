@@ -43,7 +43,6 @@
 #include "frontend/optimizer/slice_activation_in_recompute.h"
 #include "frontend/optimizer/comm_op_attrs.h"
 #include "frontend/optimizer/environ_conversion.h"
-#include "frontend/optimizer/batchnorm_transform.h"
 #include "utils/log_adapter.h"
 #include "pipeline/jit/pipeline_split.h"
 #include "pipeline/pynative/pynative_execute.h"
@@ -57,6 +56,8 @@
 #include "frontend/optimizer/irpass/parameter_eliminate.h"
 #include "frontend/optimizer/irpass/updatestate_eliminate.h"
 #include "frontend/optimizer/irpass/expand_dump_flag.h"
+#include "frontend/optimizer/irpass/batchnorm_transform.h"
+#include "frontend/optimizer/irpass/sparse_softmax_crossentropy_with_logits_transform.h"
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/util.h"
 #include "ps/ps_context.h"
@@ -94,6 +95,20 @@ bool BatchNormTransformPass(const ResourcePtr &res) {
   FuncGraphPtr func_graph = res->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
   opt::BatchNormTransform(func_graph, res->manager());
+  return true;
+}
+
+bool SparseSoftmaxCrossEntropyWithLogitsTransformPass(const ResourcePtr &res) {
+  // Transform only work in train process;
+  auto env_ge = common::GetEnv("MS_GE_TRAIN");
+  if (env_ge != "1") {
+    MS_LOG(INFO) << "no need transfer batch norm in inference process";
+    return true;
+  }
+  MS_EXCEPTION_IF_NULL(res);
+  FuncGraphPtr func_graph = res->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  opt::SparseSoftmaxCrossEntropyWithLogitsTransform(func_graph, res->manager());
   return true;
 }
 
@@ -826,14 +841,16 @@ std::vector<PassItem> kVmPasses = {
   {"comm_op_add_attrs", CommOpAddAttrs},
 };
 
-std::vector<PassItem> kGePasses = {{"simplify_data_structures", SimplifyDataStructuresPass},
-                                   {"batchnorm_transform", BatchNormTransformPass},
-                                   {"opt_a", OptPassAGroup},
-                                   {"clean_after_opta", CleanAfterOptAPass},
-                                   {"opt_b", OptPassBGroup},
-                                   {"opt_control", ControlGroup},
-                                   {"opt_prepare", PrepareGroup},
-                                   {"cconv", CconvPass}};
+std::vector<PassItem> kGePasses = {
+  {"simplify_data_structures", SimplifyDataStructuresPass},
+  {"batchnorm_transform", BatchNormTransformPass},
+  {"opt_a", OptPassAGroup},
+  {"clean_after_opta", CleanAfterOptAPass},
+  {"opt_b", OptPassBGroup},
+  {"opt_control", ControlGroup},
+  {"opt_prepare", PrepareGroup},
+  {"cconv", CconvPass},
+  {"sparse_softmax_crossentropy_with_logits_transfer", SparseSoftmaxCrossEntropyWithLogitsTransformPass}};
 
 std::vector<PassItem> kPynativePasses = {{"opt_a", OptPassAGroup},
                                          {"opt_b", OptPassBGroup},
