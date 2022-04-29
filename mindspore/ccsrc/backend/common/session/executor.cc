@@ -144,6 +144,7 @@ void RunGraphTask::Run() {
   }
   MS_LOG(INFO) << "End run graph " << graph_id_;
   graph->OnRunGraphFinished();
+  input_tensors_.clear();
   std::set<TensorPtr> need_notify_tensors(input_need_lock_tensors_.begin(), input_need_lock_tensors_.end());
   GetNeedNotifyTensors(&outputs_, &need_notify_tensors);
   for (auto &tensor : need_notify_tensors) {
@@ -420,7 +421,8 @@ void Executor::RunGraphAsync(const SessionPtr &session, const GraphId &graph_id,
       return;
     }
   }
-  RunTask(task, false);
+  task->sync_run_ = true;
+  RunTask(task, true, true);
 }
 
 void Executor::RunOp(const SessionPtr &session, OpRunInfo *op_run_info, const GraphInfo &graph_info,
