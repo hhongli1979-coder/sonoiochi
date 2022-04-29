@@ -35,6 +35,7 @@ constexpr auto kInitData = "InitData";
 constexpr auto kGetNext = "GetNext";
 constexpr auto kPrint = "Print";
 constexpr auto kPack = "Pack";
+constexpr auto kCumProd = "CumProd";
 constexpr auto kMeshgrid = "Meshgrid";
 constexpr auto kOutputTypes = "output_types";
 constexpr auto kOutputShapes = "output_shapes";
@@ -118,6 +119,7 @@ const std::map<std::string, std::string> kOpNameToAicpuOpNameMap{
   {kMaxPoolGradV1, "MaxPoolGrad"},
   {kNameRangeV2, "Range"},
   {kReLUV3, "Relu"},
+  {kCumProd, "Cumprod"},
   {kStack, "Pack"},
   {kUnstack, "Unpack"},
   {kGather, "GatherV2"},
