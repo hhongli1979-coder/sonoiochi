@@ -27,7 +27,7 @@
 namespace mindspore {
 namespace kernel {
 constexpr auto kLibAicpuKernelSoName = "libaicpu_kernels.so";
-constexpr auto kLibCpuKernelSoName = "libcpu_kernels.so";
+constexpr auto kLibCpuKernelSoName = "libcpu_kernels_SparseSegmentSqrtN.so";
 constexpr auto kFormat = "format";
 constexpr auto kDataFormat = "data_format";
 constexpr auto kInitDataSetQueue = "InitDataSetQueue";
@@ -72,6 +72,7 @@ constexpr auto kDynamicStitch = "DynamicStitch";
 constexpr auto kSearchSorted = "SearchSorted";
 constexpr auto kResizeBilinear = "ResizeBilinear";
 constexpr auto kResizeBilinearGrad = "ResizeBilinearGrad";
+constexpr auto kSparseSegmentSqrtNGrad = "SparseSegmentSqrtNGrad";
 constexpr auto kScatterElements = "ScatterElements";
 constexpr auto kEnvironCreate = "EnvironCreate";
 constexpr auto kEnvironSet = "EnvironSet";
@@ -81,8 +82,9 @@ constexpr auto kPriorityReplayBufferCreate = "PriorityReplayBufferCreate";
 constexpr auto kPriorityReplayBufferPush = "PriorityReplayBufferPush";
 constexpr auto kPriorityReplayBufferSample = "PriorityReplayBufferSample";
 constexpr auto kPriorityReplayBufferUpdate = "PriorityReplayBufferUpdate";
-const std::set<std::string> kCpuKernelOps{kIdentity,     kMaskedSelect,   kMaskedSelectGrad,   kDynamicStitch,
-                                          kSearchSorted, kResizeBilinear, kResizeBilinearGrad, kScatterElements};
+const std::set<std::string> kCpuKernelOps{kIdentity,           kMaskedSelect,    kMaskedSelectGrad,
+                                          kDynamicStitch,      kSearchSorted,    kResizeBilinear,
+                                          kResizeBilinearGrad, kScatterElements, kSparseSegmentSqrtNGrad};
 const std::set<std::string> kCacheKernelOps{kUpdateCache, kCacheSwapTable,      kSubAndFilter, kPadAndShift, kDropout3D,
                                             kDropout2D,   kNonMaxSuppressionV3, kGetNext,      kInitData,    kPrint};
 const std::set<std::string> kCpuKernelBaseOps{kRandomChoiceWithMask,

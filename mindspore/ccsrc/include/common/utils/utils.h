@@ -236,6 +236,7 @@ constexpr auto kApplyKerasMomentumOpName = "ApplyKerasMomentum";
 constexpr auto kSparseApplyProximalAdagradOpName = "SparseApplyProximalAdagrad";
 constexpr auto kSparseApplyRMSPropOpName = "SparseApplyRMSProp";
 constexpr auto kSparseApplyAdadeltaOpName = "SparseApplyAdadelta";
+constexpr auto kSparseSegmentSqrtNGradOpName = "SparseSegmentSqrtNGrad";
 constexpr auto kApplyAdamWithAmsgradOpName = "ApplyAdamWithAmsgrad";
 constexpr auto kTensorMoveOpName = "TensorMove";
 constexpr auto kTensorCopySlicesOpName = "TensorCopySlices";
