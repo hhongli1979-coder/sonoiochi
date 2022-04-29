@@ -65,6 +65,8 @@ void from_json(const nlohmann::json &json, ThreadSliceInfo &value) {
   json.at("window_size").get_to(value.window_size);
   json.at("slice_id").get_to(value.slice_id);
   json.at("cut_type").get_to(value.cut_type);
+  json.at("orig_input_shapes").get_to(value.orig_input_shapes);
+  json.at("orig_output_shapes").get_to(value.orig_output_shapes);
   json.at("input_shapes").get_to(value.input_shapes);
   json.at("output_shapes").get_to(value.output_shapes);
   json.at("input_tensor_slices").get_to(value.input_tensor_slices);
@@ -82,6 +84,8 @@ void to_json(nlohmann::json &json, const ThreadSliceInfo &value) {
                         {"window_size", value.window_size},
                         {"slice_id", value.slice_id},
                         {"cut_type", value.cut_type},
+                        {"orig_input_shapes", value.orig_input_shapes},
+                        {"orig_output_shapes", value.orig_output_shapes},
                         {"input_shapes", value.input_shapes},
                         {"output_shapes", value.output_shapes},
                         {"input_tensor_slices", value.input_tensor_slices},

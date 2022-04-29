@@ -50,8 +50,8 @@ class FFTSKnowledgeLib {
  public:
   FFTSKnowledgeLib() {}
   explicit FFTSKnowledgeLib(const std::string &graph_name) : graph_name_(graph_name) {}
-  FFTSKnowledgeLib(const std::string &graph_name, size_t graph_id, const HashMap<std::string, FFTSNodeInfo> &nodes_info_map)
-      : graph_name_(graph_name), graph_id_(graph_id), nodes_info_map_(nodes_info_map) {}
+  FFTSKnowledgeLib(const std::string &graph_name, size_t graph_id, const HashMap<size_t, FFTSNodeInfo> &nodes_lib_map)
+      : graph_name_(graph_name), graph_id_(graph_id), nodes_lib_map_(nodes_lib_map) {}
   ~FFTSKnowledgeLib() = default;
 
   nlohmann::json ToJson();
@@ -61,7 +61,7 @@ class FFTSKnowledgeLib {
   bool LoadFromFile(const std::string &file_path);
 
   void AddNodesInfo(const std::vector<FFTSNodeInfo> &nodes_info);
-  void AddNodeInfo(const std::string &node_name, const FFTSNodeInfo &node_info);
+  void SetNodeInfo(const std::string &node_name, const FFTSNodeInfo &node_info);
   bool GetNodeInfo(const std::string &node_name, FFTSNodeInfo *node_info);
   void UpdateNodeInfoMap(const HashGraphPtr &hash_graph);
 
@@ -74,7 +74,7 @@ class FFTSKnowledgeLib {
 
   std::string graph_name_;
   size_t graph_id_;
-  std::vector<FFTSNodeInfo> node_info_list_;
+  HashMap<size_t, FFTSNodeInfo> nodes_lib_map_;
   // {node_name, node_info}, used with actual graph
   HashMap<std::string, FFTSNodeInfo> nodes_info_map_;
 };

@@ -184,6 +184,7 @@ namespace mindspore {
 namespace opt {
 namespace {
 constexpr char kDisablePrebuildEnv[] = "MS_DEV_DISABLE_PREBUILD";
+constexpr char kDisableFftsEnv[] = "MS_DEV_DISABLE_FFTS";
 
 void AddAscendIRFusionRulesPass(PassManager *ir_fusion_pm) {
   MS_EXCEPTION_IF_NULL(ir_fusion_pm);
@@ -592,6 +593,11 @@ void AscendFFTSPlusOptimization(const std::shared_ptr<session::KernelGraph> &ker
     if (common::GetEnv("SLICE_PATTERN") != "") {
       build_manager.TbeGenSplitInfo(kernel_graph);
     }
+  }
+
+  auto disable_ffts = common::GetEnv(kDisableFftsEnv);
+  if (!disable_ffts.empty()) {
+    return;
   }
 
   MS_LOG(INFO) << "Status record: start ffts plus optimization. graph id: " << kernel_graph->graph_id();

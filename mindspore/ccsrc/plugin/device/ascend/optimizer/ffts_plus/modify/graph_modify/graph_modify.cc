@@ -218,6 +218,7 @@ void GraphModify::SetThreadSliceInfoForSliceNodes(const CNodePtr &node, const st
         for (size_t dim = 0; dim < input_shape.size(); ++dim) {
           in_tensor_slice.emplace_back(input_shape_start.at(dim), input_shape_start.at(dim) + input_shape.at(dim));
         }
+        thread_slice_info.orig_input_shapes.push_back(common::AnfAlgo::GetPrevNodeOutputInferShape(node, input_idx));
         thread_slice_info.input_shapes[0].push_back(std::move(input_shape));
         thread_slice_info.input_tensor_slices[0].push_back(std::move(in_tensor_slice));
       }
@@ -231,6 +232,7 @@ void GraphModify::SetThreadSliceInfoForSliceNodes(const CNodePtr &node, const st
         for (size_t dim = 0; dim < output_shape.size(); ++dim) {
           out_tensor_slice.emplace_back(output_shape_start.at(dim), output_shape_start.at(dim) + output_shape.at(dim));
         }
+        thread_slice_info.orig_output_shapes.push_back(common::AnfAlgo::GetOutputInferShape(node, output_idx));
         thread_slice_info.output_shapes[0].push_back(std::move(output_shape));
         thread_slice_info.output_tensor_slices[0].push_back(std::move(out_tensor_slice));
       }
