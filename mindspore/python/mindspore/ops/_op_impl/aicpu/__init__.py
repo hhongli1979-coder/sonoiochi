@@ -159,3 +159,4 @@ from .fractional_max_pool3d_with_fixed_ksize import _fractional_max_pool3d_with_
 from .fractional_max_pool3d_grad_with_fixed_ksize import _fractional_max_pool3d_grad_with_fixed_ksize_aicpu
 from .nth_element import _nth_element_aicpu
 from .transpose import _transpose_aicpu
+from .dense_to_sparse_set_operation import _dense_to_sparse_set_operation_aicpu
