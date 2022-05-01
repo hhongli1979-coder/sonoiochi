@@ -104,13 +104,7 @@ static inline float MS_GET_MAX128_F32(MS_FLOAT32X4 src) {
 }
 #endif
 
-static inline float MS_GET_SUM128_F32(MS_FLOAT32X4 src) {
-  float result = MS_F32X4_GETI(src, 0);
-  for (int i = 1; i < 4; i++) {  // neon block num : 4
-    result = result + MS_F32X4_GETI(src, i);
-  }
-  return result;
-}
+static inline float MS_GET_SUM128_F32(MS_FLOAT32X4 src) { return vaddvq_f32(src); }
 
 static inline int32x4_t MS_DIV128_EPI32(int32x4_t src1, int32x4_t src2) {
   int32x4_t result;

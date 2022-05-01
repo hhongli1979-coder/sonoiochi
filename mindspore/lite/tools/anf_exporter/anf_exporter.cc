@@ -364,7 +364,8 @@ int AnfExporter::ExportPartialNode(const std::unique_ptr<schema::MetaGraphT> &me
 }
 
 std::list<CNodePtr> AnfExporter::InsertCallNode(const FuncGraphPtr &func_graph) {
-  auto cnodes = GetOrderedCNodes(func_graph);
+  std::list<CNodePtr> cnodes;
+  cnodes = GetOrderedCNodes(func_graph);
   for (auto it = cnodes.begin(); it != cnodes.end();) {
     auto prim = GetValueNode<std::shared_ptr<mindspore::Primitive>>((*it)->input(kPrimIndex));
     if (prim == nullptr) {

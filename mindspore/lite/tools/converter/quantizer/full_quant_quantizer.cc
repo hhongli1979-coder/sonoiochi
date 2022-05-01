@@ -412,6 +412,7 @@ void FullQuantQuantizer::InitCpuConfig() {
     prim::kPrimConv2DFusion,
     prim::kPrimFullConnection,
     prim::kPrimMatMulFusion,
+    // prim::kPrimActivation,
     // Memory
     prim::kPrimReshape,
     prim::kPrimTranspose,
