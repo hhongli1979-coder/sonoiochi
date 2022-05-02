@@ -24,9 +24,10 @@ import numpy as np
 from mindspore.train.serialization import load_param_into_net, load_checkpoint
 
 from src.dataset import load_eval_data
-from src.config import w2v_cfg
-from src.utils import cal_top_k_similar, get_w2v_emb
+from src.utils import cal_top_k_similar, get_w2v_emb, load_config
 from src.skipgram import SkipGram
+
+w2v_cfg = load_config("config.yaml")
 
 parser = argparse.ArgumentParser(description='Evaluate SkipGram')
 parser.add_argument('--checkpoint_path', type=str, default=None, help='checkpoint file path.')

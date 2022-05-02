@@ -17,7 +17,7 @@ utility function (used in eval.py)
 """
 
 import numpy as np
-
+import yaml
 
 def cal_top_k_similar(target_embs, emb_matrix, k=1):
     """Return ids of the most similar word of embedding in target_embs
@@ -42,3 +42,17 @@ def get_w2v_emb(net, id2word):
         word = id2word[wid]
         w2v_emb[word] = emb
     return w2v_emb
+
+
+class Args:
+    def __init__(self, d):
+        self.d = d
+
+    def __getattr__(self, attr):
+        return self.d[attr]
+
+def load_config(path):
+    with open(path) as f:
+        args = Args(yaml.safe_load(f))
+
+    return args

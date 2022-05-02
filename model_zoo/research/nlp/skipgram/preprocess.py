@@ -15,18 +15,14 @@
 """
 preprocess corpus and obtain mindrecord file.
 """
-
-import argparse
 import os
 import numpy as np
 
-from src.config import w2v_cfg
 from src.dataset import DataController
+from src.utils import load_config
 
-parser = argparse.ArgumentParser(description='preprocess corpus and obtain mindrecord.')
-parser.add_argument('--train_data_dir', type=str, default=None, help='the directory of train data.')
-
-args = parser.parse_args()
+args = load_config("train_config.yaml")
+w2v_cfg = load_config("config.yaml")
 
 if __name__ == '__main__':
     if not os.path.exists(w2v_cfg.temp_dir):

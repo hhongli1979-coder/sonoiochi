@@ -12,19 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""
-get word2vec embeddings by running trian.py.
-python train.py --device_target=[DEVICE_TARGET]
-"""
 
-import argparse
-import ast
 import os
 
 import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore import context
-from mindspore.common import set_seed
 from mindspore.communication.management import init
 from mindspore.context import ParallelMode
 from mindspore.train.callback import LossMonitor, TimeMonitor
@@ -32,20 +25,13 @@ from mindspore.train.callback import ModelCheckpoint, CheckpointConfig
 from mindspore.train.model import Model
 from mindspore.train.serialization import load_param_into_net, load_checkpoint
 
-from src.config import w2v_cfg
 from src.dataset import DataController
 from src.lr_scheduler import poly_decay_lr
 from src.skipgram import SkipGram
+from src.utils import load_config
 
-parser = argparse.ArgumentParser(description='Train SkipGram')
-parser.add_argument('--device_target', type=str, default='Ascend', choices=['Ascend', 'GPU'],
-                    help='device target, support Ascend and GPU.')
-parser.add_argument('--device_id', type=int, default=0, help='device id of GPU or Ascend.')
-parser.add_argument('--run_distribute', type=ast.literal_eval, default=False, help='run distribute.')
-parser.add_argument('--pre_trained', type=str, default=None, help='the pretrained checkpoint file path.')
-parser.add_argument('--train_data_dir', type=str, default=None, help='the directory of train data.')
-args = parser.parse_args()
-set_seed(1)
+train_args = load_config("train_config.yaml")
+w2v_cfg = load_config("config.yaml")
 
 if __name__ == '__main__':
     if not os.path.exists(w2v_cfg.temp_dir):
@@ -54,13 +40,13 @@ if __name__ == '__main__':
         os.mkdir(w2v_cfg.ckpt_dir)
 
     print("Set Context...")
-    rank_size = int(os.getenv('RANK_SIZE')) if args.run_distribute else 1
-    rank_id = int(os.getenv('RANK_ID')) if args.run_distribute else 0
+    rank_size = int(os.getenv('RANK_SIZE')) if train_args.run_distribute else 1
+    rank_id = int(os.getenv('RANK_ID')) if train_args.run_distribute else 0
     context.set_context(mode=context.GRAPH_MODE,
-                        device_target=args.device_target,
-                        device_id=args.device_id,
+                        device_target=train_args.device_target,
+                        device_id=train_args.device_id,
                         save_graphs=False)
-    if args.run_distribute:
+    if train_args.run_distribute:
         init()
         context.reset_auto_parallel_context()
         context.set_auto_parallel_context(device_num=rank_size,
@@ -70,8 +56,8 @@ if __name__ == '__main__':
 
     print("Get Mindrecord...")
     train_data_dir = w2v_cfg.train_data_dir
-    if args.train_data_dir:
-        train_data_dir = args.train_data_dir
+    if train_args.train_data_dir:
+        train_data_dir = train_args.train_data_dir
 
     data_controller = DataController(train_data_dir, w2v_cfg.ms_dir, w2v_cfg.min_count, w2v_cfg.window_size,
                                      w2v_cfg.neg_sample_num, w2v_cfg.data_epoch, w2v_cfg.batch_size,
@@ -96,8 +82,8 @@ if __name__ == '__main__':
         callbacks = [loss_monitor, time_monitor, ckpoint]
 
     net = SkipGram(data_controller.get_vocabs_size(), w2v_cfg.emb_size)
-    if args.pre_trained:
-        load_param_into_net(net, load_checkpoint(args.pre_trained))
+    if train_args.pre_trained:
+        load_param_into_net(net, load_checkpoint(train_args.pre_trained))
     optim = nn.Adam(net.trainable_params(), learning_rate=lrs)
     train_net = nn.TrainOneStepCell(network=net, optimizer=optim)
     model = Model(train_net)

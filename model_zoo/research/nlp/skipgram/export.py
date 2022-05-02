@@ -19,8 +19,10 @@ import argparse
 import numpy as np
 from mindspore import Tensor, load_checkpoint, load_param_into_net, export, context
 
-from src.config import w2v_cfg
 from src.skipgram import SkipGram
+from src.utils import load_config
+
+w2v_cfg = load_config("config.yaml")
 
 parser = argparse.ArgumentParser(description='SkipGram export')
 parser.add_argument("--device_id", type=int, default=0, help="device id")
