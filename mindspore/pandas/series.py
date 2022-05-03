@@ -385,3 +385,6 @@ class Series(PlanOpMixin):
     def min(self, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):      
         result = self._qc.min(self, axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
         return result
+
+    def any(self, axis=0, bool_only=None, skipna=True, level=None, **kwargs):
+        return self._qc.any(self, axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)

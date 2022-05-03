@@ -215,6 +215,8 @@ class RemoteMetaData(object):
             meta_data = RemoteMetaData(len(data.index), 1, type(data), data.name)
         elif isinstance(data, list):
             meta_data = RemoteMetaData(len(data), 1, type(data))
+        elif numpy.isscalar(data):
+            meta_data = RemoteMetaData(1, 1, type(data))
         else:
             meta_data = RemoteMetaData(len(data.index), len(data.columns), type(data))
         return meta_data

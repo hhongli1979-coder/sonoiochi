@@ -921,12 +921,16 @@ class QueryCompiler:
 
     @classmethod
     def any(cls, input_dataframe, axis=0, bool_only=None, skipna=True, level=None, **kwargs):
-        fold_func = ff.any(axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
+        func = ff.any(axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
 
-        frame = input_dataframe.backend_frame.fold(fold_func)
-        if level == None or isinstance(input_dataframe, mpd.Series):
+        if isinstance(input_dataframe, mpd.Series) and level is None:
+            frame = input_dataframe.backend_frame.map(func)
+            return np.any([each.get() for row in frame.partitions for each in row])
+        else:
+            frame = input_dataframe.backend_frame.fold(func)
+            if isinstance(input_dataframe, mpd.DataFrame) and level is not None:
+                return mpd.DataFrame(backend_frame=frame)
             return mpd.Series(backend_frame=frame)
-        return mpd.DataFrame(backend_frame=frame)
 
     @classmethod
     def apply(cls, df, **kwargs):

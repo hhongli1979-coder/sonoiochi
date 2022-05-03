@@ -50,8 +50,29 @@ def test_any():
         df = df.any(axis=None)
         return df
 
+    def test_series_any_fn(df):
+        df = df.any()
+        return df
+
+    def test_series_any_level0(df):
+        df = df.any(level=0)
+        return df
+
+    def test_series_any_level1(df):
+        df = df.any(level=1)
+        return df
+
     TESTUTIL.compare(test_any_fn, TESTUTIL.create_df_bool)
     TESTUTIL.compare(test_any_axis_none, TESTUTIL.create_df_bool)
+
+    TESTUTIL.compare(test_series_any_fn, TESTUTIL.create_series_bool)
+    TESTUTIL.compare(test_series_any_fn, TESTUTIL.create_series_nan)
+    TESTUTIL.compare(test_series_any_fn, TESTUTIL.create_series_zero)
+    TESTUTIL.compare(test_series_any_level0, TESTUTIL.create_hierarchical_series)
+    TESTUTIL.compare(test_series_any_level1, TESTUTIL.create_hierarchical_series)
+    TESTUTIL.compare(test_series_any_level0, TESTUTIL.create_hierarchical_series_large)
+    TESTUTIL.compare(test_series_any_level1, TESTUTIL.create_hierarchical_series_large)
+
 
 def test_properties():
     def test_index(df):
