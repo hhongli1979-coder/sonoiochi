@@ -19,6 +19,10 @@ class FunctionFactory:
     @classmethod
     def groupby_map(cls, method_name, **kwargs):
         return cls.ff_.GroupbyMap(method_name, **kwargs)
+    
+    @classmethod
+    def rolling_map(cls, method_name, **kwargs):
+        return cls.ff_.RollingMap(method_name, **kwargs)
 
     @classmethod
     def groupby_reduce(cls, method_name, by_names, **kwargs):

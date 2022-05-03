@@ -38,6 +38,61 @@ def test_all():
     TESTUTIL.compare(test_all_fn, TESTUTIL.create_df_bool)
     TESTUTIL.compare(test_all_axis_none, TESTUTIL.create_df_bool)
 
+def test_df_rolling_mean():
+    """
+    Test dataframe rolling mean 
+    """
+
+    def test_df_rolling_mean_fn(df):
+        df = df.rolling(window=3).mean()
+        return df
+
+    TESTUTIL.compare(test_df_rolling_mean_fn, TESTUTIL.create_df_duplicates_large)
+
+def test_df_rolling_mean_center():
+    """
+    Test rolling center=True
+    """
+
+    def test_df_rolling_mean_center_fn(df):
+        df = df.rolling(window=8,min_periods=2, center=True).mean()
+        return df
+
+    TESTUTIL.compare(test_df_rolling_mean_center_fn, TESTUTIL.create_df_duplicates_large)
+
+def test_df_rolling_mean_axis():
+    """
+    Test rolling axis=1
+    """
+
+    def test_df_rolling_mean_axis_fn(df):
+        df = df.rolling(axis=1, window=8,min_periods=2, center=True).mean()
+        return df
+
+    TESTUTIL.compare(test_df_rolling_mean_axis_fn, TESTUTIL.create_df_large_cols)
+
+def test_df_rolling_mean_win_type():
+    """
+    Test rolling win_type is not None
+    """
+
+    def test_df_rolling_mean_win_type_fn(df):
+        df = df.rolling(window=3, win_type='gaussian').mean(std=3)
+        return df
+
+    TESTUTIL.compare(test_df_rolling_mean_win_type_fn, TESTUTIL.create_df_gaussian)
+
+def test_ser_rolling_mean():
+    """
+    Test ser rolling mean
+    """
+
+    def test_ser_rolling_fn(ser):
+        ser = ser.rolling(2, center=True, win_type='gaussian').mean(std=3)
+        return ser
+
+    TESTUTIL.compare(test_ser_rolling_fn, TESTUTIL.create_series_large)
+
 def test_any():
     """
     Test any

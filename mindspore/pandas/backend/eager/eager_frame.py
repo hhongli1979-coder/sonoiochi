@@ -517,6 +517,16 @@ class EagerFrame(BaseFrame):
 
         output_partitions = self.ops.mask(self.partitions, rows_index, columns_index, rows_partition_index_dict, columns_partition_index_dict)
         return EagerFrame(output_partitions)
+    
+    def rolling_map(self, map_func, **kwargs):
+        axis = kwargs.get('axis')
+        output_partitions = self.axis_partition(axis)
+        mapped_partitions = self.ops.map(output_partitions, map_func, **kwargs)
+        return EagerFrame(mapped_partitions)
+
+    def axis_partition(self, axis):
+        output_partitions = self.ops.axis_partition(self.partitions, axis=axis)
+        return output_partitions
 
     def groupby_reduce(self, axis, keys, as_index, map_func, reduce_func, **kwargs):
         mapped_partitions = self.ops.groupby_map(self.partitions, axis, keys.partitions, map_func)

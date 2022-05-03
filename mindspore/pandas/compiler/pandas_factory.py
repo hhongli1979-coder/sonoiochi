@@ -98,6 +98,16 @@ class ReduceMean:
             count_val = count_val.sum(axis=self.axis)
         return sum_val / count_val
 
+class RollingMap:
+    def __init__(self, method_name, **kwargs):
+        self.method_name = method_name
+        self.kwargs = kwargs
+
+    def __call__(self, df, window=None, min_periods=None, center=False, 
+                 win_type=None, on=None, axis=0, closed=None, method="single"):
+        result = getattr(df.rolling(window=window, min_periods=min_periods, 
+                         center=center, win_type=win_type, axis=axis), self.method_name)(**self.kwargs)
+        return pandas.DataFrame(result)
 
 class GroupbyMap:
     def __init__(self, method_name, **kwargs):

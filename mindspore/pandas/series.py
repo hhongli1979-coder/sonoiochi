@@ -149,6 +149,30 @@ class Series(PlanOpMixin):
             dropna=dropna,
         )
 
+    def rolling(
+            self,
+            window=None,
+            min_periods=None,
+            center=False,
+            win_type=None,
+            on=None,
+            axis=0,
+            closed=None,
+            method="single"
+            
+    ):
+        return self._qc.rolling(
+            input_dataframe=self,
+            window=window,
+            min_periods=min_periods,
+            center=center,
+            win_type=win_type,
+            on=on,
+            axis=axis,
+            closed=closed,
+            method=method
+        )
+
     def squeeze(self, axis=None):
         axis = self._get_axis_number(axis) if axis is not None else None
         if len(self.index) == 1:

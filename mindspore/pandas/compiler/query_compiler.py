@@ -114,6 +114,47 @@ class QueryCompiler:
         return result
 
     @classmethod
+    def rolling(
+            cls, input_dataframe,
+            window=None,
+            min_periods=None,
+            center=False,
+            win_type=None,
+            on=None,
+            axis=0,
+            closed=None,
+            method="single",
+    ):
+        
+        from ..rolling import DataFrameRolling, SeriesRolling
+
+        if isinstance(input_dataframe, mpd.DataFrame):
+            result = DataFrameRolling(
+                dataframe=input_dataframe,
+                window=window,
+                min_periods=min_periods,
+                center=center,
+                win_type=win_type,
+                on=on,
+                axis=axis,
+                closed=closed,
+                method=method
+            )
+        else:
+            result = SeriesRolling(
+                dataframe=input_dataframe,
+                window=window,
+                min_periods=min_periods,
+                center=center,
+                win_type=win_type,
+                on=on,
+                axis=axis,
+                closed=closed,
+                method=method
+            )
+        return result
+
+    @classmethod
     def mean(cls, input_dataframe, axis=0, skipna=True, numeric_only=False, **kwargs):
         map_func = ff.sum_count(axis=axis, skipna=skipna, numeric_only=numeric_only, **kwargs)
         reduce_func = ff.reduce_mean(axis=axis, skipna=skipna)
@@ -169,6 +210,17 @@ class QueryCompiler:
         frame = input_dataframe._backend_frame.mask(rows_index=index_numeric_indices,
                                                     columns_index=columns_numeric_indices)
         return frame
+    
+    @classmethod
+    def rolling_map(cls, rolling_method_name,input_dataframe, inner_kwargs, **kwargs):
+        """
+        input_dataframe: DataFrameRolling or SeriesRolling type
+        """
+        map_func = ff.rolling_map(rolling_method_name, **inner_kwargs)
+        frame = input_dataframe._backend_frame.rolling_map(map_func, **kwargs)
+        if isinstance(input_dataframe, mpd.rolling.SeriesRolling):
+            return mpd.Series(backend_frame=frame)
+        return mpd.DataFrame(backend_frame=frame)
 
     @classmethod
     def groupby_reduce(cls, groupby_method_name, input_dataframe, drop, by, axis, by_dataframe, by_names, **kwargs):

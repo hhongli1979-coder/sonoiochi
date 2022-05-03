@@ -112,6 +112,12 @@ class TestUtil:
         df = module.DataFrame(guassian_sampling)
         return df
 
+    def create_df_large_cols(self, module):
+        np.random.seed(100)
+        sampling = np.random.randint(1, 10, size=(4,100))
+        df = module.DataFrame(sampling)
+        return df
+
     def create_df_range(self, module, create_cache=False):
         name = "create_df_range.csv"
         if self.use_csv and not create_cache:
@@ -237,6 +243,13 @@ class TestUtil:
                                'B': [2, 2, 3, 2, 2],
                                'C': [2, 2, 1, 3, 3],
                                'D': [1, 1, 1, 3, 3]})
+        return df
+
+    def create_df_duplicates_large(self, module):
+        df = module.DataFrame({'A': [2, 2, 2, 3, 3]*100,
+                               'B': [2, 2, 3, 2, 2]*100,
+                               'C': [2, 2, 1, 3, 3]*100,
+                               'D': [1, 1, 1, 3, 3]*100})
         return df
 
     def create_series_range(self, module):
