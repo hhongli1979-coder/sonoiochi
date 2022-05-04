@@ -45,7 +45,37 @@ def test_for_in_for_tensor():
     assert res == 216
 
 
-@pytest.mark.skip(reason='Not support graph fallback feature yet')
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_for_in_for_tensor_2():
+    """
+    Feature: JIT Fallback
+    Description: Test fallback with control flow.
+    Expectation: No exception.
+    """
+    @ms_function
+    def control_flow_for_in_for():
+        x = Tensor(1)
+        z = Tensor(0)
+        for _ in range(2):
+            x += 1
+            y = x * 2
+            for j in range(1, 4):
+                y += x + j
+            z = x + y
+        return z
+    res = control_flow_for_in_for()
+    assert res == 24
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_for_in_for_numpy():
     """
     Feature: JIT Fallback
@@ -60,7 +90,32 @@ def test_for_in_for_numpy():
         for _ in range(3):
             res += sum(x) + max(y)
             for j in range(2):
-                y = np.append(y, [0, j + 2])
+                y = y + j
         return Tensor(res)
     out = control_flow_for_in_for()
-    assert out == 26
+    assert out == 27
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_for_in_for_numpy_2():
+    """
+    Feature: JIT Fallback
+    Description: Test fallback with control flow.
+    Expectation: No exception.
+    """
+    @ms_function
+    def control_flow_for_in_for():
+        x = np.array([3, 3])
+        y = Tensor(0)
+        for _ in range(2):
+            z = sum(x, 1)
+            x = x * 2
+            for j in range(1, 4):
+                y += Tensor(z * j)
+        return y
+    res = control_flow_for_in_for()
+    assert res == 120
