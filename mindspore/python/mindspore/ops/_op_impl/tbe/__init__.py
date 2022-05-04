@@ -531,7 +531,9 @@ from .conv3d_transpose import _conv3d_transpose_tbe
 from .lamb_apply_optimizer_assign import _lamb_apply_optimizer_assign_tbe
 from .lamb_apply_weight_assign import _lamb_apply_weight_assign_tbe
 from .nll_loss import _nll_loss_tbe
+from .nll_loss_ds import _nll_loss_ds_tbe
 from .nll_loss_grad import _nll_loss_grad_tbe
+from .nll_loss_grad_ds import _nll_loss_grad_ds_tbe
 from .masked_fill import _masked_fill_tbe
 from .masked_fill_ds import _masked_fill_ds_tbe
 from .mish import _mish_tbe
