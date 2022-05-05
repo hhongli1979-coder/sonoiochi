@@ -57,6 +57,7 @@ void ContextPyBind(const py::module &m) {
 
   py::class_<AscendDeviceInfo, DeviceInfoContext, std::shared_ptr<AscendDeviceInfo>>(m, "AscendDeviceInfoBind")
     .def(py::init<>())
+    .def("get_device_type", &AscendDeviceInfo::GetDeviceType)
     .def("set_device_id", &AscendDeviceInfo::SetDeviceID)
     .def("get_device_id", &AscendDeviceInfo::GetDeviceID)
     .def("set_input_format",

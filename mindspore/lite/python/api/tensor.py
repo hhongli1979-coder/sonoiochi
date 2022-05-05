@@ -20,7 +20,7 @@ from .lib import _c_lite_wrapper
 
 class Tensor:
     """
-    Tensor Class
+    The MSTensor class defines a tensor in MindSpore.
 
     Args:
     """
@@ -31,45 +31,116 @@ class Tensor:
 
     @classmethod
     def create_tensor(class_, tensor_name, date_type, shape, data, data_len):
+        """
+        Creates a MSTensor object, whose data can be directly accessed by Model.
+
+        Args:
+            tensor_name(string, optional): The name of the MSTensor.
+            date_type(DataType, optional): The data type of the MSTensor.
+            shape(List[int], optional): The shape of the MSTensor.
+            data(List[List[float]], optional): The data of the MSTensor.
+            data_len(int, optional): The length of the memory, in bytes.
+
+        Returns:
+            Returns A MSTensor.
+        """
         self._tensor = _c_lite_wrapper.TensorBind(tensor_name, date_type, shape, data, data_len)
 
     def set_tensor_name(self, tensor_name):
+        """
+        Set the name for the MSTensor. Only valid for Lite.
+        """
         self._tensor.set_tensor_name(tensor_name)
 
     def get_tensor_name(self):
+        """
+        Obtains the name of the MSTensor.
+        """
         return self._tensor.get_tensor_name()
 
     def set_data_type(self, data_type):
+        """
+        Set the data type for the MSTensor. Only valid for Lite.
+        """
         self._tensor.set_data_type(data_type)
 
     def get_data_type(self):
+        """
+        Obtains the data type of the MSTensor.
+        """
         return self._tensor.get_data_type()
 
     def set_shape(self, shape):
+        """
+        Set the shape of for the MSTensor. Only valid for Lite.
+        """
         self._tensor.set_shape(shape)
 
     def get_shape(self):
+        """
+        Obtains the shape of the MSTensor.
+        """
         return self._tensor.get_shape()
 
     def set_format(self, tensor_format):
+        """
+        Set the format for the MSTensor. Only valid for Lite.
+        """
         self._tensor.set_format(tensor_format)
 
     def get_format(self):
+        """
+        Obtain the format of the MSTensor. Only valid for Lite.
+        """
         return self._tensor.get_format()
 
+    def set_data(self, data):
+        """
+        Set the data for the MSTensor. Only valid for Lite.
+        """
+        self._tensor.set_data(data)
+
+    def get_data(self):
+        """
+        Obtains the data of the MSTensor. If the MSTensor is a device tensor, the data cannot be
+        accessed directly on host.
+        """
+        return self._tensor.get_data()
+
     def get_element_num(self):
+        """
+        Obtains the number of elements of the MSTensor.
+        """
         return self._tensor.get_element_num()
 
     def get_data_size(self):
+        """
+        Obtains the length of the data of the MSTensor, in bytes.
+        """
         return self._tensor.get_data_size()
 
     def set_data_from_numpy(self, numpy_obj):
+        """
+        Set the data for the MSTensor from the numpy object. Only valid for Lite.
+
+        Args:
+            numpy_obj(numpy, required): The name of the MSTensor.
+
+        Examples:
+            >>> import mindspore_lite as mslite
+            >>> import numpy as np
+            >>> in_data = np.fromfile("model.ms.bin", dtype=float)
+            >>> tensor.set_data_from_numpy(in_data)
+        """
         if numpy_obj.nbytes != self.get_data_size():
             raise f"Data size not equal! Numpy size: {numpy_obj.nbytes}, Tensor size: {self.get_data_size()}"
         self._tensor.set_data_from_numpy(numpy_obj)
         self._numpy_obj = numpy_obj  # keep reference count of numpy objects
 
     def get_data_to_numpy(self):
+        """
+        Get the data for the MSTensor from the numpy object. Only valid for Lite.
+        """
         return self._tensor.get_data_to_numpy()
 
     def __str__(self):
