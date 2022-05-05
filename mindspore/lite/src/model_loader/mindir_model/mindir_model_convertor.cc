@@ -18,7 +18,6 @@
 #include "model_loader/mindir_model/mindir_model_util.h"
 
 namespace mindspore::infer::mindir {
-
 mindspore::lite::LiteModel *MindirModelConvertor::ConvertLiteModel(const std::shared_ptr<MindirModel> &mindir_model) {
   mindspore::lite::LiteModel *lite_model = new mindspore::lite::LiteModel(mindir_model->GetModelPath());
 
@@ -82,5 +81,4 @@ mindspore::lite::LiteModel *MindirModelConvertor::ConvertLiteModel(const std::sh
 
   return lite_model;
 }
-
 }  // namespace mindspore::infer::mindir

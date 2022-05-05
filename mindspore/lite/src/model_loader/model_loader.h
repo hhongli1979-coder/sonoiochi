@@ -20,7 +20,6 @@
 #include "model_loader/abstract_base_model.h"
 
 namespace mindspore::infer {
-
 class ModelLoader {
  public:
   virtual AbstractBaseModel *ImportModel(const char *model_buf, size_t size, bool take_buf) = 0;
@@ -63,10 +62,8 @@ class ModelLoaderRegistrar {
 // #define REG_MODEL_LOADER(model_type, model_loader)
 //   static ModelLoaderRegistrar g_##model_type##model_loader##ModelLoader(model_type, new model_loader());
 
-#define REG_MODEL_LOADER(model_type, model_loader)                       \
-  static ModelLoaderRegistrar g_##model_type##model_loader##ModelLoader( \
-    model_type, []() { return std::make_shared<model_loader>(); });
-
+#define REG_MODEL_LOADER(model_type, model_loader_creator) \
+  static ModelLoaderRegistrar g_##model_type##model_loader##ModelLoader(model_type, model_loader_creator);
 }  // namespace mindspore::infer
 
 #endif  // MINDSPORE_LITE_SRC_MODEL_LOADER_MODEL_LOADER_H_

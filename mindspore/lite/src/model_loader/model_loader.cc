@@ -51,5 +51,4 @@ ModelLoaderRegistry *ModelLoaderRegistry::GetInstance() {
   static ModelLoaderRegistry instance;
   return &instance;
 }
-
 }  // namespace mindspore::infer

@@ -78,7 +78,8 @@ class KernelRegistrar {
  public:
   KernelRegistrar(const kernel::KernelKey &desc, kernel::KernelCreator creator) {
     KernelRegistry::GetInstance()->RegKernel(desc, creator);
-    KernelRegistry::GetInstance()->RegOpType(mindspore::schema::EnumNamePrimitiveType(static_cast<mindspore::schema::PrimitiveType>(desc.type)), desc.type);
+    KernelRegistry::GetInstance()->RegOpType(
+      mindspore::schema::EnumNamePrimitiveType(static_cast<mindspore::schema::PrimitiveType>(desc.type)), desc.type);
   }
   ~KernelRegistrar() = default;
 

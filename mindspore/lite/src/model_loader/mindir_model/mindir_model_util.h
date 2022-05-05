@@ -22,7 +22,6 @@
 #include "proto/mind_ir.pb.h"
 
 namespace mindspore::infer::mindir {
-
 class MindirModelUtil {
  public:
   static mindspore::ValuePtr MakeValueFromAttribute(const mind_ir::AttributeProto &attr_proto);
@@ -35,7 +34,6 @@ class MindirModelUtil {
 
   static mindspore::TypeId ProtoTypeToTypeId(int32_t proto_type);
 };
-
 }  // namespace mindspore::infer::mindir
 
 #endif  // MINDSPORE_LITE_SRC_MODEL_LOADER_MINDIR_MODEL_MINDIR_MODEL_UTIL_H_

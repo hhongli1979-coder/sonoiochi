@@ -40,7 +40,7 @@ class MindirModelLoader : public ModelLoader {
                     bool is_main_graph = false);
   bool ConvertTensors(const mind_ir::GraphProto &graph_proto, Model::SubGraph *sub_graph = nullptr,
                       bool is_main_graph = false);
-  void *MakePrimitiveC(const std::string &node_type);
+  std::any MakePrimitiveC(const std::string &node_type);
 
  private:
   MindirModel *model_;

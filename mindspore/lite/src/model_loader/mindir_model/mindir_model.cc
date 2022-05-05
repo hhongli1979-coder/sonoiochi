@@ -24,7 +24,6 @@
 #include "model_loader/mindir_model/inner_kernel.h"
 
 namespace mindspore::infer::mindir {
-
 #define IS_LITTLE_ENDIAN (uint8_t)1U
 
 bool MindirModel::ModelVerify() const { return true; }
@@ -92,7 +91,7 @@ mindspore::lite::Tensor *MindirModel::ConvertTensor(TensorProtoWrap mindir_tenso
     shape.push_back(mindir_tensor.dims(i));
   }
   auto format = Format::NCHW;
-  auto node_type = mindspore::lite::NodeType_ValueNode;
+  mindspore::lite::NodeType node_type;
   if (mindir_tensor.has_raw_data() || mindir_tensor.has_external_data()) {
     node_type = mindspore::lite::NodeType_ValueNode;
   } else {
@@ -169,9 +168,11 @@ void MindirModel::Free() {
   auto nodes_size = this->all_nodes_.size();
   for (size_t i = 0; i < nodes_size; ++i) {
     auto node = this->all_nodes_[i];
-    auto *primitive_shared_ptr =
-      reinterpret_cast<std::shared_ptr<ops::BaseOperator> *>(const_cast<void *>(node->primitive_));
-    delete primitive_shared_ptr;
+    // auto *primitive_shared_ptr =
+    //   reinterpret_cast<std::shared_ptr<ops::BaseOperator> *>(const_cast<void *>(node->primitive_));
+    auto *primitive_ptr = reinterpret_cast<ops::BaseOperator *>(const_cast<void *>(node->primitive_));
+    // delete primitive_shared_ptr;
+    delete primitive_ptr;
     node->primitive_ = nullptr;
   }
 }
@@ -195,5 +196,4 @@ void MindirModel::Destroy() {
     delete sub_graph;
   }
 }
-
 }  // namespace mindspore::infer::mindir

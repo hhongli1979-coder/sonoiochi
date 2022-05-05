@@ -517,9 +517,6 @@ set(CORE_DIR ${TOP_DIR}/mindspore/core)
 set(CCSRC_DIR ${TOP_DIR}/mindspore/ccsrc)
 set(NNACL_DIR ${CCSRC_DIR}/plugin/device/cpu/kernel/nnacl)
 
-# model loader framework source, used for src and convertor
-
-
 include_directories(${TOP_DIR})
 include_directories(${CORE_DIR})
 include_directories(${CORE_DIR}/ir)

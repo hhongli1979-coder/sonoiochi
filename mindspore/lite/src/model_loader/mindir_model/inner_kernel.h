@@ -28,7 +28,6 @@
 using mindspore::infer::Abstractkernel;
 
 namespace mindspore::kernel {
-
 class InnerKernel : public Abstractkernel {
  public:
   InnerKernel() = default;
@@ -103,7 +102,6 @@ class InnerKernel : public Abstractkernel {
   std::vector<lite::Tensor *> out_tensors_;
   const mindspore::lite::Context *ms_context_ = nullptr;
 };
-
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_MODEL_LOADER_MINDIR_MODEL_INNER_KERNEL_H_

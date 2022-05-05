@@ -304,5 +304,4 @@ int KernelRegistry::GetOpType(std::string op_name) {
   }
   return this->op_name_to_type_map_[op_name];
 }
-
 }  // namespace mindspore::lite

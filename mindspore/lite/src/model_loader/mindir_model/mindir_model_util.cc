@@ -21,7 +21,6 @@
 #include "nnacl/op_base.h"
 
 namespace mindspore::infer::mindir {
-
 static mindspore::HashMap<int, TypeId> kDefaultValueSwitchMap{
   {mind_ir::TensorProto_DataType_BOOL, kNumberTypeBool},
   {mind_ir::TensorProto_DataType_INT8, kNumberTypeInt8},
@@ -45,60 +44,6 @@ static mindspore::HashMap<int, TypeId> kDefaultValueSwitchMap{
     auto value = static_cast<src_type>(attr_proto.proto_field());                            \
     return MakeValue<dst_type>(value);                                                       \
   }
-
-// static mindspore::lite::LiteModel *MindirModelUtil::ConvertToLiteModel(std::shared_ptr<MindirModel> mindir_model) {
-//     mindspore::lite::LiteModel *lite_model = new LiteModel(mindir_model->model_path_);
-
-//     // convert model attribute
-//     lite_model->name_ = mindir_model->name_;
-//     lite_model->version_ = mindir_model->version_;
-//     lite_model->input_indices_ = mindir_model->input_indices_;
-//     lite_model->output_indices_ = mindir_model->output_indices_;
-//     lite_model->all_nodes_ = mindir_model->all_nodes_;
-//     lite_model->buf = mindir_model->buf;
-//     lite_model->buf_size_ = mindir_model->buf_size_;
-//     lite_model->sub_graphs_ = mindir_model->sub_graphs_;
-
-//     // convert tensor
-//     flatbuffers::FlatBufferBuilder *fbb = new flatbuffers::FlatBufferBuilder();
-//     if (lite_model->GetSchemaTensorsBuilder() != nullptr) {
-//         delete lite_model->GetSchemaTensorsBuilder();
-//     }
-//     lite_model->SetSchemaTensorsBuilder(fbb);
-//     std::vector<flatbuffers::Offset<mindspore::schema::Tensor> schema_tensors_offset_vec;
-//     for (int i = 0; i < mindir_model->all_mindir_tensors_; i++) {
-//         auto mindir_tensor = mindir_model->all_mindir_tensors_[i];
-//         auto node_type = NodeType_ValueNode;
-//         auto data_type = ProtoTypeToTypeId(mindir_tensor.data_type());
-//         auto dims = mindir_tensor.dims();
-//         auto format = mindspore::schema::Format_NCHW;
-//         auto ref_count = 0;
-//         auto offset = 0;
-//         auto data = mindir_tensor.raw_data();
-//         auto quantParams = nullptr;
-//         auto quantClusters = nullptr;
-//         auto name = mindir_tensor.name().c_str();
-//         auto enable_huffman_code = false;
-//         auto weight_quant_compress_type = mindspore::schema::WeightQunatCompressType_NONE;
-//         auto external_data = nullptr;      // TODO: convert proto external data to schema data
-//         auto schema_tensor_offset = TensorBuilder::CreateTensorDirect(*fbb, node_type, data_type, dims, format,
-//         ref_count, offset, data, quantParams, quantClusters, name, enable_huffman_code, weight_quant_compress_type,
-//         external_data); schema_tensors_offset_vec.push_back(schema_tensor_offset);
-//     }
-//     fbb->CreateVector(schema_tensors_offset_vec);
-//     auto schema_tensors =
-//     (flatbuffers::GetRoot<flatbuffers::Vector<flatbuffers::Offset<mindspore::schema::Tensor>>(fbb->GetBufferPointer()));
-//     auto tensor_count = schema_tensors->size();
-//     for (uint32_t i = 0; i < tensor_count; ++i) {
-//       auto *tensor = schema_tensors->template GetAs<schema::Tensor>(i);
-//       MS_CHECK_TRUE_RET(tensor->format() >= schema::Format_MIN && tensor->format() <= schema::Format_MAX, false);
-//       if (tensor == nullptr) {
-//         MS_LOG(ERROR) << i << "the tensor in metagraph is nullptr";
-//         return false;
-//       }
-//       lite_model->all_tensors_.push_back(const_cast<mindspore::schema::Tensor *>(tensor));
-//     }
-// }
 
 mindspore::ValuePtr MindirModelUtil::MakeValueFromAttribute(const mind_ir::AttributeProto &attr_proto) {
   switch (attr_proto.type()) {
@@ -212,5 +157,4 @@ mindspore::TypeId MindirModelUtil::ProtoTypeToTypeId(int32_t proto_type) {
   }
   return it->second;
 }
-
 }  // namespace mindspore::infer::mindir

@@ -22,7 +22,6 @@
 using mindspore::kernel::Kernel;
 
 namespace mindspore::infer {
-
 class Abstractkernel : public Kernel {
  public:
   //   virtual OpParameter *op_parameter() const = 0;
@@ -51,7 +50,6 @@ class Abstractkernel : public Kernel {
 
   virtual const std::vector<lite::Tensor *> &out_tensors() const = 0;
 };
-
 }  // namespace mindspore::infer
 
 #endif  // MINDSPORE_LITE_SRC_MODEL_LOADER_ABSTRACT_KERNEL_H_

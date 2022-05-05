@@ -19,9 +19,8 @@
 #include "kernel_registry.h"
 #include "ops/primitive_c.h"
 
-#define NODE_TYPE_CONSTANT "Constant"
-
 namespace mindspore::infer::mindir {
+const std::string kNodeTypeConstant = "Constant";    
 
 AbstractBaseModel *MindirModelLoader::ImportModel(const char *model_buf, size_t size, bool take_buf) {
   this->model_ = new MindirModel();
@@ -81,7 +80,7 @@ bool MindirModelLoader::ConvertModel(const mind_ir::ModelProto &model_proto) {
   for (int i = 0; i < model_proto.functions_size(); i++) {
     auto sub_graph_proto = model_proto.functions(i);
     auto *sub_graph = new Model::SubGraph();
-    MS_CHECK_TRUE_MSG(sub_graph != nullptr, mindspore::lite::RET_ERROR,
+    MS_CHECK_FALSE_MSG(sub_graph == nullptr, mindspore::lite::RET_ERROR,
                       "MindirModelLoader: Import model failed, new sub graph failed.");
     sub_graph->name_ = sub_graph_proto.name();
     MS_CHECK_TRUE_MSG(
@@ -106,14 +105,14 @@ bool MindirModelLoader::ConvertPrimitives(const mind_ir::ModelProto &model_proto
     }
     prim = it->second();
     prim->set_instance_name(op_type);
-    for (int i = 0; i < primitive_proto.attribute_size(); i++) {
-      auto attr_proto = primitive_proto.attribute(i);
+    for (int j = 0; j < primitive_proto.attribute_size(); j++) {
+      auto attr_proto = primitive_proto.attribute(j);
       auto value_ptr = MindirModelUtil::MakeValueFromAttribute(attr_proto);
       MS_CHECK_TRUE_MSG(value_ptr != nullptr, false,
                         "MindirModelLoader: convert primitives failed, parse prim: "
                           << prim->ToString() << " attributes error: " << attr_proto.DebugString());
       (void)prim->AddAttr(attr_proto.name(), value_ptr);
-      // TODO: solve follow spcial case
+      // TODO: solve follow special case
       /*
       const std::string prim_name = prim->name();
       if (!IsLite()) {
@@ -203,7 +202,7 @@ bool MindirModelLoader::ConvertNodes(const mind_ir::GraphProto &graph_proto, Mod
                                      bool is_main_graph) {
   for (int i = 0; i < graph_proto.node_size(); i++) {
     auto node_proto = graph_proto.node(i);
-    if (node_proto.op_type() == NODE_TYPE_CONSTANT) {
+    if (node_proto.op_type() == kNodeTypeConstant) {
       // Constant node, convert to tensor
       for (int j = 0; j < node_proto.attribute_size(); j++) {
         auto attribute_proto = node_proto.attribute(j);
@@ -221,12 +220,11 @@ bool MindirModelLoader::ConvertNodes(const mind_ir::GraphProto &graph_proto, Mod
       continue;
     }
     auto *node = new Model::Node();
-    MS_CHECK_TRUE_MSG(node != nullptr, false, "MindirModelLoader: Convert nodes failed, new node failed.");
+    MS_CHECK_FALSE_MSG(node == nullptr, false, "MindirModelLoader: Convert nodes failed, new node failed.");
     node->name_ = node_proto.name();
     node->node_type_ = mindspore::lite::KernelRegistry::GetInstance()->GetOpType(node_proto.op_type());
-    node->primitive_ = this->MakePrimitiveC(node_proto.op_type()); 
-    auto base_operator =
-      *(reinterpret_cast<std::shared_ptr<ops::BaseOperator> *>(const_cast<void *>(node->primitive_)));
+    node->base_operators_ = this->MakePrimitiveC(node_proto.op_type()); 
+    auto base_operator = std::any_cast<std::shared_ptr<ops::BaseOperator>>(node->base_operators_);
     node->op_type_ = base_operator->GetPrim()->instance_name();
 
     // solve input
@@ -245,7 +243,7 @@ bool MindirModelLoader::ConvertNodes(const mind_ir::GraphProto &graph_proto, Mod
       std::string output_name = node_proto.output(j);
       auto it = this->tensor_index_map_.find(output_name);
       if (it == this->tensor_index_map_.end()) {
-        MS_LOG(WARNING) << "MindirModelLoader: Convert nodes failed, connot find output index with " << output_name;
+        MS_LOG(WARNING) << "MindirModelLoader: Convert nodes failed, cannot find output index with " << output_name;
         continue;
       }
       node->output_indices_.push_back(it->second);
@@ -260,7 +258,7 @@ bool MindirModelLoader::ConvertNodes(const mind_ir::GraphProto &graph_proto, Mod
   return true;
 }
 
-void *MindirModelLoader::MakePrimitiveC(const std::string &node_type) {
+std::any MindirModelLoader::MakePrimitiveC(const std::string &node_type) {
   const std::string kOperatorTypeFlag = std::string("REF::");
   const size_t kOpTypeFlagSize = kOperatorTypeFlag.length();
   if (node_type.size() > kOpTypeFlagSize && node_type.substr(0, kOpTypeFlagSize) == kOperatorTypeFlag) {
@@ -269,13 +267,10 @@ void *MindirModelLoader::MakePrimitiveC(const std::string &node_type) {
       MS_LOG(ERROR) << "MindirModelLoader: make primitiveC failed, can't find the primitive ref:" << node_type;
       return nullptr;
     }
-    // return reinterpret_cast<void *>(it->second.get());
-    auto ptr = new std::shared_ptr<mindspore::ops::BaseOperator>(it->second);
-    return reinterpret_cast<void *>(ptr);
+    return it->second;
   }
 
   // node_type is not ref: pointer
-  std::shared_ptr<Primitive> prim;
   auto op_primc_fns = ops::OpPrimCRegister::GetInstance().GetPrimCMap();
   if (op_primc_fns.find(node_type) != op_primc_fns.end()) {
     // registered primitive
@@ -287,9 +282,7 @@ void *MindirModelLoader::MakePrimitiveC(const std::string &node_type) {
       MS_LOG(WARNING) << "MindirModelLoader: Make primitiveC failed, unsupported op operator type: " << node_type;
       return nullptr;
     }
-    // return reinterpret_cast<void *>(op_it->second(prim).get());
-    auto ptr = new std::shared_ptr<mindspore::ops::BaseOperator>(op_it->second(prim));
-    return reinterpret_cast<void *>(ptr);
+    return op_it->second(prim);
   } else {
     // S-Prim-xxx or S-Prim-hyper_map[xxx] and custom node type, now not support
     MS_LOG(ERROR) << "MindirModelLoader: make primitiveC failed, not support node type: " << node_type;
@@ -297,6 +290,9 @@ void *MindirModelLoader::MakePrimitiveC(const std::string &node_type) {
   }
 }
 
-REG_MODEL_LOADER(kMindIR, MindirModelLoader);
+static std::shared_ptr<ModelLoader> MindirModelLoaderCreator() {
+  return std::make_shared<MindirModelLoader>();
+}
 
+REG_MODEL_LOADER(kMindIR, MindirModelLoaderCreator);
 }  // namespace mindspore::infer::mindir
