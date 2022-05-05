@@ -23,6 +23,76 @@ from ...common import dtype as mstype
 from ..primitive import PrimitiveWithInfer, prim_attr_register
 
 
+class SparseSparseMaximum(PrimitiveWithInfer):
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SparseSparseMaximum."""
+        self.add_prim_attr("cust_aicpu", self.name)
+        self.init_prim_io_names(inputs=['x1_indices', 'x1_values', 'x1_shape', 'x2_indices', 'x2_values', 'x2_shape'], outputs=['y_indices', 'y_values'])
+
+    # def __infer__(self, x1_indices, x1_values, x1_shape, x2_indices, x2_values, x2_shape):
+    #     validator.check_tensor_dtype_valid('x1_indices', x1_indices['dtype'], mstype.int64, self.name)
+    #     validator.check_tensor_dtype_valid('x1_values', x1_values['dtype'], mstype.number_type, self.name)
+    #     validator.check_tensor_dtype_valid('x1_shape', x1_shape['dtype'], mstype.int64, self.name)
+    #     validator.check_tensor_dtype_valid('x2_indices', x2_indices['dtype'], mstype.int64, self.name)
+    #     validator.check_tensor_dtype_valid('x2_values', x2_values['dtype'], mstype.number_type, self.name)
+    #     validator.check_tensor_dtype_valid('x2_shape', x2_shape['dtype'], mstype.int64, self.name)
+    #     x1_indices_shape = x1_indices['shape']
+    #     # if len(x1_indices_shape) != 2:
+    #     #     raise ValueError(f"For '{self.name}', the 'x1_indices_shape' must be a 2-D tensor, "
+    #     #                      f"but got 'indices' shape: {x1_indices_shape}.")
+    #     # x1_values_shape = x1_values['shape']
+    #     # if len(x1_values_shape) != 1 or x1_values_shape[0] != x1_indices_shape[0]:
+    #     #     raise ValueError(f"For '{self.name}', the 'x1_values' must be a 1-D tensor and the first dimension length "
+    #     #                      f"must be equal to the first dimension length of 'x1_indices', "
+    #     #                      f"but got 'indices' shape: {x1_indices_shape}, 'values' shape: {x1_values_shape}.")
+    #     # x1_shape_v = x1_shape['value']
+    #     # for i in x1_shape_v:
+    #     #     if isinstance(i, bool) or not isinstance(i, int) or i <= 0:
+    #     #         raise ValueError(f"For '{self.name}', all elements in 'x1_shape' must be "
+    #     #                          f"positive int number, but got 'x1_shape': {x1_shape_v}.")
+    #     # if len(x1_shape_v) != x1_indices_shape[1]:
+    #     #     raise ValueError(f"For '{self.name}', the length of 'x1_shape' should be equal to the second dimension "
+    #     #                      f"length of 'x1_indices', but got the second dimension length of 'indices': "
+    #     #                      f"{indices_shape[1]}, length of 'x1_shape': {len(x1_shape_v)}.")
+            
+    #     # x2_indices_shape = x2_indices['shape']
+    #     # if len(x2_indices_shape) != 2:
+    #     #     raise ValueError(f"For '{self.name}', the 'x2_indices_shape' must be a 2-D tensor, "
+    #     #                      f"but got 'indices' shape: {x2_indices_shape}.")
+    #     # x2_values_shape = x2_values['shape']
+    #     # if len(x2_values_shape) != 1 or x2_values_shape[0] != x2_indices_shape[0]:
+    #     #     raise ValueError(f"For '{self.name}', the 'x2_values' must be a 1-D tensor and the first dimension length "
+    #     #                      f"must be equal to the first dimension length of 'x2_indices', "
+    #     #                      f"but got 'indices' shape: {x2_indices_shape}, 'values' shape: {x2_values_shape}.")
+    #     # x2_shape_v = x2_shape['value']
+    #     # for i in x2_shape_v:
+    #     #     if isinstance(i, bool) or not isinstance(i, int) or i <= 0:
+    #     #         raise ValueError(f"For '{self.name}', all elements in 'x1_shape' must be "
+    #     #                          f"positive int number, but got 'x2_shape': {x2_shape_v}.")
+    #     # if len(x2_shape_v) != x2_indices_shape[1]:
+    #     #     raise ValueError(f"For '{self.name}', the length of 'x2_shape' should be equal to the second dimension "
+    #     #                      f"length of 'x2_indices', but got the second dimension length of 'indices': "
+    #     #                      f"{indices_shape[1]}, length of 'x2_shape': {len(x2_shape_v)}.")
+        
+        
+    #     # y_indices0=len(set(map(tuple,x1_indices['value'])).union(map(tuple,x2_indices['value'])))
+    #     y_indices1=x1_indices_shape[1]
+        
+    #     y_indices={
+	# 	'shape':tuple([2,y_indices1]),
+	# 	'dtype':x1_indices['dtype'],
+	# 	'value':None}
+    #     y_values={
+	# 	'shape':2,
+	# 	'dtype':x1_values['dtype'],
+	# 	'value':None}
+
+    #     return y_indices,y_values
+
+
+
 class SparseToDense(PrimitiveWithInfer):
     """
     Converts a sparse representation into a dense tensor.
