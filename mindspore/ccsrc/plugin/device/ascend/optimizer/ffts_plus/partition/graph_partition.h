@@ -26,6 +26,7 @@ namespace opt {
 using ClusterSet = std::set<size_t>;
 using NodeList = std::list<AnfNodePtr>;
 using NodeToNodeMap = std::unordered_map<AnfNodePtr, AnfNodePtr>;
+enum ClusterType { ANY = 0, DATA, FFTS_PLUS_SUPPORTED, FFTS_PLUS_UNSUPPORTED };
 
 class Cluster {
  public:
@@ -33,8 +34,8 @@ class Cluster {
   ClusterSet in_cluster_;
   ClusterSet out_cluster_;
   NodeList node_list_;
-  std::string cluster_type_;
-  explicit Cluster(size_t index, std::string cluster_type) : index_(index), cluster_type_(std::move(cluster_type)) {}
+  ClusterType cluster_type_;
+  explicit Cluster(size_t index, ClusterType cluster_type) : index_(index), cluster_type_(std::move(cluster_type)) {}
   ~Cluster() = default;
 };
 using ClusterPtr = std::shared_ptr<Cluster>;
@@ -43,15 +44,16 @@ class GraphPartition {
  public:
   GraphPartition() = default;
   ~GraphPartition() = default;
-  std::set<KernelGraphPtr> Partition(const KernelGraphPtr &root_graph);
+  std::vector<KernelGraphPtr> Partition(const KernelGraphPtr &root_graph);
   bool MergeSubGraph(const KernelGraphPtr &root_graph);
 
  private:
   void Initialize(const KernelGraphPtr &root_graph);
   void MarkCluster(const KernelGraphPtr &root_graph);
   bool IsMergeAble(size_t parent_cluster, size_t child_cluster);
-  bool IsMergeAbleByClusterType(const std::string &cluster_type1, const std::string &cluster_type2);
+  bool IsMergeAbleByClusterType(ClusterType cluster_type1, ClusterType cluster_type2);
   size_t MergeTwoClusters(size_t cluster1_index, size_t cluster2_index);
+  std::vector<KernelGraphPtr> GetFFTSPlusSupportedGraphs();
 
   void RemoveEdge(size_t parent_cluster_index, size_t child_cluster_index);
   void InsertEdge(size_t parent_cluster_index, size_t child_cluster_index);
@@ -68,7 +70,7 @@ class GraphPartition {
   void MergeAllNodes(const KernelGraphPtr &root_graph);
 
   // utils
-  std::string GetClusterType(const AnfNodePtr &node);
+  ClusterType GetClusterType(const AnfNodePtr &node);
   ClusterPtr GetClusterByIndex(size_t index);
   ClusterPtr GetClusterByNode(const AnfNodePtr &node);
   KernelGraphPtr GetGraphByNode(const AnfNodePtr &node);
