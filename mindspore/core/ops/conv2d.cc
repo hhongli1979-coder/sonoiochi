@@ -63,7 +63,7 @@ int64_t CheckAttrPositiveInt64(const std::string &op, const ValuePtr &attr, cons
   MS_EXCEPTION_IF_NULL(attr);
   int64_t attr_val = attr->cast<Int64ImmPtr>()->value();
   if (attr_val <= 0) {
-    MS_LOG(EXCEPTION) << "For '" << op << "', '" << attr_name << "' should be greater than 0, but got: " << attr_val
+    MS_LOG(EXCEPTION) << "For '" << op << "', '" << attr_name << "' must be greater than 0, but got: " << attr_val
                       << ".";
   }
   return attr_val;
@@ -217,7 +217,7 @@ abstract::ShapePtr Conv2dInferShape(const PrimitivePtr &primitive, const std::ve
   if ((x_shape[c_axis] != Shape::SHP_ANY) && (w_shape[c_axis] != Shape::SHP_ANY) &&
       ((x_shape[c_axis] / group) != w_shape[c_axis])) {
     MS_LOG(EXCEPTION) << "For '" << prim_name
-                      << "', 'C_in' of input 'x' shape divide by parameter 'group' should be "
+                      << "', 'C_in' of input 'x' shape divide by parameter 'group' must be "
                          "equal to 'C_in' of input 'weight' shape: "
                       << w_shape[c_axis] << ", but got 'C_in' of input 'x' shape: " << x_shape[c_axis]
                       << ", and 'group': " << group;
