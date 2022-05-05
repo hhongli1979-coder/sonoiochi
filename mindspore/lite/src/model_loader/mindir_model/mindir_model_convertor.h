@@ -21,12 +21,10 @@
 #include "model_loader/mindir_model/mindir_model.h"
 
 namespace mindspore::infer::mindir {
-
 class MindirModelConvertor {
  public:
   static mindspore::lite::LiteModel *ConvertLiteModel(const std::shared_ptr<MindirModel> &mindir_model);
 };
-
 }  // namespace mindspore::infer::mindir
 
 #endif  // MINDSPORE_LITE_SRC_MODEL_LOADER_MINDIR_MODEL_MINDIR_MODEL_CONVERTOR_H_

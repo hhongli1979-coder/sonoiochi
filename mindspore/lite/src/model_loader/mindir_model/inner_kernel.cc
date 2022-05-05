@@ -18,7 +18,6 @@
 #include "abstract/abstract_value.h"
 
 namespace mindspore::kernel {
-
 int InnerKernel::Prepare() {
   auto inputs = LiteTensorToKernelTensorPtrVec(this->in_tensors_);
   auto outputs = LiteTensorToKernelTensorPtrVec(this->out_tensors_);
@@ -95,5 +94,4 @@ AddressPtr InnerKernel::LiteTensorToAddressPtr(lite::Tensor *lite_tensor) {
   address_ptr->size = lite_tensor->Size();
   return address_ptr;
 }
-
 }  // namespace mindspore::kernel

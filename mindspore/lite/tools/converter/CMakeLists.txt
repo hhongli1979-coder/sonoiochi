@@ -180,7 +180,7 @@ set(MINDIR_KERNEL_SRC
         ${MINDIR_KERNEL_SRC}
         ${SRC_DIR}/model_loader/mindir_model/inner_kernel.cc)
 endif()
-    
+
 set(LITE_SRC
         ${LITE_SRC}
         ${MODEL_LOADER_FRAMEWORK_SRC}

@@ -61,9 +61,7 @@ class LiteModel : public Model {
 
   static int VersionVerify(flatbuffers::Verifier *verify);
 
-  flatbuffers::FlatBufferBuilder *GetSchemaTensorsBuilder() {
-    return schema_tensors_builder_;
-  }
+  flatbuffers::FlatBufferBuilder *GetSchemaTensorsBuilder() { return schema_tensors_builder_; }
 
   void SetSchemaTensorsBuilder(flatbuffers::FlatBufferBuilder *schema_tensors_builder) {
     schema_tensors_builder_ = schema_tensors_builder;
@@ -330,7 +328,8 @@ class LiteModel : public Model {
   flatbuffers::FlatBufferBuilder *schema_tensors_builder_;
 };
 
-Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf, mindspore::ModelType model_type = mindspore::ModelType::kMindIR_Lite);
+Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf,
+                        mindspore::ModelType model_type = mindspore::ModelType::kMindIR_Lite);
 LiteModel *LiteImportFromPath(const char *model_path);
 Model *ImportFromPath(const char *model_path);
 }  // namespace lite

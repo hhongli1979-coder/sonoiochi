@@ -910,7 +910,10 @@ class MS_CORE_API Value : public Base {
   /// \brief Get the abstract value of Value.
   ///
   /// \return Abstract value of Value.
-  virtual abstract::AbstractBasePtr ToAbstract() { MS_LOG(EXCEPTION) << "ToAbstract error"; return nullptr;}
+  virtual abstract::AbstractBasePtr ToAbstract() {
+    MS_LOG(EXCEPTION) << "ToAbstract error";
+    return nullptr;
+  }
 
   /// \brief Check whether the input is the current Value object.
   ///

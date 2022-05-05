@@ -16,6 +16,8 @@
 #ifndef MINDSPORE_LITE_INCLUDE_MODEL_H_
 #define MINDSPORE_LITE_INCLUDE_MODEL_H_
 
+#include <any>
+
 #include "include/lite_utils.h"
 
 namespace mindspore::lite {
@@ -30,6 +32,7 @@ struct MS_API Model {
     String op_type_;
     int node_type_;
     const void *primitive_ = nullptr;
+    std::any base_operators_ = nullptr;
     Uint32Vector input_indices_;
     Uint32Vector output_indices_;
     int quant_type_;

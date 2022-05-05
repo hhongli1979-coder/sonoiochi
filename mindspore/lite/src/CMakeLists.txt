@@ -146,6 +146,9 @@ set(MODEL_LOADER_FRAMEWORK_SRC
 )
 
 if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS}  -Wno-error=return-type")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}  -Wno-error=return-type")
+
 set(MINDIR_MODEL_SRC
         ${MINDIR_MODEL_SRC}
         ${CMAKE_CURRENT_SOURCE_DIR}/model_loader/mindir_model/mindir_model.cc
@@ -163,7 +166,7 @@ set(LITE_SRC
         ${LITE_SRC}
         ${CMAKE_CURRENT_SOURCE_DIR}/model_loader/mindir_model/less_test_kernel_mod.cc)
 endif()
-    
+
 set(LITE_SRC
         ${LITE_SRC}
         ${MODEL_LOADER_FRAMEWORK_SRC}
