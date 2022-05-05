@@ -19,9 +19,14 @@ if(EXISTS ${CMAKE_C_COMPILER} AND EXISTS ${CMAKE_CXX_COMPILER})
     )
 
     ms_protobuf_generate(PROTO_SRCS PROTO_HDRS ${AICPU_PROTO_SRC})
+    get_filename_component(head_proto_path ${PROTO_HDRS} DIRECTORY)
+    include_directories(${head_proto_path})
+    message(WARNING "[SSD]aicpu_proto, srcs: " ${PROTO_SRCS})
+    message(WARNING "[SSD]aicpu_proto, head file: " ${PROTO_HDRS})
+    message(WARNING "[SSD]aicpu_proto, head path: " ${head_proto_path})
+    add_library(aicpu_proto STATIC ${PROTO_SRCS})
 
     set(AICPU_SRC
-        ${PROTO_SRCS}
         ${CMAKE_CURRENT_SOURCE_DIR}/common/kernel_base.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/kernel_log.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/aicpu_sharder/aicpu_async_event.cc
@@ -71,4 +76,6 @@ if(EXISTS ${CMAKE_C_COMPILER} AND EXISTS ${CMAKE_CXX_COMPILER})
         LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}
     )
 
+    target_link_libraries(mindspore_aicpu_kernels PRIVATE aicpu_proto)
+    add_dependencies(mindspore_aicpu_kernels aicpu_proto)
 endif()
