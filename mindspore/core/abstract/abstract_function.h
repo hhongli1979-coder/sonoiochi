@@ -298,6 +298,8 @@ class MS_CORE_API PartialAbstractClosure final : public AbstractFuncAtom {
 
   std::string ToString(bool verbose) const override;
 
+  bool IsCallInstance();
+
  protected:
   ValuePtr RealBuildValue() const override { return fn_->BuildValue(); }
 

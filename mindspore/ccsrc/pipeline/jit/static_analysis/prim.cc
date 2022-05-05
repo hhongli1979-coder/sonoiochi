@@ -548,13 +548,23 @@ void ConvertAbstractFunctionToPython(const AbstractBasePtr &abs_base, py::dict *
   (*dic)[ATTR_DTYPE] = abs_base->BuildType();
   (*dic)[ATTR_VALUE] = py::none();
   if (abs_base->isa<PartialAbstractClosure>()) {
-    AbstractBasePtrList args = abs_base->cast<PartialAbstractClosurePtr>()->args();
+    auto partial_abs = abs_base->cast<PartialAbstractClosurePtr>();
+    AbstractBasePtrList args = partial_abs->args();
     if (!args.empty()) {
-      MS_EXCEPTION_IF_NULL(args[0]->BuildValue());
-      auto value = args[0]->BuildValue()->cast<parse::ClassTypePtr>();
-      if (value != nullptr) {
+      auto value = args[0]->BuildValue();
+      MS_EXCEPTION_IF_NULL(value);
+      if (partial_abs->IsCallInstance()) {
+        auto value_obj = value->cast<parse::MsClassObjectPtr>();
+        if (value_obj != nullptr) {
+          (*dic)[ATTR_DTYPE] = std::make_shared<MsClassType>();
+          (*dic)[ATTR_VALUE] = value_obj->obj();
+          return;
+        }
+      }
+      auto value_obj = value->cast<parse::ClassTypePtr>();
+      if (value_obj != nullptr) {
         (*dic)[ATTR_DTYPE] = std::make_shared<TypeType>();
-        (*dic)[ATTR_VALUE] = value->obj();
+        (*dic)[ATTR_VALUE] = value_obj->obj();
       }
     }
   }

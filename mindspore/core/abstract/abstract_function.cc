@@ -18,6 +18,7 @@
 
 #include <vector>
 #include "utils/hashing.h"
+#include "ops/core_ops.h"
 
 namespace mindspore {
 namespace abstract {
@@ -281,6 +282,18 @@ std::string PartialAbstractClosure::ToString(bool verbose) const {
   std::ostringstream buffer;
   buffer << type_name() << "(" << fn_->ToString(false) << " (argc=" << args_spec_list_.size() << "))";
   return buffer.str();
+}
+
+bool PartialAbstractClosure::IsCallInstance() {
+  if (!fn_->isa<PrimitiveAbstractClosure>()) {
+    return false;
+  }
+  auto abs_prim = fn_->cast<PrimitiveAbstractClosurePtr>();
+  auto prim = abs_prim->prim();
+  if (prim->name() == prim::kPrimCallInstance->name()) {
+    return true;
+  }
+  return false;
 }
 
 bool JTransformedAbstractClosure::operator==(const AbstractFunction &other) const {
