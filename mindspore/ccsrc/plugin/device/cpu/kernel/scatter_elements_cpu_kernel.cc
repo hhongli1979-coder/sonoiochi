@@ -128,7 +128,7 @@ bool ScatterElementsCpuKernelMod::AdjustIndices(S *in_indices) {
   return true;
 }
 
-size_t ScatterElementsCpuKernelMod::ComputeOutoutOffset(const int64_t &index) {
+size_t ScatterElementsCpuKernelMod::ComputeOutputOffset(const int64_t &index) {
   size_t output_offset = 0;
   for (size_t i = 0; i < input_dims_; ++i) {
     if (static_cast<int64_t>(i) == axis_) {
@@ -155,7 +155,7 @@ template <typename T, typename ReductionT>
 bool ScatterElementsCpuKernelMod::Scatter(const ReductionT &reduction_func, T *output, const T *updates) {
   for (size_t i = 0; i < indices_total_num_;) {
     auto index = adjusted_indices_[i];
-    auto output_offset = ComputeOutoutOffset(index);
+    auto output_offset = ComputeOutputOffset(index);
     reduction_func(output + output_offset, *(updates + i));
     if (++i == indices_total_num_) {
       break;
@@ -167,24 +167,34 @@ bool ScatterElementsCpuKernelMod::Scatter(const ReductionT &reduction_func, T *o
 
 template <typename T, typename S, typename ReductionT>
 bool ScatterElementsCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
-                                               const std::vector<kernel::AddressPtr> &outputs) {
+                                               const std::vector<kernel::AddressPtr> &outputs,
+                                               const bool &update_input) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kScatterElementsInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kScatterElementsOutputsNum, kernel_name_);
   auto *input = reinterpret_cast<T *>(inputs[kIndex0]->addr);
   auto *indices = reinterpret_cast<S *>(inputs[kIndex1]->addr);
   auto *updates = reinterpret_cast<T *>(inputs[kIndex2]->addr);
   auto *output = reinterpret_cast<T *>(outputs[kIndex0]->addr);
-  auto bufferSize = outputs[kIndex0]->size;
-  auto ret = memcpy_s(output, bufferSize, input, input_size_ * sizeof(T));
-  if (ret != EOK) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', memory copy failed. Error no: " << ret;
-    return false;
-  }
   if (!AdjustIndices(indices)) {
     return false;
   }
+  auto buffer_size = outputs[kIndex0]->size;
   ReductionT reduction_func;
-  return Scatter(reduction_func, output, updates);
+  if (update_input) {
+    Scatter(reduction_func, input, updates);
+    auto ret = memcpy_s(output, buffer_size, input, input_size_ * sizeof(T));
+    if (ret != EOK) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', memory copy failed. Error no: " << ret;
+    }
+    return true;
+  } else {
+    auto ret = memcpy_s(output, buffer_size, input, input_size_ * sizeof(T));
+    if (ret != EOK) {
+      MS_LOG(ERROR) << "For '" << kernel_name_ << "', memory copy failed. Error no: " << ret;
+      return false;
+    }
+    return Scatter(reduction_func, output, updates);
+  }
 }
 
 std::map<std::string, std::vector<std::pair<KernelAttr, ScatterElementsCpuKernelMod::ScatterElementsLaunchFunc>>>
@@ -368,6 +378,12 @@ bool ScatterElementsCpuKernelMod::Init(const BaseOperatorPtr &base_operator, con
     MS_LOG(ERROR) << "Need to be " << kernel_type_ << " but got kernel name as " << kernel_name_;
     return false;
   }
+  if (kernel_name_ == kScatterAddWithAxis) {
+    update_input_ = true;
+  } else if (kernel_name_ == kScatterElements) {
+    update_input_ = false;
+  }
+
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto pair = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!pair.first) {

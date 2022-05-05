@@ -47,14 +47,15 @@ class ScatterElementsCpuKernelMod : public NativeCpuKernelMod {
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override {
-    return kernel_func_(this, inputs, outputs);
+    return kernel_func_(this, inputs, outputs, update_input_);
   }
 
  protected:
   std::vector<KernelAttr> GetOpSupport() override;
 
   template <typename T, typename S, typename ReductionT>
-  bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs);
+  bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs,
+                    const bool &update_input);
 
   template <typename T, typename ReductionT>
   bool Scatter(const ReductionT &reduction_func, T *output, const T *updates);
@@ -62,13 +63,14 @@ class ScatterElementsCpuKernelMod : public NativeCpuKernelMod {
   template <typename S>
   bool AdjustIndices(S *in_indices);
 
-  size_t ComputeOutoutOffset(const int64_t &index);
+  size_t ComputeOutputOffset(const int64_t &index);
 
   void UpdateOutputDimIndex();
 
  private:
-  using ScatterElementsLaunchFunc = std::function<bool(
-    ScatterElementsCpuKernelMod *, const std::vector<kernel::AddressPtr> &, const std::vector<kernel::AddressPtr> &)>;
+  using ScatterElementsLaunchFunc =
+    std::function<bool(ScatterElementsCpuKernelMod *, const std::vector<kernel::AddressPtr> &,
+                       const std::vector<kernel::AddressPtr> &, const bool &update_input)>;
 
   static std::map<std::string, std::vector<std::pair<KernelAttr, ScatterElementsLaunchFunc>>> func_map_;
   ScatterElementsLaunchFunc kernel_func_;
@@ -83,6 +85,7 @@ class ScatterElementsCpuKernelMod : public NativeCpuKernelMod {
   std::vector<size_t> output_dim_index_{};
   std::vector<int64_t> adjusted_indices_{};
   std::string kernel_name_;
+  bool update_input_ = true;
 };
 }  // namespace mindspore::kernel
 

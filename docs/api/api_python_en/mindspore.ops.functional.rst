@@ -247,6 +247,7 @@ Array Operation
     mindspore.ops.gather_nd
     mindspore.ops.rank
     mindspore.ops.reshape
+    mindspore.ops.scatter_elements
     mindspore.ops.scatter_nd
     mindspore.ops.select
     mindspore.ops.shape
@@ -310,6 +311,7 @@ Parameter Operation Oprators
     mindspore.ops.assign_add
     mindspore.ops.assign_sub
     mindspore.ops.index_add
+    mindspore.ops.scatter_add_with_axis
     mindspore.ops.scatter_min
 
 .. list-table::

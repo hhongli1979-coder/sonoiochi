@@ -4375,8 +4375,8 @@ class ScatterAdd(_ScatterOpDynamic):
     Inputs:
         - **input_x** (Parameter) - The target tensor, with data type of Parameter.
           The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
-        - **indices** (Tensor) - The index to do min operation whose data type must be mindspore.int32.
-        - **updates** (Tensor) - The tensor doing the min operation with `input_x`,
+        - **indices** (Tensor) - The index to do add operation whose data type must be mindspore.int32.
+        - **updates** (Tensor) - The tensor doing the add operation with `input_x`,
           the data type is same as `input_x`, the shape is `indices.shape + x.shape[1:]`.
 
     Outputs:
@@ -7195,28 +7195,12 @@ class SplitV(Primitive):
 
 class ScatterElements(Primitive):
     """
-    ScatterElements takes three inputs data, updates, and indices of the same rank r >= 1
-    and an optional attribute axis that identifies an axis of data (default is 0).
-    The output of the operation is produced by creating a copy of the input data, and then updating its value to
-    values specified by updates at specific index positions specified by indices.
+    Updates the value of the input tensor through the assignment operation.
 
-    Args:
-        axis (int): which axis to scatter, default is 0.
-
-    Inputs:
-        - **data** (Tensor) - The target tensor. c
-        - **indices** (Tensor) - The index of input tensor whose data type is int32 or int64.
-        - **update** (Tensor) - The tensor to update the input tensor, has the same type as input,
-          and update.shape should be equal to indices.shape.
-
-    Outputs:
-        Tensor, has the same shape and type as `data`.
-
-    Raises:
-        TypeError: If dtype of `indices` is neither int32 nor int64.
+    Refer to :func:`mindspore.ops.scatter_elements` for more detail.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> op = ops.ScatterElements(0)
@@ -7241,33 +7225,18 @@ class ScatterElements(Primitive):
     def __init__(self, axis=0):
         """Initialize ScatterElements"""
         validator.check_value_type("axis", axis, [int], self.name)
-        self.init_prim_io_names(inputs=['data', 'indices', 'updates'], outputs=['y'])
+        self.init_prim_io_names(
+            inputs=['data', 'indices', 'updates'], outputs=['y'])
 
 
 class ScatterAddWithAxis(Primitive):
     """
-    ScatterAddWithAxis takes three inputs data, updates, and indices of the same rank r >= 1
-    and an optional attribute axis that identifies an axis of data (default is 0).
-    The output of the operation is produced by creating a copy of the input data, and then add updating its value to
-    values specified by updates at specific index positions specified by indices.
+    Updates the value of the input tensor through the addition operation.
 
-    Args:
-        axis (int): which axis to scatter, default is 0.
-
-    Inputs:
-        - **data** (Tensor) - The target tensor. c
-        - **indices** (Tensor) - The index of input tensor whose data type is int32 or int64.
-        - **update** (Tensor) - The tensor to update the input tensor, has the same type as input,
-          and update.shape should be equal to indices.shape.
-
-    Outputs:
-        Tensor, has the same shape and type as `data`.
-
-    Raises:
-        TypeError: If dtype of `indices` is neither int32 nor int64.
+    Refer to :func:`mindspore.ops.scatter_add_with_axis` for more detail.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``CPU``
 
     Examples:
         >>> op = ops.ScatterAddWithAxis(0)
@@ -7287,13 +7256,18 @@ class ScatterAddWithAxis(Primitive):
         >>> print(output)
         [[ 1  2  11  4  13]]
     """
+    __mindspore_signature__ = (
+        sig.make_sig('x', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('indices', dtype=sig.sig_dtype.T1),
+        sig.make_sig('updates', dtype=sig.sig_dtype.T)
+    )
 
     @prim_attr_register
     def __init__(self, axis=0):
         """Initialize ScatterAddWithAxis"""
         validator.check_value_type("axis", axis, [int], self.name)
-        self.init_prim_io_names(
-            inputs=['data', 'indices', 'updates'], outputs=['y'])
+        self.init_prim_io_names(inputs=['x', 'indices', 'updates'], outputs=['y'])
+        self.add_prim_attr('side_effect_mem', True)
 
 
 class ExtractVolumePatches(Primitive):

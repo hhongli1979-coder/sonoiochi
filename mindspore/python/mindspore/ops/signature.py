@@ -34,7 +34,7 @@ def make_sig(name="var", rw=sig_rw.RW_READ,
          name (bool): Argument name. Default: "var".
          rw (:class:`mindspore.ops.signature.sig_rw`): Tag the argument attribute for write and read. Choose in
             [sig_rw.RW_READ, sig_rw.RW_WRITE, sig_rw.RW_REF]`, tag if the argument will update the input.
-            `sig_rw.RW_READ` for read only argument and `sig_rw.RW_WRITE` for write only argument. `sig_rw.RW_READ`
+            `sig_rw.RW_READ` for read only argument and `sig_rw.RW_WRITE` for write only argument. `sig_rw.RW_REF`
             for the argument both need read and write. Default: sig_rw.RW_READ.
          kind (:class:`mindspore.ops.signature.kind`): Choose in `[signature_kind.KIND_POSITIONAL_KEYWORD,
             signature_kind.KIND_VAR_POSITIONAL, signature_kind.KIND_KEYWORD_ONLY, signature_kind.KIND_VAR_KEYWARD]`.

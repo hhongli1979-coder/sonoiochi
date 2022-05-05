@@ -438,6 +438,7 @@ Array操作
     mindspore.ops.Reshape
     mindspore.ops.ReverseSequence
     mindspore.ops.ReverseV2
+    mindspore.ops.ScatterElements
     mindspore.ops.ScatterNd
     mindspore.ops.Select
     mindspore.ops.Shape
@@ -495,6 +496,7 @@ Parameter操作算子
     mindspore.ops.AssignAdd
     mindspore.ops.AssignSub
     mindspore.ops.ScatterAdd
+    mindspore.ops.ScatterAddWithAxis
     mindspore.ops.ScatterDiv
     mindspore.ops.ScatterMax
     mindspore.ops.ScatterMin
