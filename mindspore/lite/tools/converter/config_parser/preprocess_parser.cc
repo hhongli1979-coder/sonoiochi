@@ -193,6 +193,7 @@ int PreprocessParser::CollectCalibInputs(const std::map<std::string, std::string
   };
 
   for (const auto &image_path : calibrate_data_path) {
+    MS_LOG(ERROR) << image_path.second.c_str();
     DIR *root = opendir(image_path.second.c_str());
     if (root == nullptr) {
       MS_LOG(ERROR) << "cant open dir: " << image_path.second.c_str();
@@ -218,7 +219,7 @@ int PreprocessParser::CollectCalibInputs(const std::map<std::string, std::string
       auto &cur_inputs = inputs->at(image_path.first);
       std::sort(cur_inputs.begin(), cur_inputs.end());
     } else {
-      MS_LOG(ERROR) << "cant find " << image_path.first << " at input maps.";
+      MS_LOG(ERROR) << "cant find " << image_path.first << " at input maps." << inputs->begin()->first;
       return RET_ERROR;
     }
     if (count != limited_count) {
