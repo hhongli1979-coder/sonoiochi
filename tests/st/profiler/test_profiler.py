@@ -171,6 +171,32 @@ class TestProfiler:
         self._train_with_profiler(device_target="Ascend", profile_memory=True)
         self._check_d_profiling_file()
 
+    @pytest.mark.level1
+    @pytest.mark.platform_x86_gpu_training
+    @pytest.mark.env_onecard
+    @security_off_wrap
+    def test_gpu_op_analyse(self):
+        """
+        Feature: Test the gpu graph model profiling
+        Description: Test the function of profiler.op_analyse()
+        Expectation: The operator information is correct.
+        """
+        operator_info = {
+            "Add":
+                [
+                    {"op_side": "gpu",
+                     "input_shape": "[2, 2],[2]",
+                     "op_occurrences": 2,
+                     "op_total_time(us)": 156.864,
+                     "op_avg_time(us)": 78.432
+                     }
+                ]
+        }
+        data_path = os.path.join(os.getcwd(), 'profiler_data')
+        profiler = Profiler(output_path=data_path)
+        op_info = profiler.op_analyse(op_name="Add")
+        assert op_info == operator_info
+
     def _train_with_profiler(self, device_target, profile_memory):
         context.set_context(mode=context.GRAPH_MODE, device_target=device_target)
         profiler = Profiler(profile_memory=profile_memory, output_path='data')
@@ -195,9 +221,10 @@ class TestProfiler:
         timeline_file = self.profiler_path + f'gpu_timeline_display_{self.device_id}.json'
         getnext_file = self.profiler_path + f'minddata_getnext_profiling_{self.device_id}.txt'
         pipeline_file = self.profiler_path + f'minddata_pipeline_raw_{self.device_id}.csv'
+        framework_file = self.profiler_path + f'gpu_framework_{self.device_id}.txt'
 
         gpu_profiler_files = (op_detail_file, op_type_file, activity_file,
-                              timeline_file, getnext_file, pipeline_file)
+                              timeline_file, getnext_file, pipeline_file, framework_file)
         for file in gpu_profiler_files:
             assert os.path.isfile(file)
 
