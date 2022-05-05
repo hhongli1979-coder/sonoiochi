@@ -1,0 +1,2 @@
+op_side,op_type,op_name,op_full_name,op_occurrences，op_total_time(us),op_avg_time(us),total_proportion,cuda_activity_cost_time(us),cuda_activity_call_count
+Device,Add,Add-op8,Default/network-Net/Add-op8,2,156.864,78.432,0.129761,15.968,2
