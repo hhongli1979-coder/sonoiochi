@@ -140,6 +140,37 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/control_flow/control_subgraph_creator.cc
         )
 
+set(MODEL_LOADER_FRAMEWORK_SRC
+        ${MODEL_LOADER_FRAMEWORK_SRC}
+        ${CMAKE_CURRENT_SOURCE_DIR}/model_loader/model_loader.cc
+)
+
+if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
+set(MINDIR_MODEL_SRC
+        ${MINDIR_MODEL_SRC}
+        ${CMAKE_CURRENT_SOURCE_DIR}/model_loader/mindir_model/mindir_model.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/model_loader/mindir_model/mindir_model_util.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/model_loader/mindir_model/mindir_model_convertor.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/model_loader/mindir_model/mindir_model_loader.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/model_loader/mindir_model/kernel_mod_util.cc
+        )
+
+set(MINDIR_KERNEL_SRC
+        ${MINDIR_KERNEL_SRC}
+        ${CMAKE_CURRENT_SOURCE_DIR}/model_loader/mindir_model/inner_kernel.cc)
+
+set(LITE_SRC
+        ${LITE_SRC}
+        ${CMAKE_CURRENT_SOURCE_DIR}/model_loader/mindir_model/less_test_kernel_mod.cc)
+endif()
+    
+set(LITE_SRC
+        ${LITE_SRC}
+        ${MODEL_LOADER_FRAMEWORK_SRC}
+        ${MINDIR_MODEL_SRC}
+        ${MINDIR_KERNEL_SRC}
+        )
+
 if(MSLITE_ENABLE_MODEL_ENCRYPTION)
     set(LITE_SRC
             ${LITE_SRC}
@@ -422,8 +453,13 @@ if(MSVC)
     set_target_properties(mindspore-lite_static PROPERTIES PREFIX lib)
 endif()
 
+if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
+target_link_libraries(mindspore-lite cpu_kernel_mid nnacl_mid cpu_ops_mid mindspore_core mindspore::protobuf)
+target_link_libraries(mindspore-lite_static cpu_kernel_mid nnacl_mid cpu_ops_mid mindspore_core mindspore::protobuf)
+else()
 target_link_libraries(mindspore-lite cpu_kernel_mid nnacl_mid cpu_ops_mid)
 target_link_libraries(mindspore-lite_static cpu_kernel_mid nnacl_mid cpu_ops_mid)
+endif()
 
 if(SUPPORT_TRAIN)
     target_link_libraries(mindspore-lite train_cpu_kernel_mid)
