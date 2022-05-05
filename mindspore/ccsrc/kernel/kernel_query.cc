@@ -97,8 +97,17 @@ void KernelQueryAll(const CNodePtr &kernel_node,
                     std::vector<std::shared_ptr<kernel::KernelBuildInfo>> *kernel_info_list) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   MS_EXCEPTION_IF_NULL(kernel_info_list);
+  if (common::AnfAlgo::GetCNodeName(kernel_node) == kGetNextOpName && common::AnfAlgo::IsDynamicShape(kernel_node)) {
+    GetRtKelInfo(kernel_node, kernel_info_list);
+    CheckKernelInfoListEmpty(kernel_info_list, "GetNext of dynamic shape");
+    MS_LOG_WARNING << "wyann choose rt kernel" << common::AnfAlgo::GetCNodeName(kernel_node)
+                   << kernel_info_list->size();
+    return;
+  }
   TbeMetadataInfo(kernel_node, kernel_info_list);
+
   if (kernel_info_list->empty()) {
+    MS_LOG_WARNING << "wyann choose RT kernel";
     GetRtKelInfo(kernel_node, kernel_info_list);
     CheckKernelInfoListEmpty(kernel_info_list, "RT_Kernel");
   }
@@ -113,6 +122,7 @@ void KernelQueryAll(const CNodePtr &kernel_node,
     HostMetadataInfo(kernel_node, kernel_info_list);
     CheckKernelInfoListEmpty(kernel_info_list, "HOST_Kernel");
   }
+  MS_LOG_WARNING << "did i  choose  successfully " << kernel_info_list->size();
 }
 
 void KernelQuery(const CNodePtr &kernel_node, std::vector<std::shared_ptr<kernel::KernelBuildInfo>> *kernel_info_list,
@@ -142,7 +152,10 @@ void KernelQuery(const CNodePtr &kernel_node, std::vector<std::shared_ptr<kernel
       break;
   }
   // check output
+  MS_LOG_WARNING << kernel_info_list->size();
+
   FilterInvalidKernelInfo(kernel_node, kernel_info_list);
+  MS_LOG_WARNING << kernel_info_list->size();
 }
 
 void AICPUQuery(const CNodePtr &kernel_node, std::vector<std::shared_ptr<kernel::KernelBuildInfo>> *kernel_info_list) {

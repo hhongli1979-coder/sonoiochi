@@ -26,6 +26,7 @@ from mindspore.common.api import _cell_graph_executor
 from mindspore.train.mind_ir_pb2 import ModelProto as mindir_model
 from mindspore.train.checkpoint_pb2 import Checkpoint
 from mindspore.train.node_strategy_pb2 import ParallelStrategyMap as ckpt_strategy
+import mindspore.dataset as ds
 
 from .lineage_pb2 import DatasetGraph, TrainLineage, EvaluationLineage, UserDefinedInfo
 
@@ -63,18 +64,18 @@ def _exec_datagraph(exec_dataset, dataset_size, phase='dataset', create_data_inf
 
     # transform data format
     dataset_types, dataset_shapes = _get_types_and_shapes(exec_dataset)
-    if exec_dataset.dynamic_setting[0]:
-        _, dataset_shapes = exec_dataset.dynamic_min_max_shapes()
     send_epoch_end = bool(dataset_size == -1)
-    exec_dataset = exec_dataset.device_que(send_epoch_end=send_epoch_end, create_data_info_queue=create_data_info_queue)
-
+    exec_dataset = exec_dataset.device_que(
+        send_epoch_end=send_epoch_end, create_data_info_queue=create_data_info_queue)
+    dynamic_shape = ds.config.get_dynamic_shape()
     _cell_graph_executor.init_dataset(exec_dataset.queue_name,
                                       dataset_size,
                                       batch_size,
                                       dataset_types,
                                       dataset_shapes,
                                       input_indexs,
-                                      phase=phase)
+                                      phase=phase,
+                                      is_dynamic_shape=dynamic_shape)
 
     return exec_dataset
 
@@ -82,24 +83,31 @@ def _exec_datagraph(exec_dataset, dataset_size, phase='dataset', create_data_inf
 def _make_directory(path, arg_name='path'):
     """Make directory."""
     if not isinstance(path, str):
-        logger.critical("The %s is invalid, the type should be string.", arg_name)
-        raise TypeError("The {} is invalid, the type should be string.".format(arg_name))
+        logger.critical(
+            "The %s is invalid, the type should be string.", arg_name)
+        raise TypeError(
+            "The {} is invalid, the type should be string.".format(arg_name))
     if path.strip() == "":
         logger.critical("The %s is invalid, it should be non-blank.", arg_name)
-        raise ValueError("The {} is invalid, it should be non-blank.".format(arg_name))
+        raise ValueError(
+            "The {} is invalid, it should be non-blank.".format(arg_name))
 
     path = os.path.realpath(path)
 
     if len(path) > MAX_PATH_LENGTH:
-        logger.critical("The %s length is too long, it should be limited in %s.", arg_name, MAX_PATH_LENGTH)
-        raise ValueError("The {} length is too long, it should be limited in {}.".format(arg_name, MAX_PATH_LENGTH))
+        logger.critical(
+            "The %s length is too long, it should be limited in %s.", arg_name, MAX_PATH_LENGTH)
+        raise ValueError("The {} length is too long, it should be limited in {}.".format(
+            arg_name, MAX_PATH_LENGTH))
 
     logger.debug("The abs path is %r", path)
 
     if os.path.exists(path):
         if not os.path.isdir(path):
-            logger.critical("The path(%r) is a file path, it should be a directory path.", path)
-            raise NotADirectoryError("The path({}) is a file path, it should be a directory path.".format(path))
+            logger.critical(
+                "The path(%r) is a file path, it should be a directory path.", path)
+            raise NotADirectoryError(
+                "The path({}) is a file path, it should be a directory path.".format(path))
         real_path = path
     else:
         logger.debug("The directory(%s) doesn't exist, will create it", path)
@@ -110,7 +118,8 @@ def _make_directory(path, arg_name='path'):
             os.makedirs(path, mode=mode, exist_ok=True)
             real_path = path
         except PermissionError as e:
-            logger.critical("No write permission on the directory(%r), error = %r", path, e)
+            logger.critical(
+                "No write permission on the directory(%r), error = %r", path, e)
             raise TypeError("No write permission on the directory.")
         finally:
             pass
@@ -154,7 +163,8 @@ def _to_tensor(elem, scaling_sens=None):
     for data in elem:
         if not isinstance(data, np.ndarray):
             if scaling_sens:
-                elem_tuple = tuple(elem) + (Tensor(scaling_sens, mstype.float32),)
+                elem_tuple = tuple(elem) + \
+                    (Tensor(scaling_sens, mstype.float32),)
             else:
                 elem_tuple = tuple(elem)
             return elem_tuple
@@ -167,8 +177,10 @@ def _to_tensor(elem, scaling_sens=None):
 
 def _construct_input_tensors(dataset_types, dataset_shapes, device_number=1):
     """Construct tensor list to initialize the network which implemented in dataset sink."""
-    tensor_list_run = _construct_tensor_list(dataset_types, dataset_shapes, batch_expand_num=1)
-    tensor_list_compile = _construct_tensor_list(dataset_types, dataset_shapes, batch_expand_num=device_number)
+    tensor_list_run = _construct_tensor_list(
+        dataset_types, dataset_shapes, batch_expand_num=1)
+    tensor_list_compile = _construct_tensor_list(
+        dataset_types, dataset_shapes, batch_expand_num=device_number)
     return tensor_list_run, tensor_list_compile
 
 
@@ -179,7 +191,8 @@ def _check_to_numpy(plugin, tensor):
     if plugin == 'scalar':
         if np_value.size == 1:
             return np_value
-        raise ValueError('The tensor holds more than one value, but the scalar plugin expects on value.')
+        raise ValueError(
+            'The tensor holds more than one value, but the scalar plugin expects on value.')
     if plugin == 'image':
         if np_value.ndim == 4:
             return np_value
@@ -194,7 +207,8 @@ def _check_to_numpy(plugin, tensor):
 def _check_lineage_value(plugin, value):
     """Check the lineage value."""
     def raises(plugin, prototype):
-        raise TypeError(f'Plugin {repr(plugin)} expects a {prototype.__name__} value.')
+        raise TypeError(
+            f'Plugin {repr(plugin)} expects a {prototype.__name__} value.')
 
     if plugin == 'dataset_graph' and not isinstance(value, DatasetGraph):
         raises(plugin, DatasetGraph)
@@ -211,7 +225,8 @@ def _check_lineage_value(plugin, value):
 
 def check_value_type(arg_name, arg_value, valid_types):
     """Checks whether a value is instance of some types."""
-    valid_types = tuple(valid_types) if isinstance(valid_types, Iterable) else (valid_types,)
+    valid_types = tuple(valid_types) if isinstance(
+        valid_types, Iterable) else (valid_types,)
     is_valid = True
 
     # bool is subclass of int, so for a bool value, we need to extra check
@@ -253,7 +268,8 @@ def read_proto(file_name, proto_format="MINDIR", display_data=False):
             pb_content = f.read()
             model.ParseFromString(pb_content)
     except BaseException as e:
-        logger.critical("Failed to read the file `%s`, please check the correct of the file.", file_name)
+        logger.critical(
+            "Failed to read the file `%s`, please check the correct of the file.", file_name)
         raise ValueError(e.__str__())
     finally:
         pass

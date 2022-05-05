@@ -27,6 +27,8 @@
 
 #include "minddata/dataset/engine/perf/device_queue_tracing.h"
 #include "minddata/dataset/util/status.h"
+#include "plugin/device/common/data_queue_mgr.h"
+
 #ifdef ENABLE_DUMP_IR
 #include "minddata/dataset/util/rdr.h"
 #endif
@@ -39,17 +41,16 @@
 #ifdef ENABLE_GPUQUE
 #include "minddata/dataset/engine/gpu_item_connector.h"
 #include "minddata/dataset/util/circular_pool.h"
-#include "plugin/device/gpu/hal/device/gpu_buffer_mgr.h"
 #include "ps/ps_cache/ps_data/ps_data_prefetch.h"
-using mindspore::device::BlockQueueStatus_T;
-using mindspore::device::GpuBufferMgr;
 #endif
 
 namespace mindspore {
 namespace dataset {
 using DATA_INFO = std::vector<std::pair<DataType, TensorShape>>;
 using DATA_INFO_QUEUE = Queue<DATA_INFO>;
-
+using mindspore::device::BlockQueueStatus_T;
+using mindspore::device::DataQueueItem;
+using mindspore::device::DataQueueMgr;
 constexpr int32_t kTimeOutMilliSeconds = 25000;
 const int kDataInfoQueueCapacity = 128;
 
@@ -131,12 +132,18 @@ class DeviceQueueOp : public PipelineOp {
   // Name: PrintEndInfoWhenFirstBatch(bool)
   // Description: Print info when first batch send successful in sink_mode
   void PrintEndInfoWhenFirstBatch(bool *first_push_flag);
+  Status RetryPushData(const std::vector<DataQueueItem> &data, bool profiling, uint64_t *push_time);
+
+#ifdef ENABLE_D
+  Status SendDataToAscendDynamic();
+#endif
 
 #ifdef ENABLE_TDTQUE
   void WaitContinueSignal() const;
   Status SendDataToAscend();
   void LimitSendingBatches(int64_t send_batch, int64_t *sending_num, std::shared_ptr<ConfigManager> cfg);
   Status SendRowToTdt(TensorRow curr_row, bool is_profiling_enable, int32_t *tdt_cost);
+  Status SendRowToDataQueue(TensorRow curr_row, bool is_profiling_enable, int32_t *data_queue_cost);
   // check status that push data into device
   Status CheckPushStatus(Status status, bool stop_send, bool *send_finished, bool *is_break_loop);
   bool ascend_keep_waiting_;
@@ -144,8 +151,8 @@ class DeviceQueueOp : public PipelineOp {
 
 #ifdef ENABLE_GPUQUE
   Status SendDataToGPU();
-  Status MallocForGPUData(std::vector<device::DataItemGpu> *items, const TensorRow &curr_row, const int32_t &worker_id);
-  Status RetryPushData(const std::vector<DataItemGpu> &data, bool profiling, uint64_t *push_time);
+  Status MallocForGPUData(std::vector<device::DataQueueItem> *items, const TensorRow &curr_row,
+                          const int32_t &worker_id);
   void ReleaseData(void *addr, int32_t worker_id);
   Status LaunchParallelCopyThread();
   Status PushDataToGPU();
@@ -188,6 +195,7 @@ class DeviceQueueOp : public PipelineOp {
   std::atomic<bool> first_fetch_flag_;
   std::mutex data_info_mutex_;
   bool first_push_flag_;  // default: false, when first push, it will be true
+  bool dynamic_shape_{false};
 
 #ifdef ENABLE_TDTQUE
   std::shared_ptr<TdtPlugin> tdtInstancePtr;

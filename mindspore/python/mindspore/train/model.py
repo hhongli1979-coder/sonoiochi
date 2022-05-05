@@ -19,7 +19,6 @@ from functools import wraps
 import os
 import math
 import numpy as np
-
 from mindspore import log as logger
 from .serialization import save_checkpoint, load_checkpoint
 from .callback._checkpoint import ModelCheckpoint
@@ -44,6 +43,8 @@ from .dataset_helper import DatasetHelper, connect_network_with_dataset
 from . import amp
 from ..common.api import _pynative_executor, _cell_graph_executor
 from ..dataset.engine.datasets import _set_training_dataset, _reset_training_dataset
+import mindspore.dataset as ds
+
 
 def _transfer_tensor_to_tuple(inputs):
     """
@@ -78,7 +79,8 @@ def _save_final_ckpt(func):
             try:
                 func(self, *args, **kwargs)
             except BaseException as e:
-                prefix = _chg_ckpt_file_name_if_same_exist(obj._directory, obj._exception_prefix, True)
+                prefix = _chg_ckpt_file_name_if_same_exist(
+                    obj._directory, obj._exception_prefix, True)
                 cur_ckpoint_file = prefix + "-" + str(self._current_epoch_num) + "_" \
                     + str(self._current_step_num) + "_breakpoint.ckpt"
                 cur_file = os.path.join(obj._directory, cur_ckpoint_file)
@@ -214,13 +216,15 @@ class Model:
         if not isinstance(self._network, nn.GraphCell):
             return
         if self._amp_level != "O0":
-            logger.warning("amp_level will not work when network is a GraphCell.")
+            logger.warning(
+                "amp_level will not work when network is a GraphCell.")
 
         if self._loss_fn is not None or self._optimizer is not None:
             raise ValueError("For 'Model', 'loss_fn' and 'optimizer' should be None when network is a GraphCell, "
                              "but got 'loss_fn': {}, 'optimizer': {}.".format(self._loss_fn, self._optimizer))
         if kwargs:
-            raise ValueError("For 'Model', the '**kwargs' argument should be empty when network is a GraphCell.")
+            raise ValueError(
+                "For 'Model', the '**kwargs' argument should be empty when network is a GraphCell.")
 
     def _process_amp_args(self, kwargs):
         if 'keep_batchnorm_fp32' in kwargs:
@@ -255,7 +259,8 @@ class Model:
             boost_config_dict = kwargs['boost_config_dict']
         if 'acc_level' in kwargs:
             self._boost_level = kwargs['acc_level']
-            logger.warning("Next version acc_level will be removed, please replace with boost_level")
+            logger.warning(
+                "Next version acc_level will be removed, please replace with boost_level")
         processor = AutoBoost(self._boost_level, boost_config_dict)
         if processor.level not in ["O1", "O2"]:
             return
@@ -263,18 +268,22 @@ class Model:
             logger.warning("In boost mode, the optimizer must be defined.")
             return
         if self._eval_network is None and self._metrics is None:
-            logger.warning("In boost mode, the eval_network and metrics cannot be undefined at the same time.")
+            logger.warning(
+                "In boost mode, the eval_network and metrics cannot be undefined at the same time.")
             return
 
-        self._network, self._optimizer = processor.network_auto_process_train(self._network, self._optimizer)
+        self._network, self._optimizer = processor.network_auto_process_train(
+            self._network, self._optimizer)
         if self._eval_network is not None:
-            self._eval_network = processor.network_auto_process_eval(self._eval_network)
+            self._eval_network = processor.network_auto_process_eval(
+                self._eval_network)
 
     def _build_train_network(self):
         """Build train network"""
         network = self._network
         if self._loss_scale_manager is not None and self._optimizer is None:
-            raise ValueError("The argument 'optimizer' can not be None when set 'loss_scale_manager'.")
+            raise ValueError(
+                "The argument 'optimizer' can not be None when set 'loss_scale_manager'.")
 
         if self._optimizer:
             amp_config = {}
@@ -325,7 +334,8 @@ class Model:
                                  f" framework will automatically build an evaluation network with `network` and"
                                  f" `loss_fn`.")
 
-            self._eval_network = nn.WithEvalCell(self._network, self._loss_fn, self._amp_level in ["O2", "O3", "auto"])
+            self._eval_network = nn.WithEvalCell(
+                self._network, self._loss_fn, self._amp_level in ["O2", "O3", "auto"])
             self._eval_indexes = [0, 1, 2]
 
         if self._parallel_mode in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL):
@@ -351,10 +361,12 @@ class Model:
         if isinstance(outputs, Tensor):
             outputs = (outputs,)
         if not isinstance(outputs, tuple):
-            raise ValueError(f"The argument 'outputs' should be tuple, but got {type(outputs)}.")
+            raise ValueError(
+                f"The argument 'outputs' should be tuple, but got {type(outputs)}.")
 
         if self._eval_indexes is not None and len(outputs) < 3:
-            raise ValueError("The length of 'outputs' must be >= 3, but got {}".format(len(outputs)))
+            raise ValueError(
+                "The length of 'outputs' must be >= 3, but got {}".format(len(outputs)))
 
         for metric in self._metric_fns.values():
             if self._eval_indexes is None:
@@ -363,7 +375,8 @@ class Model:
                 if isinstance(metric, Loss):
                     metric.update(outputs[self._eval_indexes[0]])
                 else:
-                    metric.update(outputs[self._eval_indexes[1]], outputs[self._eval_indexes[2]])
+                    metric.update(outputs[self._eval_indexes[1]],
+                                  outputs[self._eval_indexes[2]])
 
     def _get_metrics(self):
         """Get metrics local values."""
@@ -394,14 +407,14 @@ class Model:
             dataset.__loop_size__ = 1
 
         if dataset_helper is None:
-            dataset_helper = DatasetHelper(dataset, dataset_sink_mode, sink_size, epoch_num)
+            dataset_helper = DatasetHelper(
+                dataset, dataset_sink_mode, sink_size, epoch_num)
 
         if dataset_sink_mode:
             network = connect_network_with_dataset(network, dataset_helper)
 
         if is_train:
             _set_training_dataset(dataset_helper)  # pylint: disable=W0212
-
 
         network.set_train(is_train)
         network.phase = phase
@@ -424,7 +437,8 @@ class Model:
         if sink_size == -1:
             epoch_num = epoch
         else:
-            epoch_num = math.ceil(epoch * sink_size / train_dataset.get_dataset_size())
+            epoch_num = math.ceil(epoch * sink_size /
+                                  train_dataset.get_dataset_size())
             train_dataset.__total_batch__ = epoch * sink_size
         dataset_helper = None
         dataset_helper, _ = self._exec_preprocess(is_train=True,
@@ -452,15 +466,18 @@ class Model:
             epoch (int): Total number of iterations on the data. Default: 1.
         """
         if context.get_context("mode") != context.GRAPH_MODE or context.get_context("device_target") != "Ascend":
-            raise RuntimeError('Pre-init process only supports GRAPH MODE and Ascend target currently.')
+            raise RuntimeError(
+                'Pre-init process only supports GRAPH MODE and Ascend target currently.')
 
         if not train_dataset and not valid_dataset:
-            raise ValueError("The argument 'train_dataset' and 'valid_dataset' can not both be None or empty.")
+            raise ValueError(
+                "The argument 'train_dataset' and 'valid_dataset' can not both be None or empty.")
 
         _device_number_check(self._parallel_mode, self._device_number)
 
         if train_dataset:
-            _parameter_broadcast_check(self._parallel_mode, self._parameter_broadcast)
+            _parameter_broadcast_check(
+                self._parallel_mode, self._parameter_broadcast)
             if self._parameter_broadcast:
                 self._train_network.set_broadcast_flag()
 
@@ -603,7 +620,8 @@ class Model:
 
         self._check_enable_recovery()
         # Used to check whether need perform recovery for process which is restarted.
-        self._check_need_load_ckpt(cb_params, train_dataset.get_dataset_size(), sink_size)
+        self._check_need_load_ckpt(
+            cb_params, train_dataset.get_dataset_size(), sink_size)
 
         while self.epoch_iter < (epoch - initial_epoch):
             cb_params.cur_epoch_num = self.epoch_iter + 1 + initial_epoch
@@ -622,7 +640,8 @@ class Model:
             # Perform recovery for process which is restarted.
             self._reset_training_step_for_abnormal_process(cb_params)
             # Perform recovery for process which is not restarted.
-            self._reset_training_step_for_normal_process(cb_params, dataset_helper)
+            self._reset_training_step_for_normal_process(
+                cb_params, dataset_helper)
 
             # For data sink dataset_helper only iter once, other wise iter epoch_size times.
             for inputs in dataset_helper:
@@ -630,13 +649,16 @@ class Model:
                     cb_params.cur_step_num += dataset_helper.sink_size()
                 else:
                     cb_params.cur_step_num += 1
-                self._current_step_num = int((cb_params.cur_step_num - 1) % cb_params.batch_num + 1)
+                self._current_step_num = int(
+                    (cb_params.cur_step_num - 1) % cb_params.batch_num + 1)
                 cb_params.train_dataset_element = inputs
                 list_callback.step_begin(run_context)
                 outputs = train_network(*inputs)
+                print(outputs)
                 cb_params.net_outputs = outputs
                 # In disaster recovery scenarios, need not to execute callbacks if this step executes failed.
-                need_exec_callback_step_end = not (self.enable_recovery and _get_recovery_context("need_reset"))
+                need_exec_callback_step_end = not (
+                    self.enable_recovery and _get_recovery_context("need_reset"))
                 if need_exec_callback_step_end:
                     list_callback.step_end(run_context)
 
@@ -645,7 +667,8 @@ class Model:
 
             dataset_helper.continue_send()
             # In disaster recovery scenarios, need not to execute callbacks if this epoch executes failed.
-            need_exec_callback_epoch_end = not (self.enable_recovery and _get_recovery_context("need_reset"))
+            need_exec_callback_epoch_end = not (
+                self.enable_recovery and _get_recovery_context("need_reset"))
             if need_exec_callback_epoch_end:
                 list_callback.epoch_end(run_context)
 
@@ -675,7 +698,8 @@ class Model:
             self.enable_recovery = False
         else:
             if context.get_context("mode") != context.GRAPH_MODE:
-                raise RuntimeError("Recovery for training only support graph mode currently.")
+                raise RuntimeError(
+                    "Recovery for training only support graph mode currently.")
             self.enable_recovery = enable_recovery and _is_role_worker()
 
     def _check_need_load_ckpt(self, cb_params, dataset_size, sink_size=-1):
@@ -696,7 +720,8 @@ class Model:
             recovery_epoch_num = _get_recovery_context("latest_ckpt_epoch")
             recovery_step_num = _get_recovery_context("latest_ckpt_step")
             dataset_sink_size = sink_size if sink_size > 0 else dataset_size
-            cb_params.cur_step_num = (recovery_epoch_num - 1) * dataset_sink_size + recovery_step_num
+            cb_params.cur_step_num = (
+                recovery_epoch_num - 1) * dataset_sink_size + recovery_step_num
             cb_params.last_save_ckpt_step = cb_params.cur_step_num
             self.epoch_iter = recovery_epoch_num
             self.need_load_ckpt = True
@@ -713,10 +738,11 @@ class Model:
 
         if self.need_load_ckpt:
             try:
-                load_checkpoint(cb_params.latest_ckpt_file, cb_params.train_network)
+                load_checkpoint(cb_params.latest_ckpt_file,
+                                cb_params.train_network)
             except BaseException as e:
                 os.remove(cb_params.latest_ckpt_file)
-                raise RuntimeError(e.__str__() + ", load ckpt failed and remove the ckpt: "\
+                raise RuntimeError(e.__str__() + ", load ckpt failed and remove the ckpt: "
                                    + cb_params.latest_ckpt_file)
             _reset_training_dataset(cb_params.cur_step_num)
             self.need_load_ckpt = False
@@ -732,18 +758,21 @@ class Model:
         """
 
         if self.enable_recovery and _get_recovery_context("need_reset"):
-            cb_params.latest_ckpt_file = _get_recovery_context("latest_ckpt_file")
+            cb_params.latest_ckpt_file = _get_recovery_context(
+                "latest_ckpt_file")
             if cb_params.latest_ckpt_file:
                 try:
-                    load_checkpoint(cb_params.latest_ckpt_file, cb_params.train_network)
+                    load_checkpoint(cb_params.latest_ckpt_file,
+                                    cb_params.train_network)
                 except BaseException as e:
                     os.remove(cb_params.latest_ckpt_file)
-                    raise RuntimeError(e.__str__() + ", load ckpt failed and remove the ckpt: "\
-                         + cb_params.latest_ckpt_file)
+                    raise RuntimeError(e.__str__() + ", load ckpt failed and remove the ckpt: "
+                                       + cb_params.latest_ckpt_file)
 
                 recovery_epoch_num = _get_recovery_context("latest_ckpt_epoch")
                 recovery_step_num = _get_recovery_context("latest_ckpt_step")
-                cb_params.cur_step_num = (recovery_epoch_num - 1) * dataset_helper.sink_size() + recovery_step_num
+                cb_params.cur_step_num = (
+                    recovery_epoch_num - 1) * dataset_helper.sink_size() + recovery_step_num
                 self.epoch_iter = recovery_epoch_num
                 cb_params.cur_epoch_num = self.epoch_iter + 1
                 cb_params.last_save_ckpt_step = cb_params.cur_step_num
@@ -792,7 +821,8 @@ class Model:
                                      "two elements, but got {}, please check the number of elements "
                                      "returned by 'train_dataset'".format(len_element))
                 cb_params.cur_step_num += 1
-                self._current_step_num = int((cb_params.cur_step_num - 1) % cb_params.batch_num + 1)
+                self._current_step_num = int(
+                    (cb_params.cur_step_num - 1) % cb_params.batch_num + 1)
 
                 cb_params.train_dataset_element = next_element
                 list_callback.step_begin(run_context)
@@ -884,7 +914,8 @@ class Model:
         """
         Validator.check_bool(dataset_sink_mode)
         if isinstance(self._train_network, nn.GraphCell) and dataset_sink_mode:
-            raise ValueError("Dataset sink mode is currently not supported when training with a GraphCell.")
+            raise ValueError(
+                "Dataset sink mode is currently not supported when training with a GraphCell.")
 
         if hasattr(train_dataset, '_warmup_epoch') and train_dataset._warmup_epoch != epoch:
             raise ValueError("when use Model.build to initialize model, the value of parameter 'epoch' in Model.build "
@@ -893,7 +924,8 @@ class Model:
                              .format(train_dataset._warmup_epoch, epoch))
 
         if dataset_sink_mode and _is_ps_mode() and not _cache_enable():
-            raise ValueError("Parameter server mode does not support 'data_sink_mode=True'.")
+            raise ValueError(
+                "Parameter server mode does not support 'data_sink_mode=True'.")
 
         Validator.check_is_int(sink_size)
         Validator.check_non_negative_int(initial_epoch)
@@ -903,7 +935,8 @@ class Model:
 
         dataset_size = train_dataset.get_dataset_size()
         if dataset_size == 0:
-            raise ValueError("There is no valid data in dataset, please check dataset file firstly.")
+            raise ValueError(
+                "There is no valid data in dataset, please check dataset file firstly.")
         if sink_size == -1:
             sink_size = dataset_size
         if sink_size < -1 or sink_size == 0:
@@ -1086,7 +1119,8 @@ class Model:
             raise ValueError("For Model.eval, the model argument 'metrics' can not be None or empty, "
                              "you should set the argument 'metrics' for model.")
         if isinstance(self._eval_network, nn.GraphCell) and dataset_sink_mode:
-            raise ValueError("Sink mode is currently not supported when evaluating with a GraphCell.")
+            raise ValueError(
+                "Sink mode is currently not supported when evaluating with a GraphCell.")
 
         cb_params = _InternalCallbackParam()
         cb_params.eval_network = self._eval_network
@@ -1138,7 +1172,8 @@ class Model:
             >>> result = model.predict(input_data)
         """
         self._predict_network.set_train(False)
-        check_input_data(*predict_data, data_class=(int, float, str, None, Tensor))
+        check_input_data(
+            *predict_data, data_class=(int, float, str, None, Tensor))
         _parallel_predict_check()
         result = self._predict_network(*predict_data)
 
@@ -1170,11 +1205,13 @@ class Model:
         if not dataset_sink_mode:
             raise ValueError("Only dataset sink mode is supported for now.")
         if isinstance(self._train_network, nn.GraphCell) and dataset_sink_mode:
-            raise ValueError("Dataset sink mode is currently not supported when training with a GraphCell.")
+            raise ValueError(
+                "Dataset sink mode is currently not supported when training with a GraphCell.")
         Validator.check_is_int(sink_size)
         dataset_size = train_dataset.get_dataset_size()
         if dataset_size == 0:
-            raise ValueError("There is no valid data in dataset, please check dataset file firstly.")
+            raise ValueError(
+                "There is no valid data in dataset, please check dataset file firstly.")
         if sink_size == -1:
             sink_size = dataset_size
         if sink_size < -1 or sink_size == 0:
@@ -1286,7 +1323,8 @@ class Model:
             raise RuntimeError("Pre-compile process that generate parameter layout for the predict network "
                                "only supports GRAPH MODE and Ascend target currently.")
         if _get_parallel_mode() not in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL):
-            raise RuntimeError('Infer predict layout only supports semi auto parallel and auto parallel mode.')
+            raise RuntimeError(
+                'Infer predict layout only supports semi auto parallel and auto parallel mode.')
         _parallel_predict_check()
         check_input_data(*predict_data, data_class=Tensor)
 
