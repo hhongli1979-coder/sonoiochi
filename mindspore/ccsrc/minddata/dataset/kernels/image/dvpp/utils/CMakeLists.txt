@@ -9,6 +9,7 @@ add_library(dvpp-utils OBJECT
         ErrorCode.cpp
         ResourceManager.cc
         )
+add_dependencies(dvpp-utils core_proto)
 if(MSLITE_ENABLE_CLOUD_MIND_DATA)
     add_dependencies(dvpp-utils fbs_src)
 endif()

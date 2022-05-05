@@ -27,7 +27,6 @@
 #include "include/api/model.h"
 #include "include/api/context.h"
 #include "include/api/cell.h"
-#include "include/lite_session.h"
 #include "src/cxx_api/graph/graph_data.h"
 #include "src/inner_context.h"
 #include "src/lite_session.h"
