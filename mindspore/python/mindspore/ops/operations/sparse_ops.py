@@ -20,7 +20,57 @@
 
 from ..._checkparam import Validator as validator
 from ...common import dtype as mstype
-from ..primitive import PrimitiveWithInfer, prim_attr_register
+from ..primitive import Primitive, PrimitiveWithInfer, prim_attr_register
+
+
+class SparseSparseMaximum(Primitive):
+    """
+    Returns the element-wise max of two SparseTensors
+
+    Inputs:
+        - **x1_indices** (Tensor) - A 2-D Tensor, type int64, represents the position of the element in the sparse tensor.
+        - **x1_values** (Tensor) - A 1-D Tensor, represents the value corresponding to the position in the `x1_indices`.
+        - **x1_shape** (Tensor) - A 1-D Tensor, type int64, the shape of the sparse tensor.
+        - **x2_indices** (Tensor) - A 2-D Tensor, type int64, represents the position of the element in the sparse tensor.
+        - **x2_values** (Tensor) - A 1-D Tensor, represents the value corresponding to the position in the `x2_indices`.
+        - **x2_shape** (Tensor) - A 1-D Tensor, type int64, the shape of the sparse tensor.
+
+    Returns:
+        y_indices: A Tensor of type int64.
+        y_values: A Tensor. Has the same type as x1_values.
+
+    Raises:
+        TypeError: If the dtype of `x1_indices`, `x2_indices`, `x1_shape` or `x2_shape` isn't int64.
+        TypeError: If the dtype of `x1_values` isn't float, float16, float32, int8, int16, uint16, uint8, int32, int64.
+        ValueError: If `sparse_shape`, shape of `indices` and shape of `values` don't meet the parameter description.
+        ValueError: If firest dim of indices and value's size isn't same.
+        ValueError: If second dim of indices and shape's size isn't same.
+        ValueError: If the `x1_shape` and `x1_shape` mismatch with each other.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x1_indices = Tensor([[0, 0]], dtype=ms.int64)
+        >>> x1_values = Tensor([1], dtype=ms.int64)
+        >>> x1_shape = Tensor([3, 3], dtype=ms.int64)
+        >>> x2_indices = Tensor([[0, 0], [1, 1]], dtype=ms.int64)
+        >>> x2_values = Tensor([2, 100], dtype=ms.int64)
+        >>> x2_shape = Tensor([3, 3], dtype=ms.int64)
+        >>> sparse_sparse_maximum = ops.SparseSparseMaximum()
+        >>> y_indices, y_values = sparse_sparse_maximum(x1_indices, x1_values, x1_shape, x2_indices, x2_values, x2_shape)
+        >>> print(y_indices)
+        [[0 0]
+         [1 0]]
+        >>> print(y_values)
+        [2 100]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SparseSparseMaximum."""
+        self.add_prim_attr("cust_aicpu", self.name)
+        self.init_prim_io_names(inputs=['x1_indices', 'x1_values', 'x1_shape', 'x2_indices', 'x2_values', 'x2_shape'], outputs=['y_indices', 'y_values'])
 
 
 class SparseToDense(PrimitiveWithInfer):
