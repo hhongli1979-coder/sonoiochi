@@ -25,7 +25,7 @@
 namespace mindspore {
 namespace kernel {
 
-class SparseSparseMaximumCpuKernelMod : public NativeCpuKernelMod {
+class SparseSparseMaximumCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   SparseSparseMaximumCpuKernelMod() = default;
   ~SparseSparseMaximumCpuKernelMod() override = default;

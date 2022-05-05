@@ -285,6 +285,16 @@ bool SparseSparseMaximumCpuKernelMod::LaunchKernel(
       output_values(output_values_ptr, output_values_size);
   output_values = a_augmented_values_t.binaryExpr(
       b_augmented_values_t, Eigen::internal::scalar_max_op<T, T>());
+
+  std::vector<std::vector<size_t>> infer_shape = {
+      {static_cast<size_t>(sum_nnz), static_cast<size_t>(num_dims)},
+      {static_cast<size_t>(sum_nnz)}};
+  std::vector<TypeId> infer_type(kOutputsNum);
+  for (size_t i = 0; i < kOutputsNum; i++) {
+    infer_type[i] = AnfAlgo::GetOutputDeviceDataType(node_ptr, i);
+  }
+  common::AnfAlgo::SetOutputInferTypeAndShape(infer_type, infer_shape,
+                                              node_ptr.get());
   return true;
 }
 

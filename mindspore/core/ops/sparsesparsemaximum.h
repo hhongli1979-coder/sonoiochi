@@ -16,27 +16,26 @@
 
 #ifndef MINDSPORE_CORE_OPS_SPARSESPARSEMAXIMUM_H_
 #define MINDSPORE_CORE_OPS_SPARSESPARSEMAXIMUM_H_
-#include <vector>
 #include <memory>
-#include "ops/base_operator.h"
+#include <vector>
+
 #include "mindapi/base/types.h"
+#include "ops/base_operator.h"
 
 namespace mindspore {
 namespace ops {
 constexpr auto kNameSparseSparseMaximum = "SparseSparseMaximum";
-
+/// \brief Returns the element-wise max of two SparseTensors
 class MIND_API SparseSparseMaximum : public BaseOperator {
  public:
-  /// \brief Constructor.
   MIND_API_BASE_MEMBER(SparseSparseMaximum);
   SparseSparseMaximum() : BaseOperator(kNameSparseSparseMaximum) {}
-  /// \brief Destructor.
-  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.CTCLoss for the inputs.
   void Init() const {}
 };
-abstract::AbstractBasePtr SparseSparseMaximumInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                             const std::vector<AbstractBasePtr> &input_args);
+abstract::AbstractBasePtr SparseSparseMaximumInfer(
+    const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+    const std::vector<AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_OPS_CTCLOSS_H_
+#endif  // MINDSPORE_CORE_OPS_SPARSESPARSEMAXIMUM_H_
