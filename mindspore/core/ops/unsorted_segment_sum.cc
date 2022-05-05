@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,7 +26,103 @@
 
 namespace mindspore {
 namespace ops {
+namespace {
+abstract::ShapePtr UnsortedSegmentSumInferShape(const PrimitivePtr &primitive,
+                                                const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto prim_name = primitive->name();
+  auto x_shape_ptr = CheckAndConvertUtils::GetTensorInputShape("UnsortedSegmentSum", input_args, 0);
+  auto segment_ids_shape_ptr = CheckAndConvertUtils::GetTensorInputShape("UnsortedSegmentSum", input_args, 1);
+  auto x_shape = x_shape_ptr->shape();
+  auto segment_ids_shape = segment_ids_shape_ptr->shape();
+  std::vector<int64_t> output_shape;
+  std::vector<int64_t> max_output_incoming;
+  std::vector<int64_t> min_output_incoming;
+  std::vector<int64_t> output_max_shape;
+  std::vector<int64_t> output_min_shape;
+  (void)CheckAndConvertUtils::CheckInteger("input_x size", SizeToLong(x_shape.size()), kGreaterThan, 0, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("segment_ids size", SizeToLong(segment_ids_shape.size()), kGreaterThan, 0,
+                                           prim_name);
+  CheckAndConvertUtils::Check("input_x size", int64_t(x_shape.size()), kGreaterEqual, int64_t(segment_ids_shape.size()),
+                              prim_name);
+  if (x_shape[0] == 0) {
+    MS_EXCEPTION(ValueError) << "For UnsortedSegmentSum, the input_x must hava value.";
+  }
+  if ((x_shape.end() == find(x_shape.begin(), x_shape.end(), -1)) &&
+      (segment_ids_shape.end() == find(segment_ids_shape.begin(), segment_ids_shape.end(), -1))) {
+    for (size_t i = 0; i < LongToSize(segment_ids_shape.size()); ++i) {
+      CheckAndConvertUtils::Check("Length of segment_ids with every dimension", segment_ids_shape[i], kEqual,
+                                  x_shape[i], prim_name);
+    }
+  }
+  auto num_segments_ptr = input_args[kInputIndex2]->BuildValue();
+  if (num_segments_ptr->isa<tensor::Tensor>() || input_args[kInputIndex2]->isa<abstract::AbstractTensor>()) {
+    const std::set<TypePtr> valid_num_segments_types = {kInt32, kInt64};
+    (void)CheckAndConvertUtils::CheckTensorTypeValid("num_segments", input_args[kInputIndex2]->BuildType(),
+                                                     valid_num_segments_types, prim_name);
+    output_shape.push_back(-1);
+  } else {
+    (void)CheckAndConvertUtils::CheckInteger("segment_ids num_segments", GetValue<int64_t>(num_segments_ptr),
+                                             kGreaterEqual, 1, prim_name);
+    output_shape.push_back(GetValue<int64_t>(num_segments_ptr));
+  }
+  for (size_t i = LongToSize(segment_ids_shape.size()); i < LongToSize(x_shape.size()); ++i) {
+    output_shape.push_back(x_shape[i]);
+  }
+  if (input_args[kInputIndex2]->isa<abstract::AbstractTensor>()) {
+    auto min_value_ptr = input_args[kInputIndex2]->cast<abstract::AbstractTensorPtr>()->get_min_value();
+    auto max_value_ptr = input_args[kInputIndex2]->cast<abstract::AbstractTensorPtr>()->get_max_value();
+    if (!min_value_ptr || !max_value_ptr) {
+      output_min_shape = CheckAndConvertUtils::CheckTensorIntValue("num_segments value", num_segments_ptr, prim_name);
+      output_max_shape = CheckAndConvertUtils::CheckTensorIntValue("num_segments value", num_segments_ptr, prim_name);
+    } else {
+      output_min_shape = GetValue<std::vector<int64_t>>(min_value_ptr);
+      output_max_shape = GetValue<std::vector<int64_t>>(max_value_ptr);
+    }
+  } else {
+    if (num_segments_ptr->isa<tensor::Tensor>()) {
+      MS_EXCEPTION(TypeError)
+        << "For UnsortedSegmentSum, the dtype of 'num_segments' only support int type, when it is not a dynamic value.";
+    }
+    output_min_shape.push_back(GetValue<int64_t>(num_segments_ptr));
+    output_max_shape.push_back(GetValue<int64_t>(num_segments_ptr));
+  }
+  if (x_shape_ptr->IsDynamic()) {
+    min_output_incoming = x_shape_ptr->min_shape();
+    max_output_incoming = x_shape_ptr->max_shape();
+  } else {
+    min_output_incoming = x_shape;
+    max_output_incoming = x_shape;
+  }
+  for (size_t i = LongToSize(segment_ids_shape.size()); i < LongToSize(max_output_incoming.size()); ++i) {
+    output_min_shape.push_back(min_output_incoming[i]);
+    output_max_shape.push_back(max_output_incoming[i]);
+  }
+  return std::make_shared<abstract::Shape>(output_shape, output_min_shape, output_max_shape);
+}
+
+TypePtr UnsortedSegmentSumInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  const std::set<TypePtr> valid_segment_ids_types = {kInt32, kInt64};
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("segment_ids", input_args[kInputIndex1]->BuildType(),
+                                                   valid_segment_ids_types, primitive->name());
+  return CheckAndConvertUtils::CheckSubClass("input_x", input_args[0]->BuildType(), {kTensorType}, primitive->name());
+}
+}  // namespace
+
 MIND_API_OPERATOR_IMPL(UnsortedSegmentSum, BaseOperator);
-REGISTER_PRIMITIVE_C(kNameUnsortedSegmentSum, UnsortedSegmentSum);
+AbstractBasePtr UnsortedSegmentSumInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                        const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputIndex3, primitive->name());
+  auto infer_shape = UnsortedSegmentSumInferShape(primitive, input_args);
+  auto infer_type = UnsortedSegmentSumInferType(primitive, input_args);
+  return abstract::MakeAbstract(infer_shape, infer_type);
+}
+
+REGISTER_PRIMITIVE_EVAL_IMPL(UnsortedSegmentSum, prim::kPrimUnsortedSegmentSum, UnsortedSegmentSumInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
