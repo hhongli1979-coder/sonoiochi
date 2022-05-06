@@ -30,19 +30,23 @@ _boost_config_level = {
         "grad_freeze": False,
         "adasum": False,
         "grad_accumulation": False,
-        "dim_reduce": False},
+        "dim_reduce": False,
+        'enhanced_amp': False},
     "O1": {
         "less_bn": True,
         "grad_freeze": True,
         "adasum": False,
         "grad_accumulation": False,
-        "dim_reduce": False},
+        "dim_reduce": False,
+        'enhanced_amp': False},
     "O2": {
         "less_bn": True,
         "grad_freeze": True,
         "adasum": True,
         "grad_accumulation": False,
-        "dim_reduce": False}}
+        "dim_reduce": False,
+        'enhanced_amp': False}
+    }
 
 
 class AutoBoost:
@@ -62,7 +66,8 @@ class AutoBoost:
                         "grad_freeze": False,
                         "adasum": False,
                         "grad_accumulation": False,
-                        "dim_reduce": False
+                        "dim_reduce": False,
+                        "enhanced_amp": False
                     },
                     "common": {
                         "gradient_split_groups": [50, 100],
@@ -90,6 +95,16 @@ class AutoBoost:
                         "pca_mat_path": None,
                         "weight_load_dir": None,
                         "timeout": 1800
+                    },
+                    "enhanced_amp": {
+                        "enhanced_amp_layer_map": {
+                            "backbone.layer.1.": 0,
+                            "backbone.layer.2.": 1,
+                            "backbone.layer.3.": 2,
+                            "backbone.layer.4.": 3,
+                            "backbone.layer.5.": 4,
+                            "fc.": 5
+                        }
                     }
                 }
 
@@ -108,6 +123,7 @@ class AutoBoost:
               - adasum (bool): Whether to apply adasum function. Default: False.
               - grad_accumulation (bool): Whether to apply grad_accumulation function. Default: False.
               - dim_reduce (bool): Whether to apply dim_reduce function. Default: False.
+              - enhanced_amp (bool): Whether to apply enhanced_amp function. Default: False.
 
               If set dim_reduce true, other functions will be false.
               If set grad_freeze true and dim_reduce false, other functions will be false.
@@ -175,6 +191,11 @@ class AutoBoost:
               - weight_load_dir (str): The directory to load weight files saved as ckpt. Default: None.
               - timeout (int): Waiting time to load local pca mat. Default: 1800 (second).
 
+            - enhanced_amp:
+
+              - enhanced_amp_layer_map (dict): Prefix of the network parameters's name of the segmentation point and
+                the corresponding layer to which the segmentation point belongs.
+
             User can load the config through the JSON file or use the dictionary directly.
             The unconfigured parameters will adopt the default values.
 
@@ -224,6 +245,7 @@ class AutoBoost:
             self.weight_load_dir = None
             self.local_pca_mat_path = None
             self.timeout = 1800
+            self.enhanced_amp_layer_map = None
             self.boost_config = self._get_configuration(level, self.boost_config_dict)
             self._param_processer = ParameterProcess()
 
@@ -341,6 +363,9 @@ class AutoBoost:
     def set_timeout(self, timeout):
         self.timeout = timeout
 
+    def set_enhanced_amp_layer_map(self, enhanced_amp_layer_map):
+        self.enhanced_amp_layer_map = enhanced_amp_layer_map
+
     def _get_configuration(self, level, boost_config_dict):
         """Get configuration."""
         level_config = _boost_config_level[level]
@@ -391,5 +416,6 @@ class AutoBoost:
         "n_components": set_n_components,
         "pca_mat_path": set_pca_mat_path,
         "weight_load_dir": set_weight_load_dir,
-        "timeout": set_timeout
+        "timeout": set_timeout,
+        "enhanced_amp_layer_map": set_enhanced_amp_layer_map
     }
