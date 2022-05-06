@@ -33,7 +33,13 @@ abstract::ShapePtr ScatterMinInferShape(const PrimitivePtr &primitive, const std
   BaseShapePtr updates_shape_ptr = input_args[kInputIndex2]->BuildShape();
   MS_EXCEPTION_IF_NULL(updates_shape_ptr);
 
-  if (input_x_shape_ptr->IsDynamic() || indices_shape_ptr->IsDynamic() || updates_shape_ptr->IsDynamic()) {
+  if (input_x_shape_ptr->IsDynamic()) {
+    MS_EXCEPTION(ValueError) << "For " << primitive->name() << ", "
+                             << "the 'input_x' does not support dynamic shape, but got the shape of 'input_x' is "
+                             << input_x_shape_ptr->ToString();
+  }
+
+  if (indices_shape_ptr->IsDynamic() || updates_shape_ptr->IsDynamic()) {
     return input_args[kInputIndex0]->BuildShape()->cast<abstract::ShapePtr>();
   }
 
