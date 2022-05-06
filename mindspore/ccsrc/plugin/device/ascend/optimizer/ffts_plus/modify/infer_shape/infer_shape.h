@@ -45,7 +45,8 @@ class InferShape {
   InferShape() = default;
   ~InferShape() = default;
 
-  void InferShapeForFFTSStub(const KernelGraphPtr &graph, const FFTSKnowledgeLibPtr &knowledge_lib, HashMap<AnfNodePtr, NodeSliceInfoPtr> *node_slice_info_map);
+  void InferShapeForFFTSStub(const KernelGraphPtr &graph, const FFTSKnowledgeLibPtr &knowledge_lib,
+                             HashMap<AnfNodePtr, NodeSliceInfoPtr> *node_slice_info_map);
 };
 }  // namespace opt
 }  // namespace mindspore
