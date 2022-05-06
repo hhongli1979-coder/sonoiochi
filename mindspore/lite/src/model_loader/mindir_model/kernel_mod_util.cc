@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+#include <vector>
+#include <memory>
+
 #include "model_loader/mindir_model/kernel_mod_util.h"
 
 #include "kernel/kernel.h"

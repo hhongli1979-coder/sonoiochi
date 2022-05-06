@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+#include <vector>
+#include <memory>
+
 #include "model_loader/mindir_model/less_test_kernel_mod.h"
 
 #include "plugin/factory/ms_factory.h"

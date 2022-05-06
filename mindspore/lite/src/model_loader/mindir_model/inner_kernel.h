@@ -17,6 +17,11 @@
 #ifndef MINDSPORE_LITE_SRC_MODEL_LOADER_MINDIR_MODEL_INNER_KERNEL_H_
 #define MINDSPORE_LITE_SRC_MODEL_LOADER_MINDIR_MODEL_INNER_KERNEL_H_
 
+#include <utility>
+#include <vector>
+#include <memory>
+
+
 #include "src/tensor.h"
 #include "include/errorcode.h"
 #include "include/api/kernel.h"
@@ -43,29 +48,29 @@ class InnerKernel : public Abstractkernel {
 
   virtual ~InnerKernel() {}
 
-  virtual int Prepare() override;
+  int Prepare() override;
 
-  virtual int Execute() override;
+  int Execute() override;
 
-  virtual int ReSize() override;
+  int ReSize() override;
 
-  virtual int Train() override { return mindspore::lite::RET_OK; }
+  int Train() override { return mindspore::lite::RET_OK; }
 
-  virtual bool IsTrain() const override { return true; }
+  bool IsTrain() const override { return true; }
 
-  virtual int Eval() override { return mindspore::lite::RET_OK; }
+  int Eval() override { return mindspore::lite::RET_OK; }
 
-  virtual bool IsEval() const override { return true; }
+  bool IsEval() const override { return true; }
 
-  virtual void SetTrainable(bool trainable = true) override {}
+  void SetTrainable(bool trainable = true) override {}
 
-  virtual bool IsTrainable() const override { return true; }
+  bool IsTrainable() const override { return true; }
 
-  virtual void set_in_tensors(const std::vector<lite::Tensor *> &in_tensors) override {
+  void set_in_tensors(const std::vector<lite::Tensor *> &in_tensors) override {
     this->in_tensors_ = in_tensors;
   }
 
-  virtual void set_in_tensor(lite::Tensor *in_tensor, size_t index) override {
+  void set_in_tensor(lite::Tensor *in_tensor, size_t index) override {
     if (index >= in_tensors_.size()) {
       MS_LOG(ERROR) << "index: " << index << " larger than in_tensors size: " << in_tensors_.size();
       return;
@@ -73,11 +78,11 @@ class InnerKernel : public Abstractkernel {
     this->in_tensors_[index] = in_tensor;
   }
 
-  virtual void set_out_tensors(const std::vector<lite::Tensor *> &out_tensors) override {
+  void set_out_tensors(const std::vector<lite::Tensor *> &out_tensors) override {
     this->out_tensors_ = out_tensors;
   }
 
-  virtual void set_out_tensor(lite::Tensor *out_tensor, size_t index) override {
+  void set_out_tensor(lite::Tensor *out_tensor, size_t index) override {
     if (index >= out_tensors_.size()) {
       MS_LOG(ERROR) << "index: " << index << " larger than out_tensors size: " << out_tensors_.size();
       return;
@@ -85,14 +90,14 @@ class InnerKernel : public Abstractkernel {
     this->out_tensors_[index] = out_tensor;
   }
 
-  virtual const std::vector<lite::Tensor *> &in_tensors() const override { return in_tensors_; }
+  const std::vector<lite::Tensor *> &in_tensors() const override { return in_tensors_; }
 
-  virtual const std::vector<lite::Tensor *> &out_tensors() const override { return out_tensors_; }
+  const std::vector<lite::Tensor *> &out_tensors() const override { return out_tensors_; }
 
  private:
-  std::vector<KernelTensorPtr> LiteTensorToKernelTensorPtrVec(std::vector<lite::Tensor *> &lite_tensors);
+  std::vector<KernelTensorPtr> LiteTensorToKernelTensorPtrVec(const std::vector<lite::Tensor *> &lite_tensors);
   KernelTensorPtr LiteTensorToKernelTensorPtr(lite::Tensor *lite_tensor);
-  std::vector<AddressPtr> LiteTensorToAddressPtrVec(std::vector<lite::Tensor *> &lite_tensors);
+  std::vector<AddressPtr> LiteTensorToAddressPtrVec(const std::vector<lite::Tensor *> &lite_tensors);
   AddressPtr LiteTensorToAddressPtr(lite::Tensor *lite_tensor);
 
  private:

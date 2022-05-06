@@ -532,9 +532,9 @@ int LiteSession::CompileGraph(Model *model) {
   }
 
   if (model->model_type_ != ModelType_MSLite) {
-    ret = reinterpret_cast<AbstractBaseModel *>(model)->ConvertTensors(this->tensors_);
+    ret = reinterpret_cast<AbstractBaseModel *>(model)->ConvertTensors(&this->tensors_);
   } else {
-    // TODO: Convert to abstract base model interface
+    // TODO(liulili): Convert to abstract base model interface
     ret = ConvertTensors(model);
   }
   if (ret != RET_OK) {
@@ -1240,10 +1240,10 @@ int LiteSession::PreCheck(Model *model) {
     // abstract base model
     if (!reinterpret_cast<AbstractBaseModel *>(model)->ModelVerify()) {
       MS_LOG(ERROR) << "wrong model input, please check";
-      return RET_ERROR;      
+      return RET_ERROR;
     }
   } else {
-    // TODO: old routine, convert to abstract base model
+    // TODO(liulili): old routine, convert to abstract base model
     if (!reinterpret_cast<LiteModel *>(model)->ModelVerify()) {
       MS_LOG(ERROR) << "wrong model input, please check";
       return RET_ERROR;

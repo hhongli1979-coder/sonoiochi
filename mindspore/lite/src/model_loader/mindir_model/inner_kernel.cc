@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+#include <vector>
+#include <memory>
+
 #include "model_loader/mindir_model/inner_kernel.h"
 #include "abstract/abstract_value.h"
 
@@ -37,7 +40,7 @@ int InnerKernel::Execute() {
 }
 
 int InnerKernel::ReSize() {
-  // TODO: use InitOp instead
+  // TODO(liulili): use InitOp instead
   auto inputs = LiteTensorToKernelTensorPtrVec(this->in_tensors_);
   auto outputs = LiteTensorToKernelTensorPtrVec(this->out_tensors_);
 
@@ -45,7 +48,7 @@ int InnerKernel::ReSize() {
                                                                         : mindspore::lite::RET_ERROR;
 }
 
-std::vector<KernelTensorPtr> InnerKernel::LiteTensorToKernelTensorPtrVec(std::vector<lite::Tensor *> &lite_tensors) {
+std::vector<KernelTensorPtr> InnerKernel::LiteTensorToKernelTensorPtrVec(const std::vector<lite::Tensor *> &lite_tensors) {
   std::vector<KernelTensorPtr> ret_vec;
 
   for (auto lite_tensor : lite_tensors) {
@@ -77,7 +80,7 @@ KernelTensorPtr InnerKernel::LiteTensorToKernelTensorPtr(lite::Tensor *lite_tens
   return kernel_tensor_ptr;
 }
 
-std::vector<AddressPtr> InnerKernel::LiteTensorToAddressPtrVec(std::vector<lite::Tensor *> &lite_tensors) {
+std::vector<AddressPtr> InnerKernel::LiteTensorToAddressPtrVec(const std::vector<lite::Tensor *> &lite_tensors) {
   std::vector<AddressPtr> ret_vec;
 
   for (auto lite_tensor : lite_tensors) {

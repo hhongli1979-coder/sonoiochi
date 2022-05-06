@@ -21,10 +21,7 @@
 #include "include/lite_utils.h"
 
 namespace mindspore::lite {
-typedef enum {
-  ModelType_MSLite,
-  ModelType_MindIR
-} LiteModelType;
+typedef enum { ModelType_MSLite, ModelType_MindIR } LiteModelType;
 
 struct MS_API Model {
   struct Node {

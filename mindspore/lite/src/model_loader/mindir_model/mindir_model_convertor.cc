@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+#include <vector>
+#include <memory>
+
 #include "model_loader/mindir_model/mindir_model_convertor.h"
 #include "model_loader/mindir_model/mindir_model_util.h"
 
@@ -58,8 +61,8 @@ mindspore::lite::LiteModel *MindirModelConvertor::ConvertLiteModel(const std::sh
     auto name = mindir_tensor.name().c_str();
     auto enable_huffman_code = false;
     auto weight_quant_compress_type = mindspore::schema::WeightQunatCompressType_NONE;
-    const std::vector<flatbuffers::Offset<mindspore::schema::ExternalData>> *external_data =
-      nullptr;  // TODO: convert proto external data to schema data
+    // TODO(liulili): convert proto external data to schema data
+    const std::vector<flatbuffers::Offset<mindspore::schema::ExternalData>> *external_data = nullptr;
     auto schema_tensor_offset = mindspore::schema::CreateTensorDirect(
       *fbb, node_type, data_type, &dims, format, ref_count, offset, &data_vec, quantParams, quantClusters, name,
       enable_huffman_code, weight_quant_compress_type, external_data);

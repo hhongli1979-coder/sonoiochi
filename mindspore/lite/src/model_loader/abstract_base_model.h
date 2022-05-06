@@ -17,9 +17,12 @@
 #ifndef MINDSPORE_LITE_SRC_MODEL_LOADER_ABSTRACT_BASE_MODEL_H_
 #define MINDSPORE_LITE_SRC_MODEL_LOADER_ABSTRACT_BASE_MODEL_H_
 
+#include <string>
+#include <vector>
+
 #include "include/model.h"
 #include "src/tensor.h"
-#include "kernel_exec.h"
+#include "src/kernel_exec.h"
 
 using Model = mindspore::lite::Model;
 
@@ -28,7 +31,7 @@ class AbstractBaseModel : public Model {
  public:
   virtual bool ModelVerify() const = 0;
   // virtual SchemaTensorWrapper *GetSchemaTensor(const size_t &tensor_index) const = 0;
-  virtual int ConvertTensors(std::vector<mindspore::lite::Tensor *> &lite_tensors) = 0;
+  virtual int ConvertTensors(std::vector<mindspore::lite::Tensor *> *lite_tensors) = 0;
   virtual std::string GetModelPath() const = 0;
   virtual mindspore::kernel::KernelExec *FindBackendKernel(const std::vector<mindspore::lite::Tensor *> &in_tensors,
                                                            const std::vector<mindspore::lite::Tensor *> &out_tensors,

@@ -14,6 +14,10 @@
  * limitations under the License.
  */
 
+#include <vector>
+#include <memory>
+#include <string>
+
 #include "model_loader/mindir_model/mindir_model_util.h"
 #include "ir/tensor.h"
 #include "ir/value.h"

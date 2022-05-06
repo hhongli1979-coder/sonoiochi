@@ -17,6 +17,9 @@
 #ifndef MINDSPORE_LITE_SRC_MODEL_LOADER_MINDIR_MODEL_MINDIR_MODEL_H_
 #define MINDSPORE_LITE_SRC_MODEL_LOADER_MINDIR_MODEL_MINDIR_MODEL_H_
 
+#include <vector>
+#include <string>
+
 #include "model_loader/abstract_base_model.h"
 #include "src/schema_tensor_wrapper.h"
 #include "proto/mind_ir.pb.h"
@@ -42,17 +45,17 @@ class MindirModel : public AbstractBaseModel {
   MindirModel() {}
   ~MindirModel() { Destroy(); }
 
-  virtual bool ModelVerify() const override;
+  bool ModelVerify() const override;
   // virtual SchemaTensorWrapper *GetSchemaTensor(const size_t &tensor_index) const override;
-  virtual int ConvertTensors(std::vector<mindspore::lite::Tensor *> &lite_tensors) override;
-  virtual std::string GetModelPath() const override;
+  int ConvertTensors(std::vector<mindspore::lite::Tensor *> *lite_tensors) override;
+  std::string GetModelPath() const override;
   virtual mindspore::kernel::KernelExec *FindBackendKernel(const std::vector<mindspore::lite::Tensor *> &in_tensors,
                                                            const std::vector<mindspore::lite::Tensor *> &out_tensors,
                                                            const Model::Node *node, lite::Context *context,
                                                            TypeId prefer_data_type);
 
-  virtual void Free() override;
-  virtual void Destroy() override;
+  void Free() override;
+  void Destroy() override;
 
   void SetModelPath(const std::string &model_path) { this->model_path_ = model_path; }
 

@@ -17,6 +17,8 @@
 #ifndef MINDSPORE_LITE_SRC_MODEL_LOADER_MODEL_LOADER_H_
 #define MINDSPORE_LITE_SRC_MODEL_LOADER_MODEL_LOADER_H_
 
+#include <memory>
+
 #include "model_loader/abstract_base_model.h"
 
 namespace mindspore::infer {

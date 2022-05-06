@@ -14,13 +14,16 @@
  * limitations under the License.
  */
 
-#include "model_loader/mindir_model/mindir_model.h"
+#include <vector>
+#include <memory>
+#include <string>
 #include <fstream>
 
+#include "model_loader/mindir_model/mindir_model.h"
 #include "utils/ms_utils_secure.h"
 #include "model_loader/mindir_model/mindir_model_util.h"
 #include "model_loader/mindir_model/kernel_mod_util.h"
-#include "kernel_exec.h"
+#include "src/kernel_exec.h"
 #include "model_loader/mindir_model/inner_kernel.h"
 
 namespace mindspore::infer::mindir {
@@ -28,7 +31,12 @@ namespace mindspore::infer::mindir {
 
 bool MindirModel::ModelVerify() const { return true; }
 
-int MindirModel::ConvertTensors(std::vector<mindspore::lite::Tensor *> &lite_tensors) {
+int MindirModel::ConvertTensors(std::vector<mindspore::lite::Tensor *> *lite_tensors) {
+  if (lite_tensors == nullptr) {
+    MS_LOG(ERROR) << "lite tensors is null.";
+    return mindspore::lite::RET_NULL_PTR;
+  }
+
   uint32_t tensor_count = this->all_mindir_tensors_.size();
   auto model_input_indices = this->input_indices_;
   auto model_output_indices = this->output_indices_;
@@ -63,9 +71,9 @@ int MindirModel::ConvertTensors(std::vector<mindspore::lite::Tensor *> &lite_ten
       return ret;
     }
 
-    lite_tensors.emplace_back(dst_tensor);
+    lite_tensors->emplace_back(dst_tensor);
   }
-  return RET_OK;
+  return mindspore::lite::RET_OK;
 }
 
 std::string MindirModel::GetModelPath() const { return this->model_path_; }

@@ -17,6 +17,8 @@
 #ifndef MINDSPORE_LITE_SRC_MODEL_LOADER_ABSTRACT_KERNEL_H_
 #define MINDSPORE_LITE_SRC_MODEL_LOADER_ABSTRACT_KERNEL_H_
 
+#include <vector>
+
 #include "include/api/kernel.h"
 
 using mindspore::kernel::Kernel;

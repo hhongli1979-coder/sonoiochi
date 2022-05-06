@@ -17,6 +17,9 @@
 #ifndef MINDSPORE_LITE_SRC_MODEL_LOADER_MINDIR_MODEL_MINDIR_MODEL_LOADER_H_
 #define MINDSPORE_LITE_SRC_MODEL_LOADER_MINDIR_MODEL_MINDIR_MODEL_LOADER_H_
 
+#include <memory>
+#include <string>
+
 #include "model_loader/mindir_model/mindir_model.h"
 #include "model_loader/model_loader.h"
 #include "proto/mind_ir.pb.h"
@@ -25,10 +28,10 @@
 namespace mindspore::infer::mindir {
 class MindirModelLoader : public ModelLoader {
  public:
-  MindirModelLoader(){};
+  MindirModelLoader(){}
   ~MindirModelLoader() = default;
 
-  virtual AbstractBaseModel *ImportModel(const char *model_buf, size_t size, bool take_buf) override;
+  AbstractBaseModel *ImportModel(const char *model_buf, size_t size, bool take_buf) override;
 
  private:
   // int InitModelBuffer(const char *model_buf, size_t size, bool take_buf);

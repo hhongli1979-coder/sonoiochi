@@ -38,41 +38,10 @@
 #include "include/api/delegate.h"
 #include "model_loader/abstract_kernel.h"
 
-
 using mindspore::infer::Abstractkernel;
 
 namespace mindspore::kernel {
-  enum KERNEL_ARCH { kCPU, kGPU, kAPU, kNPU, kCustom, kDelegate, kKernelArch_MIN = kCPU, kKernelArch_MAX = kAPU };
-// class KernelArch { 
-// public:
-//   enum KERNEL_ARCH { kCPU, kGPU, kAPU, kNPU, kCustom, kDelegate, kKernelArch_MIN = kCPU, kKernelArch_MAX = kAPU};
-// };
-// struct KERNEL_ARCH {
-// public:
-//   static constexpr int kCPU = 0;
-//   static constexpr int kGPU = 1;
-//   static constexpr int kAPU = 2;
-//   static constexpr int kNPU = 3;
-//   static constexpr int kCustom = 4;
-//   static constexpr int kDelegate = 5;
-//   static constexpr int kKernelArch_MIN = 0;
-//   static constexpr int kKernelArch_MAX = 2;
-
-//   KERNEL_ARCH(int v) : underlying_(v) {}
-//   operator int() {
-//     return underlying_;
-//   }
-
-//   bool operator ==(KERNEL_ARCH &rv) {
-//     return underlying_ == rv.underlying_;
-//   }
-
-//   bool operator !=(KERNEL_ARCH &rv) {
-//     return this->underlying_ == rv.underlying_;
-//   }
-// private:
-//   int underlying_;
-// };
+enum KERNEL_ARCH { kCPU, kGPU, kAPU, kNPU, kCustom, kDelegate, kKernelArch_MIN = kCPU, kKernelArch_MAX = kAPU };
 static const char *const kBuiltin = "Builtin";
 
 struct KernelKey {
@@ -418,9 +387,8 @@ typedef LiteKernel *(*KernelCreator)(const std::vector<lite::Tensor *> &inputs,
                                      const lite::Context *ctx, const KernelKey &desc);
 
 template <class T>
-LiteKernel *LiteKernelCreator(const std::vector<lite::Tensor *> &inputs,
-                                      const std::vector<lite::Tensor *> &outputs, OpParameter *parameter,
-                                      const lite::Context *ctx, const kernel::KernelKey &desc) {
+LiteKernel *LiteKernelCreator(const std::vector<lite::Tensor *> &inputs, const std::vector<lite::Tensor *> &outputs,
+                              OpParameter *parameter, const lite::Context *ctx, const kernel::KernelKey &desc) {
   if (parameter == nullptr) {
     MS_LOG(ERROR) << "parameter is nullptr.";
     return nullptr;

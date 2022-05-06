@@ -17,7 +17,10 @@
 #ifndef MINDSPORE_LITE_SRC_MODEL_LOADER_MINDIR_MODEL_KERNEL_MOD_UTIL_H_
 #define MINDSPORE_LITE_SRC_MODEL_LOADER_MINDIR_MODEL_KERNEL_MOD_UTIL_H_
 
-#include "inner_kernel.h"
+#include <vector>
+#include <memory>
+
+#include "model_loader/mindir_model/inner_kernel.h"
 #include "src/tensor.h"
 #include "include/model.h"
 #include "include/context.h"
@@ -31,4 +34,4 @@ class KernelModUtil {
 };
 }  // namespace mindspore::kernel
 
-#endif
+#endif // MINDSPORE_LITE_SRC_MODEL_LOADER_MINDIR_MODEL_KERNEL_MOD_UTIL_H_

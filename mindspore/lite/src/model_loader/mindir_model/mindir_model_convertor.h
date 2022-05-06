@@ -17,7 +17,9 @@
 #ifndef MINDSPORE_LITE_SRC_MODEL_LOADER_MINDIR_MODEL_MINDIR_MODEL_CONVERTOR_H_
 #define MINDSPORE_LITE_SRC_MODEL_LOADER_MINDIR_MODEL_MINDIR_MODEL_CONVERTOR_H_
 
-#include "lite_model.h"
+#include <memory>
+
+#include "src/lite_model.h"
 #include "model_loader/mindir_model/mindir_model.h"
 
 namespace mindspore::infer::mindir {

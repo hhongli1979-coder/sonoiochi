@@ -17,6 +17,9 @@
 #ifndef MINDSPORE_LITE_SRC_MODEL_LOADER_MINDIR_MODEL_LESS_TEST_KERNEL_MOD_H_
 #define MINDSPORE_LITE_SRC_MODEL_LOADER_MINDIR_MODEL_LESS_TEST_KERNEL_MOD_H_
 
+#include <vector>
+#include <string>
+
 #include "plugin/device/cpu/kernel/cpu_kernel_mod.h"
 
 namespace mindspore::kernel {
@@ -25,7 +28,7 @@ class LessTestKernelMod : public CpuKernelMod {
   LessTestKernelMod() = default;
   ~LessTestKernelMod() override = default;
 
-  LessTestKernelMod(const std::string name) { kernel_name_ = name; }
+  explicit LessTestKernelMod(const std::string name) { kernel_name_ = name; }
 
   // virtual bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
   //                     const std::vector<AddressPtr> &outputs);

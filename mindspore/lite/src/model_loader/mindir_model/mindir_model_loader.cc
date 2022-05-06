@@ -14,13 +14,16 @@
  * limitations under the License.
  */
 
+#include <memory>
+#include <string>
+
 #include "model_loader/mindir_model/mindir_model_loader.h"
 #include "model_loader/mindir_model/mindir_model_util.h"
-#include "kernel_registry.h"
+#include "src/kernel_registry.h"
 #include "ops/primitive_c.h"
 
 namespace mindspore::infer::mindir {
-const std::string kNodeTypeConstant = "Constant";    
+const char kNodeTypeConstant[] = "Constant";
 
 AbstractBaseModel *MindirModelLoader::ImportModel(const char *model_buf, size_t size, bool take_buf) {
   this->model_ = new MindirModel();
@@ -80,8 +83,12 @@ bool MindirModelLoader::ConvertModel(const mind_ir::ModelProto &model_proto) {
   for (int i = 0; i < model_proto.functions_size(); i++) {
     auto sub_graph_proto = model_proto.functions(i);
     auto *sub_graph = new Model::SubGraph();
-    MS_CHECK_FALSE_MSG(sub_graph == nullptr, mindspore::lite::RET_ERROR,
-                      "MindirModelLoader: Import model failed, new sub graph failed.");
+    if (sub_graph == nullptr) {
+      MS_LOG(ERROR) << "MindirModelLoader: Import model failed, new sub graph failed.";
+      return mindspore::lite::RET_ERROR;
+    }
+    // MS_CHECK_FALSE_MSG(sub_graph == nullptr, mindspore::lite::RET_ERROR,
+    //                    "MindirModelLoader: Import model failed, new sub graph failed.");
     sub_graph->name_ = sub_graph_proto.name();
     MS_CHECK_TRUE_MSG(
       ConvertGraph(sub_graph_proto, sub_graph), false,
@@ -112,7 +119,7 @@ bool MindirModelLoader::ConvertPrimitives(const mind_ir::ModelProto &model_proto
                         "MindirModelLoader: convert primitives failed, parse prim: "
                           << prim->ToString() << " attributes error: " << attr_proto.DebugString());
       (void)prim->AddAttr(attr_proto.name(), value_ptr);
-      // TODO: solve follow special case
+      // TODO(lliulili): solve follow special case
       /*
       const std::string prim_name = prim->name();
       if (!IsLite()) {
@@ -220,10 +227,14 @@ bool MindirModelLoader::ConvertNodes(const mind_ir::GraphProto &graph_proto, Mod
       continue;
     }
     auto *node = new Model::Node();
-    MS_CHECK_FALSE_MSG(node == nullptr, false, "MindirModelLoader: Convert nodes failed, new node failed.");
+    if (node == nullptr) {
+      MS_LOG(ERROR) << "MindirModelLoader: Convert nodes failed, new node failed.";
+      return false;
+    }
+    // MS_CHECK_FALSE_MSG(node == nullptr, false, "MindirModelLoader: Convert nodes failed, new node failed.");
     node->name_ = node_proto.name();
     node->node_type_ = mindspore::lite::KernelRegistry::GetInstance()->GetOpType(node_proto.op_type());
-    node->base_operators_ = this->MakePrimitiveC(node_proto.op_type()); 
+    node->base_operators_ = this->MakePrimitiveC(node_proto.op_type());
     auto base_operator = std::any_cast<std::shared_ptr<ops::BaseOperator>>(node->base_operators_);
     node->op_type_ = base_operator->GetPrim()->instance_name();
 
@@ -290,9 +301,7 @@ std::any MindirModelLoader::MakePrimitiveC(const std::string &node_type) {
   }
 }
 
-static std::shared_ptr<ModelLoader> MindirModelLoaderCreator() {
-  return std::make_shared<MindirModelLoader>();
-}
+static std::shared_ptr<ModelLoader> MindirModelLoaderCreator() { return std::make_shared<MindirModelLoader>(); }
 
 REG_MODEL_LOADER(kMindIR, MindirModelLoaderCreator);
 }  // namespace mindspore::infer::mindir
