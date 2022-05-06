@@ -486,7 +486,8 @@ void MindRTBackend::AllocateSomasMemory() {
     auto graphs = iter.second;
     for (size_t index = 0; index < graphs.size(); ++index) {
       auto somas_allocator = std::make_shared<somas::SomasAllocator>();
-      bool ret = somas_allocator->Allocate(*context, graphs);
+      std::vector<KernelGraph *> graph{graphs[index]};
+      bool ret = somas_allocator->Allocate(*context, graph);
       if (!ret) {
         MS_LOG(WARNING) << "Failed to allocate memory for somas offset on " << context->device_context_key().device_name_;
       }
