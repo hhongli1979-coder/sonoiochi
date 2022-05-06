@@ -3825,35 +3825,6 @@ class BCEWithLogitsLoss(PrimitiveWithInfer):
         super().__init__("BCEWithLogitsLoss")
         self.reduction = validator.check_string(reduction, ['none', 'sum', 'mean'], 'reduction', self.name)
 
-    def infer_shape(self, logits, label, weight, pos_weight):
-        validator.check('logits_shape', logits, 'label_shape', label, Rel.EQ, self.name)
-        reversed_weight_shape = tuple(reversed(weight))
-        reversed_label = tuple(reversed(logits))
-        for i, v in enumerate(reversed_weight_shape):
-            if v not in (reversed_label[i], 1):
-                raise ValueError(f"For {self.name}, the shapes of 'logits' and 'weight' can not broadcast. "
-                                 f"'logits': {tuple(logits)}, 'weight' shape {tuple(weight)}.")
-
-        reversed_pos_shape = tuple(reversed(pos_weight))
-        reversed_label = tuple(reversed(logits))
-        for i, v in enumerate(reversed_pos_shape):
-            if v not in (reversed_label[i], 1):
-                raise ValueError(f"For {self.name}, the shapes of 'logits' and 'pos_weight' can not broadcast. "
-                                 f"'logits': {tuple(logits)}, 'pos_weight' shape {tuple(pos_weight)}.")
-
-        if self.reduction in ('mean', 'sum'):
-            shape = []
-        else:
-            shape = logits
-        return shape
-
-    def infer_dtype(self, logits, label, weight, pos_weight):
-        validator.check_tensor_dtype_valid('logits dtype', logits, [mstype.float16, mstype.float32], self.name)
-        validator.check_tensor_dtype_valid('label dtype', label, [mstype.float16, mstype.float32], self.name)
-        validator.check_tensor_dtype_valid('weight dtype', weight, [mstype.float16, mstype.float32], self.name)
-        validator.check_tensor_dtype_valid('pos_weight dtype', pos_weight, [mstype.float16, mstype.float32], self.name)
-        return logits
-
 
 class Pad(PrimitiveWithInfer):
     r"""
@@ -9329,7 +9300,6 @@ class NthElement(Primitive):
         self.init_prim_io_names(inputs=['input', 'n'],
                                 outputs=['output'])
 
-
 class PSROIPooling(Primitive):
     r"""
     Position Sensitive ROI-Pooling
@@ -9409,3 +9379,73 @@ class PSROIPooling(Primitive):
         self.add_prim_attr('spatial_scale', self.spatial_scale)
         self.add_prim_attr('group_size', self.group_size)
         self.add_prim_attr('output_dim', self.output_dim)
+
+class AdaptiveMaxPool3d(Primitive):
+    r"""
+    Applies a 3D adaptive max pooling over an input signal composed of several input planes.
+
+    The output is of size D x H x W, for any input size.
+    The number of output features is equal to the number of input planes.
+
+    Inputs:
+        - **x** (Tensor) - The input of AdaptiveMaxPool3d, which is a 4D or 5D tensor,
+          with int8, int16, int32, int64, uint8, uint16, uint32, uint64, float16, float32 or float64 data type.
+        - **output_size** (Tensor) - The target output size of the image of the form D x H x W, which is
+          a 3D tensor(D, H, W) with int32 data type. Constant tensor is recommended for better performance.
+
+    Outputs:
+        - **y** (Tensor) - A tensor, with the same number of dims and data type as the `x`.
+        - **argmax** (Tensor) - The indices along with the outputs, which is a tensor,
+          with the same shape as the `y` and int32 data type.
+
+    Raises:
+        TypeError: If `x` is not a tensor.
+        TypeError: If `output_size` is not a tensor.
+        ValueError: If the dimensions number of `x` is not 4 or 5.
+        ValueError: If the shape of `output_size` is not (3,).
+        TypeError: If dtype of `input_x` is not int8, int16, int32, int64, uint8, uint16, uint32, uint64,
+                   float16, float32 or float64.
+        TypeError: If dtype of `output_size` is not int32.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> # case 1: Dynamic output size
+        >>> class AdaptiveMaxPool3dNet(nn.Cell):
+        ...     def __init__(self):
+        ...         super(AdaptiveMaxPool3dNet, self).__init__()
+        ...         self.adaptive_max_pool_3d = ops.AdaptiveMaxPool3d()
+        ...     def construct(self, x_, output_size_):
+        ...         return self.adaptive_max_pool_3d(x_, output_size_)
+        >>> x = np.arange(0,36).reshape((1, 3, 3, 4)).astype(np.float32)
+        >>> output_size = np.array([1, 1, 2], dtype=np.int32)
+        >>> net = AdaptiveMaxPool3dNet()
+        >>> output = net(Tensor(x), Tensor(output_size))
+        >>> print(output[0].asnumpy())
+        [[[[33. 35.]]]]
+        >>> print(output[1].asnumpy())
+        [[[[33 35]]]]
+
+        >>> # case 2: Constant output size
+        >>> class ConstAdaptiveMaxPool3dNet(nn.Cell):
+        ...     def __init__(self, output_size):
+        ...         super(ConstAdaptiveMaxPool3dNet, self).__init__()
+        ...         self.output_size_ = output_size
+        ...         self.adaptive_max_pool_3d = ops.AdaptiveMaxPool3d()
+        ...     def construct(self, x_):
+        ...         return self.adaptive_max_pool_3d(x_, self.output_size_)
+        >>> x = np.arange(0,36).reshape((1, 3, 3, 4)).astype(np.float32)
+        >>> output_size = np.array([1, 1, 2], dtype=np.int32)
+        >>> net = ConstAdaptiveMaxPool3dNet(Tensor(output_size))
+        >>> output = net(Tensor(x))
+        >>> print(output[0].asnumpy())
+        [[[[33. 35.]]]]
+        >>> print(output[1].asnumpy())
+        [[[[33 35]]]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        self.add_prim_attr("cust_aicpu", self.name)
+        self.init_prim_io_names(inputs=['x', 'output_size'], outputs=['y', 'argmax'])

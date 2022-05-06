@@ -51,6 +51,9 @@
 #include "src/runtime/gpu/opencl/opencl_runtime.h"
 #endif
 #include "include/registry/register_kernel_interface.h"
+#include "model_loader/abstract_base_model.h"
+
+using AbstractBaseModel = mindspore::infer::AbstractBaseModel;
 
 namespace mindspore::lite {
 namespace {
@@ -70,7 +73,7 @@ int CastConstTensorData(Tensor *tensor, TypeId dst_data_type, bool support_fp16)
   auto origin_own_data = tensor->own_data();
   auto origin_dt = tensor->data_type();
   auto origin_data = tensor->data();
-  MS_ASSERT(origin_data != nullptr);
+  MS_CHECK_TRUE_RET(origin_data != nullptr, RET_ERROR);
   tensor->set_data(nullptr);
   tensor->set_data_type(dst_data_type);
   auto ret = tensor->MallocData();
@@ -89,7 +92,7 @@ int CastConstTensorData(Tensor *tensor, TypeId dst_data_type, bool support_fp16)
   } else {  // dst_data_type == kNumberTypeFloat16
     Float32ToFloat16_fp16_handler(origin_data, new_tensor_data, tensor->ElementsNum(), support_fp16);
   }
-  if (origin_data != nullptr && origin_own_data) {
+  if (origin_own_data) {
     if (tensor->allocator() == nullptr) {
       free(origin_data);
     } else {
@@ -251,7 +254,13 @@ int Scheduler::SchedulePreProcess() {
   schema_version_ = reinterpret_cast<LiteModel *>(src_model_)->GetSchemaVersion();
 
   this->graph_output_node_indexes_ = GetGraphOutputNodes(src_model_);
-  *is_infershape_ = InferSubGraphShape(kMainSubGraphIndex);
+
+  if (src_model_->model_type_ != ModelType_MSLite) {
+    // TODO(liulili): call abstract model infer interface
+    *is_infershape_ = RET_OK;
+  } else {
+    *is_infershape_ = InferSubGraphShape(kMainSubGraphIndex);
+  }
   if (*is_infershape_ != RET_OK && *is_infershape_ != RET_INFER_INVALID) {
     MS_LOG(ERROR) << "op infer shape failed.";
     return *is_infershape_;
@@ -1410,11 +1419,25 @@ kernel::KernelExec *Scheduler::ScheduleNodeToKernel(const lite::Model::Node *src
 
   ResetByExecutionPlan(src_node->name_, &prefer_data_type);
 
-  auto *kernel = this->FindBackendKernel(inputs, outputs, src_node, prefer_data_type);
-  if (kernel == nullptr) {
-    MS_LOG(ERROR) << "FindBackendKernel return nullptr, name: " << src_node->name_
-                  << ", type: " << GetPrimitiveTypeName(src_node->primitive_, schema_version_);
-    return nullptr;
+  mindspore::kernel::KernelExec *kernel = nullptr;
+  if (src_model_->model_type_ != mindspore::lite::ModelType_MSLite) {
+    auto abstract_model_ptr = reinterpret_cast<AbstractBaseModel *>(src_model_);
+    if (abstract_model_ptr == nullptr) {
+      MS_LOG(ERROR) << "src model is not abstract base model return nullptr.";
+      return nullptr;
+    }
+    kernel = abstract_model_ptr->FindBackendKernel(inputs, outputs, src_node, context_, prefer_data_type);
+    if (kernel == nullptr) {
+      MS_LOG(ERROR) << "FindBackendKernel return nullptr, name: " << src_node->name_;
+      return nullptr;
+    }
+  } else {
+    kernel = this->FindBackendKernel(inputs, outputs, src_node, prefer_data_type);
+    if (kernel == nullptr) {
+      MS_LOG(ERROR) << "FindBackendKernel return nullptr, name: " << src_node->name_
+                    << ", type: " << GetPrimitiveTypeName(src_node->primitive_, schema_version_);
+      return nullptr;
+    }
   }
   op_parameters_[src_node->output_indices_.at(0)] = nullptr;
   auto ret = kernel::KernelExecUtil::SetKernelTensorDataType(kernel);
@@ -1478,18 +1501,18 @@ int Scheduler::ScheduleSubGraphToKernels(size_t subgraph_index, std::vector<kern
     MS_ASSERT(primitive != nullptr);
     kernel::KernelExec *kernel = nullptr;
 
-    if (IsPartialNode(primitive, schema_version_)) {
+    if (src_model_->model_type_ == ModelType_MSLite && IsPartialNode(primitive, schema_version_)) {
       if (IsControlFlowPattern(*node)) {
         kernel = ScheduleNodeToKernel(node, prefer_data_type);
         auto partial_subgraph_index = GetPartialGraphIndex(primitive, schema_version_);
         control_flow_scheduler_->RecordSubgraphCaller(partial_subgraph_index, kernel);
         if (SubGraphHasScheduled(partial_subgraph_index)) {
-          partial_kernel_subgraph_index_map_[kernel] = partial_subgraph_index;
+          partial_kernel_subgraph_index_map_[kernel] = static_cast<size_t>(partial_subgraph_index);
           MS_CHECK_TRUE_MSG(control_flow_scheduler_ != nullptr, RET_ERROR, "control flow scheduler is nullptr.");
           MS_LOG(INFO) << "subgraph has scheduled. ";
         } else {
           SubGraphMarkScheduled(partial_subgraph_index);
-          partial_kernel_subgraph_index_map_[kernel] = partial_subgraph_index;
+          partial_kernel_subgraph_index_map_[kernel] = static_cast<size_t>(partial_subgraph_index);
           subgraphs_to_schedule_.push_back(partial_subgraph_index);
         }
       } else {

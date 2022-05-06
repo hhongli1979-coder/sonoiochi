@@ -140,6 +140,44 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/control_flow/control_subgraph_creator.cc
         )
 
+set(MODEL_LOADER_FRAMEWORK_SRC
+        ${MODEL_LOADER_FRAMEWORK_SRC}
+        ${CMAKE_CURRENT_SOURCE_DIR}/model_loader/model_loader.cc
+)
+
+if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
+add_compile_definitions(ENABLE_CLOUD_FUSION_INFERENCE)
+
+string(REPLACE "-Werror" "" CMAKE_C_FLAGS ${CMAKE_C_FLAGS})
+string(REPLACE "-Werror" "" CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS})
+# set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS}  -Wno-error=return-type")
+# set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}  -Wno-error=return-type")
+
+set(MINDIR_MODEL_SRC
+        ${MINDIR_MODEL_SRC}
+        ${CMAKE_CURRENT_SOURCE_DIR}/model_loader/mindir_model/mindir_model.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/model_loader/mindir_model/mindir_model_util.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/model_loader/mindir_model/mindir_model_convertor.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/model_loader/mindir_model/mindir_model_loader.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/model_loader/mindir_model/kernel_mod_util.cc
+        )
+
+set(MINDIR_KERNEL_SRC
+        ${MINDIR_KERNEL_SRC}
+        ${CMAKE_CURRENT_SOURCE_DIR}/model_loader/mindir_model/inner_kernel.cc)
+
+set(LITE_SRC
+        ${LITE_SRC}
+        ${CMAKE_CURRENT_SOURCE_DIR}/model_loader/mindir_model/less_test_kernel_mod.cc)
+endif()
+
+set(LITE_SRC
+        ${LITE_SRC}
+        ${MODEL_LOADER_FRAMEWORK_SRC}
+        ${MINDIR_MODEL_SRC}
+        ${MINDIR_KERNEL_SRC}
+        )
+
 if(MSLITE_ENABLE_MODEL_ENCRYPTION)
     set(LITE_SRC
             ${LITE_SRC}
@@ -380,20 +418,11 @@ add_library(mindspore-lite SHARED $<TARGET_OBJECTS:lite_src_mid>)
 set_target_properties(mindspore-lite PROPERTIES CLEAN_DIRECT_OUTPUT 1)
 
 if(APPLE)
-    set(MINDSPORE_LITE_PUB_HDRS
-            ${CMAKE_CURRENT_SOURCE_DIR}/../include/context.h
-            ${CMAKE_CURRENT_SOURCE_DIR}/../include/errorcode.h
-            ${CMAKE_CURRENT_SOURCE_DIR}/../include/lite_session.h
-            ${CMAKE_CURRENT_SOURCE_DIR}/../include/lite_types.h
-            ${CMAKE_CURRENT_SOURCE_DIR}/../include/lite_utils.h
-            ${CMAKE_CURRENT_SOURCE_DIR}/../include/model.h
-            ${CMAKE_CURRENT_SOURCE_DIR}/../include/ms_tensor.h
-            ${CMAKE_CURRENT_SOURCE_DIR}/../include/version.h
-            )
-    set(MINDSPORE_LITE_PUB_HDRS_IR_HDRS
-            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype/type_id.h
-            )
-    set(MINDSPORE_LITE_PUB_HDRS_MINDAPI_HDRS
+    file(GLOB_RECURSE MINDSPORE_LITE_PUB_HDRS LIST_DIRECTORIES true
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../../include/api/*.h)
+    file(GLOB MINDSPORE_LITE_PUB_HDRS_IR_HDRS
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../core/ir/dtype/type_id.h)
+    file(GLOB MINDSPORE_LITE_PUB_HDRS_MINDAPI_HDRS
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/mindapi/base/format.h
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/mindapi/base/type_id.h
             ${CMAKE_CURRENT_SOURCE_DIR}/../../core/mindapi/base/types.h
@@ -422,8 +451,13 @@ if(MSVC)
     set_target_properties(mindspore-lite_static PROPERTIES PREFIX lib)
 endif()
 
+if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
+target_link_libraries(mindspore-lite cpu_kernel_mid nnacl_mid cpu_ops_mid mindspore_core mindspore::protobuf)
+target_link_libraries(mindspore-lite_static cpu_kernel_mid nnacl_mid cpu_ops_mid mindspore_core mindspore::protobuf)
+else()
 target_link_libraries(mindspore-lite cpu_kernel_mid nnacl_mid cpu_ops_mid)
 target_link_libraries(mindspore-lite_static cpu_kernel_mid nnacl_mid cpu_ops_mid)
+endif()
 
 if(SUPPORT_TRAIN)
     target_link_libraries(mindspore-lite train_cpu_kernel_mid)
@@ -569,7 +603,7 @@ if(DEFINED ARCHS)
             XCODE_ATTRIBUTE_INSTALL_PAYH "@rpath"
             )
     FOREACH(HDR ${MINDSPORE_LITE_PUB_HDRS})
-        SET_SOURCE_FILES_PROPERTIES(${HDR} PROPERTIES MACOSX_PACKAGE_LOCATION Headers/include/)
+        SET_SOURCE_FILES_PROPERTIES(${HDR} PROPERTIES MACOSX_PACKAGE_LOCATION Headers/include/api/)
     ENDFOREACH()
     FOREACH(HDR ${MINDSPORE_LITE_PUB_HDRS_IR_HDRS})
         SET_SOURCE_FILES_PROPERTIES(${HDR} PROPERTIES MACOSX_PACKAGE_LOCATION Headers/include/ir/dtype/)
