@@ -1,5 +1,10 @@
 import pandas
-
+from pandas.core.dtypes.missing import isna as missing_type_isna
+import numpy as np
+from pandas.core.dtypes.cast import (
+    find_common_type,
+    maybe_downcast_to_dtype,
+)
 
 class SumCount:
     def __init__(self, axis=0, skipna=True, numeric_only=False, **kwargs):
@@ -27,12 +32,30 @@ class isna:
 
 
 def dtypes():
-    return (lambda df: pandas.DataFrame(df.dtypes))
+    return (lambda df: df.dtypes)
 
-
+import numpy as np
 def dtypes_post():
-    return (lambda df: pandas.Series(df.squeeze(axis=1).to_dict()))
-
+    def out_fn(df):
+        cols = []
+        out_df = pandas.DataFrame()
+        ls_len = len(df.loc[[df.index[0]]])
+        for i in df.index:
+            if i in cols:
+                break
+            else:
+                cols.append(i)
+                ser = df.loc[[i]].value_counts() # ser.index gives dtypes of df.loc[[i]]
+                ls = []
+                for t in ser.index:
+                    temp_ser = pandas.Series(0).astype(t)
+                    ls.append(temp_ser)
+                if (ls_len is not len(ls)):
+                    ls += [ls[0]] * (ls_len - len(ls))
+                temp_df = pandas.DataFrame(np.array(ls), columns=[i])
+                out_df = pandas.concat([out_df, temp_df], axis=1)
+        return out_df.dtypes
+    return (lambda df: out_fn(df))
 
 class isin:
     def __init__(self, **kwargs):
@@ -254,13 +277,20 @@ class Max:
         self.kwargs = kwargs
 
     def __call__(self, df):
-        return pandas.DataFrame.max(df,
-                                    axis=self.axis,
-                                    skipna=self.skipna,
-                                    level=self.level,
-                                    numeric_only=self.numeric_only,
-                                    **self.kwargs)
-
+        if isinstance(df, pandas.Series):
+            return pandas.Series.max(df,
+                                     axis=self.axis,
+                                     skipna=self.skipna,
+                                     level=self.level,
+                                     numeric_only=self.numeric_only,
+                                     **self.kwargs)
+        else:
+            return pandas.DataFrame.max(df,
+                                        axis=self.axis,
+                                        skipna=self.skipna,
+                                        level=self.level,
+                                        numeric_only=self.numeric_only,
+                                        **self.kwargs)
 
 class Min:
     def __init__(self, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):
@@ -271,12 +301,45 @@ class Min:
         self.kwargs = kwargs
 
     def __call__(self, df):
-        return pandas.DataFrame.min(df,
-                                    axis=self.axis,
-                                    skipna=self.skipna,
-                                    level=self.level,
-                                    numeric_only=self.numeric_only,
-                                    **self.kwargs)
+        if isinstance(df, pandas.Series):
+            return pandas.Series.min(df,
+                                     axis=self.axis,
+                                     skipna=self.skipna,
+                                     level=self.level,
+                                     numeric_only=self.numeric_only,
+                                     **self.kwargs)
+        else:
+            return pandas.DataFrame.min(df,
+                                        axis=self.axis,
+                                        skipna=self.skipna,
+                                        level=self.level,
+                                        numeric_only=self.numeric_only,
+                                        **self.kwargs)
+
+
+class Series_Comparison:
+    def __init__(self, func, level, fill_value, axis, *args, **kwargs):
+        if func == 'eq':
+            self.func = np.equal
+        elif func == 'le':
+            self.func = np.less_equal
+        elif func == 'lt':
+            self.func = np.less
+        elif func == 'ge':
+            self.func = np.greater_equal
+        elif func == 'gt':
+            self.func = np.greater
+        elif func == 'ne':
+            self.func = np.not_equal
+
+        self.level = level
+        self.fill_value = fill_value
+        self.axis = axis
+        self.args = args
+        self.kwargs = kwargs
+
+    def __call__(self, series, other):
+        return self.func(series, other)
 
 
 class Combine:
@@ -286,7 +349,7 @@ class Combine:
         self.overwrite = overwrite
         self.kwargs = kwargs
 
-    def __call__(self, df, other):
+    def __call__(self, df, other, orig_df_cols, orig_other_cols):
         '''
         Custom Combine call based on Pandas API's Combine
 
@@ -306,11 +369,38 @@ class Combine:
             series = df[col]
             otherSeries = other[col]
 
-            '''
-            TODO: Implement usage of optional arguments fill_value and overwrite
-            '''
+            this_dtype = series.dtype
+            other_dtype = otherSeries.dtype
+
+            this_mask = missing_type_isna(series)
+            other_mask = missing_type_isna(otherSeries)
+
+            if not self.overwrite and other_mask.all():
+                result[col] = df[col].copy()
+                continue
+
+            if do_fill:
+                series = series.copy()
+                otherSeries = otherSeries.copy()
+                series[this_mask] = self.fill_value
+                otherSeries[other_mask] = self.fill_value
+
+            if col not in orig_df_cols:
+                new_dtype = other_dtype
+                try:
+                    series = series.astype(new_dtype, copy=False)
+                except ValueError:
+                    pass
+            else:
+                new_dtype = find_common_type([this_dtype, other_dtype])
+                series = series.astype(new_dtype, copy=False)
+                otherSeries = otherSeries.astype(new_dtype, copy=False)
 
             arr = self.func(series, otherSeries)
+
+            if isinstance(new_dtype, np.dtype):
+                arr = maybe_downcast_to_dtype(arr, new_dtype)
+
             result[col] = arr
 
         return pandas.DataFrame.from_dict(result)
@@ -463,62 +553,18 @@ class Duplicated:
 
 class Where:
     def __init__(self, **kwargs):
-        cond = kwargs.pop('cond')
-        other = kwargs.pop('other')
-        if hasattr(cond, 'backend_frame'):
-            self.cond = cond.backend_frame.partitions
-        else:
-            self.cond = cond
-        if hasattr(other, 'backend_frame'):
-            self.other_is_df = True
-            self.other = other.backend_frame.partitions
-        else:
-            self.other_is_df = False
-            self.other = other
         self.kwargs = kwargs
 
-    def __call__(self, i, j):
-        def task(df):
-            if self.other_is_df:
-                return df.where(cond=self.cond[i, j].get(),
-                                other=self.other[i, j].get(),
-                                **self.kwargs)
-            else:
-                return df.where(cond=self.cond[i, j].get(),
-                                other=self.other[i, j],
-                                **self.kwargs)
-
-        return task
+    def __call__(self, df, cond, other):
+        return df.where(cond=cond, other=other, **self.kwargs)
 
 
 class Mask:
     def __init__(self, **kwargs):
-        cond = kwargs.pop('cond')
-        other = kwargs.pop('other')
-        if hasattr(cond, 'backend_frame'):
-            self.cond = cond.backend_frame.partitions
-        else:
-            self.cond = cond
-        if hasattr(other, 'backend_frame'):
-            self.other_is_df = True
-            self.other = other.backend_frame.partitions
-        else:
-            self.other_is_df = False
-            self.other = other
         self.kwargs = kwargs
 
-    def __call__(self, i, j):
-        def task(df):
-            if self.other_is_df:
-                return df.mask(cond=self.cond[i, j].get(),
-                               other=self.other[i, j].get(),
-                               **self.kwargs)
-            else:
-                return df.mask(cond=self.cond[i, j].get(),
-                               other=self.other[i, j],
-                               **self.kwargs)
-
-        return task
+    def __call__(self, df, cond, other):
+        return df.mask(cond=cond, other=other, **self.kwargs)
 
 
 class Median:
@@ -539,3 +585,27 @@ class Replace:
 
 def to_list():
     return (lambda df: df.values.tolist())
+
+class SetItem:
+    def __init__(self, columns, val=None):
+        self.val = val
+        self.columns = columns
+        if isinstance(columns, list):
+            self.columns = columns[0]
+            print("Warning Setitem expects only one column, not list")
+
+    def __call__(self, df, other=None, const=None):
+        df = df.copy()
+        if other is None:
+            other = self.val
+        if self.columns in df.columns:
+            df[self.columns] = other
+        return df
+
+class GetItem:
+    def __init__(self, **kwargs):
+        self.kwargs = kwargs
+
+    def __call__(self, df, key, other=None):
+        df = df[key]
+        return df

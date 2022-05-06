@@ -49,8 +49,10 @@ class Checker:
             if groupby_columns is not None:
                 if axis == 0:
                     columns = child['args']['columns']
-                    if groupby_columns.key not in columns:
-                        raise RuntimeError('Groupby columns "{0}" not in the input DataFrame'.format(groupby_columns))
+                    groupby_columns = [groupby_columns] if not isinstance(groupby_columns, list) else groupby_columns
+                    if any(col not in columns for col in groupby_columns):
+                        msg = str([col for col in groupby_columns if col not in columns]).replace(",", "")
+                        raise RuntimeError(f"Groupby columns {msg} not in the input DataFrame")
 
     def check_afunc(self, node_id):
         pass

@@ -1,4 +1,4 @@
-from collections import OrderedDict
+from collections import OrderedDict, defaultdict
 import copy
 import operator as operator
 import pandas
@@ -46,6 +46,24 @@ class EagerFrame(BaseFrame):
         return self.columns_from_partitions()
 
     @property
+    def num_rows(self):
+        row_count = 0
+        for first_col in self.partitions.T[0]:
+            row_count += first_col.num_rows
+        return row_count
+
+    @property
+    def num_cols(self):
+        col_count = 0
+        for first_row in self.partitions[0]:
+            col_count += first_row.num_cols
+        return col_count
+
+    @property
+    def shape(self):
+        return self.num_rows, self.num_cols
+
+    @property
     def partition_shape(self):
         return self.partitions.shape
 
@@ -70,6 +88,13 @@ class EagerFrame(BaseFrame):
     def set_index(self, new_labels):
         self.ops.set_index(self.partitions, new_labels)
 
+    def append(self, other):
+        df_row_split_points = self.get_axis_split_points(axis=1)
+        df_in = self.axis_repartition(axis=1, by='split_pos', by_data=df_row_split_points)
+        df_other = other.axis_repartition(axis=1, by='split_pos', by_data=df_row_split_points)
+        new_part = np.append(df_in.partitions,df_other.partitions,axis=0)
+        return EagerFrame(new_part) 
+
     def columns_from_partitions(self):
         column0 = self.partitions[0, 0].columns
         if isinstance(column0, pandas.RangeIndex):
@@ -87,26 +112,44 @@ class EagerFrame(BaseFrame):
             error("{} type column is not implemented. ".format(type(column0)))
 
     def __getitem__(self, key):
+        self.ops.flush(self.partitions)
         df = self.ops.to_pandas(self.partitions)
         return df[key]
 
-    def get_row_with_pred(self, columns, lhs, op, rhs):
-        all_columns_list = self.columns_from_partitions().tolist()
-        columns_ids = []
-        try:
-            if isinstance(columns, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
-                columns_ids = [all_columns_list.index(c) for c in columns]
-                original_columns_ids = columns_ids.copy()
-                columns_ids.sort()
-            elif hashable(columns):
-                columns_ids = [all_columns_list.index(columns)]
-        except TypeError:
-            print(f'type {type(columns)} is not a supported column type')
+    def get_columns_with_pred_2(self, columns, lhs, op, rhs):
+        """
+        This code is not enable. It implements an alternative of `get_columns_with_pred` by applying
+        the predicate in parallel. We did not see any performance benefit from running in multi-threading
+        environment.
+        """
+        all_columns = self.columns_from_partitions()
+        if all_columns is None:
+            columns_ids = None
+        else:
+            column_ids = []
+            try:
+                if isinstance(columns, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
+                    columns_ids = all_columns.get_indexer_for(columns)
+                    column_ids.sort()
+                elif hashable(columns):
+                    all_columns_list = all_columns.to_list()
+                    column_ids = [all_columns_list.index(columns)]
+            except TypeError:
+                print(f'type {type(columns)} is not a supported column type')
 
-        row_ids = self.apply_predicate(lhs, op, rhs)
+        # Input: predicate
+        # Output: N partitions of an 1-column DataFrame containing row ids
+        pred_eval_func = PredEval(lhs, op, rhs)
+        row_id_parts: Partition = self.ops.map(self.partitions, pred_eval_func)
+        # Consolidate the row ids from all partitions into a single 1-column DataFrame
+        row_ids = []
+        for row_part in row_id_parts:
+            for part in row_part:
+                # N rows, 1 column (N >= 0)
+                row_ids += list(part.data.values[:, 0])
 
-        output_eagerframe = self.mask(row_ids, columns_ids)
-        return output_eagerframe
+        result = self.mask(row_ids, column_ids)
+        return result
 
     def apply_predicate(self, lhs, op, rhs):
         column_name = lhs
@@ -135,80 +178,72 @@ class EagerFrame(BaseFrame):
                     rows_ids += list(df.index[np_array])
         return rows_ids
 
-    def get_row_with_pred_2(self, columns, lhs, op, rhs):
-        """
-        This code is not enable. It implements an alternative of `get_row_with_pred` by applying
-        the predicate in parallel. We did not see any performance benefit from running in multi-threading
-        environment.
-        """
-        all_columns_list = self.columns_from_partitions().tolist()
-        column_ids = []
-        try:
-            if isinstance(columns, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
-                column_ids = [all_columns_list.index(c) for c in columns]
-                column_ids.sort()
-            elif hashable(columns):
-                column_ids = [all_columns_list.index(columns)]
-        except TypeError:
-            print(f'type {type(columns)} is not a supported column type')
+    def get_columns(self, columns, lhs=None, op=None, rhs=None, is_series=False):
+        all_columns = self.columns_from_partitions()
+        if all_columns is None:
+            columns_ids = None
+        else:
+            columns_ids = []
+            try:
+                if isinstance(columns, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
+                    columns_ids = all_columns.get_indexer_for(columns)
+                    columns_ids = np.array(columns_ids, dtype=np.int64)
+                    columns_ids = np.sort(columns_ids)
+                    # original_columns_ids = columns_ids.copy()
+                    # columns_ids.sort()
+                elif hashable(columns):
+                    all_columns_list = all_columns.to_list()
+                    columns_ids = [all_columns_list.index(columns)]
+            except TypeError:
+                print(f'type {type(columns)} is not a supported column type')
+        if lhs is None:
+            row_ids = None
+        else:
+            # Evaluate the predicate
+            row_ids = self.apply_predicate(lhs, op, rhs)
 
-        # Input: predicate
-        # Output: N partitions of an 1-column DataFrame containing row ids
-        pred_eval_func = PredEval(lhs, op, rhs)
-        row_id_parts: Partition = self.ops.map(self.partitions, pred_eval_func)
-        # Consolidate the row ids from all partitions into a single 1-column DataFrame
-        row_ids = []
-        for row_part in row_id_parts:
-            for part in row_part:
-                # N rows, 1 column (N >= 0)
-                row_ids += list(part.data.values[:, 0])
-
-        result = self.mask(row_ids, column_ids)
-        return result
-
-    def get_columns(self, columns):
-        all_columns_list = self.columns_from_partitions().tolist()
-        columns_ids = []
-        try:
-            if isinstance(columns, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
-                columns_ids = [all_columns_list.index(c) for c in columns]
-                original_columns_ids = columns_ids.copy()
-                columns_ids.sort()
-            elif hashable(columns):
-                columns_ids = [all_columns_list.index(columns)]
-        except TypeError:
-            print(f'type {type(columns)} is not a supported column type')
-        output_eagerframe = self.mask(None, columns_ids)
+        output_eagerframe = self.mask(row_ids, columns_ids, is_series)
         return output_eagerframe
 
     def get_rows(self, indices):
-        all_indices_list = self.index_from_partitions().tolist()
+        all_indices = self.index_from_partitions()
         index_ids = []
         try:
             if isinstance(indices, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
-                indices_ids = [all_indices_list.index(i) for i in indices]
-                original_indices_ids = indices_ids.copy()
-                indices_ids.sort()
+                indices_ids = all_indices.get_indexer_for(indices)
+                indices_ids = np.array(indices_ids, dtype=np.int64)
+                indices_ids = np.sort(indices_ids)
+                # original_indices_ids = indices_ids.copy()
+                # indices_ids.sort()
             elif hashable(indices):
-                indices_ids = [all_indices_list.index(indices)]
+                indices_ids = all_indices.get_indexer_for(indices)
+            elif isinstance(indices, slice):
+                indices_ids = indices
+            output_eagerframe = self.mask(indices_ids, None)
+            return output_eagerframe
         except TypeError:
             print(f'type {type(indices)} is not a supported index type')
-        output_eagerframe = self.mask(indices_ids, None)
-        return output_eagerframe
 
-    def map(self, map_func):
+    def map(self, map_func, fuse=False, pass_coord=False):
         if self.partitions.shape == (1,1):
             frame = self.repartition(mpd.config.partition_shape)
         else:
             frame = self
         if mpd.config.concurrency in ["multiprocess", "plasma", "ray"]:
-            output_partitions = frame.ops.map(frame.partitions, map_func, fuse=False)
+            output_partitions = frame.ops.map(frame.partitions, map_func, fuse, pass_coord=pass_coord)
         else:
-            output_partitions = frame.ops.map(frame.partitions, map_func)
+            output_partitions = frame.ops.map(frame.partitions, map_func, pass_coord)
         return EagerFrame(output_partitions)
 
-    def injective_map(self, func):
-        output_partitions = self.ops.injective_map(self.partitions, func=func)
+    def injective_map(self, cond, other, func, is_scalar=False):
+        if cond is None:
+            cond_partitions = None
+        else:
+            cond_partitions = cond.partitions
+        if is_scalar:
+            output_partitions = self.ops.injective_map(self.partitions, cond_partitions, other, func, is_scalar)
+        else:
+            output_partitions = self.ops.injective_map(self.partitions, cond_partitions, other.partitions, func, is_scalar)
         return EagerFrame(output_partitions)
 
     def reduce(self, reduce_func, axis=0):
@@ -303,17 +338,97 @@ class EagerFrame(BaseFrame):
         row_lengths = [part.num_rows for part in self.partitions[:, 0]]
         return row_lengths
 
-    def get_dict_of_partition_index(self, axis, indices):
+    def get_dict_of_partition_index(self, axis, indices, are_indices_sorted=False):
         ###NOTE: reference of Modin source code
         """
         Parameters:
         axis (int, {0 or 1}): get indices along the rows or columns (0 - rows, 1 - columns)
         indices (list-like): the global indices to convert
         """
-        # Sort and convert negative indices to positive
-        indices = np.sort(
-            [i if i >= 0 else max(0, len(self.axes[axis]) + i) for i in indices]
-        )
+        # TODO: Support handling of slices with specified 'step'. For now, converting them into a range
+        if isinstance(indices, slice) and (
+            indices.step is not None and indices.step != 1
+        ):
+            indices = range(*indices.indices(len(self.axes[axis])))
+        # Fasttrack slices
+        if isinstance(indices, slice) or (is_range_like(indices) and indices.step == 1):
+            # Converting range-like indexer to slice
+            indices = slice(indices.start, indices.stop, indices.step)
+            if is_full_grab_slice(indices, sequence_len=len(self.axes[axis])):
+                return OrderedDict(
+                    zip(
+                        range(self.partitions.shape[axis]),
+                        [slice(None)] * self.partitions.shape[axis],
+                    )
+                )
+            # Empty selection case
+            if indices.start == indices.stop and indices.start is not None:
+                return OrderedDict()
+            if indices.start is None or indices.start == 0:
+                last_part, last_idx = list(
+                    self.get_dict_of_partition_index(axis, [indices.stop]).items()
+                )[0]
+                dict_of_slices = OrderedDict(
+                    zip(range(last_part), [slice(None)] * last_part)
+                )
+                dict_of_slices.update({last_part: slice(last_idx[0])})
+                return dict_of_slices
+            elif indices.stop is None or indices.stop >= len(self.axes[axis]):
+                first_part, first_idx = list(
+                    self.get_dict_of_partition_index(axis, [indices.start]).items()
+                )[0]
+                dict_of_slices = OrderedDict({first_part: slice(first_idx[0], None)})
+                num_partitions = np.size(self.partitions, axis=axis)
+                part_list = range(first_part + 1, num_partitions)
+                dict_of_slices.update(
+                    OrderedDict(zip(part_list, [slice(None)] * len(part_list)))
+                )
+                return dict_of_slices
+            else:
+                first_part, first_idx = list(
+                    self.get_dict_of_partition_index(axis, [indices.start]).items()
+                )[0]
+                last_part, last_idx = list(
+                    self.get_dict_of_partition_index(axis, [indices.stop]).items()
+                )[0]
+                if first_part == last_part:
+                    return OrderedDict({first_part: slice(first_idx[0], last_idx[0])})
+                else:
+                    if last_part - first_part == 1:
+                        return OrderedDict(
+                            # TODO: it might not maintain the order
+                            {
+                                first_part: slice(first_idx[0], None),
+                                last_part: slice(None, last_idx[0]),
+                            }
+                        )
+                    else:
+                        dict_of_slices = OrderedDict(
+                            {first_part: slice(first_idx[0], None)}
+                        )
+                        part_list = range(first_part + 1, last_part)
+                        dict_of_slices.update(
+                            OrderedDict(zip(part_list, [slice(None)] * len(part_list)))
+                        )
+                        dict_of_slices.update({last_part: slice(None, last_idx[0])})
+                        return dict_of_slices
+        if isinstance(indices, list):
+            # Converting python list to numpy for faster processing
+            indices = np.array(indices, dtype=np.int64)
+        negative_mask = np.less(indices, 0)
+        has_negative = np.any(negative_mask)
+        if has_negative:
+            # We're going to modify 'indices' inplace in a numpy way, so doing a copy/converting indices to numpy.
+            indices = (
+                indices.copy()
+                if isinstance(indices, np.ndarray)
+                else np.array(indices, dtype=np.int64)
+            )
+            indices[negative_mask] = indices[negative_mask] % len(self.axes[axis])
+        # If the `indices` array was modified because of the negative indices conversion
+        # then the original order was broken and so we have to sort anyway:
+        if has_negative or not are_indices_sorted:
+            indices = np.sort(indices)
         if axis == 0:
             bins = np.array(self.get_row_lengths_of_partitions())
         else:
@@ -357,7 +472,39 @@ class EagerFrame(BaseFrame):
 
         return OrderedDict(partition_ids_with_indices)
 
-    def mask(self, rows_index, columns_index):
+    ##TODO: check the difference with func get_dict_of_partition_index
+    def get_dict_of_internal_index(self, part_sizes, indices):
+        """Get internal index of input indices.
+
+        Args:
+            part_sizes (np.ndarray): size of each partition on either axis 0 or 1.
+            indices (np.ndarray): array of integers to be transformed to internal indices.
+
+        Returns:
+            result_dict (dict): dictionary where the key is partition id and the value is
+            np.ndarray of internal indices in that partition.
+        """
+        result_dict = defaultdict(list)
+        if not len(indices):
+            result_dict[0] = []
+            return result_dict
+        part_num = len(part_sizes)
+        part_sizes = np.append(0, part_sizes)
+        part_sizes_cumsum = part_sizes.cumsum()
+        part_sizes_cumsum = np.append(part_sizes_cumsum[:-1], np.iinfo(part_sizes_cumsum.dtype).max)
+        part_global_start = part_sizes_cumsum[:-1]
+        part_global_end = part_sizes_cumsum[1:]
+        partition_ids = np.digitize(indices, part_global_end)
+        count_arr = np.bincount(partition_ids, minlength=part_num)
+        part_counts = np.repeat(np.arange(part_num), count_arr)
+        part_bounds = np.repeat(part_global_start, count_arr)
+        internal_ids = np.subtract(indices, part_bounds)
+        partition_ids_with_indices = list(zip(part_counts, internal_ids))
+        for k, v in partition_ids_with_indices:
+            result_dict[k].append(v)
+        return result_dict
+
+    def mask(self, rows_index, columns_index, is_series=False):
         num_rows, num_cols = self.partitions.shape
         if rows_index is not None:
             rows_partition_index_dict = self.get_dict_of_partition_index(0, rows_index)
@@ -369,15 +516,25 @@ class EagerFrame(BaseFrame):
         else:
             columns_partition_index_dict = {i: slice(None) for i in range(num_cols)}
 
-        output_partitions = self.ops.mask(self.partitions, rows_index, columns_index, rows_partition_index_dict, columns_partition_index_dict)
+        output_partitions = self.ops.mask(self.partitions, rows_index, columns_index, rows_partition_index_dict, columns_partition_index_dict, is_series)
         return EagerFrame(output_partitions)
 
-    def groupby_reduce(self, axis, keys, map_func, reduce_func, **kwargs):
+    def groupby_reduce(self, axis, keys, as_index, map_func, reduce_func, **kwargs):
         mapped_partitions = self.ops.groupby_map(self.partitions, axis, keys.partitions, map_func)
-        output_partitions = self.ops.reduce(mapped_partitions, reduce_func, axis)
-        return EagerFrame(output_partitions)
+        reduced_partitions = self.ops.reduce(mapped_partitions, reduce_func, axis)
+        if as_index:
+            return EagerFrame(reduced_partitions)
+        else:
+            rows, cols = reduced_partitions.shape
+            output_partitions = np.ndarray(reduced_partitions.shape, dtype=object)
+            l_kwargs = {'drop': True}
+            for i in range(rows):
+                output_partitions[i, 0] = reduced_partitions[i, 0].apply(pandas.DataFrame.reset_index)
+                for j in range(1, cols):
+                    output_partitions[i, j] = reduced_partitions[i, j].apply(pandas.DataFrame.reset_index, **l_kwargs)
+            return EagerFrame(output_partitions)
 
-    def combine_fold(self, other_dataframe, fold_func, df_shapes):
+    def combine_fold(self, other_dataframe, orig_df_cols, orig_other_cols, fold_func, df_shapes):
         '''
         Repartitions one of the dfs if they do not have the same number of columns
 
@@ -396,12 +553,16 @@ class EagerFrame(BaseFrame):
             output_shape = (other_dataframe.partitions.shape[0], output_cols)
             other_dataframe.partitions = self.ops.repartition(other_dataframe.partitions, output_shape, mpd.config.mblock_size)
 
-        output_partitions = self.ops.combine_reduce(self.partitions, other_dataframe.partitions, fold_func)
+        output_partitions = self.ops.combine_reduce(self.partitions, other_dataframe.partitions, orig_df_cols, orig_other_cols, fold_func)
         return EagerFrame(output_partitions)
 
     def fold(self, fold_func, axis=0):
         output_partitions = self.ops.reduce(self.partitions, fold_func, axis)
-        return EagerFrame(output_partitions)
+        #if output_partitions only contain one scalar, return the scalar directly
+        if output_partitions.size==1 and np.isscalar(output_partitions[0][0]):
+            return output_partitions[0][0]    
+        else:
+            return EagerFrame(output_partitions)   
 
     def get_internal_loc(self, loc, axis, allow_append=False):
         """Get the partition location and location inside the partition given a global location.
@@ -530,7 +691,6 @@ class EagerFrame(BaseFrame):
         #     new_columns = self.columns if axis == 0 else None
         return EagerFrame(self.partitions)
 
-
     def to_labels(self, column_list: list):
         extracted_columns = self.get_columns(column_list).to_pandas()
         if len(column_list) == 1:
@@ -561,7 +721,19 @@ class EagerFrame(BaseFrame):
             col_ascending = False
         else:
             columns_index_sorted = columns_index
-        view_parts = self.ops.indexing_mask(self.partitions, rows_index_sorted, columns_index_sorted)
+
+        num_rows, num_cols = self.partitions.shape
+        partition_row_lengths = self.get_row_lengths_of_partitions()
+        partition_column_lengths = self.get_column_widths_of_partitions()
+        if rows_index_sorted is not None:
+            rows_partition_index_dict = self.get_dict_of_internal_index(partition_row_lengths, rows_index_sorted)
+        else:
+            rows_partition_index_dict = {i: slice(None) for i in range(num_rows)}
+        if columns_index_sorted is not None:
+            columns_partition_index_dict = self.get_dict_of_internal_index(partition_column_lengths, columns_index_sorted)
+        else:
+            columns_partition_index_dict = {i: slice(None) for i in range(num_cols)}
+        view_parts = self.ops.mask(self.partitions, rows_index_sorted, columns_index_sorted, rows_partition_index_dict, columns_partition_index_dict)
 
         if not row_ascending:
             view_parts = self.ops.reduce(view_parts,
@@ -594,26 +766,40 @@ class EagerFrame(BaseFrame):
         if not deep:
             output_partitions = copy.copy(self.partitions)
         else:
+            # temporary fix, will remove when yr fixs the error
+            if mpd.config.concurrency == "yr":
+                self.ops.flush(self.partitions)
             output_partitions = copy.deepcopy(self.partitions)
         return EagerFrame(output_partitions)
 
     @property
     def series_like(self):
+        if len(self.columns) <= 1:
+            return True
         if self.partition_shape[1] != 1:
             return False
-        cols_one = True
         rows_one = True
         for i in range(self.partition_shape[0]):
             p = self.partitions[i,0]
             # in future more the container_type check to the pandas factory to suppport different types in future
-            if p.num_cols <= 1:
-                cols_one = False
-            if p.num_rows <= 1:
+            if p.num_rows >= 1:
                 rows_one = False
-        if cols_one or rows_one:
+        if rows_one:
             return True
-        else: 
+        else:
             return False
+
+    def axis_frame(self, axis):
+        output_partitions = self.ops.axis_partition(self.partitions, axis)
+        return EagerFrame(output_partitions)
+
+    def reduceByKey(self, keyby_fn, reduce_fn):
+        output_partitions= self.ops.reduceByKey(self.partitions, keyby_fn, reduce_fn)
+        return EagerFrame(output_partitions)
+
+    def remove_empty_rows(self):
+        output_partitions = self.ops.remove_empty_rows(self.partitions)
+        return EagerFrame(output_partitions)
 
 
 class PredEval:

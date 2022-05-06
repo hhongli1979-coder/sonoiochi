@@ -79,11 +79,12 @@ class DataFrame(PlanOpMixin):
 
     @property
     def shape(self):
-        return len(self.index), len(self.columns)
+        return self.backend_frame.shape
 
     @property
     def empty(self):
-        return len(self.index) == 0 or len(self.columns) == 0
+        num_rows, num_cols = self.backend_frame.shape
+        return num_rows == 0 or num_cols == 0
 
     def mean(self, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):
         if axis is None:
@@ -162,7 +163,7 @@ class DataFrame(PlanOpMixin):
         return self.backend_frame.to_pandas().__repr__()
 
     def __len__(self):
-        return len(self.index)
+        return self.backend_frame.num_rows
 
     def to_pandas(self):
         return self.backend_frame.to_pandas()
@@ -182,29 +183,46 @@ class DataFrame(PlanOpMixin):
               fill_axis=0,
               broadcast_axis=None,
     ):
-        output_dataframe = self._qc.default_to_pandas(df=self,
-                                                      df_method="align",
-                                                      other=other,
-                                                      join=join,
-                                                      axis=None,
-                                                      level=None,
-                                                      copy=True,
-                                                      fill_value=None,
-                                                      method=None,
-                                                      limit=None,
-                                                      fill_axis=0,
-                                                      broadcast_axis=None)
-        return output_dataframe
+        if isinstance(other, mpd.Series) or isinstance(other, DataFrame):
+            other_dataframe = other.to_pandas()
+        else:
+            other_dataframe = other
+
+        output_dataframe_left, output_dataframe_right = self._qc.default_to_pandas(df=self,
+                                                                                   df_method="align",
+                                                                                   other=other_dataframe,
+                                                                                   join=join,
+                                                                                   axis=axis,
+                                                                                   level=level,
+                                                                                   copy=copy,
+                                                                                   fill_value=fill_value,
+                                                                                   method=method,
+                                                                                   limit=limit,
+                                                                                   fill_axis=fill_axis,
+                                                                                   broadcast_axis=broadcast_axis)
+        return (output_dataframe_left, output_dataframe_right)
 
     def all(self, axis=0, bool_only=None, skipna=True, level=None, **kwargs):
-        result = self._qc.all(self, axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
-        return result
+        if axis is None:
+            # Reduce along one dimension into series
+            result = self._qc.all(self, axis=0, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
+
+            # Reduce series to single bool
+            return result.to_pandas().all(bool_only=bool_only, skipna=skipna, level=level, **kwargs)
+        return self._qc.all(self, axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
 
     def any(self, axis=0, bool_only=None, skipna=True, level=None, **kwargs):
-        result = self._qc.any(self, axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
-        return result
+        if axis is None:
+            # Reduce along one dimension into series
+            result = self._qc.any(self, axis=0, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
+
+            # Reduce series to single bool
+            return result.to_pandas().any(bool_only=bool_only, skipna=skipna, level=level, **kwargs)
+        return self._qc.any(self, axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
 
     def apply(self, func, axis=0, raw=False, result_type=None, args=(), **kwargs):
+        if axis is None:
+            raise ValueError("No axis named None for object type DataFrame")
         axis = self._get_axis_number(axis)
         if result_type not in [None, "reduce", "broadcast", "expand"]:
             raise ValueError(
@@ -236,7 +254,11 @@ class DataFrame(PlanOpMixin):
         return pandas.DataFrame._get_axis_number(axis) if axis is not None else 0
 
     def to_numpy(self, dtype=None, copy=False, na_value=no_default):
-        return self.backend_frame.to_numpy(dtype, copy, na_value)
+        if na_value is not no_default:
+            output_dataframe = self.fillna(value=na_value)
+        else:
+            output_dataframe = self
+        return output_dataframe.backend_frame.to_numpy(dtype, copy, no_default)
 
     def droplevel(self, level, axis=0):
         output_dataframe = self._qc.default_to_pandas(df=self, df_method=self.droplevel, level=level, axis=axis)
@@ -433,6 +455,8 @@ class DataFrame(PlanOpMixin):
         else:
             output_dataframe = self._qc.rename(input_dataframe=self, mapper=mapper, index=index, columns=columns, axis=axis,
                                     copy=copy, inplace=inplace, level=level, errors=errors)
+        if inplace == False:
+            return output_dataframe
 
     def isna(self):
         output_dataframe = self._qc.isna(input_dataframe=self)
@@ -547,14 +571,19 @@ class DataFrame(PlanOpMixin):
 
         Then combine columnwise using func to merge columns
         '''
-        if fill_value is not None or not overwrite:
-            raise NotImplementedError("mindspore.DataFrame.combine() does not support optional args yet")
+        if not isinstance(other, DataFrame):
+            raise TypeError(f"Can only combine two DataFrames, a {type(other)} was passed")
+    
+        orig_df_cols = self.columns
+        orig_other_cols = other.columns
 
         df1, df2 = self.align(other=other)
         df_shapes = (df1.shape, df2.shape)
 
         output_dataframe = self._qc.combine(df1,
                                             df2,
+                                            orig_df_cols,
+                                            orig_other_cols,
                                             df_shapes,
                                             func,
                                             fill_value=fill_value,
@@ -594,6 +623,37 @@ class DataFrame(PlanOpMixin):
         axis = self._get_axis_number(axis)
         output_dataframe = self._qc.cumprod(self, axis=axis, skipna=skipna, **kwargs)
         return output_dataframe
+
+    def append(
+            self,
+            other,
+            ignore_index=False,
+            verify_integrity=False,
+            sort=False,
+    ):
+        if not isinstance(other, DataFrame):
+            raise TypeError(f"Can only merge DataFrame objects, a {type(other)} was passed")
+        
+        if not isinstance(ignore_index, bool):
+            raise TypeError(f"ignore_index has to be a boolean value, got {type(ignore_index)}")
+        elif ignore_index is None:
+            ignore_index = False
+
+        if verify_integrity is None:
+            verify_integrity = False
+
+        if not isinstance(sort, bool):
+            raise TypeError(f"sort has to be a boolean value, got {type(sort)}")
+        elif sort is None:
+            sort = False
+        
+        return self._qc.append(
+            input_dataframe=self,
+            other=other,
+            ignore_index=ignore_index,
+            verify_integrity=verify_integrity,
+            sort=sort,
+        )
 
     def merge(
             self,
@@ -667,7 +727,7 @@ class DataFrame(PlanOpMixin):
     def insert(self, loc, column, value, allow_duplicates=False):
         if not isinstance(loc, int):
             raise TypeError(f"loc has to be an integer, got {type(loc)}")
-        if loc < 0 or loc > len(self.columns):
+        if loc < 0 or loc > self.backend_frame.num_cols:
             raise ValueError(f"index out of range")
         if not allow_duplicates and column in self.columns:
             raise ValueError(f"Cannot insert {column}, already exists")
@@ -679,12 +739,12 @@ class DataFrame(PlanOpMixin):
             value = value.squeeze(axis=1)
 
         if is_list_like(value):
-            if len(value) != len(self.index):
-                raise ValueError(f"Length of values {len(value)} does not match length of index {len(self.index)}")
+            if len(value) != self.backend_frame.num_rows:
+                raise ValueError(f"Length of values {len(value)} does not match length of index {self.backend_frame.num_rows}")
             if not isinstance(value, set):
                 value = list(value)
         else:
-            value = [value] * len(self.index)
+            value = [value] * self.backend_frame.num_rows
 
         backend_frame = self._qc.insert(
             df=self,
@@ -723,7 +783,7 @@ class DataFrame(PlanOpMixin):
 
     def tail(self, n=5):
         if n == 0:
-            return self.iloc[len(self.index):]
+            return self.iloc[self.backend_frame.num_rows:]
         return self.iloc[-n:]
 
     def reindex(
@@ -892,7 +952,7 @@ class DataFrame(PlanOpMixin):
             return self._qc.getitem_column(self, key)
         except (KeyError, ValueError, TypeError):
             pass
-        if isinstance(key, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
+        if isinstance(key, (slice, list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
             return self._qc.getitem_array(self, key)
         # elif isinstance(key, (pandas.DataFrame, mpd.DataFrame)):
         #     return self.where(key) ### will use DataFrame.where() API
@@ -927,7 +987,7 @@ class DataFrame(PlanOpMixin):
     def _string_function(self, func, *args, **kwargs):
         f = self._qc._validate_string_func(func)
         if f is not None:
-            return self._qc.default_to_pandas("agg", func, *args, **kwargs)
+            return self._qc.default_to_pandas(self, "agg", func, *args, **kwargs)
         raise ValueError("{} is an unknown string function".format(func))
 
     def transpose(self, copy=False):
@@ -972,6 +1032,12 @@ class DataFrame(PlanOpMixin):
 
     def __setitem__(self, key, value):
         key = apply_if_callable(key, self)
+
+        # for simple common case of columns call quick version beforeo checking complex cases
+        if hashable(key) and key in self.columns:
+            self._set_item(0, key, value)
+            return
+
         indexer = convert_to_index_sliceable(self.to_pandas(), key)
         if indexer is not None:
             ### _ILoc object doesn't support getitem
@@ -1006,13 +1072,12 @@ class DataFrame(PlanOpMixin):
                 except:
                     print("Shape of new values must be compartible with manager shape")
                 value = value.T.reshape(-1)
-                if len(self.index) > 0:
-                    value = value[: len(self.index)]
+                if self.backend_frame.num_rows > 0:
+                    value = value[: self.backend_frame.num_rows]
             elif isinstance(value, mpd.Series):
                 value = value.values
             if not isinstance(value, pandas.Series):
                 value = list(value)
-
         self._set_item(0, key, value)
 
     def __iter__(self):
@@ -1146,7 +1211,9 @@ class DataFrame(PlanOpMixin):
                 numeric_only=numeric_only,
                 **kwargs,
             )
-        if not numeric_only:
+        if numeric_only is None:
+            numeric_only = True
+        if not numeric_only or not isinstance(numeric_only, bool):
             numeric_only = False
 
         data = (
@@ -1187,9 +1254,31 @@ class DataFrame(PlanOpMixin):
         return self._qc.replace(self, to_replace, value, inplace, limit, regex, method)
 
     def iterrows(self):
-        def wrap_row(r):
-            return r.name, r
-
-        iterator = DataFrameIterator(self, 0, wrap_row)
+        iterator = DataFrameIterator(self, 0)
         for v in iterator:
-            yield v
+            idx, ser = v
+            yield (idx, mpd.Series(ser))
+
+    def get_object_id(self):
+        """Return object id in list when using shard memory backends."""
+        if mpd.config.concurrency not in ['ray', 'yr']:
+            print("Warning: Can only call get_object_id when using ray or yuanrong backend.")
+            return None
+
+        id_list = []
+        for row in self.backend_frame.partitions:
+            id_row = []
+            for part in row:
+                id_row.append(part.data_id)
+            id_list.append(id_row)
+        return id_list
+
+    def repartition(self, shape):
+        if not isinstance(shape, tuple):
+            raise TypeError(f"Expected a tuple, got {type(shape)}")
+        if len(shape) != 2:
+            raise ValueError(f"Expected a tuple of length 2, got {len(shape)}")
+        for val in shape:
+            if not isinstance(val, int) or val < 1:
+                raise ValueError(f"Repartition shape has to be a positive integer, got '{val}'")
+        self.backend_frame = self.backend_frame.repartition(shape)

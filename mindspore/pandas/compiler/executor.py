@@ -15,18 +15,35 @@
 import copy
 
 from .query_compiler import QueryCompiler as qc
-from .query_plan import Function
+from .query_plan import Function, Operator, fn_op_map
 
 
 class Executor:
     def __init__(self, workspace, plan, debug, pr_stats, pr_details):
         self.ws = workspace
+        self.snapshot = workspace.snapshot
         self.plan = plan
         self.graph = plan.graph
         self.root = plan.root
         self.debug = debug
         self.pr_stats = pr_stats
         self.pr_details = pr_details
+
+    def is_optional_prd(self, node_id):
+        node = self.graph.nodes[node_id]
+        if node['name'] != Operator.PROJECT:
+            return False
+        try:
+            node['args']
+        except KeyError:
+            return False
+        else:
+            try:
+                optional = node['args']['optional']
+            except KeyError:
+                return False
+            else:
+                return True if 'prd' in optional else False
 
     def run_read_csv(self, node_id, **kwargs):
         # Input argument 'node_id' is not used.
@@ -62,7 +79,7 @@ class Executor:
                             squeeze, observed, dropna)
         return result
 
-    def run_aggfn(self, node_id, fn, **kwargs):
+    def _run_aggfn(self, node_id, fn, **kwargs):
         # Aggregate function expects exactly 1 input
         child_ids = self.plan.children(node_id)
         assert len(child_ids) == 1
@@ -74,7 +91,7 @@ class Executor:
             from ..groupby import DataFrameGroupBy
             assert isinstance(input_dataframe, DataFrameGroupBy)
             kwargs['op_name'] = fn
-            result = self.run_groupby_reduce(node_id, **kwargs)
+            result = self._run_groupby_reduce(node_id, **kwargs)
         else:
             # Input must be a DataFrame
             from ..dataframe import DataFrame
@@ -88,14 +105,34 @@ class Executor:
         return result
 
     def run_sum(self, node_id, **kwargs):
-        result = self.run_aggfn(node_id, 'sum', **kwargs)
+        result = self._run_aggfn(node_id, 'sum', **kwargs)
         return result
 
     def run_count(self, node_id, **kwargs):
-        result = self.run_aggfn(node_id, 'count', **kwargs)
+        result = self._run_aggfn(node_id, 'count', **kwargs)
         return result
 
-    def run_groupby_reduce(self, node_id, **kwargs):
+    def run_min(self, node_id, **kwargs):
+        result = self._run_aggfn(node_id, 'min', **kwargs)
+        return result
+
+    def run_max(self, node_id, **kwargs):
+        result = self._run_aggfn(node_id, 'max', **kwargs)
+        return result
+
+    def run_size(self, node_id, **kwargs):
+        result = self._run_aggfn(node_id, 'size', **kwargs)
+        return result
+
+    def run_mean(self, node_id, **kwargs):
+        result = self._run_aggfn(node_id, 'mean', **kwargs)
+        return result
+
+    def run_median(self, node_id, **kwargs):
+        result = self._run_aggfn(node_id, 'median', **kwargs)
+        return result
+
+    def _run_groupby_reduce(self, node_id, **kwargs):
         child_ids = self.plan.children(node_id)
         assert len(child_ids) == 1
         child_id = child_ids[0]
@@ -143,7 +180,8 @@ class Executor:
         input = self.plan.result(child_ids[0])
         op = kwargs.pop('op')
         other = kwargs.pop('other')
-        result = qc.series_comp_op(input, op, other, None, None, 0)
+        scalar_other = kwargs.pop('scalar_other')
+        result = qc.series_comp_op(input, op, other, scalar_other, None, None, 0)
         return result
 
     def project_with_pred(self, source, columns, pred):
@@ -157,34 +195,43 @@ class Executor:
         child_ids = self.plan.children(node_id)
         assert len(child_ids) == 1
         source = self.plan.result(child_ids[0])
+
         column = kwargs.pop('column')
         try:
             pred = kwargs.pop('prd')
         except KeyError:
             result = qc.getitem_column(source, column)
         else:
-            # Evaluate the predicate along with the projection
-            result = self.project_with_pred(source, column, pred)
+            if self.is_optional_prd(node_id):
+                result = qc.getitem_column(source, column)
+            else:
+                # Evaluate the predicate along with the projection
+                result = self.project_with_pred(source, column, pred)
         return result
 
     def run_projectn(self, node_id, **kwargs):
         child_ids = self.plan.children(node_id)
         assert len(child_ids) == 1
         source = self.plan.result(child_ids[0])
-        columns = kwargs.pop('columns')
+        try:
+            columns = kwargs.pop('columns')
+        except KeyError:
+            columns = source.columns
         try:
             pred = kwargs.pop('prd')
         except KeyError:
             result = qc.getitem_column_array(source, columns)
         else:
-            # Evaluate the predicate along with the projection
-            result = self.project_with_pred(source, columns, pred)
+            if self.is_optional_prd(node_id):
+                result = qc.getitem_column_array(source, columns)
+            else:
+                # Evaluate the predicate along with the projection
+                result = self.project_with_pred(source, columns, pred)
         return result
 
     def run_select(self, node_id, **kwargs):
         child_ids = self.plan.children(node_id)
         input = self.plan.result(child_ids[0])
-        predicates = kwargs.pop('predicates')
         result = input
         # TODO: We can't generate a plan with multiple predicates in the same SELECT yet.
         #       Hence we only test with one predicate.
@@ -199,6 +246,11 @@ class Executor:
             Function.GROUPBY: self.run_groupby,
             Function.SUM: self.run_sum,
             Function.COUNT: self.run_count,
+            Function.MAX: self.run_max,
+            Function.MIN: self.run_min,
+            Function.SIZE: self.run_size,
+            Function.MEAN: self.run_mean,
+            Function.MEDIAN: self.run_median,
             Function.MERGE: self.run_merge,
             Function.COMPOP: self.run_compop,
             Function.PROJECT1: self.run_project1,
@@ -226,9 +278,11 @@ class Executor:
                 except KeyError:
                     raise NotImplementedError("Function not yet supported.")
                 else:
+                    self.snapshot.entry(func_call.__name__)
                     result = func_call(node_id, **kwargs)
                     result.node_id = node_id
                     self.plan.cache(node_id, result)
+                    self.snapshot.exit(func_call.__name__)
 
             if result is None:
                 raise RuntimeError("Result of an intermediate operator is None.")

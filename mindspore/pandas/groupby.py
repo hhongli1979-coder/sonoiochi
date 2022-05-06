@@ -65,10 +65,8 @@ class DataFrameGroupBy(PlanOpMixin):
 
         if level is not None:
             raise NotImplementedError(f"argument level {level} is not supported yet.")
-        if not as_index:
-            raise NotImplementedError(f"argument as_index {as_index} is not supported yet.")
         if not sort:
-            raise NotImplementedError(f"argument sort {as_index} is not supported yet.")
+            raise NotImplementedError(f"argument sort {sort} is not supported yet.")
         if not group_keys:
             raise NotImplementedError(f"argument group_keys {group_keys} is not supported yet.")
         if observed:
@@ -328,6 +326,28 @@ class DataFrameGroupBy(PlanOpMixin):
 
 
 class SeriesGroupBy(DataFrameGroupBy):
+    def __init__(
+        self,
+        dataframe,
+        by=None,
+        axis=0,
+        level=None,
+        as_index=True,
+        sort=True,
+        group_keys=True,
+        squeeze=no_default, #Deprecated argument since pandas version 1.1.0.
+        observed=False,
+        dropna=True,
+        by_names=None,
+        by_dataframe=None,
+        drop=False,
+        **kwargs
+    ):
+        if not as_index:
+            raise RuntimeError(f"argument as_index {as_index} is valid only for DataFrame.")
+        super(SeriesGroupBy, self).__init__(dataframe, by, axis, level, as_index, sort, group_keys, squeeze, observed,
+                                            dropna, by_names, by_dataframe, drop=as_index, **kwargs)
+
     @property
     def ndim(self):
         return 1

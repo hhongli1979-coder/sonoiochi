@@ -23,20 +23,28 @@ class DataFrameIterator(Iterator):
     ----------
     df (mindspore.pandas.DataFrame): The dataframe to iterate over.
     axis {0, 1}: Axis to iterate over.
-    func (callable): The function to get inner iterables from each partition.
     """
 
-    def __init__(self, df, axis, func):
+    def __init__(self, df, axis):
         self.df = df
         self.axis = axis
-        self.axis_iter = iter(range(len(self.df.columns))) if axis else iter(range(len(self.df.index)))
-        self.func = func
+        self.axis_bf = self.df.backend_frame.axis_frame(self.axis^1)
+        self.max_idx = self.axis_bf.partitions.shape[self.axis]
+        self.idx = 0
+        self.axis_iter = self.axis_bf.partitions[0,0].get().iterrows()
 
     def __iter__(self):
         return self
 
     def __next__(self):
-        key = next(self.axis_iter)
-        df = self.df.iloc[key]
-        df = Series(df.backend_frame.squeeze(axis=0))
-        return self.func(df)
+        try:
+            return next(self.axis_iter)
+        except StopIteration:
+            self.idx += 1
+            if self.idx >= self.max_idx:
+                raise StopIteration
+            if self.axis == 0:
+                self.axis_iter = self.axis_bf.partitions[self.idx,0].get().iterrows()
+            else:
+                self.axis_iter = self.axis_bf.partitions[0, self.idx].get().iterrows()
+            return next(self.axis_iter)

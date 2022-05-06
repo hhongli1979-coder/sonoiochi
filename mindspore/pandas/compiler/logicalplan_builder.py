@@ -76,6 +76,19 @@ class LogicalPlanBuilder:
         return df
 
     @classmethod
+    def groupby_default_to_pandas(cls, input_dataframe, groupby_method_name, **kwargs):
+        """
+        The purpose of this function is to mimic the API of the same function in class QueryCompiler
+        in order to give a meaningful error message in groupby_reduce().
+        For example if we call `df.groupby(by='c1').mean()`, the code will go through `DataFrameGroupBy.mean()`.
+        In lazy mode, the variable _qc in DataFrameGroupBy maps to this class. We then depend on the code
+        in `groupby_reduce()` to flag out the aggregate functions that do not implement in mindspore.pandas.
+        """
+        output_df = cls.groupby_reduce(groupby_method_name, input_dataframe, drop=None, by=None, axis=None,
+                                       by_dataframe=None, by_names=None, **kwargs)
+        return output_df
+
+    @classmethod
     def sum(cls, input_dataframe, axis=0, skipna=True, numeric_only=False, min_count=0, **kwargs):
         # Build a logical operator to represent the sum()
         kwargs['axis'] = axis
@@ -94,12 +107,24 @@ class LogicalPlanBuilder:
 
     @classmethod
     def groupby_reduce(cls, op_name, input_dataframe, drop, by, axis, by_dataframe, by_names, **kwargs):
+        # TODO: change to Dictionary
         if op_name == 'count':
             func = Function.COUNT
         elif op_name == 'sum':
             func = Function.SUM
+        elif op_name == 'min':
+            func = Function.MIN
+        elif op_name == 'max':
+            func = Function.MAX
+        elif op_name == 'size':
+            func = Function.SIZE
+        # Add these functions in when we can run them natively. Currently we redirect to pandas.
+        # elif op_name == 'mean':
+        #     func = Function.MEAN
+        # elif op_name == 'median':
+        #     func = Function.MEDIAN
         else:
-            raise NotImplementedError("Aggregate function that is not yet supported.")
+            raise NotImplementedError(f"Aggregate function '{op_name}' is not yet supported in lazy mode.")
 
         node_id = cls.dag.add_1op_node(name=fn_op_map[func], func=func, child=input_dataframe.node_id)
         if isinstance(input_dataframe, mpd.groupby.SeriesGroupBy):
@@ -121,7 +146,11 @@ class LogicalPlanBuilder:
         return df
 
     @classmethod
-    def series_comp_op(cls, input_obj, op, other, level=None, fill_value=None, axis=0):
+    def default_to_pandas(cls, df, df_method, *args, force_series=False, **kwargs):
+        raise NotImplementedError(f"The function `{df_method.__name__} has not yet implemented in lazy mode.")
+
+    @classmethod
+    def series_comp_op(cls, input_obj, op, other, scalar_other, level=None, fill_value=None, axis=0):
         """
         Comparison operators, i.e., ==, <, <=, >, >=, and !=
         :param input_obj: Series
@@ -137,7 +166,8 @@ class LogicalPlanBuilder:
         # Other semantic checks are done before calling this function.
 
         # Build a logical operator to represent the comparison operator
-        kwargs: dict = {'op': op, 'other': other, 'axis': axis, 'level': level, 'fill_value': fill_value}
+        kwargs: dict = {'op': op, 'other': other, 'axis': axis, 'scalar_other': scalar_other, 'level': level,
+                        'fill_value': fill_value}
         node_id = cls.dag.add_1op_node(name=fn_op_map[Function.COMPOP], func=Function.COMPOP,
                                        child=input_obj.node_id, **kwargs)
         if isinstance(input_obj, mpd.Series):
@@ -176,21 +206,13 @@ class LogicalPlanBuilder:
     @classmethod
     def _select(cls, input_obj, predicates):
         operands = [input_obj.node_id]
-        pred_str = ""
         if isinstance(predicates, list):
-            count = 0
             for p in predicates:
-                if count > 0:
-                    pred_str += ", "
                 operands.append(p.node_id)
-                pred_str = f"node[{p.nodeid}]"
-                count += 1
         else:
             operands.append(predicates.node_id)
-            pred_str = f"node[{predicates.node_id}]"
-        kwargs: dict = {'predicates': pred_str}
         node_id = cls.dag.add_op_node(name=fn_op_map[Function.SELECT], func=Function.SELECT,
-                                      children=operands, **kwargs)
+                                      children=operands)
         return node_id
 
     @classmethod

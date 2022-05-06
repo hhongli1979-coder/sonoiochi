@@ -6,7 +6,7 @@ from functools import partial
 
 from .ds_partition import DSPartition as Partition
 from .multithread_operators import to_csv
-from .partition_operators import get_axis_repart_range, values
+from .partition_operators import get_axis_repart_range, values, get_axis_split_points
 
 import mindspore.pandas as mpd
 if mpd.config.concurrency == "multiprocess":
@@ -33,7 +33,7 @@ def append_func_queue(partitions, func):
     return output_partitions
 
 
-def apply_func_queue(partitions):
+def apply_func_queue(partitions, pass_coord=False):
     # return immediately if there is no work to do
     if not partitions[0,0].func_queue:
         return partitions
@@ -51,16 +51,66 @@ def apply_func_queue(partitions):
         ready_ids, pending_ids = Scheduler.wait(pending_ids)
         for fid in ready_ids:
             if fid in input_futures:
-                output_part = input_futures[fid].apply_queue()
+                output_part = input_futures[fid].apply_queue(pass_coord)
                 output_partitions[output_part.coord] = output_part
     return output_partitions
 
 
-def map(partitions, map_func, fuse=False):
+def map(partitions, map_func, fuse=False, pass_coord=False):
     partitions = append_func_queue(partitions, map_func)
     if not fuse:
-        partitions = apply_func_queue(partitions)
+        partitions = apply_func_queue(partitions, pass_coord)
     return partitions
+
+
+def injective_map(partitions, cond_partitions, other, inj_func, is_scalar):
+    inj_func_id = Scheduler.put(inj_func)
+    output_partitions = np.ndarray(partitions.shape, dtype=object)
+    if cond_partitions is None:
+        if partitions.shape[1] > 0:
+            is_broadcast = True
+        else:
+            is_broadcast = False
+        input_futures = {part.data_id: part for row_parts in partitions for part in row_parts}
+        pending_ids = list(input_futures.keys())
+        while pending_ids:
+            ready_ids, pending_ids = Scheduler.wait(pending_ids)
+            for fid in ready_ids:
+                if fid in input_futures:
+                    part = input_futures[fid]
+                    if is_broadcast:
+                        coord = (part.coord[0], 0)
+                    else:
+                        coord = part.coord
+                    if is_scalar:
+                        output_part = part.apply(inj_func_id, other)
+                    else:
+                        output_part = part.apply(inj_func_id, other[coord].data_id)
+                    output_partitions[output_part.coord] = output_part
+        return output_partitions
+
+    if cond_partitions.shape [1] ==1 and partitions.shape[1] > 0:
+        # When series pass same cond_partitions to each column partition of partitions
+        is_broadcast = True
+    else:
+        is_broadcast = False
+    input_futures = {part.data_id: part for row_parts in partitions for part in row_parts}
+    pending_ids = list(input_futures.keys())
+    while pending_ids:
+        ready_ids, pending_ids = Scheduler.wait(pending_ids)
+        for fid in ready_ids:
+            if fid in input_futures:
+                part = input_futures[fid]
+                if is_broadcast:
+                    coord = (part.coord[0], 0)
+                else:
+                    coord = part.coord
+                if is_scalar:
+                    output_part = part.apply(inj_func_id, cond_partitions[coord].data_id, other)
+                else:
+                    output_part = part.apply(inj_func_id, cond_partitions[coord].data_id, other[coord].data_id)
+                output_partitions[output_part.coord] = output_part
+    return output_partitions
 
 
 # TODO: Should repartition to multiple axis partition so that concat and reduction is distributed
@@ -309,7 +359,7 @@ def axis_partition(partitions, axis):
     return output_partitions
 
 
-def mask(partitions, rows_index, columns_index, rows_partition_index_dict, columns_partition_index_dict):
+def mask(partitions, rows_index, columns_index, rows_partition_index_dict, columns_partition_index_dict, is_series=False):
     partitions = apply_func_queue(partitions)
 
     num_rows, num_cols = partitions.shape
@@ -336,7 +386,7 @@ def mask(partitions, rows_index, columns_index, rows_partition_index_dict, colum
                 coord = input_futures[fid].coord
                 row_internal_indices = rows_partition_index_dict[coord[0]]
                 col_internal_indices = columns_partition_index_dict[coord[1]]
-                output_part = input_futures[fid].mask(row_internal_indices, col_internal_indices)
+                output_part = input_futures[fid].mask(row_internal_indices, col_internal_indices, is_series)
                 output_part.coord = row_id_mapping.get(output_part.coord[0]), col_id_mapping.get(output_part.coord[1])
                 output_partitions[output_part.coord] = output_part
 
@@ -474,7 +524,7 @@ def to_numpy(partitions, dtype, copy, na_value):
         to_numpy_partial = partial(pandas.Series.to_numpy, dtype=dtype, copy=copy, na_value=na_value)
         partitions = append_func_queue(partitions, to_numpy_partial)
         partitions = apply_func_queue(partitions)
-        return np.block([[part.get() for part in row_parts] for row_parts in partitions])
+        return np.block([part.get() for part in partitions[:, 0]])
     else:
         to_numpy_partial = partial(pandas.DataFrame.to_numpy, dtype=dtype, copy=copy, na_value=na_value)
         partitions = append_func_queue(partitions, to_numpy_partial)
@@ -496,3 +546,106 @@ def flush(partitions):
     while len(pending_ids) > 0:
         ready_ids, pending_ids = Scheduler.wait(pending_ids)
     return partitions
+
+
+def axis_partition_to_selected_indices(partitions, axis, func, indices, keep_reminding=False):
+    if partitions.size == 0:
+        return np.array([[]])
+
+    if keep_reminding:
+        selected_partitions = partitions
+    else:
+        selected_partitions = partitions if axis else partitions.T
+        selected_partitions = np.array([selected_partitions[i] for i in indices])
+        selected_partitions = selected_partitions if axis else selected_partitions.T
+
+    if axis == 0:
+        reminded_partitions = axis_partition(partitions, axis)[0]
+        applied_partitions = axis_partition(selected_partitions, axis)[0]
+    else:
+        reminded_partitions = axis_partition(partitions, axis)[:, 0]
+        applied_partitions = axis_partition(selected_partitions, axis)[:, 0]
+
+    func_id = Scheduler.put(func)
+    if not keep_reminding:
+        output_partitions = np.ndarray((len(applied_partitions), 1), dtype=object)
+        input_futures = {part.data_id: (part, j, indices[i]) for i, j, part in zip(indices, range(len(indices)), applied_partitions)}
+    else:
+        output_partitions = np.ndarray((len(reminded_partitions), 1), dtype=object)
+        input_futures = {part.data_id: (part, i, indices[i]) for i, part in zip(indices, applied_partitions[list(indices)])}
+
+    pending_ids = list(input_futures.keys())
+    while len(pending_ids) > 0:
+        ready_ids, pending_ids = Scheduler.wait(pending_ids)
+        for fid in ready_ids:
+            if fid in input_futures:
+                input_part, input_part_id, input_internal_indices = input_futures[fid][0], input_futures[fid][1], input_futures[fid][2]
+                output_part = input_part.apply(func_id, internal_indices=input_internal_indices)
+                output_partitions[input_part_id] = output_part
+
+    if keep_reminding:
+        ##fill up the output_partitions with the reminded_partitions
+        for i in range(len(reminded_partitions)):
+            if i not in indices:
+                output_partitions[i] = reminded_partitions[i]
+    result = output_partitions if axis else output_partitions.T
+    return result
+
+
+def reduceByKey(partitions, keyby_func, reduce_func):
+    partitions = apply_func_queue(partitions)
+
+    keyby_func_id = Scheduler.put(keyby_func)
+    reduce_func_id = Scheduler.put(reduce_func)
+    op_actors = Scheduler.get_op_actors()
+    num_actors = len(op_actors)
+    rr_actor_idx = 0
+    input_futures = {part.data_id: part for row_parts in partitions for part in row_parts}
+    pending_ids = list(input_futures.keys())
+    shuffle_pending_ids = []
+    while pending_ids:
+        ready_ids, pending_ids = Scheduler.wait(pending_ids)
+        for fid in ready_ids:
+            if mpd.config.concurrency == "yr":
+                shuffle_fid = op_actors[rr_actor_idx].shuffle.invoke(fid, keyby_func_id)
+            else:
+                shuffle_fid = op_actors[rr_actor_idx].shuffle.remote(fid, keyby_func_id)
+            shuffle_pending_ids.append(shuffle_fid)
+            rr_actor_idx += 1
+            if rr_actor_idx >= num_actors:
+                rr_actor_idx = 0
+
+    while shuffle_pending_ids:
+        ready_ids, shuffle_pending_ids = Scheduler.wait(shuffle_pending_ids)
+
+    output_partitions = np.ndarray((num_actors, 1), dtype=object)
+    for i in range(num_actors):
+        if mpd.config.concurrency == "yr":
+            future_id = op_actors[i].keyed_apply.invoke(reduce_func_id)
+            output_part = Partition(future_id, future_id, coord=(i, 0))
+        else:
+            future_id, meta_data_id = op_actors[i].keyed_apply.remote(reduce_func_id)
+            output_part = Partition(future_id, meta_data_id, coord=(i, 0))
+        output_partitions[output_part.coord] = output_part
+    return output_partitions
+
+
+def remove_empty_rows(partitions):
+    partitions = apply_func_queue(partitions)
+    del_list = []
+    for i, row_part in enumerate(partitions):
+        if row_part[0].num_rows == 0:
+            del_list.append(i)
+    output_partitions = np.delete(partitions, del_list, axis=0)
+
+    input_futures = {part.data_id: (part, i, j) for i, row_parts in enumerate(output_partitions)
+        for j, part in enumerate(row_parts)}
+    pending_ids = list(input_futures.keys())
+    while len(pending_ids) > 0:
+        ready_ids, pending_ids = Scheduler.wait(pending_ids)
+        for fid in ready_ids:
+            if fid in input_futures:
+                input_part, input_row_id, input_col_id = input_futures[fid][0], input_futures[fid][1], input_futures[fid][2]
+                input_part.coord = (input_row_id, input_col_id)
+
+    return output_partitions

@@ -123,8 +123,12 @@ def test_groupby_default_to_pandas_corrwith_filter_ops():
     def groupby_filter(dfs):
         return dfs[0].groupby(by='A').filter(func=lambda x: x['B'].mean() > 3.)
 
+    def groupby_as_index(dfs):
+        return dfs[0].groupby(by='A', as_index=False).filter(func=lambda x: x['B'].mean() <= 3.)
+
     TESTUTIL.compare(groupby_corrwith, create_fn=create_groupby_default_to_pandas_test_frame_two_dfs)
     TESTUTIL.compare(groupby_filter, create_fn=create_groupby_default_to_pandas_test_frame_two_dfs)
+    TESTUTIL.compare(groupby_as_index, create_fn=create_groupby_default_to_pandas_test_frame_two_dfs)
 
 def test_groupby_default_to_pandas_periodic_ops():
     def create_groupby_default_to_pandas_test_frame_periodic(module):

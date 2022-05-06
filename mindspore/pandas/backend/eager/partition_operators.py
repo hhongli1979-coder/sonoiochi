@@ -1,4 +1,3 @@
-from collections import defaultdict
 from math import ceil
 import numpy as np
 import pandas
@@ -16,12 +15,22 @@ def map(partitions, map_func):
     return output_partitions
 
 
-def injective_map(partitions, func):
+def injective_map(partitions, cond_partitions, other, func, is_scalar):
     lrows, lcols = partitions.shape
+    if lcols > 1 and cond_partitions.shape[1] ==1:
+        is_broadcast = True
+    else:
+        is_broadcast = False
     output_partitions = np.ndarray(partitions.shape, dtype=object)
     for i in range(lrows):
         for j in range(lcols):
-            output_partitions[i, j] = Partition.put(data=func(i, j)(partitions[i, j].get()), coord=(i, j))
+            if is_scalar:
+                if is_broadcast:
+                    output_partitions[i, j] = partitions[i, j].apply(func, cond_partitions[i, 0].get(), other)
+                else:
+                    output_partitions[i, j] = partitions[i, j].apply(func, cond_partitions[i, j].get(), other)
+            else:
+                output_partitions[i, j] = partitions[i, j].apply(func, cond_partitions[i, j].get(), other[i, j].get())
     return output_partitions
 
 
@@ -61,6 +70,8 @@ def to_pandas(partitions, force_series=False):
         output_df = pandas.concat(row_dfs)
     if force_series and  isinstance(output_df, pandas.DataFrame):
         output_df = output_df.squeeze()
+        if not isinstance(output_df, pandas.Series):
+            return pandas.Series(output_df)
     return output_df
 
 
@@ -73,7 +84,7 @@ def values(partitions):
         row_dfs = [pandas.concat([part.get() for part in row_parts], axis=1) for row_parts in partitions]
         output_df = pandas.concat(row_dfs)
     else:
-        output_df = [ part for row_parts in partitions  for part in row_parts[0].get()] 
+        output_df = [ part for row_parts in partitions  for part in row_parts[0].get()]
     return output_df
 
 
@@ -124,13 +135,13 @@ def get_row_lengths(partitions):
     return row_lengths
 
 
-def mask(partitions, rows_index, columns_index, rows_partition_index_dict, columns_partition_index_dict):
+def mask(partitions, rows_index, columns_index, rows_partition_index_dict, columns_partition_index_dict, is_series=False):
     ##optimize the case where we select all rows
     ##when we select all rows or columns the partition_index_dict is {i: slice(None) for i in range(num_rows or num_columns)}
     output_partitions = np.array(
         [
             [
-                partitions[row_idx][col_idx].mask(row_internal_indices, col_internal_indices)
+                partitions[row_idx][col_idx].mask(row_internal_indices, col_internal_indices, is_series)
                 for col_idx, col_internal_indices in columns_partition_index_dict.items()
             ]
             for row_idx, row_internal_indices in rows_partition_index_dict.items()
@@ -187,83 +198,6 @@ def squeeze(partitions, axis=None):
         [part.squeeze(axis) for part in row_partitions]
         for row_partitions in partitions
     ])
-    return output_partitions
-
-
-def get_dict_of_internal_index(part_sizes, indices):
-    """Get internal index of input indices.
-
-    Args:
-        part_sizes (np.ndarray): size of each partition on either axis 0 or 1.
-        indices (np.ndarray): array of integers to be transformed to internal indices.
-
-    Returns:
-        result_dict (dict): dictionary where the key is partition id and the value is
-        np.ndarray of internal indices in that partition.
-    """
-    result_dict = defaultdict(list)
-    if not len(indices):
-        result_dict[0] = []
-        return result_dict
-    part_num = len(part_sizes)
-    part_sizes = np.append(0, part_sizes)
-    part_sizes_cumsum = part_sizes.cumsum()
-    part_sizes_cumsum = np.append(part_sizes_cumsum[:-1], np.iinfo(part_sizes_cumsum.dtype).max)
-    part_global_start = part_sizes_cumsum[:-1]
-    part_global_end = part_sizes_cumsum[1:]
-    partition_ids = np.digitize(indices, part_global_end)
-    count_arr = np.bincount(partition_ids, minlength=part_num)
-    part_counts = np.repeat(np.arange(part_num), count_arr)
-    part_bounds = np.repeat(part_global_start, count_arr)
-    internal_ids = np.subtract(indices, part_bounds)
-    partition_ids_with_indices = list(zip(part_counts, internal_ids))
-    for k, v in partition_ids_with_indices:
-        result_dict[k].append(v)
-    return result_dict
-
-
-def indexing_mask(partitions, rows_index, columns_index):
-    partition_column_widths = get_column_widths(partitions)
-    partition_row_lengths = get_row_lengths(partitions)
-
-    if rows_index is not None:
-        rows_partition_index_dict = get_dict_of_internal_index(partition_row_lengths, rows_index)
-    if columns_index is not None:
-        columns_partition_index_dict = get_dict_of_internal_index(partition_column_widths, columns_index)
-
-    if rows_index is None and columns_index is not None:
-        output_partitions = np.array(
-            [
-                [
-                    partitions[row_idx][col_idx].mask(None, col_internal_indices)
-                    for col_idx, col_internal_indices in columns_partition_index_dict.items()
-                ]
-                for row_idx in range(partitions.shape[0])
-            ]
-        )
-    elif columns_index is None and rows_index is not None:
-        output_partitions = np.array(
-            [
-                [
-                    partitions[row_idx][col_idx].mask(row_internal_indices, None)
-                    for col_idx in range(partitions.shape[1])
-                ]
-                for row_idx, row_internal_indices in rows_partition_index_dict.items()
-            ]
-        )
-    else:
-        output_partitions = np.array(
-            [
-                [
-                    partitions[row_idx][col_idx].mask(row_internal_indices, col_internal_indices)
-                    for col_idx, col_internal_indices in columns_partition_index_dict.items()
-                ]
-                for row_idx, row_internal_indices in rows_partition_index_dict.items()
-            ]
-         )
-    ## Since whole partitions could be dropped above, need to make sure coord index is correct now
-    reset_coord(output_partitions)
-
     return output_partitions
 
 
@@ -527,5 +461,16 @@ def update(partitions, new_partitions):
     )
     return output_partitions
 
+
 def flush(partitions):
     return partitions
+
+
+def remove_empty_rows(partitions):
+    del_list = []
+    for i, row_part in enumerate(partitions):
+        if len(row_part[0].get().index) == 0:
+            del_list.append(i)
+    output_partitions = np.delete(partitions, del_list, axis=0)
+    reset_coord(output_partitions)
+    return output_partitions

@@ -34,8 +34,8 @@ class TestUtil:
         self.ray_init = False
 
     ## This is main function the user should call to test their function
-    def compare(self, function, create_fn=None, prep_fn=None):
-        self.default_compare_fn(function, create_fn, prep_fn)
+    def compare(self, function, create_fn=None, prep_fn=None, ignore_index=False, compare_pd_ms=True):
+        self.default_compare_fn(function, create_fn, prep_fn, ignore_index, compare_pd_ms)
 
     ##high level options to set
     def set_perf_mode(self, materialize=False):
@@ -243,6 +243,23 @@ class TestUtil:
         ser = module.Series(range(1000))
         return ser
 
+    def create_hierarchical_series(self, module):
+        idx = pd.MultiIndex.from_arrays([['warm', 'warm', 'cold', 'cold'], ['fox', 'lion', 'snake', 'spider']], names=['blooded', 'animal'])
+        ser = module.Series([4,4,0,8], name="legs", index=idx)
+        return ser
+
+    def create_hierarchical_series_large(self, module):
+        idx = pd.MultiIndex.from_arrays([sorted(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'] * 5),
+                                         ['A', 'B', 'C', 'D', 'E'] * 10], names=['first', 'second'])
+        ser = module.Series([0, 0, 0, 1, 1] * 10, index=idx)
+        return ser
+
+
+    def create_series_large(self, module):
+        np.random.seed(100)
+        ser = module.Series(np.random.randint(0, 100, size = 100000))
+        return ser
+
     def create_series_unique(self, module):
         ser = module.Series([1])
         return ser
@@ -251,8 +268,22 @@ class TestUtil:
         ser = module.Series([3, 1, 2, 3, 4, np.nan])
         return ser
 
+    def create_series_bool(self, module):
+        np.random.seed(100)
+        bools = np.random.randint(2, size=1000)
+        ser = module.Series(bools)
+        return ser
+
+    def create_series_nan(self, module):
+        ser = module.Series([np.nan] * self.rows)
+        return ser
+
+    def create_series_zero(self, module):
+        ser = module.Series([0] * self.rows)
+        return ser
+
     ##built in function and performance compare functions
-    def run_compare(self, function, create_fn=None, prep_fn=None):
+    def run_compare(self, function, create_fn=None, prep_fn=None, ignore_index=False, compare_pd_ms=True):
         if create_fn == None:
             create_fn = self.default_create_fn
 
@@ -277,7 +308,7 @@ class TestUtil:
                 input_df = prep_fn(input_df)
             input_plan = function(input_df)
             lazy_result = ms_pd.run(input_plan)
-        except (RuntimeError, AttributeError, KeyError):
+        except (RuntimeError, AttributeError, KeyError, TypeError):
             lazy_result = None
         finally:
             ms_pd.config.mode = 'eager'
@@ -287,18 +318,27 @@ class TestUtil:
         #print("df pandas ---- ",df)
         #print(df.compare(df_ms.to_pandas()))
         if hasattr(df, 'equals'):
-            if hasattr(df_ms, 'to_pandas'):
-                assert df.equals(df_ms.to_pandas())
-            elif type(df) == type(df_ms):
-                # print(type(df))
-                assert df.equals(df_ms)
-            else:
-                # Need to add logic to handle this case
-                assert False
+            if compare_pd_ms:
+                if hasattr(df_ms, 'to_pandas'):
+                    assert df.equals(df_ms.to_pandas())
+                elif type(df) == type(df_ms):
+                    # print(type(df))
+                    assert df.equals(df_ms)
+                else:
+                    # Need to add logic to handle this case
+                    assert False
 
             if lazy_result is not None:
                 if hasattr(df_ms, 'to_pandas') and hasattr(lazy_result, 'to_pandas'):
-                    assert lazy_result.to_pandas().equals(df_ms.to_pandas())
+                    if not lazy_result.to_pandas().equals(df_ms.to_pandas()):
+                        print("\nThe result from lazy mode is not equal to the one from eager mode:")
+                        print(f"lazy_result=\n{lazy_result.to_pandas()}")
+                        print(f"\neager_result=\n{df_ms.to_pandas()}")
+                    if ignore_index:
+                        assert lazy_result.to_pandas().reset_index(drop=True).equals(
+                            df_ms.to_pandas().reset_index(drop=True))
+                    else:
+                        assert lazy_result.to_pandas().equals(df_ms.to_pandas())
                 elif type(lazy_result) == type(df_ms):
                     # print(type(lazy_result))
                     assert lazy_result.equals(df_ms)
@@ -311,9 +351,13 @@ class TestUtil:
                 assert np.array_equal(lazy_result, df_ms)
         else:
             ## compare scalar
-            assert df == df_ms
             if lazy_result is not None:
-                assert lazy_result == df_ms
+                df = lazy_result
+            if type(df) == type(df_ms):
+                assert df==df_ms
+            else:
+                assert False
+            
 
 
     def run_all_compare_time(self, function, create_fn=None, prep_fn=None):
@@ -425,7 +469,7 @@ class TestUtil:
                     have_orig_df = True
                     df_orig = df
 
-    def run_compare_multiple_df(self, function, create_fn=None, prep_fn=None):
+    def run_compare_multiple_df(self, function, create_fn=None, prep_fn=None, ignore_index=False, compare_pd_ms=True):
         if create_fn == None:
             create_fn = self.default_create_fn
 

@@ -18,12 +18,16 @@ from mindspore.pandas.util import *
 
 from .partition import Partition
 ## These operators do not have parallel implementation, fall back to single thread
-from .partition_operators import to_pandas, to_numpy, mask, indexing_mask, get_axis_repart_range, values, get_axis_split_points
+from .partition_operators import to_pandas, to_numpy, mask, get_axis_repart_range, values, get_axis_split_points, remove_empty_rows
 
-def map(partitions, map_func):
+def map(partitions, map_func, pass_coord = False):
     output_partitions = np.ndarray(partitions.shape, dtype=object)
     with concurrent.futures.ThreadPoolExecutor() as executor:
-        future_parts = {executor.submit(part.apply, map_func) : part for row_parts in partitions for part in row_parts}
+        if pass_coord:
+            future_parts = {executor.submit(part.apply, map_func, coord=(row_idx, col_idx)) :
+            part for row_idx, row_parts in enumerate(partitions) for col_idx, part in enumerate(row_parts)}
+        else:
+            future_parts = {executor.submit(part.apply, map_func) : part for row_parts in partitions for part in row_parts}
         for future in concurrent.futures.as_completed(future_parts):
             input_part = future_parts[future]
             output_part = future.result()
@@ -31,14 +35,39 @@ def map(partitions, map_func):
     return output_partitions
 
 
-def injective_map(partitions, func):
-    def map_func(part_func, part, coord):
-        return Partition.put(data=part_func(part), coord=coord)
+def injective_map(partitions, cond_partitions, other, func, is_scalar):
     lrows, lcols = partitions.shape
     output_partitions = np.ndarray(partitions.shape, dtype=object)
+    if cond_partitions is None:
+        # func.__call__(df, other)
+        with concurrent.futures.ThreadPoolExecutor() as executor:
+            if is_scalar:
+                future_parts = {executor.submit(partitions[i, j].apply, func, other) : (i, j)
+                                for i in range(lrows) for j in range(lcols)}
+            else:
+                future_parts = {executor.submit(partitions[i, j].apply, func, other[i][j].data) : (i, j)
+                                for i in range(lrows) for j in range(lcols)}
+            for future in concurrent.futures.as_completed(future_parts):
+                output_part = future.result()
+                output_partitions[output_part.coord] = output_part
+        return output_partitions
+
+    # func.__call__(df, cond, other)
+    if lcols > 1 and cond_partitions.shape[1] == 1:
+        is_broadcast = True
+    else:
+        is_broadcast = False
     with concurrent.futures.ThreadPoolExecutor() as executor:
-        future_parts = {executor.submit(map_func, func(i, j), partitions[i, j].get(), (i, j)): (i, j)
-                        for i in range(lrows) for j in range(lcols)}
+        if is_scalar:
+            if is_broadcast:
+                future_parts = {executor.submit(partitions[i, j].apply, func, cond_partitions[i,0].get(), other): (i, j)
+                                for i in range(lrows) for j in range(lcols)}
+            else:
+                future_parts = {executor.submit(partitions[i, j].apply, func, cond_partitions[i,j].get(), other): (i, j)
+                                for i in range(lrows) for j in range(lcols)}
+        else:
+            future_parts = {executor.submit(partitions[i, j].apply, func, cond_partitions[i,j].get(), other[i,j].get()): (i, j)
+                            for i in range(lrows) for j in range(lcols)}
         for future in concurrent.futures.as_completed(future_parts):
             output_part = future.result()
             output_partitions[output_part.coord] = output_part
@@ -48,6 +77,7 @@ def injective_map(partitions, func):
 def reduce(partitions, reduce_func, axis=0):
     num_rows, num_cols = partitions.shape
     is_pandas = partitions[0][0].container_type == pandas.Series or partitions[0][0].container_type == pandas.DataFrame
+    is_series = partitions[0][0].container_type == pandas.Series
     def wrap_partitions(axis, idx, is_pandas=True):
         if axis == 0:
             if is_pandas:
@@ -58,13 +88,18 @@ def reduce(partitions, reduce_func, axis=0):
         else:
             data = pandas.concat([part.get() for part in partitions[idx, :]], axis=axis)
             coord = (idx, 0)
-        if is_pandas:
+        if is_pandas and not is_series:
             data_r, data_c = data.shape
         else:
             data_r, data_c = (len(data), 1)
         data = reduce_func(data)
+        #if result is scalar, return directly
+        if np.isscalar(data):
+            return data
         if isinstance(data, pandas.Series):
             data = data.to_frame()
+        if is_series:
+            return Partition.put(data=data, coord=coord, num_rows=data_r)
         return Partition.put(data=data, coord=coord, num_rows=data_r, num_cols=data_c)
 
     with concurrent.futures.ThreadPoolExecutor() as executor:
@@ -83,7 +118,7 @@ def reduce(partitions, reduce_func, axis=0):
 
     return output_parts
 
-def combine_reduce(partitions, other_df_partitions, reduce_func):
+def combine_reduce(partitions, other_df_partitions, orig_df_cols, orig_other_cols, reduce_func):
     num_cols = partitions.shape[1]
     other_cols = other_df_partitions.shape[1]
 
@@ -126,9 +161,10 @@ def combine_reduce(partitions, other_df_partitions, reduce_func):
             data_r, data_c = data.shape
 
         if idx >= num_cols:
-            data = reduce_func(data2, data)
+            data = reduce_func(data2, data, orig_other_cols, orig_df_cols)
         else:
-            data = reduce_func(data, data2)
+            data = reduce_func(data, data2, orig_df_cols, orig_other_cols)
+
         return Partition.put(data=data, coord=coord, num_rows=data_r, num_cols=data_c)
 
     with concurrent.futures.ThreadPoolExecutor() as executor:
@@ -518,6 +554,7 @@ def axis_repartition(parts, axis=0, mblock_size=32, by='size', by_data=None):
                                                          mblock_size=mblock_size,
                                                          by=by,
                                                          by_data=by_data)
+
     if axis == 0:
         new_shape_row = axis_size
         new_shape_col = len(parts[0])

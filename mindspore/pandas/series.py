@@ -213,10 +213,30 @@ class Series(PlanOpMixin):
             raise NotImplementedError(f"argument file_value {fill_value} is not supported yet.")
         if axis != 0 and axis != 'index':
             raise NotImplementedError(f"argument axis {axis} is not supported yet.")
-        if not is_scalar(other):
-            raise NotImplementedError(f"argument other {other} is not supported yet.")
 
-        return self._qc.series_comp_op(self, func, other, level, fill_value, axis)
+        if (
+            func == 'eq' or
+            func == 'le' or
+            func == 'lt' or
+            func == 'ge' or
+            func == 'gt' or
+            func == 'ne'
+        ):
+            if (
+                isinstance(other, list) or
+                isinstance(other, np.ndarray) or
+                isinstance(other, pandas.Series)
+            ):
+                other_series = Series(other)
+                return self._qc.series_comp_op(self, func, other_series, False, level, fill_value, axis)
+            elif isinstance(other, Series):
+                return self._qc.series_comp_op(self, func, other, False, level, fill_value, axis)
+            elif is_scalar(other):
+                return self._qc.series_comp_op(self, func, other, True, level, fill_value, axis)
+            else:
+                raise TypeError(f"argument other of type {type(other)} is not supported.")
+        else:
+            raise ValueError(f"argument func {func} is not supported.")
 
     def eq(self, other, level=None, fill_value=None, axis=0):
         return self._comp_op('eq', other, level, fill_value, axis)
@@ -350,3 +370,21 @@ class Series(PlanOpMixin):
             downcast=downcast,
         )
         return output_dataframe
+
+    def isna(self):
+        output_series = self._qc.isna(input_dataframe=self, is_series=True)
+        return output_series
+
+    def isnull(self):
+        return self.isna()
+
+    def max(self, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):    
+        result = self._qc.max(self, axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
+        return result
+
+    def min(self, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):      
+        result = self._qc.min(self, axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
+        return result
+
+    def any(self, axis=0, bool_only=None, skipna=True, level=None, **kwargs):
+        return self._qc.any(self, axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)

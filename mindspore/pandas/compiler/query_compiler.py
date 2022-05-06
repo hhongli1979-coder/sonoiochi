@@ -44,7 +44,7 @@ class QueryCompiler:
 
     @classmethod
     def groupby(
-        cls, input_dataframe,
+            cls, input_dataframe,
             by=None,
             axis=0,
             level=None,
@@ -57,21 +57,29 @@ class QueryCompiler:
     ):
         by_dataframe = None
         by_names = None
-        drop = False
+        drop = as_index
         if hashable(by) and not isinstance(by, pandas.Grouper):
-            drop = by in input_dataframe.columns
             if axis == 0 and by in input_dataframe.columns:
-                by_dataframe = input_dataframe.backend_frame.get_columns(by)
+                # TODO: Check for 'by' is function and 'by' is dictionary and create test cases
+                if isinstance(by, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
+                    by_dataframe = input_dataframe.backend_frame.get_columns(by, is_series=False)
+                else:
+                    by_dataframe = input_dataframe.backend_frame.get_columns(by, is_series=True)
                 by_names = by
             else:
                 raise NotImplementedError("Current groupby doesn't support the single key not in the columns.")
         elif isinstance(by, list):
+            if not isinstance(input_dataframe, mpd.DataFrame):
+                raise NotImplementedError(f"Current Groupby doesn't support input type {type(input_dataframe)}.")
             # Implementing all by in the dataframe columns
             if axis == 0 and all((hashable(b) and b in input_dataframe.columns) for b in by):
-                by_dataframe = input_dataframe.backend_frame.get_columns(by)
+                if isinstance(by, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
+                    by_dataframe = input_dataframe.backend_frame.get_columns(by, is_series=False)
+                else:
+                    by_dataframe = input_dataframe.backend_frame.get_columns(by, is_series=True)
                 by_names = by
-            drop = True
         elif isinstance(by, pandas.Grouper):
+            drop = True
             pass
         else:
             raise NotImplementedError(f"Current DataFrame groupby doesn't support {type(by)} type keys.")
@@ -122,18 +130,24 @@ class QueryCompiler:
     @classmethod
     def max(cls, input_dataframe, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):
         fold_func = ff.max(axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
-
-        frame = input_dataframe.backend_frame.fold(fold_func)
-        return mpd.Series(backend_frame=frame)
+        result = input_dataframe.backend_frame.fold(fold_func)
+        if is_scalar(result):
+            return result
+        else:
+            if result.series_like:
+                return mpd.Series(backend_frame=result)
+            return mpd.DataFrame(backend_frame=result)
 
     @classmethod
     def min(cls, input_dataframe, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):
         fold_func = ff.min(axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
-
-        frame = input_dataframe.backend_frame.fold(fold_func)
-        if frame.series_like:
-            return mpd.Series(backend_frame=frame)
-        return mpd.Series(backend_frame=frame)
+        result = input_dataframe.backend_frame.fold(fold_func)
+        if is_scalar(result):
+            return result
+        else:
+            if result.series_like:
+                return mpd.Series(backend_frame=result)
+            return mpd.DataFrame(backend_frame=result)
 
     @classmethod
     def from_numpy(cls, input_array):
@@ -169,20 +183,54 @@ class QueryCompiler:
         input_dataframe: DataFrameGroupBy type
         """
         map_func, reduce_func = get_groupby_reduce_functions(groupby_method_name, by_names)
-        if drop:
+        if axis == 0:  # The value in argument `drop` is passed into `groupby_reduce()`.
             by_list = [by] if not isinstance(by, list) else by
-            if axis == 0:
-                masked_dataframe = cls.groupby_drop(input_dataframe, columns=by_list)
-            else:
-                masked_dataframe = cls.groupby_drop(input_dataframe, index=by_list)
-            frame = masked_dataframe.groupby_reduce(axis, by_dataframe, map_func, reduce_func, **kwargs)
+            masked_dataframe = cls.groupby_drop(input_dataframe, columns=by_list)
+            frame = masked_dataframe.groupby_reduce(axis, by_dataframe, drop, map_func, reduce_func, **kwargs)
+        elif drop:  # and axis == 1 or grouped by column(s)
+            by_list = [by] if not isinstance(by, list) else by
+            masked_dataframe = cls.groupby_drop(input_dataframe, index=by_list)
+            frame = masked_dataframe.groupby_reduce(axis, by_dataframe, drop, map_func, reduce_func, **kwargs)
         else:
-            frame = input_dataframe._backend_frame.groupby_reduce(axis, by_dataframe, map_func, reduce_func, **kwargs)
-        # Get the partitions in the first-column chunk
+            frame = input_dataframe._backend_frame.groupby_reduce(axis, by_dataframe, drop, map_func, reduce_func,
+                                                                  **kwargs)
+
+        """
+        Aggregate function `size()` needs a special handle. The output contains only the column name "size".
+        If the `groupby`'s argument as_index is set to False, then the output will include the grouping column.
+        For example:
+        if the input dataframe is
+
+        df = pd.DataFrame({'c1': [1, 2, 1, 3]})
+
+        The output of `df.groupby(by='c1').size()` is a Series shown below
+
+        c1
+        1  2
+        2  1
+        3  1
+        dtype: int64
+
+        The output of `df.groupby(by='c1', as_index=False).size()` is a DataFrame shown below
+
+           c1  size
+        0   2     2
+        1   4     2
+        2   6     2
+
+        """
+        squeeze = False
         if groupby_method_name == 'size':
-            frame = frame.mask(rows_index=None, columns_index=[0])
-        if isinstance(input_dataframe, mpd.groupby.SeriesGroupBy) or groupby_method_name == 'size':
-            result = mpd.Series(backend_frame=frame.squeeze())
+            if drop:
+                frame = frame.mask(rows_index=None, columns_index=[0])
+                squeeze = True
+            else:
+                frame = frame.mask(rows_index=None, columns_index=[0, 1])
+                map_func = ff.rename(columns={0: 'size'})
+                frame = frame.fold(map_func, axis=1)
+
+        if isinstance(input_dataframe, mpd.groupby.SeriesGroupBy) or squeeze:
+                result = mpd.Series(backend_frame=frame.squeeze())
         else:
             result = mpd.DataFrame(backend_frame=frame)
         return result
@@ -236,29 +284,32 @@ class QueryCompiler:
     @classmethod
     def std(cls, input_dataframe, axis, skipna, level, ddof, numeric_only, **kwargs):
         map_func = ff.std(axis=axis, skipna=skipna, level=level,
-                                    ddof=ddof, numeric_only=numeric_only,**kwargs)
+                          ddof=ddof, numeric_only=numeric_only, **kwargs)
 
         frame = input_dataframe.backend_frame.fold(map_func, axis=axis)
 
         # maybe return mpd.Series
-        return mpd.DataFrame(backend_frame=frame)
+        if level is None:
+            return mpd.Series(backend_frame=frame)
+        else:
+            return mpd.DataFrame(backend_frame=frame)
 
     @classmethod
-    def rename(cls, input_dataframe, mapper=None, * , index=None, columns=None, axis=None,
-                copy=True, inplace=False, level=None, errors='ignore'):
+    def rename(cls, input_dataframe, mapper=None, *, index=None, columns=None, axis=None,
+               copy=True, inplace=False, level=None, errors='ignore'):
         if (columns != None or index != None):
             map_func = ff.rename(mapper=mapper, index=index, columns=columns, axis=axis,
-                                    copy=copy, inplace=inplace, level=level, errors=errors)
+                                 copy=copy, inplace=inplace, level=level, errors=errors)
 
             if (columns != None):
-                frame= input_dataframe.backend_frame.fold(map_func, axis=1)
+                frame = input_dataframe.backend_frame.fold(map_func, axis=1)
             elif (index != None):
-                frame= input_dataframe.backend_frame.fold(map_func, axis=0)
+                frame = input_dataframe.backend_frame.fold(map_func, axis=0)
 
             return mpd.DataFrame(backend_frame=frame)
 
         map_func = ff.rename(mapper=mapper, index=index, columns=columns, axis=axis,
-                    copy=copy, inplace=inplace, level=level, errors=errors)
+                             copy=copy, inplace=inplace, level=level, errors=errors)
 
         frame = input_dataframe.backend_frame.map(map_func)
 
@@ -267,19 +318,21 @@ class QueryCompiler:
     @classmethod
     def isna(cls, **kwargs):
         input_dataframe = kwargs.pop("input_dataframe", None)
+        is_series = kwargs.pop("is_series", False)
         func = ff.isna(**kwargs)
         frame = input_dataframe.backend_frame.map(func)
-        return mpd.DataFrame(backend_frame=frame)
+        if is_series:
+            return mpd.Series(backend_frame=frame)
+        else:
+            return mpd.DataFrame(backend_frame=frame)
 
     @classmethod
     def dtypes(cls, **kwargs):
         input_dataframe = kwargs.pop("input_dataframe", None)
         func = ff.dtypes(**kwargs)
         frame = input_dataframe.backend_frame.map(func)
-
-        output_frame = frame.fold(ff.dtypes_post(),0)
+        output_frame = frame.fold(ff.dtypes_post(), 0)
         return mpd.Series(output_frame)
-
 
     @classmethod
     def isin(cls, **kwargs):
@@ -317,16 +370,30 @@ class QueryCompiler:
 
     @classmethod
     def getitem_array(cls, input_dataframe, key):
+        if isinstance(key, slice):
+            return cls.getitem_row_array(input_dataframe, key)
+
+        if isinstance(key, mpd.Series):
+            get_item_fn = ff.get_item()
+            df_row_split_points = input_dataframe.backend_frame.get_axis_split_points(axis=0)
+            key_row_split_points = key.backend_frame.get_axis_split_points(axis=0)
+            if not np.array_equal(df_row_split_points, key_row_split_points):
+                key = key.backend_frame.axis_repartition(axis=0, by='split_pos', by_data=df_row_split_points)
+                frame = input_dataframe.backend_frame.injective_map(key, None, get_item_fn, is_scalar=True)
+            else:
+                frame = input_dataframe.backend_frame.injective_map(key.backend_frame, None, get_item_fn, is_scalar=True)
+            ###delete the empty dataframe if any exists in the output_partitions
+            frame = frame.remove_empty_rows()
+            return type(input_dataframe)(frame)
+            
         index = input_dataframe.backend_frame.index
         columns = input_dataframe.backend_frame.columns
-        if isinstance(key, mpd.Series):
-            key = key.values
         if is_bool_indexer(key) or is_boolean_array(key):
             if isinstance(key, pandas.Series) and not key.index.equals(index):
                 warning.warn(
-                "Boolean Series key will be reindexed to match DataFrame index.",
-                PendingDeprecationWarning,
-                stacklevel=3)
+                    "Boolean Series key will be reindexed to match DataFrame index.",
+                    PendingDeprecationWarning,
+                    stacklevel=3)
             elif len(key) != len(index):
                 raise ValueError(f"Item wrong length {len(key)} instead of {len(index)}.")
             key = check_bool_indexer(index, key)
@@ -338,29 +405,46 @@ class QueryCompiler:
                 return cls.from_pandas(pandas.DataFrame(columns=columns))
         else:
             if any(k not in columns for k in key):
+                # If this code is change, please update the error msg in `project_with_pred`.
                 msg = str([k for k in key if k not in columns]).replace(",", "")
                 raise KeyError(f"{msg} not in index")
             return cls.getitem_column_array(input_dataframe, key)
 
     @classmethod
     def project_with_pred(cls, df, columns, lhs: str, op: str, rhs: int):
-        if isinstance(columns, list):
+        df_columns = df.columns
+        if isinstance(columns, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
             output_series = False
+            # Flag an error if the projected column(s) are not in the input dataframe
+            # This is in line with the error raised in `getitem_array`.
+            if any(c not in df_columns for c in columns):
+                msg = str([c for c in columns if c not in df_columns]).replace(",", "")
+                raise KeyError(f"{msg} not in index")
         else:
             output_series = True
+            # Flag an error if the projected column is not in the input dataframe
+            # This is in line with the error raised in `getitem_column`.
+            if columns not in df.columns:
+                raise AttributeError(f"{type(df).__name__} object has no attribute '{columns}'")
             columns = [columns]
-        frame = df.backend_frame.get_row_with_pred(columns, lhs, op, rhs)
         if output_series:
+            frame = df.backend_frame.get_columns(columns, lhs, op, rhs, is_series=True)
             return mpd.Series(frame)
         else:
+            frame = df.backend_frame.get_columns(columns, lhs, op, rhs, is_series=False)
             return mpd.DataFrame(frame)
 
     @classmethod
     def getitem_column(cls, input_dataframe, key):
         key = apply_if_callable(key, input_dataframe)
         if key not in input_dataframe.columns or cls.has_multiindex(input_dataframe, axis=1):
+            # If this code is change, please update the error msg in `project_with_pred`.
             raise AttributeError(f"{type(input_dataframe).__name__} object has no attribute '{key}'")
-        ser = cls.getitem_column_array(input_dataframe, key)
+        if isinstance(key, str):
+            is_series = True
+        else:
+            is_series = False
+        ser = cls.getitem_column_array(input_dataframe, key, is_series)
         # Does the squeeze on the column axis always results in a Series?
         if isinstance(ser, mpd.Series):
             ser._parent = input_dataframe
@@ -369,12 +453,14 @@ class QueryCompiler:
         return ser
 
     @classmethod
-    def getitem_column_array(cls, input_dataframe, columns=None):
+    def getitem_column_array(cls, input_dataframe, columns=None, is_series=False):
         """
         This function is not called from any external pandas API.
         """
-        frame = input_dataframe.backend_frame.get_columns(columns)
-        if is_scalar(columns)  and frame.series_like:
+        frame = input_dataframe.backend_frame.get_columns(columns, is_series=is_series)
+        if is_series:
+            return mpd.Series(frame)
+        elif is_scalar(columns) and hasattr(frame, 'columns') and frame.series_like:
             return mpd.Series(frame)
         return mpd.DataFrame(frame)
 
@@ -386,7 +472,6 @@ class QueryCompiler:
         frame = input_dataframe.backend_frame.get_rows(indexes)
         input_type = type(input_dataframe)
         return input_type(frame)
-        #return mpd.DataFrame(frame)
 
     @classmethod
     def getitem_row_array_with_pred(cls, input_dataframe, columns, lhs: str, op: str, rhs: int):
@@ -400,6 +485,24 @@ class QueryCompiler:
             return mpd.Series(frame)
         else:
             return mpd.DataFrame(frame)
+
+    @classmethod
+    def append(cls,input_dataframe, other, ignore_index=False, verify_integrity=False, sort=False, **kwargs):
+        append_df = input_dataframe.backend_frame.append(other.backend_frame, ignore_index=ignore_index, verify_integrity=verify_integrity, sort=sort, **kwargs)
+        output_df = mpd.DataFrame(append_df)
+        if ignore_index or sort:
+            resetindex_df = cls.reset_index(output_df, drop=True)
+            output_df = resetindex_df
+        elif verify_integrity:
+            list_input = list(input_dataframe.index)
+            list_other = list(other.index)
+            for i in range(len(list_input)):
+                for j in range(len(list_other)):
+                    if list_input[i] == list_other[j]:
+                        raise ValueError(f"creating index with duplicates.")
+        if sort:
+            output_df = resetindex_df.sort_index(axis=1)
+        return output_df
 
     @classmethod
     def merge(cls, **kwargs):
@@ -493,7 +596,7 @@ class QueryCompiler:
         try:
             if func_name in ['loc', 'iloc']:
                 assert len(args) == 3
-                getattr(pandas_df, func_name)[args[0]][args[1]]=args[2]
+                getattr(pandas_df, func_name)[args[1], args[0]] = args[2]
                 df.backend_frame.update(pandas_df)
                 return
             else:
@@ -522,7 +625,8 @@ class QueryCompiler:
 
     @classmethod
     def groupby_default_to_pandas(cls, input_dataframe, groupby_method_name, **kwargs):
-        pandas_groupbyframe = input_dataframe._backend_frame.to_pandas().groupby(input_dataframe._by)
+        pandas_groupbyframe = input_dataframe._backend_frame.to_pandas().groupby(input_dataframe._by,
+                                                                                 as_index=input_dataframe._drop)
 
         for param_name, param in kwargs.items():
             if hasattr(param, "backend_frame"):
@@ -585,12 +689,12 @@ class QueryCompiler:
         return mpd.DataFrame(result)
 
     @classmethod
-    def combine(cls, input_dataframe, other_dataframe, df_shapes, func, fill_value=None, overwrite=True, **kwargs):
+    def combine(cls, input_dataframe, other_dataframe, orig_df_cols, orig_other_cols, df_shapes, func, fill_value=None, overwrite=True, **kwargs):
         fold_func = ff.combine(func=func,
                                fill_value=fill_value,
                                overwrite=overwrite,
                                **kwargs)
-        frame = input_dataframe.backend_frame.combine_fold(other_dataframe.backend_frame, fold_func, df_shapes)
+        frame = input_dataframe.backend_frame.combine_fold(other_dataframe.backend_frame, orig_df_cols, orig_other_cols, fold_func, df_shapes)
         return mpd.DataFrame(backend_frame=frame)
 
     @classmethod
@@ -606,11 +710,11 @@ class QueryCompiler:
                     margins_name: str,
                     observed: bool,
                     sort: bool,
-    ):
+                    ):
         '''
         Based on pivot_table from pandas, with modifications:
         (1) Use parallelized groupby,
-        (2) Aggregrate grouped columns using only the 
+        (2) Aggregrate grouped columns using only the
             available Mindspore DataFrameGroupBy reduction
             methods,
         (3) Convert to pandas for handling fp accuracy, margins,
@@ -672,13 +776,13 @@ class QueryCompiler:
                 raise RuntimeError(f"{aggfunc} not supported")
 
             # Apply aggregration function on grouped dataframe
-            agged = groupby_attr()    
+            agged = groupby_attr()
 
         agged_pandas = None
         if (
-            isinstance(agged, mpd.DataFrame)
-            and dropna
-            and len(agged.columns)
+                isinstance(agged, mpd.DataFrame)
+                and dropna
+                and len(agged.columns)
         ):
             agged = agged.dropna(how="all")
 
@@ -706,7 +810,7 @@ class QueryCompiler:
             agged = mpd.DataFrame(agged_pandas)
 
         table = agged
-        
+
         # Unstack the upper index levels
         if table.index.nlevels > 1 and index:
             index_names = agged.index.names[: len(index)]
@@ -726,7 +830,7 @@ class QueryCompiler:
                     cartesian_product(table.index.levels), names=table.index.names
                 )
                 if isinstance(table, mpd.DataFrame):
-                    #MultiIndex not supported for mpd.DataFrame.reindex
+                    # MultiIndex not supported for mpd.DataFrame.reindex
                     table = table.to_pandas()
                 table = table.reindex(m, axis=0)
 
@@ -735,7 +839,7 @@ class QueryCompiler:
                     cartesian_product(table.columns.levels), names=table.columns.names
                 )
                 if isinstance(table, mpd.DataFrame):
-                    #MultiIndex not supported for mpd.DataFrame.reindex
+                    # MultiIndex not supported for mpd.DataFrame.reindex
                     table = table.to_pandas()
                 table = table.reindex(m, axis=1)
 
@@ -766,7 +870,7 @@ class QueryCompiler:
                                  observed=dropna,
                                  margins_name=margins_name,
                                  fill_value=fill_value,
-            )
+                                 )
             if isinstance(table, ABCDataFrame):
                 table = mpd.DataFrame(table)
             elif isinstance(table, ABCSeries):
@@ -816,21 +920,25 @@ class QueryCompiler:
 
     @classmethod
     def all(cls, input_dataframe, axis=0, bool_only=None, skipna=True, level=None, **kwargs):
-        reduce_func = ff.all(axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
+        fold_func = ff.all(axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
 
-        frame = input_dataframe.backend_frame.reduce(reduce_func)
-        if level ==None or isinstance(input_dataframe, mpd.Series):
-           return mpd.Series(backend_frame=frame)
+        frame = input_dataframe.backend_frame.fold(fold_func)
+        if level == None or isinstance(input_dataframe, mpd.Series):
+            return mpd.Series(backend_frame=frame)
         return mpd.DataFrame(backend_frame=frame)
 
     @classmethod
     def any(cls, input_dataframe, axis=0, bool_only=None, skipna=True, level=None, **kwargs):
-        reduce_func = ff.any(axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
+        func = ff.any(axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
 
-        frame = input_dataframe.backend_frame.reduce(reduce_func)
-        if level == None or isinstance(input_dataframe, mpd.Series):
-           return mpd.Series(backend_frame=frame)
-        return mpd.DataFrame(backend_frame=frame)
+        if isinstance(input_dataframe, mpd.Series) and level is None:
+            frame = input_dataframe.backend_frame.map(func)
+            return np.any([each.get() for row in frame.partitions for each in row])
+        else:
+            frame = input_dataframe.backend_frame.fold(func)
+            if isinstance(input_dataframe, mpd.DataFrame) and level is not None:
+                return mpd.DataFrame(backend_frame=frame)
+            return mpd.Series(backend_frame=frame)
 
     @classmethod
     def apply(cls, df, **kwargs):
@@ -873,17 +981,11 @@ class QueryCompiler:
     @classmethod
     def _validate_string_func(cls, func):
         # Try get function by name from pandas.DataFrame.
-        f = getattr(pandas.DataFrame, func, None)
-        if f is not None:
-            return f
-
-        # Try get function by name from numpy.
-        f = getattr(np, func, None)
-        if f is not None:
-            return f
+        if not hasattr(pandas.DataFrame, func) and not hasattr(np, func):
+            raise AttributeError(f"{func} is not a valid function")
 
         # Unknown function name.
-        raise AttributeError(f"{func} is not a valid function")
+        return func
 
     @classmethod
     def _validate_list_func(cls, func):
@@ -914,12 +1016,12 @@ class QueryCompiler:
 
     @classmethod
     def view(cls, indexer, row_ids, col_ids, return_df=False):
-        #if len(col_ids) > 1:
-        # output is a series if we changed rows or columns to 1 
+        # if len(col_ids) > 1:
+        # output is a series if we changed rows or columns to 1
         # if input was already 1, we take type of input
         if return_df:
             return_type = mpd.DataFrame
-        elif (len(row_ids) == 1 ) or (len(col_ids) == 1 ):
+        elif (len(row_ids) == 1) or (len(col_ids) == 1):
             return_type = mpd.Series
         else:
             return_type = mpd.DataFrame
@@ -965,7 +1067,6 @@ class QueryCompiler:
             backend_df_list.append(obj.backend_frame)
         concated_frame = BaseGeneral.concat(backend_df_list, axis=axis, **kwargs)
         return mpd.DataFrame(backend_frame=concated_frame)
-
 
     @classmethod
     def set_index(
@@ -1024,7 +1125,7 @@ class QueryCompiler:
 
         if drop:
             new_columns_list = [i for i in frame.columns_from_partitions() if i not in to_remove]
-            result = frame.get_columns(new_columns_list)
+            result = frame.get_columns(new_columns_list, is_series=False)
         else:
             result = frame.copy()
 
@@ -1076,15 +1177,34 @@ class QueryCompiler:
 
     @classmethod
     def setitem(cls, input_dataframe, axis, key, value):
+        if is_scalar(value):
+            set_item_fn = ff.set_item(key, value)
+            input_dataframe.backend_frame = input_dataframe.backend_frame.map(set_item_fn)
+            return
+        elif isinstance(value, mpd.Series):
+            ##todo: move this repartition logic into injective_map function
+            #Note, since value is a series, we do not need to repartition columns
+            set_item_fn = ff.set_item(key)
+            df_row_split_points = input_dataframe.backend_frame.get_axis_split_points(axis=0)
+            val_row_split_points = value.backend_frame.get_axis_split_points(axis=0)
+            if not np.array_equal(df_row_split_points, val_row_split_points):
+                value = value.backend_frame.axis_repartition(axis=0, by='split_pos', by_data=df_row_split_points)
+                input_dataframe.backend_frame = input_dataframe.backend_frame.injective_map(value, None, set_item_fn, is_scalar=True)
+            else:
+                input_dataframe.backend_frame = input_dataframe.backend_frame.injective_map(value.backend_frame, None, set_item_fn, is_scalar=True)
+            return
+
+        #fall back to less optimal setitem
+        print("Warning, falling back to less optimal setitem implementaion, please report this warning")
         setitem_part_func = ff.setitem_part_func(axis=axis, value=value)
         new_dataframe = input_dataframe.backend_frame.apply_select_indice(
             axis,
             setitem_part_func,
             [key],
             None,
-            new_index = input_dataframe.backend_frame.index,
-            new_columns = input_dataframe.backend_frame.columns,
-            keep_reminding = True)
+            new_index=input_dataframe.backend_frame.index,
+            new_columns=input_dataframe.backend_frame.columns,
+            keep_reminding=True)
         return mpd.DataFrame(new_dataframe)
 
     @classmethod
@@ -1107,18 +1227,32 @@ class QueryCompiler:
         return type(input_dataframe)(frame)
 
     @classmethod
-    def series_comp_op(cls, input, func, other, level=None, fill_value=None, axis=0):
-        # Using numpy's comparison operator
-        res = eval('input.values.__' + func + '__(other)')
-        return mpd.Series(res)
+    def series_comp_op(cls, input, func, other, scalar_other, level=None, fill_value=None, axis=0):
+        map_func = ff.series_comparison(func=func, level=level, fill_value=fill_value, axis=axis)
+        if scalar_other:
+            frame = input.backend_frame.injective_map(None, other, map_func, scalar_other)
+        else:
+            frame = input.backend_frame.injective_map(None, other.backend_frame, map_func, scalar_other)
+        return mpd.Series(backend_frame=frame)
 
     @classmethod
     def where(cls, df, cond, other, inplace, axis, level, errors, try_cast):
         df_shape = df.backend_frame.partition_shape
         df_row_split_points = df.backend_frame.get_axis_split_points(axis=0)
         df_col_split_points = df.backend_frame.get_axis_split_points(axis=1)
+        cond_row_split_points = cond.backend_frame.get_axis_split_points(axis=0)
+        cond_col_split_points = cond.backend_frame.get_axis_split_points(axis=1)
+        if not np.array_equal(df_row_split_points, cond_row_split_points):
+            cond.backend_frame.axis_repartition(axis=0, by='split_pos', by_data=df_row_split_points)
+        if not np.array_equal(df_col_split_points, cond_col_split_points):
+            cond.backend_frame.axis_repartition(axis=1, by='split_pos', by_data=df_col_split_points)
+        func = ff.where(inplace=inplace,
+                        axis=axis,
+                        level=level,
+                        errors=errors,
+                        try_cast=try_cast)
         if is_scalar(other):
-            other = np.full(df_shape, fill_value=other)
+            frame = df.backend_frame.injective_map(cond.backend_frame, other, func, is_scalar=True)
         else:
             _, other = df.align(other, join='left')
             other_row_split_points = other.backend_frame.get_axis_split_points(axis=0)
@@ -1127,20 +1261,7 @@ class QueryCompiler:
                 other.backend_frame.axis_repartition(axis=0, by='split_pos', by_data=df_row_split_points)
             if not np.array_equal(df_col_split_points, other_col_split_points):
                 other.backend_frame.axis_repartition(axis=1, by='split_pos', by_data=df_col_split_points)
-        cond_row_split_points = cond.backend_frame.get_axis_split_points(axis=0)
-        cond_col_split_points = cond.backend_frame.get_axis_split_points(axis=1)
-        if not np.array_equal(df_row_split_points, cond_row_split_points):
-            cond.backend_frame.axis_repartition(axis=0, by='split_pos', by_data=df_row_split_points)
-        if not np.array_equal(df_col_split_points, cond_col_split_points):
-            cond.backend_frame.axis_repartition(axis=1, by='split_pos', by_data=df_col_split_points)
-        func = ff.where(cond=cond,
-                        other=other,
-                        inplace=inplace,
-                        axis=axis,
-                        level=level,
-                        errors=errors,
-                        try_cast=try_cast)
-        frame = df.backend_frame.injective_map(func)
+            frame = df.backend_frame.injective_map(cond.backend_frame, other.backend_frame, func)
         if inplace is True:
             df._set_backend_frame(frame=frame)
             return None
@@ -1151,8 +1272,19 @@ class QueryCompiler:
         df_shape = df.backend_frame.partition_shape
         df_row_split_points = df.backend_frame.get_axis_split_points(axis=0)
         df_col_split_points = df.backend_frame.get_axis_split_points(axis=1)
+        cond_row_split_points = cond.backend_frame.get_axis_split_points(axis=0)
+        cond_col_split_points = cond.backend_frame.get_axis_split_points(axis=1)
+        if not np.array_equal(df_row_split_points, cond_row_split_points):
+            cond.backend_frame.axis_repartition(axis=0, by='split_pos', by_data=df_row_split_points)
+        if not np.array_equal(df_col_split_points, cond_col_split_points):
+            cond.backend_frame.axis_repartition(axis=1, by='split_pos', by_data=df_col_split_points)
+        func = ff.mask(inplace=inplace,
+                       axis=axis,
+                       level=level,
+                       errors=errors,
+                       try_cast=try_cast)
         if is_scalar(other):
-            other = np.full(df_shape, fill_value=other)
+            frame = df.backend_frame.injective_map(cond.backend_frame, other, func, is_scalar=True)
         else:
             _, other = df.align(other, join='left')
             other_row_split_points = other.backend_frame.get_axis_split_points(axis=0)
@@ -1161,20 +1293,7 @@ class QueryCompiler:
                 other.backend_frame.axis_repartition(axis=0, by='split_pos', by_data=df_row_split_points)
             if not np.array_equal(df_col_split_points, other_col_split_points):
                 other.backend_frame.axis_repartition(axis=1, by='split_pos', by_data=df_col_split_points)
-        cond_row_split_points = cond.backend_frame.get_axis_split_points(axis=0)
-        cond_col_split_points = cond.backend_frame.get_axis_split_points(axis=1)
-        if not np.array_equal(df_row_split_points, cond_row_split_points):
-            cond.backend_frame.axis_repartition(axis=0, by='split_pos', by_data=df_row_split_points)
-        if not np.array_equal(df_col_split_points, cond_col_split_points):
-            cond.backend_frame.axis_repartition(axis=1, by='split_pos', by_data=df_col_split_points)
-        func = ff.mask(cond=cond,
-                       other=other,
-                       inplace=inplace,
-                       axis=axis,
-                       level=level,
-                       errors=errors,
-                       try_cast=try_cast)
-        frame = df.backend_frame.injective_map(func)
+            frame = df.backend_frame.injective_map(cond.backend_frame, other.backend_frame, func)
         if inplace is True:
             df._set_backend_frame(frame=frame)
             return None
@@ -1216,7 +1335,7 @@ class QueryCompiler:
     @classmethod
     def to_parallel(cls, input_dataframe):
         fn = ff.to_list()
-        frame = input_dataframe.backend_frame.fold(fn, axis = 1)
+        frame = input_dataframe.backend_frame.fold(fn, axis=1)
         return mpd.Parallel(backend_frame=frame)
 
     @classmethod
@@ -1234,52 +1353,52 @@ class QueryCompiler:
                 new_index = frame.index.droplevel(level)
 
         if not drop:
-           to_insert: Iterable[Tuple[Any, Optional[Any]]]
-           if isinstance(frame.index, pandas.MultiIndex):
-               names = [
-                   (n if n is not None else f"level_{i}")
-                   for i, n in enumerate(frame.index.names)
-               ]
-               to_insert = zip(frame.index.levels, frame.index.codes)
-           else:
-               default = "index" if "index" not in frame.columns else "level_0"
-               names = [default] if frame.index.name is None else [frame.index.name]
-               to_insert = ((frame.index, None),)
+            to_insert: Iterable[Tuple[Any, Optional[Any]]]
+            if isinstance(frame.index, pandas.MultiIndex):
+                names = [
+                    (n if n is not None else f"level_{i}")
+                    for i, n in enumerate(frame.index.names)
+                ]
+                to_insert = zip(frame.index.levels, frame.index.codes)
+            else:
+                default = "index" if "index" not in frame.columns else "level_0"
+                names = [default] if frame.index.name is None else [frame.index.name]
+                to_insert = ((frame.index, None),)
 
-           multi_col = isinstance(frame.columns, pandas.MultiIndex)
-           for i, (lev, lab) in reversed(list(enumerate(to_insert))):
-               if not (level is None or i in level):
-                   continue
-               name = names[i]
-               if multi_col:
-                   col_name = list(name) if isinstance(name, tuple) else [name]
-                   if col_fill is None:
-                       if len(col_name) not in (1, frame.columns.nlevels):
-                           raise ValueError(
-                               "col_fill=None is incompatible "
-                               f"with incomplete column name {name}"
-                           )
-                       col_fill = col_name[0]
+            multi_col = isinstance(frame.columns, pandas.MultiIndex)
+            for i, (lev, lab) in reversed(list(enumerate(to_insert))):
+                if not (level is None or i in level):
+                    continue
+                name = names[i]
+                if multi_col:
+                    col_name = list(name) if isinstance(name, tuple) else [name]
+                    if col_fill is None:
+                        if len(col_name) not in (1, frame.columns.nlevels):
+                            raise ValueError(
+                                "col_fill=None is incompatible "
+                                f"with incomplete column name {name}"
+                            )
+                        col_fill = col_name[0]
 
-                   lev_num = frame.columns._get_level_number(col_level)
-                   name_lst = [col_fill] * lev_num + col_name
-                   missing = frame.columns.nlevels - len(name_lst)
-                   name_lst += [col_fill] * missing
-                   name = tuple(name_lst)
-               # to ndarray and maybe infer different dtype
-               level_values = lev._values
-               if level_values.dtype == np.object_:
-                   level_values = maybe_convert_objects(level_values)
+                    lev_num = frame.columns._get_level_number(col_level)
+                    name_lst = [col_fill] * lev_num + col_name
+                    missing = frame.columns.nlevels - len(name_lst)
+                    name_lst += [col_fill] * missing
+                    name = tuple(name_lst)
+                # to ndarray and maybe infer different dtype
+                level_values = lev._values
+                if level_values.dtype == np.object_:
+                    level_values = maybe_convert_objects(level_values)
 
-               if lab is not None:
-                   # if we have the codes, extract the values with a mask
-                   level_values = algorithms.take(
-                       level_values, lab, allow_fill=True, fill_value=lev._na_value
-                   )
+                if lab is not None:
+                    # if we have the codes, extract the values with a mask
+                    level_values = algorithms.take(
+                        level_values, lab, allow_fill=True, fill_value=lev._na_value
+                    )
 
-               part_loc, internal_loc = frame.get_internal_loc(0, axis=1, allow_append=True)
-               insert_func = ff.insert(loc=internal_loc, column=name, value=level_values)
-               frame = frame.apply_select_indice_axis(insert_func, indice=part_loc, axis=0)
+                part_loc, internal_loc = frame.get_internal_loc(0, axis=1, allow_append=True)
+                insert_func = ff.insert(loc=internal_loc, column=name, value=level_values)
+                frame = frame.apply_select_indice_axis(insert_func, indice=part_loc, axis=0)
 
         frame.set_index(new_index)
         if not inplace:
@@ -1296,5 +1415,5 @@ def get_groupby_reduce_functions(groupby_method_name, by_names):
         "size": (ff.groupby_map('size'), ff.groupby_reduce('sum', by_names)),
         "sum": (ff.groupby_map('sum'), ff.groupby_reduce('sum', by_names)),
     }
-    output= groupby_reduce_functions[groupby_method_name]
+    output = groupby_reduce_functions[groupby_method_name]
     return output

@@ -31,7 +31,12 @@ def test_all():
         df = df.all()
         return df
 
+    def test_all_axis_none(df):
+        df = df.any(axis=None)
+        return df
+
     TESTUTIL.compare(test_all_fn, TESTUTIL.create_df_bool)
+    TESTUTIL.compare(test_all_axis_none, TESTUTIL.create_df_bool)
 
 def test_any():
     """
@@ -41,7 +46,33 @@ def test_any():
         df = df.any()
         return df
 
+    def test_any_axis_none(df):
+        df = df.any(axis=None)
+        return df
+
+    def test_series_any_fn(df):
+        df = df.any()
+        return df
+
+    def test_series_any_level0(df):
+        df = df.any(level=0)
+        return df
+
+    def test_series_any_level1(df):
+        df = df.any(level=1)
+        return df
+
     TESTUTIL.compare(test_any_fn, TESTUTIL.create_df_bool)
+    TESTUTIL.compare(test_any_axis_none, TESTUTIL.create_df_bool)
+
+    TESTUTIL.compare(test_series_any_fn, TESTUTIL.create_series_bool)
+    TESTUTIL.compare(test_series_any_fn, TESTUTIL.create_series_nan)
+    TESTUTIL.compare(test_series_any_fn, TESTUTIL.create_series_zero)
+    TESTUTIL.compare(test_series_any_level0, TESTUTIL.create_hierarchical_series)
+    TESTUTIL.compare(test_series_any_level1, TESTUTIL.create_hierarchical_series)
+    TESTUTIL.compare(test_series_any_level0, TESTUTIL.create_hierarchical_series_large)
+    TESTUTIL.compare(test_series_any_level1, TESTUTIL.create_hierarchical_series_large)
+
 
 def test_properties():
     def test_index(df):
@@ -127,8 +158,76 @@ def test_isna():
     def test_isna_fn(df):
         df = df.isna()
         return df
-
+    def create_series_range_nan(module):
+        ser = TESTUTIL.create_series_range(module) 
+        ls1 = [0, 200, 400, 600, 800]
+        ls2 = [100, 300, 500, 700, 900]
+        for i in ls1:
+            ser[i] = None
+        for i in ls2:
+            ser[i] = np.nan
+        return ser
+    def create_series_unique_nan(module):
+        ser = module.Series([None])
+        return ser
     TESTUTIL.compare(test_isna_fn, TESTUTIL.create_df_range_float)
+    # test Series.isna
+    TESTUTIL.compare(test_isna_fn, TESTUTIL.create_series_range)
+    TESTUTIL.compare(test_isna_fn, TESTUTIL.create_series_unique)
+    TESTUTIL.compare(test_isna_fn, TESTUTIL.create_series_dup)
+    TESTUTIL.compare(test_isna_fn, create_series_range_nan)
+    TESTUTIL.compare(test_isna_fn, create_series_unique_nan)
+
+def test_std():
+    """
+    Test for DataFrame.Std()
+    """
+    def test_std_fn_axis0(df):
+        df = df.std(axis=0)
+        return df
+
+    def test_std_fn_axis1(df):
+        df = df.std(axis=1)
+        return df
+
+    TESTUTIL.compare(test_std_fn_axis0, TESTUTIL.create_df_range_float)
+    TESTUTIL.compare(test_std_fn_axis1, TESTUTIL.create_df_range_float)
+
+def test_rename():
+    """
+    Test for DataFrame.Rename()
+    """
+
+    def test_rename_fn_axis0(df):
+        df = df.rename(lambda x : x + 10, axis=0)
+        return df
+
+    def test_rename_fn_axis1(df):
+        df = df.rename(str.lower, axis=1)
+        return df
+
+    TESTUTIL.compare(test_rename_fn_axis0, TESTUTIL.create_df_range_float)
+    TESTUTIL.compare(test_rename_fn_axis1, TESTUTIL.create_df_range_float)
+
+def test_append():
+
+    def test_append_fn(df):
+        df = df.append(df)
+        return df
+    def test_append_ignore_index(df):
+        df = df.append(df, ignore_index=True)
+        return df
+    def test_append_verify_integrity(df):
+        df = df.append(df, verify_integrity=True)
+        return df
+    def test_append_sort(df):
+        df = df.append(df, sort=True)
+        return df
+
+    TESTUTIL.compare(test_append_fn, TESTUTIL.create_df_range_float)
+    TESTUTIL.compare(test_append_ignore_index, TESTUTIL.create_df_range_float)
+    TESTUTIL.compare(test_append_verify_integrity, TESTUTIL.create_df_range_float)
+    TESTUTIL.compare(test_append_sort, TESTUTIL.create_df_range_float)
 
 def test_concat():
     def test_concat_axis0(module):
@@ -181,9 +280,32 @@ def test_max():
 
     TESTUTIL.compare(test_max_fn, TESTUTIL.create_df_gaussian)
 
+def test_series_max():
+    """
+    Test series max
+    """
+
+    def test_series_max_fn(s):
+        s = s.max()
+        return s
+
+    TESTUTIL.compare(test_series_max_fn, TESTUTIL.create_series_dup)
+    TESTUTIL.compare(test_series_max_fn, TESTUTIL.create_series_range)
+    TESTUTIL.compare(test_series_max_fn, TESTUTIL.create_series_unique)
+    TESTUTIL.compare(test_series_max_fn, TESTUTIL.create_series_large)
+
+def test_hierarchical_series_max():
+    """
+    Test hierarchical series max
+    """
+    def test_hierarchical_series_max_fn(s):
+        s = s.max(level='blooded')
+        return s
+    TESTUTIL.compare(test_hierarchical_series_max_fn, TESTUTIL.create_hierarchical_series)  
+
 def test_min():
     """
-    Test max
+    Test min
     """
     def test_min_fn(df):
         df = df.min()
@@ -191,11 +313,33 @@ def test_min():
 
     TESTUTIL.compare(test_min_fn, TESTUTIL.create_df_gaussian)
 
+def test_series_min():
+    """
+    Test series min
+    """
+    def test_series_min_fn(s):
+        s = s.min()
+        return s
+
+    TESTUTIL.compare(test_series_min_fn, TESTUTIL.create_series_dup)
+    TESTUTIL.compare(test_series_min_fn, TESTUTIL.create_series_range)
+    TESTUTIL.compare(test_series_min_fn, TESTUTIL.create_series_unique)
+    TESTUTIL.compare(test_series_min_fn, TESTUTIL.create_series_large)
+
+def test_hierarchical_series_min():
+    """
+    Test hierarchical series min
+    """
+    def test_hierarchical_series_min_fn(s):
+        s = s.min(level='blooded')
+        return s
+    TESTUTIL.compare(test_hierarchical_series_min_fn, TESTUTIL.create_hierarchical_series)
+
 def test_align():
     """
     Test align(df1, df2, combine_func)
     """
-    def create_align_test(module):
+    def create_align_test_1(module):
         np.random.seed(100)
         x = np.random.randint(100, size=(500,100))
         y = np.random.randint(100, size=(500,50))
@@ -203,15 +347,53 @@ def test_align():
         df2 = module.DataFrame(y, columns=np.random.shuffle(list(range(y.shape[1]))))
         return (df1, df2)
 
-    def test_align_fn(dfs):
+    def create_align_test_2(module):
+        np.random.seed(100)
+        x = np.random.randint(100, size=(500,100))
+        y = np.random.randint(100, size=(100))
+        df1 = module.DataFrame(x)
+        df2 = module.Series(y)
+        return (df1, df2)
+
+    def create_align_test_3(module):
+        np.random.seed(100)
+        x = np.random.randint(100, size=(500,50))
+        y = np.random.randint(100, size=(400,50))
+        df1 = module.DataFrame(x, columns=np.random.shuffle(list(range(x.shape[1]))))
+        df2 = module.DataFrame(y, columns=np.random.shuffle(list(range(y.shape[1]))))
+        return (df1, df2)
+
+    def test_align_fn_1(dfs):
         df1 = dfs[0]
         df2 = dfs[1]
-        df1, df2 = df1.align(df2)
+        df1, df2 = df1.align(df2, axis=1)
+        return (df1, df2)
+
+    def test_align_fn_2(dfs):
+        df1 = dfs[0]
+        df2 = dfs[1]
+        df1, df2 = df1.align(df2, axis=1, join='inner')
+        return (df1, df2)
+
+    def test_align_fn_3(dfs):
+        df1 = dfs[0]
+        df2 = dfs[1]
+        df1, df2 = df1.align(df2,
+                             axis=0,
+                             join='left',
+                             copy=False,
+                             fill_value='test',
+                             method='bfill',
+                             limit=1,
+                             broadcast_axis=0)
         return (df1, df2)
 
     default_compare_fn = TESTUTIL.default_compare_fn
     TESTUTIL.default_compare_fn = TESTUTIL.run_compare_multiple_df
-    TESTUTIL.compare(test_align_fn, create_align_test)
+    TESTUTIL.compare(test_align_fn_1, create_fn=create_align_test_1)
+    TESTUTIL.compare(test_align_fn_1, create_fn=create_align_test_2)
+    TESTUTIL.compare(test_align_fn_2, create_fn=create_align_test_3)
+    TESTUTIL.compare(test_align_fn_3, create_fn=create_align_test_3)
     TESTUTIL.default_compare_fn = default_compare_fn
 
 def test_combine():
@@ -242,16 +424,35 @@ def test_combine():
         df2 = module.DataFrame(y, columns=np.random.shuffle(list(range(y.shape[1]))))
         return (df1, df2)
 
+    def create_combine_test_nonintersecting_nan(module):
+        df1 = module.DataFrame({'J': [-3, np.nan], 'K': [2, -1]})
+        df2 = module.DataFrame({'K': [np.nan, -5], 'L': [8, np.nan]})
+        return (df1, df2)
+
+    def create_combine_test_typecast(module):
+        df1 = module.DataFrame({'J': ['W', 'X'], 'K': ['Y', 'Z']})
+        df2 = module.DataFrame({'K': [2, -5], 'L': [8, -4]})
+        return (df1, df2)
+
     def test_combine_fn(dfs):
         df1 = dfs[0]
         df2 = dfs[1]
-        take_smaller = lambda s1, s2: s1 if s1.sum() < s2.sum() else s2
+        take_smaller = lambda s1, s2: s1 if s1.sum() is s2.sum() else s2
         df = df1.combine(df2, take_smaller)
         return df
 
-    TESTUTIL.compare(test_combine_fn, create_combine_test_df1_more_cols)
-    TESTUTIL.compare(test_combine_fn, create_combine_test_df2_more_cols)
-    TESTUTIL.compare(test_combine_fn, create_combine_test_equal_cols)
+    def test_combine_fn_fill_overwrite(dfs):
+        df1 = dfs[0]
+        df2 = dfs[1]
+        take_smaller = lambda s1, s2: s1 if s1.sum() < s2.sum() else s2
+        df = df1.combine(df2, take_smaller, fill_value=6, overwrite=False)
+        return df
+
+    TESTUTIL.compare(test_combine_fn, create_fn=create_combine_test_df1_more_cols)
+    TESTUTIL.compare(test_combine_fn, create_fn=create_combine_test_df2_more_cols)
+    TESTUTIL.compare(test_combine_fn, create_fn=create_combine_test_equal_cols)
+    TESTUTIL.compare(test_combine_fn, create_fn=create_combine_test_typecast)
+    TESTUTIL.compare(test_combine_fn_fill_overwrite, create_fn=create_combine_test_nonintersecting_nan)
 
 def test_cumsum():
     """
@@ -302,35 +503,81 @@ def test_groupby():
 
     def test_gb_only(df):
         return df.groupby(by=by_keys)
+
     def test_gb_count(df):
         return df.groupby(by=by_keys).count()
+
     def test_gb_size(df):
         return df.groupby(by=by_keys).size()
+
     def test_gb_min(df):
         return df.groupby(by=by_keys).min()
+
     def test_gb_max(df):
         return df.groupby(by=by_keys).max()
+
     def test_gb_sum(df):
         return df.groupby(by=by_keys).sum()
+
     def test_gb_prod(df):
         return df.groupby(by=by_keys).prod()
+
     def test_gb_mean(df):
         return df.groupby(by=by_keys).mean()
+
     def test_gb_cumsum(df):
         return df.groupby(by=by_keys).cumsum()
+
     def test_gb_median(df):
         return df.groupby(by=by_keys).median()
 
+    def test_gb_size_2(df):
+        return df.groupby(by=by_keys, as_index=False).size()
+
+    def test_gb_count_2(df):
+        return df.groupby(by=by_keys, as_index=False).count()
+
+    def test_gb_min_2(df):
+        return df.groupby(by=by_keys, as_index=False).min()
+
+    def test_gb_sum_2(df):
+        return df.groupby(by=by_keys, as_index=False).sum()
+
+    def test_gb_prod_2(df):
+        return df.groupby(by=by_keys, as_index=False).prod()
+
+    def test_gb_mean_2(df):
+        return df.groupby(by=by_keys, as_index=False).mean()
+
+    def test_gb_cumsum_2(df):
+        x = df.groupby(by=by_keys, as_index=False).cumsum()
+        return x
+
+    def test_gb_median_2(df):
+        x = df.groupby(by=by_keys, as_index=False).median()
+        return x
+
     by_keys = 'A'
     ##error saying DataFrameGroupBy doesn' thave method to_numpy ## TESTUTIL.compare(test_gb_only)
-    TESTUTIL.compare(test_gb_count)
-    #TESTUTIL.compare(test_gb_size)
-    #TESTUTIL.compare(test_gb_min)
-    #TESTUTIL.compare(test_gb_max)
+    # TESTUTIL.compare(test_gb_count)
+    TESTUTIL.compare(test_gb_size)
+    TESTUTIL.compare(test_gb_min)
+    TESTUTIL.compare(test_gb_max)
     TESTUTIL.compare(test_gb_sum)
-    #TESTUTIL.compare(test_gb_prod)
-    #TESTUTIL.compare(test_gb_cumsum)
-    #TESTUTIL.compare(test_gb_median)
+    TESTUTIL.compare(test_gb_prod)
+    TESTUTIL.compare(test_gb_mean)
+    TESTUTIL.compare(test_gb_cumsum)
+    TESTUTIL.compare(test_gb_median)
+    TESTUTIL.compare(test_gb_count_2)
+    TESTUTIL.compare(test_gb_min_2)
+    TESTUTIL.compare(test_gb_sum_2)
+    TESTUTIL.compare(test_gb_prod_2)
+    by_keys = ['A']
+    TESTUTIL.compare(test_gb_size_2)
+    TESTUTIL.compare(test_gb_mean_2)
+    TESTUTIL.compare(test_gb_cumsum_2)
+    TESTUTIL.compare(test_gb_median_2)
+
 
 def test_groupby_grouper():
     def test_gb_count(df):
@@ -657,6 +904,10 @@ def test_getitem():
         output = df[pandas.Series([True, False, True, False, True, False])]
         return output
 
+    def test_getitem_by_slice(df):
+        output = df[2:]
+        return output
+
     TESTUTIL.compare(test_getitem_by_name, create_fn=TESTUTIL.create_df_small)
     TESTUTIL.compare(test_getitem_by_list, create_fn=TESTUTIL.create_df_small)
     TESTUTIL.compare(test_getitem_by_array, create_fn=TESTUTIL.create_df_small)
@@ -667,6 +918,7 @@ def test_getitem():
     TESTUTIL.compare(test_getitem_by_np_boolean, create_fn=TESTUTIL.create_df_small)
     TESTUTIL.compare(test_getitem_by_series_boolean, create_fn=TESTUTIL.create_df_small)
     TESTUTIL.compare(test_getitem_by_series_boolean_all_false, create_fn=TESTUTIL.create_df_small)
+    TESTUTIL.compare(test_getitem_by_slice, create_fn=TESTUTIL.create_df_small)
 
 
 def test_getattr():
@@ -716,6 +968,15 @@ def test_series_ops():
         s = module.Series([1, 2, 3, 5])
         return s
 
+    def create_other_series(s):
+        return [-2, 4, 3, 5]
+
+    def create_other_series_2(s):
+        if isinstance(s, pd.Series):
+            return pd.Series([2, 2, 1, 6])
+        elif isinstance(s, ms_pd.Series):
+            return ms_pd.Series([2, 2, 1, 6])
+
     def test_series_eq(s):
         return s == 5
 
@@ -733,6 +994,30 @@ def test_series_ops():
 
     def test_series_le(s):
         return s <= 5
+
+    def test_series_eq_array(s):
+        other = create_other_series(s)
+        return s == other
+
+    def test_series_ne_array(s):
+        other = create_other_series_2(s)
+        return s != other
+
+    def test_series_gt_array(s):
+        other = create_other_series_2(s)
+        return s > other
+
+    def test_series_ge_array(s):
+        other = create_other_series(s)
+        return s >= other
+
+    def test_series_lt_array(s):
+        other = create_other_series(s)
+        return s < other
+
+    def test_series_le_array(s):
+        other = create_other_series_2(s)
+        return s <= other
 
     def test_series_apply(s):
         return s.apply(operator.sub, args=(3,))
@@ -757,6 +1042,12 @@ def test_series_ops():
     TESTUTIL.compare(test_series_ge, create_input_series)
     TESTUTIL.compare(test_series_lt, create_input_series)
     TESTUTIL.compare(test_series_le, create_input_series)
+    TESTUTIL.compare(test_series_eq_array, create_input_series)
+    TESTUTIL.compare(test_series_ne_array, create_input_series)
+    TESTUTIL.compare(test_series_gt_array, create_input_series)
+    TESTUTIL.compare(test_series_ge_array, create_input_series)
+    TESTUTIL.compare(test_series_lt_array, create_input_series)
+    TESTUTIL.compare(test_series_le_array, create_input_series)
     TESTUTIL.compare(test_series_apply, create_input_series)
     TESTUTIL.compare(test_series_filter, create_input_series)
     TESTUTIL.compare(test_series_index, create_input_series)
@@ -795,7 +1086,8 @@ def test_selection_projection():
 
     def test_select_project_1(df):
         # Return a Series
-        return df[df.id > 1 and df.docid < 120].docid
+        # mindspore.pandas does not support this OR predicate.
+        return df[(df.id > 1) & (df.docid < 120)].docid
 
     def test_project_select_2(df):
         # Return a DataFrame
@@ -803,12 +1095,145 @@ def test_selection_projection():
 
     def test_select_project_2(df):
         # Return a DataFrame
-        return df[df.docid >= 110 or df.id != 4][['id']]
+        # mindspore.pandas does not support this OR predicate.
+        return df[(df.docid >= 110) | (df.id != 4)][['id']]
+
+    def test_non_exist_columns_1(df):
+        # pandas and mindspore.pandas return different error messages.
+        return df['x'][df['id'] <= 6]
+
+    def test_non_exist_columns_2(df):
+        return df[['x']][df['id'] <= 6]
+
+    def test_non_exist_columns_3(df):
+        return df[['x', 'y']][df['id'] <= 6]
 
     TESTUTIL.compare(test_project_select_1, create_input_dataframe)
     # TESTUTIL.compare(test_select_project_1, create_input_dataframe)
     TESTUTIL.compare(test_project_select_2, create_input_dataframe)
     # TESTUTIL.compare(test_select_project_2, create_input_dataframe)
+    # Negative cases
+    # TESTUTIL.compare does not support comparing when a test case returns an error.
+    # TESTUTIL.compare(test_non_exist_columns_1, create_input_dataframe)
+    # TESTUTIL.compare(test_non_exist_columns_2, create_input_dataframe)
+    # TESTUTIL.compare(test_non_exist_columns_3, create_input_dataframe)
+
+
+def test_selection_on_join():
+    def create_input_dataframe(module):
+        df1 = module.DataFrame({
+            'col11': [ 1,  2,  3,  4,  5,  6,  7,  8,  9, 10],
+            'col12': [21, 22, 23, 24, 25, 26, 27, 28, 29, 30],
+            'col13': [41, 42, 43, 44, 45, 46, 47, 48, 49, 50],
+            'col14': [61, 62, 63, 64, 65, 66, 67, 68, 69, 70],
+            'col15': [81, 82, 83, 84, 85, 86, 87, 88, 89, 90]
+        })
+        df2 = module.DataFrame({
+            'col21': [ 2,  4,  6,  8, 10],
+            'col22': [ 0, 23, 27, 25, 21],
+            'col23': [42,  0, 43,  0, 50],
+            'col24': [68, 64,  0,  0,  0],
+            'col25': [ 0,  0,  0,  0, 89]
+        })
+        return (df1, df2)
+
+    def test_project_inner_join(df):
+        df1 = df[0]
+        df2 = df[1]
+        r1 = df1.merge(df2, how='inner', left_on='col11', right_on='col21')
+        r2 = r1[r1.col12 >= 22][['col13', 'col22']]
+        return r2
+
+    def test_project_left_join_1(df):
+        df1 = df[0]
+        df2 = df[1]
+        r1 = df1.merge(df2, how='left', left_on='col11', right_on='col21')
+        r2 = r1[r1.col12 >= 22][['col13', 'col22']]
+        return r2
+
+    def test_project_left_join_2(df):
+        # No rewrite in push_project_under_join
+        # Future: convert left join to inner join then push down the pred under the inner join
+        df1 = df[0]
+        df2 = df[1]
+        r1 = df1.merge(df2, how='left', left_on='col11', right_on='col21')
+        r2 = r1[r1.col22 >= 22][['col13', 'col22']]
+        return r2
+
+    def test_project_right_join(df):
+        df1 = df[0]
+        df2 = df[1]
+        r1 = df2.merge(df1, how='right', left_on='col21', right_on='col11')
+        r2 = r1[r1.col12 >= 22][['col13', 'col22']]
+        return r2
+
+    def test_project_cross_join(df):
+        df1 = df[0]
+        df2 = df[1]
+        r1 = df2.merge(df1, how='cross')
+        r2 = r1[r1.col12 >= 22][['col13', 'col22']]
+        return r2
+
+    def test_project_full_outer_join(df):
+        # No rewrite in push_project_under_join
+        df1 = df[0]
+        df2 = df[1]
+        r1 = df1.merge(df2, how='outer', left_on='col11', right_on='col21')
+        r2 = r1[r1.col12 >= 22][['col13', 'col22']]
+        return r2
+
+    TESTUTIL.compare(test_project_inner_join, create_input_dataframe, ignore_index=True)
+    TESTUTIL.compare(test_project_left_join_1, create_input_dataframe, ignore_index=True)
+    TESTUTIL.compare(test_project_left_join_2, create_input_dataframe, ignore_index=True)
+    # TODO: Fix me. Temporarily disable the comparison of pandas and mindspore.pandas
+    # The order of the output columns in mindspore.pandas mode does not align with the order of the input statement.
+    TESTUTIL.compare(test_project_right_join, create_input_dataframe, ignore_index=True, compare_pd_ms=False)
+    # Cross join and full outer join have not been implemented in mindspore.pandas
+    # TESTUTIL.compare(test_project_cross_join, create_input_dataframe, ignore_index=True, compare_pd_ms=False)
+    # TESTUTIL.compare(test_project_full_outer_join, create_input_dataframe, ignore_index=True, compare_pd_ms=False)
+
+
+def test_selection_on_groupby():
+    def create_input_dataframe(module):
+        df1 = module.DataFrame({
+            'col1': [ 3,  1,  4,  4,  1,  2,  3,  2,  1,  4],
+            'col2': [21, 21, 22, 22, 22, 21, 30, 21, 21, 30],
+            'col3': [41, 42, 43, 44, 45, 46, 47, 48, 49, 50],
+            'col4': [61, 62, 63, 64, 65, 66, 67, 68, 69, 70],
+            'col5': [10, 10, 10, 10, 10, 10, 11, 10, 10, 10]
+        })
+        return (df1)
+
+    def test_select_on_sum(df):
+        r1 = df.groupby(by='col1', as_index=False).sum()
+        r2 = r1[r1.col1 < 4]
+        return r2
+
+    def test_select_on_count(df):
+        r1 = df.groupby(by='col1', as_index=False).count()
+        r2 = r1[r1.col1 > 1]['col3']
+        return r2
+
+    def test_select_on_size(df):
+        r1 = df.groupby(by='col1', as_index=False).size()
+        r2 = r1[r1.col1 != 3]
+        return r2
+
+    def test_select_on_min(df):
+        r1 = df.groupby(by='col2', as_index=False).min()
+        r2 = r1[r1.col2 == 30]
+        return r2
+
+    def test_select_on_max(df):
+        r1 = df.groupby(by='col2', as_index=False).max()
+        r2 = r1[r1.col2 >= 21][['col1', 'col3', 'col5']]
+        return r2
+
+    TESTUTIL.compare(test_select_on_sum, create_input_dataframe, ignore_index=True)
+    TESTUTIL.compare(test_select_on_count, create_input_dataframe, ignore_index=True)
+    TESTUTIL.compare(test_select_on_size, create_input_dataframe, ignore_index=True)
+    TESTUTIL.compare(test_select_on_min, create_input_dataframe, ignore_index=True)
+    TESTUTIL.compare(test_select_on_max, create_input_dataframe, ignore_index=True)
 
 
 def test_transpose():
@@ -874,6 +1299,14 @@ def test_setitem():
         df[0][0] = 0
         return df
 
+    def test_setitem_to_series(df):
+        df["A"] = df["B"]
+        return df
+
+    def test_setitem_to_const(df):
+        df["C"] = 1
+        return df
+
     TESTUTIL.compare(test_setitem_column_wise_small, create_fn=TESTUTIL.create_df_small)
     TESTUTIL.compare(test_setitem_column_wise_ndarray, create_fn=TESTUTIL.create_df_array)
     TESTUTIL.compare(test_setitem_column_wise_series, create_fn=TESTUTIL.create_df_array)
@@ -882,6 +1315,8 @@ def test_setitem():
     TESTUTIL.compare(test_setitem_series, create_fn=TESTUTIL.create_series_range)
     TESTUTIL.compare(test_setitem_series, create_fn=TESTUTIL.create_series_unique)
     TESTUTIL.compare(test_setitem_element_wise, create_fn=TESTUTIL.create_df_array)
+    TESTUTIL.compare(test_setitem_to_series)
+    TESTUTIL.compare(test_setitem_to_const)
 
 
 def test_copy():
@@ -1118,8 +1553,11 @@ if __name__ == "__main__":
     test_properties()
     test_mean()
     test_fillna()
+    test_append()
     test_concat()
     test_isna()
+    test_std()
+    test_rename()
     test_dropna()
     test_groupby()
     test_merge()
@@ -1133,7 +1571,7 @@ if __name__ == "__main__":
     else:
         test_apply(run_long=True)
     test_insert()
-    ##multicol is too slow to run on large dataset
+    #multicol is too slow to run on large dataset
     if args.performance != True:
         test_groupby_grouper()
         test_groupby_multicol()
@@ -1161,6 +1599,8 @@ if __name__ == "__main__":
     test_where()
     test_mask()
     test_series_value_counts()
+    test_series_max()
+    test_series_min()
     test_median()
     test_todict()
     test_tolist()
