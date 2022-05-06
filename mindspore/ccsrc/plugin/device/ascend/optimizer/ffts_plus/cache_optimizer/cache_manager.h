@@ -18,7 +18,6 @@
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_FFTSPLUS_CACHE_OPTIMIZER_H_
 
 namespace mindspore {
-namespace opt {
-}  // namespace opt
+namespace opt {}  // namespace opt
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_FFTSPLUS_CACHE_OPTIMIZER_H_
