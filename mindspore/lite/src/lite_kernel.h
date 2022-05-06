@@ -132,7 +132,9 @@ class LiteKernel : public Abstractkernel {
     return outputs_;
   }
 
-  virtual void set_in_tensors(const std::vector<lite::Tensor *> &in_tensors) override { this->in_tensors_ = in_tensors; }
+  virtual void set_in_tensors(const std::vector<lite::Tensor *> &in_tensors) override {
+    this->in_tensors_ = in_tensors;
+  }
 
   virtual void set_in_tensor(lite::Tensor *in_tensor, size_t index) {
     if (index >= in_tensors_.size()) {
@@ -142,7 +144,9 @@ class LiteKernel : public Abstractkernel {
     this->in_tensors_[index] = in_tensor;
   }
 
-  virtual void set_out_tensors(const std::vector<lite::Tensor *> &out_tensors) override { this->out_tensors_ = out_tensors; }
+  virtual void set_out_tensors(const std::vector<lite::Tensor *> &out_tensors) override {
+    this->out_tensors_ = out_tensors;
+  }
 
   virtual void set_out_tensor(lite::Tensor *out_tensor, size_t index) override {
     if (index >= out_tensors_.size()) {
@@ -152,9 +156,9 @@ class LiteKernel : public Abstractkernel {
     this->out_tensors_[index] = out_tensor;
   }
 
-  virtual const std::vector<lite::Tensor *> &in_tensors() const  override { return in_tensors_; }
+  virtual const std::vector<lite::Tensor *> &in_tensors() const override { return in_tensors_; }
 
-  virtual const std::vector<lite::Tensor *> &out_tensors() const  override { return out_tensors_; }
+  virtual const std::vector<lite::Tensor *> &out_tensors() const override { return out_tensors_; }
 
   virtual int Train() override {
     this->train_mode_ = true;
