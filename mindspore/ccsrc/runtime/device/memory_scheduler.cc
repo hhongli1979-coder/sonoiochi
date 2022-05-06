@@ -138,7 +138,7 @@ void *MemScheduler::MallocContinuousMem(const std::shared_ptr<MemEvent> &event, 
       MS_LOG(EXCEPTION) << "Device memory is allocated before first continuous memory alloc event, event key: "
                         << event->key << ", continuous memory used index: " << continuous_mem_info->compute_index_;
     }
-    const auto &device_ptr_list = MallocContinuousMemFromMemPool(continuous_mem_info->total_size_,
+    const auto &device_ptr_list = MallocContinuousMem(continuous_mem_info->total_size_,
       continuous_mem_info->align_size_list_, stream);
     if (device_ptr_list.empty()) {
       MS_LOG(WARNING) << "MallocContinuousMemFromMemPool failed, size: " << continuous_mem_info->total_size_;
@@ -174,7 +174,7 @@ bool MemScheduler::SwapInContinuousMem(const std::shared_ptr<ContinuousMemInfo> 
   }
   auto host_ptr = iter->second;
   MS_EXCEPTION_IF_NULL(host_ptr);
-  const auto &device_ptr_list = MallocContinuousMemFromMemPool(info->total_size_, info->align_size_list_, stream);
+  const auto &device_ptr_list = MallocContinuousMem(info->total_size_, info->align_size_list_, stream);
   if (device_ptr_list.empty()) {
     MS_LOG(ERROR) << "Malloc continuous mem for swap in failed, size: " << info->total_size_;
     return false;
@@ -449,8 +449,7 @@ void *MemScheduler::MallocDevice(size_t mem_size, void *stream) {
   if (device_ptr != nullptr || !optimized_) {
     return device_ptr;
   }
-
-  // Find in normal mem
+  // Find memory block big enough in mem_result_, except continuous mem and memory blocks used in this step.
   auto iter = mem_result_.begin();
   using KeySizePair = std::pair<const void *, size_t>;
   auto less = [](const KeySizePair &a, const KeySizePair &b) -> bool { return a.second < b.second; };
@@ -472,44 +471,7 @@ void *MemScheduler::MallocDevice(size_t mem_size, void *stream) {
     ++iter;
   }
 
-  // Find in continuous mem
-  auto continuous_iter = allocated_continuous_mem_.begin();
-  auto continuous_less = [](const std::shared_ptr<ContinuousMemInfo> &a, const std::shared_ptr<ContinuousMemInfo>  &b) -> bool {
-    return a->total_size_ < b->total_size_;
-  };
-  std::map<std::shared_ptr<ContinuousMemInfo>, const void *> first_key_map;
-  std::priority_queue<std::shared_ptr<ContinuousMemInfo>, std::vector<std::shared_ptr<ContinuousMemInfo>>, decltype(continuous_less)> continuous_mem_can_swap(continuous_less);
-  while (continuous_iter != allocated_continuous_mem_.end()) {
-    bool can_reuse = true;
-    const void *first_key = nullptr;
-    for (const auto &key_index : (*continuous_iter)->key_index_map_) {
-      if (no_reuse_key.count(key_index.first) != 0) {
-        can_reuse = false;
-        break;
-      }
-      if (key_index.second == 0) {
-        first_key = key_index.first;
-      }
-    }
-    if (!can_reuse) {
-      ++continuous_iter;
-      continue;
-    }
-    MS_EXCEPTION_IF_NULL(first_key);
-    if ((*continuous_iter)->total_size_ >= mem_size) {
-      auto first_device_ptr = mem_result_[first_key];
-      MS_EXCEPTION_IF_NULL(first_device_ptr);
-      SwapOutAndFreeContinuous(*continuous_iter, first_device_ptr, stream);
-      device_ptr = mem_handler_->MallocDevice(mem_size);
-      MS_EXCEPTION_IF_NULL(device_ptr);
-      return device_ptr;
-    }
-    first_key_map[*continuous_iter] = first_key;
-    continuous_mem_can_swap.push(*continuous_iter);
-    ++continuous_iter;
-  }
-
-  // Try normal mem
+  // Try swap out memory block from big to small
   while (!mem_can_swap.empty()) {
     const auto &max_mem_in_device = mem_can_swap.top();
     const auto key = max_mem_in_device.first;
@@ -524,32 +486,17 @@ void *MemScheduler::MallocDevice(size_t mem_size, void *stream) {
     }
   }
 
-  // Try continuous mem
-  while (!continuous_mem_can_swap.empty()) {
-    const auto &max_continuous_mem_in_device = continuous_mem_can_swap.top();
-    auto first_key = first_key_map[max_continuous_mem_in_device];
-    MS_EXCEPTION_IF_NULL(first_key);
-    auto first_device_ptr = mem_result_[first_key];
-    MS_EXCEPTION_IF_NULL(first_device_ptr);
-    continuous_mem_can_swap.pop();
-    SwapOutAndFreeContinuous(max_continuous_mem_in_device, first_device_ptr, stream);
-    device_ptr = mem_handler_->MallocDevice(mem_size);
-    if (device_ptr != nullptr) {
-      return device_ptr;
-    }
-  }
-
   return nullptr;
 }
 
-std::vector<void *> MemScheduler::MallocContinuousMemFromMemPool(size_t total_size,
-                                                                 const std::vector<size_t> &size_list, void *stream) {
+std::vector<void *> MemScheduler::MallocContinuousMem(size_t total_size,
+                                                      const std::vector<size_t> &size_list, void *stream) {
   const auto &no_reuse_key = step_keys_[current_step_];
   auto device_ptr_list = mem_handler_->MallocContinuousMemFromMemPool(total_size, size_list);
   if (!device_ptr_list.empty() || !optimized_) {
     return device_ptr_list;
   }
-  // Find in normal mem
+  // Find memory block big enough in mem_result_, except continuous mem and memory blocks used in this step.
   auto iter = mem_result_.begin();
   using KeySizePair = std::pair<const void *, size_t>;
   auto less = [](const KeySizePair &a, const KeySizePair &b) -> bool { return a.second < b.second; };
@@ -573,46 +520,7 @@ std::vector<void *> MemScheduler::MallocContinuousMemFromMemPool(size_t total_si
     ++iter;
   }
 
-  // Find in continuous mem
-  auto continuous_iter = allocated_continuous_mem_.begin();
-  auto continuous_less = [](const std::shared_ptr<ContinuousMemInfo> &a, const std::shared_ptr<ContinuousMemInfo>  &b) -> bool {
-    return a->total_size_ < b->total_size_;
-  };
-  std::map<std::shared_ptr<ContinuousMemInfo>, const void *> first_key_map;
-  std::priority_queue<std::shared_ptr<ContinuousMemInfo>, std::vector<std::shared_ptr<ContinuousMemInfo>>, decltype(continuous_less)> continuous_mem_can_swap(continuous_less);
-  while (continuous_iter != allocated_continuous_mem_.end()) {
-    bool can_reuse = true;
-    const void *first_key = nullptr;
-    for (const auto &key_index : (*continuous_iter)->key_index_map_) {
-      if (no_reuse_key.count(key_index.first) != 0) {
-        can_reuse = false;
-        break;
-      }
-      if (key_index.second == 0) {
-        first_key = key_index.first;
-      }
-    }
-    if (!can_reuse) {
-      ++continuous_iter;
-      continue;
-    }
-    MS_EXCEPTION_IF_NULL(first_key);
-    if ((*continuous_iter)->total_size_ >= total_size) {
-      auto first_device_ptr = mem_result_[first_key];
-      MS_EXCEPTION_IF_NULL(first_device_ptr);
-      SwapOutAndFreeContinuous(*continuous_iter, first_device_ptr, stream);
-      device_ptr_list = mem_handler_->MallocContinuousMemFromMemPool(total_size, size_list);
-      if (device_ptr_list.empty()) {
-        MS_LOG(EXCEPTION) << "device_ptr_list empty";
-      }
-      return device_ptr_list;
-    }
-    first_key_map[*continuous_iter] = first_key;
-    continuous_mem_can_swap.push(*continuous_iter);
-    ++continuous_iter;
-  }
-
-  // Try normal mem
+  // Try swap out memory block from big to small
   while (!mem_can_swap.empty()) {
     const auto &max_mem_in_device = mem_can_swap.top();
     mem_can_swap.pop();
@@ -627,20 +535,6 @@ std::vector<void *> MemScheduler::MallocContinuousMemFromMemPool(size_t total_si
     }
   }
 
-  // Try continuous mem
-  while (!continuous_mem_can_swap.empty()) {
-    const auto &max_continuous_mem_in_device = continuous_mem_can_swap.top();
-    auto first_key = first_key_map[max_continuous_mem_in_device];
-    MS_EXCEPTION_IF_NULL(first_key);
-    auto first_device_ptr = mem_result_[first_key];
-    MS_EXCEPTION_IF_NULL(first_device_ptr);
-    continuous_mem_can_swap.pop();
-    SwapOutAndFreeContinuous(max_continuous_mem_in_device, first_device_ptr, stream);
-    device_ptr_list = mem_handler_->MallocContinuousMemFromMemPool(total_size, size_list);
-    if (!device_ptr_list.empty()) {
-      return device_ptr_list;
-    }
-  }
   return device_ptr_list;
 }
 
@@ -650,20 +544,6 @@ void MemScheduler::SwapOutAndFreeDevice(const void *key, void *device_ptr, size_
   mem_handler_->SwapOut(device_ptr, host_ptr, mem_size, stream);
   mem_handler_->FreeDevice(device_ptr);
   (void)mem_result_.erase(key);
-}
-
-void MemScheduler::SwapOutAndFreeContinuous(const std::shared_ptr<ContinuousMemInfo> &info, void *first_device_ptr, void *stream) {
-  auto host_ptr = mem_handler_->MallocHost(info->total_size_);
-  MS_EXCEPTION_IF_NULL(host_ptr);
-  swapped_continuous_mem_[info] = host_ptr;
-  mem_handler_->SwapOut(first_device_ptr, host_ptr, info->total_size_, stream);
-  for (const auto &key_index : info->key_index_map_) {
-    auto device_ptr = mem_result_[key_index.first];
-    MS_EXCEPTION_IF_NULL(device_ptr);
-    mem_handler_->FreeDevice(device_ptr);
-    (void)mem_result_.erase(key_index.first);
-  }
-  allocated_continuous_mem_.erase(info);
 }
 
 size_t MemScheduler::GetMemSize(const void *key) {

@@ -103,11 +103,9 @@ class MemScheduler {
 
   void *MallocDevice(size_t mem_size, void *stream);
 
-  std::vector<void *> MallocContinuousMemFromMemPool(size_t total_size, const std::vector<size_t> &size_list, void *stream);
+  std::vector<void *> MallocContinuousMem(size_t total_size, const std::vector<size_t> &size_list, void *stream);
 
   void SwapOutAndFreeDevice(const void *key, void *device_ptr, size_t mem_size, void *stream);
-
-  void SwapOutAndFreeContinuous(const std::shared_ptr<ContinuousMemInfo> &info, void * first_device_ptr, void *stream);
 
   void SwapInContinuousMem(const void *key, void *stream);
 

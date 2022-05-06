@@ -1126,7 +1126,7 @@ bool KernelRuntime::MemSchedulerPostCompute(const session::KernelGraph &graph, c
   if (!ret) {
     return ret;
   }
-  if (!mock && AnfAlgo::IsCommunicationOp(kernel) && !SyncStream()) {
+  if (!mock && common::AnfAlgo::IsCommunicationOp(kernel) && !SyncStream()) {
     MS_LOG(ERROR) << "SyncStream failed";
     return false;
   }
