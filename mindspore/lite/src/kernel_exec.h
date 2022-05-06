@@ -45,7 +45,7 @@ enum KERNEL_ARCH { kCPU, kGPU, kAPU, kNPU, kCustom, kDelegate, kKernelArch_MIN =
 static const char *const kBuiltin = "Builtin";
 
 struct KernelKey {
-  KERNEL_ARCH arch = KERNEL_ARCH::kCPU;
+  KERNEL_ARCH arch = kCPU;
   TypeId data_type = kTypeUnknown;
   Format format = Format::NHWC;
   int type = 0;

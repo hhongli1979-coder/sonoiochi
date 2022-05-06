@@ -195,6 +195,10 @@ if(DEFINED ENV{MSLITE_ENABLE_GITEE_MIRROR})
     set(MSLITE_ENABLE_GITEE_MIRROR $ENV{MSLITE_ENABLE_GITEE_MIRROR})
 endif()
 
+if(MSLITE_ENABLE_GITEE_MIRROR)
+    set(ENABLE_GITEE ON)
+endif()
+
 if(DEFINED ENV{MSLITE_ENABLE_CLOUD_FUSION_INFERENCE})
     set(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE $ENV{MSLITE_ENABLE_CLOUD_FUSION_INFERENCE})
 endif()
@@ -521,7 +525,6 @@ string(REPLACE "/mindspore/lite" "" TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR})
 set(CORE_DIR ${TOP_DIR}/mindspore/core)
 set(CCSRC_DIR ${TOP_DIR}/mindspore/ccsrc)
 set(NNACL_DIR ${CCSRC_DIR}/plugin/device/cpu/kernel/nnacl)
-
 include_directories(${TOP_DIR})
 include_directories(${CORE_DIR})
 include_directories(${CORE_DIR}/ir)
@@ -543,10 +546,6 @@ endif()
 if(MSLITE_GPU_BACKEND STREQUAL opencl)
     include(${TOP_DIR}/cmake/external_libs/opencl.cmake)
 endif()
-
-# if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
-#     include(${TOP_DIR}/cmake/mind_expression.cmake)
-# endif()
 
 if(MSLITE_ENABLE_CONVERTER OR MSLITE_MINDDATA_IMPLEMENT STREQUAL "full" OR MSLITE_MINDDATA_IMPLEMENT STREQUAL "wrapper"
     OR MSLITE_ENABLE_TOOLS OR MSLITE_ENABLE_KERNEL_EXECUTOR)
