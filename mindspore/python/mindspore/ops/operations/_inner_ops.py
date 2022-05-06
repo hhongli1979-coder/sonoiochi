@@ -662,10 +662,6 @@ class GpuConvertToDynamicShape(PrimitiveWithCheck):
 
     Examples:
           >>> # make a model, since dynamic shape operators must be in GRAPH_MODE
-          >>> import mindspore.nn as nn
-          >>> from mindspore import set_context, GRAPH_MODE
-          >>> from mindspore.ops.operations import _inner_ops as inner
-          >>> from mindspore.ops import operations as P
           >>> class TestDynamicShapeReshapeNet(nn.Cell):
           >>>     def __init__(self):
           >>>         super(TestDynamicShapeReshapeNet, self).__init__()
@@ -677,7 +673,7 @@ class GpuConvertToDynamicShape(PrimitiveWithCheck):
           >>>         dynamic_shape_input = self.convert_to_dynamic_shape(input)
           >>>         reshaped_input = self.reshape(input, new_shape)
           >>>
-          >>> set_context(mode=GRAPH_MODE, device_target="GPU")
+          >>> context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
           >>> input = Tensor(np.array([0, 1, 2, 3])
           >>> new_shape = (2, 2)
           >>> net = TestDynamicShapeReshapeNet()
@@ -710,10 +706,6 @@ class ErrorOnDynamicShapeInput(PrimitiveWithInfer):
 
     Examples:
           >>> # make a model, since dynamic shape operators must be in GRAPH_MODE
-          >>> import mindspore.nn as nn
-          >>> from mindspore.ops.operations import _inner_ops as inner
-          >>> from mindspore.ops import operations as P
-          >>> from mindspore import set_context, GRAPH_MODE
           >>> class AssertDynamicShapeNet(nn.Cell):
           >>>     def __init__(self):
           >>>         super(AssertDynamicShapeNet, self).__init__()
@@ -724,7 +716,7 @@ class ErrorOnDynamicShapeInput(PrimitiveWithInfer):
           >>>         dynamic_shape_input = self.convert_to_dynamic_shape(input)
           >>>         self.error_on_dynamic_shape_input(dynamic_shape_input)
           >>>
-          >>> set_context(mode=GRAPH_MODE, device_target="GPU")
+          >>> context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
           >>> input = Tensor(np.array([0])
           >>> net = TestDynamicShapeReshapeNet()
           >>> output = net(input, new_shape)
@@ -1315,12 +1307,12 @@ class Roll(Primitive):
         """Initialize Roll"""
         validator.check_value_type("shift", shift, [int, tuple, list], self.name)
         validator.check_value_type("axis", axis, [int, tuple, list], self.name)
-        if isinstance(shift, (tuple, list)) and isinstance(axis, (tuple, list)):
-            validator.check_equal_int(len(shift), 1, "shift size", self.name)
-            validator.check_equal_int(len(axis), 1, "shift size", self.name)
-            validator.check_equal_int(axis[0], 0, "axis", self.name)
-        elif isinstance(shift, int) and isinstance(axis, int):
-            validator.check_equal_int(axis, 0, "axis", self.name)
+        # if isinstance(shift, (tuple, list)) and isinstance(axis, (tuple, list)):
+        #     validator.check_equal_int(len(shift), 1, "shift size", self.name)
+        #     validator.check_equal_int(len(axis), 1, "shift size", self.name)
+        #     validator.check_equal_int(axis[0], 0, "axis", self.name)
+        # elif isinstance(shift, int) and isinstance(axis, int):
+        #     validator.check_equal_int(axis, 0, "axis", self.name)
         self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
 
 
@@ -1518,7 +1510,7 @@ class Cummin(Primitive):
         ValueError:If 'axis' is out the range from -len(`input_x`.shape) to len(`input_x`.shape) - 1
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend``
 
     Examples:
         >>> from mindspore import Tensor, ops
@@ -1782,10 +1774,10 @@ class CellBackwardHook(PrimitiveWithInfer):
     Examples:
         >>> import mindspore
         >>> from mindspore import Tensor
-        >>> from mindspore import set_context, PYNATIVE_MODE
+        >>> from mindspore import context
         >>> from mindspore.ops import GradOperation
         >>> from mindspore.ops.operations import _inner_ops as inner
-        >>> set_context(mode=PYNATIVE_MODE)
+        >>> context.set_context(mode=context.PYNATIVE_MODE)
         >>> def hook_fn(grad):
         ...     print(grad)
         ...

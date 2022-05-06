@@ -23,6 +23,7 @@
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
+
 namespace mindspore {
 namespace ops {
 namespace {
@@ -33,9 +34,9 @@ abstract::ShapePtr RollInferShape(const PrimitivePtr &primitive, const std::vect
   (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, input_num,
                                            prim_name);
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
-  auto axis = GetValue<int64_t>(primitive->GetAttr(kAxis));
-  auto x_rank = SizeToLong(x_shape.size());
-  CheckAndConvertUtils::CheckInRange("axis value", axis, kIncludeLeft, {-x_rank, x_rank}, prim_name);
+//  auto axis = GetValue<int64_t>(primitive->GetAttr(kAxis));
+//  auto x_rank = SizeToLong(x_shape.size());
+//  CheckAndConvertUtils::CheckInRange("axis value", axis, kIncludeLeft, {-x_rank, x_rank}, prim_name);
   return std::make_shared<abstract::Shape>(x_shape);
 }
 
@@ -48,6 +49,41 @@ TypePtr RollInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePt
   return CheckAndConvertUtils::CheckTensorTypeValid("x type", infer_type, valid_types, prim->name());
 }
 }  // namespace
+
+
+void Roll::Init(const std::vector<int64_t> axis, const std::vector<int64_t> shift) {}
+
+//std::vector<int64_t> Roll::get_axis() const {
+//    std::vector<int64_t> axis_me;
+//    if(GetAttr(kAxis)->isa<abstract::AbstractTuple>() || GetAttr(kAxis)->isa<abstract::AbstractList>()){
+//        axis_me = GetValue<std::vector<int64_t>>(GetAttr(kAxis));
+//    }else{
+//        axis_me.push_back(GetValue<int64_t>(GetAttr(kAxis)));
+//    }
+//    return axis_me;
+//}
+//
+//std::vector<int64_t> Roll::get_shift() const {
+//    std::vector<int64_t> shift_me;
+//    if(GetAttr(kShift)->isa<abstract::AbstractTuple>() || GetAttr(kShift)->isa<abstract::AbstractList>()){
+//        shift_me = GetValue<std::vector<int64_t>>(GetAttr(kShift));
+//    }else{
+//        axis_me.push_back(GetValue<int64_t>(GetAttr(kShift)));
+//    }
+//    return shift_me;
+//}
+
+std::vector<int64_t> Roll::get_axis() const {
+    std::vector<int64_t> axis_me;
+    axis_me = GetValue<std::vector<int64_t>>(GetAttr(kAxis));
+    return axis_me;
+}
+
+std::vector<int64_t> Roll::get_shift() const {
+    std::vector<int64_t> shift_me;
+    shift_me = GetValue<std::vector<int64_t>>(GetAttr(kShift));
+    return shift_me;
+}
 
 MIND_API_OPERATOR_IMPL(Roll, BaseOperator);
 AbstractBasePtr RollInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
