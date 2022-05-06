@@ -555,7 +555,6 @@ AbstractBasePtr InferImplCSRReduceSum(const AnalysisEnginePtr &, const Primitive
 AbstractBasePtr InferImplCSRGather(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                    const AbstractBasePtrList &args_spec_list) {
   // Inputs: the indptr and indices of a sparse csr tensor, a dense tensor, and the shape of the sparse tensor.
-  constexpr auto kCSRShapeSize = 2;
   const std::string op_name = primitive->name();
   CheckArgsSize(op_name, args_spec_list, kSizeFour);
   auto indptr = CheckArg<AbstractTensor>(op_name, args_spec_list, kIndexZero);
@@ -569,11 +568,6 @@ AbstractBasePtr InferImplCSRGather(const AnalysisEnginePtr &, const PrimitivePtr
 
   CheckSparseIndicesDtypeInt32(indptr->element()->BuildType(), "Indptr");
   CheckSparseIndicesDtypeInt32(indices->element()->BuildType(), "Indices");
-
-  if (sparse_shape->size() != kCSRShapeSize) {
-    MS_EXCEPTION(ValueError) << "Currently, only support " << kCSRShapeSize << "-D inputs!"
-                             << "But sparse tensor has " << sparse_shape->size() << " dimensions.";
-  }
 
   auto shape_value = sparse_shape->BuildValue()->cast<ValueTuplePtr>();
   MS_EXCEPTION_IF_NULL(shape_value);

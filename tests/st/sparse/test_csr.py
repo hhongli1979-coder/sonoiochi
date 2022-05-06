@@ -281,8 +281,8 @@ def test_batch_csr_ops():
         return dense1
 
     test_ops_graph_dense = ms_function(test_ops_pynative_dense)
-   reduce_shape = (4, 1, 3)
-   assert test_ops_graph_dense.shape == reduce_shape
+    reduce_shape = (4, 1, 3)
+    assert test_ops_graph_dense.shape == reduce_shape
     pynative_res_dense = test_ops_pynative_dense()
     expect1 = np.array([[2., 1., 3.]], dtype=np.float32)
     expect2 = np.array([[2., 1., 3.]], dtype=np.float32)
