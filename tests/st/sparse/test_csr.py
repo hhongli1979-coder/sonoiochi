@@ -259,6 +259,41 @@ def test_csr_tensor_in_while_cpu():
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
+def test_batch_csr_ops():
+    """
+    Feature: Test CSR-related Ops.
+    Description: Test batch CSRReduceSum, CSRMul, CSRMV.
+    Expectation: Success.
+    """
+    if get_platform() != "linux":
+        return
+    csr_reducesum = _csr_ops.CSRReduceSum()
+
+    indptr = Tensor([0, 1, 2, 2, 2], dtype=mstype.int32)
+    indices = Tensor([0, 1], dtype=mstype.int32)
+    values = Tensor([[2, 1, 3], [2, 1, 3]], dtype=mstype.float32)
+    dense_shape = (4, 2, 3)
+
+    csr_tensor = CSRTensor(indptr, indices, values, dense_shape)
+
+    def test_ops_pynative_dense():
+        dense1 = csr_reducesum(csr_tensor, 1)
+        return dense1
+
+    test_ops_graph_dense = ms_function(test_ops_pynative_dense)
+   reduce_shape = (4, 1, 3)
+   assert test_ops_graph_dense.shape == reduce_shape
+    pynative_res_dense = test_ops_pynative_dense()
+    expect1 = np.array([[2., 1., 3.]], dtype=np.float32)
+    expect2 = np.array([[2., 1., 3.]], dtype=np.float32)
+    assert np.allclose(pynative_res_dense[0].asnumpy(), expect1)
+    assert np.allclose(pynative_res_dense[2].asnumpy(), expect2)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
 def test_csr_ops():
     """
     Feature: Test CSR-related Ops.
