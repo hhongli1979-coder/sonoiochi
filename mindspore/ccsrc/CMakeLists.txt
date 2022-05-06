@@ -116,8 +116,6 @@ if(ENABLE_GPU)
     list(REMOVE_ITEM GPU_SRC_LIST "plugin/device/gpu/kernel/cuda_impl/cuda_ops/*.cu")
 
     list(APPEND CUDA_NVCC_FLAGS -arch=sm_53 --expt-relaxed-constexpr)
-    #list(REMOVE_ITEM GPU_SRC_LIST "plugin/device/gpu/hal/device/blocking_queue.cc"
-    #        "plugin/device/gpu/hal/device/gpu_buffer_mgr.cc" "plugin/device/gpu/hal/device/data_queue.cc")
     list(REMOVE_ITEM GPU_SRC_LIST "plugin/device/gpu/hal/device/mpi/mpi_initializer.cc"
                                   "plugin/device/gpu/hal/device/distribution/collective_wrapper.cc"
                                   "plugin/device/gpu/hal/device/distribution/mpi_wrapper.cc"
@@ -338,7 +336,6 @@ foreach(_comp ${BACKEND_SUB_COMP})
         endif()
     endif()
 endforeach()
-message("WYANN BACKEND SRC OBJ:" ${BACKEND_SUB_OBJECTS_SRC})
 set_property(SOURCE ${BACKEND_SUB_OBJECTS_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_ME)
 add_library(mindspore_backend SHARED ${BACKEND_SUB_OBJECTS_SRC})
 if(MODE_ASCEND_ACL)

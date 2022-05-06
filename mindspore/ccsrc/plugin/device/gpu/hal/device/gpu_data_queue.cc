@@ -73,6 +73,7 @@ bool GpuDataQueueDynamic::Destroy() {
   if (stream_ != nullptr) {
     auto ret = cudaStreamDestroy(stream_);
     if (ret == cudaSuccess) {
+      stream_ = nullptr; 
       return true;
     } else {
       return false;
@@ -81,6 +82,7 @@ bool GpuDataQueueDynamic::Destroy() {
     return true;
   }
 }
+
 
 GpuQueue::GpuQueue(void *addr, const std::vector<size_t> &shape, const size_t &capacity)
     : DataQueue(capacity), buffer_(addr), shape_(shape), len_(0), stream_(0), node_info_(nullptr) {

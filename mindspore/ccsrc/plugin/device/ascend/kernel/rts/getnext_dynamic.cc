@@ -38,12 +38,10 @@ GetNextDynamic::~GetNextDynamic() {}
 
 bool GetNextDynamic::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
                               const std::vector<AddressPtr> &outputs, void *stream_ptr) {
-  MS_LOG_WARNING << "wyaann GetNextDynamic luanch wyannnnnn";
   return true;
 }
 
 bool GetNextDynamic::Init(const mindspore::AnfNodePtr &anf_node) {
-  MS_LOG_WARNING << "wyaann GetNextDynamic init wyannnnnn";
   anf_node_ = anf_node;
   auto output_num = common::AnfAlgo::GetOutputTensorNum(anf_node);
   std::vector<size_t> size_list;
@@ -57,19 +55,15 @@ bool GetNextDynamic::Init(const mindspore::AnfNodePtr &anf_node) {
 bool GetNextDynamic::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                       const std::vector<KernelTensorPtr> &outputs,
                       const std::map<uint32_t, tensor::TensorPtr> &others){
-  MS_LOG_WARNING << "Pop data from dynamic queue start!";
-  auto data_kernel = anf_node_.lock(); 
+  auto data_kernel = anf_node_.lock();
   return device::PopDataFromDataQueue(data_kernel);
 }
  
-
-
-
 GetNextDynamicDesc::GetNextDynamicDesc() {}
 
 GetNextDynamicDesc::~GetNextDynamicDesc() {}
 
-// GetNextDynamic Register
+// GetNextDynamic KernelInfo Register
 std::vector<std::shared_ptr<kernel::KernelBuildInfo>> GetNextDynamicDesc::GetKernelInfo(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> get_next_dynamic_build_info{};
@@ -90,7 +84,6 @@ std::vector<std::shared_ptr<kernel::KernelBuildInfo>> GetNextDynamicDesc::GetKer
   builder.SetKernelType(RT_KERNEL);
   builder.SetFusionType(OPAQUE);
   get_next_dynamic_build_info.emplace_back(builder.Build());
-  
   return get_next_dynamic_build_info;
 }
 }  // namespace kernel

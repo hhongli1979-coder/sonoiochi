@@ -177,7 +177,7 @@ Status DeviceQueueOp::operator()() {
 
 #ifdef ENABLE_TDTQUE
 Status DeviceQueueOp::SendDataToAscend() {
-  MS_LOG(WARNING) << "Device queue, sending data to Ascend.";
+  MS_LOG(INFO) << "Device queue, sending data to Ascend.";
 #ifndef ENABLE_SECURITY
   uint64_t batch_start_time = 0;
   uint64_t end_time = 0;
@@ -808,7 +808,7 @@ Status DeviceQueueOp::RetryPushData(const std::vector<DataQueueItem> &items, con
 
 #ifdef ENABLE_D
 Status DeviceQueueOp::SendDataToAscendDynamic() {
-  MS_LOG(WARNING) << "Dynamic Device queue, sending data to Ascend.";
+  MS_LOG(DEBUG) << "Dynamic Device queue, sending data to Ascend.";
 
   int64_t send_batch = 0;
   uint64_t data_queue_cost = 0;
@@ -831,15 +831,6 @@ Status DeviceQueueOp::SendDataToAscendDynamic() {
     while (!curr_row.eoe() && !is_break_loop) {
       RETURN_IF_NOT_OK(FilterMetadata(&curr_row));
       RETURN_IF_NOT_OK(CheckExceptions(curr_row));
-      WaitContinueSignal();
-
-      // PrintBeginInfoWhenFirstBatch(first_push_flag_);
-      // when training stopped, handle might have been destroyed immediately
-      // if (tdtInstancePtr->acl_handle_ == nullptr) {
-      //  MS_LOG(WARNING) << "Thread has already been terminated.";
-      //  is_break_loop = true;
-      //  continue;
-      //}
       std::vector<device::DataQueueItem> items;
       for (auto &i : curr_row) {
         device::DataQueueItem data_item;
@@ -861,17 +852,11 @@ Status DeviceQueueOp::SendDataToAscendDynamic() {
         is_break_loop = true;
         break;
       }
-      // wait when sending num is not 0, and sending num no larger than already sending batch
 
       RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&curr_row));
     }
 
     if (curr_row.eoe() && send_epoch_end_) {
-      // TensorRow dummy_row;
-      // auto status = tdtInstancePtr->hostPush(dummy_row, true, channel_name_, is_profiling_enable, tdt_cost,
-      //                                       ACL_TENSOR_DATA_END_OF_SEQUENCE);
-
-      // RETURN_IF_NOT_OK(CheckPushStatus(status, stop_send_, &send_finished_, &is_break_loop));
       MS_LOG(INFO) << "an epoch has already sent, now stop send data.";
       stop_send_ = true;
     }
@@ -886,6 +871,9 @@ Status DeviceQueueOp::SendDataToAscendDynamic() {
   tree_->SetFinished();
   MS_LOG(INFO) << "ExecutionTree finished. Device queue sent number of batches: " << send_batch;
 
+  DataQueueMgr::GetInstance().Close(channel_name_);
+  DataQueueMgr::GetInstance().CloseConfirm();
+  
   return Status::OK();
 }
 #endif

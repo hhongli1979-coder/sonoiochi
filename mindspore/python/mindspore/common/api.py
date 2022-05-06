@@ -993,7 +993,7 @@ class _CellGraphExecutor:
             os.path.split(kernel_build_server.__file__)[0] + os.sep)
 
     def init_dataset(self, queue_name, dataset_size, batch_size, dataset_types, dataset_shapes,
-                     input_indexs, phase='dataset', is_dynamic_shape=False,):
+                     input_indexs, phase='dataset'):
         """
         Initialization interface for calling data subgraph.
 
@@ -1015,7 +1015,7 @@ class _CellGraphExecutor:
                                  types=dataset_types,
                                  shapes=dataset_shapes,
                                  input_indexs=input_indexs,
-                                 phase=phase, is_dynamic_shape=is_dynamic_shape):
+                                 phase=phase):
             raise RuntimeError("Failure to init and dataset subgraph!")
         self._graph_executor.set_queue_name(queue_name)
         return True

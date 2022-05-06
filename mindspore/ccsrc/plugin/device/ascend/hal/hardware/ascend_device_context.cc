@@ -38,6 +38,7 @@
 #include "plugin/device/ascend/hal/device/ascend_bucket.h"
 #include "common/util/error_manager/error_manager.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_adapter.h"
+#include "plugin/device/common/data_queue_mgr.h"
 #include "backend/common/optimizer/common_backend_optimization.h"
 #ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
@@ -313,6 +314,14 @@ void AscendDeviceContext::Destroy() {
     return;
   }
   MS_LOG(INFO) << "Status record: Destroy start...";
+  if (DataQueueMgr::GetInstance().IsInit()) {
+    if (!DataQueueMgr::GetInstance().IsClosed() && !DataQueueMgr::GetInstance().CloseNotify()) {
+      MS_LOG(ERROR) << "Could not close gpu data queue.";
+    }
+    MS_EXCEPTION_IF_CHECK_FAIL(DataQueueMgr::GetInstance().Destroy(), "Could not destroy gpu data queue.");
+    MS_LOG_WARNING << "destory queue wyann";
+  }
+
   graph_event_.clear();
   rank_id_ = 0;
   if (runtime_instance_) {

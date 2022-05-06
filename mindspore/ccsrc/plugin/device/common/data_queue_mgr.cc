@@ -178,7 +178,7 @@ bool DataQueueMgr::IsInit() const { return init_; }
 bool DataQueueMgr::IsClosed() const { return closed_; }
 
 bool DataQueueMgr::Destroy() {
-  MS_LOG(INFO) << "Destroy all GPU queue.";
+  MS_LOG(INFO) << "Destroy all data queue.";
   for (auto iter = name_queue_map_.begin(); iter != name_queue_map_.end(); ++iter) {
     std::shared_ptr<BlockingQueue> queue = iter->second;
     if (queue != nullptr) {
@@ -265,18 +265,13 @@ bool PopDataFromDataQueue(const AnfNodePtr &data_kernel) {
     output_size_list.push_back(data[i].data_len_);
     std::vector<size_t> shape;
     std::transform(data[i].shapes_.begin(), data[i].shapes_.end(), std::back_inserter(shape), LongToSize);
-    // MS_LOG_WARNING << "wyann device tensor origin ref count: " << device_tensors[i]->original_ref_count() << ":"
-    // <<device_tensors[i]->ref_count();
     MS_LOG_WARNING << "updated shape:" << shape;
     shapes.push_back(shape);
     types.push_back(common::AnfAlgo::GetOutputInferDataType(data_kernel, i));
   }
   auto kernel_mod = kernel_info->MutableKernelMod();
   kernel_mod->SetOutputSizeList(output_size_list);
-
   common::AnfAlgo::SetOutputInferTypeAndShape(types, shapes, data_kernel.get());
-
-  MS_LOG_WARNING << "wyaann GetNextDynamic reinit wyannnnnn";
   return true;
 }
 }  // namespace device

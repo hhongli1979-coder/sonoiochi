@@ -25,12 +25,6 @@ if(ENABLE_GPU)
                             "distribution/mpi_wrapper.cc"
                             "distribution/nccl_wrapper.cc")
 
-    # gpu_queue
-    #list(REMOVE_ITEM CUDA_SRC_LIST ${GPU_QUEUE_SRCS})
-    #set_property(SOURCE ${GPU_QUEUE_SRCS} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_DEVICE)
-    #add_library(gpu_queue SHARED ${GPU_QUEUE_SRCS})
-    #target_link_libraries(gpu_queue ${CMAKE_THREAD_LIBS_INIT} ${CUDA_PATH}/lib64/libcudart.so)
-
     list(REMOVE_ITEM CUDA_SRC_LIST "mpi/mpi_initializer.cc" ${GPU_COLLECTIVE_SRCS})
 
     if(ENABLE_MPI)

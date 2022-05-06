@@ -44,6 +44,7 @@
 #include "include/common/utils/convert_utils_py.h"
 #include "runtime/device/context_extends.h"
 #include "utils/shape_utils.h"
+#include "utils/anf_utils.h"
 #include "utils/info.h"
 #include "utils/crypto.h"
 #include "include/common/utils/comm_manager.h"
@@ -1316,8 +1317,7 @@ void GraphExecutorPy::KernelBuildServerDir(const py::object &kernel_build_server
 
 bool InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t batch_size,
                      const std::vector<TypePtr> &types, const std::vector<std::vector<int64_t>> &shapes,
-                     const std::vector<int64_t> &input_indexes, const std::string &phase, bool need_run,
-                     bool is_dynamic_shape) {
+                     const std::vector<int64_t> &input_indexes, const std::string &phase, bool need_run) {
   std::string name = MsContext::GetInstance()->backend_policy();
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -1330,8 +1330,7 @@ bool InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t ba
     iter_num = INT32_MAX;
   }
   if (name == kMsConvert || name == kMsVm) {
-    return InitExecDatasetVm(queue_name, iter_num, batch_size, types, shapes, input_indexes, need_run,
-                             is_dynamic_shape);
+    return InitExecDatasetVm(queue_name, iter_num, batch_size, types, shapes, input_indexes, need_run);
   }
   std::string backend = ms_context->backend_policy();
 #ifdef ENABLE_D
@@ -1396,8 +1395,10 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
   // The data set graph compiling and running of mindRT.
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
     ConfigManager::GetInstance().set_iter_num(queue_name, size);
-    if (is_dynamic_shape) {
-      return true;
+    for (auto &shape : shapes){
+      if (std::any_of(shape.begin(), shape.end(), [](int64_t i){ return i < 0; })){
+        return true;
+      }       
     }
     const auto &mindrt_backend = std::dynamic_pointer_cast<compile::MindRTBackend>(backend);
     MS_EXCEPTION_IF_NULL(mindrt_backend);
@@ -1602,7 +1603,7 @@ void MemoryRecycle() {
 }
 
 void ClearResAtexit() {
-  MS_LOG(WARNING) << "Pipeline clear all resource";
+  MS_LOG(INFO) << "Pipeline clear all resource";
   runtime::OpExecutor::GetInstance().WorkerJoin();
   // When the python process exits, the kernels on the device may not have finished executing.
   device::KernelRuntimeManager::Instance().WaitTaskFinishOnDevice();

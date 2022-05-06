@@ -38,8 +38,6 @@ TensorCopySlices::~TensorCopySlices() {}
 
 bool TensorCopySlices::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
                               const std::vector<AddressPtr> &outputs, void *stream_ptr) {
-  MS_LOG_WARNING << "wyaann tensorcopyslices luanch wyannnnnn";
-
   if (inputs.size() != 2) {
     MS_LOG(ERROR) << "inputs size is not 2";
     return false;
@@ -79,7 +77,6 @@ bool TensorCopySlices::Init(const mindspore::AnfNodePtr &anf_node) {
   auto begin = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(anf_node, kAttrBegin);
   auto end = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(anf_node, kAttrEnd);
   auto strides = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(anf_node, kAttrStrides);
-  MS_LOG_WARNING << "wyaann tensorcopyslices luanch wyannnnnn";
 
   CheckSliceValid(begin, end, strides, input_shape_);
   auto dim_offset = CalDimOffset(input_shape_);

@@ -18,7 +18,6 @@
 #include "utils/log_adapter.h"
 namespace mindspore {
 namespace device {
-const size_t kTimeout = 100;
 void CheckRtRetWithError(rtError_t error, const std::string &msg){
   if (error != RT_ERROR_NONE){
     MS_LOG(ERROR) << "Rt error: " << msg << " | Error number: " << error;
@@ -68,14 +67,19 @@ bool AscendDataQueueDynamic::Destroy() {
   if (stream_ != nullptr) {
     auto ret = rtStreamDestroy(stream_);
     if (ret == RT_ERROR_NONE) {
+      MS_LOG_WARNING << "data queue stream destoryed";
+      stream_ = nullptr; 
       return true;
     } else {
+      MS_LOG(EXCEPTION) << "Call rtStreamDestroy, ret[" << ret << "]";
       return false;
     }
-  } else {
-    return true;
   }
+  return true;
+  
 }
+
+
 
 }  // namespace device
 }  // namespace mindspore
