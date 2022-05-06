@@ -34,4 +34,4 @@ class KernelModUtil {
 };
 }  // namespace mindspore::kernel
 
-#endif // MINDSPORE_LITE_SRC_MODEL_LOADER_MINDIR_MODEL_KERNEL_MOD_UTIL_H_
+#endif  // MINDSPORE_LITE_SRC_MODEL_LOADER_MINDIR_MODEL_KERNEL_MOD_UTIL_H_

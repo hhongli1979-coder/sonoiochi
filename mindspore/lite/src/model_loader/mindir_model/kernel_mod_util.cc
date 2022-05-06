@@ -41,5 +41,4 @@ std::shared_ptr<mindspore::kernel::InnerKernel> KernelModUtil::GetInnerKernel(
   // std::shared_ptr<ops::BaseOperator> base_operator_shared_ptr(base_operator);
   return std::make_shared<kernel::InnerKernel>(kernel_mod, base_operator, in_tensors, out_tensors, context);
 }
-
 }  // namespace mindspore::kernel

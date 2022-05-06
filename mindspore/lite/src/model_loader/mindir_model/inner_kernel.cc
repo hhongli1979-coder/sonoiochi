@@ -48,7 +48,8 @@ int InnerKernel::ReSize() {
                                                                         : mindspore::lite::RET_ERROR;
 }
 
-std::vector<KernelTensorPtr> InnerKernel::LiteTensorToKernelTensorPtrVec(const std::vector<lite::Tensor *> &lite_tensors) {
+std::vector<KernelTensorPtr> InnerKernel::LiteTensorToKernelTensorPtrVec(
+  const std::vector<lite::Tensor *> &lite_tensors) {
   std::vector<KernelTensorPtr> ret_vec;
 
   for (auto lite_tensor : lite_tensors) {

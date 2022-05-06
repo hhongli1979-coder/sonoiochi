@@ -1690,7 +1690,7 @@ int lite::LiteSession::LoadModelAndCompileByBuf(const char *model_buf, mindspore
 
   mindspore::lite::Model *model = nullptr;
   // if (model_type == kMindIR_Lite) {
-    model = lite::ImportFromBuffer(lite_buf, lite_buf_size, true, model_type);
+  model = lite::ImportFromBuffer(lite_buf, lite_buf_size, true, model_type);
   // } else {
   //   auto *model_loader = ModelLoaderRegistry::GetInstance()->GetModelLoader(model_type);
   //   if (model_loader == nullptr) {

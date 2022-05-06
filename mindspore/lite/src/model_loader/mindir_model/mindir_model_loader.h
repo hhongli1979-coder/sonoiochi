@@ -28,7 +28,7 @@
 namespace mindspore::infer::mindir {
 class MindirModelLoader : public ModelLoader {
  public:
-  MindirModelLoader(){}
+  MindirModelLoader() {}
   ~MindirModelLoader() = default;
 
   AbstractBaseModel *ImportModel(const char *model_buf, size_t size, bool take_buf) override;
