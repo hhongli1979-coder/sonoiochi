@@ -132,11 +132,11 @@ class LiteKernel : public Abstractkernel {
     return outputs_;
   }
 
-  virtual void set_in_tensors(const std::vector<lite::Tensor *> &in_tensors) override {
+  void set_in_tensors(const std::vector<lite::Tensor *> &in_tensors) override {
     this->in_tensors_ = in_tensors;
   }
 
-  virtual void set_in_tensor(lite::Tensor *in_tensor, size_t index) {
+  void set_in_tensor(lite::Tensor *in_tensor, size_t index) override {
     if (index >= in_tensors_.size()) {
       MS_LOG(ERROR) << "index: " << index << " larger than in_tensors size: " << in_tensors_.size();
       return;
@@ -144,11 +144,11 @@ class LiteKernel : public Abstractkernel {
     this->in_tensors_[index] = in_tensor;
   }
 
-  virtual void set_out_tensors(const std::vector<lite::Tensor *> &out_tensors) override {
+  void set_out_tensors(const std::vector<lite::Tensor *> &out_tensors) override {
     this->out_tensors_ = out_tensors;
   }
 
-  virtual void set_out_tensor(lite::Tensor *out_tensor, size_t index) override {
+  void set_out_tensor(lite::Tensor *out_tensor, size_t index) override {
     if (index >= out_tensors_.size()) {
       MS_LOG(ERROR) << "index: " << index << " larger than out_tensors size: " << out_tensors_.size();
       return;
@@ -156,29 +156,29 @@ class LiteKernel : public Abstractkernel {
     this->out_tensors_[index] = out_tensor;
   }
 
-  virtual const std::vector<lite::Tensor *> &in_tensors() const override { return in_tensors_; }
+  const std::vector<lite::Tensor *> &in_tensors() const override { return in_tensors_; }
 
-  virtual const std::vector<lite::Tensor *> &out_tensors() const override { return out_tensors_; }
+  const std::vector<lite::Tensor *> &out_tensors() const override { return out_tensors_; }
 
-  virtual int Train() override {
+  int Train() override {
     this->train_mode_ = true;
     return mindspore::lite::RET_OK;
   }
 
-  virtual bool IsTrain() const override { return this->train_mode_; }
+  bool IsTrain() const override { return this->train_mode_; }
 
-  virtual int Eval() override {
+  int Eval() override {
     this->train_mode_ = false;
     return mindspore::lite::RET_OK;
   }
 
   virtual int SetupVirtualBatch(int virtual_batch_multiplier, int param) { return mindspore::lite::RET_OK; }
 
-  virtual bool IsEval() const override { return !this->train_mode_; }
+  bool IsEval() const override { return !this->train_mode_; }
 
-  virtual void SetTrainable(bool trainable = true) override { this->trainable_ = trainable; }
+  void SetTrainable(bool trainable = true) override { this->trainable_ = trainable; }
 
-  virtual bool IsTrainable() const { return this->trainable_; }
+  bool IsTrainable() const override { return this->trainable_; }
 
   TypeId registry_data_type(void) const { return registry_data_type_; }
 
