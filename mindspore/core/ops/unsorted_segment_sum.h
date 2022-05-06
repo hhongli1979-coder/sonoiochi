@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,11 +17,8 @@
 #ifndef MINDSPORE_CORE_OPS_UNSORTED_SEGMENT_SUM_H_
 #define MINDSPORE_CORE_OPS_UNSORTED_SEGMENT_SUM_H_
 
-#include <map>
-#include <vector>
-#include <string>
 #include <memory>
-
+#include <vector>
 #include "ops/base_operator.h"
 #include "mindapi/base/types.h"
 
@@ -37,13 +34,7 @@ class MIND_API UnsortedSegmentSum : public BaseOperator {
   UnsortedSegmentSum() : BaseOperator(kNameUnsortedSegmentSum) {
     InitIOName({"x", "segment_ids", "num_segments"}, {"y"});
   }
-  /// \brief Init.
-  void Init() const {}
 };
-
-abstract::AbstractBasePtr UnsortedSegmentSumInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                                  const std::vector<abstract::AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
-
 #endif  // MINDSPORE_CORE_OPS_UNSORTED_SEGMENT_SUM_H_
