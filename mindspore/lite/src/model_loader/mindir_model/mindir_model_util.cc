@@ -43,12 +43,6 @@ static mindspore::HashMap<int, TypeId> kDefaultValueSwitchMap{
   {mind_ir::TensorProto_DataType_COMPLEX64, kNumberTypeComplex64},
   {mind_ir::TensorProto_DataType_COMPLEX128, kNumberTypeComplex128}};
 
-#define PARSE_SCALAR_ATTRIBUTE_CASE(proto_type, src_type, dst_type, attr_proto, proto_field) \
-  case proto_type: {                                                                         \
-    auto value = static_cast<src_type>(attr_proto.proto_field());                            \
-    return MakeValue<dst_type>(value);                                                       \
-  }
-
 mindspore::ValuePtr MindirModelUtil::MakeValueFromAttribute(const mind_ir::AttributeProto &attr_proto) {
   switch (attr_proto.type()) {
     case mind_ir::AttributeProto_AttributeType_TENSORS: {
@@ -134,18 +128,54 @@ mindspore::ValuePtr MindirModelUtil::MakeValueFromListAttribute(const mind_ir::A
 mindspore::ValuePtr MindirModelUtil::MakeValueFromScalarAttribute(const mind_ir::AttributeProto &attr_proto) {
   auto attr_proto_type = static_cast<int>(attr_proto.type());
   switch (attr_proto_type) {
-    PARSE_SCALAR_ATTRIBUTE_CASE(mind_ir::AttributeProto_AttributeType_STRING, string, string, attr_proto, s)
-    PARSE_SCALAR_ATTRIBUTE_CASE(mind_ir::AttributeProto_AttributeType_INT8, int8_t, int8_t, attr_proto, i)
-    PARSE_SCALAR_ATTRIBUTE_CASE(mind_ir::AttributeProto_AttributeType_INT16, int16_t, int16_t, attr_proto, i)
-    PARSE_SCALAR_ATTRIBUTE_CASE(mind_ir::AttributeProto_AttributeType_INT32, int32_t, int32_t, attr_proto, i)
-    PARSE_SCALAR_ATTRIBUTE_CASE(mind_ir::AttributeProto_AttributeType_INT64, int64_t, int64_t, attr_proto, i)
-    PARSE_SCALAR_ATTRIBUTE_CASE(mind_ir::AttributeProto_AttributeType_UINT8, uint8_t, uint8_t, attr_proto, i)
-    PARSE_SCALAR_ATTRIBUTE_CASE(mind_ir::AttributeProto_AttributeType_UINT16, uint16_t, uint16_t, attr_proto, i)
-    PARSE_SCALAR_ATTRIBUTE_CASE(mind_ir::AttributeProto_AttributeType_UINT32, uint32_t, uint32_t, attr_proto, i)
-    PARSE_SCALAR_ATTRIBUTE_CASE(mind_ir::AttributeProto_AttributeType_UINT64, uint64_t, uint64_t, attr_proto, i)
-    PARSE_SCALAR_ATTRIBUTE_CASE(mind_ir::AttributeProto_AttributeType_FLOAT, float, float, attr_proto, f)
-    PARSE_SCALAR_ATTRIBUTE_CASE(mind_ir::AttributeProto_AttributeType_DOUBLE, double, double, attr_proto, d)
-    PARSE_SCALAR_ATTRIBUTE_CASE(mind_ir::AttributeProto_AttributeType_BOOL, int32_t, bool, attr_proto, i)
+    case mind_ir::AttributeProto_AttributeType_STRING: {
+      auto value = static_cast<std::string>(attr_proto.s());
+      return MakeValue<std::string>(value);
+    }
+    case mind_ir::AttributeProto_AttributeType_INT8: {
+      auto value = static_cast<int8_t>(attr_proto.i());
+      return MakeValue<int8_t>(value);
+    }
+    case mind_ir::AttributeProto_AttributeType_INT16: {
+      auto value = static_cast<int16_t>(attr_proto.i());
+      return MakeValue<int16_t>(value);
+    }
+    case mind_ir::AttributeProto_AttributeType_INT32: {
+      auto value = static_cast<int32_t>(attr_proto.i());
+      return MakeValue<int32_t>(value);
+    }
+    case mind_ir::AttributeProto_AttributeType_INT64: {
+      auto value = static_cast<int64_t>(attr_proto.i());
+      return MakeValue<int64_t>(value);
+    }
+    case mind_ir::AttributeProto_AttributeType_UINT8: {
+      auto value = static_cast<uint8_t>(attr_proto.i());
+      return MakeValue<uint8_t>(value);
+    }
+    case mind_ir::AttributeProto_AttributeType_UINT16: {
+      auto value = static_cast<uint16_t>(attr_proto.i());
+      return MakeValue<uint16_t>(value);
+    }
+    case mind_ir::AttributeProto_AttributeType_UINT32: {
+      auto value = static_cast<uint32_t>(attr_proto.i());
+      return MakeValue<uint32_t>(value);
+    }
+    case mind_ir::AttributeProto_AttributeType_UINT64: {
+      auto value = static_cast<uint64_t>(attr_proto.i());
+      return MakeValue<uint64_t>(value);
+    }
+    case mind_ir::AttributeProto_AttributeType_FLOAT: {
+      auto value = static_cast<float>(attr_proto.f());
+      return MakeValue<float>(value);
+    }
+    case mind_ir::AttributeProto_AttributeType_DOUBLE: {
+      auto value = static_cast<double>(attr_proto.d());
+      return MakeValue<double>(value);
+    }
+    case mind_ir::AttributeProto_AttributeType_BOOL: {
+      auto value = static_cast<int32_t>(attr_proto.i());
+      return MakeValue<bool>(value);
+    }
     default: {
       MS_LOG(ERROR) << "MindirModelUtil: Obtain cnode attr in single scalar form failed, attr type " << attr_proto_type
                     << " is xinot supported ";

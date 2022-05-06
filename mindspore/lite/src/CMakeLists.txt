@@ -146,8 +146,10 @@ set(MODEL_LOADER_FRAMEWORK_SRC
 )
 
 if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
-set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS}  -Wno-error=return-type")
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}  -Wno-error=return-type")
+string(REPLACE "-Werror" "" CMAKE_C_FLAGS ${CMAKE_C_FLAGS})
+string(REPLACE "-Werror" "" CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS})
+# set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS}  -Wno-error=return-type")
+# set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}  -Wno-error=return-type")
 
 set(MINDIR_MODEL_SRC
         ${MINDIR_MODEL_SRC}
