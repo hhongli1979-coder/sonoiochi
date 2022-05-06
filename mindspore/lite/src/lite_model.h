@@ -61,12 +61,6 @@ class LiteModel : public Model {
 
   static int VersionVerify(flatbuffers::Verifier *verify);
 
-  flatbuffers::FlatBufferBuilder *GetSchemaTensorsBuilder() { return schema_tensors_builder_; }
-
-  void SetSchemaTensorsBuilder(flatbuffers::FlatBufferBuilder *schema_tensors_builder) {
-    schema_tensors_builder_ = schema_tensors_builder;
-  }
-
  private:
   bool PrepareInnerTensors();
 
@@ -324,8 +318,6 @@ class LiteModel : public Model {
   // tensor_index --- external_data
   std::vector<SchemaTensorWrapper *> inner_all_tensors_;
   const std::string model_path_;
-
-  flatbuffers::FlatBufferBuilder *schema_tensors_builder_;
 };
 
 Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf,

@@ -1630,7 +1630,7 @@ mindspore::ModelType lite::LiteSession::LoadModelByBuff(const char *model_buf, c
 #ifdef RUNTIME_CONVERT
   *lite_buf = RuntimeConvert(model_buf, buf_size, size, ms_context);
 #else
-  MS_LOG(ERROR) << "Please enable runtime convert.";
+  MS_LOG(WARNING) << "Please enable runtime convert.";
 #endif
   *size = buf_size;
   *lite_buf = const_cast<char *>(model_buf);
@@ -1672,9 +1672,6 @@ const char *lite::LiteSession::LoadModelByPath(const std::string &file, mindspor
     return nullptr;
   }
 
-#ifdef SHARING_MODEL_WEIGHT
-  lite::PackWeightManager::GetInstance()->InitWeightManagerByPath(file, model_buf);
-#endif
   return lite_buf;
 }
 

@@ -28,8 +28,6 @@
 #include "include/registry/register_kernel_interface.h"
 #include "src/kernel_registry.h"
 
-using mindspore::kernel::KERNEL_ARCH;
-
 namespace mindspore {
 namespace lite {
 namespace {

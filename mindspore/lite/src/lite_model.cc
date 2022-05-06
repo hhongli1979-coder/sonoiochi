@@ -68,11 +68,6 @@ void LiteModel::Free() {
   }
   deobf_prims_.resize(0);
 #endif
-
-  if (schema_tensors_builder_ != nullptr) {
-    delete schema_tensors_builder_;
-    schema_tensors_builder_ = nullptr;
-  }
 }
 
 void LiteModel::Destroy() {

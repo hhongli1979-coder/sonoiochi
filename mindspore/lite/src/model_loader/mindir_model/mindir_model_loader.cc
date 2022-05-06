@@ -231,9 +231,7 @@ bool MindirModelLoader::ConvertNodes(const mind_ir::GraphProto &graph_proto, Mod
       MS_LOG(ERROR) << "MindirModelLoader: Convert nodes failed, new node failed.";
       return false;
     }
-    // MS_CHECK_FALSE_MSG(node == nullptr, false, "MindirModelLoader: Convert nodes failed, new node failed.");
     node->name_ = node_proto.name();
-    node->node_type_ = mindspore::lite::KernelRegistry::GetInstance()->GetOpType(node_proto.op_type());
     node->base_operators_ = this->MakePrimitiveC(node_proto.op_type());
     auto base_operator = std::any_cast<std::shared_ptr<ops::BaseOperator>>(node->base_operators_);
     node->op_type_ = base_operator->GetPrim()->instance_name();
