@@ -91,6 +91,13 @@ def read_csv(filepath, **kwargs):
 
     return output_frame
 
+def read_feather(filepath, **kwargs):
+    df = pandas.read_feather(filepath, **kwargs)
+    partition = Partition.put(df, (0,0), num_rows=len(df), num_cols=len(df.columns))
+    output_frame = EagerFrame(np.array([[partition]]))
+    output_frame = output_frame.repartition(mpd.config.partition_shape)
+    return output_frame
+
 def _partition_numpy(input_array, index, columns, output_shape):
 
     def slice_task(input_array, index, columns, i, j, part_row_size, part_col_size, p, q):

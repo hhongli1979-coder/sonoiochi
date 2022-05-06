@@ -43,6 +43,11 @@ class QueryCompiler:
         return mpd.DataFrame(backend_frame=frame)
 
     @classmethod
+    def read_feather(cls, filepath, **kwargs):
+        frame = BaseIO.read_feather(filepath, **kwargs)
+        return mpd.DataFrame(backend_frame=frame)
+
+    @classmethod
     def groupby(
             cls, input_dataframe,
             by=None,
