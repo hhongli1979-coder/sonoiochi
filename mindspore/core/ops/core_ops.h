@@ -167,6 +167,7 @@ constexpr auto kGridSampler3D = "GridSampler3D";
 constexpr auto kGridSampler3DGrad = "GridSampler3DGrad";
 constexpr auto kMish = "Mish";
 constexpr auto kLRN = "LRN";
+constexpr auto kAdaptiveMaxPool3d = "AdaptiveMaxPool3d";
 
 // CSRTensor
 constexpr auto kMakeCSRTensor = "MakeCSRTensor";
@@ -612,6 +613,8 @@ GVAR_DEF(PrimitivePtr, kPrimFractionalMaxPool3DGradWithFixedKsize,
 GVAR_DEF(PrimitivePtr, kPrimFractionalAvgPool, std::make_shared<Primitive>("FractionalAvgPool"));
 GVAR_DEF(PrimitivePtr, kPrimFractionalAvgPoolGrad, std::make_shared<Primitive>("FractionalAvgPoolGrad"));
 GVAR_DEF(PrimitivePtr, kPrimNthElement, std::make_shared<Primitive>("NthElement"));
+GVAR_DEF(PrimitivePtr, kPrimAdaptiveMaxPool3d, std::make_shared<Primitive>("AdaptiveMaxPool3d"));
+GVAR_DEF(PrimitivePtr, kPrimAdaptiveMaxPool3dGrad, std::make_shared<Primitive>("AdaptiveMaxPool3dGrad"));
 
 // Comm ops
 GVAR_DEF(PrimitivePtr, kPrimMirror, std::make_shared<Primitive>("_MirrorOperator"));

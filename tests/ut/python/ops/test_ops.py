@@ -2614,6 +2614,12 @@ test_case_nn_ops = [
         'block': NthElementNet(),
         'desc_inputs': [Tensor(np.ones([2, 3, 4], np.float32))],
         'desc_bprop': [Tensor(np.ones([2, 3], np.float32))]}),
+    ('AdaptiveMaxPool3d', {
+        'block': P.AdaptiveMaxPool3d(),
+        'desc_inputs': [Tensor(np.random.rand(2, 4, 5, 6), mstype.float32),
+                        Tensor(np.array([2, 2, 2]), mstype.int32)],
+        'desc_bprop': [],
+        'skip': ['backward']}),
 ]
 
 test_case_array_ops = [

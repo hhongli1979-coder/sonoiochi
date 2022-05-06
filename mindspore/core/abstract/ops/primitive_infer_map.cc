@@ -53,6 +53,7 @@ namespace abstract {
 std::set<int64_t> GetDependsFormMap(const std::string &prim_name, size_t input_num) {
   using ShapeSet = std::set<int64_t>;
   using PrimShapeDependMap = mindspore::HashMap<std::string, ShapeSet>;
+  static const auto &kAdaptiveMaxPool3d = prim::kPrimAdaptiveMaxPool3d->name();
   static const auto &kOneHot = prim::kPrimOneHot->name();
   static const auto &kDropoutGenMask = prim::kPrimDropoutGenMask->name();
   static const auto &kTranspose = prim::kPrimTranspose->name();
@@ -110,7 +111,8 @@ std::set<int64_t> GetDependsFormMap(const std::string &prim_name, size_t input_n
                                                         {kReduceSum, ShapeSet{1}},
                                                         {kTruncatedNormal, ShapeSet{0}},
                                                         {kRaggedRange, ShapeSet{0, 1, 2}},
-                                                        {kTransposeNOD, ShapeSet{1}}};
+                                                        {kTransposeNOD, ShapeSet{1}}},
+                                                        {kAdaptiveMaxPool3d, ShapeSet{1}}};
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
