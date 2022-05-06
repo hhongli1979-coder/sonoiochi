@@ -883,29 +883,30 @@ class Validator:
     @staticmethod
     def check_csr_tensor_shape(indptr_shp, indices_shp, values_shp, csr_shp):
         """Checks input tensors' shapes for CSRTensor."""
-        if len(csr_shp) != 2:
-            raise ValueError(f"Currently only supports 2-dimensional csr tensor, but got shape length={len(csr_shp)}.")
         shape_size = 1
+        val_shp_size = 1
         for item in csr_shp:
             if item <= 0:
                 raise ValueError(f"The element of shape must be positive, but got {item}")
             if not isinstance(item, int):
                 raise TypeError(f"The element type of shape must be int, but got {type(item)}")
             shape_size *= item
-        if shape_size < values_shp[0]:
-            raise ValueError(f"Shape total size: {shape_size} is too small to hold {values_shp[0]} non-zero values.")
-        if len(values_shp) != 1:
-            raise ValueError(f"Values must be a 1-dimensional tensor, but got a {len(values_shp)} dimension tensor.")
+        for item in values_shp:
+            if item <= 0:
+                raise ValueError(f"The element of shape must be positive, but got {item}")
+            if not isinstance(item, int):
+                raise TypeError(f"The element type of shape must be int, but got {type(item)}")
+            val_shp_size *= item
+        if shape_size < val_shp_size:
+            raise ValueError(f"Shape total size: {shape_size} is too small to hold {val_shp_size} non-zero values.")
         if len(indices_shp) != 1:
             raise ValueError(f"Indices must be a 1-dimensional tensor, but got a {len(indices_shp)} dimension tensor.")
         if len(indptr_shp) != 1:
             raise ValueError(f"Indptr must be a 1-dimensional tensor, but got a {len(indptr_shp)} dimension tensor.")
         if csr_shp[0] + 1 != indptr_shp[0]:
             raise ValueError(f"Indptr must have length (1 + shape[0]), but got: {indptr_shp[0]}")
-        if indices_shp[0] != values_shp[0]:
-            err_msg1 = "Indices and values must equal in their shape, "
-            err_msg2 = f"but got indices shape: {indices_shp[0]}, values shape: {values_shp[0]}."
-            raise ValueError(err_msg1 + err_msg2)
+        if values_shp[1: ] != csr_shp[2: ]:
+            raise ValueError(f"csr_tensor's shape should be match with the value's shape")
 
     @staticmethod
     def check_csr_tensor_dtype(indptr_dtype, indices_dtype):
