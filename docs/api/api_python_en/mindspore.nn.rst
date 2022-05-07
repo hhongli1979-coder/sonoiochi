@@ -117,6 +117,7 @@ Nonlinear Activation Function Layer
     mindspore.nn.LogSoftmax
     mindspore.nn.PReLU
     mindspore.nn.ReLU
+    mindspore.nn.ReLUV2
     mindspore.nn.ReLU6
     mindspore.nn.Sigmoid
     mindspore.nn.Softmax

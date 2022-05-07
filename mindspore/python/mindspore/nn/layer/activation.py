@@ -298,6 +298,49 @@ class ReLU(Cell):
         return self.relu(x)
 
 
+class ReLUV2(Cell):
+    r"""
+    Rectified Linear Unit activation function.
+
+    Applies the rectified linear unit function element-wise.
+
+    .. math::
+
+        \text{ReLUV2}(x) = (x)^+ = \max(0, x),
+
+    It returns element-wise :math:`\max(0, x)`, specially, the neurons with the negative output
+    will be suppressed and the active neurons will stay the same.
+
+    Inputs:
+        - **x** (Tensor) - The input of ReLUV2 is a Tensor of 4 dimension. The data type is `number <https://www.mind
+          spore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ .
+
+    Outputs:
+        Tensor, with the same type and shape as the `x`.
+
+    Raises:
+        TypeError: If dtype of `x` is not a number.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([-1, 2, -3, 2, -1]), mindspore.float16)
+        >>> reluv2 = nn.ReLUV2()
+        >>> output, _ = reluv2(x)
+        >>> print(output)
+        [0. 2. 0. 2. 0.]
+    """
+
+    def __init__(self):
+        """Initialize ReLUV2."""
+        super(ReLUV2, self).__init__()
+        self.reluv2 = P.ReLUV2()
+
+    def construct(self, x):
+        return self.reluv2(x)
+
+
 class ReLU6(Cell):
     r"""
     Compute ReLU6 activation function.

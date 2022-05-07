@@ -44,6 +44,7 @@ Activation Functions
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.relu_v2
     mindspore.ops.tanh
 
 Mathematical Operators

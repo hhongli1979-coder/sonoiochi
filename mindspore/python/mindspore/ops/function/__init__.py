@@ -19,7 +19,7 @@ Function operator.
 A collection of function to build neural networks or to compute functions.
 """
 
-from . import array_func, parameter_func, math_func
+from . import array_func, parameter_func, math_func, nn_func
 from .array_func import (unique, eye, fill, fill_, tile, size, ones, ones_like, shape, shape_, dyn_shape, rank,
                          reshape, reshape_, tensor_slice, slice, scalar_to_array, scalar_to_tensor, tuple_to_array,
                          expand_dims, transpose, scatter_nd, gather, gather_d, gather_nd, scalar_cast, masked_fill,
@@ -32,8 +32,10 @@ from .math_func import (addn, absolute, abs, tensor_add, add, neg_tensor, neg, t
                         log, maximum, invert, minimum, floor, logical_not, logical_or, logical_and, sin, cos, tan,
                         asin, acos, atan, sinh, cosh, tanh, asinh, acosh, atanh, atan2, bitwise_and, bitwise_or,
                         bitwise_xor, erf, erfc)
+from .nn_func import (relu_v2)
 
 __all__ = []
 __all__.extend(array_func.__all__)
 __all__.extend(parameter_func.__all__)
 __all__.extend(math_func.__all__)
+__all__.extend(nn_func.__all__)

@@ -21,6 +21,7 @@ import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore.common.parameter import Parameter
 from mindspore.ops import operations as P
+from mindspore.ops import functional as F
 
 context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
 
@@ -48,6 +49,25 @@ def test_relu_v2(dtype):
 
     reluv2 = Net4DReLUV2()
     output, _ = reluv2()
+    expect = np.array([[[[0, 1, 10],
+                         [1, 0, 1],
+                         [10, 1, 0]]]], dtype=dtype)
+    assert np.allclose(output.asnumpy(), expect)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('dtype', [np.float16])
+def test_relu_v2_f(dtype):
+    """
+    Feature: ReLUV2 cpu kernel
+    Description: test the rightness of ReLUV2 cpu kernel, note: the mask output is useless.
+    Expectation: the output[0] is same as numpy
+    """
+    output, _ = F.relu_v2(Tensor(np.array([[[[-1, 1, 10],
+                                             [1, -1, 1],
+                                             [10, 1, -1]]]], dtype=dtype)))
     expect = np.array([[[[0, 1, 10],
                          [1, 0, 1],
                          [10, 1, 0]]]], dtype=dtype)
