@@ -95,7 +95,7 @@ OpParameter *PopulateSpaceToBatchNDParameter(const void *prim) {
   for (size_t i = 0; i < block_shapes.size(); ++i) {
     param->block_sizes_[i] = static_cast<int>(block_shapes[i]);
   }
-  param->m_ = block_shapes.size();
+  param->m_ = static_cast<int>(block_shapes.size());
 
   for (size_t i = 0; i < paddings.size(); ++i) {
     param->paddings_[i] = static_cast<int>(paddings[i]);
