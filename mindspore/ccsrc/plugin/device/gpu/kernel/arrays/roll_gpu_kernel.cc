@@ -67,8 +67,8 @@ bool RollGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vec
 }
 
 int RollGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t,
-                             tensor::TensorPtr> &others) {
+                             const std::vector<KernelTensorPtr> &outputs,
+                             const std::map<uint32_t, tensor::TensorPtr> &others) {
   std::vector<std::vector<int64_t>> input_shapes;
   std::vector<std::vector<int64_t>> output_shapes;
   std::vector<int64_t> inp_shape = inputs[0]->GetShapeVector();
