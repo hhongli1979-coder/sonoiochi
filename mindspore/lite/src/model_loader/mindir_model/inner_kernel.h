@@ -21,7 +21,6 @@
 #include <vector>
 #include <memory>
 
-
 #include "src/tensor.h"
 #include "include/errorcode.h"
 #include "include/api/kernel.h"
@@ -66,9 +65,7 @@ class InnerKernel : public Abstractkernel {
 
   bool IsTrainable() const override { return true; }
 
-  void set_in_tensors(const std::vector<lite::Tensor *> &in_tensors) override {
-    this->in_tensors_ = in_tensors;
-  }
+  void set_in_tensors(const std::vector<lite::Tensor *> &in_tensors) override { this->in_tensors_ = in_tensors; }
 
   void set_in_tensor(lite::Tensor *in_tensor, size_t index) override {
     if (index >= in_tensors_.size()) {
@@ -78,9 +75,7 @@ class InnerKernel : public Abstractkernel {
     this->in_tensors_[index] = in_tensor;
   }
 
-  void set_out_tensors(const std::vector<lite::Tensor *> &out_tensors) override {
-    this->out_tensors_ = out_tensors;
-  }
+  void set_out_tensors(const std::vector<lite::Tensor *> &out_tensors) override { this->out_tensors_ = out_tensors; }
 
   void set_out_tensor(lite::Tensor *out_tensor, size_t index) override {
     if (index >= out_tensors_.size()) {
