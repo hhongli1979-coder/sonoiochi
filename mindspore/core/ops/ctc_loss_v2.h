@@ -23,6 +23,7 @@
 
 #include "ops/base_operator.h"
 #include "mindapi/base/types.h"
+#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -38,6 +39,16 @@ class MIND_API CTCLossV2 : public BaseOperator {
   }
   /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.CTCLossV2 for the inputs.
   void Init() const {}
+
+  /// \brief Get blank.
+  ///
+  /// \return blank.
+  int64_t get_blank() { return GetValue<int64_t>(GetAttr(kAttrBlank)); }
+
+  /// \brief Get reduction.
+  ///
+  /// \return reduction.
+  std::string get_reduction() { return GetValue<std::string>(GetAttr(kAttrReduction)); }
 };
 
 abstract::AbstractBasePtr CTCLossV2Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
