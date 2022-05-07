@@ -29,6 +29,7 @@ from mindspore.ops.primitive import constexpr, Primitive
 from mindspore.common.parameter import Parameter
 from mindspore._extends import cell_attr_register
 from mindspore._checkparam import Rel, Validator
+from mindspore import context
 from ..cell import Cell
 from .activation import get_activation
 
@@ -1467,27 +1468,16 @@ class Roll(Cell):
         self.op_list = []
 
         if not isinstance(self.axis, (list, tuple)):
-            self.op_list.append((inner.Roll(shift=self.shift, axis=0), self.axis))
-        else:
-            if len(self.shift) != len(self.axis):
-                raise ValueError(f"For '{self.cls_name}', the shape of 'shift' and the shape of 'axis' must be "
-                                 f"the same, but got the length of 'shift' {len(self.shift)} and the length of 'axis'"
-                                 f" {len(self.axis)}.")
-            for idx, _ in enumerate(self.axis):
-                self.op_list.append((inner.Roll(shift=self.shift[idx], axis=0), self.axis[idx]))
+            self.axis = [self.axis]
+        if not isinstance(self.shift, (list, tuple)):
+            self.shift = [self.shift]
+        if len(self.shift) != len(self.axis):
+            raise ValueError(f"For '{self.cls_name}', the shape of 'shift' and the shape of 'axis' must be "
+                                f"the same, but got the length of 'shift' {len(self.shift)} and the length of 'axis'"
+                                f" {len(self.axis)}.")
+
 
     def construct(self, input_x):
-        dim = len(self.shape_op(input_x))
-        for single_op_roll, single_axis in self.op_list:
-            _check_input_dim(single_axis, dim, self.cls_name)
-            if single_axis < 0:
-                single_axis += dim
-            transpose_perm = []
-            for i in range(dim):
-                transpose_perm.append(i)
-            transpose_perm[0], transpose_perm[single_axis] = single_axis, 0
+        op = inner.Roll(shift=self.shift, axis=self.axis)
+        return op(input_x)
 
-            input_x = input_x.transpose(transpose_perm)
-            input_x = single_op_roll(input_x)
-            input_x = input_x.transpose(transpose_perm)
-        return input_x
