@@ -52,7 +52,7 @@ struct OpExecInfo {
   bool has_dynamic_input = false;
   bool has_dynamic_output = false;
   // Tensor id with Shape info
-  mindspore::HashMap<std::string, abstract::ShapePtr> id_with_dynamic_shape;
+  mindspore::HashMap<size_t, abstract::ShapePtr> id_with_dynamic_shape;
   // Tensor input and with its value
   std::vector<std::pair<size_t, ValuePtr>> index_with_value;
   std::vector<tensor::TensorPtr> input_tensors;

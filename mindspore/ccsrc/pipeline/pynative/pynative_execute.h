@@ -41,8 +41,8 @@
 
 namespace mindspore::pynative {
 namespace py = pybind11;
-using OpInfoWithTensorId = mindspore::HashMap<std::string, std::vector<std::string>>;
-using TensorIdWithTensorObject = mindspore::HashMap<std::string, std::vector<tensor::TensorPtr>>;
+using OpInfoWithTensorId = mindspore::HashMap<std::string, std::vector<size_t>>;
+using TensorIdWithTensorObject = mindspore::HashMap<size_t, std::vector<tensor::TensorPtr>>;
 using OpInfoWithMsFuncForwardTensors = mindspore::HashMap<std::string, std::vector<tensor::TensorPtr>>;
 using CellIdWithBackwardHookOp = mindspore::HashMap<std::string, std::vector<AnfNodePtr>>;
 
@@ -53,16 +53,16 @@ struct GraphInfo {
   ~GraphInfo() = default;
   std::string cell_id;
   AnfNodePtr output;
-  OrderedMap<std::string, ParameterPtr> params;  // hold input parameters and cell weights
-  mindspore::HashMap<std::string, std::pair<AnfNodePtr, std::vector<int64_t>>> node_map;
-  explicit GraphInfo(std::string id) : cell_id(std::move((id))) {}
+  OrderedMap<size_t, ParameterPtr> params;  // hold input parameters and cell weights
+  mindspore::HashMap<size_t, std::pair<AnfNodePtr, std::vector<int64_t>>> node_map;
+  explicit GraphInfo(std::string id) : cell_id(std::move(id)) {}
 };
 using GraphInfoPtr = std::shared_ptr<GraphInfo>;
 
 struct DynamicShapeInfo {
   py::object dynamic_input = py::none();  // Used in feed mode
   bool HasUserDynamicInput() const { return !py::isinstance<py::none>(dynamic_input); }
-  OrderedMap<std::string, abstract::AbstractBasePtr> obj_id_with_dynamic_output_abs;
+  OrderedMap<size_t, abstract::AbstractBasePtr> obj_id_with_dynamic_output_abs;
   void reset() { obj_id_with_dynamic_output_abs.clear(); }
 };
 using DynamicShapeInfoPtr = std::shared_ptr<DynamicShapeInfo>;
@@ -112,13 +112,13 @@ class TopCellInfo {
   void set_op_num(size_t op_num) { op_num_ = op_num; }
   const std::string &cell_id() const { return cell_id_; }
   const std::string &already_run_cell_id() const { return already_run_cell_id_; }
-  const std::string &input_args_id() const { return input_args_id_; }
-  void set_input_args_id(const std::string &input_args_id) { input_args_id_ = input_args_id; }
+  size_t input_args_id() const { return input_args_id_; }
+  void set_input_args_id(size_t input_args_id) { input_args_id_ = input_args_id; }
   std::string &all_op_info() { return all_op_info_; }
   const std::string &grad_operation() const { return grad_operation_; }
   void set_grad_operation(const std::string &grad_operation) { grad_operation_ = grad_operation; }
   mindspore::HashSet<std::string> &sub_cell_list() { return sub_cell_list_; }
-  std::set<std::string> &forward_op_output_id() { return forward_op_output_id_; }
+  std::set<size_t> &forward_op_output_id() { return forward_op_output_id_; }
   bool IsSubCell(const std::string &cell_id) const;
   void CheckSubCellHookChanged();
   OrderedMap<FuncGraphPtr, GraphInfoPtr> &graph_info_map() { return graph_info_map_; }
@@ -156,7 +156,7 @@ class TopCellInfo {
   ad::KPynativeCellPtr k_pynative_cell_ptr_{nullptr};
   std::string cell_id_;
   std::string already_run_cell_id_;
-  std::string input_args_id_;
+  size_t input_args_id_;
   std::string all_op_info_;
   std::string grad_operation_;
   OrderedMap<FuncGraphPtr, GraphInfoPtr> graph_info_map_;
@@ -168,7 +168,7 @@ class TopCellInfo {
   // Each cell object has two backward hook ops.
   CellIdWithBackwardHookOp cell_backward_hook_op_;
   // Record forward output tensor id
-  std::set<std::string> forward_op_output_id_;
+  std::set<size_t> forward_op_output_id_;
   OpInfoWithTensorId op_info_with_tensor_id_;
   TensorIdWithTensorObject tensor_id_with_tensor_object_;
   OpInfoWithMsFuncForwardTensors op_info_with_ms_func_forward_tensors_;
@@ -230,7 +230,7 @@ class GradExecutor {
   void set_graph_phase(const std::string &graph_phase) { graph_phase_ = graph_phase; }
   bool in_cell_with_custom_bprop_() const { return custom_bprop_cell_count_ > 0; }
   bool GradFirstCell() const { return grad_cell_count_ == 0; }
-  std::set<std::string> &forward_op_output_id() const { return top_cell()->forward_op_output_id(); }
+  std::set<size_t> &forward_op_output_id() { return top_cell()->forward_op_output_id(); }
   AnfNodePtr GetInput(const py::object &obj, bool op_mask);
   std::string GetCellInputArgsId(const py::object &cell, const py::args &args);
   std::string GetCellId(const py::object &cell, const py::args &args);
@@ -247,7 +247,7 @@ class GradExecutor {
                                 const py::object &actual_out, const py::args &args, const ValuePtr &actual_out_v);
   void MakeCNodeForMsFunction(const FuncGraphPtr &ms_func_graph, const py::args &args, ValuePtrList *input_values,
                               CNodePtr *ms_function_cnode);
-  void SaveOutputNodeMap(const std::string &obj_id, const py::object &out_real, const CNodePtr &cnode);
+  void SaveOutputNodeMap(const size_t &obj_id, const py::object &out_real, const CNodePtr &cnode);
   void DoOpGrad(const OpExecInfoPtr &op_exec_info, const CNodePtr &cnode, const ValuePtr &op_out);
   // Update forward tensors info
   void UpdateForwardTensorInfoInBpropGraph(const OpExecInfoPtr &op_exec_info, const ValuePtr &op_out);
@@ -296,26 +296,26 @@ class GradExecutor {
   void ShallowCopySensValue(const py::tuple &input_args, bool has_sens, VectorRef *run_args);
   // Manage resource for construct forward graph.
   const std::string &graph_phase() const { return graph_phase_; }
-  AnfNodePtr GetObjNode(const py::object &obj, const std::string &obj_id);
-  AnfNodePtr MakeValueNode(const py::object &obj, const std::string &obj_id);
-  AnfNodePtr CreateMakeTupleNode(const py::object &obj, const std::string &obj_id);
-  AnfNodePtr CreateTupleGetItemNode(const std::string &obj_id);
+  AnfNodePtr GetObjNode(const py::object &obj, size_t obj_id);
+  AnfNodePtr MakeValueNode(const py::object &obj, size_t obj_id);
+  AnfNodePtr CreateMakeTupleNode(const py::object &obj, size_t obj_id);
+  AnfNodePtr CreateTupleGetItemNode(size_t obj_id);
   void SetTupleItemArgsToGraphInfoMap(const FuncGraphPtr &g, const py::object &id, const AnfNodePtr &node,
                                       const std::vector<int64_t> &index_sequence, bool is_param = false);
   void SetTupleArgsToGraphInfoMap(const FuncGraphPtr &g, const py::object &args, const AnfNodePtr &node,
                                   bool is_param = false);
-  void SetParamNodeMapInGraphInfoMap(const FuncGraphPtr &g, const std::string &id, const ParameterPtr &param) const {
+  void SetParamNodeMapInGraphInfoMap(const FuncGraphPtr &g, size_t id, const ParameterPtr &param) const {
     auto &graph_info = top_cell()->graph_info_map()[g];
     MS_EXCEPTION_IF_NULL(graph_info);
     graph_info->params[id] = param;
   }
-  void SetNodeMapInGraphInfoMap(const FuncGraphPtr &g, const std::string &id, const AnfNodePtr &node,
+  void SetNodeMapInGraphInfoMap(const FuncGraphPtr &g, const size_t &id, const AnfNodePtr &node,
                                 int64_t index = -1) const {
     auto &graph_info = top_cell()->graph_info_map()[g];
     MS_EXCEPTION_IF_NULL(graph_info);
     graph_info->node_map[id] = std::make_pair(node, std::vector<int64_t>{index});
   }
-  void SetNodeMapInGraphInfoMap(const FuncGraphPtr &g, const std::string &id, const AnfNodePtr &node,
+  void SetNodeMapInGraphInfoMap(const FuncGraphPtr &g, const size_t &id, const AnfNodePtr &node,
                                 const std::vector<int64_t> &index) const {
     auto &graph_info = top_cell()->graph_info_map()[g];
     MS_EXCEPTION_IF_NULL(graph_info);
@@ -372,7 +372,7 @@ class ForwardExecutor {
   void RunOpInner(py::object *ret, const OpExecInfoPtr &op_exec_info);
   OpExecInfoPtr GenerateOpExecInfo(const py::args &args);
   void set_grad_executor(const GradExecutorPtr &grad_executor) { grad_executor_ = GradExecutorWeakPtr(grad_executor); }
-  mindspore::HashMap<std::string, abstract::AbstractBasePtr> &node_abs_map() { return node_abs_map_; }
+  mindspore::HashMap<size_t, abstract::AbstractBasePtr> &node_abs_map() { return node_abs_map_; }
   void ClearRes();
   CNodePtr ConstructForwardGraph(const OpExecInfoPtr &op_exec_info);
   // Replace input hook node with its input node when not in its own cell scope.
@@ -392,10 +392,10 @@ class ForwardExecutor {
   py::object RunOpInVM(const OpExecInfoPtr &op_exec_info);
   py::object RunOpInMs(const OpExecInfoPtr &op_exec_info);
   py::object RunOpWithBackendPolicy(MsBackendPolicy backend_policy, const OpExecInfoPtr &op_exec_info);
-  void SetNonCostantValueAbs(const AbstractBasePtr &abs, size_t i, const std::string &id);
-  AbstractBasePtr GetTupleInputAbstract(const OpExecInfoPtr &op_exec_info, const py::object &obj, const std::string &id,
+  AbstractBasePtr GetTupleInputAbstract(const OpExecInfoPtr &op_exec_info, const py::object &obj, size_t id,
                                         size_t input_index);
   AbstractBasePtr GetInputObjAbstract(const OpExecInfoPtr &op_exec_info, size_t i, const py::object &obj);
+  void SetNonCostantValueAbs(const AbstractBasePtr &abs, size_t i, size_t id);
   void GetInputsArgsSpec(const OpExecInfoPtr &op_exec_info, abstract::AbstractBasePtrList *args_spec_list);
   void GetOpOutputAbstract(const OpExecInfoPtr &op_exec_info, const abstract::AbstractBasePtrList &args_spec_list,
                            bool *prim_cache_hit);
@@ -423,7 +423,7 @@ class ForwardExecutor {
   GradExecutorWeakPtr grad_executor_;
   PrimAbsCache prim_abs_list_;
   ImplicitCastCache implicit_cast_map_;
-  mindspore::HashMap<std::string, abstract::AbstractBasePtr> node_abs_map_;
+  mindspore::HashMap<size_t, abstract::AbstractBasePtr> node_abs_map_;
   bool lazy_build_{false};
   std::string last_target_{"Unknown"};
   DynamicShapeInfoPtr dynamic_shape_info_ptr_{nullptr};

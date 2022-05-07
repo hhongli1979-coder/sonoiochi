@@ -59,9 +59,9 @@ struct PyObjectHasher {
 };
 
 struct PyObjectEqual {
-  bool operator()(const py::handle &p1, const py::handle &p2) const { return p1 == p2; }
+  bool operator()(const py::handle &p1, const py::handle &p2) const { return p1.is(p2); }
 };
-using PyObjectIdCache = std::unordered_map<py::handle, std::string, PyObjectHasher, PyObjectEqual>;
+using PyObjectIdCache = std::unordered_map<py::handle, size_t, PyObjectHasher, PyObjectEqual>;
 
 struct PrimSignature {
   bool has_dtype_sig;
