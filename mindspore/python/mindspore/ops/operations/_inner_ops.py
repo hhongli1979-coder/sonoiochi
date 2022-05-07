@@ -662,10 +662,6 @@ class GpuConvertToDynamicShape(PrimitiveWithCheck):
 
     Examples:
           >>> # make a model, since dynamic shape operators must be in GRAPH_MODE
-          >>> import mindspore.nn as nn
-          >>> from mindspore import set_context, GRAPH_MODE
-          >>> from mindspore.ops.operations import _inner_ops as inner
-          >>> from mindspore.ops import operations as P
           >>> class TestDynamicShapeReshapeNet(nn.Cell):
           >>>     def __init__(self):
           >>>         super(TestDynamicShapeReshapeNet, self).__init__()
@@ -677,7 +673,7 @@ class GpuConvertToDynamicShape(PrimitiveWithCheck):
           >>>         dynamic_shape_input = self.convert_to_dynamic_shape(input)
           >>>         reshaped_input = self.reshape(input, new_shape)
           >>>
-          >>> set_context(mode=GRAPH_MODE, device_target="GPU")
+          >>> context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
           >>> input = Tensor(np.array([0, 1, 2, 3])
           >>> new_shape = (2, 2)
           >>> net = TestDynamicShapeReshapeNet()
@@ -710,10 +706,6 @@ class ErrorOnDynamicShapeInput(PrimitiveWithInfer):
 
     Examples:
           >>> # make a model, since dynamic shape operators must be in GRAPH_MODE
-          >>> import mindspore.nn as nn
-          >>> from mindspore.ops.operations import _inner_ops as inner
-          >>> from mindspore.ops import operations as P
-          >>> from mindspore import set_context, GRAPH_MODE
           >>> class AssertDynamicShapeNet(nn.Cell):
           >>>     def __init__(self):
           >>>         super(AssertDynamicShapeNet, self).__init__()
@@ -724,7 +716,7 @@ class ErrorOnDynamicShapeInput(PrimitiveWithInfer):
           >>>         dynamic_shape_input = self.convert_to_dynamic_shape(input)
           >>>         self.error_on_dynamic_shape_input(dynamic_shape_input)
           >>>
-          >>> set_context(mode=GRAPH_MODE, device_target="GPU")
+          >>> context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
           >>> input = Tensor(np.array([0])
           >>> net = TestDynamicShapeReshapeNet()
           >>> output = net(input, new_shape)
@@ -1315,12 +1307,6 @@ class Roll(Primitive):
         """Initialize Roll"""
         validator.check_value_type("shift", shift, [int, tuple, list], self.name)
         validator.check_value_type("axis", axis, [int, tuple, list], self.name)
-        if isinstance(shift, (tuple, list)) and isinstance(axis, (tuple, list)):
-            validator.check_equal_int(len(shift), 1, "shift size", self.name)
-            validator.check_equal_int(len(axis), 1, "shift size", self.name)
-            validator.check_equal_int(axis[0], 0, "axis", self.name)
-        elif isinstance(shift, int) and isinstance(axis, int):
-            validator.check_equal_int(axis, 0, "axis", self.name)
         self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
 
 
@@ -1407,61 +1393,37 @@ class MatmulDDSGrad(PrimitiveWithInfer):
         return q, k
 
 
-class NonZeroWithValue(Primitive):
+class NonZero(Primitive):
     """
-    Returns the value of elements that are non-zero (in row-major order - by dimension).
+    Returns the indices of the elements that are non-zero (in row-major order - by dimension).
+
+    Args:
+        transpose (bool): Permutes the dimensions of the output tensor according to input permutation,
+                          default is false
 
     Inputs:
         - **x** (Tensor), input array of rank >= 2.
 
     Outputs:
-         elements that are non-zero.
+        2-D Tensor, int64, indices of elements that are non-zero.
 
     Supported Platforms:
         ``Ascend``
 
     Examples:
-        >>> op = NonZeroWithValue()
+        >>> op = ops.NonZero(True)
         >>> data = Tensor(np.array([[1, 0, 0], [0, 0, 1]]), mindspore.float32)
-        >>> value, index, count = op(data)
-        >>> print(value)
-        [1.0, 1.0]
+        >>> output = op(data)
+        >>> print(output)
+        [[ 0 0]
+         [ 1 1]]
     """
 
     @prim_attr_register
     def __init__(self, transpose=False):
-        """Initialize NonZeroWithValue"""
+        """Initialize ScatterElements"""
         validator.check_value_type("transpose", transpose, [bool], self.name)
-        self.init_prim_io_names(inputs=['x'], outputs=['value', 'index', 'count'])
-
-
-class NonZeroWithValueShape(Primitive):
-    """
-    Returns the value and index of elements that are non-zero (in row-major order - by dimension).
-
-    Inputs:
-        - **x** (Tensor), input array of rank >= 2.
-
-    Outputs:
-         elements that are non-zero.
-
-    Supported Platforms:
-        ``Ascend``
-
-    Examples:
-        >>> non_zero = NonZeroWithValue()
-        >>> op = NonZeroWithValueShape()
-        >>> data = Tensor(np.array([[1, 0, 0], [0, 0, 1]]), mindspore.float32)
-        >>> value, index, count = non_zero(data)
-        >>> out_value, out_index = op(value, index, count)
-        >>> print(out_index)
-        [[0, 1], [0, 2]]
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize NonZeroWithValueShape"""
-        self.init_prim_io_names(inputs=['value', 'index', 'count'], outputs=['out_value', 'out_index'])
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
 
 
 class SliceGetItem(Primitive):
@@ -1542,7 +1504,7 @@ class Cummin(Primitive):
         ValueError:If 'axis' is out the range from -len(`input_x`.shape) to len(`input_x`.shape) - 1
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend``
 
     Examples:
         >>> from mindspore import Tensor, ops
@@ -1806,10 +1768,10 @@ class CellBackwardHook(PrimitiveWithInfer):
     Examples:
         >>> import mindspore
         >>> from mindspore import Tensor
-        >>> from mindspore import set_context, PYNATIVE_MODE
+        >>> from mindspore import context
         >>> from mindspore.ops import GradOperation
         >>> from mindspore.ops.operations import _inner_ops as inner
-        >>> set_context(mode=PYNATIVE_MODE)
+        >>> context.set_context(mode=context.PYNATIVE_MODE)
         >>> def hook_fn(grad):
         ...     print(grad)
         ...
