@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-
 namespace mindspore {
-namespace opt {
-}  // namespace opt
+namespace opt {}  // namespace opt
 }  // namespace mindspore
