@@ -150,7 +150,7 @@ class RollHelperGpuKernel : public GpuKernelHelperBase {
     axis = attr_ptr_->axis;
     shift = attr_ptr_->shift;
     dims = static_cast<int64_t>(input_shape_.size());
-    for (unsigned int i = 0;i < axis.size(); i++) {
+    for (unsigned int i = 0; i < axis.size(); i++) {
         if (axis[i] < -dims || axis[i] >= dims) {
         MS_LOG(ERROR) << "For '" << kernel_name_ << "', the 'axis' should be in the range [-" << dims << "," << dims
                     << "), but got " << axis[i];
