@@ -71,7 +71,7 @@ TOTAL_SAVE = 1024 * 1024
 PARAMETER_SPLIT_SIZE = 1024 * 1024 * 1024
 ENCRYPT_BLOCK_SIZE = 64 * 1024
 
-
+_self_defined_encrypt=None
 def _special_process_par(par, new_par):
     """
     Processes the special condition.
@@ -421,10 +421,16 @@ def load(file_name, **kwargs):
     logger.info("Execute the process of loading mindir.")
     if 'dec_key' in kwargs.keys():
         dec_key = Validator.check_isinstance('dec_key', kwargs['dec_key'], bytes)
-        dec_mode = 'AES-GCM'
+        #dec_mode = 'AES-GCM'
         if 'dec_mode' in kwargs.keys():
-            dec_mode = Validator.check_isinstance('dec_mode', kwargs.get('dec_mode'), str)
-        graph = load_mindir(file_name, dec_key=dec_key, key_len=len(dec_key), dec_mode=dec_mode)
+            if callable(kwargs['dec_mode']):
+                global _self_defined_decrypt 
+                _self_defined_decrypt = kwargs['dec_mode']
+                dec_mode = "Customized"
+                graph = load_mindir(file_name, dec_key=dec_key, key_len=len(dec_key), dec_mode=dec_mode, decrypt=_self_defined_decrypt)
+            else:
+                dec_mode = Validator.check_isinstance('dec_mode', kwargs.get('dec_mode'), str)
+                graph = load_mindir(file_name, dec_key=dec_key, key_len=len(dec_key), dec_mode=dec_mode)
     else:
         graph = load_mindir(file_name)
 
@@ -847,14 +853,21 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
     file_name = os.path.realpath(file_name)
     net = _quant_export(net, *inputs, file_format=file_format, **kwargs)
     if 'enc_key' in kwargs.keys():
-        if file_format != 'MINDIR':
-            raise ValueError(f"For 'export', 'enc_key' can be passed in only when 'file_format' == 'MINDIR',"
-                             f" but got 'file_format' {file_format}.")
+        #if file_format != 'MINDIR':
+        #    raise ValueError(f"For 'export', 'enc_key' can be passed in only when 'file_format' == 'MINDIR',"
+        #                     f" but got 'file_format' {file_format}.")
 
         enc_key = Validator.check_isinstance('enc_key', kwargs['enc_key'], bytes)
-        enc_mode = 'AES-GCM'
+        #enc_mode = 'AES-GCM'
         if 'enc_mode' in kwargs.keys():
-            enc_mode = Validator.check_isinstance('enc_mode', kwargs.get('enc_mode'), str)
+            if callable(kwargs['enc_mode']):
+                #print('set encryption function')
+                global _self_defined_encrypt 
+                _self_defined_encrypt = kwargs['enc_mode']
+                #print(_self_defined_encrypt)
+                enc_mode = "Customized"
+            else:
+                enc_mode = Validator.check_isinstance('enc_mode', kwargs['enc_mode'], str)
         dataset = kwargs['dataset'] if 'dataset' in kwargs.keys() else None
         _export(net, file_name, file_format, *inputs, enc_key=enc_key, enc_mode=enc_mode, dataset=dataset)
     else:
@@ -891,7 +904,13 @@ def _export(net, file_name, file_format, *inputs, **kwargs):
         if "/" in file_name:
             real_path = os.path.realpath(file_name[:file_name.rfind("/")])
             os.makedirs(real_path, exist_ok=True)
-        _executor.export(file_name, graph_id)
+        if 'enc_key' in kwargs.keys() and 'enc_mode' in kwargs.keys():
+            if kwargs['enc_mode'] != "Customized":
+                raise RuntimeError('AIR model does not support ' + kwargs['enc_mode'] + ' encryption.')
+            enc_key = Validator.check_isinstance('enc_key', kwargs['enc_key'], bytes)
+            _executor.export(file_name, graph_id, enc_key=enc_key, encrypt_func = _self_defined_encrypt)
+        else:
+            _executor.export(file_name, graph_id)
         os.chmod(file_name, stat.S_IRUSR)
     elif file_format == 'ONNX':
         total_size = _calculation_net_size(net)
@@ -901,6 +920,13 @@ def _export(net, file_name, file_format, *inputs, **kwargs):
         phase_name = 'export.onnx'
         graph_id, _ = _executor.compile(net, *inputs, phase=phase_name, do_convert=False)
         onnx_stream = _executor._get_func_graph_proto(net, graph_id)
+        if 'enc_key' in kwargs.keys() and 'enc_mode' in kwargs.keys():
+            if kwargs['enc_mode'] != "Customized":
+                raise RuntimeError('ONNX model does not support ' + kwargs['enc_mode'] + ' encryption.')
+            print("use self_defined_encrypt\n")
+            enc_key = Validator.check_isinstance('enc_key', kwargs['enc_key'], bytes)
+            print(_self_defined_encrypt)
+            onnx_stream = _self_defined_encrypt(onnx_stream, enc_key)
         if not file_name.endswith('.onnx'):
             file_name += ".onnx"
         if os.path.exists(file_name):
@@ -1001,8 +1027,11 @@ def _spilt_save(net_dict, model, file_name, is_encrypt, **kwargs):
             write_data = raw_data + bytes(append_size)
             offset += (data_length + append_size)
             if is_encrypt():
-                write_data = _encrypt(write_data, len(write_data), kwargs.get('enc_key'),
-                                      len(kwargs.get('enc_key')), kwargs.get('enc_mode'))
+                if kwargs.get('enc_mode') == 'Customized':
+                    write_data = _self_defined_encrypt(write_data, kwargs.get('enc_key'))
+                else:
+                    write_data = _encrypt(write_data, len(write_data), kwargs.get('enc_key'),
+                                        len(kwargs.get('enc_key')), kwargs.get('enc_mode'))
             f.write(write_data)
 
         # save graph
@@ -1013,9 +1042,11 @@ def _spilt_save(net_dict, model, file_name, is_encrypt, **kwargs):
             os.chmod(graph_file_name, stat.S_IRUSR | stat.S_IWUSR)
             model_string = model.SerializeToString()
             if is_encrypt():
-                model_string = _encrypt(model_string, len(model_string), kwargs.get('enc_key'),
-                                        len(kwargs.get('enc_key')),
-                                        kwargs.get('enc_mode'))
+                if kwargs.get('enc_mode') == 'Customized':
+                    model_string = _self_defined_encrypt(model_string, kwargs.get('enc_key'))
+                else:
+                    model_string = _encrypt(model_string, len(model_string), kwargs.get('enc_key'),
+                                            len(kwargs.get('enc_key')), kwargs.get('enc_mode'))
             model_file.write(model_string)
             os.chmod(graph_file_name, stat.S_IRUSR)
 
@@ -1074,9 +1105,13 @@ def _save_mindir_together(net_dict, model, file_name, is_encrypt, **kwargs):
     with open(file_name, 'wb') as f:
         os.chmod(file_name, stat.S_IRUSR | stat.S_IWUSR)
         model_string = model.SerializeToString()
+        print('type of model_string: ' + type(model_string))
         if is_encrypt():
-            model_string = _encrypt(model_string, len(model_string), kwargs.get('enc_key'), len(kwargs.get('enc_key')),
-                                    kwargs.get('enc_mode'))
+            if kwargs.get('enc_mode') == 'Customized':
+                model_string = _self_defined_encrypt(model_string, kwargs.get('enc_key'))
+            else:
+                model_string = _encrypt(model_string, len(model_string), kwargs.get('enc_key'), len(kwargs.get('enc_key')),
+                                        kwargs.get('enc_mode'))
         f.write(model_string)
         os.chmod(file_name, stat.S_IRUSR)
 

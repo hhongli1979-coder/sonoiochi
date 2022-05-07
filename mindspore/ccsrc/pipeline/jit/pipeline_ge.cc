@@ -13,9 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
+#define PY_SSIZE_T_CLEAN
+#include <Python.h>
 #include "pipeline/jit/pipeline_ge.h"
-
+#include <fstream>
 #include <sstream>
 #include <map>
 #include <cstdlib>
@@ -32,7 +33,8 @@
 #include "abstract/abstract_value.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/utils/utils.h"
-
+#include "graph/model.h"
+#include "include/common/utils/python_adapter.h"
 namespace mindspore {
 namespace pipeline {
 using Tensor = mindspore::tensor::Tensor;
@@ -510,7 +512,7 @@ py::object ExecDFGraph(const std::map<std::string, ExecutorInfoPtr> &info, const
   }
 }
 
-void ExportDFGraph(const std::string &file_name, const std::string &phase) {
+void ExportDFGraph(const std::string &file_name, const std::string &phase, const py::function encrypt, char *key) {
   MS_LOG(DEBUG) << "Export graph begin.";
   transform::DfGraphWrapperPtr wrap_ptr = DfGraphManager::GetInstance().GetGraphByName(phase);
   if (wrap_ptr == nullptr) {
@@ -523,11 +525,46 @@ void ExportDFGraph(const std::string &file_name, const std::string &phase) {
     MS_LOG(ERROR) << "Graph is null!";
     return;
   }
+  if(key != nullptr){
+    if(py::isinstance<py::none>(encrypt)){
+      MS_LOG(ERROR) << "ERROR encrypt is not a function";
+      return;
+    }
+    // get model stream
+    ge::Model model("", "");
+    model.SetGraph(*ge_graph);
+    ge::Buffer model_data;
+    auto ge_ret = model.Save(model_data);
+    if(ge_ret != ge::SUCCESS){
+      MS_LOG(ERROR) << "GE model save fail";
+      return;
+    }
+    //convert model and key into py::bytes
+    const std::string str((char*) model_data.GetData(), model_data.GetSize());
+    py::bytes model_bytes(str);
+    py::bytes key_bytes(key);
+    
+    //call python encrypt func
+    py::bytes encrypted_model_stream = encrypt(model_bytes, key_bytes);
+    if(encrypted_model_stream == py::none()){
+      MS_LOG(ERROR)<< "Model encrypt FAILED" << std::endl;
+    }
+    //save to file
+    std::ofstream ofs(file_name);
+    if(!ofs.is_open()){
+      MS_LOG(ERROR) << "Open File '" << file_name << "' failed!";
+      return;
+    }
+    ofs << std::string(encrypted_model_stream);
+    ofs.close(); 
 
-  if (ge_graph->SaveToFile(file_name) != 0) {
-    MS_LOG(EXCEPTION) << "Export air model failed.";
+  }else{
+    if (ge_graph->SaveToFile(file_name) != 0) {
+      MS_LOG(EXCEPTION) << "Export air model failed.";
+    }
+    MS_LOG(INFO) << "Export air model finish.";
+    std::cout << "GE Save success" << std::endl;
   }
-  MS_LOG(INFO) << "Export air model finish.";
 }
 }  // namespace pipeline
 }  // namespace mindspore
