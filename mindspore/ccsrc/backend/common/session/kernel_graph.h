@@ -83,6 +83,7 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
     node_output_edges_ = graph.node_output_edges_;
     summary_nodes_ = graph.summary_nodes_;
     updated_parameters_ = graph.updated_parameters_;
+    need_compile_ = graph.need_compile_;
     executable_ = graph.executable_;
     summary_node_exist_ = graph.summary_node_exist_;
     valid_inputs_ = graph.valid_inputs_;
@@ -115,6 +116,7 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
     first_step_ = graph.first_step_;
     has_optimizer_ = graph.has_optimizer_;
     is_dynamic_shape_ = graph.is_dynamic_shape_;
+    front_outputs_ = graph.front_outputs_;
   }
 
   ~KernelGraph() override;
@@ -190,6 +192,8 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   void set_ref_out_in_map(const std::map<AnfWithOutIndex, AnfWithOutIndex> &ref_out_in_map) {
     ref_out_in_map_ = ref_out_in_map;
   }
+  bool need_compile() const { return need_compile_; }
+  void set_need_compile(bool need_compile) { need_compile_ = need_compile; }
   // check whether graph is executable
   bool executable() const { return executable_; }
   // set executable of graph
@@ -427,6 +431,9 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
     return iter->second;
   }
 
+  AnfNodePtrList front_outputs() const { return front_outputs_; }
+  void set_front_outputs(const AnfNodePtrList &outputs) { front_outputs_ = outputs; }
+
  private:
   // remove value node form graph
   bool RemoveValueNodeFromGraph(const ValueNodePtr &value_node);
@@ -476,6 +483,8 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   std::map<std::string, std::pair<AnfNodePtr, int>> summary_nodes_;
   // parameters that will be updated when graph is executed
   mindspore::HashSet<ParameterPtr> updated_parameters_;
+
+  bool need_compile_{true};
   // graph needn't execute
   bool executable_{false};
   // exist summary node in graph
@@ -549,6 +558,8 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   bool is_executing_sink_{false};
   // Indicate whether the kernel graph loop sink to the device executing.
   bool is_loop_count_sink_{false};
+
+  AnfNodePtrList front_outputs_;
 };
 }  // namespace session
 using KernelGraphPtr = std::shared_ptr<session::KernelGraph>;

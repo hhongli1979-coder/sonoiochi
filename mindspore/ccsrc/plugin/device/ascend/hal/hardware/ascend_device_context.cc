@@ -684,7 +684,9 @@ bool AscendDeviceContext::SyncStream(size_t stream_id) const {
 bool AscendDeviceContext::IsExecutingSink(const KernelGraphPtr &graph) const {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  return ms_context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK) && IsGraphMode() && !graph->is_dynamic_shape();
+  // PyNative can also run in task sink mode.
+  // return ms_context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK) && IsGraphMode() && !graph->is_dynamic_shape();
+  return ms_context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK) && !graph->is_dynamic_shape();
 }
 
 bool AscendDeviceContext::IsLoopCountSink(const KernelGraphPtr &graph) const {

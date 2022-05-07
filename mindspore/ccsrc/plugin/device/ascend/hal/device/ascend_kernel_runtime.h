@@ -53,6 +53,7 @@ class AscendKernelRuntime : public KernelRuntime {
                             std::map<AnfNodePtr, std::vector<std::function<void()>>> *kernel_run_events,
                             const std::vector<size_t> &last_stream_nodes);
   bool RunDynamicKernelAsync(const session::KernelGraph &graph) override;
+  bool UpdateTaskArgs(const session::KernelGraph &graph);
   bool LoadTask(const session::KernelGraph &graph);
   bool RunTask(const session::KernelGraph &graph);
   bool Load(const session::KernelGraph &graph, bool is_task_sink) override;
@@ -131,6 +132,8 @@ class AscendKernelRuntime : public KernelRuntime {
   std::map<uint32_t, void *> stream_id_map_;
   std::set<uint32_t> initialized_device_set_{};
   bool CreateDefaultStream(uint32_t device_id);
+
+  std::map<uint32_t, std::shared_ptr<DeviceEvent>> graph_event_;
 };
 
 MS_REG_KERNEL_RUNTIME(kAscendDevice, AscendKernelRuntime);

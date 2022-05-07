@@ -252,6 +252,17 @@ std::string AnfRuntimeAlgorithm::GetOriginDataFormat(const AnfNodePtr &node) {
   return format;
 }
 
+size_t AnfRuntimeAlgorithm::GetValidOutputNum(const AnfNodePtr &node) {
+  if (!AnfUtils::IsRealKernel(node)) {
+    return common::AnfAlgo::GetOutputTensorNum(node);
+  }
+  auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  auto build_info = kernel_info->select_kernel_build_info();
+  MS_EXCEPTION_IF_NULL(build_info);
+  return build_info->GetOutputNum();
+}
+
 std::string AnfRuntimeAlgorithm::GetOutputFormat(const AnfNodePtr &node, size_t output_idx) {
   MS_EXCEPTION_IF_NULL(node);
   if (output_idx > common::AnfAlgo::GetOutputTensorNum(node)) {

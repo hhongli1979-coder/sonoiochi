@@ -866,7 +866,8 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
   // PYNATIVE: no need set any context.
   if (mode == kPynativeMode) {
     MS_LOG(INFO) << "Run graph mode with pynative.";
-    set_ctx(false, false, false);
+    // PyNative can run in task_sink mode
+    set_ctx(true, false, false);
     return;
   }
 

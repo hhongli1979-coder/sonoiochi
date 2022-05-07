@@ -35,6 +35,10 @@ class Task {
 
   virtual void *Args() const { return nullptr; }
 
+  virtual size_t ArgsSize() const { return 0; }
+
+  virtual bool UpdateArgs(const std::vector<void *> &, const std::vector<void *> &, const std::vector<void *> &, void *stream) { return true; }
+
   virtual std::string task_name() const { return ""; }
 
   void set_model_handle(rtModel_t model_handle) { model_handle_ = model_handle; }
