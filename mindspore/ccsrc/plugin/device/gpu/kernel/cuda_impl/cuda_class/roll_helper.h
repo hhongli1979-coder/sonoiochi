@@ -20,6 +20,7 @@
 #include <string>
 #include <vector>
 #include <iostream>
+#include <algorithm>
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_class/helper_base.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/roll_impl.cuh"
 
@@ -93,20 +94,20 @@ class RollHelperGpuKernel : public GpuKernelHelperBase {
       }
       const int ds = std::max<int>(input_shape_[axis_t], 1);
       const int sum = shift_mod_sum[axis_t] + shift[i];
-      if(ds!=0){
+      if (ds != 0) {
       shift_mod_sum[axis_t] = (sum % ds + ds) % ds;}
     }
-    int64_t dim_size_prod=1;
+    int64_t dim_size_prod = 1;
     for (int i = dims - 1; i >= 0; i--) {
       const int ds = std::max<int>(input_shape_[i], 1);
       dim_size[i] = ds;
-      if(ds!=0){
+      if (ds != 0) {
         threshold[i] = (ds - shift_mod_sum[i]) % ds;}
       dim_size_prod *= input_shape_[i];
       dim_range[i] = dim_size_prod;
     }
-    int threshold_loc=1;
-    int dim_range_loc=2;
+    int threshold_loc = 1;
+    int dim_range_loc = 2;
     int flag = GetDeviceAddress<T>(input_ptrs, 0, kernel_name_, &input);
     if (flag != 0) {
       return flag;
@@ -143,12 +144,13 @@ class RollHelperGpuKernel : public GpuKernelHelperBase {
   void SetKernelParam(const GpuKernelAttrBasePtr &kernel_attr) override {
     attr_ptr_ = std::dynamic_pointer_cast<RollAttr>(kernel_attr);
   }
+
  protected:
   int CheckKernelParam() override {
     axis = attr_ptr_->axis;
     shift = attr_ptr_->shift;
     dims = static_cast<int64_t>(input_shape_.size());
-    for(unsigned int i=0;i<axis.size();i++){
+    for (unsigned int i = 0;i < axis.size(); i++) {
         if (axis[i] < -dims || axis[i] >= dims) {
         MS_LOG(ERROR) << "For '" << kernel_name_ << "', the 'axis' should be in the range [-" << dims << "," << dims
                     << "), but got " << axis[i];
