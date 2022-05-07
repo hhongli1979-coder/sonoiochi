@@ -29,7 +29,6 @@ from mindspore.ops.primitive import constexpr, Primitive
 from mindspore.common.parameter import Parameter
 from mindspore._extends import cell_attr_register
 from mindspore._checkparam import Rel, Validator
-from mindspore import context
 from ..cell import Cell
 from .activation import get_activation
 
@@ -1474,8 +1473,8 @@ class Roll(Cell):
 
         if len(self.shift) != len(self.axis):
             raise ValueError(f"For '{self.cls_name}', the shape of 'shift' and the shape of 'axis' must be "
-                            f"the same, but got the length of 'shift' {len(self.shift)} and the length of 'axis'"
-                            f" {len(self.axis)}.")
+                             f"the same, but got the length of 'shift' {len(self.shift)} and the length of 'axis'"
+                             f" {len(self.axis)}.")
         for idx, _ in enumerate(self.axis):
             self.op_list.append((inner.Roll(shift=self.shift[idx], axis=0), self.axis[idx]))
 
@@ -1483,4 +1482,3 @@ class Roll(Cell):
         op = inner.Roll(shift=self.shift, axis=self.axis)
         output = op(input_x)
         return output
-

@@ -35,8 +35,7 @@ const std::vector<std::pair<KernelAttr, RollPtrCreatorFunc>> kernel_attr = {
   {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),CreateRollKernelPtr<int32_t>},
   {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8),CreateRollKernelPtr<int8_t>},
   {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32),CreateRollKernelPtr<uint32_t>},
-  {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8),CreateRollKernelPtr<uint8_t>}
-  };
+  {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8),CreateRollKernelPtr<uint8_t>}};
 }  // namespace
 
 bool RollGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
