@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,9 +30,11 @@
 #include <utility>
 #include <unordered_map>
 
-#include "mindspore-lite/include/model.h"
-#include "mindspore-lite/include/lite_session.h"
-#include "mindspore-lite/include/errorcode.h"
+#include "mindspore-lite/include/api/model.h"
+#include "mindspore-lite/include/api/context.h"
+#include "mindspore-lite/include/api/status.h"
+#include "mindspore-lite/include/api/types.h"
+#include "mindspore-lite/include/api/data_type.h"
 
 constexpr float kNumRelativeTolerance = 1e-5;
 constexpr float kNumAbsoluteTolerance = 1e-8;
@@ -78,7 +80,7 @@ struct Flag {
   std::vector<std::string> input_data_list_;
   InDataType in_data_type_ = kBinary;
   std::string in_data_type_in_ = "bin";
-  int cpu_bind_mode_ = HIGHER_CPU;
+  int cpu_bind_mode_ = 0;  // 0: NO_BIND, 1: HIGHER_CPU, 2: MID_CPU
   // MarkPerformance
   int loop_count_ = kNumDefaultLoopCount;
   int num_threads_ = kNumDefaultNumThread;
@@ -90,7 +92,7 @@ struct Flag {
   float accuracy_threshold_ = kNumDefaultAccuracyThreshold;
   // Resize
   std::string resize_dims_in_;
-  std::vector<std::vector<int>> resize_dims_;
+  std::vector<std::vector<int64_t>> resize_dims_;
 
   std::string device_ = "CPU";
   bool time_profiling_ = false;
@@ -105,57 +107,60 @@ class Benchmark {
 
   virtual ~Benchmark();
 
-  int Init();
-  int RunBenchmark();
+  mindspore::Status Init();
+  mindspore::Status RunBenchmark();
 
  private:
   // call GenerateInputData or ReadInputFile to init inputTensors
-  int LoadInput();
+  mindspore::Status LoadInput();
 
   // call GenerateRandomData to fill inputTensors
-  int GenerateInputData();
+  mindspore::Status GenerateInputData();
 
-  int GenerateRandomData(size_t size, void *data, TypeId data_type);
+  mindspore::Status GenerateRandomData(size_t size, void *data, DataType data_type);
 
-  int ReadInputFile();
+  mindspore::Status ReadInputFile();
 
-  int ReadCalibData();
+  mindspore::Status ReadCalibData();
 
-  int ReadTensorData(std::ifstream &in_file_stream, const std::string &tensor_name, const std::vector<size_t> &dims);
+  mindspore::Status ReadTensorData(std::ifstream &in_file_stream, const std::string &tensor_name,
+                                   const std::vector<size_t> &dims);
 
-  int CompareOutput();
+  mindspore::Status CompareOutput();
 
-  tensor::MSTensor *GetTensorByNameOrShape(const std::string &node_or_tensor_name, const std::vector<size_t> &dims);
+  mindspore::MSTensor *GetTensorByNameOrShape(const std::string &node_or_tensor_name, const std::vector<size_t> &dims);
 
-  tensor::MSTensor *GetTensorByNodeShape(const std::vector<size_t> &node_shape);
+  mindspore::MSTensor *GetTensorByNodeShape(const std::vector<size_t> &node_shape);
 
-  int CompareStringData(const std::string &name, tensor::MSTensor *tensor);
+  mindspore::Status CompareStringData(const std::string &name, const std::vector<std::string> &calib_strings,
+                                      const std::vector<std::string> &output_strings);
 
-  int CompareDataGetTotalBiasAndSize(const std::string &name, tensor::MSTensor *tensor, float *total_bias,
-                                     int *total_size);
+  mindspore::Status CompareDataGetTotalBiasAndSize(const std::string &name, mindspore::MSTensor *tensor,
+                                                   float *total_bias, int *total_size);
 
-  int InitCallbackParameter();
+  mindspore::Status InitCallbackParameter();
 
-  int InitTimeProfilingCallbackParameter();
+  mindspore::Status InitTimeProfilingCallbackParameter();
 
-  int InitPerfProfilingCallbackParameter();
+  mindspore::Status InitPerfProfilingCallbackParameter();
 
-  int InitDumpProfilingCallbackParameter();
+  mindspore::Status InitDumpProfilingCallbackParameter();
 
-  int PrintResult(const std::vector<std::string> &title, const std::map<std::string, std::pair<int, float>> &result);
+  mindspore::Status PrintResult(const std::vector<std::string> &title,
+                                const std::map<std::string, std::pair<int, float>> &result);
 
-  void InitContext(const std::shared_ptr<Context> &context);
+  void InitContext(const std::shared_ptr<mindspore::Context> &context);
 
 #ifdef ENABLE_ARM64
-  int PrintPerfResult(const std::vector<std::string> &title,
-                      const std::map<std::string, std::pair<int, struct PerfCount>> &result);
+  mindspore::Status PrintPerfResult(const std::vector<std::string> &title,
+                                    const std::map<std::string, std::pair<int, struct PerfCount>> &result);
 #endif
 
-  int PrintInputData();
+  mindspore::Status PrintInputData();
 
   // tensorData need to be converter first
   template <typename T>
-  float CompareData(const std::string &nodeName, const std::vector<int> &msShape, const void *tensor_data) {
+  float CompareData(const std::string &nodeName, const std::vector<int64_t> &msShape, const void *tensor_data) {
     const T *msTensorData = static_cast<const T *>(tensor_data);
     auto iter = this->benchmark_data_.find(nodeName);
     if (iter != this->benchmark_data_.end()) {
@@ -177,7 +182,7 @@ class Benchmark {
           std::cout << dim << ",";
         }
         std::cout << ") are different";
-        return RET_ERROR;
+        return -1;
       }
       size_t errorCount = 0;
       float meanError = 0;
@@ -187,9 +192,9 @@ class Benchmark {
           std::cout << static_cast<float>(msTensorData[j]) << " ";
         }
 
-        if (std::isnan(msTensorData[j]) || std::isinf(msTensorData[j])) {
+        if (std::is_same<T, float>::value && (std::isnan(msTensorData[j]) || std::isinf(msTensorData[j]))) {
           std::cerr << "Output tensor has nan or inf data, compare fail" << std::endl;
-          return RET_ERROR;
+          return -1;
         }
 
         auto tolerance = kNumAbsoluteTolerance + kNumRelativeTolerance * fabs(calibTensor->data.at(j));
@@ -222,36 +227,36 @@ class Benchmark {
       return meanError;
     } else {
       std::cout << "%s is not in Source Model output" << nodeName.c_str();
-      return RET_ERROR;
+      return -1;
     }
   }
 
   template <typename T, typename Distribution>
-  void FillInputData(int size, void *data, Distribution distribution) {
+  void FillInputData(size_t size, void *data, Distribution distribution) {
     if (data == nullptr) {
       std::cout << "data is nullptr.";
       return;
     }
-    int elements_num = size / sizeof(T);
+    auto elements_num = size / sizeof(T);
     (void)std::generate_n(static_cast<T *>(data), elements_num,
                           [&]() { return static_cast<T>(distribution(random_engine_)); });
   }
 
-  int MarkPerformance();
+  mindspore::Status MarkPerformance();
 
-  int MarkAccuracy();
+  mindspore::Status MarkAccuracy();
 
  private:
   struct Flag *flags_;
-  session::LiteSession *session_{nullptr};
-  std::vector<mindspore::tensor::MSTensor *> ms_inputs_;
-  std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> ms_outputs_;
+  mindspore::Model model_;
+  std::vector<mindspore::MSTensor> ms_inputs_;
+  std::vector<std::string> benchmark_tensor_names_;
   std::unordered_map<std::string, CheckTensor *> benchmark_data_;
-  std::unordered_map<std::string, TypeId> data_type_map_{{"FLOAT", TypeId::kNumberTypeFloat},
-                                                         {"INT8", TypeId::kNumberTypeInt8},
-                                                         {"INT32", TypeId::kNumberTypeInt32},
-                                                         {"UINT8", TypeId::kNumberTypeUInt8}};
-  TypeId msCalibDataType = TypeId::kNumberTypeFloat;
+  std::unordered_map<std::string, DataType> data_type_map_{{"FLOAT", DataType::kNumberTypeFloat32},
+                                                           {"INT8", DataType::kNumberTypeInt8},
+                                                           {"INT32", DataType::kNumberTypeInt32},
+                                                           {"UINT8", DataType::kNumberTypeUInt8}};
+  DataType msCalibDataType = DataType::kNumberTypeFloat32;
 
   // callback parameters
   uint64_t op_begin_ = 0;
@@ -263,14 +268,15 @@ class Benchmark {
   int perf_fd = 0;
   int perf_fd2 = 0;
   float op_cost2_total_ = 0.0f;
+  struct PerfCount zero_{};
   std::map<std::string, std::pair<int, struct PerfCount>> op_perf_by_type_;
   std::map<std::string, std::pair<int, struct PerfCount>> op_perf_by_name_;
 #endif
-  KernelCallBack before_call_back_ = nullptr;
-  KernelCallBack after_call_back_ = nullptr;
+  MSKernelCallBack before_call_back_ = nullptr;
+  MSKernelCallBack after_call_back_ = nullptr;
   std::mt19937 random_engine_;
 };
-int RunBenchmark(Flag *flags);
-int main_benchmark();
+mindspore::Status RunBenchmark(Flag *flags);
+mindspore::Status main_benchmark();
 }  // namespace mindspore::lite
 #endif  // MINNIE_BENCHMARK_BENCHMARK_H_
