@@ -41,15 +41,13 @@ TypePtr RollInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePt
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  const std::set<TypePtr> valid_types = {kFloat32, kFloat16, kInt32, kUInt32, kInt8, kUInt8};
+  const std::set<TypePtr> valid_types = {kFloat32, kFloat16, kInt32, kUInt32, kInt8, kUInt8, kFloat64};
   auto infer_type = input_args[0]->BuildType();
   return CheckAndConvertUtils::CheckTensorTypeValid("x type", infer_type, valid_types, prim->name());
 }
 }  // namespace
 
-
 void Roll::Init(const std::vector<int64_t> axis, const std::vector<int64_t> shift) {}
-
 
 std::vector<int64_t> Roll::get_axis() const {
     std::vector<int64_t> axis_me;

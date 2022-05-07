@@ -20,9 +20,7 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_device_info.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
 
-
 template <typename T>
 void CalRoll(const T* input,T* outputs, int64_t* dim_size, int64_t* threshold, int64_t* dim_range, const size_t outer_size,const int64_t dims, const uint32_t &device_id, cudaStream_t cuda_stream);
 
-//const std::vector<int64_t> &shift, const std::vector<int64_t> &axis, const std::vector<int64_t> &input_shape,
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_ROLL_IMPL_CUH_

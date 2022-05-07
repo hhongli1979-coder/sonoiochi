@@ -44,8 +44,6 @@ bool RollGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::
   std::vector<void *> input_ptrs = ConvertPtrs(inputs);
   std::vector<void *> work_ptrs = ConvertPtrs(workspace);
   std::vector<void *> output_ptrs = ConvertPtrs(outputs);
-
-
   if (helper_ptr_->Process(input_ptrs, output_ptrs, work_ptrs, stream_ptr) != 0) {
     return false;
   }
@@ -65,13 +63,11 @@ bool RollGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vec
   helper_ptr_->SetKernelParam(attr_ptr_);
   attr_ptr_->axis = kernel_ptr->get_axis();
   attr_ptr_->shift = kernel_ptr->get_shift();
-
-
   Resize(base_operator, inputs, outputs);
   return true;
 }
 
-bool RollGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+int RollGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                 const std::vector<KernelTensorPtr> &outputs,
                                 const std::map<uint32_t, tensor::TensorPtr> &others) {
   std::vector<std::vector<int64_t>> input_shapes;
@@ -88,7 +84,7 @@ bool RollGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::v
   output_size_list_ = helper_ptr_->GetOutputSizeList();
   workspace_size_list_ = helper_ptr_->GetWorkSizeList();
 
-  return true;
+  return KRET_OK;
 }
 
 std::vector<KernelAttr> RollGpuKernelMod::GetOpSupport() {
@@ -97,7 +93,6 @@ std::vector<KernelAttr> RollGpuKernelMod::GetOpSupport() {
                        [](const std::pair<KernelAttr, RollPtrCreatorFunc> &item) { return item.first; });
   return support_list;
 }
-
 
 MS_KERNEL_FACTORY_REG(NativeGpuKernelMod, Roll, RollGpuKernelMod);
 }  // namespace kernel

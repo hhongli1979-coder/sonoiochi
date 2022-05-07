@@ -36,7 +36,6 @@ class MIND_API Roll : public BaseOperator {
   std::vector<int64_t> get_shift() const;
   std::vector<int64_t> get_axis() const;
 
-
 };
 
 abstract::AbstractBasePtr RollInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

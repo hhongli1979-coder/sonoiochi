@@ -42,7 +42,9 @@ def get_bprop_roll(self):
     """Generate bprop for Roll"""
     shift = self.shift
     axis = self.axis
-    roll_grad = inner.Roll(-shift, axis)
+    for i in range(len(shift)):
+        shift[i]=-shift[i]
+    roll_grad = inner.Roll(shift, axis)
 
     def bprop(x_input, out, dout):
         dx = roll_grad(dout)

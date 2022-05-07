@@ -93,16 +93,20 @@ class RollHelperGpuKernel : public GpuKernelHelperBase {
       }
       const int ds = std::max<int>(input_shape_[axis_t], 1);
       const int sum = shift_mod_sum[axis_t] + shift[i];
-      shift_mod_sum[axis_t] = (sum % ds + ds) % ds;
+      if(ds!=0){
+      shift_mod_sum[axis_t] = (sum % ds + ds) % ds;}
     }
     int64_t dim_size_prod=1;
     for (int i = dims - 1; i >= 0; i--) {
       const int ds = std::max<int>(input_shape_[i], 1);
       dim_size[i] = ds;
-      threshold[i] = (ds - shift_mod_sum[i]) % ds;
+      if(ds!=0){
+        threshold[i] = (ds - shift_mod_sum[i]) % ds;}
       dim_size_prod *= input_shape_[i];
       dim_range[i] = dim_size_prod;
     }
+    int threshold_loc=1;
+    int dim_range_loc=2;
     int flag = GetDeviceAddress<T>(input_ptrs, 0, kernel_name_, &input);
     if (flag != 0) {
       return flag;
@@ -116,11 +120,11 @@ class RollHelperGpuKernel : public GpuKernelHelperBase {
       return flag;
     }
 
-    flag = GetDeviceAddress<int64_t>(work_ptrs, 1, kernel_name_, &threshold_d);
+    flag = GetDeviceAddress<int64_t>(work_ptrs, threshold_loc, kernel_name_, &threshold_d);
     if (flag != 0) {
       return flag;
     }
-    flag = GetDeviceAddress<int64_t>(work_ptrs, 2, kernel_name_, &dim_range_d);
+    flag = GetDeviceAddress<int64_t>(work_ptrs, dim_range_loc, kernel_name_, &dim_range_d);
     if (flag != 0) {
       return flag;
     }
@@ -132,7 +136,8 @@ class RollHelperGpuKernel : public GpuKernelHelperBase {
     cudaMemcpyAsync(dim_range_d, &dim_range[0], dim_range.size() * sizeof(int64_t),
                       cudaMemcpyHostToDevice, reinterpret_cast<cudaStream_t>(cuda_stream));
 
-    CalRoll(input, output, dim_size_d, threshold_d, dim_range_d, outer_size, dims, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream));
+    CalRoll(input, output, dim_size_d, threshold_d, dim_range_d, outer_size,
+            dims, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream));
     return 0;
   }
   void SetKernelParam(const GpuKernelAttrBasePtr &kernel_attr) override {
@@ -142,6 +147,14 @@ class RollHelperGpuKernel : public GpuKernelHelperBase {
   int CheckKernelParam() override {
     axis = attr_ptr_->axis;
     shift = attr_ptr_->shift;
+    dims = static_cast<int64_t>(input_shape_.size());
+    for(unsigned int i=0;i<axis.size();i++){
+        if (axis[i] < -dims || axis[i] >= dims) {
+        MS_LOG(ERROR) << "For '" << kernel_name_ << "', the 'axis' should be in the range [-" << dims << "," << dims
+                    << "), but got " << axis[i];
+        return -1;
+        }
+    }
     return 0;
   }
 

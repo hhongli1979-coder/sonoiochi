@@ -23,7 +23,6 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/roll_impl.cuh"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_device_info.h"
 
-
 template <typename T>
 __global__ void Roll(const int64_t nthreads, const int64_t dims,const T* input, T* outputs, const int64_t* dim_size,
                       const int64_t* threshold,  const int64_t* dim_range) {
@@ -42,10 +41,6 @@ __global__ void Roll(const int64_t nthreads, const int64_t dims,const T* input, 
     return;
 }
 
-
-
-
-
 template <typename T>
 void CalRoll(const T* input,T* outputs, int64_t* dim_size, int64_t* threshold, int64_t* dim_range,
 const size_t outer_size,const int64_t dims, const uint32_t &device_id, cudaStream_t cuda_stream){
@@ -53,9 +48,6 @@ const size_t outer_size,const int64_t dims, const uint32_t &device_id, cudaStrea
     Roll<<<CUDA_BLOCKS(device_id, outer_size), CUDA_THREADS(device_id), 0, cuda_stream>>>(outer_size, dims, input, outputs, dim_size, threshold, dim_range);
     return;
 }
-
-
-
 
 template CUDA_LIB_EXPORT void CalRoll<int32_t>(const int32_t* input,int32_t* outputs, int64_t* dim_size, int64_t* threshold, int64_t* dim_range,
 const size_t outer_size,const int64_t dims, const uint32_t &device_id, cudaStream_t cuda_stream);
