@@ -52,11 +52,15 @@ bool GetNextDynamic::Init(const mindspore::AnfNodePtr &anf_node) {
   return true;
 }
 
-bool GetNextDynamic::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+int GetNextDynamic::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                       const std::vector<KernelTensorPtr> &outputs,
                       const std::map<uint32_t, tensor::TensorPtr> &others){
   auto data_kernel = anf_node_.lock();
-  return device::PopDataFromDataQueue(data_kernel);
+  bool ret = device::PopDataFromDataQueue(data_kernel);
+  if (!ret) {
+    return KernelErrorCode::KRET_RESIZE_FAILED;
+  }
+  return KernelErrorCode::KRET_OK;
 }
  
 GetNextDynamicDesc::GetNextDynamicDesc() {}

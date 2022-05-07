@@ -82,16 +82,16 @@ bool DatasetIteratorKernelMod::Init(const CNodePtr &kernel_node) {
   return true;
 }
 
-bool DatasetIteratorKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+int DatasetIteratorKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                       const std::vector<KernelTensorPtr> &outputs,
                                       const std::map<uint32_t, tensor::TensorPtr> &others) {
-  MS_LOG_WARNING << "wyann get next resize in dynamic_shape" << dynamic_shape_;
   if (dynamic_shape_) {
-    MS_LOG_WARNING << "Pop data from dynamic queue start!";
     auto data_kernel = kernel_node_.lock();
-    return device::PopDataFromDataQueue(data_kernel);
+    if(!device::PopDataFromDataQueue(data_kernel)){
+      return KernelErrorCode::KRET_RESIZE_FAILED;
+    };
   }
-  return true;
+  return KernelErrorCode::KRET_OK;
 }
 
 void DatasetIteratorKernelMod::InitSizeLists() { return; }

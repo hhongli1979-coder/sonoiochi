@@ -262,6 +262,7 @@ bool PopDataFromDataQueue(const AnfNodePtr &data_kernel) {
   for (size_t i = 0; i < data.size(); ++i) {
     device_tensors[i]->set_ptr(data[i].device_addr_);
     device_tensors[i]->SetSize(data[i].data_len_);
+    device_tensors[i]->set_from_mem_pool(true);
     output_size_list.push_back(data[i].data_len_);
     std::vector<size_t> shape;
     std::transform(data[i].shapes_.begin(), data[i].shapes_.end(), std::back_inserter(shape), LongToSize);
