@@ -1,0 +1,358 @@
+From 25f7fbf76c110065b4b9b35034456ceb1b63d193 Mon Sep 17 00:00:00 2001
+From: yefeng <yefeng24@huawei.com>
+Date: Fri, 6 May 2022 15:23:58 +0800
+Subject: [PATCH] parallel predict api
+
+---
+ include/api/model_parallel_runner.h           | 34 +++++++++++++++++--
+ .../quick_start_server_inference_cpp/main.cc  |  4 +--
+ .../com/mindspore/config/RunnerConfig.java    | 24 +++++++++++--
+ .../src/main/native/model_parallel_runner.cpp | 15 ++++----
+ .../java/src/main/native/runner_config.cpp    | 29 +++++++++++++---
+ mindspore/lite/python/src/model_pybind.cc     |  4 +--
+ .../model_pool/model_parallel_runner.cc       | 11 ++++++
+ .../lite/src/cxx_api/model_pool/model_pool.cc | 14 ++++----
+ .../src/cxx_api/model_pool/runner_config.h    | 26 ++++++++++++++
+ .../tools/benchmark/benchmark_unified_api.cc  |  4 +--
+ 10 files changed, 137 insertions(+), 28 deletions(-)
+ create mode 100644 mindspore/lite/src/cxx_api/model_pool/runner_config.h
+
+diff --git a/include/api/model_parallel_runner.h b/include/api/model_parallel_runner.h
+index dbdb039ace..3a89535078 100644
+--- a/include/api/model_parallel_runner.h
++++ b/include/api/model_parallel_runner.h
+@@ -22,10 +22,38 @@
+ #include "include/api/status.h"
+ #include "include/api/context.h"
+ namespace mindspore {
+-struct RunnerConfig {
+-  std::shared_ptr<Context> context = nullptr;
+-  int workers_num = 0;
++/// \brief The RunnerConfig class  is used to store environment variables during execution
++/// management.
++class RunnerConfig {
++ public:
++  struct Data;
++  RunnerConfig();
++  ~RunnerConfig() = default;
++
++  /// \brief Set the number of workers at runtime. Only valid for ModelParallelRunner.
++  ///
++  /// \param[in] workers_num the number of workers at runtime.
++  void SetWorkersNum(int32_t workers_num);
++
++  /// \brief Set the context at runtime. Only valid for ModelParallelRunner.
++  ///
++  /// \param[in] context store environment variables at runtime.
++  void SetContext(const std::shared_ptr<Context> &context);
++
++  /// \brief Get the current operators parallel workers number setting. Only valid for ModelParallelRunner.
++  ///
++  /// \return The current operators parallel workers number setting.
++  int32_t GetWorkersNum() const;
++
++  /// \brief Get the current context setting. Only valid for ModelParallelRunner.
++  ///
++  /// \return The current operators context setting.
++  std::shared_ptr<Context> GetContext() const;
++
++ private:
++  std::shared_ptr<Data> data_ = nullptr;
+ };
++
+ class ModelPool;
+ 
+ /// \brief The ModelParallelRunner class is used to define a MindSpore ModelParallelRunner, facilitating Model
+diff --git a/mindspore/lite/examples/quick_start_server_inference_cpp/main.cc b/mindspore/lite/examples/quick_start_server_inference_cpp/main.cc
+index eebd587d88..84be25789a 100644
+--- a/mindspore/lite/examples/quick_start_server_inference_cpp/main.cc
++++ b/mindspore/lite/examples/quick_start_server_inference_cpp/main.cc
+@@ -156,8 +156,8 @@ int QuickStart(int argc, const char **argv) {
+     std::cerr << "runner config is nullptr." << std::endl;
+     return -1;
+   }
+-  runner_config->context = context;
+-  runner_config->workers_num = kNumWorkers;
++  runner_config->SetContext(context);
++  runner_config->SetWorkersNum(kNumWorkers);
+   // Build model
+   auto build_ret = model_runner->Init(model_path, runner_config);
+   if (build_ret != mindspore::kSuccess) {
+diff --git a/mindspore/lite/java/src/main/java/com/mindspore/config/RunnerConfig.java b/mindspore/lite/java/src/main/java/com/mindspore/config/RunnerConfig.java
+index 298761efb2..b3b9b14fdb 100644
+--- a/mindspore/lite/java/src/main/java/com/mindspore/config/RunnerConfig.java
++++ b/mindspore/lite/java/src/main/java/com/mindspore/config/RunnerConfig.java
+@@ -43,6 +43,15 @@ public class RunnerConfig {
+         this.runnerConfigPtr = 0L;
+     }
+ 
++    /**
++     * Init RunnerConfig
++     *
++     * @return init status.
++     */
++    public boolean init() {
++        this.runnerConfigPtr = createRunnerConfig();
++        return this.runnerConfigPtr != 0L;
++    }
+ 
+     /**
+      * Init RunnerConfig
+@@ -54,7 +63,7 @@ public class RunnerConfig {
+         if (msContext == null) {
+             return false;
+         }
+-        this.runnerConfigPtr = createRunnerConfig(msContext.getMSContextPtr());
++        this.runnerConfigPtr = createRunnerConfigWithContext(msContext.getMSContextPtr());
+         return this.runnerConfigPtr != 0L;
+     }
+ 
+@@ -76,8 +85,19 @@ public class RunnerConfig {
+         return runnerConfigPtr;
+     }
+ 
+-    private native long createRunnerConfig(long msContextPtr);
++    /**
++     * Fre RunnerConfig pointer.
++     */
++    public void free() {
++        this.free(runnerConfigPtr);
++        runnerConfigPtr = 0;
++    }
++
++    private native long createRunnerConfig();
++
++    private native long createRunnerConfigWithContext(long msContextPtr);
+ 
+     private native void setWorkersNum(long runnerConfigPtr, int workersNum);
+ 
++    private native boolean free(long runnerConfigPtr);
+ }
+diff --git a/mindspore/lite/java/src/main/native/model_parallel_runner.cpp b/mindspore/lite/java/src/main/native/model_parallel_runner.cpp
+index 8e8459eb3f..55aa3c78b2 100644
+--- a/mindspore/lite/java/src/main/native/model_parallel_runner.cpp
++++ b/mindspore/lite/java/src/main/native/model_parallel_runner.cpp
+@@ -36,11 +36,14 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_mindspore_ModelParallelRunner_init(J
+     }
+   } else {
+     auto *c_runner_config = reinterpret_cast<mindspore::RunnerConfig *>(runner_config_ptr);
+-    auto origin_context = c_runner_config->context;
++    auto origin_context = c_runner_config->GetContext();
+     if (origin_context == nullptr) {
+-      MS_LOGE("context is nullptr.");
+-      delete runner;
+-      return (jlong) nullptr;
++      auto ret = runner->Init(model_path_str);
++      if (ret != mindspore::kSuccess) {
++        delete runner;
++        return (jlong) nullptr;
++      }
++      return (jlong)runner;
+     }
+     auto copy_context = std::make_shared<mindspore::Context>();
+     if (copy_context == nullptr) {
+@@ -85,8 +88,8 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_mindspore_ModelParallelRunner_init(J
+       MS_LOGE("Make RunnerConfig failed");
+       return (jlong) nullptr;
+     }
+-    runner_config->context = copy_context;
+-    runner_config->workers_num = c_runner_config->workers_num;
++    runner_config->SetContext(copy_context);
++    runner_config->SetWorkersNum(c_runner_config->GetWorkersNum());
+     auto ret = runner->Init(model_path_str, runner_config);
+     if (ret != mindspore::kSuccess) {
+       delete runner;
+diff --git a/mindspore/lite/java/src/main/native/runner_config.cpp b/mindspore/lite/java/src/main/native/runner_config.cpp
+index ccc2b0c2a9..4f22b443ab 100644
+--- a/mindspore/lite/java/src/main/native/runner_config.cpp
++++ b/mindspore/lite/java/src/main/native/runner_config.cpp
+@@ -18,8 +18,18 @@
+ #include "common/ms_log.h"
+ #include "include/api/model_parallel_runner.h"
+ 
+-extern "C" JNIEXPORT jlong JNICALL Java_com_mindspore_config_RunnerConfig_createRunnerConfig(JNIEnv *env, jobject thiz,
+-                                                                                             jlong context_ptr) {
++extern "C" JNIEXPORT jlong JNICALL Java_com_mindspore_config_RunnerConfig_createRunnerConfig(JNIEnv *env,
++                                                                                             jobject thiz) {
++  auto runner_config = new (std::nothrow) mindspore::RunnerConfig();
++  if (runner_config == nullptr) {
++    MS_LOGE("new RunnerConfig fail!");
++    return (jlong) nullptr;
++  }
++  return (jlong)runner_config;
++}
++
++extern "C" JNIEXPORT jlong JNICALL
++Java_com_mindspore_config_RunnerConfig_createRunnerConfigWithContext(JNIEnv *env, jobject thiz, jlong context_ptr) {
+   auto runner_config = new (std::nothrow) mindspore::RunnerConfig();
+   if (runner_config == nullptr) {
+     MS_LOGE("new RunnerConfig fail!");
+@@ -38,7 +48,7 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_mindspore_config_RunnerConfig_create
+     return (jlong) nullptr;
+   }
+   context.reset(c_context_ptr);
+-  runner_config->context = context;
++  runner_config->SetContext(context);
+   return (jlong)runner_config;
+ }
+ 
+@@ -50,5 +60,16 @@ extern "C" JNIEXPORT void JNICALL Java_com_mindspore_config_RunnerConfig_setWork
+     MS_LOGE("runner config pointer from java is nullptr");
+     return;
+   }
+-  pointer->workers_num = workers_num;
++  pointer->SetWorkersNum(workers_num);
++}
++
++extern "C" JNIEXPORT void JNICALL Java_com_mindspore_config_RunnerConfig_free(JNIEnv *env, jobject thiz,
++                                                                              jlong runner_config_ptr) {
++  auto *pointer = reinterpret_cast<void *>(runner_config_ptr);
++  if (pointer == nullptr) {
++    MS_LOGE("Model pointer from java is nullptr");
++    return;
++  }
++  auto *runner_config = static_cast<mindspore::RunnerConfig *>(pointer);
++  delete (runner_config);
+ }
+diff --git a/mindspore/lite/python/src/model_pybind.cc b/mindspore/lite/python/src/model_pybind.cc
+index 02a3d02595..9bb712f6f1 100644
+--- a/mindspore/lite/python/src/model_pybind.cc
++++ b/mindspore/lite/python/src/model_pybind.cc
+@@ -70,8 +70,8 @@ void ModelPyBind(const py::module &m) {
+   py::class_<RunnerConfig, std::shared_ptr<RunnerConfig>>(m, "RunnerConfigBind")
+     .def(py::init<>([](const std::shared_ptr<Context> &context, int workers_num) {
+       auto config = std::make_shared<RunnerConfig>();
+-      config->context = context;
+-      config->workers_num = workers_num;
++      config->SetContext(context);
++      config->SetWorkersNum(workers_num);
+       return config;
+     }));
+ 
+diff --git a/mindspore/lite/src/cxx_api/model_pool/model_parallel_runner.cc b/mindspore/lite/src/cxx_api/model_pool/model_parallel_runner.cc
+index 2b124d3c8a..361f888ac7 100644
+--- a/mindspore/lite/src/cxx_api/model_pool/model_parallel_runner.cc
++++ b/mindspore/lite/src/cxx_api/model_pool/model_parallel_runner.cc
+@@ -15,6 +15,7 @@
+  */
+ #include "include/api/model_parallel_runner.h"
+ #include "src/cxx_api/model_pool/model_pool.h"
++#include "src/cxx_api/model_pool/runner_config.h"
+ #include "src/common/log_adapter.h"
+ #include "src/cpu_info.h"
+ namespace mindspore {
+@@ -24,6 +25,16 @@ extern void mindspore_log_init();
+ }
+ #endif
+ 
++RunnerConfig::RunnerConfig() : data_(std::make_shared<Data>()) {}
++
++void RunnerConfig::SetWorkersNum(int32_t workers_num) { data_->workers_num = workers_num; }
++
++void RunnerConfig::SetContext(const std::shared_ptr<Context> &context) { data_->context = context; }
++
++int32_t RunnerConfig::GetWorkersNum() const { return data_->workers_num; }
++
++std::shared_ptr<Context> RunnerConfig::GetContext() const { return data_->context; }
++
+ Status ModelParallelRunner::Init(const std::string &model_path, const std::shared_ptr<RunnerConfig> &runner_config) {
+   if (!PlatformInstructionSetSupportCheck()) {
+     return kLiteNotSupport;
+diff --git a/mindspore/lite/src/cxx_api/model_pool/model_pool.cc b/mindspore/lite/src/cxx_api/model_pool/model_pool.cc
+index dd0de6c6c8..4fee20e363 100644
+--- a/mindspore/lite/src/cxx_api/model_pool/model_pool.cc
++++ b/mindspore/lite/src/cxx_api/model_pool/model_pool.cc
+@@ -139,7 +139,7 @@ Status ModelPool::InitDefaultContext(const std::shared_ptr<mindspore::Context> &
+ }
+ 
+ std::shared_ptr<Context> ModelPool::InitUserDefineContext(const std::shared_ptr<RunnerConfig> &runner_config) {
+-  auto context = runner_config->context;
++  auto context = runner_config->GetContext();
+   if (context == nullptr) {
+     MS_LOG(ERROR) << "user set config context nullptr.";
+     return nullptr;
+@@ -169,18 +169,18 @@ std::shared_ptr<Context> ModelPool::InitUserDefineContext(const std::shared_ptr<
+         MS_LOG(ERROR) << "Invalid thread num " << context->GetThreadNum();
+         return nullptr;
+       }
+-      if (runner_config->workers_num == 0) {
++      if (runner_config->GetWorkersNum() == 0) {
+         // the user does not define the number of models, the default optimal number of models is used
+         auto status = SetDefaultOptimalModelNum(context);
+         if (status != kSuccess) {
+           MS_LOG(ERROR) << "SetDefaultOptimalModelNum failed.";
+           return nullptr;
+         }
+-      } else if (runner_config->workers_num > 0) {
++      } else if (runner_config->GetWorkersNum() > 0) {
+         // User defined number of models
+-        workers_num_ = runner_config->workers_num;
++        workers_num_ = runner_config->GetWorkersNum();
+       } else {
+-        MS_LOG(ERROR) << "user set worker num" << runner_config->workers_num << " < 0";
++        MS_LOG(ERROR) << "user set worker num" << runner_config->GetWorkersNum() << " < 0";
+         return nullptr;
+       }
+     }
+@@ -194,9 +194,9 @@ std::shared_ptr<Context> ModelPool::InitContext(const std::shared_ptr<RunnerConf
+     MS_LOG(ERROR) << "New context failed in ModelPool.";
+     return nullptr;
+   }
+-  if (runner_config != nullptr) {
++  if (runner_config != nullptr && runner_config->GetContext() != nullptr) {
+     use_numa_bind_mode_ = numa::NUMAAdapter::GetInstance()->Available() &&
+-                          runner_config->context->GetThreadAffinityMode() == lite::HIGHER_CPU;
++                          runner_config->GetContext()->GetThreadAffinityMode() == lite::HIGHER_CPU;
+     numa_node_num_ = numa::NUMAAdapter::GetInstance()->NodesNum();
+     context = InitUserDefineContext(runner_config);
+   } else {
+diff --git a/mindspore/lite/src/cxx_api/model_pool/runner_config.h b/mindspore/lite/src/cxx_api/model_pool/runner_config.h
+new file mode 100644
+index 0000000000..b5c41891f2
+--- /dev/null
++++ b/mindspore/lite/src/cxx_api/model_pool/runner_config.h
+@@ -0,0 +1,26 @@
++/**
++ * Copyright 2022 Huawei Technologies Co., Ltd
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ * http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++#ifndef MINDSPORE_LITE_SRC_CXX_API_MODEL_POOL_RUNNER_CONFIG_H_
++#define MINDSPORE_LITE_SRC_CXX_API_MODEL_POOL_RUNNER_CONFIG_H_
++#include "include/api/model_parallel_runner.h"
++namespace mindspore {
++struct RunnerConfig::Data {
++  int workers_num = 0;
++  std::shared_ptr<Context> context = nullptr;
++};
++
++}  // namespace mindspore
++#endif  // MINDSPORE_LITE_SRC_CXX_API_MODEL_POOL_RUNNER_CONFIG_H_
+diff --git a/mindspore/lite/tools/benchmark/benchmark_unified_api.cc b/mindspore/lite/tools/benchmark/benchmark_unified_api.cc
+index 1b9c773269..250c932215 100644
+--- a/mindspore/lite/tools/benchmark/benchmark_unified_api.cc
++++ b/mindspore/lite/tools/benchmark/benchmark_unified_api.cc
+@@ -962,8 +962,8 @@ int BenchmarkUnifiedApi::ParallelInference(std::shared_ptr<mindspore::Context> c
+ 
+   // model runner init
+   auto runner_config = std::make_shared<RunnerConfig>();
+-  runner_config->context = context;
+-  runner_config->workers_num = flags_->workers_num_;
++  runner_config->SetContext(context);
++  runner_config->SetWorkersNum(flags_->workers_num_);
+   auto model_init_start = GetTimeUs();
+   auto ret = model_runner_.Init(flags_->model_file_, runner_config);
+   MS_CHECK_FALSE_MSG(ret != kSuccess, RET_ERROR, "model pool init failed.");
+-- 
+2.17.1
+

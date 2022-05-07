@@ -68,12 +68,17 @@ void ModelPyBind(const py::module &m) {
 
 #ifdef PARALLEL_INFERENCE
   py::class_<RunnerConfig, std::shared_ptr<RunnerConfig>>(m, "RunnerConfigBind")
-    .def(py::init<>([](const std::shared_ptr<Context> &context, int workers_num) {
-      auto config = std::make_shared<RunnerConfig>();
-      config->context = context;
-      config->workers_num = workers_num;
-      return config;
-    }));
+    .def(py::init<>())
+    .def("set_workers_num", &RunnerConfig::SetWorkersNum)
+    .def("get_workers_num", &RunnerConfig::GetWorkersNum)
+    .def("set_context", &RunnerConfig::SetContext)
+    .def("get_context", [](RunnerConfig &runner_config) {
+      std::string result;
+      const auto &context = runner_config.GetContext();
+      result += std::to_string(context->GetThreadNum());
+      result += std::to_string(context->GetThreadAffinityMode());
+      return result;
+    });
 
   py::class_<ModelParallelRunner, std::shared_ptr<ModelParallelRunner>>(m, "ModelParallelRunnerBind")
     .def(py::init<>())
