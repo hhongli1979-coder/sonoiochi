@@ -1480,5 +1480,4 @@ class Roll(Cell):
 
     def construct(self, input_x):
         op = inner.Roll(shift=self.shift, axis=self.axis)
-        output = op(input_x)
-        return output
+        return op(input_x)

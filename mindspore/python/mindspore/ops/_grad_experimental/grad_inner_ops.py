@@ -40,10 +40,10 @@ def get_bprop_tensor_copy_slices(self):
 @bprop_getters.register(inner.Roll)
 def get_bprop_roll(self):
     """Generate bprop for Roll"""
-    shift = self.shift
+    shift = []
     axis = self.axis
-    for tmp in enumerate(shift):
-        tmp = -tmp
+    for i, tmp in enumerate(self.shift):
+        shift.append(-tmp)
     roll_grad = inner.Roll(shift, axis)
 
     def bprop(x_input, out, dout):

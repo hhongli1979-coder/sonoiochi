@@ -41,7 +41,7 @@ __global__ void Roll(const int64_t nthreads, const int64_t dims, const T* input,
 }
 
 template <typename T>
-void CalRoll(const T* input,T* outputs, int64_t* dim_size, int64_t* threshold, int64_t* dim_range,
+void CalRoll(const T* input, T* outputs, int64_t* dim_size, int64_t* threshold, int64_t* dim_range,
              const size_t outer_size, const int64_t dims, const uint32_t &device_id, cudaStream_t cuda_stream) {
     Roll<<<CUDA_BLOCKS(device_id, outer_size), CUDA_THREADS(device_id), 0, cuda_stream>>>
     (outer_size, dims, input, outputs, dim_size, threshold, dim_range);
