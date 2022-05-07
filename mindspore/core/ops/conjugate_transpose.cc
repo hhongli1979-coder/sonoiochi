@@ -20,7 +20,7 @@
 #include <algorithm>
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -95,7 +95,7 @@ TypePtr ConjugateTransposeInferType(const PrimitivePtr &prim, const std::vector<
   const std::set<TypePtr> all_types_with_complex = {kBool,    kInt,     kInt8,    kInt16,     kInt32,     kInt64,
                                                     kUInt,    kUInt8,   kUInt16,  kUInt32,    kUInt64,    kFloat,
                                                     kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
-  return CheckAndConvertUtils::CheckSubClass("x", input_args[0]->BuildType(), all_types_with_complex, prim->name());
+  return CheckAndConvertUtils::CheckTensorTypeValid("x", input_args[0]->BuildType(), all_types_with_complex, prim->name());
 }
 }  // namespace
 

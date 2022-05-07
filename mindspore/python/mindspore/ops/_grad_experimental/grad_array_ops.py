@@ -191,7 +191,7 @@ def get_bprop_coalesce(self):
     return bprop
 
 
-@bprop_getters.register(P.Transpose)
+@bprop_getters.register(P.ConjugateTranspose)
 def get_bprop_conjugate_transpose(self):
     """Generate bprop for Transpose"""
     transpose = P.Transpose()
