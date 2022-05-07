@@ -1481,23 +1481,6 @@ class Roll(Cell):
 
     def construct(self, input_x):
         op = inner.Roll(shift=self.shift, axis=self.axis)
-        return op(input_x)
-        # if context.get_context("device_target") == "GPU":
-        #     op = inner.Roll(shift=self.shift, axis=self.axis)
-        #     return op(input_x)
-        #
-        # dim = len(self.shape_op(input_x))
-        # for single_op_roll, single_axis in self.op_list:
-        #     _check_input_dim(single_axis, dim, self.cls_name)
-        #     if single_axis < 0:
-        #         single_axis += dim
-        #     transpose_perm = []
-        #     for i in range(dim):
-        #         transpose_perm.append(i)
-        #     transpose_perm[0], transpose_perm[single_axis] = single_axis, 0
-        #
-        #     input_x = input_x.transpose(transpose_perm)
-        #     input_x = single_op_roll(input_x)
-        #     input_x = input_x.transpose(transpose_perm)
-        # return input_x
+        output = op(input_x)
+        return output
 

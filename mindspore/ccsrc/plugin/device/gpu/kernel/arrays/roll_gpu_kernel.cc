@@ -22,7 +22,7 @@ namespace kernel {
 namespace {
 template <typename T>
 std::unique_ptr<cukernel::GpuKernelHelperBase> CreateRollKernelPtr(const std::string &kernel_name,
-                                                                     const uint32_t &device_id) {
+                                                                   const uint32_t &device_id) {
   return std::make_unique<cukernel::RollHelperGpuKernel<T>>(kernel_name, device_id);
 }
 using RollPtrCreatorFunc =
@@ -36,11 +36,11 @@ const std::vector<std::pair<KernelAttr, RollPtrCreatorFunc>> kernel_attr = {
   {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8),CreateRollKernelPtr<int8_t>},
   {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32),CreateRollKernelPtr<uint32_t>},
   {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8),CreateRollKernelPtr<uint8_t>}
-};
+  };
 }  // namespace
 
 bool RollGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                                const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+                              const std::vector<AddressPtr> &outputs, void *stream_ptr) {
   std::vector<void *> input_ptrs = ConvertPtrs(inputs);
   std::vector<void *> work_ptrs = ConvertPtrs(workspace);
   std::vector<void *> output_ptrs = ConvertPtrs(outputs);
@@ -51,7 +51,7 @@ bool RollGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::
 }
 
 bool RollGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                              const std::vector<KernelTensorPtr> &outputs) {
+                            const std::vector<KernelTensorPtr> &outputs) {
   auto kernel_ptr = std::dynamic_pointer_cast<ops::Roll>(base_operator);
   kernel_name_ = kernel_ptr->name();
   auto tensor_attr = GetKernelAttrFromTensors(inputs, outputs);
@@ -68,8 +68,7 @@ bool RollGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vec
 }
 
 int RollGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                                const std::vector<KernelTensorPtr> &outputs,
-                                const std::map<uint32_t, tensor::TensorPtr> &others) {
+                             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &others) {
   std::vector<std::vector<int64_t>> input_shapes;
   std::vector<std::vector<int64_t>> output_shapes;
   std::vector<int64_t> inp_shape = inputs[0]->GetShapeVector();
