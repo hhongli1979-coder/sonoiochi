@@ -152,21 +152,21 @@ def check_number(arg_value, value, rel, arg_type=int, arg_name=None, prim_name=N
     - number = check_number(number, 0, Rel.GE, "number", None)
     """
     rel_fn = Rel.get_fns(rel)
-    prim_name = f' in `{prim_name}`' if prim_name else ''
-    arg_name = f'`{arg_name}`' if arg_name else ''
+    prim_name = f" in '{prim_name}'" if prim_name else ''
+    arg_name = f"'{arg_name}'" if arg_name else ''
     prim_info = f'{arg_name}' + f'{prim_name}'
     if isinstance(arg_value, arg_type):
         if math.isinf(arg_value) or math.isnan(arg_value) or np.isinf(arg_value) or np.isnan(arg_value):
-            raise ValueError(f'f{prim_info} must be a legal value, but got `{arg_value}`.')
+            raise ValueError(f"{prim_info} must be a legal value, but got '{arg_value}'.")
     else:
-        raise TypeError(f'{prim_info} must be {arg_type.__name__}, but got `{type(arg_value).__name__}`')
+        raise TypeError(f"{prim_info} must be {arg_type.__name__}, but got '{type(arg_value).__name__}'")
 
     type_mismatch = not isinstance(arg_value, arg_type) or isinstance(arg_value, bool)
     type_except = TypeError if type_mismatch else ValueError
     if type_mismatch or not rel_fn(arg_value, value):
         rel_str = Rel.get_strs(rel).format(value)
-        raise type_except(f'{prim_info} should be {arg_type.__name__} and must {rel_str}, '
-                          f'but got `{arg_value}` with type `{type(arg_value).__name__}`.')
+        raise type_except(f"{prim_info} should be {arg_type.__name__} and must {rel_str}, "
+                          f"but got '{arg_value}' with type '{type(arg_value).__name__}'.")
 
     return arg_value
 
@@ -184,9 +184,9 @@ def check_is_number(arg_value, arg_type, arg_name=None, prim_name=None):
     arg_name = f"\'{arg_name}\'" if arg_name else 'input value'
     if isinstance(arg_value, arg_type) and not isinstance(arg_value, bool):
         if math.isinf(arg_value) or math.isnan(arg_value) or np.isinf(arg_value) or np.isnan(arg_value):
-            raise ValueError(f'{prim_name} {arg_name} must be a legal float, but got `{arg_value}`.')
+            raise ValueError(f"{prim_name} {arg_name} must be a legal float, but got '{arg_value}'.")
         return arg_value
-    raise TypeError(f'{prim_name} type of {arg_name} must be {arg_type.__name__}, but got `{type(arg_value).__name__}`')
+    raise TypeError(f"{prim_name} type of {arg_name} must be {arg_type.__name__}, but got '{type(arg_value).__name__}'")
 
 
 def check_number_range(arg_value, lower_limit, upper_limit, rel, value_type, arg_name=None, prim_name=None):
@@ -198,16 +198,16 @@ def check_number_range(arg_value, lower_limit, upper_limit, rel, value_type, arg
     - number = check_number_range(number, 0, 1, Rel.INC_NEITHER, "number", int) # number in [0, 1]
     """
     rel_fn = Rel.get_fns(rel)
-    prim_name = f'in `{prim_name}`' if prim_name else ''
-    arg_name = f'`{arg_name}`' if arg_name else ''
+    prim_name = f'{prim_name}' if prim_name else ''
+    arg_name = f'{arg_name}' if arg_name else ''
     type_mismatch = not isinstance(arg_value, (np.ndarray, np.generic, value_type)) or isinstance(arg_value, bool)
     if type_mismatch:
-        raise TypeError("{} {} must be `{}`,  but got `{}`.".format(
-            arg_name, prim_name, value_type.__name__, type(arg_value).__name__))
+        raise TypeError("For '{}', '{}' must be '{}',  but got '{}'.".format(
+            prim_name, arg_name, value_type.__name__, type(arg_value).__name__))
     if not rel_fn(arg_value, lower_limit, upper_limit):
         rel_str = Rel.get_strs(rel).format(lower_limit, upper_limit)
-        raise ValueError("{} {} should be in range of {}, but got {} with type `{}`.".format(
-            arg_name, prim_name, rel_str, arg_value, type(arg_value).__name__))
+        raise ValueError("For '{}', '{}' must be in range of {}, but got {} with type '{}'.".format(
+            prim_name, arg_name, rel_str, arg_value, type(arg_value).__name__))
     return arg_value
 
 
@@ -376,14 +376,14 @@ class Validator:
         rel_fn = Rel.get_fns(rel)
         if not rel_fn(arg_value, value):
             rel_str = Rel.get_strs(rel).format(value)
-            raise ValueError(f'For \'{prim_name}\' the argument `{arg_name}` must {rel_str}, but got {arg_value}.')
+            raise ValueError(f"For \'{prim_name}\' the argument '{arg_name}' must {rel_str}, but got {arg_value}.")
         return arg_value
 
     @staticmethod
     def check_isinstance(arg_name, arg_value, classes):
         """Check arg isinstance of classes"""
         if not isinstance(arg_value, classes):
-            raise ValueError(f'The argument `{arg_name}` should be isinstance of {classes}, but got {arg_value}.')
+            raise ValueError(f"The argument '{arg_name}' should be isinstance of {classes}, but got {arg_value}.")
         return arg_value
 
     @staticmethod
@@ -444,7 +444,7 @@ class Validator:
             # Named string regular expression
             reg = r"^\w+[0-9a-zA-Z\_\.]*$"
         if re.match(reg, target, flag) is None:
-            prim_name = f'in `{prim_name}`' if prim_name else ""
+            prim_name = f"in '{prim_name}'" if prim_name else ''
             raise ValueError("'{}' {} is illegal, it should be match regular'{}' by flags'{}.'".format(
                 target, prim_name, reg, flag))
         return True
@@ -459,7 +459,7 @@ class Validator:
         if reg is None:
             reg = r"^[0-9a-zA-Z\_\-\.\:\/\\]+$"
         if re.match(reg, target) is None:
-            prim_name = f'in `{prim_name}`' if prim_name else ""
+            prim_name = f"in '{prim_name}'" if prim_name else ""
             raise ValueError("'{}' {} is illegal, it should be match regular'{}'.".format(
                 target, prim_name, reg))
 
@@ -552,7 +552,7 @@ class Validator:
             if isinstance(arg_val, type(mstype.tensor)):
                 arg_val = arg_val.element_type()
             if not arg_val in valid_values:
-                raise TypeError(f'For \'{prim_name}\', the type of `{arg_key}` should be in {valid_values},'
+                raise TypeError(f"For \'{prim_name}\', the type of '{arg_key}' should be in {valid_values},"
                                 f' but got {arg_val}.')
             return arg
 
@@ -572,8 +572,8 @@ class Validator:
                 except_flag = True
 
             if except_flag or arg1_type != arg2_type:
-                raise TypeError(f'For \'{prim_name}\' type of `{arg2_name}` should be same as `{arg1_name}`,'
-                                f' but `{arg1_name}` is {arg1_type} and `{arg2_name}` is {arg2_type}.')
+                raise TypeError(f"For \'{prim_name}\' type of '{arg2_name}' should be same as '{arg1_name}',"
+                                f" but '{arg1_name}' is {arg1_type} and '{arg2_name}' is {arg2_type}.")
             return arg1
 
         reduce(_check_types_same, map(_check_argument_type, args.items()))
@@ -588,7 +588,7 @@ class Validator:
             type_names = [t.__name__ if hasattr(t, '__name__') else str(t) for t in valid_types]
             num_types = len(valid_types)
             msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
-            raise TypeError(f'{msg_prefix} type of `{arg_name}` should be {"one of " if num_types > 1 else ""}'
+            raise TypeError(f'{msg_prefix} type of \'{arg_name}\' should be {"one of " if num_types > 1 else ""}'
                             f'\'{type_names if num_types > 1 else type_names[0]}\', '
                             f'but got \'{arg_value}\' with type \'{type(arg_value).__name__}\'.')
 
@@ -637,12 +637,12 @@ class Validator:
         all_types = mstype.__dtype__ + ["int", "float", "bool"]
         if isinstance(dtype, str):
             if dtype.lower() not in all_types:
-                raise TypeError(f"`{dtype}` not understood.")
+                raise TypeError(f"'{dtype}' not understood.")
             dtype = mstype.pytype_to_dtype(np.dtype(dtype.lower()))
         elif isinstance(dtype, type):
             dtype = mstype.pytype_to_dtype(dtype)
         elif not dtype in mstype.number_type + (mstype.bool_,):
-            raise TypeError(f"`{dtype}` not understood.")
+            raise TypeError(f"'{dtype}' not understood.")
         return dtype
 
     @staticmethod
@@ -960,11 +960,11 @@ class Validator:
                              f"dynamic shape tensors: {dyn_inputs_size}.")
         for i in range(dyn_inputs_size):
             if dyn_inputs[i].dtype is not actual_inputs[i].dtype:
-                raise TypeError(f"The data type of index `{i}` args in actual input tensors should be "
-                                f"`{dyn_inputs[i].dtype}`, but got `{actual_inputs[i].dtype}`.")
+                raise TypeError(f"The data type of index '{i}' args in actual input tensors should be "
+                                f"'{dyn_inputs[i].dtype}', but got '{actual_inputs[i].dtype}'.")
             if len(dyn_inputs[i].shape) != len(actual_inputs[i].shape):
-                raise ValueError(f"The dimension of index `{i}` args in actual input tensors should be "
-                                 f"`{len(dyn_inputs[i].shape)}`, but got `{len(actual_inputs[i].shape)}`.")
+                raise ValueError(f"The dimension of index '{i}' args in actual input tensors should be "
+                                 f"'{len(dyn_inputs[i].shape)}', but got '{len(actual_inputs[i].shape)}'.")
             check_dyn_shape_value_equal(i, dyn_inputs[i].shape, actual_inputs[i].shape)
         return True
 
@@ -973,8 +973,8 @@ def check_dyn_shape_value_equal(index, dyn_shape, actual_shape):
     """Check the consistency of dynamic shape and actual input shape."""
     for i, x in enumerate(dyn_shape):
         if x not in (-1, actual_shape[i]):
-            raise ValueError(f"The {i}th value in shape of index `{index}` args should be `{x}`, but got "
-                             f"`{actual_shape[i]}`.")
+            raise ValueError(f"The {i}th value in shape of index '{index}' args should be '{x}', but got "
+                             f"'{actual_shape[i]}'.")
     return True
 
 
