@@ -1632,8 +1632,10 @@ mindspore::ModelType lite::LiteSession::LoadModelByBuff(const char *model_buf, c
 #else
   MS_LOG(WARNING) << "Please enable runtime convert.";
 #endif
+#ifdef ENABLE_CLOUD_FUSION_INFERENCE
   *size = buf_size;
   *lite_buf = const_cast<char *>(model_buf);
+#endif
   return mindspore::ModelType::kMindIR;
 }
 
