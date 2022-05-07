@@ -57,7 +57,7 @@ const size_t outer_size, const int64_t dims, const uint32_t &device_id, cudaStre
 template CUDA_LIB_EXPORT void CalRoll<half>(const half* input, half* outputs,
 int64_t* dim_size, int64_t* threshold, int64_t* dim_range,
 const size_t outer_size, const int64_t dims, const uint32_t &device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void CalRoll<double>(const double* input,double* outputs,
+template CUDA_LIB_EXPORT void CalRoll<double>(const double* input, double* outputs,
 int64_t* dim_size, int64_t* threshold, int64_t* dim_range,
 const size_t outer_size, const int64_t dims, const uint32_t &device_id, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void CalRoll<int8_t>(const int8_t* input, int8_t* outputs,
