@@ -172,41 +172,43 @@ Status AVFrameToAudio(const AVFrame &frame, std::shared_ptr<Tensor> *output, int
 }
 
 Status DecodePacket(AVCodecContext *dec, const AVPacket *pkt, bool has_pts,
-                    std::map<int64_t, std::shared_ptr<Tensor>> *output, const std::vector<int64_t> &pts_range,
-                    int32_t dst_width, int32_t dst_height, int32_t *dst_rate, int32_t *dst_nb_channels) {
+                    std::map<int32_t, std::shared_ptr<Tensor>> *output, const std::vector<int32_t> &pts_range,
+                    int32_t dst_width, int32_t dst_height, const std::vector<int32_t> &audio_pts_range,
+                    int32_t *dst_rate, int32_t *dst_nb_channels, int *buffer_count, int max_buffer_size) {
   RETURN_UNEXPECTED_IF_NULL(dec);
   RETURN_UNEXPECTED_IF_NULL(pkt);
   RETURN_UNEXPECTED_IF_NULL(output);
   RETURN_UNEXPECTED_IF_NULL(dst_rate);
   RETURN_UNEXPECTED_IF_NULL(dst_nb_channels);
-  AVFrame *frame = nullptr;
+  RETURN_UNEXPECTED_IF_NULL(buffer_count);
   int ret = 0;
   ret = avcodec_send_packet(dec, pkt);
   if (ret < 0) {
     RETURN_STATUS_UNEXPECTED("VideoClips: failed to submit a packet for decoding.");
   }
+  AVFrame *frame = nullptr;
   frame = av_frame_alloc();
   while (ret >= 0) {
     std::shared_ptr<Tensor> frame_tensor;
     ret = avcodec_receive_frame(dec, frame);
-    if (ret < 0) {
-      if (ret == AVERROR_EOF || ret == AVERROR(EAGAIN)) break;
-    }
-    int64_t frame_pts = static_cast<int64_t>(av_frame_get_best_effort_timestamp(frame));
+    if (ret == AVERROR_EOF || ret == AVERROR(EAGAIN)) break;
+    int32_t frame_pts = static_cast<int32_t>(av_frame_get_best_effort_timestamp(frame));
     if (!has_pts && dec->codec->type == AVMEDIA_TYPE_VIDEO) {
-      int64_t coded_picture_number = static_cast<int64_t>(frame->coded_picture_number);
-      frame_pts = coded_picture_number + 1;
+      frame_pts = static_cast<int32_t>(frame->coded_picture_number) + 1;
     }
     if (dec->codec->type == AVMEDIA_TYPE_VIDEO) {
       if (pts_range.at(0) <= frame_pts && frame_pts <= pts_range.at(1)) {
         RETURN_IF_NOT_OK(AVFrameToVideo(*frame, &frame_tensor, dst_width, dst_height));
-        output->insert(std::pair<int64_t, std::shared_ptr<Tensor>>(frame_pts, frame_tensor));
+        output->insert(std::pair<int32_t, std::shared_ptr<Tensor>>(std::move(frame_pts), frame_tensor));
       }
     }
     if (dec->codec->type == AVMEDIA_TYPE_AUDIO) {
-      if (frame_pts <= pts_range.at(1) && frame_pts >= 0) {
+      if (frame_pts >= 0 && (*buffer_count) <= max_buffer_size) {
         RETURN_IF_NOT_OK(AVFrameToAudio(*frame, &frame_tensor, dst_rate, dst_nb_channels));
-        output->insert(std::pair<int64_t, std::shared_ptr<Tensor>>(frame_pts, frame_tensor));
+        output->insert(std::pair<int32_t, std::shared_ptr<Tensor>>(std::move(frame_pts), frame_tensor));
+        if (frame_pts >= audio_pts_range[1]) {
+          ++(*buffer_count);
+        }
       }
     }
     av_frame_unref(frame);
@@ -257,21 +259,28 @@ Status ReadVideoTimestamps(const std::string &filename, std::shared_ptr<Tensor> 
   RETURN_UNEXPECTED_IF_NULL(video_fps);
   RETURN_UNEXPECTED_IF_NULL(has_pts);
   AVFormatContext *fmt_ctx = nullptr;
-  AVCodecContext *video_dec_ctx;
-  AVFrame *frame = nullptr;
-  AVPacket *pkt = nullptr;
   av_register_all();
   if ((avformat_open_input(&fmt_ctx, filename.c_str(), nullptr, nullptr)) < 0) {
-    RETURN_STATUS_UNEXPECTED("VideoClips: failed to open file: " + filename);
+    avformat_close_input(&fmt_ctx);
+    RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({0}), DataType(DataType::DE_INT64), video_pts));
+    *has_pts = false;
+    *video_fps = 0;
+    return Status::OK();
   }
   if (avformat_find_stream_info(fmt_ctx, nullptr) < 0) {
     avformat_close_input(&fmt_ctx);
-    RETURN_STATUS_UNEXPECTED("VideoClips: failed to find stream: " + filename);
+    RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({0}), DataType(DataType::DE_INT64), video_pts));
+    *has_pts = false;
+    *video_fps = 0;
+    return Status::OK();
   }
   int32_t video_stream_idx = -1;
+  AVCodecContext *video_dec_ctx;
   RETURN_IF_NOT_OK(OpenCodecContext(&video_stream_idx, &video_dec_ctx, fmt_ctx, AVMEDIA_TYPE_VIDEO));
   AVStream *stream = fmt_ctx->streams[video_stream_idx];
   *video_fps = static_cast<float>(stream->avg_frame_rate.num) / stream->avg_frame_rate.den;
+  AVFrame *frame = nullptr;
+  AVPacket *pkt = nullptr;
   pkt = av_packet_alloc();
   frame = av_frame_alloc();
   std::vector<int64_t> pts_vec;
@@ -392,155 +401,130 @@ Status TransImageSize(int32_t src_width, int32_t src_height, int32_t video_width
   return Status::OK();
 }
 
-Status ReadFromStream(AVFormatContext *fmt_ctx, AVCodecContext *video_dec_ctx, AVCodecContext *audio_dec_ctx,
-                      int64_t video_stream_idx, int64_t audio_stream_idx, bool has_pts,
-                      const std::vector<int64_t> &pts_range, int32_t dst_width, int32_t dst_height, int32_t *dst_rate,
-                      int32_t *dst_nb_channels, std::map<int64_t, std::shared_ptr<Tensor>> *video_frames,
-                      std::map<int64_t, std::shared_ptr<Tensor>> *audio_frames) {
-  RETURN_UNEXPECTED_IF_NULL(fmt_ctx);
-  RETURN_UNEXPECTED_IF_NULL(video_dec_ctx);
-  RETURN_UNEXPECTED_IF_NULL(audio_dec_ctx);
-  RETURN_UNEXPECTED_IF_NULL(dst_rate);
-  RETURN_UNEXPECTED_IF_NULL(dst_nb_channels);
-  RETURN_UNEXPECTED_IF_NULL(video_frames);
-  RETURN_UNEXPECTED_IF_NULL(audio_frames);
-  AVPacket *pkt = nullptr;
-  pkt = av_packet_alloc();
-  while (av_read_frame(fmt_ctx, pkt) >= 0) {
-    std::map<int64_t, std::shared_ptr<Tensor>> frame_tensor;
-    if (pkt->stream_index == video_stream_idx) {
-      RETURN_IF_NOT_OK(DecodePacket(video_dec_ctx, pkt, has_pts, &frame_tensor, pts_range, dst_width, dst_height,
-                                    dst_rate, dst_nb_channels));
-      if (frame_tensor.size() > 0) {
-        video_frames->insert(frame_tensor.begin(), frame_tensor.end());
-      }
-    } else if (pkt->stream_index == audio_stream_idx && audio_stream_idx > -1) {
-      RETURN_IF_NOT_OK(DecodePacket(audio_dec_ctx, pkt, has_pts, &frame_tensor, pts_range, dst_width, dst_height,
-                                    dst_rate, dst_nb_channels));
-      if (frame_tensor.size() > 0) {
-        audio_frames->insert(frame_tensor.begin(), frame_tensor.end());
-      }
+Status FlushVideoFrame(AVCodecContext *dec_ctx, std::map<int32_t, std::shared_ptr<Tensor>> *frames,
+                       const std::vector<int> &pts_range, int dst_width, int dst_height) {
+  RETURN_UNEXPECTED_IF_NULL(dec_ctx);
+  RETURN_UNEXPECTED_IF_NULL(frames);
+  int res = avcodec_send_packet(dec_ctx, nullptr);
+  AVFrame *frame = nullptr;
+  frame = av_frame_alloc();
+  while (res >= 0 && avcodec_receive_frame(dec_ctx, frame) >= 0) {
+    int32_t frame_pts = static_cast<int32_t>(av_frame_get_best_effort_timestamp(frame));
+    if (frame_pts < 0) {
+      frame_pts = static_cast<int32_t>(frame->coded_picture_number) + 1;
     }
-    if (pkt) {
-      av_packet_unref(pkt);
+    std::shared_ptr<Tensor> output;
+    if (pts_range.at(0) <= frame_pts && frame_pts <= pts_range.at(1)) {
+      RETURN_IF_NOT_OK(AVFrameToVideo(*frame, &output, dst_width, dst_height));
     }
+    if (output) {
+      frames->insert(std::pair<int32_t, std::shared_ptr<Tensor>>(std::move(frame_pts), output));
+    }
+    av_frame_unref(frame);
   }
-  int res = 0;
-  // flush
-  res = avcodec_send_packet(video_dec_ctx, nullptr);
-  if (res >= 0) {
-    AVFrame *frame = nullptr;
-    frame = av_frame_alloc();
-    while (res >= 0) {
-      res = avcodec_receive_frame(video_dec_ctx, frame);
-      if (res < 0) {
-        if (res == AVERROR_EOF || res == AVERROR(EAGAIN))
-          break;
-        else
-          RETURN_STATUS_UNEXPECTED("VideoClips: failed to receive packet.");
-      }
-      int64_t frame_pts = static_cast<int64_t>(av_frame_get_best_effort_timestamp(frame));
-      if (frame_pts < 0) {
-        int64_t coded_picture_number = static_cast<int64_t>(frame->coded_picture_number);
-        frame_pts = coded_picture_number + 1;
-      }
-      if (video_dec_ctx->codec->type == AVMEDIA_TYPE_VIDEO) {
-        std::shared_ptr<Tensor> output;
-        if (pts_range.at(0) <= frame_pts && frame_pts <= pts_range.at(1)) {
-          RETURN_IF_NOT_OK(AVFrameToVideo(*frame, &output, dst_width, dst_height));
-        }
-        if (output) {
-          video_frames->insert(std::pair<int64_t, std::shared_ptr<Tensor>>(frame_pts, output));
-        }
-      }
-      av_frame_unref(frame);
-    }
-    av_frame_free(&frame);
-  }
-  av_packet_free(&pkt);
+  av_frame_free(&frame);
   return Status::OK();
 }
 
-Status AlignAudioFrames(const std::map<int64_t, std::shared_ptr<Tensor>> &audio_frames,
-                        const std::vector<int64_t> &pts_range, int32_t audio_channels, std::shared_ptr<Tensor> *audio) {
-  RETURN_UNEXPECTED_IF_NULL(audio);
-  if (pts_range.at(0) != 0 && audio_frames.find(pts_range.at(0)) == audio_frames.end()) {
-    std::map<int64_t, std::shared_ptr<Tensor>>::const_iterator it;
-    int64_t start_pts = -1;
-    int64_t end_pts = -1;
-    std::vector<std::shared_ptr<Tensor>> audio_vec;
-    std::shared_ptr<Tensor> pre_audio;
-    for (it = audio_frames.begin(); it != audio_frames.end();) {
-      if (it->first > pts_range.at(0)) {
-        audio_vec.emplace_back(it->second);
-        if (it != audio_frames.begin() && start_pts == -1) {
-          --it;
-          start_pts = it->first;
-          pre_audio = it->second;
-          ++it;
-        }
-      }
-      ++it;
-      if (it == audio_frames.end()) {
-        --it;
-        end_pts = it->first;
-        ++it;
-      }
+Status ReadFrames(AVFormatContext *fmt_ctx, AVCodecContext *dec_ctx, int32_t stream_idx, bool has_pts,
+                  const std::vector<int32_t> &pts_range, int32_t dst_width, int32_t dst_height, int32_t *dst_rate,
+                  int32_t *dst_nb_channels, std::map<int32_t, std::shared_ptr<Tensor>> *frames) {
+  RETURN_UNEXPECTED_IF_NULL(fmt_ctx);
+  RETURN_UNEXPECTED_IF_NULL(dec_ctx);
+  RETURN_UNEXPECTED_IF_NULL(dst_rate);
+  RETURN_UNEXPECTED_IF_NULL(dst_nb_channels);
+  RETURN_UNEXPECTED_IF_NULL(frames);
+  AVPacket *pkt = nullptr;
+  pkt = av_packet_alloc();
+  int buffer_count = 0, max_buffer_size = 5;
+  av_seek_frame(fmt_ctx, stream_idx, pts_range[0], AVSEEK_FLAG_BACKWARD);
+  while (av_read_frame(fmt_ctx, pkt) >= 0) {
+    std::map<int32_t, std::shared_ptr<Tensor>> frame_tensor;
+    if (pkt->stream_index == stream_idx && buffer_count <= max_buffer_size) {
+      RETURN_IF_NOT_OK(DecodePacket(dec_ctx, pkt, has_pts, &frame_tensor, pts_range, dst_width, dst_height, pts_range,
+                                    dst_rate, dst_nb_channels, &buffer_count, max_buffer_size));
+      frames->insert(frame_tensor.begin(), frame_tensor.end());
     }
-    if (pre_audio && start_pts != -1 && end_pts != -1) {
-      CHECK_FAIL_RETURN_UNEXPECTED(audio_channels > 0, "VideoClips: audio channels must be greater than 0.");
-      TensorShape audio_shape({static_cast<int32_t>(audio_vec.size()) + 1, audio_channels,
-                               static_cast<int32_t>(audio_vec.at(0)->Size() / audio_channels)});
-      RETURN_IF_NOT_OK(Tensor::CreateEmpty(audio_shape, DataType(DataType::DE_FLOAT32), audio));
-      RETURN_IF_NOT_OK((*audio)->InsertTensor({0}, pre_audio));
-      for (int i = 0; i < audio_vec.size(); i++) {
-        RETURN_IF_NOT_OK((*audio)->InsertTensor({i + 1}, audio_vec.at(i)));
+    av_packet_unref(pkt);
+  }
+  av_packet_free(&pkt);
+  if (dec_ctx->codec->type == AVMEDIA_TYPE_VIDEO) {
+    RETURN_IF_NOT_OK(FlushVideoFrame(dec_ctx, frames, pts_range, dst_width, dst_height));
+  }
+  // delete surplus audio frames
+  if (dec_ctx->codec->type == AVMEDIA_TYPE_AUDIO) {
+    if (frames->size() > 0 && pts_range[0] > 0 && frames->find(pts_range[0]) == frames->end()) {
+      auto it = frames->begin();
+      int32_t pre_audio_pts = it->first;
+      std::shared_ptr<Tensor> pre_audio = it->second;
+      while (it->first < pts_range[0] && it != frames->end()) {
+        pre_audio_pts = it->first;
+        pre_audio = it->second;
+        frames->erase(it++);
       }
-      TensorShape des_shape = TensorShape({audio_channels, (*audio)->Size() / audio_channels});
-      RETURN_IF_NOT_OK((*audio)->Reshape(des_shape));
-      int64_t total_aframes = (*audio)->shape()[1];
-      float step_per_frame = static_cast<float>(end_pts - start_pts + 1) / total_aframes;
-      int start_idx = -1;
-      if (start_pts < pts_range.at(0)) {
-        start_idx = (pts_range.at(0) - start_pts) / step_per_frame;
-      }
-      if (start_idx > 0) {
-        std::vector<dsize_t> slice_idx;
-        for (int i = start_idx; i < total_aframes; i++) {
-          slice_idx.push_back(i);
-        }
-        std::shared_ptr<Tensor> audio_output;
-        RETURN_IF_NOT_OK(
-          (*audio)->Slice(&audio_output, std::vector<SliceOption>({SliceOption(true), SliceOption(slice_idx)})));
-        *audio = audio_output;
-      }
+      frames->insert(std::pair<int32_t, std::shared_ptr<Tensor>>(pre_audio_pts, pre_audio));
     } else {
-      TensorShape des_shape = TensorShape({1, 0});
-      RETURN_IF_NOT_OK(Tensor::CreateEmpty(des_shape, DataType(DataType::DE_FLOAT32), audio));
-    }
-  } else {
-    std::vector<std::shared_ptr<Tensor>> audio_vec;
-    std::map<int64_t, std::shared_ptr<Tensor>>::const_iterator it;
-    for (it = audio_frames.begin(); it != audio_frames.end(); ++it) {
-      if (it->first >= pts_range.at(0) && it->first <= pts_range.at(1)) {
-        audio_vec.emplace_back(it->second);
+      auto it = frames->begin();
+      while (it->first < pts_range[0] && it != frames->end()) {
+        frames->erase(it++);
       }
     }
-    TensorShape audio_shape({static_cast<int32_t>(audio_vec.size()), audio_channels,
-                             static_cast<int32_t>(audio_vec.at(0)->Size() / audio_channels)});
-    RETURN_IF_NOT_OK(Tensor::CreateEmpty(audio_shape, DataType(DataType::DE_FLOAT32), audio));
-    for (int i = 0; i < audio_vec.size(); i++) {
-      RETURN_IF_NOT_OK((*audio)->InsertTensor({i}, audio_vec.at(i)));
+  }
+  for (auto it = frames->begin(); it != frames->end();) {
+    if (it->first > pts_range[1]) {
+      frames->erase(it++);
+    } else {
+      ++it;
     }
-    TensorShape des_shape = TensorShape({audio_channels, (*audio)->Size() / audio_channels});
-    RETURN_IF_NOT_OK((*audio)->Reshape(des_shape));
+  }
+  return Status::OK();
+}
+
+Status AlignAudioFrames(const std::map<int32_t, std::shared_ptr<Tensor>> &audio_frames,
+                        const std::vector<int32_t> &pts_range, int32_t audio_channels, std::shared_ptr<Tensor> *audio) {
+  RETURN_UNEXPECTED_IF_NULL(audio);
+  std::vector<int32_t> aframe_pts;
+  auto it = audio_frames.begin();
+  int num_samples = it->second->shape()[1] * audio_frames.size();
+  std::shared_ptr<Tensor> aframes;
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(
+    TensorShape({static_cast<int32_t>(audio_frames.size()), audio_channels, it->second->shape()[1]}),
+    DataType(DataType::DE_FLOAT32), &aframes));
+  int frame_idx = 0;
+  for (it = audio_frames.begin(); it != audio_frames.end(); ++it) {
+    aframe_pts.emplace_back(it->first);
+    aframes->InsertTensor({frame_idx}, it->second);
+    ++frame_idx;
+  }
+  aframes->Reshape(TensorShape({audio_channels, num_samples}));
+  int64_t start = aframe_pts[0];
+  int64_t end = aframe_pts[aframe_pts.size() - 1];
+  float step_per_aframe = static_cast<float>(end - start + 1) / static_cast<float>(num_samples);
+  int s_idx = 0;
+  int e_idx = num_samples;
+  if (start < pts_range[0]) {
+    s_idx = static_cast<int>((pts_range[0] - start) / step_per_aframe);
+  }
+  if (end > pts_range[1]) {
+    e_idx = e_idx + static_cast<int>((pts_range[1] - end) / step_per_aframe);
+  }
+  if (s_idx > e_idx) {
+    TensorShape audio_shape({audio_channels, 0});
+    RETURN_IF_NOT_OK(Tensor::CreateEmpty(audio_shape, DataType(DataType::DE_FLOAT32), audio));
+  } else {
+    TensorShape audio_shape({audio_channels, e_idx - s_idx});
+    std::vector<dsize_t> slice_idxs;
+    for (int i = s_idx; i < e_idx; i++) {
+      slice_idxs.emplace_back(i);
+    }
+    RETURN_IF_NOT_OK(aframes->Slice(audio, std::vector<SliceOption>({SliceOption(true), SliceOption(slice_idxs)})));
   }
   return Status::OK();
 }
 
 Status ReadVideoFromFile(const std::string &filename, int32_t video_width, int32_t video_height,
                          int32_t video_min_dimension, int32_t video_max_dimension,
-                         const std::vector<int64_t> &pts_range, int32_t audio_samples, int32_t audio_channels,
+                         const std::vector<int32_t> &pts_range, int32_t audio_samples, int32_t audio_channels,
                          bool has_pts, std::shared_ptr<Tensor> *video, std::shared_ptr<Tensor> *audio,
                          std::map<std::string, int32_t> *info) {
   RETURN_UNEXPECTED_IF_NULL(video);
@@ -564,19 +548,36 @@ Status ReadVideoFromFile(const std::string &filename, int32_t video_width, int32
     info->insert(std::pair<std::string, int32_t>("audio_fps", audio_samples));
   }
   AVStream *stream = fmt_ctx->streams[video_stream_idx];
-  int32_t video_fps = static_cast<int32_t>(av_q2d(stream->time_base));
-  info->insert(std::pair<std::string, int32_t>("video_fps", video_fps));
+  float video_fps = static_cast<float>(av_q2d(stream->time_base));
+  std::vector<int32_t> audio_pts_range = {0, 0};
+  if (audio_stream_idx > -1) {
+    float start_pts_sec = static_cast<float>(pts_range[0] * av_q2d(stream->time_base));
+    float end_pts_sec = static_cast<float>(pts_range[1] * av_q2d(stream->time_base));
+    int32_t audio_start_pts =
+      static_cast<int32_t>(std::floor(start_pts_sec * (1 / av_q2d(fmt_ctx->streams[audio_stream_idx]->time_base))));
+    int32_t audio_end_pts =
+      static_cast<int32_t>(std::ceil(end_pts_sec * (1 / av_q2d(fmt_ctx->streams[audio_stream_idx]->time_base))));
+    audio_pts_range.clear();
+    audio_pts_range.emplace_back(audio_start_pts);
+    audio_pts_range.emplace_back(audio_end_pts);
+  }
+  info->insert(std::pair<std::string, float>("video_fps", video_fps));
   int32_t src_width = static_cast<int32_t>(stream->codecpar->width);
   int32_t src_height = static_cast<int32_t>(stream->codecpar->height);
   int32_t dst_width = 0;
   int32_t dst_height = 0;
   RETURN_IF_NOT_OK(TransImageSize(src_width, src_height, video_width, video_height, video_min_dimension,
                                   video_max_dimension, &dst_width, &dst_height));
-  std::map<int64_t, std::shared_ptr<Tensor>> video_frames;
-  std::map<int64_t, std::shared_ptr<Tensor>> audio_frames;
-  RETURN_IF_NOT_OK(ReadFromStream(fmt_ctx, video_dec_ctx, audio_dec_ctx, video_stream_idx, audio_stream_idx, has_pts,
-                                  pts_range, dst_width, dst_height, &audio_samples, &audio_channels, &video_frames,
-                                  &audio_frames));
+  std::map<int32_t, std::shared_ptr<Tensor>> video_frames;
+  std::map<int32_t, std::shared_ptr<Tensor>> audio_frames;
+  if (video_stream_idx > -1) {
+    RETURN_IF_NOT_OK(ReadFrames(fmt_ctx, video_dec_ctx, video_stream_idx, has_pts, pts_range, dst_width, dst_height,
+                                &audio_samples, &audio_channels, &video_frames));
+  }
+  if (audio_stream_idx > -1) {
+    RETURN_IF_NOT_OK(ReadFrames(fmt_ctx, audio_dec_ctx, audio_stream_idx, has_pts, audio_pts_range, dst_width,
+                                dst_height, &audio_samples, &audio_channels, &audio_frames));
+  }
   avcodec_free_context(&video_dec_ctx);
   if (audio_stream_idx > -1) {
     avcodec_free_context(&audio_dec_ctx);
@@ -590,7 +591,7 @@ Status ReadVideoFromFile(const std::string &filename, int32_t video_width, int32
     video_idx++;
   }
   if (audio_frames.size() > 0) {
-    RETURN_IF_NOT_OK(AlignAudioFrames(audio_frames, pts_range, audio_channels, audio));
+    RETURN_IF_NOT_OK(AlignAudioFrames(audio_frames, audio_pts_range, audio_channels, audio));
   } else {
     TensorShape audio_shape({1, 0});
     RETURN_IF_NOT_OK(Tensor::CreateEmpty(audio_shape, DataType(DataType::DE_FLOAT32), audio));
@@ -632,10 +633,8 @@ Status VideoClips::ComputeClipsForVideo(const std::shared_ptr<Tensor> &video_pts
     clip_num++;
   }
   if (clip_num == 0) {
-    RETURN_IF_NOT_OK(
-      Tensor::CreateEmpty(TensorShape({1}), DataType(DataType::DE_INT64), clips));
-    RETURN_IF_NOT_OK(
-      Tensor::CreateEmpty(TensorShape({1}), DataType(DataType::DE_INT64), idxs));
+    RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({1}), DataType(DataType::DE_INT64), clips));
+    RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({1}), DataType(DataType::DE_INT64), idxs));
     return Status::OK();
   }
   RETURN_IF_NOT_OK(
@@ -668,6 +667,10 @@ void VideoClips::ComputeClips(int32_t num_frames, int32_t step, float frame_rate
     Status ret =
       ComputeClipsForVideo(video_pts_.at(i), num_frames, step, video_fps_.at(i), frame_rate, &video_clips, &video_idxs);
     if (ret.IsOk()) {
+      if (video_clips->shape().Size() == 1) {
+        MS_LOG(WARNING) << "UserWarning: There aren't enough frames in the current video to get a clip for the given "
+                           "clip length and frames between clips. The video (and potentially others) will be skipped.";
+      }
       clips.emplace_back(video_clips);
       resampling_idxs.emplace_back(video_idxs);
     } else {
@@ -717,8 +720,7 @@ Status VideoClips::GetClipLocation(int64_t idx, int64_t *video_idx, int64_t *cli
   return Status::OK();
 }
 
-Status VideoClips::ResampleVideoIdx(int64_t num_frames, float original_fps, float new_fps,
-                                    std::vector<int64_t> *idxs) {
+Status VideoClips::ResampleVideoIdx(int64_t num_frames, float original_fps, float new_fps, std::vector<int64_t> *idxs) {
   RETURN_UNEXPECTED_IF_NULL(idxs);
   new_fps = new_fps == 0 ? original_fps : new_fps;
   CHECK_FAIL_RETURN_UNEXPECTED(new_fps > 0, "VideoClips: the new frame rate must be greater than 0.");
@@ -731,22 +733,17 @@ Status VideoClips::ResampleVideoIdx(int64_t num_frames, float original_fps, floa
 }
 
 void VideoClips::ComputeFramePts() {
-  std::shared_ptr<Tensor> pts;
-  float video_fps = 0;
-  bool has_pts = true;
   for (int32_t i = 0; i < video_paths_.size(); i++) {
+    std::shared_ptr<Tensor> pts;
+    float video_fps = 0;
+    bool has_pts = true;
     Status res = ReadVideoTimestamps(video_paths_.at(i), &pts, &video_fps, &has_pts);
     if (res.IsOk()) {
       video_pts_.emplace_back(pts);
       video_fps_.emplace_back(video_fps);
       has_pts_.emplace_back(has_pts);
     } else {
-      MS_LOG(WARNING) << "VideoClips: read video time stamps from file " << video_paths_.at(i)
-                      << " failed, message returned: " << res;
-      res = Tensor::CreateEmpty(TensorShape({1}), DataType(DataType::DE_INT64), &pts);
-      if (res.IsError()) {
-        continue;
-      }
+      res = Tensor::CreateEmpty(TensorShape({0}), DataType(DataType::DE_INT64), &pts);
       video_pts_.emplace_back(pts);
       video_fps_.emplace_back(0);
       has_pts_.emplace_back(false);
@@ -797,11 +794,11 @@ Status VideoClips::GetClip(int64_t idx, std::shared_ptr<Tensor> *video, std::sha
   std::string video_path = video_paths_.at(*video_idx);
   bool has_pts = has_pts_.at(*video_idx);
   std::shared_ptr<Tensor> video_clips = clips.at(*video_idx);
-  int64_t start_pts = 0;
-  int64_t end_pts = 0;
+  int64_t start_pts = -1;
+  int64_t end_pts = -1;
   RETURN_IF_NOT_OK(video_clips->GetItemAt<int64_t>(&start_pts, {clip_idx, 0}));
   RETURN_IF_NOT_OK(video_clips->GetItemAt<int64_t>(&end_pts, {clip_idx, clip_length_in_frames_ - 1}));
-  std::vector<int64_t> pts_range({start_pts, end_pts});
+  std::vector<int32_t> pts_range({static_cast<int32_t>(start_pts), static_cast<int32_t>(end_pts)});
   RETURN_IF_NOT_OK(ReadVideoFromFile(video_path, video_width_, video_height_, video_min_dimension_,
                                      video_max_dimension_, pts_range, audio_samples_, audio_channels_, has_pts, video,
                                      audio, info));
@@ -822,8 +819,8 @@ Status VideoClips::GetClip(int64_t idx, std::shared_ptr<Tensor> *video, std::sha
     *video = resample_frame;
     info->insert(std::pair<std::string, float>("video_fps", frame_rate_));
   }
-  CHECK_FAIL_RETURN_UNEXPECTED((*video)->shape()[0] == clip_length_in_frames_,
-                               "VideoClips: the number of frames and the clip length in frames are not equal.");
+  // CHECK_FAIL_RETURN_UNEXPECTED((*video)->shape()[0] == clip_length_in_frames_,
+  //                              "VideoClips: the number of frames and the clip length in frames are not equal.");
   return Status::OK();
 }
 
