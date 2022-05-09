@@ -85,7 +85,7 @@ __global__ void ComputeAlphaKernel(const T *log_probs, const int32_t *labels, co
   }
 }
 
-// parallel in B, U
+// parallel in B
 template <typename T>
 __global__ void ComputeBetaKernel(const T *log_probs, const int32_t *labels, const int32_t *input_lengths,
                                   const int32_t *label_lengths, const int *blank_label, const size_t *input_shape,
@@ -172,7 +172,6 @@ void RnntLossForward(const T *log_probs, const int32_t *labels, const int32_t *i
     thread_use_num += 1;
   }
 
-  // alphas[maxB, maxT, maxU], llForward[maxB],  betas[maxB, maxT, maxU], llBackward[maxB], need mem
   ComputeAlphaKernel<<<1, cuda_thread_num, 0, cuda_stream>>>(log_probs, labels, input_lengths, label_lengths,
                                                              blank_label, input_shape, thread_use_num, cuda_thread_num,
                                                              alphas, llforward);
@@ -180,6 +179,8 @@ void RnntLossForward(const T *log_probs, const int32_t *labels, const int32_t *i
   ComputeBetaKernel<<<1, cuda_thread_num, 0, cuda_stream>>>(log_probs, labels, input_lengths, label_lengths,
                                                             blank_label, input_shape, thread_use_num, cuda_thread_num,
                                                             betas, llbackward);
+  // compute grads
+  //------
 }
 template CUDA_LIB_EXPORT void RnntLossForward<float>(const float *log_probs, const int32_t *labels,
                                                      const int32_t *input_lengths, const int32_t *label_lengths,
