@@ -2445,7 +2445,13 @@ class PSROIPoolingGrad(Primitive):
         self.add_prim_attr('group_size', self.group_size)
         self.add_prim_attr('output_dim', self.output_dim)
 
+class AdaptiveMaxPool3dGrad(Primitive):
+    """Computes gradients for AdaptiveMaxPool3d operation."""
 
+    @prim_attr_register
+    def __init__(self):
+        """Initialize AdaptiveMaxPool3d"""
+        self.add_prim_attr("cust_aicpu", self.name)
 
 class TraceGrad(Primitive):
     """
