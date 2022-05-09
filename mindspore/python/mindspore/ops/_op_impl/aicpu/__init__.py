@@ -161,3 +161,5 @@ from .nth_element import _nth_element_aicpu
 from .transpose import _transpose_aicpu
 from .adaptive_max_pool_3d import _adaptive_max_pool_3d_aicpu
 from .adaptive_max_pool_3d_grad import _adaptive_max_pool_3d_grad_aicpu
+from .trace import _trace_aicpu
+from .tracegrad import _tracegrad_aicpu
