@@ -63,6 +63,8 @@ class RnntLossGpuKernelMod : public NativeGpuKernelMod {
   static std::vector<std::pair<KernelAttr, RNNTLossFunc>> func_list_;
   int blank_label_ = 0;
   RNNTLossFunc kernel_func_{};
+  std::vector<int64_t> input_shape_;
+  void *cuda_stream_{nullptr};
 };
 }  // namespace kernel
 }  // namespace mindspore

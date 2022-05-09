@@ -143,7 +143,8 @@ __global__ void ComputeBetaKernel(const T *log_probs, const int32_t *labels, con
 template <typename T>
 void RnntLossForward(const T *log_probs, const int32_t *labels, const int32_t *input_lengths,
                      const int32_t *label_lengths, const int *blank_label, const size_t *input_shape, int32_t *costs,
-                     T *grads, const size_t num_count, uint32_t device_id, cudaStream_t cuda_stream) {
+                     T *grads, T *alphas, T *llforward, T *betas, T *llbackward, uint32_t device_id,
+                     cudaStream_t cuda_stream) {
   size_t B = input_shape[0];
   size_t T = input_shape[1];
   size_t U = input_shape[2];
@@ -174,19 +175,17 @@ void RnntLossForward(const T *log_probs, const int32_t *labels, const int32_t *i
   // alphas[maxB, maxT, maxU], llForward[maxB],  betas[maxB, maxT, maxU], llBackward[maxB], need mem
   ComputeAlphaKernel<<<1, cuda_thread_num, 0, cuda_stream>>>(log_probs, labels, input_lengths, label_lengths,
                                                              blank_label, input_shape, thread_use_num, cuda_thread_num,
-                                                             alphas, llForward);
+                                                             alphas, llforward);
 
   ComputeBetaKernel<<<1, cuda_thread_num, 0, cuda_stream>>>(log_probs, labels, input_lengths, label_lengths,
                                                             blank_label, input_shape, thread_use_num, cuda_thread_num,
-                                                            betas, llBackward);
+                                                            betas, llbackward);
 }
 template CUDA_LIB_EXPORT void RnntLossForward<float>(const float *log_probs, const int32_t *labels,
                                                      const int32_t *input_lengths, const int32_t *label_lengths,
                                                      const int *blank_label, const size_t *input_shape, int32_t *costs,
-                                                     float *grads, const size_t num_count, uint32_t device_id,
-                                                     cudaStream_t cuda_stream);
+                                                     float *grads, uint32_t device_id, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void RnntLossForward<half>(const half *log_probs, const int32_t *labels,
                                                     const int32_t *input_lengths, const int32_t *label_lengths,
                                                     const int *blank_label, const size_t *input_shape, int32_t *costs,
-                                                    half *grads, const size_t num_count, uint32_t device_id,
-                                                    cudaStream_t cuda_stream);
+                                                    half *grads, uint32_t device_id, cudaStream_t cuda_stream);

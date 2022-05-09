@@ -21,7 +21,7 @@
 template <typename T>
 CUDA_LIB_EXPORT void RnntLossForward(const T *log_probs, const int32_t *labels, const int32_t *input_lengths,
                                      const int32_t *label_lengths, const int *blank_label, const size_t *input_shape,
-                                     int32_t *costs, T *grads, const size_t num_count, uint32_t device_id,
-                                     cudaStream_t cuda_stream);
+                                     int32_t *costs, T *grads, T *alphas, T *llforward, T *betas, T *llbackward,
+                                     uint32_t device_id, cudaStream_t cuda_stream);
 
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_RNNTLOSS_IMPL_CUH_

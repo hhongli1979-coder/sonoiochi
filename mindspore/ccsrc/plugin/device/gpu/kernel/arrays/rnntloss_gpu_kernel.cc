@@ -47,15 +47,6 @@ bool RnntLossGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std:
   }
   kernel_func_ = func_list_[index].second;
   unit_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(kIndex0).first);
-  if (!states_init_) {
-    CHECK_CURAND_RET_WITH_EXCEPT(curandCreateGenerator(&cu_rand_generator_, CURAND_RNG_PSEUDO_DEFAULT),
-                                 "Failed to create generator");
-    MS_EXCEPTION_IF_NULL(cu_rand_generator_);
-    CHECK_CURAND_RET_WITH_EXCEPT(curandSetPseudoRandomGeneratorSeed(cu_rand_generator_, time(NULL)),
-                                 "Failed to SetPseudoRandomGeneratorSeed");
-    states_init_ = true;
-  }
-  cudnn_handle_ = device::gpu::GPUDeviceManager::GetInstance().GetCudnnHandle();
   return true;
 }
 
@@ -71,44 +62,46 @@ int RnntLossGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std
     }
   }
   // shape:[B,T,U,V]
-  auto input_shape = inputs.at(kIndex0)->GetShapeVector();
-  if (input_shape.size() != 4) {
+  auto input_shape_ = inputs.at(kIndex0)->GetShapeVector();
+  if (input_shape_.size() != 4) {
     MS_LOG(ERROR) << "The shape size of input 0 is wrong, expect have 4 dims.";
     return false;
   }
-  size_t input_size0 = std::accumulate(input_shape.begin(), input_shape.end(), 1, multiplies<size_t>());
+  size_t input_size0 = std::accumulate(input_shape_.begin(), input_shape_.end(), 1, multiplies<size_t>());
   input_size_list_.push_back(input_size0 * unit_size_);
-  input_size_list_.push_back(input_shape[kIndex0] * (input_shape[kIndex2] - 1) * sizeof(int32_t));
-  input_size_list_.push_back(input_shape[kIndex0] * sizeof(int32_t));
-  input_size_list_.push_back(input_shape[kIndex0] * sizeof(int32_t));
+  input_size_list_.push_back(input_shape_[kIndex0] * (input_shape_[kIndex2] - 1) * sizeof(int32_t));
+  input_size_list_.push_back(input_shape_[kIndex0] * sizeof(int32_t));
+  input_size_list_.push_back(input_shape_[kIndex0] * sizeof(int32_t));
 
-  output_size_list_.push_back(input_shape[kIndex0] * sizeof(int32_t));
+  output_size_list_.push_back(input_shape_[kIndex0] * sizeof(int32_t));
   output_size_list_.push_back(input_size0 * unit_size_);
   // workspace: alphas[maxB, maxT, maxU], llForward[maxB],  betas[maxB, maxT, maxU], llBackward[maxB]
-  workspace_size_list_.push_back(input_shape[kIndex0] * input_shape[kIndex1] * input_shape[kIndex2] * unit_size_);
-  workspace_size_list_.push_back(input_shape[kIndex0] * unit_size_);
-  workspace_size_list_.push_back(input_shape[kIndex0] * input_shape[kIndex1] * input_shape[kIndex2] * unit_size_);
-  workspace_size_list_.push_back(input_shape[kIndex0] * unit_size_);
+  workspace_size_list_.push_back(input_shape_[kIndex0] * input_shape_[kIndex1] * input_shape_[kIndex2] * unit_size_);
+  workspace_size_list_.push_back(input_shape_[kIndex0] * unit_size_);
+  workspace_size_list_.push_back(input_shape_[kIndex0] * input_shape_[kIndex1] * input_shape_[kIndex2] * unit_size_);
+  workspace_size_list_.push_back(input_shape_[kIndex0] * unit_size_);
   return KRET_OK;
 }
 
 template <typename T>
-bool RnntLossGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                         const std::vector<AddressPtr> &workspace,
-                                         const std::vector<AddressPtr> &outputs) {
-  T *input = GetDeviceAddress<T>(inputs, kIndex0);
-  T *output = GetDeviceAddress<T>(outputs, kIndex0);
-  bool *mask = GetDeviceAddress<bool>(outputs, kIndex1);
-  auto *rand_f = GetDeviceAddress<float>(workspace, kIndex0);
-  
-  CHECK_CURAND_RET_WITH_EXCEPT(curandSetStream(cu_rand_generator_, reinterpret_cast<cudaStream_t>(cuda_stream_)),
-                               "For DropoutNDGpuKernelMod failed to set stream for generator");
-  // For cu_rand_generator only supports float or double.
-  // To generate random float data for every channel.
-  CHECK_CURAND_RET_WITH_EXCEPT(curandGenerateUniform(cu_rand_generator_, rand_f, channels_),
-                               "For DropoutNDGpuKernelMod failed to generate uniform");
-  DropoutNDForward(input, mask, output, rand_f, input_elements_, keep_prob_, num_per_channel_, device_id_,
-                   reinterpret_cast<cudaStream_t>(cuda_stream_));
+bool RnntLossGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+                                        const std::vector<AddressPtr> &outputs) {
+  T *acts = GetDeviceAddress<T>(inputs, kIndex0);
+  int32_t *labels = GetDeviceAddress<T>(inputs, kIndex1);
+  int32_t *input_lengths = GetDeviceAddress<T>(inputs, kIndex2);
+  int32_t *label_lengths = GetDeviceAddress<T>(inputs, kIndex3);
+
+  int32_t *costs = GetDeviceAddress<T>(outputs, kIndex0);
+  T *grads = GetDeviceAddress<T>(outputs, kIndex1);
+
+  T *alphas = GetDeviceAddress<bool>(workspace, kIndex0);
+  T *llforward = GetDeviceAddress<bool>(workspace, kIndex1);
+  T *betas = GetDeviceAddress<bool>(workspace, kIndex2);
+  T *llbackward = GetDeviceAddress<bool>(workspace, kIndex3);
+
+  RnntLossForward(acts, labels, input_lengths, label_lengths, blank_label_, input_shape_, costs, grads, alphas,
+                  llforward, betas, llbackward, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
+
   return true;
 }
 
