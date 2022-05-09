@@ -77,6 +77,7 @@ rtError_t rtFree(void *devPtr) {
   delete[] reinterpret_cast<uint8_t *>(devPtr);
   return RT_ERROR_NONE;
 }
+rtError_t rtEndGraph(rtModel_t model, rtStream_t stream) { return RT_ERROR_NONE; }
 
 rtError_t rtModelExecute(rtModel_t model, rtStream_t stream, uint32_t flag) { return RT_ERROR_NONE; }
 
