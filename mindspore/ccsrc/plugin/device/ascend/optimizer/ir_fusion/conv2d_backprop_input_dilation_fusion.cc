@@ -125,10 +125,8 @@ AnfNodePtr Conv2dBackpropInputDilationFusion::CreateDilation(const FuncGraphPtr 
   MS_EXCEPTION_IF_NULL(dilation);
   dilation->set_scope(node->scope());
   auto output_shape = common::AnfAlgo::GetOutputInferShape(node, 0);
-  output_shape[kDim2] -= 1;
-  output_shape[kDim3] -= 1;
   auto shapes = {output_shape};
-  common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetOutputInferDataType(grad, 0)}, {shapes},
+  common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetOutputInferDataType(node, 0)}, {shapes},
                                               dilation.get());
   common::AnfAlgo::SetNodeAttr("dilations", MakeValue(std::vector<int64_t>{1, 1, 2, 2, 1}), dilation);
   common::AnfAlgo::SetNodeAttr("padding_value", MakeValue<float>(0.0), dilation);
