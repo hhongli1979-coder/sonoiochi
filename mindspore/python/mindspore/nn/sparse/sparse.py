@@ -75,6 +75,56 @@ class SparseToDense(Cell):
                                     sparse_tensor.values,
                                     sparse_tensor.shape)
 
+from mindspore.ops import operations as P
+from ..cell import Cell
+
+class SparseTensorDenseAdd(Cell):
+    """
+     Add a sparse tensor and a dense tensor to get a dense tensor.
+
+    Inputs:
+        - **x1_indices** (Tensor) - A 2-D Tensor, represents the position of the element in the sparse tensor.
+          Support int32, int64, each element value should be a non-negative int number. The shape is :math:`(n, 2)`.
+        - **x1_values** (Tensor) - A 1-D Tensor, represents the value corresponding to the position in the `indices`.
+          The shape should be :math:`(n,)`.
+        - **x1_shape** (tuple(int)) - A positive int tuple which specifies the shape of sparse tensor,
+          should have 2 elements, represent sparse tensor shape is :math:`(N, C)`.
+        -**x2** (Tensor)- A dense Tensor, the dtype is same as `values`.
+
+    Outputs:
+          Tensor, add result of sparse tensor and dense tensor. The dtype is same as `values`, and the shape is `x1_shape`.
+
+    Raises:
+        TypeError: If the dtype of `x1_indices` and 'x1_shape' is neither int32 nor int64.
+        ValueError: If `x1_shape`, shape of `x1_indices`, shape of `x1_values` and shape of 'x2' don't meet the parameter description.
+
+    Supported Platforms:
+        ``CPU``
+
+       Examples:
+        >>> x1_indices = Tensor([[0, 0], [0, 1]])
+        >>> x1_values = Tensor([1, 1], dtype=ms.float32)
+        >>> x1_shape = (3, 3)
+        >>> x2= [[1 1 1]
+                 [1 1 1]
+                 [1 1 1]]
+        >>> sparse_tensor_dense_add = ops.SparseTensorDenseAdd()
+        >>> out = sparse_tensor_dense_add(x1_indices, x1_values, x1_shape, x2)
+        >>> print(out)
+        [[1 2 2]
+         [1 1 1]
+         [1 1 1]]
+    """
+
+    def __init__(self):
+        """Initialize SparseTensorDenseAdd."""
+        super(SparseTensorDenseAdd, self).__init__()
+        self.sparse_tensor_dense_add = P.SparseTensorDenseAdd()
+
+    def construct(self, x1_indices, x1_values,x1_shape,x2):
+        return self.sparse_tensor_dense_add(x1_indices,
+                                    x1_values,
+                                    x1_shape,x2)
 
 class SparseTensorDenseMatmul(Cell):
     """
