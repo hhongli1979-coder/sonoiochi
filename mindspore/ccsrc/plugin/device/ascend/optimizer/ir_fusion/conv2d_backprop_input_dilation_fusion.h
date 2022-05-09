@@ -37,8 +37,6 @@ class Conv2dBackpropInputDilationFusion : public PatternProcessPass {
   AnfNodePtr CreateConv2DbpInput(const FuncGraphPtr &, const AnfNodePtr &, const AnfNodePtr &, const EquivPtr &) const;
   AnfNodePtr CreateDilation(const FuncGraphPtr &, const AnfNodePtr &, const AnfNodePtr &,
                             const std::vector<AnfNodePtr> &) const;
-  AnfNodePtr CreatePad(const FuncGraphPtr &, const AnfNodePtr &, const AnfNodePtr &,
-                       const std::vector<AnfNodePtr> &) const;
 
  private:
   VarPtr x0_;
