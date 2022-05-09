@@ -61,6 +61,7 @@ class SparseToDense(PrimitiveWithInfer):
     def __init__(self):
         """Initialize SparseToDense."""
         self.init_prim_io_names(inputs=['indices', 'values', 'dense_shape'], outputs=['output'])
+        self.add_prim_attr("cust_aicpu", self.name)
 
     def __infer__(self, indices, values, sparse_shape):
         validator.check_tensor_dtype_valid('indices', indices['dtype'], [mstype.int32, mstype.int64], self.name)
@@ -85,6 +86,83 @@ class SparseToDense(PrimitiveWithInfer):
                              f"{indices_shape[1]}, length of 'sparse_shape': {len(sparse_shape_v)}.")
         out = {'shape': sparse_shape['value'],
                'dtype': values['dtype'],
+               'value': None}
+        return out
+
+
+class SparseTensorDenseAdd(Primitive):
+    """
+    Add a sparse tensor and a dense tensor to get a dense tensor.
+
+    Inputs:
+        - **x1_indices** (Tensor) - A 2-D Tensor, represents the position of the element in the sparse tensor.
+          Support int32, int64, each element value should be a non-negative int number. The shape is :math:`(n, 2)`.
+        - **x1_values** (Tensor) - A 1-D Tensor, represents the value corresponding to the position in the `indices`.
+          The shape should be :math:`(n,)`.
+        - **x1_shape** (tuple(int)) - A positive int tuple which specifies the shape of sparse tensor,
+          should have 2 elements, represent sparse tensor shape is :math:`(N, C)`.
+        -**x2** (Tensor)- A dense Tensor, the dtype is same as `values`.
+
+    Returns:
+        Tensor, add result of sparse tensor and dense tensor. The dtype is same as `values`,
+        and the shape is `x1_shape`.
+
+    Raises:
+        TypeError: If the dtype of `x1_indices` and 'x1_shape' is neither int32 nor int64.
+        ValueError: If `x1_shape`, shape of `x1_indices`, shape of `x1_values` and shape
+        of 'x2' don't meet the parameter description.
+
+    Supported Platforms:
+        ``CPU`` ``Ascend``
+
+    Examples:
+        >>> from mindspore import Tensor
+        >>> from mindspore.ops import operations as ops
+        >>> from mindspore.common import dtype as mstype
+        >>> x1_indices = Tensor([[0, 0], [0, 1]], dtype=mstype.int64)
+        >>> x1_values = Tensor([1, 1], dtype=mstype.float32)
+        >>> x1_shape = Tensor([3, 3], dtype=mstype.int64)
+        >>> x2= Tensor([[1, 1, 1], [1, 1, 1], [1, 1, 1]], dtype=mstype.float32)
+        >>> sparse_tensor_dense_add = ops.SparseTensorDenseAdd()
+        >>> out = sparse_tensor_dense_add(x1_indices, x1_values, x1_shape, x2)
+        >>> print(out)
+        [[2. 2. 1.]
+        [1. 1. 1.]
+        [1. 1. 1.]]
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SparseTensorDenseAdd."""
+        self.init_prim_io_names(inputs=['x1_indices', 'x1_values', 'x1_shape', 'x2'], outputs=['y'])
+
+    def __infer__(self, x1_indices, x1_values, x1_shape, x2):
+        validator.check_tensor_dtype_valid('x1_indices', x1_indices['dtype'], [mstype.int32, mstype.int64], self.name)
+        validator.check_tensor_dtype_valid('x1_values', x1_values['dtype'], mstype.number_type, self.name)
+        validator.check_tensor_dtype_valid('x1_shape', x1_indices['dtype'], [mstype.int32, mstype.int64], self.name)
+        validator.check_tensor_dtype_valid('x2', x1_values['dtype'], mstype.number_type, self.name)
+        indices_shape = x1_indices['shape']
+        if len(indices_shape) != 2:
+            raise ValueError(f"For '{self.name}', the 'indices' must be a 2-D tensor, "
+                             f"but got 'indices' shape: {indices_shape}.")
+        values_shape = x1_values['shape']
+        if len(values_shape) != 1 or values_shape[0] != indices_shape[0]:
+            raise ValueError(f"For '{self.name}', the 'values' must be a 1-D tensor and the first dimension length "
+                             f"must be equal to the first dimension length of 'indices', "
+                             f"but got 'indices' shape: {indices_shape}, 'values' shape: {values_shape}.")
+        x1_shape_v = x1_shape['shape']
+        if  x1_shape_v[0] != indices_shape[1]:
+            raise ValueError(f"For '{self.name}', the length of 'x1_shape' should be equal to the second dimension "
+                             f"length of 'indices', but got the second dimension length of 'indices': "
+                             f"{indices_shape[1]}, length of 'sparse_shape': {len(x1_shape_v)}.")
+        x2_shape = x2['shape']
+        if  x1_shape_v[0] != len(x2_shape):
+            raise ValueError(f"For '{self.name}', the rank of 'x1_shape' should be equal to the rank of 'x2_shape' "
+                             f"but got 'x1' rank: {len(x1_shape_v)}, x2 rank: {len(x2_shape)}")
+        if  len(x2_shape) > 5:
+            raise ValueError(f"Only tensors with ranks between 1 and 5 are currently supported."
+                             f"Tensor rank: {len(x2_shape)}.")
+        out = {'shape': x2['shape'],
+               'dtype': x1_values['dtype'],
                'value': None}
         return out
 
