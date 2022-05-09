@@ -95,6 +95,7 @@ constexpr auto kGer = "Ger";
 
 // Math
 constexpr auto kCross = "Cross";
+constexpr auto kNextAfter = "NextAfter";
 
 // Arrays
 constexpr auto kDynamicShape = "DynamicShape";
@@ -693,6 +694,7 @@ GVAR_DEF(PrimitivePtr, kPrimTensorListStack, std::make_shared<Primitive>("Tensor
 GVAR_DEF(PrimitivePtr, kPrimTensorListSetItem, std::make_shared<Primitive>("TensorListSetItem"));
 
 // Maths
+GVAR_DEF(PrimitivePtr, kPrimNextAfter, std::make_shared<Primitive>(kNextAfter));
 GVAR_DEF(PrimitivePtr, kPrimCross, std::make_shared<Primitive>(kCross));
 GVAR_DEF(PrimitivePtr, kPrimBesselI0, std::make_shared<Primitive>("BesselI0"));
 GVAR_DEF(PrimitivePtr, kPrimBesselI1, std::make_shared<Primitive>("BesselI1"));
