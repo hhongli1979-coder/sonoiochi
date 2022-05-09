@@ -1676,6 +1676,26 @@ void DfGraphConvertor::ConvertConv2D(const CNodePtr node) {
   op_cache_[node.get()] = op;
 }
 
+void DfGraphConvertor::ConvertOCRRecPreHandle(const CNodePtr node) {
+  MS_LOG(INFO) << "Add OCRRecognitionPreHandle _op_max_shape attr";
+  OpAdapterPtr adpt = FindAdapter(node, training_);
+  if (adpt == nullptr) {
+    return;
+  }
+  auto op = adpt->generate(node);
+  MS_EXCEPTION_IF_NULL(op);
+  // get shape form attr
+  auto value_node = node->input(0)->cast<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(value_node);
+  MS_EXCEPTION_IF_NULL(value_node->value());
+  auto primitive = value_node->value()->cast<PrimitivePtr>();
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto value = primitive->GetAttr("_op_max_shape");
+  auto op_max_shape = GetValue<std::string>(value);
+  (void)op->SetAttr("_op_max_shape", op_max_shape);
+  op_cache_[node.get()] = op;
+}
+
 AnfNodePtr DfGraphConvertor::TraceTupleGetItem(const CNodePtr &node, uint64_t *index) {
   const int TUPLE_GET_ITEM_INDEX = 2;
   if (node->inputs().size() < 3) {  // "tuple_getitem" primitive must have 3 inputs
@@ -1865,6 +1885,11 @@ bool DfGraphConvertor::CheckCNode(const std::string &name, const CNodePtr node) 
   // Convert Reshape add const input to attr(shape)
   if (name == prim::kPrimReshape->name()) {
     ConvertReshape(node);
+    return true;
+  }
+
+  if (name == prim::kPrimOCRRecognitionPreHandle->name()) {
+    ConvertOCRRecPreHandle(node);
     return true;
   }
 
