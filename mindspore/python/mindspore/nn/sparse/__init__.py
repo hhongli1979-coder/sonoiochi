@@ -15,9 +15,10 @@
 """
 Sparse related transformation.
 """
-from .sparse import (SparseToDense, SparseTensorDenseMatmul)
+from .sparse import (SparseToDense, SparseTensorDenseAdd, SparseTensorDenseMatmul)
 
 __all__ = [
     "SparseToDense",
+    "SparseTensorDenseAdd",
     "SparseTensorDenseMatmul",
     ]
