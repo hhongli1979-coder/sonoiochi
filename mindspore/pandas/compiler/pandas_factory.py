@@ -13,12 +13,20 @@ class SumCount:
         self.numeric_only = numeric_only
 
     def __call__(self, df):
-        result = pandas.DataFrame(
-            {
-                "sum": df.sum(axis=self.axis, skipna=self.skipna, numeric_only=self.numeric_only),
-                "count": df.count(axis=self.axis, numeric_only=self.numeric_only),
-            }
-        )
+        if isinstance(df, pandas.Series):
+            result = pandas.DataFrame(
+                {
+                    "sum": [df.sum(axis=self.axis, skipna=self.skipna, numeric_only=self.numeric_only)],
+                    "count": [df.count()]
+                }
+            )
+        else:
+            result = pandas.DataFrame(
+                {
+                    "sum": df.sum(axis=self.axis, skipna=self.skipna, numeric_only=self.numeric_only),
+                    "count": df.count(axis=self.axis, numeric_only=self.numeric_only),
+                }
+            )
         result = result if self.axis else result.T
         return result
 

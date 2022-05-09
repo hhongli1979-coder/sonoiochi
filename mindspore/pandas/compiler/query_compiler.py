@@ -125,7 +125,12 @@ class QueryCompiler:
         map_func = ff.sum_count(axis=axis, skipna=skipna, numeric_only=numeric_only, **kwargs)
         reduce_func = ff.reduce_mean(axis=axis, skipna=skipna)
         frame = input_dataframe.backend_frame.map_reduce(map_func, reduce_func, axis=axis)
-        return mpd.Series(backend_frame=frame)
+        result = mpd.Series(backend_frame=frame)
+
+        if isinstance(input_dataframe, mpd.Series):
+            return result[0]
+        else:
+            return result
 
     @classmethod
     def max(cls, input_dataframe, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):

@@ -156,6 +156,23 @@ class Series(PlanOpMixin):
         else:
             return copy.copy(self)
 
+    def mean(self, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):
+        if axis is None:
+            axis = 0
+        axis = self._get_axis_number(axis)
+
+        if skipna is None:
+            skipna = True
+
+        if level is not None:
+            raise NotImplementedError("mindspore.Series.mean() does not support multiindex yet")
+
+        if numeric_only is not None:
+            raise NotImplementedError("numeric_only is not implemented for mindspore.Series")
+
+        output_dataframe = self._qc.mean(self, axis=axis, skipna=skipna, numeric_only=numeric_only, **kwargs)
+        return output_dataframe
+
     def _get_axis_number(self, axis):
         return pandas.Series._get_axis_number(axis)
 
