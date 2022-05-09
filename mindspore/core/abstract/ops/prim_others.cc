@@ -631,16 +631,21 @@ AbstractBasePtr InferImplCOO2CSR(const AnalysisEnginePtr &, const PrimitivePtr &
   // Inputs: the row indices of a sparse coo tensor, and the size of its first dimension.
   constexpr auto kCSRArgsSize = 2;
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, kCSRArgsSize);
+  ValuePtr height;
   auto row_indices = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
-  auto height = CheckArg<AbstractScalar>(op_name, args_spec_list, 1);
+  if (args_spec_list.size() == kCSRArgsSize) {
+    height = (CheckArg<AbstractScalar>(op_name, args_spec_list, 1))->BuildValue();
+  } else if (args_spec_list.size() == 1) {
+    height = primitive->GetAttr("height");
+  } else {
+    MS_EXCEPTION(ValueError) << "the number of input should be 1 or 2, but  got " << args_spec_list.size();
+  }
   MS_EXCEPTION_IF_NULL(row_indices);
-  MS_EXCEPTION_IF_NULL(height);
   CheckSparseIndicesDtypeInt32(row_indices->element()->BuildType(), "row_indices");
-  MS_EXCEPTION_IF_NULL(height->BuildValue());
+  MS_EXCEPTION_IF_NULL(height);
   ShapeVector out_shape;
-  if (height->BuildValue()->isa<Int32Imm>() || height->BuildValue()->isa<Int64Imm>()) {
-    int64_t height_value = GetValue<int64_t>(height->BuildValue());
+  if (height->isa<Int32Imm>() || height->isa<Int64Imm>()) {
+    int64_t height_value = GetValue<int64_t>(height);
     out_shape.push_back(height_value + 1);
   } else {
     MS_EXCEPTION(ValueError) << "Currently, only support Integer height.";
