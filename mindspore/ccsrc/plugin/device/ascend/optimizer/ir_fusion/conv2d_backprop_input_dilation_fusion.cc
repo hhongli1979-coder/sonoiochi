@@ -132,21 +132,8 @@ AnfNodePtr Conv2dBackpropInputDilationFusion::CreateDilation(const FuncGraphPtr 
                                               dilation.get());
   common::AnfAlgo::SetNodeAttr("dilations", MakeValue(std::vector<int64_t>{1, 1, 2, 2, 1}), dilation);
   common::AnfAlgo::SetNodeAttr("padding_value", MakeValue<float>(0.0), dilation);
-  common::AnfAlgo::SetNodeAttr("pads", MakeValue(std::vector<int64_t>{0, 0, 1, 1, 0}), dilation);
+  common::AnfAlgo::SetNodeAttr("pads", MakeValue(std::vector<int64_t>{0, 1, 0, 1}), dilation);
   return dilation;
-}
-
-AnfNodePtr Conv2dBackpropInputDilationFusion::CreatePad(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
-                                                        const AnfNodePtr &grad,
-                                                        const std::vector<AnfNodePtr> &ins) const {
-  std::vector<AnfNodePtr> pad_inputs = {NewValueNode(std::make_shared<Primitive>("Pad")), ins[0]};
-  auto pad = NewCNode(pad_inputs, func_graph);
-  pad->set_scope(node->scope());
-  auto shapes = {common::AnfAlgo::GetOutputInferShape(node, 0)};
-  common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetOutputInferDataType(node, 0)}, {shapes}, pad.get());
-  common::AnfAlgo::SetNodeAttr("paddings", MakeValue(std::vector<std::vector<int64_t>>{{0, 0}, {0, 0}, {0, 1}, {0, 1}}),
-                               pad);
-  return pad;
 }
 
 const AnfNodePtr Conv2dBackpropInputDilationFusion::Process(const FuncGraphPtr &graph, const AnfNodePtr &node,
@@ -168,9 +155,7 @@ const AnfNodePtr Conv2dBackpropInputDilationFusion::Process(const FuncGraphPtr &
   AnfNodePtr conv = CreateConv2DbpInput(graph, node, input, equiv);
   common::AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), conv);
   AnfNodePtr dilation = CreateDilation(graph, node, input, {conv});
-  AnfNodePtr pad = CreatePad(graph, node, input, {dilation});
-
-  return pad;
+  return dilation;
 }
 }  // namespace opt
 }  // namespace mindspore
