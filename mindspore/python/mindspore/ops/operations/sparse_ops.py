@@ -88,6 +88,7 @@ class SparseToDense(PrimitiveWithInfer):
                'value': None}
         return out
 
+
 class SparseTensorDenseAdd(PrimitiveWithInfer):
     """
     Add a sparse tensor and a dense tensor to get a dense tensor.
@@ -102,12 +103,12 @@ class SparseTensorDenseAdd(PrimitiveWithInfer):
         -**x2** (Tensor)- A dense Tensor, the dtype is same as `values`.
 
     Returns:
-        Tensor, add result of sparse tensor and dense tensor. The dtype is same as `values`, 
+        Tensor, add result of sparse tensor and dense tensor. The dtype is same as `values`,
         and the shape is `x1_shape`.
 
     Raises:
         TypeError: If the dtype of `x1_indices` and 'x1_shape' is neither int32 nor int64.
-        ValueError: If `x1_shape`, shape of `x1_indices`, shape of `x1_values` and shape 
+        ValueError: If `x1_shape`, shape of `x1_indices`, shape of `x1_values` and shape
         of 'x2' don't meet the parameter description.
 
     Supported Platforms:
@@ -134,8 +135,8 @@ class SparseTensorDenseAdd(PrimitiveWithInfer):
 
     def __infer__(self, x1_indices, x1_values, x1_shape, x2):
         validator.check_tensor_dtype_valid('x1_indices', indices['dtype'], [mstype.int32, mstype.int64], self.name)
-        validator.check_tensor_dtype_valid('x1_values', values['dtype'], mstype.number_type + (mstype.bool_,), 
-        self.name)
+        validator.check_tensor_dtype_valid('x1_values', values['dtype'], mstype.number_type + (mstype.bool_,),
+                                           self.name)
         validator.check_tensor_dtype_valid('x1_shape', indices['dtype'], [mstype.int32, mstype.int64], self.name)
         validator.check_tensor_dtype_valid('x2', values['dtype'], mstype.number_type + (mstype.bool_,), self.name)
         indices_shape = x1_indices['shape']
@@ -160,14 +161,15 @@ class SparseTensorDenseAdd(PrimitiveWithInfer):
         if  len(x1_shape_v) != len(x2_shape):
             raise ValueError(f"For '{self.name}', the rank of 'x1_shape' should be equal to the rank of 'x2_shape' "
                              f"but got 'x1' rank: {len(x1_shape_v)}, x2 rank: {len(x2_shape)}")
-        for i in range(len(x1_shape_v)):
-            if x1_shape_v[i] != x2_shape[i]:
+        for i, x1_shape_v_i in enumerate(x1_shape_v):
+            if x1_shape_v_i != x2_shape[i]:
                 raise ValueError(f"For '{self.name}', Dimension [{i}] does not equal (no broadcasting is supported):"
-                                 f"x1 shape side [{x1_shape_v[i]}] vs x1 shape side [{x2_shape[i]}]")
+                                 f"x1 shape side [{x1_shape_v_i}] vs x1 shape side [{x2_shape[i]}]")
         out = {'shape': x1_shape_v['value'],
                'dtype': x1_values['dtype'],
                'value': None}
         return out
+
 
 class SparseTensorDenseMatmul(PrimitiveWithInfer):
     """

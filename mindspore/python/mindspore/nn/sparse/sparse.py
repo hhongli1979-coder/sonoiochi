@@ -75,6 +75,7 @@ class SparseToDense(Cell):
                                     sparse_tensor.values,
                                     sparse_tensor.shape)
 
+
 class SparseTensorDenseAdd(Cell):
     """
      Add a sparse tensor and a dense tensor to get a dense tensor.
@@ -89,7 +90,7 @@ class SparseTensorDenseAdd(Cell):
         -**x2** (Tensor)- A dense Tensor, the dtype is same as `values`.
 
     Outputs:
-          Tensor, add result of sparse tensor and dense tensor. The dtype is same as `values`, and the shape 
+          Tensor, add result of sparse tensor and dense tensor. The dtype is same as `values`, and the shape
           is `x1_shape`.
 
     Raises:
@@ -123,9 +124,10 @@ class SparseTensorDenseAdd(Cell):
     def construct(self, x1_indices, x1_values, x1_shape, x2):
         return self.sparse_tensor_dense_add(x1_indices,
                                             x1_values,
-                                            x1_shape, 
+                                            x1_shape,
                                             x2)
-                                            
+
+
 class SparseTensorDenseMatmul(Cell):
     """
     Multiplies sparse matrix `a` and dense matrix `b`.
