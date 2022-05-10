@@ -21,6 +21,7 @@
 #include "runtime/mem.h"
 #include "runtime/rt_model.h"
 #include "runtime/stream.h"
+#include "runtime/rt_ffts_plus.h"
 #include "toolchain/adx_datadump_server.h"
 
 rtError_t rtEventSynchronize(rtEvent_t event) { return RT_ERROR_NONE; }
