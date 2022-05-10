@@ -190,6 +190,7 @@ class BroadcastOpGpuKernelMod : public DeprecatedNativeGpuKernelMod {
       {"AbsGrad", BROADCAST_TYPE_ABSGRAD},
       {"Div", BROADCAST_TYPE_DIV},
       {"DivNoNan", BROADCAST_TYPE_DIVNONAN},
+      {"MulNoNan", BROADCAST_TYPE_MULNONAN},
       {"Mod", BROADCAST_TYPE_MOD},
       {"FloorMod", BROADCAST_TYPE_FLOORMOD},
       {"Atan2", BROADCAST_TYPE_ATAN2},
@@ -206,7 +207,7 @@ class BroadcastOpGpuKernelMod : public DeprecatedNativeGpuKernelMod {
 
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
                       << ", only support these types: Maximum, Minimum, Pow, RealDiv, Mul, Sub, Add, Div, DivNoNan, "
-                         "Mod, FloorDiv, AbsGrad, FloorMod, Atan2, TruncateDiv or TruncateMod currently, but got "
+                         "Mod, FloorDiv, AbsGrad, FloorMod, Atan2, MulNoNan, TruncateDiv or TruncateMod currently, but got "
                       << kernel_name;
   }
 
