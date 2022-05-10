@@ -306,9 +306,7 @@ function Run_Benchmark() {
           run_result="$6_$7_${mode}: ${model_file##*/} pass"; echo ${run_result} >> $5
         else
           run_result="$6_$7_${mode}: ${model_file##*/} failed"; echo ${run_result} >> $5
-          if [[ $9 != "ON" ]]; then
-              return 1
-          fi
+
         fi
       fi
       # run benchmark without clib data recurrently for guarding the repeated graph execution scene
@@ -336,9 +334,7 @@ function Run_Benchmark() {
             run_result="$6_$7_${mode}_loop: ${model_file##*/} pass"; echo ${run_result} >> $5
         else
             run_result="$6_$7_${mode}_loop: ${model_file##*/} failed"; echo ${run_result} >> $5
-            if [[ $9 != "ON" ]]; then
-                return 1
-            fi
+
         fi
       fi
       # run benchmark with enable gl_texture
@@ -363,9 +359,7 @@ function Run_Benchmark() {
           run_result="$6_$7_${mode}: ${model_file##*/} pass"; echo ${run_result} >> $5
         else
           run_result="$6_$7_${mode}: ${model_file##*/} failed"; echo ${run_result} >> $5
-          if [[ $9 != "ON" ]]; then
-              return 1
-          fi
+
         fi
       fi
     done < ${cfg_file}

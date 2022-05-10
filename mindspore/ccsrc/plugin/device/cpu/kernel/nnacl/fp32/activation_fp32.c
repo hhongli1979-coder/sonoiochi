@@ -31,7 +31,6 @@ int Fp32Relu(const float *src, int length, float *dst) {
   int i = 0;
 
   MS_SIMD_RUN_NO_SCALAR(SimdFp32ReluCoreCalc, src, length, dst, i);
-
   for (; i < length; ++i) {
     dst[i] = src[i] > 0 ? src[i] : 0;
   }
