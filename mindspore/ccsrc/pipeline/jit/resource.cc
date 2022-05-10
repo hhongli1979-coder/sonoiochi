@@ -39,8 +39,9 @@ BuiltInTypeMap &GetMethodMap() {
        {"__bool__", std::string("none_bool")}  // C.none_bool
      }},
     {kObjectTypeFunction,
-     {{"__bool__", std::string("func_bool")},  // C.str_bool
-      {"__is_csr_func__", prim::kPrimIsCSRFunc}}},
+     {
+       {"__bool__", std::string("func_bool")}  // C.str_bool
+     }},
     {kNumberTypeBool,
      {
        {"__and__", prim::kPrimBoolAnd},     // P.bool_and
@@ -214,6 +215,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"std", std::string("std")},                                // P.ReduceSum
        {"sum", std::string("sum")},                                // P.ReduceSum
        {"repeat", std::string("repeat")},                          // C.repeat_elements
+       {"cdist", std::string("cdist")},                            // P.cdist
      }},
     {kObjectTypeRowTensorType,
      {

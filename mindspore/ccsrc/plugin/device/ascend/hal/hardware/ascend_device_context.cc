@@ -571,22 +571,15 @@ void AscendDeviceContext::FreeMemory(DeviceAddress *const &address) const {
   address->ptr_ = nullptr;
 }
 
-bool AscendDeviceContext::AllocateContinuousMemory(const std::vector<DeviceAddressPtr> &addr_list, size_t total_size,
-                                                   const std::vector<size_t> &size_list) const {
+std::vector<void *> AscendDeviceContext::AllocateContinuousMemory(const std::vector<size_t> &size_list) const {
   MS_EXCEPTION_IF_NULL(runtime_instance_);
-  if (addr_list.size() != size_list.size()) {
-    MS_LOG(EXCEPTION) << "AllocateContinuousMemory check failed: input address list size " << addr_list.size()
-                      << " vs input size list size " << size_list.size();
-  }
   runtime_instance_->SetContext();
-  size_t align_total_size = 0;
   std::vector<size_t> align_size_list;
   for (size_t i = 0; i < size_list.size(); i++) {
     auto align_size = device::MemoryManager::GetCommonAlignSize(size_list[i]);
     align_size_list.emplace_back(align_size);
-    align_total_size += align_size;
   }
-  return mem_manager_->MallocContinuousMemFromMemPool(addr_list, align_total_size, align_size_list);
+  return mem_manager_->MallocContinuousMemFromMemPool(align_size_list);
 }
 
 void *AscendDeviceContext::AllocateMemory(size_t size) const {
@@ -674,8 +667,39 @@ void AscendDeviceContext::ReportWarningMessage() const {
 }
 
 bool AscendDeviceContext::SyncStream(size_t stream_id) const {
+  auto iter = stream_ids_.find(stream_id);
+  if (iter != stream_ids_.end()) {
+    MS_EXCEPTION_IF_NULL(iter->second);
+    auto ret = rtStreamSynchronize(iter->second);
+    if (ret != RT_ERROR_NONE) {
+      MS_LOG(ERROR) << "Failed to synchronize ascend stream, ret[" << ret << "]";
+      return false;
+    }
+    return true;
+  }
+
   MS_EXCEPTION_IF_NULL(runtime_instance_);
   return runtime_instance_->SyncStream();
+}
+
+bool AscendDeviceContext::CreateStream(void **stream) const {
+  MS_EXCEPTION_IF_NULL(stream);
+  auto ret = rtStreamCreate(stream, 0);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(ERROR) << "Failed to create ascend stream, ret[" << ret << "]";
+    return false;
+  }
+  return true;
+}
+
+bool AscendDeviceContext::DestroyStream(void *stream) const {
+  MS_EXCEPTION_IF_NULL(stream);
+  auto ret = rtStreamDestroy(stream);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(ERROR) << "Failed to destroy ascend stream, ret[" << ret << "]";
+    return false;
+  }
+  return true;
 }
 
 bool AscendDeviceContext::IsExecutingSink(const KernelGraphPtr &graph) const {
@@ -820,6 +844,15 @@ void *AscendDeviceContext::GetKernelStream(const CNodePtr &node) const {
   MS_EXCEPTION_IF_NULL(ms_context);
   if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
     return compute_stream_;
+  } else if (common::AnfAlgo::HasNodeAttr(kAttrStream, node)) {
+    auto stream_id = common::AnfAlgo::GetNodeAttr<size_t>(node, kAttrStream);
+    auto iter = stream_ids_.find(stream_id);
+    if (iter == stream_ids_.end()) {
+      MS_LOG(EXCEPTION) << "Can not find stream for stream id: " << stream_id;
+    }
+    void *stream = iter->second;
+    MS_EXCEPTION_IF_NULL(stream);
+    return stream;
   } else {
     auto stream = kernel_mod->stream();
     if (stream == nullptr) {
