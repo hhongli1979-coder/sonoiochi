@@ -1782,6 +1782,11 @@ def cdist(x, y, p=2.0):
     """
     return F.cdist(x, y, p)
 
+
+def pdist(x, p=2.0):
+    """Computes the p-norm distance between each pair of row vectors in the input."""
+    return P.Pdist(p=p)(x)
+
 #############
 # Iteration #
 #############
