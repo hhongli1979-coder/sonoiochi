@@ -29,6 +29,7 @@ bool TbeKernelCompileManager::tbe_init_flag_ = true;
 void TbeKernelCompileManager::TbeInitialize() {}
 // pre build
 void TbeKernelCompileManager::TbePreBuild(const std::shared_ptr<session::KernelGraph> &kernel_graph) {}
+void TbeKernelCompileManager::TbeGenSplitInfo(const std::shared_ptr<session::KernelGraph> &kernel_graph) {}
 // single op compile
 void TbeKernelCompileManager::TbeSingleOpCompile(const std::vector<CNodePtr> &anf_nodes) {}
 // fusion op compile
