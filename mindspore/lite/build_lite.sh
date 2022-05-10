@@ -277,6 +277,7 @@ build_python_wheel_package() {
     cp dist/mindspore_lite-*.whl ${BASEPATH}/output/${whl_name}
     cd ${BASEPATH}/output/
     sha256sum ${whl_name} > ${whl_name}.sha256
+    ls -l ${BASEPATH}/output/
   else
     echo -e "\e[31mPython3 not found, so Python API will not be compiled. \e[0m"
   fi
@@ -502,6 +503,7 @@ build_lite() {
             exit 1
           fi
         fi
+        ls -l ${BASEPATH}/output/
         echo "---------------- mindspore lite: build success ----------------"
     fi
 }
