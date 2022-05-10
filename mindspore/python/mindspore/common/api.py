@@ -174,8 +174,7 @@ def __get_compile_cache_dep_files(file_path, compile_cache_dep_files, pkg):
             if not _in_sys_path(dep_file_path) and not dep_file_path in compile_cache_dep_files:
                 logger.debug(f"dependent file path: {dep_file_path}")
                 compile_cache_dep_files.append(dep_file_path)
-                __get_compile_cache_dep_files(
-                    dep_file_path, compile_cache_dep_files, module.__package__)
+                __get_compile_cache_dep_files(dep_file_path, compile_cache_dep_files, module.__package__)
 
 
 def _get_compile_cache_dep_files():
@@ -186,8 +185,7 @@ def _get_compile_cache_dep_files():
     compile_cache_dep_files = []
     logger.debug(f"entry script file path: {entry_script_path}")
     compile_cache_dep_files.append(entry_script_path)
-    __get_compile_cache_dep_files(
-        entry_script_path, compile_cache_dep_files, None)
+    __get_compile_cache_dep_files(entry_script_path, compile_cache_dep_files, None)
     return compile_cache_dep_files
 
 
@@ -227,8 +225,7 @@ class _MindsporeFunctionExecutor:
     def build_data_init_graph(self, graph_name):
         """Build GE data graph and init graph for the given graph name."""
         if self.obj is None:
-            logger.warning(
-                "Make sure parameter should not be used in function")
+            logger.warning("Make sure parameter should not be used in function")
             para_dict = OrderedDict()
             self._graph_executor.build_data_graph(para_dict, graph_name)
             return
@@ -243,19 +240,15 @@ class _MindsporeFunctionExecutor:
         if enable_compile_cache is None:
             enable_compile_cache = os.getenv('MS_COMPILER_CACHE_ENABLE')
         if enable_compile_cache is True or enable_compile_cache == "1":
-            self._graph_executor.set_compile_cache_dep_files(
-                _get_compile_cache_dep_files())
+            self._graph_executor.set_compile_cache_dep_files(_get_compile_cache_dep_files())
 
     def _parallel_process_for_ms_function(self, phase):
         """Set parameter and optimizer states data according to sliced shape for shard"""
         obj = self.shard_parent_obj if self.obj is None else self.obj
-        obj.parameter_layout_dict = self._graph_executor.get_parameter_layout(
-            phase)
-        obj.parallel_parameter_name_list = self._graph_executor.get_parallel_parameter_name_list(
-            phase)
+        obj.parameter_layout_dict = self._graph_executor.get_parameter_layout(phase)
+        obj.parallel_parameter_name_list = self._graph_executor.get_parallel_parameter_name_list(phase)
         replace = obj.init_parameters_data(auto_parallel_mode=True)
-        new_param = {x.name: replace[x]
-                     for x in replace if id(x) != id(replace[x])}
+        new_param = {x.name: replace[x] for x in replace if id(x) != id(replace[x])}
         self._graph_executor.updata_param_node_default_input(phase, new_param)
         obj.load_parameter_slice(None)
 
@@ -276,12 +269,10 @@ class _MindsporeFunctionExecutor:
                 for param, state in zip(params, states):
                     if param.shape != state.shape:
                         if state.has_init:
-                            state.set_data(initializer(
-                                "zeros", param.shape), True)
+                            state.set_data(initializer("zeros", param.shape), True)
                         else:
                             layout = obj.parameter_layout_dict[param.name]
-                            new_tensor = _load_tensor_by_layout(
-                                state.data, layout)
+                            new_tensor = _load_tensor_by_layout(state.data, layout)
                             state.set_data(new_tensor, True)
         _pynative_executor.get_top_cell().parameter_layout_dict = obj.parameter_layout_dict
 
@@ -296,7 +287,7 @@ class _MindsporeFunctionExecutor:
         # Chose dynamic shape tensors or actual input tensors as compile args.
         compile_args = self._generate_compile_args(args_list)
         generate_name = self.fn.__module__ + "." + self.fn.__name__ + "." + self.fn.__code__.co_filename + "." + \
-            str(self.fn.__code__.co_firstlineno) + '.' + str(id(self.fn))
+                        str(self.fn.__code__.co_firstlineno) + '.' + str(id(self.fn))
         if _pynative_executor.grad_flag():
             generate_name = generate_name + ".grad"
         self.fn.__parse_method__ = method_name
@@ -304,11 +295,9 @@ class _MindsporeFunctionExecutor:
         # Add key with obj
         if self.obj is not None:
             if self.obj.__module__ != self.fn.__module__:
-                logger.error(
-                    f'`obj` module not equal to `fn` module: {self.obj.__module__}, {self.fn.__module__}')
+                logger.error(f'`obj` module not equal to `fn` module: {self.obj.__module__}, {self.fn.__module__}')
             self.obj.__parse_method__ = method_name
-            generate_name = generate_name + '.' + \
-                str(self.obj.create_time) + '.' + str(id(self.obj))
+            generate_name = generate_name + '.' + str(self.obj.create_time) + '.' + str(id(self.obj))
         else:
             # Different instance of same class may use same memory(means same obj_id) at diff times.
             # To avoid unexpected phase matched, add create_time to generate_name.
@@ -317,10 +306,8 @@ class _MindsporeFunctionExecutor:
         if hasattr(self.obj, "enable_tuple_broaden"):
             self.enable_tuple_broaden = self.obj.enable_tuple_broaden
 
-        self._graph_executor.set_enable_tuple_broaden(
-            self.enable_tuple_broaden)
-        key = self._graph_executor.generate_arguments_key(
-            compile_args, self.enable_tuple_broaden)
+        self._graph_executor.set_enable_tuple_broaden(self.enable_tuple_broaden)
+        key = self._graph_executor.generate_arguments_key(compile_args, self.enable_tuple_broaden)
         phase = generate_name + '.' + str(key)
         if phase in ms_compile_cache:
             return phase
@@ -329,12 +316,10 @@ class _MindsporeFunctionExecutor:
         self._set_compile_cache_dep_files()
 
         if self.obj is None:
-            is_compile = self._graph_executor.compile(
-                self.fn, compile_args, phase, True)
+            is_compile = self._graph_executor.compile(self.fn, compile_args, phase, True)
         else:
             self._graph_executor.set_weights_values(self.obj.parameters_dict())
-            is_compile = self._graph_executor.compile(
-                self.obj, compile_args, phase, True)
+            is_compile = self._graph_executor.compile(self.obj, compile_args, phase, True)
 
         if is_pynative_parallel():
             self._parallel_process_for_ms_function(phase)
@@ -409,8 +394,7 @@ class _MindsporeFunctionExecutor:
                     dyn_shape = True
             if not dyn_shape:
                 if not verify_inputs_signature(self.input_signature, args_list):
-                    raise ValueError(
-                        "The input args is incompatible with the args in `input_signature`!")
+                    raise ValueError("The input args is incompatible with the args in `input_signature`!")
             else:
                 # Checkout whether the `sens` has been added to args_list.
                 if len(self.input_signature) == len(args_list) - 1:
@@ -538,8 +522,7 @@ def ms_function(fn=None, obj=None, input_signature=None, hash_args=None):
                 process_obj = args[0]
             if process_obj is None and is_pynative_parallel():
                 process_obj = obj
-            out = _MindsporeFunctionExecutor(
-                func, hash_obj, input_signature, process_obj)(*args)
+            out = _MindsporeFunctionExecutor(func, hash_obj, input_signature, process_obj)(*args)
             return out
 
         return staging_specialize
@@ -597,8 +580,7 @@ def ms_class(cls):
 
     # Check if cls is of type class.
     if not inspect.isclass(cls):
-        raise TypeError(
-            f'Decorator ms_class can only be used for class type, but got {cls}.')
+        raise TypeError(f'Decorator ms_class can only be used for class type, but got {cls}.')
     logger.info(f'Found ms_class: {cls}.')
     setattr(cls, '__ms_class__', True)
     return cls
@@ -606,8 +588,7 @@ def ms_class(cls):
 
 def _function_forbid_reuse(func):
     if not inspect.isfunction(func):
-        raise TypeError(
-            f'Decorator _function_forbid_reuse can only be used for function type, but got {func}.')
+        raise TypeError(f'Decorator _function_forbid_reuse can only be used for function type, but got {func}.')
     setattr(func, '__function_forbid_reuse__', True)
     return func
 
@@ -648,8 +629,7 @@ def _parameter_broadcast(obj, auto_parallel_mode):
     """Parameter broadcast."""
     auto_split_param_names = []
     if auto_parallel_mode:
-        auto_split_param_names = _get_auto_split_param_names(
-            obj.parameter_layout_dict)
+        auto_split_param_names = _get_auto_split_param_names(obj.parameter_layout_dict)
 
     broadcast_params_dict = obj.parameters_broadcast_dict()
     if auto_split_param_names and broadcast_params_dict:
@@ -681,8 +661,7 @@ class _PynativeExecutor:
     def __init__(self):
         self._executor = PynativeExecutor_.get_instance()
         self._executor.set_py_exe_path(sys.executable)
-        self._executor.set_kernel_build_server_dir(
-            os.path.split(kernel_build_server.__file__)[0] + os.sep)
+        self._executor.set_kernel_build_server_dir(os.path.split(kernel_build_server.__file__)[0] + os.sep)
         self._optimizer = None
         self._top_cell = None
 
@@ -790,8 +769,7 @@ class _PynativeExecutor:
         Return:
             None.
         """
-        self._executor.grad_net(
-            grad, obj, weights, grad_position, *args, *(kwargs.values()))
+        self._executor.grad_net(grad, obj, weights, grad_position, *args, *(kwargs.values()))
 
     def del_cell(self, cell_id=""):
         """
@@ -989,8 +967,7 @@ class _CellGraphExecutor:
         self.enable_tuple_broaden = False
         self._graph_executor = GraphExecutor_.get_instance()
         self._graph_executor.set_py_exe_path(sys.executable)
-        self._graph_executor.set_kernel_build_server_dir(
-            os.path.split(kernel_build_server.__file__)[0] + os.sep)
+        self._graph_executor.set_kernel_build_server_dir(os.path.split(kernel_build_server.__file__)[0] + os.sep)
 
     def init_dataset(self, queue_name, dataset_size, batch_size, dataset_types, dataset_shapes,
                      input_indexs, phase='dataset'):
@@ -1038,8 +1015,7 @@ class _CellGraphExecutor:
             _set_dataset_mode_config('normal')
 
     def _build_data_graph(self, obj, phase):
-        self._graph_executor.build_data_graph(
-            obj.parameters_dict(), phase, obj.parameters_broadcast_dict())
+        self._graph_executor.build_data_graph(obj.parameters_dict(), phase, obj.parameters_broadcast_dict())
 
     @staticmethod
     def _use_vm_mode():
@@ -1054,8 +1030,7 @@ class _CellGraphExecutor:
         if enable_compile_cache is None:
             enable_compile_cache = os.getenv('MS_COMPILER_CACHE_ENABLE')
         if "train" in phase and (enable_compile_cache is True or enable_compile_cache == "1"):
-            self._graph_executor.set_compile_cache_dep_files(
-                _get_compile_cache_dep_files())
+            self._graph_executor.set_compile_cache_dep_files(_get_compile_cache_dep_files())
 
     def compile(self, obj, *args, phase='predict', do_convert=True, auto_parallel_mode=False):
         """
@@ -1080,13 +1055,10 @@ class _CellGraphExecutor:
         if hasattr(obj, "enable_tuple_broaden"):
             self.enable_tuple_broaden = obj.enable_tuple_broaden
 
-        self._graph_executor.set_enable_tuple_broaden(
-            self.enable_tuple_broaden)
-        key = self._graph_executor.generate_arguments_key(
-            args_list, self.enable_tuple_broaden)
+        self._graph_executor.set_enable_tuple_broaden(self.enable_tuple_broaden)
+        key = self._graph_executor.generate_arguments_key(args_list, self.enable_tuple_broaden)
         obj.arguments_key = str(key)
-        phase = phase + '.' + str(obj.create_time) + \
-            '.' + str(id(obj)) + '.' + obj.arguments_key
+        phase = phase + '.' + str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
 
         if phase in obj.compile_cache and self.has_compiled(phase):
             logger.debug("%r graph has existed.", phase)
@@ -1097,27 +1069,22 @@ class _CellGraphExecutor:
         self._set_dataset_mode(args_list)
         self._set_compile_cache_dep_files(phase)
 
-        is_sink_mode = args and isinstance(
-            args[0], Tensor) and args[0].virtual_flag
+        is_sink_mode = args and isinstance(args[0], Tensor) and args[0].virtual_flag
         if auto_parallel_mode and _need_to_full() and not is_sink_mode and obj.auto_parallel_compile_and_run():
-            args_list = _to_full_tensor(
-                args, _get_device_num(), _get_global_rank())
+            args_list = _to_full_tensor(args, _get_device_num(), _get_global_rank())
 
         enable_ge = context.get_context("enable_ge")
         self._graph_executor.set_weights_values(obj.parameters_dict())
-        result = self._graph_executor.compile(
-            obj, args_list, phase, self._use_vm_mode())
+        result = self._graph_executor.compile(obj, args_list, phase, self._use_vm_mode())
         obj.compile_cache.add(phase)
         if not result:
             raise RuntimeError("Executor compile failed.")
         graph = self._graph_executor.get_func_graph(phase)
 
         if graph is None:
-            raise RuntimeError(
-                "Compile graph failed for phase {}.".format(phase))
+            raise RuntimeError("Compile graph failed for phase {}.".format(phase))
 
-        self._auto_parallel_process(
-            obj, phase, is_sink_mode, auto_parallel_mode, *args)
+        self._auto_parallel_process(obj, phase, is_sink_mode, auto_parallel_mode, *args)
 
         if not do_convert:
             return phase, True
@@ -1126,9 +1093,7 @@ class _CellGraphExecutor:
         if enable_ge:
             self._build_data_graph(obj, phase)
             if "export" not in phase:
-                init_phase = "init_subgraph." + \
-                    str(obj.create_time) + "." + \
-                    str(id(obj)) + '.' + obj.arguments_key
+                init_phase = "init_subgraph." + str(obj.create_time) + "." + str(id(obj)) + '.' + obj.arguments_key
                 _exec_init_graph(obj, init_phase)
         elif "export" in phase:
             self._build_data_graph(obj, phase)
@@ -1140,15 +1105,12 @@ class _CellGraphExecutor:
     def _auto_parallel_process(self, obj, phase, is_sink_mode, auto_parallel_mode, *args):
         """compile graph in auto parallel mode."""
         if not auto_parallel_mode:
-            replace = obj.init_parameters_data(
-                auto_parallel_mode=auto_parallel_mode)
+            replace = obj.init_parameters_data(auto_parallel_mode=auto_parallel_mode)
             self._update_param_node_default_input(phase, replace)
             return
 
-        obj.parameter_layout_dict = self._graph_executor.get_parameter_layout(
-            phase)
-        obj.parallel_parameter_name_list = self._graph_executor.get_parallel_parameter_name_list(
-            phase)
+        obj.parameter_layout_dict = self._graph_executor.get_parameter_layout(phase)
+        obj.parallel_parameter_name_list = self._graph_executor.get_parallel_parameter_name_list(phase)
         replace = obj.init_parameters_data(auto_parallel_mode=True)
         if _get_pipeline_stages() > 1 and (not hasattr(obj, "is_first_iteration") or not obj.is_first_iteration):
             obj.remove_redundant_parameters()
@@ -1162,23 +1124,19 @@ class _CellGraphExecutor:
             obj.set_parallel_input_with_inputs(*args)
 
     def _update_param_node_default_input(self, phase, replace):
-        new_param = {x.name: replace[x]
-                     for x in replace if id(x) != id(replace[x])}
+        new_param = {x.name: replace[x] for x in replace if id(x) != id(replace[x])}
         return self._graph_executor.updata_param_node_default_input(phase, new_param)
 
     def _get_shard_strategy(self, obj):
-        real_phase = obj.phase + '.' + \
-            str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
+        real_phase = obj.phase + '.' + str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
         return self._graph_executor.get_strategy(real_phase)
 
     def _get_num_parallel_ops(self, obj):
-        real_phase = obj.phase + '.' + \
-            str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
+        real_phase = obj.phase + '.' + str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
         return self._graph_executor.get_num_parallel_ops(real_phase)
 
     def _get_allreduce_fusion(self, obj):
-        real_phase = obj.phase + '.' + \
-            str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
+        real_phase = obj.phase + '.' + str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
         return self._graph_executor.get_allreduce_fusion(real_phase)
 
     def __call__(self, obj, *args, phase='predict'):
@@ -1217,13 +1175,10 @@ class _CellGraphExecutor:
             Tensor/Tuple, return execute result.
         """
         if phase == 'save':
-            exe_phase = phase + '.' + \
-                str(obj.create_time) + '.' + \
-                str(id(obj)) + '.' + obj.arguments_key
+            exe_phase = phase + '.' + str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
             return self._graph_executor((), exe_phase)
 
-        phase_real = phase + '.' + \
-            str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
+        phase_real = phase + '.' + str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
         if self.has_compiled(phase_real):
             return self._exec_pip(obj, *args, phase=phase_real)
         raise KeyError('{} graph is not exist.'.format(phase_real))
@@ -1241,14 +1196,12 @@ class _CellGraphExecutor:
 
     def get_optimize_graph_proto(self, obj):
         """Return optimize graph binary proto."""
-        exec_id = obj.phase + "." + \
-            str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
+        exec_id = obj.phase + "." + str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
         if self._graph_executor.has_compiled(exec_id) is False:
             return None
         graph_proto = self._graph_executor.get_optimize_graph_proto(exec_id)
         if isinstance(graph_proto, str) and graph_proto == "":
-            logger.warning(
-                "Can not get optimize graph proto. Instead, try to find function graph.")
+            logger.warning("Can not get optimize graph proto. Instead, try to find function graph.")
             graph_proto = obj.get_func_graph_proto()
         return graph_proto
 
@@ -1279,8 +1232,7 @@ class _CellGraphExecutor:
         if not isinstance(jit_config, dict):
             raise ValueError("The jit_config should be a string.")
         for param_name, param_value in jit_config.items():
-            Validator.check_string(
-                param_name, self.VALID_JIT_CONFIG_PARAM, "jit_config")
+            Validator.check_string(param_name, self.VALID_JIT_CONFIG_PARAM, "jit_config")
             Validator.check_string(param_value, self.VALID_JIT_CONFIG_PARAM_VALUE.get(param_name), param_name,
                                    "jit_config")
 

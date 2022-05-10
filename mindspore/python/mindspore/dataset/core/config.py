@@ -798,18 +798,16 @@ def get_multiprocessing_timeout_interval():
 
 def set_dynamic_shape(is_dynamic):
     """
-    Set the default state of watchdog Python thread as enabled, the default state of watchdog Python thread is enabled.
-    Watchdog is a thread which cleans up hanging subprocesses.
+    Set the dynamic shape flag of the dataset. 
 
     Args:
-        enable (bool): Whether to launch a watchdog Python thread. System default: True.
+        is_dynamic (bool): Whether the dataset is dynamic shape. Default: False
 
     Raises:
-        TypeError: If `enable` is not a boolean data type.
+        TypeError: If `is_dynamic` is not a boolean data type.
 
     Examples:
-        >>> # Set a new global configuration value for the state of watchdog Python thread as enabled.
-        >>> ds.config.set_enable_watchdog(True)
+        >>> ds.config.set_dynamic_shape(True)
     """
     if not isinstance(is_dynamic, bool):
         raise TypeError("is_dynamic must be a boolean dtype.")
@@ -818,14 +816,11 @@ def set_dynamic_shape(is_dynamic):
 
 def get_dynamic_shape():
     """
-    Get the state of watchdog Python thread to indicate enabled or disabled state.
-    This is the DEFAULT watchdog Python thread state value used for the all processes.
-
+    Get the dynamic shape flag of the dataset 
     Returns:
-        bool, the default state of watchdog Python thread enabled.
+        bool, whether the dataset is dynamic shape.
 
     Examples:
-        >>> # Get the global configuration of watchdog Python thread.
-        >>> watchdog_state = ds.config.get_enable_watchdog()
+        >>> is_dynamic_shape = ds.config.get_dynamic_shape()
     """
     return _config.get_dynamic_shape()
