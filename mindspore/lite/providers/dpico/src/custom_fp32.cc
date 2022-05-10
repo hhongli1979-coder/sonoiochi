@@ -194,7 +194,7 @@ Result CustomCPUKernel::InitOutputsLinkMap() {
   }
   for (size_t i = 0; i < outputs_.size(); ++i) {
     std::string om_index_name = svp_acl_mdl_get_output_name_by_index(model_desc_, i);
-    std::string om_index_name_duplicate = om_index_name + "_duplicate";
+    std::string om_index_name_duplicate = "duplicate_" + om_index_name;
     if (output_tensor_names.find(om_index_name_duplicate) != output_tensor_names.end()) {
       outputs_link_map_[output_tensor_names[om_index_name_duplicate]] = i;
       MS_LOG(DEBUG) << "output tensor index: " << output_tensor_names[om_index_name_duplicate]

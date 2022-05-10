@@ -433,6 +433,11 @@ if(APPLE)
             ${MINDSPORE_LITE_PUB_HDRS_MINDAPI_HDRS}
             ${MINDSPORE_LITE_PUB_HDRS_IR_HDRS}
             )
+    if(MSLITE_ENABLE_COREML)
+        add_subdirectory(delegate/coreml)
+        find_library(protobuf_arm_lite libprotobuf-lite.a PATHS ${CMAKE_BINARY_DIR}/_deps/protobuf_arm-src/_build)
+        target_link_libraries(mindspore-lite_static coreml_proto_mid coreml_kernel_mid protobuf_arm_lite)
+    endif()
     add_dependencies(mindspore-lite_static fbs_inner_src)
 else()
     add_library(mindspore-lite_static STATIC $<TARGET_OBJECTS:lite_src_mid>)
