@@ -901,7 +901,7 @@ void UpdateTensorInfo(const tensor::TensorPtr &new_tensor, const std::vector<ten
     auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(new_tensor->device_address());
     MS_EXCEPTION_IF_NULL(device_address);
     if (device_target != kCPUDevice && device_address->GetDeviceType() != device::DeviceType::kCPU) {
-      pre_tensor->set_device_address(new_tensor->device_address());
+      pre_tensor->set_device_address(new_tensor->device_address(), false);
       continue;
     }
     for (auto &item : kMindRtBackends) {
@@ -927,7 +927,7 @@ void UpdateTensorInfo(const tensor::TensorPtr &new_tensor, const std::vector<ten
         MS_EXCEPTION_IF_CHECK_FAIL(ret_code == old_ptr, "Memory copy failed");
       }
     } else {
-      pre_tensor->set_device_address(device_address);
+      pre_tensor->set_device_address(device_address, false);
       pre_tensor->data_sync();
       pre_tensor->set_device_address(nullptr);
       pre_tensor->set_sync_status(kNeedSyncHostToDevice);

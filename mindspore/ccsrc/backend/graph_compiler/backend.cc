@@ -242,7 +242,7 @@ TensorPtr CreateOutputTensor(const AnfNodePtr &output_node, size_t output_index)
   const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(output_node, output_index, false);
   MS_EXCEPTION_IF_NULL(device_tensor);
   device_tensor->SetNodeIndex(output_node, output_index);
-  tensor->set_device_address(device_tensor);
+  tensor->set_device_address(device_tensor, false);
   tensor->set_sync_status(kNeedSyncDeviceToHost);
 
   // MindRT is disabled in the multi graphs scenario
@@ -683,6 +683,35 @@ void GetControlOpInput(const std::shared_ptr<GraphCompiler> &graph_compiler, con
   }
 }
 
+void ConvertPyObjectToTensor(const py::object &input_object, std::vector<tensor::TensorPtr> *tensors) {
+  MS_EXCEPTION_IF_NULL(tensors);
+  tensor::TensorPtr tensor_ptr = nullptr;
+  if (py::isinstance<tensor::Tensor>(input_object)) {
+    tensor_ptr = py::cast<tensor::TensorPtr>(input_object);
+  } else if (py::isinstance<py::float_>(input_object)) {
+    double input_value = py::cast<py::float_>(input_object);
+    tensor_ptr = std::make_shared<tensor::Tensor>(input_value, kFloat32);
+  } else if (py::isinstance<py::int_>(input_object)) {
+    tensor_ptr = std::make_shared<tensor::Tensor>(py::cast<int64_t>(input_object), kInt64);
+  } else if (py::isinstance<py::list>(input_object)) {
+    auto list_inputs = py::cast<py::list>(input_object);
+    for (size_t i = 0; i < list_inputs.size(); ++i) {
+      ConvertPyObjectToTensor(list_inputs[i], tensors);
+    }
+    return;
+  } else if (py::isinstance<py::tuple>(input_object)) {
+    auto tuple_inputs = py::cast<py::tuple>(input_object);
+    for (size_t i = 0; i < tuple_inputs.size(); ++i) {
+      ConvertPyObjectToTensor(tuple_inputs[i], tensors);
+    }
+    return;
+  } else {
+    MS_EXCEPTION(TypeError) << "Unreasonable data type: " << input_object.get_type() << ".";
+  }
+  MS_EXCEPTION_IF_NULL(tensor_ptr);
+  (void)tensors->emplace_back(tensor_ptr);
+}
+
 void RunControlOperator(const std::shared_ptr<GraphCompiler> &graph_compiler, const KernelGraphPtr &graph,
                         const CNodePtr &kernel, const std::map<KernelWithIndex, tensor::TensorPtr> &op_output_map,
                         const std::map<AnfNodePtr, size_t> &parameter_index,
@@ -726,35 +755,6 @@ void RunControlOperator(const std::shared_ptr<GraphCompiler> &graph_compiler, co
                            [](tensor::TensorPtr &tensor) { return std::move(tensor); });
     }
   }
-}
-
-void ConvertPyObjectToTensor(const py::object &input_object, std::vector<tensor::TensorPtr> *tensors) {
-  MS_EXCEPTION_IF_NULL(tensors);
-  tensor::TensorPtr tensor_ptr = nullptr;
-  if (py::isinstance<tensor::Tensor>(input_object)) {
-    tensor_ptr = py::cast<tensor::TensorPtr>(input_object);
-  } else if (py::isinstance<py::float_>(input_object)) {
-    double input_value = py::cast<py::float_>(input_object);
-    tensor_ptr = std::make_shared<tensor::Tensor>(input_value, kFloat32);
-  } else if (py::isinstance<py::int_>(input_object)) {
-    tensor_ptr = std::make_shared<tensor::Tensor>(py::cast<int64_t>(input_object), kInt64);
-  } else if (py::isinstance<py::list>(input_object)) {
-    auto list_inputs = py::cast<py::list>(input_object);
-    for (size_t i = 0; i < list_inputs.size(); ++i) {
-      ConvertPyObjectToTensor(list_inputs[i], tensors);
-    }
-    return;
-  } else if (py::isinstance<py::tuple>(input_object)) {
-    auto tuple_inputs = py::cast<py::tuple>(input_object);
-    for (size_t i = 0; i < tuple_inputs.size(); ++i) {
-      ConvertPyObjectToTensor(tuple_inputs[i], tensors);
-    }
-    return;
-  } else {
-    MS_EXCEPTION(TypeError) << "Unreasonable data type: " << input_object.get_type() << ".";
-  }
-  MS_EXCEPTION_IF_NULL(tensor_ptr);
-  (void)tensors->emplace_back(tensor_ptr);
 }
 
 void TensorValueToVector(const ValuePtr &value, VectorRef *outputs) {
@@ -963,6 +963,7 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const GraphCompilerInf
       graph->set_need_compile(false);
     }
 
+    std::set<device::DeviceAddress *> value_node_address_set;
     // Update ValueNode device address
     for (auto &value_node : graph->graph_value_nodes()) {
       MS_EXCEPTION_IF_NULL(value_node);
@@ -985,7 +986,18 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const GraphCompilerInf
         auto front_node = AnfAlgo::FetchFrontNodeByBackendNode(value_node, *graph);
         device_address->SetNodeIndex(value_node, i);
         runtime::DeviceTensorStore::GetInstance().Insert(front_node.get(), device_address);
-        runtime::UpdateRefCount(device_address.get(), true);
+        if (tensor->is_forward_output()) {
+          if (value_node_address_set.find(device_address.get()) != value_node_address_set.end()) {
+            device_address->IncreaseOriginalRefCount();
+            device_address->ResetRefCount();
+            MS_LOG(DEBUG) << "ValueNode " << value_node->DebugString() << " device_address " << device_address.get() <<
+            " ref_count:" << device_address->ref_count();
+          } else {
+            value_node_address_set.insert(device_address.get());
+          }
+        } else {
+          runtime::UpdateRefCount(device_address.get(), true);
+        }
       }
     }
 

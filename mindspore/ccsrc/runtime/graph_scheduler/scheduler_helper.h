@@ -35,7 +35,7 @@ class SchedulerHelper {
   // Convert the actors vector by the actor set.
   static std::vector<AbstractActorPtr> CollectActors(const ActorSet *actor_set);
 
-  static void AddDeviceTensorStore(const AnfNode *anf_node, const DeviceTensorPtr &device_tensor);
+  static void AddDeviceTensorStore(const AnfNode *anf_node, const DeviceTensorPtr &device_tensor, bool need_update_ref_count = true);
 
   // Add the arrow between from actor and to actor.
   static void AddDataArrow(AbstractActor *const from_actor, AbstractActor *const to_actor, size_t from_output_index,

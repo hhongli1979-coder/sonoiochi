@@ -84,12 +84,15 @@ std::vector<AbstractActorPtr> SchedulerHelper::CollectActors(const ActorSet *act
   return actors;
 }
 
-void SchedulerHelper::AddDeviceTensorStore(const AnfNode *anf_node, const DeviceTensorPtr &device_tensor) {
+void SchedulerHelper::AddDeviceTensorStore(const AnfNode *anf_node, const DeviceTensorPtr &device_tensor,
+                                           bool need_update_ref_count) {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(device_tensor);
   MS_LOG(DEBUG) << "Add device tensor store:" << device_tensor << " for node:" << anf_node->DebugString();
   DeviceTensorStore::GetInstance().Insert(const_cast<AnfNode *>(anf_node), device_tensor);
-  UpdateRefCount(device_tensor.get(), true);
+  if (need_update_ref_count) {
+    UpdateRefCount(device_tensor.get(), true);
+  }
 }
 
 void SchedulerHelper::AddDataArrow(AbstractActor *const from_actor, AbstractActor *const to_actor,

@@ -2025,7 +2025,15 @@ void GraphScheduler::PersistDeviceTensor(const GraphCompilerInfo &graph_compiler
       auto device_tensor = AnfAlgo::GetMutableOutputAddr(value_node, 0, false);
       const auto &front_node = AnfAlgo::FetchFrontNodeByBackendNode(value_node, *graph);
       device_tensor->SetNodeIndex(value_node, 0);
-      SchedulerHelper::AddDeviceTensorStore(front_node.get(), device_tensor);
+      bool is_forward_output = false;
+      auto value_ptr = value_node->value();
+      if (value_ptr != nullptr) {
+        auto tensor = value_ptr->cast<tensor::TensorPtr>();
+        if (tensor != nullptr) {
+          is_forward_output = tensor->is_forward_output();
+        }
+      }
+      SchedulerHelper::AddDeviceTensorStore(front_node.get(), device_tensor, !is_forward_output);
     }
 
     for (auto &input_node : graph->input_nodes()) {

@@ -369,18 +369,6 @@ void SetSummaryNodesRefCount(const KernelGraph *graph) {
   }
 }
 
-void UpdateRefCountForGraphOutput(const std::vector<KernelWithIndex> &output_with_index) {
-  for (const auto &item_with_index : output_with_index) {
-    if (!AnfAlgo::OutputAddrExist(item_with_index.first, item_with_index.second, false)) {
-      continue;
-    }
-    auto device_address = AnfAlgo::GetMutableOutputAddr(item_with_index.first, item_with_index.second, false);
-    MS_EXCEPTION_IF_NULL(device_address);
-    device_address->set_original_ref_count(SIZE_MAX);
-    device_address->ResetRefCount();
-  }
-}
-
 void SetGraphInputNodeActualAbstract(const session::OpRunInfo &op_run_info, const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   if (!op_run_info.output_is_dynamic_shape && !op_run_info.input_is_dynamic_shape) {
@@ -631,7 +619,6 @@ GraphId GraphCompiler::CompileGraph(const session::OpRunInfo &op_run_info, bool 
     (void)outputs_with_index.emplace_back(common::AnfAlgo::VisitKernelWithReturnType(node, 0, false));
   }
 
-  UpdateRefCountForGraphOutput(outputs_with_index);
   AnfAlgo::UpdateGraphValidRefPair(graph);
   return graph->graph_id();
 }
