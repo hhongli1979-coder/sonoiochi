@@ -271,7 +271,7 @@ TensorList *TensorList::CopyTensorList(const TensorList &src, bool copy_data, Al
   result->tensors_data_type_ = src.tensors_data_type_;
   result->element_shape_ = src.element_shape_;
   result->set_allocator(allocator);
-  result->set_tensor_name(src.tensor_name() + "_duplicate");
+  result->set_tensor_name("duplicate_" + src.tensor_name());
   auto src_tensor_dtype = src.tensors_data_type_;
   std::vector<std::vector<int> > tensor_shape{};
   std::transform(src.tensors_.begin(), src.tensors_.end(), std::back_inserter(tensor_shape),

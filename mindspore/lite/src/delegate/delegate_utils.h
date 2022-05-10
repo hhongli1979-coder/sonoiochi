@@ -143,7 +143,8 @@ std::vector<mindspore::MSTensor> GraphOutTensors(const std::vector<T *> &ops, De
     }
     // The input of other kernels is the output of the current subgraph kernel.
     for (auto in_tensor : (*iter)->inputs()) {
-      if (find(all_out_tensors.begin(), all_out_tensors.end(), in_tensor) != all_out_tensors.end()) {
+      if (find(all_out_tensors.begin(), all_out_tensors.end(), in_tensor) != all_out_tensors.end() &&
+          find(out_tensors.begin(), out_tensors.end(), in_tensor) == out_tensors.end()) {
         out_tensors.push_back(in_tensor);
       }
     }
