@@ -192,6 +192,7 @@ def test_std():
 
     TESTUTIL.compare(test_std_fn_axis0, TESTUTIL.create_df_range_float)
     TESTUTIL.compare(test_std_fn_axis1, TESTUTIL.create_df_range_float)
+    TESTUTIL.compare(test_std_fn_axis0, TESTUTIL.create_series_range)
 
 def test_rename():
     """

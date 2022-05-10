@@ -286,13 +286,14 @@ class QueryCompiler:
         map_func = ff.std(axis=axis, skipna=skipna, level=level,
                           ddof=ddof, numeric_only=numeric_only, **kwargs)
 
-        frame = input_dataframe.backend_frame.fold(map_func, axis=axis)
+        result = input_dataframe.backend_frame.fold(map_func, axis=axis)
 
-        # maybe return mpd.Series
-        if level is None:
-            return mpd.Series(backend_frame=frame)
+        if is_scalar(result):
+            return result
+        elif level is None:
+            return mpd.Series(backend_frame=result)
         else:
-            return mpd.DataFrame(backend_frame=frame)
+            return mpd.DataFrame(backend_frame=result)
 
     @classmethod
     def rename(cls, input_dataframe, mapper=None, *, index=None, columns=None, axis=None,
