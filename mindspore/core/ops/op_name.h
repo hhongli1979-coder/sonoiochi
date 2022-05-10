@@ -135,6 +135,7 @@ constexpr auto kNumClasses = "num_classes";
 constexpr auto kOffsets = "offsets";
 constexpr auto kOffsetA = "offset_a";
 constexpr auto kOrder = "order";
+constexpr auto kOutType = "out_type";
 constexpr auto kOutChannel = "out_channel";
 constexpr auto kOutMaxValue = "out_max_value";
 constexpr auto kOutputChannel = "output_channel";

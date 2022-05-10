@@ -24,6 +24,7 @@
 
 #include "ops/base_operator.h"
 #include "mindapi/base/types.h"
+#include "mindapi/base/type_id.h"
 
 namespace mindspore {
 namespace ops {
@@ -32,6 +33,11 @@ class MIND_API LowerBound : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(LowerBound);
   LowerBound() : BaseOperator(kNameLowerBound) { InitIOName({"sorted_x", "values"}, {"y"}); }
+  /// \brief Init.
+  void Init(const TypeId out_type = kNumberTypeInt32);
+  /// \brief Set out_type.
+  void set_out_type(const TypeId out_type);
+  TypeId get_out_type() const;
 };
 abstract::AbstractBasePtr LowerBoundInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                           const std::vector<abstract::AbstractBasePtr> &input_args);

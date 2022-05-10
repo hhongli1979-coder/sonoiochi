@@ -15,6 +15,7 @@
  */
 
 #include "ops/upper_bound.h"
+#include "mindapi/ir/type.h"
 #include "ops/op_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "utils/check_convert_utils.h"
@@ -28,8 +29,8 @@ abstract::ShapePtr UpperBoundInferShape(const PrimitivePtr &primitive, const std
   auto values_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   size_t size_exp = 2;
   if (x_shape.size() != size_exp) {
-    MS_EXCEPTION(ValueError) << "For '" << primitive->name()
-                             << "', the rank of sorted_x must be equal to 2, but got: " << x_shape.size() << ".";
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', the rank of sorted_x must be equal to 2, but got "
+                             << x_shape.size() << ".";
   }
   if (values_shape.size() != size_exp) {
     MS_EXCEPTION(ValueError) << "For '" << primitive->name()
@@ -63,6 +64,15 @@ TypePtr UpperBoundInferType(const PrimitivePtr &primitive, const std::vector<Abs
   return out_type;
 }
 }  // namespace
+
+void UpperBound::Init(const TypeId out_type) { set_out_type(out_type); }
+
+void UpperBound::set_out_type(const TypeId out_type) { (void)this->AddAttr(kOutType, api::Type::GetType(out_type)); }
+
+TypeId UpperBound::get_out_type() const {
+  auto type_ptr = GetAttr(kOutType)->cast<api::TensorTypePtr>()->element();
+  return type_ptr->type_id();
+}
 
 MIND_API_OPERATOR_IMPL(UpperBound, BaseOperator);
 AbstractBasePtr UpperBoundInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
