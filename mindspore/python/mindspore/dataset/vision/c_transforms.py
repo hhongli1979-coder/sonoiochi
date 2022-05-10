@@ -148,6 +148,15 @@ def parse_padding(padding):
     return padding
 
 
+class AdjustBrightness(ImageTensorOperation):
+    @check_adjust_brightness
+    def __init__(self, alpha=2):
+        self.alpha = alpha
+
+    def parse(self):
+        return cde.AdjustBrightnessOperation(self.alpha)
+
+
 class AdjustGamma(ImageTensorOperation):
     r"""
     Apply gamma correction on input image. Input image is expected to be in [..., H, W, C] or [H, W] format.
