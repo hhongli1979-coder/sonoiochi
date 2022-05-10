@@ -1865,6 +1865,43 @@ def cdist(x, y, p=2.0):
     cdist_ = P.Cdist(p)
     return cdist_(x, y)
 
+
+def pdist(x, p=2.0):
+    r"""
+    Computes the p-norm distance between each pair of row vectors in the input.
+
+    .. math::
+
+        y[n] = \sqrt[p]{{\mid x_{i} - x_{j} \mid}^p},
+
+    where :math:`x_{i}, x_{j}` are two different row vectors in the input.
+
+    Args:
+        x (Tensor) - Input tensor of shape :math:`(N, M)`.
+        p (float): p value for the p norm distance to calculate between each vector pair ∈[0,∞]. Default: 2.0.
+
+    Returns:
+        Tensor, has the same dtype as `x`, whose shape is :math:`(N * (N - 1) / 2)`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is neither float16 nor float32.
+        TypeError: If `p` is not a float.
+        ValueError: If `p` is a negative float.
+        ValueError: If dimension of `x` is not 2.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[1.0, 1.0], [2.0, 2.0], [3.0, 3.0]]).astype(np.float32))
+        >>> y = ops.pdist(x, p=2.0)
+        >>> print(y)
+        [1.4142137 2.8284273 1.4142137]
+    """
+    pdist_ = P.Pdist(p=p)
+    return pdist_(x)
+
 #####################################
 # Reduction Operation Functions.
 #####################################
@@ -1937,6 +1974,8 @@ __all__ = [
     'invert',
     'erf',
     'erfc',
-    'cdist'
+    'cdist',
+    'pdist',
 ]
 __all__.sort()
+
