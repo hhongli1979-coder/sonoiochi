@@ -21,6 +21,7 @@
 #include "runtime/mem.h"
 #include "runtime/rt_model.h"
 #include "runtime/stream.h"
+#include "runtime/rt_ffts_plus.h"
 #include "toolchain/adx_datadump_server.h"
 
 rtError_t rtEventSynchronize(rtEvent_t event) { return RT_ERROR_NONE; }
@@ -235,5 +236,18 @@ RTS_API rtError_t rtKernelLaunchWithHandle(void *hdl, const void *kernelInfoExt,
 RTS_API rtError_t rtKernelLaunchWithHandleV2(void *hdl, const void *kernelInfoExt, uint32_t blockDim,
                                              rtArgsEx_t *argsInfo, rtSmDesc_t *smDesc, rtStream_t stm,
                                              const void *kernelInfo) {
+  return RT_ERROR_NONE;
+}
+
+RTS_API rtError_t rtGetAddrByFun(const void *stubFunc, void **addr) { return RT_ERROR_NONE; }
+
+RTS_API rtError_t rtGetAddrAndPrefCntWithHandle(void *hdl, const void *kernelInfoExt, void **addr,
+                                                uint32_t *prefetchCnt) {
+  return RT_ERROR_NONE;
+}
+
+RTS_API rtError_t rtFftsPlusTaskLaunch(rtFftsPlusTaskInfo_t *fftsPlusTaskInfo, rtStream_t stm) { return RT_ERROR_NONE; }
+
+RTS_API rtError_t rtFftsPlusTaskLaunchWithFlag(rtFftsPlusTaskInfo_t *fftsPlusTaskInfo, rtStream_t stm, uint32_t flag) {
   return RT_ERROR_NONE;
 }
