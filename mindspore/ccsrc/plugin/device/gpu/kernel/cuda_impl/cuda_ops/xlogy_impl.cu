@@ -28,15 +28,15 @@ __global__ void XlogyKernel(const size_t size,
   }
 }
 
-// template <>
-// __global__ void XlogyKernel(const size_t size,
-//                             const half *x,
-//                             const half *y,
-//                                   half *output) {
-//   for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < size; i += gridDim.x * blockDim.x) {
-//     output[i] = x[i]*log(y[i]);
-//   }
-// }
+template <>
+__global__ void XlogyKernel(const size_t size,
+                            const half *x,
+                            const half *y,
+                                  half *output) {
+  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < size; i += gridDim.x * blockDim.x) {
+    output[i] = 	__float2half(__half2float(x[i]) * log(__half2float(y[i])));
+  }
+}
 
 template <>
 __global__ void XlogyKernel(const size_t size,
@@ -70,19 +70,21 @@ void Xlogy(const size_t size,
           size,x,y,output);
 }
 
+
+
+template CUDA_LIB_EXPORT void Xlogy<half, half, half>(const size_t size,
+								const half *x,
+								const half *y,
+                half *output,
+                                                                const uint32_t &device_id,
+                                                                cudaStream_t cuda_stream);
+
 template CUDA_LIB_EXPORT void Xlogy<float, float, float>(const size_t size,
 								const float *x,
 								const float *y,
                 float *output,
                                                                 const uint32_t &device_id,
                                                                 cudaStream_t cuda_stream);
-
-// template CUDA_LIB_EXPORT void Xlogy<half, half, half>(const size_t size,
-// 								const half *x,
-// 								const half *y,
-//                 half *output,
-//                                                                 const uint32_t &device_id,
-//                                                                 cudaStream_t cuda_stream);
 
 template CUDA_LIB_EXPORT void Xlogy<double, double, double>(const size_t size,
 								const double *x,

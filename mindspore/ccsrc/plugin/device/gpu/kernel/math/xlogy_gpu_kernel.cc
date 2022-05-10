@@ -116,10 +116,10 @@ bool XlogyGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
 
 std::vector<std::pair<KernelAttr, XlogyGpuKernelMod::XlogyFunc>>
  XlogyGpuKernelMod::func_list_ = {
+  {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+   &XlogyGpuKernelMod::LaunchKernel<half, half, half>},
   {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
    &XlogyGpuKernelMod::LaunchKernel<float, float, float>},
-  // {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
-  //  &XlogyGpuKernelMod::LaunchKernel<half, half, half>},
   {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
    &XlogyGpuKernelMod::LaunchKernel<double, double, double>}};
 

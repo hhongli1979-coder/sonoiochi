@@ -23,8 +23,8 @@ from mindspore.ops import operations as P
 
 context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
 
-x_np = np.random.rand(3, 3).astype(np.float32)
-y_np = np.random.rand(3, 3).astype(np.float32)
+x_np = np.random.rand(3, 3).astype(np.float64)
+y_np = np.random.rand(3, 3).astype(np.float64)
 
 
 class Net(nn.Cell):
@@ -52,7 +52,7 @@ def test_xdivy():
     print(y_np)
     print(out_mindspore)
     print(expect_output_np)
-    eps = np.array([1e-6 for i in range(9)]).reshape(3, 3)
+    eps = np.array([1e-3 for i in range(9)]).reshape(3, 3)
     print(np.all(abs(expect_output_np - out_mindspore) < eps))
     assert np.all(abs(expect_output_np - out_mindspore) < eps)
 test_xdivy()
