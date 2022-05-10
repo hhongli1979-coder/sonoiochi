@@ -2527,6 +2527,35 @@ class Tensor(Tensor_):
                 repeated_subs.append(tensor_operator_registry.get('repeat_elements')(sub, rep, axis))
         return tensor_operator_registry.get('concatenate')(axis)(repeated_subs)
 
+    def pdist(self, p=2.0):
+        """
+        Computes the p-norm distance between each pair of row vectors in the input.
+
+        Args:
+            p (float): p value for the p norm distance to calculate between each vector pair ∈[0,∞]. Default: 2.0.
+            
+        Returns:
+            Tensor, has the same dtype as `x`, whose shape is :math:`(N * (N - 1) / 2)`.
+
+        Raises:
+            TypeError: If `x` is not a Tensor.
+            TypeError: If dtype of `x` is neither float16 nor float32.
+            TypeError: If `p` is not a float.
+            ValueError: If `p` is a negative float.
+            ValueError: If dimension of `x` is not 2.
+
+        Supported Platforms:
+            ``Ascend`` ``CPU``
+
+        Examples:
+            >>> x = Tensor(np.array([[1.0, 1.0], [2.0, 2.0], [3.0, 3.0]]).astype(np.float32))
+            >>> y = x.pdist(p=2.0)
+            >>> print(y)
+            [1.4142137 2.8284273 1.4142137]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('pdist')(p=p)(self)
+
 
 class RowTensor:
     """
