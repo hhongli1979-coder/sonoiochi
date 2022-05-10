@@ -3082,6 +3082,17 @@ test_case_image_ops = [
 ]
 
 test_case_other_ops = [
+    ('SparseTensorDenseAdd', {
+        'block': P.SparseTensorDenseAdd(),
+        'desc_inputs': [Tensor(np.zeros(1, 1), np.int32),
+                        Tensor(np.array[1], np.float32),
+                        Tensor(np.ones(1), mstype.int32),
+                        Tensor(np.ones(1, 1), np.int32)],
+        'desc_bprop': [Tensor(np.zeros(1, 1), np.int32),
+                       Tensor(np.array[1], np.float32),
+                       Tensor(np.ones(1), mstype.int32),
+                       Tensor(np.ones(1, 1), np.int32)],
+        'skip': ['backward']}),
     ('NonDeterministicInts', {
         'block': NonDeterministicInts(dtype=mstype.int32),
         'desc_inputs': [Tensor(np.array([2, 2]), mstype.int32)],
