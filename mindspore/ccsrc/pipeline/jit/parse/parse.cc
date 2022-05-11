@@ -1323,6 +1323,16 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
   if (value_node == nullptr) {
     MS_LOG(EXCEPTION) << "Parse attribute failed";
   }
+  // The fallback feature is enabled in default.
+  static const auto use_fallback = (support_fallback() != "0");
+  if (use_fallback && IsPrimitiveCNode(value_node, prim::kPrimPyInterpret)) {
+    // If x.y(), x is Interpret node, should new Interpret node for x.y().
+    // Do not new getattr(interpret).
+    const auto script_text = py::cast<std::string>(ast()->GetAstNodeText(node));
+    value_node = MakeInterpretNode(block, value_node, script_text + "()");
+    value_node->set_interpret(true);
+    return value_node;
+  }
 
   // Process the node attr
   auto attr_str = python_adapter::GetPyObjAttr(node, "attr").cast<std::string>();
@@ -1335,8 +1345,6 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
   MS_EXCEPTION_IF_NULL(block->func_graph());
   // Create the apply node
   auto attr_cnode = block->func_graph()->NewCNodeInOrder({op_node, value_node, attr_node});
-  // The fallback feature is enabled in default.
-  static const auto use_fallback = (support_fallback() != "0");
   if (use_fallback) {
     // Check whether it is constant, constant does not need interpret.
     auto value_str = py::cast<std::string>(ast()->GetAstNodeText(value_body));
