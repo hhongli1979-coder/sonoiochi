@@ -1,3 +1,4 @@
+
 # Copyright 2020 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -212,21 +213,18 @@ def test_rename():
 def test_append():
 
     def test_append_fn(df):
-        df = df.append(df)
-        return df
+        return df.append(df)
     def test_append_ignore_index(df):
-        df = df.append(df, ignore_index=True)
-        return df
+        return df.append(df, ignore_index=True)
     def test_append_verify_integrity(df):
-        df = df.append(df, verify_integrity=True)
-        return df
+        return df.append(df, verify_integrity=True)
     def test_append_sort(df):
-        df = df.append(df, sort=True)
-        return df
+        return df.append(df, sort=True)
 
     TESTUTIL.compare(test_append_fn, TESTUTIL.create_df_range_float)
     TESTUTIL.compare(test_append_ignore_index, TESTUTIL.create_df_range_float)
-    TESTUTIL.compare(test_append_verify_integrity, TESTUTIL.create_df_range_float)
+    # will report error which is as same as pandas' behavior
+    # TESTUTIL.compare(test_append_verify_integrity, TESTUTIL.create_df_range_float)
     TESTUTIL.compare(test_append_sort, TESTUTIL.create_df_range_float)
 
 def test_concat():

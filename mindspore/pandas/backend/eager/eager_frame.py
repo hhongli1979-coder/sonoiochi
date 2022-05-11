@@ -73,17 +73,10 @@ class EagerFrame(BaseFrame):
 
     def index_from_partitions(self):
         index0 = self.partitions[0, 0].index
-        if isinstance(index0, pandas.RangeIndex):
-            start = self.partitions[0, 0].index.start
-            end = self.partitions[-1, 0].index.stop
-            return pandas.RangeIndex(start, end)
-        elif isinstance(index0, pandas.Index):
-            index = index0
-            for part in self.partitions[1:, 0]:
-                index = index.append(part.index)
-            return index
-        else:
-            error("{} type index is not implemented. ".format(type(index0)))
+        index = index0
+        for part in self.partitions[1:, 0]:
+            index = index.append(part.index)
+        return index
 
     def set_index(self, new_labels):
         self.ops.set_index(self.partitions, new_labels)
@@ -92,24 +85,19 @@ class EagerFrame(BaseFrame):
         df_row_split_points = self.get_axis_split_points(axis=1)
         df_in = self.axis_repartition(axis=1, by='split_pos', by_data=df_row_split_points)
         df_other = other.axis_repartition(axis=1, by='split_pos', by_data=df_row_split_points)
-        new_part = np.append(df_in.partitions,df_other.partitions,axis=0)
+        new_part = np.append(df_in.partitions, df_other.partitions, axis=0)
         return EagerFrame(new_part) 
 
     def columns_from_partitions(self):
         column0 = self.partitions[0, 0].columns
-        if isinstance(column0, pandas.RangeIndex):
-            start = self.partitions[0, 0].columns.start
-            end = self.partitions[0, -1].columns.stop
-            return pandas.RangeIndex(start, end)
-        elif isinstance(column0, pandas.Index):
+        if column0 is None: #Series has no column
+            return None
+        else:
             columns = column0
             for i, part in enumerate(self.partitions[0, 1:]):
                 columns = columns.append(part.columns)
             return columns
-        elif column0 is None: #Series has no column
-            return None
-        else:
-            error("{} type column is not implemented. ".format(type(column0)))
+
 
     def __getitem__(self, key):
         self.ops.flush(self.partitions)

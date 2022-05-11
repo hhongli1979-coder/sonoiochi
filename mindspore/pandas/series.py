@@ -164,7 +164,7 @@ class Series(PlanOpMixin):
 
     def __setitem__(self, key, value):
         if self._parent is not None:
-            self._qc.default_to_pandas(self._parent, 'loc', self._parent_key, key, value, force_series=True)
+            self._qc.default_to_pandas(self._parent, 'loc', self._parent_key, key, value, force_series=False)
         else:
             self._qc.default_to_pandas(self, pandas.Series.__setitem__, key=key, value=value, force_series=True)
         return
