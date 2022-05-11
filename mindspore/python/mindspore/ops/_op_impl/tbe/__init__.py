@@ -261,6 +261,7 @@ from .truncate_mod import _truncate_mod_tbe
 from .truncate_mod_ds import _truncate_mod_ds_tbe
 from .unsorted_segment_sum import _unsorted_segment_sum_tbe
 from .unsorted_segment_sum_ds import _unsorted_segment_sum_ds_tbe
+from .unsorted_segment_min_ds import _unsorted_segment_min_ds_tbe
 from .unsorted_segment_prod import _unsorted_segment_prod_tbe
 from .logsoftmax_grad import _logsoftmax_grad_tbe
 from .logsoftmax_grad_ds import _logsoftmax_grad_ds_tbe
