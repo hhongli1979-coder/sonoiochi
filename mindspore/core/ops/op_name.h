@@ -123,6 +123,7 @@ constexpr auto kNumLayers = "num_layers";
 constexpr auto kNumElements = "num_elements";
 constexpr auto kNumBits = "num_bits";
 constexpr auto kNumDirections = "num_directions";
+constexpr auto kNumSegments = "num_segments";
 constexpr auto kNumProj = "num_proj";
 constexpr auto kAttentionNumHeads = "attention_num_heads";
 constexpr auto kAttentionSizePerHead = "attention_size_per_head";
