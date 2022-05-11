@@ -64,6 +64,7 @@ class TbeKernelSelect {
                                 const std::vector<std::string> &support_format, OpIOInfo *op_io_info_new);
   static std::vector<std::string> SplitStrToVec(const std::string &op_select_json_item);
   std::string OpSelectFormat();
+  std::string GetKernelHashName();
 
   static void PrintSupportedFormat(const SupportFormat &support_format);
 

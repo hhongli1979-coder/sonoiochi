@@ -24,6 +24,7 @@
 #include "kernel/oplib/oplib.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_convert_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_dynaminc_shape_util.h"
+#include "plugin/device/ascend/kernel/tbe/tbe_json/single_tbe_json_creator.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_build.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_compile.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/common_utils.h"
@@ -55,11 +56,41 @@ void TbeMetadataInfo(const CNodePtr &kernel_node, std::vector<std::shared_ptr<Ke
 TbeKernelSelect::TbeKernelSelect(CNodePtr kernel_node, std::vector<std::shared_ptr<KernelBuildInfo>> *kernel_info_list)
     : cnode_ptr_(std::move(kernel_node)), kernel_info_list_(kernel_info_list) {}
 
+std::string TbeKernelSelect::GetKernelHashName() {
+  nlohmann::json kernel_json;
+  std::string kernel_hash_name;
+  auto json_creator = std::make_shared<SelectTbeJsonCreator>();
+  MS_EXCEPTION_IF_NULL(json_creator);
+  bool ret = json_creator->GenJson(cnode_ptr_, &kernel_json);
+  if (!ret) {
+    MS_LOG(EXCEPTION) << "Gen select json failed. [" << cnode_ptr_->fullname_with_scope() << "]";
+  }
+  kernel_hash_name = json_creator->GetJsonName();
+  return kernel_hash_name;
+}
+
 void TbeKernelSelect::TbeMetadataInfoEx() {
   MS_EXCEPTION_IF_NULL(cnode_ptr_);
   MS_EXCEPTION_IF_NULL(kernel_info_list_);
   node_name_ = common::AnfAlgo::GetCNodeName(cnode_ptr_);
   full_name_ = cnode_ptr_->fullname_with_scope();
+
+  static int call_cnt = 0;
+  call_cnt++;
+
+  static std::map<std::string, std::vector<std::shared_ptr<KernelBuildInfo>>> select_cache;
+  std::vector<std::shared_ptr<KernelBuildInfo>> tmp_kernel_info_list;
+
+  auto kernel_hash_name = GetKernelHashName();
+  auto iter = select_cache.find(kernel_hash_name);
+  if (iter != select_cache.end()) {
+    for (auto &cache_info : iter->second) {
+      auto builder = KernelBuildInfo::KernelBuildInfoBuilder(cache_info);
+      tmp_kernel_info_list.emplace_back(builder.Build());
+    }
+    MS_LOG(DEBUG) << "Select kernel cache hit " << kernel_hash_name << " for node "
+                  << cnode_ptr_->fullname_with_scope();
+  }
 
   auto op_info_ptr = tbe::TbeDynamicShapeUtil::FindOp(node_name_, cnode_ptr_);
   if (!op_info_ptr) {
@@ -88,6 +119,28 @@ void TbeKernelSelect::TbeMetadataInfoEx() {
   }
   // check support
   FilterInVaildKernelInfo(*op_info_ptr);
+
+  if (select_cache.find(kernel_hash_name) == select_cache.end()) {
+    for (auto kernel_info : *kernel_info_list_) {
+      auto builder = KernelBuildInfo::KernelBuildInfoBuilder(kernel_info);
+      select_cache[kernel_hash_name].emplace_back(builder.Build());
+    }
+  } else {
+    if (kernel_info_list_->size() != tmp_kernel_info_list.size()) {
+      MS_LOG(EXCEPTION) << "kernel cache size failed! " << kernel_info_list_->size() << " "
+                        << tmp_kernel_info_list.size() << " "
+                        << cnode_ptr_->fullname_with_scope();
+    } else {
+      for (size_t i = 0; i < kernel_info_list_->size(); i++) {
+        if ((*kernel_info_list_)[i] != tmp_kernel_info_list[i]) {
+          MS_LOG(EXCEPTION) << "kernel cache item failed! " << cnode_ptr_->fullname_with_scope();
+        }
+      }
+    }
+  }
+  MS_LOG(INFO) << "Add select kernel cache " << kernel_hash_name << " from node " <<
+    cnode_ptr_->fullname_with_scope() << " cache size: " << select_cache.size()
+               << " call cnt: " << call_cnt;
 }
 
 void TbeKernelSelect::GetCommonPatternKernelInfo(const OpInfo &op_info) {
