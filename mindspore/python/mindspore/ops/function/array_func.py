@@ -1110,6 +1110,7 @@ def space_to_batch_nd(input_x, block_size, paddings):
     return P.SpaceToBatchND(block_size, paddings)(input_x)
 
 
+<<<<<<< HEAD
 def nonzero(x):
     """
     Return a tensor of the positions of all non-zero values.
@@ -1140,6 +1141,59 @@ def nonzero(x):
          [0 1 0]]
     """
     return nonzero_(x)
+=======
+def pad(input_x, paddings):
+    r"""
+    Pads the input tensor according to the paddings.
+    For example,
+    to pad only the last dimension of the input tensor, then pad has the form (padding_left,padding_right);
+    to pad the last 2 dimensions of the input tensor, then use
+    ((padding_top, padding_bottom), (padding_left, padding_right));
+    to pad the last 3 dimensions, use
+    ((padding_front, padding_back), (padding_top, padding_bottom), (padding_left, padding_right)).
+
+    .. math::
+        \begin{aligned}
+            &\text{ input_x_shape} = (N_{1},N_{2},...,N_{n}) \\
+            &\begin{aligned}
+                \text{output_shape = }(&N_{1}+paddings[0,0]+paddings[0,1], \\
+                                 & N_{2}+paddings[1,0]+paddings[1,1], \\
+                                 &... , \\
+                                 & N_{n}+paddings[n-1,0]+paddings[n-1,1])
+            \end{aligned}
+        \end{aligned}
+
+    Args:
+        input_x (Tensor): Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of additional dimensions.
+        paddings (tuple): The shape of parameter `paddings` is (N, 2). N is the rank of input data. All elements of
+            paddings are int type. For the input in `D` th dimension, paddings[D, 0] indicates how many sizes to be
+            extended ahead of the input tensor in the `D` th dimension, and paddings[D, 1] indicates how many sizes to
+            be extended behind the input tensor in the `D` th dimension.
+
+    Returns:
+        Tensor, the tensor after padding.
+
+    Raises:
+        TypeError: If `paddings` is not a tuple.
+        TypeError: If `input_x` is not a Tensor.
+        ValueError: If shape of `paddings` is not :math:`(N, 2)`.
+        ValueError: If paddings.size is not equal to 2 * len(input_x).
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mindspore.float32)
+        >>> output = ops.pad(input_x, ((1, 2), (2, 1)))
+        >>> print(output)
+        [[ 0.   0.   0.   0.   0.   0. ]
+         [ 0.   0.  -0.1  0.3  3.6  0. ]
+         [ 0.   0.   0.4  0.5 -3.2  0. ]
+         [ 0.   0.   0.   0.   0.   0. ]
+         [ 0.   0.   0.   0.   0.   0. ]]
+    """
+    return P.Pad(paddings)(input_x)
+>>>>>>> support pad op
 
 
 ##############################
@@ -1380,6 +1434,10 @@ __all__ = [
     'tensor_scatter_div',
     'scatter_max',
     'scatter_min',
+<<<<<<< HEAD
     'nonzero',
+=======
+    'pad'
+>>>>>>> support pad op
 ]
 __all__.sort()
