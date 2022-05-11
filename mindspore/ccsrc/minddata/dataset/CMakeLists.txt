@@ -155,6 +155,7 @@ endif()
 
 ################### Create _c_dataengine Library ######################
 set(dataengine_submodules
+        $<TARGET_OBJECTS:core_proto>
         $<TARGET_OBJECTS:core>
         $<TARGET_OBJECTS:callback>
         $<TARGET_OBJECTS:utils>

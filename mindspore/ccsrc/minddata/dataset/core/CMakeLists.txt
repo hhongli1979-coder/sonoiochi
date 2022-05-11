@@ -23,8 +23,9 @@ endif()
 
 ms_protobuf_generate(EXAMPLE_SRCS EXAMPLE_HDRS example.proto)
 ms_protobuf_generate(FEATURE_SRCS FEATURE_HDRS feature.proto)
-add_library(core OBJECT ${DATASET_CORE_SRC_FILES} ${EXAMPLE_SRCS} ${FEATURE_SRCS})
-add_dependencies(core mindspore::protobuf)
+add_library(core_proto OBJECT ${EXAMPLE_SRCS} ${FEATURE_SRCS})
+add_library(core OBJECT ${DATASET_CORE_SRC_FILES})
+add_dependencies(core mindspore::protobuf core_proto)
 
 if(ENABLE_PYTHON)
   target_include_directories(core PRIVATE ${pybind11_INCLUDE_DIRS})

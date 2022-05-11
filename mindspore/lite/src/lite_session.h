@@ -24,7 +24,6 @@
 #include <map>
 #include <atomic>
 #include "src/kernel_exec.h"
-#include "include/ms_tensor.h"
 #include "include/lite_session.h"
 #include "src/lite_model.h"
 #include "src/inner_context.h"
