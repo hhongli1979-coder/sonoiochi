@@ -504,7 +504,6 @@ __all__ = [
     "TensorScatterMul",
     "TensorScatterDiv",
     "ScatterElements",
-    "ScatterAddWithAxis",
     "SoftShrink",
     "FFT3D",
     "IFFT3D",

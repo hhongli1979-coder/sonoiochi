@@ -682,6 +682,137 @@ def scatter_min(input_x, indices, updates):
     return scatter_min_(input_x, indices, updates)
 
 
+def scatter_elements(data, indices, updates, axis=0):
+    """
+    Copy the input to the output, and update the value of the input tensor through the assignment operation.
+
+    ScatterElements takes three inputs data, updates, and indices of the same rank r >= 1
+    and an optional attribute axis that identifies an axis of data (default is 0).
+
+    The output of the operation is produced by creating a copy of the input data, and then updating its value to
+    values specified by updates at specific index positions specified by indices.
+
+    For a 3-D tensor, the output is:
+    .. code-block::
+
+    output[indices[i][j][k]][j][k] = updates[i][j][k]  # if axis == 0
+
+    output[i][indices[i][j][k]][k] = updates[i][j][k]  # if axis == 1
+
+    output[i][j][indices[i][j][k]] = updates[i][j][k]  # if axis == 2
+
+    Args:
+        data (Tensor): The target tensor. The shape is :math:`(N,*)` where :math:`*` means, any number of
+          additional dimensions.
+        indices (Tensor): The index to do assignment operation whose data type must be mindspore.int32 or
+          mindspore.int64. Same rank as data. And accepted range is [-s, s) where s is the size along axis.
+        updates (Tensor): The tensor to update the input tensor, has the same type as input,
+          and update.shape should be equal to indices.shape.
+        axis (int): Which axis to scatter. Default is 0. Accepted range is [-r, r) where r = rank(data).
+
+    Outputs:
+        Tensor, the updated `data`, has the same shape and type as `data`.
+
+    Raises:
+        TypeError: If `indices` is neither int32 nor int64.
+        ValueError: If the rank of anyone among `data`, `indices` and `updates` less than 1.
+        ValueError: If the shape of `updates` is not equal to the shape of `indices`.
+        ValueError: If the rank of `updates` is not equal to the rank of `data`.
+        RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
+                      is required when data type conversion of Parameter is not supported.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+    >>> data = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)
+    >>> indices = Tensor(np.array([[1, 0, 2], [0, 2, 1]]), mindspore.int32)
+    >>> updates = Tensor(np.array([[0, 0, 0], [0, 0, 0]]), mindspore.float32)
+    >>> axis = 0
+    >>> output = scatter_elements(data, indices, updates, axis)
+    >>> print(output)
+    [[ 0.0  0.0  3.0]
+        [ 0.0  5.0  0.0]
+        [ 7.0  0.0  0.0]]
+    >>> data = Tensor(np.array([[1, 2, 3, 4, 5]), mindspore.int32)
+    >>> indices = Tensor(np.array([[2, 4]), mindspore.int32)
+    >>> updates = Tensor(np.array([[8, 8]]), mindspore.int32)
+    >> axis = 1
+    >>> output = scatter_elements(data, indices, updates, axis)
+    >>> print(output)
+    [[ 1  2  8  4  8]]
+    """
+    scatter_elements_ = P.ScatterElements(axis)
+    return scatter_elements_(data, indices, updates)
+
+
+def scatter_add_with_axis(input_x, indices, updates, axis=0):
+    """
+    Updates the value of the input tensor through the addition operation.
+
+    ScatterAddWithAxis takes three inputs data, updates, and indices of the same rank r >= 1
+    and an optional attribute axis that identifies an axis of data (default is 0).
+
+    Using given values to update tensor value through the add operation, along with the input indices.
+    This operation outputs the `input_x` after the update is done, which makes it convenient to use the updated value.
+
+    For a 3-D tensor, the output is:
+    .. code-block::
+
+    input_x[indices[i][j][k]][j][k] = updates[i][j][k]  # if axis == 0
+
+    input_x[i][indices[i][j][k]][k] = updates[i][j][k]  # if axis == 1
+
+    input_x[i][j][indices[i][j][k]] = updates[i][j][k]  # if axis == 2
+
+    Note:
+        This is an in-place update operator. Therefore, the `input_x` will be updated after the operation is completed.
+
+    Args:
+        input_x (Parameter): The target tensor, with data type of Parameter.
+          The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
+        indices (Tensor): The index to do add operation whose data type must be mindspore.int32 or
+          mindspore.int64. Same rank as input_x. And accepted range is [-s, s) where s is the size along axis.
+        updates (Tensor): The tensor doing the add operation with `input_x`, has the same type as input_x,
+          and update.shape should be equal to indices.shape.
+        axis (int): Which axis to scatter, default is 0. Accepted range is [-r, r) where r = rank(data).
+
+    Outputs:
+        Tensor, the updated `input_x`, has the same shape and type as `input_x`.
+
+    Raises:
+        TypeError: If `indices` is neither int32 nor int64.
+        ValueError: If anyone of the rank among `input_x`, `indices` and `updates` less than 1.
+        ValueError: If the shape of `updates` is not equal to the shape of `indices`.
+        ValueError: If the rank of `updates` is not equal to the rank of `input_x`.
+        RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
+                        is required when data type conversion of Parameter is not supported.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> input_x = Parameter(Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32), name="input_x")
+        >>> indices = Tensor(np.array([[1, 0, 2], [0, 2, 1]]), mindspore.int32)
+        >>> updates = Tensor(np.array([[1, 1, 1], [1, 1, 1]]), mindspore.float32)
+        >>> axis = 0
+        >>> output = scatter_add_with_axis(input_x, indices, updates, axis)
+        >>> print(output)
+        [[ 2.0  3.0  3.0]
+         [ 5.0  5.0  7.0]
+         [ 7.0  9.0  10.0]]
+        >>> input_x = Parameter(Tensor(np.array([[1, 2, 3, 4, 5]]), mindspore.int32), name="x")
+        >>> indices = Tensor(np.array([[2, 4]]), mindspore.int32)
+        >>> updates = Tensor(np.array([[8, 8]]), mindspore.int32)
+        >>> axis = 1
+        >>> output = scatter_add_with_axis(input_x, indices, updates, axis)
+        >>> print(output)
+        [[ 1  2  11  4  13]]
+    """
+    scatter_add_with_axis_ = P.ScatterAddWithAxis(axis)
+    return scatter_add_with_axis_(input_x, indices, updates)
+
+
 scatter_nd_ = P.ScatterNd()
 def scatter_nd(indices, updates, shape):
     r"""
@@ -1297,6 +1428,8 @@ __all__ = [
     'masked_fill',
     'tensor_scatter_div',
     'scatter_max',
-    'scatter_min'
+    'scatter_min',
+    'scatter_elements',
+    'scatter_add_with_axis'
 ]
 __all__.sort()

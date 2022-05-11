@@ -21,11 +21,12 @@ import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore import Parameter
 from mindspore.ops import operations as P
+from mindspore.ops import functional as F
 
 context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
 
 
-def scatter_add_with_axis(input_x, indices, updates, axis):
+def scatter_add_with_axis_np(input_x, indices, updates, axis):
     result = input_x.asnumpy().copy()
     indices_np = indices.asnumpy().copy()
     updates_np = updates.asnumpy().copy()
@@ -81,6 +82,30 @@ def test_scatter_add_with_axis(dtype, index_dtype, axis):
     update = Tensor(np.array([[1, 2, 2], [4, 5, 8]], dtype=dtype))
 
     ms_output = TestScatterAddWithAxis(x, indices, update, axis)()
-    np_output = scatter_add_with_axis(x, indices, update, axis)
+    np_output = scatter_add_with_axis_np(x, indices, update, axis)
+    print("ms_output:\n", ms_output.asnumpy())
+    assert np.allclose(ms_output.asnumpy(), np_output)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('dtype', [np.float32])
+@pytest.mark.parametrize('index_dtype', [np.int32])
+@pytest.mark.parametrize('axis', [0])
+def test_scatter_add_with_axis_func(dtype, index_dtype, axis):
+    """
+    Feature: test scatter_add_with_axis functional interface.
+    Description: Scatter update value according indices to output.
+                output[indices[i][j]][j] += updates[i][j] if axis = 0,
+                output[i][indices[i][j]] += updates[i][j] if axis = 1.
+    Expectation: Ans is same as expected.
+    """
+    x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]], dtype=dtype))
+    indices = Tensor(np.array([[1, -1, 2], [0, 2, 1]], dtype=index_dtype))
+    update = Tensor(np.array([[1, 2, 2], [4, 5, 8]], dtype=dtype))
+
+    np_output = scatter_add_with_axis_np(x, indices, update, axis)
+    ms_output = F.scatter_add_with_axis(x, indices, update, axis)
     print("ms_output:\n", ms_output.asnumpy())
     assert np.allclose(ms_output.asnumpy(), np_output)
