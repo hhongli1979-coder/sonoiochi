@@ -94,27 +94,8 @@ class CoalesceGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     output_values_size_ = input_values_size_;
     output_shape_size_ = input_shape_size_;
     InitSizeLists();
+    is_need_retrieve_output_shape_ = true;
     return true;
-  }
-
-  void SyncData() override {
-    CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_, cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream_ptr_)),
-                               "cudaStreamSynchronized failed");
-    std::vector<TypeId> type_ids;
-    std::vector<std::vector<size_t>> shapes;
-    size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node_.lock());
-    for (size_t i = 0; i < output_num; ++i) {
-      std::vector<size_t> shape = common::AnfAlgo::GetOutputInferShape(kernel_node_.lock(), i);
-      if (i == 0) {
-        shape[1] = post_output_size_;
-      } else if (i == 1) {
-        shape[0] = post_output_size_;
-      }
-      TypeId type_id = common::AnfAlgo::GetOutputInferDataType(kernel_node_.lock(), i);
-      type_ids.emplace_back(type_id);
-      shapes.emplace_back(shape);
-    }
-    common::AnfAlgo::SetOutputInferTypeAndShape(type_ids, shapes, kernel_node_.lock().get());
   }
 
   void ResetResource() noexcept override {
@@ -148,6 +129,26 @@ class CoalesceGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     workspace_size_list_.push_back(input_indices_size_);
     workspace_size_list_.push_back(input_indices_size_);
     workspace_size_list_.push_back(input_indices_size_);
+  }
+
+  void SyncData() override {
+    CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_, cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream_ptr_)),
+                               "cudaStreamSynchronized failed");
+    std::vector<TypeId> type_ids;
+    std::vector<std::vector<size_t>> shapes;
+    size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node_.lock());
+    for (size_t i = 0; i < output_num; ++i) {
+      std::vector<size_t> shape = common::AnfAlgo::GetOutputInferShape(kernel_node_.lock(), i);
+      if (i == 0) {
+        shape[1] = post_output_size_;
+      } else if (i == 1) {
+        shape[0] = post_output_size_;
+      }
+      TypeId type_id = common::AnfAlgo::GetOutputInferDataType(kernel_node_.lock(), i);
+      type_ids.emplace_back(type_id);
+      shapes.emplace_back(shape);
+    }
+    common::AnfAlgo::SetOutputInferTypeAndShape(type_ids, shapes, kernel_node_.lock().get());
   }
 
  private:

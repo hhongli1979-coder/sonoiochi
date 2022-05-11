@@ -1599,9 +1599,9 @@ def coo_to_dense(x):
 
 def coo_coalesce(x):
     """convert coo to dense."""
-        shape = Tensor(x.shape)
-        res_indices, res_values, res_shape = P.coalesce(x.indices.transpose(), x.values, shape)
-        return COOTensor(res_indices.transpose(), res_values, x.shape)
+    shape = const_utils.make_tensor(x.shape)
+    res_indices, res_values, res_shape = P.coalesce(x.indices.transpose(), x.values, shape)
+    return COOTensor(res_indices.transpose(), res_values, x.shape)
 
 
 def csr_to_coo(x):

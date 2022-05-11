@@ -200,13 +200,24 @@ def test_coo_coalesce():
     if get_platform() != "linux":
         return
 
+    class COO_Coalesce(nn.Cell):
+        def construct(self, coo_tensor):
+            return coo_tensor.coalesce()
+
     indices = Tensor([[0, 0, 1], [1, 1, 2]], dtype=mstype.int64)
     values = Tensor([1, 5, 4], dtype=mstype.float32)
     shape = (3, 3)
     coo_tensor = COOTensor(indices.transpose(), values, shape)
 
+    coalesce_output = COO_Coalesce()(coo_tensor)
     res_coo = coo_tensor.coalesce()
-    print(res_coo)
+
+    expect_indices = np.array([[0, 1], [1, 2]], dtype=np.int64)
+    expect_values = np.array([6., 4.], dtype=np.float32)
+    assert np.allclose(expect_indices ,res_coo.indices.asnumpy())
+    assert np.allclose(expect_values, res_coo.values.asnumpy())
+    assert np.allclose(expect_indices, coalesce_output.indices.asnumpy())
+    assert np.allclose(expect_values, coalesce_output.values.asnumpy())
 
 
 @pytest.mark.level0
