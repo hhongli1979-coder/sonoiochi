@@ -132,8 +132,9 @@ void TbeKernelSelect::TbeMetadataInfoEx() {
                         << cnode_ptr_->fullname_with_scope();
     } else {
       for (size_t i = 0; i < kernel_info_list_->size(); i++) {
-        if ((*kernel_info_list_)[i] != tmp_kernel_info_list[i]) {
-          MS_LOG(EXCEPTION) << "kernel cache item failed! " << cnode_ptr_->fullname_with_scope();
+        if ((*(*kernel_info_list_)[i]) != (*tmp_kernel_info_list[i])) {
+          MS_LOG(EXCEPTION) << "kernel cache item failed! " << cnode_ptr_->fullname_with_scope() << " kernel info "
+          << (*kernel_info_list_)[i]->ToString() << " " << tmp_kernel_info_list[i]->ToString();
         }
       }
     }
