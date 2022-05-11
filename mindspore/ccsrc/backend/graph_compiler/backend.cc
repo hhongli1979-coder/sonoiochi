@@ -450,6 +450,7 @@ MindRTBackend::MindRTBackend(const std::string &backend_name, const std::string 
       pynative_run_in_graph_ = true;
     }
   }
+  pynative_run_in_graph_ = true;
 }
 
 void MindRTBackend::ProcessNotSupportCnode(const FuncGraphPtr &func_graph,
