@@ -401,23 +401,143 @@ class OrderEnforcer {
     });
   }
 
-  std::string GetRefKey(const AnfNodePtr &node) {
-    auto abs = node->abstract();
-    if (abs == nullptr) {
-      if (IsPrimitiveCNode(node, prim::kPrimDepend)) {
-        return GetRefKey(node->cast<CNodePtr>()->input(1));
-      }
-      return "";
+  std::shared_ptr<std::vector<AnfNodePtr>> VisitNodeListRecursive(
+    const AnfNodePtrList &nodes, const std::shared_ptr<std::vector<int64_t>> &indexes,
+    const std::shared_ptr<HashSet<AnfNodePtr>> &visit_nodes, const std::function<bool(const AnfNodePtr)> &stop_func,
+    AnfNodePtr *top_call_node) {
+    auto ret = std::make_shared<std::vector<AnfNodePtr>>();
+    for (const auto &node : nodes) {
+      auto branch_i_indexes = std::make_shared<std::vector<int64_t>>(*indexes);
+      auto branch_i_visited_nodes = std::make_shared<HashSet<AnfNodePtr>>(*visit_nodes);
+      auto branch_i_ret = VisitNodeRecursive(node, branch_i_indexes, branch_i_visited_nodes, stop_func, top_call_node);
+      // Merge all branches' visit results.
+      (void)ret->insert(ret->end(), branch_i_ret->begin(), branch_i_ret->end());
     }
+    return ret;
+  }
+
+  std::shared_ptr<AnfNodePtrList> VisitNodeRecursive(const AnfNodePtr &node,
+                                                     const std::shared_ptr<std::vector<int64_t>> &indexes,
+                                                     const std::shared_ptr<HashSet<AnfNodePtr>> &visit_nodes,
+                                                     const std::function<bool(const AnfNodePtr)> &stop_func,
+                                                     AnfNodePtr *top_call_node) {
+    auto ret = std::make_shared<std::vector<AnfNodePtr>>();
+    // If is a call circle, return a current node.
+    if (stop_func(node) || visit_nodes->find(node) != visit_nodes->end()) {
+      ret->push_back(node);
+      return ret;
+    }
+    (void)visit_nodes->insert(node);
+    if (IsFuncGraphCallNode(node)) {
+      // Record the outer most call node.
+      if (*top_call_node == nullptr) {
+        *top_call_node = node;
+      }
+      auto call_node = node->cast<CNodePtr>();
+      auto function_node = call_node->input(0);
+      auto func_graphs = GetFuncGraphs(function_node);
+      AnfNodePtrList nodes;
+      std::transform(func_graphs.cbegin(), func_graphs.cend(), std::back_inserter(nodes),
+                     [](const FuncGraphPtr &fg) { return fg->output(); });
+      return VisitNodeListRecursive(nodes, indexes, visit_nodes, stop_func, top_call_node);
+    }
+    if (IsPrimitiveCNode(node, prim::kPrimDepend)) {
+      return VisitNodeRecursive(node->cast<CNodePtr>()->input(kRealInputIndexInDepend), indexes, visit_nodes, stop_func,
+                                top_call_node);
+    }
+    if (IsPrimitiveCNode(node, prim::kPrimTupleGetItem)) {
+      auto tuple_getitem = node->cast<CNodePtr>();
+      auto cur_index = GetValue<int64_t>(GetValueNode(tuple_getitem->input(kInputNodeOutputIndexInTupleGetItem)));
+      indexes->push_back(cur_index);
+      auto real_node = VisitNodeRecursive(tuple_getitem->input(kRealInputNodeIndexInTupleGetItem), indexes, visit_nodes,
+                                          stop_func, top_call_node);
+      return VisitNodeListRecursive(*real_node, indexes, visit_nodes, stop_func, top_call_node);
+    }
+    if (IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
+      // Visit start from make tuple, return the current node.
+      if (indexes->empty()) {
+        MS_LOG(INFO) << "indexes empty, node:" << node->DebugString();
+        ret->push_back(node);
+        return ret;
+      }
+      auto top_index = indexes->back();
+      indexes->pop_back();
+      ret->push_back(node->cast<CNodePtr>()->input(top_index + 1));
+      return ret;
+    }
+    ret->push_back(node);
+    return ret;
+  }
+
+  // Visit node, pass through the func graph call node.
+  std::shared_ptr<std::vector<AnfNodePtr>> VisitLoadInput(const AnfNodePtr &node, bool *is_call_out) {
+    auto indexes = std::make_shared<std::vector<int64_t>>();
+    AnfNodePtr top_call_node = nullptr;
+    auto visit_nodes = std::make_shared<HashSet<AnfNodePtr>>();
+    auto stop_nothing = [](const AnfNodePtr &) { return false; };
+    auto ret = VisitNodeRecursive(node, indexes, visit_nodes, stop_nothing, &top_call_node);
+    *is_call_out = top_call_node != nullptr;
+    return ret;
+  }
+
+  // Visit node, don't pass through the func graph call node.
+  AnfNodePtr VisitFuncGraphCallArg(const AnfNodePtr &node) {
+    auto indexes = std::make_shared<std::vector<int64_t>>();
+    AnfNodePtr top_call_node = nullptr;
+    auto visit_nodes = std::make_shared<HashSet<AnfNodePtr>>();
+    auto ret = VisitNodeRecursive(node, indexes, visit_nodes, IsFuncGraphCallNode, &top_call_node);
+    if (ret->empty()) {
+      MS_LOG(EXCEPTION) << "Visit node:" << node->DebugString() << " fail , ret empty.";
+    }
+    return ret->back();
+  }
+
+  std::string GetRealNodeRefKey(const AnfNodePtr &node) {
+    auto abs = node->abstract();
+    MS_EXCEPTION_IF_NULL(abs);
     auto abs_ref = abs->cast<abstract::AbstractRefPtr>();
     if (abs_ref == nullptr) {
+      MS_LOG(WARNING) << "Null abs ref of node:" << node->DebugString() << ", node abs:" << abs->ToString()
+                      << ".Please set the abstract of node correctly.";
       return "";
     }
-    auto ref_key = abs_ref->ref_key_value();
+    auto ref_key = abs_ref->ref_key_value()->cast<RefKeyPtr>();
     if (ref_key == nullptr) {
-      return "";
+      MS_LOG(EXCEPTION) << "Get null refkey of node:" << node->DebugString()
+                        << ",value:" << abs_ref->ref_key_value()->ToString();
     }
-    return ref_key->name();
+    auto ref_key_name = ref_key->name();
+    if (ref_key_name == "") {
+      MS_LOG(EXCEPTION) << "RefKey's name can't be empty.Node:" << node->DebugString();
+    }
+    return ref_key_name;
+  }
+
+  std::vector<std::string> GetRefKey(const AnfNodePtr &node, bool *is_call_out) {
+    // Must visit node to check whether the node is a call output.
+    auto real_nodes = VisitLoadInput(node, is_call_out);
+    std::vector<std::string> ref_keys;
+    static const std::vector<PrimitivePtr> parallel_wrongly_insert_nodes = {prim::kPrimAllGather, prim::kPrimMirror,
+                                                                            prim::kPrimReceive, prim::kPrimSplit};
+    for (const auto &real_node : *real_nodes) {
+      // Avoid parallel special nodes:AllGather,_MirrorOperator, Receive, Split,  which insert at wrong position.
+      if (std::any_of(parallel_wrongly_insert_nodes.cbegin(), parallel_wrongly_insert_nodes.cend(),
+                      [&real_node](const PrimitivePtr &prim) { return IsPrimitiveCNode(real_node, prim); })) {
+        return {};
+      }
+      // Some wrongly not AbstractRef type node as input of Load, raise a warning and won't record refkey.
+      auto ref_key = GetRealNodeRefKey(real_node);
+      if (ref_key == "") {
+        return {};
+      }
+      ref_keys.push_back(ref_key);
+    }
+    if (IS_OUTPUT_ON(DEBUG)) {
+      for (size_t i = 0; i < ref_keys.size(); i++) {
+        MS_LOG(DEBUG) << "Rekey[" << i << "]:" << ref_keys[i];
+      }
+    }
+    return ref_keys;
   }
 
   std::vector<CNodePtr> GetAllLoads(const AnfNodePtrList &check_nodes) {
@@ -431,93 +551,69 @@ class OrderEnforcer {
     return need_insert_loads;
   }
 
-  std::vector<CNodePtr> GetSpecialLoads(const std::map<std::string, std::vector<CNodePtr>> &loads_map1,
-                                        const std::map<std::string, std::vector<CNodePtr>> &loads_map2,
-                                        const std::map<std::string, std::vector<CNodePtr>> &loads_map3) {
+  std::vector<CNodePtr> FilterLoads(const std::map<std::string, std::vector<CNodePtr>> &all_loads,
+                                    const std::set<CNodePtr> &call_out_loads,
+                                    const std::set<CNodePtr> &call_arg_loads) {
+    // Use seen to avoid repeatedly inserting same load.
+    size_t new_seen = NewSeenGeneration();
     std::vector<CNodePtr> need_insert_loads;
-    for (auto &refkey_load : loads_map1) {
-      auto &loads = refkey_load.second;
+    auto record_load = [&new_seen, &need_insert_loads](const CNodePtr &node) {
+      if (node->seen_ == new_seen) {
+        return;
+      }
+      node->seen_ = new_seen;
+      need_insert_loads.push_back(node);
+    };
+    std::for_each(call_out_loads.cbegin(), call_out_loads.cend(), record_load);
+    std::for_each(call_arg_loads.cbegin(), call_arg_loads.cend(), record_load);
+    for (const auto &it : all_loads) {
+      const auto &loads = it.second;
       if (loads.size() > 1) {
-        (void)std::transform(loads.begin(), loads.end(), std::back_inserter(need_insert_loads),
-                             [](const CNodePtr &load) { return load; });
-      }
-    }
-    for (auto &refkey_load_special : loads_map2) {
-      auto &loads = refkey_load_special.second;
-      // If loads size > 1, mean has exist in refkey_loads.
-      if (loads.size() == 1) {
-        (void)need_insert_loads.emplace_back(loads[0]);
-      }
-    }
-    for (auto &refkey_load_special : loads_map3) {
-      auto &loads = refkey_load_special.second;
-      // If loads size > 1, mean has exist in refkey_loads.
-      if (loads.size() == 1) {
-        (void)need_insert_loads.emplace_back(loads[0]);
+        std::for_each(loads.cbegin(), loads.cend(), record_load);
       }
     }
     return need_insert_loads;
   }
 
-  bool CheckLoadInput(const AnfNodePtr &input) {
-    return IsPrimitiveCNode(input, prim::kPrimCall) || IsPrimitiveCNode(input, prim::kPrimPartial) ||
-           (input->isa<CNode>() && (IsValueNode<FuncGraph>(input->cast<CNodePtr>()->input(0)) ||
-                                    IsPrimitiveCNode(input->cast<CNodePtr>()->input(0), prim::kPrimSwitch) ||
-                                    IsPrimitiveCNode(input->cast<CNodePtr>()->input(0), prim::kPrimSwitchLayer)));
-  }
-
   std::vector<CNodePtr> GetNeedInsertLoads() {
-    auto check_nodes = TopoSort(func_graph_->get_return());
+    const auto &check_nodes = TopoSort(func_graph_->get_return());
     static const bool enable_all_load = common::GetEnv("MS_DEV_ENABLE_LOAD_INSERT_TENSORMOVE") == "1";
     // Insert TensorMove for all Load nodes
     if (enable_all_load) {
       return GetAllLoads(check_nodes);
     }
-    std::map<std::string, std::vector<CNodePtr>> refkey_loads;
-    std::map<std::string, std::vector<CNodePtr>> refkey_loads_in_call_or_partial;
-    std::map<std::string, std::vector<CNodePtr>> refkey_loads_input_is_call_or_partial;
-    for (auto &node : check_nodes) {
-      // Record load refkey
+    std::map<std::string, std::vector<CNodePtr>> all_loads;
+    std::set<CNodePtr> call_out_loads;
+    std::set<CNodePtr> call_arg_loads;
+    for (const auto &node : check_nodes) {
       if (IsPrimitiveCNode(node, prim::kPrimLoad)) {
         auto load = node->cast<CNodePtr>();
-        auto input = load->input(1);
-        auto refkey = GetRefKey(input);
-        if (refkey == "") {
-          MS_LOG(INFO) << "Load without ref key:" << load->DebugString();
-          continue;
+        bool is_call_out = false;
+        auto ref_key_names = GetRefKey(load->input(kLoadRealInput), &is_call_out);
+        // Record all loads here.
+        for (auto &ref_key_name : ref_key_names) {
+          all_loads[ref_key_name].push_back(load);
         }
-        (void)refkey_loads[refkey].emplace_back(load);
-        while (IsPrimitiveCNode(input, prim::kPrimDepend)) {
-          input = input->cast<CNodePtr>()->input(1);
+        // Call out is a ref type, include switch call and simple call.
+        if (is_call_out) {
+          (void)call_out_loads.insert(load);
         }
-        // If Load(call/partial, monad), we should insert TensorMove for the load node.
-        if (CheckLoadInput(input)) {
-          (void)refkey_loads_input_is_call_or_partial[refkey].emplace_back(load);
-        }
-      }
-      // Find special load which is in call or partial
-      if (!IsPrimitiveCNode(node, prim::kPrimCall) && !IsPrimitiveCNode(node, prim::kPrimPartial) &&
-          !(node->isa<CNode>() && IsValueNode<FuncGraph>(node->cast<CNodePtr>()->input(0)))) {
         continue;
       }
-      auto cnode = node->cast<CNodePtr>();
-      for (size_t index = 1; index < cnode->inputs().size(); ++index) {
-        auto input = cnode->input(index);
-        if (IsPrimitiveCNode(input, prim::kPrimLoad)) {
-          auto load = input->cast<CNodePtr>();
-          auto refkey = GetRefKey(load->input(1));
-          if (refkey == "") {
-            MS_LOG(INFO) << "Load without ref key:" << load->DebugString();
-            continue;
-          }
-          if (refkey_loads[refkey].size() > 1) {
-            continue;
-          }
-          (void)refkey_loads_in_call_or_partial[refkey].emplace_back(load);
+      // Call and partial args load check.
+      if (!IsPrimitiveCNode(node, prim::kPrimPartial) && !IsFuncGraphCallNode(node)) {
+        continue;
+      }
+      auto call_or_partial = node->cast<CNodePtr>();
+      for (size_t i = 1; i < call_or_partial->inputs().size(); i++) {
+        const auto arg_i = call_or_partial->inputs()[i];
+        auto real_node = VisitFuncGraphCallArg(arg_i);
+        if (IsPrimitiveCNode(real_node, prim::kPrimLoad)) {
+          (void)call_arg_loads.insert(real_node->cast<CNodePtr>());
         }
       }
     }
-    return GetSpecialLoads(refkey_loads, refkey_loads_in_call_or_partial, refkey_loads_input_is_call_or_partial);
+    return FilterLoads(all_loads, call_out_loads, call_arg_loads);
   }
 
   void InsertTensorMoveForLoad(const CNodePtr &node) {
