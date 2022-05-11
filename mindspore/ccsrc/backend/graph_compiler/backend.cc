@@ -445,8 +445,10 @@ MindRTBackend::MindRTBackend(const std::string &backend_name, const std::string 
 #endif
   runtime::GraphScheduler::GetInstance().Initialize();
   auto run_in_graph = std::getenv("PYNATIVE_RUN_IN_GRAPH");
-  if (std::string(run_in_graph) == "1") {
-    pynative_run_in_graph_ = true;
+  if (run_in_graph != nullptr) {
+    if (std::string(run_in_graph) == "1") {
+      pynative_run_in_graph_ = true;
+    }
   }
 }
 
