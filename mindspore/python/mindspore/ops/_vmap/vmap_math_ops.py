@@ -117,6 +117,33 @@ def get_broadcast_binary_op_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
+@vmap_rules_getters.register(P.Bernoulli)
+def get_bernoulli_op_vmap_rule(prim, axis_size):
+    """VmapRule for Bernoulli operation."""
+
+    def vmap_rule(x_bdim, y_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim, y_bdim)
+        if is_all_none:
+            return result
+
+        x, x_dim = x_bdim
+        y, y_dim = y_bdim
+        if F.rank(x):
+            x = _bdim_at_front(x, x_dim, 1)
+
+        if F.rank(y):
+            y = _bdim_at_front(y, y_dim, 1)
+
+        x_shape = F.shape(x)
+        y_shape = F.shape(y)
+        y = _handle_broadcasting(y, y_shape, x_shape)
+
+        out = prim(x, y)
+        return out, 0
+
+    return vmap_rule
+
+
 @vmap_rules_getters.register(P.AddN)
 def get_add_n_vmap_rule(prim, axis_size):
     """VmapRule for AddN operation."""

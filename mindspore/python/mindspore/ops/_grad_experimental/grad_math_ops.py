@@ -517,6 +517,16 @@ def get_bprop_trace(self):
     return bprop
 
 
+@bprop_getters.register(P.Bernoulli)
+def get_bprop_bernoulli(self):
+    """"Grad definition for 'Bernoulli' operation."""
+
+    def bprop(x, y, out, dout):
+        return zeros_like(x)
+
+    return bprop
+
+
 @bprop_getters.register(Igamma)
 def get_bprop_igamma(self):
     """Grad definition for `Igamma` operation."""
