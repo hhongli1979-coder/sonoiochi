@@ -176,6 +176,7 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimSparseGatherV2, R{InferImplGatherV2, nullptr, true}},
     {prim::kPrimUnsortedSegmentMax, R{InferImplUnsortedSegmentMax, nullptr, true}},
     {prim::kPrimUnsortedSegmentMin, R{InferImplUnsortedSegmentMin, nullptr, true}},
+    {prim::kPrimUnsortedSegmentProd, R{InferImplUnsortedSegmentProd, nullptr, true}},
     {prim::kPrimScatterAdd, R{InferImplScatterAdd, nullptr, true}},
     {prim::kPrimScatterSub, R{InferImplScatterSub, nullptr, true}},
     {prim::kPrimScatterElements, R{InferImplScatterElements, nullptr, true}},
