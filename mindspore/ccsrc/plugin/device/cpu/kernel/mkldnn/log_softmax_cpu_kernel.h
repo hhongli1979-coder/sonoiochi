@@ -23,22 +23,37 @@
 
 namespace mindspore {
 namespace kernel {
-class LogSoftmaxCpuKernelMod : public DeprecatedMKLCpuKernelMod {
+class LogSoftmaxCpuKernelMod : public MKLCpuKernelMod {
  public:
   LogSoftmaxCpuKernelMod() = default;
   ~LogSoftmaxCpuKernelMod() override = default;
 
-  void InitKernel(const CNodePtr &kernel_node) override;
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs) override;
+              const std::vector<AddressPtr> &outputs) override {
+    return kernel_func_(this, inputs, outputs);
+  }
+
+  int Resize(
+    const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+    const std::vector<KernelTensorPtr> &outputs,
+    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
 
  protected:
-  std::vector<KernelAttr> GetOpSupport() override {
-    static std::vector<KernelAttr> support_list = {
-      KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)};
-    return support_list;
-  }
+  std::vector<KernelAttr> GetOpSupport() override;
+
+ private:
+  template <typename T>
+  bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
+
+  using LogSoftmaxFunc = std::function<bool(LogSoftmaxCpuKernelMod *, const std::vector<kernel::AddressPtr> &,
+                                            const std::vector<kernel::AddressPtr> &)>;
+
+  LogSoftmaxFunc kernel_func_;
+  static std::vector<std::pair<KernelAttr, LogSoftmaxFunc>> func_list_;
+  int64_t axis_;
 };
 }  // namespace kernel
 }  // namespace mindspore
