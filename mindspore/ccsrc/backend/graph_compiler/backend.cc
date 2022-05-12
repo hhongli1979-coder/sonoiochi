@@ -966,7 +966,6 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const GraphCompilerInf
       graph->set_need_compile(false);
     }
 
-    std::set<device::DeviceAddress *> value_node_address_set;
     // Update ValueNode device address
     for (auto &value_node : graph->graph_value_nodes()) {
       MS_EXCEPTION_IF_NULL(value_node);
@@ -987,18 +986,18 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const GraphCompilerInf
 
         auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
         auto front_node = AnfAlgo::FetchFrontNodeByBackendNode(value_node, *graph);
+
+        auto old_address = runtime::DeviceTensorStore::GetInstance().Fetch(front_node.get());
+        if (old_address.empty()) {
+          MS_LOG(EXCEPTION) << "Get value node old device address empty";
+        }
+        MS_EXCEPTION_IF_NULL(old_address[0]);
+        device_address->set_ref_count(old_address[0]->ref_count());
+        device_address->ResetRefCount();
+
         device_address->SetNodeIndex(value_node, i);
         runtime::DeviceTensorStore::GetInstance().Insert(front_node.get(), device_address);
-        if (tensor->is_forward_output()) {
-          if (value_node_address_set.find(device_address.get()) != value_node_address_set.end()) {
-            device_address->IncreaseOriginalRefCount();
-            device_address->ResetRefCount();
-            MS_LOG(DEBUG) << "ValueNode " << value_node->DebugString() << " device_address " << device_address.get() <<
-            " ref_count:" << device_address->ref_count();
-          } else {
-            value_node_address_set.insert(device_address.get());
-          }
-        } else {
+        if (!tensor->is_forward_output()) {
           runtime::UpdateRefCount(device_address.get(), true);
         }
       }

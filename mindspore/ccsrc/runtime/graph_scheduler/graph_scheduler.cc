@@ -2007,6 +2007,68 @@ void GraphScheduler::LinkDeviceTensorStoreForAutoMonadActor(const std::vector<Ab
   }
 }
 
+void UpdateRefCountForValueNode(const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  // Initialize device address ref_count
+  for (auto &value_node : graph->graph_value_nodes()) {
+    MS_EXCEPTION_IF_NULL(value_node);
+    auto value = value_node->value();
+    MS_EXCEPTION_IF_NULL(value);
+    if (!value->isa<tensor::Tensor>()) {
+      MS_LOG(WARNING) << "value is not a tensor, value node:" << value_node->DebugString();
+      continue;
+    }
+
+    auto tensor = value->cast<tensor::TensorPtr>();
+    MS_EXCEPTION_IF_NULL(tensor);
+    if (tensor->is_forward_output()) {
+      if (!AnfAlgo::OutputAddrExist(value_node, 0)) {
+        continue;
+      }
+      auto device_address = AnfAlgo::GetMutableOutputAddr(value_node, 0);
+      if (device_address == nullptr) {
+        MS_LOG(WARNING) << "The device address of value node:" << value_node->DebugString() << " is null";
+        continue;
+      }
+      device_address->set_original_ref_count(1);
+      device_address->ResetRefCount();
+    }
+  }
+
+  auto execution_nodes = graph->execution_order();
+  for (auto &node : execution_nodes) {
+    std::vector<KernelWithIndex> real_inputs;
+    common::AnfAlgo::GetRealInputs(node, &real_inputs);
+    for (auto &real_input : real_inputs) {
+      MS_EXCEPTION_IF_NULL(real_input.first);
+      if (real_input.first->isa<ValueNode>()) {
+        auto value_node = real_input.first->cast<ValueNodePtr>();
+        MS_EXCEPTION_IF_NULL(value_node);
+        auto value = value_node->value();
+        MS_EXCEPTION_IF_NULL(value);
+        if (!value->isa<tensor::Tensor>()) {
+          MS_LOG(EXCEPTION) << "Only support tensor type for ValueNode in backend. value:" << value->ToString();
+        }
+
+        auto tensor = value->cast<tensor::TensorPtr>();
+        if (tensor->is_forward_output()) {
+          auto device_sync = tensor->device_address();
+          if (device_sync != nullptr) {
+            if (device_sync->ref_count() != SIZE_MAX) {
+              device_sync->IncreaseOriginalRefCount();
+              device_sync->ResetRefCount();
+            } else {
+              MS_LOG(WARNING) << "The value node tensor is forward output, but the address ref_cout is SIZE_MAX";
+            }
+          } else {
+            MS_LOG(WARNING) << "Value node " << value_node->DebugString() << " tensor device_address is null";
+          }
+        }
+      }
+    }
+  }
+}
+
 void GraphScheduler::PersistDeviceTensor(const GraphCompilerInfo &graph_compiler_info) {
   const auto &parser = graph_compiler_info.control_node_parser_;
   MS_EXCEPTION_IF_NULL(parser);
@@ -2035,6 +2097,8 @@ void GraphScheduler::PersistDeviceTensor(const GraphCompilerInfo &graph_compiler
       }
       SchedulerHelper::AddDeviceTensorStore(front_node.get(), device_tensor, !is_forward_output);
     }
+
+    UpdateRefCountForValueNode(graph);
 
     for (auto &input_node : graph->input_nodes()) {
       MS_EXCEPTION_IF_NULL(input_node);
