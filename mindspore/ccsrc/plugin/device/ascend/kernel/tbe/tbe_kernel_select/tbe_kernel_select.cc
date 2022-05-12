@@ -88,17 +88,17 @@ void TbeKernelSelect::TbeMetadataInfoEx() {
   call_cnt++;
 
   static std::map<std::string, std::vector<std::shared_ptr<KernelBuildInfo>>> select_cache;
-  std::vector<std::shared_ptr<KernelBuildInfo>> tmp_kernel_info_list;
 
   auto kernel_hash_name = GetKernelHashName();
   auto iter = select_cache.find(kernel_hash_name);
   if (iter != select_cache.end()) {
     for (auto &cache_info : iter->second) {
       auto builder = KernelBuildInfo::KernelBuildInfoBuilder(cache_info);
-      tmp_kernel_info_list.emplace_back(builder.Build());
+      kernel_info_list_->emplace_back(builder.Build());
     }
     MS_LOG(DEBUG) << "Select kernel cache hit " << kernel_hash_name << " for node "
                   << cnode_ptr_->fullname_with_scope();
+    return;
   }
 
   if (op_info_ptr->is_dynamic_format()) {
@@ -120,25 +120,25 @@ void TbeKernelSelect::TbeMetadataInfoEx() {
   // check support
   FilterInVaildKernelInfo(*op_info_ptr);
 
-  if (select_cache.find(kernel_hash_name) == select_cache.end()) {
-    for (auto kernel_info : *kernel_info_list_) {
-      auto builder = KernelBuildInfo::KernelBuildInfoBuilder(kernel_info);
-      select_cache[kernel_hash_name].emplace_back(builder.Build());
-    }
-  } else {
-    if (kernel_info_list_->size() != tmp_kernel_info_list.size()) {
-      MS_LOG(EXCEPTION) << "kernel cache size failed! " << kernel_info_list_->size() << " "
-                        << tmp_kernel_info_list.size() << " "
-                        << cnode_ptr_->fullname_with_scope();
-    } else {
-      for (size_t i = 0; i < kernel_info_list_->size(); i++) {
-        if ((*(*kernel_info_list_)[i]) != (*tmp_kernel_info_list[i])) {
-          MS_LOG(EXCEPTION) << "kernel cache item failed! " << cnode_ptr_->fullname_with_scope() << " kernel info "
-          << (*kernel_info_list_)[i]->ToString() << " " << tmp_kernel_info_list[i]->ToString();
-        }
-      }
-    }
+//  if (select_cache.find(kernel_hash_name) == select_cache.end()) {
+  for (auto &kernel_info : *kernel_info_list_) {
+    auto builder = KernelBuildInfo::KernelBuildInfoBuilder(kernel_info);
+    select_cache[kernel_hash_name].emplace_back(builder.Build());
   }
+//  } else {
+//    if (kernel_info_list_->size() != tmp_kernel_info_list.size()) {
+//      MS_LOG(EXCEPTION) << "kernel cache size failed! " << kernel_info_list_->size() << " "
+//                        << tmp_kernel_info_list.size() << " "
+//                        << cnode_ptr_->fullname_with_scope();
+//    } else {
+//      for (size_t i = 0; i < kernel_info_list_->size(); i++) {
+//        if ((*(*kernel_info_list_)[i]) != (*tmp_kernel_info_list[i])) {
+//          MS_LOG(EXCEPTION) << "kernel cache item failed! " << cnode_ptr_->fullname_with_scope() << " kernel info "
+//          << (*kernel_info_list_)[i]->ToString() << " " << tmp_kernel_info_list[i]->ToString();
+//        }
+//      }
+//    }
+//  }
   MS_LOG(INFO) << "Add select kernel cache " << kernel_hash_name << " from node " <<
     cnode_ptr_->fullname_with_scope() << " cache size: " << select_cache.size()
                << " call cnt: " << call_cnt;
