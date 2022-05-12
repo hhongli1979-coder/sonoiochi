@@ -61,9 +61,9 @@ std::string TbeKernelSelect::GetKernelHashName() {
   std::string kernel_hash_name;
   auto json_creator = std::make_shared<SelectTbeJsonCreator>();
   MS_EXCEPTION_IF_NULL(json_creator);
-  bool ret = json_creator->GenJson(cnode_ptr_, &kernel_json);
+  bool ret = json_creator->GenNodeHash(cnode_ptr_, &kernel_json);
   if (!ret) {
-    MS_LOG(EXCEPTION) << "Gen select json failed. [" << cnode_ptr_->fullname_with_scope() << "]";
+    MS_LOG(EXCEPTION) << "Gen node hash failed. [" << cnode_ptr_->fullname_with_scope() << "]";
   }
   kernel_hash_name = json_creator->GetJsonName();
   return kernel_hash_name;
