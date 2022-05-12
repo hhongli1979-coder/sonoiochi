@@ -25,5 +25,13 @@ MS_REG_GPU_KERNEL_ONE(
 MS_REG_GPU_KERNEL_ONE(
   Sort, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeInt32),
   SortGpuKernelMod, float)
+
+MS_REG_GPU_KERNEL_ONE(
+  Sort, KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
+  SortGpuKernelMod, int)
+
+MS_REG_GPU_KERNEL_ONE(
+  Sort, KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt32),
+  SortGpuKernelMod, int64_t)
 }  // namespace kernel
 }  // namespace mindspore

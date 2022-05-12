@@ -20,6 +20,7 @@ import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore.ops import operations as P
 
+
 class SortNet(nn.Cell):
     def __init__(self, axis, descending):
         super(SortNet, self).__init__()
@@ -111,11 +112,13 @@ def sort_3d(descending, nptype):
     np.testing.assert_array_equal(output.asnumpy(), expected_output)
     np.testing.assert_array_equal(indices.asnumpy(), expected_indices)
 
+
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_sort1d_float16():
     sort_1d(False, np.float16)
+
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
@@ -123,11 +126,13 @@ def test_sort1d_float16():
 def test_sort1d_descending_float16():
     sort_1d(True, np.float16)
 
+
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_sort1d_float32():
     sort_1d(False, np.float32)
+
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
@@ -135,11 +140,13 @@ def test_sort1d_float32():
 def test_sort1d_descending_float32():
     sort_1d(True, np.float32)
 
+
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_sort3d_float16():
     sort_3d(False, np.float16)
+
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
@@ -147,14 +154,52 @@ def test_sort3d_float16():
 def test_sort3d_descending_float16():
     sort_3d(True, np.float16)
 
+
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_sort3d_float32():
     sort_3d(False, np.float32)
 
+
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_sort3d_descending_float32():
     sort_3d(True, np.float32)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_sort3d_descending_int16():
+    """
+    Feature: Test gpu kernel sort.
+    Description: test type int16.
+    Expectation: match to np benchmark.
+    """
+    sort_3d(True, np.int16)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_sort3d_descending_int32():
+    """
+    Feature: Test gpu kernel sort.
+    Description: test type int32.
+    Expectation: match to np benchmark.
+    """
+    sort_3d(True, np.int32)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_sort3d_descending_int64():
+    """
+    Feature: Test gpu kernel sort.
+    Description: test type int64.
+    Expectation: match to np benchmark.
+    """
+    sort_3d(True, np.int64)
