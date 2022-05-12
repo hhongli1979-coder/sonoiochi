@@ -34,7 +34,7 @@ constexpr auto kSigmoid = "Sigmoid";
 constexpr auto kTanh = "Tanh";
 constexpr auto kSoftplus = "Softplus";
 constexpr auto kUnKnown = "UnKnown";
-class EltWiseCpuKernelMod : public MKLCpuKernelMod {
+class EltWiseCpuKernelMod : public DeprecatedMKLCpuKernelMod {
  public:
   EltWiseCpuKernelMod() = default;
   explicit EltWiseCpuKernelMod(const std::string &kernel_type) : kernel_type_(kernel_type) {}
@@ -55,7 +55,9 @@ class EltWiseCpuKernelMod : public MKLCpuKernelMod {
       {kLog, {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}},
       {kSigmoid, {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}},
       {kTanh, {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}},
-      {kSoftplus, {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}}};
+      {kSoftplus, {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}},
+      {prim::kPrimMish->name(), {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}},
+      {prim::kPrimMish->name(), {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16)}}};
     auto iter = support_list_map.find(kernel_type_);
     if (iter == support_list_map.end()) {
       MS_LOG(EXCEPTION) << "Does not support " << kernel_type_ << "!";

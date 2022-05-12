@@ -178,14 +178,14 @@ class SummaryLandscape:
 
     Examples:
         >>> import mindspore.nn as nn
-        >>> from mindspore import context
-        >>> from mindspore.train.callback import SummaryCollector, SummaryLandscape
+        >>> from mindspore import set_context, GRAPH_MODE
+        >>> from mindspore import SummaryCollector, SummaryLandscape
         >>> from mindspore import Model
         >>> from mindspore.nn import Loss, Accuracy
         >>>
         >>> if __name__ == '__main__':
         ...     # If the device_target is Ascend, set the device_target to "Ascend"
-        ...     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
+        ...     set_context(mode=GRAPH_MODE, device_target="GPU")
         ...     mnist_dataset_dir = '/path/to/mnist_dataset_directory'
         ...     # The detail of create_dataset method shown in model_zoo.official.cv.lenet.src.dataset.py
         ...     ds_train = create_dataset(mnist_dataset_dir, 32)
@@ -297,9 +297,14 @@ class SummaryLandscape:
         summary_record = SummaryRecord(output_path)
         self._check_device_ids(device_ids)
         if collect_landscape is not None:
-            self._check_collect_landscape_data(collect_landscape)
+            try:
+                self._check_collect_landscape_data(collect_landscape)
+            except (ValueError, TypeError) as err:
+                summary_record.close()
+                raise err
             json_path = os.path.join(self._ckpt_dir, 'train_metadata.json')
             if not os.path.exists(json_path):
+                summary_record.close()
                 raise FileNotFoundError(f'For "{self.__class__.__name__}", '
                                         f'train_metadata.json file path of {json_path} not exists.')
             with open(json_path, 'r') as file:

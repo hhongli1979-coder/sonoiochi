@@ -31,7 +31,7 @@ namespace mindspore {
 namespace kernel {
 constexpr size_t kInputMinNum = 2;
 constexpr size_t kOutputNum = 1;
-class EltWiseGradCpuKernelMod : public NativeCpuKernelMod {
+class EltWiseGradCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   EltWiseGradCpuKernelMod() = default;
   explicit EltWiseGradCpuKernelMod(const std::string &kernel_type) : kernel_type_(kernel_type) {}
@@ -47,7 +47,7 @@ class EltWiseGradCpuKernelMod : public NativeCpuKernelMod {
       return false;
     }
     if (outputs[0]->size == 0) {
-      MS_LOG(WARNING) << "For '" << kernel_name_ << "', the memory size of output should be greater than 0, but got 0.";
+      MS_LOG(WARNING) << "For '" << kernel_name_ << "', the memory size of output must be greater than 0, but got 0.";
       return true;
     }
     return func_obj_->RunFunc(inputs, workspace, outputs);

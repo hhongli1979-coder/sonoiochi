@@ -19,7 +19,7 @@
 #include <set>
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -45,8 +45,10 @@ abstract::TupleShapePtr SoftmaxCrossEntropyWithLogitsInferShape(const PrimitiveP
   // logits and label must have the same shape when is not dynamic
   if (!logits_shape_ptr->IsDynamic() && !label_shape_ptr->IsDynamic()) {
     if (*logits_shape != *label_shape) {
-      MS_EXCEPTION(ValueError) << prim_name << " evaluator arg label shape " << label_shape->ToString()
-                               << " are not consistent with logits shape " << logits_shape->ToString();
+      MS_EXCEPTION(ValueError)
+        << "For '" << prim_name
+        << "', evaluator arg 'label' shape must be consistent with 'logits' shape, but got 'label' shape: "
+        << label_shape->ToString() << ", 'logits' shape: " << logits_shape->ToString() << ".";
     }
   }
   auto logits_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(logits_shape);
@@ -81,7 +83,7 @@ TuplePtr SoftmaxCrossEntropyWithLogitsInferType(const PrimitivePtr &primitive,
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(SoftmaxCrossEntropyWithLogits, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(SoftmaxCrossEntropyWithLogits, BaseOperator);
 AbstractBasePtr SoftmaxCrossEntropyWithLogitsInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                                    const std::vector<AbstractBasePtr> &input_args) {
   auto infer_type = SoftmaxCrossEntropyWithLogitsInferType(primitive, input_args);

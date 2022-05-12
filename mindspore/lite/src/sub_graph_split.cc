@@ -33,12 +33,14 @@
 
 namespace {
 constexpr const int kMaxDepth = 2048;
-}
+constexpr int kOperatorMaxThreadNum = 16;
+}  // namespace
 
 namespace mindspore::lite {
 size_t CommConvMul(std::vector<int> weight_shape, std::vector<int> output_shape) {
-  size_t cost = output_shape[NHWC_N] * output_shape[NHWC_H] * output_shape[NHWC_W] * output_shape[NHWC_C] *
-                weight_shape[NHWC_H] * weight_shape[NHWC_W] * weight_shape[NHWC_C];
+  size_t cost =
+    static_cast<size_t>(output_shape[NHWC_N] * output_shape[NHWC_H] * output_shape[NHWC_W] * output_shape[NHWC_C] *
+                        weight_shape[NHWC_H] * weight_shape[NHWC_W] * weight_shape[NHWC_C]);
   return cost;
 }
 
@@ -217,11 +219,6 @@ const schema::Primitive *SearchSubGraph::CreatePartialPrimitive(int64_t subgraph
 }
 
 void SearchSubGraph::ConvertSubGraphToModel(std::vector<Subgraph> *sub_graphs) {
-#ifndef OPERATOR_PARALLELISM
-  if (sub_graphs->size() != kDefaultSubGraphSize) {
-    return;
-  }
-#endif
   Model::SubGraph *main_graphs = model_->sub_graphs_.front();
 
   for (Subgraph &subgraph : *sub_graphs) {
@@ -271,7 +268,7 @@ void SearchSubGraph::ConvertSubGraphToModel(std::vector<Subgraph> *sub_graphs) {
       VectorErase(&main_graphs->node_indices_, node_index);
       VectorErase(&subgraph.nodes_, node_index);
       cur_node->device_type_ = static_cast<int>(device_type);
-      op_parameters_->at(static_cast<int>(cur_node->output_indices_.at(0)))->thread_num_ = thread_num;
+      op_parameters_->at(cur_node->output_indices_.at(0))->thread_num_ = static_cast<int>(thread_num);
     }
 
     for (uint32_t head_index : subgraph.heads_) {
@@ -914,9 +911,9 @@ SearchSubGraph::SearchSubGraph(const InnerContext *context, Model *model, std::v
 
   major_dt_ = DT_CPU;
   minor_dt_ = DT_CPU;
-  if (context_->IsNpuEnabled()) {
+  if (context_->IsDeviceTypeEnabled(DT_NPU)) {
     major_dt_ = DT_NPU;
-  } else if (context_->IsGpuEnabled()) {
+  } else if (context_->IsDeviceTypeEnabled(DT_GPU)) {
     major_dt_ = DT_GPU;
   }
 
@@ -1073,7 +1070,6 @@ void SearchSubGraph::SubGraphSplit() {
   return;
 }
 
-#ifdef OPERATOR_PARALLELISM
 void SearchSubGraph::InsertNodeBegin(uint32_t index, Subgraph *subgraph, std::vector<size_t> *outputs) {
   size_t last_index = index;
 
@@ -1150,7 +1146,7 @@ void SearchSubGraph::SubGraphSplitByOperator() {
     Subgraph subgraph;
     subgraph.ends_.push_back(out);
     subgraph.device_ = DT_CPU;
-    subgraph.thread_ = context_->thread_num_ > 2 ? (context_->thread_num_ / 2) : 1;
+    subgraph.thread_ = context_->thread_num_ > kOperatorMaxThreadNum ? kOperatorMaxThreadNum : context_->thread_num_;
 
     InsertNodeBegin(static_cast<uint32_t>(out), &subgraph, &outputs_vec);
     for (auto new_out : outputs_vec) {
@@ -1163,5 +1159,4 @@ void SearchSubGraph::SubGraphSplitByOperator() {
   }
   ConvertSubGraphToModel(&sub_graphs_);
 }
-#endif
 }  // namespace mindspore::lite

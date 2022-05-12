@@ -29,6 +29,10 @@ namespace mindspore {
 namespace {
 constexpr int32_t kNumThreads = 8;
 constexpr int kNumDeviceInfo = 2;
+constexpr int kNumMaxTaskQueueSize = 1000;
+constexpr int kNumBindMode = lite::HIGHER_CPU;
+constexpr int32_t kNumInterOpParallel = 0;
+constexpr bool is_enable_parallel = true;
 int GetCoreNum() {
   int core_num = 1;
 #if defined(_MSC_VER) || defined(_WIN32)
@@ -114,31 +118,26 @@ Status ModelPool::SetDefaultOptimalModelNum(const std::shared_ptr<mindspore::Con
   return kSuccess;
 }
 
-Status ModelPool::InitDefaultContext(const std::shared_ptr<mindspore::Context> &context) {
+std::shared_ptr<mindspore::Context> ModelPool::GetDefaultContext() {
   MS_LOG(DEBUG) << "use default config.";
+  auto context = std::make_shared<Context>();
   context->SetThreadNum(kNumThreads);
-  context->SetEnableParallel(true);
-  context->SetThreadAffinity(lite::HIGHER_CPU);
+  context->SetEnableParallel(is_enable_parallel);
+  context->SetInterOpParallelNum(kNumInterOpParallel);
+  context->SetThreadAffinity(kNumBindMode);
   auto &device_list = context->MutableDeviceInfo();
   auto device_info = std::make_shared<CPUDeviceInfo>();
   if (device_info == nullptr) {
     MS_LOG(ERROR) << "device_info is nullptr.";
-    return kLiteNullptr;
+    return nullptr;
   }
   device_info->SetEnableFP16(false);
   device_list.push_back(device_info);
-
-  // set model num
-  auto status = SetDefaultOptimalModelNum(context);
-  if (status != kSuccess) {
-    MS_LOG(ERROR) << "SetDefaultOptimalModelNum failed.";
-    return kLiteError;
-  }
-  return kSuccess;
+  return context;
 }
 
 std::shared_ptr<Context> ModelPool::InitUserDefineContext(const std::shared_ptr<RunnerConfig> &runner_config) {
-  auto context = runner_config->context;
+  auto context = runner_config->GetContext();
   if (context == nullptr) {
     MS_LOG(ERROR) << "user set config context nullptr.";
     return nullptr;
@@ -155,7 +154,6 @@ std::shared_ptr<Context> ModelPool::InitUserDefineContext(const std::shared_ptr<
       return nullptr;
     }
     if (device->GetDeviceType() == kGPU) {
-      workers_num_ = 1;
       return context;
     } else if (device->GetDeviceType() == kCPU) {
       auto cpu_context = device->Cast<CPUDeviceInfo>();
@@ -168,44 +166,26 @@ std::shared_ptr<Context> ModelPool::InitUserDefineContext(const std::shared_ptr<
         MS_LOG(ERROR) << "Invalid thread num " << context->GetThreadNum();
         return nullptr;
       }
-      if (runner_config->workers_num == 0) {
-        // the user does not define the number of models, the default optimal number of models is used
-        auto status = SetDefaultOptimalModelNum(context);
-        if (status != kSuccess) {
-          MS_LOG(ERROR) << "SetDefaultOptimalModelNum failed.";
-          return nullptr;
-        }
-      } else if (runner_config->workers_num > 0) {
-        // User defined number of models
-        workers_num_ = runner_config->workers_num;
-      } else {
-        MS_LOG(ERROR) << "user set worker num" << runner_config->workers_num << " < 0";
-        return nullptr;
-      }
     }
   }
   return context;
 }
 
 std::shared_ptr<Context> ModelPool::InitContext(const std::shared_ptr<RunnerConfig> &runner_config) {
-  auto context = std::make_shared<mindspore::Context>();
-  if (context == nullptr) {
-    MS_LOG(ERROR) << "New context failed in ModelPool.";
-    return nullptr;
-  }
-  if (runner_config != nullptr) {
+  std::shared_ptr<mindspore::Context> context = nullptr;
+  if (runner_config != nullptr && runner_config->GetContext() != nullptr) {
     use_numa_bind_mode_ = numa::NUMAAdapter::GetInstance()->Available() &&
-                          runner_config->context->GetThreadAffinityMode() == lite::HIGHER_CPU;
+                          runner_config->GetContext()->GetThreadAffinityMode() == lite::HIGHER_CPU;
     numa_node_num_ = numa::NUMAAdapter::GetInstance()->NodesNum();
     context = InitUserDefineContext(runner_config);
   } else {
     use_numa_bind_mode_ = numa::NUMAAdapter::GetInstance()->Available();
     numa_node_num_ = numa::NUMAAdapter::GetInstance()->NodesNum();
-    auto status = InitDefaultContext(context);
-    if (status != kSuccess) {
-      MS_LOG(ERROR) << "use default context failed.";
-      return nullptr;
-    }
+    context = GetDefaultContext();
+  }
+  if (context == nullptr) {
+    MS_LOG(ERROR) << "Init context failed. status=" << kLiteNullptr;
+    return nullptr;
   }
   return context;
 }
@@ -225,31 +205,61 @@ Status ModelPool::SetModelBindMode(std::vector<std::vector<int>> *all_model_bind
   return kSuccess;
 }
 
-ModelPoolContextVec ModelPool::CreateModelContext(const std::shared_ptr<RunnerConfig> &runner_config) {
+Status ModelPool::SetWorkersNum(const std::shared_ptr<RunnerConfig> &runner_config,
+                                const std::shared_ptr<Context> &context) {
+  if ((runner_config != nullptr && runner_config->GetWorkersNum() == 0) || runner_config == nullptr) {
+    // the user does not define the number of models, the default optimal number of models is used
+    auto status = SetDefaultOptimalModelNum(context);
+    if (status != kSuccess) {
+      MS_LOG(ERROR) << "SetDefaultOptimalModelNum failed.";
+      return kLiteError;
+    }
+  } else if (runner_config != nullptr && runner_config->GetWorkersNum() > 0) {
+    // User defined number of models
+    workers_num_ = runner_config->GetWorkersNum();
+  } else {
+    MS_LOG(ERROR) << "user set worker num" << runner_config->GetWorkersNum() << " < 0";
+    return kLiteError;
+  }
+  return kSuccess;
+}
+
+ModelPoolConfig ModelPool::CreateModelPoolConfig(const std::shared_ptr<RunnerConfig> &runner_config) {
+  ModelPoolConfig model_pool_config;
   auto init_context = InitContext(runner_config);
   if (init_context == nullptr) {
     MS_LOG(ERROR) << "context is nullptr.";
+    return model_pool_config;
+  }
+  auto status = SetWorkersNum(runner_config, init_context);
+  if (status != kSuccess) {
+    MS_LOG(ERROR) << "set worker num failed.";
+    return model_pool_config;
+  }
+  auto device_num = init_context->MutableDeviceInfo().size();
+  if (device_num == 0) {
+    MS_LOG(ERROR) << "device_info is null.";
     return {};
   }
-
-  auto device_num = init_context->MutableDeviceInfo().size();
   if (device_num > 1) {
     // GPU
-    auto model_pool_context = std::make_shared<ModelPoolContext>();
-    if (model_pool_context == nullptr) {
-      MS_LOG(ERROR) << "model pool context is nullptr.";
-      return {};
+    auto worker_config = std::make_shared<WorkerConfig>();
+    if (worker_config == nullptr) {
+      MS_LOG(ERROR) << "new worker config failed.";
+      return model_pool_config;
     }
-    model_pool_context->context = init_context;
-    model_pool_context->numa_id = -1;
+    worker_config->context = init_context;
+    worker_config->numa_id = -1;
     used_numa_node_num_ = 1;
-    return {model_pool_context};
+    workers_num_ = 1;
+    model_pool_config.push_back(worker_config);
+    return model_pool_config;
   }
   // init all bind list
   std::vector<std::vector<int>> all_model_bind_list;
   std::vector<int> numa_node_id;
   if (init_context->GetThreadAffinityMode() == lite::HIGHER_CPU) {
-    auto status = SetModelBindMode(&all_model_bind_list, &numa_node_id, init_context);
+    status = SetModelBindMode(&all_model_bind_list, &numa_node_id, init_context);
     if (status != kSuccess) {
       MS_LOG(ERROR) << "SetModelBindMode failed.";
       return {};
@@ -260,23 +270,27 @@ ModelPoolContextVec ModelPool::CreateModelContext(const std::shared_ptr<RunnerCo
   }
 
   // create all model context
-  ModelPoolContextVec model_pool_contexts;
   for (size_t i = 0; i < workers_num_; i++) {
     auto context = std::make_shared<Context>();
-    auto model_pool_context = std::make_shared<ModelPoolContext>();
     if (context == nullptr) {
       MS_LOG(ERROR) << "New Context failed.";
       return {};
     }
+    auto worker_config = std::make_shared<WorkerConfig>();
+    if (worker_config == nullptr) {
+      MS_LOG(ERROR) << "new worker config failed.";
+      return {};
+    }
     context->SetThreadNum(init_context->GetThreadNum());
     context->SetEnableParallel(init_context->GetEnableParallel());
+    context->SetInterOpParallelNum(init_context->GetInterOpParallelNum());
     if (init_context->GetThreadAffinityMode() != lite::NO_BIND) {
       // bind by core id
-      model_pool_context->numa_id = numa_node_id[i];
+      worker_config->numa_id = numa_node_id[i];
       context->SetThreadAffinity(all_model_bind_list[i]);
     } else {
       // not bind core , not use numa
-      model_pool_context->numa_id = -1;
+      worker_config->numa_id = -1;
       context->SetThreadAffinity(init_context->GetThreadAffinityMode());
     }
     auto &new_device_list = context->MutableDeviceInfo();
@@ -287,43 +301,70 @@ ModelPoolContextVec ModelPool::CreateModelContext(const std::shared_ptr<RunnerCo
     }
     std::shared_ptr<Allocator> allocator = nullptr;
     if (init_context->MutableDeviceInfo().front()->GetAllocator() == nullptr) {
-      allocator = std::make_shared<DynamicMemAllocator>(model_pool_context->numa_id);
+      allocator = std::make_shared<DynamicMemAllocator>(worker_config->numa_id);
     } else {
-      allocator = std::make_shared<DefaultAllocator>();
+      allocator = init_context->MutableDeviceInfo().front()->GetAllocator();
     }
-    if (numa_allocator_.find(model_pool_context->numa_id) == numa_allocator_.end()) {
-      numa_allocator_.insert(std::make_pair(model_pool_context->numa_id, allocator));
+    if (numa_allocator_.find(worker_config->numa_id) == numa_allocator_.end()) {
+      numa_allocator_.insert(std::make_pair(worker_config->numa_id, allocator));
     }
     device_info->SetAllocator(allocator);
     device_info->SetEnableFP16(false);
     new_device_list.push_back(device_info);
-    model_pool_context->context = context;
-    model_pool_contexts.push_back(model_pool_context);
+    if (runner_config != nullptr) {
+      worker_config->config_info = runner_config->GetConfigInfo();
+    }
+    worker_config->context = context;
+    model_pool_config.push_back(worker_config);
   }
-  return model_pool_contexts;
+  return model_pool_config;
 }
 
 std::vector<MSTensor> ModelPool::GetInputs() {
-  if (model_inputs_.empty()) {
+  std::vector<MSTensor> inputs;
+  if (model_pool_inputs_.empty()) {
     MS_LOG(ERROR) << "model input is empty.";
     return {};
   }
-  return model_inputs_;
+  for (size_t i = 0; i < model_pool_inputs_.size(); i++) {
+    auto tensor = mindspore::MSTensor::CreateTensor(model_pool_inputs_.at(i).Name(),
+                                                    model_pool_inputs_.at(i).DataType(), {}, nullptr, 0);
+    if (tensor == nullptr) {
+      MS_LOG(ERROR) << "create tensor failed.";
+      return {};
+    }
+    tensor->SetShape(model_pool_inputs_.at(i).Shape());
+    inputs.push_back(*tensor);
+    delete tensor;
+  }
+  return inputs;
 }
 
 std::vector<MSTensor> ModelPool::GetOutputs() {
-  if (model_outputs_.empty()) {
+  std::vector<MSTensor> outputs;
+  if (model_pool_outputs_.empty()) {
     MS_LOG(ERROR) << "model output is empty.";
     return {};
   }
-  return model_outputs_;
+  for (size_t i = 0; i < model_pool_outputs_.size(); i++) {
+    auto tensor =
+      mindspore::MSTensor::CreateTensor(model_pool_outputs_.at(i).Name(), model_pool_outputs_.at(i).DataType(),
+                                        model_pool_outputs_.at(i).Shape(), nullptr, 0);
+    if (tensor == nullptr) {
+      MS_LOG(ERROR) << "create tensor failed.";
+      return {};
+    }
+    outputs.push_back(*tensor);
+    delete tensor;
+  }
+  return outputs;
 }
 
 Status ModelPool::Init(const std::string &model_path, const std::shared_ptr<RunnerConfig> &runner_config) {
-  // create model pool context
-  auto model_pool_context = CreateModelContext(runner_config);
-  if (model_pool_context.empty()) {
-    MS_LOG(ERROR) << "CreateModelContext failed, context is empty.";
+  // create model pool config
+  auto model_pool_config = CreateModelPoolConfig(runner_config);
+  if (model_pool_config.empty()) {
+    MS_LOG(ERROR) << "CreateModelPoolConfig failed, context is empty.";
     return kLiteError;
   }
   // create task queue for model pool
@@ -339,42 +380,61 @@ Status ModelPool::Init(const std::string &model_path, const std::shared_ptr<Runn
   }
   // read model by path and init packed weight by buffer
   size_t size = 0;
-  if (graph_buf_ != nullptr) {
-    delete[] graph_buf_;
-    graph_buf_ = nullptr;
-  }
-  graph_buf_ = lite::ReadFile(model_path.c_str(), &size);
-  if (graph_buf_ == nullptr) {
+  auto graph_buf = lite::ReadFile(model_path.c_str(), &size);
+  if (graph_buf == nullptr) {
     MS_LOG(ERROR) << "read file failed.";
-    return kLiteError;
-  }
-  auto ret = lite::PackWeightManager::GetInstance()->InitWeightManagerByBuf(graph_buf_);
-  if (ret != kSuccess) {
-    MS_LOG(ERROR) << "InitWeightManagerByBuf failed.";
-    return kLiteError;
+    return kLiteNullptr;
   }
   // create worker
   std::shared_ptr<ModelWorker> model_worker = nullptr;
+  if (model_pool_config.size() != workers_num_) {
+    MS_LOG(ERROR) << "model pool config size is wrong.";
+    return kLiteError;
+  }
   for (size_t i = 0; i < workers_num_; i++) {
-    int numa_node_id = model_pool_context[i]->numa_id;
+    int numa_node_id = model_pool_config[i]->numa_id;
+    auto ret = lite::PackWeightManager::GetInstance()->InitByBuf(graph_buf, size, numa_node_id);
+    MS_CHECK_FALSE_MSG(ret != kSuccess, kLiteError, "InitWeightManagerByBuf failed.");
+    auto new_model_buf = lite::PackWeightManager::GetInstance()->GetNumaModelBuf(graph_buf, numa_node_id);
+    MS_CHECK_TRUE_MSG(new_model_buf != nullptr, kLiteError, "get model buf is nullptr from PackWeightManager");
     model_worker = std::make_shared<ModelWorker>();
     if (model_worker == nullptr) {
       MS_LOG(ERROR) << "model worker is nullptr.";
-      return kLiteError;
-    }
-    auto status = model_worker->Init(graph_buf_, size, model_pool_context[i]->context, numa_node_id);
-    if (status != kSuccess) {
-      MS_LOG(ERROR) << " model thread init failed.";
-      return kLiteError;
+      return kLiteNullptr;
     }
     int task_queue_id = numa_node_id != -1 ? numa_node_id : 0;
     predict_task_queue_->IncreaseWaitModelNum(1, task_queue_id);
-    model_worker_vec_.push_back(std::thread(&ModelWorker::Run, model_worker, task_queue_id, predict_task_queue_));
+    worker_thread_vec_.push_back(std::thread(&ModelWorker::CreateThreadWorker, model_worker, new_model_buf, size,
+                                             model_pool_config[i], predict_task_queue_, &create_worker_success_));
+    all_model_worker_.push_back(model_worker);
+  }
+  for (size_t i = 0; i < workers_num_; i++) {
+    auto work = all_model_worker_[i];
+    work->WaitCreateWorkerDone();
+    if (!create_worker_success_) {
+      MS_LOG(ERROR) << "init failed.";
+      return kLiteError;
+    }
   }
   // init model pool input and output
   if (model_worker != nullptr) {
-    model_inputs_ = model_worker->GetInputs();
-    model_outputs_ = model_worker->GetOutputs();
+    model_pool_inputs_ = model_worker->GetInputs();
+    model_pool_outputs_ = model_worker->GetOutputs();
+  }
+  if (graph_buf != nullptr) {
+    delete[] graph_buf;
+    graph_buf = nullptr;
+  }
+  return kSuccess;
+}
+
+Status ModelPool::UpdateConfig(const std::string &section, const std::pair<std::string, std::string> &config) {
+  for (auto &worker : all_model_worker_) {
+    auto status = worker->UpdateConfig(section, config);
+    if (status != kSuccess) {
+      MS_LOG(ERROR) << "model pool update config failed, status=" << status;
+      return status;
+    }
   }
   return kSuccess;
 }
@@ -546,7 +606,7 @@ Status ModelPool::FreeSplitTensor(std::vector<std::vector<MSTensor>> *new_inputs
   return kSuccess;
 }
 
-void ModelPool::GetMaxWaitWorkerNum(int *max_wait_worker_node_id, int *max_wait_worker_num) {
+std::shared_ptr<ModelWorker> ModelPool::GetMaxWaitWorkerNum(int *max_wait_worker_node_id, int *max_wait_worker_num) {
   *max_wait_worker_node_id = 0;
   *max_wait_worker_num = predict_task_queue_->GetWaitModelNum(0);
   for (int i = 1; i < used_numa_node_num_; i++) {
@@ -556,67 +616,108 @@ void ModelPool::GetMaxWaitWorkerNum(int *max_wait_worker_node_id, int *max_wait_
       *max_wait_worker_node_id = i;
     }
   }
+  if (*max_wait_worker_num > 0 && !use_split_batch_) {
+    for (auto &worker : all_model_worker_) {
+      if (worker->IsAvailable()) {
+        return worker;
+      }
+    }
+  }
+  return nullptr;
+}
+
+Status ModelPool::PredictBySplitBatch(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs,
+                                      const MSKernelCallBack &before, const MSKernelCallBack &after,
+                                      int max_wait_worker_node_id) {
+  size_t batch_split_num = predict_task_queue_->GetWaitModelNum(max_wait_worker_node_id);
+  predict_task_queue_->DecreaseWaitModelNum(batch_split_num, max_wait_worker_node_id);
+  std::vector<std::vector<MSTensor>> new_inputs;
+  std::vector<std::vector<MSTensor>> new_outputs;
+  auto status = SplitInputTensorByBatch(inputs, &new_inputs, batch_split_num);
+  if (status != kSuccess) {
+    MS_LOG(ERROR) << "model pool split input tensor by batch failed.";
+    return kLiteError;
+  }
+  status = SplitOutputTensorByBatch(&new_outputs, outputs, batch_split_num);
+  if (status != kSuccess) {
+    MS_LOG(ERROR) << "model pool split output tensor by batch failed.";
+    return kLiteError;
+  }
+
+  std::vector<std::shared_ptr<PredictTask>> tasks;
+  for (size_t i = 0; i < batch_split_num; i++) {
+    auto predict_task = std::make_shared<PredictTask>(&new_inputs[i], &new_outputs.at(i), before, after);
+    if (predict_task == nullptr) {
+      MS_LOG(ERROR) << "predict task is nullptr.";
+      return kLiteNullptr;
+    }
+    predict_task_queue_->PushPredictTask(predict_task, max_wait_worker_node_id);
+    tasks.push_back(predict_task);
+  }
+  predict_task_mutex_.unlock();
+  for (size_t i = 0; i < batch_split_num; i++) {
+    predict_task_queue_->WaitUntilPredictActive(tasks[i]);
+  }
+  status = ConcatPredictOutput(&new_outputs, outputs, max_wait_worker_node_id);
+  if (status != kSuccess) {
+    MS_LOG(ERROR) << "ConcatPredictOutput failed.";
+    return kLiteError;
+  }
+  status = FreeSplitTensor(&new_inputs, &new_outputs);
+  if (status != kSuccess) {
+    MS_LOG(ERROR) << "free split tensor failed.";
+    return kLiteError;
+  }
+  predict_task_queue_->IncreaseWaitModelNum(batch_split_num, max_wait_worker_node_id);
+  return kSuccess;
 }
 
 Status ModelPool::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs,
                           const MSKernelCallBack &before, const MSKernelCallBack &after) {
-  mtx_split_task_.lock();
+  predict_task_mutex_.lock();
   int max_wait_worker_node_id = 0;
   int max_wait_worker_num = 0;
-  GetMaxWaitWorkerNum(&max_wait_worker_node_id, &max_wait_worker_num);
-
+  auto available_worker = GetMaxWaitWorkerNum(&max_wait_worker_node_id, &max_wait_worker_num);
+  if (inputs.size() == 0 || inputs.front().Shape().size() == 0) {
+    MS_LOG(ERROR) << "inputs is invalid. input size: " << inputs.size();
+    return kLiteError;
+  }
   auto batch = inputs[0].Shape()[0];
   if (use_split_batch_ && predict_task_queue_->GetTaskNum(max_wait_worker_node_id) == 0 && max_wait_worker_num > 1 &&
       batch >= max_wait_worker_num) {
-    size_t batch_split_num = predict_task_queue_->GetWaitModelNum(max_wait_worker_node_id);
-    predict_task_queue_->DecreaseWaitModelNum(batch_split_num, max_wait_worker_node_id);
-    std::vector<std::vector<MSTensor>> new_inputs;
-    std::vector<std::vector<MSTensor>> new_outputs;
-    auto status = SplitInputTensorByBatch(inputs, &new_inputs, batch_split_num);
+    // split batch
+    auto status = PredictBySplitBatch(inputs, outputs, before, after, max_wait_worker_node_id);
     if (status != kSuccess) {
-      MS_LOG(ERROR) << "model pool split input tensor by batch failed.";
+      predict_task_mutex_.unlock();
+      MS_LOG(ERROR) << "do split batch failed. ret=" << status;
       return kLiteError;
     }
-    status = SplitOutputTensorByBatch(&new_outputs, outputs, batch_split_num);
-    if (status != kSuccess) {
-      MS_LOG(ERROR) << "model pool split output tensor by batch failed.";
+    return kSuccess;
+  } else if (available_worker != nullptr) {
+    // dispatch tasks directly to workers
+    predict_task_mutex_.unlock();
+    auto ret = available_worker->Predict(inputs, outputs, before, after);
+    if (ret != kSuccess) {
+      MS_LOG(ERROR) << "direct predict failed.";
       return kLiteError;
     }
-
-    std::vector<std::shared_ptr<PredictTask>> tasks;
-    for (size_t i = 0; i < batch_split_num; i++) {
-      auto predict_task = std::make_shared<PredictTask>(&new_inputs[i], &new_outputs.at(i), before, after);
-      if (predict_task == nullptr) {
-        MS_LOG(ERROR) << "predict task is nullptr.";
-        return kLiteNullptr;
-      }
-      predict_task_queue_->PushPredictTask(predict_task, max_wait_worker_node_id);
-      tasks.push_back(predict_task);
-    }
-    mtx_split_task_.unlock();
-    for (size_t i = 0; i < batch_split_num; i++) {
-      predict_task_queue_->WaitUntilPredictActive(tasks[i]);
-    }
-    status = ConcatPredictOutput(&new_outputs, outputs, max_wait_worker_node_id);
-    if (status != kSuccess) {
-      MS_LOG(ERROR) << "ConcatPredictOutput failed.";
-      return kLiteError;
-    }
-    status = FreeSplitTensor(&new_inputs, &new_outputs);
-    if (status != kSuccess) {
-      MS_LOG(ERROR) << "free split tensor failed.";
-      return kLiteError;
-    }
-    predict_task_queue_->IncreaseWaitModelNum(batch_split_num, max_wait_worker_node_id);
+    return kSuccess;
   } else {
+    // do predict
+    if (predict_task_queue_->GetTaskNum(max_wait_worker_node_id) > kNumMaxTaskQueueSize) {
+      MS_LOG(ERROR) << "The number of waiting tasks in the queue exceeds the limit, ret=" << kLiteServiceDeny;
+      predict_task_mutex_.unlock();
+      return kLiteServiceDeny;
+    }
     predict_task_queue_->DecreaseWaitModelNum(1, max_wait_worker_node_id);
     auto predict_task = std::make_shared<PredictTask>(&inputs, outputs, before, after);
     if (predict_task == nullptr) {
       MS_LOG(ERROR) << "predict_task is nullptr.";
+      predict_task_mutex_.unlock();
       return kLiteNullptr;
     }
     predict_task_queue_->PushPredictTask(predict_task, max_wait_worker_node_id);
-    mtx_split_task_.unlock();
+    predict_task_mutex_.unlock();
     predict_task_queue_->WaitUntilPredictActive(predict_task);
     predict_task_queue_->IncreaseWaitModelNum(1, max_wait_worker_node_id);
   }
@@ -624,15 +725,13 @@ Status ModelPool::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
 }
 
 ModelPool::~ModelPool() {
-  predict_task_queue_->SetPredictTaskDone();
-  for (auto &th : model_worker_vec_) {
+  if (predict_task_queue_ != nullptr) {
+    predict_task_queue_->SetPredictTaskDone();
+  }
+  for (auto &th : worker_thread_vec_) {
     if (th.joinable()) {
       th.join();
     }
-  }
-  if (graph_buf_ != nullptr) {
-    delete[] graph_buf_;
-    graph_buf_ = nullptr;
   }
 }
 }  // namespace mindspore

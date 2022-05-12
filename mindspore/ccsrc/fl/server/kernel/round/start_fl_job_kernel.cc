@@ -51,6 +51,21 @@ void StartFLJobKernel::InitKernel(size_t) {
   return;
 }
 
+bool StartFLJobKernel::VerifyFLJobRequest(const schema::RequestFLJob *start_fl_job_req) {
+  MS_ERROR_IF_NULL_W_RET_VAL(start_fl_job_req, false);
+  MS_ERROR_IF_NULL_W_RET_VAL(start_fl_job_req->fl_id(), false);
+  MS_ERROR_IF_NULL_W_RET_VAL(start_fl_job_req->fl_name(), false);
+  MS_ERROR_IF_NULL_W_RET_VAL(start_fl_job_req->timestamp(), false);
+
+  if (ps::PSContext::instance()->pki_verify()) {
+    MS_ERROR_IF_NULL_W_RET_VAL(start_fl_job_req->key_attestation(), false);
+    MS_ERROR_IF_NULL_W_RET_VAL(start_fl_job_req->equip_cert(), false);
+    MS_ERROR_IF_NULL_W_RET_VAL(start_fl_job_req->equip_ca_cert(), false);
+    MS_ERROR_IF_NULL_W_RET_VAL(start_fl_job_req->sign_data(), false);
+  }
+  return true;
+}
+
 bool StartFLJobKernel::Launch(const uint8_t *req_data, size_t len,
                               const std::shared_ptr<ps::core::MessageHandler> &message) {
   MS_LOG(DEBUG) << "Launching StartFLJobKernel kernel.";
@@ -72,8 +87,8 @@ bool StartFLJobKernel::Launch(const uint8_t *req_data, size_t len,
   }
 
   const schema::RequestFLJob *start_fl_job_req = flatbuffers::GetRoot<schema::RequestFLJob>(req_data);
-  if (start_fl_job_req == nullptr) {
-    std::string reason = "Building flatbuffers schema failed for RequestFLJob.";
+  if (!VerifyFLJobRequest(start_fl_job_req)) {
+    std::string reason = "Verify flatbuffers schema failed for RequestFLJob.";
     BuildStartFLJobRsp(
       fbb, schema::ResponseCode_RequestError, reason, false,
       std::to_string(LocalMetaStore::GetInstance().value<uint64_t>(kCtxIterationNextRequestTimestamp)));
@@ -100,6 +115,9 @@ bool StartFLJobKernel::Launch(const uint8_t *req_data, size_t len,
   }
 
   DeviceMeta device_meta = CreateDeviceMetadata(start_fl_job_req);
+  uint64_t start_fl_job_time =
+    std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+  device_meta.set_now_time(start_fl_job_time);
   result_code = ReadyForStartFLJob(fbb, device_meta);
   if (result_code != ResultCode::kSuccess) {
     SendResponseMsg(message, fbb->GetBufferPointer(), fbb->GetSize());
@@ -107,8 +125,7 @@ bool StartFLJobKernel::Launch(const uint8_t *req_data, size_t len,
   }
   PBMetadata metadata;
   *metadata.mutable_device_meta() = device_meta;
-  std::string update_reason = "";
-  if (!DistributedMetadataStore::GetInstance().UpdateMetadata(kCtxDeviceMetas, metadata, &update_reason)) {
+  if (!DistributedMetadataStore::GetInstance().UpdateMetadata(kCtxDeviceMetas, metadata)) {
     std::string reason = "Updating device metadata failed for fl id " + device_meta.fl_id();
     BuildStartFLJobRsp(
       fbb, schema::ResponseCode_OutOfTime, reason, false,
@@ -116,7 +133,6 @@ bool StartFLJobKernel::Launch(const uint8_t *req_data, size_t len,
     SendResponseMsg(message, fbb->GetBufferPointer(), fbb->GetSize());
     return false;
   }
-
   // If calling ReportCount before ReadyForStartFLJob, the result will be inconsistent if the device is not selected.
   result_code = CountForStartFLJob(fbb, start_fl_job_req);
   if (result_code != ResultCode::kSuccess) {
@@ -151,14 +167,10 @@ bool StartFLJobKernel::Launch(const uint8_t *req_data, size_t len,
 
 bool StartFLJobKernel::JudgeFLJobCert(const std::shared_ptr<FBBuilder> &fbb,
                                       const schema::RequestFLJob *start_fl_job_req) {
-  MS_ERROR_IF_NULL_W_RET_VAL(start_fl_job_req, false);
-  MS_ERROR_IF_NULL_W_RET_VAL(start_fl_job_req->fl_id(), false);
-  MS_ERROR_IF_NULL_W_RET_VAL(start_fl_job_req->timestamp(), false);
-
   std::string fl_id = start_fl_job_req->fl_id()->str();
   std::string timestamp = start_fl_job_req->timestamp()->str();
   auto sign_data_vector = start_fl_job_req->sign_data();
-  if (sign_data_vector == nullptr || sign_data_vector->size() == 0) {
+  if (sign_data_vector->size() == 0) {
     std::string reason = "sign data is empty.";
     BuildStartFLJobRsp(
       fbb, schema::ResponseCode_RequestError, reason, false,
@@ -171,10 +183,6 @@ bool StartFLJobKernel::JudgeFLJobCert(const std::shared_ptr<FBBuilder> &fbb,
   for (unsigned int i = 0; i < sign_data_vector->size(); i++) {
     sign_data[i] = sign_data_vector->Get(i);
   }
-
-  MS_ERROR_IF_NULL_W_RET_VAL(start_fl_job_req->key_attestation(), false);
-  MS_ERROR_IF_NULL_W_RET_VAL(start_fl_job_req->equip_cert(), false);
-  MS_ERROR_IF_NULL_W_RET_VAL(start_fl_job_req->equip_ca_cert(), false);
 
   std::string key_attestation = start_fl_job_req->key_attestation()->str();
   std::string equip_cert = start_fl_job_req->equip_cert()->str();
@@ -202,13 +210,6 @@ bool StartFLJobKernel::JudgeFLJobCert(const std::shared_ptr<FBBuilder> &fbb,
 
 bool StartFLJobKernel::StoreKeyAttestation(const std::shared_ptr<FBBuilder> &fbb,
                                            const schema::RequestFLJob *start_fl_job_req) {
-  // update key attestation
-  if (start_fl_job_req == nullptr) {
-    return false;
-  }
-  MS_ERROR_IF_NULL_W_RET_VAL(start_fl_job_req->fl_id(), false);
-  MS_ERROR_IF_NULL_W_RET_VAL(start_fl_job_req->key_attestation(), false);
-
   std::string fl_id = start_fl_job_req->fl_id()->str();
   std::string key_attestation = start_fl_job_req->key_attestation()->str();
 
@@ -248,8 +249,6 @@ void StartFLJobKernel::OnFirstCountEvent(const std::shared_ptr<ps::core::Message
 
 ResultCode StartFLJobKernel::ReachThresholdForStartFLJob(const std::shared_ptr<FBBuilder> &fbb,
                                                          const schema::RequestFLJob *start_fl_job_req) {
-  MS_ERROR_IF_NULL_W_RET_VAL(start_fl_job_req, ResultCode::kFail);
-  MS_ERROR_IF_NULL_W_RET_VAL(start_fl_job_req->fl_id(), ResultCode::kFail);
   if (DistributedCountService::GetInstance().CountReachThreshold(name_, start_fl_job_req->fl_id()->str())) {
     std::string reason = "Current amount for startFLJob has reached the threshold. Please startFLJob later.";
     BuildStartFLJobRsp(
@@ -262,10 +261,6 @@ ResultCode StartFLJobKernel::ReachThresholdForStartFLJob(const std::shared_ptr<F
 }
 
 DeviceMeta StartFLJobKernel::CreateDeviceMetadata(const schema::RequestFLJob *start_fl_job_req) {
-  MS_ERROR_IF_NULL_W_RET_VAL(start_fl_job_req, {});
-  MS_ERROR_IF_NULL_W_RET_VAL(start_fl_job_req->fl_name(), {});
-  MS_ERROR_IF_NULL_W_RET_VAL(start_fl_job_req->fl_id(), {});
-
   std::string fl_name = start_fl_job_req->fl_name()->str();
   std::string fl_id = start_fl_job_req->fl_id()->str();
   int data_size = start_fl_job_req->data_size();
@@ -296,11 +291,7 @@ ResultCode StartFLJobKernel::ReadyForStartFLJob(const std::shared_ptr<FBBuilder>
 
 ResultCode StartFLJobKernel::CountForStartFLJob(const std::shared_ptr<FBBuilder> &fbb,
                                                 const schema::RequestFLJob *start_fl_job_req) {
-  MS_ERROR_IF_NULL_W_RET_VAL(start_fl_job_req, ResultCode::kFail);
-  MS_ERROR_IF_NULL_W_RET_VAL(start_fl_job_req->fl_id(), ResultCode::kFail);
-
-  std::string count_reason = "";
-  if (!DistributedCountService::GetInstance().Count(name_, start_fl_job_req->fl_id()->str(), &count_reason)) {
+  if (!DistributedCountService::GetInstance().Count(name_, start_fl_job_req->fl_id()->str())) {
     std::string reason =
       "Counting start fl job request failed for fl id " + start_fl_job_req->fl_id()->str() + ", Please retry later.";
     BuildStartFLJobRsp(

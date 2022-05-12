@@ -25,7 +25,7 @@ namespace mindspore {
 namespace kernel {
 constexpr size_t INPUT_NUM = 6;
 template <typename T, typename S>
-class FusedWeightDecayMomentumGpuKernelMod : public NativeGpuKernelMod {
+class FusedWeightDecayMomentumGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   FusedWeightDecayMomentumGpuKernelMod() : element_num_(1), is_null_input_(false) {}
   ~FusedWeightDecayMomentumGpuKernelMod() override = default;
@@ -51,7 +51,7 @@ class FusedWeightDecayMomentumGpuKernelMod : public NativeGpuKernelMod {
     size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     kernel_node_ = kernel_node;
     if (input_num != INPUT_NUM) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be " << INPUT_NUM << ", but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be " << INPUT_NUM << ", but got "
                         << input_num;
     }
 

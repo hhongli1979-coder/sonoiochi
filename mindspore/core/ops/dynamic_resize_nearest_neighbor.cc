@@ -22,7 +22,7 @@
 #include "ops/op_utils.h"
 #include "ops/dynamic_resize_nearest_neighbor.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -57,12 +57,14 @@ abstract::ShapePtr DynamicResizeNearestNeighborInferShape(const PrimitivePtr &pr
       auto min_value = size->cast<abstract::AbstractTensorPtr>()->get_min_value();
       auto max_value = size->cast<abstract::AbstractTensorPtr>()->get_max_value();
       if (!min_value || !max_value) {
-        MS_EXCEPTION(ValueError) << "For ResizeNearestNeighbor, inputs['size'] min or max value is empty.";
+        MS_EXCEPTION(ValueError) << "For 'ResizeNearestNeighbor', inputs['size'] min or max value is can not be empty.";
       }
       min_size = GetValue<std::vector<int64_t>>(min_value);
       max_size = GetValue<std::vector<int64_t>>(max_value);
       if (min_size.size() != size_size || max_size.size() != size_size) {
-        MS_EXCEPTION(ValueError) << "For ResizeNearestNeighbor, inputs['size'] min or max value size is not 2.";
+        MS_EXCEPTION(ValueError)
+          << "For 'ResizeNearestNeighbor', inputs['size'] min and max value size must be 2, but got min: "
+          << min_size.size() << ",  max: " << max_size.size() << ".";
       }
     }
   } else if (size->isa<abstract::AbstractTuple>()) {
@@ -120,7 +122,7 @@ TypePtr DynamicResizeNearestNeighborInferType(const PrimitivePtr &prim,
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(DynamicResizeNearestNeighbor, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(DynamicResizeNearestNeighbor, BaseOperator);
 AbstractBasePtr DynamicResizeNearestNeighborInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                                   const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();

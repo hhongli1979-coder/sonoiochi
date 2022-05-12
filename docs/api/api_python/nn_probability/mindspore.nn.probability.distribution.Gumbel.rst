@@ -16,7 +16,7 @@ mindspore.nn.probability.distribution.Gumbel
     - **loc** (int, float, list, numpy.ndarray, Tensor) - Gumbel分布的位置。
     - **scale** (int, float, list, numpy.ndarray, Tensor) - Gumbel分布的尺度。
     - **seed** (int) - 采样时使用的种子。如果为None，则使用全局种子。默认值：0。
-    - **dtype** (mindspore.dtype) - 分布类型。默认值：mindspore.float32。
+    - **dtype** (mindspore.dtype) - 分布类型。默认值：mstype.float32。
     - **name** (str) - 分布的名称。默认值：'Gumbel'。
 
     .. note:: 
@@ -207,6 +207,7 @@ mindspore.nn.probability.distribution.Gumbel
         计算标准差。
 
         **参数：**
+        
         - **loc** (Tensor) - 分布位置参数。默认值：None。
         - **scale** (Tensor) - 分布比例参数。默认值：None。
 

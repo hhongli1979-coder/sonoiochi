@@ -45,14 +45,14 @@ TypePtr LogSoftmaxGradInferType(const PrimitivePtr &prim, const std::vector<Abst
   auto x_type = input_args[1]->BuildType();
   MS_EXCEPTION_IF_NULL(x_type);
   if (!x_type->isa<TensorType>()) {
-    MS_EXCEPTION(TypeError) << "The " << prim_name << "'s "
-                            << " input must be tensor type but got " << x_type->ToString();
+    MS_EXCEPTION(TypeError) << "For '" << prim_name << "', input must be a Tensor, but got: " << x_type->ToString()
+                            << ".";
   }
   return x_type;
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(LogSoftmaxGrad, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(LogSoftmaxGrad, BaseOperator);
 void LogSoftmaxGrad::Init(const int64_t axis) { this->set_axis(axis); }
 
 void LogSoftmaxGrad::set_axis(const int64_t axis) { (void)this->AddAttr(kAxis, api::MakeValue(axis)); }

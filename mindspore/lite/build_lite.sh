@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -82,15 +82,24 @@ build_lite_x86_64_jni_and_jar() {
     cp ./libmindspore-lite-jni.so ${LITE_JAVA_PATH}/java/linux_x86/libs/
     cp ./libmindspore-lite-jni.so ${LITE_JAVA_PATH}/native/libs/linux_x86/
     cp ./libmindspore-lite-jni.so ${INSTALL_PREFIX}/${pkg_name}/runtime/lib/
-    cp ./libmindspore-lite-jni.so ${LITE_JAVA_PATH}/src/main/resources/com/mindspore/lite/linux_x86_64/
-    cp ${BASEPATH}/output/tmp/${pkg_name}/runtime/lib/libmindspore-lite.so ${LITE_JAVA_PATH}/src/main/resources/com/mindspore/lite/linux_x86_64/
-    if [ -f "${BASEPATH}/output/tmp/${pkg_name}/runtime/third_party/glog/libglog.so.0" ]; then
+    cp ${BASEPATH}/output/tmp/${pkg_name}/runtime/lib/*.so ${LITE_JAVA_PATH}/src/main/resources/com/mindspore/lite/linux_x86_64/
+    LIB_GLOG="libglog.so*"
+    if [ -f "`echo ${BASEPATH}/output/tmp/${pkg_name}/runtime/third_party/glog/${LIB_GLOG}`" ]; then
       cp ${BASEPATH}/output/tmp/${pkg_name}/runtime/third_party/glog/libglog.so* ${LITE_JAVA_PATH}/src/main/resources/com/mindspore/lite/linux_x86_64/libglog.so
+    fi
+    LIB_JPEG="libjpeg.so*"
+    if [ -f "`echo ${BASEPATH}/output/tmp/${pkg_name}/runtime/third_party/libjpeg-turbo/lib/${LIB_JPEG}`" ]; then
+      cp ${BASEPATH}/output/tmp/${pkg_name}/runtime/third_party/libjpeg-turbo/lib/${LIB_JPEG} ${LITE_JAVA_PATH}/src/main/resources/com/mindspore/lite/linux_x86_64/
+    fi
+    LIB_TURBOJPEG="libturbojpeg.so*"
+    if [ -f "`echo ${BASEPATH}/output/tmp/${pkg_name}/runtime/third_party/libjpeg-turbo/lib/${LIB_TURBOJPEG}`" ]; then
+      cp ${BASEPATH}/output/tmp/${pkg_name}/runtime/third_party/libjpeg-turbo/lib/${LIB_TURBOJPEG} ${LITE_JAVA_PATH}/src/main/resources/com/mindspore/lite/linux_x86_64/
     fi
     if [[ "X$is_train" = "Xon" ]]; then
       cp ./libmindspore-lite-train-jni.so ${LITE_JAVA_PATH}/java/linux_x86/libs/
       cp ./libmindspore-lite-train-jni.so ${LITE_JAVA_PATH}/native/libs/linux_x86/
       cp ./libmindspore-lite-train-jni.so ${INSTALL_PREFIX}/${pkg_name}/runtime/lib/
+      cp ./libmindspore-lite-train-jni.so ${LITE_JAVA_PATH}/src/main/resources/com/mindspore/lite/linux_x86_64/
     fi
 
     cd ${LITE_JAVA_PATH}/java
@@ -112,7 +121,7 @@ build_lite_x86_64_jni_and_jar() {
     if [[ "X$is_train" = "Xon" ]]; then
         ${gradle_command} clean -p ${LITE_JAVA_PATH}/java/fl_client
         ${gradle_command} createFlatBuffers -p ${LITE_JAVA_PATH}/java/fl_client
-        ${gradle_command} build -p ${LITE_JAVA_PATH}/java/fl_client
+        ${gradle_command} build -p ${LITE_JAVA_PATH}/java/fl_client -x test
         ${gradle_command} clearJar -p ${LITE_JAVA_PATH}/java/fl_client
         ${gradle_command} flReleaseJarX86 --rerun-tasks -p ${LITE_JAVA_PATH}/java/fl_client
         cp ${LITE_JAVA_PATH}/java/fl_client/build/libs/jarX86/mindspore-lite-java-flclient.jar ${INSTALL_PREFIX}/${pkg_name}/runtime/lib/
@@ -181,14 +190,25 @@ build_lite_aarch64_jni_and_jar() {
     cp ./libmindspore-lite-jni.so ${LITE_JAVA_PATH}/native/libs/linux_aarch64/
     cp ./libmindspore-lite-jni.so ${LITE_JAVA_PATH}/src/main/resources/com/mindspore/lite/linux_aarch64/
     cp ./libmindspore-lite-jni.so ${BASEPATH}/output/tmp/${pkg_name}/runtime/lib/
-    cp ${BASEPATH}/output/tmp/${pkg_name}/runtime/lib/libmindspore-lite.so ${LITE_JAVA_PATH}/src/main/resources/com/mindspore/lite/linux_aarch64/
-    if [ -f "${BASEPATH}/output/tmp/${pkg_name}/runtime/third_party/glog/libglog.so.0" ]; then
+
+    cp ${BASEPATH}/output/tmp/${pkg_name}/runtime/lib/*.so ${LITE_JAVA_PATH}/src/main/resources/com/mindspore/lite/linux_aarch64/
+    LIB_GLOG="libglog.so*"
+    if [ -f "`echo ${BASEPATH}/output/tmp/${pkg_name}/runtime/third_party/glog/${LIB_GLOG}`" ]; then
       cp ${BASEPATH}/output/tmp/${pkg_name}/runtime/third_party/glog/libglog.so* ${LITE_JAVA_PATH}/src/main/resources/com/mindspore/lite/linux_aarch64/libglog.so
+    fi
+    LIB_JPEG="libjpeg.so*"
+    if [ -f "`echo ${BASEPATH}/output/tmp/${pkg_name}/runtime/third_party/libjpeg-turbo/lib/${LIB_JPEG}`" ]; then
+      cp ${BASEPATH}/output/tmp/${pkg_name}/runtime/third_party/libjpeg-turbo/lib/${LIB_JPEG} ${LITE_JAVA_PATH}/src/main/resources/com/mindspore/lite/linux_aarch64/
+    fi
+    LIB_TURBOJPEG="libturbojpeg.so*"
+    if [ -f "`echo ${BASEPATH}/output/tmp/${pkg_name}/runtime/third_party/libjpeg-turbo/lib/${LIB_TURBOJPEG}`" ]; then
+      cp ${BASEPATH}/output/tmp/${pkg_name}/runtime/third_party/libjpeg-turbo/lib/${LIB_TURBOJPEG} ${LITE_JAVA_PATH}/src/main/resources/com/mindspore/lite/linux_aarch64/
     fi
     if [[ "X$is_train" = "Xon" ]]; then
       cp ./libmindspore-lite-train-jni.so ${LITE_JAVA_PATH}/java/linux_aarch64/libs/
       cp ./libmindspore-lite-train-jni.so ${LITE_JAVA_PATH}/native/libs/linux_aarch64/
       cp ./libmindspore-lite-train-jni.so ${BASEPATH}/output/tmp/${pkg_name}/runtime/lib/
+      cp ./libmindspore-lite-train-jni.so ${LITE_JAVA_PATH}/src/main/resources/com/mindspore/lite/linux_aarch64/
     fi
 
     cd ${LITE_JAVA_PATH}/java
@@ -210,7 +230,7 @@ build_lite_aarch64_jni_and_jar() {
     if [[ "X$is_train" = "Xon" ]]; then
       ${gradle_command} clean -p ${LITE_JAVA_PATH}/java/fl_client
       ${gradle_command} createFlatBuffers -p ${LITE_JAVA_PATH}/java/fl_client
-      ${gradle_command} build -p ${LITE_JAVA_PATH}/java/fl_client
+      ${gradle_command} build -p ${LITE_JAVA_PATH}/java/fl_client -x test
       ${gradle_command} clearJar -p ${LITE_JAVA_PATH}/java/fl_client
       ${gradle_command} flReleaseJarX86 --rerun-tasks -p ${LITE_JAVA_PATH}/java/fl_client
       cp ${LITE_JAVA_PATH}/java/fl_client/build/libs/jarX86/mindspore-lite-java-flclient.jar ${BASEPATH}/output/tmp/${pkg_name}/runtime/lib/
@@ -238,6 +258,48 @@ build_lite_aarch64_jni_and_jar() {
     sha256sum ${pkg_name}.tar.gz > ${pkg_name}.tar.gz.sha256
     rm -rf ${LITE_JAVA_PATH}/java/linux_aarch64/libs/
     rm -rf ${LITE_JAVA_PATH}/native/libs/linux_aarch64/
+}
+
+build_python_wheel_package() {
+  local python_version=`python -V 2>&1 | awk '{print $2}' | awk -F '.' '{print $1}'`
+  if [[ "${python_version}" == "3" ]]; then
+    cd ${BASEPATH}/mindspore/lite/build/
+    local lite_wrapper_so=`ls python/*.so`
+    if [ ! -f "${lite_wrapper_so}" ]; then
+      return 0
+    fi
+    mkdir -pv package/mindspore_lite/lib/
+    cp ../python/api/* package/mindspore_lite/
+    cp src/*.so package/mindspore_lite/lib/
+    local pkg_name=mindspore-lite-${VERSION_STR}-linux-$1
+    if [[ "$1" == "x86_64" ]]; then
+      local pkg_name=mindspore-lite-${VERSION_STR}-linux-x64
+    fi
+    if [ -d "${INSTALL_PREFIX}/${pkg_name}/runtime/third_party/glog" ]; then
+      cp ${INSTALL_PREFIX}/${pkg_name}/runtime/third_party/glog/*.so* package/mindspore_lite/lib/
+    fi
+    if [ -d "${INSTALL_PREFIX}/${pkg_name}/tools/converter/lib" ]; then
+      cp ${INSTALL_PREFIX}/${pkg_name}/tools/converter/lib/*.so* package/mindspore_lite/lib/
+    fi
+    cp python/*.so package/mindspore_lite/lib/
+    cp .commit_id package/mindspore_lite/
+    echo "__version__ = '${VERSION_STR}'" > package/mindspore_lite/version.py
+    cp ../python/setup.py  package/
+    export TOP_DIR=${BASEPATH}
+    cd package
+    python setup.py bdist_wheel
+    local minor_version=`python -V 2>&1 | awk '{print $2}' | awk -F '.' '{print $2}'`
+    local py_tags="cp${python_version}${minor_version}-cp${python_version}${minor_version}"
+    if [[ "${minor_version}" == "7" ]]; then
+      py_tags="cp37-cp37m"
+    fi
+    local whl_name=mindspore-lite-${VERSION_STR}-${py_tags}-linux_$1.whl
+    cp dist/mindspore_lite-*.whl ${BASEPATH}/output/${whl_name}
+    cd ${BASEPATH}/output/
+    sha256sum ${whl_name} > ${whl_name}.sha256
+  else
+    echo -e "\e[31mPython3 not found, so Python API will not be compiled. \e[0m"
+  fi
 }
 
 build_lite() {
@@ -269,7 +331,7 @@ build_lite() {
       CMAKE_TOOLCHAIN_FILE=${BASEPATH}/cmake/lite_ios.cmake
     fi
 
-    BRANCH_NAME=nnie_3516_master
+    BRANCH_NAME=nnie_3516_master_dev5
     if [[ ("${MSLITE_REGISTRY_DEVICE}" == "Hi3516D" || "${TOOLCHAIN_NAME}" == "himix200") && "${local_lite_platform}" == "arm32" ]]; then
       TOOLCHAIN_NAME="himix200"
       MSLITE_REGISTRY_DEVICE=Hi3516D
@@ -351,7 +413,7 @@ build_lite() {
          pkg_name=mindspore-lite-${VERSION_STR}-ios-simulator
          CMAKE_TOOLCHAIN_FILE=${BASEPATH}/cmake/lite_ios.cmake
          LITE_CMAKE_ARGS=`echo $LITE_CMAKE_ARGS | sed 's/-DCMAKE_BUILD_TYPE=Debug/-DCMAKE_BUILD_TYPE=Release/g'`
-         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DPLATFORM=SIMULATOR64 -DPLATFORM_ARM64=off -DENABLE_NEON=off -DMSLITE_ENABLE_TRAIN=off -DMSLITE_GPU_BACKEND=off -DMSLITE_ENABLE_NPU=off -DMSLITE_MINDDATA_IMPLEMENT=off -DMSLITE_ENABLE_V0=on"
+         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DPLATFORM=SIMULATOR64 -DPLATFORM_ARM64=off -DENABLE_NEON=off -DMSLITE_ENABLE_TRAIN=off -DMSLITE_GPU_BACKEND=off -DMSLITE_ENABLE_NPU=off -DMSLITE_MINDDATA_IMPLEMENT=off"
          LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_TOOLS=off -DMSLITE_ENABLE_CONVERTER=off"
          LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -G Xcode .."
       else
@@ -401,6 +463,7 @@ build_lite() {
       fi
       make package
       if [[ "${local_lite_platform}" == "x86_64" ]]; then
+        build_python_wheel_package "x86_64"
         if [ "${JAVA_HOME}" ]; then
             echo -e "\e[31mJAVA_HOME=$JAVA_HOME  \e[0m"
             build_lite_x86_64_jni_and_jar "${CMAKE_ARGS}"
@@ -409,6 +472,7 @@ build_lite() {
             echo -e "\e[31mIf you want to compile the JAR package, please set $JAVA_HOME. For example: export JAVA_HOME=/usr/lib/jvm/java-1.8.0-openjdk-amd64 \e[0m"
         fi
       elif [[ "${local_lite_platform}" == "arm64" ]] && [[ "${machine}" == "aarch64" ]]; then
+        build_python_wheel_package "aarch64"
         if [ "${JAVA_HOME}" ]; then
             echo -e "\e[31mJAVA_HOME=$JAVA_HOME  \e[0m"
             build_lite_aarch64_jni_and_jar "${CMAKE_ARGS}"
@@ -613,7 +677,7 @@ build_aar() {
     if [[ "X$is_train" = "Xon" ]]; then
         ${gradle_command} clean -p ${LITE_JAVA_PATH}/java/fl_client
         ${gradle_command} createFlatBuffers -p ${LITE_JAVA_PATH}/java/fl_client
-        ${gradle_command} build -p ${LITE_JAVA_PATH}/java/fl_client
+        ${gradle_command} build -p ${LITE_JAVA_PATH}/java/fl_client -x test
         ${gradle_command} clearJar -p ${LITE_JAVA_PATH}/java/fl_client
         ${gradle_command} flReleaseJarAAR --rerun-tasks -p ${LITE_JAVA_PATH}/java/fl_client
         cp ${LITE_JAVA_PATH}/java/fl_client/build/libs/jarAAR/mindspore-lite-java-flclient.jar ${LITE_JAVA_PATH}/java/app/libs
@@ -756,9 +820,7 @@ if [[ "${DEBUG_MODE}" == "on" ]]; then
 else
     CMAKE_ARGS="${CMAKE_ARGS} -DCMAKE_BUILD_TYPE=Release "
 fi
-if [[ "X$ENABLE_GITEE" = "Xon" ]]; then
-    CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_GITEE=ON"
-fi
+
 if [[ "X$ENABLE_FAST_HASH_TABLE" == "Xon" ]]; then
     CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_FAST_HASH_TABLE=ON"
 else

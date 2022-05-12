@@ -22,13 +22,13 @@
 #include <vector>
 #include "ops/expand_dims.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "utils/log_adapter.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
-MIND_API_BASE_IMPL(ExpandDims, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(ExpandDims, BaseOperator);
 REGISTER_PRIMITIVE_C(kNameExpandDims, ExpandDims);
 }  // namespace ops
 }  // namespace mindspore

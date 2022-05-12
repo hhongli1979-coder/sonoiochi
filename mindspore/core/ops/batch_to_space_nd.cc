@@ -21,7 +21,7 @@
 #include <vector>
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -53,7 +53,7 @@ abstract::ShapePtr BatchToSpaceNDInferShape(const PrimitivePtr &primitive,
   }
   if (out_shape[0] % block_shape_prod != 0) {
     MS_EXCEPTION(ValueError) << prim_name << " input_x dimension 0 " << out_shape[0]
-                             << " should be divisible by block_shape_prod " << block_shape_prod;
+                             << " must be divisible by block_shape_prod " << block_shape_prod;
   }
   out_shape[0] = int64_t(floor(out_shape[0] / static_cast<float>(block_shape_prod)));
   if (input_min_shape.size() == 0 || input_max_shape.size() == 0) {
@@ -73,11 +73,11 @@ abstract::ShapePtr BatchToSpaceNDInferShape(const PrimitivePtr &primitive,
   }
   if (output_min_shape[0] % block_shape_prod != 0) {
     MS_EXCEPTION(ValueError) << prim_name << " input_x dimension 0 " << output_min_shape[0]
-                             << " should be divisible by block_shape_prod " << block_shape_prod;
+                             << " must be divisible by block_shape_prod " << block_shape_prod;
   }
   if (output_max_shape[0] % block_shape_prod != 0) {
     MS_EXCEPTION(ValueError) << prim_name << " input_x dimension 0 " << output_max_shape[0]
-                             << " should be divisible by block_shape_prod " << block_shape_prod;
+                             << " must be divisible by block_shape_prod " << block_shape_prod;
   }
   output_min_shape[0] = int64_t(floor(output_min_shape[0] / static_cast<float>(block_shape_prod)));
   output_max_shape[0] = int64_t(floor(output_max_shape[0] / static_cast<float>(block_shape_prod)));
@@ -95,7 +95,7 @@ TypePtr BatchToSpaceNDInferType(const std::vector<AbstractBasePtr> &input_args) 
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(BatchToSpaceND, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(BatchToSpaceND, BaseOperator);
 void BatchToSpaceND::set_crops(std::vector<std::vector<int64_t>> crops) {
   const int64_t crop_size = 2;
   (void)CheckAndConvertUtils::CheckInteger(kCrops, SizeToLong(crops.size()), kEqual, crop_size, this->name());

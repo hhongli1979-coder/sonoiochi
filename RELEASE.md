@@ -1,3 +1,91 @@
+# MindSpore Release Notes
+
+[查看中文](./RELEASE_CN.md)
+
+## MindSpore 1.7.0 Release Notes
+
+### Major Features and Improvements
+
+#### OS
+
+- [STABLE] Support Python 3.8 (Linux/Windows/Mac).
+- [STABLE] Installation improved with more detailed install guide and automated shell scripts.
+- [STABLE] Support operator computing with multi-thread under Windows.
+- [STABLE] Compatible with GCC from version 7.3 to 9.x.
+
+#### FrontEnd
+
+- [STABLE] Support dynamic weight decay for optimizers, that is weight decay value will change according to the increasing step during training.
+- [STABLE] Add four methods to create Tensor, which are `mindspore.numpy.rand()`, `mindspore.numpy.randn()`, `mindspore.numpy.randint()`, and `mindspore.ops.arange()`.
+- [STABLE] Add `mindspore.train.callback.History` in Callback.
+- [BETA] Support custom operator implemented by Julia operator.
+- [STABLE] Support accessing attributes and methods of user-defined classes  through `mindspore.ms_class` class decorator.
+- [STABLE] Support training when a network has side effect operations and control flow statements at the same time.
+- [STABLE] Support for more complex control flow syntax, such as a for loop statement in the body of a while loop.
+- [STABLE] Improve the performance of networks with complex syntax control flow statements by decreasing the num of subgraphs.
+
+#### PyNative
+
+- [STABLE] Add Hook functions in PyNative mode, including register_forward_pre_hook, register_forward_hook of the forward hook interface, register_backward_hook of the reverse hook interface.
+- [STABLE] Optimize the execution performance of PyNative mode, and execute the front-end Python and the back-end C++ in parallel.
+
+#### Auto Parallel
+
+- [STABLE] Support TopK routing, data parallel and optimizer state parallel when enable MoE.
+- [STABLE] Support AllGather/ReduceScatter communication operator fusion. Support AllReuduce fusion by the data volume size in DATA_PARALLEL mode.
+- [STABLE] Support ops.clip_by_global_norm in the parallel mode.
+- [STABLE] Support AdaSum optimizer in the parallel mode.
+- [STABLE] Support automatic optimizer state parallel.
+- [STABLE] Support AlltoAll configurable. Support automatically add virtualdataset cell.
+- [STABLE] Support automatically inference trainable parameters in pipeline parallel training.
+- [STABLE] Support clusters where the device number is not the power of 2.
+- [STABLE] Support sharding propagation in auto-parallel mode.
+- [STABLE] Support optimizer offload under the unified runtime.
+- [STABLE] Support Adafactor operator on CPU.
+- [STABLE] Support sharding at H/W axis for Conv2d/Conv2DTranspose operator. Support operators such as ResizeBilinear，ROIAlign, CropAndResize, BoundingBoxEncode, IOU and RandomChoiceWithMask.
+
+#### Executor
+
+- [BETA] [Failure Recovery Under Data Parallel Training](https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/train_gpu.html#%E5%AE%B9%E7%81%BE%E6%81%A2%E5%A4%8D) Support auto failure recovery under data parallel training mode.
+- [BETA] Support searching for the number of threads under the CPU to obtain the optimal number of threads for execution. The entire search process takes 50 steps, and the overall performance will reach a stable state after 50 steps. When testing performance, data after 50 steps need to be used as a standard.
+
+#### DataSet
+
+- [STABLE] Add dataset operations mapping between TensorFlow.data module and MindSpore.dataset module, [check list](https://www.mindspore.cn/docs/en/master/note/api_mapping/tensorflow_api_mapping.html#tf-data).
+- [STABLE] Python multiprocessing optimization and make processes exit normally.
+- [STABLE] Support [Dataset Autotune](https://www.mindspore.cn/tutorials/experts/en/master/debug/dataset_autotune.html) for tuning the speed of dataset pipeline automatically.
+- [BETA]  [Dataset Offload](https://www.mindspore.cn/docs/en/master/design/dataset_offload.html) support new data augmentation operations: RandomColorAdjust, RandomSharpness, TypeCast.
+- Output a single data column when `__getitem__/__next__` methods of GeneratorDataset return a single NumPy object.
+- Use `ulimit -u 10240` to increase the number of threads/processes available to the current user when specify too many processes or threads for loading dataset may cause RuntimeError: can't start new thread.
+
+### API Change
+
+#### Backwards Incompatible Change
+
+##### Python API
+
+- Modify the gradient return value type of the hook corresponding to the register_backward_hook function, and change the gradient return value to the tuple type uniformly.([!31876](https://gitee.com/mindspore/mindspore/pulls/31876))
+- Deprecated usage: `import mindspore.dataset.engine.datasets as ds`. Use `import mindspore.dataset as ds` instead as recommended in [mindspore doc](https://www.mindspore.cn/docs/en/master/api_python/mindspore.dataset.html).
+- Add `mindspore.ms_class` interface, as class decorator for user-defined classes. It allows MindSpore to identify user-defined classes and access their attributes and methods([!30855](https://gitee.com/mindspore/mindspore/pulls/30855))
+- Deprecate `mindspore.SparseTensor` and use `mindspore.COOTensor` instead. ([!28505](https://gitee.com/mindspore/mindspore/pulls/28505))
+
+## MindSpore Lite
+
+### Major Features and Improvements
+
+#### Post quantization
+
+- [STABLE] Support post quantization to run dynamic quantization algorithm.
+- [BETA] Support post quantized model to run on NVIDIA GPU.
+
+## Contributors
+
+Thanks goes to these wonderful people:
+
+AGroupofProbiotocs, anzhengqi, askmiao, baihuawei, baiyangfan, bai-yangfan, bingyaweng, BowenK, buxue, caifubi, CaoJian, caojian05, caozhou, Cathy, changzherui, chenbo116, chenfei, chengxianbin, chenhaozhe, chenjianping, chenzomi, chenzupeng, chujinjin, cj, cjh9368, Corleone, damon0626, danish, Danish, davidmc, dayschan, doitH, dong-li001, fary86, fuzhiye, Gaoxiong, GAO_HYP_XYJ, gengdongjie, Gogery, gongdaguo, gray0v0, gukecai, guoqi, gzhcv, hangq, hanhuifeng2020, Harshvardhan, He, heleiwang, hesham, hexia, Hoai, HuangBingjian, huangdongrun, huanghui, huangxinjing, huqi, huzhifeng, hwjiaorui, Jiabin Liu, jianghui58, Jiaqi, jin-xiulang, jinyaohui, jjfeing, John, jonyguo, JulyAi, jzg, kai00, kingfo, kingxian, kpy, kswang, liuyongqi, laiyongqiang, leonwanghui, liangchenghui, liangzelang, lichen_101010, lichenever, lihongkang, lilei, limingqi107, ling, linqingke, Lin Xh, liubuyu, liuwenhao4, liuxiao78, liuxiao93, liuyang_655, liuzhongkai, Lixia, lixian, liyanliu, liyong, lizhenyu, luopengting, lvchangquan, lvliang, lz, maning202007, Margaret_wangrui, mengyuanli, Ming_blue, ms_yan, ougongchang, panfengfeng, panyifeng, Payne, Peilin, peixu_ren, Pengyongrong, qianlong, qianjiahong, r1chardf1d0, riemann_penn, rmdyh, Sheng, shenwei41, simson, Simson, Su, sunsuodong, tao_yunhao, tinazhang, VectorSL, , Wan, wandongdong, wangdongxu, wangmin,  wangyue01, wangzhe, wanyiming, Wei, wenchunjiang, wilfChen, WilliamLian, wsc, wudenggang, wukesong, wuweikang, wuxuejian, Xiao Tianci, Xiaoda, xiefangqi, xinyunfan, xuanyue, xuyongfei, yanghaitao, yanghaitao1, yanghaoran, YangLuo, yangruoqi713, yankai, yanzhenxiang2020, yao_yf, yepei6, yeyunpeng, Yi, yoni, yoonlee666, yuchaojie, yujianfeng, yuximiao, zengzitao, Zhang,  zhanghuiyao, zhanghui_china, zhangxinfeng3, zhangyihui, zhangz0911gm, zhanke, zhanyuan, zhaodezan, zhaojichen, zhaoting, zhaozhenlong, zhengjun10, zhiqwang, zhoufeng, zhousiyi, zhouyaqiang, zhouyifengCode, Zichun, Ziyan, zjun, ZPaC, wangfengwfwf, zymaa, gerayking.
+
+Contributions of any kind are welcome!
+
 # MindSpore 1.6.0
 
 ## MindSpore 1.6.0 Release Notes
@@ -6,23 +94,23 @@
 
 #### OS
 
-* [STABLE] Support macOS with CPU(X86)
-* [BETA] Supoport macOS with CPU(M1)
+- [STABLE] Support macOS with CPU(X86)
+- [BETA] Supoport macOS with CPU(M1)
 
 #### FrontEnd
 
-* [STABLE] Support JIT Fallback feature in Graph mode.
-* [STABLE] Support compile cache feature in Graph mode.
-* [STABLE] Add new optimizers, including ASGD and Rprop.
-* [STABLE] Add new initializers, including Identity, Orthogonal, Dirac, Sparse and VarianceScaling.
-* [STABLE] Support resuming training when an exception occurs in the process.
-* [STABLE] Change `mindspore.nn.LSTMCell` from single-layer LSTM to single-cell LSTM.
-* [BETA] Introduce `mindspore.ops.Custom` to customize your own operators for Ascend(AICore, AICPU), GPU, CPU backends, and the custom type can be one of TBE, AKG, pure Python function or prebuild binary(called aot operator).
+- [STABLE] Support JIT Fallback feature in Graph mode.
+- [STABLE] Support compile cache feature in Graph mode.
+- [STABLE] Add new optimizers, including ASGD and Rprop.
+- [STABLE] Add new initializers, including Identity, Orthogonal, Dirac, Sparse and VarianceScaling.
+- [STABLE] Support resuming training when an exception occurs in the process.
+- [STABLE] Change `mindspore.nn.LSTMCell` from single-layer LSTM to single-cell LSTM.
+- [BETA] Introduce `mindspore.ops.Custom` to customize your own operators for Ascend(AICore, AICPU), GPU, CPU backends, and the custom type can be one of TBE, AKG, pure Python function or prebuild binary(called aot operator).
 
 #### PyNative
 
-* [STABLE] Support heterogeneous feature in PyNative mode.
-* [STABLE] Optimize memory allocation in PyNative mode.
+- [STABLE] Support heterogeneous feature in PyNative mode.
+- [STABLE] Optimize memory allocation in PyNative mode.
 
 #### Auto Parallel
 
@@ -39,33 +127,33 @@
 
 #### Executor
 
-* [STABLE] Support multigraph sink and subgraph sink of MindRT.
-* [STABLE] Support memory swap to break the device memory size limit on Ascend platform.
-* [STABLE] Support dynamic deployment of distributed training cluster(GPU).
-* [BETA] Support automatic failover of parameter server.
+- [STABLE] Support multigraph sink and subgraph sink of MindRT.
+- [STABLE] Support memory swap to break the device memory size limit on Ascend platform.
+- [STABLE] Support dynamic deployment of distributed training cluster(GPU).
+- [BETA] Support automatic failover of parameter server.
 
 #### DataSet
 
-* [STABLE] Support overwrite feature in MindRecord.
-* [STABLE] Log improvement and more friendly to users.
-* [BETA] Support new feature [Dataset Offload](https://www.mindspore.cn/docs/programming_guide/zh-CN/master/enable_dataset_offload.html) to speed up data processing by heterogeneous computing.
-* [BETA] Support new feature [Dataset Autotune](https://www.mindspore.cn/docs/programming_guide/zh-CN/master/enable_dataset_autotune.html) to adjust parallelism of dataset pipeline automatically.
+- [STABLE] Support overwrite feature in MindRecord.
+- [STABLE] Log improvement and more friendly to users.
+- [BETA] Support new feature [Dataset Offload](https://www.mindspore.cn/docs/zh-CN/master/design/dataset_offload.html) to speed up data processing by heterogeneous computing.
+- [BETA] Support new feature [Dataset Autotune](https://www.mindspore.cn/tutorials/experts/zh-CN/master/debug/auto_tune.html) to adjust parallelism of dataset pipeline automatically.
 
 #### GraphKernel Fusion
 
-* [STABLE] Support kernel fusion and generation for CPU backend.
+- [STABLE] Support kernel fusion and generation for CPU backend.
 
 #### Federated Learning
 
-* [STABLE] FL-Client framework and model decoupling.
-* [BETA] Support Cross-silo federated learning framework.
+- [STABLE] FL-Client framework and model decoupling.
+- [BETA] Support Cross-silo federated learning framework.
 
 #### Debug
 
-* [STABLE] Support dump in cell level(Ascend).
-* [STABLE] Support dump Tensor statistics(Ascend/GPU).
-* [STABLE] Support displaying corresponding code lines for fusion nodes.
-* [STABLE] Support passing dump flag in Ascend backend in order to dump correct operators after fusion transformation.
+- [STABLE] Support dump in cell level(Ascend).
+- [STABLE] Support dump Tensor statistics(Ascend/GPU).
+- [STABLE] Support displaying corresponding code lines for fusion nodes.
+- [STABLE] Support passing dump flag in Ascend backend in order to dump correct operators after fusion transformation.
 
 ### API Change
 
@@ -75,7 +163,7 @@
 
 ###### `mindspore.dataset.MindDataset` interface changes input parameter dataset_file([!27542](https://gitee.com/mindspore/mindspore/pulls/27542))
 
-`MindDataset` contains the input parameter `dataset_file`, which is in the singular format. It can receive a single file path or a list that stores multiple file paths. Thus It is preferred to change the input parameter `dataset_file` into plural format. In addition, the input parameters of most dataset API, such as `TFRecordDataset`, are in plural formart (`dataset_files`). To ensure consistency, the input parameter `dataset_file` of MindDataset is changed to plural formart as `dataset_files`,  we can see the updated version in api of [mindspore.dataset.MindDataset](https://www.mindspore.cn/docs/api/zh-CN/master/api_python/dataset/mindspore.dataset.MindDataset.html#mindspore.dataset.MindDataset).
+`MindDataset` contains the input parameter `dataset_file`, which is in the singular format. It can receive a single file path or a list that stores multiple file paths. Thus It is preferred to change the input parameter `dataset_file` into plural format. In addition, the input parameters of most dataset API, such as `TFRecordDataset`, are in plural formart (`dataset_files`). To ensure consistency, the input parameter `dataset_file` of MindDataset is changed to plural formart as `dataset_files`,  we can see the updated version in api of [mindspore.dataset.MindDataset](https://www.mindspore.cn/docs/zh-CN/master/api_python/dataset/mindspore.dataset.MindDataset.html#mindspore.dataset.MindDataset).
 
 ###### Delete `mindspore.Tensor`'s property `virtual_flag`([!26989](https://gitee.com/mindspore/mindspore/pulls/26989))
 
@@ -87,7 +175,7 @@
 
 ###### The `set_auto_parallel_context()` interface of context is changed from
 
-###### `set_auto_parallel_context(parallel_mode=AUTO_PARALLEL, auto_parallel_search_mode="dynamic_programming")` to ` set_auto_parallel_context(parallel_mode=AUTO_PARALLEL, search_mode="dynamic_programming")`
+###### `set_auto_parallel_context(parallel_mode=AUTO_PARALLEL, auto_parallel_search_mode="dynamic_programming")` to `set_auto_parallel_context(parallel_mode=AUTO_PARALLEL, search_mode="dynamic_programming")`
 
 #### Collect Data and Create Landscape
 
@@ -95,24 +183,24 @@
 
 ###### `mindspore.train.callback.SummaryCollector` interface's parameter `collect_specified_data` add new operations `collect_landscape` ([!26229](https://gitee.com/mindspore/mindspore/pulls/26229))
 
-`collect_landscape` can collect the parameters needed to create the loss landscape. we can see the updated version in api of [mindspore.train.callback.SummaryCollector](https://www.mindspore.cn/docs/api/zh-CN/master/api_python/mindspore.train.html#mindspore.train.callback.SummaryCollector).
+`collect_landscape` can collect the parameters needed to create the loss landscape. we can see the updated version in api of [mindspore.train.callback.SummaryCollector](https://www.mindspore.cn/docs/zh-CN/master/api_python/mindspore/mindspore.SummaryCollector.html#mindspore.SummaryCollector).
 
 ###### `mindspore.train.callback` add new interface `SummaryLandscape` ([!26229](https://gitee.com/mindspore/mindspore/pulls/26229))
 
-`SummaryLandscape` can help you to collect loss landscape information. It can create landscape in PCA direction or random direction by calculating loss. We can see the updated version in api of [mindspore.train.callback.SummaryLandscape](https://www.mindspore.cn/docs/api/zh-CN/master/api_python/mindspore.train.html#mindspore.train.callback.SummaryLandscape).
+`SummaryLandscape` can help you to collect loss landscape information. It can create landscape in PCA direction or random direction by calculating loss. We can see the updated version in api of [mindspore.train.callback.SummaryLandscape](https://www.mindspore.cn/docs/zh-CN/master/api_python/mindspore/mindspore.SummaryLandscape.html#mindspore.SummaryLandscape).
 
 ### Bug fixes
 
 #### Executor
 
-* Fix process hanging while calling MPI_comm_create in asymmetric pipeline split scenario. ([!28707](https://gitee.com/mindspore/mindspore/pulls/28707))
-* Fix the execution error when the weights are shared between graph mode and PyNative mode.([!26635](https://gitee.com/mindspore/mindspore/pulls/26635))
-* Fixed the probability coredump when free memory under PyNative mode.([!25472](https://gitee.com/mindspore/mindspore/pulls/25472))
+- Fix process hanging while calling MPI_comm_create in asymmetric pipeline split scenario. ([!28707](https://gitee.com/mindspore/mindspore/pulls/28707))
+- Fix the execution error when the weights are shared between graph mode and PyNative mode.([!26635](https://gitee.com/mindspore/mindspore/pulls/26635))
+- Fixed the probability coredump when free memory under PyNative mode.([!25472](https://gitee.com/mindspore/mindspore/pulls/25472))
 
 #### Dataset
 
-* Fix memory increase abnormally when running dataset for a long time. ([!26237](https://gitee.com/mindspore/mindspore/pulls/26237))
-* Fix saving MindRecord files with Chinese path on Windows. ([!28378](https://gitee.com/mindspore/mindspore/pulls/28378))
+- Fix memory increase abnormally when running dataset for a long time. ([!26237](https://gitee.com/mindspore/mindspore/pulls/26237))
+- Fix saving MindRecord files with Chinese path on Windows. ([!28378](https://gitee.com/mindspore/mindspore/pulls/28378))
 
 ## MindSpore Lite
 
@@ -120,29 +208,29 @@
 
 #### Converter and runtime
 
-* [STABLE] Add more fusion patterns in the converter tool to improve runtime performance.
-* [STABLE] Support take OpenGL texture as input and output of inference.
-* [STABLE] Refactor the JAVA API.
-* [BETA] Support inference on Ascend310.
+- [STABLE] Add more fusion patterns in the converter tool to improve runtime performance.
+- [STABLE] Support take OpenGL texture as input and output of inference.
+- [STABLE] Refactor the JAVA API.
+- [BETA] Support inference on Ascend310.
 
 #### x86 backend optimization
 
-* [STABLE] Optimize kernels for x86 using Advanced Vector Extensions(AVX512).
+- [STABLE] Optimize kernels for x86 using Advanced Vector Extensions(AVX512).
 
 #### ARM backend optimization
 
-* [STABLE] Support heterogeneous parallel inference, including splitting operators, constructing heterogeneous subgraphs, and heterogeneous parallel scheduling between CPUs and GPUs.
-* [STABLE] Add more FP16 operators.
+- [STABLE] Support heterogeneous parallel inference, including splitting operators, constructing heterogeneous subgraphs, and heterogeneous parallel scheduling between CPUs and GPUs.
+- [STABLE] Add more FP16 operators.
 
 #### Post quantization
 
-* [STABLE] Post quantization supports debugging.
-* [STABLE] Full quantization supports choosing non-quantized nodes.
-* [STABLE] Mixed bit quantization supports auto-tune.
+- [STABLE] Post quantization supports debugging.
+- [STABLE] Full quantization supports choosing non-quantized nodes.
+- [STABLE] Mixed bit quantization supports auto-tune.
 
 #### Training on Device
 
-* [STABLE] Support user-defined algorithm models to access the federated learning framework.
+- [STABLE] Support user-defined algorithm models to access the federated learning framework.
 
 ### Contributors
 
@@ -571,7 +659,7 @@ thor(net, learning_rate, damping, momentum, weight_decay=0.0, loss_scale=1.0, ba
 
 ##### Dump Config
 
-Previously, we could only dump tensor data for one or all steps. To make the dump feature easier to use, we changed the dump configuration format and dump structure. View the [New Dump Tutorial](https://www.mindspore.cn/docs/programming_guide/en/master/dump_in_graph_mode.html#dump).
+Previously, we could only dump tensor data for one or all steps. To make the dump feature easier to use, we changed the dump configuration format and dump structure. View the [New Dump Tutorial](https://www.mindspore.cn/tutorials/experts/en/master/debug/dump.html#dump-introduction).
 
 | 1.2.1                                                  | 1.3.0                                                                                       |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
@@ -955,7 +1043,7 @@ However, currently MindSpore Parser cannot parse numpy.ndarray in JIT-graph. To 
 
 ###### mindspore.numpy interfaces remove support for keyword arguments `out` and `where`([!12726](https://gitee.com/mindspore/mindspore/pulls/12726))
 
-Previously, we have incomplete support for keyword arguments `out` and `where` in mindspore.numpy interfaces, however, the `out` argument is only functional when `where` argument is also provided, and `out` cannot be used to pass reference to numpy functions. Therefore, we have removed these two arguments to avoid any confusion users may have. Their original functionality can be found in [np.where](https://www.mindspore.cn/docs/api/en/master/api_python/numpy/mindspore.numpy.where.html#mindspore.numpy.where)
+Previously, we have incomplete support for keyword arguments `out` and `where` in mindspore.numpy interfaces, however, the `out` argument is only functional when `where` argument is also provided, and `out` cannot be used to pass reference to numpy functions. Therefore, we have removed these two arguments to avoid any confusion users may have. Their original functionality can be found in [np.where](https://www.mindspore.cn/docs/en/master/api_python/numpy/mindspore.numpy.where.html#mindspore.numpy.where)
 
 <table>
 <tr>
@@ -1254,7 +1342,7 @@ MSTensor::DestroyTensorPtr(tensor);
 
 ###### `nn.MatMul` is now deprecated in favor of `ops.matmul` ([!12817](https://gitee.com/mindspore/mindspore/pulls/12817))
 
-[ops.matmul](https://www.mindspore.cn/docs/api/en/master/api_python/ops/mindspore.ops.matmul.html#mindspore.ops.matmul) follows the API of [numpy.matmul](https://numpy.org/doc/stable/reference/generated/numpy.matmul.html) as closely as possible. As a function interface, [ops.matmul](https://www.mindspore.cn/docs/api/en/master/api_python/ops/mindspore.ops.matmul.html#mindspore.ops.matmul) is applied without instantiation, as opposed to `nn.MatMul`, which should only be used as a class instance.
+[ops.matmul](https://www.mindspore.cn/docs/en/master/api_python/ops/mindspore.ops.matmul.html#mindspore.ops.matmul) follows the API of [numpy.matmul](https://numpy.org/doc/stable/reference/generated/numpy.matmul.html) as closely as possible. As a function interface, [ops.matmul](https://www.mindspore.cn/docs/en/master/api_python/ops/mindspore.ops.matmul.html#mindspore.ops.matmul) is applied without instantiation, as opposed to `nn.MatMul`, which should only be used as a class instance.
 
 <table>
 <tr>

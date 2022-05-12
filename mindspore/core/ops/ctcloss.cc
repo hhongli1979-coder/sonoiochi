@@ -23,7 +23,7 @@
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/tensor_construct_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -58,12 +58,14 @@ void CheckCTCLossInputs(const std::vector<AbstractBasePtr> &input_args, const st
                                            op_name);
 
   if (labels_indices_shape[0] != labels_values_shape[0]) {
-    MS_EXCEPTION(ValueError) << "For CTCLoss first dim of label_indices and label_value must be same, but got "
-                             << labels_indices_shape[0] << " and " << labels_values_shape[0];
+    MS_EXCEPTION(ValueError)
+      << "For 'CTCLoss', the first dim of 'label_indices' and 'label_value' must be same, but got 'label_indices':"
+      << labels_indices_shape[0] << ", 'label_value': " << labels_values_shape[0] << ".";
   }
   if (inputs_shape[1] != sequence_length_shape[0]) {
-    MS_EXCEPTION(ValueError) << "For CTCLoss input batch_size must be same with sequence_length batch_size, but got "
-                             << inputs_shape[1] << " and " << sequence_length_shape[0];
+    MS_EXCEPTION(ValueError)
+      << "For 'CTCLoss', input batch_size must be same with 'sequence_length' batch_size, but got input batch_size:"
+      << inputs_shape[1] << ", 'sequence_length' batch_size: " << sequence_length_shape[0] << ".";
   }
 }
 
@@ -107,7 +109,7 @@ TuplePtr CTCLossInferType(const PrimitivePtr &primitive, const std::vector<Abstr
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(CTCLoss, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(CTCLoss, BaseOperator);
 AbstractBasePtr CTCLossInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);

@@ -36,13 +36,15 @@ bool ComputeGraphNode::Initialize() {
   RETURN_IF_FALSE_WITH_LOG(tcp_client_->Initialize(), "Failed to create the TCP client.");
 
   // Register itself to meta server node.
-  RETURN_IF_FALSE_WITH_LOG(Register(), "Failed to register to the meta server node.");
+  EXECUTE_WITH_RETRY(Register, kExecuteRetryNum, kExecuteInterval, "Failed to register");
   return true;
 }
 
-bool ComputeGraphNode::Finalize() {
+bool ComputeGraphNode::Initialized() { return authenticated_; }
+
+bool ComputeGraphNode::Finalize(bool force) {
   // Exit the compute graph node from the cluster topology.
-  RETURN_IF_FALSE_WITH_LOG(Unregister(), "Failed to send unregistration message to the meta server.");
+  EXECUTE_WITH_RETRY(Unregister, kExecuteRetryNum, kExecuteInterval, "Failed to unregister");
 
   // Release the TCP client.
   if (tcp_client_ != nullptr) {
@@ -57,6 +59,8 @@ bool ComputeGraphNode::Finalize() {
 bool ComputeGraphNode::Register() {
   MS_EXCEPTION_IF_NULL(tcp_client_);
   const auto &server_url = meta_server_addr_.GetUrl();
+  RETURN_IF_FALSE_WITH_LOG(tcp_client_->Disconnect(server_url),
+                           "Failed to disconnect from the meta server node url: " << server_url);
   RETURN_IF_FALSE_WITH_LOG(tcp_client_->Connect(server_url),
                            "Failed to connect to the meta server node url: " << server_url);
   RegistrationMessage reg_msg;
@@ -66,8 +70,24 @@ bool ComputeGraphNode::Register() {
   auto message = CreateMessage(server_url, MessageName::kRegistration, content);
   MS_EXCEPTION_IF_NULL(message);
 
-  tcp_client_->SendSync(std::move(message));
-  return true;
+  MessageBase *response = tcp_client_->ReceiveSync(std::move(message));
+  if (response == nullptr) {
+    return false;
+  }
+  auto body = response->body;
+  delete response;
+  response = nullptr;
+
+  RegistrationRespMessage reg_resp_msg;
+  reg_resp_msg.ParseFromArray(body.c_str(), body.length());
+
+  if (reg_resp_msg.success()) {
+    authenticated_ = true;
+    rank_id_ = reg_resp_msg.rank_id();
+    return true;
+  } else {
+    return false;
+  }
 }
 
 bool ComputeGraphNode::Unregister() {
@@ -80,8 +100,15 @@ bool ComputeGraphNode::Unregister() {
   auto message = CreateMessage(meta_server_addr_.GetUrl(), MessageName::kUnregistration, content);
   MS_EXCEPTION_IF_NULL(message);
 
-  auto retval = tcp_client_->SendSync(std::move(message));
-  if (retval > 0) {
+  MessageBase *response = tcp_client_->ReceiveSync(std::move(message));
+  if (response == nullptr) {
+    return false;
+  }
+  auto unreg_rt = response->body;
+  delete response;
+  response = nullptr;
+
+  if (std::to_string(static_cast<int>(MessageName::kSuccess)) == unreg_rt) {
     return true;
   } else {
     return false;
@@ -115,6 +142,43 @@ bool ComputeGraphNode::SendMessageToMSN(const std::string msg_name, const std::s
   } else {
     return false;
   }
+}
+
+std::shared_ptr<std::string> ComputeGraphNode::RetrieveMessageFromMSN(const std::string &msg_name, uint32_t timeout) {
+  MS_EXCEPTION_IF_NULL(tcp_client_);
+
+  auto message = CreateMessage(meta_server_addr_.GetUrl(), msg_name, msg_name);
+  MS_EXCEPTION_IF_NULL(message);
+
+  auto retval = tcp_client_->ReceiveSync(std::move(message), timeout);
+  if (retval != rpc::NULL_MSG) {
+    return std::make_shared<std::string>(retval->body);
+  }
+  return nullptr;
+}
+
+bool ComputeGraphNode::PutMetadata(const std::string &name, const std::string &value) {
+  MetadataMessage metadata;
+  metadata.set_name(name);
+  metadata.set_value(value);
+  return SendMessageToMSN(std::to_string(static_cast<int>(MessageName::kWriteMetadata)), metadata.SerializeAsString());
+}
+
+std::string ComputeGraphNode::GetMetadata(const std::string &name, uint32_t timeout) {
+  MetadataMessage metadata;
+  metadata.set_name(name);
+
+  auto message = CreateMessage(meta_server_addr_.GetUrl(), std::to_string(static_cast<int>(MessageName::kReadMetadata)),
+                               metadata.SerializeAsString());
+  MS_EXCEPTION_IF_NULL(message);
+
+  MS_EXCEPTION_IF_NULL(tcp_client_);
+  auto retval = tcp_client_->ReceiveSync(std::move(message), timeout);
+  if (retval != rpc::NULL_MSG && (retval->name == std::to_string(static_cast<int>(MessageName::kValidMetadata)))) {
+    metadata.ParseFromArray(retval->body.c_str(), retval->body.length());
+    return metadata.value();
+  }
+  return "";
 }
 }  // namespace topology
 }  // namespace cluster

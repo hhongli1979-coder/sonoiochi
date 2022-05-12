@@ -119,7 +119,7 @@ void CPUSession::GraphKernelOptimize(const std::shared_ptr<KernelGraph> &kernel_
 
 GraphId CPUSession::CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) {
   auto graph_id = graph_sum_;
-  auto graph = ConstructKernelGraph(lst, outputs, DeviceAddressType::kCPU);
+  auto graph = ConstructKernelGraph(lst, outputs, DeviceType::kCPU);
   MS_EXCEPTION_IF_NULL(graph);
   opt::AddDynamicShapeAttrPass(graph);
   MS_LOG(INFO) << "Set kernel info";
@@ -184,8 +184,7 @@ void CPUSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_graph,
     if (common::AnfAlgo::IsParameterWeight(input_param) && !tensor->IsUpdatedByDevice()) {
       continue;
     }
-    if (std::dynamic_pointer_cast<device::DeviceAddress>(tensor_address)->DeviceType() !=
-        device::DeviceAddressType::kCPU) {
+    if (std::dynamic_pointer_cast<device::DeviceAddress>(tensor_address)->GetDeviceType() != device::DeviceType::kCPU) {
       tensor->data_sync(false);
     }
   }
@@ -299,7 +298,7 @@ void CPUSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info,
   }
   UpdateDynamicOutputShape(tensor_to_node);
   // update output abstract of dynamic op to op_run_info
-  if (op_run_info->is_dynamic_shape) {
+  if (op_run_info->output_is_dynamic_shape) {
     UpdateOutputAbstract(kernel_graph, op_run_info);
   }
   SetOutputFlags(*outputs);
@@ -379,14 +378,32 @@ void CPUSession::BuildKernel(const KernelGraph *kernel_graph) {
     if (cpu_kernel_mod == nullptr) {
       KernelNotSupportException(kernel_node);
     }
-    try {
-      cpu_kernel_mod->SetCpuRefMapToKernelInfo(kernel_node);
-      cpu_kernel_mod->Init(kernel_node);
-    } catch (std::exception &e) {
-      MS_LOG(EXCEPTION) << e.what() << trace::DumpSourceLines(kernel_node);
+    // This branch would be removed When KernelMode rectification is complete
+    auto discard_cpu_kernel_mod = std::dynamic_pointer_cast<kernel::DeprecatedNativeCpuKernelMod>(cpu_kernel_mod);
+    if (discard_cpu_kernel_mod) {
+      try {
+        discard_cpu_kernel_mod->SetCpuRefMapToKernelInfo(kernel_node);
+        discard_cpu_kernel_mod->Init(kernel_node);
+      } catch (std::exception &e) {
+        MS_LOG(EXCEPTION) << e.what() << trace::DumpSourceLines(kernel_node);
+      }
+      AnfAlgo::SetKernelMod(discard_cpu_kernel_mod, kernel_node.get());
+      MS_LOG(INFO) << "Cpu build success operator[" << kernel_name << "].";
+    } else {
+      auto kernel_attrs = cpu_kernel_mod->GetOpSupport();
+      SetCpuRefMapToKernelInfo(kernel_node, kernel_attrs);
+      auto args = kernel::AbstractArgsFromCNode(kernel_node);
+      auto ret = cpu_kernel_mod->Init(args.op, args.inputs, args.outputs);
+      if (!ret) {
+        MS_LOG(EXCEPTION) << trace::DumpSourceLines(kernel_node);
+      }
+      if (cpu_kernel_mod->Resize(args.op, args.inputs, args.outputs, kernel::GetKernelDepends(kernel_node)) ==
+          kernel::KRET_RESIZE_FAILED) {
+        MS_LOG(EXCEPTION) << "CPU kernel op [" << kernel_node->fullname_with_scope() << "] Resize failed.";
+      }
+      AnfAlgo::SetKernelMod(cpu_kernel_mod, kernel_node.get());
+      MS_LOG(INFO) << "Cpu build success operator[" << kernel_name << "].";
     }
-    AnfAlgo::SetKernelMod(cpu_kernel_mod, kernel_node.get());
-    MS_LOG(INFO) << "Cpu build success operator[" << kernel_name << "].";
   }
 #ifdef ENABLE_AKG
   kernel::AkgCpuKernelBuilder akg_cpu_kernel_builder;

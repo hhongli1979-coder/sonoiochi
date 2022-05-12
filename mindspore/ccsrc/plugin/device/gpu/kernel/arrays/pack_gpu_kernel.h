@@ -27,7 +27,7 @@
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class PackFwdGpuKernelMod : public NativeGpuKernelMod {
+class PackFwdGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   PackFwdGpuKernelMod()
       : axis_(0),
@@ -125,7 +125,7 @@ class PackFwdGpuKernelMod : public NativeGpuKernelMod {
   void CheckParam(const CNodePtr &kernel_node) {
     size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs should be 1, but got " << output_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs must be 1, but got " << output_num;
     }
   }
   int axis_;

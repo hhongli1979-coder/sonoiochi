@@ -25,6 +25,11 @@
 namespace mindspore {
 namespace distributed {
 namespace rpc {
+// Print error message every 1000 times and sleep for 5ms in case the log file is too large.
+static size_t kPrintCount = 0;
+size_t kPrintCountInterval = 1000;
+size_t kPrintTimeInterval = 50000;
+
 // Handle socket events like read/write.
 void SocketEventHandler(int fd, uint32_t events, void *context) {
   Connection *conn = reinterpret_cast<Connection *>(context);
@@ -61,9 +66,13 @@ void SocketEventHandler(int fd, uint32_t events, void *context) {
       (conn->recv_message_type != ParseType::kHttpReq && conn->recv_message_type != ParseType::kHttpRsp &&
        (events & (uint32_t)(EPOLLHUP | EPOLLRDHUP | EPOLLERR)))) {
     if (conn->recv_message_type == ParseType::kTcpMsg) {
-      MS_LOG(INFO) << "Event value fd: " << fd << ", events: " << events << ", state: " << conn->state
-                   << ", errcode: " << conn->error_code << ", errno: " << errno << ", to: " << conn->destination.c_str()
-                   << ", type:" << conn->recv_message_type << ", remote: " << conn->is_remote;
+      if (kPrintCount++ % kPrintCountInterval == 0) {
+        MS_LOG(INFO) << "Event value fd: " << fd << ", events: " << events << ", state: " << conn->state
+                     << ", errcode: " << conn->error_code << ", errno: " << errno
+                     << ", to: " << conn->destination.c_str() << ", type:" << conn->recv_message_type
+                     << ", remote: " << conn->is_remote;
+        usleep(kPrintTimeInterval);
+      }
     }
     conn->state = ConnectionState::kDisconnecting;
     if (conn->event_callback != nullptr) {
@@ -212,12 +221,8 @@ void Connection::Close() {
       MS_LOG(ERROR) << "Failed to delete epoll event " << socket_fd;
     }
   }
-  if (!destination.empty()) {
-    if (recv_message != nullptr) {
-      delete recv_message;
-      recv_message = nullptr;
-    }
-  }
+
+  // There's no need to release the recv_message because the lifecycle of this data is passed to the caller.
 
   if (total_send_len != 0 && send_message != nullptr) {
     delete send_message;
@@ -254,12 +259,14 @@ int Connection::ReceiveMessage() {
     return 0;
   }
 
-  std::shared_ptr<MessageBase> msg(recv_message);
-  recv_message = nullptr;
-
   // Call msg handler if set
   if (message_handler) {
-    message_handler(msg);
+    auto result = message_handler(recv_message);
+    if (result != rpc::NULL_MSG) {
+      // Send the result message back to the tcp client if any.
+      FillSendMessage(result, "", false);
+      (void)Flush();
+    }
   } else {
     MS_LOG(INFO) << "Message handler was not found";
   }
@@ -354,7 +361,6 @@ void Connection::FillSendMessage(MessageBase *msg, const std::string &advertiseU
       // update metrics
       send_metrics->UpdateMax(msg->body.size());
       send_metrics->last_send_msg_name = msg->name;
-
       return;
     } else {
       if (advertise_addr_.empty()) {
@@ -419,6 +425,9 @@ void Connection::FillRecvMessage() {
   recv_kernel_msg.msg_iov = recv_io_vec;
   recv_kernel_msg.msg_iovlen = IntToSize(i);
   total_recv_len = msg->name.size() + recv_to.size() + recv_from.size() + msg->body.size();
+
+  // There is no need to delete recv_message first because the recv_message has already been returned to the caller and
+  // it's the caller's responsibility to release the received message after using it.
   recv_message = msg;
 }
 

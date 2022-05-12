@@ -21,7 +21,7 @@
 
 #include "utils/hash_map.h"
 #include "ir/graph_utils.h"
-#include "base/core_ops.h"
+#include "mindspore/core/ops/core_ops.h"
 #include "runtime/device/kernel_info.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
@@ -195,7 +195,7 @@ void CommunicationOpFusion::GetAllReduceSplitSegment(const std::vector<CNodePtr>
                                                      std::vector<size_t> *segment_index) const {
   MS_EXCEPTION_IF_NULL(segment_index);
   if (threshold <= 0) {
-    MS_LOG(WARNING) << "Split threshold is " << threshold << ". AllReduce nodes will take default fusion strategy.";
+    MS_LOG(INFO) << "Split threshold is " << threshold << ". AllReduce nodes will take default fusion strategy.";
     return;
   }
   threshold *= kDefaultThresholdMb2Byte;

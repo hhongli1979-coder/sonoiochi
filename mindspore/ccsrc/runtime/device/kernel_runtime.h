@@ -119,7 +119,7 @@ class KernelRuntime {
   virtual void GenKernelEvents(const session::KernelGraph &graph);
   virtual std::shared_ptr<DeviceEvent> CreateDeviceEvent() { return nullptr; }
   virtual std::shared_ptr<DeviceEvent> CreateDeviceTimeEvent() { return nullptr; }
-  virtual DeviceAddressType GetTargetDeviceAddressType() const = 0;
+  virtual DeviceType GetTargetDeviceType() const = 0;
   virtual void *compute_stream() const { return nullptr; }
   virtual void *communication_stream() const { return nullptr; }
   void UpdateRefNodeOutputMem(const session::KernelGraph &graph);
@@ -139,7 +139,7 @@ class KernelRuntime {
   void AssignDynamicMemory(const session::KernelGraph &graph);
 
   // lock runtime
-  static std::lock_guard<std::mutex> LockRuntime();
+  static std::lock_guard<std::mutex> LockRuntime(const void *stream);
 
  protected:
   virtual DeviceAddressPtr CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,

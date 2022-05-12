@@ -41,7 +41,7 @@ MindSpore提供了友好的设计和高效的执行，旨在提升数据科学�
 
 <img src="https://gitee.com/mindspore/mindspore/raw/master/docs/MindSpore-architecture-zh.png" alt="MindSpore Architecture"/>
 
-欲了解更多详情，请查看我们的[总体架构](https://www.mindspore.cn/docs/programming_guide/zh-CN/master/architecture.html)。
+欲了解更多详情，请查看我们的[总体架构](https://www.mindspore.cn/tutorials/zh-CN/master/beginner/introduction.html)。
 
 ### 自动微分
 
@@ -274,11 +274,12 @@ MindSpore的版本分支有以下几种维护阶段：
 
 | **分支名** | **当前状态**  | **上线时间**          | **后续状态**                           | **EOL 日期**|
 |------------|--------------|----------------------|----------------------------------------|------------|
+| **r1.7**   | Maintained   | 2022-04-29           | Unmaintained <br> 2023-04-29 estimated |            |
 | **r1.6**   | Maintained   | 2022-01-29           | Unmaintained <br> 2023-01-29 estimated |            |
 | **r1.5**   | Maintained   | 2021-10-15           | Unmaintained <br> 2022-10-15 estimated |            |
 | **r1.4**   | Maintained   | 2021-08-15           | Unmaintained <br> 2022-08-15 estimated |            |
 | **r1.3**   | Maintained   | 2021-07-15           | Unmaintained <br> 2022-07-15 estimated |            |
-| **r1.2**   | Unmaintained | 2021-04-15           | End Of Life  <br> 2022-04-15 estimated |            |
+| **r1.2**   | End Of Life  | 2021-04-15           |                                        | 2022-04-29 |
 | **r1.1**   | End Of Life  | 2020-12-31           |                                        | 2021-09-30 |
 | **r1.0**   | End Of Life  | 2020-09-24           |                                        | 2021-07-30 |
 | **r0.7**   | End Of Life  | 2020-08-31           |                                        | 2021-02-28 |

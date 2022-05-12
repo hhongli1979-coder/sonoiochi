@@ -21,7 +21,7 @@
 #include "ops/addcmul.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -56,7 +56,7 @@ TypePtr AddcmulInferType(const PrimitivePtr &prim, const std::vector<AbstractBas
     MS_EXCEPTION_IF_NULL(item);
   }
   auto op_name = prim->name();
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kInt32};
+  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kInt32, kFloat64, kInt8, kUInt8, kInt64};
   auto input_data_type = input_args[kInputIndex0]->BuildType();
   auto x1_type = input_args[kInputIndex1]->BuildType();
   auto x2_type = input_args[kInputIndex2]->BuildType();
@@ -75,7 +75,7 @@ TypePtr AddcmulInferType(const PrimitivePtr &prim, const std::vector<AbstractBas
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(Addcmul, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(Addcmul, BaseOperator);
 AbstractBasePtr AddcmulInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);

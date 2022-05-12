@@ -28,7 +28,7 @@
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class ReluGradFwdGpuKernelMod : public NativeGpuKernelMod {
+class ReluGradFwdGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   ReluGradFwdGpuKernelMod() { ResetResource(); }
   ~ReluGradFwdGpuKernelMod() override = default;
@@ -53,7 +53,7 @@ class ReluGradFwdGpuKernelMod : public NativeGpuKernelMod {
     InitResource();
     size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 2) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be 2, but got " << input_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be 2, but got " << input_num;
     }
     auto input_shape = AnfAlgo::GetInputDeviceShapeAdaptively(kernel_node, 0);
     is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name, "input");

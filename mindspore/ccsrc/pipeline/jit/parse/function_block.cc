@@ -97,13 +97,9 @@ void FunctionBlock::WriteVariable(const std::string &var_name, const AnfNodePtr 
       AddIsolatedNode(hidden_node);
     }
     iter->second = std::make_pair(node, false);
-    if (use_fallback) {
-      UpdateLocalPyParam(var_name, node);
-    }
-  } else {
-    if (use_fallback) {
-      AddLocalPyParam(var_name, node);
-    }
+  }
+  if (use_fallback) {
+    UpdateLocalPyParam(var_name, node);
   }
 }
 
@@ -123,11 +119,18 @@ AnfNodePtr FunctionBlock::ReadLocalVariable(const std::string &var_name) {
 // Read variable from predecessors
 AnfNodePtr FunctionBlock::ReadVariable(const std::string &var_name) {
   MS_LOG(DEBUG) << "Read begin, var: " << var_name << ", block: " << ToString();
+  // The fallback feature is enabled in default.
+  // Not support change the flag during the process is alive.
+  static const auto use_fallback = (parser_.support_fallback() != "0");
   // Get var node if it is found
   auto node = ReadLocalVariable(var_name);
   if (node != nullptr) {
+    if (use_fallback) {
+      UpdateLocalPyParam(var_name, node);
+    }
     return node;
   }
+
   // Get var from predecessor block, if can't get then make a resolve node to it
   if (matured_) {
     // If only one predecessor block, read the definition of var from it.
@@ -135,16 +138,13 @@ AnfNodePtr FunctionBlock::ReadVariable(const std::string &var_name) {
       auto block = prev_blocks_[0];
       MS_EXCEPTION_IF_NULL(block);
       auto res = block->ReadVariable(var_name);
-
-      // The fallback feature is enabled in default.
-      // Not support change the flag during the process is alive.
-      static const auto use_fallback = (parser_.support_fallback() != "0");
       if (use_fallback) {
         MS_LOG(DEBUG) << "Update global params of block: " << ToString()
                       << ", with previous block: " << block->ToString()
                       << ",\nCurrent: " << py::str(const_cast<py::dict &>(global_py_params()))
                       << "\nInsert: " << py::str(const_cast<py::dict &>(block->global_py_params()));
         UpdateGlobalPyParam(block->global_py_params());
+        UpdateLocalPyParam(var_name, res);
       }
       return res;
     } else if (prev_blocks_.empty()) {
@@ -166,6 +166,27 @@ AnfNodePtr FunctionBlock::ReadVariable(const std::string &var_name) {
   ParameterPtr phi_param = std::make_shared<Parameter>(func_graph());
   MS_LOG(DEBUG) << (func_graph_ ? func_graph_->ToString() : "FG(Null)") << " generate phi node "
                 << phi_param->ToString() << " for " << var_name;
+  if (use_fallback) {
+    // Check the phi whether need interpret flag.
+    // If has Interpret node which name is var_name in prev_blocks_, means the phi need set interpret true.
+    for (auto &pred : prev_blocks_) {
+      MS_EXCEPTION_IF_NULL(pred);
+      auto iter = pred->local_py_params_values_.find(var_name);
+      if (iter != pred->local_py_params_values_.end()) {
+        auto pred_node = iter->second;
+        if (pred_node->interpret_special_type()) {
+          phi_param->set_interpret_special_type(true);
+        }
+        bool interpret_without_internal =
+          IsPrimitiveCNode(pred_node, prim::kPrimPyInterpret) && !pred_node->interpret_internal_type();
+        if (pred_node->interpret() || interpret_without_internal) {
+          phi_param->set_interpret(true);
+          break;
+        }
+      }
+    }
+  }
+
   func_graph()->add_parameter(phi_param);
   phi_nodes_[phi_param] = var_name;
   WriteVariable(var_name, phi_param);

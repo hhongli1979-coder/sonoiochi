@@ -31,7 +31,7 @@ namespace mindspore {
 namespace kernel {
 constexpr size_t INPUT_NUM = 7;
 template <typename T>
-class SparseApplyProximalAdagradKernelMod : public NativeGpuKernelMod {
+class SparseApplyProximalAdagradKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   SparseApplyProximalAdagradKernelMod() { ResetResource(); }
   ~SparseApplyProximalAdagradKernelMod() override = default;
@@ -62,7 +62,7 @@ class SparseApplyProximalAdagradKernelMod : public NativeGpuKernelMod {
     size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     kernel_node_ = kernel_node;
     if (input_num != INPUT_NUM) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be " << INPUT_NUM << ", but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be " << INPUT_NUM << ", but got "
                         << input_num;
     }
 

@@ -21,7 +21,7 @@
 #include <set>
 #include <string>
 
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/tensor_construct_utils.h"
@@ -61,8 +61,9 @@ abstract::ShapePtr ApplyProximalGradientDescentInferShape(const PrimitivePtr &pr
   auto delta_shape_ptr = delta_shape->cast<abstract::ShapePtr>();
   if (!var_shape_ptr->IsDynamic() && !delta_shape_ptr->IsDynamic()) {
     if (*var_shape != *delta_shape) {
-      MS_EXCEPTION(ValueError) << primitive->name() << " evaluator arg delta shape " << delta_shape->ToString()
-                               << " are not consistent with var shape " << var_shape->ToString();
+      MS_EXCEPTION(ValueError) << "For '" << primitive->name()
+                               << "', evaluator arg 'delta' must have the same shape as 'var'. But got 'delta' shape: "
+                               << delta_shape->ToString() << ", 'var' shape: " << var_shape->ToString() << ".";
     }
   }
   auto shape_element = var_shape->cast<abstract::ShapePtr>();
@@ -99,7 +100,7 @@ TypePtr ApplyProximalGradientDescentInferType(const PrimitivePtr &prim,
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(ApplyProximalGradientDescent, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(ApplyProximalGradientDescent, BaseOperator);
 AbstractBasePtr ApplyProximalGradientDescentInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                                   const std::vector<AbstractBasePtr> &input_args) {
   const int64_t input_num = 5;

@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include "backend/common/pass/eliminate_redundant_op.h"
 #include <memory>
 #include <utility>
@@ -22,7 +21,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
 #include "backend/common/optimizer/helper.h"
-#include "base/core_ops.h"
+#include "mindspore/core/ops/core_ops.h"
 #include "kernel/common_utils.h"
 
 namespace mindspore {
@@ -56,7 +55,7 @@ CNodePtr GetRealPrevCNode(const AnfNodePtr &node, size_t index, std::vector<Kern
     auto item_idx = GetValue<int64_t>(value_node->value());
     pass_vector->push_back(make_pair(cnode, IntToSize(1)));
     return GetRealPrevCNode(cnode->input(1), LongToSize(item_idx), pass_vector);
-  } else if (IsPrimitive(input0, prim::kPrimDepend)) {
+  } else if (IsPrimitive(input0, prim::kPrimDepend) || IsPrimitive(input0, prim::kPrimDynamicLossScale)) {
     pass_vector->push_back(make_pair(cnode, IntToSize(1)));
     return GetRealPrevCNode(cnode->input(1), 0, pass_vector);
   } else if (IsPrimitive(input0, prim::kPrimUpdateState)) {

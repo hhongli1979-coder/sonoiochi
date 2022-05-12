@@ -25,7 +25,7 @@ namespace mindspore {
 namespace kernel {
 constexpr size_t INPUT_NUM = 5;
 template <typename T, typename S, typename G>
-class MomentumGpuKernelMod : public NativeGpuKernelMod {
+class MomentumGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   MomentumGpuKernelMod()
       : use_nesterov_(false),
@@ -56,7 +56,7 @@ class MomentumGpuKernelMod : public NativeGpuKernelMod {
     size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     kernel_node_ = kernel_node;
     if (input_num != INPUT_NUM) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be " << INPUT_NUM << ", but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be " << INPUT_NUM << ", but got "
                         << input_num;
     }
     use_nesterov_ = GetAttr<bool>(kernel_node, "use_nesterov");

@@ -41,7 +41,7 @@
 #include "src/common/utils.h"
 #include "tools/common/graph_util.h"
 #include "tools/common/meta_graph_utils.h"
-#include "src/ops/ops_utils.h"
+#include "src/ops/anf_utils.h"
 #include "src/weight_decoder.h"
 #include "tools/common/node_util.h"
 #include "src/common/log_util.h"
@@ -927,7 +927,8 @@ int AnfExporter::SetOpOutputNode(const CNodePtr &cnode, const std::unique_ptr<sc
         ms_tensor->dataType = type_ptr->type_id();
         meta_graphT->allTensors.emplace_back(ms_tensor);
         if (opt::CheckPrimitiveType(cnode, prim::kPrimConv2DFusion) ||
-            opt::CheckPrimitiveType(cnode, prim::kPrimFusedBatchNorm)) {
+            opt::CheckPrimitiveType(cnode, prim::kPrimFusedBatchNorm) ||
+            opt::CheckPrimitiveType(cnode, prim::kPrimLayerNormFusion)) {
           break;
         }
       }

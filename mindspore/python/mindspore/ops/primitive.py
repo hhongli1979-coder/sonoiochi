@@ -155,7 +155,7 @@ class Primitive(Primitive_):
         self.add_prim_attr("stage", stage)
         return self
 
-    @_LogActionOnce(logger=logger)
+    @_LogActionOnce(logger=logger, key='Primitive')
     def shard(self, in_strategy=None, out_strategy=None):
         """
         Add strategies to primitive attribute.
@@ -574,9 +574,6 @@ class PrimitiveWithInfer(Primitive):
             # fn may return None
             out[track] = fn(*(x[track] for x in args))
 
-        # in non-graph_mode, it is not necessary to infer min/max shape
-        if not is_graph_mode:
-            return out
         # output does not contain dynamic shape, no need to calculate min/max shape
 
         def has_dynamic_shape(shp):

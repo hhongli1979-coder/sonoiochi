@@ -25,7 +25,7 @@
 #include <utility>
 #include "abstract/abstract_value.h"
 #include "base/base.h"
-#include "base/core_ops.h"
+#include "mindspore/core/ops/core_ops.h"
 #include "pipeline/jit/debug/trace.h"
 #include "frontend/optimizer/opt.h"
 #include "frontend/operator/composite/composite.h"
@@ -40,7 +40,6 @@ namespace opt {
 using mindspore::abstract::AbstractAttribute;
 using mindspore::abstract::AbstractBase;
 using mindspore::abstract::AbstractBasePtr;
-using mindspore::abstract::AbstractClass;
 using mindspore::abstract::AbstractCOOTensor;
 using mindspore::abstract::AbstractDictionary;
 using mindspore::abstract::AbstractDictionaryPtr;
@@ -54,7 +53,7 @@ using mindspore::abstract::AbstractTuple;
 using mindspore::abstract::AbstractTuplePtr;
 
 namespace {
-static constexpr size_t kMaxSeqRecursiveDepth = 5;
+static constexpr size_t kMaxSeqRecursiveDepth = 6;
 void CheckInputsSize(const CNodePtr &cnode, size_t expect_size) {
   if (cnode->size() != expect_size) {
     std::string op_name = GetCNodeFuncName(cnode);
@@ -130,6 +129,25 @@ class BaseRewriter : protected SimpleRewriter {
       if (abs == nullptr) {
         continue;
       }
+      bool is_interpret_dict = false;
+      // Do not convert the abstract of Interpret node(AbstractDictionary) to AbstractSequence.
+      if (abs->isa<AbstractDictionary>()) {
+        AbstractDictionaryPtr abs_dict = abs->cast<AbstractDictionaryPtr>();
+        auto &dict_elements = abs_dict->elements();
+        for (auto &element : dict_elements) {
+          TypePtr type = element.second->GetTypeTrack();
+          MS_EXCEPTION_IF_NULL(type);
+          auto value = element.second->BuildValue();
+          MS_EXCEPTION_IF_NULL(value);
+          if (type->type_id() == kMetaTypeExternal && value->isa<parse::InterpretedObject>()) {
+            is_interpret_dict = true;
+            break;
+          }
+        }
+      }
+      if (is_interpret_dict) {
+        continue;
+      }
       // Call abstract converter.
       auto new_abs = ConvertAbstract(abs);
       if (new_abs != nullptr) {
@@ -174,34 +192,6 @@ class SimplifyDataStructuresRewriter : public BaseRewriter {
     auto index_node = NewValueNode(index);
     auto prim_node = NewValueNode(prim::kPrimTupleGetItem);
     return cnode->func_graph()->NewCNode({prim_node, data_node, index_node});
-  }
-
-  // From:
-  //   GetAttr(data:AbstractClass, attr:StringImm)
-  // To:
-  //   TupleGetItem(data, index:Int64Imm)
-  AnfNodePtr ConvertGetAttrToTupleGetItem(const CNodePtr &node) {
-    MS_EXCEPTION_IF_NULL(node);
-    MS_EXCEPTION_IF_NULL(node->func_graph());
-
-    // Inputs should be [getattr, data, attribute].
-    const size_t expect_inputs_size = 3;
-    CheckInputsSize(node, expect_inputs_size);
-
-    // Input arguments.
-    constexpr size_t data_index = 1;
-    constexpr size_t attr_index = 2;
-    const auto &inputs = node->inputs();
-    auto &data = inputs[data_index];
-    auto &attr = inputs[attr_index];
-    MS_EXCEPTION_IF_NULL(data);
-    MS_EXCEPTION_IF_NULL(attr);
-
-    auto abs_class = GetAbstract<AbstractClass>(data);
-    if (abs_class == nullptr) {
-      return nullptr;
-    }
-    return NewTupleGetCNode(node, data, abs_class->attributes(), attr);
   }
 
   // From:
@@ -262,60 +252,17 @@ class SimplifyDataStructuresRewriter : public BaseRewriter {
     int64_t index = GetAttrIndex(abs_dict->elements(), GetStringValue(cons));
     if (index >= static_cast<int64_t>(abs_dict->elements().size())) {
       // For dictionary set, if the key does not exist, we should create a new item.
-      auto tuple_add_op = std::make_shared<prim::TupleAdd>("tuple_add");
-      auto make_tuple_node = node->func_graph()->NewCNode({NewValueNode(prim::kPrimMakeTuple), item_value});
-      return node->func_graph()->NewCNode({NewValueNode(tuple_add_op), data, make_tuple_node});
+      std::vector<AnfNodePtr> make_tuple_inputs = {NewValueNode(prim::kPrimMakeTuple)};
+      for (size_t i = 0; i < abs_dict->elements().size(); ++i) {
+        auto tuple_getitem_i =
+          node->func_graph()->NewCNode({NewValueNode(prim::kPrimTupleGetItem), data, NewValueNode(SizeToLong(i))});
+        (void)make_tuple_inputs.emplace_back(tuple_getitem_i);
+      }
+      (void)make_tuple_inputs.emplace_back(item_value);
+      return node->func_graph()->NewCNode(make_tuple_inputs);
     }
     auto index_node = NewValueNode(index);
     return node->func_graph()->NewCNode({NewValueNode(prim::kPrimTupleSetItem), data, index_node, item_value});
-  }
-
-  // From:
-  //   MakeRecord(klass, attr1, attr2, ...)
-  // To:
-  //   MakeTuple(attr1, attr2, ...)
-  AnfNodePtr ConvertMakeRecordToMakeTuple(const CNodePtr &node) {
-    MS_EXCEPTION_IF_NULL(node);
-    MS_EXCEPTION_IF_NULL(node->func_graph());
-    std::vector<AnfNodePtr> inputs;
-    inputs.reserve(node->size() - 1);
-    (void)inputs.emplace_back(NewValueNode(prim::kPrimMakeTuple));
-    // Inputs of node should be [make_record, klass, attr1, attr2, ...], so offset by 2 to get attr.
-    constexpr auto attr_start_index = 2;
-    auto &old_inputs = node->inputs();
-    (void)inputs.insert(inputs.end(), old_inputs.begin() + attr_start_index, old_inputs.end());
-    return node->func_graph()->NewCNode(std::move(inputs));
-  }
-
-  // From:
-  //   Partial(MakeRecord, arg1, arg2, ...)
-  // To:
-  //   Partial(MakeTuple, arg1, arg2, ...)
-  // Or:
-  //   MakeTuple  # not args
-  AnfNodePtr ConvertPartialMakeRecord(const CNodePtr &node) {
-    MS_EXCEPTION_IF_NULL(node);
-    MS_EXCEPTION_IF_NULL(node->func_graph());
-
-    const auto &inputs = node->inputs();
-    // Inputs should be [partial, fn, arg1, ...], so offset by 2 to get arg;
-    constexpr auto min_inputs_size = 2;
-    if (inputs.size() < min_inputs_size) {
-      MS_LOG(EXCEPTION) << "Partial should have at least 2 inputs, but got " << inputs.size();
-    }
-    if (!IsPrimitive(inputs[1], prim::kPrimMakeRecord)) {
-      return nullptr;
-    }
-    if (inputs.size() == min_inputs_size) {
-      return NewValueNode(prim::kPrimMakeTuple);
-    }
-    std::vector<AnfNodePtr> new_inputs;
-    new_inputs.reserve(inputs.size());
-    constexpr auto first_arg_idx = 2;
-    (void)new_inputs.emplace_back(inputs[0]);
-    (void)new_inputs.emplace_back(NewValueNode(prim::kPrimMakeTuple));
-    (void)new_inputs.insert(new_inputs.end(), inputs.begin() + first_arg_idx, inputs.end());
-    return node->func_graph()->NewCNode(std::move(new_inputs));
   }
 
   // From:
@@ -410,9 +357,6 @@ class SimplifyDataStructuresRewriter : public BaseRewriter {
   using Converter = AnfNodePtr (ThisClass::*)(const CNodePtr &);
   using ConverterMap = mindspore::HashMap<PrimitivePtr, Converter, PrimitiveHasher, PrimitiveEqual>;
   static inline const ConverterMap converters_{
-    {prim::kPrimGetAttr, &ThisClass::ConvertGetAttrToTupleGetItem},
-    {prim::kPrimMakeRecord, &ThisClass::ConvertMakeRecordToMakeTuple},
-    {prim::kPrimPartial, &ThisClass::ConvertPartialMakeRecord},
     {prim::kPrimDictGetItem, &ThisClass::ConvertDictGetItemToTupleGetItem},
     {prim::kPrimDictSetItem, &ThisClass::ConvertDictSetItemToTupleSetItem},
     {prim::kPrimDictGetValues, &ThisClass::EraseDictGetValues},
@@ -433,10 +377,6 @@ class SimplifyDataStructuresRewriter : public BaseRewriter {
   }
 
   AnfNodePtr ConvertValueNode(const ValueNodePtr &, const ValuePtr &value) override {
-    // Convert ClassObject value node.
-    if (value->isa<parse::ClassObject>()) {
-      return NewValueNode(prim::kPrimMakeTuple);
-    }
     // Convert Dictionary value node.
     if (value->isa<ValueDictionary>()) {
       return NewValueNode(DictToTuple(value->cast<ValueDictionaryPtr>()));
@@ -452,7 +392,7 @@ class SimplifyDataStructuresRewriter : public BaseRewriter {
     return std::make_shared<AbstractTuple>(std::move(elements));
   }
 
-  // AbstractDictionary, AbstractClass --> AbstractSequence.
+  // AbstractDictionary --> AbstractSequence.
   static AbstractSequencePtr ConvertToAbstractSequence(const AbstractBasePtr &abs, size_t depth) {
     if (depth > kMaxSeqRecursiveDepth) {
       MS_LOG(EXCEPTION) << "List or Dict nesting is not allowed more than " << kMaxSeqRecursiveDepth << " levels.";
@@ -507,16 +447,11 @@ class SimplifyDataStructuresRewriter : public BaseRewriter {
       }
       return std::make_shared<AbstractTuple>(elements);
     }
-    // AbstractClass --> AbstractTuple.
-    auto abs_class = abs->cast<abstract::AbstractClassPtr>();
-    if (abs_class != nullptr) {
-      return MakeAbstractTuple(abs_class->attributes());
-    }
     return nullptr;
   }
 
   AbstractBasePtr ConvertAbstract(const AbstractBasePtr &abs) override {
-    // AbstractDictionary, AbstractClass --> AbstractSequence.
+    // AbstractDictionary --> AbstractSequence.
     return ConvertToAbstractSequence(abs, 0);
   }
 };

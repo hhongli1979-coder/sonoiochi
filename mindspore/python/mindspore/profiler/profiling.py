@@ -32,7 +32,7 @@ from mindspore.profiler.common.util import get_file_path, fwrite_format
 from mindspore.profiler.common.validator.validate_path import \
     validate_and_normalize_path
 from mindspore.profiler.parser.aicpu_data_parser import DataPreProcessParser
-from mindspore.profiler.parser.framework_parser import FrameworkParser
+from mindspore.profiler.parser.framework_parser import FrameworkParser, GpuFrameWorkParser
 from mindspore.profiler.parser.hwts_log_parser import HWTSLogParser
 from mindspore.profiler.parser.integrator import Integrator, DeviceTarget
 from mindspore.profiler.parser.integrator import GpuTimelineGenerator, CpuTimelineGenerator, AscendTimelineGenerator
@@ -78,10 +78,10 @@ class Profiler:
 
     Examples:
         >>> import numpy as np
-        >>> from mindspore import nn, context
-        >>> from mindspore import Model
+        >>> from mindspore import nn
+        >>> from mindspore import Model, set_context, GRAPH_MODE
         >>> import mindspore.dataset as ds
-        >>> from mindspore.profiler import Profiler
+        >>> from mindspore import Profiler
         >>>
         >>>
         >>> class Net(nn.Cell):
@@ -104,12 +104,10 @@ class Profiler:
         >>>
         >>> if __name__ == '__main__':
         ...     # If the device_target is GPU, set the device_target to "GPU"
-        ...     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+        ...     set_context(mode=GRAPH_MODE, device_target="Ascend")
         ...
         ...     # Init Profiler
-        ...     # Note that the Profiler should be initialized after context.set_context and before model.train
-        ...     # If you are running in parallel mode on Ascend, the Profiler should be initialized before HCCL
-        ...     # initialized.
+        ...     # Note that the Profiler should be initialized before model.train
         ...     profiler = Profiler()
         ...
         ...     # Train Model
@@ -159,6 +157,62 @@ class Profiler:
         self._decide_device_target(kwargs)
         if self.start_profile:
             self.start()
+
+    def op_analyse(self, op_name, device_id=None):
+        """
+        Profiler users can use this interface to obtain operator performance data.
+
+        Args:
+            op_name (str, list): The primitive operator name.
+            device_id (int): ID of the target device, users can use device_id parameter to specify which card operator
+                performance data to parse, Default: 0.
+
+        Raises:
+            TypeError: If the op_name parameter type is incorrect,
+                Profiler cannot parse the generated operator performance data.
+            TypeError: If the device_id parameter type is incorrect,
+                Profiler cannot parse the generated operator performance data.
+            RunTimeError: If MindSpore runs on Ascend, this interface cannot be used.
+
+        Supported Platforms:
+            ``GPU`` ``CPU``
+
+        Examples:
+            >>> from mindspore.profiler import Profiler
+            >>>
+            ...     # Profiler init.
+            ...     profiler = Profiler()
+            ...
+            ...     # Train Model or eval Model.
+            ...     net = Net()
+            ...     train(net)
+            ...
+            ...     # Profiler end
+            ...     profiler.analyse()
+            ...
+            ...     profiler.op_analyse(op_name=["BiasAdd", "Conv2D"])
+
+        Examples:
+            >>> from mindspore.profiler import Profiler
+            >>>
+            ...     # Profiler init.
+            ...     profiler = Profiler(output_path="my_profiler_path")
+            ...     profiler.op_analyse(op_name="Conv2D")
+        """
+        if self._device_target == 'ascend':
+            raise RuntimeError("The Interface 'Profiler.op_analyse()' is not supported on Ascend currently.")
+        if device_id and not isinstance(device_id, int):
+            raise TypeError(f"For 'Profiler.op_analyse()', the parameter device_id must be int, "
+                            f"but got type {type(device_id)}")
+        self._dev_id = self._dev_id if device_id is None else device_id
+        if self._dev_id is None:
+            self._dev_id = 0
+        if not isinstance(op_name, str) and not isinstance(op_name, list):
+            raise TypeError(f"For 'Profiler.op_analyse()', the parameter op_name must be str or list, "
+                            f"but got type {type(op_name)}")
+        parser = GpuFrameWorkParser(self._output_path, self._dev_id, op_name)
+        op_info = parser.parse()
+        return op_info
 
     def _decide_device_target(self, kwargs):
         """Complete Profiler initialization according to device_target"""

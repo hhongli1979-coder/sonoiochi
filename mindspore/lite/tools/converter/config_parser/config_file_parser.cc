@@ -157,6 +157,7 @@ int ConfigFileParser::ParseFullQuantString(const std::map<std::string, std::map<
       {"activation_quant_method", full_quant_string_.activation_quant_method},
       {"bias_correction", full_quant_string_.bias_correction},
       {"target_device", full_quant_string_.target_device},
+      {"per_channel", full_quant_string_.per_channel},
     };
     return SetMapData(map, parse_map, kFullQuantParam);
   }

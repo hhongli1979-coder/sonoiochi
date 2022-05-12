@@ -17,12 +17,12 @@
 #include "ops/fft_imag.h"
 #include <memory>
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
-MIND_API_BASE_IMPL(FftImag, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(FftImag, BaseOperator);
 REGISTER_PRIMITIVE_C(kNameFftImag, FftImag);
 }  // namespace ops
 }  // namespace mindspore

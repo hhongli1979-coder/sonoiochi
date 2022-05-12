@@ -37,9 +37,9 @@ bool IsOutputAddressPersisted(const DeviceTensor *output_device_tensor, const An
     return true;
   }
 
-  // In the input as output scenario, the output device tensor may come from the input tensor and can't be replaced.
-  // But in the dynamic shape scenario, need to free the old memory and alloc new memory using the new shape size.
-  if (output_node->isa<Parameter>() && !(output_node->cast<ParameterPtr>()->has_dynamic_shape())) {
+  // In the input as output scenario.
+  // If the input node is the weight of graph, its output device tensor does not need to be replaced.
+  if (output_node->isa<Parameter>() && common::AnfAlgo::IsParameterWeight(output_node->cast<ParameterPtr>())) {
     return true;
   }
 
@@ -205,12 +205,12 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
   MS_EXCEPTION_IF_NULL(device_context);
   const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(output_node, output_index, false);
   MS_EXCEPTION_IF_NULL(device_tensor);
-  if (device_context->GetDeviceAddressType() != device_tensor->DeviceType()) {
+  if (device_context->GetDeviceType() != device_tensor->GetDeviceType()) {
     auto old_device_context = device_context;
     device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
       {device_tensor->device_name(), device_tensor->device_id()});
-    MS_LOG(INFO) << "Update device context from:" << old_device_context->GetDeviceAddressType()
-                 << " to:" << device_context->GetDeviceAddressType();
+    MS_LOG(INFO) << "Update device context from:" << old_device_context->GetDeviceType()
+                 << " to:" << device_context->GetDeviceType();
   }
 
   // Create the device address and put it into host tensor.
@@ -256,7 +256,7 @@ void OutputActor::UpdateOutputDeviceAddress() {
     tensor_device_address->set_from_persistent_mem(device_tensor->from_persistent_mem());
     tensor_device_address->set_host_shape(device_tensor->host_shape());
     // The outputs may have the same output node, so need skip when the node has been done.
-    if (device_tensor->GetPtr() == nullptr) {
+    if (tensor_device_address->GetPtr() != nullptr) {
       continue;
     }
 
@@ -272,7 +272,7 @@ void OutputActor::UpdateOutputDeviceAddress() {
                           << "B.";
       }
       if (!tensor_device_address->SyncDeviceToDevice(device_tensor)) {
-        MS_LOG(EXCEPTION) << "Sync device to device failed, device type: " << tensor_device_address->DeviceType();
+        MS_LOG(EXCEPTION) << "Sync device to device failed, device type: " << tensor_device_address->GetDeviceType();
       }
     } else {
       // Move the device ptr from device_tensor to tensor_device_address.

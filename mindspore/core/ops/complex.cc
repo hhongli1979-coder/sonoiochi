@@ -19,7 +19,7 @@
 #include <map>
 #include <string>
 #include <set>
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
@@ -89,8 +89,9 @@ ValuePtr ComplexInferValue(const PrimitivePtr &prim, const std::vector<AbstractB
   }
 
   if (real_tensor->data_type() != imag_tensor->data_type()) {
-    MS_EXCEPTION(TypeError) << "Inputs of Complex should be same, but got " << real_tensor->data_type() << "and "
-                            << imag_tensor->data_type();
+    MS_EXCEPTION(TypeError) << "For 'ComplexInfer', the real part and imaginary part of input must have the same "
+                               "data type. But got real type: "
+                            << real_tensor->data_type() << ", imaginary type: " << imag_tensor->data_type() << ".";
   }
 
   auto data_size = real_tensor->DataSize();

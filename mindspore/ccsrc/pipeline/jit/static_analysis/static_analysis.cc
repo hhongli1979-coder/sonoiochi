@@ -657,28 +657,12 @@ EvalResultPtr AnalysisEngine::ExecuteEvaluators(const std::vector<EvaluatorPtr> 
   }
 }
 
-void AnalysisEngine::SetUndeterminedFlag(const EvaluatorPtr &evaluator, const FuncGraphPtr &possible_parent_fg) {
-  MS_EXCEPTION_IF_NULL(evaluator);
+void AnalysisEngine::SetUndeterminedFlag(const FuncGraphPtr &possible_parent_fg) {
+  MS_EXCEPTION_IF_NULL(possible_parent_fg);
   static std::mutex fg_lock;
   std::lock_guard<std::mutex> infer_lock(fg_lock);
-  if (possible_parent_fg != nullptr) {
-    possible_parent_fg->set_flag(kFuncGraphFlagUndetermined, true);
-    MS_LOG(DEBUG) << "Set graph undetermined: " << possible_parent_fg->ToString();
-  }
-  auto fg_eval = evaluator->cast<FuncGraphEvaluatorPtr>();
-  if (fg_eval == nullptr) {
-    return;
-  }
-  auto fg = fg_eval->func_graph();
-  MS_EXCEPTION_IF_NULL(fg);
-  auto fg_parent = fg->parent();
-  if (fg_parent != nullptr) {
-    fg_parent->set_flag(kFuncGraphFlagUndetermined, true);
-    MS_LOG(DEBUG) << "Set graph undetermined: " << fg_parent->ToString() << " for fg: " << fg->ToString();
-    return;
-  } else {
-    MS_LOG(DEBUG) << "cannot find parent for fg: " << fg->ToString();
-  }
+  possible_parent_fg->set_flag(kFuncGraphFlagUndetermined, true);
+  MS_LOG(DEBUG) << "Set graph undetermined flag for " << possible_parent_fg->ToString();
 }
 
 EvaluatorPtr AnalysisEngine::HandleNestedRecursion(const std::vector<EvaluatorPtr> &evaluators,
@@ -740,8 +724,8 @@ std::string JoinBranchesFailedInfo(const AbstractBasePtr &spec, const AbstractBa
   constexpr int recursive_level = 2;
   std::ostringstream buffer;
   buffer << "Cannot join the return values of different branches, perhaps you need to make them equal.\n"
-         << error_info << "\nThe abstract type of the return value of the current branch is " << spec->ToString()
-         << ", and that of the previous branch is " << last_spec->ToString() << ".\n"
+         << error_info << "\n\nInner Message:\nThe abstract type of the return value of the current branch is "
+         << spec->ToString() << ", and that of the previous branch is " << last_spec->ToString() << ".\n"
          << "The node is " << node->DebugString(recursive_level);
   if (node->isa<CNode>()) {
     auto cnode = node->cast<CNodePtr>()->input(0);
@@ -764,7 +748,7 @@ std::string JoinBranchesFailedInfo(const AbstractBasePtr &spec, const AbstractBa
       }
     }
   }
-  buffer << trace::DumpSourceLines(node);
+  buffer << "\n";
   return buffer.str();
 }
 
@@ -816,7 +800,7 @@ bool NeedWaitForBranches(const AbstractBasePtr &abstract) {
   if (abstract->isa<AbstractSequence>()) {
     auto elements = abstract->cast<AbstractSequencePtr>()->elements();
     if (std::any_of(elements.begin(), elements.end(),
-                    [](const AbstractBasePtr &item) { return item->isa<AbstractFunction>(); })) {
+                    [](const AbstractBasePtr &item) { return NeedWaitForBranches(item); })) {
       return true;
     }
   }
@@ -966,7 +950,7 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::ve
     static std::atomic<int> id_count{0};
     std::string thread_id = AnalysisSchedule::thread_id() + "." + std::to_string(id_count.fetch_add(1));
     MS_EXCEPTION_IF_NULL(evaluator);
-    SetUndeterminedFlag(evaluator, possible_parent_fg);
+    SetUndeterminedFlag(possible_parent_fg);
     AsyncAbstractPtr async_result_branch = std::make_shared<AsyncAbstract>();
     // Control the order to run.
     AsyncAbstractPtr control_run_order = std::make_shared<AsyncAbstract>();
@@ -1038,7 +1022,7 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluators(const std::vector<Evalua
   auto possible_parent_fg = out_conf->node()->func_graph();
   for (auto eval : evaluators) {
     MS_EXCEPTION_IF_NULL(eval);
-    SetUndeterminedFlag(eval, possible_parent_fg);
+    SetUndeterminedFlag(possible_parent_fg);
     const auto current_inf = EvaluatorArgs(eval, args_spec_list);
     MS_LOG(DEBUG) << "Check Evaluator " << eval->ToString();
     // If current evaluator is under tracing, then skip current evaluator to avoid recursively evaluating.

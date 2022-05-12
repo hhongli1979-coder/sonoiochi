@@ -52,11 +52,12 @@ import mindspore._c_dataengine as cde
 from mindspore._c_expression import typing
 
 from mindspore import log as logger
-from mindspore.parallel._ps_context import _is_role_pserver, _is_role_sched
+from mindspore.parallel._ps_context import _is_role_pserver, _is_role_sched, _get_ps_context, _enable_distributed_mindrt
 from mindspore.dataset.engine.offload import GetOffloadModel
 
 import mindspore.dataset.transforms.c_transforms as c_transforms
 import mindspore.dataset.transforms.py_transforms as py_transforms
+import mindspore.dataset.transforms as transforms
 from mindspore.dataset.text.utils import SentencePieceModel, DE_C_INTER_SENTENCEPIECE_MODE
 from mindspore.parallel._utils import _get_device_num
 
@@ -73,7 +74,7 @@ from ..core.config import get_callback_timeout, _init_device_info, get_enable_sh
 from ..core.datatypes import mstype_to_detype
 from ..core.validator_helpers import replace_none
 from ..core.py_util_helpers import ExceptionHandler
-from ..transforms.py_transforms_util import FuncWrapper
+from ..transforms.py_transforms_util import FuncWrapper, Implementation
 
 try:
     context = import_module("mindspore.context")
@@ -330,6 +331,7 @@ class Dataset:
         self._input_indexs = ()
         self.saved_output_types = None
         self.saved_output_shapes = None
+        self.runtime_context = None
         self.dynamic_setting = [False, None]
         self.saved_min_shapes = None
         self.saved_max_shapes = None
@@ -573,11 +575,12 @@ class Dataset:
             num_parallel_workers (int, optional): Number of workers(threads) to process the dataset in parallel
                 (default=None).
             per_batch_map (callable, optional): Per batch map callable (default=None). A callable which takes
-                (list[Tensor], list[Tensor], ..., BatchInfo) as input parameters. Each list[Tensor] represents a batch
-                of Tensors on a given column. The number of lists should match with the number of entries in
-                input_columns. The last parameter of the callable should always be a BatchInfo object. Per_batch_map
-                should return (list[Tensor], list[Tensor], ...). The length of each list in output should be the same as
-                the input. output_columns is required if the number of output lists is different from input.
+                (list[numpy.ndarray], list[numpy.ndarray], ..., BatchInfo) as input parameters. Each
+                list[numpy.ndarray] represents a batch of numpy.ndarray on a given column. The number of lists should
+                match with the number of entries in input_columns. The last parameter of the callable should always be
+                a BatchInfo object. Per_batch_map should return (list[numpy.ndarray], list[numpy.ndarray], ...). The
+                length of each list in output should be the same as the input. output_columns is required if the number
+                of output lists is different from input.
             input_columns (Union[str, list[str]], optional): List of names of the input columns. The size of the list
                 should match with signature of per_batch_map callable (default=None).
             output_columns (Union[str, list[str]], optional): List of names assigned to the columns
@@ -1486,7 +1489,7 @@ class Dataset:
         Get Input Index Information
 
         Returns:
-            tuple, tuple of the input index information.
+            int, tuple of the input index information.
 
         Examples:
             >>> # dataset is an instance object of Dataset
@@ -1573,10 +1576,14 @@ class Dataset:
         """
         if self.saved_output_shapes is None:
             runtime_getter = self._init_tree_getters()
+            # We have a hang problem when two-level pipeline with multiprocessing, we need to extend the life cycle
+            # of runtime_context. We found this hang problem only occur on output_types and output_shapes.
+            self.runtime_context = runtime_getter[1]
             self.saved_output_shapes = runtime_getter[0].GetOutputShapes()
             self.saved_output_types = runtime_getter[0].GetOutputTypes()
             runtime_getter[2].close_pool()
             runtime_getter[2].notify_watchdog()
+            del self.runtime_context
         if self.dynamic_setting[0]:
             self.saved_output_shapes, self.saved_min_shapes, self.saved_max_shapes = self._dynamic_output_shapes()
         return self.saved_output_shapes
@@ -1594,10 +1601,14 @@ class Dataset:
         """
         if self.saved_output_types is None:
             runtime_getter = self._init_tree_getters()
+            # We have a hang problem when two-level pipeline with multiprocessing, we need to extend the life cycle
+            # of runtime_context. We found this hang problem only occur on output_types and output_shapes.
+            self.runtime_context = runtime_getter[1]
             self.saved_output_shapes = runtime_getter[0].GetOutputShapes()
             self.saved_output_types = runtime_getter[0].GetOutputTypes()
             runtime_getter[2].close_pool()
             runtime_getter[2].notify_watchdog()
+            del self.runtime_context
         if self.dynamic_setting[0]:
             self.saved_output_shapes, self.saved_min_shapes, self.saved_max_shapes = self._dynamic_output_shapes()
         return self.saved_output_types
@@ -1888,6 +1899,19 @@ class Dataset:
     def parse(self, children=None):
         raise NotImplementedError("Dataset has to implement parse method.")
 
+    @staticmethod
+    def _update_data_shard(num_shards, shard_id):
+        """
+        Update the shard number and shard id if necessary.
+        This is normally used in distributed training mode like Parameter Server training.
+        """
+        # If this is in distributed execution mode,
+        # the shard number and shard id might need to be updated according to the process's rank or role.
+        if _enable_distributed_mindrt() and _is_role_pserver():
+            num_shards = _get_ps_context("worker_num")
+            shard_id = 0
+        return num_shards, shard_id
+
     def post_parse(self, ir_node):
         if self.cache:
             ir_node = ir_node.set_cache_client(self.cache.cache_client)
@@ -2019,7 +2043,7 @@ class TextBaseDataset(Dataset):
             >>> dataset = dataset.build_sentencepiece_vocab(["text"], 5000, 0.9995, SentencePieceModel.UNIGRAM, {})
         """
         if not isinstance(model_type, SentencePieceModel):
-            raise TypeError("Argument model_type with value {0} is not of type SentencePieceModel, but got {1}."\
+            raise TypeError("Argument model_type with value {0} is not of type SentencePieceModel, but got {1}." \
                             .format(model_type, type(model_type)))
         model_type = DE_C_INTER_SENTENCEPIECE_MODE[model_type]
         vocab = cde.SentencePieceVocab()
@@ -2152,6 +2176,7 @@ class MappableDataset(SourceDataset):
 
     def __init__(self, num_parallel_workers=None, sampler=None, num_samples=None, shuffle=None, num_shards=None,
                  shard_id=None, cache=None):
+        num_shards, shard_id = self._update_data_shard(num_shards, shard_id)
         super().__init__(num_parallel_workers=num_parallel_workers, num_samples=num_samples, shuffle=shuffle,
                          num_shards=num_shards, shard_id=shard_id, cache=cache)
         self.shuffle_flag = replace_none(shuffle, True)
@@ -2159,18 +2184,16 @@ class MappableDataset(SourceDataset):
 
     def add_sampler(self, new_sampler):
         """
-        Add a sampler for current dataset.
+        Add a child sampler for the current dataset.
 
         Args:
-            new_sampler (Sampler): The sampler to be added as the parent sampler for current dataset.
+            new_sampler (Sampler): The child sampler to be added.
 
         Examples:
-            >>> # dataset is an instance object of Dataset
-            >>> # use a DistributedSampler instead
             >>> new_sampler = ds.DistributedSampler(10, 2)
-            >>> dataset.add_sampler(new_sampler)
+            >>> dataset.add_sampler(new_sampler)  # dataset is an instance of Dataset
         """
-        # note: By adding a sampler, the sampled IDs will flow to new_sampler
+        # Note: By adding a sampler, the sampled IDs will flow to the new_sampler
         # after first passing through the current samplers attached to this dataset.
         self.dataset_size = None
         new_sampler.add_child(self.sampler)
@@ -2178,10 +2201,10 @@ class MappableDataset(SourceDataset):
 
     def use_sampler(self, new_sampler):
         """
-        Make the current dataset use the new_sampler provided by other API.
+        Replace the last child sampler of the current dataset, remaining the parent sampler unchanged.
 
         Args:
-            new_sampler (Sampler): The sampler to use for the current dataset.
+            new_sampler (Sampler): The new sampler to replace with.
 
         Examples:
             >>> # dataset is an instance object of Dataset
@@ -3207,7 +3230,7 @@ class MapDataset(UnionBaseDataset):
                 raise ValueError("Parameter operations's element of method map should be a python function or "
                                  "class method which should be callable, but got: {}. It doesn't need parentheses "
                                  "for python function or class method.".format(op))
-        self.operations = py_transforms.Compose.reduce(self.operations)
+
         self.input_columns = to_list(input_columns)
         self.output_columns = to_list(output_columns)
         self.column_order = replace_none(column_order, [])
@@ -3229,24 +3252,72 @@ class MapDataset(UnionBaseDataset):
         self.offload = offload
 
     def parse(self, children=None):
-        operations = []
-        for op in self.operations:
-            if op and getattr(op, 'parse', None):
-                operations.append(op.parse())
-            else:
-                operations.append(op)
+        operations = self.__decompose_callable_operations()
+
+        count_old_transforms = sum(
+            [1 if "c_transforms" in str(op) or ("py_transforms" in str(op) and not isinstance(op, FuncWrapper))
+             else 0 for op in operations])
+        count_new_transforms = sum([1 if hasattr(op, "implementation") and not isinstance(op, FuncWrapper)
+                                    else 0 for op in operations])
+        count_pyfunc = sum([1 if isinstance(op, FuncWrapper) else 0 for op in operations])
+        if count_new_transforms + count_pyfunc == len(operations):
+            prev_op = None
+            for op in operations:
+                if op.implementation is None:
+                    if prev_op and prev_op.implementation == Implementation.PY:
+                        op.implementation = Implementation.PY
+                    else:
+                        op.implementation = Implementation.C
+                prev_op = op
+            operations = transforms.transforms.Compose.reduce(operations)
+        elif count_old_transforms + count_pyfunc == len(operations):
+            operations = transforms.py_transforms.Compose.reduce(operations)
+        else:
+            raise RuntimeError("Mixing old and new transforms is not allowed.")
+
+        self.operations = self.__process_final_operations(operations)
+        self.prepare_multiprocessing()
 
         callbacks = [cb.create_runtime_obj() for cb in self.callbacks]
-        return cde.MapNode(children[0], operations, self.input_columns, self.output_columns, self.column_order,
+        return cde.MapNode(children[0], self.operations, self.input_columns, self.output_columns, self.column_order,
                            callbacks, self.max_rowsize, OffloadToManualOffloadMode.get(self.offload), self.process_pool)
 
     def __deepcopy__(self, memodict):
         return self.__safe_deepcopy__(memodict, exclude=("operations", "callbacks", "__transfer_dataset__"))
 
+    @staticmethod
+    def __operation_valid_for_multiprocessing(op):
+        if callable(op) and str(op).find("c_transform") < 0:
+            return True
+        return False
+
+    @staticmethod
+    def __process_final_operations(operations):
+        """
+        Build final list of operations
+        """
+        operations_fin = []
+        for op in operations:
+            if hasattr(op, "implementation"):
+                if op.implementation == Implementation.C and not isinstance(op, FuncWrapper):
+                    operations_fin.append(op.parse())
+                elif op.implementation == Implementation.PY:
+                    operations_fin.append(op)
+                elif isinstance(op, FuncWrapper):
+                    operations_fin.append(op)
+                else:
+                    raise RuntimeError("Wrong implementation")
+            else:
+                if op and getattr(op, 'parse', None):
+                    operations_fin.append(op.parse())
+                else:
+                    operations_fin.append(op)
+        return operations_fin
+
     # Iterator bootstrap will be called on iterator construction.
     # A deep copy of Dataset object is created prior of iterator_bootstrap.
     # This method will create per iterator process pool and bind pyfunc execution to the pool.
-    def iterator_bootstrap(self):
+    def prepare_multiprocessing(self):
         """
         Per iterator bootstrap callback.
         """
@@ -3280,11 +3351,19 @@ class MapDataset(UnionBaseDataset):
                         iter_specific_operations.append(op)
                 self.operations = iter_specific_operations
 
-    @staticmethod
-    def __operation_valid_for_multiprocessing(op):
-        if callable(op) and str(op).find("c_transform") < 0:
-            return True
-        return False
+    def __decompose_callable_operations(self):
+        """
+        Decompose operations and build list of old legacy ops which are callable
+        """
+        decomposed_operations = transforms.transforms.Compose.decompose(self.operations)
+        operations = []
+        for op in decomposed_operations:
+            if callable(op) and not hasattr(op, "implementation") and str(op).find(
+                    "c_transform") < 0 and not isinstance(op, c_transforms.TensorOperation) and \
+                    not isinstance(op, py_transforms.PyTensorOperation):
+                op = transforms.py_transforms_util.FuncWrapper(op)
+            operations.append(op)
+        return operations
 
 
 class FilterDataset(UnionBaseDataset):
@@ -3625,6 +3704,7 @@ class TransferDataset(Dataset):
         self._send_epoch_end = replace_none(send_epoch_end, True)
         self._create_data_info_queue = create_data_info_queue
         self._to_device = None
+        self.column_name = input_dataset.get_col_names()
 
     def parse(self, children=None):
         total_batch = 0
@@ -3683,7 +3763,7 @@ class TransferDataset(Dataset):
 
     def get_offload_model(self):
         if self._to_device is not None:
-            return self._to_device.get_offload_model(self.get_col_names())
+            return self._to_device.get_offload_model(self.column_name)
 
         raise RuntimeError("get_offload_model, _to_device is None")
 

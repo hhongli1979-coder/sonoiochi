@@ -32,6 +32,7 @@
 
 namespace mindspore {
 // op name. Op which not exists in operator/ops.h, so define it's name here
+constexpr auto kFractionalAvgPoolGradOpName = "FractionalAvgPoolGrad";
 constexpr auto kConcatOpName = "Concat";
 constexpr auto kUniqueOpName = "Unique";
 constexpr auto kMaskedSelectOpName = "MaskedSelect";
@@ -62,6 +63,7 @@ constexpr auto kBatchNormGradWithActivation = "BatchNormGradWithActivation";
 constexpr auto kBatchNormGradWithAddAndActivation = "BatchNormGradWithAddAndActivation";
 constexpr auto kClearZeroOpName = "ClearZero";
 constexpr auto kAtomicAddrCleanOpName = "AtomicAddrClean";
+constexpr auto kDynamicAtomicAddrCleanOpName = "DynamicAtomicAddrClean";
 constexpr auto kGetNextOpName = "GetNext";
 constexpr auto kInitDatasetQueueOpName = "InitDataSetQueue";
 constexpr auto kEndOfSequence = "EndOfSequence";
@@ -96,6 +98,7 @@ constexpr auto kStridedSliceGradOpName = "StridedSliceGrad";
 constexpr auto kSparseGatherV2OpName = "SparseGatherV2";
 constexpr auto kUnsortedSegmentProdOpName = "UnsortedSegmentProd";
 constexpr auto kUnsortedSegmentMinOpName = "UnsortedSegmentMin";
+constexpr auto kSortOpName = "Sort";
 constexpr auto kFlattenGradOpName = "FlattenGrad";
 constexpr auto kExpandDimsOpName = "ExpandDims";
 constexpr auto kReshapeOpName = "Reshape";
@@ -141,6 +144,7 @@ constexpr auto kSqrtOpName = "Sqrt";
 constexpr auto kRsqrtOpName = "Rsqrt";
 constexpr auto kRsqrtGradOpName = "RsqrtGrad";
 constexpr auto kErfOpName = "Erf";
+constexpr auto kDivOpName = "Div";
 constexpr auto kRealDivOpName = "RealDiv";
 constexpr auto kLambUpdateWithLROpName = "LambUpdateWithLR";
 constexpr auto kLambNextMVWithDecayOpName = "LambNextMVWithDecay";
@@ -174,6 +178,8 @@ constexpr auto kSendOpName = "StreamSend";
 constexpr auto kRecvOpName = "StreamRecv";
 constexpr auto kRpcSendOpName = "RpcSend";
 constexpr auto kRpcRecvOpName = "RpcRecv";
+constexpr auto kReluOpName = "ReLU";
+constexpr auto kReluGradOpName = "ReluGrad";
 constexpr auto kReluV2OpName = "ReLUV2";
 constexpr auto kReluGradV2OpName = "ReluGradV2";
 constexpr auto kAddOpName = "Add";
@@ -332,6 +338,7 @@ constexpr auto kSubAndFilterOpName = "SubAndFilter";
 constexpr auto kPadAndShiftOpName = "PadAndShift";
 constexpr auto kSparseSoftmaxCrossEntropyWithLogitsOpName = "SparseSoftmaxCrossEntropyWithLogits";
 constexpr auto kOneHotOpName = "OneHot";
+constexpr auto kSigmoidOpName = "Sigmoid";
 constexpr auto kSoftmaxCrossEntropyWithLogitsOpName = "SoftmaxCrossEntropyWithLogits";
 constexpr auto kUniformCandidateSamplerOpName = "UniformCandidateSampler";
 constexpr auto kLogSoftmaxGradOpName = "LogSoftmaxGrad";
@@ -351,6 +358,7 @@ constexpr auto kEnvironGetOpName = "EnvironGet";
 constexpr auto kEnvironDestroyAllOpName = "EnvironDestroyAll";
 constexpr auto kNonDeterministicInts = "NonDeterministicInts";
 constexpr auto kUpdateStateOpName = "UpdateState";
+constexpr auto kTruncatedNormal = "TruncatedNormal";
 constexpr auto kPriorityReplayBufferCreate = "PriorityReplayBufferCreate";
 constexpr auto kPriorityReplayBufferPush = "PriorityReplayBufferPush";
 constexpr auto kPriorityReplayBufferSample = "PriorityReplayBufferSample";
@@ -379,6 +387,7 @@ constexpr auto kAttrOutputNames = "output_names";
 constexpr auto kAttrAsync = "async";
 constexpr auto kAttrOffload = "offload";
 constexpr auto kAttrVisited = "visited";
+constexpr auto kAttrReshapePaddingAxis = "reshape_padding_axis";
 constexpr auto kAttrShape = "shape";
 constexpr auto kAttrMomentum = "momentum";
 constexpr auto kAttrEps = "eps";
@@ -435,6 +444,7 @@ constexpr auto kAttrDestRank = "dest_rank";
 constexpr auto kAttrSrcRank = "src_rank";
 constexpr auto kAttrSrTag = "sr_tag";
 constexpr auto kAttrRootRank = "root_rank";
+constexpr auto kAttrComm = "comm";
 constexpr auto kAttrIsTraining = "is_training";
 constexpr auto kAttrFusionId = "fusion_id";
 constexpr auto kAttrDuplicated = "duplicated";
@@ -455,6 +465,7 @@ constexpr auto kAttrRecordEvent = "record_event";
 constexpr auto kAttrWaitEvent = "wait_event";
 constexpr auto kAttrRecordEventStream = "record_event_stream";
 constexpr auto kAttrWaitEventStream = "wait_event_stream";
+constexpr auto kAttrStream = "stream";
 constexpr auto kAttrIndex = "index";
 constexpr auto kAttrSplitDim = "split_dim";
 constexpr auto kAttrNumSplit = "num_split";
@@ -550,14 +561,17 @@ constexpr auto kAttrRecvDstNodeName = "recv_dst_node_name";
 constexpr auto kAttrRecvSrcRanks = "recv_src_ranks";
 constexpr auto kAttrRecvSrcRoles = "recv_src_roles";
 constexpr auto kAttrInterProcessEdgeName = "inter_process_edge_name";
+constexpr auto kAttrInterProcessEdgeLabel = "inter_process_edge_label";
 constexpr auto kAttrForwardOpOutputId = "forward_op_output_id";
 constexpr auto kAttrGroupRankIds = "group_rank_ids";
 constexpr auto kAttrReuseCommunication = "reuse_communication_node";
+constexpr auto kAttrPrecisionFlag = "precision_flag";
+constexpr auto kActualAbstract = "actual_abstract";
 
 // TODO(dsj): for ms_function running in graph_mode. should be delete later
 constexpr auto kAttrMSFunction = "ms_function_graph";
-// for single_op_compile_and_run condition and set_context GraphMode. should be delete later
-constexpr auto kAttrSingleOpCompile = "compile_and_run_in_single_op";
+// mark func_graph for the dynamic shape customop pass
+constexpr auto kAttrHasCustomOp = "graph_has_custom_op";
 
 // custom operator func type
 constexpr auto kCustomTypeAOT = "aot";
@@ -603,6 +617,7 @@ constexpr auto kAnfPrimitiveIndex = 0;
 constexpr auto kFirstDataInputIndex = 1;
 constexpr auto kRealInputNodeIndexInTupleGetItem = 1;
 constexpr auto kInputNodeOutputIndexInTupleGetItem = 2;
+constexpr auto kSparseGetAttrInputSize = 2;
 constexpr auto kTupleGetItemInputSize = 3;
 // index define of partial
 constexpr auto kPartialMinInputSize = 2;
@@ -776,7 +791,8 @@ const std::set<TypeId> kFloatDataTypeSet = {kNumberTypeFloat16, kNumberTypeFloat
 const std::set<std::string> kComputeDepend = {
   kUniqueOpName,           kComputeAccidentalHitsOpName, kSubAndFilterOpName, kPadAndShiftOpName,
   kCTCGreedyDecoderOpName, kDropoutGenMaskOpName,        kMaskedSelectOpName, kDynamicStitchOpName,
-  kGetNextOpName,          kNonMaxSuppressionV3OpName,   kCoalesceOpName,     kNonDeterministicInts};
+  kGetNextOpName,          kNonMaxSuppressionV3OpName,   kCoalesceOpName,     kTruncatedNormal,
+  kNonDeterministicInts,   kFractionalAvgPoolGradOpName};
 
 const std::set<std::string> k3DFormatSet = {kOpFormat_NCDHW, kOpFormat_NDC1HWC0, kOpFormat_FRACTAL_Z_3D,
                                             kOpFormat_NDHWC, kOpFormat_DHWCN,    kOpFormat_DHWNC};

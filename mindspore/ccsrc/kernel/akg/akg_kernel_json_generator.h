@@ -64,6 +64,10 @@ constexpr auto kJsonKeyBufferStitch = "buffer_stitch";
 constexpr auto kJsonKeyStitchOp = "stitch_op";
 constexpr auto kJsonKeyStitchAtomicOp = "stitch_atomic_op";
 constexpr auto kJsonKeyComputeCapability = "compute_capability";
+constexpr auto kJsonKeyTargetOption = "target_option";
+
+// target related compile options
+constexpr auto kCPUTargetOption = "-mcpu=core-avx2 -mattr=avx2";
 
 // dump option
 struct DumpOption {
@@ -93,7 +97,9 @@ class AkgKernelJsonGenerator {
  public:
   explicit AkgKernelJsonGenerator(DumpOption dump_option)
       : dump_option_(std::move(dump_option)), cb_(Callback::Instance()) {}
-  ~AkgKernelJsonGenerator() { cb_ = nullptr; }
+  AkgKernelJsonGenerator(DumpOption dump_option, const CallbackPtr &cb)
+      : dump_option_(std::move(dump_option)), cb_(cb) {}
+  ~AkgKernelJsonGenerator() = default;
 
   bool CollectJson(const AnfNodePtr &anf_node, nlohmann::json *kernel_json);
   bool CollectFusedJson(const std::vector<AnfNodePtr> &anf_nodes, const std::vector<AnfNodePtr> &input_list,
@@ -154,7 +160,7 @@ class AkgKernelJsonGenerator {
   std::vector<size_t> output_size_list_;
   std::map<std::string, AnfNodePtr> address_node_map_;
   bool is_basic_op_{false};
-  Callback *cb_{nullptr};
+  CallbackPtr cb_;
 };
 }  // namespace mindspore::graphkernel
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_AKG_AKG_KERNEL_JSON_GENERATOR_H_

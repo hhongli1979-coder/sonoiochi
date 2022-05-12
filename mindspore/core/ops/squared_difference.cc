@@ -20,7 +20,7 @@
 #include "ops/squared_difference.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -57,8 +57,8 @@ TypePtr SquaredDifferenceInferType(const PrimitivePtr &prim, const std::vector<A
     } else {
       MS_EXCEPTION(TypeError)
         << "For '" << prim->name()
-        << "', Complex math binary op expecting Tensor [complex64, complex64],[complex64, float32], [float32, "
-           "complex64],[complex128, complex128],[complex128, float64], [float64, complex128], but got["
+        << "', complex math binary op expecting Tensor [complex64, complex64], [complex64, float32], [float32, "
+           "complex64],[complex128, complex128], [complex128, float64], [float64, complex128], but got ["
         << type_x->ToString() << ", " << type_y->ToString() << "].";
     }
   }
@@ -66,7 +66,7 @@ TypePtr SquaredDifferenceInferType(const PrimitivePtr &prim, const std::vector<A
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(SquaredDifference, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(SquaredDifference, BaseOperator);
 AbstractBasePtr SquaredDifferenceInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                        const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);

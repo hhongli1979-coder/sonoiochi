@@ -263,8 +263,8 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
                         mode, currently supports 'AES-GCM' and 'AES-CBC'. Default: 'AES-GCM'.
 
     Raises:
-        TypeError: If the parameter save_obj is not `nn.Cell` or list type. And if the parameter
-                   `integrated_save` and `async_save` are not bool type.
+        TypeError: If the parameter save_obj is not `nn.Cell` or list type. And if the parameter `integrated_save`
+                   and `async_save` are not bool type. If the parameter ckpt_file_name is not string type.
 
     Examples:
         >>> from mindspore import save_checkpoint
@@ -345,15 +345,6 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
         _exec_save(ckpt_file_name, data_list, enc_key, enc_mode)
 
     logger.info("Saving checkpoint process is finished.")
-
-
-def _check_param_prefix(filter_prefix, param_name):
-    """Checks whether the prefix of parameter name matches the given filter_prefix."""
-    for prefix in filter_prefix:
-        if param_name.find(prefix) == 0 \
-                and (param_name == prefix or param_name[len(prefix)] == "." or (prefix and prefix[-1] == ".")):
-            return True
-    return False
 
 
 def _check_append_dict(append_dict):
@@ -437,9 +428,14 @@ def load(file_name, **kwargs):
     return graph
 
 
-def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=None, dec_key=None, dec_mode="AES-GCM"):
+def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=None,
+                    dec_key=None, dec_mode="AES-GCM", specify_prefix=None):
     """
     Load checkpoint info from a specified file.
+
+    Note:
+        1. `specify_prefix` and `filter_prefix` do not affect each other.
+        2. If none of the parameters are loaded from checkpoint file, it will throw ValueError.
 
     Args:
         ckpt_file_name (str): Checkpoint file name.
@@ -454,51 +450,38 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
                                       is not required. Default: None.
         dec_mode (str): This parameter is valid only when dec_key is not set to None. Specifies the decryption
                         mode, currently supports 'AES-GCM' and 'AES-CBC'. Default: 'AES-GCM'.
+        specify_prefix (Union[str, list[str], tuple[str]]): Parameters starting with the specify_prefix
+            will be loaded. Default: None.
 
     Returns:
         Dict, key is parameter name, value is a Parameter.
 
     Raises:
         ValueError: Checkpoint file's format is incorrect.
+        ValueError: Parameter's dict is None after load checkpoint file.
+        ValueError: The type of `specify_prefix` or `filter_prefix` is incorrect.
 
     Examples:
         >>> from mindspore import load_checkpoint
         >>>
         >>> ckpt_file_name = "./checkpoint/LeNet5-1_32.ckpt"
-        >>> param_dict = load_checkpoint(ckpt_file_name, filter_prefix="conv1")
+        >>> param_dict = load_checkpoint(ckpt_file_name, filter_prefix="conv1", specify_prefix="conv", )
         >>> print(param_dict["conv2.weight"])
         Parameter (name=conv2.weight, shape=(16, 6, 5, 5), dtype=Float32, requires_grad=True)
     """
-    ckpt_file_name, filter_prefix = _check_checkpoint_param(ckpt_file_name, filter_prefix)
+    ckpt_file_name = _check_ckpt_file_name(ckpt_file_name)
+    specify_prefix = _check_prefix(specify_prefix)
+    filter_prefix = _check_prefix(filter_prefix)
     dec_key = Validator.check_isinstance('dec_key', dec_key, (type(None), bytes))
     dec_mode = Validator.check_isinstance('dec_mode', dec_mode, str)
     logger.info("Execute the process of loading checkpoint files.")
-    checkpoint_list = Checkpoint()
-
-    try:
-        if dec_key is None:
-            with open(ckpt_file_name, "rb") as f:
-                pb_content = f.read()
-        else:
-            pb_content = _decrypt(ckpt_file_name, dec_key, len(dec_key), dec_mode)
-            if pb_content is None:
-                raise ValueError("For 'load_checkpoint', Failed to decrypt the checkpoint file.")
-        checkpoint_list.ParseFromString(pb_content)
-    except BaseException as e:
-        if _is_cipher_file(ckpt_file_name):
-            logger.critical("Failed to read the checkpoint file '%s'. The file may be encrypted, please pass in the "
-                            "correct 'dec_key'.", ckpt_file_name)
-        else:
-            logger.critical("Failed to read the checkpoint file '%s' , may not have permission to read it, please "
-                            "check the correct of the file.", ckpt_file_name)
-        raise ValueError(e.__str__() + "\nFor 'load_checkpoint', failed to read the checkpoint file {}, may not have "
-                         "permission to read it.".format(ckpt_file_name))
+    checkpoint_list = _parse_ckpt_proto(ckpt_file_name, dec_key, dec_mode)
 
     parameter_dict = {}
     try:
         param_data_list = []
         for element_id, element in enumerate(checkpoint_list.value):
-            if filter_prefix is not None and _check_param_prefix(filter_prefix, element.tag):
+            if not _whether_load_param(specify_prefix, filter_prefix, element.tag):
                 continue
             data = element.tensor.tensor_content
             data_type = element.tensor.tensor_type
@@ -516,15 +499,10 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
                         param_data = float(param_data[0])
                     elif 'Int' in data_type:
                         param_data = int(param_data[0])
-                    parameter_dict[element.tag] = Parameter(Tensor(param_data, ms_type), name=element.tag)
-                elif dims == [1]:
-                    parameter_dict[element.tag] = Parameter(Tensor(param_data, ms_type), name=element.tag)
-                else:
-                    param_dim = []
-                    for dim in dims:
-                        param_dim.append(dim)
-                    param_value = param_data.reshape(param_dim)
-                    parameter_dict[element.tag] = Parameter(Tensor(param_value, ms_type), name=element.tag)
+                elif dims != [1]:
+                    param_data = param_data.reshape(list(dims))
+
+                parameter_dict[element.tag] = Parameter(Tensor(param_data, ms_type), name=element.tag)
 
         logger.info("Loading checkpoint files process is finished.")
 
@@ -543,8 +521,8 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
     return parameter_dict
 
 
-def _check_checkpoint_param(ckpt_file_name, filter_prefix=None):
-    """Check function load_checkpoint's parameter."""
+def _check_ckpt_file_name(ckpt_file_name):
+    """Check function load_checkpoint's cket_file_name."""
     if not isinstance(ckpt_file_name, str):
         raise TypeError("For 'load_checkpoint', the argument 'ckpt_file_name' must be string, "
                         "but got {}.".format(type(ckpt_file_name)))
@@ -558,22 +536,71 @@ def _check_checkpoint_param(ckpt_file_name, filter_prefix=None):
         raise ValueError("For 'load_checkpoint', the checkpoint file: {} does not exist, please check "
                          "whether the 'ckpt_file_name' is correct.".format(ckpt_file_name))
 
-    if filter_prefix is not None:
-        if not isinstance(filter_prefix, (str, list, tuple)):
-            raise TypeError("For 'load_checkpoint', the type of 'filter_prefix' must be string, "
-                            "list[string] or tuple[string] when 'filter_prefix' is not None, but "
-                            f"got {str(type(filter_prefix))}.")
-        if isinstance(filter_prefix, str):
-            filter_prefix = (filter_prefix,)
-        if not filter_prefix:
-            raise ValueError("For 'load_checkpoint', the argument 'filter_prefix' can't be empty when "
-                             "'filter_prefix' is list or tuple.")
-        for index, prefix in enumerate(filter_prefix):
-            if not isinstance(prefix, str):
-                raise TypeError("For 'load_checkpoint', when 'filter_prefix' is list or tuple, "
-                                "the element in 'filter_prefix' must be string, but got "
-                                f"{str(type(prefix))} at index {index}.")
-    return ckpt_file_name, filter_prefix
+    return ckpt_file_name
+
+
+def _check_prefix(prefix):
+    """Check the correctness of the parameters."""
+    if prefix is None:
+        return prefix
+    if not isinstance(prefix, (str, list, tuple)):
+        raise TypeError("For 'load_checkpoint', the type of 'specify_prefix' or 'filter_prefix' must be string, "
+                        "list[string] or tuple[string], but got {}.".format(str(type(prefix))))
+    if isinstance(prefix, str):
+        prefix = (prefix,)
+    if not prefix:
+        raise ValueError("For 'load_checkpoint', the argument 'specify_prefix' or 'filter_prefix' can't be empty when"
+                         " 'filter_prefix' is list or tuple.")
+    for index, pre in enumerate(prefix):
+        if not isinstance(pre, str):
+            raise TypeError("For 'load_checkpoint', when 'specify_prefix' or 'filter_prefix' is list or tuple, "
+                            "the element in it must be string, but got "
+                            f"{str(type(pre))} at index {index}.")
+        if pre == "":
+            raise ValueError("For 'load_checkpoint', the value of 'specify_prefix' or 'filter_prefix' "
+                             "can't include ''.")
+    return prefix
+
+
+def _parse_ckpt_proto(ckpt_file_name, dec_key, dec_mode):
+    """Parse checkpoint protobuf."""
+    checkpoint_list = Checkpoint()
+    try:
+        if dec_key is None:
+            with open(ckpt_file_name, "rb") as f:
+                pb_content = f.read()
+        else:
+            pb_content = _decrypt(ckpt_file_name, dec_key, len(dec_key), dec_mode)
+            if pb_content is None:
+                raise ValueError("For 'load_checkpoint', failed to decrypt the checkpoint file.")
+        checkpoint_list.ParseFromString(pb_content)
+    except BaseException as e:
+        if _is_cipher_file(ckpt_file_name):
+            logger.critical("Failed to read the checkpoint file '%s'. The file may be encrypted, please pass in the "
+                            "correct 'dec_key'.", ckpt_file_name)
+        else:
+            logger.critical("Failed to read the checkpoint file '%s' , may not have permission to read it, please "
+                            "check the correct of the file.", ckpt_file_name)
+        raise ValueError(e.__str__() + "\nFor 'load_checkpoint', failed to read the checkpoint file {}, may not have "
+                                       "permission to read it.".format(ckpt_file_name))
+    return checkpoint_list
+
+
+def _whether_load_param(specify_prefix, filter_prefix, param_name):
+    """Checks whether the load the parameter after `specify_prefix` or `filter_prefix`."""
+    whether_load = True
+    if specify_prefix:
+        whether_load = False
+        for prefix in specify_prefix:
+            if param_name.startswith(prefix):
+                whether_load = True
+                break
+    if filter_prefix:
+        for prefix in filter_prefix:
+            if param_name.startswith(prefix):
+                whether_load = False
+                break
+    return whether_load
 
 
 def load_param_into_net(net, parameter_dict, strict_load=False):
@@ -642,8 +669,10 @@ def load_param_into_net(net, parameter_dict, strict_load=False):
 
     logger.info("Loading parameters into net is finished.")
     if param_not_load:
-        logger.warning("{} parameters in the 'net' are not loaded, because they are not in the "
-                       "'parameter_dict'.".format(len(param_not_load)))
+        logger.warning("For 'load_param_into_net', "
+                       "{} parameters in the 'net' are not loaded, because they are not in the "
+                       "'parameter_dict', please check whether the network structure is consistent "
+                       "when training and loading checkpoint.".format(len(param_not_load)))
         for param_name in param_not_load:
             logger.warning("{} is not loaded.".format(param_name))
     return param_not_load
@@ -788,7 +817,7 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
 
     Args:
         net (Cell): MindSpore network.
-        inputs (Union[Tensor, Dataset]): While the input type is Tensor, it represents the inputs
+        inputs (Union[Tensor, Dataset, List, Tuple, Number, Bool]): It represents the inputs
              of the `net`, if the network has multiple inputs, set them together. While its type is Dataset,
              it represents the preprocess behavior of the `net`, data preprocess operations will be serialized.
              In second situation, you should adjust batch size of dataset script manually which will impact on
@@ -839,8 +868,7 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
             raise RuntimeError(f"Only supports parse \"image\" column from dataset now, given dataset has columns: "
                                + str(columns))
         inputs = tuple(inputs)
-    else:
-        check_input_data(*inputs, data_class=Tensor)
+
     Validator.check_file_name_by_regular(file_name)
     file_name = os.path.realpath(file_name)
     net = _quant_export(net, *inputs, file_format=file_format, **kwargs)
@@ -864,7 +892,6 @@ def _export(net, file_name, file_format, *inputs, **kwargs):
     It is an internal conversion function. Export the MindSpore prediction model to a file in the specified format.
     """
     logger.info("exporting model file:%s format:%s.", file_name, file_format)
-    check_input_data(*inputs, data_class=Tensor)
 
     if file_format == 'GEIR':
         logger.warning(f"For 'export', format 'GEIR' is deprecated, "
@@ -1059,8 +1086,8 @@ def _save_mindir_together(net_dict, model, file_name, is_encrypt, **kwargs):
             param_data = net_dict[param_name].data.asnumpy().tobytes()
             param_proto.raw_data = param_data
         else:
-            logger.critical("The parameter %s in the graph should also be defined in the network.", param_name)
-            raise ValueError("The parameter {} in the graph should also be defined in the "
+            logger.critical("The parameter '%s' in the graph should also be defined in the network.", param_name)
+            raise ValueError("The parameter '{}' in the graph should also be defined in the "
                              "network.".format(param_name))
     if not file_name.endswith('.mindir'):
         file_name += ".mindir"
@@ -1087,7 +1114,8 @@ def _save_together(net_dict, model):
         if name in net_dict.keys():
             data_total += sys.getsizeof(net_dict[name].data.asnumpy().tobytes()) / 1024
         else:
-            raise ValueError("The parameter {} in the graph should also be defined in the network."
+
+            raise ValueError("The parameter '{}' in the graph should also be defined in the network."
                              .format(param_proto.name))
         if data_total > TOTAL_SAVE:
             return False
@@ -1187,8 +1215,8 @@ def parse_print(print_file_name):
         >>> import numpy as np
         >>> import mindspore.ops as ops
         >>> from mindspore import nn
-        >>> from mindspore import Tensor, context
-        >>> context.set_context(mode=context.GRAPH_MODE, print_file_path='log.data')
+        >>> from mindspore import Tensor, set_context, GRAPH_MODE
+        >>> set_context(mode=GRAPH_MODE, print_file_path='log.data')
         >>> class PrintInputTensor(nn.Cell):
         ...         def __init__(self):
         ...             super().__init__()
@@ -1239,9 +1267,9 @@ def parse_print(print_file_name):
                 dims = print_.tensor.dims
                 data_type = print_.tensor.tensor_type
                 data = print_.tensor.tensor_content
-                np_type = tensor_to_np_type[data_type]
+                np_type = tensor_to_np_type.get(data_type)
                 param_data = np.fromstring(data, np_type)
-                ms_type = tensor_to_ms_type[data_type]
+                ms_type = tensor_to_ms_type.get(data_type)
                 if dims and dims != [0]:
                     param_value = param_data.reshape(dims)
                     tensor_list.append(Tensor(param_value, ms_type))
@@ -1370,10 +1398,10 @@ def restore_group_info_list(group_info_file_name):
                         f"but got {type(group_info_file_name)}.")
 
     if not os.path.isfile(group_info_file_name):
-        raise ValueError(f"No such group information file: {group_info_file_name}.")
+        raise ValueError(f"For 'restore_group_info_list', no such group information file: {group_info_file_name}.")
 
     if os.path.getsize(group_info_file_name) == 0:
-        raise ValueError("The group information file should not be empty.")
+        raise ValueError("For 'restore_group_info_list', the group information file should not be empty.")
 
     parallel_group_map = ParallelGroupMap()
 
@@ -1383,7 +1411,7 @@ def restore_group_info_list(group_info_file_name):
 
     restore_list = parallel_group_map.ckpt_restore_rank_list
     if not restore_list:
-        raise ValueError("The group information file has no restore rank list.")
+        raise ValueError("For 'restore_group_info_list', the group information file has no restore rank list.")
 
     restore_rank_list = [rank for rank in restore_list.dim]
     return restore_rank_list
@@ -1393,7 +1421,7 @@ def build_searched_strategy(strategy_filename):
     """
     Build strategy of every parameter in network. Used in the case of distributed inference.
     For details of it, please check:
-    `<https://www.mindspore.cn/docs/programming_guide/en/master/save_load_model_hybrid_parallel.html>`_.
+    `<https://www.mindspore.cn/tutorials/experts/en/master/parallel/save_load.html>`_.
 
     Args:
         strategy_filename (str): Name of strategy file.
@@ -1444,7 +1472,7 @@ def merge_sliced_parameter(sliced_parameters, strategy=None):
     """
     Merge parameter slices into one parameter. Used in the case of distributed inference.
     For details of it, please check:
-    `<https://www.mindspore.cn/docs/programming_guide/en/master/save_load_model_hybrid_parallel.html>`_.
+    `<https://www.mindspore.cn/tutorials/experts/en/master/parallel/save_load.html>`_.
 
     Args:
         sliced_parameters (list[Parameter]): Parameter slices in order of rank id.
@@ -1538,7 +1566,7 @@ def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=
     """
     Load checkpoint into net for distributed predication. Used in the case of distributed inference.
     For details of distributed inference, please check:
-    `<https://www.mindspore.cn/docs/programming_guide/en/master/distributed_inference.html>`_.
+    `<https://www.mindspore.cn/tutorials/experts/en/master/parallel/distributed_inference.html>`_.
 
     Args:
         network (Cell): Network for distributed predication.
@@ -1604,11 +1632,11 @@ def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=
             param_not_in_ckpt.append(param.name)
             continue
 
-        param_rank = rank_list[param.name][0]
-        skip_merge_split = rank_list[param.name][1]
-        shard_stride = train_strategy[param.name][4]
-        if train_strategy[param.name][5]:
-            shard_size = ckpt_file_len / shard_stride / train_strategy[param.name][5]
+        param_rank = rank_list.get(param.name)[0]
+        skip_merge_split = rank_list.get(param.name)[1]
+        shard_stride = train_strategy.get(param.name)[4]
+        if train_strategy.get(param.name)[5]:
+            shard_size = ckpt_file_len / shard_stride / train_strategy.get(param.name)[5]
         else:
             shard_size = 0
         for rank in param_rank:
@@ -1710,7 +1738,7 @@ def _check_predict_strategy(predict_strategy):
     if not flag:
         raise ValueError(f"For 'load_distributed_checkpoint', the argument 'predict_strategy' is dict, "
                          f"the key of it must be string, and the value of it must be list or tuple that "
-                         f"the first four elements are dev_matrix (list[int]), tensor_map (list[int]), "
+                         f"the first four elements must be dev_matrix (list[int]), tensor_map (list[int]), "
                          f"param_split_shape (list[int]) and field_size (int, which value is 0)."
                          f"Please check whether 'predict_strategy' is correct.")
 

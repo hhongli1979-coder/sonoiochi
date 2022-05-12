@@ -19,7 +19,7 @@
 #include <set>
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -45,7 +45,7 @@ abstract::ShapePtr GatherDInferShape(const PrimitivePtr &primitive, const std::v
   }
   for (size_t i = 0; i < x_shape.size(); ++i) {
     if (SizeToLong(i) == dim_v) continue;
-    MS_LOG(INFO) << "For '" << prim_name << "', it's now being check " << i << "th x shape.";
+    MS_LOG(INFO) << "For '" << prim_name << "', it's now checking " << i << "th x shape.";
     CheckAndConvertUtils::Check("x shape", x_shape[i], kEqual, index_shape[i], prim_name);
   }
   return std::make_shared<abstract::Shape>(index_shape);
@@ -61,7 +61,7 @@ TypePtr GatherDInferType(const PrimitivePtr &prim, const std::vector<AbstractBas
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(GatherD, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(GatherD, BaseOperator);
 AbstractBasePtr GatherDInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);

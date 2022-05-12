@@ -86,6 +86,7 @@ Debugger::Debugger()
       enable_heartbeat_(false),
       not_dataset_graph_sum_(0),
       ascend_kernel_by_kernel_(false),
+      enable_debugger_called_(false),
       version_("") {
   CheckDebuggerEnabledParam();
   auto ms_context = MsContext::GetInstance();
@@ -143,6 +144,7 @@ void Debugger::EnableDebugger() {
   grpc_client_ = nullptr;
   debug_services_ = nullptr;
   heartbeat_thread_ = nullptr;
+  enable_debugger_called_ = true;
 
   // see if dump using debugger backend is enabled
   bool dump_enabled = CheckDebuggerDumpEnabled();
@@ -290,6 +292,7 @@ void Debugger::Reset() {
   graph_proto_list_.clear();
   graph_ptr_list_.clear();
   graph_ptr_step_vec_.clear();
+  executed_graph_ptr_set_.clear();
   parameters_mindRT_.clear();
   visited_root_graph_ids_.clear();
   MS_LOG(INFO) << "Release Debugger resource.";
@@ -440,7 +443,7 @@ void Debugger::PreExecute(const KernelGraphPtr &graph_ptr) {
  */
 void Debugger::SendMultiGraphsAndClear(const KernelGraphPtr &graph_ptr) {
   // only try to enable debugger if they are not all dataset graphs
-  if (!debugger_enabled_) {
+  if (!enable_debugger_called_) {
     EnableDebugger();
   }
   if (debugger_enabled_) {
@@ -500,8 +503,10 @@ void Debugger::DumpParamsAndConstAndHistory() {
       // Dump constant data for Ascend.
       DumpConstantDataAscend(graph);
     }
+  }
+  for (auto kernel_graph : executed_graph_ptr_set_) {
     // Dump graph run hisotry for each graph.
-    E2eDump::DumpRunIter(graph, GetRankID());
+    E2eDump::DumpRunIter(kernel_graph, GetRankID());
   }
   if (!cur_root_graph_checked) {
     visited_root_graph_ids_.push_back(cur_root_graph_id_);
@@ -581,6 +586,7 @@ void Debugger::PostExecuteGraphDebugger() {
     debugger_->PostExecute();
   }
   E2eDump::UpdateIterMindRTDump();
+  executed_graph_ptr_set_.clear();
 }
 
 /*
@@ -710,7 +716,7 @@ void Debugger::CheckGraphPtr(const KernelGraphPtr &graph_ptr) {
     graph_ptr_ = graph_ptr;
     if (!is_dataset_graph_) {
       // only try to enable debugger if it is not a dataset graph
-      if (!debugger_enabled_) {
+      if (!enable_debugger_called_) {
         EnableDebugger();
       }
       if (debugger_enabled_) {

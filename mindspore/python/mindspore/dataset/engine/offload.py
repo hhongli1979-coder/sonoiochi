@@ -23,6 +23,7 @@ import mindspore.nn as nn
 import mindspore.ops.composite as C
 from mindspore.ops import operations as P
 from mindspore.ops.primitive import constexpr
+from mindspore import log as logger
 
 
 def check_add_offload_sink_mode(dataset, dataset_helper, network):
@@ -32,10 +33,11 @@ def check_add_offload_sink_mode(dataset, dataset_helper, network):
     if hasattr(dataset, '__no_send__'):
         # Dataset was not sent to device. Skip adding offload.
         return network
-    # We don't use dataset.__transfer_dataset__ because there will be a device_queue rdr warning log
-    iterator = dataset.create_tuple_iterator(num_epochs=1)
-    if iterator.offload_model is not None:
-        network = ApplyPreTransform(iterator.offload_model, network)
+    offload_model = dataset.__transfer_dataset__.get_offload_model()
+    # See if the offload pass identified any operations to be offloaded
+    if offload_model.transform_list != []:
+        check_concat_zip_dataset(dataset.__transfer_dataset__)
+        network = ApplyPreTransform(offload_model, network)
     return network
 
 
@@ -514,6 +516,14 @@ class GetModelFromJson2Col(nn.Cell):
         self.col_idxs = col_idxs
         self.me_ops = []
         self.input_cols = []
+
+        # Check if input_culmns attr is empty in Map op.
+        if not self.col_idxs:
+            self.col_idxs = [0]
+            logger.warning(
+                "input_columns attr in map op is not defined, "
+                "so offload op will be applied to first column of dataset.")
+
         if json_offload is not None:
             offload_ops = json_offload["operations"]
             for op in offload_ops:

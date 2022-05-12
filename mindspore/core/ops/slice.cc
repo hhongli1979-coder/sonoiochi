@@ -22,7 +22,7 @@
 #include <vector>
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -58,8 +58,8 @@ abstract::ShapePtr SliceInferShape(const PrimitivePtr &primitive, const std::vec
   auto rank = input_shape.size();
   if (begin_v.size() != rank || size_v.size() != rank) {
     MS_LOG(EXCEPTION) << "For '" << prim_name
-                      << "', the shape of input|begin|size must be equal, but got input shape: " << rank
-                      << ", begin shape: " << begin_v.size() << ", size shape: " << size_v.size();
+                      << "', the shape of 'input', 'begin' and 'size' must be equal, but got 'input' shape: " << rank
+                      << ", 'begin' shape: " << begin_v.size() << ", 'size' shape: " << size_v.size() << ".";
   }
 
   for (size_t i = 0; i < size_v.size(); ++i) {
@@ -90,10 +90,20 @@ TypePtr SliceInferType(const PrimitivePtr &prim, const std::vector<AbstractBaseP
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(Slice, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(Slice, BaseOperator);
 AbstractBasePtr SliceInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args) {
   return abstract::MakeAbstract(SliceInferShape(primitive, input_args), SliceInferType(primitive, input_args));
+}
+
+std::vector<int64_t> Slice::get_begin() const {
+  auto value_ptr = GetAttr(kBegin);
+  return GetValue<std::vector<int64_t>>(value_ptr);
+}
+
+std::vector<int64_t> Slice::get_size() const {
+  auto value_ptr = GetAttr(kSize);
+  return GetValue<std::vector<int64_t>>(value_ptr);
 }
 
 REGISTER_PRIMITIVE_C(kNameSlice, Slice);

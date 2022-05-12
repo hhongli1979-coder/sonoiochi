@@ -18,7 +18,8 @@
 
 #include <vector>
 #include <utility>
-
+#include <memory>
+#include <map>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 namespace mindspore {
@@ -28,8 +29,12 @@ class LowerBoundCpuKernelMod : public NativeCpuKernelMod {
   LowerBoundCpuKernelMod() = default;
   ~LowerBoundCpuKernelMod() override = default;
 
-  void InitKernel(const CNodePtr &kernel_node) override;
-
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override;
+  int Resize(
+    const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+    const std::vector<KernelTensorPtr> &outputs,
+    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
               const std::vector<AddressPtr> &outputs) override {
     return kernel_func_(this, inputs, outputs);
@@ -45,9 +50,9 @@ class LowerBoundCpuKernelMod : public NativeCpuKernelMod {
                                             const std::vector<kernel::AddressPtr> &)>;
   static std::vector<std::pair<KernelAttr, LowerBoundFunc>> func_list_;
   LowerBoundFunc kernel_func_;
-  std::vector<size_t> sorted_x_shape_;
-  std::vector<size_t> values_shape_;
-  std::vector<size_t> output_shape_;
+  std::vector<int64_t> sorted_x_shape_;
+  std::vector<int64_t> values_shape_;
+  std::vector<int64_t> output_shape_;
   size_t sorted_x_num_;
   size_t values_num_;
   size_t output_num_;

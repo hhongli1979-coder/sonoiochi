@@ -22,7 +22,7 @@
 #include <vector>
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -51,7 +51,8 @@ abstract::ShapePtr FractionalMaxPoolGradInferShape(const PrimitivePtr &primitive
     }
   }
   if (shape_error) {
-    MS_EXCEPTION(ValueError) << "The shape of backprop should be consistent with the shape of orig_output.";
+    MS_EXCEPTION(ValueError) << "For '" << op_name
+                             << "', the shape of 'out_backprop' must be consistent with the shape of 'orig_output'.";
   }
   auto infer_shape = std::make_shared<abstract::Shape>(in_shape);
   return infer_shape;
@@ -80,7 +81,7 @@ TypePtr FractionalMaxPoolGradInferType(const PrimitivePtr &primitive, const std:
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(FractionalMaxPoolGrad, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(FractionalMaxPoolGrad, BaseOperator);
 AbstractBasePtr FractionalMaxPoolGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                            const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);

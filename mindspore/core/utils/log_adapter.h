@@ -34,6 +34,7 @@
 #define google mindspore_private
 #include "glog/logging.h"
 #undef google
+#elif defined(BUILD_CORE_RUNTIME)
 #else
 #include "toolchain/slog.h"
 #endif
@@ -70,16 +71,24 @@ enum ExceptionType {
   KeyError,
   AttributeError,
   NameError,
-  AssertionError
+  AssertionError,
+  BaseException,
+  KeyboardInterrupt,
+  Exception,
+  StopIteration,
+  OverflowError,
+  ZeroDivisionError,
+  EnvironmentError,
+  IOError,
+  OSError,
+  ImportError,
+  MemoryError,
+  UnboundLocalError,
+  RuntimeError,
+  NotImplementedError,
+  IndentationError,
+  RuntimeWarning,
 };
-
-// exception types
-const std::vector<std::string> exception_types = {
-  "NoExceptionType", "UnknownError",       "ArgumentError",       "NotSupportError",
-  "NotExistsError",  "AlreadyExistsError", "UnavailableError",    "DeviceProcessError",
-  "AbortedError",    "TimeOutError",       "ResourceUnavailable", "NoPermissionError",
-  "IndexError",      "ValueError",         "TypeError",           "KeyError",
-  "AttributeError",  "NameError",          "AssertionError"};
 
 static inline std::map<std::string, ExceptionType> exception_types_map = {{"NoExceptionType", NoExceptionType},
                                                                           {"UnknownError", UnknownError},
@@ -99,7 +108,23 @@ static inline std::map<std::string, ExceptionType> exception_types_map = {{"NoEx
                                                                           {"KeyError", KeyError},
                                                                           {"AttributeError", AttributeError},
                                                                           {"NameError", NameError},
-                                                                          {"AssertionError", AssertionError}};
+                                                                          {"AssertionError", AssertionError},
+                                                                          {"BaseException", BaseException},
+                                                                          {"KeyboardInterrupt", KeyboardInterrupt},
+                                                                          {"Exception", Exception},
+                                                                          {"StopIteration", StopIteration},
+                                                                          {"OverflowError", OverflowError},
+                                                                          {"ZeroDivisionError", ZeroDivisionError},
+                                                                          {"EnvironmentError", EnvironmentError},
+                                                                          {"IOError", IOError},
+                                                                          {"OSError", OSError},
+                                                                          {"ImportError", ImportError},
+                                                                          {"MemoryError", MemoryError},
+                                                                          {"UnboundLocalError", UnboundLocalError},
+                                                                          {"RuntimeError", RuntimeError},
+                                                                          {"NotImplementedError", NotImplementedError},
+                                                                          {"IndentationError", IndentationError},
+                                                                          {"RuntimeWarning", RuntimeWarning}};
 
 struct LocationInfo {
   LocationInfo(const char *file, int line, const char *func) : file_(file), line_(line), func_(func) {}
@@ -225,7 +250,7 @@ class TryCatchGuard {
 /// \brief LogWriter defines interface to write log.
 class MS_CORE_API LogWriter {
  public:
-  using ExceptionHandler = std::function<void(ExceptionType, const std::string &msg)>;
+  using ExceptionHandler = void (*)(ExceptionType, const std::string &);
   using TraceProvider = std::function<void(std::ostringstream &oss)>;
 
   LogWriter(const LocationInfo &location, MsLogLevel log_level, SubModuleId submodule,
@@ -238,7 +263,7 @@ class MS_CORE_API LogWriter {
   /// \param[in] stream The input log stream.
   void operator<(const LogStream &stream) const noexcept;
 
-#ifndef BUILD_LITE_INFERENCE
+#if !defined(BUILD_LITE_INFERENCE) || defined(BUILD_CORE_RUNTIME)
   /// \brief Output log message from the input log stream and then throw exception.
   ///
   /// \param[in] stream The input log stream.
@@ -266,7 +291,7 @@ class MS_CORE_API LogWriter {
                : mindspore::LogWriter(mindspore::LocationInfo(FILE_NAME, __LINE__, __FUNCTION__), level, SUBMODULE_ID, \
                                       excp_type) < mindspore::LogStream()
 
-#ifndef BUILD_LITE_INFERENCE
+#if !defined(BUILD_LITE_INFERENCE) || defined(BUILD_CORE_RUNTIME)
 #define MSLOG_THROW(excp_type)                                                                                         \
   mindspore::LogWriter(mindspore::LocationInfo(FILE_NAME, __LINE__, __FUNCTION__), mindspore::EXCEPTION, SUBMODULE_ID, \
                        excp_type) ^                                                                                    \

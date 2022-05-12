@@ -25,7 +25,7 @@
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class LayerNormGpuKernelMod : public NativeGpuKernelMod {
+class LayerNormGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   LayerNormGpuKernelMod() : input_row_(1), input_col_(1), param_dim_(1), is_null_input_(false) {}
   ~LayerNormGpuKernelMod() override = default;
@@ -67,7 +67,7 @@ class LayerNormGpuKernelMod : public NativeGpuKernelMod {
     }
 
     if (IntToSize(begin_norm_axis) > input_shape.size()) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the value of 'begin_norm_axis' should be less than or equal "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the value of 'begin_norm_axis' must be less than or equal "
                         << "to the dimension of input_x, but got begin_norm_axis: " << IntToSize(begin_norm_axis)
                         << ", the dimension of input_x: " << input_shape.size();
     }

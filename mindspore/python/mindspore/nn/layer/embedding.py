@@ -18,7 +18,7 @@ from mindspore import log as logger
 from mindspore.common.tensor import Tensor
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
-from mindspore.common.parameter import Parameter
+from mindspore.common.parameter import Parameter, ParameterTuple
 from mindspore.common.initializer import initializer
 from mindspore.communication.management import get_group_size, get_rank
 from mindspore.context import ParallelMode
@@ -39,7 +39,7 @@ __all__ = ['Embedding', 'EmbeddingLookup', 'MultiFieldEmbeddingLookup']
 @constexpr
 def _check_input_2d(input_shape, param_name, func_name):
     if len(input_shape) != 2:
-        raise ValueError(f"For '{func_name}', the dimension of '{param_name}' should be 2d, but got {len(input_shape)}")
+        raise ValueError(f"For '{func_name}', the dimension of '{param_name}' must be 2d, but got {len(input_shape)}")
     return True
 
 
@@ -331,8 +331,8 @@ class EmbeddingLookup(Cell):
                 full_batch = _get_full_batch()
                 if rank_size > 1 and not (full_batch and slice_mode == "table_row_slice"):
                     raise ValueError(f"For '{self.cls_name}', the cache of parameter server parallel should only be "
-                                     f"used in \"full_batch\" and the value of \"full_batch\" should be True. "
-                                     f"Meanwhile, the value of 'slice_mode' should be \"table_row_slice\"."
+                                     f"used in \"full_batch\" and the value of \"full_batch\" must be True. "
+                                     f"Meanwhile, the value of 'slice_mode' must be \"table_row_slice\"."
                                      f"But got full_batch: {full_batch} and 'slice_mode': \"{slice_mode}\".")
                 self.vocab_cache_size = self.vocab_cache_size * rank_size
                 _set_rank_id(rank_id)
@@ -355,6 +355,63 @@ class EmbeddingLookup(Cell):
             self.forward_unique = True
         if _is_role_worker():
             _insert_hash_table_size(self.embedding_table.name, vocab_cache_size, embedding_size, vocab_size)
+
+    def _slice_pserver_embeddings(self, param_init):
+        '''
+        Method to slice embedding tables on Parameter Servers.
+        It helps to train with a large scale embedding table and is used only in Parameter Server training mode.
+        So EmbeddingLookup op is on CPU device.
+        '''
+        self.embedding_lookup_list = []
+        # The dimension of each embedding table on servers could be different according to the slicing algorithm.
+        self.embedding_table_vocab_dim_list = []
+        self.embedding_table_list = []
+        # For different servers, the offset of their embedding table should be different.
+        self.embedding_offset = []
+
+        server_num = _get_ps_context("server_num")
+        if server_num == 0:
+            raise ValueError("The Parameter Server number is zero.")
+        # Assign the embedding table dimensions.
+        for i in range(server_num):
+            self.embedding_table_vocab_dim_list.append(self.vocab_size // server_num)
+        rest_vocab_size = self.vocab_size % server_num
+        if rest_vocab_size != 0:
+            for i in range(rest_vocab_size):
+                self.embedding_table_vocab_dim_list[i] += 1
+
+        offset = 0
+        for i in range(server_num):
+            self.embedding_table_list.append(Parameter(initializer(param_init,
+                                                                   [self.embedding_table_vocab_dim_list[i],
+                                                                    self.embedding_size]),
+                                                       name="embedding_table_server_" + str(i)))
+
+            self.embedding_offset.append(offset)
+            offset += self.embedding_table_vocab_dim_list[i]
+
+            # Add EmbeddingLookup ops on different servers.
+            embedding_lookup = P.EmbeddingLookup().add_prim_attr('primitive_target', 'CPU')
+            embedding_lookup.add_prim_attr('rank_id', i)
+            embedding_lookup.add_prim_attr('ms_role', 'MS_SERVER')
+            self.embedding_lookup_list.append(embedding_lookup)
+
+        self.embedding_table_param_tuple = ParameterTuple(self.embedding_table_list)
+        # For now unique operation is not applied,
+        # so we need to reduce the lookup results from different servers with AddN.
+        self.reduce_lookup_result = P.AddN()
+
+    def _do_server_embedding_lookup(self, indices):
+        '''
+        Construct backbone for EmbeddingLookup operators on servers.
+        '''
+        result_from_servers = []
+        for i in range(_get_ps_context("server_num")):
+            result = self.embedding_lookup_list[i](self.embedding_table_param_tuple[i],
+                                                   indices, self.embedding_offset[i])
+            result_from_servers.append(result)
+        final_result = self.reduce_lookup_result(result_from_servers)
+        return final_result
 
     def construct(self, indices):
         if self.target == "CPU":
@@ -519,7 +576,7 @@ class MultiFieldEmbeddingLookup(EmbeddingLookup):
                 self.inf_add.shard(((1, 1, get_group_size()), (1, 1, 1)))
         else:
             if is_auto_parallel:
-                raise ValueError("For '{}', the 'slice_mode' should be in ['table_row_slice', 'batch_slice' and \
+                raise ValueError("For '{}', the 'slice_mode' must be in ['table_row_slice', 'batch_slice' and \
                                        'table_column_slice'], but got {}".format(self.cls_name, str(slice_mode)))
 
         # Min value for fp32

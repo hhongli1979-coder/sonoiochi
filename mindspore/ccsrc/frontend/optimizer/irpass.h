@@ -79,14 +79,11 @@ class OptimizeIRPassLib {
   SubstitutionPtr split_environ_get_set_with_tuple_value_;
 
   // Ref eliminate
-  SubstitutionPtr make_ref_eliminate_;
-  SubstitutionPtr get_ref_param_eliminate_;
-  SubstitutionPtr get_make_ref_eliminate_;
-  SubstitutionPtr replace_refkey_by_param_;
   SubstitutionPtr replace_old_param_;
 
   // Branch culling
   SubstitutionPtr switch_simplify_;
+  SubstitutionPtr compare_switch_simplify_;
   SubstitutionPtr float_tuple_getitem_switch_;
   SubstitutionPtr float_environ_get_switch_;
   SubstitutionPtr exchange_switch_depend_value_;
@@ -174,6 +171,9 @@ class OptimizeIRPassLib {
   // ge TensorArray process
   SubstitutionPtr ge_tensor_array_add_flow_;
   SubstitutionPtr ge_tensor_array_cast_index_;
+
+  // sparse_softmax_cross_entropy_with_logits split for GE
+  SubstitutionPtr sparse_softmax_cross_entropy_with_logits_;
 };
 
 // the collection of irpass for resolve action
@@ -188,7 +188,7 @@ class InferenceOptPrepareLib {
  public:
   InferenceOptPrepareLib();
   ~InferenceOptPrepareLib() = default;
-  SubstitutionPtr grad_var_prepare_;
+  SubstitutionPtr meta_fg_var_prepare_;
 };
 
 // predicate functions

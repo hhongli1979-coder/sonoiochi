@@ -20,7 +20,7 @@
 #include <set>
 
 #include "ops/op_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "utils/tensor_construct_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
@@ -40,7 +40,7 @@ abstract::TupleShapePtr ApplyProximalAdagradInferShape(const PrimitivePtr &primi
   auto l1_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex3]->BuildShape())[kShape];
   auto l2_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex4]->BuildShape())[kShape];
   auto grad_shape_ptr = input_args[kInputIndex5]->BuildShape();
-  // lr, l1, l2 should be scalar or size equal with 1
+  // lr, l1, l2 must be scalar or size equal with 1
   (void)CheckAndConvertUtils::CheckInteger("lr_shape size", lr_shape.size(), kLessEqual, 1, prim_name);
   (void)CheckAndConvertUtils::CheckInteger("l1_shape size", l1_shape.size(), kLessEqual, 1, prim_name);
   (void)CheckAndConvertUtils::CheckInteger("l2_shape size", l2_shape.size(), kLessEqual, 1, prim_name);
@@ -62,8 +62,10 @@ abstract::TupleShapePtr ApplyProximalAdagradInferShape(const PrimitivePtr &primi
   same_shape_args_map.insert({"grad", grad_shape_ptr});
   for (auto &elem : same_shape_args_map) {
     if (*elem.second != *var_shape_ptr) {
-      MS_EXCEPTION(ValueError) << prim_name << " evaluator arg " << elem.first << " shape " << elem.second->ToString()
-                               << " are not consistent with var shape " << var_shape_ptr->ToString();
+      MS_EXCEPTION(ValueError) << "For '" << prim_name << "', evaluator arg '" << elem.first
+                               << "' must have the same shape as 'var'. But got '" << elem.first
+                               << "' shape: " << elem.second->ToString()
+                               << ", 'var' shape: " << var_shape_ptr->ToString() << ".";
     }
   }
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{var_shape_ptr, accum_shape_ptr});
@@ -101,7 +103,7 @@ TuplePtr ApplyProximalAdagradInferType(const PrimitivePtr &primitive, const std:
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(ApplyProximalAdagrad, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(ApplyProximalAdagrad, BaseOperator);
 AbstractBasePtr ApplyProximalAdagradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                           const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);

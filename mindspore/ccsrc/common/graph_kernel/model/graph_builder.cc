@@ -13,9 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <memory>
 #include "common/graph_kernel/model/graph_builder.h"
-#include "common/graph_kernel/expanders/expander_factory.h"
+#include <memory>
 #include "ir/dtype.h"
 
 namespace mindspore::graphkernel::inner {
@@ -26,6 +25,11 @@ NodePtr GraphBuilder::Reshape(const NodePtr &input, const ShapeVector &shape) co
 NodePtr GraphBuilder::BroadcastTo(const NodePtr &input, const ShapeVector &shape) const {
   auto shape_value = MakeValue(shape);
   return Emit("BroadcastTo", {input}, {{"shape", shape_value}});
+}
+
+NodePtr GraphBuilder::Transpose(const NodePtr &input, const ShapeVector &perm) const {
+  auto perm_value = MakeValue(perm);
+  return Emit("Transpose", {input}, {{"perm", perm_value}});
 }
 
 NodePtr GraphBuilder::ReduceSum(const NodePtr &input, const std::vector<int64_t> &axis, const bool &keep_dims) const {

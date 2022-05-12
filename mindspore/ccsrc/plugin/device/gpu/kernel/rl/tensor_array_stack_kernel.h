@@ -25,7 +25,7 @@
 
 namespace mindspore {
 namespace kernel {
-class TensorArrayStackKernelMod : public NativeGpuKernelMod {
+class TensorArrayStackKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   TensorArrayStackKernelMod();
   ~TensorArrayStackKernelMod() = default;
@@ -33,11 +33,11 @@ class TensorArrayStackKernelMod : public NativeGpuKernelMod {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
   bool Init(const CNodePtr &kernel_node) override;
-  void UpdateOp() override;
   void ResetResource() noexcept override;
 
  protected:
   void InitSizeLists() override;
+  void SyncData() override;
 
  private:
   int64_t handle_;

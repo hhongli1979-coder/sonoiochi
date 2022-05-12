@@ -35,7 +35,7 @@ API示例所需模块的导入代码如下：
 
 .. py:function:: mindspore.dataset.config.set_seed(seed)
 
-    设置种子，固定产生的随机数达到确定性的结果。
+    设置随机种子，产生固定的随机数来达到确定的结果。
 
     .. note::
         此函数在Python随机库和numpy.random库中设置种子，以便随机进行确定性Python增强。此函数应与创建的每个迭代器一起调用，以重置随机种子。
@@ -51,7 +51,7 @@ API示例所需模块的导入代码如下：
 
 .. py:function:: mindspore.dataset.config.get_seed()
 
-    获取随机数的种子。如果随机数的种子已设置，则返回设置的值，否则将返回std::mt19937::default_seed这个默认种子值。
+    获取随机数的种子。如果随机数的种子已设置，则返回设置的值，否则将返回 `std::mt19937::default_seed <http://www.cplusplus.com/reference/random/mt19937/>`_ 这个默认种子值。
 
     **返回：**
 
@@ -108,7 +108,7 @@ API示例所需模块的导入代码如下：
 
 .. py:function:: mindspore.dataset.config.set_numa_enable(numa_enable)
 
-    设置NUMA的默认状态为启动状态。如果 `numa_enable` 为True，则需要确保安装了NUMA库。
+    设置NUMA的默认状态为启动状态。如果 `numa_enable` 为True，则需要确保安装了 `NUMA库 <http://rpmfind.net/linux/rpm2html/search.php?query=libnuma-devel>`_ 。
 
     **参数：**
 
@@ -223,7 +223,7 @@ API示例所需模块的导入代码如下：
 
     bool，表示是否启用共享内存。
 
-.. py:function:: mindspore.dataset.config.set_enable_autotune(enable, json_filepath=None)
+.. py:function:: mindspore.dataset.config.set_enable_autotune(enable, filepath_prefix=None)
 
     设置是否开启自动数据加速。默认情况下不开启自动数据加速。
 
@@ -234,7 +234,9 @@ API示例所需模块的导入代码如下：
     **参数：**
 
     - **enable** (bool) - 是否开启自动数据加速。
-    - **json_filepath** (str，可选) - 优化后的全局配置的保存路径，当路径存在同名文件时会自动覆盖。默认值：None，表示不保存配置文件，但可以通过INFO日志查看调优配置。
+    - **filepath_prefix** (str，可选) - 优化后的全局配置的保存路径+文件前缀。多卡环境时，设备ID号与JSON扩展名会自动添加到 `filepath_prefix`
+      参数后面作为完整的文件路径，单卡默认设备ID号为0。例如，设置 `filepath_prefix="/path/to/some/dir/prefixname"` ，设备ID为1的训练进程
+      生成的调优文件将被命名为 `/path/to/some/dir/prefixname_1.json` 。默认值：None，表示不保存配置文件，但可以通过INFO日志查看调优配置。
 
     **异常：**
 

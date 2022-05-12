@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_INNER_KERNEL_H_
-#define MINDSPORE_LITE_SRC_INNER_KERNEL_H_
+#ifndef MINDSPORE_LITE_SRC_LITE_KERNEL_H_
+#define MINDSPORE_LITE_SRC_LITE_KERNEL_H_
 #include <string>
 #include <vector>
 #include <memory>
@@ -31,13 +31,13 @@
 #include "src/cxx_api/tensor/tensor_impl.h"
 #include "include/api/context.h"
 #include "include/api/kernel.h"
-
-#ifdef DYNAMIC_THREAD_DISTRIBUTE
 #include "src/thread_cost_model.h"
-#endif
+#include "model_loader/abstract_kernel.h"
+
+using mindspore::infer::Abstractkernel;
 
 namespace mindspore::kernel {
-class LiteKernel : public Kernel {
+class LiteKernel : public Abstractkernel {
  public:
   LiteKernel() = default;
 
@@ -47,8 +47,8 @@ class LiteKernel : public Kernel {
         in_tensors_(std::move(in_tensors)),
         out_tensors_(std::move(out_tensors)),
         ms_context_(ctx) {
-    if (parameter != nullptr) {
-      thread_num_ = parameter->thread_num_;
+    if (ctx != nullptr) {
+      thread_num_ = ctx->thread_num_;
     }
   }
 
@@ -58,13 +58,6 @@ class LiteKernel : public Kernel {
       op_parameter_ = nullptr;
       FreeWorkspace();
     }
-
-#ifdef DYNAMIC_THREAD_DISTRIBUTE
-    if (thread_cost_context_ != nullptr) {
-      free(thread_cost_context_);
-      thread_cost_context_ = nullptr;
-    }
-#endif
   }
 
   int Execute() override;
@@ -76,6 +69,10 @@ class LiteKernel : public Kernel {
   virtual int PreProcess();
   // called after Run
   virtual int PostProcess() { return FreeInWorkTensor(); }
+
+  virtual int UpdateThreadNumProcess(int32_t kernel_type, int64_t per_unit_load_num, int64_t per_unit_store_num,
+                                     int64_t unit_num);
+  int UpdateThreadNumPass(int32_t kernel_type, int64_t per_unit_load_num, int64_t per_unit_store_num, int64_t unit_num);
 
   virtual bool CheckInputsValid() const { return true; }
 
@@ -92,6 +89,8 @@ class LiteKernel : public Kernel {
   int Prepare() override { return mindspore::lite::RET_OK; }
 
   OpParameter *op_parameter() const { return op_parameter_; }
+
+  void set_parameter(OpParameter *param) { op_parameter_ = param; }
 
   bool InferShapeDone() const {
     if (std::any_of(in_tensors_.begin(), in_tensors_.end(),
@@ -133,9 +132,9 @@ class LiteKernel : public Kernel {
     return outputs_;
   }
 
-  void set_in_tensors(const std::vector<lite::Tensor *> &in_tensors) { this->in_tensors_ = in_tensors; }
+  void set_in_tensors(const std::vector<lite::Tensor *> &in_tensors) override { this->in_tensors_ = in_tensors; }
 
-  virtual void set_in_tensor(lite::Tensor *in_tensor, size_t index) {
+  void set_in_tensor(lite::Tensor *in_tensor, size_t index) override {
     if (index >= in_tensors_.size()) {
       MS_LOG(ERROR) << "index: " << index << " larger than in_tensors size: " << in_tensors_.size();
       return;
@@ -143,9 +142,9 @@ class LiteKernel : public Kernel {
     this->in_tensors_[index] = in_tensor;
   }
 
-  void set_out_tensors(const std::vector<lite::Tensor *> &out_tensors) { this->out_tensors_ = out_tensors; }
+  void set_out_tensors(const std::vector<lite::Tensor *> &out_tensors) override { this->out_tensors_ = out_tensors; }
 
-  virtual void set_out_tensor(lite::Tensor *out_tensor, size_t index) {
+  void set_out_tensor(lite::Tensor *out_tensor, size_t index) override {
     if (index >= out_tensors_.size()) {
       MS_LOG(ERROR) << "index: " << index << " larger than out_tensors size: " << out_tensors_.size();
       return;
@@ -153,29 +152,29 @@ class LiteKernel : public Kernel {
     this->out_tensors_[index] = out_tensor;
   }
 
-  const std::vector<lite::Tensor *> &in_tensors() const { return in_tensors_; }
+  const std::vector<lite::Tensor *> &in_tensors() const override { return in_tensors_; }
 
-  const std::vector<lite::Tensor *> &out_tensors() const { return out_tensors_; }
+  const std::vector<lite::Tensor *> &out_tensors() const override { return out_tensors_; }
 
-  virtual int Train() {
+  int Train() override {
     this->train_mode_ = true;
     return mindspore::lite::RET_OK;
   }
 
-  virtual bool IsTrain() const { return this->train_mode_; }
+  bool IsTrain() const override { return this->train_mode_; }
 
-  virtual int Eval() {
+  int Eval() override {
     this->train_mode_ = false;
     return mindspore::lite::RET_OK;
   }
 
   virtual int SetupVirtualBatch(int virtual_batch_multiplier, int param) { return mindspore::lite::RET_OK; }
 
-  virtual bool IsEval() const { return !this->train_mode_; }
+  bool IsEval() const override { return !this->train_mode_; }
 
-  virtual void SetTrainable(bool trainable = true) { this->trainable_ = trainable; }
+  void SetTrainable(bool trainable = true) override { this->trainable_ = trainable; }
 
-  virtual bool IsTrainable() const { return this->trainable_; }
+  bool IsTrainable() const override { return this->trainable_; }
 
   TypeId registry_data_type(void) const { return registry_data_type_; }
 
@@ -207,10 +206,7 @@ class LiteKernel : public Kernel {
   const lite::Context *ms_context_ = nullptr;
 
   int thread_num_ = 1;
-#ifdef DYNAMIC_THREAD_DISTRIBUTE
-  lite::ThreadCostContext *thread_cost_context_ = nullptr;
-#endif
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_INNER_KERNEL_H_
+#endif  // MINDSPORE_LITE_SRC_LITE_KERNEL_H_

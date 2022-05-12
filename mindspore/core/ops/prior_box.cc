@@ -18,12 +18,12 @@
 #include "ops/prior_box.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
-MIND_API_BASE_IMPL(PriorBox, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(PriorBox, BaseOperator);
 void PriorBox::set_min_sizes(const std::vector<int64_t> &min_sizes) {
   (void)this->AddAttr(kMinSizes, api::MakeValue(min_sizes));
 }

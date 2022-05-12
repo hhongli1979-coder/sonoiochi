@@ -19,7 +19,7 @@
 #include <algorithm>
 #include <set>
 
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/tensor_construct_utils.h"
@@ -44,8 +44,10 @@ abstract::ShapePtr ApplyFtrlInferShape(const PrimitivePtr &primitive, const std:
   same_shape_args_map.insert({"linear", linear_shape});
   for (auto &elem : same_shape_args_map) {
     if (*elem.second != *var_shape) {
-      MS_EXCEPTION(ValueError) << prim_name << " evaluator arg " << elem.first << " shape " << elem.second->ToString()
-                               << " are not consistent with var shape " << var_shape->ToString();
+      MS_EXCEPTION(ValueError) << "For '" << prim_name << "', evaluator arg '" << elem.first
+                               << "' must have the same shape as 'var'. But got '" << elem.first
+                               << "' shape:  " << elem.second->ToString() << ", 'var' shape: " << var_shape->ToString()
+                               << ".";
     }
   }
   auto shape_ptr = var_shape->cast<abstract::ShapePtr>();
@@ -93,7 +95,7 @@ TypePtr ApplyFtrlInferType(const PrimitivePtr &prim, const std::vector<AbstractB
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(ApplyFtrl, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(ApplyFtrl, BaseOperator);
 AbstractBasePtr ApplyFtrlInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);

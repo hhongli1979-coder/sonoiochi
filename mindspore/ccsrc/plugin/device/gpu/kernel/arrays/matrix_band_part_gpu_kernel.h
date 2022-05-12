@@ -36,7 +36,7 @@ template <typename T>
 using Complex = mindspore::utils::Complex<T>;
 
 template <typename T>
-class MatrixBandPartGpuKernelMod : public NativeGpuKernelMod {
+class MatrixBandPartGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   MatrixBandPartGpuKernelMod() : is_null_input_(false) {}
   ~MatrixBandPartGpuKernelMod() = default;
@@ -52,7 +52,7 @@ class MatrixBandPartGpuKernelMod : public NativeGpuKernelMod {
     }
     dim_size_ = shapes_.size();
     if (shapes_.size() < kDim2) {
-      MS_LOG(EXCEPTION) << "Wrong array shape, matrix shape should not less than 2.";
+      MS_LOG(EXCEPTION) << "Wrong array shape, matrix shape can not less than 2.";
     }
     m_ = shapes_[dim_size_ - kDim2];
     n_ = shapes_[dim_size_ - kDim1];

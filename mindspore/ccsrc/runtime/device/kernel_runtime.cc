@@ -21,6 +21,7 @@
 #include <set>
 #include "backend/common/optimizer/helper.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/kernel_graph.h"
 #include "runtime/device/ms_device_shape_transfer.h"
@@ -39,6 +40,7 @@
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/ps_cache/ps_cache_manager.h"
 #endif
+#include "kernel/common_utils.h"
 
 using mindspore::kernel::Address;
 using mindspore::kernel::AddressPtr;
@@ -75,9 +77,11 @@ KernelRuntime::~KernelRuntime() {
   communication_stream_ = nullptr;
 }
 
-std::lock_guard<std::mutex> KernelRuntime::LockRuntime() {
-  static std::mutex mutex;
-  return std::lock_guard<std::mutex>(mutex);
+std::lock_guard<std::mutex> KernelRuntime::LockRuntime(const void *stream) {
+  static std::mutex mu_;
+  static mindspore::HashMap<const void *, std::mutex> mu_for_streams_;
+  std::lock_guard<std::mutex> lock(mu_);
+  return std::lock_guard<std::mutex>(mu_for_streams_[stream]);
 }
 
 bool KernelRuntime::Load(const session::KernelGraph &, bool) {
@@ -95,7 +99,7 @@ bool KernelRuntime::NodeOutputDeviceAddressExist(const AnfNodePtr &kernel, size_
   if (AnfAlgo::OutputAddrExist(kernel, index)) {
     const auto &address = AnfAlgo::GetOutputAddr(kernel, index);
     MS_EXCEPTION_IF_NULL(address);
-    return address->DeviceType() == GetTargetDeviceAddressType();
+    return address->GetDeviceType() == GetTargetDeviceType();
   }
   return false;
 }
@@ -251,7 +255,7 @@ void KernelRuntime::RunOpMallocPre(const session::KernelGraph &graph,
       auto current_tensor = input_tensors[input_index];
       MS_EXCEPTION_IF_NULL(current_tensor);
       auto output_address = std::dynamic_pointer_cast<device::DeviceAddress>(current_tensor->device_address());
-      if (output_address != nullptr && output_address->DeviceType() == GetTargetDeviceAddressType()) {
+      if (output_address != nullptr && output_address->GetDeviceType() == GetTargetDeviceType()) {
         AnfAlgo::SetOutputAddr(output_address, index, item.get());
         continue;
       }
@@ -406,7 +410,7 @@ void KernelRuntime::RunOpAssignInputMemory(const std::vector<tensor::TensorPtr> 
       MS_EXCEPTION_IF_NULL(current_tensor);
       auto output_address = std::dynamic_pointer_cast<device::DeviceAddress>(current_tensor->device_address());
       // Device address have already create
-      if (output_address != nullptr && output_address->DeviceType() == GetTargetDeviceAddressType()) {
+      if (output_address != nullptr && output_address->GetDeviceType() == GetTargetDeviceType()) {
         if (output_address->ptr_ == nullptr) {
           if (!mem_manager_->MallocMemFromMemPool(output_address, output_address->size())) {
             MS_LOG(EXCEPTION) << "Allocate memory failed, size:" << output_address->size();
@@ -647,7 +651,7 @@ void KernelRuntime::GetDeviceAddress(const AnfNodePtr &item,
   }
   if (*device_address == nullptr && shadow_node != nullptr) {
     auto conj_device_address = AnfAlgo::GetMutableOutputAddr(shadow_node, index);
-    if (conj_device_address != nullptr && conj_device_address->DeviceType() == DeviceAddressType::kAscend) {
+    if (conj_device_address != nullptr && conj_device_address->GetDeviceType() == DeviceType::kAscend) {
       *device_address = conj_device_address;
     }
   } else if (*device_address == nullptr) {
@@ -974,7 +978,7 @@ void KernelRuntime::AssignValueNodeTensor(const ValueNodePtr &value_node, const 
       return;
     }
     auto output_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
-    if (output_address != nullptr && output_address->DeviceType() == GetTargetDeviceAddressType()) {
+    if (output_address != nullptr && output_address->GetDeviceType() == GetTargetDeviceType()) {
       AnfAlgo::SetOutputAddr(std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address()), output_idx++,
                              value_node.get());
       continue;
@@ -1146,7 +1150,8 @@ void KernelRuntime::GenLaunchArgs(const mindspore::kernel::KernelMod &kernel_mod
   MS_EXCEPTION_IF_NULL(kernel_launch_info);
   auto cnode = kernel->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
-  if (common::AnfAlgo::GetCNodeName(cnode) == kAtomicAddrCleanOpName) {
+  auto cnode_name = common::AnfAlgo::GetCNodeName(cnode);
+  if (cnode_name == kAtomicAddrCleanOpName || cnode_name == kDynamicAtomicAddrCleanOpName) {
     return GenAddrCleanLaunchArgs(cnode, &(kernel_launch_info->inputs_));
   }
   auto ms_context = MsContext::GetInstance();
@@ -1281,7 +1286,12 @@ void KernelRuntime::GenAddrCleanLaunchArgs(const CNodePtr &cnode, AddressPtrList
         input->addr = device_address->ptr_;
         MS_EXCEPTION_IF_NULL(input->addr);
       }
+      auto real_output_size = AnfAlgo::GetOutputTensorMemSize(pre_node, index);
       input->size = device_address->size_;
+      if (device_address->size_ != real_output_size) {
+        MS_LOG(DEBUG) << "The node:" << pre_node->fullname_with_scope() << " real output size is " << real_output_size;
+        input->size = real_output_size;
+      }
       kernel_inputs->emplace_back(input);
     }
     MS_LOG(DEBUG) << "AtomicAddClean clean output size:" << clean_output_indexes.size();
@@ -1334,7 +1344,7 @@ bool KernelRuntime::LaunchKernelWithPynativeProfiling(kernel::KernelMod *kernel_
   start->set_record_stream(stream);
   end->set_record_stream(stream);
   start->RecordEvent();
-  bool ret = kernel_mod->LaunchKernel(kernel_launch_info, stream);
+  bool ret = kernel_mod->Launch(kernel_launch_info, stream);
   if (!ret) {
     MS_LOG(EXCEPTION) << "Launch kernel failed, kernel name is : " << op_name;
   }
@@ -1372,7 +1382,8 @@ void KernelRuntime::AssignKernelAddress(const std::shared_ptr<MemScheduler> &mem
   MS_EXCEPTION_IF_NULL(kernel_launch_info);
   auto cnode = kernel->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
-  if (common::AnfAlgo::GetCNodeName(cnode) == kAtomicAddrCleanOpName) {
+  auto cnode_name = common::AnfAlgo::GetCNodeName(cnode);
+  if (cnode_name == kAtomicAddrCleanOpName || cnode_name == kDynamicAtomicAddrCleanOpName) {
     return GenAddrCleanLaunchArgs(cnode, &(kernel_launch_info->inputs_), mem_scheduler);
   }
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
@@ -1563,7 +1574,7 @@ bool KernelRuntime::LaunchKernel(const session::KernelGraph &graph, const AnfNod
     if (pynative_mode_profiling_flag_) {
       ret = LaunchKernelWithPynativeProfiling(kernel_mod, kernel->fullname_with_scope(), kernel_launch_info, stream);
     } else {
-      ret = kernel_mod->LaunchKernel(kernel_launch_info, stream);
+      ret = kernel_mod->Launch(kernel_launch_info, stream);
     }
     if (!ret) {
       return ret;
@@ -1606,8 +1617,12 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph, bool mock
     if (common::AnfAlgo::IsDynamicShape(kernel)) {
       auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
       MS_EXCEPTION_IF_NULL(kernel_mod);
-      kernel_mod->InferOp();
-      kernel_mod->InitOp();
+      opt::dynamic_shape::InferOp(kernel);
+      auto args = kernel::GetArgsFromCNode(kernel);
+      if (kernel_mod->Resize(args->op, args->inputs, args->outputs, args->depend_tensor_map) ==
+          kernel::KRET_RESIZE_FAILED) {
+        MS_LOG(EXCEPTION) << "Node " << kernel->fullname_with_scope() << " Resize  failed.";
+      }
       KernelLaunchInfo kernel_launch_info;
       device::KernelRuntime::GenLaunchArgs(*kernel_mod, kernel, &kernel_launch_info);
 
@@ -1649,7 +1664,7 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph, bool mock
         MS_LOG(ERROR) << "SyncStream failed";
         return false;
       }
-      kernel_mod->UpdateOp();
+      kernel::UpdateNodeShape(kernel);
     } else {
       // Skip transpose kernel with "nop_op" attr which is not hidden or removed in PyNative infer scenario. Transpose
       // kernel, which is not supposed to be executed, is generated in TransDataSplit to support specific Transdata.

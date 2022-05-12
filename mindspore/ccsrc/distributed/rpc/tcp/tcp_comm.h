@@ -57,13 +57,16 @@ class TCPComm {
   bool StartServerSocket();
 
   // Connection operation for a specified destination.
-  void Connect(const std::string &dst_url);
+  bool Connect(const std::string &dst_url);
   bool IsConnected(const std::string &dst_url);
   bool Disconnect(const std::string &dst_url);
 
   // Send the message from the source to the destination.
   // The flag sync means if the message is sent directly or added to the task queue.
   ssize_t Send(MessageBase *msg, bool sync = false);
+
+  // Force the data in the send buffer to be sent out.
+  bool Flush(const std::string &dst_url);
 
   // Set the message processing handler.
   void SetMessageHandler(const MessageHandler &handler);

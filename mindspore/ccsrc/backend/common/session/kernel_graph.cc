@@ -19,7 +19,7 @@
 #include <set>
 #include <exception>
 #include "utils/hash_set.h"
-#include "base/core_ops.h"
+#include "mindspore/core/ops/core_ops.h"
 #include "ir/param_info.h"
 #include "include/common/utils/utils.h"
 #include "utils/check_convert_utils.h"
@@ -922,8 +922,19 @@ void KernelGraph::AddRefCorrespondPairs(const AnfWithOutIndex &final_pair, const
   (void)ref_out_in_map_.emplace(final_pair, origin_pair);
 }
 
-void KernelGraph::ReplaceRefPairs(const AnfWithOutIndex &final_pair, const AnfWithOutIndex &origin_pair) {
-  ref_out_in_map_[final_pair] = origin_pair;
+void KernelGraph::ReplaceRefPair(const AnfWithOutIndex &old_pair, const AnfWithOutIndex &new_pair) {
+  // replace key
+  if (IsInRefOutputMap(old_pair)) {
+    auto tmp = ref_out_in_map_.extract(old_pair);
+    tmp.key() = new_pair;
+    ref_out_in_map_.insert(std::move(tmp));
+  }
+  // replace value
+  for (auto &item : ref_out_in_map_) {
+    if (item.second == old_pair) {
+      item.second = new_pair;
+    }
+  }
 }
 
 bool KernelGraph::RemoveValueNodeFromGraph(const ValueNodePtr &value_node) {
@@ -1256,7 +1267,8 @@ void KernelGraph::CacheGraphOutputToFrontNodeWithIndex(const std::vector<AnfNode
 
   if (backend_output_nodes.size() != front_output_nodes.size()) {
     MS_LOG(WARNING) << "The size(" << backend_output_nodes.size() << ") of backend outputs: "
-                    << " is not equal to the size(" << front_output_nodes.size() << ") of front outputs.";
+                    << " is not equal to the size(" << front_output_nodes.size()
+                    << ") of front outputs for graph:" << ToString();
     return;
   }
 

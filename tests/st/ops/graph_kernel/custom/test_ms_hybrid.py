@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 
+import platform
 import pytest
 import numpy as np
 from mindspore import context, Tensor
@@ -47,7 +48,7 @@ def allocate_and_math_intrin_example(a, b):
 
     for i0 in range(a.shape[0]):
         for i1 in range(b.shape[1]):
-            d[i0, i1] = exp(a[i0, i1])
+            d[i0, i1] = abs(a[i0, i1])
             c[i0, i1] = d[i0, i1] + b[i0, i1]
     return c
 
@@ -140,6 +141,23 @@ def ms_hybrid_allocate():
         raise ValueError("Precision error, compare result: {}".format(compare_res))
 
 
+def ms_hybrid_allocate_cpu():
+    """
+    test case Custom Op with functions written in Hybrid DSL about math functions and allocate
+    for cpu, we test fp32 to avoid env diff in support of data types.
+    """
+    np.random.seed(10)
+    input_x = np.ones((4, 4)).astype(np.float32)
+    input_y = np.ones((4, 4)).astype(np.float32)
+
+    test = TestMsHybridDSL(allocate_and_math_intrin_example, "hybrid", lambda x, _: x, lambda x, _: x)
+    output = test(Tensor(input_x), Tensor(input_y))
+    expect = allocate_and_math_intrin_example(input_x, input_y)
+    compare_res = np.allclose(expect, output.asnumpy(), 0.001, 0.001)
+    if not compare_res:
+        raise ValueError("Precision error, compare result: {}".format(compare_res))
+
+
 def ms_hybrid_grid():
     """
     test case Custom Op with functions written in Hybrid DSL about grid
@@ -156,10 +174,26 @@ def ms_hybrid_grid():
         raise ValueError("Precision error, compare result: {}".format(compare_res))
 
 
-@ pytest.mark.level0
-@ pytest.mark.platform_arm_ascend_training
-@ pytest.mark.platform_x86_ascend_training
-@ pytest.mark.env_onecard
+def ms_hybrid_grid_cpu():
+    """
+    test case Custom Op with functions written in Hybrid DSL about grid
+    """
+    np.random.seed(10)
+    input_x = np.random.normal(0, 1, [4, 4]).astype(np.float32)
+    input_y = np.random.normal(0, 1, [4, 4]).astype(np.float32)
+
+    test = TestMsHybridDSL(grid_example, "hybrid", lambda x, _: x, lambda x, _: x)
+    output = test(Tensor(input_x), Tensor(input_y))
+    expect = grid_example(input_x, input_y)
+    compare_res = np.allclose(expect, output.asnumpy(), 0.001, 0.001)
+    if not compare_res:
+        raise ValueError("Precision error, compare result: {}".format(compare_res))
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_ms_hybrid_ascend_graph_mode():
     """
     Feature: test case for Custom op with func_type="ms_hybrid"
@@ -174,10 +208,10 @@ def test_ms_hybrid_ascend_graph_mode():
     ms_hybrid_grid()
 
 
-@ pytest.mark.level0
-@ pytest.mark.platform_arm_ascend_training
-@ pytest.mark.platform_x86_ascend_training
-@ pytest.mark.env_onecard
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_ms_hybrid_ascend_pynative_mode():
     """
     Feature: test case for Custom op with func_type="ms_hybrid"
@@ -192,9 +226,9 @@ def test_ms_hybrid_ascend_pynative_mode():
     ms_hybrid_grid()
 
 
-@ pytest.mark.level0
-@ pytest.mark.platform_x86_gpu_training
-@ pytest.mark.env_onecard
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
 def test_ms_hybrid_gpu_graph_mode():
     """
     Feature: test case for Custom op with func_type="ms_hybrid"
@@ -209,9 +243,9 @@ def test_ms_hybrid_gpu_graph_mode():
     ms_hybrid_grid()
 
 
-@ pytest.mark.level0
-@ pytest.mark.platform_x86_gpu_training
-@ pytest.mark.env_onecard
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
 def test_ms_hybrid_gpu_pynative_mode():
     """
     Feature: test case for Custom op with func_type="ms_hybrid"
@@ -224,3 +258,38 @@ def test_ms_hybrid_gpu_pynative_mode():
     ms_hybrid_cast_without_infer()
     ms_hybrid_allocate()
     ms_hybrid_grid()
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_ms_hybrid_cpu_graph_mode():
+    """
+    Feature: test case for Custom op with func_type="ms_hybrid"
+    Description: cpu test case, Python DSL with ms_hybrid decorator in GRAPH_MODE.
+    Expectation: the result match with numpy result
+    """
+    if platform.system().lower() in {"windows", "darwin"}:
+        # skip window and mac, same for pynative below
+        pass
+    else:
+        context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+        ms_hybrid_allocate_cpu()
+        ms_hybrid_grid_cpu()
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_ms_hybrid_cpu_pynative_mode():
+    """
+    Feature: test case for Custom op with func_type="ms_hybrid"
+    Description: cpu test case, Python DSL with ms_hybrid decorator in PYNATIVE_MODE.
+    Expectation: the result match with numpy result
+    """
+    if platform.system().lower() in {"windows", "darwin"}:
+        pass
+    else:
+        context.set_context(mode=context.PYNATIVE_MODE, device_target="CPU")
+        ms_hybrid_allocate_cpu()
+        ms_hybrid_grid_cpu()

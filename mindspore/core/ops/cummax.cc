@@ -20,25 +20,27 @@
 #include <set>
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
 namespace {
+constexpr char AXIS[] = "axis";
 abstract::TupleShapePtr CummaxInferShape(const PrimitivePtr &primitive,
                                          const std::vector<AbstractBasePtr> &input_args) {
   auto x_shape = input_args[0]->BuildShape();
   auto x_shape_value = CheckAndConvertUtils::ConvertShapePtrToShapeMap(x_shape)[kShape];
-  auto dim = GetValue<int64_t>(primitive->GetAttr("dim"));
+  auto axis = GetValue<int64_t>(primitive->GetAttr(AXIS));
   if (x_shape_value.size() <= 0) {
-    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', inputs dim should be greater than 0, but got "
-                             << x_shape_value.size() << ".";
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name()
+                             << "', input tensor's shape size must be greater than 0, but got: " << x_shape_value.size()
+                             << ".";
   }
-  if (dim >= static_cast<int64_t>(x_shape_value.size()) || dim < -static_cast<int64_t>(x_shape_value.size())) {
-    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "',The value of 'dim' should be in the range of ["
+  if (axis >= static_cast<int64_t>(x_shape_value.size()) || axis < -static_cast<int64_t>(x_shape_value.size())) {
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', the value of 'axis' must be in the range of ["
                              << -static_cast<int64_t>(x_shape_value.size()) << ","
-                             << static_cast<int64_t>(x_shape_value.size()) << "], but got dim:" << dim << ".";
+                             << static_cast<int64_t>(x_shape_value.size()) << "], but got 'axis': " << axis << ".";
   }
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{x_shape, x_shape});
 }
@@ -64,6 +66,6 @@ AbstractBasePtr CummaxInfer(const abstract::AnalysisEnginePtr &, const Primitive
 REGISTER_PRIMITIVE_EVAL_IMPL(Cummax, prim::kPrimCummax, CummaxInfer, nullptr, true);
 }  // namespace
 
-MIND_API_BASE_IMPL(Cummax, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(Cummax, BaseOperator);
 }  // namespace ops
 }  // namespace mindspore

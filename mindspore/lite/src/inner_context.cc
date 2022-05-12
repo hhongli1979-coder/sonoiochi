@@ -21,6 +21,7 @@
 #include "src/common/log_util.h"
 #ifdef ENABLE_MINDRT
 #include "thread/actor_threadpool.h"
+#include "thread/parallel_threadpool.h"
 #endif
 #ifdef SUPPORT_NPU
 #include "include/HiAiModelManagerType.h"
@@ -111,8 +112,8 @@ void InnerContext::SetContextDevice(const Context *context) {
   return;
 }
 
-void InnerContext::InitExperimentExecEnv() {
-#ifdef MSLITE_ENABLE_EXPERIMENT_KERNEL
+void InnerContext::InitExperimentalExecEnv() {
+#ifdef MSLITE_ENABLE_EXPERIMENTAL_KERNEL
   GetExecEnv()->allocator = this->allocator.get();
   GetExecEnv()->threadPool = this->thread_pool_;
   GetExecEnv()->alloc = experimental::DefaultAllocatorMalloc;
@@ -124,22 +125,19 @@ void InnerContext::InitExperimentExecEnv() {
 int InnerContext::CreateThreadPool() {
   if (this->thread_pool_ == nullptr) {
     BindMode bind_mode = Power_NoBind;
-    if (this->IsCpuEnabled()) {
-      bind_mode = static_cast<BindMode>(this->GetCpuDeviceInfo()->cpu_bind_mode_);
+    if (this->IsDeviceTypeEnabled(DT_CPU)) {
+      bind_mode = static_cast<BindMode>(this->GetDeviceInfo(DT_CPU).cpu_device_info_.cpu_bind_mode_);
     }
 
 #ifdef ENABLE_MINDRT
-#ifdef OPERATOR_PARALLELISM
-    int actor_parallel_thread = this->enable_parallel_ ? (this->thread_num_ > 2 ? (this->thread_num_ / 2) : 1) : 1;
-#else
-    int actor_parallel_thread = this->enable_parallel_ ? kDefaultParallelNum : 1;
-#endif
-    if (this->affinity_core_list_.empty()) {
-      thread_pool_ = ActorThreadPool::CreateThreadPool(actor_parallel_thread, this->thread_num_, bind_mode);
+    if (!this->enable_parallel_ && this->inter_op_parallel_num_ > 1) {
+      thread_pool_ = ParallelThreadPool::CreateThreadPool(this->inter_op_parallel_num_, this->thread_num_,
+                                                          this->affinity_core_list_, bind_mode);
       MS_CHECK_TRUE_MSG(thread_pool_ != nullptr, RET_NULL_PTR, "Create Allocator failed");
     } else {
-      thread_pool_ =
-        ActorThreadPool::CreateThreadPool(actor_parallel_thread, this->thread_num_, this->affinity_core_list_);
+      int actor_parallel_thread = this->enable_parallel_ ? kDefaultParallelNum : 1;
+      thread_pool_ = ActorThreadPool::CreateThreadPool(actor_parallel_thread, this->thread_num_,
+                                                       this->affinity_core_list_, bind_mode);
       MS_CHECK_TRUE_MSG(thread_pool_ != nullptr, RET_NULL_PTR, "Create Allocator failed");
     }
 #else
@@ -164,7 +162,7 @@ int InnerContext::Init() {
     this->allocator = mindspore::Allocator::Create();
     CHECK_NULL_RETURN(this->allocator);
   }
-  if (IsNpuEnabled()) {
+  if (IsDeviceTypeEnabled(DT_NPU)) {
     MS_LOG(DEBUG) << "NPU enabled.";
 #ifdef SUPPORT_NPU
     for (auto &device_ctx : this->device_list_) {
@@ -180,11 +178,11 @@ int InnerContext::Init() {
     }
 #endif
   }
-  if (IsGpuEnabled()) {
+  if (IsDeviceTypeEnabled(DT_GPU)) {
     MS_LOG(DEBUG) << "GPU enabled.";
   }
 
-  InitExperimentExecEnv();
+  InitExperimentalExecEnv();
   return RET_OK;
 }
 
@@ -208,6 +206,12 @@ int InnerContext::IsValid() const {
     MS_LOG(ERROR) << "Thread num smaller than 1 is not allowed.";
     return RET_NOT_SUPPORT;
   }
+
+  if (inter_op_parallel_num_ < 1) {
+    MS_LOG(ERROR) << "InterOpParallelNum smaller than 1 is not allowed.";
+    return RET_NOT_SUPPORT;
+  }
+
   if (!IsAllDeviceTypeValid()) {
     MS_LOG(ERROR) << "Device type should be one of DT_CPU, DT_GPU or DT_NPU.";
     return RET_NOT_SUPPORT;
@@ -219,14 +223,20 @@ int InnerContext::IsValid() const {
   }
 
 #ifndef SUPPORT_GPU
-  if (IsUserSetGpu()) {
+  if (IsDeviceTypeEnabled(DT_GPU)) {
     MS_LOG(ERROR) << "GPU is not supported.";
     return RET_NOT_SUPPORT;
   }
 #endif
 #ifndef SUPPORT_NPU
-  if (IsUserSetNpu()) {
+  if (IsDeviceTypeEnabled(DT_NPU)) {
     MS_LOG(ERROR) << "NPU is not supported.";
+    return RET_NOT_SUPPORT;
+  }
+#endif
+#ifdef DELEGATE_CLIP
+  if (this->delegate != nullptr) {
+    MS_LOG(ERROR) << unsupport_delegate_log;
     return RET_NOT_SUPPORT;
   }
 #endif
@@ -234,67 +244,45 @@ int InnerContext::IsValid() const {
 }
 
 bool InnerContext::IsCpuFloat16Enabled() const {
-  if (!IsCpuEnabled()) {
+  if (!IsDeviceTypeEnabled(DT_CPU)) {
     return false;
   }
   if (!device_and_pkg_support_fp16_) {
     return false;
   }
-  return GetCpuInfo().enable_float16_;
+  return GetDeviceInfo(DT_CPU).cpu_device_info_.enable_float16_;
 }
 
 bool InnerContext::IsGpuFloat16Enabled() const {
 #ifdef GPU_OPENCL
-  if (!IsGpuEnabled()) {
+  if (!IsDeviceTypeEnabled(DT_GPU)) {
     return false;
   }
   opencl::OpenCLRuntimeInnerWrapper wrapper;
   if (!wrapper.GetInstance()->GetFp16Enable()) {
     return false;
   }
-  return GetGpuInfo().enable_float16_;
+  return GetDeviceInfo(DT_GPU).gpu_device_info_.enable_float16_;
 #else
   return false;
 #endif
 }
 
-#ifdef ENABLE_OPENGL_TEXTURE
-bool InnerContext::IsGLTextureEnabled() const { return GetGpuInfo().enable_gl_texture_; }
-#endif
-
-bool InnerContext::IsCpuEnabled() const { return IsUserSetCpu(); }
-
-const CpuDeviceInfo *InnerContext::GetCpuDeviceInfo() const {
-  if (IsUserSetCpu() == false) {
-    return nullptr;
-  }
-  const DeviceInfo *device_info = nullptr;
-
-  (void)std::find_if(this->device_list_.begin(), this->device_list_.end(), [&](const DeviceContext &device) {
-    if (device.device_type_ == DeviceType::DT_CPU) {
-      device_info = &device.device_info_;
-      return true;
-    }
+bool InnerContext::IsGLTextureEnabled() const {
+#ifdef GPU_OPENCL
+  if (!IsDeviceTypeEnabled(DT_GPU)) {
     return false;
-  });
-
-  return reinterpret_cast<const CpuDeviceInfo *>(device_info);
-}
-
-bool InnerContext::IsGpuEnabled() const {
-#ifdef SUPPORT_GPU
-  return IsUserSetGpu();
+  }
+  return GetDeviceInfo(DT_GPU).gpu_device_info_.enable_gl_texture_;
 #else
   return false;
 #endif
 }
 
-bool InnerContext::IsNpuEnabled() const {
-#ifdef SUPPORT_NPU
-  return IsUserSetNpu();
-#else
-  return false;
-#endif
+bool InnerContext::IsDeviceTypeEnabled(DeviceType type) const {
+  return device_list_.end() !=
+         std::find_if(device_list_.begin(), device_list_.end(),
+                      [type](const DeviceContext &device) { return device.device_type_ == type; });
 }
 
 bool InnerContext::IsProviderEnabled() const {
@@ -317,24 +305,6 @@ bool InnerContext::IsCpuBindModeInvalid() const {
          });
 }
 
-bool InnerContext::IsUserSetCpu() const {
-  return this->device_list_.end() !=
-         std::find_if(this->device_list_.begin(), this->device_list_.end(),
-                      [](const DeviceContext &device) { return device.device_type_ == DT_CPU; });
-}
-
-bool InnerContext::IsUserSetGpu() const {
-  return this->device_list_.end() !=
-         std::find_if(this->device_list_.begin(), this->device_list_.end(),
-                      [](const DeviceContext &device) { return device.device_type_ == DT_GPU; });
-}
-
-bool InnerContext::IsUserSetNpu() const {
-  return this->device_list_.end() !=
-         std::find_if(this->device_list_.begin(), this->device_list_.end(),
-                      [](const DeviceContext &device) { return device.device_type_ == DT_NPU; });
-}
-
 std::set<std::string> InnerContext::GetProviders() const {
   std::set<std::string> providers;
   for (auto &&device : device_list_) {
@@ -345,33 +315,13 @@ std::set<std::string> InnerContext::GetProviders() const {
   return providers;
 }
 
-CpuDeviceInfo InnerContext::GetCpuInfo() const {
-  auto iter = std::find_if(this->device_list_.begin(), this->device_list_.end(),
-                           [](const DeviceContext &device) { return device.device_type_ == DT_CPU; });
-  if (iter == this->device_list_.end()) {
+DeviceInfo InnerContext::GetDeviceInfo(DeviceType type) const {
+  auto iter = std::find_if(device_list_.begin(), device_list_.end(),
+                           [type](const DeviceContext &device) { return device.device_type_ == type; });
+  if (iter == device_list_.end()) {
     return {};
   } else {
-    return iter->device_info_.cpu_device_info_;
-  }
-}
-
-GpuDeviceInfo InnerContext::GetGpuInfo() const {
-  auto iter = std::find_if(this->device_list_.begin(), this->device_list_.end(),
-                           [](const DeviceContext &device) { return device.device_type_ == DT_GPU; });
-  if (iter == this->device_list_.end()) {
-    return {};
-  } else {
-    return iter->device_info_.gpu_device_info_;
-  }
-}
-
-NpuDeviceInfo InnerContext::GetNpuInfo() const {
-  auto iter = std::find_if(this->device_list_.begin(), this->device_list_.end(),
-                           [](const DeviceContext &device) { return device.device_type_ == DT_NPU; });
-  if (iter == this->device_list_.end()) {
-    return {};
-  } else {
-    return iter->device_info_.npu_device_info_;
+    return iter->device_info_;
   }
 }
 
@@ -422,7 +372,7 @@ void InnerContext::ReplaceLinkInfoSenderWithNewOne(void *new_sender, void *old_s
   }
 }
 
-int ParallelLaunch(const Context *context, const TaskFunc &func, Content content, int task_num) {
+int ParallelLaunch(const Context *context, const Func &func, Content content, int task_num) {
   ThreadPool *pool = static_cast<const lite::InnerContext *>(context)->thread_pool();
   if (pool == nullptr) {
     MS_LOG(ERROR) << "thread pool is nullptr";

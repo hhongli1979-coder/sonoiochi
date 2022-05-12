@@ -158,6 +158,7 @@ from .reduce_mean import _reduce_mean_tbe
 from .tile import _tile_tbe
 from .tile_ds import _tile_ds_tbe
 from .atomic_addr_clean import _atomic_addr_clean_tbe
+from .dynamic_atomic_addr_clean import _dynamic_atomic_addr_clean_tbe
 from .gather_v2 import _gather_v2_tbe
 from .gather_v2_ds import _gather_v2_ds_tbe
 from .gather_nd import _gather_nd_tbe
@@ -224,6 +225,7 @@ from .reduce_max import _reduce_max_tbe
 from .reduce_min import _reduce_min_tbe
 from .reduce_sum import _reduce_sum_tbe
 from .reduce_sum_ds import _reduce_sum_ds_tbe
+from .reduce_std import _reduce_std_tbe
 from .round import _round_tbe
 from .tanh import _tanh_tbe
 from .tanh_ds import _tanh_ds_tbe
@@ -250,7 +252,7 @@ from .sparse_apply_proximal_adagrad import _sparse_apply_proximal_adagrad
 from .sparse_apply_proximal_adagrad_ds import _sparse_apply_proximal_adagrad_ds
 from .apply_proximal_adagrad import _apply_proximal_adagrad
 from .apply_proximal_adagrad_ds import _apply_proximal_adagrad_ds_tbe
-from .transpose import _transpose_tbe
+from .transpose_nod import _transpose_nod_tbe
 from .transpose_d import _transpose_d_tbe
 from .transpose_ds import _transpose_ds_tbe
 from .truncate_div import _truncate_div_tbe
@@ -265,6 +267,7 @@ from .logsoftmax_grad_ds import _logsoftmax_grad_ds_tbe
 from .logsoftmax import _logsoftmax_tbe
 from .logsoftmax_ds import _logsoftmax_ds_tbe
 from .select import _select_tbe
+from .select_ds import _select_ds_tbe
 from .pow import _pow_tbe
 from .pow_ds import _pow_ds_tbe
 from .maximum import _maximum_tbe
@@ -387,6 +390,7 @@ from .bn_training_update_v2 import _bn_training_update_v2_tbe
 from .bn_training_update_v3 import _bn_training_update_v3_tbe
 from .square_sum_all import _square_sum_all_tbe
 from .pack import _pack_tbe
+from .pack_ds import _pack_ds_tbe
 from .unpack import _unpack_tbe
 from .scatter_update import _scatter_update_tbe
 from .scatter_update_ds import _scatter_update_ds_tbe
@@ -506,6 +510,7 @@ from .mod_ds import _mod_ds_tbe
 from .max_pool_grad_grad import _max_pool_grad_grad_tbe
 from .max_pool_grad_grad_with_argmax import _max_pool_grad_grad_with_argmax_tbe
 from .tensor_move import _tensor_move_tbe
+from .tensor_move_ds import _tensor_move_ds_tbe
 from .population_count import _population_count_tbe
 from .parallel_concat import _parallel_concat_tbe
 from .adam_apply_one_assign import _adam_apply_one_assign_tbe
@@ -529,6 +534,7 @@ from .lamb_apply_weight_assign import _lamb_apply_weight_assign_tbe
 from .nll_loss import _nll_loss_tbe
 from .nll_loss_grad import _nll_loss_grad_tbe
 from .masked_fill import _masked_fill_tbe
+from .masked_fill_ds import _masked_fill_ds_tbe
 from .mish import _mish_tbe
 from .mul_no_nan import _mul_no_nan_tbe
 from .mul_no_nan_ds import _mul_no_nan_ds_tbe
@@ -561,5 +567,8 @@ from .round_ds import _round_ds_tbe
 from .is_close import _is_close_tbe
 from .apply_adam_with_amsgrad import _apply_adam_with_amsgrad_tbe
 from .expm1_ds import _expm1_ds_tbe
+from .deformable_offsets import _deformable_offsets_tbe
 from .parallel_resize_bilinear import _parallel_resize_bilinear_op_info_tbe
 from .parallel_resize_bilinear_grad import _parallel_resize_bilinear_grad_op_info_tbe
+from .p_s_r_o_i_pooling import _p_s_r_o_i_pooling_tbe
+from .p_s_r_o_i_pooling_grad import _p_s_r_o_i_pooling_grad_tbe

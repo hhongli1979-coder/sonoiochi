@@ -264,7 +264,8 @@ class ShapeRangeTransfer {
  public:
   ShapeRangeTransfer() = default;
   ~ShapeRangeTransfer() = default;
-  RangePair GetRealRange(const RangePair &ori_range, const std::string &format, const TypeId &type);
+  RangePair GetRealRange(const RangePair &ori_range, const std::string &format, const TypeId &type,
+                         const std::string &padding_str = {""});
 
  private:
   static RangePair NHWCRange(const RangePair &ori_range, const TypeId &);
@@ -336,10 +337,6 @@ std::vector<T> PaddingShapeTo5dDefault(const std::vector<T> &shape, const AnfNod
   if (shape.size() >= kDim5) {
     return shape;
   }
-  if (node != nullptr) {
-    MS_LOG(INFO) << "Start padding shape to 5d by default reshape type, node [" << node->fullname_with_scope()
-                 << "], detail info: " << node->DebugString();
-  }
   std::vector<T> shape_5d(kNcdhw, 1);
   switch (shape.size()) {
     case N_ncdhw:
@@ -363,7 +360,8 @@ std::vector<T> PaddingShapeTo5dDefault(const std::vector<T> &shape, const AnfNod
       shape_5d[W_ncdhw] = shape[H_ncdhw];
       break;
     default:
-      MS_LOG(EXCEPTION) << "Unexpected shape :" << shape;
+      auto node_info = (node != nullptr) ? ". Node: " + node->fullname_with_scope() : " .";
+      MS_LOG(EXCEPTION) << "Unexpected shape :" << shape << node_info;
   }
   return shape_5d;
 }
@@ -373,10 +371,6 @@ std::vector<T> PaddingShapeTo5dDefault(const std::vector<T> &shape, const AnfNod
  * */
 template <typename T>
 std::vector<T> PaddingShapeTo4dDefault(const std::vector<T> &shape, const AnfNodePtr &node = nullptr) {
-  if (node != nullptr) {
-    MS_LOG(INFO) << "Start padding shape to 4d by default reshape type, node [" << node->fullname_with_scope()
-                 << "], detail info: " << node->DebugString();
-  }
   std::vector<T> shape_4d(kNchwDims, 1);
   switch (shape.size()) {
     case kN:
@@ -397,7 +391,8 @@ std::vector<T> PaddingShapeTo4dDefault(const std::vector<T> &shape, const AnfNod
       (void)std::copy(shape.begin(), shape.end(), shape_4d.begin());
       break;
     default:
-      MS_LOG(EXCEPTION) << "Unexpected shape : " << shape;
+      auto node_info = (node != nullptr) ? ". Node: " + node->fullname_with_scope() : " .";
+      MS_LOG(EXCEPTION) << "Unexpected shape : " << shape << node_info;
   }
   return shape_4d;
 }
@@ -443,8 +438,8 @@ template <typename T>
 std::vector<T> PaddingShape(const std::vector<T> &shape, const std::string &format, const std::string &pad_index = {""},
                             const AnfNodePtr &node = nullptr) {
   if (node != nullptr) {
-    MS_LOG(INFO) << "Start padding shape for node: [" << node->fullname_with_scope() << "], format: " << format
-                 << ", detail info: " << node->DebugString();
+    MS_LOG(DEBUG) << "Start padding shape for node: [" << node->fullname_with_scope() << "], format: " << format
+                  << ", detail info: " << node->DebugString();
   }
   std::vector<T> host_shape;
   if (k3DFormatSet.find(format) != k3DFormatSet.end()) {
@@ -456,6 +451,50 @@ std::vector<T> PaddingShape(const std::vector<T> &shape, const std::string &form
     host_shape = PaddingShapeTo4d(shape, pad_index);
   }
   return host_shape;
+}
+
+/**
+ * Interface of transform pad_index string to AxisVector
+ * */
+template <typename T>
+std::vector<int> StringToAxisVector(const std::vector<T> &shape, const std::string &format,
+                                    const std::string &pad_index = {""}, const AnfNodePtr &node = nullptr) {
+  if (node != nullptr) {
+    MS_LOG(DEBUG) << "Start transform  pad_index to axis_vecor for node: [" << node->fullname_with_scope()
+                  << "], format: " << format << ", detail info: " << node->DebugString();
+  }
+
+  std::vector<int> padding_axis;
+  if (k3DFormatSet.find(format) != k3DFormatSet.end()) {
+    if (shape.size() >= kDim5) {
+      return padding_axis;
+    }
+    std::vector<Axis5D> padding_axis_5d;
+    StringToAxisVector5D(pad_index, &padding_axis_5d);
+
+    if (padding_axis_5d.empty() || shape.size() != padding_axis_5d.size()) {
+      for (int index = 0; index < static_cast<int>(shape.size()); ++index) {
+        padding_axis.push_back(index);
+      }
+    } else {
+      std::transform(padding_axis_5d.begin(), padding_axis_5d.end(), std::back_inserter(padding_axis),
+                     [](Axis5D x) { return static_cast<int>(x); });
+    }
+  } else {
+    std::vector<Axis> padding_axis_4d;
+    StringToAxisVector4D(pad_index, &padding_axis_4d);
+
+    if (padding_axis_4d.empty() || shape.size() != padding_axis_4d.size()) {
+      for (int index = 0; index < static_cast<int>(shape.size()); ++index) {
+        padding_axis.push_back(index);
+      }
+    } else {
+      std::transform(padding_axis_4d.begin(), padding_axis_4d.end(), std::back_inserter(padding_axis),
+                     [](Axis x) { return static_cast<int>(x); });
+    }
+  }
+
+  return padding_axis;
 }
 
 /**

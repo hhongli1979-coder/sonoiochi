@@ -83,6 +83,9 @@ _set_ps_context_func_map = {
     "upload_compress_type": ps_context().set_upload_compress_type,
     "upload_sparse_rate": ps_context().set_upload_sparse_rate,
     "download_compress_type": ps_context().set_download_compress_type,
+    "instance_name": ps_context().set_instance_name,
+    "participation_time_level": ps_context().set_participation_time_level,
+    "continuous_failure_times": ps_context().set_continuous_failure_times,
 }
 
 _get_ps_context_func_map = {
@@ -134,6 +137,9 @@ _get_ps_context_func_map = {
     "upload_compress_type": ps_context().upload_compress_type,
     "upload_sparse_rate": ps_context().upload_sparse_rate,
     "download_compress_type": ps_context().download_compress_type,
+    "instance_name": ps_context().instance_name,
+    "participation_time_level": ps_context().participation_time_level,
+    "continuous_failure_times": ps_context().continuous_failure_times,
 }
 
 _check_positive_int_keys = ["server_num", "scheduler_port", "fl_server_port",
@@ -197,7 +203,8 @@ def _set_ps_context(**kwargs):
         ValueError: If input key is not the attribute in parameter server training mode context.
 
     Examples:
-        >>> context.set_ps_context(enable_ps=True, enable_ssl=True, client_password='123456', server_password='123456')
+        >>> from mindspore import set_ps_context
+        >>> set_ps_context(enable_ps=True, enable_ssl=True, client_password='123456', server_password='123456')
     """
     kwargs = _check_conflict_value(kwargs)
     for key, value in kwargs.items():
@@ -295,6 +302,14 @@ def _is_fl_mode():
     return _get_ps_context("server_mode") in ("FEDERATED_LEARNING", "HYBRID_TRAINING")
 
 
+def _enable_distributed_mindrt():
+    '''
+    Whether the distributed MindRT is enabled.
+    This method is used to distinguish from old distributed training mode.
+    '''
+    return ps_context().enable_distributed_mindrt()
+
+
 def _check_value(key, value):
     """
     Validate the value for parameter server context keys.
@@ -322,7 +337,7 @@ def _check_value(key, value):
 
 
 def _check_conflict_value(kwargs):
-    if "upload_compress_type" in kwargs and " encrypt_type" in kwargs:
+    if "upload_compress_type" in kwargs and "encrypt_type" in kwargs:
         if kwargs["upload_compress_type"] != "NO_COMPRESS" and kwargs["encrypt_type"] in ("SIGNDS", "PW_ENCRYPT"):
             logger.warning("The '{}' and '{}' are conflicted, and in '{}' mode the"
                            " 'upload_compress_type' will be 'NO_COMPRESS'".format(kwargs["encrypt_type"],

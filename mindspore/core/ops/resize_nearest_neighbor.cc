@@ -22,7 +22,7 @@
 #include "ops/op_utils.h"
 #include "ops/resize_nearest_neighbor.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -89,7 +89,7 @@ TypePtr ResizeNearestNeighborInferType(const PrimitivePtr &prim, const std::vect
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(ResizeNearestNeighbor, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(ResizeNearestNeighbor, BaseOperator);
 AbstractBasePtr ResizeNearestNeighborInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                            const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();

@@ -641,7 +641,7 @@ def test_generator_error_1():
         data1 = ds.GeneratorDataset(generator_np, ["data"])
         for _ in data1:
             pass
-    assert "Invalid data type" in str(info.value)
+    assert "Data type of 1th item of the input or its converted Numpy array is expected" in str(info.value)
 
 
 def test_generator_error_2():
@@ -653,8 +653,7 @@ def test_generator_error_2():
         data1 = ds.GeneratorDataset(generator_np, ["data"])
         for _ in data1:
             pass
-    print("========", str(info.value))
-    assert "'GeneratorDataset' should return a tuple of NumPy arrays" in str(info.value)
+    assert "Data type of 1th item of the input or its converted Numpy array is expected" in str(info.value)
 
 
 def test_generator_error_3():
@@ -989,6 +988,1031 @@ def test_generator_mixed_operator():
     for _ in data1.create_tuple_iterator(num_epochs=1):
         pass
 
+
+def test_generator_single_input_0():
+    """
+    Feature: Test single int input
+    Description: input int
+    Expectation: success
+    """
+    def generator_int():
+        for i in range(64):
+            yield i
+
+    class RandomAccessDatasetInner:
+        def __init__(self):
+            self.__data = [i for i in range(64)]
+
+        def __getitem__(self, item):
+            return self.__data[item]
+
+        def __len__(self):
+            return 64
+
+    class SequentialAccessDataset:
+        def __init__(self):
+            self.__data = [i for i in range(64)]
+            self.__index = 0
+
+        def __next__(self):
+            if self.__index >= 64:
+                raise StopIteration
+            item = self.__data[self.__index]
+            self.__index += 1
+            return item
+
+        def __iter__(self):
+            self.__index = 0
+            return self
+
+        def __len__(self):
+            return 64
+
+    def assert_generator_single_input_0(data):
+        # apply dataset operations
+        data1 = ds.GeneratorDataset(data, ["data"], shuffle=False)
+        i = 0
+        for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
+            golden = np.array(i)
+            np.testing.assert_equal(item["data"], golden)
+            i = i + 1
+
+    assert_generator_single_input_0(generator_int)
+    assert_generator_single_input_0(RandomAccessDatasetInner())
+    assert_generator_single_input_0(SequentialAccessDataset())
+
+
+def test_generator_single_input_1():
+    """
+    Feature: Test single float input
+    Description: input float
+    Expectation: success
+    """
+
+    def generator_float():
+        for i in range(64):
+            yield i * 0.1
+
+    class RandomAccessDatasetInner:
+        def __init__(self):
+            self.__data = [i for i in range(64)]
+
+        def __getitem__(self, item):
+            return self.__data[item] * 0.1
+
+        def __len__(self):
+            return 64
+
+    class SequentialAccessDataset:
+        def __init__(self):
+            self.__data = [i for i in range(64)]
+            self.__index = 0
+
+        def __next__(self):
+            if self.__index >= 64:
+                raise StopIteration
+            item = self.__data[self.__index] * 0.1
+            self.__index += 1
+            return item
+
+        def __iter__(self):
+            self.__index = 0
+            return self
+
+        def __len__(self):
+            return 64
+
+    def assert_generator_single_input_1(data):
+        # apply dataset operations
+        data1 = ds.GeneratorDataset(data, ["data"], shuffle=False)
+        i = 0.0
+        for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
+            golden = np.array(i)
+            np.testing.assert_almost_equal(item["data"], golden)
+            i = i + 0.1
+
+    assert_generator_single_input_1(generator_float)
+    assert_generator_single_input_1(RandomAccessDatasetInner())
+    assert_generator_single_input_1(SequentialAccessDataset())
+
+
+def test_generator_single_input_2():
+    """
+    Feature: Test single str input
+    Description: input str
+    Expectation: success
+    """
+
+    def generator_str():
+        for i in range(64):
+            yield chr(ord('a') + i)
+
+    class RandomAccessDatasetInner:
+        def __init__(self):
+            self.__data = [i for i in range(64)]
+
+        def __getitem__(self, item):
+            return chr(ord('a') + self.__data[item])
+
+        def __len__(self):
+            return 64
+
+    class SequentialAccessDataset:
+        def __init__(self):
+            self.__data = [i for i in range(64)]
+            self.__index = 0
+
+        def __next__(self):
+            if self.__index >= 64:
+                raise StopIteration
+            item = chr(ord('a') + self.__data[self.__index])
+            self.__index += 1
+            return item
+
+        def __iter__(self):
+            self.__index = 0
+            return self
+
+        def __len__(self):
+            return 64
+
+    def assert_generator_single_input_2(data):
+        # apply dataset operations
+        data1 = ds.GeneratorDataset(data, ["data"], shuffle=False)
+        i = 0
+        for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
+            s = chr(ord('a') + i)
+            golden = np.array(bytes(s, encoding='utf8'))
+            np.testing.assert_array_equal(item["data"], golden)
+            i = i + 1
+
+    assert_generator_single_input_2(generator_str)
+    assert_generator_single_input_2(RandomAccessDatasetInner())
+    assert_generator_single_input_2(SequentialAccessDataset())
+
+
+def test_generator_single_input_3():
+    """
+    Feature: Test single bytes input
+    Description: input bytes
+    Expectation: success
+    """
+
+    def generator_bytes():
+        for i in range(64):
+            yield bytes('a' * i, encoding='UTF-8')
+
+    class RandomAccessDatasetInner:
+        def __init__(self):
+            self.__data = [bytes('a' * i, encoding='UTF-8') for i in range(64)]
+
+        def __getitem__(self, item):
+            return self.__data[item]
+
+        def __len__(self):
+            return 64
+
+    class SequentialAccessDataset:
+        def __init__(self):
+            self.__data = [bytes('a' * i, encoding='UTF-8') for i in range(64)]
+            self.__index = 0
+
+        def __next__(self):
+            if self.__index >= 64:
+                raise StopIteration
+            item = self.__data[self.__index]
+            self.__index += 1
+            return item
+
+        def __iter__(self):
+            self.__index = 0
+            return self
+
+        def __len__(self):
+            return 64
+
+    def assert_generator_single_input_3(data):
+        # apply dataset operations
+        data1 = ds.GeneratorDataset(data, ["data"], shuffle=False)
+        i = 0
+        for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
+            b = bytes('a' * i, encoding='UTF-8')
+            golden = np.frombuffer(b, dtype=np.uint8)
+            np.testing.assert_array_equal(item["data"], golden)
+            i = i + 1
+
+    assert_generator_single_input_3(generator_bytes)
+    assert_generator_single_input_3(RandomAccessDatasetInner())
+    assert_generator_single_input_3(SequentialAccessDataset())
+
+
+def test_generator_single_input_4():
+    """
+    Feature: Test single Tensor input
+    Description: input Tensor
+    Expectation: success
+    """
+
+    def generator_tensor():
+        for i in range(64):
+            yield Tensor(i)
+
+    class RandomAccessDatasetInner:
+        def __init__(self):
+            self.__data = [Tensor(i) for i in range(64)]
+
+        def __getitem__(self, item):
+            return self.__data[item]
+
+        def __len__(self):
+            return 64
+
+    class SequentialAccessDataset:
+        def __init__(self):
+            self.__data = [Tensor(i) for i in range(64)]
+            self.__index = 0
+
+        def __next__(self):
+            if self.__index >= 64:
+                raise StopIteration
+            item = self.__data[self.__index]
+            self.__index += 1
+            return item
+
+        def __iter__(self):
+            self.__index = 0
+            return self
+
+        def __len__(self):
+            return 64
+
+    def assert_generator_single_input_4(data):
+        # apply dataset operations
+        data1 = ds.GeneratorDataset(data, ["data"], shuffle=False)
+        i = 0
+        for item in data1.create_dict_iterator(num_epochs=1):  # each data is a dictionary
+            golden = Tensor(i)
+            assert item["data"] == golden
+            i = i + 1
+
+    assert_generator_single_input_4(generator_tensor)
+    assert_generator_single_input_4(RandomAccessDatasetInner())
+    assert_generator_single_input_4(SequentialAccessDataset())
+
+
+def test_generator_single_input_5():
+    """
+    Feature: Test single np.array input
+    Description: input np.array
+    Expectation: success
+    """
+
+    def generator_np():
+        for i in range(64):
+            yield np.ones(i)
+
+    class RandomAccessDatasetInner:
+        def __init__(self):
+            self.__data = [np.ones(i) for i in range(64)]
+
+        def __getitem__(self, item):
+            return self.__data[item]
+
+        def __len__(self):
+            return 64
+
+    class SequentialAccessDataset:
+        def __init__(self):
+            self.__data = [np.ones(i) for i in range(64)]
+            self.__index = 0
+
+        def __next__(self):
+            if self.__index >= 64:
+                raise StopIteration
+            item = self.__data[self.__index]
+            self.__index += 1
+            return item
+
+        def __iter__(self):
+            self.__index = 0
+            return self
+
+        def __len__(self):
+            return 64
+
+    def assert_generator_single_input_5(data):
+        # apply dataset operations
+        data1 = ds.GeneratorDataset(data, ["data"], shuffle=False)
+        i = 0
+        for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
+            golden = np.ones(i)
+            np.testing.assert_array_equal(item["data"], golden)
+            i = i + 1
+
+    assert_generator_single_input_5(generator_np)
+    assert_generator_single_input_5(RandomAccessDatasetInner())
+    assert_generator_single_input_5(SequentialAccessDataset())
+
+
+def test_generator_single_input_6():
+    """
+    Feature: Test single np.array input whose dtype is object
+    Description: input np.array
+    Expectation: throw exception
+    """
+    def generator_nested_np():
+        for i in range(64):
+            yield np.array([[i, i + 1], [i, i + 1, i + 2]])
+
+    class RandomAccessDatasetInner:
+        def __init__(self):
+            self.__data = [np.array([[i, i + 1], [i, i + 1, i + 2]]) for i in range(64)]
+
+        def __getitem__(self, item):
+            return self.__data[item]
+
+        def __len__(self):
+            return 64
+
+    class SequentialAccessDatasetInner:
+        def __init__(self):
+            self.__data = [np.array([[i, i + 1], [i, i + 1, i + 2]]) for i in range(64)]
+            self.__index = 0
+
+        def __next__(self):
+            if self.__index >= 64:
+                raise StopIteration
+            item = self.__data[self.__index]
+            self.__index += 1
+            return item
+
+        def __iter__(self):
+            self.__index = 0
+            return self
+
+        def __len__(self):
+            return 64
+
+    def assert_generator_single_input_6(data):
+        # apply dataset operations
+
+        with pytest.raises(RuntimeError) as info:
+            data1 = ds.GeneratorDataset(data, ["data"], shuffle=False)
+            for _ in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
+                pass
+        assert " Data type of the input or its converted Numpy array is expected" in str(info.value)
+
+    assert_generator_single_input_6(generator_nested_np)
+    assert_generator_single_input_6(RandomAccessDatasetInner())
+    assert_generator_single_input_6(SequentialAccessDatasetInner())
+
+
+def test_generator_with_single_numpy():
+    """
+    Feature: Test GeneratorDataset with single numpy and multi columns when use __getitem__
+    Description: single numpy, tuple numpy with single columns and multi columns
+    Expectation: success
+    """
+    class get_dataset_generator:
+        def __init__(self, value):
+            np.random.seed(58)
+            self.__value = value
+
+        def __getitem__(self, index):
+            return self.__value
+
+        def __len__(self):
+            return 20
+
+    def test_generator_one_column(value):
+        number = np.random.randint(1, 4)
+        process_flag = False
+        if number > 1 and number % 2 == 0:
+            process_flag = True
+        dataset_generator = get_dataset_generator(value)
+        dataset = ds.GeneratorDataset(dataset_generator, ["data"], shuffle=False, num_parallel_workers=number,
+                                      python_multiprocessing=process_flag)
+        count = 0
+        for data in dataset.create_dict_iterator(output_numpy=True):
+            assert (data["data"] == value).all()
+            count += 1
+        assert count == 20
+
+    # test user define one column
+    numpy_1 = np.array(1)
+    numpy_2 = np.array([1])
+    numpy_3 = np.array([1, 2])
+    numpy_4 = np.array([1, 2, 3])
+    numpy_5 = np.array([[1], [2]])
+    numpy_6 = np.array([[1, 2], [2, 3]])
+    numpy_7 = np.array([[1, 2, 3], [2, 3, 4]])
+    numpy_8 = np.array([[1], [2], [3]])
+    numpy_9 = np.array([[1, 2], [2, 3], [3, 4]])
+    numpy_10 = np.array([[1, 2, 3], [2, 3, 4], [3, 4, 5]])
+    test_generator_one_column(numpy_1)
+    test_generator_one_column(numpy_2)
+    test_generator_one_column(numpy_3)
+    test_generator_one_column(numpy_4)
+    test_generator_one_column(numpy_5)
+    test_generator_one_column(numpy_6)
+    test_generator_one_column(numpy_7)
+    test_generator_one_column(numpy_8)
+    test_generator_one_column(numpy_9)
+    test_generator_one_column(numpy_10)
+
+    tuple_1 = (numpy_7,)
+    dataset_generator = get_dataset_generator(tuple_1)
+    dataset = ds.GeneratorDataset(dataset_generator, ["data"], shuffle=False)
+    count = 0
+    for data in dataset.create_dict_iterator(output_numpy=True):
+        assert (data["data"] == tuple_1[0]).all()
+        count += 1
+    assert count == 20
+
+    tuple_2 = (numpy_6, numpy_7)
+    with pytest.raises(RuntimeError) as info:
+        dataset_generator = get_dataset_generator(tuple_2)
+        dataset = ds.GeneratorDataset(dataset_generator, ["data"], shuffle=False)
+        for data in dataset.create_dict_iterator(output_numpy=True):
+            print(data["data"])
+    assert "the 'source' of 'GeneratorDataset' should return same number of NumPy arrays as specified in " \
+           "column_names," in str(info.value)
+    assert "the size of column_names is:1 and number of returned NumPy array is:2" in str(info.value)
+
+    tuple_4 = (numpy_4, numpy_5, numpy_6, numpy_7)
+    with pytest.raises(RuntimeError) as info:
+        dataset_generator = get_dataset_generator(tuple_4)
+        dataset = ds.GeneratorDataset(dataset_generator, ["data"], shuffle=False)
+        for data in dataset.create_dict_iterator(output_numpy=True):
+            print(data["data"])
+    assert "the 'source' of 'GeneratorDataset' should return same number of NumPy arrays as specified in " \
+           "column_names," in str(info.value)
+    assert "the size of column_names is:1 and number of returned NumPy array is:4" in str(info.value)
+
+    # test user define two column
+    def test_generator_two_column(value):
+        number = np.random.randint(1, 4)
+        process_flag = False
+        if number > 1 and number % 2 == 0:
+            process_flag = True
+        dataset_generator = get_dataset_generator(value)
+        dataset = ds.GeneratorDataset(dataset_generator, ["data", "label"], shuffle=False, num_parallel_workers=number,
+                                      python_multiprocessing=process_flag)
+        count = 0
+        with pytest.raises(RuntimeError) as info:
+            for data in dataset.create_dict_iterator(output_numpy=True):
+                print(data)
+                count += 1
+            assert count == 20
+        assert "the 'source' of 'GeneratorDataset' should return same number of NumPy arrays as specified in " \
+               "column_names," in str(info.value)
+        assert "the size of column_names is:2 and number of returned NumPy array is:1" in str(info.value)
+
+    numpy_1 = np.array(1)
+    numpy_2 = np.array([1])
+    numpy_3 = np.array([1, 2])
+    numpy_4 = np.array([1, 2, 3])
+    numpy_5 = np.array([[1], [2]])
+    numpy_6 = np.array([[1, 2], [2, 3]])
+    numpy_7 = np.array([[1, 2, 3], [2, 3, 4]])
+    numpy_8 = np.array([[1], [2], [3]])
+    numpy_9 = np.array([[1, 2], [2, 3], [3, 4]])
+    numpy_10 = np.array([[1, 2, 3], [2, 3, 4], [3, 4, 5]])
+    test_generator_two_column(numpy_1)
+    test_generator_two_column(numpy_2)
+    test_generator_two_column(numpy_3)
+    test_generator_two_column(numpy_4)
+    test_generator_two_column(numpy_5)
+    test_generator_two_column(numpy_6)
+    test_generator_two_column(numpy_7)
+    test_generator_two_column(numpy_8)
+    test_generator_two_column(numpy_9)
+    test_generator_two_column(numpy_10)
+    tuple_1 = (numpy_7,)
+    test_generator_two_column(tuple_1)
+
+    tuple_2 = (numpy_2, numpy_3)
+    dataset_generator = get_dataset_generator(tuple_2)
+    dataset = ds.GeneratorDataset(dataset_generator, ["data", "label"], shuffle=False)
+    count = 0
+    for data in dataset.create_dict_iterator(output_numpy=True):
+        assert (data["data"] == numpy_2).all()
+        assert (data["label"] == numpy_3).all()
+        count += 1
+    assert count == 20
+
+    tuple_3 = (numpy_4, numpy_5, numpy_6)
+    with pytest.raises(RuntimeError) as info:
+        dataset_generator = get_dataset_generator(tuple_3)
+        dataset = ds.GeneratorDataset(dataset_generator, ["data", "label"], shuffle=False)
+        for data in dataset.create_dict_iterator(output_numpy=True):
+            print(data["data"])
+    assert "the 'source' of 'GeneratorDataset' should return same number of NumPy arrays as specified in " \
+           "column_names," in str(info.value)
+    assert "the size of column_names is:2 and number of returned NumPy array is:3" in str(info.value)
+
+    # test user define three column
+    def test_generator_three_column(value):
+        number = np.random.randint(1, 4)
+        process_flag = False
+        if number > 1 and number % 2 == 0:
+            process_flag = True
+        dataset_generator = get_dataset_generator(value)
+        dataset = ds.GeneratorDataset(dataset_generator, ["data", "label", "label2"], shuffle=False,
+                                      num_parallel_workers=number, python_multiprocessing=process_flag)
+        count = 0
+        with pytest.raises(RuntimeError) as info:
+            for data in dataset.create_dict_iterator(output_numpy=True):
+                print(data)
+                count += 1
+            assert count == 20
+        assert "the 'source' of 'GeneratorDataset' should return same number of NumPy arrays as specified in " \
+               "column_names," in str(info.value)
+        assert "the size of column_names is:3 and number of returned NumPy array is:1" in str(info.value)
+
+    numpy_1 = np.array(1)
+    numpy_2 = np.array([1])
+    numpy_3 = np.array([1, 2])
+    numpy_4 = np.array([1, 2, 3])
+    numpy_5 = np.array([[1], [2]])
+    numpy_6 = np.array([[1, 2], [2, 3]])
+    numpy_7 = np.array([[1, 2, 3], [2, 3, 4]])
+    numpy_8 = np.array([[1], [2], [3]])
+    numpy_9 = np.array([[1, 2], [2, 3], [3, 4]])
+    numpy_10 = np.array([[1, 2, 3], [2, 3, 4], [3, 4, 5]])
+    test_generator_three_column(numpy_1)
+    test_generator_three_column(numpy_2)
+    test_generator_three_column(numpy_3)
+    test_generator_three_column(numpy_4)
+    test_generator_three_column(numpy_5)
+    test_generator_three_column(numpy_6)
+    test_generator_three_column(numpy_7)
+    test_generator_three_column(numpy_8)
+    test_generator_three_column(numpy_9)
+    test_generator_three_column(numpy_10)
+    tuple_1 = (numpy_7,)
+    test_generator_three_column(tuple_1)
+
+    tuple_2 = (numpy_2, numpy_3)
+    with pytest.raises(RuntimeError) as info:
+        dataset_generator = get_dataset_generator(tuple_2)
+        dataset = ds.GeneratorDataset(dataset_generator, ["data", "label", "label2"], shuffle=False)
+        for data in dataset.create_dict_iterator(output_numpy=True):
+            print(data["data"])
+    assert "the 'source' of 'GeneratorDataset' should return same number of NumPy arrays as specified in " \
+           "column_names," in str(info.value)
+    assert "the size of column_names is:3 and number of returned NumPy array is:2" in str(info.value)
+
+    tuple_3 = (numpy_4, numpy_5, numpy_6)
+    dataset_generator = get_dataset_generator(tuple_3)
+    dataset = ds.GeneratorDataset(dataset_generator, ["data", "label", "label2"], shuffle=False)
+    count = 0
+    for data in dataset.create_dict_iterator(output_numpy=True):
+        assert (data["data"] == numpy_4).all()
+        assert (data["label"] == numpy_5).all()
+        assert (data["label2"] == numpy_6).all()
+        count += 1
+    assert count == 20
+
+
+def test_generator_with_single_numpy_with_next():
+    """
+    Feature: Test GeneratorDataset with single numpy and multi columns when use __next__
+    Description: single numpy, tuple numpy with single columns and multi columns
+    Expectation: success
+    """
+    class get_dataset_generator:
+        def __init__(self, value):
+            np.random.seed(58)
+            self.__value = value
+            self.__index = 0
+
+        def __next__(self):
+            if self.__index >= 20:
+                raise StopIteration
+
+            self.__index += 1
+            return self.__value
+
+        def __iter__(self):
+            self.__index = 0
+            return self
+
+        def __len__(self):
+            return 20
+
+    def test_generator_one_column(value):
+        number = np.random.randint(1, 4)
+        process_flag = False
+        if number > 1 and number % 2 == 0:
+            process_flag = True
+        dataset_generator = get_dataset_generator(value)
+        dataset = ds.GeneratorDataset(dataset_generator, ["data"], shuffle=False, num_parallel_workers=number,
+                                      python_multiprocessing=process_flag)
+        count = 0
+        for data in dataset.create_dict_iterator(output_numpy=True):
+            assert (data["data"] == value).all()
+            count += 1
+        assert count == 20
+
+    # test user define one column
+    numpy_1 = np.array(1)
+    numpy_2 = np.array([1])
+    numpy_3 = np.array([1, 2])
+    numpy_4 = np.array([1, 2, 3])
+    numpy_5 = np.array([[1], [2]])
+    numpy_6 = np.array([[1, 2], [2, 3]])
+    numpy_7 = np.array([[1, 2, 3], [2, 3, 4]])
+    numpy_8 = np.array([[1], [2], [3]])
+    numpy_9 = np.array([[1, 2], [2, 3], [3, 4]])
+    numpy_10 = np.array([[1, 2, 3], [2, 3, 4], [3, 4, 5]])
+    test_generator_one_column(numpy_1)
+    test_generator_one_column(numpy_2)
+    test_generator_one_column(numpy_3)
+    test_generator_one_column(numpy_4)
+    test_generator_one_column(numpy_5)
+    test_generator_one_column(numpy_6)
+    test_generator_one_column(numpy_7)
+    test_generator_one_column(numpy_8)
+    test_generator_one_column(numpy_9)
+    test_generator_one_column(numpy_10)
+
+    tuple_1 = (numpy_7,)
+    dataset_generator = get_dataset_generator(tuple_1)
+    dataset = ds.GeneratorDataset(dataset_generator, ["data"], shuffle=False)
+    count = 0
+    for data in dataset.create_dict_iterator(output_numpy=True):
+        assert (data["data"] == tuple_1[0]).all()
+        count += 1
+    assert count == 20
+
+    tuple_2 = (numpy_6, numpy_7)
+    with pytest.raises(RuntimeError) as info:
+        dataset_generator = get_dataset_generator(tuple_2)
+        dataset = ds.GeneratorDataset(dataset_generator, ["data"], shuffle=False)
+        for data in dataset.create_dict_iterator(output_numpy=True):
+            print(data["data"])
+    assert "the 'source' of 'GeneratorDataset' should return same number of NumPy arrays as specified in " \
+           "column_names," in str(info.value)
+    assert "the size of column_names is:1 and number of returned NumPy array is:2" in str(info.value)
+
+    tuple_3 = (numpy_1, numpy_2)
+    with pytest.raises(RuntimeError) as info:
+        dataset_generator = get_dataset_generator(tuple_3)
+        dataset = ds.GeneratorDataset(dataset_generator, ["data"], shuffle=False)
+        for data in dataset.create_dict_iterator(output_numpy=True):
+            print(data["data"])
+    assert "the 'source' of 'GeneratorDataset' should return same number of NumPy arrays as specified in " \
+           "column_names," in str(info.value)
+    assert "the size of column_names is:1 and number of returned NumPy array is:2" in str(info.value)
+
+    tuple_4 = (numpy_4, numpy_5, numpy_6, numpy_7)
+    with pytest.raises(RuntimeError) as info:
+        dataset_generator = get_dataset_generator(tuple_4)
+        dataset = ds.GeneratorDataset(dataset_generator, ["data"], shuffle=False)
+        for data in dataset.create_dict_iterator(output_numpy=True):
+            print(data["data"])
+    assert "the 'source' of 'GeneratorDataset' should return same number of NumPy arrays as specified in " \
+           "column_names," in str(info.value)
+    assert "the size of column_names is:1 and number of returned NumPy array is:4" in str(info.value)
+
+    # test user define two column
+    def test_generator_two_column(value):
+        number = np.random.randint(1, 4)
+        process_flag = False
+        if number > 1 and number % 2 == 0:
+            process_flag = True
+        dataset_generator = get_dataset_generator(value)
+        dataset = ds.GeneratorDataset(dataset_generator, ["data", "label"], shuffle=False, num_parallel_workers=number,
+                                      python_multiprocessing=process_flag)
+        count = 0
+        with pytest.raises(RuntimeError) as info:
+            for data in dataset.create_dict_iterator(output_numpy=True):
+                print(data)
+                count += 1
+            assert count == 20
+        assert "the 'source' of 'GeneratorDataset' should return same number of NumPy arrays as specified in " \
+               "column_names," in str(info.value)
+        assert "the size of column_names is:2 and number of returned NumPy array is:1" in str(info.value)
+
+    numpy_1 = np.array(1)
+    numpy_2 = np.array([1])
+    numpy_3 = np.array([1, 2])
+    numpy_4 = np.array([1, 2, 3])
+    numpy_5 = np.array([[1], [2]])
+    numpy_6 = np.array([[1, 2], [2, 3]])
+    numpy_7 = np.array([[1, 2, 3], [2, 3, 4]])
+    numpy_8 = np.array([[1], [2], [3]])
+    numpy_9 = np.array([[1, 2], [2, 3], [3, 4]])
+    numpy_10 = np.array([[1, 2, 3], [2, 3, 4], [3, 4, 5]])
+    test_generator_two_column(numpy_1)
+    test_generator_two_column(numpy_2)
+    test_generator_two_column(numpy_3)
+    test_generator_two_column(numpy_4)
+    test_generator_two_column(numpy_5)
+    test_generator_two_column(numpy_6)
+    test_generator_two_column(numpy_7)
+    test_generator_two_column(numpy_8)
+    test_generator_two_column(numpy_9)
+    test_generator_two_column(numpy_10)
+    tuple_1 = (numpy_7,)
+    test_generator_two_column(tuple_1)
+
+    tuple_2 = (numpy_2, numpy_3)
+    dataset_generator = get_dataset_generator(tuple_2)
+    dataset = ds.GeneratorDataset(dataset_generator, ["data", "label"], shuffle=False)
+    count = 0
+    for data in dataset.create_dict_iterator(output_numpy=True):
+        assert (data["data"] == numpy_2).all()
+        assert (data["label"] == numpy_3).all()
+        count += 1
+    assert count == 20
+
+    tuple_3 = (numpy_4, numpy_5, numpy_6)
+    with pytest.raises(RuntimeError) as info:
+        dataset_generator = get_dataset_generator(tuple_3)
+        dataset = ds.GeneratorDataset(dataset_generator, ["data", "label"], shuffle=False)
+        for data in dataset.create_dict_iterator(output_numpy=True):
+            print(data["data"])
+    assert "the 'source' of 'GeneratorDataset' should return same number of NumPy arrays as specified in " \
+           "column_names," in str(info.value)
+    assert "the size of column_names is:2 and number of returned NumPy array is:3" in str(info.value)
+
+    # test user define three column
+    def test_generator_three_column(value):
+        number = np.random.randint(1, 4)
+        process_flag = False
+        if number > 1 and number % 2 == 0:
+            process_flag = True
+        dataset_generator = get_dataset_generator(value)
+        dataset = ds.GeneratorDataset(dataset_generator, ["data", "label", "label2"], shuffle=False,
+                                      num_parallel_workers=number, python_multiprocessing=process_flag)
+        count = 0
+        with pytest.raises(RuntimeError) as info:
+            for data in dataset.create_dict_iterator(output_numpy=True):
+                print(data)
+                count += 1
+            assert count == 20
+        assert "the 'source' of 'GeneratorDataset' should return same number of NumPy arrays as specified in " \
+               "column_names," in str(info.value)
+        assert "the size of column_names is:3 and number of returned NumPy array is:1" in str(info.value)
+
+    numpy_1 = np.array(1)
+    numpy_2 = np.array([1])
+    numpy_3 = np.array([1, 2])
+    numpy_4 = np.array([1, 2, 3])
+    numpy_5 = np.array([[1], [2]])
+    numpy_6 = np.array([[1, 2], [2, 3]])
+    numpy_7 = np.array([[1, 2, 3], [2, 3, 4]])
+    numpy_8 = np.array([[1], [2], [3]])
+    numpy_9 = np.array([[1, 2], [2, 3], [3, 4]])
+    numpy_10 = np.array([[1, 2, 3], [2, 3, 4], [3, 4, 5]])
+    test_generator_three_column(numpy_1)
+    test_generator_three_column(numpy_2)
+    test_generator_three_column(numpy_3)
+    test_generator_three_column(numpy_4)
+    test_generator_three_column(numpy_5)
+    test_generator_three_column(numpy_6)
+    test_generator_three_column(numpy_7)
+    test_generator_three_column(numpy_8)
+    test_generator_three_column(numpy_9)
+    test_generator_three_column(numpy_10)
+    tuple_1 = (numpy_7,)
+    test_generator_three_column(tuple_1)
+
+    tuple_2 = (numpy_2, numpy_3)
+    with pytest.raises(RuntimeError) as info:
+        dataset_generator = get_dataset_generator(tuple_2)
+        dataset = ds.GeneratorDataset(dataset_generator, ["data", "label", "label2"], shuffle=False)
+        for data in dataset.create_dict_iterator(output_numpy=True):
+            print(data["data"])
+    assert "the 'source' of 'GeneratorDataset' should return same number of NumPy arrays as specified in " \
+           "column_names," in str(info.value)
+    assert "the size of column_names is:3 and number of returned NumPy array is:2" in str(info.value)
+
+    tuple_3 = (numpy_4, numpy_5, numpy_6)
+    dataset_generator = get_dataset_generator(tuple_3)
+    dataset = ds.GeneratorDataset(dataset_generator, ["data", "label", "label2"], shuffle=False)
+    count = 0
+    for data in dataset.create_dict_iterator(output_numpy=True):
+        assert (data["data"] == numpy_4).all()
+        assert (data["label"] == numpy_5).all()
+        assert (data["label2"] == numpy_6).all()
+        count += 1
+    assert count == 20
+
+
+def test_generator_with_single_numpy_with_yield():
+    """
+    Feature: Test GeneratorDataset with single numpy and multi columns when use yield
+    Description: single numpy, tuple numpy with single columns and multi columns
+    Expectation: success
+    """
+    def get_dataset_generator(value):
+        for _ in range(20):
+            yield value
+
+    def test_generator_one_column(value):
+        number = np.random.randint(1, 4)
+        process_flag = False
+        if number > 1 and number % 2 == 0:
+            process_flag = True
+        dataset_generator = get_dataset_generator(value)
+        dataset = ds.GeneratorDataset(dataset_generator, ["data"], shuffle=False, num_parallel_workers=number,
+                                      python_multiprocessing=process_flag)
+        count = 0
+        for data in dataset.create_dict_iterator(output_numpy=True):
+            assert (data["data"] == value).all()
+            count += 1
+        assert count == 20
+
+    # test user define one column
+    numpy_1 = np.array(1)
+    numpy_2 = np.array([1])
+    numpy_3 = np.array([1, 2])
+    numpy_4 = np.array([1, 2, 3])
+    numpy_5 = np.array([[1], [2]])
+    numpy_6 = np.array([[1, 2], [2, 3]])
+    numpy_7 = np.array([[1, 2, 3], [2, 3, 4]])
+    numpy_8 = np.array([[1], [2], [3]])
+    numpy_9 = np.array([[1, 2], [2, 3], [3, 4]])
+    numpy_10 = np.array([[1, 2, 3], [2, 3, 4], [3, 4, 5]])
+    test_generator_one_column(numpy_1)
+    test_generator_one_column(numpy_2)
+    test_generator_one_column(numpy_3)
+    test_generator_one_column(numpy_4)
+    test_generator_one_column(numpy_5)
+    test_generator_one_column(numpy_6)
+    test_generator_one_column(numpy_7)
+    test_generator_one_column(numpy_8)
+    test_generator_one_column(numpy_9)
+    test_generator_one_column(numpy_10)
+
+    tuple_1 = (numpy_7,)
+    dataset_generator = get_dataset_generator(tuple_1)
+    dataset = ds.GeneratorDataset(dataset_generator, ["data"], shuffle=False)
+    count = 0
+    for data in dataset.create_dict_iterator(output_numpy=True):
+        assert (data["data"] == tuple_1[0]).all()
+        count += 1
+    assert count == 20
+
+    tuple_2 = (numpy_6, numpy_7)
+    with pytest.raises(RuntimeError) as info:
+        dataset_generator = get_dataset_generator(tuple_2)
+        dataset = ds.GeneratorDataset(dataset_generator, ["data"], shuffle=False)
+        for data in dataset.create_dict_iterator(output_numpy=True):
+            print(data["data"])
+    assert "the 'source' of 'GeneratorDataset' should return same number of NumPy arrays as specified in " \
+           "column_names," in str(info.value)
+    assert "the size of column_names is:1 and number of returned NumPy array is:2" in str(info.value)
+
+    tuple_3 = (numpy_1, numpy_2)
+    with pytest.raises(RuntimeError) as info:
+        dataset_generator = get_dataset_generator(tuple_3)
+        dataset = ds.GeneratorDataset(dataset_generator, ["data"], shuffle=False)
+        for data in dataset.create_dict_iterator(output_numpy=True):
+            print(data["data"])
+    assert "the 'source' of 'GeneratorDataset' should return same number of NumPy arrays as specified in " \
+           "column_names," in str(info.value)
+    assert "the size of column_names is:1 and number of returned NumPy array is:2" in str(info.value)
+
+    tuple_4 = (numpy_4, numpy_5, numpy_6, numpy_7)
+    with pytest.raises(RuntimeError) as info:
+        dataset_generator = get_dataset_generator(tuple_4)
+        dataset = ds.GeneratorDataset(dataset_generator, ["data"], shuffle=False)
+        for data in dataset.create_dict_iterator(output_numpy=True):
+            print(data["data"])
+    assert "the 'source' of 'GeneratorDataset' should return same number of NumPy arrays as specified in " \
+           "column_names," in str(info.value)
+    assert "the size of column_names is:1 and number of returned NumPy array is:4" in str(info.value)
+
+    # test user define two column
+    def test_generator_two_column(value):
+        number = np.random.randint(1, 4)
+        process_flag = False
+        if number > 1 and number % 2 == 0:
+            process_flag = True
+        dataset_generator = get_dataset_generator(value)
+        dataset = ds.GeneratorDataset(dataset_generator, ["data", "label"], shuffle=False, num_parallel_workers=number,
+                                      python_multiprocessing=process_flag)
+        count = 0
+        with pytest.raises(RuntimeError) as info:
+            for data in dataset.create_dict_iterator(output_numpy=True):
+                print(data)
+                count += 1
+            assert count == 20
+        assert "the 'source' of 'GeneratorDataset' should return same number of NumPy arrays as specified in " \
+               "column_names," in str(info.value)
+        assert "the size of column_names is:2 and number of returned NumPy array is:1" in str(info.value)
+
+    numpy_1 = np.array(1)
+    numpy_2 = np.array([1])
+    numpy_3 = np.array([1, 2])
+    numpy_4 = np.array([1, 2, 3])
+    numpy_5 = np.array([[1], [2]])
+    numpy_6 = np.array([[1, 2], [2, 3]])
+    numpy_7 = np.array([[1, 2, 3], [2, 3, 4]])
+    numpy_8 = np.array([[1], [2], [3]])
+    numpy_9 = np.array([[1, 2], [2, 3], [3, 4]])
+    numpy_10 = np.array([[1, 2, 3], [2, 3, 4], [3, 4, 5]])
+    test_generator_two_column(numpy_1)
+    test_generator_two_column(numpy_2)
+    test_generator_two_column(numpy_3)
+    test_generator_two_column(numpy_4)
+    test_generator_two_column(numpy_5)
+    test_generator_two_column(numpy_6)
+    test_generator_two_column(numpy_7)
+    test_generator_two_column(numpy_8)
+    test_generator_two_column(numpy_9)
+    test_generator_two_column(numpy_10)
+    tuple_1 = (numpy_7,)
+    test_generator_two_column(tuple_1)
+
+    tuple_2 = (numpy_2, numpy_3)
+    dataset_generator = get_dataset_generator(tuple_2)
+    dataset = ds.GeneratorDataset(dataset_generator, ["data", "label"], shuffle=False)
+    count = 0
+    for data in dataset.create_dict_iterator(output_numpy=True):
+        assert (data["data"] == numpy_2).all()
+        assert (data["label"] == numpy_3).all()
+        count += 1
+    assert count == 20
+
+    tuple_3 = (numpy_4, numpy_5, numpy_6)
+    with pytest.raises(RuntimeError) as info:
+        dataset_generator = get_dataset_generator(tuple_3)
+        dataset = ds.GeneratorDataset(dataset_generator, ["data", "label"], shuffle=False)
+        for data in dataset.create_dict_iterator(output_numpy=True):
+            print(data["data"])
+    assert "the 'source' of 'GeneratorDataset' should return same number of NumPy arrays as specified in " \
+           "column_names," in str(info.value)
+    assert "the size of column_names is:2 and number of returned NumPy array is:3" in str(info.value)
+
+    # test user define three column
+    def test_generator_three_column(value):
+        number = np.random.randint(1, 4)
+        process_flag = False
+        if number > 1 and number % 2 == 0:
+            process_flag = True
+        dataset_generator = get_dataset_generator(value)
+        dataset = ds.GeneratorDataset(dataset_generator, ["data", "label", "label2"], shuffle=False,
+                                      num_parallel_workers=number, python_multiprocessing=process_flag)
+        count = 0
+        with pytest.raises(RuntimeError) as info:
+            for data in dataset.create_dict_iterator(output_numpy=True):
+                print(data)
+                count += 1
+            assert count == 20
+        assert "the 'source' of 'GeneratorDataset' should return same number of NumPy arrays as specified in " \
+               "column_names," in str(info.value)
+        assert "the size of column_names is:3 and number of returned NumPy array is:1" in str(info.value)
+
+    numpy_1 = np.array(1)
+    numpy_2 = np.array([1])
+    numpy_3 = np.array([1, 2])
+    numpy_4 = np.array([1, 2, 3])
+    numpy_5 = np.array([[1], [2]])
+    numpy_6 = np.array([[1, 2], [2, 3]])
+    numpy_7 = np.array([[1, 2, 3], [2, 3, 4]])
+    numpy_8 = np.array([[1], [2], [3]])
+    numpy_9 = np.array([[1, 2], [2, 3], [3, 4]])
+    numpy_10 = np.array([[1, 2, 3], [2, 3, 4], [3, 4, 5]])
+    test_generator_three_column(numpy_1)
+    test_generator_three_column(numpy_2)
+    test_generator_three_column(numpy_3)
+    test_generator_three_column(numpy_4)
+    test_generator_three_column(numpy_5)
+    test_generator_three_column(numpy_6)
+    test_generator_three_column(numpy_7)
+    test_generator_three_column(numpy_8)
+    test_generator_three_column(numpy_9)
+    test_generator_three_column(numpy_10)
+    tuple_1 = (numpy_7,)
+    test_generator_three_column(tuple_1)
+
+    tuple_2 = (numpy_2, numpy_3)
+    with pytest.raises(RuntimeError) as info:
+        dataset_generator = get_dataset_generator(tuple_2)
+        dataset = ds.GeneratorDataset(dataset_generator, ["data", "label", "label2"], shuffle=False)
+        for data in dataset.create_dict_iterator(output_numpy=True):
+            print(data["data"])
+    assert "the 'source' of 'GeneratorDataset' should return same number of NumPy arrays as specified in " \
+           "column_names," in str(info.value)
+    assert "the size of column_names is:3 and number of returned NumPy array is:2" in str(info.value)
+
+    tuple_3 = (numpy_4, numpy_5, numpy_6)
+    dataset_generator = get_dataset_generator(tuple_3)
+    dataset = ds.GeneratorDataset(dataset_generator, ["data", "label", "label2"], shuffle=False)
+    count = 0
+    for data in dataset.create_dict_iterator(output_numpy=True):
+        assert (data["data"] == numpy_4).all()
+        assert (data["label"] == numpy_5).all()
+        assert (data["label2"] == numpy_6).all()
+        count += 1
+    assert count == 20
+
+
 if __name__ == "__main__":
     test_generator_0()
     test_generator_1()
@@ -1030,3 +2054,13 @@ if __name__ == "__main__":
     test_func_generator_dataset_005()
     test_func_generator_dataset_with_zip_source()
     test_generator_mixed_operator()
+    test_generator_single_input_0()
+    test_generator_single_input_1()
+    test_generator_single_input_2()
+    test_generator_single_input_3()
+    test_generator_single_input_4()
+    test_generator_single_input_5()
+    test_generator_single_input_6()
+    test_generator_with_single_numpy()
+    test_generator_with_single_numpy_with_next()
+    test_generator_with_single_numpy_with_yield()

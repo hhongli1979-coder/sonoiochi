@@ -28,7 +28,7 @@
 #include <queue>
 
 #include "utils/hash_map.h"
-#include "base/core_ops.h"
+#include "mindspore/core/ops/core_ops.h"
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/optimizer.h"
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
@@ -731,7 +731,7 @@ void StepReplaceOp(OperatorVector replace_op, const CNodePtr &node) {
   // When reshape(bool), insert cast in the begin and end of op_list to avoid AllGather(bool).
   auto reshape_type_str = node->abstract()->BuildType()->ToString();
   auto replace_op_info = distribute_operator->replace_op_info();
-  if (reshape_type_str.find(BOOL) != std::string::npos) {
+  if (IsPrimitiveCNode(node, prim::kPrimReshape) && reshape_type_str.find(BOOL) != std::string::npos) {
     auto cast_int = CreateCastOp(kInt32);
     auto cast_bool = CreateCastOp(kBool);
     (void)replace_op.insert(replace_op.begin(), cast_int);
@@ -1676,8 +1676,6 @@ void SetSharedParameterFlag(const FuncGraphPtr &root, const AnfNodePtr &paramete
   if (user_count > 1) {
     auto tensor_layout = parameter_ptr->user_data<TensorLayout>();
     tensor_layout->set_is_shared_param(true);
-    MS_LOG(WARNING) << "There are multiple users for " << parameter->ToString()
-                    << ". Mixed precision optimization is not valid here.";
   }
 }
 
@@ -3025,8 +3023,11 @@ Status ParallelInit() {
     stages.push_back(device_num / split_stage_num);
   }
 
-  if ((split_stage_num > 1) && (parallel_mode != kSemiAutoParallel)) {
-    MS_LOG(ERROR) << "To enable the pipeline parallel, please set the parallel mode to " << kSemiAutoParallel;
+  bool use_sp = (ParallelContext::GetInstance()->strategy_search_mode() == kShardingPropagation) ||
+                (ParallelContext::GetInstance()->sharding_propagation());
+  if ((split_stage_num > 1) && (parallel_mode == kAutoParallel) && !use_sp) {
+    MS_LOG(ERROR) << "To enable the pipeline parallel, please set the parallel mode to " << kSemiAutoParallel << " or "
+                  << kAutoParallel << " with " << kShardingPropagation;
     return FAILED;
   }
 
@@ -3362,13 +3363,12 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   MS_EXCEPTION_IF_NULL(ret);
   std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
   std::reverse(all_nodes.begin(), all_nodes.end());
+  if (pipeline_stages <= 1 && parallel_mode != kAutoParallel && ParallelInit() != SUCCESS) {
+    MS_LOG(EXCEPTION) << "Parallel init failed";
+  }
+  PipelinePreProcess(root, manager, all_nodes);
   if (parallel_mode != kAutoParallel) {
     TOTAL_OPS = 0;
-    if (pipeline_stages <= 1 && ParallelInit() != SUCCESS) {
-      MS_LOG(EXCEPTION) << "Parallel init failed";
-    }
-    PipelinePreProcess(root, manager, all_nodes);
-
     // mark the forward cnodes, parallel only care these nodes
     MarkForwardCNode(root);
 

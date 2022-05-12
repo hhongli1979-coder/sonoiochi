@@ -34,6 +34,7 @@
 #include "src/lite_session.h"
 #include "src/common/file_utils.h"
 #include "src/common/config_file.h"
+#include "src/cpu_info.h"
 #ifdef SERVER_INFERENCE
 #include "src/common/common.h"
 #endif
@@ -55,6 +56,14 @@ CreateTrainSessionProto *CreateTrainSessionCallbackHolder(CreateTrainSessionProt
   return proto_;
 }
 
+ExpressionLoader CreateExpressionLoader(ExpressionLoader loader) {
+  static ExpressionLoader loader_ = nullptr;
+  if (loader != nullptr) {
+    loader_ = loader;
+  }
+  return loader_;
+}
+
 Status ModelImpl::Build(const void *model_data, size_t data_size, ModelType model_type,
                         const std::shared_ptr<Context> &ms_context) {
   if (model_data == nullptr) {
@@ -64,6 +73,10 @@ Status ModelImpl::Build(const void *model_data, size_t data_size, ModelType mode
   if (data_size == 0) {
     MS_LOG(ERROR) << "The input model buffer size is 0.";
     return kLiteInputParamInvalid;
+  }
+  if (!PlatformInstructionSetSupportCheck()) {
+    MS_LOG(ERROR) << "The platform exist don't support's instruction.";
+    return kLiteNotSupport;
   }
   context_ = ms_context;
   auto session = std::shared_ptr<lite::LiteSession>(CreateLiteSession(ContextUtils::Convert(ms_context.get())));
@@ -86,6 +99,11 @@ Status ModelImpl::Build(const void *model_data, size_t data_size, ModelType mode
 
 Status ModelImpl::Build(const std::string &model_path, ModelType model_type,
                         const std::shared_ptr<Context> &ms_context) {
+  if (!PlatformInstructionSetSupportCheck()) {
+    MS_LOG(ERROR) << "The platform exist don't support's instruction.";
+    return kLiteNotSupport;
+  }
+
   auto session = std::shared_ptr<lite::LiteSession>(CreateLiteSession(ContextUtils::Convert(ms_context.get())));
   if (session == nullptr) {
     MS_LOG(ERROR) << "Allocate session failed.";
@@ -113,6 +131,11 @@ Status ModelImpl::Build() {
   if (context_ == nullptr) {
     MS_LOG(ERROR) << "Invalid context.";
     return kLiteNullptr;
+  }
+
+  if (!PlatformInstructionSetSupportCheck()) {
+    MS_LOG(ERROR) << "The platform exist don't support's instruction.";
+    return kLiteNotSupport;
   }
 
   auto *inner_context = ContextUtils::Convert(context_.get());
@@ -287,8 +310,15 @@ Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
       if (user_input.MutableData() != input->data()) {
         if (input->Size() != user_input.DataSize()) {
           ResetTensorData(old_data, input_tensors);
+#ifndef ENABLE_LITE_ACL
           MS_LOG(ERROR) << "Tensor " << user_input.Name() << " has wrong data size.";
           return kLiteInputTensorError;
+#else
+          MS_LOG(WARNING) << "Please check tensor " << user_input.Name()
+                          << " has been modified data size by DVPP method.";
+          std::vector<int> truncate_shape = {static_cast<int>(user_input.DataSize())};
+          input->set_shape(truncate_shape);
+#endif
         }
         input->set_data(user_input.MutableData());
       }
@@ -308,6 +338,32 @@ Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
   }
   outputs->clear();
   outputs->insert(outputs->end(), res.begin(), res.end());
+  return kSuccess;
+}
+
+Status ModelImpl::Predict(const MSKernelCallBack &before, const MSKernelCallBack &after) {
+  if (session_ == nullptr) {
+    MS_LOG(ERROR) << "Run graph failed.";
+    return kLiteError;
+  }
+  auto input_tensors = session_->GetInputs();
+  if (input_tensors.empty()) {
+    MS_LOG(ERROR) << "Failed to get input tensor.";
+    return kLiteError;
+  }
+
+  for (auto &input : input_tensors) {
+    if (input->data() == nullptr) {
+      MS_LOG(ERROR) << "Tensor " << input->tensor_name() << " has no data.";
+      return kLiteInputTensorError;
+    }
+  }
+  auto ret = RunGraph(before, after);
+  if (ret != kSuccess) {
+    MS_LOG(ERROR) << "Run graph failed : " << ret;
+    return ret;
+  }
+  MS_LOG(DEBUG) << "Run graph success.";
   return kSuccess;
 }
 
@@ -583,9 +639,8 @@ std::vector<MSTensor> ModelImpl::GetOutputsByNodeName(const std::string &name) {
   return res;
 }
 
-#ifdef ENABLE_OPENGL_TEXTURE
-Status ModelImpl::BindGLTexture2DMemory(const std::map<std::string, GLuint> &inputGLTexture,
-                                        std::map<std::string, GLuint> *outputGLTexture) {
+Status ModelImpl::BindGLTexture2DMemory(const std::map<std::string, unsigned int> &inputGLTexture,
+                                        std::map<std::string, unsigned int> *outputGLTexture) {
   MS_LOG(INFO) << "Bind GLTexture2D to Input MsTensors and Output MsTensors";
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Session is null.";
@@ -598,7 +653,6 @@ Status ModelImpl::BindGLTexture2DMemory(const std::map<std::string, GLuint> &inp
   }
   return kSuccess;
 }
-#endif
 
 Status ModelImpl::Resize(const std::vector<MSTensor> &inputs, const std::vector<std::vector<int64_t>> &dims) {
   if (session_ == nullptr) {
@@ -714,15 +768,6 @@ lite::LiteSession *ModelImpl::CreateLiteSession(lite::InnerContext *context) {
     delete context;
     return nullptr;
   }
-#ifdef BFC_MEMORY
-  auto iter = config_info_.find(lite::kConfigServerInference);
-  if (iter != config_info_.end()) {
-    auto numa_iter = iter->second.find(lite::kConfigNUMANodeId);
-    if (numa_iter != iter->second.end()) {
-      context->SetNodeId(std::atoi(numa_iter->second.c_str()));
-    }
-  }
-#endif
   session->InitExecutionConfig(&execution_plan_);
   session->SetConfigInfo(&config_info_);
 

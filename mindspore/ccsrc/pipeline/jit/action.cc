@@ -52,7 +52,7 @@
 #include "backend/graph_compiler/transform.h"
 #include "load_mindir/infer_mindir.h"
 #include "debug/data_dump/dump_json_parser.h"
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
 #include "ps/parameter_server.h"
 #include "ps/scheduler.h"
 #include "ps/worker.h"
@@ -538,7 +538,7 @@ bool InferenceOptPrepareAction(const ResourcePtr &res) {
 }
 
 bool EliminateUnusedParameterAction(const ResourcePtr &res) {
-  static const auto transform_tail_call_to_parallel_call = (common::GetEnv("MS_DEV_IF_PARALLEL_CALL") == "1");
+  static const auto transform_tail_call_to_parallel_call = (common::GetEnv("MS_DEV_IF_PARALLEL_CALL") != "0");
   static const auto transform_for_half_unroll_call = (common::GetEnv("MS_DEV_FOR_HALF_UNROLL") == "1");
   if (!transform_tail_call_to_parallel_call && !transform_for_half_unroll_call) {
     return true;
@@ -578,8 +578,7 @@ bool AbstractSpecializeAction(const ResourcePtr &res) {
       MS_EXCEPTION_IF_NULL(value);
       auto abs_value = value->ToAbstract()->cast<abstract::AbstractTensorPtr>();
       auto ref_key = std::make_shared<RefKey>(param_node->name());
-      auto abs_ref_key = ref_key->ToAbstract();
-      auto abs_ref = std::make_shared<abstract::AbstractRef>(abs_ref_key, abs_value);
+      auto abs_ref = std::make_shared<abstract::AbstractRef>(abs_value, ref_key);
       context->ParallelParameterContextRestoreShape(func_graph, param_node, abs_ref);
       args_spec.push_back(abs_ref);
       context->ParallelParameterContextCkptShape(func_graph, param_node, abs_ref);
@@ -657,7 +656,7 @@ bool OptInlineAction(const ResourcePtr &res) {
 bool GeOptimizeAction(const ResourcePtr &res) { return OptimizeAction(res, kGePasses); }
 
 bool VmOptimizeAction(const ResourcePtr &res) {
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
   if (ps::PSContext::instance()->is_ps_mode()) {
     (void)kVmPasses.emplace_back(PassItem("server_communication_op_fusion", ps::Util::FuseServerCommOps));
   }
@@ -862,9 +861,9 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
     context_ptr->set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, enable_loop_sink);
     backend_ptr->set_is_multi_graph_sink(is_multi_graph_sink);
   };
-
+  auto mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
   // PYNATIVE: no need set any context.
-  if (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+  if (mode == kPynativeMode) {
     MS_LOG(INFO) << "Run graph mode with pynative.";
     set_ctx(false, false, false);
     return;
@@ -885,7 +884,7 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
 
   // GRAPH | Dynamic Shape : KernelByKernel path in MindRT.
   if (IsDynamicShapeGraph(func_graph)) {
-    MS_LOG(INFO) << "Run Graph mode with kernelbykernel(Dynamic Shape).";
+    MS_LOG(INFO) << "Run graph mode with kernelbykernel(Dynamic Shape).";
     set_ctx(false, false, false);
     return;
   }
@@ -964,29 +963,10 @@ void OriginSetRunMode(const ResourcePtr &res) {
   }
 }
 
-bool TaskEmitAction(const ResourcePtr &res) {
+void SetRunMode(const ResourcePtr &res, bool pynative_switch_to_graph_mode) {
   MS_EXCEPTION_IF_NULL(res);
-  FuncGraphPtr func_graph = res->func_graph();
-  if (func_graph == nullptr) {
-    MS_LOG(EXCEPTION) << "TaskEmit args error";
-  }
-  if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode &&
-      CheckGraphOutputConstOrParameter(func_graph)) {
-    return true;
-  }
-
-  func_graph->SetMultiTarget();
-  if (DumpJsonParser::GetInstance().IsDumpEnabled() && func_graph->exist_multi_target()) {
-    MS_LOG(WARNING) << "Multi device target is detected, CPU data is dumped in rank_0 directory";
-  }
-  DisableMindRT(res);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  auto parallel_mode = parallel::ParallelContext::GetInstance()->parallel_mode();
-  auto is_parallel = (parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel);
-  bool pynative_switch_to_graph_mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode &&
-                                       (!func_graph->is_bprop() || func_graph->manager()->func_graphs().size() > 1) &&
-                                       !is_parallel;
   if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT) && common::GetEnv("DISABLE_ASCEND_MINDRT") != "1") {
     // Run in GRAPH_MODE if the func_graph is ms_function or the func_graph contain multi-subgraph.
     if (pynative_switch_to_graph_mode) {
@@ -997,7 +977,38 @@ bool TaskEmitAction(const ResourcePtr &res) {
   } else {
     OriginSetRunMode(res);
   }
+  auto mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
+  auto is_task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
+  auto enable_hccl = context_ptr->get_param<bool>(MS_CTX_ENABLE_HCCL);
+  if (!is_task_sink && mode == kGraphMode && enable_hccl && !common::UseMPI()) {
+    MS_LOG(EXCEPTION) << "Current execute mode must launch process with OpenMPI";
+  }
+}
 
+bool TaskEmitAction(const ResourcePtr &res) {
+  MS_EXCEPTION_IF_NULL(res);
+  FuncGraphPtr func_graph = res->func_graph();
+  if (func_graph == nullptr) {
+    MS_LOG(EXCEPTION) << "TaskEmit args error";
+  }
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  auto mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
+  if (mode == kGraphMode && CheckGraphOutputConstOrParameter(func_graph)) {
+    return true;
+  }
+
+  func_graph->SetMultiTarget();
+  if (DumpJsonParser::GetInstance().IsDumpEnabled() && func_graph->exist_multi_target()) {
+    MS_LOG(WARNING) << "Multi device target is detected, CPU data is dumped in rank_0 directory";
+  }
+  DisableMindRT(res);
+  auto parallel_mode = parallel::ParallelContext::GetInstance()->parallel_mode();
+  auto is_parallel = (parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel);
+  bool pynative_switch_to_graph_mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode &&
+                                       (!func_graph->is_bprop() || func_graph->manager()->func_graphs().size() > 1) &&
+                                       !is_parallel;
+  SetRunMode(res, pynative_switch_to_graph_mode);
   auto bc_ptr = res->GetResult(kBackend).cast<compile::BackendPtr>();
   MS_EXCEPTION_IF_NULL(bc_ptr);
   std::string backend = context_ptr->backend_policy();
@@ -1070,7 +1081,7 @@ bool ExecuteAction(const ResourcePtr &res) {
   return true;
 }
 
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
 bool StartPSWorkerAction(const ResourcePtr &) {
   ps::Worker::GetInstance().Run();
   return true;
@@ -1198,6 +1209,10 @@ bool StartPSSchedulerAction(const ResourcePtr &) {
 }
 
 bool DistributedSplitAction(const ResourcePtr &res) {
+  // Only run this action when the cluster is initialized.
+  if (!distributed::cluster::ClusterContext::instance()->initialized()) {
+    return true;
+  }
   MS_EXCEPTION_IF_NULL(res);
   FuncGraphPtr func_graph = res->func_graph();
   auto node = distributed::cluster::ClusterContext::instance()->node();
@@ -1452,7 +1467,8 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource) {
     (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
   }
 
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
+  (void)actions.emplace_back(std::make_pair("distribtued_split", DistributedSplitAction));
   if (ps::PSContext::instance()->is_worker()) {
     if (distributed::cluster::ClusterContext::instance()->initialized()) {
       MS_LOG(INFO) << "This worker is initialized. No need to add worker action.";
@@ -1493,7 +1509,7 @@ std::vector<ActionItem> MindIRPipeline() {
   return actions;
 }
 
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
 std::vector<ActionItem> ServerPipeline(const ResourcePtr &resource) {
   if (resource->EnableCompileCache() && resource->func_graph() != nullptr) {
     return {std::make_pair("server", StartServerAction)};

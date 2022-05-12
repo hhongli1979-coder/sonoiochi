@@ -476,7 +476,8 @@ bool AkgKernelJsonGenerator::CreateAttrDescJson(const AnfNodePtr &anf_node, cons
           attrs_json->push_back(attr_json);
         }
       } else {
-        MS_LOG(ERROR) << "op [" << anf_node->fullname_with_scope() << "] should have attr: " << op_attr->name();
+        MS_LOG(ERROR) << "Can not find attr '" << op_attr->name() << "' in node [" << anf_node->fullname_with_scope()
+                      << "]";
         return false;
       }
     } else {
@@ -699,8 +700,8 @@ bool AkgKernelJsonGenerator::CollectJson(const AnfNodePtr &anf_node, nlohmann::j
     MS_LOG(ERROR) << "Op[" << anf_node->fullname_with_scope() << "] create single kernel json failed.";
     return false;
   }
-
-  (*kernel_json)[kJsonKeyProcess] = GetProcessorByTarget();
+  auto process_target = GetProcessorByTarget();
+  (*kernel_json)[kJsonKeyProcess] = process_target;
   size_t hash_id = std::hash<std::string>()(kernel_json->dump());
   kernel_name_ = op_name + "_";
   (void)kernel_name_.append(std::to_string(hash_id));
@@ -775,7 +776,8 @@ bool AkgKernelJsonGenerator::CollectFusedJson(const std::vector<AnfNodePtr> &anf
   // Add parallel fusion information.
   GenParallelJson(anf_nodes, input_list, output_list, node_json_map, kernel_json);
 
-  (*kernel_json)[kJsonKeyProcess] = GetProcessorByTarget();
+  auto process_target = GetProcessorByTarget();
+  (*kernel_json)[kJsonKeyProcess] = process_target;
   size_t hash_id = std::hash<std::string>()(kernel_json->dump());
   kernel_name_ = "Fused_";
   auto fg = anf_nodes[0]->func_graph();

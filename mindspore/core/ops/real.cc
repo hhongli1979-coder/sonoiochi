@@ -18,7 +18,7 @@
 #include <map>
 #include <string>
 #include <set>
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
@@ -61,7 +61,7 @@ AbstractBasePtr RealInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
   return abstract::MakeAbstract(RealInferShape(primitive, input_args), RealInferType(primitive, input_args));
 }
 
-MIND_API_BASE_IMPL(Real, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(Real, BaseOperator);
 REGISTER_PRIMITIVE_EVAL_IMPL(Real, prim::kPrimReal, RealInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

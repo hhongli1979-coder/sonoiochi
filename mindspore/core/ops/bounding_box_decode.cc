@@ -19,7 +19,7 @@
 #include <algorithm>
 #include <set>
 
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
@@ -51,18 +51,21 @@ abstract::ShapePtr BoundingBoxDecodeInferShape(const PrimitivePtr &primitive,
                                            prim_name);
 
   if (anchor_box_shape[0] != deltas_shape[0]) {
-    MS_EXCEPTION(ValueError) << "anchor_box first dimension must be the same as deltas first dimension, but got"
-                                "anchor_box_shape: "
-                             << anchor_box_shape[0] << ", deltas_shape: " << deltas_shape[0];
+    MS_EXCEPTION(ValueError)
+      << "For '" << prim_name
+      << "', 'anchor_box' and 'deltas' must have the same first dimension. But got anchor_box_shape[0]: "
+      << anchor_box_shape[0] << ", deltas_shape[0]: " << deltas_shape[0] << ".";
   }
 
   const int64_t last_dimension = 4;
   if (anchor_box_shape[1] != last_dimension) {
-    MS_EXCEPTION(ValueError) << "anchor_box last dimension must be 4, but got anchor_box_shape: "
-                             << anchor_box_shape[1];
+    MS_EXCEPTION(ValueError) << "For '" << prim_name
+                             << "', 'anchor_box' must have a last dimension of 4, but got: " << anchor_box_shape[1]
+                             << ".";
   }
   if (deltas_shape[1] != last_dimension) {
-    MS_EXCEPTION(ValueError) << "deltas last dimension must be 4, but got deltas_shape: " << deltas_shape[1];
+    MS_EXCEPTION(ValueError) << "For '" << prim_name
+                             << "', 'deltas' must have a last dimension of 4, but got: " << deltas_shape[1] << ".";
   }
 
   auto x_shape = anchor_box->cast<abstract::ShapePtr>();
@@ -96,7 +99,7 @@ TypePtr BoundingBoxDecodeInferType(const PrimitivePtr &primitive, const std::vec
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(BoundingBoxDecode, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(BoundingBoxDecode, BaseOperator);
 AbstractBasePtr BoundingBoxDecodeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                        const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);

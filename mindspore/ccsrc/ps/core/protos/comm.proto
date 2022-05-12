@@ -65,6 +65,8 @@ enum NodeCommand {
   QUERY_FINISH_TRANSFORM = 23;
   // This command is used to start scale out rollback
   SCALE_OUT_ROLLBACK = 24;
+  // Record the failure information, such as node restart
+  FAILURE_EVENT_INFO = 25;
 }
 
 enum NodeRole {
@@ -122,6 +124,10 @@ message RegisterMessage {
   string node_id = 3;
   // the role of the node: worker,server,scheduler
   NodeRole role = 4;
+  // the number of the fl job iteration
+  uint64 fl_iteration_num = 5;
+  // if node start with recovery
+  bool is_recover = 6;
 }
 
 message RegisterRespMessage {
@@ -138,6 +144,14 @@ message HeartbeatMessage {
   uint32 port = 5;
 }
 
+message FailureEventMessage {
+  string node_role = 1;
+  string ip = 2;
+  uint32 port = 3;
+  string time = 4;
+  string event = 5;
+}
+
 enum NodeState {
   NODE_STARTING = 0;
   NODE_FINISH = 1;
@@ -145,7 +159,7 @@ enum NodeState {
 }
 
 enum ClusterState {
-  ClUSTER_STARTING = 0;
+  CLUSTER_STARTING = 0;
   CLUSTER_READY = 1;
   CLUSTER_EXIT = 2;
   NODE_TIMEOUT = 3;

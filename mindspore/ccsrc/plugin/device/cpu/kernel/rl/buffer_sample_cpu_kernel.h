@@ -27,7 +27,7 @@
 
 namespace mindspore {
 namespace kernel {
-class BufferCPUSampleKernelMod : public NativeCpuKernelMod {
+class BufferCPUSampleKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   BufferCPUSampleKernelMod() : element_nums_(0), capacity_(0), batch_size_(0), seed_(0), unique_(false) {}
 
@@ -86,7 +86,7 @@ class BufferCPUSampleKernelMod : public NativeCpuKernelMod {
       std::shuffle(indexes.begin(), indexes.end(), generator_);
 #endif
     } else {
-      std::uniform_int_distribution<> distrib(0, count_addr[0]);
+      std::uniform_int_distribution<> distrib(0, count_addr[0] - 1);  //  random integers in a range [a,b]
       for (size_t i = 0; i < batch_size_; ++i) {
         (void)indexes.emplace_back(distrib(generator_));
       }

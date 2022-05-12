@@ -27,28 +27,87 @@
 
 namespace mindspore {
 namespace kernel {
-void NativeCpuKernelMod::InferOp() {
-  if (common::AnfAlgo::IsDynamicShape(cnode_ptr_.lock())) {
-    anf_node_ = cnode_ptr_.lock();
-    KernelMod::InferShape();
+std::vector<KernelAttr> NativeCpuKernelMod::GetAllSupportedList(const std::string &kernel_name) {
+  auto iter = support_map_.find(kernel_name);
+  if (iter == support_map_.end()) {
+    std::vector<KernelAttr> kernel_attrs;
+    auto kernel_support = GetOpSupport();
+    (void)kernel_attrs.insert(kernel_attrs.end(), kernel_support.begin(), kernel_support.end());
+    if (!kernel_attrs.empty() && kernel_attrs[0].GetSkipCheck()) {
+      (void)support_map_.emplace(kernel_name, kernel_attrs);
+      return support_map_[kernel_name];
+    }
+    if (kernel_attrs.empty()) {
+      auto oplib_support = GetSupportFromOpLib(kernel_name);
+      (void)kernel_attrs.insert(kernel_attrs.end(), oplib_support.begin(), oplib_support.end());
+    }
+    (void)support_map_.emplace(kernel_name, kernel_attrs);
   }
+
+  return support_map_[kernel_name];
 }
 
-void NativeCpuKernelMod::InitOp() {
+std::vector<KernelAttr> NativeCpuKernelMod::GetSupportFromOpLib(const std::string &kernel_name) {
+  static std::set<std::string> same_op_name = {"Concat", "Pack", "Stack",        "Split",        "Transpose",
+                                               "Unpack", "AddN", "ConcatOffset", "DynamicStitch"};
+  std::vector<KernelAttr> support_kernel_attrs;
+  auto op_info = mindspore::kernel::OpLib::FindOp(kernel_name, kernel::OpImplyType::kCPU);
+  if (op_info == nullptr) {
+    MS_LOG(WARNING) << "Not find op[" << kernel_name << "] in cpu. For more details, "
+                    << "please refer to the list of supported cpu operations at https://www.mindspore.cn.";
+    return support_kernel_attrs;
+  }
+
+  auto inputs_ptr = op_info->inputs_ptr();
+  auto outputs_ptr = op_info->outputs_ptr();
+  if (outputs_ptr.empty()) {
+    MS_LOG(WARNING) << "The output dimension of operator '" << kernel_name << "' can not be zero.";
+    return support_kernel_attrs;
+  }
+
+  auto support_size = outputs_ptr[0]->dtypes().size();
+  for (size_t i = 0; i < support_size; i++) {
+    KernelAttr kernel_attr;
+    for (size_t j = 0; j < inputs_ptr.size(); j++) {
+      auto input_dtypes = inputs_ptr[j]->dtypes();
+      auto input_formats = inputs_ptr[j]->formats();
+      (void)kernel_attr.AddInputAttr(kernel::DtypeToTypeId(input_dtypes[i]), input_formats[i]);
+    }
+    for (size_t j = 0; j < outputs_ptr.size(); j++) {
+      auto output_dtypes = outputs_ptr[j]->dtypes();
+      auto output_formats = outputs_ptr[j]->formats();
+      (void)kernel_attr.AddOutputAttr(kernel::DtypeToTypeId(output_dtypes[i]), output_formats[i]);
+    }
+    if (same_op_name.count(op_info->op_name()) != 0) {
+      (void)kernel_attr.AddAllSameAttr(true);
+    }
+    support_kernel_attrs.push_back(kernel_attr);
+  }
+
+  return support_kernel_attrs;
+}
+
+mindspore::HashMap<std::string, std::vector<KernelAttr>> NativeCpuKernelMod::support_map_{};
+
+int DeprecatedNativeCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                                         const std::vector<KernelTensorPtr> &inputs,
+                                         const std::vector<KernelTensorPtr> &outputs,
+                                         const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
   auto cnode = cnode_ptr_.lock();
   MS_EXCEPTION_IF_NULL(cnode);
-  KernelMod::GetDepndLists(cnode);
   if (!common::AnfAlgo::GetBooleanAttr(cnode, kAttrInputIsDynamicShape) &&
-      common::AnfAlgo::GetBooleanAttr(cnode, kAttrOutputIsDynamicShape) && depend_list_.empty()) {
-    return;
+      common::AnfAlgo::GetBooleanAttr(cnode, kAttrOutputIsDynamicShape) &&
+      abstract::GetDependsFormMap(common::AnfAlgo::GetCNodeName(cnode), input_size_list_.size()).empty()) {
+    return 0;
   }
 
   MS_LOG(INFO) << "Update Args: " << cnode->fullname_with_scope();
 
   Init(cnode);
+  return 0;
 }
 
-void NativeCpuKernelMod::InitInputOutputSize(const CNodePtr &kernel_node) {
+void DeprecatedNativeCpuKernelMod::InitInputOutputSize(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   input_size_list_.clear();
   output_size_list_.clear();
@@ -74,7 +133,7 @@ void NativeCpuKernelMod::InitInputOutputSize(const CNodePtr &kernel_node) {
   }
 }
 
-void NativeCpuKernelMod::Init(const CNodePtr &kernel_node) {
+void DeprecatedNativeCpuKernelMod::Init(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   if (cnode_ptr_.lock() == nullptr) {
     cnode_ptr_ = kernel_node;
@@ -85,7 +144,7 @@ void NativeCpuKernelMod::Init(const CNodePtr &kernel_node) {
   InitInputOutputSize(kernel_node);
 }
 
-std::vector<TypeId> NativeCpuKernelMod::GetInputDtypes(const CNodePtr &kernel_node) {
+std::vector<TypeId> DeprecatedNativeCpuKernelMod::GetInputDtypes(const CNodePtr &kernel_node) {
   std::vector<TypeId> input_types;
   size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
   for (size_t input_index = 0; input_index < input_num; ++input_index) {
@@ -95,16 +154,7 @@ std::vector<TypeId> NativeCpuKernelMod::GetInputDtypes(const CNodePtr &kernel_no
   return input_types;
 }
 
-std::vector<std::string> NativeCpuKernelMod::GetInputFormats(const CNodePtr &kernel_node) {
-  std::vector<std::string> input_formats;
-  size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
-  for (size_t input_index = 0; input_index < input_num; ++input_index) {
-    (void)input_formats.emplace_back(kOpFormat_DEFAULT);
-  }
-  return input_formats;
-}
-
-std::vector<TypeId> NativeCpuKernelMod::GetOutputDtypes(const CNodePtr &kernel_node) {
+std::vector<TypeId> DeprecatedNativeCpuKernelMod::GetOutputDtypes(const CNodePtr &kernel_node) {
   std::vector<TypeId> output_types;
   size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
   for (size_t output_index = 0; output_index < output_num; ++output_index) {
@@ -114,73 +164,7 @@ std::vector<TypeId> NativeCpuKernelMod::GetOutputDtypes(const CNodePtr &kernel_n
   return output_types;
 }
 
-std::vector<std::string> NativeCpuKernelMod::GetOutputFormats(const CNodePtr &kernel_node) {
-  std::vector<std::string> output_formats;
-  size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
-  for (size_t output_index = 0; output_index < output_num; ++output_index) {
-    (void)output_formats.emplace_back(kOpFormat_DEFAULT);
-  }
-  return output_formats;
-}
-
-std::vector<KernelAttr> NativeCpuKernelMod::GetAllSupportedList(const std::string &kernel_name) {
-  if (initialize_.count(kernel_name) == 0) {
-    std::vector<KernelAttr> kernel_attrs;
-    auto kernel_support = GetOpSupport();
-    (void)kernel_attrs.insert(kernel_attrs.end(), kernel_support.begin(), kernel_support.end());
-    if (kernel_attrs.empty()) {
-      auto oplib_support = GetSupportFromOpLib(kernel_name);
-      (void)kernel_attrs.insert(kernel_attrs.end(), oplib_support.begin(), oplib_support.end());
-    }
-    (void)support_map_.emplace(kernel_name, kernel_attrs);
-    (void)initialize_.insert(kernel_name);
-  }
-
-  return support_map_[kernel_name];
-}
-
-std::vector<KernelAttr> NativeCpuKernelMod::GetSupportFromOpLib(const std::string &kernel_name) {
-  static std::set<std::string> same_op_name = {"Concat", "Pack", "Stack",        "Split",        "Transpose",
-                                               "Unpack", "AddN", "ConcatOffset", "DynamicStitch"};
-  auto op_info = mindspore::kernel::OpLib::FindOp(kernel_name, kernel::OpImplyType::kCPU);
-  if (op_info == nullptr) {
-    MS_LOG(EXCEPTION) << "Not find op[" << kernel_name << "] in cpu. For more details, "
-                      << "please refer to the list of supported cpu operations at https://www.mindspore.cn.";
-  }
-
-  std::vector<KernelAttr> support_kernel_attrs;
-  auto inputs_ptr = op_info->inputs_ptr();
-  auto outputs_ptr = op_info->outputs_ptr();
-  if (outputs_ptr.empty()) {
-    MS_LOG(EXCEPTION) << "The output dimension of operator '" << kernel_name << "' should not be zero.";
-  }
-
-  auto support_size = outputs_ptr[0]->dtypes().size();
-  for (size_t i = 0; i < support_size; i++) {
-    KernelAttr kernel_attr;
-    for (size_t j = 0; j < inputs_ptr.size(); j++) {
-      auto input_dtypes = inputs_ptr[j]->dtypes();
-      auto input_formats = inputs_ptr[j]->formats();
-      (void)kernel_attr.AddInputAttr(kernel::DtypeToTypeId(input_dtypes[i]), input_formats[i]);
-    }
-    for (size_t j = 0; j < outputs_ptr.size(); j++) {
-      auto output_dtypes = outputs_ptr[j]->dtypes();
-      auto output_formats = outputs_ptr[j]->formats();
-      (void)kernel_attr.AddOutputAttr(kernel::DtypeToTypeId(output_dtypes[i]), output_formats[i]);
-    }
-    if (same_op_name.count(op_info->op_name()) != 0) {
-      (void)kernel_attr.AddAllSameAttr(true);
-    }
-    support_kernel_attrs.push_back(kernel_attr);
-  }
-
-  return support_kernel_attrs;
-}
-
-std::map<std::string, std::vector<KernelAttr>> NativeCpuKernelMod::support_map_{};
-std::set<std::string> NativeCpuKernelMod::initialize_{};
-
-void NativeCpuKernelMod::SetCpuRefMapToKernelInfo(const CNodePtr &apply_kernel) {
+void DeprecatedNativeCpuKernelMod::SetCpuRefMapToKernelInfo(const CNodePtr &apply_kernel) {
   auto kernel_attrs = GetOpSupport();
   if (kernel_attrs.empty()) {
     return;
@@ -188,6 +172,13 @@ void NativeCpuKernelMod::SetCpuRefMapToKernelInfo(const CNodePtr &apply_kernel) 
 
   auto kernel_attr = GetKernelAttrFromNode(apply_kernel);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, kernel_attrs);
+  if (kernel_attrs[0].GetSkipCheck()) {
+    // If kernel skips attr check, we need to synchronize the ref map in case it's discarded.
+    SyncOutInRef(kernel_attrs[0], &kernel_attr);
+    kernel_attrs[0] = kernel_attr;
+    is_match = true;
+    index = 0;
+  }
   if (!is_match) {
     MS_LOG(EXCEPTION) << common::AnfAlgo::GetCNodeName(apply_kernel)
                       << " does not support this kernel data type: " << kernel_attr;
@@ -199,8 +190,8 @@ void NativeCpuKernelMod::SetCpuRefMapToKernelInfo(const CNodePtr &apply_kernel) 
   const KernelBuildInfo *kernel_build_Info = kernel_info->select_kernel_build_info();
   MS_EXCEPTION_IF_NULL(kernel_build_Info);
   const auto &matched_kernel_attr = kernel_attrs[index];
-  if (!matched_kernel_attr.GetOutInRefMap().empty()) {
-    kernel_info->set_ref_map(matched_kernel_attr.GetOutInRefMap());
+  if (!matched_kernel_attr.GetOutInRefMap().empty() || matched_kernel_attr.GetAllOutInRef()) {
+    kernel_info->set_ref_map(matched_kernel_attr.GetAllOutInRef(), matched_kernel_attr.GetOutInRefMap());
   }
 }
 
@@ -258,7 +249,7 @@ void CPUKernelUtils::ParallelFor(const CTask &task, size_t count, float block_si
     (void)tasks.emplace_back(block);
     start += once_compute_size;
   }
-  (void)common::ThreadPool::GetInstance().SyncRun(tasks);
+  ParallelLaunch(tasks);
 }
 
 // Search for best block_size to get best thread num : 1 2 4 8 16 23(32)
@@ -308,15 +299,16 @@ ActorThreadPool *GetActorMgrInnerThreadPool() {
     thread_pool = actor_manager->GetActorThreadPool();
     MS_EXCEPTION_IF_NULL(thread_pool);
   }
+  thread_pool->SetKernelThreadMaxSpinCount(kDefaultKernelSpinCount);
   return thread_pool;
 }
 
 // Use threadpool of mindrt
-void ParallelLaunch(const CTask &task, size_t count, float block_size, Content content) {
+void ParallelLaunch(const CTask &task, size_t count, float block_size, Content content, ThreadPool *pool) {
   if (count == 0) {
     return;
   }
-  auto thread_pool = GetActorMgrInnerThreadPool();
+  auto thread_pool = pool == nullptr ? GetActorMgrInnerThreadPool() : pool;
   size_t kernel_thread_num = thread_pool->GetKernelThreadNum();
   if (kernel_thread_num == 0) {
     MS_LOG(EXCEPTION) << "Actor inner pool has been init, but kernel thread is 0!";
@@ -337,8 +329,8 @@ void ParallelLaunch(const CTask &task, size_t count, float block_size, Content c
   (void)thread_pool->ParallelLaunch(func, content, task_num);
 }
 
-void ParallelLaunch(const std::vector<common::Task> &tasks, Content content) {
-  auto thread_pool = GetActorMgrInnerThreadPool();
+void ParallelLaunch(const std::vector<common::Task> &tasks, Content content, ThreadPool *pool) {
+  auto thread_pool = pool == nullptr ? GetActorMgrInnerThreadPool() : pool;
   size_t kernel_thread_num = thread_pool->GetKernelThreadNum();
   if (kernel_thread_num == 0) {
     MS_LOG(EXCEPTION) << "Actor inner pool has been init, but kernel thread is 0!";
@@ -350,7 +342,7 @@ void ParallelLaunch(const std::vector<common::Task> &tasks, Content content) {
 }
 
 void ParallelLaunchAutoSearch(const CTask &task, size_t count, Content content,
-                              ParallelSearchInfo *parallel_search_info) {
+                              ParallelSearchInfo *parallel_search_info, ThreadPool *pool) {
   const size_t MAX_POW = 6;
   const size_t AVG_COUNT = 5;
   size_t current_pow = parallel_search_info->search_count / AVG_COUNT;
@@ -360,7 +352,7 @@ void ParallelLaunchAutoSearch(const CTask &task, size_t count, Content content,
     }
     float block_size = static_cast<float>(count) / std::pow(2.0f, current_pow);
     double start_time = GetTime();
-    ParallelLaunch(task, count, block_size, content);
+    ParallelLaunch(task, count, block_size, content, pool);
     double cost_time = GetTime() - start_time;
     parallel_search_info->tmp_sum_cost_time += cost_time;
     parallel_search_info->search_count++;
@@ -375,7 +367,7 @@ void ParallelLaunchAutoSearch(const CTask &task, size_t count, Content content,
       }
     }
   } else {
-    ParallelLaunch(task, count, parallel_search_info->best_block_size, content);
+    ParallelLaunch(task, count, parallel_search_info->best_block_size, content, pool);
   }
 }
 
@@ -466,6 +458,70 @@ void BroadcastIterator::InitStrides() {
                        input_strides_a_.begin(), [](const auto &a, const auto &b) { return b == 1 ? 0 : a; });
   (void)std::transform(input_strides_b_.begin(), input_strides_b_.end(), input_shape_b_.begin(),
                        input_strides_b_.begin(), [](const auto &a, const auto &b) { return b == 1 ? 0 : a; });
+}
+
+MultipleBroadcastIterator::MultipleBroadcastIterator(std::vector<shape_info> multi_inputs, shape_info output_shape)
+    : multi_inputs_(std::move(multi_inputs)), output_shape_(std::move(output_shape)) {
+  output_dimension_ = SizeToInt(output_shape_.size());
+  // Assign dimension to int for iterator
+  BroadcastShape();
+  input_pos_.resize(multi_inputs_.size());
+  // Allocate strides memory
+  multi_inputs_strides_.resize(multi_inputs_.size(), std::vector<size_t>(output_dimension_, 0));
+  multi_inputs_back_strides_.resize(multi_inputs_.size(), std::vector<size_t>(output_dimension_, 0));
+  coordinates_.resize(output_dimension_);
+  InitStrides();
+}
+
+void MultipleBroadcastIterator::SetPos(size_t pos) {
+  for (int i = output_dimension_ - 1; i >= 0 && pos != 0; --i) {
+    coordinates_[i] = pos % output_shape_[i];
+    for (size_t j = 0; j < input_pos_.size(); ++j) {
+      input_pos_[j] += coordinates_[i] * multi_inputs_strides_[j][i];
+    }
+    pos /= output_shape_[i];
+  }
+}
+
+void MultipleBroadcastIterator::GenNextPos() {
+  // Calculate output next coordinate
+  for (int i = output_dimension_ - 1; i >= 0; --i) {
+    if (coordinates_[i] + 1 == output_shape_[i]) {
+      coordinates_[i] = 0;
+      for (size_t j = 0; j < input_pos_.size(); ++j) {
+        input_pos_[j] -= multi_inputs_back_strides_[j][i];
+      }
+    } else {
+      ++coordinates_[i];
+      for (size_t j = 0; j < input_pos_.size(); ++j) {
+        input_pos_[j] += multi_inputs_strides_[j][i];
+      }
+      break;
+    }
+  }
+}
+
+void MultipleBroadcastIterator::BroadcastShape() {
+  for (auto &multi_input : multi_inputs_) {
+    int input_dimension = SizeToInt(multi_input.size());
+    if (input_dimension < output_dimension_) {
+      (void)multi_input.insert(multi_input.begin(), IntToSize(output_dimension_ - input_dimension), 1);
+    }
+  }
+}
+
+void MultipleBroadcastIterator::InitStrides() {
+  for (size_t i = 0; i < multi_inputs_.size(); ++i) {
+    multi_inputs_strides_[i][output_dimension_ - 1] = 1;
+    for (int j = output_dimension_ - 2; j >= 0; --j) {
+      multi_inputs_strides_[i][j] = multi_inputs_[i][j + 1] * multi_inputs_strides_[i][j + 1];
+      multi_inputs_back_strides_[i][j + 1] = (multi_inputs_[i][j + 1] - 1) * multi_inputs_strides_[i][j + 1];
+    }
+    // Update strides for broadcast
+    // While the axis value is 1, the stride is 0
+    (void)std::transform(multi_inputs_strides_[i].begin(), multi_inputs_strides_[i].end(), multi_inputs_[i].begin(),
+                         multi_inputs_strides_[i].begin(), [](const auto &a, const auto &b) { return b == 1 ? 0 : a; });
+  }
 }
 
 TransposeIterator::TransposeIterator(std::vector<size_t> output_shape, std::vector<size_t> axes,

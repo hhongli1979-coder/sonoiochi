@@ -39,7 +39,7 @@ template <typename T>
 using Complex = mindspore::utils::Complex<T>;
 
 template <typename T>
-class MatrixDiagPartGpuKernelMod : public NativeGpuKernelMod {
+class MatrixDiagPartGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   MatrixDiagPartGpuKernelMod() : is_null_input_(false) { ResetResource(); }
 
@@ -55,7 +55,7 @@ class MatrixDiagPartGpuKernelMod : public NativeGpuKernelMod {
     }
     dim_size_ = shapes_.size();
     if (shapes_.size() < kDim2) {
-      MS_LOG(EXCEPTION) << "Wrong array shape, matrix shape should not less than 2.";
+      MS_LOG(EXCEPTION) << "Wrong array shape, matrix shape can not less than 2.";
     }
     m_ = shapes_[dim_size_ - kDim2];
     n_ = shapes_[dim_size_ - kDim1];
@@ -66,20 +66,8 @@ class MatrixDiagPartGpuKernelMod : public NativeGpuKernelMod {
     InitSizeLists();
     alignment_ = GetAlignments(common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, kAlignment));
     kernel_node_ = kernel_node;
-    is_need_updateop_ = true;
+    is_need_retrieve_output_shape_ = true;
     return true;
-  }
-
-  void UpdateOp() override {
-    auto output_shape = AnfAlgo::GetOutputDeviceShapeAdaptively(kernel_node_.lock(), 0);
-    output_shape[shapes_.size() - kDim1] = max_diag_len_;
-    // If the out shape m' * n', the m' dimension is 1, then remove this dimension
-    output_shape[shapes_.size() - kDim2] = num_diags_;
-    if (num_diags_ == 1) {
-      output_shape.erase(output_shape.begin() + shapes_.size() - kDim2);
-    }
-    auto data_type = AnfAlgo::GetInputDeviceDataType(kernel_node_.lock(), 0);
-    common::AnfAlgo::SetOutputInferTypeAndShape({data_type}, {output_shape}, kernel_node_.lock().get());
   }
 
   void ResetResource() noexcept override {
@@ -126,6 +114,17 @@ class MatrixDiagPartGpuKernelMod : public NativeGpuKernelMod {
     input_size_list_.push_back(kDim2 * sizeof(int64_t));    // k_range
     input_size_list_.push_back(sizeof(T));                  // padding_value
     output_size_list_.push_back(matrix_size_ * sizeof(T));  // Output
+  }
+  void SyncData() override {
+    auto output_shape = AnfAlgo::GetOutputDeviceShapeAdaptively(kernel_node_.lock(), 0);
+    output_shape[shapes_.size() - kDim1] = max_diag_len_;
+    // If the out shape m' * n', the m' dimension is 1, then remove this dimension
+    output_shape[shapes_.size() - kDim2] = num_diags_;
+    if (num_diags_ == 1) {
+      output_shape.erase(output_shape.begin() + shapes_.size() - kDim2);
+    }
+    auto data_type = AnfAlgo::GetInputDeviceDataType(kernel_node_.lock(), 0);
+    common::AnfAlgo::SetOutputInferTypeAndShape({data_type}, {output_shape}, kernel_node_.lock().get());
   }
 
  private:

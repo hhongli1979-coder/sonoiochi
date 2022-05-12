@@ -25,15 +25,16 @@ import importlib
 from collections import OrderedDict
 from functools import wraps
 import numpy as np
-
+import mindspore as ms
 from mindspore import context
 from mindspore import log as logger
 from mindspore._extends.remote import kernel_build_server
 from .tensor import Tensor as MsTensor
 from .tensor import CSRTensor as MsCSRTensor
 from .tensor import COOTensor as MsCOOTensor
+from .tensor import RowTensor as MsRowTensor
 from .initializer import initializer
-from .._c_expression import GraphExecutor_, Tensor, MetaTensor, CSRTensor, COOTensor, PynativeExecutor_
+from .._c_expression import GraphExecutor_, Tensor, MetaTensor, CSRTensor, RowTensor, COOTensor, PynativeExecutor_
 from .._c_expression import verify_inputs_signature, init_exec_dataset, _set_dataset_mode_config, init_pipeline
 from ..parallel._tensor import _load_tensor_by_layout
 from ..parallel._ps_context import _is_role_pserver, _is_role_sched
@@ -49,7 +50,7 @@ cells_compile_cache = {}
 BROADCAST_PHASE = "_broadcast_"
 
 
-def _convert_data(data):
+def _convert_python_data(data):
     """
     Convert C++ data to python.
 
@@ -65,12 +66,14 @@ def _convert_data(data):
         return MsCSRTensor(csr_tensor=data)
     if isinstance(data, COOTensor) and not isinstance(data, MsCOOTensor):
         return MsCOOTensor(coo_tensor=data)
+    if isinstance(data, RowTensor) and not isinstance(data, MsRowTensor):
+        return MsRowTensor(row_tensor=data)
     if isinstance(data, tuple):
-        return tuple(_convert_data(x) for x in data)
+        return tuple(_convert_python_data(x) for x in data)
     if isinstance(data, list):
-        return list(_convert_data(x) for x in data)
+        return list(_convert_python_data(x) for x in data)
     if isinstance(data, dict):
-        return dict((_convert_data(key), _convert_data(value)) for key, value in data.items())
+        return dict((_convert_python_data(key), _convert_python_data(value)) for key, value in data.items())
     return data
 
 
@@ -88,7 +91,7 @@ def _wrap_func(fn):
     @wraps(fn)
     def wrapper(*arg, **kwargs):
         results = fn(*arg, **kwargs)
-        return _convert_data(results)
+        return _convert_python_data(results)
 
     return wrapper
 
@@ -249,7 +252,6 @@ class _MindsporeFunctionExecutor:
         self._graph_executor.updata_param_node_default_input(phase, new_param)
         obj.load_parameter_slice(None)
 
-
         if _pynative_executor.get_optimizer():
             params = obj.trainable_params()
             opt_params = _pynative_executor.get_optimizer().trainable_params()
@@ -282,17 +284,8 @@ class _MindsporeFunctionExecutor:
                 logger.warning(f"For 'Cell', it's not support hook function when using ms_function. If you want to "
                                f"use hook function, please use context.set_context to set pynative mode and remove "
                                f"`ms_function`.")
-        # Verify the signature for both function and method
-        if self.input_signature is not None:
-            signatures = []
-            for sig_spec in self.input_signature:
-                if not isinstance(sig_spec, MetaTensor):
-                    raise TypeError("Input_signature is not MetaTensor")
-                signatures.append(sig_spec)
-            is_valid_input = verify_inputs_signature(signatures, args_list)
-            if not is_valid_input:
-                raise ValueError("Inputs is incompatible with input signature!")
-
+        # Chose dynamic shape tensors or actual input tensors as compile args.
+        compile_args = self._generate_compile_args(args_list)
         generate_name = self.fn.__module__ + "." + self.fn.__name__ + "." + self.fn.__code__.co_filename + "." + \
                         str(self.fn.__code__.co_firstlineno) + '.' + str(id(self.fn))
         if _pynative_executor.grad_flag():
@@ -314,7 +307,7 @@ class _MindsporeFunctionExecutor:
             self.enable_tuple_broaden = self.obj.enable_tuple_broaden
 
         self._graph_executor.set_enable_tuple_broaden(self.enable_tuple_broaden)
-        key = self._graph_executor.generate_arguments_key(args_list, self.enable_tuple_broaden)
+        key = self._graph_executor.generate_arguments_key(compile_args, self.enable_tuple_broaden)
         phase = generate_name + '.' + str(key)
         if phase in ms_compile_cache:
             return phase
@@ -323,10 +316,10 @@ class _MindsporeFunctionExecutor:
         self._set_compile_cache_dep_files()
 
         if self.obj is None:
-            is_compile = self._graph_executor.compile(self.fn, args_list, phase, True)
+            is_compile = self._graph_executor.compile(self.fn, compile_args, phase, True)
         else:
             self._graph_executor.set_weights_values(self.obj.parameters_dict())
-            is_compile = self._graph_executor.compile(self.obj, args_list, phase, True)
+            is_compile = self._graph_executor.compile(self.obj, compile_args, phase, True)
 
         if is_pynative_parallel():
             self._parallel_process_for_ms_function(phase)
@@ -374,8 +367,70 @@ class _MindsporeFunctionExecutor:
 
         return output
 
+    def _generate_compile_args(self, args_list):
+        """Chose dynamic shape tensors or actual input tensors as compile args."""
+        compile_args = args_list
+        # Case: The `set_inputs()` of Cell object has been set, using these dynamic shape args as compile args.
+        if isinstance(self.obj, ms.nn.Cell) and self.obj.get_inputs():
+            compile_args = self.obj.get_inputs()
+            for args in compile_args:
+                if not isinstance(args, MsTensor):
+                    raise TypeError(f"The args in `set_inputs()` of Cell object should be a Tensor, "
+                                    f"but got {type(args)}.")
+            Validator.check_dynamic_shape(compile_args, args_list)
+        # Case: The dynamic shape tensors have been assigned to `input_signature`, they are preferred as compile args.
+        if self.input_signature is not None:
+            if not isinstance(self.input_signature, (tuple, list)):
+                self.input_signature = (self.input_signature,)
+            self.input_signature = list(self.input_signature)
+            dyn_shape = False
+            for sig_args in self.input_signature:
+                if not isinstance(sig_args, (MetaTensor, MsTensor)):
+                    raise TypeError(f"The args in `input_signature` of `ms_function` should be a Tensor, "
+                                    f"but got {type(sig_args)}.")
+                if -1 in sig_args.shape:
+                    dyn_shape = True
+            if not dyn_shape:
+                if not verify_inputs_signature(self.input_signature, args_list):
+                    raise ValueError("The input args is incompatible with the args in `input_signature`!")
+            else:
+                # Checkout whether the `sens` has been added to args_list.
+                if len(self.input_signature) == len(args_list) - 1:
+                    logger.warning(f"The number of actual input args `{len(args_list)}` is one more than the number "
+                                   f"of dynamic shape args `{len(self.input_signature)}`. The last actual args may be "
+                                   f" `sens` and added to compile args.")
+                    self.input_signature.append(args_list[-1])
+                Validator.check_dynamic_shape(self.input_signature, args_list)
+                compile_args = self.input_signature
+        return tuple(compile_args)
 
-def ms_function(fn=None, obj=None, input_signature=None):
+
+# The attributes used to identify a given object.
+attr_op = {"__str__": lambda x: x.__str__(),
+           "__hash__": lambda x: str(x.__hash__()),
+           "__module__": lambda x: x.__module__,
+           "__name__": lambda x: x.__name__,
+           "__qualname__": lambda x: x.__qualname__,
+           "__len__": lambda x: str(x.__len__()),
+           "__code__": lambda x: x.__code__.co_filename + str(x.__code__.co_firstlineno)
+           }
+
+
+def _get_obj_id(input_obj):
+    """Get hash id of single object."""
+    obj_id = ".".join(
+        (map(lambda x: attr_op.get(x)(input_obj) if hasattr(input_obj, x) and getattr(input_obj, x) else "", attr_op)))
+    return obj_id + str(id(input_obj))
+
+
+def _get_ms_function_hash(hash_input):
+    """Get hash value of single object or list of objects."""
+    if isinstance(list, tuple):
+        return ".".join(map(_get_obj_id, hash_input))
+    return _get_obj_id(hash_input)
+
+
+def ms_function(fn=None, obj=None, input_signature=None, hash_args=None):
     """
     Create a callable MindSpore graph from a Python function.
 
@@ -388,6 +443,9 @@ def ms_function(fn=None, obj=None, input_signature=None):
             will be supplied to this function. If input_signature is specified, each input to `fn` must be a `Tensor`.
             And the input parameters of `fn` cannot accept `**kwargs`. The shape and dtype of actual inputs should
             keep the same as input_signature. Otherwise, TypeError will be raised. Default: None.
+        hash_args (Object, List or Tuple of Objects): The local free variables used inside `fn`, like functions or
+            objects of class defined outside `fn`. Calling `fn` again with change of `hash_args` will trigger
+            recompilation.
 
     Returns:
         Function, if `fn` is not None, returns a callable function that will execute the compiled function; If `fn` is
@@ -429,10 +487,28 @@ def ms_function(fn=None, obj=None, input_signature=None):
         ...     return z
         ...
         >>> out = tensor_add_with_sig(x, y)
+        ...
+        ... # Set hash_args as fn, otherwise cache of compiled `closure_fn` will not be reused.
+        ... # While fn differs during calling again, recompilation will be triggered.
+        >>> def func(x):
+        ...     return P.exp(x)
+        ...
+        >>> def closure_fn(x, fn):
+        ...     @ms_function(hash_args=fn)
+        ...     def inner_fn(a):
+        ...         return fn(a)
+        ...     return inner_fn(x)
+        ...
+        ... inputs = Tensor(np.ones([10, 10, 10]).astype(np.float32))
+        ... for i in range(10):
+        ...     closure_fn(inputs, func)
     """
 
     def wrap_mindspore(func):
-        ms_create_time = int(time.time() * 1e9)
+        if hash_args:
+            hash_obj = _get_ms_function_hash(hash_args)
+        else:
+            hash_obj = int(time.time() * 1e9)
 
         @wraps(func)
         def staging_specialize(*args):
@@ -444,7 +520,7 @@ def ms_function(fn=None, obj=None, input_signature=None):
                 process_obj = args[0]
             if process_obj is None and is_pynative_parallel():
                 process_obj = obj
-            out = _MindsporeFunctionExecutor(func, ms_create_time, input_signature, process_obj)(*args)
+            out = _MindsporeFunctionExecutor(func, hash_obj, input_signature, process_obj)(*args)
             return out
 
         return staging_specialize
@@ -749,15 +825,6 @@ class _PynativeExecutor:
         """
         self._executor.set_lazy_build(enable)
 
-    def execute_lazy_task(self):
-        """
-        Executing lazy task.
-
-        Return:
-            None.
-        """
-        self._executor.execute_lazy_task()
-
     def grad_ms_function(self, output, *args):
         """
         Building grad graph decorated by ms_function.
@@ -804,32 +871,28 @@ class _PynativeExecutor:
         """
         self._executor.set_grad_flag(flag)
 
-    def enter_cell(self):
+    def set_dynamic_input(self, obj, *args):
         """
-        The flag of enter cell instance.
+        Set dynamic shape tensor of input arguments.
+
+        Args:
+            obj (Function/Cell): The function or cell instance.
+            args (tuple): Function or cell dynamic input arguments.
 
         Return:
             None.
         """
-        self._executor.enter_cell()
+        self._executor.set_dynamic_input(obj, *args)
 
-    def exit_cell(self):
+    def is_first_cell(self):
         """
-        The flag of exit cell instance.
-
-        Return:
-            None.
-        """
-        self._executor.exit_cell()
-
-    def is_top_cell(self):
-        """
-        The flag of top cell instance.
+        The flag of first cell instance.
 
         Return:
-            bool, specifies whether is the top cell.
+            bool, specifies whether is the first cell.
         """
-        return self._executor.is_top_cell()
+
+        return self._executor.is_first_cell()
 
     def set_hook_changed(self, cell):
         """
@@ -861,7 +924,7 @@ class _PynativeExecutor:
         """
         return self._top_cell
 
-    def __call__(self, obj, *args, **kwargs):
+    def __call__(self, sens_param, obj, *args, **kwargs):
         """
         PyNative executor run grad graph.
 
@@ -874,7 +937,7 @@ class _PynativeExecutor:
             The return object after running grad graph.
         """
         args = args + tuple(kwargs.values())
-        return self._executor(obj, args)
+        return self._executor(sens_param, obj, args)
 
 
 class _CellGraphExecutor:
@@ -932,9 +995,6 @@ class _CellGraphExecutor:
         self._graph_executor.set_queue_name(queue_name)
         return True
 
-    def _build_data_graph(self, obj, phase):
-        self._graph_executor.build_data_graph(obj.parameters_dict(), phase, obj.parameters_broadcast_dict())
-
     def set_queue_name(self, queue_name):
         """
         while a mode use shared dataset with others, need set queue_name which saved in data_set
@@ -951,6 +1011,9 @@ class _CellGraphExecutor:
             _set_dataset_mode_config('sink')
         else:
             _set_dataset_mode_config('normal')
+
+    def _build_data_graph(self, obj, phase):
+        self._graph_executor.build_data_graph(obj.parameters_dict(), phase, obj.parameters_broadcast_dict())
 
     @staticmethod
     def _use_vm_mode():
@@ -1074,6 +1137,11 @@ class _CellGraphExecutor:
         real_phase = obj.phase + '.' + str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
         return self._graph_executor.get_allreduce_fusion(real_phase)
 
+    def __call__(self, obj, *args, phase='predict'):
+        if context.get_context("precompile_only") or _is_role_pserver() or _is_role_sched():
+            return None
+        return self.run(obj, *args, phase=phase)
+
     def has_compiled(self, phase='predict'):
         """
         Specify whether have been compiled.
@@ -1085,11 +1153,6 @@ class _CellGraphExecutor:
             bool, specifies whether the specific graph has been compiled.
         """
         return self._graph_executor.has_compiled(phase)
-
-    def __call__(self, obj, *args, phase='predict'):
-        if context.get_context("precompile_only") or _is_role_pserver() or _is_role_sched():
-            return None
-        return self.run(obj, *args, phase=phase)
 
     @_wrap_func
     def _exec_pip(self, obj, *args, phase=''):

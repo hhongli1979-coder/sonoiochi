@@ -24,26 +24,30 @@ from mindspore.nn import Cell
 from mindspore import log as logger
 from .node import Node, TreeNode
 from .api.node_type import NodeType
-from .ast_helpers import AstModifier
+from .ast_helpers import AstModifier, AstReplacer
 from .api.scoped_value import ScopedValue, ValueType
 from .symbol_tree_dumper import SymbolTreeDumper
 from .topological_manager import TopoManager
-from .namer import TargetNamer, NodeNamer
+from .namer import TargetNamer, NodeNamer, ClassNamer
+from .common.observer import Observer
+from .common.observable import Observable
+from .common.event import Event
+from .node_visitor import NodeVisitor
 
 
 class Position:
-    """Position indicates a source code position in one network."""
+    """
+    Position indicates a source code position in one network.
+
+    Rewrite recommend using class method `create()` of position rather than constructor of Position.
+
+    Args:
+        symbol_tree (SymbolTree): A handler of SymbolTree indicated position in which SymbolTree.
+        node (Node): A handler of Node indicated position is around which Node.
+        before_node (bool): A bool indicated position is before or after the 'node'.
+    """
 
     def __init__(self, symbol_tree, node, before_node: bool):
-        """
-        Constructor of Position.
-        Recommend to use class method of position rather than constructor of Position.
-
-        Args:
-            symbol_tree (SymbolTree): A handler of SymbolTree indicated position in which SymbolTree.
-            node (Node): A handler of Node indicated position is around which Node.
-            before_node (bool): A bool indicated position is before or after the 'node'.
-        """
         self.symbol_tree = symbol_tree
         self.node = node
         self.before_node = before_node
@@ -66,18 +70,21 @@ class Position:
         return Position(symbol_tree, node, before_node)
 
 
-class SymbolTree:
-    """A symbol-tree usually corresponding to forward method of a network."""
+class SymbolTree(Observer, Observable):
+    """
+    A symbol-tree usually corresponding to forward method of a network.
+
+    Rewrite recommend using SymbolTreeBuilder to instantiate an instance of SymbolTree rather than invoking constructor
+    of SymbolTree directly.
+
+    Args:
+        origin_network (Cell): A handler to original network instance.
+        module_ast (ast.Module): An instance of ast.AST represents ast node of original network.
+    """
 
     def __init__(self, origin_network: Cell, module_ast: ast.Module):
-        """
-        Constructor of SymbolTree. Rewrite recommend using SymbolTreeBuilder to instantiate an instance of SymbolTree
-        rather than invoking constructor of SymbolTree directly.
-
-        Args:
-            origin_network (Cell): A handler to original network instance.
-            module_ast (ast.Module): An instance of ast.AST represents ast node of original network.
-        """
+        super().__init__()
+        Observable.__init__(self)
         origin_network_key = "handler"
         # init unique-namers
         self._target_namer = TargetNamer()
@@ -86,13 +93,14 @@ class SymbolTree:
         # _node_name_namer.
         self._node_name_namer.add_name(origin_network_key)
         self._topo_mgr = TopoManager()
+        self._topo_mgr.reg_observer(self)
 
         self._global_vars: {str, object} = {origin_network_key: origin_network}
         self._nodes: {str, Node} = {}
         # parameters of forward method
         self._inputs: [Node] = []
         self._ori_cls_name = type(origin_network).__name__
-        self._opt_cls_name = self._ori_cls_name + "Opt"
+        self._opt_cls_name = ClassNamer.instance().get_name(self._ori_cls_name)
         self._origin_network = origin_network
         self._module_ast: ast.Module = module_ast
         self._class_ast: Optional[ast.ClassDef] = None
@@ -104,6 +112,80 @@ class SymbolTree:
         # tail node is always point to the last node(in source code order) of SymbolTree
         self._tail = None
         self._return: Optional[Node] = None
+
+        self._modified = False
+        self._node_visitor = None
+
+    @staticmethod
+    def _link_nodes_and_find_root(nodes: [Node]) -> Node:
+        """
+        Find inputs for all nodes created by Replacement according to their targets and arguments.
+
+        Find root node of all nodes created by Replacement. One and Only one root should be found.
+
+        Args:
+            nodes (list[Node]): A list of instance of Node created by Replacement.
+
+        Returns:
+            An instance of Node represents root of input nodes.
+        """
+        consumers: [ScopedValue] = []
+        target_dict: {ScopedValue: Node} = {}
+        for node in nodes:
+            consumers.extend(node.get_args())
+            for _, arg in node.get_kwargs():
+                consumers.append(arg)
+            for target in node.get_targets():
+                if target_dict.get(target) is not None:
+                    raise RuntimeError("Target of node duplicated")
+                target_dict[target] = node
+        # find root node
+        root = None
+        for node in nodes:
+            used = 0
+            for target in node.get_targets():
+                if target in consumers:
+                    used += 1
+                    break
+            if used == 0:
+                if root is not None:
+                    raise RuntimeError("Replacement should only has one root")
+                root = node
+        if root is None:
+            raise RuntimeError("No root node found in replacement nodes")
+        # link node's input
+        for node in nodes:
+            inputs = []
+            for _, arg in node.get_normalized_args().items():
+                node_input: Node = target_dict.get(arg)
+                inputs.append(node_input)
+            node.set_inputs(inputs)
+        return root
+
+    @staticmethod
+    def _find_all_class_in_symboltree(stree: 'SymbolTree', seen_class: {type, str}, allow_class_name: [], replacers):
+        """Find all non-duplicated class name of SymbolTree recursively."""
+        replacer = AstReplacer(stree._class_ast)
+        replacers.append(replacer)
+        for node in stree.nodes():
+            if not isinstance(node, TreeNode):
+                continue
+            sub_stree: SymbolTree = node.symbol_tree
+            SymbolTree._find_all_class_in_symboltree(sub_stree, seen_class, allow_class_name, replacers)
+            # all modified ast.ClassDef should export to code
+            if sub_stree._modified:
+                allow_class_name.append(sub_stree._class_ast.name)
+                continue
+            # all un-modified ast.ClassDef only keep one instance
+            seen_cls_name = seen_class.get(type(sub_stree.get_origin_network()))
+            if seen_cls_name is not None:
+                replacer.replace_all(sub_stree._class_ast.name, seen_cls_name)
+            else:
+                seen_class[type(sub_stree.get_origin_network())] = sub_stree._class_ast.name
+                allow_class_name.append(sub_stree._class_ast.name)
+
+    def finish_build(self):
+        self.add_event(Event.TopologicalChangeEvent)
 
     def get_ori_cls_name(self) -> str:
         """
@@ -132,6 +214,16 @@ class SymbolTree:
         """
         return self._module_ast
 
+    def set_module_ast(self, ast_node: ast.Module):
+        """
+        Setter of _module_ast.
+
+        Args:
+            ast_node (ast.Module): An instance of ast.Module represents ast node of module of corresponding network
+                                   class.
+        """
+        self._module_ast = ast_node
+
     def get_ast_root(self):
         """
         Getter of `_root_ast`.
@@ -141,34 +233,52 @@ class SymbolTree:
         """
         return self._root_ast
 
-    def set_class_ast(self, ast_node: ast.ClassDef):
-        """
-        Setter of `_class_ast`.
-
-        Args:
-            ast_node (ast.ClassDef): An instance of ast.ClassDef represents ast node of corresponding network class.
-        """
-        self._class_ast = ast_node
-
-    def set_init_func_ast(self, ast_node: ast.FunctionDef):
-        """
-        Setter of `_init_func_ast`.
-
-        Args:
-            ast_node (ast.FunctionDef): An instance of ast.FunctionDef represents ast node of init method of
-                                        corresponding network class.
-        """
-        self._init_func_ast = ast_node
-
     def set_ast_root(self, ast_node: ast.FunctionDef):
         """
-        Setter of `_root_ast`.
+        Setter of _root_ast.
 
         Args:
             ast_node (ast.FunctionDef): An instance of ast.FunctionDef represents ast node of forward method of
                                         corresponding network class.
         """
         self._root_ast = ast_node
+
+    def get_class_ast(self):
+        """
+        Getter of `_class_ast`.
+
+        Returns:
+            An instance of ast.ClassDef represents ast node of corresponding network class.
+        """
+        return self._class_ast
+
+    def set_class_ast(self, ast_node: ast.ClassDef):
+        """
+        Setter of `_init_func_ast`.
+
+        Args:
+            ast_node (ast.ClassDef): An instance of ast.ClassDef represents ast node of corresponding network class.
+        """
+        self._class_ast = ast_node
+
+    def get_init_func_ast(self):
+        """
+        Getter of _init_func_ast.
+
+        Returns:
+            An instance of ast.FunctionDef represents ast node of init method of corresponding network class.
+        """
+        return self._init_func_ast
+
+    def set_init_func_ast(self, ast_node: ast.FunctionDef):
+        """
+        Setter of _init_func_ast.
+
+        Args:
+            ast_node (ast.FunctionDef): An instance of ast.FunctionDef represents ast node of init method of
+                                        corresponding network class.
+        """
+        self._init_func_ast = ast_node
 
     def get_inputs(self):
         """
@@ -188,15 +298,6 @@ class SymbolTree:
         """
         return self._head
 
-    def get_return_node(self):
-        """
-        Getter of `_return` which represents return statement of forward method of network.
-
-        Returns:
-            An instance of node.
-        """
-        return self._return
-
     def get_origin_network(self):
         """
         Getter of `_origin_network`.
@@ -206,25 +307,35 @@ class SymbolTree:
         """
         return self._origin_network
 
-    def nodes(self, unfold_subtree=True):
+    def get_global_vars(self):
+        return self._global_vars
+
+    def add_global_vars(self, key: str, value):
+        if self._global_vars.get(key) is not None:
+            raise RuntimeError("Key of global_vars duplicated:", key)
+        self._global_vars[key] = value
+
+    def get_nodes_dict(self):
+        """Get dict of nodes"""
+        return self._nodes
+
+    def nodes(self):
         """
         Getter of nodes if current SymbolTree.
-
-        Args:
-            unfold_subtree (bool): Need to iterate into sub-symbol-tree recursively.
 
         Returns:
             A list of instance of Nodes.
         """
-        if unfold_subtree:
-            nodes = []
-            for _, v in self._nodes.items():
-                if isinstance(v, TreeNode):
-                    nodes.extend(self.nodes(v.symbol_tree))
-                else:
-                    nodes.append(v)
-            return nodes
-        return self._nodes.values()
+        if self._node_visitor is None:
+            self._node_visitor = NodeVisitor(self)
+        it = iter(self._node_visitor)
+
+        while True:
+            try:
+                n = next(it)
+                yield n
+            except StopIteration:
+                return None
 
     def get_node(self, node_name: str) -> Optional[Node]:
         """
@@ -238,13 +349,6 @@ class SymbolTree:
         """
 
         return self._nodes.get(node_name)
-
-    def _get_real_node(self, node_or_name: Union[Node, str]) -> Optional[Node]:
-        if isinstance(node_or_name, Node):
-            return self.get_node(node_or_name.get_name())
-        if isinstance(node_or_name, str):
-            return self.get_node(node_or_name)
-        return None
 
     def get_node_inputs(self, node_or_name: Union[Node, str]) -> [Node]:
         """
@@ -279,6 +383,8 @@ class SymbolTree:
         real_node: Optional[Node] = self._get_real_node(node_or_name)
         if real_node is None:
             logger.info("Node(%s) is not belong to current SymbolTree", node_or_name)
+            return []
+        if real_node.get_node_type() == NodeType.Output:
             return []
         return self._topo_mgr.get_node_users(node_or_name)
 
@@ -378,19 +484,44 @@ class SymbolTree:
         # _unique_targets must called after _update_args_for_unique and _update_kwargs_for_unique
         self._unique_targets(node)
         self._insert_node(position, node)
+        if isinstance(node, TreeNode):
+            node.symbol_tree.reg_observer(self)
+        if self._node_visitor:
+            self._node_visitor.append_node(node)
         # update init-function-ast and construct-function-ast
         if insert_to_ast:
             node.set_func(ScopedValue.create_naming_value(node_name, "self"))
-            node_ast = node.get_ast()
-            if not isinstance(node_ast, ast.Assign):
-                raise RuntimeError("Only support insert cell op now")
-            AstModifier.insert_assign_to_function(self._init_func_ast,
-                                                  targets=[ScopedValue(ValueType.NamingValue, "self", node_name)],
-                                                  expr=ScopedValue(ValueType.NamingValue, "global_vars", "get"),
-                                                  args=[ScopedValue(ValueType.StringValue, "", node_name)])
-            AstModifier.insert_assign_ast_to_function(self._root_ast, node_ast,
-                                                      None if position is None else position.node.get_ast(),
-                                                      position.before_node)
+            if isinstance(node, TreeNode):
+                global_vars_key = node.get_name() + "_args"
+                self.add_global_vars(global_vars_key, node.symbol_tree.get_global_vars())
+                args_call = AstModifier.create_call(ScopedValue.create_naming_value("get", "global_vars"),
+                                                    [ScopedValue.create_variable_value(global_vars_key)])
+                value = ast.Call(func=ast.Name(node.symbol_tree.get_opt_cls_name(), ast.Store(), lineno=0,
+                                               col_offset=0), args=[args_call], keywords=[], lineno=0, col_offset=0)
+
+                ast_target = ast.Name("self." + node.get_name(), ast.Store(), lineno=0, col_offset=0)
+                assign = ast.Assign(targets=[ast_target], value=value, lineno=0, col_offset=0)
+                AstModifier.insert_assign_ast_to_function(self._init_func_ast, assign)
+
+                assign_construct = AstModifier.create_call_assign(node.get_targets(), ScopedValue.create_naming_value
+                                                                  (node.get_name(), "self"), node.get_args(), {})
+                AstModifier.insert_assign_ast_to_function(self._root_ast, assign_construct,
+                                                          None if position is None else position.node.get_ast(),
+                                                          position.before_node)
+                sub_stree: SymbolTree = node.symbol_tree
+                from .symbol_tree_builder import SymbolTreeBuilder
+                SymbolTreeBuilder.merge_module_of_subtree(self, sub_stree)
+            else:
+                node_ast = node.get_ast()
+                if not isinstance(node_ast, ast.Assign):
+                    raise RuntimeError("Only support insert cell op now")
+                AstModifier.insert_assign_to_function(self._init_func_ast,
+                                                      targets=[ScopedValue(ValueType.NamingValue, "self", node_name)],
+                                                      expr=ScopedValue(ValueType.NamingValue, "global_vars", "get"),
+                                                      args=[ScopedValue(ValueType.StringValue, "", node_name)])
+                AstModifier.insert_assign_ast_to_function(self._root_ast, node_ast,
+                                                          None if position is None else position.node.get_ast(),
+                                                          position.before_node)
             self._global_vars[node_name] = node.get_instance()
         return node
 
@@ -435,7 +566,7 @@ class SymbolTree:
 
         Args:
             param_name (str): A str represents name of parameter of forward method of network class.
-            default (Optional[ScopedValue] ): A ScopedValue represents default value of parameter. Default is None which
+            default (ScopedValue, optional): A ScopedValue represents default value of parameter. Default is None which
                 means parameter has no default value.
 
         Returns:
@@ -542,104 +673,9 @@ class SymbolTree:
                 value.isolate()
                 break
         self._topo_mgr.on_erase_node(node)
+        if self._node_visitor:
+            self._node_visitor.remove_node(node)
         return node
-
-    def _insert_tree(self, position: Position, root: Node, insert_to_ast: bool = True) -> Node:
-        """
-        Insert a node-tree into SymbolTree.
-        Note:
-            Inputs of intra sub-tree nodes need to be welly set.
-
-            Inputs of inter sub-tree nodes will be updated by Rewrite automatically.
-
-        Args:
-            position (Position): A Position indicates an insert position point.
-            root (Node): An instance of node as root of node-tree to be inserted in.
-            insert_to_ast (bool): A bool indicates whether to update corresponding ast node at same time, default is
-                      True.
-
-        Returns:
-            An instance of node as root node of node-tree which has been inserted into SymbolTree.
-
-        Raises:
-            RuntimeError: If 'position' is not in current SymbolTree.
-        """
-
-        # if position not in current SymbolTree
-        if position.symbol_tree is not self:
-            raise RuntimeError("Position is not in current SymbolTree: ", position)
-
-        queue: [Node] = [root]
-        todos: [] = []
-        inputs_list: [] = []
-        while queue:
-            cur_node = queue.pop(0)
-            if cur_node in todos:
-                continue
-            todos.append(cur_node)
-            node_inputs = cur_node.get_inputs()
-            inputs_list.append(node_inputs)
-            for node_input in node_inputs:
-                if node_input is not None:
-                    queue.append(node_input)
-        todos.reverse()
-        inputs_list.reverse()
-        for index, todo in enumerate(todos):
-            self.insert_node(position, todo, insert_to_ast)
-            position = self.after(todo)
-            # relink input of node
-            original_inputs = inputs_list[index]
-            for arg_idx, original_input in enumerate(original_inputs):
-                if original_input is not None:
-                    self.set_node_arg_by_node(todo, arg_idx, original_input)
-        return root
-
-    @staticmethod
-    def _link_nodes_and_find_root(nodes: [Node]) -> Node:
-        """
-        Find inputs for all nodes created by Replacement according to their targets and arguments.
-        Find root node of all nodes created by Replacement. One and Only one root should be found.
-
-        Args:
-            nodes ([Node]): A list of instance of Node created by Replacement.
-
-        Returns:
-            An instance of Node represents root of input nodes.
-        """
-        consumers: [ScopedValue] = []
-        target_dict: {ScopedValue: Node} = {}
-        for node in nodes:
-            consumers.extend(node.get_args())
-            for _, arg in node.get_kwargs():
-                consumers.append(arg)
-            for target in node.get_targets():
-                if target_dict.get(target) is not None:
-                    raise RuntimeError("Target of node duplicated")
-                target_dict[target] = node
-        # find root node
-        root = None
-        for node in nodes:
-            used = 0
-            for target in node.get_targets():
-                if target in consumers:
-                    used += 1
-            if used == 0:
-                if root is not None:
-                    raise RuntimeError("Replacement should only has one root")
-                root = node
-        if root is None:
-            raise RuntimeError("No root node found in replacement nodes")
-        # link node's input
-        for node in nodes:
-            inputs = []
-            for _, arg in node.get_normalized_args().items():
-                node_input: Node = target_dict.get(arg)
-                if node_input is None:
-                    inputs.append(None)
-                else:
-                    inputs.append(node_input)
-            node.set_inputs(inputs)
-        return root
 
     def replace(self, old_node: Node, new_nodes: [Node]) -> Node:
         """
@@ -653,7 +689,7 @@ class SymbolTree:
 
         Args:
             old_node (Node): Node to be replaced.
-            new_nodes ([Node]): Node tree to replace in.
+            new_nodes (list[Node]): Node tree to replace in.
 
         Returns:
             An instance of Node represents root of node_tree been replaced in.
@@ -717,7 +753,7 @@ class SymbolTree:
             dst_node (Node): Node to be modified. Can be a node or name of node.
             arg_idx (int): Indicate which input being modified.
             src_node (Node): Node as new input. Can be a node or name of node.
-            out_idx (Optional[int]): Indicate which output of 'src_node' as new input of 'dst_node'. Default is None
+            out_idx ([int, optional]): Indicate which output of 'src_node' as new input of 'dst_node'. Default is None
                 which means use first output of 'node_to_link' as new input.
 
         Raises:
@@ -757,7 +793,28 @@ class SymbolTree:
             A str represents source code of modified network.
         """
         ast.fix_missing_locations(self._module_ast)
-        return astunparse.unparse(self._module_ast)
+        # Find all ast.ClassDef which can be export to code
+        # Replace duplicated ast.ClassDef reference in main-ClassDef
+        seen_class: {type, str} = {}
+        allow_class_name = [self._class_ast.name]
+        replacers = []
+        SymbolTree._find_all_class_in_symboltree(self, seen_class, allow_class_name, replacers)
+        # Add all non-ClassDef body to gencode_module
+        # Add all ClassDef in allow_class_name to gencode_module
+        # Use gencode_module to generate code
+        bodies = []
+        for body in self._module_ast.body:
+            if not isinstance(body, ast.ClassDef):
+                bodies.append(body)
+                continue
+            if body.name in allow_class_name:
+                bodies.append(body)
+        gencode_module = ast.Module(body=bodies)
+        code = astunparse.unparse(gencode_module)
+        # Restore main-ClassDef
+        for replacer in replacers:
+            replacer.undo_all()
+        return code
 
     def get_network(self):
         """
@@ -768,6 +825,64 @@ class SymbolTree:
         """
         cls = self._get_cls_through_file()
         return cls(self._global_vars)
+
+    def _get_real_node(self, node_or_name: Union[Node, str]) -> Optional[Node]:
+        if isinstance(node_or_name, Node):
+            result = self.get_node(node_or_name.get_name())
+            return result if result is node_or_name else None
+        if isinstance(node_or_name, str):
+            return self.get_node(node_or_name)
+        return None
+
+    def _insert_tree(self, position: Position, root: Node, insert_to_ast: bool = True) -> Node:
+        """
+        Insert a node-tree into SymbolTree.
+        Note:
+            Inputs of intra sub-tree nodes need to be welly set.
+
+            Inputs of inter sub-tree nodes will be updated by Rewrite automatically.
+
+        Args:
+            position (Position): A Position indicates an insert position point.
+            root (Node): An instance of node as root of node-tree to be inserted in.
+            insert_to_ast (bool): A bool indicates whether to update corresponding ast node at same time, default is
+                True.
+
+        Returns:
+            An instance of node as root node of node-tree which has been inserted into SymbolTree.
+
+        Raises:
+            RuntimeError: If 'position' is not in current SymbolTree.
+        """
+
+        # if position not in current SymbolTree
+        if position.symbol_tree is not self:
+            raise RuntimeError("Position is not in current SymbolTree: ", position)
+
+        queue: [Node] = [root]
+        todos: [] = []
+        inputs_list: [] = []
+        while queue:
+            cur_node = queue.pop(0)
+            if cur_node in todos:
+                continue
+            todos.append(cur_node)
+            node_inputs = cur_node.get_inputs()
+            inputs_list.append(node_inputs)
+            for node_input in node_inputs:
+                if node_input is not None:
+                    queue.append(node_input)
+        todos.reverse()
+        inputs_list.reverse()
+        for index, todo in enumerate(todos):
+            self.insert_node(position, todo, insert_to_ast)
+            position = self.after(todo)
+            # relink input of node
+            original_inputs = inputs_list[index]
+            for arg_idx, original_input in enumerate(original_inputs):
+                if original_input is not None:
+                    self.set_node_arg_by_node(todo, arg_idx, original_input)
+        return root
 
     def _unique_targets(self, node: Node):
         """
@@ -831,8 +946,8 @@ class SymbolTree:
         3. Update topological relation and update inputs of `node`.
 
         Args:
-            position (Optional[Position]): Indicates node insert position. Position is None when inserting first node of
-                SymbolTree.
+            position ([Position, optional]): Indicates node insert position. Position is None when inserting first node
+                of SymbolTree.
             node (Node): A Node to be inserted into SymbolTree.
 
         Raises:
@@ -897,3 +1012,7 @@ class SymbolTree:
         if network_cls is None:
             raise RuntimeError("Can not find network class:", self._opt_cls_name)
         return network_cls
+
+    def _on_change(self, event: Event):
+        self._modified = True
+        self.changed(event)

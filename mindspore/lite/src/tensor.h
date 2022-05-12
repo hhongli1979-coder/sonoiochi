@@ -102,6 +102,8 @@ class Tensor : public mindspore::tensor::MSTensor {
 
   int64_t ElementsC4Num() const;
 
+  int64_t ElementsC8Num() const;
+
   size_t Size() const override;
 
   void set_allocator(AllocatorPtr allocator) override { allocator_ = allocator; }
@@ -110,7 +112,11 @@ class Tensor : public mindspore::tensor::MSTensor {
 
   virtual int MallocData(const AllocatorPtr allocator = nullptr);
 
-  virtual void FreeData();
+  // is_force: The reference-count of data is bound with that of tensor. However, when calling the interface,
+  // sometimes, we hope the data can be released anyway, e.g, "Op Reshape" the owner of the data is only the current
+  // tensor regardless of its reference-count. And sometimes, we hope the data can be released based on its
+  // reference-count, e.g, delete the tensor or call the class interface "DecRefCount".
+  virtual void FreeData(bool is_force = true);
 
   void *MutableData() override;
 
@@ -233,7 +239,7 @@ class Tensor : public mindspore::tensor::MSTensor {
   mindspore::Format format_;
   Category category_;
   std::atomic_int ref_count_ = {0};
-  size_t init_ref_count_ = 0;
+  int init_ref_count_ = 0;
   std::vector<LiteQuantParam> quant_params_;
   std::vector<float> quant_clusters_;
   AllocatorPtr allocator_ = nullptr;

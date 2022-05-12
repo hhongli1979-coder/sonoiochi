@@ -37,15 +37,9 @@ file(GLOB KERNEL_SRC
     ${NNACL_DIR}/infer/*.c
     ${NNACL_DIR}/base/*.c
     ${NNACL_DIR}/fp32_grad/*.c
+    ${NNACL_DIR}/kernel/*.c
+    ${NNACL_DIR}/experimental/*.c
 )
-list(REMOVE_ITEM KERNEL_SRC ${NNACL_DIR}/kernel.c)
-
-if(MSLITE_ENABLE_EXPERIMENT_KERNEL)
-    file(GLOB EXPERIMENT_SRC
-        ${NNACL_DIR}/experimental/*.c
-        ${NNACL_DIR}/kernel.c)
-    set(KERNEL_SRC ${KERNEL_SRC} ${EXPERIMENT_SRC})
-endif()
 
 if(NOT MSLITE_ENABLE_RUNTIME_PASS)
   list(REMOVE_ITEM KERNEL_SRC ${NNACL_DIR}/infer/shape_fusion_infer.c)
@@ -112,14 +106,16 @@ endif()
 if("${X86_64_SIMD}" STREQUAL "avx")
     file(GLOB ASSEMBLY_SRC ${NNACL_DIR}/intrinsics/sse/*.c
             ${NNACL_DIR}/intrinsics/avx/*.c
-            ${NNACL_DIR}/assembly/avx/*.S)
+            ${NNACL_DIR}/assembly/avx/*.S
+            ${NNACL_DIR}/intrinsics/ms_simd_cpu_info.c)
     set_property(SOURCE ${ASSEMBLY_SRC} PROPERTY LANGUAGE C)
 endif()
 
 if("${X86_64_SIMD}" STREQUAL "avx512")
     file(GLOB ASSEMBLY_SRC ${NNACL_DIR}/intrinsics/sse/*.c
             ${NNACL_DIR}/intrinsics/avx/*.c
-            ${NNACL_DIR}/assembly/avx/*.S)
+            ${NNACL_DIR}/assembly/avx/*.S
+            ${NNACL_DIR}/intrinsics/ms_simd_cpu_info.c)
     set_property(SOURCE ${ASSEMBLY_SRC} PROPERTY LANGUAGE C)
 
     if("${CMAKE_BUILD_TYPE}" STREQUAL "Release")

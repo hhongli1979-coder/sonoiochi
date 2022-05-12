@@ -31,7 +31,7 @@ namespace mindspore {
 namespace kernel {
 // The duration between two PushWeight requests when return code is ResponseCode_SucNotReady.
 constexpr int kRetryDurationOfPushWeights = 200;
-class FusedPushWeightKernelMod : public NativeCpuKernelMod {
+class FusedPushWeightKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   FusedPushWeightKernelMod()
       : server_num_(0), indices_({}), weight_full_names_({}), fl_iteration_(0), total_iteration_(0) {}
@@ -50,7 +50,7 @@ class FusedPushWeightKernelMod : public NativeCpuKernelMod {
     total_iteration_++;
     uint64_t step_num_per_iteration = fl::worker::FLWorker::GetInstance().worker_step_num_per_iteration();
     if (step_num_per_iteration == 0) {
-      MS_LOG(EXCEPTION) << "step number per iterationb should not be 0";
+      MS_LOG(EXCEPTION) << "step number per iterationb can not be 0";
     }
     MS_LOG(INFO) << "Try to push weights. Local step number: " << total_iteration_
                  << ", step number needs to run per iteration: " << step_num_per_iteration;

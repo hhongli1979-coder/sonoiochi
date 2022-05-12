@@ -43,7 +43,6 @@ class ReshapeKernelMod : public HostKernelMod {
     }
     return true;
   }
-  void UpdateOp() override { AscendKernelMod::UpdateOp(); }
 
  private:
   void Execute();

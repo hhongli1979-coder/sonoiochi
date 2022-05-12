@@ -20,11 +20,11 @@
 #include <vector>
 #include <memory>
 #include <set>
-#include "abstract/abstract_value.h"
+
 #include "ops/op_utils.h"
+#include "mindapi/src/helper.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
-#include "ops/primitive_c.h"
+#include "abstract/ops/primitive_infer_map.h"
 
 namespace mindspore {
 namespace ops {
@@ -51,8 +51,8 @@ TypePtr RightShiftInferType(const PrimitivePtr &primitive, const std::vector<Abs
   auto input_type = input_args[0]->BuildType();
   MS_EXCEPTION_IF_NULL(input_type);
   if (!input_type->isa<TensorType>()) {
-    MS_EXCEPTION(TypeError) << "The " << prim_name << "'s"
-                            << " input must be tensor type but got " << input_type->ToString();
+    MS_EXCEPTION(TypeError) << "For '" << prim_name
+                            << "', input type must be tensor, but got: " << input_type->ToString() << ".";
   }
   const std::set<TypePtr> valid_types = {kInt8, kInt16, kInt32, kInt64, kUInt8, kUInt16, kUInt32, kUInt64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", input_type, valid_types, prim_name);
@@ -60,7 +60,7 @@ TypePtr RightShiftInferType(const PrimitivePtr &primitive, const std::vector<Abs
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(RightShift, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(RightShift, BaseOperator);
 AbstractBasePtr RightShiftInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                 const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);

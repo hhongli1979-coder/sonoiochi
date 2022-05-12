@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,6 +16,7 @@
 
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
 #include <set>
+#include <algorithm>
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "utils/ms_utils.h"
 #include "utils/check_convert_utils.h"
@@ -24,7 +25,7 @@
 #include "runtime/device/kernel_info.h"
 #include "kernel/oplib/oplib.h"
 #include "kernel/common_utils.h"
-#include "base/core_ops.h"
+#include "mindspore/core/ops/core_ops.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/kernel_graph.h"
@@ -39,18 +40,46 @@ bool NeedInsertTransData(const std::vector<size_t> &origin_shape, const std::str
   return kCommonFormatSet.find(format) == kCommonFormatSet.end() && (shape_check || format == kOpFormat_ND_RNN_BIAS);
 }
 
-AnfNodePtr CreateReshapeNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node, const AnfNodePtr &orig_node,
-                             const KernelSelectPtr &kernel_select, const std::vector<size_t> &dst_shape) {
+std::string GetTransOpName(const std::string &spec_format) {
+  std::string trans_opname = (spec_format == kOpFormat_FRACTAL_ZN_RNN || spec_format == kOpFormat_ND_RNN_BIAS)
+                               ? prim::kPrimTransDataRNN->name()
+                               : prim::kPrimTransData->name();
+  return trans_opname;
+}
+
+AnfNodePtr GetOriginNode(bool is_insert_output, const AnfNodePtr &node) {
+  auto orig_node = node;
+  if (is_insert_output && node->isa<CNode>() && common::AnfAlgo::GetCNodeName(node) == prim::kTupleGetItem) {
+    auto cnode = node->cast<CNodePtr>();
+    orig_node = cnode->input(kRealInputNodeIndexInTupleGetItem);
+  }
+  return orig_node;
+}
+
+CNodePtr CreateReshapeNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node, const AnfNodePtr &orig_node,
+                           const KernelSelectPtr &kernel_select, const abstract::ShapePtr &dst_shape, bool is_dynamic,
+                           const std::vector<int> &padding_axis = std::vector<int>{}) {
   std::vector<AnfNodePtr> trans_inputs;
   auto prim = std::make_shared<Primitive>(prim::kPrimReshape->name());
   (void)trans_inputs.emplace_back(NewValueNode(prim));
   (void)trans_inputs.emplace_back(input_node);
   auto reshape = NewCNode(trans_inputs, func_graph, {orig_node});
   MS_EXCEPTION_IF_NULL(reshape);
-  common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetOutputInferDataType(input_node, 0)}, {dst_shape},
-                                              reshape.get());
+  if (is_dynamic) {
+    common::AnfAlgo::SetOutputTypeAndDetailShape({common::AnfAlgo::GetOutputInferDataType(input_node, 0)}, {dst_shape},
+                                                 reshape.get());
+    if (!padding_axis.empty()) {
+      common::AnfAlgo::SetNodeAttr(kAttrReshapePaddingAxis, MakeValue(padding_axis), reshape);
+    }
+  } else {
+    std::vector<size_t> shape_size_t;
+    std::transform(dst_shape->shape().begin(), dst_shape->shape().end(), std::back_inserter(shape_size_t), LongToSize);
+    common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetOutputInferDataType(input_node, 0)},
+                                                {shape_size_t}, reshape.get());
+  }
+
   common::AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), reshape);
-  common::AnfAlgo::SetNodeAttr(kAttrShape, MakeValue(dst_shape), reshape);
+  common::AnfAlgo::SetNodeAttr(kAttrShape, MakeValue(dst_shape->shape()), reshape);
   reshape->set_scope(input_node->scope());
   kernel_select->SelectKernel(reshape);
   return reshape;
@@ -205,43 +234,90 @@ AnfNodePtr AddTransOpNodeToGraph(const FuncGraphPtr &func_graph, const AnfNodePt
   CNodePtr trans_data = nullptr;
   MS_EXCEPTION_IF_NULL(node);
   // Init
-  std::string default_format = kOpFormat_DEFAULT;
   AnfNodePtr input_node = is_insert_input ? common::AnfAlgo::GetInputNode(node->cast<CNodePtr>(), insert_index) : node;
-  std::string input_format = is_insert_input ? default_format : AnfAlgo::GetOutputFormat(node, insert_index);
-  std::string dst_format = is_insert_input ? AnfAlgo::GetInputFormat(node, insert_index) : default_format;
-  std::string padding_axis = is_insert_input ? AnfAlgo::GetInputReshapeType(node, insert_index)
+  std::string input_format = is_insert_input ? kOpFormat_DEFAULT : AnfAlgo::GetOutputFormat(node, insert_index);
+  std::string dst_format = is_insert_input ? AnfAlgo::GetInputFormat(node, insert_index) : kOpFormat_DEFAULT;
+  std::string reshape_type = is_insert_input ? AnfAlgo::GetInputReshapeType(node, insert_index)
                                              : AnfAlgo::GetOutputReshapeType(node, insert_index);
-  auto input_node_out_shape = is_insert_input ? common::AnfAlgo::GetPrevNodeOutputInferShape(node, insert_index)
-                                              : common::AnfAlgo::GetOutputInferShape(input_node, insert_index);
-  std::string spec_format = is_insert_input ? dst_format : input_format;
-  bool need_padding = trans::IsNeedPadding(spec_format, input_node_out_shape.size());
-  std::string trans_opname = (spec_format == kOpFormat_FRACTAL_ZN_RNN || spec_format == kOpFormat_ND_RNN_BIAS)
-                               ? prim::kPrimTransDataRNN->name()
-                               : prim::kPrimTransData->name();
-  auto orig_node = node;
-  if (!is_insert_input && node->isa<CNode>() && common::AnfAlgo::GetCNodeName(node) == prim::kTupleGetItem) {
-    auto cnode = node->cast<CNodePtr>();
-    orig_node = cnode->input(kRealInputNodeIndexInTupleGetItem);
+  return AddTransOpNodeToGraphWithFormat(func_graph, input_node, node, kernel_select, input_format, dst_format,
+                                         reshape_type);
+}
+
+AnfNodePtr AddTransOpNodeToGraphWithFormat(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node,
+                                           const AnfNodePtr &node, const KernelSelectPtr &kernel_select,
+                                           const std::string &input_format, const std::string &dst_format,
+                                           const std::string &reshape_type, const TypeId &type_id) {
+  if (input_format == dst_format) {
+    MS_LOG(INFO) << "Input format[" << input_format << "] is equal to dst format, no need to insert transdata.";
+    return input_node;
+  }
+  if (input_format != kOpFormat_DEFAULT && dst_format != kOpFormat_DEFAULT) {
+    MS_LOG(EXCEPTION)
+      << "TransData only support default_to_special or special_to_default format transform, but got input format "
+      << input_format << " and dst format " << dst_format;
+  }
+  std::string spec_format = input_format == kOpFormat_DEFAULT ? dst_format : input_format;
+  auto input_node_out_shape = common::AnfAlgo::GetOutputDetailShape(input_node, 0);
+  auto out_shape_ptr = input_node_out_shape->cast<abstract::ShapePtr>();
+  MS_EXCEPTION_IF_NULL(out_shape_ptr);
+  ShapeVector out_shape = out_shape_ptr->shape();
+  ShapeVector out_shape_min;
+  ShapeVector out_shape_max;
+  bool is_dynamic_shape = false;
+
+  if (out_shape_ptr->IsDynamic()) {
+    out_shape_min = out_shape_ptr->min_shape();
+    out_shape_max = out_shape_ptr->max_shape();
+    is_dynamic_shape = true;
   }
 
+  bool need_padding = trans::IsNeedPadding(spec_format, out_shape.size());
+  std::string trans_opname = GetTransOpName(spec_format);
+  bool is_insert_output = node == input_node;
+  auto orig_node = GetOriginNode(is_insert_output, node);
+
+  AnfNodePtr trans_node = nullptr;
+  CNodePtr trans_data = nullptr;
   if (!need_padding) {
     // don't need padding insert transdata only
     trans_data = NewTransOpNode(func_graph, input_node, orig_node, kernel_select, need_padding, trans_opname);
     trans_node = trans_data;
-  } else if (is_insert_input) {
-    // if need padding & is input need insert a transdata
-    // reshape[padding shape] -> transdata[padding shape] -> node
-    auto padding_shape = trans::PaddingShape(input_node_out_shape, AnfAlgo::GetInputFormat(node, insert_index),
-                                             AnfAlgo::GetInputReshapeType(node, insert_index), node);
-    auto reshape_node = CreateReshapeNode(func_graph, input_node, orig_node, kernel_select, padding_shape);
+  } else if (spec_format == dst_format) {
+    // if need padding & default to special format
+    // ori_shape -> reshape[padding shape] -> transdata[device shape]
+
+    abstract::ShapePtr pad_shape_ptr;
+    auto padding_shape = trans::PaddingShape(out_shape, dst_format, reshape_type, node);
+    std::vector<int> padding_axis;
+    if (std::count(padding_shape.begin(), padding_shape.end(), -1) > 1) {
+      padding_axis = trans::StringToAxisVector(out_shape, dst_format, reshape_type, node);
+    }
+    if (is_dynamic_shape && !out_shape_min.empty() && !out_shape_max.empty()) {
+      auto pad_shape_min = trans::PaddingShape(out_shape_min, dst_format, reshape_type, node);
+      auto pad_shape_max = trans::PaddingShape(out_shape_max, dst_format, reshape_type, node);
+      pad_shape_ptr = std::make_shared<abstract::Shape>(padding_shape, pad_shape_min, pad_shape_max);
+    } else {
+      pad_shape_ptr = std::make_shared<abstract::Shape>(padding_shape);
+    }
+    auto reshape_node = CreateReshapeNode(func_graph, input_node, orig_node, kernel_select, pad_shape_ptr,
+                                          is_dynamic_shape, padding_axis);
     trans_data = NewTransOpNode(func_graph, reshape_node, orig_node, kernel_select, need_padding, trans_opname);
     trans_node = trans_data;
     trans_data->set_abstract(input_node->abstract());
   } else {
-    // if need padding & is output need insert a transdata
-    // node -> transdata[padding shape] -> reshape[ori_shape]
+    // if need padding & special to default format
+    // device shape -> transdata[padding shape] -> reshape[ori_shape]
     trans_data = NewTransOpNode(func_graph, input_node, orig_node, kernel_select, need_padding, trans_opname);
-    auto reshape_node = CreateReshapeNode(func_graph, trans_data, orig_node, kernel_select, input_node_out_shape);
+    abstract::ShapePtr pad_shape_ptr = is_dynamic_shape
+                                         ? std::make_shared<abstract::Shape>(out_shape, out_shape_min, out_shape_max)
+                                         : std::make_shared<abstract::Shape>(out_shape);
+    std::vector<int> padding_axis;
+    if (std::count(out_shape.begin(), out_shape.end(), -1) > 1) {
+      padding_axis = trans::StringToAxisVector(out_shape, dst_format, reshape_type, node);
+    }
+    auto reshape_node = CreateReshapeNode(func_graph, trans_data, orig_node, kernel_select, pad_shape_ptr,
+                                          is_dynamic_shape, padding_axis);
+
     trans_node = reshape_node;
   }
   if (trans_opname == prim::kPrimTransDataRNN->name()) {
@@ -254,8 +330,8 @@ AnfNodePtr AddTransOpNodeToGraph(const FuncGraphPtr &func_graph, const AnfNodePt
     common::AnfAlgo::CopyNodeAttr(kAttrFracZGroup, orig_node, trans_data);
   }
   // refresh the transdata's format to ori format & dst format
-  RefreshKernelBuildInfo(input_format, dst_format, trans_data, padding_axis);
-  if (!is_insert_input) {
+  RefreshKernelBuildInfo(input_format, dst_format, trans_data, reshape_type, type_id);
+  if (is_insert_output) {
     ReFreshInferShape(trans_node, node);
   }
   return trans_node;

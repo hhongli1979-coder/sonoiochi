@@ -16,7 +16,7 @@
 
 #include <algorithm>
 #include <set>
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "utils/check_convert_utils.h"
 #include "ops/cummin.h"
 #include "mindapi/src/helper.h"
@@ -51,7 +51,7 @@ TuplePtr CumminInferType(const PrimitivePtr &prim, const std::vector<AbstractBas
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(Cummin, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(Cummin, BaseOperator);
 AbstractBasePtr CumminInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                             const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();

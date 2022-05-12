@@ -16,7 +16,7 @@
 
 #include "ops/upper_bound.h"
 #include "ops/op_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
 
@@ -29,16 +29,16 @@ abstract::ShapePtr UpperBoundInferShape(const PrimitivePtr &primitive, const std
   size_t size_exp = 2;
   if (x_shape.size() != size_exp) {
     MS_EXCEPTION(ValueError) << "For '" << primitive->name()
-                             << "', The rank of sorted_x need to be equal to 2, but got " << values_shape.size();
+                             << "', the rank of sorted_x must be equal to 2, but got: " << x_shape.size() << ".";
   }
   if (values_shape.size() != size_exp) {
-    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', The rank of values need to be equal to 2, but got "
-                             << values_shape.size();
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name()
+                             << "', the rank of values must be equal to 2, but got: " << values_shape.size() << ".";
   }
   if (x_shape[0] != values_shape[0]) {
     MS_EXCEPTION(ValueError)
       << "For '" << primitive->name()
-      << "', The number of rows of sorted_x must be consistent with that of values, but got the shape of values: "
+      << "', the number of rows of sorted_x must be consistent with that of values, but got the shape of values: "
       << input_args[1]->BuildShape()->ToString()
       << ", the shape of sorted_x: " << input_args[0]->BuildShape()->ToString() << ".";
   }
@@ -64,7 +64,7 @@ TypePtr UpperBoundInferType(const PrimitivePtr &primitive, const std::vector<Abs
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(UpperBound, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(UpperBound, BaseOperator);
 AbstractBasePtr UpperBoundInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                 const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);

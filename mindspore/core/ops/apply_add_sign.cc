@@ -17,7 +17,7 @@
 #include "ops/apply_add_sign.h"
 #include <algorithm>
 #include <set>
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/tensor_construct_utils.h"
@@ -48,14 +48,16 @@ abstract::TupleShapePtr ApplyAddSignInferShape(const PrimitivePtr &primitive,
   auto grad_shape_ptr = grad_shape->cast<abstract::ShapePtr>();
   if (!m_shape_ptr->IsDynamic() && !var_shape_ptr->IsDynamic()) {
     if (*m_shape != *var_shape) {
-      MS_EXCEPTION(ValueError) << prim_name << " evaluator arg m shape " << m_shape->ToString()
-                               << " are not consistent with var shape " << var_shape->ToString();
+      MS_EXCEPTION(ValueError) << "For '" << prim_name
+                               << "', evaluator arg 'm' and 'var' must have the same shape. But got 'm' shape: "
+                               << m_shape->ToString() << ", 'var' shape: " << var_shape->ToString() << ".";
     }
   }
   if (!grad_shape_ptr->IsDynamic() && !var_shape_ptr->IsDynamic()) {
     if (*grad_shape != *var_shape) {
-      MS_EXCEPTION(ValueError) << prim_name << " evaluator arg grad shape " << grad_shape->ToString()
-                               << " are not consistent with var shape " << var_shape->ToString();
+      MS_EXCEPTION(ValueError) << "For '" << prim_name
+                               << "', evaluator arg 'grad' and 'var' must have the same shape. But got 'grad' shape: "
+                               << grad_shape->ToString() << ", 'var' shape: " << var_shape->ToString() << ".";
     }
   }
   const int64_t kShapeSize = 1;
@@ -117,7 +119,7 @@ TuplePtr ApplyAddSignInferType(const PrimitivePtr &prim, const std::vector<Abstr
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(ApplyAddSign, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(ApplyAddSign, BaseOperator);
 AbstractBasePtr ApplyAddSignInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                   const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);

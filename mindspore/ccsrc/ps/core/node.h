@@ -54,8 +54,7 @@ class BACKEND_EXPORT Node {
         is_already_stopped_(true),
         is_already_finished_(false),
         next_request_id_(0),
-        current_node_state_(NodeState::NODE_STARTING),
-        current_cluster_state_(ClusterState::ClUSTER_STARTING) {}
+        current_cluster_state_(ClusterState::CLUSTER_STARTING) {}
   virtual ~Node() = default;
 
   using MessageCallback = std::function<void()>;
@@ -83,8 +82,8 @@ class BACKEND_EXPORT Node {
   bool SendMessageSync(const std::shared_ptr<TcpClient> &client, const CommMessage &message,
                        const uint32_t &timeout = kCommTimeoutInSeconds);
   // Send data asynchronously
-  uint64_t SendMessageAsync(const std::shared_ptr<TcpClient> &client, const std::shared_ptr<MessageMeta> &meta,
-                            const Protos &protos, const void *data, size_t size);
+  bool SendMessageAsync(const std::shared_ptr<TcpClient> &client, const std::shared_ptr<MessageMeta> &meta,
+                        const Protos &protos, const void *data, size_t size);
 
   uint64_t AddMessageTrack(const uint32_t &expected_response);
   bool CheckMessageTrack(const uint64_t &request_id);
@@ -113,8 +112,6 @@ class BACKEND_EXPORT Node {
   std::mutex message_tracker_mutex_;
   std::condition_variable message_tracker_cond_;
 
-  // Worker and server receive the node state and cluster state from the scheduler.
-  NodeState current_node_state_;
   ClusterState current_cluster_state_;
 
   // Configuration file,The format is as follows

@@ -879,8 +879,9 @@ class Model:
             raise ValueError("Dataset sink mode is currently not supported when training with a GraphCell.")
 
         if hasattr(train_dataset, '_warmup_epoch') and train_dataset._warmup_epoch != epoch:
-            raise ValueError("when use Model.build to initialize model, the value of parameter `epoch` in Model.build "
-                             "should be equal to value in Model.train, but got {} and {} separately."
+            raise ValueError("when use Model.build to initialize model, the value of parameter 'epoch' in Model.build "
+                             "should be equal to value in Model.train, but got the value of epoch in build {} and "
+                             "the value of epoch in train {} separately."
                              .format(train_dataset._warmup_epoch, epoch))
 
         if dataset_sink_mode and _is_ps_mode() and not _cache_enable():
@@ -1063,7 +1064,7 @@ class Model:
 
         _device_number_check(self._parallel_mode, self._device_number)
         if not self._metric_fns:
-            raise ValueError("The model argument 'metrics' can not be None or empty, "
+            raise ValueError("For Model.eval, the model argument 'metrics' can not be None or empty, "
                              "you should set the argument 'metrics' for model.")
         if isinstance(self._eval_network, nn.GraphCell) and dataset_sink_mode:
             raise ValueError("Sink mode is currently not supported when evaluating with a GraphCell.")
@@ -1181,13 +1182,13 @@ class Model:
             >>> # mindspore.cn.
             >>> import numpy as np
             >>> import mindspore as ms
-            >>> from mindspore import Model, context, Tensor, nn, FixedLossScaleManager
-            >>> from mindspore.context import ParallelMode
+            >>> from mindspore import Model, set_context, Tensor, nn, FixedLossScaleManager, GRAPH_MODE
+            >>> from mindspore import ParallelMode, set_auto_parallel_context
             >>> from mindspore.communication import init
             >>>
-            >>> context.set_context(mode=context.GRAPH_MODE)
+            >>> set_context(mode=GRAPH_MODE)
             >>> init()
-            >>> context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+            >>> set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
             >>>
             >>> # For details about how to build the dataset, please refer to the tutorial
             >>> # document on the official website.
@@ -1237,13 +1238,13 @@ class Model:
             >>> # mindspore.cn.
             >>> import numpy as np
             >>> import mindspore as ms
-            >>> from mindspore import Model, context, Tensor
-            >>> from mindspore.context import ParallelMode
+            >>> from mindspore import Model, set_context, Tensor, GRAPH_MODE
+            >>> from mindspore import ParallelMode, set_auto_parallel_context
             >>> from mindspore.communication import init
             >>>
-            >>> context.set_context(mode=context.GRAPH_MODE)
+            >>> set_context(mode=GRAPH_MODE)
             >>> init()
-            >>> context.set_auto_parallel_context(full_batch=True, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+            >>> set_auto_parallel_context(full_batch=True, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
             >>> input_data = Tensor(np.random.randint(0, 255, [1, 1, 32, 32]), ms.float32)
             >>> model = Model(Net())
             >>> predict_map = model.infer_predict_layout(input_data)

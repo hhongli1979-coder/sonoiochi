@@ -164,7 +164,7 @@ bool CollectiveManager::Initialize() {
   // Step 4: Create global communication group.
   MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
   if (!CreateCommunicationGroup(device_comm_lib_instance_->global_group_name(), global_group_ranks_)) {
-    MS_LOG(ERROR) << "Failed to initialize host communication library.";
+    MS_LOG(ERROR) << "Failed to create group " << device_comm_lib_instance_->global_group_name();
     return false;
   }
 

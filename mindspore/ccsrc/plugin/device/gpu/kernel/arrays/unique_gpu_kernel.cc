@@ -19,15 +19,19 @@
 #include <utility>
 #include <string>
 #include <algorithm>
+#include "runtime/device/ms_device_shape_transfer.h"
+#include "kernel/common_utils.h"
 
 namespace mindspore {
 namespace kernel {
 namespace {
 template <typename T, typename S>
-std::unique_ptr<cukernel::GpuKernelHelperBase> CreateUniqueKernelPtr(const std::string &kernel_name) {
-  return std::make_unique<cukernel::UniqueHelperGpuKernel<T, S>>(kernel_name);
+std::unique_ptr<cukernel::GpuKernelHelperBase> CreateUniqueKernelPtr(const std::string &kernel_name,
+                                                                     const uint32_t &device_id) {
+  return std::make_unique<cukernel::UniqueHelperGpuKernel<T, S>>(kernel_name, device_id);
 }
-using UniquePtrCreatorFunc = std::function<std::unique_ptr<cukernel::GpuKernelHelperBase>(const std::string &)>;
+using UniquePtrCreatorFunc =
+  std::function<std::unique_ptr<cukernel::GpuKernelHelperBase>(const std::string &, const uint32_t &)>;
 
 const std::vector<std::pair<KernelAttr, UniquePtrCreatorFunc>> kernel_attr = {
   {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeInt32),
@@ -40,25 +44,80 @@ const std::vector<std::pair<KernelAttr, UniquePtrCreatorFunc>> kernel_attr = {
    CreateUniqueKernelPtr<int64_t, int64_t>}};
 }  // namespace
 
-bool UniqueGpuKernelMod::Init(const CNodePtr &kernel_node) {
-  kernel_node_ = kernel_node;
-  auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
-  auto index = GetMatchKernelAttrIdxWithException(kernel_node, GetOpSupport());
-  helper_ptr_ = std::move(kernel_attr[index].second(kernel_name));
-  helper_ptr_->ResetResource();
-  std::vector<std::vector<size_t>> input_shapes;
-  std::vector<std::vector<size_t>> output_shapes;
-  std::vector<size_t> shape = AnfAlgo::GetInputDeviceShapeAdaptively(kernel_node, 0);
-  is_null_input_ = CHECK_SHAPE_NULL(shape, kernel_name, "input");
+bool UniqueGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                              const std::vector<KernelTensorPtr> &outputs) {
+  base_operator_ = base_operator;
+  inputs_ = inputs;
+  outputs_ = outputs;
+  auto [is_match, index] = MatchKernelAttr(GetKernelAttrFromTensors(inputs, outputs), GetOpSupport());
+  if (!is_match) {
+    return false;
+  }
+  helper_ptr_ = kernel_attr[index].second(kernel_name_, device_id_);
+  std::vector<std::vector<int64_t>> input_shapes;
+  std::vector<std::vector<int64_t>> output_shapes;
+  if (inputs.empty()) {
+    MS_LOG(ERROR) << "Invalid inputs is empty.";
+    return false;
+  }
+  std::vector<size_t> shape =
+    std::vector<size_t>(inputs[0]->GetDeviceShapeAdaptively().begin(), inputs[0]->GetDeviceShapeAdaptively().end());
+  is_null_input_ = CHECK_SHAPE_NULL(shape, kernel_name_, "input");
   if (is_null_input_) {
     InitSizeLists();
     return true;
   }
-  input_shapes.emplace_back(shape);
+
+  input_shapes.emplace_back(inputs[0]->GetDeviceShapeAdaptively());
   helper_ptr_->CalMemSize(input_shapes, output_shapes);
   InitSizeLists();
-  is_need_updateop_ = true;
+  is_need_retrieve_output_shape_ = true;
+  if (!is_input_dynamic_shape_.has_value()) {
+    bool is_input_dynamic_shape = false;
+    for (const auto &input : inputs) {
+      auto input_shape = input->GetShapeVector();
+      if (std::any_of(input_shape.begin(), input_shape.end(), [](int64_t dim) { return dim < 0; })) {
+        is_input_dynamic_shape = true;
+        break;
+      }
+    }
+    is_input_dynamic_shape_ = is_input_dynamic_shape;
+  }
   return true;
+}
+
+int UniqueGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                               const std::vector<KernelTensorPtr> &outputs,
+                               const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  if (is_input_dynamic_shape_.has_value() && is_input_dynamic_shape_.value()) {
+    DestroyResource();
+    ResetResource();
+    if (!Init(base_operator, inputs, outputs)) {
+      return KRET_RESIZE_FAILED;
+    }
+    return 0;
+  } else {
+    base_operator_ = base_operator;
+    inputs_ = inputs;
+    outputs_ = outputs;
+    return 0;
+  }
+}
+
+void UniqueGpuKernelMod::SyncData() {
+  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream_ptr_)),
+                                     "cudaStreamSynchronized failed");
+  size_t output_num = outputs_.size();
+  for (size_t i = 0; i < output_num; ++i) {
+    std::vector<int64_t> shape = outputs_[i]->GetShapeVector();
+    if (i == 0) {
+      auto dyn_out = helper_ptr_->GetOutputTensorInfo();
+      MS_EXCEPTION_IF_CHECK_FAIL(dyn_out.shapes.size() == 1 && dyn_out.shapes[0].size() == 1,
+                                 "Unique output info error.");
+      shape[0] = dyn_out.shapes[0][0];
+    }
+    outputs_[i]->SetShapeVector(std::vector<int64_t>(shape.begin(), shape.end()));
+  }
 }
 
 std::vector<KernelAttr> UniqueGpuKernelMod::GetOpSupport() {

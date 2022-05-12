@@ -94,17 +94,17 @@ void RollingCpuKernelFunc<T, S>::InitFunc(const CNodePtr &kernel_node) {
   auto method = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, METHOD);
   if (kValidMethods.find(method) == kValidMethods.end()) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the 'method' should be in (max, min, sum, mean, std, var), but got " << method;
+                      << "', the 'method' must be in (max, min, sum, mean, std, var), but got " << method;
   }
   method_ = kValidMethods.at(method);
   auto window = common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, WINDOW);
   if (window <= 0) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'window' should be greater than 0, but got " << window;
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'window' must be greater than 0, but got " << window;
   }
   window_ = LongToInt(window);
   min_periods_ = common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, MIN_PERIODS);
   if (min_periods_ <= 0) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'min_periods' should be greater than 0, but got "
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'min_periods' must be greater than 0, but got "
                       << min_periods_;
   }
   center_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, CENTER);
@@ -112,7 +112,7 @@ void RollingCpuKernelFunc<T, S>::InitFunc(const CNodePtr &kernel_node) {
   size_t axis_t = axis < 0 ? LongToSize(axis + SizeToLong(input_shape.size())) : LongToSize(axis);
   closed_ = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, CLOSED);
   if (axis_t >= input_shape.size()) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'axis' should be less than the dimension of input tensor "
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'axis' must be less than the dimension of input tensor "
                       << input_shape.size() << "D, but got " << axis_t;
   }
   axisIterator_.Init(input_shape, axis_t);
@@ -203,7 +203,7 @@ void RollingCpuKernelFunc<T, S>::MethodSwitch() {
       break;
     default:
       MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                        << "', the 'method' should be in (max, min, sum, mean, std, var), but got " << method_;
+                        << "', the 'method' must be in (max, min, sum, mean, std, var), but got " << method_;
   }
 }
 
@@ -225,33 +225,29 @@ bool RollingCpuKernelFunc<T, S>::RunFunc(const std::vector<AddressPtr> &inputs,
     nan_value = 0;
   }
 
-  std::vector<common::Task> tasks;
-  tasks.reserve(axisIterator_.OuterSize() * axisIterator_.InnerSize());
-  for (size_t i = 0; i < axisIterator_.OuterSize(); ++i) {
-    for (size_t j = 0; j < axisIterator_.InnerSize(); ++j) {
-      size_t offset = (i * axisIterator_.InnerSize() + j) * axisIterator_.AxisSize();
+  auto task = [this, nan_value, input_addr, workspace_addr, output_addr](size_t start, size_t end) {
+    size_t axis_size = axisIterator_.AxisSize();
+    AxisIterator iter(axisIterator_);
+    for (size_t index = start; index < end; index++) {
+      iter.SetOffset(index);
+
+      size_t offset = index * axisIterator_.AxisSize();
       size_t *ids = workspace_addr + offset;
-      (void)tasks.emplace_back([this, i, j, nan_value, input_addr, ids, output_addr] {
-        AxisIterator iter(axisIterator_);
-        iter.SetOffset(i, j);
+      // set indexes to avoid duplicate calculation
+      for (size_t k = 0; k < axis_size; ++k) {
+        ids[k] = iter.GetPos(k);
+      }
 
-        // set indexes to avoid duplicate calculation
-        for (size_t k = 0; k < iter.AxisSize(); ++k) {
-          ids[k] = iter.GetPos(k);
+      for (size_t w = 0; w < axis_size; ++w) {
+        if (ends_[w] - starts_[w] < static_cast<size_t>(min_periods_)) {
+          output_addr[iter.GetPos(w)] = nan_value;
+        } else {
+          output_addr[iter.GetPos(w)] = reduceMethod_(input_addr, ids, starts_[w], ends_[w]);
         }
-
-        for (size_t w = 0; w < iter.AxisSize(); ++w) {
-          if (ends_[w] - starts_[w] < static_cast<size_t>(min_periods_)) {
-            output_addr[iter.GetPos(w)] = nan_value;
-          } else {
-            output_addr[iter.GetPos(w)] = reduceMethod_(input_addr, ids, starts_[w], ends_[w]);
-          }
-        }
-        return common::SUCCESS;
-      });
+      }
     }
-  }
-  ParallelLaunch(tasks);
+  };
+  ParallelLaunchAutoSearch(task, axisIterator_.OuterSize() * axisIterator_.InnerSize(), this, &parallel_search_info_);
   return true;
 }
 

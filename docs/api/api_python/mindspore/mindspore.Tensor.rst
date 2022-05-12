@@ -8,7 +8,7 @@ mindspore.Tensor
     **参数：**
 
     - **input_data** (Union[Tensor, float, int, bool, tuple, list, numpy.ndarray]) - 被存储的数据，可以是其它Tensor，也可以是Python基本数据（如int，float，bool等），或是一个NumPy对象。默认值：None。
-    - **dtype** (:class:`mindspore.dtype`) - 用于定义该Tensor的数据类型，必须是 *mindSpore.dtype* 中定义的类型。如果该参数为None，则数据类型与 `input_data` 一致，默认值：None。
+    - **dtype** (:class:`mindspore.dtype`) - 用于定义该Tensor的数据类型，必须是 *mindspore.dtype* 中定义的类型。如果该参数为None，则数据类型与 `input_data` 一致，默认值：None。
     - **shape** (Union[tuple, list, int]) - 用于定义该Tensor的形状。如果指定了 `input_data` ，则无需设置该参数。默认值：None。
     - **init** (Initializer) - 用于在并行模式中延迟Tensor的数据的初始化，如果指定该参数，则 `dtype` 和 `shape` 也必须被指定。不推荐在非自动并行之外的场景下使用该接口。只有当调用 `Tensor.init_data` 时，才会使用指定的 `init` 来初始化Tensor数据。默认值：None。
     - **internal** (bool) - Tensor是否由框架创建。 如果为True，表示Tensor是由框架创建的，如果为False，表示Tensor是由用户创建的。默认值：False。
@@ -55,6 +55,19 @@ mindspore.Tensor
         **返回：**
 
         Tensor。如果在指定轴方向上所有Tensor元素都为True，则其值为True，否则其值为False。如果轴为None或空元组，则默认降维。
+
+    .. py:method:: cdist(input_y, p=2.0)
+
+        计算两个tensor的p-范数距离。
+
+        **参数：**
+
+        - **input_y** (tensor) - 。输入的向量。
+        - **p** (float) - P -范数距离的P值，P∈[0，∞]。默认值:2.0。
+
+        **返回：**
+
+        Tensor。p-范数距离，数据类型与输入一致。
 
     .. py:method:: argmax(axis=None)
 
@@ -124,6 +137,48 @@ mindspore.Tensor
         **异常：**
 
         - **TypeError** - 指定了无法解析的类型。
+
+    .. py:method:: bitwise_and(x)
+
+        逐元素执行两个Tensor的与运算。
+
+        更多细节参考 :func:`mindspore.ops.bitwise_and`。
+
+        **参数：**
+
+        - **x** (Tensor) - 输入张量，是一个数据类型为uint8、uint16、unint32、uint64、int8、int16、int32或int64的Tensor。
+
+        **返回：**
+
+        Tensor，是一个与 `x` 相同类型的Tensor。
+
+    .. py:method:: bitwise_or(x)
+
+        逐元素执行两个Tensor的或运算。
+
+        更多细节参考 :func:`mindspore.ops.bitwise_or`。
+
+        **参数：**
+
+        - **x** (Tensor) - 输入张量，是一个数据类型为uint8、uint16、unint32、uint64、int8、int16、int32或int64的Tensor。
+
+        **返回：**
+
+        Tensor，是一个与 `x` 相同类型的Tensor。
+
+    .. py:method:: bitwise_xor(x)
+
+        逐元素执行两个Tensor的异或运算。
+
+        更多细节参考 :func:`mindspore.ops.bitwise_xor`。
+
+        **参数：**
+
+        - **x** (Tensor) - 输入张量，是一个数据类型为uint8、uint16、unint32、uint64、int8、int16、int32或int64的Tensor。
+
+        **返回：**
+
+        Tensor，是一个与 `x` 相同类型的Tensor。
 
     .. py:method:: choose(choices, mode='clip')
 
@@ -242,14 +297,17 @@ mindspore.Tensor
         沿指定轴扩展Tensor维度。
 
         **参数：**
-            - **axis** (int) - 扩展维度指定的轴。
+
+        - **axis** (int) - 扩展维度指定的轴。
 
         **返回：**
-            Tensor, 指定轴上扩展的维度为1。
+
+        Tensor, 指定轴上扩展的维度为1。
 
         **异常：**
-            - **TypeError** - axis不是int类型。
-            - **ValueError** - axis的取值不在[-self.ndim - 1, self.ndim + 1)。
+
+        - **TypeError** - axis不是int类型。
+        - **ValueError** - axis的取值不在[-self.ndim - 1, self.ndim + 1)。
 
     .. py:method:: fill(value)
 
@@ -374,16 +432,19 @@ mindspore.Tensor
         根据mask矩阵，将值为True对应位置填充为value值。mask矩阵的shape必须与原Tensor相同。
 
         **参数：**
-            - **mask** (Tensor[bool]) - mask矩阵，值为bool类型的Tensor。
-            - **value** (Union[int, float]) - 填充值，可以为int或float类型。
+
+        - **mask** (Tensor[bool]) - mask矩阵，值为bool类型的Tensor。
+        - **value** (Union[int, float]) - 填充值，可以为int或float类型。
 
         **返回：**
-            Tensor, shape和dtype与原Tensor相同。
+
+        Tensor, shape和dtype与原Tensor相同。
 
         **异常：**
-            - **TypeError** - mask不是Tensor。
-            - **TypeError** - mask不是bool类型的Tensor。
-            - **TypeError** - value不是int或float类型。
+
+        - **TypeError** - mask不是Tensor。
+        - **TypeError** - mask不是bool类型的Tensor。
+        - **TypeError** - value不是int或float类型。
 
     .. py:method:: max(axis=None, keepdims=False, initial=None, where=True)
 
@@ -441,20 +502,23 @@ mindspore.Tensor
         沿指定轴，指定起始位置获取指定长度的Tensor。
 
         **参数：**
-            - **axis** (int) - 指定的轴。
-            - **start** (int) - 指定的起始位置。
-            - **length** (int) - 指定的长度。
+
+        - **axis** (int) - 指定的轴。
+        - **start** (int) - 指定的起始位置。
+        - **length** (int) - 指定的长度。
 
         **返回：**
-            Tensor。
+
+        Tensor。
 
         **异常：**
-            - **TypeError** - axis不是int类型。
-            - **TypeError** - start不是int类型。
-            - **TypeError** - length不是int类型。
-            - **ValueError** - axis取值不在[0, ndim-1]范围内。
-            - **ValueError** - start取值不在[0, shape[axis]-1]范围内。
-            - **ValueError** - start+length超出Tensor的维度范围shape[axis]-1。
+
+        - **TypeError** - axis不是int类型。
+        - **TypeError** - start不是int类型。
+        - **TypeError** - length不是int类型。
+        - **ValueError** - axis取值不在[0, ndim-1]范围内。
+        - **ValueError** - start取值不在[0, shape[axis]-1]范围内。
+        - **ValueError** - start+length超出Tensor的维度范围shape[axis]-1。
 
     .. py:method:: nbytes
         :property:
@@ -465,6 +529,14 @@ mindspore.Tensor
         :property:
 
         返回Tensor维度的数量。
+
+    .. py:method:: nonzero()
+
+        计算x中非零元素的下标。
+
+        **返回：**
+
+        Tensor，维度为2，类型为int64。
 
     .. py:method:: ptp(axis=None, keepdims=False)
 
@@ -544,6 +616,14 @@ mindspore.Tensor
 
         Tensor。
 
+    .. py:method:: round()
+
+        将Tensor进行四舍五入到最接近的整数数值。
+
+        **返回：**
+
+        Tensor，shape和数据类型与原Tensor相同。
+
     .. py:method:: searchsorted(v, side='left', sorter=None)
 
         查找应插入元素以保存顺序的位置索引。
@@ -561,6 +641,29 @@ mindspore.Tensor
         **异常：**
 
         - **ValueError** - `side` 或 `sorter` 的参数无效。
+
+    .. py:method:: space_to_batch_nd(block_shape, paddings)
+
+        将空间维度划分为对应大小的块，然后在批次维度重排张量。
+
+        **参数：**
+
+        - **block_shape** (list[int], tuple[int], int) - 块形状描述空间维度为分割的个数。
+        - **paddings** (tuple, list) - 空间维度的填充大小。
+
+        **返回：**
+
+        Tensor，经过划分排列之后的结果。
+
+        **异常：**
+
+        - **TypeError** - 如果 `block_shape` 不是 list, tuple 或者 int。
+        - **TypeError** - 如果 `paddings` 不是 list 或者 tuple。
+        - **ValueError** - 如果当 `block_shape` 为 list 或 tuple， `block_shape` 不是一维。
+        - **ValueError** - 如果 Ascend 平台上 `block_shape` 长度不是2。
+        - **ValueError** - 如果 `paddings` 的形状不是 (2, M), 其中 M 为 `block_shape` 的长度。
+        - **ValueError** - 如果 `block_shape` 的元素不是大于一的整数。
+        - **ValueError** - 如果 `paddings` 的元素不是非负的整数。
 
     .. py:method:: shape
         :property:
@@ -677,6 +780,49 @@ mindspore.Tensor
 
         - **ValueError** - `axis` 超出范围，或 `mode` 被设置为'raise'、'wrap'和'clip'以外的值。
 
+    .. py:method:: tensor_scatter_add(indices, updates)
+
+        根据指定的更新值和输入索引，通过相加运算更新本Tensor的值。当同一索引有不同值时，更新的结果将是所有值的总和。
+
+        .. note::
+            如果 `indices` 的某些值超出范围，则相应的 `updates` 不会更新到 `input_x` ，而不是抛出索引错误。
+
+        **参数：**
+
+        - **indices** (Tensor) - Tensor的索引，数据类型为int32或int64的。其rank必须至少为2。
+        - **updates** (Tensor) - 指定与本Tensor相加操作的Tensor，其数据类型与该Tensor相同。updates.shape应等于indices.shape[:-1] + self.shape[indices.shape[-1]:]。
+
+        **返回：**
+
+        Tensor，shape和数据类型与原Tensor相同。
+
+        **异常：**
+
+        - **TypeError** - `indices` 的数据类型既不是int32，也不是int64。
+        - **ValueError** - Tensor的shape长度小于 `indices` 的shape的最后一个维度。
+
+    .. py:method:: tensor_scatter_div(indices, updates)
+
+        根据指定的索引, 通过除法进行计算, 将输出赋值到输出Tensor中。
+
+        .. note::
+            - 如果 `indices` 的某些值超出范围，则相应的 `updates` 不会更新为 `input_x` ，而不是抛出索引错误。
+            - 算子无法处理除0异常, 用户需保证 `updates` 中没有0值。
+
+        **参数：**
+
+        - **indices** (Tensor) - 该Tensor的索引，数据类型为int32或int64的。其rank必须至少为2。
+        - **updates** (Tensor) - 指定与 `input_x` 相加操作的Tensor，其数据类型与输入相同。updates.shape应等于indices.shape[:-1] + input_x.shape[indices.shape[-1]:]。
+
+        **返回：**
+
+        Tensor，shape和数据类型与该Tensor相同。
+
+        **异常：**
+
+        - **TypeError** - `indices` 的数据类型不是int32，也不是int64。
+        - **ValueError** - Tensor的shape长度小于 `indices` 的shape的最后一个维度。
+
     .. py:method:: to_tensor(slice_index=None, shape=None, opt_shard_group=None)
 
         返回init_data()的结果，并获取此Tensor的数据。
@@ -759,7 +905,7 @@ mindspore.Tensor
 
     .. py:method:: view(*shape)
 
-        根据输入shape重新创建一个Tensor，与原Tensor数据相同。
+        根据输入shape重新创建一个Tensor，与原Tensor数据相同。该方法与reshape方法相同，都是依靠底层reshape算子实现的。
 
         **参数：**
 
@@ -767,4 +913,4 @@ mindspore.Tensor
 
         **返回：**
 
-        Tensor，具有与输入shape相同的维度。
+        Tensor，具有与入参 `shape` 相同的维度。

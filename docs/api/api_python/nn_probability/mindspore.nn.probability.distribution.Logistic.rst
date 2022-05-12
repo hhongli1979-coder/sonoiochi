@@ -16,7 +16,7 @@ mindspore.nn.probability.distribution.Logistic
     - **loc** (int, float, list, numpy.ndarray, Tensor) - Logistic分布的位置。默认值：None。
     - **scale** (int, float, list, numpy.ndarray, Tensor) - Logistic分布的尺度。默认值：None。
     - **seed** (int) - 采样时使用的种子。如果为None，则使用全局种子。默认值：None。
-    - **dtype** (mindspore.dtype) - 事件样例的类型。默认值：mindspore.float32。
+    - **dtype** (mindspore.dtype) - 事件样例的类型。默认值：mstype.float32。
     - **name** (str) - 分布的名称。默认值：'Logistic'。
 
     .. note:: 
@@ -206,6 +206,7 @@ mindspore.nn.probability.distribution.Logistic
         计算标准差。
 
         **参数：**
+        
         - **loc** (Tensor) - 分布位置参数。默认值：None。
         - **scale** (Tensor) - 分布比例参数。默认值：None。
 

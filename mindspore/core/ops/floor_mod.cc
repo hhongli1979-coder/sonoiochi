@@ -24,7 +24,7 @@
 #include "abstract/abstract_value.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -81,8 +81,8 @@ TypePtr FloorModInferType(const PrimitivePtr &primitive, const std::vector<Abstr
     } else {
       MS_EXCEPTION(TypeError)
         << "For '" << op_name
-        << "', Complex math binary op expecting Tensor [complex64, complex64],[complex64, float32], [float32, "
-           "complex64],[complex128, complex128],[complex128, float64], [float64, complex128], but got["
+        << "', complex math binary op expecting Tensor [complex64, complex64], [complex64, float32], [float32, "
+           "complex64], [complex128, complex128], [complex128, float64], [float64, complex128], but got ["
         << type_x->ToString() << ", " << type_y->ToString() << "].";
     }
   }
@@ -91,7 +91,7 @@ TypePtr FloorModInferType(const PrimitivePtr &primitive, const std::vector<Abstr
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(FloorMod, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(FloorMod, BaseOperator);
 AbstractBasePtr FloorModInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                               const std::vector<AbstractBasePtr> &input_args) {
   auto type = FloorModInferType(primitive, input_args);

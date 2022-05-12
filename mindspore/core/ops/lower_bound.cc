@@ -16,7 +16,7 @@
 
 #include "ops/lower_bound.h"
 #include "ops/op_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
 
@@ -29,16 +29,16 @@ abstract::ShapePtr LowerBoundInferShape(const PrimitivePtr &primitive, const std
   size_t size_exp = 2;
   if (x_shape.size() != size_exp) {
     MS_EXCEPTION(ValueError) << "For '" << primitive->name()
-                             << "', The rank of sorted_x need to be equal to 2, but got " << values_shape.size();
+                             << "', the rank of sorted_x must be 2, but got: " << values_shape.size() << ".";
   }
   if (values_shape.size() != size_exp) {
-    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', The rank of values need to be equal to 2, but got "
-                             << values_shape.size();
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name()
+                             << "', the rank of values must be 2, but got: " << values_shape.size() << ".";
   }
   if (x_shape[0] != values_shape[0]) {
     MS_EXCEPTION(ValueError)
       << "For '" << primitive->name()
-      << "', The first dimension of shape of sorted_x must be equal to that of values, but got shape of values: "
+      << "', the first dimension of the shape of sorted_x must be equal to that of values, but got shape of values: "
       << input_args[1]->BuildShape()->ToString() << ", shape of sorted_x:" << input_args[0]->BuildShape()->ToString()
       << ".";
   }
@@ -58,14 +58,14 @@ TypePtr LowerBoundInferType(const PrimitivePtr &primitive, const std::vector<Abs
   auto out_type_id = out_type->type_id();
   MS_EXCEPTION_IF_NULL(out_type);
   if (out_type_id != kInt32->type_id() && out_type_id != kInt64->type_id()) {
-    MS_EXCEPTION(TypeError) << "For '" << primitive->name() << "', 'out_type' must be int32 or int64, but got "
-                            << out_type;
+    MS_EXCEPTION(TypeError) << "For '" << primitive->name()
+                            << "', 'out_type' must be int32 or int64, but got: " << out_type << ".";
   }
   return out_type;
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(LowerBound, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(LowerBound, BaseOperator);
 AbstractBasePtr LowerBoundInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                 const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);

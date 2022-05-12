@@ -32,12 +32,8 @@
 #include "schema/model_generated.h"
 #include "src/executor.h"
 #include "src/tensor.h"
-#ifndef CONTROLFLOW_TENSORLIST_CLIP
 #include "src/tensorlist.h"
-#endif
-#ifndef DELEGATE_CLIP
 #include "include/api/delegate.h"
-#endif
 #if GPU_OPENCL
 #include "src/runtime/gpu/opencl/opencl_runtime.h"
 #endif
@@ -75,10 +71,8 @@ class LiteSession : public session::LiteSession {
   std::vector<std::string> GetOutputTensorNames() const override;
   mindspore::tensor::MSTensor *GetOutputByTensorName(const std::string &tensor_name) const override;
   std::unordered_map<std::string, mindspore::tensor::MSTensor *> GetOutputs() const override;
-#ifdef ENABLE_OPENGL_TEXTURE
-  int BindGLTexture2DMemory(const std::map<std::string, GLuint> &inputGLTexture,
-                            std::map<std::string, GLuint> *outputGLTexture) override;
-#endif
+  int BindGLTexture2DMemory(const std::map<std::string, unsigned int> &inputGLTexture,
+                            std::map<std::string, unsigned int> *outputGLTexture) override;
   int Resize(const std::vector<mindspore::tensor::MSTensor *> &inputs,
              const std::vector<std::vector<int>> &dims) override;
   void InitExecutionConfig(std::map<std::string, TypeId> *config) { execution_plan_ = config; }
@@ -103,25 +97,16 @@ class LiteSession : public session::LiteSession {
   void InitGraphInputMap(const lite::Model *model);
   void InitGraphOutputNodeMap(const lite::Model *model);
   void InitGraphOutputTensorMap(const lite::Model *model);
-  void AdjustModelOutputTensorInitRefCount(const lite::Model *model);
   int UpdateInputShapeMap();
   int ResizeInputs(const std::vector<mindspore::tensor::MSTensor *> &inputs, const std::vector<std::vector<int>> &dims);
   int SetAllocatorForDelegateKernels(const kernel::KernelExec *kernel);
   int PrepareKernels(const Model *model);
   int SetTensorInitRefCount(const Model *model);
-#ifdef ENABLE_V0
-  void TensorNameCompatibleWithV0(const lite::Model *model);
-#endif
-#ifndef CONTROLFLOW_TENSORLIST_CLIP
   int SetNonTaiCallSubgraphOutputInitRefCount(const std::vector<kernel::KernelExec *> &non_tail_call_kernels);
-#endif
   static int ReSizeKernels(
     const std::vector<kernel::KernelExec *> &kernels,
     const std::unordered_map<Tensor *, Tensor *> &isolate_input_map = std::unordered_map<Tensor *, Tensor *>());
   static void FreePackOpWeight(const std::vector<kernel::KernelExec *> &kernels);
-#ifdef SHARING_MODEL_WEIGHT
-  int IniPackWeightData(Model *model);
-#endif
 
  private:
   int PreCheck(Model *model);
@@ -138,6 +123,7 @@ class LiteSession : public session::LiteSession {
   bool IsIsolatedSubGraph(const kernel::KernelExec *kernel);
   void UpdateGraphOutputMap(const std::vector<kernel::KernelExec *> &kernel);
   void UpdateLinkInfoForIsolateOutput();
+  void SynIsolateInOutputDataType();
   std::unordered_map<Tensor *, Tensor *> isolate_graph_output_map_; /* <calculate-tensor,  graph-output-tensor> */
   std::unordered_map<Tensor *, Tensor *> isolate_input_map_;        /* <calculate-tensor,  src-subgraph-input-tensor> */
 

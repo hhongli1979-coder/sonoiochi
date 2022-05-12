@@ -121,6 +121,10 @@ void ParseAttrValue(const std::string &type, const std::string &attr_name, const
   } else if (type == "float") {
     auto attr_value = GetValue<float>(value);
     (*node_attr)[attr_name].set_f(attr_value);
+  } else if (type == "Type") {
+    auto attr_value = GetValue<TypePtr>(value);
+    auto type_value = static_cast<mindspore::DataType>(kernel::AicpuOpUtil::MsTypeToProtoType(attr_value->type_id()));
+    (*node_attr)[attr_name].set_type(type_value);
   } else if (type == "listInt") {
     std::vector<int64_t> attr_value;
     auto value_type = value->type();
@@ -190,6 +194,8 @@ void SetNodeAttr(const std::shared_ptr<AnfNode> &anf_node, mindspore::NodeDef *p
         attr_name = kSeed;
       } else if (attr_name == kSeed1) {
         attr_name = kSeed2;
+      } else if (attr_name == kFormat) {
+        attr_name = kDataFormat;
       }
       std::string type = attr_ptr->type();
       ParseAttrValue(type, attr_name, value, node_attr);
@@ -290,6 +296,10 @@ void SetNodedefProto(const std::shared_ptr<AnfNode> &anf_node, mindspore::NodeDe
   std::string op_name = common::AnfAlgo::GetCNodeName(anf_node);
   if (op_name == kInitDataSetQueue) {
     op_name = kInitData;
+  }
+  // when op_name is different in mindspore and aicpu
+  if (auto iter = kOpNameToAicpuOpNameMap.find(op_name); iter != kOpNameToAicpuOpNameMap.end()) {
+    op_name = iter->second;
   }
   // set op name
   proto->set_op(op_name);

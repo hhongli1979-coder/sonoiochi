@@ -156,7 +156,7 @@ class _Context:
     def __getattribute__(self, attr):
         value = object.__getattribute__(self, attr)
         if attr == "_context_handle" and value is None:
-            raise ValueError("Context handle is none in context!!!")
+            raise ValueError("Get {} failed, please check whether 'env_config_path' is correct.".format(attr))
         return value
 
     def get_param(self, param):
@@ -181,8 +181,10 @@ class _Context:
                 self.set_backend_policy("vm")
             parallel_mode = _get_auto_parallel_context("parallel_mode")
             if parallel_mode not in (ParallelMode.DATA_PARALLEL, ParallelMode.STAND_ALONE):
-                raise ValueError(f"Pynative Only support STAND_ALONE and DATA_PARALLEL for ParallelMode,"
-                                 f"but got {parallel_mode.upper()}.")
+                raise ValueError(f"Got {parallel_mode}, when the user enabled SEMI_AUTO_PARALELL or AUTO_PARALLEL, "
+                                 f"pynative mode dose not support, you should set "
+                                 f"context.set_auto_parallel_context(parallel_mode='data_parallel') "
+                                 f"or context.set_auto_parallel_context(parallel_mode='stand_alone').")
             self._context_switches.push(True, None)
         elif mode == GRAPH_MODE:
             if self.enable_debug_runtime:
@@ -282,15 +284,18 @@ class _Context:
     def set_mempool_block_size(self, mempool_block_size):
         """Set the block size of memory pool."""
         if _get_mode() == GRAPH_MODE:
-            logger.warning("Graph mode doesn't supportto set parameter 'mempool_block_size' of context currently")
+            logger.warning("Graph mode doesn't support to set parameter 'mempool_block_size' of context currently, "
+                           "you can use context.set_context to set pynative mode.")
             return
         if not Validator.check_str_by_regular(mempool_block_size, _re_pattern):
             raise ValueError("For 'context.set_context', the argument 'mempool_block_size' should be in "
-                             "correct format! Such as \"10GB\"")
+                             "correct format! Such as \"10GB\", "
+                             "but got {}".format(mempool_block_size))
         mempool_block_size_value = float(mempool_block_size[:-2])
         if mempool_block_size_value < 1.0:
             raise ValueError("For 'context.set_context',  the argument 'mempool_block_size' should be "
-                             "greater or equal to \"1GB\"")
+                             "greater or equal to \"1GB\", "
+                             "but got {}GB".format(float(mempool_block_size[:-2])))
         self.set_param(ms_ctx_param.mempool_block_size, mempool_block_size_value)
 
     def set_print_file_path(self, file_path):
@@ -539,26 +544,26 @@ def set_auto_parallel_context(**kwargs):
         ValueError: If input key is not attribute in auto parallel context.
 
     Examples:
-        >>> from mindspore import context
-        >>> context.set_auto_parallel_context(device_num=8)
-        >>> context.set_auto_parallel_context(global_rank=0)
-        >>> context.set_auto_parallel_context(gradients_mean=True)
-        >>> context.set_auto_parallel_context(gradient_fp32_sync=False)
-        >>> context.set_auto_parallel_context(parallel_mode="auto_parallel")
-        >>> context.set_auto_parallel_context(search_mode="dynamic_programming")
-        >>> context.set_auto_parallel_context(auto_parallel_search_mode="dynamic_programming")
-        >>> context.set_auto_parallel_context(parameter_broadcast=False)
-        >>> context.set_auto_parallel_context(strategy_ckpt_load_file="./strategy_stage1.ckpt")
-        >>> context.set_auto_parallel_context(strategy_ckpt_save_file="./strategy_stage1.ckpt")
-        >>> context.set_auto_parallel_context(dataset_strategy=((1, 8), (1, 8)))
-        >>> context.set_auto_parallel_context(enable_parallel_optimizer=False)
-        >>> context.set_auto_parallel_context(enable_alltoall=False)
-        >>> context.set_auto_parallel_context(all_reduce_fusion_config=[8, 160])
-        >>> context.set_auto_parallel_context(pipeline_stages=2)
+        >>> from mindspore import set_auto_parallel_context
+        >>> set_auto_parallel_context(device_num=8)
+        >>> set_auto_parallel_context(global_rank=0)
+        >>> set_auto_parallel_context(gradients_mean=True)
+        >>> set_auto_parallel_context(gradient_fp32_sync=False)
+        >>> set_auto_parallel_context(parallel_mode="auto_parallel")
+        >>> set_auto_parallel_context(search_mode="dynamic_programming")
+        >>> set_auto_parallel_context(auto_parallel_search_mode="dynamic_programming")
+        >>> set_auto_parallel_context(parameter_broadcast=False)
+        >>> set_auto_parallel_context(strategy_ckpt_load_file="./strategy_stage1.ckpt")
+        >>> set_auto_parallel_context(strategy_ckpt_save_file="./strategy_stage1.ckpt")
+        >>> set_auto_parallel_context(dataset_strategy=((1, 8), (1, 8)))
+        >>> set_auto_parallel_context(enable_parallel_optimizer=False)
+        >>> set_auto_parallel_context(enable_alltoall=False)
+        >>> set_auto_parallel_context(all_reduce_fusion_config=[8, 160])
+        >>> set_auto_parallel_context(pipeline_stages=2)
         >>> parallel_config = {"gradient_accumulation_shard": True, "parallel_optimizer_threshold": 24}
-        >>> context.set_auto_parallel_context(parallel_optimizer_config=parallel_config, enable_parallel_optimizer=True)
+        >>> set_auto_parallel_context(parallel_optimizer_config=parallel_config, enable_parallel_optimizer=True)
         >>> config = {"allreduce": {"mode": "size", "config": 32}, "allgather": {"mode": "size", "config": 32}}
-        >>> context.set_auto_parallel_context(comm_fusion=config)
+        >>> set_auto_parallel_context(comm_fusion=config)
     """
     _set_auto_parallel_context(**kwargs)
 
@@ -577,9 +582,9 @@ def get_auto_parallel_context(attr_key):
         ValueError: If input key is not attribute in auto parallel context.
 
     Examples:
-        >>> from mindspore import context
-        >>> parallel_mode = context.get_auto_parallel_context("parallel_mode")
-        >>> dataset_strategy = context.get_auto_parallel_context("dataset_strategy")
+        >>> from mindspore import get_auto_parallel_context
+        >>> parallel_mode = get_auto_parallel_context("parallel_mode")
+        >>> dataset_strategy = get_auto_parallel_context("dataset_strategy")
     """
     return _get_auto_parallel_context(attr_key)
 
@@ -629,10 +634,9 @@ def _check_target_specific_cfgs(device, arg_key):
     supported_devices = device_cfgs[arg_key]
     if device in supported_devices:
         return True
-    logger.warning(f"For 'context.set_context', "
-                   f"the argument 'device_target' only supports devices in {supported_devices}, "
-                   f"but got '{arg_key}', current device is '{device}'"
-                   f", ignore it.")
+    logger.warning(f"For 'context.set_context', when set the argument '{arg_key}', "
+                   f"the argument 'device_target' only supports devices in '{supported_devices}', "
+                   f"but got '{device}', ignore it.")
     return False
 
 
@@ -793,7 +797,7 @@ def set_context(**kwargs):
             If enable_graph_kernel is set to True, acceleration can be enabled.
             For details of graph kernel fusion, please check
             `Enabling Graph Kernel Fusion
-            <https://www.mindspore.cn/docs/programming_guide/en/master/enable_graph_kernel_fusion.html>`_.
+            <https://www.mindspore.cn/docs/en/master/design/graph_fusion_engine.html>`_.
         graph_kernel_flags (str) –
             Optimization options of graph kernel fusion, and the priority is higher when it conflicts
             with enable_graph_kernel. Only for experienced users.
@@ -828,7 +832,7 @@ def set_context(**kwargs):
 
             For more information about the enable operator tuning tool settings, please check
             `Enable the operator optimization tool
-            <https://www.mindspore.cn/docs/programming_guide/en/master/enable_auto_tune.html>`_.
+            <https://www.mindspore.cn/tutorials/experts/en/master/debug/auto_tune.html>`_.
         check_bprop (bool): Whether to check back propagation nodes. The checking ensures that the shape and dtype
             of back propagation node outputs is the same as input parameters. Default: False.
         max_call_depth (int): Specify the maximum depth of function call. Must be positive integer. Default: 1000.
@@ -837,7 +841,7 @@ def set_context(**kwargs):
             set larger too, otherwise a `core dumped` exception may be raised because of system stack overflow.
         enable_sparse (bool): Whether to enable sparsity feature. Default: False.
             For details of sparsity and sparse tensor, please check
-            `sparse tensor <https://www.mindspore.cn/docs/programming_guide/en/master/tensor.html#sparse-tensor>`_.
+            `sparse tensor <https://www.mindspore.cn/tutorials/en/master/beginner/tensor.html#sparse-tensor>`_.
         grad_for_scalar (bool):  Whether to get gradient for scalar. Default: False.
             When grad_for_scalar is set to True, the function's scalar input can be derived.
             The default value is False. Because the back-end does not support scaling operations currently,
@@ -860,32 +864,32 @@ def set_context(**kwargs):
         ValueError: If input key is not an attribute in context.
 
     Examples:
-        >>> from mindspore import context
-        >>> context.set_context(mode=context.PYNATIVE_MODE)
-        >>> context.set_context(precompile_only=True)
-        >>> context.set_context(device_target="Ascend")
-        >>> context.set_context(device_id=0)
-        >>> context.set_context(save_graphs=True, save_graphs_path="./model.ms")
-        >>> context.set_context(enable_reduce_precision=True)
-        >>> context.set_context(enable_dump=True, save_dump_path=".")
-        >>> context.set_context(enable_graph_kernel=True)
-        >>> context.set_context(graph_kernel_flags="--opt_level=2 --dump_as_text")
-        >>> context.set_context(reserve_class_name_in_scope=True)
-        >>> context.set_context(variable_memory_max_size="6GB")
-        >>> context.set_context(enable_profiling=True,
+        >>> from mindspore import set_context, PYNATIVE_MODE
+        >>> set_context(mode=PYNATIVE_MODE)
+        >>> set_context(precompile_only=True)
+        >>> set_context(device_target="Ascend")
+        >>> set_context(device_id=0)
+        >>> set_context(save_graphs=True, save_graphs_path="./model.ms")
+        >>> set_context(enable_reduce_precision=True)
+        >>> set_context(enable_dump=True, save_dump_path=".")
+        >>> set_context(enable_graph_kernel=True)
+        >>> set_context(graph_kernel_flags="--opt_level=2 --dump_as_text")
+        >>> set_context(reserve_class_name_in_scope=True)
+        >>> set_context(variable_memory_max_size="6GB")
+        >>> set_context(enable_profiling=True,
         ...                     profiling_options='{"output":"/home/data/output","training_trace":"on"}')
-        >>> context.set_context(check_bprop=True)
-        >>> context.set_context(max_device_memory="3.5GB")
-        >>> context.set_context(mempool_block_size="1GB")
-        >>> context.set_context(print_file_path="print.pb")
-        >>> context.set_context(enable_sparse=True)
-        >>> context.set_context(max_call_depth=80)
-        >>> context.set_context(env_config_path="./env_config.json")
-        >>> context.set_context(auto_tune_mode="GA,RL")
-        >>> context.set_context(grad_for_scalar=True)
-        >>> context.set_context(enable_compile_cache=True, compile_cache_path="./cache.ms")
-        >>> context.set_context(pynative_synchronize=True)
-        >>> context.set_context(runtime_num_threads=10)
+        >>> set_context(check_bprop=True)
+        >>> set_context(max_device_memory="3.5GB")
+        >>> set_context(mempool_block_size="1GB")
+        >>> set_context(print_file_path="print.pb")
+        >>> set_context(enable_sparse=True)
+        >>> set_context(max_call_depth=80)
+        >>> set_context(env_config_path="./env_config.json")
+        >>> set_context(auto_tune_mode="GA,RL")
+        >>> set_context(grad_for_scalar=True)
+        >>> set_context(enable_compile_cache=True, compile_cache_path="./cache.ms")
+        >>> set_context(pynative_synchronize=True)
+        >>> set_context(runtime_num_threads=10)
     """
     ctx = _context()
     # set device target first
@@ -932,9 +936,9 @@ def get_context(attr_key):
     Raises:
         ValueError: If input key is not an attribute in context.
     Examples:
-        >>> from mindspore import context
-        >>> context.get_context("device_target")
-        >>> context.get_context("device_id")
+        >>> from mindspore import get_context
+        >>> get_context("device_target")
+        >>> get_context("device_id")
     """
     ctx = _context()
     device = ctx.get_param(ms_ctx_param.device_target)
@@ -1023,8 +1027,8 @@ def set_ps_context(**kwargs):
         ValueError: If input key is not the attribute in parameter server training mode context.
 
     Examples:
-        >>> from mindspore import context
-        >>> context.set_ps_context(enable_ps=True, enable_ssl=True, client_password='123456', server_password='123456')
+        >>> from mindspore import set_ps_context
+        >>> set_ps_context(enable_ps=True, enable_ssl=True, client_password='123456', server_password='123456')
     """
     _set_ps_context(**kwargs)
 
@@ -1045,8 +1049,8 @@ def get_ps_context(attr_key):
         ValueError: If input key is not attribute in auto parallel context.
 
     Examples:
-        >>> from mindspore import context
-        >>> context.get_ps_context("enable_ps")
+        >>> from mindspore import get_ps_context
+        >>> get_ps_context("enable_ps")
     """
     return _get_ps_context(attr_key)
 
@@ -1140,7 +1144,8 @@ def set_fl_context(**kwargs):
         ValueError: If input key is not the attribute in federated learning mode context.
 
     Examples:
-        >>> context.set_fl_context(enable_fl=True, server_mode='FEDERATED_LEARNING')
+        >>> from mindspore import set_fl_context
+        >>> set_fl_context(enable_fl=True, server_mode='FEDERATED_LEARNING')
     """
     _set_ps_context(**kwargs)
 
@@ -1160,6 +1165,7 @@ def get_fl_context(attr_key):
         ValueError: If input key is not attribute in federated learning mode context.
 
     Examples:
-        >>> context.get_fl_context("server_mode")
+        >>> from mindspore import get_fl_context
+        >>> get_fl_context("server_mode")
     """
     return _get_ps_context(attr_key)

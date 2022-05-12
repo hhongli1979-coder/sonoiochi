@@ -8,10 +8,6 @@ include_directories(${TOP_DIR}/mindspore/ccsrc/plugin/device/cpu/kernel)
 
 include(${TOP_DIR}/cmake/external_libs/gtest.cmake)
 
-if(MSLITE_ENABLE_V0)
-    add_definitions(-DENABLE_V0)
-endif()
-
 if(MSLITE_ENABLE_RUNTIME_CONVERT)
     add_definitions(-DRUNTIME_CONVERT)
 endif()
@@ -70,6 +66,17 @@ if(MSLITE_GPU_BACKEND STREQUAL opencl)
                 )
         list(APPEND TEST_UT_SRC ${TEST_GPU_UT_SRC})
     endif()
+endif()
+
+if(MSLITE_GPU_BACKEND STREQUAL cuda)
+    set(CUDA_PATH $ENV{CUDA_HOME})
+    include_directories(${CUDA_PATH}/include)
+    include_directories(${CCSRC_DIR}/plugin/device/gpu/kernel)
+    include_directories(${CUDA_PATH})
+    file(GLOB_RECURSE TEST_GPU_UT_SRC
+            ${TEST_DIR}/ut/src/runtime/kernel/cuda/*.cc
+            )
+    list(APPEND TEST_UT_SRC ${TEST_GPU_UT_SRC})
 endif()
 
 if(MSLITE_ENABLE_INT8)
@@ -211,7 +218,14 @@ if(MSLITE_ENABLE_CONVERTER AND (NOT MSLITE_ENABLE_RUNTIME_CONVERT))
             preprocess_mid
             config_parser_mid
             coder_mid
+            ccsrc_debug_common_mid_
+            mindir_proto_mid
+            _mindspore_transform_express_ir_obj
+            mindir_serializer_mid
             )
+    if(SUPPORT_TRAIN)
+        target_link_libraries(lite-test-converter train_cpu_kernel_mid)
+    endif()
 endif()
 
 if(MSLITE_ENABLE_CONVERTER)

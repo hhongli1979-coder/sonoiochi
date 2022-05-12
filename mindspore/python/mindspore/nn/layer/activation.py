@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,13 +15,14 @@
 """activation"""
 import numpy as np
 
-from mindspore._checkparam import Validator as validator
+from mindspore._checkparam import Rel, Validator as validator
 from mindspore._extends import cell_attr_register
 from mindspore.common import dtype as mstype
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
 from mindspore.ops import functional as F
 from mindspore.ops import operations as P
+from mindspore.ops.primitive import constexpr
 from ..cell import Cell
 
 __all__ = ['Softmax',
@@ -29,9 +30,11 @@ __all__ = ['Softmax',
            'ReLU',
            'ReLU6',
            'Tanh',
+           'Hardtanh',
            'GELU',
            'FastGelu',
            'Sigmoid',
+           'Softsign',
            'PReLU',
            'get_activation',
            'LeakyReLU',
@@ -269,7 +272,8 @@ class ReLU(Cell):
     Activation_function#/media/File:Activation_rectified_linear.svg>`_ .
 
     Inputs:
-        - **x** (Tensor) - The input of ReLU is a Tensor of any dimension. The data type is `number <https://www.mindspore.cn/docs/api/en/master/api_python/mindspore.html#mindspore.dtype>`_ .
+        - **x** (Tensor) - The input of ReLU is a Tensor of any dimension. The data type is `number <https://www.mind
+          spore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ .
 
     Outputs:
         Tensor, with the same type and shape as the `x`.
@@ -437,6 +441,77 @@ class Tanh(Cell):
 
     def construct(self, x):
         return self.tanh(x)
+
+
+@constexpr
+def _dtype_check(x_dtype, prim_name):
+    """Check dtype."""
+    if x_dtype not in [mstype.float32, mstype.float16]:
+        raise TypeError("For {}, the x_dtype must be float32 or float16, but got {}.".format(prim_name, x_dtype))
+
+
+class Hardtanh(Cell):
+    r"""
+    HardTanh activation function.
+
+    Applies the HardTanh function element-wise. The activation function is defined as:
+
+    .. math::
+        \text{HardTanh}(x) = \begin{cases}
+            1, & \text{ if } x > 1; \\
+            -1, & \text{ if } x < -1; \\
+            x, & \text{ otherwise. }
+        \end{cases}
+
+    Linear region range :math:`[-1, 1]` can be adjusted using `min_val` and `max_val`.
+
+    Args:
+        min_val (Union[int, float]): Minimum value of the linear region range. Default: -1.0.
+        max_val (Union[int, float]): Maximum value of the linear region range. Default: 1.0.
+
+    Inputs:
+        - **x** (Tensor) - The input of Hardtanh with data type of float16 or float32.
+          The shape is :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+
+    Outputs:
+        Tensor, which has the same type as `x`.
+
+    Raises:
+        TypeError: If dtype of `x` is neither float16 nor float32.
+        TypeError: If dtype of `min_val` is neither float nor int.
+        TypeError: If dtype of `max_val` is neither float nor int.
+        ValueError: If `max_val` is less than `min_val`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([-1, -2, 0, 2, 1]), mindspore.float16)
+        >>> hardtanh = nn.Hardtanh(min_val=-1.0, max_val=1.0)
+        >>> output = hardtanh(x)
+        >>> print(output)
+        [-1. -1.  0.  1.  1.]
+    """
+
+    def __init__(self, min_val=-1.0, max_val=1.0):
+        """Initialize Hardtanh."""
+        super(Hardtanh, self).__init__()
+        validator.check_value_type('min_val', min_val, [float, int], self.cls_name)
+        validator.check_value_type('max_val', max_val, [float, int], self.cls_name)
+        validator.check_number("max_val", max_val, min_val, Rel.GE, self.cls_name)
+
+        self.max = P.Maximum()
+        self.min = P.Minimum()
+        self.min_val = min_val
+        self.max_val = max_val
+        self.dtype = P.DType()
+
+    def construct(self, x):
+        _dtype_check(self.dtype(x), self.cls_name)
+
+        x = self.max(x, self.min_val)
+        x = self.min(x, self.max_val)
+        return x
 
 
 class GELU(Cell):
@@ -611,6 +686,49 @@ class Sigmoid(Cell):
         return self.sigmoid(x)
 
 
+class Softsign(Cell):
+    r"""
+    Softsign activation function.
+
+    Applies the Softsign function element-wise.
+
+    Softsign is defined as:
+
+    .. math::
+
+        \text{SoftSign}(x) = \frac{x}{1 + |x|}
+
+    Inputs:
+        - **input_x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
+          additional dimensions, with float16 or float32 data type.
+
+    Outputs:
+        Tensor, with the same type and shape as the `input_x`.
+
+    Raises:
+        TypeError: If `input_x` is not a Tensor.
+        TypeError: If dtype of `input_x` is neither float16 nor float32.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor(np.array([0, -1, 2, 30, -30]), mindspore.float32)
+        >>> softsign = nn.Softsign()
+        >>> output = softsign(input_x)
+        >>> print(output)
+        [ 0.        -0.5         0.6666667  0.9677419 -0.9677419]
+    """
+
+    def __init__(self):
+        """Initialize Softsign."""
+        super(Softsign, self).__init__()
+        self.softsign = P.Softsign()
+
+    def construct(self, x):
+        return self.softsign(x)
+
+
 class PReLU(Cell):
     r"""
     PReLU activation function.
@@ -664,6 +782,7 @@ class PReLU(Cell):
            [0.9 0.9]]]]
 
     """
+
     @cell_attr_register(attrs="")
     def __init__(self, channel=1, w=0.25):
         """Initialize PReLU."""
@@ -675,20 +794,20 @@ class PReLU(Cell):
             w = Tensor(tmp, dtype=mstype.float32)
         elif isinstance(w, list):
             if len(w) != channel:
-                raise ValueError(f"For '{self.cls_name}', the length of 'w' should be equal to the 'channel' when "
+                raise ValueError(f"For '{self.cls_name}', the length of 'w' must be equal to the 'channel' when "
                                  f"the 'w' is a list, but got the length of 'w': {len(w)}, the 'channel': {channel}.")
 
             for i in w:
                 if not isinstance(i, (float, np.float32)):
-                    raise ValueError(f"For '{self.cls_name}', all elements in 'w' should be "
+                    raise ValueError(f"For '{self.cls_name}', all elements in 'w' must be "
                                      f"float when the 'w' is a list, but got {i}.")
             w = Tensor(w, dtype=mstype.float32)
         elif isinstance(w, Tensor):
             if w.dtype not in (mstype.float16, mstype.float32):
-                raise ValueError(f"For '{self.cls_name}', the dtype of 'w' should be float16 or "
+                raise ValueError(f"For '{self.cls_name}', the dtype of 'w' must be float16 or "
                                  f"float32 when the 'w' is a tensor, but got {w.dtype}.")
             if len(w.shape) != 1 or w.shape[0] != channel:
-                raise ValueError(f"For '{self.cls_name}', the dimension of 'w' should be 1, and the elements number "
+                raise ValueError(f"For '{self.cls_name}', the dimension of 'w' must be 1, and the elements number "
                                  f"should be equal to the 'channel' when the 'w' is a tensor, "
                                  f"but got 'w' shape {w.shape}, the 'channel' {channel}.")
         else:
@@ -947,10 +1066,12 @@ _activation = {
     'relu': ReLU,
     'relu6': ReLU6,
     'tanh': Tanh,
+    'hardtanh': Hardtanh,
     'gelu': GELU,
     'fast_gelu': FastGelu,
     'elu': ELU,
     'sigmoid': Sigmoid,
+    'softsign': Softsign,
     'prelu': PReLU,
     'leakyrelu': LeakyReLU,
     'hswish': HSwish,
@@ -985,5 +1106,5 @@ def get_activation(name, prim_name=None):
         return None
 
     if name not in _activation:
-        raise KeyError(f"{msg_prefix} 'name' should be in {list(_activation.keys())}, but got {name}.")
+        raise KeyError(f"{msg_prefix} 'name' must be in {list(_activation.keys())}, but got {name}.")
     return _activation[name]()

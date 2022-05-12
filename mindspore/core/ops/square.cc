@@ -15,7 +15,7 @@
  */
 
 #include "ops/square.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
@@ -47,9 +47,7 @@ TypePtr SquareInferType(const PrimitivePtr &prim, const std::vector<AbstractBase
   auto x_dtype = input_args[kInputIndex0]->BuildType();
   MS_EXCEPTION_IF_NULL(x_dtype);
   if (!x_dtype->isa<TensorType>()) {
-    MS_EXCEPTION(TypeError) << "For Primitive['Square'], the input argument['x'] "
-                               "must be a Tensor but got "
-                            << x_dtype->ToString() << ".";
+    MS_EXCEPTION(TypeError) << "For 'Square', the input 'x' must be a Tensor, but got " << x_dtype->ToString() << ".";
   }
   return x_dtype;
 }
@@ -147,7 +145,7 @@ ValuePtr SquareInferValue(const PrimitivePtr &prim, const std::vector<AbstractBa
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(Square, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(Square, BaseOperator);
 REGISTER_PRIMITIVE_EVAL_IMPL(Square, prim::kPrimSquare, SquareInfer, SquareInferValue, true);
 }  // namespace ops
 }  // namespace mindspore

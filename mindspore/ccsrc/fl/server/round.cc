@@ -15,17 +15,24 @@
  */
 
 #include "fl/server/round.h"
+
 #include <memory>
 #include <string>
-#include "fl/server/server.h"
+
 #include "fl/server/iteration.h"
+#include "fl/server/kernel/round/update_model_kernel.h"
+#include "fl/server/server.h"
+#include "fl/server/common.h"
 
 namespace mindspore {
 namespace fl {
 namespace server {
 class Server;
 class Iteration;
-std::atomic<uint32_t> kPrintTimes = 0;
+std::atomic<uint32_t> kJobNotReadyPrintTimes = 0;
+std::atomic<uint32_t> kJobNotAvailablePrintTimes = 0;
+std::atomic<uint32_t> kClusterSafeModePrintTimes = 0;
+
 const uint32_t kPrintTimesThreshold = 3000;
 Round::Round(const std::string &name, bool check_timeout, size_t time_window, bool check_count, size_t threshold_count,
              bool server_num_as_threshold)
@@ -123,8 +130,6 @@ void Round::BindRoundKernel(const std::shared_ptr<kernel::RoundKernel> &kernel) 
 
 void Round::LaunchRoundKernel(const std::shared_ptr<ps::core::MessageHandler> &message) {
   MS_ERROR_IF_NULL_WO_RET_VAL(message);
-  MS_ERROR_IF_NULL_WO_RET_VAL(kernel_);
-
   std::string reason = "";
   if (!IsServerAvailable(&reason)) {
     if (!message->SendResponse(reason.c_str(), reason.size())) {
@@ -133,6 +138,8 @@ void Round::LaunchRoundKernel(const std::shared_ptr<ps::core::MessageHandler> &m
     }
     return;
   }
+
+  MS_ERROR_IF_NULL_WO_RET_VAL(kernel_);
   (void)(Iteration::GetInstance().running_round_num_++);
   bool ret = kernel_->Launch(reinterpret_cast<const uint8_t *>(message->data()), message->len(), message);
   // Must send response back no matter what value Launch method returns.
@@ -140,6 +147,7 @@ void Round::LaunchRoundKernel(const std::shared_ptr<ps::core::MessageHandler> &m
     MS_LOG(DEBUG) << "Launching round kernel of round " + name_ + " failed.";
   }
   (void)(Iteration::GetInstance().running_round_num_--);
+  kernel_->CalculateReceiveData(message->len());
   return;
 }
 
@@ -191,25 +199,35 @@ bool Round::IsServerAvailable(std::string *reason) {
     return true;
   }
 
+  if (!Server::GetInstance().IsReady()) {
+    if (kJobNotReadyPrintTimes % kPrintTimesThreshold == 0) {
+      MS_LOG(WARNING) << "The server's training job is not ready, please retry " + name_ + " later.";
+      kJobNotReadyPrintTimes = 0;
+    }
+    kJobNotReadyPrintTimes += 1;
+    *reason = ps::kJobNotReady;
+    return false;
+  }
+
   // If the server state is Disable or Finish, refuse the request.
   if (Iteration::GetInstance().instance_state() == InstanceState::kDisable ||
       Iteration::GetInstance().instance_state() == InstanceState::kFinish) {
-    if (kPrintTimes % kPrintTimesThreshold == 0) {
+    if (kJobNotAvailablePrintTimes % kPrintTimesThreshold == 0) {
       MS_LOG(WARNING) << "The server's training job is disabled or finished, please retry " + name_ + " later.";
-      kPrintTimes = 0;
+      kJobNotAvailablePrintTimes = 0;
     }
-    kPrintTimes += 1;
+    kJobNotAvailablePrintTimes += 1;
     *reason = ps::kJobNotAvailable;
     return false;
   }
 
   // If the server is still in safemode, reject the request.
   if (Server::GetInstance().IsSafeMode()) {
-    if (kPrintTimes % kPrintTimesThreshold == 0) {
+    if (kClusterSafeModePrintTimes % kPrintTimesThreshold == 0) {
       MS_LOG(WARNING) << "The cluster is still in safemode, please retry " << name_ << " later.";
-      kPrintTimes = 0;
+      kClusterSafeModePrintTimes = 0;
     }
-    kPrintTimes += 1;
+    kClusterSafeModePrintTimes += 1;
     *reason = ps::kClusterSafeMode;
     return false;
   }
@@ -232,6 +250,32 @@ void Round::InitkernelClientVisitedNum() { kernel_->InitClientVisitedNum(); }
 void Round::InitkernelClientUploadLoss() { kernel_->InitClientUploadLoss(); }
 
 float Round::kernel_upload_loss() const { return kernel_->upload_loss(); }
+
+std::vector<std::pair<uint64_t, uint32_t>> Round::GetUpdateModelCompleteInfo() const {
+  if (name_ == kUpdateModel) {
+    auto update_model_model_ptr = std::dynamic_pointer_cast<fl::server::kernel::UpdateModelKernel>(kernel_);
+    MS_EXCEPTION_IF_NULL(update_model_model_ptr);
+    return update_model_model_ptr->GetCompletePeriodRecord();
+  } else {
+    MS_LOG(EXCEPTION) << "The kernel is not updateModel";
+    return {};
+  }
+}
+
+void Round::ResetParticipationTimeAndNum() {
+  if (name_ == kUpdateModel) {
+    auto update_model_kernel_ptr = std::dynamic_pointer_cast<fl::server::kernel::UpdateModelKernel>(kernel_);
+    MS_ERROR_IF_NULL_WO_RET_VAL(update_model_kernel_ptr);
+    update_model_kernel_ptr->ResetParticipationTimeAndNum();
+  }
+  return;
+}
+
+std::map<uint64_t, size_t> Round::GetSendData() const { return kernel_->GetSendData(); }
+
+std::map<uint64_t, size_t> Round::GetReceiveData() const { return kernel_->GetReceiveData(); }
+
+void Round::ClearData() { return kernel_->ClearData(); }
 }  // namespace server
 }  // namespace fl
 }  // namespace mindspore

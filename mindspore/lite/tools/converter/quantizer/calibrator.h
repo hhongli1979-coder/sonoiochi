@@ -33,17 +33,17 @@ enum CollectType {
 class Calibrator {
  public:
   Calibrator(size_t bit_num, int quant_max, int quant_min, ActivationQuantizedMethod activation_quant_method,
-             const preprocess::DataPreProcessParam &data_pre_process_param, bool symmetry)
+             const preprocess::DataPreProcessParam &data_pre_process_param, bool symmetric)
       : bit_num_(bit_num),
         quant_max_(quant_max),
         quant_min_(quant_min),
-        symmetry_(symmetry),
+        symmetric_(symmetric),
         activation_quant_method_(activation_quant_method),
         data_pre_process_param_(data_pre_process_param) {}
 
   ~Calibrator() = default;
 
-  int GenerateInputData(const std::string &input_name, size_t image_index, mindspore::tensor::MSTensor *tensor) const;
+  int GenerateInputData(const std::string &input_name, size_t image_index, mindspore::MSTensor *tensor) const;
 
   int AddQuantizedOp(const CNodePtr &cnode);
 
@@ -68,7 +68,7 @@ class Calibrator {
   }
 
   int CollectDataDistribution(
-    const std::string &node_name, const std::vector<mindspore::tensor::MSTensor *> &tensors,
+    const std::string &node_name, const std::vector<mindspore::MSTensor> &tensors,
     std::unordered_map<std::string, std::map<int, std::unique_ptr<DataDistribution>>> *diverg_info_map,
     CollectType collect_type);
 
@@ -80,7 +80,7 @@ class Calibrator {
   size_t bit_num_;
   int quant_max_;
   int quant_min_;
-  bool symmetry_;
+  bool symmetric_;
   ActivationQuantizedMethod activation_quant_method_;
   preprocess::DataPreProcessParam data_pre_process_param_;
 };

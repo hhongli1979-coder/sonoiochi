@@ -44,6 +44,8 @@ class NativeGpuKernelModFactory {
 
   std::string SupportedTypeList(const std::string &kernel_name);
 
+  std::vector<KernelAttr> GetGpuSupportedList(const std::string &kernel_name);
+
   bool ReducePrecision(const std::string &kernel_name,
                        std::shared_ptr<mindspore::kernel::KernelBuildInfo::KernelBuildInfoBuilder> builder);
 

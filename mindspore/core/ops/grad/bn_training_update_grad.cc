@@ -20,7 +20,7 @@
 #include <set>
 
 #include "ops/op_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "utils/tensor_construct_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
@@ -51,7 +51,7 @@ TuplePtr BNTrainingUpdateGradInferType(const PrimitivePtr &primitive, const std:
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(BNTrainingUpdateGrad, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(BNTrainingUpdateGrad, BaseOperator);
 AbstractBasePtr BNTrainingUpdateGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                           const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);

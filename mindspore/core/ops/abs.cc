@@ -21,7 +21,7 @@
 #include <map>
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -135,15 +135,15 @@ ValuePtr AbsInferValue(const PrimitivePtr &prim, const std::vector<AbstractBaseP
     default: {
       MS_EXCEPTION(TypeError) << "For '" << prim->name()
                               << "', the supported data type is ['int8', 'int16', 'int32', 'int64', 'uint8', "
-                                 "'uint16','uint32', 'uint64','float16', 'float32', 'float64'], but got "
-                              << x_tensor->ToString();
+                                 "'uint16','uint32', 'uint64','float16', 'float32', 'float64'], but got: "
+                              << x_tensor->ToString() << ".";
     }
   }
   return result_tensor;
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(Abs, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(Abs, BaseOperator);
 REGISTER_PRIMITIVE_EVAL_IMPL(Abs, prim::kPrimAbs, AbsInfer, AbsInferValue, true);
 }  // namespace ops
 }  // namespace mindspore

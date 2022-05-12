@@ -5,12 +5,33 @@ if(MSLITE_ENABLE_MODEL_ENCRYPTION)
     add_compile_definitions(ENABLE_OPENSSL)
 endif()
 set(SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../src)
+set(TOOLS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/..)
 
 set(CCSRC_SRC
         ${CCSRC_DIR}/backend/common/optimizer/pattern_engine.cc
         ${CCSRC_DIR}/backend/common/optimizer/visit.cc
         ${CCSRC_DIR}/backend/common/optimizer/optimizer.cc
         )
+
+if(MSLITE_ENABLE_GRAPH_KERNEL)
+    add_compile_definitions(MSLITE_ENABLE_GRAPH_KERNEL)
+    file(GLOB_RECURSE GRAPH_KERNEL_SRC
+            ${TOOLS_DIR}/graph_kernel/common/*.cc
+            ${TOOLS_DIR}/graph_kernel/converter/*.cc
+            ${CCSRC_DIR}/common/graph_kernel/core/*.cc
+            ${CCSRC_DIR}/common/graph_kernel/expanders/*.cc
+            ${CCSRC_DIR}/common/graph_kernel/model/*.cc
+            ${CCSRC_DIR}/common/graph_kernel/split_model/*.cc
+            ${CCSRC_DIR}/common/graph_kernel/graph_kernel_flags.cc
+            ${CCSRC_DIR}/kernel/akg/akg_kernel_json_generator.cc
+            ${CCSRC_DIR}/backend/common/pass/getitem_tuple.cc
+            ${CCSRC_DIR}/backend/common/optimizer/const_input_to_attr.cc
+            )
+    set(CCSRC_SRC
+            ${CCSRC_SRC}
+            ${GRAPH_KERNEL_SRC}
+            )
+endif()
 
 include_directories(${TOP_DIR}/mindspore/ccsrc/plugin/device/cpu/kernel)
 
@@ -46,6 +67,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${SRC_DIR}/common/dynamic_library_loader.cc
         ${SRC_DIR}/train/train_populate_parameter.cc
         ${SRC_DIR}/common/config_file.cc
+        ${SRC_DIR}/common/primitive_t_utils.cc
         ../optimizer/*.cc
         )
 
@@ -53,10 +75,15 @@ if((NOT WIN32) AND MSLITE_ENABLE_DPICO_ATC_ADAPTER)
     add_subdirectory(adapter/dpico)
 endif()
 add_subdirectory(../anf_exporter anf_exporter)
+add_subdirectory(../mindir_serializer mindir_serializer)
 add_subdirectory(parser/caffe)
 add_subdirectory(parser/tflite)
 add_subdirectory(parser/onnx)
 add_subdirectory(parser/tf)
+if(ENABLE_CONVERT_PYTORCH_MODEL AND NOT WIN32)
+    add_subdirectory(parser/pytorch)
+endif()
+
 add_subdirectory(legacy_optimizer)
 add_subdirectory(quantizer)
 add_subdirectory(registry)
@@ -83,10 +110,15 @@ file(GLOB CXX_API_SRCS
         ${SRC_DIR}/cxx_api/graph/*.cc
         ${SRC_DIR}/cxx_api/tensor/*.cc)
 
+file(GLOB RUNTIME_PASS_SRCS
+        ${SRC_DIR}/runtime/pass/*.cc)
+
 set(LITE_SRC ${API_SRC}
         ${CXX_API_SRCS}
+        ${RUNTIME_PASS_SRCS}
         ${SRC_DIR}/ops/ops_def.cc
         ${SRC_DIR}/ops/ops_utils.cc
+        ${SRC_DIR}/ops/anf_utils.cc
         ${SRC_DIR}/common/utils.cc
         ${SRC_DIR}/common/file_utils.cc
         ${SRC_DIR}/common/context_util.cc
@@ -122,9 +154,46 @@ set(LITE_SRC ${API_SRC}
         ${SRC_DIR}/lite_model.cc
         ${SRC_DIR}/errorcode.cc
         ${SRC_DIR}/weight_decoder.cc
+        ${SRC_DIR}/pack_weight_manager.cc
         ${SRC_DIR}/huffman_decode.cc
         ${SRC_DIR}/delegate/tensorrt/distribution/distribution_base.cc
+        ${SRC_DIR}/control_flow/control_flow_scheduler.cc
+        ${SRC_DIR}/control_flow/control_subgraph_creator.cc
         )
+
+set(MODEL_LOADER_FRAMEWORK_SRC
+        ${MODEL_LOADER_FRAMEWORK_SRC}
+        ${SRC_DIR}/model_loader/model_loader.cc
+)
+
+if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
+add_compile_definitions(ENABLE_CLOUD_FUSION_INFERENCE)
+
+string(REPLACE "-Werror" "" CMAKE_C_FLAGS ${CMAKE_C_FLAGS})
+string(REPLACE "-Werror" "" CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS})
+
+set(MINDIR_MODEL_SRC
+        ${MINDIR_MODEL_SRC}
+        ${SRC_DIR}/model_loader/mindir_model/mindir_model.cc
+        ${SRC_DIR}/model_loader/mindir_model/mindir_model_util.cc
+        ${SRC_DIR}/model_loader/mindir_model/mindir_model_convertor.cc
+        ${SRC_DIR}/model_loader/mindir_model/mindir_model_loader.cc
+        ${SRC_DIR}/model_loader/mindir_model/kernel_mod_util.cc
+        )
+
+set(MINDIR_KERNEL_SRC
+        ${MINDIR_KERNEL_SRC}
+        ${SRC_DIR}/model_loader/mindir_model/inner_kernel.cc)
+endif()
+
+set(LITE_SRC
+        ${LITE_SRC}
+        ${MODEL_LOADER_FRAMEWORK_SRC}
+        ${MINDIR_MODEL_SRC}
+        ${MINDIR_KERNEL_SRC}
+        )
+
+
 if(MSLITE_ENABLE_BFC_MEMORY)
     set(LITE_SRC
         ${LITE_SRC}
@@ -134,7 +203,7 @@ if(MSLITE_ENABLE_BFC_MEMORY)
         )
 endif()
 
-if(MSLITE_ENABLE_EXPERIMENT_KERNEL)
+if(MSLITE_ENABLE_EXPERIMENTAL_KERNEL)
     set(LITE_SRC ${LITE_SRC}
         ${SRC_DIR}/../experimental/src/exec_env_utils.cc)
 endif()
@@ -143,7 +212,7 @@ endif()
 if(MSLITE_ENABLE_SHARING_MODEL_WEIGHT)
     set(LITE_SRC
         ${LITE_SRC}
-        ${SRC_DIR}/pack_weight_manager.cc
+        ${SRC_DIR}/pack_weight.cc
         )
 endif()
 
@@ -155,10 +224,10 @@ if(MSLITE_ENABLE_DYNAMIC_THREAD_DISTRIBUTE)
 endif()
 
 if(MSLITE_ENABLE_CONTROLFLOW)
-    file(GLOB CONTROL_FLOW_SRC
-            ${SRC_DIR}/control_flow/*.cc
+    file(GLOB CONTROL_FLOW_KERNEL_SRC
+            ${SRC_DIR}/control_flow/kernel/*.cc
             )
-    set(LITE_SRC ${LITE_SRC} ${CONTROL_FLOW_SRC})
+    set(LITE_SRC ${LITE_SRC} ${CONTROL_FLOW_KERNEL_SRC})
 endif()
 
 if(MSLITE_ENABLE_MINDRT)
@@ -180,6 +249,7 @@ if(MSLITE_ENABLE_MINDRT)
             ${MINDRT_SRC}
             ${SRC_DIR}/lite_mindrt.cc
             ${SRC_DIR}/mindrt_executor.cc
+            ${SRC_DIR}/control_flow/control_actor_creator.cc
             )
 
     if(MSLITE_ENABLE_CONTROLFLOW)
@@ -280,8 +350,23 @@ target_link_libraries(converter_lite PRIVATE
         preprocess_mid
         config_parser_mid
         coder_mid
+        mindir_serializer_mid
         )
 
+if(SUPPORT_TRAIN)
+    target_link_libraries(converter_lite PRIVATE train_cpu_kernel_mid)
+endif()
+
+if(ENABLE_CONVERT_PYTORCH_MODEL)
+    target_link_libraries(converter_lite PRIVATE pytorch_parser_mid)
+endif()
+
+if(NOT ENABLE_CLOUD_AND_LITE)
+    target_link_libraries(converter_lite PRIVATE
+            ccsrc_debug_common_mid_
+            mindir_proto_mid
+            _mindspore_transform_express_ir_obj)
+endif()
 if(MSLITE_ENABLE_ACL)
     target_link_libraries(converter_lite PRIVATE
             lite_acl_mid

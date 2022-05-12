@@ -24,11 +24,11 @@
 #include <queue>
 
 #include "utils/hash_map.h"
-#include "base/core_ops.h"
 #include "ir/func_graph.h"
 #include "ir/primitive.h"
 #include "utils/ms_context.h"
 #include "utils/anf_utils.h"
+#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
 const AbstractBasePtr &AnfNode::abstract() const {
@@ -242,11 +242,9 @@ bool IsPrimitiveCNode(const AnfNodePtr &node, const PrimitivePtr &value) {
 
 PrimitivePtr GetCNodePrimitive(const AnfNodePtr &node) {
   auto cnode = dyn_cast<CNode>(node);
-  if (cnode != nullptr) {
-    if (cnode->size() > 0) {
-      auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-      return prim;
-    }
+  if (cnode != nullptr && cnode->size() > 0) {
+    auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+    return prim;
   }
   return nullptr;
 }

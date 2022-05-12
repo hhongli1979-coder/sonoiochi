@@ -23,6 +23,7 @@
 #include <numeric>
 #include <mutex>
 #include <condition_variable>
+#include <utility>
 
 #include "ir/device_sync.h"
 #include "ir/meta_tensor.h"
@@ -358,6 +359,16 @@ class MS_CORE_API Tensor final : public MetaTensor {
   /// \param[in] flag Whether this Tensor is initialized.
   void set_init_flag(bool flag) { init_flag_ = flag; }
 
+  /// \brief Check if this Tensor is forward output.
+  ///
+  /// \return Whether this Tensor is forward output.
+  bool is_forward_output() const { return is_forward_output_; }
+
+  /// \brief Set the forward output flag of this Tensor.
+  ///
+  /// \param[in] is_forward_output Whether this Tensor is forward output.
+  void set_is_forward_output(bool is_forward_output) { is_forward_output_ = is_forward_output; }
+
   /// \brief Get the device address.
   ///
   /// \return The device address.
@@ -446,6 +457,16 @@ class MS_CORE_API Tensor final : public MetaTensor {
   void set_cache_tensor_ptr(const std::shared_ptr<Tensor> &cache_tensor_ptr = nullptr) {
     cache_tensor_ptr_ = cache_tensor_ptr;
   }
+
+  /// \brief Get tensor's BaseShape.
+  ///
+  /// \return The BaseShape of this tensor.
+  const BaseShapePtr &base_shape_ptr() const { return base_shape_ptr_; }
+
+  /// \brief Set tensor's BaseShape.
+  ///
+  /// \param[in] BaseShapePtr The tensor's BaseShape.
+  void set_base_shape(const BaseShapePtr &base_shape) { base_shape_ptr_ = base_shape; }
 
   /// \brief Set whether the event needs to wait.
   ///
@@ -548,6 +569,11 @@ class MS_CORE_API Tensor final : public MetaTensor {
   /// \param[in] lazy_callback The callback from backend when lazy build is enabled
   void set_lazy_callback(const std::function<void(void)> &lazy_callback) { lazy_callback_ = lazy_callback; }
 
+  /// \brief Get the memory chunk pointer and offset if memory chunk for this tensor exists.
+  ///
+  /// \return The memory chunk pointer and offset, nullptr and 0 if no memory chunk exists.
+  std::pair<void *, size_t> GetChunkOffset() const;
+
   /// \brief Reset tensors data so that they are using contiguous memory chunks grouped by data type.
   ///
   /// \param[in] tensors The tensors to be processed.
@@ -573,6 +599,7 @@ class MS_CORE_API Tensor final : public MetaTensor {
   void ExecuteLazyTask() const;
 
   bool init_flag_{false};
+  bool is_forward_output_{false};
   TensorDataPtr data_{nullptr};
   std::string id_{""};
   mutable std::shared_ptr<WaitEvent> event_{nullptr};
@@ -584,6 +611,8 @@ class MS_CORE_API Tensor final : public MetaTensor {
   // Release device address of graph output tensor or not.
   bool need_release_device_mem_{false};
   bool cache_enable_{false};
+  // Tensor base shape which contain dynamic shape info.
+  BaseShapePtr base_shape_ptr_{nullptr};
   std::shared_ptr<Tensor> cache_tensor_ptr_{nullptr};
   std::shared_ptr<Tensor> hashmap_tensor_ptr_{nullptr};
   std::string padding_type_{""};
@@ -623,11 +652,11 @@ class MS_CORE_API CSRTensor : public MetaSparseTensor {
   /// \return [TensorPtr] The values.
   TensorPtr GetValues() { return values_; }
 
-  /// \brief Compare two tensor objects to see if they have same data type, shape and data address.
+  /// \brief Compare two csrtensor objects to see if they have same data address.
   ///
-  /// \param[in] tensor The Tensor object to be compared.
-  /// \return True if having same type, shape and data address, otherwise false.
-  bool operator==(const CSRTensor &csr_tensor) const;
+  /// \param[in] csr_tensor The csrtensor object to be compared.
+  /// \return True if having same data address, otherwise false.
+  bool operator==(const CSRTensor &csr_tensor) const { return &csr_tensor == this; }
 
   bool operator==(const Value &other) const override {
     if (other.isa<CSRTensor>()) {
@@ -681,11 +710,11 @@ class MS_CORE_API COOTensor : public MetaSparseTensor {
   /// \return [TensorPtr] The values.
   TensorPtr GetValues() { return values_; }
 
-  /// \brief Compare two tensor objects to see if they have same data type, shape and data address.
+  /// \brief Compare two cootensor objects to see if they have same address.
   ///
-  /// \param[in] tensor The Tensor object to be compared.
-  /// \return True if having same type, shape and data address, otherwise false.
-  bool operator==(const COOTensor &sparse_tensor) const { return &sparse_tensor == this; }
+  /// \param[in] coo_tensor The cootensor object to be compared.
+  /// \return True if having same data address, otherwise false.
+  bool operator==(const COOTensor &coo_tensor) const { return &coo_tensor == this; }
 
   bool operator==(const Value &other) const override {
     if (other.isa<COOTensor>()) {
@@ -705,6 +734,57 @@ class MS_CORE_API COOTensor : public MetaSparseTensor {
   TensorPtr values_;
 };
 using COOTensorPtr = std::shared_ptr<COOTensor>;
+
+// RowTensor entity class
+class MS_CORE_API RowTensor : public MetaSparseTensor {
+ public:
+  abstract::AbstractBasePtr ToAbstract() override;
+
+  /// \brief Create RowTensor with given data type from another tensor.
+  ///
+  /// \param[in] indices [Tensor] The indices.
+  /// \param[in] values [Tensor] The values.
+  /// \param[in] shape The shape represented by ShapeVector of the RowTensor.
+  RowTensor(const TensorPtr indices, const TensorPtr values, const ShapeVector &shape)
+      : MetaSparseTensor(values->data_type(), shape), indices_(indices), values_(values) {}
+
+  /// Destructor of RowTensor.
+  ~RowTensor() override = default;
+
+  /// \brief Gets RowTensor's indices.
+  ///
+  /// \return [TensorPtr] The indices.
+  TensorPtr GetIndices() { return indices_; }
+
+  /// \brief Gets RowTensor's values.
+  ///
+  /// \return [TensorPtr] The values.
+  TensorPtr GetValues() { return values_; }
+
+  /// \brief Compare two rowtensor objects to see if they have same address.
+  ///
+  /// \param[in] coo_tensor The rowtensor object to be compared.
+  /// \return True if having same data address, otherwise false.
+  bool operator==(const RowTensor &row_tensor) const { return &row_tensor == this; }
+
+  bool operator==(const Value &other) const override {
+    if (other.isa<RowTensor>()) {
+      auto &other_ = static_cast<const RowTensor &>(other);
+      return *this == other_;
+    }
+    return false;
+  }
+
+  /// \brief Get display information of this Tensor.
+  ///
+  /// \return The display information of this Tensor.
+  std::string ToString() const override;
+
+ private:
+  TensorPtr indices_;
+  TensorPtr values_;
+};
+using RowTensorPtr = std::shared_ptr<RowTensor>;
 }  // namespace tensor
 }  // namespace mindspore
 

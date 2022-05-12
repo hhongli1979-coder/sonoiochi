@@ -488,7 +488,7 @@ class HWC2CHW(py_transforms.PyTensorOperation):
     Examples:
         >>> from mindspore.dataset.transforms.py_transforms import Compose
         >>>
-        >>> transforms_list = Compose([py_vision.Decode(),
+        >>> transforms_list = Compose([c_vision.Decode(),
         ...                            py_vision.HWC2CHW()])
         >>> # apply the transform to dataset through map function
         >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
@@ -627,11 +627,19 @@ class MixUp(py_transforms.PyTensorOperation):
         ``CPU``
 
     Examples:
-        >>> # Setup multi-batch mixup transformation
-        >>> transform = [py_vision.MixUp(batch_size=16, alpha=0.2, is_single=False)]
-        >>> # Apply the transform to the dataset through dataset.map()
-        >>> image_folder_dataset = image_folder_dataset.map(input_columns="image",
-        ...                                                 operations=transform)
+        >>> # first decode the image
+        >>> image_folder_dataset = image_folder_dataset.map(operations=c_vision.Decode(),
+        ...                                                 input_columns="image")
+        >>> # then ont hot decode the label
+        >>> image_folder_dataset = image_folder_dataset.map(operations=c_transforms.OneHot(10),
+        ...                                                 input_columns="label")
+        >>> # batch the samples
+        >>> batch_size = 4
+        >>> image_folder_dataset = image_folder_dataset.batch(batch_size=batch_size)
+        >>> # finally mix up the images and labels
+        >>> image_folder_dataset = image_folder_dataset.map(
+        ...     operations=py_vision.MixUp(batch_size=batch_size, alpha=0.2),
+        ...     input_columns=["image", "label"])
     """
 
     @check_mix_up
@@ -878,12 +886,12 @@ class RandomAffine(py_transforms.PyTensorOperation):
         shear (Union[float, Sequence[float, float], Sequence[float, float, float, float]], optional):
             Range of shear factor to select from.
             If float is provided, a shearing parallel to X axis with a factor selected from
-            (-`shear`, `shear`) will be applied.
+            (- `shear` , `shear` ) will be applied.
             If Sequence[float, float] is provided, a shearing parallel to X axis with a factor selected
-            from (`shear`[0], `shear`[1]) will be applied.
+            from ( `shear` [0], `shear` [1]) will be applied.
             If Sequence[float, float, float, float] is provided, a shearing parallel to X axis with a factor selected
-            from (`shear`[0], `shear`[1]) and a shearing parallel to Y axis with a factor selected from
-            (`shear`[2], `shear`[3]) will be applied. Default: None, means no shearing.
+            from ( `shear` [0], `shear` [1]) and a shearing parallel to Y axis with a factor selected from
+            ( `shear` [2], `shear` [3]) will be applied. Default: None, means no shearing.
         resample (Inter, optional): Method of interpolation. It can be Inter.BILINEAR, Inter.NEAREST
             or Inter.BICUBIC. If the input PIL Image is in mode of "1" or "P", Inter.NEAREST will be
             used directly. Default: Inter.NEAREST.
@@ -1582,7 +1590,7 @@ class RandomSharpness(py_transforms.PyTensorOperation):
     Adjust the sharpness of the input PIL Image by a random degree.
 
     Args:
-        degrees (Sequence[float, float]): Range of sharpness adjustment degree to select from, arranged
+        degrees (Sequence[float, float], optional): Range of sharpness adjustment degree to select from, arranged
             in order of (min, max). A degree of 0.0 gives a blurred image, a degree of 1.0
             gives the original image and a degree of 2.0 gives a sharpened image.
             Default: (0.1, 1.9).

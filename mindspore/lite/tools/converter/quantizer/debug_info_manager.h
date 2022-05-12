@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,6 +21,7 @@
 #include <vector>
 #include <cstdio>
 #include <map>
+#include <memory>
 #include "tools/converter/quantizer/quantize_util.h"
 #include "nnacl/op_base.h"
 #include "tools/common/statistic_utils.h"
@@ -35,10 +36,12 @@ struct PrimaryKey {
   std::string node_name;
   InOutFlag in_out_flag;
   size_t index;
+
   friend bool operator<(const struct PrimaryKey &p1, const struct PrimaryKey &p2) {
     return p1.node_name < p2.node_name || (p1.node_name == p2.node_name && p1.in_out_flag < p2.in_out_flag) ||
            (p1.node_name == p2.node_name && p1.in_out_flag == p2.in_out_flag && p1.index < p2.index);
   }
+
   friend std::ostream &operator<<(std::ostream &os, const PrimaryKey &p) {  // for struct output
     os << "[" << p.node_name << "," << p.in_out_flag << "," << p.index << "]";
     return os;
@@ -82,27 +85,30 @@ struct QuantParamExtend {
 
 class DebugInfoManager {
  public:
-  int CompareOriginWithQuant(const quant::SessionModel &origin, const quant::SessionModel &quant,
-                             const std::map<std::string, OpParameter *> &op_parameters,
-                             const std::string &debug_info_save_path,
-                             const preprocess::DataPreProcessParam &data_preprocess);
+  int CompareOriginWithQuant(const std::shared_ptr<mindspore::Model> &origin,
+                             const std::shared_ptr<mindspore::Model> &quant,
+                             const std::map<std::string, OpParameter *> &op_parameters, const converter::Flags &config,
+                             const mindspore::lite::LiteModel &origin_lite_model,
+                             const mindspore::lite::LiteModel &quant_lite_model);
 
  private:
-  int AddOriginInfo(const mindspore::CallBackParam &call_back_param, OpParameter *op_parameter, bool is_input,
-                    int tensor_index, mindspore::lite::Tensor *origin_tensor);
+  int AddOriginInfo(const mindspore::MSCallBackParam &call_back_param, bool is_input, int tensor_index,
+                    mindspore::lite::Tensor *origin_tensor, const quant::DebugMode &debug_mode);
 
-  int AddComparedInfo(const mindspore::CallBackParam &call_back_param,
-                      const std::vector<mindspore::tensor::MSTensor *> &inputs, OpParameter *op_parameter,
-                      bool is_input, int tensor_index, mindspore::lite::Tensor *compared_tensor);
+  int AddComparedInfo(const mindspore::MSCallBackParam &call_back_param,
+                      const std::vector<mindspore::lite::Tensor *> &inputs, OpParameter *op_parameter, bool is_input,
+                      int tensor_index, mindspore::lite::Tensor *compared_tensor, const quant::DebugMode &debug_mode);
 
   void PrintAllDebugInfo();
 
   int SaveInfo(const std::string &file_path);
 
-  int SetOriginStaticInfo(QuantDebugInfo *quant_debug_info, const mindspore::lite::Tensor &tensor);
+  int SetOriginStaticInfo(QuantDebugInfo *quant_debug_info, const mindspore::lite::Tensor &tensor,
+                          const quant::DebugMode &debug_mode);
 
-  int SetQuantStaticInfo(const std::vector<mindspore::tensor::MSTensor *> &inputs, OpParameter *op_parameter,
-                         int tensor_index, QuantDebugInfo *quant_debug_info, const mindspore::lite::Tensor &tensor);
+  int SetQuantStaticInfo(const std::vector<mindspore::lite::Tensor *> &inputs, OpParameter *op_parameter,
+                         int tensor_index, QuantDebugInfo *quant_debug_info, const mindspore::lite::Tensor &tensor,
+                         const quant::DebugMode &debug_mode);
 
   std::string ParseDataTypeFlagToString(DataTypeFlag data_type_flag);
 
@@ -114,25 +120,29 @@ class DebugInfoManager {
 
   void SaveInfo(std::ofstream &out_file, const QuantDebugInfo &info);
 
-  std::map<std::string, mindspore::schema::Tensor *> ParseInputTensorFromModel(const Model &model);
+  std::map<std::string, mindspore::schema::Tensor *> ParseInputTensors(const mindspore::lite::LiteModel &model);
 
   std::map<std::string, mindspore::schema::Tensor *> ParseOutputTensorFromModel(const Model &model);
 
   int GetDataFromTensorMap(const mindspore::schema::Tensor &schema_tensor, mindspore::lite::Tensor *dst_tensor);
 
-  KernelCallBack GetBeforeCallBack(const std::map<std::string, mindspore::schema::Tensor *> &input_tensor_map,
-                                   const std::map<std::string, OpParameter *> &op_parameters, bool is_origin);
+  MSKernelCallBack GetBeforeCallBack(const std::map<std::string, mindspore::schema::Tensor *> &input_tensor_map,
+                                     const std::map<std::string, OpParameter *> &op_parameters, bool is_origin,
+                                     const quant::DebugMode &debug_mode);
 
-  KernelCallBack GetOriginBeforeCallBack(const std::map<std::string, mindspore::schema::Tensor *> &input_tensor_map,
-                                         const std::map<std::string, OpParameter *> &op_parameters);
+  MSKernelCallBack GetOriginBeforeCallBack(const std::map<std::string, mindspore::schema::Tensor *> &input_tensor_map,
+                                           const std::map<std::string, OpParameter *> &op_parameters,
+                                           const quant::DebugMode &debug_mode);
 
-  KernelCallBack GetQuantBeforeCallBack(const std::map<std::string, mindspore::schema::Tensor *> &input_tensor_map,
-                                        const std::map<std::string, OpParameter *> &op_parameters);
+  MSKernelCallBack GetQuantBeforeCallBack(const std::map<std::string, mindspore::schema::Tensor *> &input_tensor_map,
+                                          const std::map<std::string, OpParameter *> &op_parameters,
+                                          const quant::DebugMode &debug_mode);
 
-  KernelCallBack GetAfterCallBack(const std::map<std::string, OpParameter *> &op_parameters, bool is_origin);
+  MSKernelCallBack GetAfterCallBack(const std::map<std::string, OpParameter *> &op_parameters, bool is_origin,
+                                    const quant::DebugMode &debug_mode);
 
   int GetConstTensor(const std::map<std::string, mindspore::schema::Tensor *> &input_tensor_map,
-                     mindspore::tensor::MSTensor *tensor, mindspore::lite::Tensor *new_tensor);
+                     mindspore::lite::Tensor *tensor, mindspore::lite::Tensor *new_tensor);
 
   void FreeBuffer();
 
@@ -140,7 +150,19 @@ class DebugInfoManager {
 
   int SaveQuantParam(const std::string &file_path);
 
-  int GetClipAndCos();
+  int GetClipAndCos(const quant::DebugMode &debug_mode);
+
+  int GetOutputInfo();
+
+  int SaveOutputInfo(const std::string &file_path);
+
+  int StatisticsDataPerRound(const std::shared_ptr<mindspore::Model> &origin,
+                             const std::shared_ptr<mindspore::Model> &quant,
+                             const std::map<std::string, OpParameter *> &op_parameters, const converter::Flags &config,
+                             const std::map<string, schema::Tensor *> &origin_input_tensor_map,
+                             const std::map<string, schema::Tensor *> &quant_input_tensor_map, const int &round);
+
+  std::string CreateFilePath(const std::string &dir_path, const std::string &file_name);
 
   template <typename T>
   void GetStatByTensor(const T *tensor_data, size_t element_num, QuantDebugInfo *infos) {
@@ -170,6 +192,8 @@ class DebugInfoManager {
   // Use vector to preserve ordert, There may be more nodes, such as QuantCast, bias etc.
   std::vector<QuantDebugInfo> compared_info_;
   std::vector<QuantParamExtend> quant_params_;
+  std::vector<std::vector<QuantDebugInfo>> output_infos_;
+  std::map<std::string, MSTensor> origin_outputs_;
   // Mark whether to save quantization parameters. only save 1 round.
   bool save_flag_ = true;
 };

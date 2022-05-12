@@ -26,7 +26,7 @@ using AnalysisContext = abstract::AnalysisContext;
 using DeviceContextKey = device::DeviceContextKey;
 using DeviceAddress = device::DeviceAddress;
 using DeviceAddressPtr = device::DeviceAddressPtr;
-using DeviceAddressType = device::DeviceAddressType;
+using DeviceType = device::DeviceType;
 class ControlNodeParserTest : public UT::Common {
  public:
   ControlNodeParserTest() {}
@@ -73,8 +73,8 @@ class TestDeviceContext : public DeviceContext {
                                                TypeId type_id, const ShapeVector &shape) const {
     return std::make_shared<TestDeviceAddress>(nullptr, 0);
   }
-  virtual DeviceAddressType GetDeviceAddressType() const { return DeviceAddressType::kCPU; }
-  virtual void SetOperatorInfo(const std::vector<CNodePtr> &nodes) const {}
+  virtual DeviceType GetDeviceType() const { return DeviceType::kCPU; }
+  virtual void SetOperatorInfo(const KernelGraphPtr &graph) const {}
   virtual void CreateKernel(const std::vector<CNodePtr> &nodes) const {}
 };
 
@@ -193,7 +193,6 @@ void BuildGraphs(std::vector<AnfNodePtr> *control_nodes, FuncGraphPtr *func_grap
 
   (*func_graph) = root_func_graph;
 }
-
 
 /// Feature: control flow support dynamic shape.
 /// Description: Test the parse interface.

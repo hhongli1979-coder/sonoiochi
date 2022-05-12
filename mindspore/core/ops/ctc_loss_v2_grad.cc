@@ -22,7 +22,7 @@
 #include <set>
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -44,7 +44,7 @@ abstract::ShapePtr CTCLossV2GradInferShape(const PrimitivePtr &primitive,
   auto log_probs_shape = log_probs_shape_map[kShape];
   if (log_probs_shape.size() != kLenLogProbs) {
     MS_LOG(EXCEPTION) << "For '" << prim_name
-                      << "', Input log_probs's dims must be 3, but got :" << log_probs_shape.size();
+                      << "', input log_probs's dims must be 3, but got: " << log_probs_shape.size() << ".";
   }
   int64_t T = log_probs_shape[0];
   int64_t N = log_probs_shape[1];
@@ -67,7 +67,7 @@ TypePtr CTCLossV2GradInferType(const PrimitivePtr &primitive, const std::vector<
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(CTCLossV2Grad, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(CTCLossV2Grad, BaseOperator);
 AbstractBasePtr CTCLossV2GradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                    const std::vector<AbstractBasePtr> &input_args) {
   for (auto item : input_args) {

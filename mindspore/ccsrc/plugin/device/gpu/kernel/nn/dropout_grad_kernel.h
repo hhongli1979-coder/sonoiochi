@@ -26,7 +26,7 @@
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class DropoutGradBwdGpuKernelMod : public NativeGpuKernelMod {
+class DropoutGradBwdGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   DropoutGradBwdGpuKernelMod()
       : cudnn_handle_(nullptr), is_null_input_(false), kernel_name_("DropoutGrad"), num_count_(0), keep_prob_(0.0) {}
@@ -53,7 +53,7 @@ class DropoutGradBwdGpuKernelMod : public NativeGpuKernelMod {
 
     size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 2) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 2, but got " << input_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be 2, but got " << input_num;
     }
 
     auto input_shape = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);

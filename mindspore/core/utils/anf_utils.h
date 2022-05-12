@@ -17,13 +17,16 @@
 #ifndef MINDSPORE_CORE_UTILS_ANF_UTILS_H_
 #define MINDSPORE_CORE_UTILS_ANF_UTILS_H_
 #include <functional>
+#include <set>
 #include <vector>
 #include <string>
 #include <utility>
+#include <memory>
 #include "ir/anf.h"
 #include "ir/dtype.h"
 #include "base/base.h"
 #include "ir/primitive.h"
+#include "utils/hash_map.h"
 
 namespace mindspore {
 constexpr auto kInfer = "DS_Infer";
@@ -65,6 +68,7 @@ class MS_CORE_API AnfUtils {
   static bool IsDimUnknown(const abstract::ShapePtr &shape);
   static bool IsShapeDynamic(const abstract::ShapePtr &shape);
   static bool IsShapeDynamic(const std::vector<size_t> &shape);
+  static bool IsShapeDynamic(const std::vector<int64_t> &shape);
   static bool IsNodeOutputDynamicShape(const CNodePtr &node);
   static bool IsDimUnknown(const AnfNodePtr &node);
   // check whether the anf node is a real kernel that can run on device,parameter and constant is real kernel too
@@ -79,6 +83,8 @@ class MS_CORE_API AnfUtils {
   static size_t GetOutputTensorNum(const AnfNodePtr &node);
   // set attr of anf node
   static void SetNodeAttr(const std::string &key, const ValuePtr &value, const AnfNodePtr &node);
+  // get int value of value node
+  static int64_t GetIntValue(const AnfNodePtr &anf_node);
   // get the node's real kernel recursively
   static std::pair<AnfNodePtr, size_t> VisitKernel(const AnfNodePtr &anf_node, size_t index);
   // check whether the node is a GraphKernel node.
@@ -97,23 +103,55 @@ class MS_CORE_API AnfUtils {
 
   // Custom actor node is for dynamic shape.
   // Generate a Init custom actor node.
-  static AnfNodePtr NewInitActorNode(CustomActorCallback f, const CNodePtr &base_cnode, bool is_fake);
-  // Generate a Infer custom actor node. If `is_fake` is set to true, this node is a fake node without any infer action.
-  static AnfNodePtr NewInferActorNode(CustomActorCallback f, const CNodePtr &base_cnode, bool is_fake);
-  // Generate a Update custom actor node. If `is_just_sync` is set to true, this node is just for a stream-sync call.
-  static AnfNodePtr NewUpdateActorNode(CustomActorCallback f, const CNodePtr &base_cnode);
+  static AnfNodePtr NewInitActorNode(CustomActorCallback f, const CNodePtr &base_cnode);
+  // Generate a Infer custom actor node.
+  static AnfNodePtr NewInferActorNode(CustomActorCallback f, const CNodePtr &base_cnode);
   static bool IsCustomActorNode(const AnfNodePtr &node);
   static std::string GetCustomActorType(const AnfNodePtr &node);
   static std::string GetCustomActorName(const AnfNodePtr &node);
   static CNodePtr GetCustomActorBaseNode(const AnfNodePtr &node);
   static CustomActorCallback GetCustomFunc(const AnfNodePtr &node);
   static bool IsCutomActorNodeSame(const AnfNodePtr &node1, const AnfNodePtr &node2);
-  // set the inferop,initop, updateop to base_node's user_data
-  static void SetCustomInfoToBaseNode(const AnfNodePtr &base_cnode, const AnfNodePtr &inferop, const AnfNodePtr &initop,
-                                      const AnfNodePtr &updateop = nullptr);
-  static void ResetCustomUpdateInfoToBaseNode(const AnfNodePtr &base_cnode, const AnfNodePtr &updateop);
-  static AnfNodePtr GetCustomUpdateopNode(const AnfNodePtr &base_cnode);
+  // set the inferop,initop to base_node's user_data
+  static void SetCustomInfoToBaseNode(const AnfNodePtr &base_cnode, const AnfNodePtr &inferop,
+                                      const AnfNodePtr &initop);
   static AnfNodePtr GetCustomInferopNode(const AnfNodePtr &base_cnode);
+  static mindspore::HashMap<size_t, std::pair<AnfNodeWeakPtr, size_t>> &GetRealInputNodes(const CNodePtr &cnode);
+};
+
+//
+// FlatParameterFinder finds flat parameters from parameters.
+//
+class MS_CORE_API FlatParameterFinder {
+ public:
+  FlatParameterFinder() = default;
+  ~FlatParameterFinder() = default;
+
+  // Add a parameter for search.
+  void AddParameter(const ParameterPtr &param);
+
+  // Add nodes for search, parameter nodes will be added.
+  void AddNodes(const std::vector<AnfNodePtr> &nodes);
+
+  // Get the flat parameter and data offset for the given parameter.
+  // return (nullptr, 0) when flat parameter not found.
+  std::pair<ParameterPtr, size_t> FindFlatParameter(const ParameterPtr &param);
+
+  // Get all flat parameters.
+  const std::set<ParameterPtr> &GetFlatParameters();
+
+ private:
+  struct FlatParamInfo {
+    ParameterPtr flat_param = nullptr;
+    void *chunk = nullptr;
+    size_t offset = 0;
+  };
+
+  void UpdateFlatParameters();
+
+  mindspore::HashMap<void *, ParameterPtr> candidate_flat_params_;
+  mindspore::HashMap<ParameterPtr, FlatParamInfo> param_to_flat_param_;
+  std::set<ParameterPtr> flat_params_;
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_UTILS_ANF_UTILS_H_

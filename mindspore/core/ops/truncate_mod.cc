@@ -23,7 +23,7 @@
 #include "abstract/abstract_value.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "ops/primitive_c.h"
 #include "mindapi/src/helper.h"
 
@@ -54,8 +54,8 @@ TypePtr TruncateModInferType(const PrimitivePtr &prim, const std::vector<Abstrac
   auto z_type = input_args[0]->BuildType();
   MS_EXCEPTION_IF_NULL(z_type);
   if (!z_type->isa<TensorType>()) {
-    MS_EXCEPTION(TypeError) << "The " << prim_name << "'s"
-                            << " input must be tensor type but got " << z_type->ToString();
+    MS_EXCEPTION(TypeError) << "For '" << prim_name << "', input must be a tensor, but got: " << z_type->ToString()
+                            << ".";
   }
   const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kInt8, kInt32, kUInt8};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", z_type, valid_types, prim_name);
@@ -63,7 +63,7 @@ TypePtr TruncateModInferType(const PrimitivePtr &prim, const std::vector<Abstrac
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(TruncateMod, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(TruncateMod, BaseOperator);
 AbstractBasePtr TruncateModInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                  const std::vector<AbstractBasePtr> &input_args) {
   auto shape = TruncateModInferShape(primitive, input_args);

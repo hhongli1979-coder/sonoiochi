@@ -19,6 +19,7 @@
 
 #include <vector>
 #include <memory>
+#include <map>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_class/unique_helper.h"
@@ -26,7 +27,10 @@ namespace mindspore {
 namespace kernel {
 class UniqueGpuKernelMod : public NativeGpuKernelMod {
  public:
-  UniqueGpuKernelMod() { ResetResource(); }
+  UniqueGpuKernelMod() {
+    KernelMod::kernel_name_ = "Unique";
+    ResetResource();
+  }
   ~UniqueGpuKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
@@ -44,30 +48,19 @@ class UniqueGpuKernelMod : public NativeGpuKernelMod {
     return true;
   }
 
-  bool Init(const CNodePtr &kernel_node) override;
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override;
 
-  void UpdateOp() override {
-    CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_, cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream_ptr_)),
-                               "cudaStreamSynchronized failed");
-    std::vector<TypeId> type_ids;
-    std::vector<std::vector<size_t>> shapes;
-    size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node_.lock());
-    for (size_t i = 0; i < output_num; ++i) {
-      std::vector<size_t> shape = common::AnfAlgo::GetOutputInferShape(kernel_node_.lock(), i);
-      if (i == 0) {
-        auto dyn_out = helper_ptr_->GetDynOutInfo();
-        MS_EXCEPTION_IF_CHECK_FAIL(dyn_out.shapes.size() == 1 && dyn_out.shapes[0].size() == 1,
-                                   "Unique output info error.");
-        shape[0] = dyn_out.shapes[0][0];
-      }
-      TypeId type_id = common::AnfAlgo::GetOutputInferDataType(kernel_node_.lock(), i);
-      type_ids.emplace_back(type_id);
-      shapes.emplace_back(shape);
-    }
-    common::AnfAlgo::SetOutputInferTypeAndShape(type_ids, shapes, kernel_node_.lock().get());
-  }
+  int Resize(
+    const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+    const std::vector<KernelTensorPtr> &outputs,
+    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
 
-  void ResetResource() noexcept override {
+ protected:
+  void SyncData() override;
+  std::vector<KernelTensorPtr> GetOutputs() override { return outputs_; }
+
+  void ResetResource() noexcept {
     is_null_input_ = false;
     stream_ptr_ = nullptr;
     input_size_list_.clear();
@@ -76,7 +69,7 @@ class UniqueGpuKernelMod : public NativeGpuKernelMod {
   }
 
  protected:
-  void InitSizeLists() override {
+  void InitSizeLists() {
     input_size_list_ = helper_ptr_->GetInputSizeList();
     output_size_list_ = helper_ptr_->GetOutputSizeList();
     workspace_size_list_ = helper_ptr_->GetWorkSizeList();
@@ -88,6 +81,10 @@ class UniqueGpuKernelMod : public NativeGpuKernelMod {
   void *stream_ptr_;
   bool is_null_input_;
   std::unique_ptr<cukernel::GpuKernelHelperBase> helper_ptr_ = nullptr;
+  std::optional<bool> is_input_dynamic_shape_ = {};
+  BaseOperatorPtr base_operator_ = nullptr;
+  std::vector<KernelTensorPtr> inputs_ = {};
+  std::vector<KernelTensorPtr> outputs_ = {};
 };
 }  // namespace kernel
 }  // namespace mindspore

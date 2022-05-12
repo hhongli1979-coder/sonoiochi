@@ -37,7 +37,7 @@
 #include "utils/any.h"
 #include "ir/dtype.h"
 #include "ir/meta_func_graph.h"
-#include "base/core_ops.h"
+#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
 // namespace to support composite operators definition
@@ -47,6 +47,7 @@ using AbstractScalarPtr = abstract::AbstractScalarPtr;
 using AbstractTensorPtr = abstract::AbstractTensorPtr;
 using ElemwiseMap = mindspore::HashMap<std::string, PrimitivePtr>;
 using ArgsPairList = std::vector<std::pair<AnfNodePtr, TypePtr>>;
+using AbstractListPtr = abstract::AbstractListPtr;
 
 class HyperMap : public MetaFuncGraph {
  public:
@@ -102,20 +103,22 @@ enum TailType { kGradAll, kGradFirst, kGradByPosition, kNotGrad };
 class Tail : public MetaFuncGraph {
  public:
   explicit Tail(const std::string &name, TailType tail_type = kNotGrad)
-      : MetaFuncGraph(name), tail_type_(tail_type), enable_tuple_grad_(false) {}
+      : MetaFuncGraph(name), tail_type_(tail_type), enable_tuple_grad_first_(false) {}
   ~Tail() override = default;
   MS_DECLARE_PARENT(Tail, MetaFuncGraph)
 
   FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) override;
-  FuncGraphPtr GenerateSequenceFuncGraph(const abstract::AbstractSequencePtr &sequeue,
-                                         const abstract::AbstractSequencePtr &pos = nullptr) const;
 
   friend bool operator==(const Tail &lhs, const Tail &rhs) { return lhs.name_ == rhs.name_; }
-  void set_enable_tuple_grad(bool enable_tuple_grad) { enable_tuple_grad_ = enable_tuple_grad; }
+  void set_enable_tuple_grad_first(bool enable_tuple_grad_first) { enable_tuple_grad_first_ = enable_tuple_grad_first; }
 
  private:
+  FuncGraphPtr GenerateTailFuncGraph(const abstract::AbstractSequencePtr &sequence_arg) const;
+  FuncGraphPtr GenerateGradFuncGraph(const abstract::AbstractTuplePtr &sequeue,
+                                     const abstract::AbstractTuplePtr &position = nullptr) const;
+
   TailType tail_type_;
-  bool enable_tuple_grad_;
+  bool enable_tuple_grad_first_;
 };
 using TailPtr = std::shared_ptr<Tail>;
 
@@ -147,7 +150,7 @@ class GradOperation : public MetaFuncGraph {
   MS_DECLARE_PARENT(GradOperation, MetaFuncGraph)
 
   FuncGraphPtr GetGrad(const AnfNodePtr &j, const AnfNodePtr &weights, const AnfNodePtr &position,
-                       const std::vector<AnfNodePtr> &forward_graph_params, bool enable_tuple_grad,
+                       const std::vector<AnfNodePtr> &forward_graph_params, bool enable_tuple_grad_first,
                        const std::vector<AnfNodePtr> &weight_args = {});
 
   FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) override;
@@ -162,7 +165,7 @@ class GradOperation : public MetaFuncGraph {
 
  private:
   void GradByParameter(const FuncGraphPtr &k_child, const AnfNodePtr &f_app, const AnfNodePtr &bprop,
-                       const AnfNodePtr &weights, const AnfNodePtr &position, bool enable_tuple_grad);
+                       const AnfNodePtr &weights, const AnfNodePtr &position, bool enable_tuple_grad_first);
 };
 using GradOperationPtr = std::shared_ptr<GradOperation>;
 
@@ -177,19 +180,6 @@ class TaylorOperation : public MetaFuncGraph {
 };
 using TaylorOperationPtr = std::shared_ptr<TaylorOperation>;
 
-class ListMap {
- public:
-  explicit ListMap(const std::string &name) : name_(name) { cache_.clear(); }
-  ~ListMap() = default;
-  void MakeCond(const std::vector<AnfNodePtr> &lists, const FuncGraphPtr &gnext_ptr, const FuncGraphPtr &graph_ptr);
-  void MakeNext(const std::vector<AnfNodePtr> &lists, const FuncGraphPtr &gcond_ptr, const FuncGraphPtr &graph_ptr);
-  FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_spec_list);
-
- private:
-  std::string name_;
-  std::map<std::vector<AnyPtr>, FuncGraphPtr> cache_;
-};
-
 class TupleAdd : public MetaFuncGraph {
  public:
   explicit TupleAdd(const std::string &name) : MetaFuncGraph(name) {}
@@ -202,37 +192,55 @@ using TupleAddPtr = std::shared_ptr<TupleAdd>;
 
 class SequenceSlice : public MetaFuncGraph {
  public:
-  explicit SequenceSlice(const std::string &name, const PrimitivePtr &prim, const PrimitivePtr &get_item)
-      : MetaFuncGraph(name), prim_(prim), get_item_(get_item) {}
+  explicit SequenceSlice(const std::string &name) : MetaFuncGraph(name) {}
   ~SequenceSlice() override = default;
   MS_DECLARE_PARENT(SequenceSlice, MetaFuncGraph)
   FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) final;
   friend bool operator==(const SequenceSlice &lhs, const SequenceSlice &rhs) { return lhs.name_ == rhs.name_; }
-  virtual std::pair<abstract::AbstractSequencePtr, abstract::AbstractSlicePtr> CheckArgs(
-    const AbstractBasePtrList &args_spec_list) = 0;
+
+ protected:
+  virtual void CheckArgs(const AbstractBasePtrList &args_spec_list) = 0;
+  virtual FuncGraphPtr BuildFuncGraph(int64_t start_index, int64_t stop_index, int64_t step_value) = 0;
+  abstract::AbstractSequencePtr sequence_ = nullptr;
+  AbstractSlicePtr slice_ = nullptr;
+};
+
+class SequenceSliceGetItem : public SequenceSlice {
+ public:
+  explicit SequenceSliceGetItem(const std::string &name, const std::string &prim_name, const std::string &get_item_name)
+      : SequenceSlice(name),
+        prim_(std::make_shared<Primitive>(prim_name)),
+        get_item_(std::make_shared<Primitive>(get_item_name)) {}
+  ~SequenceSliceGetItem() override = default;
+  MS_DECLARE_PARENT(SequenceSliceGetItem, MetaFuncGraph)
+  friend bool operator==(const SequenceSliceGetItem &lhs, const SequenceSliceGetItem &rhs) {
+    return lhs.name_ == rhs.name_;
+  }
+
+ protected:
+  void CheckArgs(const AbstractBasePtrList &args_spec_list) override;
+  FuncGraphPtr BuildFuncGraph(int64_t start_index, int64_t stop_index, int64_t step_value) override;
 
  private:
   PrimitivePtr prim_;
   PrimitivePtr get_item_;
 };
 
-class TupleSlice : public SequenceSlice {
+class ListSliceSetItem : public SequenceSlice {
  public:
-  explicit TupleSlice(const std::string &name) : SequenceSlice(name, prim::kPrimMakeTuple, prim::kPrimTupleGetItem) {}
-  ~TupleSlice() override = default;
-  MS_DECLARE_PARENT(TupleSlice, SequenceSlice)
-  std::pair<abstract::AbstractSequencePtr, abstract::AbstractSlicePtr> CheckArgs(
-    const AbstractBasePtrList &args_spec_list) override;
-};
-using TupleSlicePtr = std::shared_ptr<TupleSlice>;
+  explicit ListSliceSetItem(const std::string &name) : SequenceSlice(name) {}
+  ~ListSliceSetItem() override = default;
+  MS_DECLARE_PARENT(ListSliceSetItem, MetaFuncGraph)
+  friend bool operator==(const ListSliceSetItem &lhs, const ListSliceSetItem &rhs) { return lhs.name_ == rhs.name_; }
 
-class ListSlice : public SequenceSlice {
- public:
-  explicit ListSlice(const std::string &name) : SequenceSlice(name, prim::kPrimMakeList, prim::kPrimListGetItem) {}
-  ~ListSlice() override = default;
-  MS_DECLARE_PARENT(ListSlice, SequenceSlice)
-  std::pair<abstract::AbstractSequencePtr, abstract::AbstractSlicePtr> CheckArgs(
-    const AbstractBasePtrList &args_spec_list) override;
+ protected:
+  void CheckArgs(const AbstractBasePtrList &args_spec_list) override;
+  FuncGraphPtr BuildFuncGraph(int64_t start_index, int64_t stop_index, int64_t step_value) override;
+
+ private:
+  void CheckAssignRange(int64_t start_index, int64_t stop_index, int64_t step_value);
+  AnfNodePtr GetAssignNode(const FuncGraphPtr &func_graph, const AnfNodePtr &assign_node, int64_t step_value);
+  AbstractListPtr value_list_ = nullptr;
 };
 
 class TupleGetItemTensor : public MetaFuncGraph {

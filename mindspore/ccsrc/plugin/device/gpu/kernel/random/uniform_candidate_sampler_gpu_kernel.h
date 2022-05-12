@@ -30,7 +30,7 @@
 namespace mindspore {
 namespace kernel {
 template <typename T, typename S>
-class UniformCandidateSamplerGpuKernelMod : public NativeGpuKernelMod {
+class UniformCandidateSamplerGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   UniformCandidateSamplerGpuKernelMod()
       : num_true_(0),
@@ -127,6 +127,7 @@ class UniformCandidateSamplerGpuKernelMod : public NativeGpuKernelMod {
 
   void ReleaseResource() override {
     // Reset current seed.
+    set_input_.clear();
     if (init_seed_ == 0 && cur_seed_ != 0) {
       cur_seed_ = 0;
     }

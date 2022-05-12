@@ -18,7 +18,7 @@
 
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -35,7 +35,7 @@ abstract::ShapePtr CdistInferShape(const PrimitivePtr &primitive, const std::vec
   auto y_size = y_shape.size();
   if (x_size != y_size) {
     MS_EXCEPTION(ValueError) << "For '" << primitive->name()
-                             << "', rank of input_x and input_y should be equal, but got rank of input_x: " << x_size
+                             << "', rank of input_x and input_y must be equal, but got rank of input_x: " << x_size
                              << ", rank of input_y: " << y_size << ".";
   }
   CheckAndConvertUtils::CheckInRange("input_x dim", x_size, kIncludeBoth, {2, 3}, "Cdist");
@@ -58,7 +58,13 @@ TypePtr CdistInferType(const PrimitivePtr &primitive, const std::vector<Abstract
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(Cdist, PrimitiveC, BaseOperator);
+float Cdist::get_p() const {
+  auto value_ptr = this->GetAttr(kP);
+  return GetValue<float>(value_ptr);
+}
+void Cdist::set_p(const float p) { (void)this->AddAttr(kP, api::MakeValue(p)); }
+
+MIND_API_OPERATOR_IMPL(Cdist, BaseOperator);
 AbstractBasePtr CdistInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);

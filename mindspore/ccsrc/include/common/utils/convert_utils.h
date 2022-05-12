@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #ifndef MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_CONVERT_UTILS_H_
 #define MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_CONVERT_UTILS_H_
 
@@ -29,7 +28,7 @@
 #include "utils/convert_utils_base.h"
 #include "utils/any.h"
 #include "base/base_ref.h"
-#include "base/core_ops.h"
+#include "mindspore/core/ops/core_ops.h"
 #include "base/base.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
@@ -102,7 +101,8 @@ const mindspore::HashSet<std::string> sparse_op_set = {{prim::kSparseTensorDense
                                                        {prim::kCSRMul},
                                                        {prim::kCSRGather},
                                                        {prim::kCSR2COO},
-                                                       {prim::kCSRDiv}};
+                                                       {prim::kCSRDiv},
+                                                       {prim::kSparseMatrixAdd}};
 
 COMMON_EXPORT bool IsAKGSparseOP(const AnfNodePtr &cnode);
 }  // namespace mindspore

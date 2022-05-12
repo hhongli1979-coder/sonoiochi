@@ -29,6 +29,16 @@
 namespace mindspore {
 namespace distributed {
 namespace recovery {
+constexpr char kEnvEnableRecovery[] = "MS_ENABLE_RECOVERY";
+constexpr char kEnvRecoveryPath[] = "MS_RECOVERY_PATH";
+constexpr char kEnvRecoveryInterval[] = "MS_RECOVERY_INTERVAL";
+
+__attribute__((unused)) static bool IsEnableRecovery() {
+  return common::GetEnv(kEnvEnableRecovery) == std::string("1");
+}
+
+__attribute__((unused)) static std::string RecoveryPath() { return common::GetEnv(kEnvRecoveryPath); }
+
 using distributed::storage::FileIOUtils;
 using distributed::storage::JsonUtils;
 
@@ -102,7 +112,10 @@ class BACKEND_EXPORT RecoveryContext {
   // Initialize recovery context.
   void Initialize();
 
-  // Create persitent json file, used to persist recovery config.
+  // Create config json file, used to persist node info of cluster.
+  void CreateConfigFile(const std::string &config_file_path);
+
+  // Create persitent json file, used to persist recovery config of Worker, such as ckpt path.
   void CreatePersistentFile();
 
   // Obtain the step corresponding to the local latest checkpoint in each training process.

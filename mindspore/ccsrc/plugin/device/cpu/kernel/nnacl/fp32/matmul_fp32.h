@@ -42,23 +42,6 @@ void MatVecMulFp32(const float *a, const float *b, float *c, const float *bias, 
 void MatVecMulFp32Block8(const float *a, const float *b, float *c, const float *bias, int act_type, int depth, int col);
 void MatVecMulFp32Block4(const float *a, const float *b, float *c, const float *bias, int act_type, int depth, int col);
 
-void RowMajor2ColMajor(const float *src_ptr, float *dst_ptr, int row, int col);
-void RowMajor2RowMajor(const float *src_ptr, float *dst_ptr, int row, int col);
-void RowMajor2Row4Major(const float *src_ptr, float *dst_ptr, int row, int col);
-void RowMajor2Row6Major(const float *src_ptr, float *dst_ptr, int row, int col);
-void RowMajor2Row8Major(const float *src_ptr, float *dst_ptr, int row, int col);
-void RowMajor2Row12Major(const float *src_ptr, float *dst_ptr, int row, int col);
-void RowMajor2Row16Major(const float *src_ptr, float *dst_ptr, int row, int col);
-void RowMajor2Row32Major(const float *src_ptr, float *dst_ptr, int row, int col);
-void RowMajor2Row64Major(const float *src_ptr, float *dst_ptr, int row, int col);
-void RowMajor2Col4Major(const float *src_ptr, float *dst_ptr, int row, int col);
-void RowMajor2Col6Major(const float *src_ptr, float *dst_ptr, int row, int col);
-void RowMajor2Col8Major(const float *src_ptr, float *dst_ptr, int row, int col);
-void RowMajor2Col12Major(const float *src_ptr, float *dst_ptr, int row, int col);
-void RowMajor2Col16Major(const float *src_ptr, float *dst_ptr, int row, int col);
-void RowMajor2Col32Major(const float *src_ptr, float *dst_ptr, int row, int col);
-void RowMajor2Col64Major(const float *src_ptr, float *dst_ptr, int row, int col);
-
 #ifdef ENABLE_ARM64
 void MatmulFloatNeon64(const float *a, const float *b, float *c, const float *bias, int act_type, int depth, int row,
                        int col, size_t stride, size_t writeNhwc, size_t WriteWino);
@@ -125,13 +108,13 @@ void MatmulFloatSse64Opt(const float *a, const float *b, float *c, const float *
 void MatMul12x8(const float *a, const float *b, float *dst, const float *bias, ActType act_type, int deep, int row,
                 int col, int stride, int out_type);
 
-void GemmIsNotPack(const float *a, const float *b, float *c, const float *bias, int row, int deep);
+void GemmIsNotPack(const float *a, const float *b, float *c, const float *bias, int row, int deep, int act_type);
 
-void GemmIsNotPackOptimize(const float *a, const float *b, float *c, const float *bias, int m, int k);
+void GemmIsNotPackOptimize(const float *a, const float *b, float *c, const float *bias, int m, int k, int act_type);
 
 #ifdef ENABLE_ARM64
 void GemmIsNotPackByRow(const float *a, const float *b, float *c, const float *bias, int start_row, int end_row,
-                        int deep);
+                        int deep, int act_type);
 #endif
 #ifdef __cplusplus
 }

@@ -26,910 +26,6 @@
 #ifdef ENABLE_NEON
 #include <arm_neon.h>
 #endif
-void RowMajor2ColMajor(const float *src_ptr, float *dst_ptr, int row, int col) {
-  for (int r = 0; r < row; ++r) {
-    for (int c = 0; c < col; ++c) {
-      dst_ptr[c * row + r] = src_ptr[r * col + c];
-    }
-  }
-}
-
-void RowMajor2RowMajor(const float *src_ptr, float *dst_ptr, int row, int col) {
-  memcpy(dst_ptr, src_ptr, row * col * (int)(sizeof(float)));
-}
-
-void RowMajor2Row4Major(const float *src_ptr, float *dst_ptr, int row, int col) {
-  for (int r = 0; r < row; r++) {
-    const float *src = src_ptr + r * col;
-    int c = 0;
-    for (; c < col; c++) {
-      int cd4 = c / C4NUM;
-      int cm4 = c % C4NUM;
-      dst_ptr[cd4 * C4NUM * row + r * C4NUM + cm4] = src[c];
-    }
-    for (; c < UP_ROUND(col, C4NUM); c++) {
-      int cd4 = c / C4NUM;
-      int cm4 = c % C4NUM;
-      dst_ptr[cd4 * C4NUM * row + r * C4NUM + cm4] = 0;
-    }
-  }
-  return;
-}
-
-void RowMajor2Row6Major(const float *src_ptr, float *dst_ptr, int row, int col) {
-  for (int r = 0; r < row; r++) {
-    const float *src = src_ptr + r * col;
-    int c = 0;
-    for (; c < col; c++) {
-      int cd6 = c / C6NUM;
-      int cm6 = c % C6NUM;
-      dst_ptr[cd6 * C6NUM * row + r * C6NUM + cm6] = src[c];
-    }
-    for (; c < UP_ROUND(col, C6NUM); c++) {
-      int cd6 = c / C6NUM;
-      int cm6 = c % C6NUM;
-      dst_ptr[cd6 * C6NUM * row + r * C6NUM + cm6] = 0;
-    }
-  }
-  return;
-}
-
-void RowMajor2Row8Major(const float *src_ptr, float *dst_ptr, int row, int col) {
-  for (int r = 0; r < row; r++) {
-    const float *src = src_ptr + r * col;
-    int c = 0;
-    for (; c < col; c++) {
-      int cd8 = c / C8NUM;
-      int cm8 = c % C8NUM;
-      dst_ptr[cd8 * C8NUM * row + r * C8NUM + cm8] = src[c];
-    }
-    for (; c < UP_ROUND(col, C8NUM); c++) {
-      int cd8 = c / C8NUM;
-      int cm8 = c % C8NUM;
-      dst_ptr[cd8 * C8NUM * row + r * C8NUM + cm8] = 0;
-    }
-  }
-  return;
-}
-
-void RowMajor2Row12Major(const float *src_ptr, float *dst_ptr, int row, int col) {
-  for (int r = 0; r < row; r++) {
-    const float *src = src_ptr + r * col;
-    int c = 0;
-    for (; c < col; c++) {
-      int cd12 = c / C12NUM;
-      int cm12 = c % C12NUM;
-      dst_ptr[cd12 * C12NUM * row + r * C12NUM + cm12] = src[c];
-    }
-    for (; c < UP_ROUND(col, C12NUM); c++) {
-      int cd12 = c / C12NUM;
-      int cm12 = c % C12NUM;
-      dst_ptr[cd12 * C12NUM * row + r * C12NUM + cm12] = 0;
-    }
-  }
-  return;
-}
-
-void RowMajor2Row16Major(const float *src_ptr, float *dst_ptr, int row, int col) {
-  for (int r = 0; r < row; r++) {
-    const float *src = src_ptr + r * col;
-    int c = 0;
-    for (; c < col; c++) {
-      int cd16 = c / C16NUM;
-      int cm16 = c % C16NUM;
-      dst_ptr[cd16 * C16NUM * row + r * C16NUM + cm16] = src[c];
-    }
-    for (; c < UP_ROUND(col, C16NUM); c++) {
-      int cd16 = c / C16NUM;
-      int cm16 = c % C16NUM;
-      dst_ptr[cd16 * C16NUM * row + r * C16NUM + cm16] = 0;
-    }
-  }
-  return;
-}
-
-void RowMajor2Row32Major(const float *src_ptr, float *dst_ptr, int col, int row) {
-  // Not exactly aligned to 32, but aligned to 24 or 16 or 8 If 32 is not met.
-  int row_block_num = UP_DIV(row, C8NUM);
-  int row_block = C4NUM;
-  for (int i = 0; i < row_block_num; i += row_block) {
-    row_block = MSMIN(C4NUM, row_block_num - i);  // max_tile = 4
-    int row_remainder = MSMIN(row_block * C8NUM, row - i * C8NUM);
-    for (int oc = 0; oc < col; ++oc) {
-      memcpy(dst_ptr, src_ptr + oc * row + i * C8NUM, row_remainder * sizeof(float));
-      dst_ptr += row_block * C8NUM;
-    }
-  }
-}
-
-void RowMajor2Row64Major(const float *src_ptr, float *dst_ptr, int col, int row) {
-  // Not exactly aligned to 32, but aligned to 24 or 16 or 8 If 32 is not met.
-  int row_block_num = UP_DIV(row, C16NUM);
-  int row_block = C4NUM;
-  for (int i = 0; i < row_block_num; i += row_block) {
-    row_block = MSMIN(C4NUM, row_block_num - i);  // max_tile = 4
-    int row_remainder = MSMIN(row_block * C16NUM, row - i * C16NUM);
-    for (int oc = 0; oc < col; ++oc) {
-      memcpy(dst_ptr, src_ptr + oc * row + i * C16NUM, row_remainder * sizeof(float));
-      dst_ptr += row_block * C16NUM;
-    }
-  }
-}
-
-#ifdef ENABLE_ARM64
-void RowMajor2Col12Major_arm64(const float *src_c, float *dst_c, size_t col) {
-  size_t stride = col * sizeof(float);
-  asm volatile(
-    "mov x10, %[src_c]\n"
-    "mov x11, %[dst_c]\n"
-
-    "ld1 {v0.4s}, [x10], %[stride]\n"
-    "ld1 {v1.4s}, [x10], %[stride]\n"
-    "ld1 {v2.4s}, [x10], %[stride]\n"
-    "ld1 {v3.4s}, [x10], %[stride]\n"
-
-    "ld1 {v4.4s}, [x10], %[stride]\n"
-    "ld1 {v5.4s}, [x10], %[stride]\n"
-    "ld1 {v6.4s}, [x10], %[stride]\n"
-    "ld1 {v7.4s}, [x10], %[stride]\n"
-
-    "zip1 v12.4s, v0.4s, v1.4s\n"
-    "zip2 v13.4s, v0.4s, v1.4s\n"
-    "zip1 v14.4s, v2.4s, v3.4s\n"
-    "zip2 v15.4s, v2.4s, v3.4s\n"
-
-    "ld1 {v8.4s}, [x10], %[stride]\n"
-    "ld1 {v9.4s}, [x10], %[stride]\n"
-    "ld1 {v10.4s}, [x10], %[stride]\n"
-    "ld1 {v11.4s}, [x10], %[stride]\n"
-
-    "zip1 v16.4s, v4.4s, v5.4s\n"
-    "zip2 v17.4s, v4.4s, v5.4s\n"
-    "zip1 v18.4s, v6.4s, v7.4s\n"
-    "zip2 v19.4s, v6.4s, v7.4s\n"
-
-    "trn1 v20.2d, v12.2d, v14.2d\n"
-    "trn2 v23.2d, v12.2d, v14.2d\n"
-    "trn1 v26.2d, v13.2d, v15.2d\n"
-    "trn2 v29.2d, v13.2d, v15.2d\n"
-
-    "trn1 v21.2d, v16.2d, v18.2d\n"
-    "trn2 v24.2d, v16.2d, v18.2d\n"
-    "trn1 v27.2d, v17.2d, v19.2d\n"
-    "trn2 v30.2d, v17.2d, v19.2d\n"
-
-    "zip1 v12.4s, v8.4s, v9.4s\n"
-    "zip2 v13.4s, v8.4s, v9.4s\n"
-    "zip1 v14.4s, v10.4s, v11.4s\n"
-    "zip2 v15.4s, v10.4s, v11.4s\n"
-
-    "trn1 v22.2d, v12.2d, v14.2d\n"
-    "trn2 v25.2d, v12.2d, v14.2d\n"
-    "trn1 v28.2d, v13.2d, v15.2d\n"
-    "trn2 v31.2d, v13.2d, v15.2d\n"
-
-    "st1 {v20.4s, v21.4s, v22.4s, v23.4s}, [x11], #64\n"
-    "st1 {v24.4s, v25.4s, v26.4s, v27.4s}, [x11], #64\n"
-    "st1 {v28.4s, v29.4s, v30.4s, v31.4s}, [x11], #64\n"
-
-    :
-    : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ stride ] "r"(stride)
-    : "x10", "x11", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12", "v13", "v14",
-      "v15", "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23", "v24", "v25", "v26", "v27", "v28", "v29", "v30",
-      "v31");
-  return;
-}
-#endif
-#ifdef ENABLE_ARM32
-void RowMajor2Col12Major_arm32(const float *src_c, float *dst_c, size_t col) {
-  size_t stride = col * sizeof(float);
-  asm volatile(
-    "mov r10, %[src_c]\n"
-    "mov r12, %[dst_c]\n"
-
-    "vld1.32 {q0}, [r10], %[stride]\n"
-    "vld1.32 {q3}, [r10], %[stride]\n"
-    "vld1.32 {q10}, [r10], %[stride]\n"
-    "vld1.32 {q13}, [r10], %[stride]\n"
-
-    "vtrn.32 d0, d6\n"
-    "vtrn.32 d1, d7\n"
-    "vtrn.32 d20, d26\n"
-    "vtrn.32 d21, d27\n"
-
-    "vld1.32 {q1}, [r10], %[stride]\n"
-    "vld1.32 {q8}, [r10], %[stride]\n"
-    "vld1.32 {q11}, [r10], %[stride]\n"
-    "vld1.32 {q14}, [r10], %[stride]\n"
-
-    "vswp d1, d20\n"
-    "vswp d7, d26\n"
-
-    "vld1.32 {q2}, [r10], %[stride]\n"
-    "vld1.32 {q9}, [r10], %[stride]\n"
-    "vld1.32 {q12}, [r10], %[stride]\n"
-    "vld1.32 {q15}, [r10], %[stride]\n"
-
-    "vtrn.32 d2, d16\n"
-    "vtrn.32 d3, d17\n"
-    "vtrn.32 d22, d28\n"
-    "vtrn.32 d23, d29\n"
-
-    "vswp d3, d22\n"
-    "vswp d17, d28\n"
-
-    "vtrn.32 d4, d18\n"
-    "vtrn.32 d5, d19\n"
-    "vtrn.32 d24, d30\n"
-    "vtrn.32 d25, d31\n"
-
-    "vswp d5, d24\n"
-    "vswp d19, d30\n"
-
-    "vst1.32 {q0, q1}, [r12]!\n"
-    "vst1.32 {q2, q3}, [r12]!\n"
-    "vst1.32 {q8, q9}, [r12]!\n"
-    "vst1.32 {q10, q11}, [r12]!\n"
-    "vst1.32 {q12, q13}, [r12]!\n"
-    "vst1.32 {q14, q15}, [r12]!\n"
-
-    :
-    : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ stride ] "r"(stride)
-    : "r10", "r12", "q0", "q1", "q2", "q3", "q8", "q9", "q10", "q11", "q12", "q13", "q14", "q15");
-  return;
-}
-#endif
-void RowMajor2Col12Major(const float *src_ptr, float *dst_ptr, int row, int col) {
-  const float *src_r = src_ptr;
-  float *dst_r = dst_ptr;
-  int ri = 0;
-  for (; ri < (row / C12NUM * C12NUM); ri += C12NUM) {
-    int ci = 0;
-    for (; ci < (col / C4NUM * C4NUM); ci += C4NUM) {
-      const float *src_c = src_r + ci;
-      float *dst_c = dst_r + ci * C12NUM;
-#ifdef ENABLE_ARM64
-      RowMajor2Col12Major_arm64(src_c, dst_c, col);
-#elif ENABLE_ARM32
-      RowMajor2Col12Major_arm32(src_c, dst_c, col);
-#elif ENABLE_SSE
-      __m128 src1 = _mm_loadu_ps(src_c);
-      __m128 src2 = _mm_loadu_ps(src_c + col);
-      __m128 src3 = _mm_loadu_ps(src_c + 2 * col);
-      __m128 src4 = _mm_loadu_ps(src_c + 3 * col);
-      src_c += C4NUM * col;
-      __m128 src12L = _mm_unpacklo_ps(src1, src2);
-      __m128 src12H = _mm_unpackhi_ps(src1, src2);
-      __m128 src34L = _mm_unpacklo_ps(src3, src4);
-      __m128 src34H = _mm_unpackhi_ps(src3, src4);
-
-      __m128 dst0 = _mm_movelh_ps(src12L, src34L);
-      __m128 dst3 = _mm_movehl_ps(src34L, src12L);
-      __m128 dst6 = _mm_movelh_ps(src12H, src34H);
-      __m128 dst9 = _mm_movehl_ps(src34H, src12H);
-
-      __m128 src5 = _mm_loadu_ps(src_c);
-      __m128 src6 = _mm_loadu_ps(src_c + col);
-      __m128 src7 = _mm_loadu_ps(src_c + 2 * col);
-      __m128 src8 = _mm_loadu_ps(src_c + 3 * col);
-      src_c += C4NUM * col;
-      __m128 src56L = _mm_unpacklo_ps(src5, src6);
-      __m128 src56H = _mm_unpackhi_ps(src5, src6);
-      __m128 src78L = _mm_unpacklo_ps(src7, src8);
-      __m128 src78H = _mm_unpackhi_ps(src7, src8);
-      __m128 dst1 = _mm_movelh_ps(src56L, src78L);
-      __m128 dst4 = _mm_movehl_ps(src78L, src56L);
-      __m128 dst7 = _mm_movelh_ps(src56H, src78H);
-      __m128 dst10 = _mm_movehl_ps(src78H, src56H);
-
-      __m128 src9 = _mm_loadu_ps(src_c);
-      __m128 src10 = _mm_loadu_ps(src_c + col);
-      __m128 src11 = _mm_loadu_ps(src_c + 2 * col);
-      __m128 src12 = _mm_loadu_ps(src_c + 3 * col);
-      src_c += C4NUM * col;
-      __m128 src910L = _mm_unpacklo_ps(src9, src10);
-      __m128 src910H = _mm_unpackhi_ps(src9, src10);
-      __m128 src1112L = _mm_unpacklo_ps(src11, src12);
-      __m128 src1112H = _mm_unpackhi_ps(src11, src12);
-      __m128 dst2 = _mm_movelh_ps(src910L, src1112L);
-      __m128 dst5 = _mm_movehl_ps(src1112L, src910L);
-      __m128 dst8 = _mm_movelh_ps(src910H, src1112H);
-      __m128 dst11 = _mm_movehl_ps(src1112H, src910H);
-
-      _mm_storeu_ps(dst_c, dst0);
-      _mm_storeu_ps(dst_c + 4, dst1);
-      _mm_storeu_ps(dst_c + 8, dst2);
-      _mm_storeu_ps(dst_c + 12, dst3);
-      _mm_storeu_ps(dst_c + 16, dst4);
-      _mm_storeu_ps(dst_c + 20, dst5);
-      _mm_storeu_ps(dst_c + 24, dst6);
-      _mm_storeu_ps(dst_c + 28, dst7);
-      _mm_storeu_ps(dst_c + 32, dst8);
-      _mm_storeu_ps(dst_c + 36, dst9);
-      _mm_storeu_ps(dst_c + 40, dst10);
-      _mm_storeu_ps(dst_c + 44, dst11);
-#else
-      for (int tr = 0; tr < C12NUM; tr++) {
-        for (int tc = 0; tc < C4NUM; tc++) {
-          dst_c[tc * C12NUM + tr] = src_c[tr * col + tc];
-        }
-      }
-#endif
-    }
-    for (; ci < col; ci++) {
-      const float *src_c = src_r + ci;
-      float *dst_c = dst_r + ci * C12NUM;
-      for (int i = 0; i < C12NUM; i++) {
-        dst_c[i] = src_c[i * col];
-      }
-    }
-    src_r += C12NUM * col;
-    dst_r += C12NUM * col;
-  }
-  for (; ri < row; ri++, dst_r++, src_r += col) {
-    for (int i = 0; i < col; i++) {
-      dst_r[i * C12NUM] = src_r[i];
-    }
-  }
-  for (; ri < UP_ROUND(row, C12NUM); ri++, dst_r++) {
-    for (int i = 0; i < col; i++) {
-      dst_r[i * C12NUM] = 0;
-    }
-  }
-}
-
-#ifdef ENABLE_ARM64
-void RowMajor2Col8Major_arm64(const float *src_c, float *dst_c, size_t col) {
-  size_t stride = col * sizeof(float);
-  asm volatile(
-    "mov x10, %[src_c]\n"
-    "mov x11, %[dst_c]\n"
-
-    "ld1 {v0.4s, v1.4s}, [x10], %[stride]\n"
-    "ld1 {v2.4s, v3.4s}, [x10], %[stride]\n"
-    "ld1 {v4.4s, v5.4s}, [x10], %[stride]\n"
-    "ld1 {v6.4s, v7.4s}, [x10], %[stride]\n"
-
-    "zip1 v8.4s, v0.4s, v2.4s\n"
-    "zip2 v9.4s, v0.4s, v2.4s\n"
-    "zip1 v10.4s, v4.4s, v6.4s\n"
-    "zip2 v11.4s, v4.4s, v6.4s\n"
-
-    "ld1 {v16.4s, v17.4s}, [x10], %[stride]\n"
-    "ld1 {v18.4s, v19.4s}, [x10], %[stride]\n"
-    "ld1 {v20.4s, v21.4s}, [x10], %[stride]\n"
-    "ld1 {v22.4s, v23.4s}, [x10], %[stride]\n"
-
-    "zip1 v12.4s, v1.4s, v3.4s\n"
-    "zip2 v13.4s, v1.4s, v3.4s\n"
-    "zip1 v14.4s, v5.4s, v7.4s\n"
-    "zip2 v15.4s, v5.4s, v7.4s\n"
-
-    "trn1 v0.2d, v8.2d, v10.2d\n"
-    "trn2 v1.2d, v8.2d, v10.2d\n"
-    "trn1 v2.2d, v9.2d, v11.2d\n"
-    "trn2 v3.2d, v9.2d, v11.2d\n"
-
-    "zip1 v24.4s, v16.4s, v18.4s\n"
-    "zip2 v25.4s, v16.4s, v18.4s\n"
-    "zip1 v26.4s, v20.4s, v22.4s\n"
-    "zip2 v27.4s, v20.4s, v22.4s\n"
-
-    "trn1 v4.2d, v12.2d, v14.2d\n"
-    "trn2 v5.2d, v12.2d, v14.2d\n"
-    "trn1 v6.2d, v13.2d, v15.2d\n"
-    "trn2 v7.2d, v13.2d, v15.2d\n"
-
-    "zip1 v28.4s, v17.4s, v19.4s\n"
-    "zip2 v29.4s, v17.4s, v19.4s\n"
-    "zip1 v30.4s, v21.4s, v23.4s\n"
-    "zip2 v31.4s, v21.4s, v23.4s\n"
-
-    "trn1 v16.2d, v24.2d, v26.2d\n"
-    "trn2 v17.2d, v24.2d, v26.2d\n"
-    "trn1 v18.2d, v25.2d, v27.2d\n"
-    "trn2 v19.2d, v25.2d, v27.2d\n"
-
-    "trn1 v20.2d, v28.2d, v30.2d\n"
-    "trn2 v21.2d, v28.2d, v30.2d\n"
-    "trn1 v22.2d, v29.2d, v31.2d\n"
-    "trn2 v23.2d, v29.2d, v31.2d\n"
-
-    "st1 {v0.4s}, [x11], #16\n"
-    "st1 {v16.4s}, [x11], #16\n"
-    "st1 {v1.4s}, [x11], #16\n"
-    "st1 {v17.4s}, [x11], #16\n"
-    "st1 {v2.4s}, [x11], #16\n"
-    "st1 {v18.4s}, [x11], #16\n"
-    "st1 {v3.4s}, [x11], #16\n"
-    "st1 {v19.4s}, [x11], #16\n"
-    "st1 {v4.4s}, [x11], #16\n"
-    "st1 {v20.4s}, [x11], #16\n"
-    "st1 {v5.4s}, [x11], #16\n"
-    "st1 {v21.4s}, [x11], #16\n"
-    "st1 {v6.4s}, [x11], #16\n"
-    "st1 {v22.4s}, [x11], #16\n"
-    "st1 {v7.4s}, [x11], #16\n"
-    "st1 {v23.4s}, [x11], #16\n"
-
-    :
-    : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ stride ] "r"(stride)
-    : "x10", "x11", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12", "v13", "v14",
-      "v15", "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23", "v24", "v25", "v26", "v27", "v28", "v29", "v30",
-      "v31");
-  return;
-}
-#endif
-#ifdef ENABLE_ARM32
-#ifndef SUPPORT_NNIE
-void RowMajor2Col8Major_arm32(const float *src_c, float *dst_c, size_t col) {
-  size_t stride = col * sizeof(float);
-  asm volatile(
-    "mov r10, %[src_c]\n"
-    "mov r11, %[dst_c]\n"
-
-    "vld1.32 {q0}, [r10], %[stride]\n"
-    "vld1.32 {q2}, [r10], %[stride]\n"
-    "vld1.32 {q4}, [r10], %[stride]\n"
-    "vld1.32 {q6}, [r10], %[stride]\n"
-
-    "vtrn.32 d0, d4\n"
-    "vtrn.32 d1, d5\n"
-    "vtrn.32 d8, d12\n"
-    "vtrn.32 d9, d13\n"
-
-    "vld1.32 {q1}, [r10], %[stride]\n"
-    "vld1.32 {q3}, [r10], %[stride]\n"
-    "vld1.32 {q5}, [r10], %[stride]\n"
-    "vld1.32 {q7}, [r10], %[stride]\n"
-
-    "vswp d1, d8\n"
-    "vswp d5, d12\n"
-
-    "vtrn.32 d2, d6\n"
-    "vtrn.32 d3, d7\n"
-    "vtrn.32 d10, d14\n"
-    "vtrn.32 d11, d15\n"
-
-    "vswp d3, d10\n"
-    "vswp d7, d14\n"
-
-    "vst1.32 {q0, q1}, [r11]!\n"
-    "vst1.32 {q2, q3}, [r11]!\n"
-    "vst1.32 {q4, q5}, [r11]!\n"
-    "vst1.32 {q6, q7}, [r11]!\n"
-
-    :
-    : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ stride ] "r"(stride)
-    : "r10", "r11", "q0", "q1", "q2", "q3", "q4", "q5", "q6", "q7");
-  return;
-}
-#else
-void RowMajor2Col8Major_arm32(const float *src_c, float *dst_c, size_t col) {
-  size_t stride = col * sizeof(float);
-  asm volatile(
-    "mov r10, %[src_c]\n"
-    "mov r7, %[dst_c]\n"
-
-    "vld1.32 {q0}, [r10], %[stride]\n"
-    "vld1.32 {q2}, [r10], %[stride]\n"
-    "vld1.32 {q4}, [r10], %[stride]\n"
-    "vld1.32 {q6}, [r10], %[stride]\n"
-
-    "vtrn.32 d0, d4\n"
-    "vtrn.32 d1, d5\n"
-    "vtrn.32 d8, d12\n"
-    "vtrn.32 d9, d13\n"
-
-    "vld1.32 {q1}, [r10], %[stride]\n"
-    "vld1.32 {q3}, [r10], %[stride]\n"
-    "vld1.32 {q5}, [r10], %[stride]\n"
-    "vld1.32 {q7}, [r10], %[stride]\n"
-
-    "vswp d1, d8\n"
-    "vswp d5, d12\n"
-
-    "vtrn.32 d2, d6\n"
-    "vtrn.32 d3, d7\n"
-    "vtrn.32 d10, d14\n"
-    "vtrn.32 d11, d15\n"
-
-    "vswp d3, d10\n"
-    "vswp d7, d14\n"
-
-    "vst1.32 {q0, q1}, [r7]!\n"
-    "vst1.32 {q2, q3}, [r7]!\n"
-    "vst1.32 {q4, q5}, [r7]!\n"
-    "vst1.32 {q6, q7}, [r7]!\n"
-
-    :
-    : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ stride ] "r"(stride)
-    : "r10", "r7", "q0", "q1", "q2", "q3", "q4", "q5", "q6", "q7");
-  return;
-}
-#endif
-#endif
-void RowMajor2Col8Major(const float *src_ptr, float *dst_ptr, int row, int col) {
-  int row8 = row / C8NUM * C8NUM;
-#ifdef ENABLE_ARM64
-  int col_skip = col / C8NUM * C8NUM;
-  int skip_size = C8NUM;
-#else
-  int col_skip = col / C4NUM * C4NUM;
-  int skip_size = C4NUM;
-#endif
-  const float *src_r = src_ptr;
-  float *dst_r = dst_ptr;
-
-  int ri = 0;
-  for (; ri < row8; ri += C8NUM) {
-    int ci = 0;
-    for (; ci < col_skip; ci += skip_size) {
-      const float *src_c = src_r + ci;
-      float *dst_c = dst_r + ci * C8NUM;
-
-#ifdef ENABLE_ARM64
-      RowMajor2Col8Major_arm64(src_c, dst_c, col);
-#elif ENABLE_ARM32
-      RowMajor2Col8Major_arm32(src_c, dst_c, col);
-#elif ENABLE_SSE
-      __m128 src1 = _mm_loadu_ps(src_c);
-      __m128 src2 = _mm_loadu_ps(src_c + col);
-      __m128 src3 = _mm_loadu_ps(src_c + 2 * col);
-      __m128 src4 = _mm_loadu_ps(src_c + 3 * col);
-      src_c += C4NUM * col;
-      __m128 src12L = _mm_unpacklo_ps(src1, src2);  // x5
-      __m128 src12H = _mm_unpackhi_ps(src1, src2);  // x1
-      __m128 src34L = _mm_unpacklo_ps(src3, src4);  // x
-      __m128 src34H = _mm_unpackhi_ps(src3, src4);
-      _mm_storeu_ps(dst_c, _mm_movelh_ps(src12L, src34L));
-      _mm_storeu_ps(dst_c + C8NUM, _mm_movehl_ps(src34L, src12L));
-      _mm_storeu_ps(dst_c + C16NUM, _mm_movelh_ps(src12H, src34H));
-      _mm_storeu_ps(dst_c + C24NUM, _mm_movehl_ps(src34H, src12H));
-
-      __m128 src5 = _mm_loadu_ps(src_c);
-      __m128 src6 = _mm_loadu_ps(src_c + col);
-      __m128 src7 = _mm_loadu_ps(src_c + 2 * col);
-      __m128 src8 = _mm_loadu_ps(src_c + 3 * col);
-      src_c += C4NUM * col;
-      __m128 src56L = _mm_unpacklo_ps(src5, src6);
-      __m128 src56H = _mm_unpackhi_ps(src5, src6);
-      __m128 src78L = _mm_unpacklo_ps(src7, src8);
-      __m128 src78H = _mm_unpackhi_ps(src7, src8);
-      _mm_storeu_ps(dst_c + C4NUM, _mm_movelh_ps(src56L, src78L));
-      _mm_storeu_ps(dst_c + C12NUM, _mm_movehl_ps(src78L, src56L));
-      _mm_storeu_ps(dst_c + 20, _mm_movelh_ps(src56H, src78H));
-      _mm_storeu_ps(dst_c + 28, _mm_movehl_ps(src78H, src56H));
-#else
-      for (int tr = 0; tr < 8; tr++) {
-        for (int tc = 0; tc < 4; tc++) {
-          dst_c[tc * 8 + tr] = src_c[tr * col + tc];
-        }
-      }
-#endif
-    }
-    for (; ci < col; ci++) {
-      const float *src_c = src_r + ci;
-      float *dst_c = dst_r + ci * C8NUM;
-      for (int i = 0; i < C8NUM; i++) {
-        dst_c[i] = src_c[i * col];
-      }
-    }
-    src_r += C8NUM * col;
-    dst_r += C8NUM * col;
-  }
-  for (; ri < row; ri++, src_r += col, dst_r++) {
-    for (int i = 0; i < col; i++) {
-      dst_r[i * C8NUM] = src_r[i];
-    }
-  }
-
-  for (; ri < UP_ROUND(row, C8NUM); ri++, dst_r++) {
-    for (int i = 0; i < col; i++) {
-      dst_r[i * C8NUM] = 0;
-    }
-  }
-}
-
-void RowMajor2Col16Major(const float *src_ptr, float *dst_ptr, int row, int col) {
-  int row16 = row / C16NUM * C16NUM;
-  int col8 = col / C8NUM * C8NUM;
-  const float *src_r = src_ptr;
-  float *dst_r = dst_ptr;
-
-  int ri = 0;
-  for (; ri < row16; ri += C16NUM) {
-    int ci = 0;
-    for (; ci < col8; ci += C8NUM) {
-      const float *src_c = src_r + ci;
-      float *dst_c = dst_r + ci * C16NUM;
-#ifdef ENABLE_AVX
-      Transpose8X8Fp32Avx(src_c, dst_c, col, C16NUM);
-      Transpose8X8Fp32Avx(src_c + C8NUM * col, dst_c + C8NUM, col, C16NUM);
-#else
-      for (int tr = 0; tr < C16NUM; tr++) {
-        for (int tc = 0; tc < C8NUM; tc++) {
-          dst_c[tc * C16NUM + tr] = src_c[tr * col + tc];
-        }
-      }
-#endif
-    }
-    for (; ci < col; ci++) {
-      const float *src_c = src_r + ci;
-      float *dst_c = dst_r + ci * C16NUM;
-      for (int i = 0; i < C16NUM; i++) {
-        dst_c[i] = src_c[i * col];
-      }
-    }
-    src_r += C16NUM * col;
-    dst_r += C16NUM * col;
-  }
-  for (; ri < row; ri++) {
-    for (int i = 0; i < col; i++) {
-      dst_r[i * C16NUM] = src_r[i];
-    }
-    src_r += col;
-    dst_r += 1;
-  }
-
-  int total_row = UP_ROUND(row, C16NUM);
-  for (; ri < total_row; ri++) {
-    for (int i = 0; i < col; i++) {
-      dst_r[i * C16NUM] = 0;
-    }
-    dst_r += 1;
-  }
-}
-
-void RowMajor2Col32Major(const float *src_ptr, float *dst_ptr, int row, int col) {
-  // Not exactly aligned to 32, but aligned to 24 or 16 or 8 If 32 is not met.
-#ifdef ENABLE_AVX
-  int col8 = col / C8NUM * C8NUM;
-#endif
-  int all_block_num = UP_DIV(row, C8NUM);
-  int cur_block = C4NUM;
-  for (int i = 0; i < all_block_num; i += cur_block) {
-    cur_block = MSMIN(C4NUM, all_block_num - i);  // max_tile = 4
-    int dst_stride = cur_block * C8NUM;
-    int row_num = MSMIN(dst_stride, row - i * C8NUM);
-#ifdef ENABLE_AVX
-    int row8_num = row_num / C8NUM * C8NUM;
-#endif
-    const float *src = src_ptr + i * C8NUM * col;
-    float *dst = dst_ptr + i * C8NUM * col;
-    int r = 0;
-#ifdef ENABLE_AVX
-    for (; r < row8_num; r += C8NUM) {
-      int c = 0;
-      for (; c < col8; c += C8NUM) {
-        Transpose8X8Fp32Avx(src + r * col + c, dst + c * dst_stride + r, col, dst_stride);
-      }
-      for (; c < col; ++c) {
-        for (int k = 0; k < C8NUM; ++k) {
-          dst[c * dst_stride + r + k] = src[r * col + c + k * col];
-        }
-      }
-    }
-#endif
-    for (; r < row_num; r++) {
-      for (int c = 0; c < col; ++c) {
-        dst[c * dst_stride + r] = src[r * col + c];
-      }
-    }
-  }
-}
-
-void RowMajor2Col64Major(const float *src_ptr, float *dst_ptr, int row, int col) {
-  // Not exactly aligned to 64, but aligned to 48 or 32 or 16 If 64 is not met.
-  int all_block_num = UP_DIV(row, C16NUM);
-  int cur_block = C4NUM;
-  for (int i = 0; i < all_block_num; i += cur_block) {
-    cur_block = MSMIN(C4NUM, all_block_num - i);  // max_tile = 4
-    int dst_stride = cur_block * C16NUM;
-    int row_num = MSMIN(dst_stride, row - i * C16NUM);
-    const float *src = src_ptr + i * C16NUM * col;
-    float *dst = dst_ptr + i * C16NUM * col;
-    int r = 0;
-    for (; r < row_num; r++) {
-      for (int c = 0; c < col; ++c) {
-        dst[c * dst_stride + r] = src[r * col + c];
-      }
-    }
-  }
-}
-
-void RowMajor2Col6Major(const float *src_ptr, float *dst_ptr, int row, int col) {
-  int totalRow = UP_ROUND(row, C6NUM);
-  int row6 = row / C6NUM * C6NUM;
-  int col8 = col / C8NUM * C8NUM;
-  const float *src_r = src_ptr;
-  float *dst_r = dst_ptr;
-
-  int ri = 0;
-  for (; ri < row6; ri += C6NUM) {
-    int ci = 0;
-    for (; ci < col8; ci += C8NUM) {
-      const float *src_c = src_r + ci;
-      float *dst_c = dst_r + ci * C6NUM;
-
-#ifdef ENABLE_AVX
-      __m256 src0 = _mm256_loadu_ps(src_c);
-      __m256 src1 = _mm256_loadu_ps(src_c + col);
-      __m256 src2 = _mm256_loadu_ps(src_c + 2 * col);
-      __m256 src3 = _mm256_loadu_ps(src_c + 3 * col);
-      __m256 src4 = _mm256_loadu_ps(src_c + 4 * col);
-      __m256 src5 = _mm256_loadu_ps(src_c + 5 * col);
-      __m256 trans0 = _mm256_unpacklo_ps(src0, src1);
-      __m256 trans1 = _mm256_unpacklo_ps(src2, src3);
-      __m256 trans2 = _mm256_unpacklo_ps(src4, src5);
-      __m256 trans3 = _mm256_unpackhi_ps(src0, src1);
-      __m256 trans4 = _mm256_unpackhi_ps(src2, src3);
-      __m256 trans5 = _mm256_unpackhi_ps(src4, src5);
-      __m128 lo0 = _mm256_castps256_ps128(trans0);
-      __m128 lo1 = _mm256_castps256_ps128(trans1);
-      __m128 lo2 = _mm256_castps256_ps128(trans2);
-      __m128 lo3 = _mm256_castps256_ps128(trans3);
-      __m128 lo4 = _mm256_castps256_ps128(trans4);
-      __m128 lo5 = _mm256_castps256_ps128(trans5);
-      __m128 hi0 = _mm256_extractf128_ps(trans0, 1);
-      __m128 hi1 = _mm256_extractf128_ps(trans1, 1);
-      __m128 hi2 = _mm256_extractf128_ps(trans2, 1);
-      __m128 hi3 = _mm256_extractf128_ps(trans3, 1);
-      __m128 hi4 = _mm256_extractf128_ps(trans4, 1);
-      __m128 hi5 = _mm256_extractf128_ps(trans5, 1);
-      __m128 res0 = _mm_shuffle_ps(lo0, lo1, _MM_SHUFFLE(1, 0, 1, 0));
-      __m128 res1 = _mm_shuffle_ps(lo2, lo0, _MM_SHUFFLE(3, 2, 1, 0));
-      __m128 res2 = _mm_shuffle_ps(lo1, lo2, _MM_SHUFFLE(3, 2, 3, 2));
-      __m128 res3 = _mm_shuffle_ps(lo3, lo4, _MM_SHUFFLE(1, 0, 1, 0));
-      __m128 res4 = _mm_shuffle_ps(lo5, lo3, _MM_SHUFFLE(3, 2, 1, 0));
-      __m128 res5 = _mm_shuffle_ps(lo4, lo5, _MM_SHUFFLE(3, 2, 3, 2));
-      __m128 res6 = _mm_shuffle_ps(hi0, hi1, _MM_SHUFFLE(1, 0, 1, 0));
-      __m128 res7 = _mm_shuffle_ps(hi2, hi0, _MM_SHUFFLE(3, 2, 1, 0));
-      __m128 res8 = _mm_shuffle_ps(hi1, hi2, _MM_SHUFFLE(3, 2, 3, 2));
-      __m128 res9 = _mm_shuffle_ps(hi3, hi4, _MM_SHUFFLE(1, 0, 1, 0));
-      __m128 res10 = _mm_shuffle_ps(hi5, hi3, _MM_SHUFFLE(3, 2, 1, 0));
-      __m128 res11 = _mm_shuffle_ps(hi4, hi5, _MM_SHUFFLE(3, 2, 3, 2));
-      _mm_storeu_ps(dst_c, res0);
-      _mm_storeu_ps(dst_c + 4, res1);
-      _mm_storeu_ps(dst_c + 8, res2);
-      _mm_storeu_ps(dst_c + 12, res3);
-      _mm_storeu_ps(dst_c + 16, res4);
-      _mm_storeu_ps(dst_c + 20, res5);
-      _mm_storeu_ps(dst_c + 24, res6);
-      _mm_storeu_ps(dst_c + 28, res7);
-      _mm_storeu_ps(dst_c + 32, res8);
-      _mm_storeu_ps(dst_c + 36, res9);
-      _mm_storeu_ps(dst_c + 40, res10);
-      _mm_storeu_ps(dst_c + 44, res11);
-#else
-      for (int tr = 0; tr < C6NUM; tr++) {
-        for (int tc = 0; tc < C8NUM; tc++) {
-          dst_c[tc * C6NUM + tr] = src_c[tr * col + tc];
-        }
-      }
-#endif
-    }
-    for (; ci < col; ci++) {
-      const float *src_c = src_r + ci;
-      float *dst_c = dst_r + ci * C6NUM;
-      for (int i = 0; i < C6NUM; i++) {
-        dst_c[i] = src_c[i * col];
-      }
-    }
-    src_r += C6NUM * col;
-    dst_r += C6NUM * col;
-  }
-
-  for (; ri < row; ri++) {
-    for (int i = 0; i < col; i++) {
-      dst_r[i * C6NUM] = src_r[i];
-    }
-    src_r += col;
-    dst_r += 1;
-  }
-
-  for (; ri < totalRow; ri++) {
-    for (int i = 0; i < col; i++) {
-      dst_r[i * C6NUM] = 0;
-    }
-    dst_r += 1;
-  }
-}
-
-void RowMajor2Col4Major(const float *src_ptr, float *dst_ptr, int row, int col) {
-  int total_row = UP_ROUND(row, C4NUM);
-  int row4 = row / C4NUM * C4NUM;
-  int col4 = col / C4NUM * C4NUM;
-  const float *src_r = src_ptr;
-  float *dst_r = dst_ptr;
-
-  int ri = 0;
-  for (; ri < row4; ri += C4NUM) {
-    int ci = 0;
-    for (; ci < col4; ci += C4NUM) {
-      const float *src_c = src_r + ci;
-      float *dst_c = dst_r + ci * C4NUM;
-
-#ifdef ENABLE_ARM32
-      int stride = col * 4;
-      asm volatile(
-        "mov r10, %[src_c]\n"
-        "mov r12, %[dst_c]\n"
-
-        "vld1.32 {q0}, [r10], %[stride]\n"
-        "vld1.32 {q1}, [r10], %[stride]\n"
-        "vld1.32 {q2}, [r10], %[stride]\n"
-        "vld1.32 {q3}, [r10], %[stride]\n"
-
-        "vtrn.32 d0, d2\n"
-        "vtrn.32 d1, d3\n"
-        "vtrn.32 d4, d6\n"
-        "vtrn.32 d5, d7\n"
-
-        "vswp d1, d4\n"
-        "vswp d3, d6\n"
-
-        "vst1.32 {q0}, [r12]!\n"
-        "vst1.32 {q1}, [r12]!\n"
-        "vst1.32 {q2}, [r12]!\n"
-        "vst1.32 {q3}, [r12]!\n"
-
-        :
-        : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ stride ] "r"(stride)
-        : "r10", "r12", "q0", "q1", "q2", "q3");
-#elif ENABLE_SSE
-      __m128 src1 = _mm_loadu_ps(src_c);
-      __m128 src2 = _mm_loadu_ps(src_c + col);
-      __m128 src3 = _mm_loadu_ps(src_c + 2 * col);
-      __m128 src4 = _mm_loadu_ps(src_c + 3 * col);
-      src_c += C4NUM * col;
-      __m128 src12L = _mm_unpacklo_ps(src1, src2);
-      __m128 src12H = _mm_unpackhi_ps(src1, src2);
-      __m128 src34L = _mm_unpacklo_ps(src3, src4);
-      __m128 src34H = _mm_unpackhi_ps(src3, src4);
-
-      __m128 dst0 = _mm_movelh_ps(src12L, src34L);
-      __m128 dst1 = _mm_movehl_ps(src34L, src12L);
-      __m128 dst2 = _mm_movelh_ps(src12H, src34H);
-      __m128 dst3 = _mm_movehl_ps(src34H, src12H);
-
-      _mm_storeu_ps(dst_c, dst0);
-      _mm_storeu_ps(dst_c + 4, dst1);
-      _mm_storeu_ps(dst_c + 8, dst2);
-      _mm_storeu_ps(dst_c + 12, dst3);
-#else
-      for (size_t tr = 0; tr < C4NUM; tr++) {
-        for (size_t tc = 0; tc < C4NUM; tc++) {
-          dst_c[tc * C4NUM + tr] = src_c[tr * col + tc];
-        }
-      }
-#endif
-    }
-    for (; ci < col; ci++) {
-      const float *src_c = src_r + ci;
-      float *dst_c = dst_r + ci * C4NUM;
-      for (int i = 0; i < C4NUM; i++) {
-        dst_c[i] = src_c[i * col];
-      }
-    }
-    src_r += C4NUM * col;
-    dst_r += C4NUM * col;
-  }
-  for (; ri < row; ri++) {
-    for (int i = 0; i < col; i++) {
-      dst_r[i * C4NUM] = src_r[i];
-    }
-    src_r += col;
-    dst_r += 1;
-  }
-
-  for (; ri < total_row; ri++) {
-    for (int i = 0; i < col; i++) {
-      dst_r[i * C4NUM] = 0;
-    }
-    dst_r += 1;
-  }
-}
 
 #ifndef ENABLE_ARM
 void MatVecMulFp32(const float *a, const float *b, float *c, const float *bias, int act_type, int depth, int col) {
@@ -2173,52 +1269,71 @@ void MatVecMulRowxColKernel(float *dst, const float *src, const float *weight, c
 #endif
 #endif
 
-void GemmIsNotPack(const float *a, const float *b, float *c, const float *bias, int row, int deep) {
+#define ActCompute(bit_num, down_threshold, up_threshold) \
+  if (act_type != 0) {                                    \
+    dst = MS_MAX##bit_num##_F32(dst, down_threshold);     \
+    if (act_type == 3) {                                  \
+      dst = MS_MIN##bit_num##_F32(dst, up_threshold);     \
+    }                                                     \
+  }
+
+// act_type must be 0, 1, 2. 0: no_act, 1: relu, 3: relu6.
+void GemmIsNotPack(const float *a, const float *b, float *c, const float *bias, int row, int deep, int act_type) {
   int index = 0;
 #ifdef ENABLE_AVX512
+  __m512 down_threshold512 = _mm512_setzero_ps();
+  __m512 up_threshold512 = _mm512_set1_ps(C6NUM);
   __m512 b_data16 = _mm512_set1_ps(b[0]);
   __m512 bias_data16 = _mm512_set1_ps(bias[0]);
-#endif
-#ifdef ENABLE_AVX
-  __m256 b_data8 = _mm256_set1_ps(b[0]);
-  __m256 bias_data8 = _mm256_set1_ps(bias[0]);
-#endif
-#if defined(ENABLE_SSE) || defined(ENABLE_ARM)
-  MS_FLOAT32X4 b_data4 = MS_MOVQ_F32(b[0]);
-  MS_FLOAT32X4 bias_data4 = MS_MOVQ_F32(bias[0]);
-#endif
-
-#ifdef ENABLE_AVX512
   for (; index < row - C16NUM; index += C16NUM) {
     __m512 a_data = _mm512_loadu_ps(a + index);
-    _mm512_storeu_ps(c + index, b_data16 * a_data + bias_data16);
+    __m512 dst = b_data16 * a_data + bias_data16;
+    ActCompute(512, down_threshold512, up_threshold512);
+    _mm512_storeu_ps(c + index, dst);
   }
 #endif
 
 #ifdef ENABLE_AVX
+  __m256 down_threshold256 = _mm256_setzero_ps();
+  __m256 up_threshold256 = _mm256_set1_ps(C6NUM);
+  __m256 b_data8 = _mm256_set1_ps(b[0]);
+  __m256 bias_data8 = _mm256_set1_ps(bias[0]);
   for (; index < row - C8NUM; index += C8NUM) {
     __m256 a_data = _mm256_loadu_ps(a + index);
-    _mm256_storeu_ps(c + index, b_data8 * a_data + bias_data8);
+    __m256 dst = b_data8 * a_data + bias_data8;
+    ActCompute(256, down_threshold256, up_threshold256);
+    _mm256_storeu_ps(c + index, dst);
   }
 #endif
 
 #if defined(ENABLE_SSE) || defined(ENABLE_ARM)
+  MS_FLOAT32X4 down_threshold128 = MS_MOVQ_F32(0);
+  MS_FLOAT32X4 up_threshold128 = MS_MOVQ_F32(C6NUM);
+  MS_FLOAT32X4 b_data4 = MS_MOVQ_F32(b[0]);
+  MS_FLOAT32X4 bias_data4 = MS_MOVQ_F32(bias[0]);
   for (; index < row - C4NUM; index += C4NUM) {
     MS_FLOAT32X4 a_data = MS_LDQ_F32(a + index);
-    MS_STQ_F32(c + index, MS_ADD128_F32(MS_MUL128_F32(b_data4, a_data), bias_data4));
+    MS_FLOAT32X4 dst = MS_ADD128_F32(MS_MUL128_F32(b_data4, a_data), bias_data4);
+    ActCompute(128, down_threshold128, up_threshold128);
+    MS_STQ_F32(c + index, dst);
   }
 #endif
 
   for (; index < row; ++index) {
-    c[index] = a[index] * b[0] + bias[0];
+    float dst = a[index] * b[0] + bias[0];
+    ActCompute(32, 0, C6NUM);
+    c[index] = dst;
   }
 }
 
-void GemmIsNotPackOptimize(const float *a, const float *b, float *c, const float *bias, int m, int k) {
+// act_type must be 0, 1, 2. 0: no_act, 1: relu, 3: relu6.
+void GemmIsNotPackOptimize(const float *a, const float *b, float *c, const float *bias, int m, int k, int act_type) {
   // gemm dot is [m, k] * [k, 1] ==>> [m, 1]
   int m_index = 0;
 #ifdef ENABLE_AVX512
   // block 8
+  MS_FLOAT32X8 down_threshold256 = _mm256_setzero_ps();
+  MS_FLOAT32X8 up_threshold256 = _mm256_set1_ps(C6NUM);
   for (; m_index <= m - C8NUM; m_index += C8NUM) {
     int k_index = 0;
     MS_FLOAT32X8 dst = MS_MOV256_F32(bias[0]);
@@ -2228,31 +1343,59 @@ void GemmIsNotPackOptimize(const float *a, const float *b, float *c, const float
       MS_LOAD512X8_F32(src, a + m_index * k + k_index, k)
       MS_FMADD512X8_F32(src, weight, dst16_)
     }
-    MS_F32X8_GETI(dst, 0) += _mm512_reduce_add_ps(dst16_1);
-    MS_F32X8_GETI(dst, 1) += _mm512_reduce_add_ps(dst16_2);
-    MS_F32X8_GETI(dst, 2) += _mm512_reduce_add_ps(dst16_3);
-    MS_F32X8_GETI(dst, 3) += _mm512_reduce_add_ps(dst16_4);
-    MS_F32X8_GETI(dst, 4) += _mm512_reduce_add_ps(dst16_5);
-    MS_F32X8_GETI(dst, 5) += _mm512_reduce_add_ps(dst16_6);
-    MS_F32X8_GETI(dst, 6) += _mm512_reduce_add_ps(dst16_7);
-    MS_F32X8_GETI(dst, 7) += _mm512_reduce_add_ps(dst16_8);
+    MS_F32X8_GETI(dst, 0) += MS_REDUCE_ADD512_F32(dst16_1);
+    MS_F32X8_GETI(dst, 1) += MS_REDUCE_ADD512_F32(dst16_2);
+    MS_F32X8_GETI(dst, C2NUM) += MS_REDUCE_ADD512_F32(dst16_3);
+    MS_F32X8_GETI(dst, C3NUM) += MS_REDUCE_ADD512_F32(dst16_4);
+    MS_F32X8_GETI(dst, C4NUM) += MS_REDUCE_ADD512_F32(dst16_5);
+    MS_F32X8_GETI(dst, C5NUM) += MS_REDUCE_ADD512_F32(dst16_6);
+    MS_F32X8_GETI(dst, C6NUM) += MS_REDUCE_ADD512_F32(dst16_7);
+    MS_F32X8_GETI(dst, C7NUM) += MS_REDUCE_ADD512_F32(dst16_8);
     for (; k_index < k; k_index++) {
       MS_F32X8_GETI(dst, 0) += b[k_index] * a[m_index * k + k_index];
       MS_F32X8_GETI(dst, 1) += b[k_index] * a[m_index * k + k_index + k];
-      MS_F32X8_GETI(dst, 2) += b[k_index] * a[m_index * k + k_index + 2 * k];
-      MS_F32X8_GETI(dst, 3) += b[k_index] * a[m_index * k + k_index + 3 * k];
-      MS_F32X8_GETI(dst, 4) += b[k_index] * a[m_index * k + k_index + 4 * k];
-      MS_F32X8_GETI(dst, 5) += b[k_index] * a[m_index * k + k_index + 5 * k];
-      MS_F32X8_GETI(dst, 6) += b[k_index] * a[m_index * k + k_index + 6 * k];
-      MS_F32X8_GETI(dst, 7) += b[k_index] * a[m_index * k + k_index + 7 * k];
+      MS_F32X8_GETI(dst, C2NUM) += b[k_index] * a[m_index * k + k_index + C2NUM * k];
+      MS_F32X8_GETI(dst, C3NUM) += b[k_index] * a[m_index * k + k_index + C3NUM * k];
+      MS_F32X8_GETI(dst, C4NUM) += b[k_index] * a[m_index * k + k_index + C4NUM * k];
+      MS_F32X8_GETI(dst, C5NUM) += b[k_index] * a[m_index * k + k_index + C5NUM * k];
+      MS_F32X8_GETI(dst, C6NUM) += b[k_index] * a[m_index * k + k_index + C6NUM * k];
+      MS_F32X8_GETI(dst, C7NUM) += b[k_index] * a[m_index * k + k_index + C7NUM * k];
     }
+    ActCompute(256, down_threshold256, up_threshold256);
     MS_ST256_F32(c + m_index, dst);
+  }
+#endif
+#ifdef ENABLE_AVX
+  // block 4
+  MS_FLOAT32X4 down_threshold128 = MS_MOVQ_F32(0);
+  MS_FLOAT32X4 up_threshold128 = MS_MOVQ_F32(C6NUM);
+  for (; m_index <= m - C4NUM; m_index += C4NUM) {
+    int k_index = 0;
+    MS_FLOAT32X4 dst = MS_MOV128_F32(bias[0]);
+    MS_SET_ZERO256X4_F32(dst_)
+    for (; k_index <= k - C8NUM; k_index += C8NUM) {
+      MS_FLOAT32X8 weight = MS_LD256_F32(b + k_index);
+      MS_LOAD256X4_F32(src, a + m_index * k + k_index, k);
+      MS_FMADD256X4_F32(src, weight, dst_);
+    }
+    MS_F32X8_GETI(dst, 0) += MS_REDUCE_ADD256_F32(dst_1);
+    MS_F32X8_GETI(dst, 1) += MS_REDUCE_ADD256_F32(dst_2);
+    MS_F32X8_GETI(dst, C2NUM) += MS_REDUCE_ADD256_F32(dst_3);
+    MS_F32X8_GETI(dst, C3NUM) += MS_REDUCE_ADD256_F32(dst_4);
+    for (; k_index < k; ++k_index) {
+      MS_F32X8_GETI(dst, 0) += b[k_index] * a[m_index * k + k_index];
+      MS_F32X8_GETI(dst, 1) += b[k_index] * a[m_index * k + k_index + k];
+      MS_F32X8_GETI(dst, C2NUM) += b[k_index] * a[m_index * k + k_index + C2NUM * k];
+      MS_F32X8_GETI(dst, C3NUM) += b[k_index] * a[m_index * k + k_index + C3NUM * k];
+    }
+    ActCompute(128, down_threshold128, up_threshold128);
+    MS_ST128_F32(c + m_index, dst);
   }
 #endif
 
   // block 1
   for (; m_index < m; m_index++) {
-    c[m_index] = bias[0];
+    float dst = bias[0];
     int k_index = 0;
 #ifdef ENABLE_AVX512
     __m512 dst1 = _mm512_setzero_ps();
@@ -2261,16 +1404,29 @@ void GemmIsNotPackOptimize(const float *a, const float *b, float *c, const float
       __m512 a1 = _mm512_loadu_ps(a + m_index * k + k_index);
       dst1 = _mm512_fmadd_ps(weight, a1, dst1);
     }
-    c[m_index] += _mm512_reduce_add_ps(dst1);
+    dst += _mm512_reduce_add_ps(dst1);
+#endif
+#ifdef ENABLE_AVX
+    __m256 dst2 = _mm256_setzero_ps();
+    for (; k_index <= k - C8NUM; k_index += C8NUM) {
+      __m256 weight = _mm256_loadu_ps(b + k_index);
+      __m256 src = _mm256_loadu_ps(a + m_index * k + k_index);
+      dst2 = _mm256_fmadd_ps(weight, src, dst2);
+    }
+    dst += MS_REDUCE_ADD256_F32(dst2);
 #endif
     for (; k_index < k; k_index++) {
-      c[m_index] += b[k_index] * a[m_index * k + k_index];
+      dst += b[k_index] * a[m_index * k + k_index];
     }
+    ActCompute(32, 0, C6NUM);
+    c[m_index] = dst;
   }
 }
 
 #ifdef ENABLE_ARM64
-void MatMul4x1Kernel(const float *input, const float *weight, float *output, const float *bias, size_t deep) {
+// act_type must be 0, 1, 2. 0: no_act, 1: relu, 3: relu6.
+void MatMul4x1Kernel(const float *input, const float *weight, float *output, const float *bias, size_t deep,
+                     size_t act_type) {
   // 1: LoopD16, 2: LoopD12, 3: LoopD8, 4: LoopD4, 5: LoopD1, 6: LoopDEnd, 7: LoopDTail, 8: LoopDTailCompute
   // 9: WriteBack
   asm volatile(
@@ -2399,15 +1555,26 @@ void MatMul4x1Kernel(const float *input, const float *weight, float *output, con
     "ld1r {v1.4s}, [%[bias]]\n"
     "fadd v0.4s, v0.4s, v1.4s\n"
     "9:\n"
+    "cbz %[act], 10f\n"
+    "dup v1.2d, xzr\n"
+    "fmax v0.4s, v0.4s, v1.4s\n"
+    "cmp %[act], #3\n"
+    "bne 10f\n"
+    "movi v1.4s, #6\n"
+    "scvtf v1.4s, v1.4s\n"
+    "fmin v0.4s, v0.4s, v1.4s\n"
+    "10:\n"
     "st1 {v0.4s}, [%[output]]\n"
 
     :
-    : [ input ] "r"(input), [ weight ] "r"(weight), [ output ] "r"(output), [ bias ] "r"(bias), [ deep ] "r"(deep)
+    : [ input ] "r"(input), [ weight ] "r"(weight), [ output ] "r"(output), [ bias ] "r"(bias), [ deep ] "r"(deep),
+      [ act ] "r"(act_type)
     : "cc", "x5", "x6", "x7", "x8", "x9", "x10", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v16", "v17", "v18",
       "v19", "v20", "v21", "v22", "v23", "v24", "v25", "v26", "v27", "v28", "v29", "v30", "v31");
 }
 
-void MatMul2x1Kernel(const float *input, const float *weight, float *output, const float *bias, size_t deep) {
+void MatMul2x1Kernel(const float *input, const float *weight, float *output, const float *bias, size_t deep,
+                     size_t act_type) {
   // 1: LoopD16, 2: LoopD12, 3: LoopD8, 4: LoopD4, 5: LoopD1, 6: LoopDEnd, 7: LoopDTail, 8: LoopDTailCompute
   // 9: WriteBack
   asm volatile(
@@ -2494,15 +1661,26 @@ void MatMul2x1Kernel(const float *input, const float *weight, float *output, con
     "ld1r {v1.4s}, [%[bias]]\n"
     "fadd v0.2s, v0.2s, v1.2s\n"
     "9:\n"
+    "cbz %[act], 10f\n"
+    "fmov d1, xzr\n"
+    "fmax v0.2s, v0.2s, v1.2s\n"
+    "cmp %[act], #3\n"
+    "bne 10f\n"
+    "movi v1.2s, #6\n"
+    "scvtf v1.2s, v1.2s\n"
+    "fmin v0.2s, v0.2s, v1.2s\n"
+    "10:\n"
     "st1 {v0.2s}, [%[output]]\n"
 
     :
-    : [ input ] "r"(input), [ weight ] "r"(weight), [ output ] "r"(output), [ bias ] "r"(bias), [ deep ] "r"(deep)
+    : [ input ] "r"(input), [ weight ] "r"(weight), [ output ] "r"(output), [ bias ] "r"(bias), [ deep ] "r"(deep),
+      [ act ] "r"(act_type)
     : "cc", "x5", "x8", "x9", "x10", "v0", "v1", "v4", "v5", "v6", "v7", "v16", "v17", "v18", "v19", "v28", "v29",
       "v30", "v31", "memory");
 }
 
-void MatMul1x1Kernel(const float *input, const float *weight, float *output, const float *bias, size_t deep) {
+void MatMul1x1Kernel(const float *input, const float *weight, float *output, const float *bias, size_t deep,
+                     size_t act_type) {
   // 1: LoopD16, 2: LoopD12, 3: LoopD8, 4: LoopD4, 5: LoopD1, 6: LoopDEnd, 7: LoopDTail, 8: LoopDTailCompute
   // 9: WriteBack
   asm volatile(
@@ -2569,30 +1747,40 @@ void MatMul1x1Kernel(const float *input, const float *weight, float *output, con
     "ld1 {v1.s}[0], [%[bias]]\n"
     "fadd s0, s0, s1\n"
     "9:\n"
-    "st1 {v0.s}[0], [%[output]]\n"
+    "cbz %[act], 10f\n"
+    "fmov s1, wzr\n"
+    "fmax s0, s0, s1\n"
+    "cmp %[act], #3\n"
+    "bne 10f\n"
+    "mov x10, #6\n"
+    "scvtf s1, x10\n"
+    "fmin s0, s0, s1\n"
+    "10:\n"
+    "str s0, [%[output]]\n"
 
     :
-    : [ input ] "r"(input), [ weight ] "r"(weight), [ output ] "r"(output), [ bias ] "r"(bias), [ deep ] "r"(deep)
+    : [ input ] "r"(input), [ weight ] "r"(weight), [ output ] "r"(output), [ bias ] "r"(bias), [ deep ] "r"(deep),
+      [ act ] "r"(act_type)
     : "cc", "x8", "x9", "x10", "v0", "v4", "v5", "v6", "v7", "v16", "v17", "v18", "v19", "v28", "v29", "v30", "v31");
 }
 
 void GemmIsNotPackByRow(const float *a, const float *b, float *c, const float *bias, int start_row, int end_row,
-                        int deep) {
+                        int deep, int act_type) {
   const float *input = a + start_row * deep;
   float *output = c + start_row;
   const int step = C4NUM * deep;
   for (; start_row <= end_row - C4NUM; start_row += C4NUM) {
-    MatMul4x1Kernel(input, b, output, bias, deep);
+    MatMul4x1Kernel(input, b, output, bias, deep, act_type);
     input += step;
     output += C4NUM;
   }
   for (; start_row <= end_row - C2NUM; start_row += C2NUM) {
-    MatMul2x1Kernel(input, b, output, bias, deep);
+    MatMul2x1Kernel(input, b, output, bias, deep, act_type);
     input += C2NUM * deep;
     output += C2NUM;
   }
   if (start_row == end_row - 1) {
-    MatMul1x1Kernel(input, b, output, bias, deep);
+    MatMul1x1Kernel(input, b, output, bias, deep, act_type);
   }
 }
 #endif

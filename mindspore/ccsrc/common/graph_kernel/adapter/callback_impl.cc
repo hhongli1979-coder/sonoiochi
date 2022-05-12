@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include "common/graph_kernel/adapter/callback_impl.h"
 
 #include <algorithm>
@@ -33,9 +32,7 @@
 #include "plugin/device/cpu/hal/device/kernel_select_cpu.h"
 
 namespace mindspore::graphkernel {
-// register the callback object
 GRAPH_KERNEL_CALLBACK_REGISTER(CallbackImpl);
-
 ShapeVector CallbackImpl::GetInputShape(const AnfNodePtr &node, size_t i) {
   auto vec = AnfAlgo::GetInputDeviceShape(node, i);
   ShapeVector ret;
@@ -231,5 +228,64 @@ void CallbackImpl::ResetKernelInfo(const AnfNodePtr &node) {
   cnode->set_kernel_info(std::make_shared<device::KernelInfo>());
   device::cpu::SetKernelInfo(cnode);
 #endif
+}
+
+ShapeVector CallbackImplWithInferShape::GetInputShape(const AnfNodePtr &node, size_t i) {
+  return CallbackImpl::GetInputInferShape(node, i);
+}
+
+ShapeVector CallbackImplWithInferShape::GetOutputShape(const AnfNodePtr &node, size_t i) {
+  return CallbackImpl::GetOutputInferShape(node, i);
+}
+
+TypeId CallbackImplWithInferShape::GetInputType(const AnfNodePtr &node, size_t i) {
+  return CallbackImpl::GetInputInferType(node, i);
+}
+
+TypeId CallbackImplWithInferShape::GetOutputType(const AnfNodePtr &node, size_t i) {
+  return CallbackImpl::GetOutputInferType(node, i);
+}
+
+std::string CallbackImplWithInferShape::GetInputFormat(const AnfNodePtr &node, size_t i) { return kOpFormat_DEFAULT; }
+
+std::string CallbackImplWithInferShape::GetOutputFormat(const AnfNodePtr &node, size_t i) { return kOpFormat_DEFAULT; }
+
+void CallbackImplWithInferShape::SetBasicNodeKernelInfo(const AnfNodePtr &node,
+                                                        const std::vector<inner::NodeBase> &outputs_info) {
+  node->set_kernel_info(std::make_shared<device::KernelInfo>());
+  if (node->cast<CNodePtr>() != nullptr) return;
+  std::vector<std::string> output_formats;
+  std::vector<TypeId> output_types;
+  AbstractBasePtrList abs_list;
+  bool has_fake_abstract = false;
+  for (size_t i = 0; i < outputs_info.size(); ++i) {
+    output_formats.push_back(outputs_info[i].format);
+    output_types.push_back(outputs_info[i].type);
+    ShapeVector abs_shape;
+    if (outputs_info[i].format != kOpFormat_DEFAULT) {
+      abs_shape = GetFakeAbstractShape(outputs_info[i].shape, outputs_info[i].format);
+      has_fake_abstract = true;
+    } else {
+      abs_shape = outputs_info[i].shape;
+    }
+    auto abs_tensor = std::make_shared<abstract::AbstractTensor>(TypeIdToType(outputs_info[i].type), abs_shape);
+    abs_list.push_back(abs_tensor);
+  }
+  if (has_fake_abstract) {
+    if (abs_list.size() == 1) {
+      node->set_abstract(abs_list[0]);
+    } else {
+      node->set_abstract(std::make_shared<abstract::AbstractTuple>(abs_list));
+    }
+  }
+
+  kernel::KernelBuildInfo::KernelBuildInfoBuilder info_builder;
+  info_builder.SetOutputsFormat(output_formats);
+  info_builder.SetOutputsDeviceType(output_types);
+  AnfAlgo::SetSelectKernelBuildInfo(info_builder.Build(), node.get());
+}
+
+std::string CallbackImplWithInferShape::GetProcessor(const AnfNodePtr &node) {
+  return kernel::GetStrProcessorFromContext();
 }
 }  // namespace mindspore::graphkernel

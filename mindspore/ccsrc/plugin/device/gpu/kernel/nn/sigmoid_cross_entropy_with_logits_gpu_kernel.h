@@ -26,7 +26,7 @@ namespace mindspore {
 namespace kernel {
 constexpr size_t INPUT_NUM = 2;
 template <typename T, typename S>
-class SigmoidCrossEntropyWithLogitsGpuKernelMod : public NativeGpuKernelMod {
+class SigmoidCrossEntropyWithLogitsGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   SigmoidCrossEntropyWithLogitsGpuKernelMod()
       : logits_size_(0), labels_size_(0), outputs_size_(0), is_null_input_(false) {}
@@ -52,7 +52,7 @@ class SigmoidCrossEntropyWithLogitsGpuKernelMod : public NativeGpuKernelMod {
     size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     kernel_node_ = kernel_node;
     if (input_num != INPUT_NUM) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be " << INPUT_NUM << ", but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be " << INPUT_NUM << ", but got "
                         << input_num;
     }
     logits_size_ = sizeof(T);

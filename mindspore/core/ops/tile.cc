@@ -18,7 +18,7 @@
 #include "ops/tile.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -76,8 +76,8 @@ abstract::ShapePtr TileInferShape(const PrimitivePtr &primitive, const std::vect
 
   for (auto multiple : multiples_v) {
     if (multiple <= 0) {
-      MS_LOG(EXCEPTION) << "For '" << prim_name << "', multiples should be an int and must > 0, but got "
-                        << multiples_v;
+      MS_LOG(EXCEPTION) << "For '" << prim_name << "', 'multiples' must be an positive integer, but got " << multiples_v
+                        << ".";
     }
   }
 
@@ -108,7 +108,7 @@ TypePtr TileInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePt
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(Tile, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(Tile, BaseOperator);
 AbstractBasePtr TileInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) {
   return abstract::MakeAbstract(TileInferShape(primitive, input_args), TileInferType(primitive, input_args));

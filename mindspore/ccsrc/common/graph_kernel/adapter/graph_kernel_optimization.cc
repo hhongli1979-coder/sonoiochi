@@ -31,6 +31,7 @@
 #include "common/graph_kernel/insert_pad.h"
 #include "common/graph_kernel/adapter/graph_kernel_splitter_with_py.h"
 #include "common/graph_kernel/adapter/graph_kernel_expander_with_py.h"
+#include "common/graph_kernel/adapter/callback_impl.h"
 #include "common/graph_kernel/cast_matmul_fusion.h"
 #include "common/graph_kernel/raise_reduction_precision.h"
 #include "common/graph_kernel/graph_kernel_cse.h"
@@ -47,12 +48,13 @@
 #include "common/graph_kernel/tsa_atomic_add_to_first_tensor.h"
 #include "common/graph_kernel/uss_atomic_add.h"
 #include "backend/common/pass/getitem_tuple.h"
-#include "common/graph_kernel/adapter/graph_kernel_pass_manager.h"
+#include "common/graph_kernel/core/graph_kernel_pass_manager.h"
 #include "common/graph_kernel/transform_op_optimizer.h"
 #include "common/graph_kernel/rewrite_output_shape.h"
 #include "common/graph_kernel/graph_kernel_recompute.h"
 #include "common/graph_kernel/reduce_fake_out_mem.h"
 #include "common/graph_kernel/depend_elimination.h"
+#include "common/graph_kernel/floatstatus_addn_fusion.h"
 #include "common/graph_kernel/core/graph_kernel_utils.h"
 #include "common/graph_kernel/graph_kernel_build.h"
 
@@ -91,8 +93,8 @@ PassManagerPtr GraphKernelOptimizer::PreProcess() const {
 PassManagerPtr GraphKernelOptimizer::Cluster() const {
   auto pm = std::make_shared<GraphKernelPassManager>(1, "cluster");
 
-  // Expand complex op to composite kernels
-  pm->Add(std::make_shared<GraphKernelComplexExpander>(), OptLevel_1, is_gpu);
+  // Expand FloatStatus(AddN)
+  pm->Add(std::make_shared<FloatStatusAddNFusion>(), OptLevel_2, is_gpu);
 
   // Expand complex basic kernels to composite kernels
   pm->Add(std::make_shared<GraphKernelExpanderWithPy>(), OptLevel_1);
@@ -166,19 +168,12 @@ PassManagerPtr GraphKernelOptimizer::HighLevelOpt2() const {
   auto recompute_lv = GetPassLevelByFlag(flags.recompute_increment_threshold > 0 || flags.recompute_peak_threshold > 0);
   pm->Add(std::make_shared<GraphKernelRecompute>(), recompute_lv);
 
-  // Replace Assign with InplaceAssign, and replace original output with overridden parameters
-  pm->Add(std::make_shared<OptimizeAssign>(), OptLevel_2);
-
-  pm->Add(std::make_shared<ExtendOutputForUpdateState>(), std::min(recompute_lv, OptLevel_2));
-  pm->Add(std::make_shared<MergeOutputForUpdateState>(), std::min(recompute_lv, OptLevel_2));
-  pm->Add(std::make_shared<EliminateRedundantOutput>(), std::min(recompute_lv, OptLevel_2));
-
   // Enable atomic add
-  pm->Add(std::make_shared<AtomicCleanInsertter>(), OptLevel_2, is_gpu || is_ascend);
+  pm->Add(std::make_shared<AtomicCleanInserter>(), OptLevel_2, is_gpu || is_ascend);
 
   // Enable atomic add for stitch nodes.
   auto level = GetPassLevelByFlag(GraphKernelFlags::GetInstance().enable_stitch_fusion);
-  pm->Add(std::make_shared<StitchAtomicCleanInsertter>(), level, is_gpu);
+  pm->Add(std::make_shared<StitchAtomicCleanInserter>(), level, is_gpu);
 
   // Enable low precision
   auto level_low_precision = GetPassLevelByFlag(GraphKernelFlags::GetInstance().enable_low_precision);
@@ -188,6 +183,12 @@ PassManagerPtr GraphKernelOptimizer::HighLevelOpt2() const {
   // Enable tsa and uss
   pm->Add(std::make_shared<TsaAtomicAddToFirstTensor>(), OptLevel_1, is_gpu);
   pm->Add(std::make_shared<UssAtomicAdd>(), OptLevel_1, is_gpu);
+
+  // Replace Assign with InplaceAssign, and replace original output with overridden parameters
+  pm->Add(std::make_shared<OptimizeAssign>(), OptLevel_2);
+  pm->Add(std::make_shared<ExtendOutputForUpdateState>(), std::min(recompute_lv, OptLevel_2));
+  pm->Add(std::make_shared<MergeOutputForUpdateState>(), std::min(recompute_lv, OptLevel_2));
+  pm->Add(std::make_shared<EliminateRedundantOutput>(), std::min(recompute_lv, OptLevel_2));
 
   return pm;
 }

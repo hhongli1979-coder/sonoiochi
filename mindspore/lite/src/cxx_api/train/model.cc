@@ -15,13 +15,11 @@
  */
 
 #include "include/api/model.h"
-#include "include/api/types.h"
-#include "include/api/context.h"
+#include "include/api/net.h"
 #include "include/api/callback/callback.h"
 #include "include/api/dual_abi_helper.h"
 #include "src/cxx_api/model/model_impl.h"
 #include "src/cxx_api/callback/callback_impl.h"
-#include "src/cxx_api/callback/callback_adapter.h"
 #include "src/common/log_adapter.h"
 #include "include/train/train_loop.h"
 #include "include/train/train_loop_callback.h"
@@ -105,37 +103,4 @@ Status Model::Evaluate(std::shared_ptr<dataset::Dataset> ds, std::vector<TrainCa
 
   return (ret == mindspore::lite::RET_OK) ? kSuccess : kLiteError;
 }
-
-Status Model::BuildTransferLearning(GraphCell backbone, GraphCell head, const std::shared_ptr<Context> &context,
-                                    const std::shared_ptr<TrainCfg> &train_cfg) {
-  std::stringstream err_msg;
-  if (impl_ == nullptr) {
-    impl_ = std::shared_ptr<ModelImpl>(new (std::nothrow) ModelImpl());
-    if (impl_ == nullptr) {
-      MS_LOG(ERROR) << "Model implement is null.";
-      return kLiteFileError;
-    }
-  }
-
-  if (backbone.GetGraph() == nullptr || head.GetGraph() == nullptr) {
-    err_msg << "Invalid null graph.";
-    MS_LOG(ERROR) << err_msg.str();
-    return Status(kLiteNullptr, err_msg.str());
-  }
-  if (context == nullptr) {
-    err_msg << "Invalid null context.";
-    MS_LOG(ERROR) << err_msg.str();
-    return Status(kLiteNullptr, err_msg.str());
-  }
-  impl_->SetContext(context);
-  impl_->SetGraph(head.GetGraph());
-  impl_->SetConfig(train_cfg);
-
-  Status ret = impl_->BuildTransferLearning(backbone.GetGraph(), head.GetGraph());
-  if (ret != kSuccess) {
-    return ret;
-  }
-  return kSuccess;
-}
-
 }  // namespace mindspore

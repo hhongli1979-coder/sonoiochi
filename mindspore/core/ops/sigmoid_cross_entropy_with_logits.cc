@@ -38,8 +38,8 @@ abstract::ShapePtr SigmoidCrossEntropyWithLogitsInferShape(const PrimitivePtr &p
     if (*logits_shape != *label_shape) {
       MS_EXCEPTION(ValueError)
         << "For " << op_name
-        << ", evaluator arg label shape should be consistent with logits shape, but got label shape: "
-        << label_shape->ToString() << ", logits shape: " << logits_shape->ToString();
+        << ", evaluator arg 'label' shape must be consistent with 'logits' shape, but got 'label' shape: "
+        << label_shape->ToString() << ", 'logits' shape: " << logits_shape->ToString() << ".";
     }
   }
   auto logits_element = logits_shape->cast<abstract::ShapePtr>();
@@ -64,7 +64,7 @@ TypePtr SigmoidCrossEntropyWithLogitsInferType(const PrimitivePtr &primitive,
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(SigmoidCrossEntropyWithLogits, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(SigmoidCrossEntropyWithLogits, BaseOperator);
 AbstractBasePtr SigmoidCrossEntropyWithLogitsInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                                    const std::vector<AbstractBasePtr> &input_args) {
   for (auto item : input_args) {

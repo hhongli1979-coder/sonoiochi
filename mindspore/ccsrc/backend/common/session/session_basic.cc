@@ -27,7 +27,7 @@
 #include "ir/manager.h"
 #include "abstract/utils.h"
 #include "kernel/common_utils.h"
-#include "base/core_ops.h"
+#include "mindspore/core/ops/core_ops.h"
 #include "base/base_ref_utils.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "include/common/utils/config_manager.h"
@@ -318,9 +318,8 @@ bool NeedDiscardTensorProperties(const std::string &op_device_target,
   if (tensor_device_address == nullptr) {
     return true;
   }
-  auto tensor_device_address_type = tensor_device_address->DeviceType();
-  auto tensor_device_address_type_str = device::kDeviceTypeToName.at(tensor_device_address_type);
-  if (op_device_target == tensor_device_address_type_str) {
+
+  if (op_device_target == device::GetDeviceNameByType(tensor_device_address->GetDeviceType())) {
     return false;
   }
   return true;
@@ -352,8 +351,13 @@ ParameterPtr ConstructRunOpParameter(const std::shared_ptr<KernelGraph> &graph, 
   AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info_builder->Build(), param.get());
   // construct abstract of parameter
   auto type_of_tensor = input_tensor->Dtype();
-  auto shape_of_tensor = input_tensor->shape();
-  auto abstract = std::make_shared<abstract::AbstractTensor>(type_of_tensor, shape_of_tensor);
+  std::shared_ptr<abstract::AbstractTensor> abstract;
+  // Base_shape_ptr is set in dynamic shape scenario, if nullptr, not dynamic shape
+  if (input_tensor->base_shape_ptr() != nullptr) {
+    abstract = std::make_shared<abstract::AbstractTensor>(type_of_tensor, input_tensor->base_shape_ptr());
+  } else {
+    abstract = std::make_shared<abstract::AbstractTensor>(type_of_tensor, input_tensor->shape());
+  }
   param->set_abstract(abstract);
   return param;
 }
@@ -486,7 +490,10 @@ bool ExistGraphCaller(const AnfNodePtr &partial_node) {
   auto partial_cnode = partial_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(partial_cnode);
   auto partial_graph = GetValueNode<FuncGraphPtr>(partial_cnode->input(kFirstDataInputIndex));
-  MS_EXCEPTION_IF_NULL(partial_graph);
+  // If graph is nullptr, it means that the funcgraph in the partial node is a deadnode, and the processing is skipped.
+  if (partial_graph == nullptr) {
+    return false;
+  }
   auto graph_nodes = TopoSort(partial_graph->get_return());
   return std::any_of(graph_nodes.begin(), graph_nodes.end(), IsValueNode<FuncGraph>);
 }
@@ -699,7 +706,7 @@ ParameterPtr SessionBasic::CreateNewParameterFromParameter(const AnfNodePtr &anf
   ParameterPtr new_parameter = nullptr;
   auto func_graph = anf->func_graph();
   if (func_graph->manager() != nullptr && func_graph->exist_multi_target() &&
-      graph->device_target() == device::DeviceAddressType::kCPU) {
+      graph->device_target() == device::DeviceType::kCPU) {
     auto iter = default_param_map_.find(anf);
     if (iter != default_param_map_.end()) {
       new_parameter = iter->second;
@@ -1217,7 +1224,7 @@ ParameterPtr SessionBasic::CreateNewParameter(const AnfNodePtr &anf, KernelGraph
 }
 
 KernelGraphPtr SessionBasic::ConstructKernelGraph(const AnfNodePtrList &lst, const AnfNodePtrList &outputs,
-                                                  DeviceAddressType device_target, bool common_opt) {
+                                                  DeviceType device_target, bool common_opt) {
   mindspore::HashMap<AnfNodePtr, AnfNodePtr> other_graph_cnode;
   auto graph = NewKernelGraph();
   MS_EXCEPTION_IF_NULL(graph);
@@ -1291,49 +1298,80 @@ void SessionBasic::SetInputNodeUsage(const KernelGraphPtr &graph, const FuncGrap
   }
 }
 
-GraphInfo SessionBasic::GetSingleOpGraphInfo(const CNodePtr &kernel,
-                                             const std::vector<tensor::TensorPtr> &input_tensors) {
+void SessionBasic::GetSingleOpGraphInfo(const CNodePtr &kernel, const InputTensorInfo &tensor_info,
+                                        GraphInfo *graph_info) {
   MS_EXCEPTION_IF_NULL(kernel);
+  MS_EXCEPTION_IF_NULL(graph_info);
+  // Get input tensor info
+  const auto &input_tensors = tensor_info.input_tensors;
+  const auto &input_tensors_mask = tensor_info.input_tensors_mask;
+  if (input_tensors.size() != input_tensors_mask.size()) {
+    MS_LOG(EXCEPTION) << "Input tensors size " << input_tensors.size() << " should be equal to tensors mask size "
+                      << input_tensors_mask.size();
+  }
+
+  std::ostringstream buf;
   auto prim = common::AnfAlgo::GetCNodePrimitive(kernel);
   MS_EXCEPTION_IF_NULL(prim);
-  const AbstractBasePtr &abstract = kernel->abstract();
-  MS_EXCEPTION_IF_NULL(abstract);
-  size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel);
-  GraphInfo graph_info;
-  // get input tensor info
-  for (const auto &tensor : input_tensors) {
+  buf << prim->id();
+  bool has_const_input = false;
+  for (size_t i = 0; i < input_tensors.size(); ++i) {
+    auto &tensor = input_tensors[i];
     MS_EXCEPTION_IF_NULL(tensor);
-    auto tensor_shape = tensor->shape();
-    (void)std::for_each(tensor_shape.begin(), tensor_shape.end(),
-                        [&](const auto &dim) { (void)graph_info.append(std::to_string(dim) + "_"); });
-    (void)graph_info.append(std::to_string(tensor->data_type()) + "_");
+    if (tensor->base_shape_ptr() != nullptr) {
+      buf << tensor->base_shape_ptr()->ToString();
+    } else {
+      buf << tensor->shape();
+    }
+    buf << tensor->data_type();
+    buf << tensor->padding_type();
+    // In the case of the same shape, but dtype and format are inconsistent
     if (tensor->device_address() != nullptr) {
-      const auto type_id = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address())->type_id();
-      (void)graph_info.append(std::to_string(type_id) + "_");
-      const auto format = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address())->format();
-      (void)graph_info.append(format + "_");
+      auto p_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+      MS_EXCEPTION_IF_NULL(p_address);
+      buf << p_address->type_id();
+      buf << p_address->format();
     }
-    for (const auto &padding_type : tensor->padding_type()) {
-      (void)graph_info.append(std::to_string(padding_type) + "_");
+    // For constant input
+    if (input_tensors_mask[i] == kValueNodeTensorMask) {
+      has_const_input = true;
+      auto dtype = tensor->Dtype();
+      MS_EXCEPTION_IF_NULL(dtype);
+      if (dtype->type_id() == kNumberTypeBool) {
+        buf << *reinterpret_cast<bool *>(tensor->data_c());
+      } else if (dtype->type_id() == kNumberTypeInt64) {
+        buf << *reinterpret_cast<int64_t *>(tensor->data_c());
+      } else if (dtype->type_id() == kNumberTypeFloat16) {
+        buf << *reinterpret_cast<float16 *>(tensor->data_c());
+      } else if (dtype->type_id() == kNumberTypeFloat32) {
+        buf << *reinterpret_cast<float *>(tensor->data_c());
+      } else {
+        MS_LOG(EXCEPTION) << "The dtype of the constant input is not one of them: bool, int64, Float16 or Float32.";
+      }
     }
+    buf << "_";
   }
-  // get attr info
+
+  // Get attr info
   const auto &attr_map = prim->attrs();
-  (void)std::for_each(attr_map.begin(), attr_map.end(), [&](const auto &element) {
-    if (element.second->ToString().empty()) {
-      return;
-    }
-    (void)graph_info.append(element.second->ToString() + "_");
-  });
-  auto build_shape = abstract->BuildShape();
-  MS_EXCEPTION_IF_NULL(build_shape);
-  (void)graph_info.append(build_shape->ToString() + "_");
-  for (size_t output_index = 0; output_index < output_num; output_index += 1) {
-    const auto output_type = common::AnfAlgo::GetOutputInferDataType(kernel, output_index);
-    (void)graph_info.append(std::to_string(output_type) + "_");
+  (void)std::for_each(attr_map.begin(), attr_map.end(),
+                      [&buf](const auto &element) { buf << element.second->ToString(); });
+
+  // Generally, different inputs can have different output; but different constant inputs may lead to different output
+  if (has_const_input) {
+    buf << "_";
+    const AbstractBasePtr &abstract = kernel->abstract();
+    MS_EXCEPTION_IF_NULL(abstract);
+    auto build_shape = abstract->BuildShape();
+    MS_EXCEPTION_IF_NULL(build_shape);
+    auto build_type = abstract->BuildType();
+    MS_EXCEPTION_IF_NULL(build_type);
+    // Get output shape
+    buf << build_shape->ToString();
+    // Get output dtype
+    buf << build_type->type_id();
   }
-  graph_info.append(std::to_string(prim->id()));
-  return graph_info;
+  *graph_info = buf.str();
 }
 
 OpRunInfo SessionBasic::GetSingleOpRunInfo(const CNodePtr &cnode, const GraphInfo &graph_info,
@@ -1354,11 +1392,13 @@ OpRunInfo SessionBasic::GetSingleOpRunInfo(const CNodePtr &cnode, const GraphInf
                 [cnode](const std::pair<KernelWithIndex, std::vector<std::vector<size_t>>> &output_index) {
                   return output_index.first.first == cnode;
                 });
-  OpRunInfo op_run_info = {.is_gradient_out = is_gradient_out,
+  OpRunInfo op_run_info = {.is_infer = false,
+                           .is_gradient_out = is_gradient_out,
                            .op_name = primitive->name(),
                            .primitive = primitive.get(),
                            .abstract = abstract,
-                           .is_dynamic_shape = shape->IsDynamic(),
+                           .input_is_dynamic_shape = common::AnfAlgo::IsNodeInputDynamicShape(cnode),
+                           .output_is_dynamic_shape = shape->IsDynamic(),
                            .is_auto_mixed_precision = false,
                            .lazy_build = !shape->IsDynamic(),
                            .next_op_name = std::string(),
@@ -1442,9 +1482,6 @@ void SessionBasic::GetForwardOpOutputRefCount(const KernelGraph *graph, const st
                                               std::map<std::string, size_t> *forward_op_output_tensor_id) {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER)) {
-    return;
-  }
   // Cpu can not clear device address, because it's device address and host address is the same
   if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice) {
     return;
@@ -1453,10 +1490,7 @@ void SessionBasic::GetForwardOpOutputRefCount(const KernelGraph *graph, const st
     MS_LOG(INFO) << "Graph " << graph->ToString() << " has no forward op output id attr, skip.";
     return;
   }
-  auto forward_op_output_id_vec =
-    common::AnfAlgo::GetNodeAttr<std::vector<std::string>>(graph->get_return(), kAttrForwardOpOutputId);
-  std::set<std::string> forward_op_output_id(forward_op_output_id_vec.begin(), forward_op_output_id_vec.end());
-  MS_LOG(DEBUG) << "Total forward op out put size " << forward_op_output_id.size();
+
   MS_EXCEPTION_IF_NULL(forward_op_output_tensor_id);
   for (const auto &kernel : graph->execution_order()) {
     const auto input_tensor_num = common::AnfAlgo::GetInputTensorNum(kernel);
@@ -1470,7 +1504,7 @@ void SessionBasic::GetForwardOpOutputRefCount(const KernelGraph *graph, const st
         if (tensor == nullptr) {
           continue;
         }
-        if (forward_op_output_id.find(tensor->id()) != forward_op_output_id.end()) {
+        if (tensor->is_forward_output()) {
           (*forward_op_output_tensor_id)[tensor->id()] += 1;
         }
       }
@@ -1478,7 +1512,7 @@ void SessionBasic::GetForwardOpOutputRefCount(const KernelGraph *graph, const st
   }
   // Forward op output use as sens, so need add reference
   for (const auto &tensor : inputs) {
-    if (forward_op_output_id.find(tensor->id()) != forward_op_output_id.end()) {
+    if (tensor->is_forward_output()) {
       (*forward_op_output_tensor_id)[tensor->id()] += 1;
     }
   }
@@ -1686,7 +1720,19 @@ void SessionBasic::GetOpInputTensors(const CNodePtr &cnode,
     MS_EXCEPTION_IF_NULL(tensor);
     MS_LOG(DEBUG) << "Get" << i << "th input tensor of " << cnode->fullname_with_scope() << " from "
                   << real_input->fullname_with_scope() << "-" << kernel_with_index.second;
-
+    BaseShapePtr base_shape = nullptr;
+    auto real_input_abs = real_input->abstract();
+    MS_EXCEPTION_IF_NULL(real_input_abs);
+    if (real_input_abs->isa<abstract::AbstractTuple>()) {
+      auto tuple_abs = real_input_abs->cast<abstract::AbstractTuplePtr>();
+      base_shape = tuple_abs->elements()[kernel_with_index.second]->BuildShape();
+    } else {
+      base_shape = real_input_abs->BuildShape();
+    }
+    MS_EXCEPTION_IF_NULL(base_shape);
+    if (base_shape->IsDynamic()) {
+      tensor->set_base_shape(base_shape);
+    }
     input_tensor_info->input_tensors.emplace_back(tensor);
   }
 }
@@ -1749,7 +1795,7 @@ bool SessionBasic::CreateCNodeOfKernelGraph(const AnfNodePtr &node, KernelGraph 
 
 std::shared_ptr<KernelGraph> SessionBasic::ConstructKernelGraph(const FuncGraphPtr &func_graph,
                                                                 std::vector<KernelGraphPtr> *all_out_graph,
-                                                                DeviceAddressType device_target) {
+                                                                DeviceType device_target) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(all_out_graph);
   auto node_list = TopoSort(func_graph->get_return());
@@ -2210,7 +2256,10 @@ std::string SessionBasic::AddPartialParametersMap(const AnfNodePtr &partial_node
   auto partial_cnode = partial_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(partial_cnode);
   auto partial_graph = GetValueNode<FuncGraphPtr>(partial_cnode->input(kFirstDataInputIndex));
-  MS_EXCEPTION_IF_NULL(partial_graph);
+  // If graph is nullptr, it means that the funcgraph in the partial node is a deadnode, and the processing is skipped.
+  if (partial_graph == nullptr) {
+    return kNoTarget;
+  }
   auto parameters = partial_graph->parameters();
   auto partial_inputs = partial_cnode->inputs();
   const size_t kNonParameterNum = 2;
@@ -2330,7 +2379,19 @@ CNodePtr SessionBasic::ConstructOutput(const AnfNodePtrList &outputs, const std:
   output_args.push_back(NewValueNode(prim::kPrimMakeTuple));
   (void)std::transform(outputs.begin(), outputs.end(), std::back_inserter(output_args),
                        [&](const AnfNodePtr &out) -> AnfNodePtr { return FindEqu(out); });
-  return graph->NewCNode(output_args);
+  auto output_node = graph->NewCNode(output_args);
+
+  // Create abstract for output maketuple node.
+  AbstractBasePtrList output_abs_list;
+  const auto &inputs = output_node->inputs();
+  (void)std::transform(
+    inputs.begin() + 1, inputs.end(), std::back_inserter(output_abs_list), [](const AnfNodePtr &input) {
+      return input->abstract() == nullptr ? std::make_shared<abstract::AbstractNone>() : input->abstract();
+    });
+  auto abstract_tuple = std::make_shared<abstract::AbstractTuple>(output_abs_list);
+  MS_EXCEPTION_IF_NULL(abstract_tuple);
+  output_node->set_abstract(abstract_tuple);
+  return output_node;
 }
 
 void SessionBasic::CreateOutputNode(const CNodePtr &cnode, const std::shared_ptr<KernelGraph> &graph) {
@@ -2393,7 +2454,8 @@ std::shared_ptr<KernelGraph> SessionBasic::ConstructSingleOpGraph(const OpRunInf
   // set abstract,which include inferred shapes and types
   cnode->set_abstract(op_run_info.abstract);
   // get output dynamic shape info
-  common::AnfAlgo::SetNodeAttr(kAttrOutputIsDynamicShape, MakeValue(op_run_info.is_dynamic_shape), cnode);
+  common::AnfAlgo::SetNodeAttr(kAttrInputIsDynamicShape, MakeValue(op_run_info.input_is_dynamic_shape), cnode);
+  common::AnfAlgo::SetNodeAttr(kAttrOutputIsDynamicShape, MakeValue(op_run_info.output_is_dynamic_shape), cnode);
   if (op_run_info.is_auto_mixed_precision) {
     common::AnfAlgo::SetNodeAttr(kAttrPynativeNextOpName, MakeValue(op_run_info.next_op_name), cnode);
     common::AnfAlgo::SetNodeAttr(kAttrPynativeNextIndex, MakeValue(op_run_info.next_input_index), cnode);
@@ -2500,26 +2562,12 @@ void SessionBasic::RunGraphImpl(const GraphId &graph_id, const std::vector<tenso
   MS_LOG(INFO) << "Status record: end run graph. graph id: " << graph_id;
 }
 
-device::DeviceAddressType DeviceTargetToDeviceType(const std::string &device_target) {
-  static const std::unordered_map<std::string, device::DeviceAddressType> target_type = {
-    {"Unknown", device::DeviceAddressType::kUnknown},
-    {"Ascend", device::DeviceAddressType::kAscend},
-    {"CPU", device::DeviceAddressType::kCPU},
-    {"GPU", device::DeviceAddressType::kGPU},
-    {"Davinci", device::DeviceAddressType::kAscend}};
-  auto iter = target_type.find(device_target);
-  if (iter == target_type.end()) {
-    MS_LOG(EXCEPTION) << "Not support device target: " << device_target;
-  }
-  return iter->second;
-}
-
 void SessionBasic::ProcessInputTensorsForHeterogeneous(const std::string &cur_target,
                                                        const std::vector<tensor::TensorPtr> &input_tensors) {
   for (auto &tensor : input_tensors) {
     auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
     if (device_address != nullptr) {
-      if (device_address->DeviceType() != DeviceTargetToDeviceType(cur_target)) {
+      if (device_address->GetDeviceType() != device::GetDeviceTypeByName(cur_target)) {
         tensor->data_sync();
         tensor->set_device_address(nullptr);
       }
@@ -2553,7 +2601,8 @@ void SessionBasic::RunOpsInGraphImpl(const GraphId &graph_id, const std::vector<
 
     VectorRef op_outputs;
     // Get OpRunInfo and GraphInfo
-    GraphInfo graph_info = GetSingleOpGraphInfo(kernel, input_tensor_info.input_tensors);
+    GraphInfo graph_info;
+    GetSingleOpGraphInfo(kernel, input_tensor_info, &graph_info);
     OpRunInfo run_info = GetSingleOpRunInfo(kernel, graph_info, input_tensor_info, &graph_output_info);
 
     // Build and run current single op

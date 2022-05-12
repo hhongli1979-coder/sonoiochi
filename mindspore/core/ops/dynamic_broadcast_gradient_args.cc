@@ -36,6 +36,8 @@ int64_t CheckInputsAndGetShape(const AbstractBasePtr &input_arg, const string &p
     auto input_size = input_shape.size();
     if (input_size != 1) {
       MS_EXCEPTION(TypeError) << "For " << prim_name << "', input must be 1-D, but dims is " << input_size;
+      MS_EXCEPTION(ValueError) << "For '" << prim_name << "', input shape must be 1-D， but got: " << input_size
+                               << "-D.";
     }
     if (input_shape[0] == abstract::Shape::SHP_ANY) {
       auto max_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_arg->BuildShape())[kMaxShape];
@@ -50,7 +52,7 @@ int64_t CheckInputsAndGetShape(const AbstractBasePtr &input_arg, const string &p
     auto x_shape_data = x_shape->elements();
     return SizeToLong(x_shape_data.size());
   } else {
-    MS_EXCEPTION(TypeError) << "For '" << prim_name << "',the input type must be a tuple or Tensor.";
+    MS_EXCEPTION(TypeError) << "For '" << prim_name << "', the input type must be a tuple or Tensor.";
   }
 }
 
@@ -71,7 +73,7 @@ abstract::TupleShapePtr Infer(const PrimitivePtr &primitive, const std::vector<A
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(DynamicBroadcastGradientArgs, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(DynamicBroadcastGradientArgs, BaseOperator);
 AbstractBasePtr DynamicBroadcastGradientArgsInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                                   const std::vector<AbstractBasePtr> &input_args) {
   auto types = std::vector<TypePtr>{kInt64, kInt64};

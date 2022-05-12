@@ -36,7 +36,7 @@ void RankCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   };
   auto method = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, METHOD);
   if (kValidMethods.find(method) == kValidMethods.end()) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the method should be in " << Map2Str(kValidMethods)
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the method must be in " << Map2Str(kValidMethods)
                       << ", but got " << method;
   }
   method_ = kValidMethods.at(method);
@@ -48,7 +48,7 @@ void RankCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   };
   auto option = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, NA_OPTION);
   if (kValidOptions.find(option) == kValidOptions.end()) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the option should be in " << Map2Str(kValidOptions)
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the option must be in " << Map2Str(kValidOptions)
                       << ", but got " << option;
   }
   option_ = kValidOptions.at(option);
@@ -59,7 +59,7 @@ void RankCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   axis_ = axis < 0 ? LongToSize(axis + SizeToLong(input_shape.size())) : LongToSize(axis);
   if (axis_ >= input_shape.size()) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the evaluated axis should be smaller than the dimension of input tensor "
+                      << "', the evaluated axis must be smaller than the dimension of input tensor "
                       << input_shape.size() << "D, but got " << axis_;
   }
 
@@ -78,7 +78,7 @@ void RankCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
 
 template <typename T>
 void RankCpuKernelMod::InitIOSize(const CNodePtr &kernel_node) {
-  NativeCpuKernelMod::InitInputOutputSize(kernel_node);
+  DeprecatedNativeCpuKernelMod::InitInputOutputSize(kernel_node);
   size_t element_size = axisIterator_.OuterSize() * axisIterator_.InnerSize() * axisIterator_.AxisSize();
   // id
   (void)workspace_size_list_.emplace_back((sizeof(size_t) * element_size));
@@ -141,7 +141,7 @@ void RankCpuKernelMod::SetFunc() {
     case Method::MethodNotDefined:
     default:
       MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                        << "', method not init. The method should be 'max', 'min', 'average', 'first', or 'dense', "
+                        << "', method not init. The method must be 'max', 'min', 'average', 'first', or 'dense', "
                         << ", but got " << method_;
   }
 }
@@ -261,19 +261,19 @@ template <typename T>
 bool RankCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                                     const std::vector<AddressPtr> &outputs) {
   if (inputs.size() != 1) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 1, but got " << inputs.size();
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be 1, but got " << inputs.size();
   }
   if (outputs.size() != 1) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs should be 1, but got " << outputs.size();
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs must be 1, but got " << outputs.size();
   }
   if constexpr (std::is_integral_v<T>) {
     if (workspace.size() != 2) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of workspaces should be 2, but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of workspaces must be 2, but got "
                         << workspace.size();
     }
   } else {
     if (workspace.size() != 3) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of workspaces should be 3, but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of workspaces must be 3, but got "
                         << workspace.size();
     }
   }
@@ -282,30 +282,25 @@ bool RankCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const
   auto values_addr = reinterpret_cast<T *>(workspace[1]->addr);
   auto output_addr = reinterpret_cast<float *>(outputs[0]->addr);
 
-  std::vector<common::Task> tasks;
-  tasks.reserve(axisIterator_.OuterSize() * axisIterator_.InnerSize());
-  for (size_t i = 0; i < axisIterator_.OuterSize(); ++i) {
-    for (size_t j = 0; j < axisIterator_.InnerSize(); ++j) {
-      (void)tasks.emplace_back([this, i, j, input_addr, ids_addr, values_addr, workspace, output_addr]() {
-        AxisIterator iter(axisIterator_);
-        iter.SetOffset(i, j);
+  auto task = [this, input_addr, ids_addr, values_addr, workspace, output_addr](size_t start, size_t end) {
+    AxisIterator iter(axisIterator_);
+    for (size_t index = start; index < end; index++) {
+      iter.SetOffset(index);
 
-        size_t offset = (i * iter.InnerSize() + j) * iter.AxisSize();
-        size_t *sort_idx = ids_addr + offset;
-        T *values = values_addr + offset;
+      size_t offset = index * iter.AxisSize();
+      size_t *sort_idx = ids_addr + offset;
+      T *values = values_addr + offset;
 
-        if constexpr (std::is_integral_v<T>) {
-          Launch1D<T>(input_addr, sort_idx, values, iter, output_addr);
-        } else {
-          auto flags_addr = reinterpret_cast<bool *>(workspace[2]->addr);
-          bool *is_nan = flags_addr + offset;
-          Launch1D<T>(input_addr, sort_idx, values, is_nan, iter, output_addr);
-        }
-        return common::SUCCESS;
-      });
+      if constexpr (std::is_integral_v<T>) {
+        Launch1D<T>(input_addr, sort_idx, values, iter, output_addr);
+      } else {
+        auto flags_addr = reinterpret_cast<bool *>(workspace[2]->addr);
+        bool *is_nan = flags_addr + offset;
+        Launch1D<T>(input_addr, sort_idx, values, is_nan, iter, output_addr);
+      }
     }
-  }
-  ParallelLaunch(tasks);
+  };
+  ParallelLaunchAutoSearch(task, axisIterator_.OuterSize() * axisIterator_.InnerSize(), this, &parallel_search_info_);
   return true;
 }
 

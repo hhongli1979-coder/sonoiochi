@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,7 +20,7 @@
 #include "ops/lerp.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
 
 namespace mindspore {
@@ -68,11 +68,12 @@ TypePtr LerpInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePt
 }
 }  // namespace
 
-MIND_API_BASE_IMPL(Lerp, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(Lerp, BaseOperator);
 AbstractBasePtr LerpInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) {
-  return std::make_shared<abstract::AbstractTensor>(LerpInferType(primitive, input_args),
-                                                    LerpInferShape(primitive, input_args)->shape());
+  auto lerp_output_data_type = LerpInferType(primitive, input_args);
+  auto lerp_output_shape = LerpInferShape(primitive, input_args)->shape();
+  return std::make_shared<abstract::AbstractTensor>(lerp_output_data_type, lerp_output_shape);
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(Lerp, prim::kPrimLerp, LerpInfer, nullptr, true);
 }  // namespace ops

@@ -19,9 +19,11 @@
 #include <memory>
 #include <set>
 #include <vector>
+
 #include "ops/op_utils.h"
+#include "mindapi/src/helper.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 
 namespace mindspore {
 namespace ops {
@@ -57,7 +59,7 @@ AbstractBasePtr TriuInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
   return abstract::MakeAbstract(infershape, infertype);
 }
 
-MIND_API_BASE_IMPL(Triu, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(Triu, BaseOperator);
 REGISTER_PRIMITIVE_EVAL_IMPL(Triu, prim::kPrimTriu, TriuInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

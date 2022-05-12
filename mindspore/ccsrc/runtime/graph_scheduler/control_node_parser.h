@@ -66,11 +66,12 @@ constexpr size_t kCooTensorDenseShapeIndex = 2;
 constexpr size_t kMakeCSRTensorInputStartPos = 1;
 constexpr size_t kMakeTensorInputStartPos = 1;
 constexpr size_t kMakeCSRTensorInputNum = 4;
+constexpr size_t kMakeCOOTensorInputNum = 3;
 
 using NodeWithContext = std::pair<AnfNodePtr, DeviceContext *>;
 struct NodeWithContextCmp {
   bool operator()(const NodeWithContext &node1, const NodeWithContext &node2) const {
-    return node1.second->GetDeviceAddressType() < node2.second->GetDeviceAddressType();
+    return node1.second->GetDeviceType() < node2.second->GetDeviceType();
   }
 };
 
@@ -99,6 +100,7 @@ struct KernelGraphGroupInfo {
   std::string group_name_;
   std::set<KernelGraphPtr> graphs_;
   std::set<AnfNodePtr> monad_inputs_;
+  std::set<KernelWithIndex> monad_outputs_;
   std::map<KernelWithIndex, const DeviceContext *> front_input_nodes_;
   FrontToBackendKernelWithContext front_output_nodes_;
 };
@@ -116,6 +118,9 @@ std::vector<KernelWithIndex> FetchInputNodeByCNode(const AnfNodePtr &node);
 abstract::AbstractBasePtr FetchAbstractByIndex(const AbstractBasePtr &abstract, size_t index);
 // Fetch the real input of tuple get item node.
 KernelWithIndex FetchRealNodeByGetItem(const KernelWithIndex &node_with_index);
+// Check if the partial node is valid.
+// Invalid partial nodes are those partial cnodes whose funcgraph is deadnode.
+bool IsInvalidPartial(const AnfNodePtr &node);
 // ControlNodeParser is used to parse control nodes, and get the edges between nodes.
 class ControlNodeParser {
  public:
