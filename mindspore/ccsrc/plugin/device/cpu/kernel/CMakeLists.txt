@@ -6,6 +6,7 @@ if(ENABLE_CPU)
     file(GLOB CPU_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "*.cc"
         "eigen/*.cc"
+        "eigen/sparse/*.cc"
         "mkldnn/*.cc"
         "fl/*.cc"
         "ps/*.cc"
