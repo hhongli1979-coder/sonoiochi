@@ -28,7 +28,6 @@ namespace ops {
 namespace {
 abstract::TupleShapePtr CombinedNonMaxSuppressionInferShape(const PrimitivePtr &primitive,
                                                             const std::vector<AbstractBasePtr> &input_args) {
-  std::cout<<"start infer shape"<<std::endl;
   auto prim_name = primitive->name();
   auto input0_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
   auto input1_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
@@ -87,7 +86,6 @@ abstract::TupleShapePtr CombinedNonMaxSuppressionInferShape(const PrimitivePtr &
   auto input3_tensor = input3_shape_value_ptr->cast<tensor::TensorPtr>();;
 
   if (!input_args[3]->BuildValue()->isa<AnyValue>() && !input_args[3]->BuildValue()->isa<None>()) {
-    std::cout<<"start if"<<std::endl;
     std::vector<int64_t> out_shape;
     auto max_output_size_per_class = *(reinterpret_cast<int32_t *>(input2_tensor->data_c()));
     auto max_total_size = *(reinterpret_cast<int32_t *>(input3_tensor->data_c()));
@@ -101,8 +99,7 @@ abstract::TupleShapePtr CombinedNonMaxSuppressionInferShape(const PrimitivePtr &
                                << "! The shape of output should be reduced or max_length should be increased";
     }
     int64_t bs = input0_shape[0];
-    std::cout<<"bs ="<<bs<<std::endl;
-    std::cout<<"num_detection" <<num_detection<<std::endl;
+
     ShapeVector shape1 = {bs, num_detection, 4};
     ShapeVector shape2 = {bs, num_detection};
     ShapeVector shape3 = {bs, num_detection};
@@ -111,12 +108,9 @@ abstract::TupleShapePtr CombinedNonMaxSuppressionInferShape(const PrimitivePtr &
     auto out2 = std::make_shared<abstract::Shape>(shape2);
     auto out3 = std::make_shared<abstract::Shape>(shape3);
     auto out4 = std::make_shared<abstract::Shape>(shape4);
-    std::cout<<"true dim"<<shape4.size()<<std::endl;
     return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{out1, out2, out3, out4});
   } else {
-    std::cout<<"start else"<<std::endl;
     const int64_t input_shapes = static_cast<int64_t>(std::pow(max_length, 1.0 / input0_shape[0]));
-    std::cout<<"input_shapes"<<input_shapes<<std::endl;
     auto anyshape = abstract::Shape::SHP_ANY;
     ShapeVector nmsed_boxes_shape = {anyshape, anyshape, anyshape};
     ShapeVector max_nmsed_boxes_shape = {input_shapes, input_shapes, input_shapes};

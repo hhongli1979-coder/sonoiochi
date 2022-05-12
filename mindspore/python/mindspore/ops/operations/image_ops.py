@@ -440,7 +440,7 @@ class CombinedNonMaxSuppression(Primitive):
     def __init__(self, pad_per_class=False, clip_boxes=True):
         """Initialize CombinedNonMaxSuppression"""
         self.add_prim_attr("cust_aicpu", self.name)
-        self.add_prim_attr("max_length", 1000)
+        self.add_prim_attr("max_length", 10000)
         self.pad_per_class = validator.check_value_type("pad_per_class", pad_per_class, [bool], self.name)
         self.add_prim_attr('pad_per_class', self.pad_per_class)
         self.clip_boxes = validator.check_value_type("clip_boxes", clip_boxes, [bool], self.name)
