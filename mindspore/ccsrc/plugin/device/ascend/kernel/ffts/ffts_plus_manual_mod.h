@@ -43,8 +43,18 @@ class FftsPlusManualMod : public FftsPlusKernelMod {
   void GetSuccessors(std::map<AnfNodePtr, std::set<size_t>> &succ_ctxs);
   void GenTstCtxs(const std::vector<CNodePtr> &thread_subtask_nods,
                   std::vector<ge::model_runner::FftsPlusTaskInfo::CtxPtr> &ctxs);
+  void GenDataCtxs(const KernelGraphPtr &ffts_kg, const std::vector<CNodePtr> &thread_subtask_nods,
+                   std::vector<ge::model_runner::FftsPlusTaskInfo::CtxPtr> *ctxs);
+  void GenDataCtxsForNode(const AnfNodePtr &node, bool is_output, size_t *data_ctx_idx,
+                          std::vector<ge::model_runner::FftsPlusTaskInfo::CtxPtr> *ctxs,
+                          std::map<const void *, size_t> *addr_to_ctx);
   ge::model_runner::FftsPlusTaskInfo::CtxPtr GenAicAivCtx(const CNodePtr &node, size_t ctx_idx);
-
+  ge::model_runner::FftsPlusTaskInfo::CtxPtr GenDataCtx(rtFftsPlusContextType_t context_type, const void *data_addr,
+                                                        const AnfNodePtr &node, bool is_output, size_t index);
+  void UpdateAicAivCtx(const AnfNodePtr &node, const std::vector<size_t> &src_slot,
+                       const std::vector<size_t> &data_ctx_succ_list,
+                       ge::model_runner::FftsPlusTaskInfo::CtxPtr *rt_ctx);
+  void UpdateDataCtx(size_t ctx_id, std::vector<ge::model_runner::FftsPlusTaskInfo::CtxPtr> *ctxs);
   std::map<AnfNodePtr, size_t> node_ctx_map_;
   std::map<AnfNodePtr, std::set<AnfNodePtr>> pred_nodes_;
   std::map<AnfNodePtr, std::set<size_t>> succ_ctxs_;

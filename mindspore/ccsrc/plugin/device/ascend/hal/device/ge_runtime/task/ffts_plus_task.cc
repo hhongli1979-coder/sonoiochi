@@ -76,6 +76,11 @@ void FftsPlusTask::Distribute() {
 
   uintptr_t task_params_addr = reinterpret_cast<uintptr_t>(task_params_base_);
   for (auto &ctx : task_info_->ctxs()) {
+    if (ctx->type == RT_CTX_TYPE_FLUSH_DATA || ctx->type == RT_CTX_TYPE_INVALIDATE_DATA ||
+        ctx->type == RT_CTX_TYPE_WRITEBACK_DATA) {
+      MS_LOG(DEBUG) << "ctx: " << ctx->id << " is data ctx.";
+      continue;
+    }
     // TODO: other ctxs
     UpdateAicAivCtx(ctx, reinterpret_cast<void *>(task_params_addr));
 
