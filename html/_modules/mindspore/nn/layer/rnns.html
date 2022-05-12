@@ -1,0 +1,1056 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.nn.layer.rnns &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../../" src="../../../../_static/documentation_options.js"></script>
+        <script src="../../../../_static/jquery.js"></script>
+        <script src="../../../../_static/underscore.js"></script>
+        <script src="../../../../_static/doctools.js"></script>
+        <script src="../../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.nn.layer.rnns</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.nn.layer.rnns</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2021 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ============================================================================</span>
+<span class="sd">&#39;&#39;&#39;RNN operators module, include RNN, GRU&#39;&#39;&#39;</span>
+<span class="kn">import</span> <span class="nn">math</span>
+<span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+<span class="kn">import</span> <span class="nn">mindspore.nn</span> <span class="k">as</span> <span class="nn">nn</span>
+<span class="kn">import</span> <span class="nn">mindspore.ops</span> <span class="k">as</span> <span class="nn">P</span>
+<span class="kn">import</span> <span class="nn">mindspore.context</span> <span class="k">as</span> <span class="nn">context</span>
+<span class="kn">import</span> <span class="nn">mindspore.common.dtype</span> <span class="k">as</span> <span class="nn">mstype</span>
+<span class="kn">from</span> <span class="nn">mindspore.ops.primitive</span> <span class="kn">import</span> <span class="n">constexpr</span>
+<span class="kn">from</span> <span class="nn">mindspore.common.tensor</span> <span class="kn">import</span> <span class="n">Tensor</span>
+<span class="kn">from</span> <span class="nn">mindspore.common.parameter</span> <span class="kn">import</span> <span class="n">ParameterTuple</span><span class="p">,</span> <span class="n">Parameter</span>
+<span class="kn">from</span> <span class="nn">mindspore.nn.cell</span> <span class="kn">import</span> <span class="n">Cell</span>
+<span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">log</span> <span class="k">as</span> <span class="n">logger</span>
+<span class="kn">from</span> <span class="nn">mindspore._checkparam</span> <span class="kn">import</span> <span class="n">Validator</span> <span class="k">as</span> <span class="n">validator</span>
+<span class="kn">from</span> <span class="nn">mindspore.ops.operations._rl_inner_ops</span> <span class="kn">import</span> <span class="n">CudnnGRU</span>
+<span class="kn">from</span> <span class="nn">.rnn_cells</span> <span class="kn">import</span> <span class="n">_rnn_relu_cell</span><span class="p">,</span> <span class="n">_rnn_tanh_cell</span><span class="p">,</span> <span class="n">_gru_cell</span><span class="p">,</span> <span class="n">_lstm_cell</span>
+<span class="kn">from</span> <span class="nn">.rnn_utils</span> <span class="kn">import</span> <span class="n">_Reverse</span><span class="p">,</span> <span class="n">_ReverseSequence</span>
+
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;LSTM&#39;</span><span class="p">,</span> <span class="s1">&#39;GRU&#39;</span><span class="p">,</span> <span class="s1">&#39;RNN&#39;</span><span class="p">]</span>
+
+
+<span class="nd">@constexpr</span>
+<span class="k">def</span> <span class="nf">arange</span><span class="p">(</span><span class="n">start</span><span class="p">,</span> <span class="n">stop</span><span class="p">,</span> <span class="n">step</span><span class="p">,</span> <span class="n">dtype</span><span class="p">):</span>
+    <span class="k">return</span> <span class="n">Tensor</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">start</span><span class="p">,</span> <span class="n">stop</span><span class="p">,</span> <span class="n">step</span><span class="p">),</span> <span class="n">dtype</span><span class="p">)</span>
+
+
+<span class="nd">@constexpr</span>
+<span class="k">def</span> <span class="nf">_init_state</span><span class="p">(</span><span class="n">shape</span><span class="p">,</span> <span class="n">dtype</span><span class="p">,</span> <span class="n">is_lstm</span><span class="p">):</span>
+    <span class="n">hx</span> <span class="o">=</span> <span class="n">Tensor</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">shape</span><span class="p">),</span> <span class="n">dtype</span><span class="p">)</span>
+    <span class="n">cx</span> <span class="o">=</span> <span class="n">Tensor</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">shape</span><span class="p">),</span> <span class="n">dtype</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">is_lstm</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">(</span><span class="n">hx</span><span class="p">,</span> <span class="n">cx</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">hx</span>
+
+
+<span class="nd">@constexpr</span>
+<span class="k">def</span> <span class="nf">_check_input_dtype</span><span class="p">(</span><span class="n">input_dtype</span><span class="p">,</span> <span class="n">param_name</span><span class="p">,</span> <span class="n">allow_dtypes</span><span class="p">,</span> <span class="n">cls_name</span><span class="p">):</span>
+    <span class="n">validator</span><span class="o">.</span><span class="n">check_type_name</span><span class="p">(</span><span class="n">param_name</span><span class="p">,</span> <span class="n">input_dtype</span><span class="p">,</span> <span class="n">allow_dtypes</span><span class="p">,</span> <span class="n">cls_name</span><span class="p">)</span>
+
+
+<span class="nd">@constexpr</span>
+<span class="k">def</span> <span class="nf">_check_input_dtype_same_and_valid</span><span class="p">(</span><span class="n">args_name</span><span class="p">,</span> <span class="n">args_value</span><span class="p">,</span> <span class="n">valid_values</span><span class="p">,</span> <span class="n">cls_name</span><span class="p">):</span>
+    <span class="n">args</span> <span class="o">=</span> <span class="p">{</span><span class="n">args_name</span><span class="p">[</span><span class="n">i</span><span class="p">]:</span> <span class="n">args_value</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">args_value</span><span class="p">))}</span>
+    <span class="n">validator</span><span class="o">.</span><span class="n">check_types_same_and_valid</span><span class="p">(</span><span class="n">args</span><span class="p">,</span> <span class="n">valid_values</span><span class="p">,</span> <span class="n">cls_name</span><span class="p">)</span>
+
+
+<span class="nd">@constexpr</span>
+<span class="k">def</span> <span class="nf">_check_is_tensor</span><span class="p">(</span><span class="n">param_name</span><span class="p">,</span> <span class="n">input_data</span><span class="p">,</span> <span class="n">cls_name</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Internal function, used to check whether the input data is Tensor.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">input_data</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">P</span><span class="o">.</span><span class="n">typeof</span><span class="p">(</span><span class="n">input_data</span><span class="p">),</span> <span class="n">mstype</span><span class="o">.</span><span class="n">tensor_type</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="n">cls_name</span><span class="si">}</span><span class="s2">&#39;, the &#39;</span><span class="si">{</span><span class="n">param_name</span><span class="si">}</span><span class="s2">&#39; should be &#39;</span><span class="si">{</span><span class="n">mstype</span><span class="o">.</span><span class="n">tensor_type</span><span class="si">}</span><span class="s2">&#39;, &quot;</span>
+                        <span class="sa">f</span><span class="s2">&quot;but got &#39;</span><span class="si">{</span><span class="n">P</span><span class="o">.</span><span class="n">typeof</span><span class="p">(</span><span class="n">input_data</span><span class="p">)</span><span class="si">}</span><span class="s2">&#39;&quot;</span><span class="p">)</span>
+
+
+<span class="nd">@constexpr</span>
+<span class="k">def</span> <span class="nf">_check_is_tuple</span><span class="p">(</span><span class="n">param_name</span><span class="p">,</span> <span class="n">input_data</span><span class="p">,</span> <span class="n">cls_name</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Internal function, used to check whether the input data is Tensor.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">input_data</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">P</span><span class="o">.</span><span class="n">typeof</span><span class="p">(</span><span class="n">input_data</span><span class="p">),</span> <span class="n">mstype</span><span class="o">.</span><span class="n">Tuple</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="n">cls_name</span><span class="si">}</span><span class="s2">&#39;, the &#39;</span><span class="si">{</span><span class="n">param_name</span><span class="si">}</span><span class="s2">&#39; should be &#39;</span><span class="si">{</span><span class="n">mstype</span><span class="o">.</span><span class="n">Tuple</span><span class="si">}</span><span class="s2">&#39;, &quot;</span>
+                        <span class="sa">f</span><span class="s2">&quot;but got &#39;</span><span class="si">{</span><span class="n">P</span><span class="o">.</span><span class="n">typeof</span><span class="p">(</span><span class="n">input_data</span><span class="p">)</span><span class="si">}</span><span class="s2">&#39;&quot;</span><span class="p">)</span>
+
+
+<span class="nd">@constexpr</span>
+<span class="k">def</span> <span class="nf">_check_tuple_length</span><span class="p">(</span><span class="n">param_name</span><span class="p">,</span> <span class="n">input_data</span><span class="p">,</span> <span class="n">length</span><span class="p">,</span> <span class="n">cls_name</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Internal function, used to check whether the input data is Tensor.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">input_data</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">input_data</span><span class="p">)</span> <span class="o">!=</span> <span class="n">length</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="n">cls_name</span><span class="si">}</span><span class="s2">&#39;, the length of &#39;</span><span class="si">{</span><span class="n">param_name</span><span class="si">}</span><span class="s2">&#39; should be &#39;</span><span class="si">{</span><span class="n">length</span><span class="si">}</span><span class="s2">&#39;, &quot;</span>
+                        <span class="sa">f</span><span class="s2">&quot;but got &#39;</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">input_data</span><span class="p">)</span><span class="si">}</span><span class="s2">&#39;&quot;</span><span class="p">)</span>
+
+<span class="nd">@constexpr</span>
+<span class="k">def</span> <span class="nf">_check_seq_length_size</span><span class="p">(</span><span class="n">batch_size_x</span><span class="p">,</span> <span class="n">seq_length_size</span><span class="p">,</span> <span class="n">cls_name</span><span class="p">):</span>
+    <span class="k">if</span> <span class="n">batch_size_x</span> <span class="o">!=</span> <span class="n">seq_length_size</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="n">cls_name</span><span class="si">}</span><span class="s2">&#39; batch size of x and seq_length should be equal, &quot;</span>
+                         <span class="sa">f</span><span class="s2">&quot;but got </span><span class="si">{</span><span class="n">batch_size_x</span><span class="si">}</span><span class="s2"> of x and </span><span class="si">{</span><span class="n">seq_length_size</span><span class="si">}</span><span class="s2"> of seq_length.&quot;</span><span class="p">)</span>
+
+
+<span class="k">def</span> <span class="nf">sequence_mask</span><span class="p">(</span><span class="n">lengths</span><span class="p">,</span> <span class="n">maxlen</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;generate mask matrix by seq_length&quot;&quot;&quot;</span>
+    <span class="n">range_vector</span> <span class="o">=</span> <span class="n">arange</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">maxlen</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">lengths</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">range_vector</span> <span class="o">&lt;</span> <span class="n">lengths</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="n">lengths</span><span class="o">.</span><span class="n">shape</span> <span class="o">+</span> <span class="p">(</span><span class="mi">1</span><span class="p">,))</span>
+    <span class="k">return</span> <span class="n">result</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">mstype</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span>
+
+
+<span class="k">def</span> <span class="nf">select_by_mask</span><span class="p">(</span><span class="n">inputs</span><span class="p">,</span> <span class="n">mask</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;mask hiddens by mask matrix&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">mask</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="n">mask</span><span class="o">.</span><span class="n">shape</span> <span class="o">+</span> <span class="p">(</span><span class="mi">1</span><span class="p">,))</span><span class="o">.</span><span class="n">swapaxes</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> \
+               <span class="o">.</span><span class="n">expand_as</span><span class="p">(</span><span class="n">inputs</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">mstype</span><span class="o">.</span><span class="n">bool_</span><span class="p">)</span> <span class="o">*</span> <span class="n">inputs</span>
+
+
+<span class="k">def</span> <span class="nf">get_hidden</span><span class="p">(</span><span class="n">output</span><span class="p">,</span> <span class="n">seq_length</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;get hidden state by seq_length&quot;&quot;&quot;</span>
+    <span class="n">batch_index</span> <span class="o">=</span> <span class="n">arange</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">seq_length</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="mi">1</span><span class="p">,</span> <span class="n">seq_length</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+    <span class="n">indices</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Concat</span><span class="p">(</span><span class="mi">1</span><span class="p">)((</span><span class="n">seq_length</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="n">batch_index</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)))</span>
+    <span class="k">return</span> <span class="n">P</span><span class="o">.</span><span class="n">GatherNd</span><span class="p">()(</span><span class="n">output</span><span class="p">,</span> <span class="n">indices</span><span class="p">)</span>
+
+
+<span class="k">class</span> <span class="nc">_DynamicRNNBase</span><span class="p">(</span><span class="n">Cell</span><span class="p">):</span>
+    <span class="sd">&#39;&#39;&#39;Dynamic RNN module to compute RNN cell by timesteps&#39;&#39;&#39;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">mode</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">&quot;RNN_RELU&quot;</span><span class="p">:</span>
+            <span class="n">cell</span> <span class="o">=</span> <span class="n">_rnn_relu_cell</span>
+        <span class="k">elif</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">&quot;RNN_TANH&quot;</span><span class="p">:</span>
+            <span class="n">cell</span> <span class="o">=</span> <span class="n">_rnn_tanh_cell</span>
+        <span class="k">elif</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">&quot;LSTM&quot;</span><span class="p">:</span>
+            <span class="n">cell</span> <span class="o">=</span> <span class="n">_lstm_cell</span>
+        <span class="k">elif</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">&quot;GRU&quot;</span><span class="p">:</span>
+            <span class="n">cell</span> <span class="o">=</span> <span class="n">_gru_cell</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Unrecognized RNN mode: &quot;</span> <span class="o">+</span> <span class="n">mode</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">cell</span> <span class="o">=</span> <span class="n">cell</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">is_lstm</span> <span class="o">=</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">&quot;LSTM&quot;</span>
+
+    <span class="k">def</span> <span class="nf">recurrent</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">h_0</span><span class="p">,</span> <span class="n">w_ih</span><span class="p">,</span> <span class="n">w_hh</span><span class="p">,</span> <span class="n">b_ih</span><span class="p">,</span> <span class="n">b_hh</span><span class="p">):</span>
+        <span class="sd">&#39;&#39;&#39;recurrent steps without sequence length&#39;&#39;&#39;</span>
+        <span class="n">time_step</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">outputs</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">t</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="n">h</span> <span class="o">=</span> <span class="n">h_0</span>
+        <span class="k">while</span> <span class="n">t</span> <span class="o">&lt;</span> <span class="n">time_step</span><span class="p">:</span>
+            <span class="n">x_t</span> <span class="o">=</span> <span class="n">x</span><span class="p">[</span><span class="n">t</span><span class="p">:</span><span class="n">t</span> <span class="o">+</span> <span class="mi">1</span><span class="p">:</span><span class="mi">1</span><span class="p">]</span>
+            <span class="n">x_t</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Squeeze</span><span class="p">(</span><span class="mi">0</span><span class="p">)(</span><span class="n">x_t</span><span class="p">)</span>
+            <span class="n">h</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cell</span><span class="p">(</span><span class="n">x_t</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="n">w_ih</span><span class="p">,</span> <span class="n">w_hh</span><span class="p">,</span> <span class="n">b_ih</span><span class="p">,</span> <span class="n">b_hh</span><span class="p">)</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_lstm</span><span class="p">:</span>
+                <span class="n">outputs</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">h</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">outputs</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">h</span><span class="p">)</span>
+            <span class="n">t</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="n">outputs</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Stack</span><span class="p">()(</span><span class="n">outputs</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">outputs</span><span class="p">,</span> <span class="n">h</span>
+
+    <span class="k">def</span> <span class="nf">variable_recurrent</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="n">seq_length</span><span class="p">,</span> <span class="n">w_ih</span><span class="p">,</span> <span class="n">w_hh</span><span class="p">,</span> <span class="n">b_ih</span><span class="p">,</span> <span class="n">b_hh</span><span class="p">):</span>
+        <span class="sd">&#39;&#39;&#39;recurrent steps with sequence length&#39;&#39;&#39;</span>
+        <span class="n">time_step</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">h_t</span> <span class="o">=</span> <span class="n">h</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_lstm</span><span class="p">:</span>
+            <span class="n">hidden_size</span> <span class="o">=</span> <span class="n">h</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+            <span class="n">zero_output</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">ZerosLike</span><span class="p">()(</span><span class="n">h_t</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">hidden_size</span> <span class="o">=</span> <span class="n">h</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+            <span class="n">zero_output</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">ZerosLike</span><span class="p">()(</span><span class="n">h_t</span><span class="p">)</span>
+        <span class="n">seq_length</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Cast</span><span class="p">()(</span><span class="n">seq_length</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+        <span class="n">seq_length</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">BroadcastTo</span><span class="p">((</span><span class="n">hidden_size</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">))(</span><span class="n">seq_length</span><span class="p">)</span>
+        <span class="n">seq_length</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Cast</span><span class="p">()(</span><span class="n">seq_length</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span>
+        <span class="n">seq_length</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Transpose</span><span class="p">()(</span><span class="n">seq_length</span><span class="p">,</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+
+        <span class="n">outputs</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">state_t</span> <span class="o">=</span> <span class="n">h_t</span>
+        <span class="n">t</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="k">while</span> <span class="n">t</span> <span class="o">&lt;</span> <span class="n">time_step</span><span class="p">:</span>
+            <span class="n">x_t</span> <span class="o">=</span> <span class="n">x</span><span class="p">[</span><span class="n">t</span><span class="p">:</span><span class="n">t</span> <span class="o">+</span> <span class="mi">1</span><span class="p">:</span><span class="mi">1</span><span class="p">]</span>
+            <span class="n">x_t</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Squeeze</span><span class="p">(</span><span class="mi">0</span><span class="p">)(</span><span class="n">x_t</span><span class="p">)</span>
+            <span class="n">h_t</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cell</span><span class="p">(</span><span class="n">x_t</span><span class="p">,</span> <span class="n">state_t</span><span class="p">,</span> <span class="n">w_ih</span><span class="p">,</span> <span class="n">w_hh</span><span class="p">,</span> <span class="n">b_ih</span><span class="p">,</span> <span class="n">b_hh</span><span class="p">)</span>
+            <span class="n">seq_cond</span> <span class="o">=</span> <span class="n">seq_length</span> <span class="o">&gt;</span> <span class="n">t</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_lstm</span><span class="p">:</span>
+                <span class="n">state_t_0</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Select</span><span class="p">()(</span><span class="n">seq_cond</span><span class="p">,</span> <span class="n">h_t</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">state_t</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+                <span class="n">state_t_1</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Select</span><span class="p">()(</span><span class="n">seq_cond</span><span class="p">,</span> <span class="n">h_t</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">state_t</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+                <span class="n">output</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Select</span><span class="p">()(</span><span class="n">seq_cond</span><span class="p">,</span> <span class="n">h_t</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">zero_output</span><span class="p">)</span>
+                <span class="n">state_t</span> <span class="o">=</span> <span class="p">(</span><span class="n">state_t_0</span><span class="p">,</span> <span class="n">state_t_1</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">state_t</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Select</span><span class="p">()(</span><span class="n">seq_cond</span><span class="p">,</span> <span class="n">h_t</span><span class="p">,</span> <span class="n">state_t</span><span class="p">)</span>
+                <span class="n">output</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Select</span><span class="p">()(</span><span class="n">seq_cond</span><span class="p">,</span> <span class="n">h_t</span><span class="p">,</span> <span class="n">zero_output</span><span class="p">)</span>
+            <span class="n">outputs</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">output</span><span class="p">)</span>
+            <span class="n">t</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="n">outputs</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Stack</span><span class="p">()(</span><span class="n">outputs</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">outputs</span><span class="p">,</span> <span class="n">state_t</span>
+
+    <span class="k">def</span> <span class="nf">construct</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="n">seq_length</span><span class="p">,</span> <span class="n">w_ih</span><span class="p">,</span> <span class="n">w_hh</span><span class="p">,</span> <span class="n">b_ih</span><span class="p">,</span> <span class="n">b_hh</span><span class="p">):</span>
+        <span class="n">x_dtype</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">dtype</span>
+        <span class="n">w_ih</span> <span class="o">=</span> <span class="n">w_ih</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">x_dtype</span><span class="p">)</span>
+        <span class="n">w_hh</span> <span class="o">=</span> <span class="n">w_hh</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">x_dtype</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">b_ih</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">b_ih</span> <span class="o">=</span> <span class="n">b_ih</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">x_dtype</span><span class="p">)</span>
+            <span class="n">b_hh</span> <span class="o">=</span> <span class="n">b_hh</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">x_dtype</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">seq_length</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">recurrent</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="n">w_ih</span><span class="p">,</span> <span class="n">w_hh</span><span class="p">,</span> <span class="n">b_ih</span><span class="p">,</span> <span class="n">b_hh</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">variable_recurrent</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="n">seq_length</span><span class="p">,</span> <span class="n">w_ih</span><span class="p">,</span> <span class="n">w_hh</span><span class="p">,</span> <span class="n">b_ih</span><span class="p">,</span> <span class="n">b_hh</span><span class="p">)</span>
+
+
+<span class="k">class</span> <span class="nc">_DynamicRNNRelu</span><span class="p">(</span><span class="n">_DynamicRNNBase</span><span class="p">):</span>
+    <span class="sd">&#39;&#39;&#39;Dynamic RNN module with Relu activation&#39;&#39;&#39;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="n">mode</span> <span class="o">=</span> <span class="s1">&#39;RNN_RELU&#39;</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">mode</span><span class="p">)</span>
+
+
+<span class="k">class</span> <span class="nc">_DynamicRNNTanh</span><span class="p">(</span><span class="n">_DynamicRNNBase</span><span class="p">):</span>
+    <span class="sd">&#39;&#39;&#39;Dynamic RNN module with Tanh activation&#39;&#39;&#39;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="n">mode</span> <span class="o">=</span> <span class="s1">&#39;RNN_TANH&#39;</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">mode</span><span class="p">)</span>
+
+
+<span class="k">class</span> <span class="nc">_DynamicGRUCPUGPU</span><span class="p">(</span><span class="n">Cell</span><span class="p">):</span>
+    <span class="sd">&#39;&#39;&#39;Dynamic GRU module on CPU and GPU&#39;&#39;&#39;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">concat</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Concat</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">is_gpu</span> <span class="o">=</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;device_target&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;GPU&quot;</span>
+
+    <span class="k">def</span> <span class="nf">construct</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">h_0</span><span class="p">,</span> <span class="n">seq_length</span><span class="p">,</span> <span class="n">w_ih</span><span class="p">,</span> <span class="n">w_hh</span><span class="p">,</span> <span class="n">b_ih</span><span class="p">,</span> <span class="n">b_hh</span><span class="p">):</span>
+        <span class="n">gate_size</span><span class="p">,</span> <span class="n">input_size</span> <span class="o">=</span> <span class="n">w_ih</span><span class="o">.</span><span class="n">shape</span>
+        <span class="n">hidden_size</span> <span class="o">=</span> <span class="n">gate_size</span> <span class="o">//</span> <span class="mi">3</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_gpu</span> <span class="ow">and</span> <span class="n">seq_length</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">b_ih</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">weights</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">concat</span><span class="p">((</span>
+                    <span class="n">w_ih</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
+                    <span class="n">w_hh</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+                <span class="p">))</span>
+                <span class="n">has_bias</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">has_bias</span> <span class="o">=</span> <span class="kc">True</span>
+                <span class="n">weights</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">concat</span><span class="p">((</span>
+                    <span class="n">w_ih</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
+                    <span class="n">w_hh</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
+                    <span class="n">b_ih</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
+                    <span class="n">b_hh</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+                <span class="p">))</span>
+            <span class="n">output</span><span class="p">,</span> <span class="n">h_n</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">CudnnGRU</span><span class="p">(</span><span class="n">input_size</span><span class="p">,</span> <span class="n">hidden_size</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">has_bias</span><span class="p">,</span> <span class="kc">False</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)(</span>
+                <span class="n">x</span><span class="p">,</span>
+                <span class="n">h_0</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="o">*</span><span class="n">h_0</span><span class="o">.</span><span class="n">shape</span><span class="p">),</span>
+                <span class="n">weights</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+            <span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">output</span><span class="p">,</span> <span class="n">h_n</span> <span class="o">=</span> <span class="n">_DynamicRNNBase</span><span class="p">(</span><span class="s1">&#39;GRU&#39;</span><span class="p">)(</span><span class="n">x</span><span class="p">,</span> <span class="n">h_0</span><span class="p">,</span> <span class="n">seq_length</span><span class="p">,</span> <span class="n">w_ih</span><span class="p">,</span> <span class="n">w_hh</span><span class="p">,</span> <span class="n">b_ih</span><span class="p">,</span> <span class="n">b_hh</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">output</span><span class="p">,</span> <span class="n">h_n</span>
+
+
+<span class="k">class</span> <span class="nc">_DynamicGRUAscend</span><span class="p">(</span><span class="n">Cell</span><span class="p">):</span>
+    <span class="sd">&#39;&#39;&#39;Dynamic GRU module on Ascend&#39;&#39;&#39;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">gru</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">DynamicGRUV2</span><span class="p">(</span><span class="n">gate_order</span><span class="o">=</span><span class="s1">&#39;rzh&#39;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">transpose</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Transpose</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">dtype</span> <span class="o">=</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float16</span>
+
+    <span class="k">def</span> <span class="nf">construct</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">h_0</span><span class="p">,</span> <span class="n">seq_length</span><span class="p">,</span> <span class="n">w_ih</span><span class="p">,</span> <span class="n">w_hh</span><span class="p">,</span> <span class="n">b_ih</span><span class="p">,</span> <span class="n">b_hh</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">b_ih</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">b_ih</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Zeros</span><span class="p">()(</span><span class="n">w_ih</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">w_ih</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+            <span class="n">b_hh</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Zeros</span><span class="p">()(</span><span class="n">w_ih</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">w_ih</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+        <span class="n">outputs</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gru</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">),</span> \
+                                          <span class="bp">self</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="n">w_ih</span><span class="p">,</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">)),</span> <span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">),</span> \
+                                          <span class="bp">self</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="n">w_hh</span><span class="p">,</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">)),</span> <span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">),</span> \
+                                          <span class="bp">self</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">b_ih</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">),</span> \
+                                          <span class="bp">self</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">b_hh</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">),</span> \
+                                          <span class="kc">None</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">h_0</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">seq_length</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">h</span> <span class="o">=</span> <span class="n">get_hidden</span><span class="p">(</span><span class="n">outputs</span><span class="p">,</span> <span class="n">seq_length</span><span class="p">)</span>
+            <span class="n">mask</span> <span class="o">=</span> <span class="n">sequence_mask</span><span class="p">(</span><span class="n">seq_length</span><span class="p">,</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+            <span class="n">outputs</span> <span class="o">=</span> <span class="n">select_by_mask</span><span class="p">(</span><span class="n">outputs</span><span class="p">,</span> <span class="n">mask</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">h</span> <span class="o">=</span> <span class="n">outputs</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">outputs</span><span class="p">,</span> <span class="n">h</span>
+
+
+<span class="k">class</span> <span class="nc">_DynamicLSTMCPUGPU</span><span class="p">(</span><span class="n">Cell</span><span class="p">):</span>
+    <span class="sd">&#39;&#39;&#39;Dynamic LSTM module on CPU and GPU&#39;&#39;&#39;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">concat</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Concat</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">is_gpu</span> <span class="o">=</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;device_target&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;GPU&quot;</span>
+
+    <span class="k">def</span> <span class="nf">construct</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">h_0</span><span class="p">,</span> <span class="n">seq_length</span><span class="p">,</span> <span class="n">w_ih</span><span class="p">,</span> <span class="n">w_hh</span><span class="p">,</span> <span class="n">b_ih</span><span class="p">,</span> <span class="n">b_hh</span><span class="p">):</span>
+        <span class="n">gate_size</span><span class="p">,</span> <span class="n">input_size</span> <span class="o">=</span> <span class="n">w_ih</span><span class="o">.</span><span class="n">shape</span>
+        <span class="n">hidden_size</span> <span class="o">=</span> <span class="n">gate_size</span> <span class="o">//</span> <span class="mi">4</span>
+        <span class="k">if</span> <span class="n">seq_length</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">output</span><span class="p">,</span> <span class="p">(</span><span class="n">h_n</span><span class="p">,</span> <span class="n">c_n</span><span class="p">)</span> <span class="o">=</span> <span class="n">_DynamicRNNBase</span><span class="p">(</span><span class="s1">&#39;LSTM&#39;</span><span class="p">)(</span><span class="n">x</span><span class="p">,</span> <span class="n">h_0</span><span class="p">,</span> <span class="n">seq_length</span><span class="p">,</span> <span class="n">w_ih</span><span class="p">,</span> <span class="n">w_hh</span><span class="p">,</span> <span class="n">b_ih</span><span class="p">,</span> <span class="n">b_hh</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">b_ih</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">weights</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">concat</span><span class="p">((</span>
+                    <span class="n">w_ih</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
+                    <span class="n">w_hh</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+                <span class="p">))</span>
+                <span class="n">has_bias</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">has_bias</span> <span class="o">=</span> <span class="kc">True</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_gpu</span><span class="p">:</span>
+                    <span class="n">weights</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">concat</span><span class="p">((</span>
+                        <span class="n">w_ih</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
+                        <span class="n">w_hh</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
+                        <span class="n">b_ih</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
+                        <span class="n">b_hh</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+                    <span class="p">))</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">bias</span> <span class="o">=</span> <span class="n">b_ih</span> <span class="o">+</span> <span class="n">b_hh</span>
+                    <span class="n">weights</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">concat</span><span class="p">((</span>
+                        <span class="n">w_ih</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
+                        <span class="n">w_hh</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
+                        <span class="n">bias</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+                    <span class="p">))</span>
+            <span class="n">output</span><span class="p">,</span> <span class="n">h_n</span><span class="p">,</span> <span class="n">c_n</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">LSTM</span><span class="p">(</span><span class="n">input_size</span><span class="p">,</span> <span class="n">hidden_size</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">has_bias</span><span class="p">,</span> <span class="kc">False</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)(</span>
+                <span class="n">x</span><span class="p">,</span>
+                <span class="n">P</span><span class="o">.</span><span class="n">ExpandDims</span><span class="p">()(</span><span class="n">h_0</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="mi">0</span><span class="p">),</span>
+                <span class="n">P</span><span class="o">.</span><span class="n">ExpandDims</span><span class="p">()(</span><span class="n">h_0</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="mi">0</span><span class="p">),</span>
+                <span class="n">weights</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">output</span><span class="p">,</span> <span class="p">(</span><span class="n">h_n</span><span class="p">,</span> <span class="n">c_n</span><span class="p">)</span>
+
+
+<span class="k">class</span> <span class="nc">_DynamicLSTMAscend</span><span class="p">(</span><span class="n">Cell</span><span class="p">):</span>
+    <span class="sd">&#39;&#39;&#39;Dynamic LSTM module on Ascend&#39;&#39;&#39;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">lstm</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">DynamicRNN</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">concat_dim1</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Concat</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">concat_dim0</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Concat</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">transpose</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Transpose</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">cast</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Cast</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">split</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Split</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">output_num</span><span class="o">=</span><span class="mi">4</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">dtype</span> <span class="o">=</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float16</span>
+
+    <span class="k">def</span> <span class="nf">construct</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">h_0</span><span class="p">,</span> <span class="n">seq_length</span><span class="p">,</span> <span class="n">w_ih</span><span class="p">,</span> <span class="n">w_hh</span><span class="p">,</span> <span class="n">b_ih</span><span class="p">,</span> <span class="n">b_hh</span><span class="p">):</span>
+        <span class="n">w_ih_i</span><span class="p">,</span> <span class="n">w_ih_f</span><span class="p">,</span> <span class="n">w_ih_g</span><span class="p">,</span> <span class="n">w_ih_o</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">w_ih</span><span class="p">)</span>
+        <span class="n">w_hh_i</span><span class="p">,</span> <span class="n">w_hh_f</span><span class="p">,</span> <span class="n">w_hh_g</span><span class="p">,</span> <span class="n">w_hh_o</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">w_hh</span><span class="p">)</span>
+        <span class="n">w_ih</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">concat_dim0</span><span class="p">((</span><span class="n">w_ih_i</span><span class="p">,</span> <span class="n">w_ih_g</span><span class="p">,</span> <span class="n">w_ih_f</span><span class="p">,</span> <span class="n">w_ih_o</span><span class="p">))</span>
+        <span class="n">w_hh</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">concat_dim0</span><span class="p">((</span><span class="n">w_hh_i</span><span class="p">,</span> <span class="n">w_hh_g</span><span class="p">,</span> <span class="n">w_hh_f</span><span class="p">,</span> <span class="n">w_hh_o</span><span class="p">))</span>
+        <span class="n">weight</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">concat_dim1</span><span class="p">((</span><span class="n">w_ih</span><span class="p">,</span> <span class="n">w_hh</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">b_ih</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">bias</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Zeros</span><span class="p">()(</span><span class="n">w_ih</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">w_ih</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">b_ih_i</span><span class="p">,</span> <span class="n">b_ih_f</span><span class="p">,</span> <span class="n">b_ih_g</span><span class="p">,</span> <span class="n">b_ih_o</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">b_ih</span><span class="p">)</span>
+            <span class="n">b_hh_i</span><span class="p">,</span> <span class="n">b_hh_f</span><span class="p">,</span> <span class="n">b_hh_g</span><span class="p">,</span> <span class="n">b_hh_o</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">b_hh</span><span class="p">)</span>
+            <span class="n">bias</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">concat_dim0</span><span class="p">((</span><span class="n">b_ih_i</span> <span class="o">+</span> <span class="n">b_hh_i</span><span class="p">,</span> \
+                                     <span class="n">b_ih_g</span> <span class="o">+</span> <span class="n">b_hh_g</span><span class="p">,</span> \
+                                     <span class="n">b_ih_f</span> <span class="o">+</span> <span class="n">b_hh_f</span><span class="p">,</span> \
+                                     <span class="n">b_ih_o</span> <span class="o">+</span> <span class="n">b_hh_o</span><span class="p">))</span>
+
+        <span class="n">outputs</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="n">c</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">lstm</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">),</span> \
+                                                 <span class="bp">self</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="n">weight</span><span class="p">,</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">)),</span> <span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">),</span> \
+                                                 <span class="bp">self</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">bias</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">),</span> <span class="kc">None</span><span class="p">,</span> \
+                                                 <span class="bp">self</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">P</span><span class="o">.</span><span class="n">ExpandDims</span><span class="p">()(</span><span class="n">h_0</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="mi">0</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">),</span> \
+                                                 <span class="bp">self</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">P</span><span class="o">.</span><span class="n">ExpandDims</span><span class="p">()(</span><span class="n">h_0</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="mi">0</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">seq_length</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">h</span> <span class="o">=</span> <span class="n">get_hidden</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="n">seq_length</span><span class="p">)</span>
+            <span class="n">c</span> <span class="o">=</span> <span class="n">get_hidden</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="n">seq_length</span><span class="p">)</span>
+            <span class="n">mask</span> <span class="o">=</span> <span class="n">sequence_mask</span><span class="p">(</span><span class="n">seq_length</span><span class="p">,</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+            <span class="n">outputs</span> <span class="o">=</span> <span class="n">select_by_mask</span><span class="p">(</span><span class="n">outputs</span><span class="p">,</span> <span class="n">mask</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">h</span> <span class="o">=</span> <span class="n">h</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+            <span class="n">c</span> <span class="o">=</span> <span class="n">c</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">outputs</span><span class="p">,</span> <span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="n">c</span><span class="p">)</span>
+
+
+<span class="k">class</span> <span class="nc">_RNNBase</span><span class="p">(</span><span class="n">Cell</span><span class="p">):</span>
+    <span class="sd">&#39;&#39;&#39;Basic class for RNN operators&#39;&#39;&#39;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">mode</span><span class="p">,</span> <span class="n">input_size</span><span class="p">,</span> <span class="n">hidden_size</span><span class="p">,</span> <span class="n">num_layers</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">has_bias</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                 <span class="n">batch_first</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">dropout</span><span class="o">=</span><span class="mf">0.</span><span class="p">,</span> <span class="n">bidirectional</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_positive_int</span><span class="p">(</span><span class="n">hidden_size</span><span class="p">,</span> <span class="s2">&quot;hidden_size&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_positive_int</span><span class="p">(</span><span class="n">input_size</span><span class="p">,</span> <span class="s2">&quot;input_size&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_positive_int</span><span class="p">(</span><span class="n">num_layers</span><span class="p">,</span> <span class="s2">&quot;num_layers&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_is_float</span><span class="p">(</span><span class="n">dropout</span><span class="p">,</span> <span class="s2">&quot;dropout&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;has_bias&quot;</span><span class="p">,</span> <span class="n">has_bias</span><span class="p">,</span> <span class="p">[</span><span class="nb">bool</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;batch_first&quot;</span><span class="p">,</span> <span class="n">batch_first</span><span class="p">,</span> <span class="p">[</span><span class="nb">bool</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;bidirectional&quot;</span><span class="p">,</span> <span class="n">bidirectional</span><span class="p">,</span> <span class="p">[</span><span class="nb">bool</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">dropout</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="si">}</span><span class="s2">&#39;, the &#39;dropout&#39; should be a number in range [0, 1) &quot;</span>
+                             <span class="sa">f</span><span class="s2">&quot;representing the probability of an element being zeroed, but got </span><span class="si">{</span><span class="n">dropout</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">dropout</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">num_layers</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;dropout option adds dropout after all but last &quot;</span>
+                           <span class="s2">&quot;recurrent layer, so non-zero dropout expects &quot;</span>
+                           <span class="s2">&quot;num_layers greater than 1, but got dropout=</span><span class="si">{}</span><span class="s2"> and &quot;</span>
+                           <span class="s2">&quot;num_layers=</span><span class="si">{}</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">dropout</span><span class="p">,</span> <span class="n">num_layers</span><span class="p">))</span>
+
+        <span class="n">is_ascend</span> <span class="o">=</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;device_target&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;Ascend&quot;</span>
+        <span class="k">if</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">&quot;LSTM&quot;</span><span class="p">:</span>
+            <span class="n">gate_size</span> <span class="o">=</span> <span class="mi">4</span> <span class="o">*</span> <span class="n">hidden_size</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">rnn</span> <span class="o">=</span> <span class="n">_DynamicLSTMAscend</span><span class="p">()</span> <span class="k">if</span> <span class="n">is_ascend</span> <span class="k">else</span> <span class="n">_DynamicLSTMCPUGPU</span><span class="p">()</span>
+        <span class="k">elif</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">&quot;GRU&quot;</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">is_ascend</span> <span class="ow">and</span> <span class="n">hidden_size</span> <span class="o">%</span> <span class="mi">16</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;GRU on ascend do not support hidden size that is not divisible by 16, &quot;</span>
+                                 <span class="sa">f</span><span class="s2">&quot;but get hidden size </span><span class="si">{</span><span class="n">hidden_size</span><span class="si">}</span><span class="s2">, please reset the argument.&quot;</span><span class="p">)</span>
+            <span class="n">gate_size</span> <span class="o">=</span> <span class="mi">3</span> <span class="o">*</span> <span class="n">hidden_size</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">rnn</span> <span class="o">=</span> <span class="n">_DynamicGRUAscend</span><span class="p">()</span> <span class="k">if</span> <span class="n">is_ascend</span> <span class="k">else</span> <span class="n">_DynamicGRUCPUGPU</span><span class="p">()</span>
+        <span class="k">elif</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">&quot;RNN_TANH&quot;</span><span class="p">:</span>
+            <span class="n">gate_size</span> <span class="o">=</span> <span class="n">hidden_size</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">rnn</span> <span class="o">=</span> <span class="n">_DynamicRNNTanh</span><span class="p">()</span>
+        <span class="k">elif</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">&quot;RNN_RELU&quot;</span><span class="p">:</span>
+            <span class="n">gate_size</span> <span class="o">=</span> <span class="n">hidden_size</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">rnn</span> <span class="o">=</span> <span class="n">_DynamicRNNRelu</span><span class="p">()</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="si">}</span><span class="s2">&#39;, the &#39;mode&#39; should be in [&#39;RNN_RELU&#39;, &#39;RNN_TANH&#39;, &#39;LSTM&#39;, &#39;GRU&#39;], &quot;</span>
+                             <span class="sa">f</span><span class="s2">&quot;but got </span><span class="si">{</span><span class="n">mode</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;device_target&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;CPU&quot;</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">reverse</span> <span class="o">=</span> <span class="n">_Reverse</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">reverse_sequence</span> <span class="o">=</span> <span class="n">_ReverseSequence</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">reverse</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">ReverseV2</span><span class="p">([</span><span class="mi">0</span><span class="p">])</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">reverse_sequence</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">ReverseSequence</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">hidden_size</span> <span class="o">=</span> <span class="n">hidden_size</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">batch_first</span> <span class="o">=</span> <span class="n">batch_first</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">num_layers</span> <span class="o">=</span> <span class="n">num_layers</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">dropout</span> <span class="o">=</span> <span class="n">dropout</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">dropout_op</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Dropout</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">dropout</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">bidirectional</span> <span class="o">=</span> <span class="n">bidirectional</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">has_bias</span> <span class="o">=</span> <span class="n">has_bias</span>
+        <span class="n">num_directions</span> <span class="o">=</span> <span class="mi">2</span> <span class="k">if</span> <span class="n">bidirectional</span> <span class="k">else</span> <span class="mi">1</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">is_lstm</span> <span class="o">=</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">&quot;LSTM&quot;</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">w_ih_list</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">w_hh_list</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">b_ih_list</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">b_hh_list</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">stdv</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">/</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">hidden_size</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">layer</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">num_layers</span><span class="p">):</span>
+            <span class="k">for</span> <span class="n">direction</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">num_directions</span><span class="p">):</span>
+                <span class="n">layer_input_size</span> <span class="o">=</span> <span class="n">input_size</span> <span class="k">if</span> <span class="n">layer</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">hidden_size</span> <span class="o">*</span> <span class="n">num_directions</span>
+                <span class="n">suffix</span> <span class="o">=</span> <span class="s1">&#39;_reverse&#39;</span> <span class="k">if</span> <span class="n">direction</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="s1">&#39;&#39;</span>
+
+                <span class="bp">self</span><span class="o">.</span><span class="n">w_ih_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">Parameter</span><span class="p">(</span>
+                    <span class="n">Tensor</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span><span class="o">-</span><span class="n">stdv</span><span class="p">,</span> <span class="n">stdv</span><span class="p">,</span> <span class="p">(</span><span class="n">gate_size</span><span class="p">,</span> <span class="n">layer_input_size</span><span class="p">))</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)),</span>
+                    <span class="n">name</span><span class="o">=</span><span class="s1">&#39;weight_ih_l</span><span class="si">{}{}</span><span class="s1">&#39;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">layer</span><span class="p">,</span> <span class="n">suffix</span><span class="p">)))</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">w_hh_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">Parameter</span><span class="p">(</span>
+                    <span class="n">Tensor</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span><span class="o">-</span><span class="n">stdv</span><span class="p">,</span> <span class="n">stdv</span><span class="p">,</span> <span class="p">(</span><span class="n">gate_size</span><span class="p">,</span> <span class="n">hidden_size</span><span class="p">))</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)),</span>
+                    <span class="n">name</span><span class="o">=</span><span class="s1">&#39;weight_hh_l</span><span class="si">{}{}</span><span class="s1">&#39;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">layer</span><span class="p">,</span> <span class="n">suffix</span><span class="p">)))</span>
+                <span class="k">if</span> <span class="n">has_bias</span><span class="p">:</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">b_ih_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">Parameter</span><span class="p">(</span>
+                        <span class="n">Tensor</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span><span class="o">-</span><span class="n">stdv</span><span class="p">,</span> <span class="n">stdv</span><span class="p">,</span> <span class="p">(</span><span class="n">gate_size</span><span class="p">))</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)),</span>
+                        <span class="n">name</span><span class="o">=</span><span class="s1">&#39;bias_ih_l</span><span class="si">{}{}</span><span class="s1">&#39;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">layer</span><span class="p">,</span> <span class="n">suffix</span><span class="p">)))</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">b_hh_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">Parameter</span><span class="p">(</span>
+                        <span class="n">Tensor</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span><span class="o">-</span><span class="n">stdv</span><span class="p">,</span> <span class="n">stdv</span><span class="p">,</span> <span class="p">(</span><span class="n">gate_size</span><span class="p">))</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)),</span>
+                        <span class="n">name</span><span class="o">=</span><span class="s1">&#39;bias_hh_l</span><span class="si">{}{}</span><span class="s1">&#39;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">layer</span><span class="p">,</span> <span class="n">suffix</span><span class="p">)))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">w_ih_list</span> <span class="o">=</span> <span class="n">ParameterTuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">w_ih_list</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">w_hh_list</span> <span class="o">=</span> <span class="n">ParameterTuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">w_hh_list</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">b_ih_list</span> <span class="o">=</span> <span class="n">ParameterTuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">b_ih_list</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">b_hh_list</span> <span class="o">=</span> <span class="n">ParameterTuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">b_hh_list</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_stacked_bi_dynamic_rnn</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="n">seq_length</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;stacked bidirectional dynamic_rnn&quot;&quot;&quot;</span>
+        <span class="n">pre_layer</span> <span class="o">=</span> <span class="n">x</span>
+        <span class="n">h_n</span> <span class="o">=</span> <span class="p">()</span>
+        <span class="n">c_n</span> <span class="o">=</span> <span class="p">()</span>
+        <span class="n">output</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">num_layers</span><span class="p">):</span>
+            <span class="n">offset</span> <span class="o">=</span> <span class="n">i</span> <span class="o">*</span> <span class="mi">2</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">has_bias</span><span class="p">:</span>
+                <span class="n">w_f_ih</span><span class="p">,</span> <span class="n">w_f_hh</span><span class="p">,</span> <span class="n">b_f_ih</span><span class="p">,</span> <span class="n">b_f_hh</span> <span class="o">=</span> \
+                    <span class="bp">self</span><span class="o">.</span><span class="n">w_ih_list</span><span class="p">[</span><span class="n">offset</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">w_hh_list</span><span class="p">[</span><span class="n">offset</span><span class="p">],</span> \
+                    <span class="bp">self</span><span class="o">.</span><span class="n">b_ih_list</span><span class="p">[</span><span class="n">offset</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">b_hh_list</span><span class="p">[</span><span class="n">offset</span><span class="p">]</span>
+                <span class="n">w_b_ih</span><span class="p">,</span> <span class="n">w_b_hh</span><span class="p">,</span> <span class="n">b_b_ih</span><span class="p">,</span> <span class="n">b_b_hh</span> <span class="o">=</span> \
+                    <span class="bp">self</span><span class="o">.</span><span class="n">w_ih_list</span><span class="p">[</span><span class="n">offset</span> <span class="o">+</span> <span class="mi">1</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">w_hh_list</span><span class="p">[</span><span class="n">offset</span> <span class="o">+</span> <span class="mi">1</span><span class="p">],</span> \
+                    <span class="bp">self</span><span class="o">.</span><span class="n">b_ih_list</span><span class="p">[</span><span class="n">offset</span> <span class="o">+</span> <span class="mi">1</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">b_hh_list</span><span class="p">[</span><span class="n">offset</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">w_f_ih</span><span class="p">,</span> <span class="n">w_f_hh</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">w_ih_list</span><span class="p">[</span><span class="n">offset</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">w_hh_list</span><span class="p">[</span><span class="n">offset</span><span class="p">]</span>
+                <span class="n">w_b_ih</span><span class="p">,</span> <span class="n">w_b_hh</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">w_ih_list</span><span class="p">[</span><span class="n">offset</span> <span class="o">+</span> <span class="mi">1</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">w_hh_list</span><span class="p">[</span><span class="n">offset</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span>
+                <span class="n">b_f_ih</span><span class="p">,</span> <span class="n">b_f_hh</span><span class="p">,</span> <span class="n">b_b_ih</span><span class="p">,</span> <span class="n">b_b_hh</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_lstm</span><span class="p">:</span>
+                <span class="n">h_f_i</span> <span class="o">=</span> <span class="p">(</span><span class="n">h</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="n">offset</span><span class="p">],</span> <span class="n">h</span><span class="p">[</span><span class="mi">1</span><span class="p">][</span><span class="n">offset</span><span class="p">])</span>
+                <span class="n">h_b_i</span> <span class="o">=</span> <span class="p">(</span><span class="n">h</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="n">offset</span> <span class="o">+</span> <span class="mi">1</span><span class="p">],</span> <span class="n">h</span><span class="p">[</span><span class="mi">1</span><span class="p">][</span><span class="n">offset</span> <span class="o">+</span> <span class="mi">1</span><span class="p">])</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">h_f_i</span> <span class="o">=</span> <span class="n">h</span><span class="p">[</span><span class="n">offset</span><span class="p">]</span>
+                <span class="n">h_b_i</span> <span class="o">=</span> <span class="n">h</span><span class="p">[</span><span class="n">offset</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span>
+            <span class="k">if</span> <span class="n">seq_length</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">x_b</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reverse</span><span class="p">(</span><span class="n">pre_layer</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">x_b</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reverse_sequence</span><span class="p">(</span><span class="n">pre_layer</span><span class="p">,</span> <span class="n">seq_length</span><span class="p">)</span>
+            <span class="n">output_f</span><span class="p">,</span> <span class="n">h_t_f</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">rnn</span><span class="p">(</span><span class="n">pre_layer</span><span class="p">,</span> <span class="n">h_f_i</span><span class="p">,</span> <span class="n">seq_length</span><span class="p">,</span> <span class="n">w_f_ih</span><span class="p">,</span> <span class="n">w_f_hh</span><span class="p">,</span> <span class="n">b_f_ih</span><span class="p">,</span> <span class="n">b_f_hh</span><span class="p">)</span>
+            <span class="n">output_b</span><span class="p">,</span> <span class="n">h_t_b</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">rnn</span><span class="p">(</span><span class="n">x_b</span><span class="p">,</span> <span class="n">h_b_i</span><span class="p">,</span> <span class="n">seq_length</span><span class="p">,</span> <span class="n">w_b_ih</span><span class="p">,</span> <span class="n">w_b_hh</span><span class="p">,</span> <span class="n">b_b_ih</span><span class="p">,</span> <span class="n">b_b_hh</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">seq_length</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">output_b</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reverse</span><span class="p">(</span><span class="n">output_b</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">output_b</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reverse_sequence</span><span class="p">(</span><span class="n">output_b</span><span class="p">,</span> <span class="n">seq_length</span><span class="p">)</span>
+            <span class="n">output</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Concat</span><span class="p">(</span><span class="mi">2</span><span class="p">)((</span><span class="n">output_f</span><span class="p">,</span> <span class="n">output_b</span><span class="p">))</span>
+            <span class="n">pre_layer</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dropout_op</span><span class="p">(</span><span class="n">output</span><span class="p">)</span> <span class="k">if</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dropout</span> <span class="o">!=</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_layers</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="k">else</span> <span class="n">output</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_lstm</span><span class="p">:</span>
+                <span class="n">h_n</span> <span class="o">+=</span> <span class="p">(</span><span class="n">h_t_f</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">h_t_b</span><span class="p">[</span><span class="mi">0</span><span class="p">],)</span>
+                <span class="n">c_n</span> <span class="o">+=</span> <span class="p">(</span><span class="n">h_t_f</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">h_t_b</span><span class="p">[</span><span class="mi">1</span><span class="p">],)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">h_n</span> <span class="o">+=</span> <span class="p">(</span><span class="n">h_t_f</span><span class="p">,</span> <span class="n">h_t_b</span><span class="p">,)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_lstm</span><span class="p">:</span>
+            <span class="n">h_n</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Concat</span><span class="p">(</span><span class="mi">0</span><span class="p">)(</span><span class="n">h_n</span><span class="p">)</span>
+            <span class="n">c_n</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Concat</span><span class="p">(</span><span class="mi">0</span><span class="p">)(</span><span class="n">c_n</span><span class="p">)</span>
+            <span class="n">h_n</span> <span class="o">=</span> <span class="n">h_n</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="n">h</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+            <span class="n">c_n</span> <span class="o">=</span> <span class="n">c_n</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="n">h</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">output</span><span class="p">,</span> <span class="p">(</span><span class="n">h_n</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="n">h</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span><span class="p">),</span> <span class="n">c_n</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="n">h</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span><span class="p">))</span>
+        <span class="n">h_n</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Concat</span><span class="p">(</span><span class="mi">0</span><span class="p">)(</span><span class="n">h_n</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">output</span><span class="p">,</span> <span class="n">h_n</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="n">h</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_stacked_dynamic_rnn</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="n">seq_length</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;stacked mutil_layer dynamic_rnn&quot;&quot;&quot;</span>
+        <span class="n">pre_layer</span> <span class="o">=</span> <span class="n">x</span>
+        <span class="n">h_n</span> <span class="o">=</span> <span class="p">()</span>
+        <span class="n">c_n</span> <span class="o">=</span> <span class="p">()</span>
+        <span class="n">output</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">num_layers</span><span class="p">):</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">has_bias</span><span class="p">:</span>
+                <span class="n">w_ih</span><span class="p">,</span> <span class="n">w_hh</span><span class="p">,</span> <span class="n">b_ih</span><span class="p">,</span> <span class="n">b_hh</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">w_ih_list</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">w_hh_list</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">b_ih_list</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">b_hh_list</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">w_ih</span><span class="p">,</span> <span class="n">w_hh</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">w_ih_list</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">w_hh_list</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+                <span class="n">b_ih</span><span class="p">,</span> <span class="n">b_hh</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_lstm</span><span class="p">:</span>
+                <span class="n">h_i</span> <span class="o">=</span> <span class="p">(</span><span class="n">h</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="n">i</span><span class="p">],</span> <span class="n">h</span><span class="p">[</span><span class="mi">1</span><span class="p">][</span><span class="n">i</span><span class="p">])</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">h_i</span> <span class="o">=</span> <span class="n">h</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+            <span class="n">output</span><span class="p">,</span> <span class="n">h_t</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">rnn</span><span class="p">(</span><span class="n">pre_layer</span><span class="p">,</span> <span class="n">h_i</span><span class="p">,</span> <span class="n">seq_length</span><span class="p">,</span> <span class="n">w_ih</span><span class="p">,</span> <span class="n">w_hh</span><span class="p">,</span> <span class="n">b_ih</span><span class="p">,</span> <span class="n">b_hh</span><span class="p">)</span>
+            <span class="n">pre_layer</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dropout_op</span><span class="p">(</span><span class="n">output</span><span class="p">)</span> <span class="k">if</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dropout</span> <span class="o">!=</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_layers</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="k">else</span> <span class="n">output</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_lstm</span><span class="p">:</span>
+                <span class="n">h_n</span> <span class="o">+=</span> <span class="p">(</span><span class="n">h_t</span><span class="p">[</span><span class="mi">0</span><span class="p">],)</span>
+                <span class="n">c_n</span> <span class="o">+=</span> <span class="p">(</span><span class="n">h_t</span><span class="p">[</span><span class="mi">1</span><span class="p">],)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">h_n</span> <span class="o">+=</span> <span class="p">(</span><span class="n">h_t</span><span class="p">,)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_lstm</span><span class="p">:</span>
+            <span class="n">h_n</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Concat</span><span class="p">(</span><span class="mi">0</span><span class="p">)(</span><span class="n">h_n</span><span class="p">)</span>
+            <span class="n">c_n</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Concat</span><span class="p">(</span><span class="mi">0</span><span class="p">)(</span><span class="n">c_n</span><span class="p">)</span>
+            <span class="n">h_n</span> <span class="o">=</span> <span class="n">h_n</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="n">h</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+            <span class="n">c_n</span> <span class="o">=</span> <span class="n">c_n</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="n">h</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">output</span><span class="p">,</span> <span class="p">(</span><span class="n">h_n</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="n">h</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span><span class="p">),</span> <span class="n">c_n</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="n">h</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span><span class="p">))</span>
+        <span class="n">h_n</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Concat</span><span class="p">(</span><span class="mi">0</span><span class="p">)(</span><span class="n">h_n</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">output</span><span class="p">,</span> <span class="n">h_n</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="n">h</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">construct</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">hx</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">seq_length</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="sd">&#39;&#39;&#39;Defines the RNN like operators performed&#39;&#39;&#39;</span>
+        <span class="n">max_batch_size</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">batch_first</span> <span class="k">else</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+        <span class="n">num_directions</span> <span class="o">=</span> <span class="mi">2</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">bidirectional</span> <span class="k">else</span> <span class="mi">1</span>
+        <span class="n">_check_is_tensor</span><span class="p">(</span><span class="s2">&quot;x&quot;</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="n">x_dtype</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">dtype</span>
+        <span class="k">if</span> <span class="n">hx</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_lstm</span><span class="p">:</span>
+                <span class="n">_check_is_tensor</span><span class="p">(</span><span class="s2">&quot;h&quot;</span><span class="p">,</span> <span class="n">hx</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+                <span class="n">_check_input_dtype_same_and_valid</span><span class="p">([</span><span class="s1">&#39;x&#39;</span><span class="p">,</span> <span class="s1">&#39;hx&#39;</span><span class="p">],</span> <span class="p">[</span><span class="n">x_dtype</span><span class="p">,</span> <span class="n">hx</span><span class="o">.</span><span class="n">dtype</span><span class="p">],</span> \
+                                                  <span class="p">[</span><span class="n">mstype</span><span class="o">.</span><span class="n">float32</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float16</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">_check_is_tuple</span><span class="p">(</span><span class="s1">&#39;hx&#39;</span><span class="p">,</span> <span class="n">hx</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+                <span class="n">_check_tuple_length</span><span class="p">(</span><span class="s1">&#39;hx&#39;</span><span class="p">,</span> <span class="n">hx</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+                <span class="n">_check_is_tensor</span><span class="p">(</span><span class="s1">&#39;hx[0]&#39;</span><span class="p">,</span> <span class="n">hx</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+                <span class="n">_check_is_tensor</span><span class="p">(</span><span class="s1">&#39;hx[1]&#39;</span><span class="p">,</span> <span class="n">hx</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+                <span class="n">_check_input_dtype_same_and_valid</span><span class="p">([</span><span class="s1">&#39;x&#39;</span><span class="p">,</span> <span class="s1">&#39;hx[0]&#39;</span><span class="p">,</span> <span class="s1">&#39;hx[1]&#39;</span><span class="p">],</span> <span class="p">[</span><span class="n">x_dtype</span><span class="p">,</span> <span class="n">hx</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span> <span class="n">hx</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">dtype</span><span class="p">],</span> \
+                                                 <span class="p">[</span><span class="n">mstype</span><span class="o">.</span><span class="n">float32</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float16</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">hx</span> <span class="o">=</span> <span class="n">_init_state</span><span class="p">((</span><span class="bp">self</span><span class="o">.</span><span class="n">num_layers</span> <span class="o">*</span> <span class="n">num_directions</span><span class="p">,</span> <span class="n">max_batch_size</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">hidden_size</span><span class="p">),</span> \
+                             <span class="n">x_dtype</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_lstm</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">seq_length</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">_check_input_dtype</span><span class="p">(</span><span class="n">seq_length</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span> <span class="s2">&quot;seq_length&quot;</span><span class="p">,</span> <span class="p">[</span><span class="n">mstype</span><span class="o">.</span><span class="n">int32</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">int64</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+            <span class="n">_check_seq_length_size</span><span class="p">(</span><span class="n">max_batch_size</span><span class="p">,</span> <span class="n">seq_length</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">batch_first</span><span class="p">:</span>
+            <span class="n">x</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Transpose</span><span class="p">()(</span><span class="n">x</span><span class="p">,</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">bidirectional</span><span class="p">:</span>
+            <span class="n">x_n</span><span class="p">,</span> <span class="n">hx_n</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_stacked_bi_dynamic_rnn</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">hx</span><span class="p">,</span> <span class="n">seq_length</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">x_n</span><span class="p">,</span> <span class="n">hx_n</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_stacked_dynamic_rnn</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">hx</span><span class="p">,</span> <span class="n">seq_length</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">batch_first</span><span class="p">:</span>
+            <span class="n">x_n</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Transpose</span><span class="p">()(</span><span class="n">x_n</span><span class="p">,</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_lstm</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">x_n</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">x_dtype</span><span class="p">),</span> <span class="n">hx_n</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">x_dtype</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">x_n</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">x_dtype</span><span class="p">),</span> <span class="p">(</span><span class="n">hx_n</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">x_dtype</span><span class="p">),</span> <span class="n">hx_n</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">x_dtype</span><span class="p">))</span>
+
+
+<div class="viewcode-block" id="RNN"><a class="viewcode-back" href="../../../../api_python/nn/mindspore.nn.RNN.html#mindspore.nn.RNN">[docs]</a><span class="k">class</span> <span class="nc">RNN</span><span class="p">(</span><span class="n">_RNNBase</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Stacked Elman RNN layers.</span>
+
+<span class="sd">    Apply RNN layer with :math:`\tanh` or :math:`\text{ReLU}` non-linearity to the input.</span>
+
+<span class="sd">    For each element in the input sequence, each layer computes the following function:</span>
+
+<span class="sd">    .. math::</span>
+<span class="sd">        h_t = \tanh(W_{ih} x_t + b_{ih} + W_{hh} h_{(t-1)} + b_{hh})</span>
+
+<span class="sd">    Here :math:`h_t` is the hidden state at time `t`, :math:`x_t` is</span>
+<span class="sd">    the input at time `t`, and :math:`h_{(t-1)}` is the hidden state of the</span>
+<span class="sd">    previous layer at time `t-1` or the initial hidden state at time `0`.</span>
+<span class="sd">    If :attr:`nonlinearity` is ``&#39;relu&#39;``, then :math:`\text{ReLU}` is used instead of :math:`\tanh`.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        input_size (int): Number of features of input.</span>
+<span class="sd">        hidden_size (int):  Number of features of hidden layer.</span>
+<span class="sd">        num_layers (int): Number of layers of stacked RNN. Default: 1.</span>
+<span class="sd">        nonlinearity (str): The non-linearity to use. Can be either ``&#39;tanh&#39;`` or ``&#39;relu&#39;``. Default: ``&#39;tanh&#39;``</span>
+<span class="sd">        has_bias (bool): Whether the cell has bias `b_ih` and `b_hh`. Default: True.</span>
+<span class="sd">        batch_first (bool): Specifies whether the first dimension of input `x` is batch_size. Default: False.</span>
+<span class="sd">        dropout (float): If not 0.0, append `Dropout` layer on the outputs of each</span>
+<span class="sd">            RNN layer except the last layer. Default 0.0. The range of dropout is [0.0, 1.0).</span>
+<span class="sd">        bidirectional (bool): Specifies whether it is a bidirectional RNN,</span>
+<span class="sd">            num_directions=2 if bidirectional=True otherwise 1. Default: False.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **x** (Tensor) - Tensor of data type mindspore.float32 or mindspore.float16 and</span>
+<span class="sd">          shape (seq_len, batch_size, `input_size`) or (batch_size, seq_len, `input_size`).</span>
+<span class="sd">        - **hx** (Tensor) - Tensor of data type mindspore.float32 or mindspore.float16 and</span>
+<span class="sd">          shape (num_directions * `num_layers`, batch_size, `hidden_size`). The data type of `hx` must be the same as</span>
+<span class="sd">          `x`.</span>
+<span class="sd">        - **seq_length** (Tensor) - The length of each sequence in an input batch.</span>
+<span class="sd">          Tensor of shape :math:`(\text{batch_size})`. Default: None.</span>
+<span class="sd">          This input indicates the real sequence length before padding to avoid padded elements</span>
+<span class="sd">          have been used to compute hidden state and affect the final output. It is recommended to</span>
+<span class="sd">          use this input when **x** has padding elements.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        Tuple, a tuple contains (`output`, `h_n`).</span>
+
+<span class="sd">        - **output** (Tensor) - Tensor of shape (seq_len, batch_size, num_directions * `hidden_size`) or</span>
+<span class="sd">          (batch_size, seq_len, num_directions * `hidden_size`).</span>
+<span class="sd">        - **hx_n** (Tensor) - Tensor of shape (num_directions * `num_layers`, batch_size, `hidden_size`).</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `input_size`, `hidden_size` or `num_layers` is not an int.</span>
+<span class="sd">        TypeError: If `has_bias`, `batch_first` or `bidirectional` is not a bool.</span>
+<span class="sd">        TypeError: If `dropout` is not a float.</span>
+<span class="sd">        ValueError: If `dropout` is not in range [0.0, 1.0).</span>
+<span class="sd">        ValueError: If `nonlinearity` is not in [&#39;tanh&#39;, &#39;relu&#39;].</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; net = nn.RNN(10, 16, 2, has_bias=True, batch_first=True, bidirectional=False)</span>
+<span class="sd">        &gt;&gt;&gt; x = Tensor(np.ones([3, 5, 10]).astype(np.float32))</span>
+<span class="sd">        &gt;&gt;&gt; h0 = Tensor(np.ones([1 * 2, 3, 16]).astype(np.float32))</span>
+<span class="sd">        &gt;&gt;&gt; output, hn = net(x, h0)</span>
+<span class="sd">        &gt;&gt;&gt; print(output.shape)</span>
+<span class="sd">        (3, 5, 16)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="k">if</span> <span class="s1">&#39;nonlinearity&#39;</span> <span class="ow">in</span> <span class="n">kwargs</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">kwargs</span><span class="p">[</span><span class="s1">&#39;nonlinearity&#39;</span><span class="p">]</span> <span class="o">==</span> <span class="s1">&#39;tanh&#39;</span><span class="p">:</span>
+                <span class="n">mode</span> <span class="o">=</span> <span class="s1">&#39;RNN_TANH&#39;</span>
+            <span class="k">elif</span> <span class="n">kwargs</span><span class="p">[</span><span class="s1">&#39;nonlinearity&#39;</span><span class="p">]</span> <span class="o">==</span> <span class="s1">&#39;relu&#39;</span><span class="p">:</span>
+                <span class="n">mode</span> <span class="o">=</span> <span class="s1">&#39;RNN_RELU&#39;</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="si">}</span><span class="s2">&#39;, the &#39;nonlinearity&#39; should be in [&#39;tanh&#39;, &#39;relu&#39;], &quot;</span>
+                                 <span class="sa">f</span><span class="s2">&quot;but got </span><span class="si">{</span><span class="n">kwargs</span><span class="p">[</span><span class="s1">&#39;nonlinearity&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+            <span class="k">del</span> <span class="n">kwargs</span><span class="p">[</span><span class="s1">&#39;nonlinearity&#39;</span><span class="p">]</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">mode</span> <span class="o">=</span> <span class="s1">&#39;RNN_TANH&#39;</span>
+
+        <span class="nb">super</span><span class="p">(</span><span class="n">RNN</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">mode</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="GRU"><a class="viewcode-back" href="../../../../api_python/nn/mindspore.nn.GRU.html#mindspore.nn.GRU">[docs]</a><span class="k">class</span> <span class="nc">GRU</span><span class="p">(</span><span class="n">_RNNBase</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Stacked GRU (Gated Recurrent Unit) layers.</span>
+
+<span class="sd">    Apply GRU layer to the input.</span>
+
+<span class="sd">    There are two gates in a GRU model; one is update gate and the other is reset gate.</span>
+<span class="sd">    Denote two consecutive time nodes as :math:`t-1` and :math:`t`.</span>
+<span class="sd">    Given an input :math:`x_t` at time :math:`t`, a hidden state :math:`h_{t-1}`, the update and reset gate at</span>
+<span class="sd">    time :math:`t` is computed using a gating mechanism. Update gate :math:`z_t` is designed to protect the cell</span>
+<span class="sd">    from perturbation by irrelevant inputs and past hidden state. Reset gate :math:`r_t` determines how much</span>
+<span class="sd">    information should be reset from old hidden state. New memory state :math:`{n}_t` is</span>
+<span class="sd">    calculated with the current input, on which the reset gate will be applied. Finally, current hidden state</span>
+<span class="sd">    :math:`h_{t}` is computed with the calculated update grate and new memory state. The complete</span>
+<span class="sd">    formulation is as follows.</span>
+
+<span class="sd">    .. math::</span>
+<span class="sd">        \begin{array}{ll}</span>
+<span class="sd">            r_t = \sigma(W_{ir} x_t + b_{ir} + W_{hr} h_{(t-1)} + b_{hr}) \\</span>
+<span class="sd">            z_t = \sigma(W_{iz} x_t + b_{iz} + W_{hz} h_{(t-1)} + b_{hz}) \\</span>
+<span class="sd">            n_t = \tanh(W_{in} x_t + b_{in} + r_t * (W_{hn} h_{(t-1)}+ b_{hn})) \\</span>
+<span class="sd">            h_t = (1 - z_t) * n_t + z_t * h_{(t-1)}</span>
+<span class="sd">        \end{array}</span>
+
+<span class="sd">    Here :math:`\sigma` is the sigmoid function, and :math:`*` is the Hadamard product. :math:`W, b`</span>
+<span class="sd">    are learnable weights between the output and the input in the formula. For instance,</span>
+<span class="sd">    :math:`W_{ir}, b_{ir}` are the weight and bias used to transform from input :math:`x` to :math:`r`.</span>
+<span class="sd">    Details can be found in paper</span>
+<span class="sd">    `Learning Phrase Representations using RNN Encoder–Decoder for Statistical Machine Translation</span>
+<span class="sd">    &lt;https://aclanthology.org/D14-1179.pdf&gt;`_.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        When using GRU on Ascend, the hidden size only supports multiples of 16.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        input_size (int): Number of features of input.</span>
+<span class="sd">        hidden_size (int):  Number of features of hidden layer.</span>
+<span class="sd">        num_layers (int): Number of layers of stacked GRU. Default: 1.</span>
+<span class="sd">        has_bias (bool): Whether the cell has bias `b_ih` and `b_hh`. Default: True.</span>
+<span class="sd">        batch_first (bool): Specifies whether the first dimension of input `x` is batch_size. Default: False.</span>
+<span class="sd">        dropout (float): If not 0.0, append `Dropout` layer on the outputs of each</span>
+<span class="sd">            GRU layer except the last layer. Default 0.0. The range of dropout is [0.0, 1.0).</span>
+<span class="sd">        bidirectional (bool): Specifies whether it is a bidirectional GRU,</span>
+<span class="sd">            num_directions=2 if bidirectional=True otherwise 1. Default: False.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **x** (Tensor) - Tensor of data type mindspore.float32 or mindspore.float16 and</span>
+<span class="sd">          shape (seq_len, batch_size, `input_size`) or (batch_size, seq_len, `input_size`).</span>
+<span class="sd">        - **hx** (Tensor) - Tensor of data type mindspore.float32 or mindspore.float16 and</span>
+<span class="sd">          shape (num_directions * `num_layers`, batch_size, `hidden_size`). The data type of `hx` must be the same as</span>
+<span class="sd">          `x`.</span>
+<span class="sd">        - **seq_length** (Tensor) - The length of each sequence in an input batch.</span>
+<span class="sd">          Tensor of shape :math:`(\text{batch_size})`. Default: None.</span>
+<span class="sd">          This input indicates the real sequence length before padding to avoid padded elements</span>
+<span class="sd">          have been used to compute hidden state and affect the final output. It is recommended to</span>
+<span class="sd">          use this input when **x** has padding elements.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        Tuple, a tuple contains (`output`, `h_n`).</span>
+
+<span class="sd">        - **output** (Tensor) - Tensor of shape (seq_len, batch_size, num_directions * `hidden_size`) or</span>
+<span class="sd">          (batch_size, seq_len, num_directions * `hidden_size`).</span>
+<span class="sd">        - **hx_n** (Tensor) - Tensor of shape (num_directions * `num_layers`, batch_size, `hidden_size`).</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `input_size`, `hidden_size` or `num_layers` is not an int.</span>
+<span class="sd">        TypeError: If `has_bias`, `batch_first` or `bidirectional` is not a bool.</span>
+<span class="sd">        TypeError: If `dropout` is not a float.</span>
+<span class="sd">        ValueError: If `dropout` is not in range [0.0, 1.0).</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; net = nn.GRU(10, 16, 2, has_bias=True, batch_first=True, bidirectional=False)</span>
+<span class="sd">        &gt;&gt;&gt; x = Tensor(np.ones([3, 5, 10]).astype(np.float32))</span>
+<span class="sd">        &gt;&gt;&gt; h0 = Tensor(np.ones([1 * 2, 3, 16]).astype(np.float32))</span>
+<span class="sd">        &gt;&gt;&gt; output, hn = net(x, h0)</span>
+<span class="sd">        &gt;&gt;&gt; print(output.shape)</span>
+<span class="sd">        (3, 5, 16)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="n">mode</span> <span class="o">=</span> <span class="s1">&#39;GRU&#39;</span>
+        <span class="nb">super</span><span class="p">(</span><span class="n">GRU</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">mode</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="LSTM"><a class="viewcode-back" href="../../../../api_python/nn/mindspore.nn.LSTM.html#mindspore.nn.LSTM">[docs]</a><span class="k">class</span> <span class="nc">LSTM</span><span class="p">(</span><span class="n">_RNNBase</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Stacked LSTM (Long Short-Term Memory) layers.</span>
+
+<span class="sd">    Apply LSTM layer to the input.</span>
+
+<span class="sd">    There are two pipelines connecting two consecutive cells in a LSTM model; one is cell state pipeline</span>
+<span class="sd">    and the other is hidden state pipeline. Denote two consecutive time nodes as :math:`t-1` and :math:`t`.</span>
+<span class="sd">    Given an input :math:`x_t` at time :math:`t`, an hidden state :math:`h_{t-1}` and an cell</span>
+<span class="sd">    state :math:`c_{t-1}` of the layer at time :math:`{t-1}`, the cell state and hidden state at</span>
+<span class="sd">    time :math:`t` is computed using an gating mechanism. Input gate :math:`i_t` is designed to protect the cell</span>
+<span class="sd">    from perturbation by irrelevant inputs. Forget gate :math:`f_t` affords protection of the cell by forgetting</span>
+<span class="sd">    some information in the past, which is stored in :math:`h_{t-1}`. Output gate :math:`o_t` protects other</span>
+<span class="sd">    units from perturbation by currently irrelevant memory contents. Candidate cell state :math:`\tilde{c}_t` is</span>
+<span class="sd">    calculated with the current input, on which the input gate will be applied. Finally, current cell state</span>
+<span class="sd">    :math:`c_{t}` and hidden state :math:`h_{t}` are computed with the calculated gates and cell states. The complete</span>
+<span class="sd">    formulation is as follows.</span>
+
+<span class="sd">    .. math::</span>
+<span class="sd">        \begin{array}{ll} \\</span>
+<span class="sd">            i_t = \sigma(W_{ix} x_t + b_{ix} + W_{ih} h_{(t-1)} + b_{ih}) \\</span>
+<span class="sd">            f_t = \sigma(W_{fx} x_t + b_{fx} + W_{fh} h_{(t-1)} + b_{fh}) \\</span>
+<span class="sd">            \tilde{c}_t = \tanh(W_{cx} x_t + b_{cx} + W_{ch} h_{(t-1)} + b_{ch}) \\</span>
+<span class="sd">            o_t = \sigma(W_{ox} x_t + b_{ox} + W_{oh} h_{(t-1)} + b_{oh}) \\</span>
+<span class="sd">            c_t = f_t * c_{(t-1)} + i_t * \tilde{c}_t \\</span>
+<span class="sd">            h_t = o_t * \tanh(c_t) \\</span>
+<span class="sd">        \end{array}</span>
+
+<span class="sd">    Here :math:`\sigma` is the sigmoid function, and :math:`*` is the Hadamard product. :math:`W, b`</span>
+<span class="sd">    are learnable weights between the output and the input in the formula. For instance,</span>
+<span class="sd">    :math:`W_{ix}, b_{ix}` are the weight and bias used to transform from input :math:`x` to :math:`i`.</span>
+<span class="sd">    Details can be found in paper `LONG SHORT-TERM MEMORY</span>
+<span class="sd">    &lt;https://www.bioinf.jku.at/publications/older/2604.pdf&gt;`_ and</span>
+<span class="sd">    `Long Short-Term Memory Recurrent Neural Network Architectures for Large Scale Acoustic Modeling</span>
+<span class="sd">    &lt;https://static.googleusercontent.com/media/research.google.com/zh-CN//pubs/archive/43905.pdf&gt;`_.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        input_size (int): Number of features of input.</span>
+<span class="sd">        hidden_size (int):  Number of features of hidden layer.</span>
+<span class="sd">        num_layers (int): Number of layers of stacked LSTM . Default: 1.</span>
+<span class="sd">        has_bias (bool): Whether the cell has bias `b_ih` and `b_hh`. Default: True.</span>
+<span class="sd">        batch_first (bool): Specifies whether the first dimension of input `x` is batch_size. Default: False.</span>
+<span class="sd">        dropout (float, int): If not 0, append `Dropout` layer on the outputs of each</span>
+<span class="sd">            LSTM layer except the last layer. Default 0. The range of dropout is [0.0, 1.0).</span>
+<span class="sd">        bidirectional (bool): Specifies whether it is a bidirectional LSTM,</span>
+<span class="sd">            num_directions=2 if bidirectional=True otherwise 1. Default: False.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **x** (Tensor) - Tensor of data type mindspore.float32 or mindspore.float16 and</span>
+<span class="sd">          shape (seq_len, batch_size, `input_size`) or (batch_size, seq_len, `input_size`).</span>
+<span class="sd">        - **hx** (tuple) - A tuple of two Tensors (h_0, c_0) both of data type mindspore.float32</span>
+<span class="sd">          or mindspore.float16 and shape (num_directions * `num_layers`, batch_size, `hidden_size`).</span>
+<span class="sd">          The data type of `hx` must be the same as `x`.</span>
+<span class="sd">        - **seq_length** (Tensor) - The length of each sequence in an input batch.</span>
+<span class="sd">          Tensor of shape :math:`(\text{batch_size})`. Default: None.</span>
+<span class="sd">          This input indicates the real sequence length before padding to avoid padded elements</span>
+<span class="sd">          have been used to compute hidden state and affect the final output. It is recommended to</span>
+<span class="sd">          use this input when **x** has padding elements.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        Tuple, a tuple contains (`output`, (`h_n`, `c_n`)).</span>
+
+<span class="sd">        - **output** (Tensor) - Tensor of shape (seq_len, batch_size, num_directions * `hidden_size`).</span>
+<span class="sd">        - **hx_n** (tuple) - A tuple of two Tensor (h_n, c_n) both of shape</span>
+<span class="sd">          (num_directions * `num_layers`, batch_size, `hidden_size`).</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `input_size`, `hidden_size` or `num_layers` is not an int.</span>
+<span class="sd">        TypeError: If `has_bias`, `batch_first` or `bidirectional` is not a bool.</span>
+<span class="sd">        TypeError: If `dropout` is not a float.</span>
+<span class="sd">        ValueError: If `dropout` is not in range [0.0, 1.0).</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; net = nn.LSTM(10, 16, 2, has_bias=True, batch_first=True, bidirectional=False)</span>
+<span class="sd">        &gt;&gt;&gt; x = Tensor(np.ones([3, 5, 10]).astype(np.float32))</span>
+<span class="sd">        &gt;&gt;&gt; h0 = Tensor(np.ones([1 * 2, 3, 16]).astype(np.float32))</span>
+<span class="sd">        &gt;&gt;&gt; c0 = Tensor(np.ones([1 * 2, 3, 16]).astype(np.float32))</span>
+<span class="sd">        &gt;&gt;&gt; output, (hn, cn) = net(x, (h0, c0))</span>
+<span class="sd">        &gt;&gt;&gt; print(output.shape)</span>
+<span class="sd">        (3, 5, 16)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="n">mode</span> <span class="o">=</span> <span class="s1">&#39;LSTM&#39;</span>
+        <span class="nb">super</span><span class="p">(</span><span class="n">LSTM</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">mode</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

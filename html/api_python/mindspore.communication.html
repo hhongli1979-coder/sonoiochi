@@ -1,0 +1,625 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.communication &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../" src="../_static/documentation_options.js"></script>
+        <script src="../_static/jquery.js"></script>
+        <script src="../_static/underscore.js"></script>
+        <script src="../_static/doctools.js"></script>
+        <script src="../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="mindspore.compression" href="mindspore.compression.html" />
+    <link rel="prev" title="mindspore.common.initializer" href="mindspore.common.initializer.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+      <li>mindspore.communication</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+          
+            <a href="../_sources/api_python/mindspore.communication.rst.txt" rel="nofollow"> View page source</a>
+          
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <div class="section" id="module-mindspore.communication">
+<span id="mindspore-communication"></span><h1>mindspore.communication<a class="headerlink" href="#module-mindspore.communication" title="Permalink to this headline">¶</a></h1>
+<p>Collective communication interface. Note the API in the file needs to preset communication environment variables. For
+the Ascend cards, users need to prepare the rank table, set rank_id and device_id. Please see the <a class="reference external" href="https://www.mindspore.cn/tutorials/zh-CN/master/intermediate/distributed_training/distributed_training_ascend.html">Ascend tutorial</a> for more details.
+For the GPU device, users need to prepare the host file and mpi, please see the <a class="reference external" href="https://www.mindspore.cn/tutorials/zh-CN/r1.5/intermediate/distributed_training/distributed_training_gpu.html">GPU tutorial</a>
+for more details.</p>
+<dl class="class">
+<dt id="mindspore.communication.GlobalComm">
+<em class="property">class </em><code class="sig-prename descclassname">mindspore.communication.</code><code class="sig-name descname">GlobalComm</code><a class="reference internal" href="../_modules/mindspore/communication/_comm_helper.html#GlobalComm"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.communication.GlobalComm" title="Permalink to this definition">¶</a></dt>
+<dd><p>World communication information. The GlobalComm is a global class. The members contain: BACKEND, WORLD_COMM_GROUP.</p>
+</dd></dl>
+
+<dl class="function">
+<dt id="mindspore.communication.init">
+<code class="sig-prename descclassname">mindspore.communication.</code><code class="sig-name descname">init</code><span class="sig-paren">(</span><em class="sig-param">backend_name=None</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/communication/management.html#init"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.communication.init" title="Permalink to this definition">¶</a></dt>
+<dd><p>Initialize distributed backend, e.g. HCCL/NCCL, it is required before using the communication service.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>The full name of HCCL is Huawei Collective Communication Library.
+The full name of NCCL is NVIDIA Collective Communication Library.
+This method should be used after set_context. The user needs to preset communication environment variables
+before running the following example, please see the docstring of the mindspore.management.</p>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>backend_name</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a>) – Backend, using HCCL/NCCL. If the <cite>backend_name</cite> is None, system will recognize
+<cite>device_target</cite> by devices. Default: None.</p>
+</dd>
+<dt class="field-even">Raises</dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#TypeError" title="(in Python v3.8)"><strong>TypeError</strong></a> – If <cite>backend_name</cite> is not a string.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#RuntimeError" title="(in Python v3.8)"><strong>RuntimeError</strong></a> – If device target is invalid, or backend is invalid, or distributed initialization fails,
+    or the environment variables RANK_ID/MINDSPORE_HCCL_CONFIG_PATH
+    have not been exported when backend is HCCL.</p></li>
+</ul>
+</dd>
+</dl>
+<dl class="simple">
+<dt>Supported Platforms:</dt><dd><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code></p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.communication</span> <span class="kn">import</span> <span class="n">init</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">init</span><span class="p">()</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="function">
+<dt id="mindspore.communication.release">
+<code class="sig-prename descclassname">mindspore.communication.</code><code class="sig-name descname">release</code><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/communication/management.html#release"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.communication.release" title="Permalink to this definition">¶</a></dt>
+<dd><p>Release distributed resource. e.g. HCCL/NCCL.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>This method should be used after init(). The user needs to preset communication environment variables
+before running the following example, please see the docstring of the mindspore.managerment.</p>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Raises</dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#RuntimeError" title="(in Python v3.8)"><strong>RuntimeError</strong></a> – If failed to release distributed resource.</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.communication</span> <span class="kn">import</span> <span class="n">init</span><span class="p">,</span> <span class="n">release</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">init</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">release</span><span class="p">()</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="function">
+<dt id="mindspore.communication.get_rank">
+<code class="sig-prename descclassname">mindspore.communication.</code><code class="sig-name descname">get_rank</code><span class="sig-paren">(</span><em class="sig-param">group=GlobalComm.WORLD_COMM_GROUP</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/communication/management.html#get_rank"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.communication.get_rank" title="Permalink to this definition">¶</a></dt>
+<dd><p>Get the rank ID for the current device in the specified collective communication group.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>This method should be used after init(). The user needs to preset communication environment variables
+before running the following example, please see the docstring of the mindspore.managerment.</p>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>group</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a>) – The communication group to work on. Normally, the group should be created by create_group,
+otherwise, using the default group. Default: WORLD_COMM_GROUP.</p>
+</dd>
+<dt class="field-even">Returns</dt>
+<dd class="field-even"><p>int, the rank ID of the calling process within the group.</p>
+</dd>
+<dt class="field-odd">Raises</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#TypeError" title="(in Python v3.8)"><strong>TypeError</strong></a> – If group is not a string.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#ValueError" title="(in Python v3.8)"><strong>ValueError</strong></a> – If backend is invalid.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#RuntimeError" title="(in Python v3.8)"><strong>RuntimeError</strong></a> – If HCCL/NCCL is not available.</p></li>
+</ul>
+</dd>
+</dl>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.communication</span> <span class="kn">import</span> <span class="n">init</span><span class="p">,</span> <span class="n">get_rank</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">init</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">rank_id</span> <span class="o">=</span> <span class="n">get_rank</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">rank_id</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1"># the result is the rank_id in world_group</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="function">
+<dt id="mindspore.communication.get_group_size">
+<code class="sig-prename descclassname">mindspore.communication.</code><code class="sig-name descname">get_group_size</code><span class="sig-paren">(</span><em class="sig-param">group=GlobalComm.WORLD_COMM_GROUP</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/communication/management.html#get_group_size"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.communication.get_group_size" title="Permalink to this definition">¶</a></dt>
+<dd><p>Get the rank size of the specified collective communication group.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>This method should be used after init(). The user needs to preset communication environment variables before
+running the following example, please see the docstring of the mindspore.managerment.</p>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>group</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a>) – The communication group to work on. Normally, the group should be created by create_group,
+otherwise, using the default group. Default: WORLD_COMM_GROUP.</p>
+</dd>
+<dt class="field-even">Returns</dt>
+<dd class="field-even"><p>int, the rank size of the group.</p>
+</dd>
+<dt class="field-odd">Raises</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#TypeError" title="(in Python v3.8)"><strong>TypeError</strong></a> – If group is not a string.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#ValueError" title="(in Python v3.8)"><strong>ValueError</strong></a> – If backend is invalid.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#RuntimeError" title="(in Python v3.8)"><strong>RuntimeError</strong></a> – If HCCL/NCCL is not available.</p></li>
+</ul>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.context</span> <span class="kn">import</span> <span class="n">set_context</span><span class="p">,</span> <span class="n">set_auto_parallel_context</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.communication.management</span> <span class="kn">import</span> <span class="n">init</span><span class="p">,</span> <span class="n">get_group_size</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">set_context</span><span class="p">(</span><span class="n">device_target</span><span class="o">=</span><span class="s2">&quot;Ascend&quot;</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">set_auto_parallel_context</span><span class="p">(</span><span class="n">device_num</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">init</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">group_size</span> <span class="o">=</span> <span class="n">get_group_size</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="s2">&quot;group_size is: &quot;</span><span class="p">,</span> <span class="n">group_size</span><span class="p">)</span>
+<span class="go">group_size is: 8</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="function">
+<dt id="mindspore.communication.get_world_rank_from_group_rank">
+<code class="sig-prename descclassname">mindspore.communication.</code><code class="sig-name descname">get_world_rank_from_group_rank</code><span class="sig-paren">(</span><em class="sig-param">group</em>, <em class="sig-param">group_rank_id</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/communication/management.html#get_world_rank_from_group_rank"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.communication.get_world_rank_from_group_rank" title="Permalink to this definition">¶</a></dt>
+<dd><p>Get the rank ID in the world communication group corresponding to
+the rank ID in the specified user communication group.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>GPU version of MindSpore doesn’t support this method.
+The parameter group should not be “hccl_world_group”.
+This method should be used after init(). The user needs to preset communication environment variables
+before running the following example, please see the docstring of the mindspore.managerment.</p>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>group</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a>) – The communication group to work on. The group is created by create_group.</p></li>
+<li><p><strong>group_rank_id</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a>) – A rank ID in the communication group.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns</dt>
+<dd class="field-even"><p>int, the rank ID in world communication group.</p>
+</dd>
+<dt class="field-odd">Raises</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#TypeError" title="(in Python v3.8)"><strong>TypeError</strong></a> – If <cite>group_rank_id</cite> is not an integer or the group is not a string.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#ValueError" title="(in Python v3.8)"><strong>ValueError</strong></a> – If group is ‘hccl_world_group’ or backend is invalid.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#RuntimeError" title="(in Python v3.8)"><strong>RuntimeError</strong></a> – If HCCL is not available or MindSpore is GPU version.</p></li>
+</ul>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.context</span> <span class="kn">import</span> <span class="n">set_context</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.communication.management</span> <span class="kn">import</span> <span class="n">init</span><span class="p">,</span> <span class="n">create_group</span><span class="p">,</span> <span class="n">get_world_rank_from_group_rank</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">set_context</span><span class="p">(</span><span class="n">device_target</span><span class="o">=</span><span class="s2">&quot;Ascend&quot;</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">init</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">group</span> <span class="o">=</span> <span class="s2">&quot;0-4&quot;</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">rank_ids</span> <span class="o">=</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span><span class="mi">4</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">create_group</span><span class="p">(</span><span class="n">group</span><span class="p">,</span> <span class="n">rank_ids</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">world_rank_id</span> <span class="o">=</span> <span class="n">get_world_rank_from_group_rank</span><span class="p">(</span><span class="n">group</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="s2">&quot;world_rank_id is: &quot;</span><span class="p">,</span> <span class="n">world_rank_id</span><span class="p">)</span>
+<span class="go">world_rank_id is: 4</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="function">
+<dt id="mindspore.communication.get_group_rank_from_world_rank">
+<code class="sig-prename descclassname">mindspore.communication.</code><code class="sig-name descname">get_group_rank_from_world_rank</code><span class="sig-paren">(</span><em class="sig-param">world_rank_id</em>, <em class="sig-param">group</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/communication/management.html#get_group_rank_from_world_rank"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.communication.get_group_rank_from_world_rank" title="Permalink to this definition">¶</a></dt>
+<dd><p>Get the rank ID in the specified user communication group corresponding to
+the rank ID in the world communication group.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>GPU version of MindSpore doesn’t support this method.
+The parameter group should not be “hccl_world_group”.
+This method should be used after init().
+The user needs to preset communication environment variables before running the following example, please see
+the docstring of the mindspore.managerment.</p>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>world_rank_id</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a>) – A rank ID in the world communication group.</p></li>
+<li><p><strong>group</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a>) – The communication group to work on. The group is created by create_group.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns</dt>
+<dd class="field-even"><p>int, the rank ID in the user communication group.</p>
+</dd>
+<dt class="field-odd">Raises</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#TypeError" title="(in Python v3.8)"><strong>TypeError</strong></a> – If world_rank_id is not an integer or the group is not a string.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#ValueError" title="(in Python v3.8)"><strong>ValueError</strong></a> – If group is ‘hccl_world_group’ or backend is invalid.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#RuntimeError" title="(in Python v3.8)"><strong>RuntimeError</strong></a> – If HCCL is not available or MindSpore is GPU version.</p></li>
+</ul>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.context</span> <span class="kn">import</span> <span class="n">set_context</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.communication.management</span> <span class="kn">import</span> <span class="n">init</span><span class="p">,</span> <span class="n">create_group</span><span class="p">,</span> <span class="n">get_group_rank_from_world_rank</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">set_context</span><span class="p">(</span><span class="n">device_target</span><span class="o">=</span><span class="s2">&quot;Ascend&quot;</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">init</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">group</span> <span class="o">=</span> <span class="s2">&quot;0-4&quot;</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">rank_ids</span> <span class="o">=</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span><span class="mi">4</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">create_group</span><span class="p">(</span><span class="n">group</span><span class="p">,</span> <span class="n">rank_ids</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">group_rank_id</span> <span class="o">=</span> <span class="n">get_group_rank_from_world_rank</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="n">group</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="s2">&quot;group_rank_id is: &quot;</span><span class="p">,</span> <span class="n">group_rank_id</span><span class="p">)</span>
+<span class="go">group_rank_id is: 1</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="function">
+<dt id="mindspore.communication.create_group">
+<code class="sig-prename descclassname">mindspore.communication.</code><code class="sig-name descname">create_group</code><span class="sig-paren">(</span><em class="sig-param">group</em>, <em class="sig-param">rank_ids</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/communication/management.html#create_group"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.communication.create_group" title="Permalink to this definition">¶</a></dt>
+<dd><p>Create a user collective communication group.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>GPU version of MindSpore doesn’t support this method.
+The size of rank_ids should be larger than 1, rank_ids should not have duplicate data.
+This method should be used after init().
+Only support global single communication group in PyNative mode.
+The user needs to preset communication environment variables before running the following example, please see
+the docstring of the mindspore.managerment.</p>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>group</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a>) – The name of the communication group to be created.</p></li>
+<li><p><strong>rank_ids</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#list" title="(in Python v3.8)"><em>list</em></a>) – A list of device IDs.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Raises</dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#TypeError" title="(in Python v3.8)"><strong>TypeError</strong></a> – If group is not a string or <cite>rank_ids</cite> is not a list.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#ValueError" title="(in Python v3.8)"><strong>ValueError</strong></a> – If <cite>rank_ids</cite> size is not larger than 1, or <cite>rank_ids</cite> has duplicate data, or backend is invalid.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#RuntimeError" title="(in Python v3.8)"><strong>RuntimeError</strong></a> – If HCCL is not available or MindSpore is GPU version.</p></li>
+</ul>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.context</span> <span class="kn">import</span> <span class="n">set_context</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.ops</span> <span class="kn">import</span> <span class="n">operations</span> <span class="k">as</span> <span class="n">ops</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.communication.management</span> <span class="kn">import</span> <span class="n">init</span><span class="p">,</span> <span class="n">create_group</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">set_context</span><span class="p">(</span><span class="n">device_target</span><span class="o">=</span><span class="s2">&quot;Ascend&quot;</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">init</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">group</span> <span class="o">=</span> <span class="s2">&quot;0-8&quot;</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">rank_ids</span> <span class="o">=</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span><span class="mi">8</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">create_group</span><span class="p">(</span><span class="n">group</span><span class="p">,</span> <span class="n">rank_ids</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">allreduce</span> <span class="o">=</span> <span class="n">ops</span><span class="o">.</span><span class="n">AllReduce</span><span class="p">(</span><span class="n">group</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="function">
+<dt id="mindspore.communication.get_local_rank">
+<code class="sig-prename descclassname">mindspore.communication.</code><code class="sig-name descname">get_local_rank</code><span class="sig-paren">(</span><em class="sig-param">group=GlobalComm.WORLD_COMM_GROUP</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/communication/management.html#get_local_rank"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.communication.get_local_rank" title="Permalink to this definition">¶</a></dt>
+<dd><p>Gets local rank ID for current device in specified collective communication group.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>GPU version of MindSpore doesn’t support this method.
+This method should be used after init(). The user needs to preset communication environment variables
+before running the following example, please see the docstring of the mindspore.managerment.</p>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>group</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a>) – The communication group to work on. Normally, the group should be created by create_group,
+otherwise, using the default group. Default: WORLD_COMM_GROUP.</p>
+</dd>
+<dt class="field-even">Returns</dt>
+<dd class="field-even"><p>int, the local rank ID of the calling process within the group.</p>
+</dd>
+<dt class="field-odd">Raises</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#TypeError" title="(in Python v3.8)"><strong>TypeError</strong></a> – If group is not a string.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#ValueError" title="(in Python v3.8)"><strong>ValueError</strong></a> – If backend is invalid.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#RuntimeError" title="(in Python v3.8)"><strong>RuntimeError</strong></a> – If HCCL is not available or MindSpore is GPU version.</p></li>
+</ul>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.context</span> <span class="kn">import</span> <span class="n">set_context</span><span class="p">,</span> <span class="n">set_auto_parallel_context</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.communication.management</span> <span class="kn">import</span> <span class="n">init</span><span class="p">,</span> <span class="n">get_rank</span><span class="p">,</span> <span class="n">get_local_rank</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">set_context</span><span class="p">(</span><span class="n">device_target</span><span class="o">=</span><span class="s2">&quot;Ascend&quot;</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">set_auto_parallel_context</span><span class="p">(</span><span class="n">device_num</span><span class="o">=</span><span class="mi">16</span><span class="p">)</span> <span class="c1"># 2 server, each server with 8 NPU.</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">init</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">world_rank</span> <span class="o">=</span> <span class="n">get_rank</span><span class="p">()</span> <span class="c1"># rank_id is 9.</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">local_rank</span> <span class="o">=</span> <span class="n">get_local_rank</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="s2">&quot;local_rank is: </span><span class="si">{}</span><span class="s2">, world_rank is </span><span class="si">{}</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">local_rank</span><span class="p">,</span> <span class="n">world_rank</span><span class="p">))</span>
+<span class="go">local_rank is: 1, world_rank is 9</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="function">
+<dt id="mindspore.communication.get_local_rank_size">
+<code class="sig-prename descclassname">mindspore.communication.</code><code class="sig-name descname">get_local_rank_size</code><span class="sig-paren">(</span><em class="sig-param">group=GlobalComm.WORLD_COMM_GROUP</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/communication/management.html#get_local_rank_size"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.communication.get_local_rank_size" title="Permalink to this definition">¶</a></dt>
+<dd><p>Gets local rank size of the specified collective communication group.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>GPU version of MindSpore doesn’t support this method.
+This method should be used after init(). The user needs to preset communication environment variables before
+running the following example, please see the docstring of the mindspore.managerment.</p>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>group</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a>) – The communication group to work on. The group is created by create_group
+or the default world communication group. Default: WORLD_COMM_GROUP.</p>
+</dd>
+<dt class="field-even">Returns</dt>
+<dd class="field-even"><p>int, the local rank size where the calling process is within the group.</p>
+</dd>
+<dt class="field-odd">Raises</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#TypeError" title="(in Python v3.8)"><strong>TypeError</strong></a> – If group is not a string.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#ValueError" title="(in Python v3.8)"><strong>ValueError</strong></a> – If backend is invalid.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#RuntimeError" title="(in Python v3.8)"><strong>RuntimeError</strong></a> – If HCCL is not available or MindSpore is GPU version.</p></li>
+</ul>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.context</span> <span class="kn">import</span> <span class="n">set_context</span><span class="p">,</span> <span class="n">set_auto_parallel_context</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.communication.management</span> <span class="kn">import</span> <span class="n">init</span><span class="p">,</span> <span class="n">get_local_rank_size</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">set_context</span><span class="p">(</span><span class="n">device_target</span><span class="o">=</span><span class="s2">&quot;Ascend&quot;</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">set_auto_parallel_context</span><span class="p">(</span><span class="n">device_num</span><span class="o">=</span><span class="mi">16</span><span class="p">)</span> <span class="c1"># 2 server, each server with 8 NPU.</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">init</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">local_rank_size</span> <span class="o">=</span> <span class="n">get_local_rank_size</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="s2">&quot;local_rank_size is: &quot;</span><span class="p">,</span> <span class="n">local_rank_size</span><span class="p">)</span>
+<span class="go">local_rank_size is: 8</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="function">
+<dt id="mindspore.communication.destroy_group">
+<code class="sig-prename descclassname">mindspore.communication.</code><code class="sig-name descname">destroy_group</code><span class="sig-paren">(</span><em class="sig-param">group</em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/mindspore/communication/management.html#destroy_group"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.communication.destroy_group" title="Permalink to this definition">¶</a></dt>
+<dd><p>Destroy the user collective communication group.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>GPU version of MindSpore doesn’t support this method.
+The parameter group should not be “hccl_world_group”.
+This method should be used after init().</p>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>group</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a>) – The communication group to destroy, the group should be created by create_group.</p>
+</dd>
+<dt class="field-even">Raises</dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#TypeError" title="(in Python v3.8)"><strong>TypeError</strong></a> – If group is not a string.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#ValueError" title="(in Python v3.8)"><strong>ValueError</strong></a> – If group is “hccl_world_group” or backend is invalid.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#RuntimeError" title="(in Python v3.8)"><strong>RuntimeError</strong></a> – If HCCL is not available or MindSpore is GPU version.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="data">
+<dt id="mindspore.communication.mindspore.communication.HCCL_WORLD_COMM_GROUP">
+<code class="sig-prename descclassname">mindspore.communication.</code><code class="sig-name descname">HCCL_WORLD_COMM_GROUP</code><a class="headerlink" href="#mindspore.communication.mindspore.communication.HCCL_WORLD_COMM_GROUP" title="Permalink to this definition">¶</a></dt>
+<dd><p>The string of “hccl_world_group” referring to the default communication group created by HCCL.</p>
+</dd></dl>
+
+<dl class="data">
+<dt id="mindspore.communication.mindspore.communication.NCCL_WORLD_COMM_GROUP">
+<code class="sig-prename descclassname">mindspore.communication.</code><code class="sig-name descname">NCCL_WORLD_COMM_GROUP</code><a class="headerlink" href="#mindspore.communication.mindspore.communication.NCCL_WORLD_COMM_GROUP" title="Permalink to this definition">¶</a></dt>
+<dd><p>The string of “nccl_world_group” referring to the default communication group created by NCCL.</p>
+</dd></dl>
+
+</div>
+
+
+           </div>
+           
+          </div>
+          <footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="footer navigation">
+        <a href="mindspore.compression.html" class="btn btn-neutral float-right" title="mindspore.compression" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="mindspore.common.initializer.html" class="btn btn-neutral float-left" title="mindspore.common.initializer" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

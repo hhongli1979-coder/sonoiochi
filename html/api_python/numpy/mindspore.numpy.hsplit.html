@@ -1,0 +1,340 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.numpy.hsplit &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../" src="../../_static/documentation_options.js"></script>
+        <script src="../../_static/jquery.js"></script>
+        <script src="../../_static/underscore.js"></script>
+        <script src="../../_static/doctools.js"></script>
+        <script src="../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+    <link rel="next" title="mindspore.numpy.hstack" href="mindspore.numpy.hstack.html" />
+    <link rel="prev" title="mindspore.numpy.flipud" href="mindspore.numpy.flipud.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../mindspore.numpy.html">mindspore.numpy</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.numpy.html#array-generation">Array Generation</a></li>
+<li class="toctree-l2 current"><a class="reference internal" href="../mindspore.numpy.html#array-operation">Array Operation</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.append.html">mindspore.numpy.append</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.apply_along_axis.html">mindspore.numpy.apply_along_axis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.apply_over_axes.html">mindspore.numpy.apply_over_axes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.array_split.html">mindspore.numpy.array_split</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.array_str.html">mindspore.numpy.array_str</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.atleast_1d.html">mindspore.numpy.atleast_1d</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.atleast_2d.html">mindspore.numpy.atleast_2d</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.atleast_3d.html">mindspore.numpy.atleast_3d</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.broadcast_arrays.html">mindspore.numpy.broadcast_arrays</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.broadcast_to.html">mindspore.numpy.broadcast_to</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.choose.html">mindspore.numpy.choose</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.column_stack.html">mindspore.numpy.column_stack</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.concatenate.html">mindspore.numpy.concatenate</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.dsplit.html">mindspore.numpy.dsplit</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.dstack.html">mindspore.numpy.dstack</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.expand_dims.html">mindspore.numpy.expand_dims</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.flip.html">mindspore.numpy.flip</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.fliplr.html">mindspore.numpy.fliplr</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.flipud.html">mindspore.numpy.flipud</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">mindspore.numpy.hsplit</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.hstack.html">mindspore.numpy.hstack</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.moveaxis.html">mindspore.numpy.moveaxis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.piecewise.html">mindspore.numpy.piecewise</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.ravel.html">mindspore.numpy.ravel</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.repeat.html">mindspore.numpy.repeat</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.reshape.html">mindspore.numpy.reshape</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.roll.html">mindspore.numpy.roll</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.rollaxis.html">mindspore.numpy.rollaxis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.rot90.html">mindspore.numpy.rot90</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.select.html">mindspore.numpy.select</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.size.html">mindspore.numpy.size</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.split.html">mindspore.numpy.split</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.squeeze.html">mindspore.numpy.squeeze</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.stack.html">mindspore.numpy.stack</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.swapaxes.html">mindspore.numpy.swapaxes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.take.html">mindspore.numpy.take</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.take_along_axis.html">mindspore.numpy.take_along_axis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.tile.html">mindspore.numpy.tile</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.transpose.html">mindspore.numpy.transpose</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.unique.html">mindspore.numpy.unique</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.unravel_index.html">mindspore.numpy.unravel_index</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.vsplit.html">mindspore.numpy.vsplit</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.vstack.html">mindspore.numpy.vstack</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.numpy.where.html">mindspore.numpy.where</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.numpy.html#logic">Logic</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.numpy.html#math">Math</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../mindspore.numpy.html">mindspore.numpy</a> &raquo;</li>
+        
+      <li>mindspore.numpy.hsplit</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+          
+            <a href="../../_sources/api_python/numpy/mindspore.numpy.hsplit.rst.txt" rel="nofollow"> View page source</a>
+          
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <div class="section" id="mindspore-numpy-hsplit">
+<h1>mindspore.numpy.hsplit<a class="headerlink" href="#mindspore-numpy-hsplit" title="Permalink to this headline">¶</a></h1>
+<dl class="function">
+<dt id="mindspore.numpy.hsplit">
+<code class="sig-prename descclassname">mindspore.numpy.</code><code class="sig-name descname">hsplit</code><span class="sig-paren">(</span><em class="sig-param">x</em>, <em class="sig-param">indices_or_sections</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/numpy/array_ops.html#hsplit"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.numpy.hsplit" title="Permalink to this definition">¶</a></dt>
+<dd><p>Splits a tensor into multiple sub-tensors horizontally (column-wise).
+It is equivalent to split with <span class="math notranslate nohighlight">\(axis=1\)</span> (default), the array is always
+split along the second axis regardless of the array dimension.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>x</strong> (<a class="reference internal" href="../mindspore/mindspore.Tensor.html#mindspore.Tensor" title="mindspore.Tensor"><em>Tensor</em></a>) – A Tensor to be divided.</p></li>
+<li><p><strong>indices_or_sections</strong> (<em>Union</em><em>[</em><a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a><em>, </em><a class="reference external" href="https://docs.python.org/library/stdtypes.html#tuple" title="(in Python v3.8)"><em>tuple</em></a><em>(</em><a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a><em>)</em><em>, </em><a class="reference external" href="https://docs.python.org/library/stdtypes.html#list" title="(in Python v3.8)"><em>list</em></a><em>(</em><a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a><em>)</em><em>]</em>) – If integer, <span class="math notranslate nohighlight">\(N\)</span>, the tensor will be divided into
+<span class="math notranslate nohighlight">\(N\)</span> equal tensors along axis.
+If tuple(int), list(int) or of sorted integers,
+the entries indicate where along axis the array is split.
+For example, <span class="math notranslate nohighlight">\([2, 3]\)</span> would, for <span class="math notranslate nohighlight">\(axis=0\)</span>, result in
+three sub-tensors <span class="math notranslate nohighlight">\(x[:2]\)</span>, <span class="math notranslate nohighlight">\(x[2:3]\)</span>.
+If an index exceeds the dimension of the array along axis,
+an empty sub-array is returned correspondingly.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns</dt>
+<dd class="field-even"><p>A list of sub-tensors.</p>
+</dd>
+<dt class="field-odd">Raises</dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#TypeError" title="(in Python v3.8)"><strong>TypeError</strong></a> – If argument <cite>indices_or_sections</cite> is not integer.</p>
+</dd>
+</dl>
+<dl class="simple">
+<dt>Supported Platforms:</dt><dd><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span> <span class="nn">mindspore.numpy</span> <span class="k">as</span> <span class="nn">np</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">input_x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">6</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="s1">&#39;float32&#39;</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">output</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">hsplit</span><span class="p">(</span><span class="n">input_x</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">output</span><span class="p">)</span>
+<span class="go">(Tensor(shape=[2, 1], dtype=Float32,</span>
+<span class="go">value=[[ 0.00000000e+00],</span>
+<span class="go">       [ 3.00000000e+00]]),</span>
+<span class="go">Tensor(shape=[2, 1], dtype=Float32,</span>
+<span class="go">value=[[ 1.00000000e+00],</span>
+<span class="go">       [ 4.00000000e+00]]),</span>
+<span class="go">Tensor(shape=[2, 1], dtype=Float32,</span>
+<span class="go">value=[[ 2.00000000e+00],</span>
+<span class="go">       [ 5.00000000e+00]]))</span>
+</pre></div>
+</div>
+</dd></dl>
+
+</div>
+
+
+           </div>
+           
+          </div>
+          <footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="footer navigation">
+        <a href="mindspore.numpy.hstack.html" class="btn btn-neutral float-right" title="mindspore.numpy.hstack" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="mindspore.numpy.flipud.html" class="btn btn-neutral float-left" title="mindspore.numpy.flipud" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

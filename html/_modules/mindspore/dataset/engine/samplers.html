@@ -1,0 +1,1101 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.dataset.engine.samplers &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../../" src="../../../../_static/documentation_options.js"></script>
+        <script src="../../../../_static/jquery.js"></script>
+        <script src="../../../../_static/underscore.js"></script>
+        <script src="../../../../_static/doctools.js"></script>
+        <script src="../../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.dataset.engine.samplers</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.dataset.engine.samplers</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2019-2021 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ==============================================================================</span>
+<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">The sampler module provides several samplers to generate data from datasets.</span>
+<span class="sd">The provided samplers include: DistributedSampler, PKSampler, RandomSampler,</span>
+<span class="sd">SequentialSampler, SubsetRandomSampler, and WeightedRandomSampler.</span>
+<span class="sd">Users can also define a custom sampler by extending from the Sampler class.</span>
+<span class="sd">&quot;&quot;&quot;</span>
+
+<span class="kn">import</span> <span class="nn">numbers</span>
+<span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+<span class="kn">import</span> <span class="nn">mindspore._c_dataengine</span> <span class="k">as</span> <span class="nn">cde</span>
+<span class="kn">import</span> <span class="nn">mindspore.dataset</span> <span class="k">as</span> <span class="nn">ds</span>
+<span class="kn">from</span> <span class="nn">..core</span> <span class="kn">import</span> <span class="n">validator_helpers</span> <span class="k">as</span> <span class="n">validator</span>
+
+
+<span class="k">def</span> <span class="nf">select_sampler</span><span class="p">(</span><span class="n">num_samples</span><span class="p">,</span> <span class="n">input_sampler</span><span class="p">,</span> <span class="n">shuffle</span><span class="p">,</span> <span class="n">num_shards</span><span class="p">,</span> <span class="n">shard_id</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Create sampler based on user input.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        num_samples (int): Number of samples.</span>
+<span class="sd">        input_sampler (Union[Iterable, Sampler]): Sampler from user.</span>
+<span class="sd">        shuffle (bool): Shuffle.</span>
+<span class="sd">        num_shards (int): Number of shard for sharding.</span>
+<span class="sd">        shard_id (int): Shard ID.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Sampler, sampler selected based on user input.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">if</span> <span class="n">input_sampler</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="c1"># If the user provided a sampler, then it doesn&#39;t matter what the other args are because</span>
+        <span class="c1"># we are being asked specifically to use the given sampler.</span>
+        <span class="c1"># That means the following arguments: num_shards, shard_id, shuffle, num_samples should all</span>
+        <span class="c1"># be None. Consider this example:</span>
+        <span class="c1">#     sampler = ds.DistributedSampler(num_shards=8, shard_id=3, shuffle=shuffle)</span>
+        <span class="c1">#     data1 = ds.VOCDataset(voc_dir, decode=True, sampler=sampler, num_shards=4, shard_id=1)</span>
+        <span class="c1"># In this case, the user has given different sample-related arguments that contradict each other.</span>
+        <span class="c1"># To prevent this, only allow the user to manually specify the sampler if those arguments are all None</span>
+        <span class="k">if</span> <span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">input_sampler</span><span class="p">,</span> <span class="n">BuiltinSampler</span><span class="p">)</span> <span class="ow">and</span>
+                <span class="p">(</span><span class="nb">any</span><span class="p">(</span><span class="n">arg</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">arg</span> <span class="ow">in</span> <span class="p">[</span><span class="n">num_shards</span><span class="p">,</span> <span class="n">shard_id</span><span class="p">,</span> <span class="n">shuffle</span><span class="p">,</span> <span class="n">num_samples</span><span class="p">]))):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s1">&#39;Conflicting arguments during sampler assignments. num_samples: </span><span class="si">{}</span><span class="s1">, num_shards: </span><span class="si">{}</span><span class="s1">,&#39;</span>
+                <span class="s1">&#39; shard_id: </span><span class="si">{}</span><span class="s1">, shuffle: </span><span class="si">{}</span><span class="s1">.&#39;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">num_samples</span><span class="p">,</span> <span class="n">num_shards</span><span class="p">,</span> <span class="n">shard_id</span><span class="p">,</span> <span class="n">shuffle</span><span class="p">))</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">input_sampler</span><span class="p">,</span> <span class="n">BuiltinSampler</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">input_sampler</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">input_sampler</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">input_sampler</span><span class="p">,</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)):</span>
+            <span class="k">return</span> <span class="n">SubsetSampler</span><span class="p">(</span><span class="n">input_sampler</span><span class="p">,</span> <span class="n">num_samples</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">input_sampler</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">validator</span><span class="o">.</span><span class="n">is_iterable</span><span class="p">(</span><span class="n">input_sampler</span><span class="p">):</span>
+            <span class="c1"># in this case, the user passed in their own sampler object that&#39;s not of type BuiltinSampler</span>
+            <span class="k">return</span> <span class="n">IterSampler</span><span class="p">(</span><span class="n">input_sampler</span><span class="p">,</span> <span class="n">num_samples</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">input_sampler</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">SubsetSampler</span><span class="p">([</span><span class="n">input_sampler</span><span class="p">])</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s1">&#39;Unsupported sampler object of type (</span><span class="si">{}</span><span class="s1">)&#39;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">input_sampler</span><span class="p">)))</span>
+    <span class="k">if</span> <span class="n">shuffle</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">num_shards</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="c1"># If shuffle is not specified, sharding enabled, use distributed random sampler</span>
+            <span class="n">shuffle</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="k">return</span> <span class="n">DistributedSampler</span><span class="p">(</span><span class="n">num_shards</span><span class="p">,</span> <span class="n">shard_id</span><span class="p">,</span> <span class="n">shuffle</span><span class="o">=</span><span class="n">shuffle</span><span class="p">,</span> <span class="n">num_samples</span><span class="o">=</span><span class="n">num_samples</span><span class="p">)</span>
+        <span class="c1"># If shuffle is not specified, sharding disabled, use random sampler</span>
+        <span class="k">if</span> <span class="n">num_samples</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">num_samples</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">RandomSampler</span><span class="p">(</span><span class="n">replacement</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">num_samples</span><span class="o">=</span><span class="n">num_samples</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">RandomSampler</span><span class="p">(</span><span class="n">num_samples</span><span class="o">=</span><span class="n">num_samples</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">shuffle</span> <span class="ow">is</span> <span class="kc">True</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">num_shards</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="c1"># If shuffle enabled, sharding enabled, use distributed random sampler</span>
+            <span class="k">return</span> <span class="n">DistributedSampler</span><span class="p">(</span><span class="n">num_shards</span><span class="p">,</span> <span class="n">shard_id</span><span class="p">,</span> <span class="n">shuffle</span><span class="o">=</span><span class="n">shuffle</span><span class="p">,</span> <span class="n">num_samples</span><span class="o">=</span><span class="n">num_samples</span><span class="p">)</span>
+        <span class="c1"># If shuffle enabled, sharding disabled, use random sampler</span>
+        <span class="k">if</span> <span class="n">num_samples</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">RandomSampler</span><span class="p">(</span><span class="n">replacement</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">num_samples</span><span class="o">=</span><span class="n">num_samples</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">RandomSampler</span><span class="p">(</span><span class="n">num_samples</span><span class="o">=</span><span class="n">num_samples</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">num_shards</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="c1"># If shuffle disabled, sharding enabled, use distributed sequential sampler</span>
+        <span class="k">return</span> <span class="n">DistributedSampler</span><span class="p">(</span><span class="n">num_shards</span><span class="p">,</span> <span class="n">shard_id</span><span class="p">,</span> <span class="n">shuffle</span><span class="o">=</span><span class="n">shuffle</span><span class="p">,</span> <span class="n">num_samples</span><span class="o">=</span><span class="n">num_samples</span><span class="p">)</span>
+    <span class="c1"># If shuffle disabled, sharding disabled, use sequential sampler</span>
+    <span class="k">return</span> <span class="n">SequentialSampler</span><span class="p">(</span><span class="n">num_samples</span><span class="o">=</span><span class="n">num_samples</span><span class="p">)</span>
+
+
+<span class="k">class</span> <span class="nc">BuiltinSampler</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Base class for BuiltinSampler.</span>
+
+<span class="sd">    User should not extend this class.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">num_samples</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">num_samples</span> <span class="o">=</span> <span class="n">num_samples</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot; Parse the sampler.&quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="nf">add_child</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sampler</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Add a sub-sampler for given sampler. The parent will receive all data from the</span>
+<span class="sd">        output of sub-sampler sampler and apply its sample logic to return new samples.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            sampler (Sampler): Object used to choose samples from the dataset. Only builtin</span>
+<span class="sd">                samplers(DistributedSampler, PKSampler, RandomSampler, SequentialSampler,</span>
+<span class="sd">                SubsetRandomSampler, WeightedRandomSampler) are supported.</span>
+
+<span class="sd">        Examples:</span>
+<span class="sd">            &gt;&gt;&gt; sampler = ds.SequentialSampler(start_index=0, num_samples=3)</span>
+<span class="sd">            &gt;&gt;&gt; sampler.add_child(ds.RandomSampler(num_samples=4))</span>
+<span class="sd">            &gt;&gt;&gt; dataset = ds.Cifar10Dataset(cifar10_dataset_dir, sampler=sampler)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Cannot add child sampler, this sampler already has a child.&quot;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span> <span class="o">=</span> <span class="n">sampler</span>
+
+    <span class="k">def</span> <span class="nf">get_child</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get the child sampler of given sampler.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Sampler, The child sampler of given sampler.</span>
+
+<span class="sd">        Examples:</span>
+<span class="sd">            &gt;&gt;&gt; sampler = ds.SequentialSampler(start_index=0, num_samples=3)</span>
+<span class="sd">            &gt;&gt;&gt; sampler.add_child(ds.RandomSampler(num_samples=2))</span>
+<span class="sd">            &gt;&gt;&gt; child_sampler = sampler.get_child()</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span>
+
+    <span class="k">def</span> <span class="nf">parse_child</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot; Parse the child sampler. &quot;&quot;&quot;</span>
+        <span class="n">c_child_sampler</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">c_child_sampler</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span><span class="o">.</span><span class="n">parse</span><span class="p">()</span>
+        <span class="k">return</span> <span class="n">c_child_sampler</span>
+
+    <span class="k">def</span> <span class="nf">parse_child_for_minddataset</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot; Parse the child sampler for MindRecord. &quot;&quot;&quot;</span>
+        <span class="n">c_child_sampler</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">c_child_sampler</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span><span class="o">.</span><span class="n">parse_for_minddataset</span><span class="p">()</span>
+        <span class="k">return</span> <span class="n">c_child_sampler</span>
+
+    <span class="k">def</span> <span class="nf">is_shuffled</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot; Not implemented. &quot;&quot;&quot;</span>
+        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">&quot;Sampler must implement is_shuffled.&quot;</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">is_sharded</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot; Not implemented. &quot;&quot;&quot;</span>
+        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">&quot;Sampler must implement is_sharded.&quot;</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">get_num_samples</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        All samplers can contain a numeric num_samples value (or it can be set to None).</span>
+<span class="sd">        A child sampler can exist or be None.</span>
+<span class="sd">        If a child sampler exists, then the child sampler count can be a numeric value or None.</span>
+<span class="sd">        These conditions impact the resultant sampler count that is used.</span>
+<span class="sd">        The following table shows the possible results from calling this function.</span>
+
+<span class="sd">        .. list-table::</span>
+<span class="sd">           :widths: 25 25 25 25</span>
+<span class="sd">           :header-rows: 1</span>
+
+<span class="sd">           * - child sampler</span>
+<span class="sd">             - num_samples</span>
+<span class="sd">             - child_samples</span>
+<span class="sd">             - result</span>
+<span class="sd">           * - T</span>
+<span class="sd">             - x</span>
+<span class="sd">             - y</span>
+<span class="sd">             - min(x, y)</span>
+<span class="sd">           * - T</span>
+<span class="sd">             - x</span>
+<span class="sd">             - None</span>
+<span class="sd">             - x</span>
+<span class="sd">           * - T</span>
+<span class="sd">             - None</span>
+<span class="sd">             - y</span>
+<span class="sd">             - y</span>
+<span class="sd">           * - T</span>
+<span class="sd">             - None</span>
+<span class="sd">             - None</span>
+<span class="sd">             - None</span>
+<span class="sd">           * - None</span>
+<span class="sd">             - x</span>
+<span class="sd">             - n/a</span>
+<span class="sd">             - x</span>
+<span class="sd">           * - None</span>
+<span class="sd">             - None</span>
+<span class="sd">             - n/a</span>
+<span class="sd">             - None</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            int, the number of samples, or None.</span>
+
+<span class="sd">        Examples:</span>
+<span class="sd">            &gt;&gt;&gt; sampler = ds.SequentialSampler(start_index=0, num_samples=3)</span>
+<span class="sd">            &gt;&gt;&gt; num_samplers = sampler.get_num_samples()</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">child_samples</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span><span class="o">.</span><span class="n">get_num_samples</span><span class="p">()</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_samples</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">child_samples</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="k">return</span> <span class="nb">min</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">num_samples</span><span class="p">,</span> <span class="n">child_samples</span><span class="p">)</span>
+
+                <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_samples</span>
+
+            <span class="k">return</span> <span class="n">child_samples</span>
+
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_samples</span>
+
+
+<span class="k">class</span> <span class="nc">Sampler</span><span class="p">(</span><span class="n">BuiltinSampler</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Base class for user defined sampler.</span>
+<span class="sd">    A user defined sampler can be used with any existing dataset with sampler support.</span>
+
+<span class="sd">    A required  _iter_() method should by overridden by the user for sample index generation.</span>
+<span class="sd">    An optional reset() method can be overridden for per repeat reset,</span>
+
+<span class="sd">    dataset_size and num_samples will be set by dataset once a dataset iterator is created.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; class ReverseSampler(ds.Sampler):</span>
+<span class="sd">        ...     def __iter__(self):</span>
+<span class="sd">        ...         for i in range(self.dataset_size - 1, -1, -1):</span>
+<span class="sd">        ...             yield i</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; ds = ds.ImageFolderDataset(image_folder_dataset_dir, sampler=ReverseSampler())</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">num_samples</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">num_samples</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">dataset_size</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">num_samples</span> <span class="o">=</span> <span class="n">num_samples</span>
+
+    <span class="k">def</span> <span class="fm">__iter__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        User defined iterator, must be overridden.</span>
+<span class="sd">        _handshake is guaranteed to be called prior to iterator construction.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">raise</span> <span class="ne">NotImplementedError</span>
+
+    <span class="k">def</span> <span class="nf">reset</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Per repeat reset callback, override this method if necessary</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+
+    <span class="c1"># Initialization handshake callback</span>
+    <span class="c1"># Do not override this method!</span>
+    <span class="k">def</span> <span class="nf">_handshake</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ds_size</span><span class="p">,</span> <span class="n">num_samples</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">dataset_size</span> <span class="o">=</span> <span class="n">ds_size</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">num_samples</span> <span class="o">=</span> <span class="n">num_samples</span>
+
+    <span class="c1"># Indices fetcher</span>
+    <span class="c1"># Do not override this method!</span>
+    <span class="c1"># pylint: disable=missing-docstring</span>
+    <span class="k">def</span> <span class="nf">_get_indices</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="n">sampler_iter</span> <span class="o">=</span> <span class="nb">iter</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+        <span class="n">ret</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">num_samples</span><span class="p">):</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">idx</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">sampler_iter</span><span class="p">)</span>
+                <span class="n">ret</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">idx</span><span class="p">)</span>
+            <span class="k">except</span> <span class="ne">StopIteration</span><span class="p">:</span>
+                <span class="k">break</span>
+        <span class="n">indices</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">ret</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">indices</span><span class="o">.</span><span class="n">dtype</span> <span class="o">==</span> <span class="nb">object</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Fetched indices can not be converted to a valid ndarray.&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">indices</span>
+
+    <span class="c1"># Instance fetcher</span>
+    <span class="c1"># Do not override this method!</span>
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot; Parse the sampler.&quot;&quot;&quot;</span>
+        <span class="n">num_samples</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_samples</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_samples</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mi">0</span>
+        <span class="n">c_sampler</span> <span class="o">=</span> <span class="n">cde</span><span class="o">.</span><span class="n">PreBuiltSamplerObj</span><span class="p">(</span><span class="n">num_samples</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span>
+        <span class="n">c_child_sampler</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">parse_child</span><span class="p">()</span>
+        <span class="n">c_sampler</span><span class="o">.</span><span class="n">add_child</span><span class="p">(</span><span class="n">c_child_sampler</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">c_sampler</span>
+
+    <span class="k">def</span> <span class="nf">add_child</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sampler</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span> <span class="o">=</span> <span class="n">sampler</span>
+
+    <span class="k">def</span> <span class="nf">get_child</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span>
+
+    <span class="k">def</span> <span class="nf">parse_child</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="n">c_child_sampler</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">c_child_sampler</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span><span class="o">.</span><span class="n">parse</span><span class="p">()</span>
+
+        <span class="k">return</span> <span class="n">c_child_sampler</span>
+
+    <span class="k">def</span> <span class="nf">is_shuffled</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">False</span>
+
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span><span class="o">.</span><span class="n">is_shuffled</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">is_sharded</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">False</span>
+
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span><span class="o">.</span><span class="n">is_sharded</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">get_num_samples</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_samples</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_indices</span><span class="p">()</span><span class="o">.</span><span class="n">size</span>
+
+
+<div class="viewcode-block" id="DistributedSampler"><a class="viewcode-back" href="../../../../api_python/dataset/mindspore.dataset.DistributedSampler.html#mindspore.dataset.DistributedSampler">[docs]</a><span class="k">class</span> <span class="nc">DistributedSampler</span><span class="p">(</span><span class="n">BuiltinSampler</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    A sampler that accesses a shard of the dataset, it helps divide dataset into multi-subset for distributed training.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        num_shards (int): Number of shards to divide the dataset into.</span>
+<span class="sd">        shard_id (int): Shard ID of the current shard, which should within the range of [0, num_shards-1].</span>
+<span class="sd">        shuffle (bool, optional): If True, the indices are shuffled, otherwise it will not be shuffled(default=True).</span>
+<span class="sd">        num_samples (int, optional): The number of samples to draw (default=None, which means sample all elements).</span>
+<span class="sd">        offset(int, optional): The starting shard ID where the elements in the dataset are sent to, which</span>
+<span class="sd">            should be no more than num_shards. This parameter is only valid when a ConcatDataset takes</span>
+<span class="sd">            a DistributedSampler as its sampler. It will affect the number of samples of per shard</span>
+<span class="sd">            (default=-1, which means each shard has the same number of samples).</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; # creates a distributed sampler with 10 shards in total. This shard is shard 5.</span>
+<span class="sd">        &gt;&gt;&gt; sampler = ds.DistributedSampler(10, 5)</span>
+<span class="sd">        &gt;&gt;&gt; dataset = ds.ImageFolderDataset(image_folder_dataset_dir,</span>
+<span class="sd">        ...                                 num_parallel_workers=8,</span>
+<span class="sd">        ...                                 sampler=sampler)</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If num_shards is not an integer value.</span>
+<span class="sd">        TypeError: If shard_id is not an integer value.</span>
+<span class="sd">        TypeError: If shuffle is not a boolean value.</span>
+<span class="sd">        TypeError: If num_samples is not an integer value.</span>
+<span class="sd">        TypeError: If offset is not an integer value.</span>
+<span class="sd">        ValueError: If num_samples is a negative value.</span>
+<span class="sd">        RuntimeError: If num_shards is not a positive value.</span>
+<span class="sd">        RuntimeError: If shard_id is smaller than 0 or equal to num_shards or larger than num_shards.</span>
+<span class="sd">        RuntimeError: If offset is greater than num_shards.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">num_shards</span><span class="p">,</span> <span class="n">shard_id</span><span class="p">,</span> <span class="n">shuffle</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">num_samples</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">offset</span><span class="o">=-</span><span class="mi">1</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">num_shards</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;num_shards must be integer but was: </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">num_shards</span><span class="p">))</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">shard_id</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;shard_id must be integer but was: </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">shard_id</span><span class="p">))</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">shuffle</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;shuffle must be a boolean value but was: </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">shuffle</span><span class="p">))</span>
+
+        <span class="k">if</span> <span class="n">num_samples</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">num_samples</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;num_samples must be integer but was: </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">num_samples</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">num_samples</span> <span class="o">&lt;</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">num_samples</span> <span class="o">&gt;</span> <span class="n">validator</span><span class="o">.</span><span class="n">INT64_MAX</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;num_samples exceeds the boundary between </span><span class="si">{}</span><span class="s2"> and </span><span class="si">{}</span><span class="s2">(INT64_MAX)!&quot;</span>
+                                 <span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">validator</span><span class="o">.</span><span class="n">INT64_MAX</span><span class="p">))</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">offset</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;offset must be integer but was: </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">offset</span><span class="p">))</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">num_shards</span> <span class="o">=</span> <span class="n">num_shards</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">shard_id</span> <span class="o">=</span> <span class="n">shard_id</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">shuffle</span> <span class="o">=</span> <span class="n">shuffle</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">seed</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">offset</span> <span class="o">=</span> <span class="n">offset</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">num_samples</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot; Parse the sampler.&quot;&quot;&quot;</span>
+        <span class="n">num_samples</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_samples</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_samples</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mi">0</span>
+        <span class="n">shuffle</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">shuffle</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">shuffle</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">True</span>
+        <span class="n">offset</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">offset</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">offset</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="o">-</span><span class="mi">1</span>
+        <span class="c1"># each time user calls create_dict_iterator() (to do repeat) sampler would get a different seed to shuffle</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">seed</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="n">c_sampler</span> <span class="o">=</span> <span class="n">cde</span><span class="o">.</span><span class="n">DistributedSamplerObj</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">num_shards</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">shard_id</span><span class="p">,</span>
+                                              <span class="n">shuffle</span><span class="p">,</span> <span class="n">num_samples</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">seed</span><span class="p">,</span> <span class="n">offset</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+        <span class="n">c_child_sampler</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">parse_child</span><span class="p">()</span>
+        <span class="n">c_sampler</span><span class="o">.</span><span class="n">add_child</span><span class="p">(</span><span class="n">c_child_sampler</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">c_sampler</span>
+
+    <span class="k">def</span> <span class="nf">parse_for_minddataset</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot; Parse the sampler for MindRecord.&quot;&quot;&quot;</span>
+        <span class="n">num_samples</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_samples</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_samples</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mi">0</span>
+        <span class="n">shuffle</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">shuffle</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">shuffle</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">True</span>
+        <span class="n">c_sampler</span> <span class="o">=</span> <span class="n">cde</span><span class="o">.</span><span class="n">MindrecordDistributedSampler</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">num_shards</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">shard_id</span><span class="p">,</span> <span class="n">shuffle</span><span class="p">,</span>
+                                                     <span class="bp">self</span><span class="o">.</span><span class="n">seed</span><span class="p">,</span> <span class="n">num_samples</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">offset</span><span class="p">)</span>
+        <span class="n">c_child_sampler</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">parse_child_for_minddataset</span><span class="p">()</span>
+        <span class="n">c_sampler</span><span class="o">.</span><span class="n">add_child</span><span class="p">(</span><span class="n">c_child_sampler</span><span class="p">)</span>
+        <span class="n">c_sampler</span><span class="o">.</span><span class="n">set_num_samples</span><span class="p">(</span><span class="n">num_samples</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">c_sampler</span>
+
+    <span class="k">def</span> <span class="nf">is_shuffled</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">shuffle</span>
+
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span><span class="o">.</span><span class="n">is_shuffled</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">is_sharded</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_shards</span> <span class="o">&gt;</span> <span class="mi">1</span>
+
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span><span class="o">.</span><span class="n">is_sharded</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">set_offset</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">offset</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">offset</span> <span class="o">=</span> <span class="n">offset</span>
+        <span class="k">return</span> <span class="bp">self</span></div>
+
+
+<div class="viewcode-block" id="PKSampler"><a class="viewcode-back" href="../../../../api_python/dataset/mindspore.dataset.PKSampler.html#mindspore.dataset.PKSampler">[docs]</a><span class="k">class</span> <span class="nc">PKSampler</span><span class="p">(</span><span class="n">BuiltinSampler</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Samples K elements for each P class in the dataset.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        num_val (int): Number of elements to sample for each class.</span>
+<span class="sd">        num_class (int, optional): Number of classes to sample (default=None, sample all classes).</span>
+<span class="sd">            The parameter does not support to specify currently.</span>
+<span class="sd">        shuffle (bool, optional): If True, the class IDs are shuffled, otherwise it will not be</span>
+<span class="sd">            shuffled (default=False).</span>
+<span class="sd">        class_column (str, optional): Name of column with class labels for MindDataset (default=&#39;label&#39;).</span>
+<span class="sd">        num_samples (int, optional): The number of samples to draw (default=None, which means sample all elements).</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; # creates a PKSampler that will get 3 samples from every class.</span>
+<span class="sd">        &gt;&gt;&gt; sampler = ds.PKSampler(3)</span>
+<span class="sd">        &gt;&gt;&gt; dataset = ds.ImageFolderDataset(image_folder_dataset_dir,</span>
+<span class="sd">        ...                                 num_parallel_workers=8,</span>
+<span class="sd">        ...                                 sampler=sampler)</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If shuffle is not a boolean value.</span>
+<span class="sd">        TypeError: If class_column is not a str value.</span>
+<span class="sd">        TypeError: If num_samples is not an integer value.</span>
+<span class="sd">        NotImplementedError: If num_class is not None.</span>
+<span class="sd">        RuntimeError: If num_val is not a positive value.</span>
+<span class="sd">        ValueError: If num_samples is a negative value.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">num_val</span><span class="p">,</span> <span class="n">num_class</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">shuffle</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">class_column</span><span class="o">=</span><span class="s1">&#39;label&#39;</span><span class="p">,</span> <span class="n">num_samples</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">num_val</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;num_val must be integer but was: </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">num_val</span><span class="p">))</span>
+
+        <span class="k">if</span> <span class="n">num_class</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">&quot;Not supported to specify num_class for PKSampler.&quot;</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">shuffle</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;shuffle must be a boolean value but was: </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">shuffle</span><span class="p">))</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">class_column</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;class_column must be a str value but was: </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">class_column</span><span class="p">))</span>
+
+        <span class="k">if</span> <span class="n">num_samples</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">num_samples</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;num_samples must be integer but was: </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">num_samples</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">num_samples</span> <span class="o">&lt;</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">num_samples</span> <span class="o">&gt;</span> <span class="n">validator</span><span class="o">.</span><span class="n">INT64_MAX</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;num_samples exceeds the boundary between </span><span class="si">{}</span><span class="s2"> and </span><span class="si">{}</span><span class="s2">(INT64_MAX)!&quot;</span>
+                                 <span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">validator</span><span class="o">.</span><span class="n">INT64_MAX</span><span class="p">))</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">num_val</span> <span class="o">=</span> <span class="n">num_val</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">shuffle</span> <span class="o">=</span> <span class="n">shuffle</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">class_column</span> <span class="o">=</span> <span class="n">class_column</span>  <span class="c1"># work for minddataset</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">num_samples</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot; Parse the sampler.&quot;&quot;&quot;</span>
+        <span class="n">num_samples</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_samples</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_samples</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mi">0</span>
+        <span class="n">shuffle</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">shuffle</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">shuffle</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">False</span>
+        <span class="n">c_sampler</span> <span class="o">=</span> <span class="n">cde</span><span class="o">.</span><span class="n">PKSamplerObj</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">num_val</span><span class="p">,</span> <span class="n">shuffle</span><span class="p">,</span> <span class="n">num_samples</span><span class="p">)</span>
+        <span class="n">c_child_sampler</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">parse_child</span><span class="p">()</span>
+        <span class="n">c_sampler</span><span class="o">.</span><span class="n">add_child</span><span class="p">(</span><span class="n">c_child_sampler</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">c_sampler</span>
+
+    <span class="k">def</span> <span class="nf">is_shuffled</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">shuffle</span>
+
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span><span class="o">.</span><span class="n">is_shuffled</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">is_sharded</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">False</span>
+
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span><span class="o">.</span><span class="n">is_sharded</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">parse_for_minddataset</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Parse the sampler for MindRecord.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">class_column</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">class_column</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;class_column should be a not empty string value, </span><span class="se">\</span>
+<span class="s2">                    but got class_column: </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">class_column</span><span class="p">))</span>
+        <span class="n">num_samples</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_samples</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_samples</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mi">0</span>
+        <span class="n">c_sampler</span> <span class="o">=</span> <span class="n">cde</span><span class="o">.</span><span class="n">MindrecordPkSampler</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">num_val</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">class_column</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">shuffle</span><span class="p">,</span> <span class="n">num_samples</span><span class="p">)</span>
+        <span class="n">c_child_sampler</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">parse_child_for_minddataset</span><span class="p">()</span>
+        <span class="n">c_sampler</span><span class="o">.</span><span class="n">add_child</span><span class="p">(</span><span class="n">c_child_sampler</span><span class="p">)</span>
+        <span class="n">c_sampler</span><span class="o">.</span><span class="n">set_num_samples</span><span class="p">(</span><span class="n">num_samples</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">c_sampler</span></div>
+
+
+<div class="viewcode-block" id="RandomSampler"><a class="viewcode-back" href="../../../../api_python/dataset/mindspore.dataset.RandomSampler.html#mindspore.dataset.RandomSampler">[docs]</a><span class="k">class</span> <span class="nc">RandomSampler</span><span class="p">(</span><span class="n">BuiltinSampler</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Samples the elements randomly.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        replacement (bool, optional): If True, put the sample ID back for the next draw (default=False).</span>
+<span class="sd">        num_samples (int, optional): Number of elements to sample (default=None, which means sample all elements).</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; # creates a RandomSampler</span>
+<span class="sd">        &gt;&gt;&gt; sampler = ds.RandomSampler()</span>
+<span class="sd">        &gt;&gt;&gt; dataset = ds.ImageFolderDataset(image_folder_dataset_dir,</span>
+<span class="sd">        ...                                 num_parallel_workers=8,</span>
+<span class="sd">        ...                                 sampler=sampler)</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If replacement is not a boolean value.</span>
+<span class="sd">        TypeError: If num_samples is not an integer value.</span>
+<span class="sd">        ValueError: If num_samples is a negative value.</span>
+<span class="sd">     &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">replacement</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">num_samples</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">replacement</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;replacement must be a boolean value but was: </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">replacement</span><span class="p">))</span>
+
+        <span class="k">if</span> <span class="n">num_samples</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">num_samples</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;num_samples must be integer but was: </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">num_samples</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">num_samples</span> <span class="o">&lt;</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">num_samples</span> <span class="o">&gt;</span> <span class="n">validator</span><span class="o">.</span><span class="n">INT64_MAX</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;num_samples exceeds the boundary between </span><span class="si">{}</span><span class="s2"> and </span><span class="si">{}</span><span class="s2">(INT64_MAX)!&quot;</span>
+                                 <span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">validator</span><span class="o">.</span><span class="n">INT64_MAX</span><span class="p">))</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">deterministic</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">replacement</span> <span class="o">=</span> <span class="n">replacement</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">reshuffle_each_epoch</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">num_samples</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot; Parse the sampler.&quot;&quot;&quot;</span>
+        <span class="n">num_samples</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_samples</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_samples</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mi">0</span>
+        <span class="n">replacement</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">replacement</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">replacement</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">False</span>
+        <span class="n">c_sampler</span> <span class="o">=</span> <span class="n">cde</span><span class="o">.</span><span class="n">RandomSamplerObj</span><span class="p">(</span><span class="n">replacement</span><span class="p">,</span> <span class="n">num_samples</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">reshuffle_each_epoch</span><span class="p">)</span>
+        <span class="n">c_child_sampler</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">parse_child</span><span class="p">()</span>
+        <span class="n">c_sampler</span><span class="o">.</span><span class="n">add_child</span><span class="p">(</span><span class="n">c_child_sampler</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">c_sampler</span>
+
+    <span class="k">def</span> <span class="nf">parse_for_minddataset</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Parse the sampler for MindRecord.&quot;&quot;&quot;</span>
+        <span class="n">num_samples</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_samples</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_samples</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mi">0</span>
+        <span class="n">c_sampler</span> <span class="o">=</span> <span class="n">cde</span><span class="o">.</span><span class="n">MindrecordRandomSampler</span><span class="p">(</span><span class="n">num_samples</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">replacement</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">reshuffle_each_epoch</span><span class="p">)</span>
+        <span class="n">c_child_sampler</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">parse_child_for_minddataset</span><span class="p">()</span>
+        <span class="n">c_sampler</span><span class="o">.</span><span class="n">add_child</span><span class="p">(</span><span class="n">c_child_sampler</span><span class="p">)</span>
+        <span class="n">c_sampler</span><span class="o">.</span><span class="n">set_num_samples</span><span class="p">(</span><span class="n">num_samples</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">c_sampler</span>
+
+    <span class="k">def</span> <span class="nf">is_shuffled</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">True</span>
+
+    <span class="k">def</span> <span class="nf">is_sharded</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">False</span>
+
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span><span class="o">.</span><span class="n">is_sharded</span><span class="p">()</span></div>
+
+
+<div class="viewcode-block" id="SequentialSampler"><a class="viewcode-back" href="../../../../api_python/dataset/mindspore.dataset.SequentialSampler.html#mindspore.dataset.SequentialSampler">[docs]</a><span class="k">class</span> <span class="nc">SequentialSampler</span><span class="p">(</span><span class="n">BuiltinSampler</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Samples the dataset elements sequentially that is equivalent to not using a sampler.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        start_index (int, optional): Index to start sampling at. (default=None, start at first ID)</span>
+<span class="sd">        num_samples (int, optional): Number of elements to sample (default=None, which means sample all elements).</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; # creates a SequentialSampler</span>
+<span class="sd">        &gt;&gt;&gt; sampler = ds.SequentialSampler()</span>
+<span class="sd">        &gt;&gt;&gt; dataset = ds.ImageFolderDataset(image_folder_dataset_dir,</span>
+<span class="sd">        ...                                 num_parallel_workers=8,</span>
+<span class="sd">        ...                                 sampler=sampler)</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If start_index is not an integer value.</span>
+<span class="sd">        TypeError: If num_samples is not an integer value.</span>
+<span class="sd">        RuntimeError: If start_index is a negative value.</span>
+<span class="sd">        ValueError: If num_samples is a negative value.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">start_index</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">num_samples</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">start_index</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">start_index</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;start_index must be integer but was: </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">start_index</span><span class="p">))</span>
+
+        <span class="k">if</span> <span class="n">num_samples</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">num_samples</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;num_samples must be integer but was: </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">num_samples</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">num_samples</span> <span class="o">&lt;</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">num_samples</span> <span class="o">&gt;</span> <span class="n">validator</span><span class="o">.</span><span class="n">INT64_MAX</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;num_samples exceeds the boundary between </span><span class="si">{}</span><span class="s2"> and </span><span class="si">{}</span><span class="s2">(INT64_MAX)!&quot;</span>
+                                 <span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">validator</span><span class="o">.</span><span class="n">INT64_MAX</span><span class="p">))</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">start_index</span> <span class="o">=</span> <span class="n">start_index</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">num_samples</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot; Parse the sampler.&quot;&quot;&quot;</span>
+        <span class="n">start_index</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">start_index</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">start_index</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mi">0</span>
+        <span class="n">num_samples</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_samples</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_samples</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mi">0</span>
+        <span class="n">c_sampler</span> <span class="o">=</span> <span class="n">cde</span><span class="o">.</span><span class="n">SequentialSamplerObj</span><span class="p">(</span><span class="n">start_index</span><span class="p">,</span> <span class="n">num_samples</span><span class="p">)</span>
+        <span class="n">c_child_sampler</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">parse_child</span><span class="p">()</span>
+        <span class="n">c_sampler</span><span class="o">.</span><span class="n">add_child</span><span class="p">(</span><span class="n">c_child_sampler</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">c_sampler</span>
+
+    <span class="k">def</span> <span class="nf">parse_for_minddataset</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Parse the sampler for MindRecord.&quot;&quot;&quot;</span>
+        <span class="n">start_index</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">start_index</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">start_index</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mi">0</span>
+        <span class="n">num_samples</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_samples</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_samples</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mi">0</span>
+        <span class="n">c_sampler</span> <span class="o">=</span> <span class="n">cde</span><span class="o">.</span><span class="n">MindrecordSequentialSampler</span><span class="p">(</span><span class="n">num_samples</span><span class="p">,</span> <span class="n">start_index</span><span class="p">)</span>
+        <span class="n">c_child_sampler</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">parse_child_for_minddataset</span><span class="p">()</span>
+        <span class="n">c_sampler</span><span class="o">.</span><span class="n">add_child</span><span class="p">(</span><span class="n">c_child_sampler</span><span class="p">)</span>
+        <span class="n">c_sampler</span><span class="o">.</span><span class="n">set_num_samples</span><span class="p">(</span><span class="n">num_samples</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">c_sampler</span>
+
+    <span class="k">def</span> <span class="nf">is_shuffled</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">False</span>
+
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span><span class="o">.</span><span class="n">is_shuffled</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">is_sharded</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">False</span>
+
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span><span class="o">.</span><span class="n">is_sharded</span><span class="p">()</span></div>
+
+
+<div class="viewcode-block" id="SubsetSampler"><a class="viewcode-back" href="../../../../api_python/dataset/mindspore.dataset.SubsetSampler.html#mindspore.dataset.SubsetSampler">[docs]</a><span class="k">class</span> <span class="nc">SubsetSampler</span><span class="p">(</span><span class="n">BuiltinSampler</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Samples the elements from a sequence of indices.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        indices (Any iterable Python object but string): A sequence of indices.</span>
+<span class="sd">        num_samples (int, optional): Number of elements to sample (default=None, which means sample all elements).</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; indices = [0, 1, 2, 3, 4, 5]</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; # creates a SubsetSampler, will sample from the provided indices</span>
+<span class="sd">        &gt;&gt;&gt; sampler = ds.SubsetSampler(indices)</span>
+<span class="sd">        &gt;&gt;&gt; dataset = ds.ImageFolderDataset(image_folder_dataset_dir,</span>
+<span class="sd">        ...                                 num_parallel_workers=8,</span>
+<span class="sd">        ...                                 sampler=sampler)</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If type of indices element is not a number.</span>
+<span class="sd">        TypeError: If num_samples is not an integer value.</span>
+<span class="sd">        ValueError: If num_samples is a negative value.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">indices</span><span class="p">,</span> <span class="n">num_samples</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="k">def</span> <span class="nf">_get_sample_ids_as_list</span><span class="p">(</span><span class="n">sampler</span><span class="p">,</span> <span class="n">number_of_samples</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">number_of_samples</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">sampler</span><span class="p">)</span>
+
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">sampler</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+                <span class="k">return</span> <span class="n">sampler</span><span class="p">[:</span><span class="n">number_of_samples</span><span class="p">]</span>
+
+            <span class="k">return</span> <span class="p">[</span><span class="n">sample_id</span> <span class="k">for</span> <span class="n">sample_id</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">sampler</span><span class="p">,</span> <span class="nb">range</span><span class="p">(</span><span class="n">number_of_samples</span><span class="p">))]</span>
+
+        <span class="k">if</span> <span class="n">num_samples</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">num_samples</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;num_samples must be integer but was: </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">num_samples</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">num_samples</span> <span class="o">&lt;</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">num_samples</span> <span class="o">&gt;</span> <span class="n">validator</span><span class="o">.</span><span class="n">INT64_MAX</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;num_samples exceeds the boundary between </span><span class="si">{}</span><span class="s2"> and </span><span class="si">{}</span><span class="s2">(INT64_MAX)!&quot;</span>
+                                 <span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">validator</span><span class="o">.</span><span class="n">INT64_MAX</span><span class="p">))</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">indices</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">validator</span><span class="o">.</span><span class="n">is_iterable</span><span class="p">(</span><span class="n">indices</span><span class="p">):</span>
+            <span class="n">indices</span> <span class="o">=</span> <span class="n">_get_sample_ids_as_list</span><span class="p">(</span><span class="n">indices</span><span class="p">,</span> <span class="n">num_samples</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">indices</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
+            <span class="n">indices</span> <span class="o">=</span> <span class="p">[</span><span class="n">indices</span><span class="p">]</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s1">&#39;Unsupported sampler object of type (</span><span class="si">{}</span><span class="s1">)&#39;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">indices</span><span class="p">)))</span>
+
+        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">item</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">indices</span><span class="p">):</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">)):</span>
+                <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;SubsetSampler: Type of indices element must be int, &quot;</span>
+                                <span class="s2">&quot;but got list[</span><span class="si">{}</span><span class="s2">]: </span><span class="si">{}</span><span class="s2">, type: </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="n">item</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="n">item</span><span class="p">)))</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">indices</span> <span class="o">=</span> <span class="n">indices</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">num_samples</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot; Parse the sampler.&quot;&quot;&quot;</span>
+        <span class="n">num_samples</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_samples</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_samples</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mi">0</span>
+        <span class="n">c_sampler</span> <span class="o">=</span> <span class="n">cde</span><span class="o">.</span><span class="n">SubsetSamplerObj</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">indices</span><span class="p">,</span> <span class="n">num_samples</span><span class="p">)</span>
+        <span class="n">c_child_sampler</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">parse_child</span><span class="p">()</span>
+        <span class="n">c_sampler</span><span class="o">.</span><span class="n">add_child</span><span class="p">(</span><span class="n">c_child_sampler</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">c_sampler</span>
+
+    <span class="k">def</span> <span class="nf">is_shuffled</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+
+    <span class="k">def</span> <span class="nf">is_sharded</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">False</span>
+
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span><span class="o">.</span><span class="n">is_sharded</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">parse_for_minddataset</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Parse the sampler for MindRecord.&quot;&quot;&quot;</span>
+        <span class="n">c_sampler</span> <span class="o">=</span> <span class="n">cde</span><span class="o">.</span><span class="n">MindrecordSubsetSampler</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">indices</span><span class="p">)</span>
+        <span class="n">c_child_sampler</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">parse_child_for_minddataset</span><span class="p">()</span>
+        <span class="n">c_sampler</span><span class="o">.</span><span class="n">add_child</span><span class="p">(</span><span class="n">c_child_sampler</span><span class="p">)</span>
+        <span class="n">c_sampler</span><span class="o">.</span><span class="n">set_num_samples</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">get_num_samples</span><span class="p">())</span>
+        <span class="k">return</span> <span class="n">c_sampler</span>
+
+    <span class="k">def</span> <span class="nf">get_num_samples</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="n">num_samples</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">get_num_samples</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">num_samples</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">indices</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="nb">min</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">indices</span><span class="p">),</span> <span class="n">num_samples</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="SubsetRandomSampler"><a class="viewcode-back" href="../../../../api_python/dataset/mindspore.dataset.SubsetRandomSampler.html#mindspore.dataset.SubsetRandomSampler">[docs]</a><span class="k">class</span> <span class="nc">SubsetRandomSampler</span><span class="p">(</span><span class="n">SubsetSampler</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Samples the elements randomly from a sequence of indices.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        indices (Any iterable Python object but string): A sequence of indices.</span>
+<span class="sd">        num_samples (int, optional): Number of elements to sample (default=None, which means sample all elements).</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; indices = [0, 1, 2, 3, 7, 88, 119]</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; # create a SubsetRandomSampler, will sample from the provided indices</span>
+<span class="sd">        &gt;&gt;&gt; sampler = ds.SubsetRandomSampler(indices)</span>
+<span class="sd">        &gt;&gt;&gt; data = ds.ImageFolderDataset(image_folder_dataset_dir, num_parallel_workers=8, sampler=sampler)</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If type of indices element is not a number.</span>
+<span class="sd">        TypeError: If num_samples is not an integer value.</span>
+<span class="sd">        ValueError: If num_samples is a negative value.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot; Parse the sampler.&quot;&quot;&quot;</span>
+        <span class="n">num_samples</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_samples</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_samples</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mi">0</span>
+        <span class="n">c_sampler</span> <span class="o">=</span> <span class="n">cde</span><span class="o">.</span><span class="n">SubsetRandomSamplerObj</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">indices</span><span class="p">,</span> <span class="n">num_samples</span><span class="p">)</span>
+        <span class="n">c_child_sampler</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">parse_child</span><span class="p">()</span>
+        <span class="n">c_sampler</span><span class="o">.</span><span class="n">add_child</span><span class="p">(</span><span class="n">c_child_sampler</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">c_sampler</span>
+
+    <span class="k">def</span> <span class="nf">is_shuffled</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">True</span>
+
+    <span class="k">def</span> <span class="nf">parse_for_minddataset</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Parse the sampler for MindRecord.&quot;&quot;&quot;</span>
+        <span class="n">c_sampler</span> <span class="o">=</span> <span class="n">cde</span><span class="o">.</span><span class="n">MindrecordSubsetSampler</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">indices</span><span class="p">,</span> <span class="n">ds</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">get_seed</span><span class="p">())</span>
+        <span class="n">c_child_sampler</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">parse_child_for_minddataset</span><span class="p">()</span>
+        <span class="n">c_sampler</span><span class="o">.</span><span class="n">add_child</span><span class="p">(</span><span class="n">c_child_sampler</span><span class="p">)</span>
+        <span class="n">c_sampler</span><span class="o">.</span><span class="n">set_num_samples</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">get_num_samples</span><span class="p">())</span>
+        <span class="k">return</span> <span class="n">c_sampler</span></div>
+
+
+<span class="k">class</span> <span class="nc">IterSampler</span><span class="p">(</span><span class="n">Sampler</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    User provided an iterable object without inheriting from our Sampler class.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        This class exists to allow handshake logic between dataset operators and user defined samplers.</span>
+<span class="sd">        By constructing this object we avoid the user having to inherit from our Sampler class.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        sampler (iterable object): an user defined iterable object.</span>
+<span class="sd">        num_samples (int, optional): Number of elements to sample (default=None, which means sample all elements).</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; class MySampler:</span>
+<span class="sd">        ...     def __iter__(self):</span>
+<span class="sd">        ...         for i in range(99, -1, -1):</span>
+<span class="sd">        ...             yield i</span>
+
+<span class="sd">        &gt;&gt;&gt; # creates an IterSampler</span>
+<span class="sd">        &gt;&gt;&gt; sampler = ds.IterSampler(sampler=MySampler())</span>
+<span class="sd">        &gt;&gt;&gt; dataset = ds.ImageFolderDataset(image_folder_dataset_dir,</span>
+<span class="sd">        ...                                 num_parallel_workers=8,</span>
+<span class="sd">        ...                                 sampler=sampler)</span>
+<span class="sd">     &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sampler</span><span class="p">,</span> <span class="n">num_samples</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">num_samples</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">num_samples</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">sampler</span><span class="p">))</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">num_samples</span><span class="o">=</span><span class="n">num_samples</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sampler</span> <span class="o">=</span> <span class="n">sampler</span>
+
+    <span class="k">def</span> <span class="fm">__iter__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="nb">iter</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sampler</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="WeightedRandomSampler"><a class="viewcode-back" href="../../../../api_python/dataset/mindspore.dataset.WeightedRandomSampler.html#mindspore.dataset.WeightedRandomSampler">[docs]</a><span class="k">class</span> <span class="nc">WeightedRandomSampler</span><span class="p">(</span><span class="n">BuiltinSampler</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Samples the elements from [0, len(weights) - 1] randomly with the given weights (probabilities).</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        weights (list[float, int]): A sequence of weights, not necessarily summing up to 1.</span>
+<span class="sd">        num_samples (int, optional): Number of elements to sample (default=None, which means sample all elements).</span>
+<span class="sd">        replacement (bool): If True, put the sample ID back for the next draw (default=True).</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; weights = [0.9, 0.01, 0.4, 0.8, 0.1, 0.1, 0.3]</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; # creates a WeightedRandomSampler that will sample 4 elements without replacement</span>
+<span class="sd">        &gt;&gt;&gt; sampler = ds.WeightedRandomSampler(weights, 4)</span>
+<span class="sd">        &gt;&gt;&gt; dataset = ds.ImageFolderDataset(image_folder_dataset_dir,</span>
+<span class="sd">        ...                                 num_parallel_workers=8,</span>
+<span class="sd">        ...                                 sampler=sampler)</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If type of weights element is not a number.</span>
+<span class="sd">        TypeError: If num_samples is not an integer value.</span>
+<span class="sd">        TypeError: If replacement is not a boolean value.</span>
+<span class="sd">        RuntimeError: If `weights` is empty or all zero.</span>
+<span class="sd">        ValueError: If num_samples is a negative value.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">weights</span><span class="p">,</span> <span class="n">num_samples</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">replacement</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">weights</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+            <span class="n">weights</span> <span class="o">=</span> <span class="p">[</span><span class="n">weights</span><span class="p">]</span>
+
+        <span class="k">for</span> <span class="n">ind</span><span class="p">,</span> <span class="n">w</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">weights</span><span class="p">):</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">w</span><span class="p">,</span> <span class="n">numbers</span><span class="o">.</span><span class="n">Number</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;type of weights element must be number, &quot;</span>
+                                <span class="s2">&quot;but got w[</span><span class="si">{}</span><span class="s2">]: </span><span class="si">{}</span><span class="s2">, type: </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">ind</span><span class="p">,</span> <span class="n">w</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="n">w</span><span class="p">)))</span>
+
+        <span class="k">if</span> <span class="n">num_samples</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">num_samples</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;num_samples must be integer but was: </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">num_samples</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">num_samples</span> <span class="o">&lt;</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">num_samples</span> <span class="o">&gt;</span> <span class="n">validator</span><span class="o">.</span><span class="n">INT64_MAX</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;num_samples exceeds the boundary between </span><span class="si">{}</span><span class="s2"> and </span><span class="si">{}</span><span class="s2">(INT64_MAX)!&quot;</span>
+                                 <span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">validator</span><span class="o">.</span><span class="n">INT64_MAX</span><span class="p">))</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">replacement</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;replacement must be a boolean value but was: </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">replacement</span><span class="p">))</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">weights</span> <span class="o">=</span> <span class="n">weights</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">replacement</span> <span class="o">=</span> <span class="n">replacement</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">num_samples</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">parse</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot; Parse the sampler.&quot;&quot;&quot;</span>
+        <span class="n">num_samples</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_samples</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_samples</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mi">0</span>
+        <span class="n">replacement</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">replacement</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">replacement</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">True</span>
+        <span class="n">c_sampler</span> <span class="o">=</span> <span class="n">cde</span><span class="o">.</span><span class="n">WeightedRandomSamplerObj</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">weights</span><span class="p">,</span> <span class="n">num_samples</span><span class="p">,</span> <span class="n">replacement</span><span class="p">)</span>
+        <span class="n">c_child_sampler</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">parse_child</span><span class="p">()</span>
+        <span class="n">c_sampler</span><span class="o">.</span><span class="n">add_child</span><span class="p">(</span><span class="n">c_child_sampler</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">c_sampler</span>
+
+    <span class="k">def</span> <span class="nf">is_shuffled</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">True</span>
+
+    <span class="k">def</span> <span class="nf">is_sharded</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">False</span>
+
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">child_sampler</span><span class="o">.</span><span class="n">is_sharded</span><span class="p">()</span></div>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

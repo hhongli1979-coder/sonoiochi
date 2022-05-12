@@ -1,0 +1,427 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.dataset.vision.utils &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../../" src="../../../../_static/documentation_options.js"></script>
+        <script src="../../../../_static/jquery.js"></script>
+        <script src="../../../../_static/underscore.js"></script>
+        <script src="../../../../_static/doctools.js"></script>
+        <script src="../../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.dataset.vision.utils</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.dataset.vision.utils</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2019 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">Interpolation Mode, Resampling Filters</span>
+<span class="sd">&quot;&quot;&quot;</span>
+<span class="kn">from</span> <span class="nn">enum</span> <span class="kn">import</span> <span class="n">Enum</span><span class="p">,</span> <span class="n">IntEnum</span>
+
+
+<div class="viewcode-block" id="Inter"><a class="viewcode-back" href="../../../../api_python/dataset_vision/mindspore.dataset.vision.Inter.html#mindspore.dataset.vision.Inter">[docs]</a><span class="k">class</span> <span class="nc">Inter</span><span class="p">(</span><span class="n">IntEnum</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Interpolation Modes.</span>
+
+<span class="sd">    Possible enumeration values are: Inter.NEAREST, Inter.ANTIALIAS, Inter.LINEAR, Inter.BILINEAR, Inter.CUBIC,</span>
+<span class="sd">    Inter.BICUBIC, Inter.AREA, Inter.PILCUBIC.</span>
+
+<span class="sd">    - Inter.NEAREST: means interpolation method is nearest-neighbor interpolation.</span>
+<span class="sd">    - Inter.ANTIALIAS: means the interpolation method is antialias interpolation.</span>
+<span class="sd">    - Inter.LINEAR: means interpolation method is bilinear interpolation, here is the same as Inter.BILINEAR.</span>
+<span class="sd">    - Inter.BILINEAR: means interpolation method is bilinear interpolation.</span>
+<span class="sd">    - Inter.CUBIC: means the interpolation method is bicubic interpolation, here is the same as Inter.BICUBIC.</span>
+<span class="sd">    - Inter.BICUBIC: means the interpolation method is bicubic interpolation.</span>
+<span class="sd">    - Inter.AREA: means interpolation method is pixel area interpolation.</span>
+<span class="sd">    - Inter.PILCUBIC: means interpolation method is bicubic interpolation like implemented in pillow, input</span>
+<span class="sd">      should be in 3 channels format.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">NEAREST</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="n">ANTIALIAS</span> <span class="o">=</span> <span class="mi">1</span>
+    <span class="n">BILINEAR</span> <span class="o">=</span> <span class="n">LINEAR</span> <span class="o">=</span> <span class="mi">2</span>
+    <span class="n">BICUBIC</span> <span class="o">=</span> <span class="n">CUBIC</span> <span class="o">=</span> <span class="mi">3</span>
+    <span class="n">AREA</span> <span class="o">=</span> <span class="mi">4</span>
+    <span class="n">PILCUBIC</span> <span class="o">=</span> <span class="mi">5</span></div>
+
+
+<div class="viewcode-block" id="Border"><a class="viewcode-back" href="../../../../api_python/dataset_vision/mindspore.dataset.vision.Border.html#mindspore.dataset.vision.Border">[docs]</a><span class="k">class</span> <span class="nc">Border</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">Enum</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Padding Mode, Border Type.</span>
+
+<span class="sd">    Possible enumeration values are: Border.CONSTANT, Border.EDGE, Border.REFLECT, Border.SYMMETRIC.</span>
+
+<span class="sd">    - Border.CONSTANT: means it fills the border with constant values.</span>
+<span class="sd">    - Border.EDGE: means it pads with the last value on the edge.</span>
+<span class="sd">    - Border.REFLECT: means it reflects the values on the edge omitting the last value of edge.</span>
+<span class="sd">    - Border.SYMMETRIC: means it reflects the values on the edge repeating the last value of edge.</span>
+
+<span class="sd">    Note: This class derived from class str to support json serializable.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">CONSTANT</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;constant&quot;</span>
+    <span class="n">EDGE</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;edge&quot;</span>
+    <span class="n">REFLECT</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;reflect&quot;</span>
+    <span class="n">SYMMETRIC</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;symmetric&quot;</span></div>
+
+
+<div class="viewcode-block" id="ImageBatchFormat"><a class="viewcode-back" href="../../../../api_python/dataset_vision/mindspore.dataset.vision.ImageBatchFormat.html#mindspore.dataset.vision.ImageBatchFormat">[docs]</a><span class="k">class</span> <span class="nc">ImageBatchFormat</span><span class="p">(</span><span class="n">IntEnum</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Data Format of images after batch operation.</span>
+
+<span class="sd">    Possible enumeration values are: ImageBatchFormat.NHWC, ImageBatchFormat.NCHW.</span>
+
+<span class="sd">    - ImageBatchFormat.NHWC: in orders like, batch N, height H, width W, channels C to store the data.</span>
+<span class="sd">    - ImageBatchFormat.NCHW: in orders like, batch N, channels C, height H, width W to store the data.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">NHWC</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="n">NCHW</span> <span class="o">=</span> <span class="mi">1</span></div>
+
+
+<span class="k">class</span> <span class="nc">ConvertMode</span><span class="p">(</span><span class="n">IntEnum</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    The color conversion mode.</span>
+
+<span class="sd">    Possible enumeration values are as follows:</span>
+
+<span class="sd">    - ConvertMode.COLOR_BGR2BGRA: convert BGR format images to BGRA format images.</span>
+<span class="sd">    - ConvertMode.COLOR_RGB2RGBA: convert RGB format images to RGBA format images.</span>
+<span class="sd">    - ConvertMode.COLOR_BGRA2BGR: convert BGRA format images to BGR format images.</span>
+<span class="sd">    - ConvertMode.COLOR_RGBA2RGB: convert RGBA format images to RGB format images.</span>
+<span class="sd">    - ConvertMode.COLOR_BGR2RGBA: convert BGR format images to RGBA format images.</span>
+<span class="sd">    - ConvertMode.COLOR_RGB2BGRA: convert RGB format images to BGRA format images.</span>
+<span class="sd">    - ConvertMode.COLOR_RGBA2BGR: convert RGBA format images to BGR format images.</span>
+<span class="sd">    - ConvertMode.COLOR_BGRA2RGB: convert BGRA format images to RGB format images.</span>
+<span class="sd">    - ConvertMode.COLOR_BGR2RGB: convert BGR format images to RGB format images.</span>
+<span class="sd">    - ConvertMode.COLOR_RGB2BGR: convert RGB format images to BGR format images.</span>
+<span class="sd">    - ConvertMode.COLOR_BGRA2RGBA: convert BGRA format images to RGBA format images.</span>
+<span class="sd">    - ConvertMode.COLOR_RGBA2BGRA: convert RGBA format images to BGRA format images.</span>
+<span class="sd">    - ConvertMode.COLOR_BGR2GRAY: convert BGR format images to GRAY format images.</span>
+<span class="sd">    - ConvertMode.COLOR_RGB2GRAY: convert RGB format images to GRAY format images.</span>
+<span class="sd">    - ConvertMode.COLOR_GRAY2BGR: convert GRAY format images to BGR format images.</span>
+<span class="sd">    - ConvertMode.COLOR_GRAY2RGB: convert GRAY format images to RGB format images.</span>
+<span class="sd">    - ConvertMode.COLOR_GRAY2BGRA: convert GRAY format images to BGRA format images.</span>
+<span class="sd">    - ConvertMode.COLOR_GRAY2RGBA: convert GRAY format images to RGBA format images.</span>
+<span class="sd">    - ConvertMode.COLOR_BGRA2GRAY: convert BGRA format images to GRAY format images.</span>
+<span class="sd">    - ConvertMode.COLOR_RGBA2GRAY: convert RGBA format images to GRAY format images.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">COLOR_BGR2BGRA</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="n">COLOR_RGB2RGBA</span> <span class="o">=</span> <span class="n">COLOR_BGR2BGRA</span>
+    <span class="n">COLOR_BGRA2BGR</span> <span class="o">=</span> <span class="mi">1</span>
+    <span class="n">COLOR_RGBA2RGB</span> <span class="o">=</span> <span class="n">COLOR_BGRA2BGR</span>
+    <span class="n">COLOR_BGR2RGBA</span> <span class="o">=</span> <span class="mi">2</span>
+    <span class="n">COLOR_RGB2BGRA</span> <span class="o">=</span> <span class="n">COLOR_BGR2RGBA</span>
+    <span class="n">COLOR_RGBA2BGR</span> <span class="o">=</span> <span class="mi">3</span>
+    <span class="n">COLOR_BGRA2RGB</span> <span class="o">=</span> <span class="n">COLOR_RGBA2BGR</span>
+    <span class="n">COLOR_BGR2RGB</span> <span class="o">=</span> <span class="mi">4</span>
+    <span class="n">COLOR_RGB2BGR</span> <span class="o">=</span> <span class="n">COLOR_BGR2RGB</span>
+    <span class="n">COLOR_BGRA2RGBA</span> <span class="o">=</span> <span class="mi">5</span>
+    <span class="n">COLOR_RGBA2BGRA</span> <span class="o">=</span> <span class="n">COLOR_BGRA2RGBA</span>
+    <span class="n">COLOR_BGR2GRAY</span> <span class="o">=</span> <span class="mi">6</span>
+    <span class="n">COLOR_RGB2GRAY</span> <span class="o">=</span> <span class="mi">7</span>
+    <span class="n">COLOR_GRAY2BGR</span> <span class="o">=</span> <span class="mi">8</span>
+    <span class="n">COLOR_GRAY2RGB</span> <span class="o">=</span> <span class="n">COLOR_GRAY2BGR</span>
+    <span class="n">COLOR_GRAY2BGRA</span> <span class="o">=</span> <span class="mi">9</span>
+    <span class="n">COLOR_GRAY2RGBA</span> <span class="o">=</span> <span class="n">COLOR_GRAY2BGRA</span>
+    <span class="n">COLOR_BGRA2GRAY</span> <span class="o">=</span> <span class="mi">10</span>
+    <span class="n">COLOR_RGBA2GRAY</span> <span class="o">=</span> <span class="mi">11</span>
+
+
+<div class="viewcode-block" id="SliceMode"><a class="viewcode-back" href="../../../../api_python/dataset_vision/mindspore.dataset.vision.SliceMode.html#mindspore.dataset.vision.SliceMode">[docs]</a><span class="k">class</span> <span class="nc">SliceMode</span><span class="p">(</span><span class="n">IntEnum</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Mode to Slice Tensor into multiple parts.</span>
+
+<span class="sd">    Possible enumeration values are: SliceMode.PAD, SliceMode.DROP.</span>
+
+<span class="sd">    - SliceMode.PAD: pad some pixels before slice the Tensor if needed.</span>
+<span class="sd">    - SliceMode.DROP: drop remainder pixels before slice the Tensor if needed.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">PAD</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="n">DROP</span> <span class="o">=</span> <span class="mi">1</span></div>
+
+
+<span class="k">class</span> <span class="nc">AutoAugmentPolicy</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">Enum</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    AutoAugment policy for different datasets.</span>
+
+<span class="sd">    Possible enumeration values are: AutoAugmentPolicy.IMAGENET, AutoAugmentPolicy.CIFAR10,</span>
+<span class="sd">    AutoAugmentPolicy.SVHN.</span>
+
+<span class="sd">    Each policy contains 25 pairs of augmentation operations. When using AutoAugment, each image is randomly</span>
+<span class="sd">    transformed with one of these operation pairs. Each pair has 2 different operations. The following shows</span>
+<span class="sd">    all of these augmentation operations, including operation names with their probabilities and random params.</span>
+
+<span class="sd">    - AutoAugmentPolicy.IMAGENET: dataset auto augment policy for ImageNet.</span>
+<span class="sd">        Augmentation operations pair:</span>
+<span class="sd">        [((&quot;Posterize&quot;, 0.4, 8), (&quot;Rotate&quot;, 0.6, 9)),        ((&quot;Solarize&quot;, 0.6, 5), (&quot;AutoContrast&quot;, 0.6, None)),</span>
+<span class="sd">         ((&quot;Equalize&quot;, 0.8, None), (&quot;Equalize&quot;, 0.6, None)), ((&quot;Posterize&quot;, 0.6, 7), (&quot;Posterize&quot;, 0.6, 6)),</span>
+<span class="sd">         ((&quot;Equalize&quot;, 0.4, None), (&quot;Solarize&quot;, 0.2, 4)),    ((&quot;Equalize&quot;, 0.4, None), (&quot;Rotate&quot;, 0.8, 8)),</span>
+<span class="sd">         ((&quot;Solarize&quot;, 0.6, 3), (&quot;Equalize&quot;, 0.6, None)),    ((&quot;Posterize&quot;, 0.8, 5), (&quot;Equalize&quot;, 1.0, None)),</span>
+<span class="sd">         ((&quot;Rotate&quot;, 0.2, 3), (&quot;Solarize&quot;, 0.6, 8)),         ((&quot;Equalize&quot;, 0.6, None), (&quot;Posterize&quot;, 0.4, 6)),</span>
+<span class="sd">         ((&quot;Rotate&quot;, 0.8, 8), (&quot;Color&quot;, 0.4, 0)),            ((&quot;Rotate&quot;, 0.4, 9), (&quot;Equalize&quot;, 0.6, None)),</span>
+<span class="sd">         ((&quot;Equalize&quot;, 0.0, None), (&quot;Equalize&quot;, 0.8, None)), ((&quot;Invert&quot;, 0.6, None), (&quot;Equalize&quot;, 1.0, None)),</span>
+<span class="sd">         ((&quot;Color&quot;, 0.6, 4), (&quot;Contrast&quot;, 1.0, 8)),          ((&quot;Rotate&quot;, 0.8, 8), (&quot;Color&quot;, 1.0, 2)),</span>
+<span class="sd">         ((&quot;Color&quot;, 0.8, 8), (&quot;Solarize&quot;, 0.8, 7)),          ((&quot;Sharpness&quot;, 0.4, 7), (&quot;Invert&quot;, 0.6, None)),</span>
+<span class="sd">         ((&quot;ShearX&quot;, 0.6, 5), (&quot;Equalize&quot;, 1.0, None)),      ((&quot;Color&quot;, 0.4, 0), (&quot;Equalize&quot;, 0.6, None)),</span>
+<span class="sd">         ((&quot;Equalize&quot;, 0.4, None), (&quot;Solarize&quot;, 0.2, 4)),    ((&quot;Solarize&quot;, 0.6, 5), (&quot;AutoContrast&quot;, 0.6, None)),</span>
+<span class="sd">         ((&quot;Invert&quot;, 0.6, None), (&quot;Equalize&quot;, 1.0, None)),   ((&quot;Color&quot;, 0.6, 4), (&quot;Contrast&quot;, 1.0, 8)),</span>
+<span class="sd">         ((&quot;Equalize&quot;, 0.8, None), (&quot;Equalize&quot;, 0.6, None))]</span>
+
+<span class="sd">    - AutoAugmentPolicy.CIFAR10: dataset auto augment policy for Cifar10.</span>
+<span class="sd">        Augmentation operations pair:</span>
+<span class="sd">        [((&quot;Invert&quot;, 0.1, None), (&quot;Contrast&quot;, 0.2, 6)),          ((&quot;Rotate&quot;, 0.7, 2), (&quot;TranslateX&quot;, 0.3, 9)),</span>
+<span class="sd">         ((&quot;Sharpness&quot;, 0.8, 1), (&quot;Sharpness&quot;, 0.9, 3)),         ((&quot;ShearY&quot;, 0.5, 8), (&quot;TranslateY&quot;, 0.7, 9)),</span>
+<span class="sd">         ((&quot;AutoContrast&quot;, 0.5, None), (&quot;Equalize&quot;, 0.9, None)), ((&quot;ShearY&quot;, 0.2, 7), (&quot;Posterize&quot;, 0.3, 7)),</span>
+<span class="sd">         ((&quot;Color&quot;, 0.4, 3), (&quot;Brightness&quot;, 0.6, 7)),            ((&quot;Sharpness&quot;, 0.3, 9), (&quot;Brightness&quot;, 0.7, 9)),</span>
+<span class="sd">         ((&quot;Equalize&quot;, 0.6, None), (&quot;Equalize&quot;, 0.5, None)),     ((&quot;Contrast&quot;, 0.6, 7), (&quot;Sharpness&quot;, 0.6, 5)),</span>
+<span class="sd">         ((&quot;Color&quot;, 0.7, 7), (&quot;TranslateX&quot;, 0.5, 8)),            ((&quot;Equalize&quot;, 0.3, None), (&quot;AutoContrast&quot;, 0.4, None)),</span>
+<span class="sd">         ((&quot;TranslateY&quot;, 0.4, 3), (&quot;Sharpness&quot;, 0.2, 6)),        ((&quot;Brightness&quot;, 0.9, 6), (&quot;Color&quot;, 0.2, 8)),</span>
+<span class="sd">         ((&quot;Solarize&quot;, 0.5, 2), (&quot;Invert&quot;, 0.0, None)),          ((&quot;Equalize&quot;, 0.2, None), (&quot;AutoContrast&quot;, 0.6, None)),</span>
+<span class="sd">         ((&quot;Equalize&quot;, 0.2, None), (&quot;Equalize&quot;, 0.6, None)),     ((&quot;Color&quot;, 0.9, 9), (&quot;Equalize&quot;, 0.6, None)),</span>
+<span class="sd">         ((&quot;AutoContrast&quot;, 0.8, None), (&quot;Solarize&quot;, 0.2, 8)),    ((&quot;Brightness&quot;, 0.1, 3), (&quot;Color&quot;, 0.7, 0)),</span>
+<span class="sd">         ((&quot;Solarize&quot;, 0.4, 5), (&quot;AutoContrast&quot;, 0.9, None)),    ((&quot;TranslateY&quot;, 0.9, 9), (&quot;TranslateY&quot;, 0.7, 9)),</span>
+<span class="sd">         ((&quot;AutoContrast&quot;, 0.9, None), (&quot;Solarize&quot;, 0.8, 3)),    ((&quot;Equalize&quot;, 0.8, None), (&quot;Invert&quot;, 0.1, None)),</span>
+<span class="sd">         ((&quot;TranslateY&quot;, 0.7, 9), (&quot;AutoContrast&quot;, 0.9, None))]</span>
+
+<span class="sd">    - AutoAugmentPolicy.SVHN: dataset auto augment policy for SVHN.</span>
+<span class="sd">        Augmentation operations pair:</span>
+<span class="sd">        [((&quot;ShearX&quot;, 0.9, 4), (&quot;Invert&quot;, 0.2, None)),          ((&quot;ShearY&quot;, 0.9, 8), (&quot;Invert&quot;, 0.7, None)),</span>
+<span class="sd">         ((&quot;Equalize&quot;, 0.6, None), (&quot;Solarize&quot;, 0.6, 6)),      ((&quot;Invert&quot;, 0.9, None), (&quot;Equalize&quot;, 0.6, None)),</span>
+<span class="sd">         ((&quot;Equalize&quot;, 0.6, None), (&quot;Rotate&quot;, 0.9, 3)),        ((&quot;ShearX&quot;, 0.9, 4), (&quot;AutoContrast&quot;, 0.8, None)),</span>
+<span class="sd">         ((&quot;ShearY&quot;, 0.9, 8), (&quot;Invert&quot;, 0.4, None)),          ((&quot;ShearY&quot;, 0.9, 5), (&quot;Solarize&quot;, 0.2, 6)),</span>
+<span class="sd">         ((&quot;Invert&quot;, 0.9, None), (&quot;AutoContrast&quot;, 0.8, None)), ((&quot;Equalize&quot;, 0.6, None), (&quot;Rotate&quot;, 0.9, 3)),</span>
+<span class="sd">         ((&quot;ShearX&quot;, 0.9, 4), (&quot;Solarize&quot;, 0.3, 3)),           ((&quot;ShearY&quot;, 0.8, 8), (&quot;Invert&quot;, 0.7, None)),</span>
+<span class="sd">         ((&quot;Equalize&quot;, 0.9, None), (&quot;TranslateY&quot;, 0.6, 6)),    ((&quot;Invert&quot;, 0.9, None), (&quot;Equalize&quot;, 0.6, None)),</span>
+<span class="sd">         ((&quot;Contrast&quot;, 0.3, 3), (&quot;Rotate&quot;, 0.8, 4)),           ((&quot;Invert&quot;, 0.8, None), (&quot;TranslateY&quot;, 0.0, 2)),</span>
+<span class="sd">         ((&quot;ShearY&quot;, 0.7, 6), (&quot;Solarize&quot;, 0.4, 8)),           ((&quot;Invert&quot;, 0.6, None), (&quot;Rotate&quot;, 0.8, 4)),</span>
+<span class="sd">         ((&quot;ShearY&quot;, 0.3, 7), (&quot;TranslateX&quot;, 0.9, 3)),         ((&quot;ShearX&quot;, 0.1, 6), (&quot;Invert&quot;, 0.6, None)),</span>
+<span class="sd">         ((&quot;Solarize&quot;, 0.7, 2), (&quot;TranslateY&quot;, 0.6, 7)),       ((&quot;ShearY&quot;, 0.8, 4), (&quot;Invert&quot;, 0.8, None)),</span>
+<span class="sd">         ((&quot;ShearX&quot;, 0.7, 9), (&quot;TranslateY&quot;, 0.8, 3)),         ((&quot;ShearY&quot;, 0.8, 5), (&quot;AutoContrast&quot;, 0.7, None)),</span>
+<span class="sd">         ((&quot;ShearX&quot;, 0.7, 2), (&quot;Invert&quot;, 0.1, None))]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">IMAGENET</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;imagenet&quot;</span>
+    <span class="n">CIFAR10</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;cifar10&quot;</span>
+    <span class="n">SVHN</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;svhn&quot;</span>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

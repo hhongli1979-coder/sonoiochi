@@ -1,0 +1,399 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.ops.Sqrt &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../" src="../../_static/documentation_options.js"></script>
+        <script src="../../_static/jquery.js"></script>
+        <script src="../../_static/underscore.js"></script>
+        <script src="../../_static/doctools.js"></script>
+        <script src="../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+    <link rel="next" title="mindspore.ops.Square" href="mindspore.ops.Square.html" />
+    <link rel="prev" title="mindspore.ops.Sinh" href="mindspore.ops.Sinh.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../mindspore.ops.html">mindspore.ops</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="../mindspore.ops.html#operations">operations</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="../mindspore.ops.html#neural-network-operators">Neural Network Operators</a></li>
+<li class="toctree-l3 current"><a class="reference internal" href="../mindspore.ops.html#math-operators">Math Operators</a><ul class="current">
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Abs.html">mindspore.ops.Abs</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.AccumulateNV2.html">mindspore.ops.AccumulateNV2</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ACos.html">mindspore.ops.ACos</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Add.html">mindspore.ops.Add</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.AddN.html">mindspore.ops.AddN</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ApproximateEqual.html">mindspore.ops.ApproximateEqual</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Asin.html">mindspore.ops.Asin</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Asinh.html">mindspore.ops.Asinh</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.AssignAdd.html">mindspore.ops.AssignAdd</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.AssignSub.html">mindspore.ops.AssignSub</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Atan.html">mindspore.ops.Atan</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Atan2.html">mindspore.ops.Atan2</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Atanh.html">mindspore.ops.Atanh</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.BatchMatMul.html">mindspore.ops.BatchMatMul</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.BesselI0e.html">mindspore.ops.BesselI0e</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.BesselI1e.html">mindspore.ops.BesselI1e</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.BitwiseAnd.html">mindspore.ops.BitwiseAnd</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.BitwiseOr.html">mindspore.ops.BitwiseOr</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.BitwiseXor.html">mindspore.ops.BitwiseXor</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Cdist.html">mindspore.ops.Cdist</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Ceil.html">mindspore.ops.Ceil</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Cos.html">mindspore.ops.Cos</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Conj.html">mindspore.ops.Conj</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Cosh.html">mindspore.ops.Cosh</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.CumProd.html">mindspore.ops.CumProd</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.CumSum.html">mindspore.ops.CumSum</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Div.html">mindspore.ops.Div</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.DivNoNan.html">mindspore.ops.DivNoNan</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Eps.html">mindspore.ops.Eps</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Equal.html">mindspore.ops.Equal</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.EqualCount.html">mindspore.ops.EqualCount</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Erf.html">mindspore.ops.Erf</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Erfc.html">mindspore.ops.Erfc</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Erfinv.html">mindspore.ops.Erfinv</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Exp.html">mindspore.ops.Exp</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Expm1.html">mindspore.ops.Expm1</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.FloatStatus.html">mindspore.ops.FloatStatus</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Floor.html">mindspore.ops.Floor</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.FloorDiv.html">mindspore.ops.FloorDiv</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Ger.html">mindspore.ops.Ger</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Greater.html">mindspore.ops.Greater</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.GreaterEqual.html">mindspore.ops.GreaterEqual</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.HistogramFixedWidth.html">mindspore.ops.HistogramFixedWidth</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Imag.html">mindspore.ops.Imag</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.IndexAdd.html">mindspore.ops.IndexAdd</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.InplaceAdd.html">mindspore.ops.InplaceAdd</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.InplaceSub.html">mindspore.ops.InplaceSub</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Inv.html">mindspore.ops.Inv</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Invert.html">mindspore.ops.Invert</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.IsInf.html">mindspore.ops.IsInf</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.IsNan.html">mindspore.ops.IsNan</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Lerp.html">mindspore.ops.Lerp</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Less.html">mindspore.ops.Less</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.LessEqual.html">mindspore.ops.LessEqual</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.LinSpace.html">mindspore.ops.LinSpace</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Log.html">mindspore.ops.Log</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Log1p.html">mindspore.ops.Log1p</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.LogicalAnd.html">mindspore.ops.LogicalAnd</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.LogicalNot.html">mindspore.ops.LogicalNot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.LogicalOr.html">mindspore.ops.LogicalOr</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.LpNorm.html">mindspore.ops.LpNorm</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.MatMul.html">mindspore.ops.MatMul</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.MatrixInverse.html">mindspore.ops.MatrixInverse</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Maximum.html">mindspore.ops.Maximum</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Minimum.html">mindspore.ops.Minimum</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Mod.html">mindspore.ops.Mod</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Mul.html">mindspore.ops.Mul</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.MulNoNan.html">mindspore.ops.MulNoNan</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Neg.html">mindspore.ops.Neg</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.NMSWithMask.html">mindspore.ops.NMSWithMask</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.NotEqual.html">mindspore.ops.NotEqual</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.NPUAllocFloatStatus.html">mindspore.ops.NPUAllocFloatStatus</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.NPUClearFloatStatus.html">mindspore.ops.NPUClearFloatStatus</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.NPUGetFloatStatus.html">mindspore.ops.NPUGetFloatStatus</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Pow.html">mindspore.ops.Pow</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Real.html">mindspore.ops.Real</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.RealDiv.html">mindspore.ops.RealDiv</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Reciprocal.html">mindspore.ops.Reciprocal</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ReduceAll.html">mindspore.ops.ReduceAll</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ReduceAny.html">mindspore.ops.ReduceAny</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ReduceMax.html">mindspore.ops.ReduceMax</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ReduceMean.html">mindspore.ops.ReduceMean</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ReduceMin.html">mindspore.ops.ReduceMin</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ReduceProd.html">mindspore.ops.ReduceProd</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ReduceSum.html">mindspore.ops.ReduceSum</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Round.html">mindspore.ops.Round</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Rsqrt.html">mindspore.ops.Rsqrt</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Sign.html">mindspore.ops.Sign</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Sin.html">mindspore.ops.Sin</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Sinh.html">mindspore.ops.Sinh</a></li>
+<li class="toctree-l4 current"><a class="current reference internal" href="#">mindspore.ops.Sqrt</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Square.html">mindspore.ops.Square</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.SquaredDifference.html">mindspore.ops.SquaredDifference</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.SquareSumAll.html">mindspore.ops.SquareSumAll</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Sub.html">mindspore.ops.Sub</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Tan.html">mindspore.ops.Tan</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.TruncateDiv.html">mindspore.ops.TruncateDiv</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.TruncateMod.html">mindspore.ops.TruncateMod</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Xdivy.html">mindspore.ops.Xdivy</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Xlogy.html">mindspore.ops.Xlogy</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../mindspore.ops.html#array-operators">Array Operators</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../mindspore.ops.html#communication-operators">Communication Operators</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../mindspore.ops.html#debug-operators">Debug Operators</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../mindspore.ops.html#random-operators">Random Operators</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../mindspore.ops.html#image-operators">Image Operators</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../mindspore.ops.html#sparse-operators">Sparse Operators</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../mindspore.ops.html#custom-operators">Custom Operators</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../mindspore.ops.html#other-operators">Other Operators</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.ops.html#composite">composite</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.ops.html#functional">functional</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.ops.html#primitive">primitive</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.ops.html#vm-impl-registry">vm_impl_registry</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.ops.html#op-info-register">op_info_register</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../mindspore.ops.html">mindspore.ops</a> &raquo;</li>
+        
+      <li>mindspore.ops.Sqrt</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+          
+            <a href="../../_sources/api_python/ops/mindspore.ops.Sqrt.rst.txt" rel="nofollow"> View page source</a>
+          
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <div class="section" id="mindspore-ops-sqrt">
+<h1>mindspore.ops.Sqrt<a class="headerlink" href="#mindspore-ops-sqrt" title="Permalink to this headline">¶</a></h1>
+<dl class="class">
+<dt id="mindspore.ops.Sqrt">
+<em class="property">class </em><code class="sig-prename descclassname">mindspore.ops.</code><code class="sig-name descname">Sqrt</code><a class="reference internal" href="../../_modules/mindspore/ops/operations/math_ops.html#Sqrt"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.ops.Sqrt" title="Permalink to this definition">¶</a></dt>
+<dd><p>Returns square root of a tensor element-wise.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>When there are some negative number, it will return a Tensor whose specific position is nan.</p>
+</div>
+<div class="math notranslate nohighlight">
+\[out_{i} =  \sqrt{x_{i}}\]</div>
+<dl class="simple">
+<dt>Inputs:</dt><dd><ul class="simple">
+<li><p><strong>x</strong> (Tensor) - The input tensor whose dtype is number.
+<span class="math notranslate nohighlight">\((N,*)\)</span> where <span class="math notranslate nohighlight">\(*\)</span> means, any number of additional dimensions, its rank should be less than 8.</p></li>
+</ul>
+</dd>
+<dt>Outputs:</dt><dd><p>Tensor, has the same shape and data type as the <cite>x</cite>.</p>
+</dd>
+</dl>
+<dl class="field-list simple">
+<dt class="field-odd">Raises</dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#TypeError" title="(in Python v3.8)"><strong>TypeError</strong></a> – If <cite>x</cite> is not a Tensor.</p>
+</dd>
+</dl>
+<dl class="simple">
+<dt>Supported Platforms:</dt><dd><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">x</span> <span class="o">=</span> <span class="n">Tensor</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">,</span> <span class="mf">9.0</span><span class="p">]),</span> <span class="n">mindspore</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">sqrt</span> <span class="o">=</span> <span class="n">ops</span><span class="o">.</span><span class="n">Sqrt</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">output</span> <span class="o">=</span> <span class="n">sqrt</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">output</span><span class="p">)</span>
+<span class="go">[1. 2. 3.]</span>
+</pre></div>
+</div>
+</dd></dl>
+
+</div>
+
+
+           </div>
+           
+          </div>
+          <footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="footer navigation">
+        <a href="mindspore.ops.Square.html" class="btn btn-neutral float-right" title="mindspore.ops.Square" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="mindspore.ops.Sinh.html" class="btn btn-neutral float-left" title="mindspore.ops.Sinh" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

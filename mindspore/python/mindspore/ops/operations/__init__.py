@@ -58,6 +58,7 @@ from .custom_ops import (Custom)
 from .debug_ops import (ImageSummary, InsertGradientOf, HookBackward, ScalarSummary,
                         TensorSummary, HistogramSummary, Print, Assert)
 from .image_ops import (CropAndResize, NonMaxSuppressionV3, HSVToRGB)
+from .contibution_ops import (CombinedNonMaxSuppression)
 from .inner_ops import (ScalarCast, Randperm, NoRepeatNGram, LambApplyOptimizerAssign, LambApplyWeightAssign,
                         FusedWeightScaleApplyMomentum, FusedCastAdamWeightDecay, FusedAdaFactor,
                         FusedAdaFactorWithGlobalNorm)
@@ -221,6 +222,7 @@ __all__ = [
     'Concat',
     'Pack',
     'NonMaxSuppressionV3',
+    'CombinedNonMaxSuppression',
     'Stack',
     'Unpack',
     'Unstack',

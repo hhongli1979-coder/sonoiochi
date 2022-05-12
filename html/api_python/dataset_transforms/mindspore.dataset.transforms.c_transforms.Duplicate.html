@@ -1,0 +1,292 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.dataset.transforms.c_transforms.Duplicate &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../" src="../../_static/documentation_options.js"></script>
+        <script src="../../_static/jquery.js"></script>
+        <script src="../../_static/underscore.js"></script>
+        <script src="../../_static/doctools.js"></script>
+        <script src="../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+    <link rel="next" title="mindspore.dataset.transforms.c_transforms.Fill" href="mindspore.dataset.transforms.c_transforms.Fill.html" />
+    <link rel="prev" title="mindspore.dataset.transforms.c_transforms.Concatenate" href="mindspore.dataset.transforms.c_transforms.Concatenate.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../mindspore.dataset.transforms.html">mindspore.dataset.transforms</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="../mindspore.dataset.transforms.html#mindspore-dataset-transforms-c-transforms">mindspore.dataset.transforms.c_transforms</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="mindspore.dataset.transforms.c_transforms.Compose.html">mindspore.dataset.transforms.c_transforms.Compose</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.dataset.transforms.c_transforms.Concatenate.html">mindspore.dataset.transforms.c_transforms.Concatenate</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">mindspore.dataset.transforms.c_transforms.Duplicate</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.dataset.transforms.c_transforms.Fill.html">mindspore.dataset.transforms.c_transforms.Fill</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.dataset.transforms.c_transforms.Mask.html">mindspore.dataset.transforms.c_transforms.Mask</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.dataset.transforms.c_transforms.OneHot.html">mindspore.dataset.transforms.c_transforms.OneHot</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.dataset.transforms.c_transforms.PadEnd.html">mindspore.dataset.transforms.c_transforms.PadEnd</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.dataset.transforms.c_transforms.RandomApply.html">mindspore.dataset.transforms.c_transforms.RandomApply</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.dataset.transforms.c_transforms.RandomChoice.html">mindspore.dataset.transforms.c_transforms.RandomChoice</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.dataset.transforms.c_transforms.Relational.html">mindspore.dataset.transforms.c_transforms.Relational</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.dataset.transforms.c_transforms.Slice.html">mindspore.dataset.transforms.c_transforms.Slice</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.dataset.transforms.c_transforms.TypeCast.html">mindspore.dataset.transforms.c_transforms.TypeCast</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.dataset.transforms.c_transforms.Unique.html">mindspore.dataset.transforms.c_transforms.Unique</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.dataset.transforms.html#mindspore-dataset-transforms-py-transforms">mindspore.dataset.transforms.py_transforms</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../mindspore.dataset.transforms.html">mindspore.dataset.transforms</a> &raquo;</li>
+        
+      <li>mindspore.dataset.transforms.c_transforms.Duplicate</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+          
+            <a href="../../_sources/api_python/dataset_transforms/mindspore.dataset.transforms.c_transforms.Duplicate.rst.txt" rel="nofollow"> View page source</a>
+          
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <div class="section" id="mindspore-dataset-transforms-c-transforms-duplicate">
+<h1>mindspore.dataset.transforms.c_transforms.Duplicate<a class="headerlink" href="#mindspore-dataset-transforms-c-transforms-duplicate" title="Permalink to this headline">¶</a></h1>
+<dl class="class">
+<dt id="mindspore.dataset.transforms.c_transforms.Duplicate">
+<em class="property">class </em><code class="sig-prename descclassname">mindspore.dataset.transforms.c_transforms.</code><code class="sig-name descname">Duplicate</code><a class="reference internal" href="../../_modules/mindspore/dataset/transforms/c_transforms.html#Duplicate"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.dataset.transforms.c_transforms.Duplicate" title="Permalink to this definition">¶</a></dt>
+<dd><p>Duplicate the input tensor to output, only support transform one column each time.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises</dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#RuntimeError" title="(in Python v3.8)"><strong>RuntimeError</strong></a> – If given tensor has two columns.</p>
+</dd>
+</dl>
+<dl class="simple">
+<dt>Supported Platforms:</dt><dd><p><code class="docutils literal notranslate"><span class="pre">CPU</span></code></p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="c1"># Data before</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1"># |  x      |</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1"># +---------+</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1"># | [1,2,3] |</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1"># +---------+</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">data</span> <span class="o">=</span> <span class="p">[[</span><span class="mi">1</span><span class="p">,</span><span class="mi">2</span><span class="p">,</span><span class="mi">3</span><span class="p">]]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">numpy_slices_dataset</span> <span class="o">=</span> <span class="n">ds</span><span class="o">.</span><span class="n">NumpySlicesDataset</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="p">[</span><span class="s2">&quot;x&quot;</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">numpy_slices_dataset</span> <span class="o">=</span> <span class="n">numpy_slices_dataset</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">operations</span><span class="o">=</span><span class="n">c_transforms</span><span class="o">.</span><span class="n">Duplicate</span><span class="p">(),</span>
+<span class="gp">... </span>                                                <span class="n">input_columns</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;x&quot;</span><span class="p">],</span>
+<span class="gp">... </span>                                                <span class="n">output_columns</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;x&quot;</span><span class="p">,</span> <span class="s2">&quot;y&quot;</span><span class="p">],</span>
+<span class="gp">... </span>                                                <span class="n">column_order</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;x&quot;</span><span class="p">,</span> <span class="s2">&quot;y&quot;</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1"># Data after</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1"># |  x      |  y      |</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1"># +---------+---------+</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1"># | [1,2,3] | [1,2,3] |</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1"># +---------+---------+</span>
+</pre></div>
+</div>
+</dd></dl>
+
+</div>
+
+
+           </div>
+           
+          </div>
+          <footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="footer navigation">
+        <a href="mindspore.dataset.transforms.c_transforms.Fill.html" class="btn btn-neutral float-right" title="mindspore.dataset.transforms.c_transforms.Fill" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="mindspore.dataset.transforms.c_transforms.Concatenate.html" class="btn btn-neutral float-left" title="mindspore.dataset.transforms.c_transforms.Concatenate" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

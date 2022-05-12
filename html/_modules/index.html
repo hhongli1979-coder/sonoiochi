@@ -1,0 +1,410 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>Overview: module code &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../" src="../_static/documentation_options.js"></script>
+        <script src="../_static/jquery.js"></script>
+        <script src="../_static/underscore.js"></script>
+        <script src="../_static/doctools.js"></script>
+        <script src="../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+      <li>Overview: module code</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>All modules for which code is available</h1>
+<ul><li><a href="mindspore/boost/adasum.html">mindspore.boost.adasum</a></li>
+<li><a href="mindspore/boost/base.html">mindspore.boost.base</a></li>
+<li><a href="mindspore/boost/boost.html">mindspore.boost.boost</a></li>
+<li><a href="mindspore/boost/boost_cell_wrapper.html">mindspore.boost.boost_cell_wrapper</a></li>
+<li><a href="mindspore/boost/dim_reduce.html">mindspore.boost.dim_reduce</a></li>
+<li><a href="mindspore/boost/grad_accumulation.html">mindspore.boost.grad_accumulation</a></li>
+<li><a href="mindspore/boost/grad_freeze.html">mindspore.boost.grad_freeze</a></li>
+<li><a href="mindspore/boost/less_batch_normalization.html">mindspore.boost.less_batch_normalization</a></li>
+<li><a href="mindspore/common/api.html">mindspore.common.api</a></li>
+<li><a href="mindspore/common/dtype.html">mindspore.common.dtype</a></li>
+<li><a href="mindspore/common/dump.html">mindspore.common.dump</a></li>
+<li><a href="mindspore/common/initializer.html">mindspore.common.initializer</a></li>
+<li><a href="mindspore/common/parameter.html">mindspore.common.parameter</a></li>
+<li><a href="mindspore/common/seed.html">mindspore.common.seed</a></li>
+<li><a href="mindspore/common/tensor.html">mindspore.common.tensor</a></li>
+<li><a href="mindspore/communication/_comm_helper.html">mindspore.communication._comm_helper</a></li>
+<li><a href="mindspore/communication/management.html">mindspore.communication.management</a></li>
+<li><a href="mindspore/compression/common/constant.html">mindspore.compression.common.constant</a></li>
+<li><a href="mindspore/compression/quant/qat.html">mindspore.compression.quant.qat</a></li>
+<li><a href="mindspore/compression/quant/quant_utils.html">mindspore.compression.quant.quant_utils</a></li>
+<li><a href="mindspore/compression/quant/quantizer.html">mindspore.compression.quant.quantizer</a></li>
+<li><a href="mindspore/context.html">mindspore.context</a></li>
+<li><a href="mindspore/dataset/audio/transforms.html">mindspore.dataset.audio.transforms</a></li>
+<li><a href="mindspore/dataset/audio/utils.html">mindspore.dataset.audio.utils</a></li>
+<li><a href="mindspore/dataset/callback/ds_callback.html">mindspore.dataset.callback.ds_callback</a></li>
+<li><a href="mindspore/dataset/engine/cache_client.html">mindspore.dataset.engine.cache_client</a></li>
+<li><a href="mindspore/dataset/engine/datasets.html">mindspore.dataset.engine.datasets</a></li>
+<li><a href="mindspore/dataset/engine/datasets_audio.html">mindspore.dataset.engine.datasets_audio</a></li>
+<li><a href="mindspore/dataset/engine/datasets_standard_format.html">mindspore.dataset.engine.datasets_standard_format</a></li>
+<li><a href="mindspore/dataset/engine/datasets_text.html">mindspore.dataset.engine.datasets_text</a></li>
+<li><a href="mindspore/dataset/engine/datasets_user_defined.html">mindspore.dataset.engine.datasets_user_defined</a></li>
+<li><a href="mindspore/dataset/engine/datasets_vision.html">mindspore.dataset.engine.datasets_vision</a></li>
+<li><a href="mindspore/dataset/engine/graphdata.html">mindspore.dataset.engine.graphdata</a></li>
+<li><a href="mindspore/dataset/engine/samplers.html">mindspore.dataset.engine.samplers</a></li>
+<li><a href="mindspore/dataset/engine/serializer_deserializer.html">mindspore.dataset.engine.serializer_deserializer</a></li>
+<li><a href="mindspore/dataset/text/transforms.html">mindspore.dataset.text.transforms</a></li>
+<li><a href="mindspore/dataset/text/utils.html">mindspore.dataset.text.utils</a></li>
+<li><a href="mindspore/dataset/transforms/c_transforms.html">mindspore.dataset.transforms.c_transforms</a></li>
+<li><a href="mindspore/dataset/transforms/py_transforms.html">mindspore.dataset.transforms.py_transforms</a></li>
+<li><a href="mindspore/dataset/utils/browse_dataset.html">mindspore.dataset.utils.browse_dataset</a></li>
+<li><a href="mindspore/dataset/vision/c_transforms.html">mindspore.dataset.vision.c_transforms</a></li>
+<li><a href="mindspore/dataset/vision/py_transforms.html">mindspore.dataset.vision.py_transforms</a></li>
+<li><a href="mindspore/dataset/vision/utils.html">mindspore.dataset.vision.utils</a></li>
+<li><a href="mindspore/log.html">mindspore.log</a></li>
+<li><a href="mindspore/mindrecord/filereader.html">mindspore.mindrecord.filereader</a></li>
+<li><a href="mindspore/mindrecord/filewriter.html">mindspore.mindrecord.filewriter</a></li>
+<li><a href="mindspore/mindrecord/mindpage.html">mindspore.mindrecord.mindpage</a></li>
+<li><a href="mindspore/mindrecord/tools/cifar100_to_mr.html">mindspore.mindrecord.tools.cifar100_to_mr</a></li>
+<li><a href="mindspore/mindrecord/tools/cifar10_to_mr.html">mindspore.mindrecord.tools.cifar10_to_mr</a></li>
+<li><a href="mindspore/mindrecord/tools/csv_to_mr.html">mindspore.mindrecord.tools.csv_to_mr</a></li>
+<li><a href="mindspore/mindrecord/tools/imagenet_to_mr.html">mindspore.mindrecord.tools.imagenet_to_mr</a></li>
+<li><a href="mindspore/mindrecord/tools/mnist_to_mr.html">mindspore.mindrecord.tools.mnist_to_mr</a></li>
+<li><a href="mindspore/mindrecord/tools/tfrecord_to_mr.html">mindspore.mindrecord.tools.tfrecord_to_mr</a></li>
+<li><a href="mindspore/nn/cell.html">mindspore.nn.cell</a></li>
+<li><a href="mindspore/nn/dynamic_lr.html">mindspore.nn.dynamic_lr</a></li>
+<li><a href="mindspore/nn/grad/cell_grad.html">mindspore.nn.grad.cell_grad</a></li>
+<li><a href="mindspore/nn/layer/activation.html">mindspore.nn.layer.activation</a></li>
+<li><a href="mindspore/nn/layer/basic.html">mindspore.nn.layer.basic</a></li>
+<li><a href="mindspore/nn/layer/combined.html">mindspore.nn.layer.combined</a></li>
+<li><a href="mindspore/nn/layer/container.html">mindspore.nn.layer.container</a></li>
+<li><a href="mindspore/nn/layer/conv.html">mindspore.nn.layer.conv</a></li>
+<li><a href="mindspore/nn/layer/embedding.html">mindspore.nn.layer.embedding</a></li>
+<li><a href="mindspore/nn/layer/image.html">mindspore.nn.layer.image</a></li>
+<li><a href="mindspore/nn/layer/math.html">mindspore.nn.layer.math</a></li>
+<li><a href="mindspore/nn/layer/normalization.html">mindspore.nn.layer.normalization</a></li>
+<li><a href="mindspore/nn/layer/pooling.html">mindspore.nn.layer.pooling</a></li>
+<li><a href="mindspore/nn/layer/quant.html">mindspore.nn.layer.quant</a></li>
+<li><a href="mindspore/nn/layer/rnn_cells.html">mindspore.nn.layer.rnn_cells</a></li>
+<li><a href="mindspore/nn/layer/rnns.html">mindspore.nn.layer.rnns</a></li>
+<li><a href="mindspore/nn/layer/timedistributed.html">mindspore.nn.layer.timedistributed</a></li>
+<li><a href="mindspore/nn/learning_rate_schedule.html">mindspore.nn.learning_rate_schedule</a></li>
+<li><a href="mindspore/nn/loss/loss.html">mindspore.nn.loss.loss</a></li>
+<li><a href="mindspore/nn/metrics.html">mindspore.nn.metrics</a></li>
+<ul><li><a href="mindspore/nn/metrics/accuracy.html">mindspore.nn.metrics.accuracy</a></li>
+<li><a href="mindspore/nn/metrics/auc.html">mindspore.nn.metrics.auc</a></li>
+<li><a href="mindspore/nn/metrics/bleu_score.html">mindspore.nn.metrics.bleu_score</a></li>
+<li><a href="mindspore/nn/metrics/confusion_matrix.html">mindspore.nn.metrics.confusion_matrix</a></li>
+<li><a href="mindspore/nn/metrics/cosine_similarity.html">mindspore.nn.metrics.cosine_similarity</a></li>
+<li><a href="mindspore/nn/metrics/dice.html">mindspore.nn.metrics.dice</a></li>
+<li><a href="mindspore/nn/metrics/error.html">mindspore.nn.metrics.error</a></li>
+<li><a href="mindspore/nn/metrics/fbeta.html">mindspore.nn.metrics.fbeta</a></li>
+<li><a href="mindspore/nn/metrics/hausdorff_distance.html">mindspore.nn.metrics.hausdorff_distance</a></li>
+<li><a href="mindspore/nn/metrics/loss.html">mindspore.nn.metrics.loss</a></li>
+<li><a href="mindspore/nn/metrics/mean_surface_distance.html">mindspore.nn.metrics.mean_surface_distance</a></li>
+<li><a href="mindspore/nn/metrics/metric.html">mindspore.nn.metrics.metric</a></li>
+<li><a href="mindspore/nn/metrics/occlusion_sensitivity.html">mindspore.nn.metrics.occlusion_sensitivity</a></li>
+<li><a href="mindspore/nn/metrics/perplexity.html">mindspore.nn.metrics.perplexity</a></li>
+<li><a href="mindspore/nn/metrics/precision.html">mindspore.nn.metrics.precision</a></li>
+<li><a href="mindspore/nn/metrics/recall.html">mindspore.nn.metrics.recall</a></li>
+<li><a href="mindspore/nn/metrics/roc.html">mindspore.nn.metrics.roc</a></li>
+<li><a href="mindspore/nn/metrics/root_mean_square_surface_distance.html">mindspore.nn.metrics.root_mean_square_surface_distance</a></li>
+<li><a href="mindspore/nn/metrics/topk.html">mindspore.nn.metrics.topk</a></li>
+</ul><li><a href="mindspore/nn/optim/ada_grad.html">mindspore.nn.optim.ada_grad</a></li>
+<li><a href="mindspore/nn/optim/adam.html">mindspore.nn.optim.adam</a></li>
+<li><a href="mindspore/nn/optim/asgd.html">mindspore.nn.optim.asgd</a></li>
+<li><a href="mindspore/nn/optim/ftrl.html">mindspore.nn.optim.ftrl</a></li>
+<li><a href="mindspore/nn/optim/lamb.html">mindspore.nn.optim.lamb</a></li>
+<li><a href="mindspore/nn/optim/lars.html">mindspore.nn.optim.lars</a></li>
+<li><a href="mindspore/nn/optim/lazyadam.html">mindspore.nn.optim.lazyadam</a></li>
+<li><a href="mindspore/nn/optim/momentum.html">mindspore.nn.optim.momentum</a></li>
+<li><a href="mindspore/nn/optim/optimizer.html">mindspore.nn.optim.optimizer</a></li>
+<li><a href="mindspore/nn/optim/proximal_ada_grad.html">mindspore.nn.optim.proximal_ada_grad</a></li>
+<li><a href="mindspore/nn/optim/rmsprop.html">mindspore.nn.optim.rmsprop</a></li>
+<li><a href="mindspore/nn/optim/rprop.html">mindspore.nn.optim.rprop</a></li>
+<li><a href="mindspore/nn/optim/sgd.html">mindspore.nn.optim.sgd</a></li>
+<li><a href="mindspore/nn/optim/thor.html">mindspore.nn.optim.thor</a></li>
+<li><a href="mindspore/nn/probability/bijector/bijector.html">mindspore.nn.probability.bijector.bijector</a></li>
+<li><a href="mindspore/nn/probability/bijector/exp.html">mindspore.nn.probability.bijector.exp</a></li>
+<li><a href="mindspore/nn/probability/bijector/gumbel_cdf.html">mindspore.nn.probability.bijector.gumbel_cdf</a></li>
+<li><a href="mindspore/nn/probability/bijector/invert.html">mindspore.nn.probability.bijector.invert</a></li>
+<li><a href="mindspore/nn/probability/bijector/power_transform.html">mindspore.nn.probability.bijector.power_transform</a></li>
+<li><a href="mindspore/nn/probability/bijector/scalar_affine.html">mindspore.nn.probability.bijector.scalar_affine</a></li>
+<li><a href="mindspore/nn/probability/bijector/softplus.html">mindspore.nn.probability.bijector.softplus</a></li>
+<li><a href="mindspore/nn/probability/distribution/bernoulli.html">mindspore.nn.probability.distribution.bernoulli</a></li>
+<li><a href="mindspore/nn/probability/distribution/beta.html">mindspore.nn.probability.distribution.beta</a></li>
+<li><a href="mindspore/nn/probability/distribution/categorical.html">mindspore.nn.probability.distribution.categorical</a></li>
+<li><a href="mindspore/nn/probability/distribution/cauchy.html">mindspore.nn.probability.distribution.cauchy</a></li>
+<li><a href="mindspore/nn/probability/distribution/distribution.html">mindspore.nn.probability.distribution.distribution</a></li>
+<li><a href="mindspore/nn/probability/distribution/exponential.html">mindspore.nn.probability.distribution.exponential</a></li>
+<li><a href="mindspore/nn/probability/distribution/gamma.html">mindspore.nn.probability.distribution.gamma</a></li>
+<li><a href="mindspore/nn/probability/distribution/geometric.html">mindspore.nn.probability.distribution.geometric</a></li>
+<li><a href="mindspore/nn/probability/distribution/gumbel.html">mindspore.nn.probability.distribution.gumbel</a></li>
+<li><a href="mindspore/nn/probability/distribution/log_normal.html">mindspore.nn.probability.distribution.log_normal</a></li>
+<li><a href="mindspore/nn/probability/distribution/logistic.html">mindspore.nn.probability.distribution.logistic</a></li>
+<li><a href="mindspore/nn/probability/distribution/normal.html">mindspore.nn.probability.distribution.normal</a></li>
+<li><a href="mindspore/nn/probability/distribution/poisson.html">mindspore.nn.probability.distribution.poisson</a></li>
+<li><a href="mindspore/nn/probability/distribution/transformed_distribution.html">mindspore.nn.probability.distribution.transformed_distribution</a></li>
+<li><a href="mindspore/nn/probability/distribution/uniform.html">mindspore.nn.probability.distribution.uniform</a></li>
+<li><a href="mindspore/nn/sparse/sparse.html">mindspore.nn.sparse.sparse</a></li>
+<li><a href="mindspore/nn/transformer/layers.html">mindspore.nn.transformer.layers</a></li>
+<li><a href="mindspore/nn/transformer/loss.html">mindspore.nn.transformer.loss</a></li>
+<li><a href="mindspore/nn/transformer/moe.html">mindspore.nn.transformer.moe</a></li>
+<li><a href="mindspore/nn/transformer/op_parallel_config.html">mindspore.nn.transformer.op_parallel_config</a></li>
+<li><a href="mindspore/nn/transformer/transformer.html">mindspore.nn.transformer.transformer</a></li>
+<li><a href="mindspore/nn/wrap/cell_wrapper.html">mindspore.nn.wrap.cell_wrapper</a></li>
+<li><a href="mindspore/nn/wrap/grad_reducer.html">mindspore.nn.wrap.grad_reducer</a></li>
+<li><a href="mindspore/nn/wrap/loss_scale.html">mindspore.nn.wrap.loss_scale</a></li>
+<li><a href="mindspore/numpy/array_creations.html">mindspore.numpy.array_creations</a></li>
+<li><a href="mindspore/numpy/array_ops.html">mindspore.numpy.array_ops</a></li>
+<li><a href="mindspore/numpy/logic_ops.html">mindspore.numpy.logic_ops</a></li>
+<li><a href="mindspore/numpy/math_ops.html">mindspore.numpy.math_ops</a></li>
+<li><a href="mindspore/ops/composite/array_ops.html">mindspore.ops.composite.array_ops</a></li>
+<li><a href="mindspore/ops/composite/base.html">mindspore.ops.composite.base</a></li>
+<li><a href="mindspore/ops/composite/clip_ops.html">mindspore.ops.composite.clip_ops</a></li>
+<li><a href="mindspore/ops/composite/math_ops.html">mindspore.ops.composite.math_ops</a></li>
+<li><a href="mindspore/ops/composite/random_ops.html">mindspore.ops.composite.random_ops</a></li>
+<li><a href="mindspore/ops/functional.html">mindspore.ops.functional</a></li>
+<li><a href="mindspore/ops/op_info_register.html">mindspore.ops.op_info_register</a></li>
+<li><a href="mindspore/ops/operations/array_ops.html">mindspore.ops.operations.array_ops</a></li>
+<li><a href="mindspore/ops/operations/comm_ops.html">mindspore.ops.operations.comm_ops</a></li>
+<li><a href="mindspore/ops/operations/custom_ops.html">mindspore.ops.operations.custom_ops</a></li>
+<li><a href="mindspore/ops/operations/debug_ops.html">mindspore.ops.operations.debug_ops</a></li>
+<li><a href="mindspore/ops/operations/image_ops.html">mindspore.ops.operations.image_ops</a></li>
+<li><a href="mindspore/ops/operations/inner_ops.html">mindspore.ops.operations.inner_ops</a></li>
+<li><a href="mindspore/ops/operations/math_ops.html">mindspore.ops.operations.math_ops</a></li>
+<li><a href="mindspore/ops/operations/nn_ops.html">mindspore.ops.operations.nn_ops</a></li>
+<li><a href="mindspore/ops/operations/other_ops.html">mindspore.ops.operations.other_ops</a></li>
+<li><a href="mindspore/ops/operations/random_ops.html">mindspore.ops.operations.random_ops</a></li>
+<li><a href="mindspore/ops/operations/sparse_ops.html">mindspore.ops.operations.sparse_ops</a></li>
+<li><a href="mindspore/ops/primitive.html">mindspore.ops.primitive</a></li>
+<li><a href="mindspore/ops/vm_impl_registry.html">mindspore.ops.vm_impl_registry</a></li>
+<li><a href="mindspore/parallel/algo_parameter_config.html">mindspore.parallel.algo_parameter_config</a></li>
+<li><a href="mindspore/profiler/profiling.html">mindspore.profiler.profiling</a></li>
+<li><a href="mindspore/run_check/run_check.html">mindspore.run_check.run_check</a></li>
+<li><a href="mindspore/scipy/linalg.html">mindspore.scipy.linalg</a></li>
+<li><a href="mindspore/scipy/optimize/line_search.html">mindspore.scipy.optimize.line_search</a></li>
+<li><a href="mindspore/scipy/optimize/minimize.html">mindspore.scipy.optimize.minimize</a></li>
+<li><a href="mindspore/scipy/sparse/linalg.html">mindspore.scipy.sparse.linalg</a></li>
+<li><a href="mindspore/train/amp.html">mindspore.train.amp</a></li>
+<li><a href="mindspore/train/callback/_callback.html">mindspore.train.callback._callback</a></li>
+<li><a href="mindspore/train/callback/_checkpoint.html">mindspore.train.callback._checkpoint</a></li>
+<li><a href="mindspore/train/callback/_fl_manager.html">mindspore.train.callback._fl_manager</a></li>
+<li><a href="mindspore/train/callback/_history.html">mindspore.train.callback._history</a></li>
+<li><a href="mindspore/train/callback/_lambda_callback.html">mindspore.train.callback._lambda_callback</a></li>
+<li><a href="mindspore/train/callback/_landscape.html">mindspore.train.callback._landscape</a></li>
+<li><a href="mindspore/train/callback/_loss_monitor.html">mindspore.train.callback._loss_monitor</a></li>
+<li><a href="mindspore/train/callback/_lr_scheduler_callback.html">mindspore.train.callback._lr_scheduler_callback</a></li>
+<li><a href="mindspore/train/callback/_summary_collector.html">mindspore.train.callback._summary_collector</a></li>
+<li><a href="mindspore/train/callback/_time_monitor.html">mindspore.train.callback._time_monitor</a></li>
+<li><a href="mindspore/train/dataset_helper.html">mindspore.train.dataset_helper</a></li>
+<li><a href="mindspore/train/loss_scale_manager.html">mindspore.train.loss_scale_manager</a></li>
+<li><a href="mindspore/train/model.html">mindspore.train.model</a></li>
+<li><a href="mindspore/train/serialization.html">mindspore.train.serialization</a></li>
+<li><a href="mindspore/train/summary/summary_record.html">mindspore.train.summary.summary_record</a></li>
+<li><a href="mindspore/train/train_thor/convert_utils.html">mindspore.train.train_thor.convert_utils</a></li>
+</ul>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

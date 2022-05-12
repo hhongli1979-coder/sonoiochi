@@ -1,0 +1,362 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.common.dump &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../" src="../../../_static/documentation_options.js"></script>
+        <script src="../../../_static/jquery.js"></script>
+        <script src="../../../_static/underscore.js"></script>
+        <script src="../../../_static/doctools.js"></script>
+        <script src="../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.common.dump</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.common.dump</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2021-2022 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ============================================================================</span>
+<span class="sd">&quot;&quot;&quot;Controlling dump behavior.&quot;&quot;&quot;</span>
+<span class="kn">from</span> <span class="nn">warnings</span> <span class="kn">import</span> <span class="n">warn</span>
+
+<span class="kn">import</span> <span class="nn">mindspore.context</span> <span class="k">as</span> <span class="nn">context</span>
+<span class="kn">from</span> <span class="nn">mindspore._c_expression</span> <span class="kn">import</span> <span class="n">security</span>
+
+
+<div class="viewcode-block" id="set_dump"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.set_dump.html#mindspore.set_dump">[docs]</a><span class="k">def</span> <span class="nf">set_dump</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">enabled</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Enable or disable dump for the target and its contents.</span>
+
+<span class="sd">    Target should be an instance of `Cell &lt;https://www.mindspore.cn/docs/api/en/master/api_python/nn/</span>
+<span class="sd">    mindspore.nn.Cell.html#mindspore.nn.Cell&gt;`_ or `Primitive &lt;https://www.mindspore.cn/docs/api/en/master/</span>
+<span class="sd">    api_python/ops/mindspore.ops.Primitive.html#mindspore.ops.Primitive&gt;`_ . Please note that this API takes</span>
+<span class="sd">    effect only when Asynchronous Dump is enabled and the dump_mode field in dump config file is 2. See the</span>
+<span class="sd">    `dump document &lt;https://mindspore.cn/docs/programming_guide/en/master/dump_in_graph_mode.html&gt;`_</span>
+<span class="sd">    for details. The default enabled status for a cell or primitive is False.</span>
+
+<span class="sd">    .. warning::</span>
+<span class="sd">        This is an experimental prototype that is subject to change or deletion.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        1. This API is only effective for GRAPH_MODE with Ascend backend.</span>
+<span class="sd">        2. This API only supports being called before training starts.</span>
+<span class="sd">           If you call this API during training, it may not be effective.</span>
+<span class="sd">        3. After using set_dump(cell, True), operators in forward and backward</span>
+<span class="sd">           computation  (computation generated by the grad operations) of the</span>
+<span class="sd">           cell will be dumped.</span>
+<span class="sd">        4. For `nn.SparseSoftmaxCrossEntropyWithLogits</span>
+<span class="sd">           &lt;https://www.mindspore.cn/docs/api/en/master/api_python/nn/</span>
+<span class="sd">           mindspore.nn.SoftmaxCrossEntropyWithLogits.html#mindspore.nn</span>
+<span class="sd">           .SoftmaxCrossEntropyWithLogits&gt;`_ layer, the forward</span>
+<span class="sd">           computation and backward computation use the same set of</span>
+<span class="sd">           operators. So you can only see dump data from backward computation.</span>
+<span class="sd">           Please note that nn.SoftmaxCrossEntropyWithLogits layer will also use</span>
+<span class="sd">           the above operators internally when initialized with sparse=True and</span>
+<span class="sd">           reduction=&quot;mean&quot;.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        target (Union[Cell, Primitive]): The Cell instance or Primitive instance</span>
+<span class="sd">            to which the dump flag is set.</span>
+<span class="sd">        enabled (bool): True means enable dump, False means disable dump.</span>
+<span class="sd">            Default: True.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; # Please set the dump config file and environment variable before</span>
+<span class="sd">        &gt;&gt;&gt; # running this example to actually get the dump data.</span>
+<span class="sd">        &gt;&gt;&gt; # See the document of this API for details.</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; import mindspore.nn as nn</span>
+<span class="sd">        &gt;&gt;&gt; import mindspore.context as context</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import Tensor, set_dump</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; context.set_context(device_target=&quot;Ascend&quot;, mode=context.GRAPH_MODE)</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; class MyNet(nn.Cell):</span>
+<span class="sd">        ...     def __init__(self):</span>
+<span class="sd">        ...         super().__init__()</span>
+<span class="sd">        ...         self.conv1 = nn.Conv2d(5, 6, 5, pad_mode=&#39;valid&#39;)</span>
+<span class="sd">        ...         self.relu1 = nn.ReLU()</span>
+<span class="sd">        ...</span>
+<span class="sd">        ...     def construct(self, x):</span>
+<span class="sd">        ...         x = self.conv1(x)</span>
+<span class="sd">        ...         x = self.relu1(x)</span>
+<span class="sd">        ...         return x</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; if __name__ == &quot;__main__&quot;:</span>
+<span class="sd">        ...     net = MyNet()</span>
+<span class="sd">        ...     set_dump(net.conv1)</span>
+<span class="sd">        ...     input_tensor = Tensor(np.ones([1, 5, 10, 10], dtype=np.float32))</span>
+<span class="sd">        ...     output = net(input_tensor)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">security</span><span class="o">.</span><span class="n">enable_security</span><span class="p">():</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">&#39;The set_dump API is not supported, please recompile &#39;</span>
+                         <span class="s1">&#39;source without &quot;-s on&quot;.&#39;</span><span class="p">)</span>
+
+    <span class="kn">import</span> <span class="nn">mindspore.nn</span> <span class="k">as</span> <span class="nn">nn</span>  <span class="c1"># avoid circular import</span>
+    <span class="kn">from</span> <span class="nn">mindspore.ops</span> <span class="kn">import</span> <span class="n">Primitive</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">nn</span><span class="o">.</span><span class="n">Cell</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">Primitive</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;The </span><span class="se">\&quot;</span><span class="s2">target</span><span class="se">\&quot;</span><span class="s2"> parameter must be an instance of &quot;</span>
+                         <span class="sa">f</span><span class="s2">&quot;Cell or Primitive, &quot;</span>
+                         <span class="sa">f</span><span class="s2">&quot;but got an instance of </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">target</span><span class="p">)</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">enabled</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;The </span><span class="se">\&quot;</span><span class="s2">enabled</span><span class="se">\&quot;</span><span class="s2"> parameter must be bool.&quot;</span><span class="p">)</span>
+
+    <span class="c1"># Checking for device target and mode.</span>
+    <span class="n">current_target</span> <span class="o">=</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;device_target&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">current_target</span> <span class="o">!=</span> <span class="s2">&quot;Ascend&quot;</span><span class="p">:</span>
+        <span class="c1"># We will not return here in case user changed device_target later.</span>
+        <span class="n">warn</span><span class="p">(</span><span class="s2">&quot;Current device_target is </span><span class="si">{}</span><span class="s2">, which is not supported by set_dump. &quot;</span>
+             <span class="s2">&quot;Only Ascend device target is supported currently. &quot;</span>
+             <span class="s2">&quot;If you have Ascend device, consider set device_target to Ascend &quot;</span>
+             <span class="s2">&quot;before calling set_dump.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">current_target</span><span class="p">))</span>
+
+    <span class="n">current_mode</span> <span class="o">=</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;mode&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">current_mode</span> <span class="o">!=</span> <span class="n">context</span><span class="o">.</span><span class="n">GRAPH_MODE</span><span class="p">:</span>
+        <span class="c1"># We will not return here in case user changed mode later.</span>
+        <span class="n">warn</span><span class="p">(</span>
+            <span class="s2">&quot;Current mode is PYNATIVE_MODE, which is not supported by set_dump. &quot;</span>
+            <span class="s2">&quot;Only GRAPH_MODE is supported currently. &quot;</span>
+            <span class="s2">&quot;Consider set mode to GRAPH_MODE &quot;</span>
+            <span class="s2">&quot;before calling set_dump.&quot;</span><span class="p">)</span>
+
+    <span class="c1"># The actual set dump logic.</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">nn</span><span class="o">.</span><span class="n">Cell</span><span class="p">):</span>
+        <span class="n">target</span><span class="o">.</span><span class="n">add_flags</span><span class="p">(</span><span class="n">dump</span><span class="o">=</span><span class="n">enabled</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">cell</span> <span class="ow">in</span> <span class="n">target</span><span class="o">.</span><span class="n">cells</span><span class="p">():</span>
+            <span class="n">set_dump</span><span class="p">(</span><span class="n">cell</span><span class="p">,</span> <span class="n">enabled</span><span class="p">)</span>
+
+        <span class="n">primitives</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="s2">&quot;_primitives&quot;</span><span class="p">,</span> <span class="p">{})</span>
+        <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">primitives</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+            <span class="k">if</span> <span class="n">value</span> <span class="ow">and</span> <span class="s2">&quot;dump&quot;</span> <span class="ow">in</span> <span class="n">value</span><span class="o">.</span><span class="n">attrs</span><span class="p">:</span>
+                <span class="n">set_dump</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">enabled</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">Primitive</span><span class="p">):</span>
+        <span class="n">target</span><span class="o">.</span><span class="n">add_prim_attr</span><span class="p">(</span><span class="s2">&quot;dump&quot;</span><span class="p">,</span> <span class="s2">&quot;true&quot;</span> <span class="k">if</span> <span class="n">enabled</span> <span class="k">else</span> <span class="s2">&quot;false&quot;</span><span class="p">)</span></div>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>
