@@ -75,6 +75,15 @@ void TbeKernelSelect::TbeMetadataInfoEx() {
   node_name_ = common::AnfAlgo::GetCNodeName(cnode_ptr_);
   full_name_ = cnode_ptr_->fullname_with_scope();
 
+  auto op_info_ptr = tbe::TbeDynamicShapeUtil::FindOp(node_name_, cnode_ptr_);
+  if (!op_info_ptr) {
+    return;
+  }
+  if (!TbePropertyChecker::CheckTbeProperties(cnode_ptr_)) {
+    MS_LOG(INFO) << "Warning: node(" << full_name_ << ") is not supported by tbe ai_core.";
+    return;
+  }
+
   static int call_cnt = 0;
   call_cnt++;
 
@@ -90,15 +99,6 @@ void TbeKernelSelect::TbeMetadataInfoEx() {
     }
     MS_LOG(DEBUG) << "Select kernel cache hit " << kernel_hash_name << " for node "
                   << cnode_ptr_->fullname_with_scope();
-  }
-
-  auto op_info_ptr = tbe::TbeDynamicShapeUtil::FindOp(node_name_, cnode_ptr_);
-  if (!op_info_ptr) {
-    return;
-  }
-  if (!TbePropertyChecker::CheckTbeProperties(cnode_ptr_)) {
-    MS_LOG(INFO) << "Warning: node(" << full_name_ << ") is not supported by tbe ai_core.";
-    return;
   }
 
   if (op_info_ptr->is_dynamic_format()) {
