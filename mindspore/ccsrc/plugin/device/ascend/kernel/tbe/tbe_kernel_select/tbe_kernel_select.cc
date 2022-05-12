@@ -53,6 +53,73 @@ void TbeMetadataInfo(const CNodePtr &kernel_node, std::vector<std::shared_ptr<Ke
   tbe_selecter.TbeMetadataInfoEx();
 }
 
+bool TbeCheckIsSupported(const CNodePtr &kernel_node, const KernelBuildInfoPtr &select_kernel_build_info) {
+  std::vector<std::shared_ptr<kernel::KernelBuildInfo>> kernel_info_list;
+  auto tbe_selecter = TbeKernelSelect(kernel_node, &kernel_info_list);
+  return tbe_selecter.FindKernelInfo(select_kernel_build_info);
+}
+
+bool TbeCheckIsKernelInfoEmpty(const CNodePtr &kernel_node) {
+  std::vector<std::shared_ptr<kernel::KernelBuildInfo>> kernel_info_list;
+  auto tbe_selecter = TbeKernelSelect(kernel_node, &kernel_info_list);
+  return tbe_selecter.CheckKernelInfoIsEmpty();
+}
+
+bool TbeKernelSelect::CheckCNode() {
+  MS_EXCEPTION_IF_NULL(cnode_ptr_);
+  MS_EXCEPTION_IF_NULL(kernel_info_list_);
+  node_name_ = common::AnfAlgo::GetCNodeName(cnode_ptr_);
+  auto op_info_ptr = tbe::TbeDynamicShapeUtil::FindOp(node_name_, cnode_ptr_);
+  if (!op_info_ptr) {
+    return false;
+  }
+  if (!TbePropertyChecker::CheckTbeProperties(cnode_ptr_)) {
+    MS_LOG(INFO) << "Warning: node(" << full_name_ << ") is not supported by tbe ai_core.";
+    return false;
+  }
+  return true;
+}
+
+bool TbeKernelSelect::CheckKernelInfoIsEmpty() {
+  if (!CheckCNode()) {
+    return true;
+  }
+
+  auto kernel_hash_name = GetKernelHashName();
+  if (select_cache_.find(kernel_hash_name) == select_cache_.end()) {
+    TbeMetadataInfoEx();
+    return kernel_info_list_->empty();
+  }
+
+  return select_cache_[kernel_hash_name].empty();
+}
+
+bool TbeKernelSelect::FindKernelInfo(const KernelBuildInfoPtr &select_kernel_build_info) {
+  if (!CheckCNode()) {
+    return false;
+  }
+
+  auto kernel_hash_name = GetKernelHashName();
+  if (select_cache_.find(kernel_hash_name) == select_cache_.end()) {
+    TbeMetadataInfoEx();
+    return std::any_of(kernel_info_list_->begin(), kernel_info_list_->end(),
+                       [&select_kernel_build_info](const kernel::KernelBuildInfoPtr item) {
+                         MS_EXCEPTION_IF_NULL(item);
+                         return *item == *select_kernel_build_info;
+                       });
+  }
+
+  for (auto &cache_info : select_cache_[kernel_hash_name]) {
+    auto builder = KernelBuildInfo::KernelBuildInfoBuilder(cache_info);
+    auto item = builder.Build();
+    if (*item == *select_kernel_build_info) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 TbeKernelSelect::TbeKernelSelect(CNodePtr kernel_node, std::vector<std::shared_ptr<KernelBuildInfo>> *kernel_info_list)
     : cnode_ptr_(std::move(kernel_node)), kernel_info_list_(kernel_info_list) {}
 
@@ -70,28 +137,17 @@ std::string TbeKernelSelect::GetKernelHashName() {
 }
 
 void TbeKernelSelect::TbeMetadataInfoEx() {
-  MS_EXCEPTION_IF_NULL(cnode_ptr_);
-  MS_EXCEPTION_IF_NULL(kernel_info_list_);
+  if (!CheckCNode()) {
+    return;
+  }
+
   node_name_ = common::AnfAlgo::GetCNodeName(cnode_ptr_);
   full_name_ = cnode_ptr_->fullname_with_scope();
-
   auto op_info_ptr = tbe::TbeDynamicShapeUtil::FindOp(node_name_, cnode_ptr_);
-  if (!op_info_ptr) {
-    return;
-  }
-  if (!TbePropertyChecker::CheckTbeProperties(cnode_ptr_)) {
-    MS_LOG(INFO) << "Warning: node(" << full_name_ << ") is not supported by tbe ai_core.";
-    return;
-  }
-
-  static int call_cnt = 0;
-  call_cnt++;
-
-  static std::map<std::string, std::vector<std::shared_ptr<KernelBuildInfo>>> select_cache;
 
   auto kernel_hash_name = GetKernelHashName();
-  auto iter = select_cache.find(kernel_hash_name);
-  if (iter != select_cache.end()) {
+  auto iter = select_cache_.find(kernel_hash_name);
+  if (iter != select_cache_.end()) {
     for (auto &cache_info : iter->second) {
       auto builder = KernelBuildInfo::KernelBuildInfoBuilder(cache_info);
       kernel_info_list_->emplace_back(builder.Build());
@@ -120,12 +176,10 @@ void TbeKernelSelect::TbeMetadataInfoEx() {
   // check support
   FilterInVaildKernelInfo(*op_info_ptr);
 
-//  if (select_cache.find(kernel_hash_name) == select_cache.end()) {
   for (auto &kernel_info : *kernel_info_list_) {
     auto builder = KernelBuildInfo::KernelBuildInfoBuilder(kernel_info);
-    select_cache[kernel_hash_name].emplace_back(builder.Build());
+    select_cache_[kernel_hash_name].emplace_back(builder.Build());
   }
-//  } else {
 //    if (kernel_info_list_->size() != tmp_kernel_info_list.size()) {
 //      MS_LOG(EXCEPTION) << "kernel cache size failed! " << kernel_info_list_->size() << " "
 //                        << tmp_kernel_info_list.size() << " "
@@ -138,10 +192,8 @@ void TbeKernelSelect::TbeMetadataInfoEx() {
 //        }
 //      }
 //    }
-//  }
   MS_LOG(INFO) << "Add select kernel cache " << kernel_hash_name << " from node " <<
-    cnode_ptr_->fullname_with_scope() << " cache size: " << select_cache.size()
-               << " call cnt: " << call_cnt;
+    cnode_ptr_->fullname_with_scope() << ", cache size: " << select_cache_.size();
 }
 
 void TbeKernelSelect::GetCommonPatternKernelInfo(const OpInfo &op_info) {
