@@ -16,6 +16,7 @@
 
 #include "plugin/device/ascend/optimizer/ffts_plus/ffts_plus_graph_optimizer.h"
 #include <vector>
+#include "include/common/thread_pool.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/common/ffts_utils.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/partition/graph_partition.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/knowledge_lib/ffts_knowledge_lib_manager.h"
@@ -44,6 +45,7 @@ bool FFTSPlusGraphOptimizer::KnowledgeLibQuery(const KernelGraphPtr &graph) {
   FFTSKnowledgeLibPtr knowledge_lib;
   auto ret = FFTSKnowledgeLibManager::GetInstance().Query(graph, &knowledge_lib);
   if (ret) {
+    std::lock_guard<std::mutex> lock(mutex_);
     ffts_knowledge_libs_[graph->graph_id()] = knowledge_lib;
   }
 
@@ -84,10 +86,31 @@ void FFTSPlusGraphOptimizer::GenerateFFTSNode(const KernelGraphPtr &graph) {
   MS_LOG(INFO) << "[FFTSPlus] End create ffts node for graph " << graph->graph_id() << ".";
 }
 
+void FFTSPlusGraphOptimizer::OptimizeSubGraph(const KernelGraphPtr &subgraph) {
+  MS_EXCEPTION_IF_NULL(subgraph);
+  // Step1: Konwledge lib query.
+  bool ret = KnowledgeLibQuery(subgraph);
+
+  // Step2: TODO Get valid opcut.
+  VerifyPreProcess(subgraph);
+
+  // Step3: TODO Online tuning.
+  if (!ret) {
+  }
+
+  // Step4: Modify graph(Split+Concat/Reduce).
+  ModifyGraph(subgraph);
+
+  // Step5: TODO Validity verification.
+
+  // Step6: Create ffts node.
+  GenerateFFTSNode(subgraph);
+}
+
 void FFTSPlusGraphOptimizer::OptimizeGraph(const KernelGraphPtr &kernel_graph) {
   MS_LOG(INFO) << "[FFTSPlus] Start Optimize graph " << kernel_graph->graph_id() << ".";
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  // Step1: Pre partition
+  // Pre partition
   std::vector<KernelGraphPtr> subgraph_list;
   auto partition = GraphPartition();
   // TODO(jiaorui), debug and remember to delete
@@ -97,30 +120,27 @@ void FFTSPlusGraphOptimizer::OptimizeGraph(const KernelGraphPtr &kernel_graph) {
     subgraph_list = partition.Partition(kernel_graph);
   }
 
-  // Step2: TODO Multi-threads
-  for (const auto &subgraph : subgraph_list) {
-    // Step3: Konwledge lib query.
-    bool ret = KnowledgeLibQuery(subgraph);
-
-    // Step4: TODO Get valid opcut.
-    VerifyPreProcess(subgraph);
-
-    // Step5: TODO Online tuning.
-    if (!ret) {
+  size_t thread_num = common::ThreadPool::GetInstance().GetSyncRunThreadNum();
+  bool enable_multi_thread = (subgraph_list.size() > 1) & (thread_num > subgraph_list.size());
+  if (enable_multi_thread) {
+    MS_LOG(INFO) << "Enable multi threads.";
+    std::vector<common::Task> tasks;
+    for (auto &subgraph : subgraph_list) {
+      auto task = [this, &subgraph]() {
+        this->OptimizeSubGraph(subgraph);
+        return common::SUCCESS;
+      };
+      (void)tasks.emplace_back(task);
     }
-
-    // Step6: Modify graph(Split+Concat/Reduce).
-    ModifyGraph(subgraph);
-
-    // Step7: TODO Cache optimizer.
-
-    // Step8: TODO Validity verification.
-
-    // Step9: Create ffts node.
-    GenerateFFTSNode(subgraph);
+    common::ThreadPool::GetInstance().SyncRun(tasks);
+  } else {
+    MS_LOG(INFO) << "Run single mode.";
+    for (const auto &subgraph : subgraph_list) {
+      OptimizeSubGraph(subgraph);
+    }
   }
-
-  // Step10: Merge subgraph.
+  
+  // Merge subgraph.
   if (common::GetEnv("DISABLE_PRE_PARTITION") != "1") {
     partition.MergeSubGraph(kernel_graph);
   }

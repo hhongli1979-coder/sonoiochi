@@ -38,6 +38,8 @@ class FFTSPlusGraphOptimizer {
   void OptimizeGraph(const KernelGraphPtr &kernel_graph);
 
  private:
+  void OptimizeSubGraph(const KernelGraphPtr &subgraph);
+
   HashMap<int64_t, AnfNodePtrList> GetScopeNodes(const KernelGraphPtr &graph);
 
   bool KnowledgeLibQuery(const KernelGraphPtr &graph);
@@ -48,6 +50,7 @@ class FFTSPlusGraphOptimizer {
 
   void GenerateFFTSNode(const KernelGraphPtr &graph);
 
+  std::mutex mutex_;
   HashMap<size_t, FFTSKnowledgeLibPtr> ffts_knowledge_libs_;
 };
 }  // namespace opt
