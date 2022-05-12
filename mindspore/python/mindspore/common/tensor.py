@@ -2616,6 +2616,59 @@ class Tensor(Tensor_):
             if rep != 0:
                 repeated_subs.append(tensor_operator_registry.get('repeat_elements')(sub, rep, axis))
         return tensor_operator_registry.get('concatenate')(axis)(repeated_subs)
+    
+    def pad(self, paddings):
+        r"""
+        Pads the tensor according to the paddings.
+        For example,
+        to pad only the last dimension of the input tensor, then pad has the form (padding_left,padding_right);
+        to pad the last 2 dimensions of the input tensor, then use
+        ((padding_top, padding_bottom), (padding_left, padding_right));
+        to pad the last 3 dimensions, use
+        ((padding_front, padding_back), (padding_top, padding_bottom), (padding_left, padding_right)).
+
+        .. math::
+            \begin{aligned}
+                &\text{ input_x_shape} = (N_{1},N_{2},...,N_{n}) \\
+                &\begin{aligned}
+                    \text{output_shape = }(&N_{1}+paddings[0,0]+paddings[0,1], \\
+                                    & N_{2}+paddings[1,0]+paddings[1,1], \\
+                                    &... , \\
+                                    & N_{n}+paddings[n-1,0]+paddings[n-1,1])
+                \end{aligned}
+            \end{aligned}
+
+        Args:
+            paddings (tuple): The shape of parameter `paddings` is (N, 2). N is the rank of input data. All elements of
+                paddings are int type. For the input in `D` th dimension, paddings[D, 0] indicates how many sizes to be
+                extended ahead of the input tensor in the `D` th dimension, and paddings[D, 1] indicates how many sizes to
+                be extended behind the input tensor in the `D` th dimension.
+
+        Returns:
+            Tensor, the tensor after padding.
+
+        Raises:
+            TypeError: If `paddings` is not a tuple.
+            ValueError: If shape of `paddings` is not :math:`(N, 2)`.
+            ValueError: If paddings.size is not equal to 2 * len(input_x).
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> x = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mindspore.float32)
+            >>> output = x.pad(((1, 2), (2, 1)))
+            >>> print(output)
+            [[ 0.   0.   0.   0.   0.   0. ]
+            [ 0.   0.  -0.1  0.3  3.6  0. ]
+            [ 0.   0.   0.4  0.5 -3.2  0. ]
+            [ 0.   0.   0.   0.   0.   0. ]
+            [ 0.   0.   0.   0.   0.   0. ]]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('pad')(paddings)(self)
 
     def nonzero(self):
         """

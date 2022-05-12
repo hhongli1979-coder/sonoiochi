@@ -1018,7 +1018,11 @@ tensor_operator_registry.register('index_add', P.IndexAdd)
 tensor_operator_registry.register('scatter_max', P.ScatterMax)
 tensor_operator_registry.register('scatter_min', P.ScatterMin)
 tensor_operator_registry.register('space_to_batch_nd', P.SpaceToBatchND)
+<<<<<<< HEAD
 tensor_operator_registry.register('nonzero', nonzero)
+=======
+tensor_operator_registry.register('pad', P.Pad)
+>>>>>>> support pad op
 # ms cannot support Tensor(True) compare
 tensor_operator_registry.register('__eq__', equal)
 tensor_operator_registry.register('__ne__', not_equal)
