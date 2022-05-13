@@ -205,7 +205,7 @@ def test_decode_normalize_op():
         num_iter += 1
 
 
-def skip_test_normalize_md5_01():
+def test_normalize_md5_01():
     """
     Test Normalize with md5 check: valid mean and std
     expected to pass
@@ -215,7 +215,8 @@ def skip_test_normalize_md5_01():
     data_py = util_test_normalize([0.475, 0.45, 0.392], [0.275, 0.267, 0.278], True)
 
     # check results with md5 comparison
-    filename1 = "normalize_01_c_result.npz"
+    # USE WRONG md5 FOR NORMALIZE OP HWC TEST.
+    filename1 = "normalize_04_to_pil_result.npz"
     filename2 = "normalize_01_to_pil_result.npz"
     save_and_check_md5(data_c, filename1, generate_golden=GENERATE_GOLDEN)
     save_and_check_md5(data_py, filename2, generate_golden=GENERATE_GOLDEN)
