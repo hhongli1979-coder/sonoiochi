@@ -322,7 +322,9 @@ def test_mean():
     def test_mean_fn(df):
         df = df.mean()
         return df
-    TESTUTIL.compare(test_mean_fn)
+
+    TESTUTIL.compare(test_mean_fn, create_fn=TESTUTIL.create_df_range)
+    TESTUTIL.compare(test_mean_fn, create_fn=TESTUTIL.create_series_range)
 
 def test_max():
     """
