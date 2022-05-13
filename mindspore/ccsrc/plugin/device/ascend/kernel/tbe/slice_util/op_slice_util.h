@@ -20,29 +20,16 @@
 #include "plugin/device/ascend/kernel/tbe/slice_util/op_slice_info.h"
 #include "ir/anf.h"
 #include "mindapi/base/shape_vector.h"
+#include "kernel/oplib/op_info_constants.h"
 
 namespace mindspore::kernel {
 using FillupSliceInfo = std::function<void(const CNodePtr &, OpCalcInfo &, const bool &)>;
 using FillupSliceInfoPtr = std::shared_ptr<FillupSliceInfo>;
 
-enum SlicePattern {
-  ELEMENT_WISE = 0,
-  ELEMENT_WISE_BROADCAST,
-  BROADCAST,
-  SLIDING_WINDOW,
-  SLIDING_WINDOW_DECONV,
-  CUBE_MATMUL,
-  SLICE_PATTERN_REDUCE,
-  SLICE_PATTERN_RESIZE,
-  SLICE_PATTERN_SCATTER,
-  SLICE_PATTERN_SEGMENT,
-  PATTERN_RESERVED
-};
-
 class OpSliceUtil {
  public:
   // set op slice info for node according to slice pattern
-  static bool SetOpSliceInfo(const CNodePtr &node, const SlicePattern &slice_pattern, const bool &support_stride_write);
+  static bool SetOpSliceInfo(const CNodePtr &node, const bool &support_stride_write);
 
  private:
   static FillupSliceInfoPtr QuerySliceInfoFiller(const SlicePattern &slice_pattern);

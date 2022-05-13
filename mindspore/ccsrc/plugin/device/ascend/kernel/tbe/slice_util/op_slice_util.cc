@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/ascend/kernel/tbe/slice_util/op_slice_util.h"
+
 #include <map>
 #include <memory>
 #include <set>
@@ -26,6 +27,7 @@
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "kernel/common_utils.h"
+#include "kernel/oplib/oplib.h"
 
 namespace mindspore::kernel {
 namespace {
@@ -36,25 +38,29 @@ constexpr size_t kAxisWIndex = 3;
 constexpr size_t kReducedAxis = 4;
 }  // namespace
 
-bool OpSliceUtil::SetOpSliceInfo(const CNodePtr &node, const SlicePattern &slice_pattern,
-                                 const bool &support_stride_write) {
+bool OpSliceUtil::SetOpSliceInfo(const CNodePtr &node, const bool &support_stride_write) {
   MS_EXCEPTION_IF_NULL(node);
   auto node_name = node->fullname_with_scope();
   MS_LOG(DEBUG) << "Start to set the slice info of node: " << node_name;
+  // 1. not support output num == 0
   auto output_size = AnfUtils::GetOutputTensorNum(node);
   if (output_size == 0) {
     MS_LOG(DEBUG) << "Output of node: " << node_name << " is empty, no need to generate slice info";
     return true;
   }
+  // 2. not support dynaminc shape
   if (AnfUtils::IsDimUnknown(node)) {
     MS_LOG(DEBUG) << "The dim num of output of node: " << node_name << " is unknown, no need to generate slice info";
     return true;
   }
-  auto slice_info_filler = QuerySliceInfoFiller(slice_pattern);
+  // 3. not support invalid slice pattern
+  auto op_info = OpLib::FindOp(common::AnfAlgo::GetCNodeName(node), kernel::OpImplyType::kTBE);
+  MS_EXCEPTION_IF_NULL(op_info);
+  auto slice_info_filler = QuerySliceInfoFiller(op_info->slice_pattern());
   if (slice_info_filler == nullptr) {
-    MS_LOG(WARNING) << "Node: " << node_name << " with slice pattern: " << slice_pattern
+    MS_LOG(WARNING) << "Node: " << node_name << " with slice pattern: " << op_info->slice_pattern()
                     << "is not currently supported";
-    return true;
+    return false;
   }
 
   OpCalcInfo op_calc_info;
@@ -117,12 +123,10 @@ void OpSliceUtil::FillupElemwiseBroadcastSliceInfo(const CNodePtr &node, OpCalcI
   const auto node_name = node->fullname_with_scope();
   MS_LOG(DEBUG) << "Start to set node: " << node_name << " as ELEMENT_WISE_BROADCAST slice pattern";
   std::vector<AxisSplitMapPtr> axis_split_maps;
-  auto ret = SetElemWiseSliceInfo(node, axis_split_maps, true, sup_sw, true);
-  if (!ret) {
+  if (!SetElemWiseSliceInfo(node, axis_split_maps, true, sup_sw, true)) {
     MS_LOG(DEBUG) << "Node: " << node_name
                   << " does not match ELEMENT_WISE pattern, try ELEMENT_WISE_BROADCAST pattern";
-    auto ret = SetElemWiseBroadcastSliceInfo(node, axis_split_maps);
-    if (!ret) {
+    if (!SetElemWiseBroadcastSliceInfo(node, axis_split_maps)) {
       MS_LOG(DEBUG) << "Node: " << node_name << " does not match ELEMENT_WISE_BROADCAST pattern, do not set slice info";
       return;
     }

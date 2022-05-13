@@ -746,9 +746,14 @@ void TbeKernelCompileManager::TbeGenSplitInfo(const KernelGraphPtr &kernel_graph
     return;
   }
   for (const auto &node : node_list) {
-    // TODO(xulei): get SlicePattern from op info
-    auto slice_pattern = static_cast<SlicePattern>(atoi(common::GetEnv("SLICE_PATTERN").c_str()));
-    OpSliceUtil::SetOpSliceInfo(node, slice_pattern, true);
+    if (!OpSliceUtil::SetOpSliceInfo(node, true)) {
+      MS_LOG(WARNING) << "Get op slice info from calculation by template failed, node name: "
+                      << node->fullname_with_scope();
+    }
+    if (GetOpInfo(node).empty()) {
+      MS_LOG(WARNING) << "Get op slice info from TBE compilation module interface API  failed, node name: "
+                      << node->fullname_with_scope();
+    }
   }
 }
 
@@ -825,18 +830,22 @@ std::string TbeKernelCompileManager::TbeOpSelectFormat(const CNodePtr &node) {
 std::string TbeKernelCompileManager::GetOpInfo(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto full_name = node->fullname_with_scope();
-  MS_LOG(DEBUG) << "Op select format start for op [" << full_name << "]";
+  MS_LOG(DEBUG) << "Get op info start for op [" << full_name << "]";
   auto json_creator = std::make_shared<BuildTbeJsonCreator>();
   MS_EXCEPTION_IF_NULL(json_creator);
   nlohmann::json kernel_info;
-  nlohmann::json select_json;
+  nlohmann::json get_op_info;
   if (!json_creator->GenJson(node, &kernel_info)) {
-    MS_LOG(EXCEPTION) << "Gen select json failed. [" << full_name << "]" << trace::DumpSourceLines(node);
+    MS_LOG(EXCEPTION) << "Gen get_op_info json failed. [" << full_name << "]" << trace::DumpSourceLines(node);
   }
-  JsonAssemble(kGetOpInfo, kernel_info, &select_json);
-  auto select_ret = DispatchCompileTask(select_json);
-  auto json_ret = TurnStrToJson(select_ret);
-  return ParseSelectAndCheckResult(json_ret, node);
+  JsonAssemble(kGetOpInfo, kernel_info, &get_op_info);
+  auto ret = DispatchCompileTask(get_op_info);
+  auto json_ret = TurnStrToJson(ret);
+  auto slice_info = ParseSelectAndCheckResult(json_ret, node);
+  if (!slice_info.empty()) {
+    common::AnfAlgo::SetNodeAttr(kAttrOpSliceInfo, MakeValue(slice_info), node);
+  }
+  return slice_info;
 }
 
 bool TbeKernelCompileManager::TbeOpCheckSupported(const CNodePtr &node) {

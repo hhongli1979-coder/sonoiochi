@@ -92,6 +92,7 @@ constexpr auto kJIsRef = "isRef";
 constexpr auto kJL1Size = "l1_size";
 constexpr auto kJScopeID = "scope_id";
 constexpr auto kJGraphName = "graph_name";
+constexpr auto kJSgtSliceShape = "sgt_slice_shape";
 constexpr auto kJOpList = "op_list";
 constexpr auto kJNull = "NULL";
 constexpr auto kJData = "Data";

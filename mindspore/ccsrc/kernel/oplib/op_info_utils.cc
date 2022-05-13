@@ -24,6 +24,7 @@
 #include <memory>
 #include <nlohmann/json.hpp>
 #include "kernel/oplib/op_info_keys.h"
+#include "kernel/oplib/op_info_constants.h"
 #include "kernel/oplib/super_bar.h"
 #include "kernel/oplib/oplib.h"
 namespace mindspore::kernel {
@@ -214,7 +215,13 @@ bool ParseCommonOp(const nlohmann::json &item, const OpInfoPtr &op_info_ptr) {
 
 bool ParseCommonSlicePattern(const nlohmann::json &item, const OpInfoPtr &op_info_ptr) {
   CHECK_VALUE(item, kValue)
-  op_info_ptr->set_slice_pattern(item.at(kValue));
+  std::string slice_pattern_str = item.at(kValue);
+  SlicePattern slice_pattern = PATTERN_RESERVED;
+  auto iter = kSlicePatternMap.find(slice_pattern_str);
+  if (iter != kSlicePatternMap.end()) {
+    slice_pattern = iter->second;
+  }
+  op_info_ptr->set_slice_pattern(slice_pattern);
   return true;
 }
 bool ParseCommonNeedCheckSupport(const nlohmann::json &item, const OpInfoPtr &op_info_ptr) {
