@@ -20,14 +20,14 @@ from .partition import Partition
 ## These operators do not have parallel implementation, fall back to single thread
 from .partition_operators import to_pandas, to_numpy, mask, get_axis_repart_range, values, get_axis_split_points, remove_empty_rows
 
-def map(partitions, map_func, pass_coord = False):
+def map(partitions, map_func, pass_coord = False, **kwargs):
     output_partitions = np.ndarray(partitions.shape, dtype=object)
     with concurrent.futures.ThreadPoolExecutor() as executor:
         if pass_coord:
-            future_parts = {executor.submit(part.apply, map_func, coord=(row_idx, col_idx)) :
+            future_parts = {executor.submit(part.apply, map_func, coord=(row_idx, col_idx), **kwargs) :
             part for row_idx, row_parts in enumerate(partitions) for col_idx, part in enumerate(row_parts)}
         else:
-            future_parts = {executor.submit(part.apply, map_func) : part for row_parts in partitions for part in row_parts}
+            future_parts = {executor.submit(part.apply, map_func, **kwargs) : part for row_parts in partitions for part in row_parts}
         for future in concurrent.futures.as_completed(future_parts):
             input_part = future_parts[future]
             output_part = future.result()
@@ -188,6 +188,7 @@ def axis_partition(partitions, axis):
         output_partitions: a numpy array of partitions
     """
     num_rows, num_cols = partitions.shape
+    is_series = partitions[0][0].container_type == pandas.Series
     def wrap_partitions(axis, idx):
         if axis == 0:
             data = pandas.concat([part.get() for part in partitions[:, idx]], axis=axis)
@@ -195,6 +196,9 @@ def axis_partition(partitions, axis):
         else:
             data = pandas.concat([part.get() for part in partitions[idx, :]], axis=axis)
             coord = (idx, 0)
+        if is_series:
+            data_r = len(data)
+            return Partition.put(data=data, coord=coord, num_rows=data_r)
         data_r, data_c = data.shape
         return Partition.put(data=data, coord=coord, num_rows=data_r, num_cols=data_c)
 
@@ -250,7 +254,6 @@ def axis_partition_to_selected_indices(partitions, axis, func, indices, keep_rem
                 output_partitions[i] = reminded_partitions[i]
     result = output_partitions if axis else output_partitions.T
     return result
-
 
 def groupby_map(partitions, axis, keys_partitions, map_func):
     """Perform repartitioning along given axis

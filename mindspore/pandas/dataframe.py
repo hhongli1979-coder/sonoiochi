@@ -379,6 +379,32 @@ class DataFrame(PlanOpMixin):
             dropna=dropna,
         )
 
+    def rolling(
+            self,
+            window=None,
+            min_periods=None,
+            center=False,
+            win_type=None,
+            on=None,
+            axis=0,
+            closed=None,
+            method="single"
+            
+    ):
+        axis = self._get_axis_number(axis)
+        return self._qc.rolling(
+            input_dataframe=self,
+            window=window,
+            min_periods=min_periods,
+            center=center,
+            win_type=win_type,
+            on=on,
+            axis=axis,
+            closed=closed,
+            method=method
+        )
+
+
     def sum(self, axis=None, skipna=None, level=None, numeric_only=None, min_count=0, **kwargs):
         if axis is None:
             axis = 0
