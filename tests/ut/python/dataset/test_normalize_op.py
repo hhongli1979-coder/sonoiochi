@@ -16,6 +16,7 @@
 Testing Normalize op in DE
 """
 import numpy as np
+import PIL
 from PIL import Image
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.transforms
@@ -205,26 +206,32 @@ def test_decode_normalize_op():
         num_iter += 1
 
 
-def skip_test_normalize_md5_01():
+def test_normalize_md5_01():
     """
-    Test Normalize with md5 check: valid mean and std
-    expected to pass
+    Feature: Normalize Op
+    Description: Test Normalize op with HWC input vs CHW input (adding ToTensor op) in similar pipelines
+    Expectation: Dataset pipeline runs successfully and md5 results are verified
     """
-    logger.info("test_normalize_md5_01")
+    logger.warning("test_normalize_md5_01")
+    logger.error("PILOW version is " + PIL.__version__)
+
     data_c = util_test_normalize([121.0, 115.0, 100.0], [70.0, 68.0, 71.0], False)
     data_py = util_test_normalize([0.475, 0.45, 0.392], [0.275, 0.267, 0.278], True)
 
     # check results with md5 comparison
-    filename1 = "normalize_01_c_result.npz"
+    # USE WRONG md5 FOR NORMALIZE OP HWC TEST.
+    filename1 = "invert_01_result_py_unified.npz"
     filename2 = "normalize_01_to_pil_result.npz"
     save_and_check_md5(data_c, filename1, generate_golden=GENERATE_GOLDEN)
+    assert False
     save_and_check_md5(data_py, filename2, generate_golden=GENERATE_GOLDEN)
 
 
-def skip_test_normalize_md5_02():
+def test_normalize_md5_02():
     """
-    Test Normalize with md5 check: len(mean)=len(std)=1 with RGB images
-    expected to pass
+    Feature: Normalize Op
+    Description: Test Normalize op with len(mean)=len(std)=1 and RGB images
+    Expectation: Dataset pipeline runs successfully and md5 results are verified
     """
     logger.info("test_normalize_md5_02")
     data_py = util_test_normalize([0.475], [0.275], True)
@@ -310,10 +317,11 @@ def test_normalize_exception_invalid_range():
         assert "Input mean_value is not within the required interval of [0.0, 1.0]." in str(e)
 
 
-def skip_test_normalize_grayscale_md5_01():
+def test_normalize_grayscale_md5_01():
     """
-    Test Normalize with md5 check: len(mean)=len(std)=1 with 1 channel grayscale images
-    expected to pass
+    Feature: Normalize Op
+    Description: Test Normalize op with len(mean)=len(std)=1 and 1 channel grayscale images
+    Expectation: Dataset pipeline runs successfully and md5 results are verified
     """
     logger.info("test_normalize_grayscale_md5_01")
     data = util_test_normalize_grayscale(1, [0.5], [0.175])
@@ -322,10 +330,11 @@ def skip_test_normalize_grayscale_md5_01():
     save_and_check_md5(data, filename, generate_golden=GENERATE_GOLDEN)
 
 
-def skip_test_normalize_grayscale_md5_02():
+def test_normalize_grayscale_md5_02():
     """
-    Test Normalize with md5 check: len(mean)=len(std)=3 with 3 channel grayscale images
-    expected to pass
+    Feature: Normalize Op
+    Description: Test Normalize op with len(mean)=len(std)=1 and 3 channel grayscale images
+    Expectation: Dataset pipeline runs successfully and md5 results are verified
     """
     logger.info("test_normalize_grayscale_md5_02")
     data = util_test_normalize_grayscale(3, [0.5, 0.5, 0.5], [0.175, 0.235, 0.512])
@@ -348,6 +357,12 @@ def test_normalize_grayscale_exception():
 
 
 def test_multiple_channels():
+    """
+    Feature: Normalize Op
+    Description: Test C++ op with multiple channels
+    Expectation: Dataset pipeline runs successfully and results are verified
+    """
+
     logger.info("test_multiple_channels")
 
     def util_test(item, mean, std):
@@ -452,15 +467,15 @@ if __name__ == "__main__":
     test_decode_normalize_op()
     test_normalize_op_hwc(plot=True)
     test_normalize_op_chw(plot=True)
-    skip_test_normalize_md5_01()
-    skip_test_normalize_md5_02()
+    test_normalize_md5_01()
+    test_normalize_md5_02()
     test_normalize_exception_unequal_size_1()
     test_normalize_exception_out_of_range()
     test_normalize_exception_unequal_size_2()
     test_normalize_exception_invalid_size()
     test_normalize_exception_invalid_range()
-    skip_test_normalize_grayscale_md5_01()
-    skip_test_normalize_grayscale_md5_02()
+    test_normalize_grayscale_md5_01()
+    test_normalize_grayscale_md5_02()
     test_normalize_grayscale_exception()
     test_multiple_channels()
     test_normalize_eager_hwc()
