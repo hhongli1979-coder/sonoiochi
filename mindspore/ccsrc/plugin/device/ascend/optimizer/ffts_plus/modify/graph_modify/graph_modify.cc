@@ -28,34 +28,27 @@
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/common/phony_node.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/modify/infer_shape/infer_shape.h"
+#include "plugin/device/ascend/optimizer/ffts_plus/checker/checker.h"
 #include "plugin/device/ascend/kernel/tbe/slice_util/op_slice_util.h"
 
 namespace mindspore {
 namespace opt {
-namespace {
-size_t GetThreadCutNum(const FFTSNodeInfo &node_info) {
-  return std::accumulate(node_info.cut_value.begin(), node_info.cut_value.end(), size_t(1), std::multiplies<size_t>());
-}
-}  // namespace
-
-GraphModify::GraphModify(const KernelGraphPtr &graph, const FFTSKnowledgeLibPtr &knowledge_lib) {
+GraphModify::GraphModify(const KernelGraphPtr &graph, const FFTSKnowledgeLibPtr &knowledge_lib,
+                         const FFTSCutPlanInfo &cut_plan_info) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(knowledge_lib);
   graph_ = graph;
   knowledge_lib_ = knowledge_lib;
+  cut_plan_info_map_ = cut_plan_info;
 }
 
 void GraphModify::ModifyGraph() {
-  // // set node cut info
-  // SetNodeCutInfo();
   // std::vector<CNodePtr> auto_nodes;
-  // std::vector<size_t> auto_cuts;
   // std::vector<CNodePtr> manual_nodes;
-  // std::vector<size_t> manual_cuts;
-  // GetAutoAndManualNodesWithBackwardSort(&auto_nodes, &auto_cuts, &manual_nodes, &manual_cuts);
+  // GetAutoAndManualNodesWithBackwardSort(&auto_nodes, &manual_nodes);
   // // infer slice shape
   // auto infer_shape = std::make_shared<InferShape>();
-  // infer_shape->InferShapeForFFTS(graph_, manual_nodes, manual_cuts, node_calc_info_map_, &node_slice_info_map_);
+  // infer_shape->InferShapeForFFTS(graph_, manual_nodes, knowledge_lib_, cut_plan_info_map_, &node_slice_info_map_);
   // // slice nodes
   // SliceGraphNodes(graph_, knowledge_lib_);
 
@@ -64,28 +57,11 @@ void GraphModify::ModifyGraph() {
   SliceGraphNodes(graph_, knowledge_lib_);
 }
 
-bool GraphModify::CheckNodeInfo(const FFTSNodeInfo &node_info, const AnfNodePtr &node) {
-  if (node_info.ffts_mode != ThreadMode::kThreadAuto && node_info.ffts_mode != ThreadMode::kThreadManual) {
-    MS_LOG(WARNING) << "Unsupported ffts mode: " << node_info.ffts_mode << " with node " << node->fullname_with_scope();
-    return false;
+void GraphModify::GetAutoAndManualNodes(std::vector<CNodePtr> *auto_nodes, std::vector<CNodePtr> *manual_nodes) {
+  if (auto_nodes == nullptr || manual_nodes == nullptr) {
+    return;
   }
-  if (node_info.cut_type.size() != node_info.cut_value.size()) {
-    MS_LOG(WARNING) << "Cut type list size " << node_info.cut_type.size() << " is not same with cut value list size "
-                    << node_info.cut_value.size() << " for node " << node->fullname_with_scope();
-    return false;
-  }
-  if (node_info.cut_value.empty()) {
-    MS_LOG(INFO) << "Cut value list size is 0 for node " << node->fullname_with_scope();
-    return false;
-  }
-  if (std::accumulate(node_info.cut_value.begin(), node_info.cut_value.end(), 1, std::multiplies<size_t>()) == 1) {
-    MS_LOG(INFO) << "Total cut num is 1 for node " << node->fullname_with_scope();
-    return false;
-  }
-  return true;
-}
 
-void GraphModify::SetNodeCutInfo() {
   const auto &node_list = TopoSort(graph_->get_return());
   for (auto &node : node_list) {
     if (!node->isa<CNode>()) {
@@ -95,68 +71,25 @@ void GraphModify::SetNodeCutInfo() {
     if (!knowledge_lib_->GetNodeInfo(node->fullname_with_scope(), &node_info)) {
       continue;
     }
-    if (!CheckNodeInfo(node_info, node)) {
+    if (!CheckKnowledgeLibNodeInfo(node_info, node)) {
       continue;
     }
-
-    if (op_cut_map_.find(node) == op_cut_map_.end()) {
+    if (cut_plan_info_map_.find(node->fullname_with_scope()) == cut_plan_info_map_.end()) {
       continue;
     }
-    kernel::OpCalcInfo op_calc_info;
-    if (!kernel::OpSliceUtil::GetOpSliceInfo(node->cast<CNodePtr>(), op_calc_info)) {
-      continue;
-    }
-    auto node_calc_info = std::make_shared<NodeCalcInfo>(node->cast<CNodePtr>());
-    if (!ParseOpCutInfo(op_calc_info, op_cut_map_[node], node_calc_info)) {
-      continue;
-    }
-    (void)node_calc_info_map_.emplace(node, node_calc_info);
-  }
-}
-
-void GraphModify::GetAutoAndManualNodes(std::vector<CNodePtr> *auto_nodes, std::vector<size_t> *auto_cuts,
-                                        std::vector<CNodePtr> *manual_nodes, std::vector<size_t> *manual_cuts) {
-  if (auto_nodes == nullptr || auto_cuts == nullptr || manual_nodes == nullptr || manual_cuts == nullptr) {
-    return;
-  }
-
-  const auto &node_list = TopoSort(graph_->get_return());
-  for (auto &node : node_list) {
-    FFTSNodeInfo node_info;
-    if (!knowledge_lib_->GetNodeInfo(node->fullname_with_scope(), &node_info)) {
-      continue;
-    }
-    if (node_calc_info_map_.find(node) == node_calc_info_map_.end()) {
-      continue;
-    }
-    // TODO(hs): only support n axis cut now?
-    size_t max_cut = node_calc_info_map_[node]->GetMaxCutNumOfNAxis();
-    size_t cut_num = GetThreadCutNum(node_info);
-    if (max_cut < cut_num) {
-      MS_LOG(WARNING) << "Node [" << node->fullname_with_scope() << "] has max cut num of " << max_cut
-                      << ", but got cut num " << cut_num << ", pass split.";
-      continue;
-    }
-
     if (node_info.ffts_mode == ThreadMode::kThreadAuto) {
       auto_nodes->push_back(node->cast<CNodePtr>());
-      auto_cuts->push_back(cut_num);
     } else if (node_info.ffts_mode == ThreadMode::kThreadManual) {
       manual_nodes->push_back(node->cast<CNodePtr>());
-      manual_cuts->push_back(cut_num);
     }
   }
 }
 
 void GraphModify::GetAutoAndManualNodesWithBackwardSort(std::vector<CNodePtr> *auto_nodes,
-                                                        std::vector<size_t> *auto_cuts,
-                                                        std::vector<CNodePtr> *manual_nodes,
-                                                        std::vector<size_t> *manual_cuts) {
-  GetAutoAndManualNodes(auto_nodes, auto_cuts, manual_nodes, manual_cuts);
+                                                        std::vector<CNodePtr> *manual_nodes) {
+  GetAutoAndManualNodes(auto_nodes, manual_nodes);
   std::reverse(auto_nodes->begin(), auto_nodes->end());
-  std::reverse(auto_cuts->begin(), auto_cuts->end());
   std::reverse(manual_nodes->begin(), manual_nodes->end());
-  std::reverse(manual_cuts->begin(), manual_cuts->end());
 }
 
 void GraphModify::SliceGraphNodes(const KernelGraphPtr &graph, const FFTSKnowledgeLibPtr &knowledge_lib) {

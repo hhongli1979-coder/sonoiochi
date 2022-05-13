@@ -41,62 +41,11 @@ bool GetUsedTensorSliceIdx(const std::vector<ShapeSliceInfo> &input_shape_slices
 }
 }  // namespace
 
-void UsedCutPlan::AddCutPlanAndCut(const CutPlan &cut_plan, size_t cut) {
-  cut_plans_.push_back(cut_plan);
-  cuts_.push_back(cut);
-}
-
-size_t UsedCutPlan::GetNewCutNum() const {
-  return std::accumulate(cuts_.begin(), cuts_.end(), 1, std::multiplies<size_t>());
-}
-
-size_t UsedCutPlan::GetCutPlanNum() const { return cut_plans_.size(); }
-
-CutPlan UsedCutPlan::GetCutPlan(size_t cut_plan_idx) const {
-  if (cut_plan_idx >= cut_plans_.size()) {
-    return {};
-  }
-  return cut_plans_[cut_plan_idx];
-}
-
-size_t UsedCutPlan::GetCutNum(size_t cut_plan_idx) const {
-  if (cut_plan_idx >= cuts_.size()) {
-    return 0;
-  }
-  return cuts_[cut_plan_idx];
-}
-
-int32_t UsedCutPlan::GetCutId(size_t cut_plan_idx) const { return GetCutPlan(cut_plan_idx).cut_id; }
-
-std::vector<int32_t> UsedCutPlan::GetAllInputTensorIdx() const {
-  std::vector<int32_t> res;
-  for (const auto &cut_plan : cut_plans_) {
-    for (const auto &tensor_cut : cut_plan.in_tensor_cuts) {
-      if (std::count(res.begin(), res.end(), tensor_cut.tensor_idx) == 0) {
-        res.push_back(tensor_cut.tensor_idx);
-      }
-    }
-  }
-  return res;
-}
-
-std::vector<int32_t> UsedCutPlan::GetAllOutputTensorIdx() const {
-  std::vector<int32_t> res;
-  for (const auto &cut_plan : cut_plans_) {
-    for (const auto &tensor_cut : cut_plan.out_tensor_cuts) {
-      if (std::count(res.begin(), res.end(), tensor_cut.tensor_idx) == 0) {
-        res.push_back(tensor_cut.tensor_idx);
-      }
-    }
-  }
-  return res;
-}
-
-InferNodeShape::InferNodeShape(const CNodePtr &node, const NodeCalcInfoPtr &node_calc_info) {
+InferNodeShape::InferNodeShape(const CNodePtr &node, const NodeCutPlanInfoPtr &node_cut_plan_info) {
   MS_EXCEPTION_IF_NULL(node);
-  MS_EXCEPTION_IF_NULL(node_calc_info);
+  MS_EXCEPTION_IF_NULL(node_cut_plan_info);
   node_ = node;
-  node_calc_info_ = node_calc_info;
+  node_cut_plan_info_ = node_cut_plan_info;
   node_slice_info_ = std::make_shared<NodeSliceInfo>();
 }
 
@@ -145,47 +94,9 @@ void InferNodeShape::GetShapeSlice(const std::vector<size_t> &shape, size_t axis
   }
 }
 
-void InferNodeShape::ConstructNodeCutInfo(size_t cut, size_t *new_cut) {
-  MS_EXCEPTION_IF_NULL(new_cut);
-  if (node_calc_info_->GetCutPlanNum() == 0) {
-    MS_LOG(WARNING) << "No cut info for node " << node_->fullname_with_scope();
-    return;
-  }
-  size_t max_cut = node_calc_info_->GetMaxCutNumOfNode();
-  if (max_cut < cut) {
-    MS_LOG(WARNING) << "Node [" << node_->fullname_with_scope() << "] has max cut num " << max_cut
-                    << ", but got cut num " << cut;
-    return;
-  }
-
-  for (size_t i = 0; i < node_calc_info_->GetCutPlanNum(); ++i) {
-    size_t cur_max_cut = node_calc_info_->GetMaxCutNumOfCutPlan(i);
-    if (cur_max_cut == 1) {
-      continue;
-    } else if (cur_max_cut == 0) {
-      MS_LOG(WARNING) << "Get 0 cut in infer process for node " << node_->fullname_with_scope();
-      continue;
-    }
-
-    CutPlan cut_plan;
-    if (!node_calc_info_->GetCutPlan(i, &cut_plan)) {
-      MS_LOG(WARNING) << "Get cut plan " << i << " for node [" << node_->fullname_with_scope() << "] failed.";
-      continue;
-    }
-    if (cur_max_cut >= cut) {
-      // if current cut plan can already split the cut number, add the cut plan and break
-      used_cut_plan_.AddCutPlanAndCut(cut_plan, cut);
-      break;
-    }
-    used_cut_plan_.AddCutPlanAndCut(cut_plan, cur_max_cut);
-    cut = cut / cur_max_cut;
-  }
-  *new_cut = used_cut_plan_.GetNewCutNum();
-}
-
 void InferNodeShape::MergeAllCutPlans() {
-  std::vector<int32_t> input_idx = used_cut_plan_.GetAllInputTensorIdx();
-  std::vector<int32_t> output_idx = used_cut_plan_.GetAllOutputTensorIdx();
+  std::vector<int32_t> input_idx = node_cut_plan_info_->GetAllInputTensorIdx();
+  std::vector<int32_t> output_idx = node_cut_plan_info_->GetAllOutputTensorIdx();
   std::vector<size_t> input_size_idx;
   std::vector<size_t> output_size_idx;
   std::transform(input_idx.begin(), input_idx.end(), std::back_inserter(input_size_idx), IntToSize);
@@ -195,8 +106,11 @@ void InferNodeShape::MergeAllCutPlans() {
 
 void InferNodeShape::FillOutputShapeRange(size_t cut_plan_idx, std::vector<ShapeSliceInfo> *output_shape_slices) {
   MS_EXCEPTION_IF_NULL(output_shape_slices);
-  auto cut_plan = used_cut_plan_.GetCutPlan(cut_plan_idx);
-  size_t cut = used_cut_plan_.GetCutNum(cut_plan_idx);
+  CutPlan cut_plan;
+  if (!node_cut_plan_info_->GetCutPlan(cut_plan_idx, &cut_plan)) {
+    MS_LOG(EXCEPTION) << "Current cut plan idx " << cut_plan_idx << " is invalid.";
+  }
+  size_t cut = node_cut_plan_info_->GetCutNum(cut_plan_idx);
   // Update output tensors' slice range result, use the biggest result of peer inputs or null if not found
   size_t output_num = common::AnfAlgo::GetOutputTensorNum(node_);
   for (size_t output_idx = 0; output_idx < output_num; ++output_idx) {
@@ -441,14 +355,17 @@ bool InferNodeShape::CallOpInferShape(const std::vector<ShapeSliceInfo> &output_
 
 void InferNodeShape::InferInputTensorShape(size_t cut_plan_idx,
                                            const std::vector<ShapeSliceInfo> &output_shape_slices) {
-  size_t cut = used_cut_plan_.GetCutNum(cut_plan_idx);
+  size_t cut = node_cut_plan_info_->GetCutNum(cut_plan_idx);
   if (cut == 0) {
     MS_LOG(INFO) << "Node [" << node_->fullname_with_scope() << "]'s cut num is 0, no need to infer input shape.";
     return;
   }
 
   std::vector<ShapeSliceInfo> input_shape_slices;
-  auto cut_plan = used_cut_plan_.GetCutPlan(cut_plan_idx);
+  CutPlan cut_plan;
+  if (!node_cut_plan_info_->GetCutPlan(cut_plan_idx, &cut_plan)) {
+    MS_LOG(EXCEPTION) << "Current cut plan idx " << cut_plan_idx << " is invalid.";
+  }
   // process reduce
   if (cut_plan.is_reduce) {
     if (!GetReduceInputTensorShape(cut_plan, cut, &input_shape_slices)) {
@@ -467,7 +384,7 @@ void InferNodeShape::InferInputTensorShape(size_t cut_plan_idx,
 }
 
 void InferNodeShape::InferSingleNode() {
-  for (size_t i = 0; i < used_cut_plan_.GetCutPlanNum(); ++i) {
+  for (size_t i = 0; i < node_cut_plan_info_->GetCutPlanNum(); ++i) {
     std::vector<ShapeSliceInfo> output_shape_slices;
     FillOutputShapeRange(i, &output_shape_slices);
     InferInputTensorShape(i, output_shape_slices);
@@ -481,28 +398,16 @@ NodeSliceInfoPtr InferNodeShape::Process() {
 }
 
 bool InferShape::InferShapeForFFTS(const KernelGraphPtr &graph, const std::vector<CNodePtr> &nodes,
-                                   const std::vector<size_t> &cuts,
-                                   const HashMap<AnfNodePtr, NodeCalcInfoPtr> &node_calc_info_map,
+                                   const FFTSKnowledgeLibPtr &knowledge_lib,
+                                   const FFTSCutPlanInfo &node_cut_plan_info_map,
                                    HashMap<AnfNodePtr, NodeSliceInfoPtr> *node_slice_info_map) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(node_slice_info_map);
-  MS_LOG(INFO) << "FFTSPlus start infer shape for graph: " << graph->graph_id() << ".";
-  if (nodes.size() != cuts.size()) {
-    MS_LOG(ERROR) << "Mismatch size of nodes and cuts, got nodes size: " << nodes.size()
-                  << ", cuts size: " << cuts.size();
-    return false;
-  }
-
   for (size_t i = 0; i < nodes.size(); ++i) {
-    auto &node = nodes[i];
-    if (node_calc_info_map.find(node) == node_calc_info_map.end()) {
-      MS_LOG(WARNING) << "Can not find node[" << node->fullname_with_scope() << "] in calc info map.";
-      continue;
-    }
-    auto infer_node_shape = std::make_shared<InferNodeShape>(node, node_calc_info_map.at(node));
+    auto node = nodes[i];
+    auto node_cut_plan = node_cut_plan_info_map.at(node->fullname_with_scope());
+    auto infer_node_shape = std::make_shared<InferNodeShape>(node, node_cut_plan);
     // TODO(tbd): ConstructNodeCutInfo input
-    size_t new_cut;
-    infer_node_shape->ConstructNodeCutInfo(cuts[i], &new_cut);
     auto node_slice_info = infer_node_shape->Process();
     node_slice_info_map->emplace(node, node_slice_info);
   }

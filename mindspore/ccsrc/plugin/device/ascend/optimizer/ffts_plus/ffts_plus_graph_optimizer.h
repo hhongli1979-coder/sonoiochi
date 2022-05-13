@@ -20,11 +20,12 @@
 #include <vector>
 #include <memory>
 #include <utility>
-
+#include <string>
 #include "utils/hash_map.h"
 #include "backend/common/session/kernel_graph.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/knowledge_lib/ffts_knowledge_lib.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/pgm/pgm.h"
+#include "plugin/device/ascend/optimizer/ffts_plus/cut_plan/ffts_cut_plan.h"
 
 namespace mindspore {
 namespace opt {
@@ -47,9 +48,9 @@ class FFTSPlusGraphOptimizer {
 
   HashMap<int64_t, AnfNodePtrList> GetScopeNodes(const KernelGraphPtr &graph);
 
-  bool KnowledgeLibQuery(const KernelGraphPtr &graph);
+  bool QueryKnowledgeLib(const KernelGraphPtr &graph);
 
-  void VerifyPreProcess(const KernelGraphPtr &graph);
+  void FilterAndGenerateCutPlan(const KernelGraphPtr &graph);
 
   void OnlineTuning(const KernelGraphPtr &graph);
 
@@ -60,6 +61,7 @@ class FFTSPlusGraphOptimizer {
   std::mutex mutex_;
   HashMap<size_t, FFTSKnowledgeLibPtr> ffts_knowledge_libs_;
   pgm::Pgm pgm_;
+  HashMap<size_t, FFTSCutPlanInfo> ffts_valid_cut_plans_;
 };
 }  // namespace opt
 }  // namespace mindspore
