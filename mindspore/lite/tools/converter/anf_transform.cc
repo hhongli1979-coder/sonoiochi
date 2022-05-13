@@ -91,6 +91,7 @@
 #include "tools/converter/adapter/acl/acl_pass.h"
 #include "src/common/log_util.h"
 #include "tools/optimizer/fusion/groupnorm_fusion.h"
+#include "tools/optimizer/fusion/mul_reduce_fusion.h"
 
 using std::string;
 namespace mindspore::lite {
@@ -226,6 +227,7 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const converter::
   fusion_pm->AddPass(std::make_shared<opt::FullconnectedAddFusion>());
   fusion_pm->AddPass(std::make_shared<opt::TensorDotFusion>());
   fusion_pm->AddPass(std::make_shared<opt::MatMulActivationFusion>());
+  fusion_pm->AddPass(std::make_shared<opt::MulReduceFusion>());
   optimizer->AddPassManager(fusion_pm);
   if (optimizer->Optimize(old_graph) == nullptr) {
     MS_LOG(ERROR) << "run op fusion failed.";

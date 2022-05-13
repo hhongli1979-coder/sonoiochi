@@ -19,6 +19,7 @@
 #include <utility>
 #include <vector>
 #include "nnacl/base/arithmetic_base.h"
+#include "nnacl/fp32/mul_fp32.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -322,6 +323,15 @@ int ArithmeticBaseCPUKernel::ChooseThreadCuttingStrategy() {
 }
 
 int ArithmeticBaseCPUKernel::DoArithmetic(int task_id) {
+  if (use_2d_) {
+    Unit2D unit2d;
+    unit2d.a[0] = a_matric_.shape[0];
+    unit2d.a[1] = a_matric_.shape[1];
+    unit2d.b[0] = b_matric_.shape[0];
+    unit2d.b[1] = b_matric_.shape[1];
+    EementMul2D((float *)a_matric_.data, (float *)b_matric_.data, (float *)c_matric_.data, &unit2d);
+    return RET_OK;
+  }
   if (block_boundary_infos_[task_id].a_offset.empty()) {
     ComputeOffset(task_id);
   }

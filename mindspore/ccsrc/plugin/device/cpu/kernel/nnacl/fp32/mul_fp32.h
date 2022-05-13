@@ -26,6 +26,10 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+typedef struct Unit2D {
+  int64_t a[2];
+  int64_t b[2];
+} Unit2D;
 
 int ElementMul(const float *in0, const float *in1, float *out, int size);
 int ElementMulRelu(const float *in0, const float *in1, float *out, int size);
@@ -41,6 +45,7 @@ int ElementOptMulReluInt(const int *in0, const int *in1, int *out, int size, con
 int ElementOptMulRelu6Int(const int *in0, const int *in1, int *out, int size, const ArithmeticParameter *param);
 int BroadcastMul(const float *in0, const float *in1, float *tile_in0, float *tile_in1, float *out, int size,
                  ArithmeticParameter *param);
+int EementMul2D(const float *in0, const float *in1, float *out, const Unit2D *unit2D);
 
 #ifdef __cplusplus
 }

@@ -28,6 +28,7 @@ class ArithmeticBaseCPUKernel : public LiteKernel {
                           const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
       : LiteKernel(parameter, inputs, outputs, ctx) {
     param_ = reinterpret_cast<ArithmeticParameter *>(parameter);
+    use_2d_ = std::getenv("USE_2D") != nullptr;
   }
   ~ArithmeticBaseCPUKernel() override {
     for (auto buffer : broadcast_buffer_) {
@@ -94,6 +95,7 @@ class ArithmeticBaseCPUKernel : public LiteKernel {
   int batch_tail_dim_{-1};
   std::vector<void *> broadcast_buffer_;
   std::vector<BlockBoundaryInfo> block_boundary_infos_;
+  bool use_2d_{false};
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_ARITHMETIC_BASE_H_
