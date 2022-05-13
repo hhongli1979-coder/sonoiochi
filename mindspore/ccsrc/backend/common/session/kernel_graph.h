@@ -83,6 +83,7 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
     node_output_edges_ = graph.node_output_edges_;
     summary_nodes_ = graph.summary_nodes_;
     updated_parameters_ = graph.updated_parameters_;
+    is_cut_graph_ = graph.is_cut_graph_;
     need_compile_ = graph.need_compile_;
     executable_ = graph.executable_;
     summary_node_exist_ = graph.summary_node_exist_;
@@ -192,6 +193,8 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   void set_ref_out_in_map(const std::map<AnfWithOutIndex, AnfWithOutIndex> &ref_out_in_map) {
     ref_out_in_map_ = ref_out_in_map;
   }
+  bool is_cut_graph() const { return is_cut_graph_; }
+  void set_is_cut_graph(bool is_cut_graph) { is_cut_graph_ = is_cut_graph; }
   bool need_compile() const { return need_compile_; }
   void set_need_compile(bool need_compile) { need_compile_ = need_compile; }
   // check whether graph is executable
@@ -502,6 +505,7 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   // parameters that will be updated when graph is executed
   mindspore::HashSet<ParameterPtr> updated_parameters_;
 
+  bool is_cut_graph_{false};
   bool need_compile_{true};
   // graph needn't execute
   bool executable_{false};

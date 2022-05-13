@@ -444,6 +444,15 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
 
   session_->DumpGraphs({graph});
 
+  // Set graph cut attribute
+  auto execute_nodes = graph->execution_order();
+  for (auto &node : execute_nodes) {
+    if (common::AnfAlgo::IsControlOpExecInBackend(node)) {
+      graph->set_is_cut_graph(true);
+      break;
+    }
+  }
+
   // Cache the backend graph output nodes to front nodes with output index.
   auto backend_node = graph->output();
   MS_EXCEPTION_IF_NULL(backend_node);

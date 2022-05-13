@@ -914,6 +914,12 @@ void UpdateTensorInfo(const tensor::TensorPtr &new_tensor, const std::vector<ten
       MS_EXCEPTION_IF_NULL(old_device_address);
       auto new_device_address = std::dynamic_pointer_cast<device::DeviceAddress>(new_tensor->device_address());
       MS_EXCEPTION_IF_NULL(new_device_address);
+
+      if (new_device_address->from_mem_pool()) {
+        pre_tensor->set_device_address(new_device_address, false);
+        continue;
+      }
+
       auto old_ptr = old_device_address->GetMutablePtr();
       MS_EXCEPTION_IF_NULL(old_ptr);
       auto new_ptr = new_device_address->GetPtr();
