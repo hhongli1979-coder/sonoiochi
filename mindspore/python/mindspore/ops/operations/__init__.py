@@ -31,7 +31,7 @@ from ._thor_ops import (CusBatchMatMul, CusCholeskyTrsm, CusFusedAbsMax1, CusImg
                         DetTriangle, ProdForceSeA)
 from ._ms_hybrid import (ms_hybrid)
 from .array_ops import (Argmax, Argmin, Cast, Concat, Pack, Stack, Unpack, Unstack,
-                        Diag, DiagPart, DType, ExpandDims, Eye,
+                        Diag, DiagPart, DType, ExpandDims, Eye, UnravelIndex,
                         Fill, Ones, Zeros, GatherNd, GatherV2, Gather, SparseGatherV2, InvertPermutation,
                         IsInstance, IsSubClass, ArgMaxWithValue, OnesLike, ZerosLike, Coalesce,
                         Rank, Reshape, ResizeNearestNeighbor, ArgMinWithValue, Meshgrid, Lstsq,
@@ -129,6 +129,7 @@ from .sponge_update_ops import (ConstrainForceCycleWithVirial, RefreshUintCrd, L
 
 __all__ = [
     'HSVToRGB',
+    'UnravelIndex',
     'CeLU',
     'Ger',
     'GridSampler3D',
