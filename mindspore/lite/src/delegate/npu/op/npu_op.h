@@ -23,6 +23,7 @@
 #include <unordered_map>
 #include "include/graph/graph.h"
 #include "schema/model_generated.h"
+#include "include/graph/op/all_ops.h"
 #include "include/errorcode.h"
 #include "include/api/types.h"
 #include "include/api/data_type.h"
@@ -47,7 +48,12 @@ class NPUOp {
     }
   }
 
-  virtual ~NPUOp() = default;
+  virtual ~NPUOp() {
+    for (auto op : op_buffer_) {
+      delete op;
+      op = nullptr;
+    }
+  }
 
   virtual int IsSupport(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
                         const std::vector<mindspore::MSTensor> &out_tensors) {
@@ -108,10 +114,23 @@ class NPUOp {
   void set_name(const std::string &name) { this->name_ = name; }
 
  protected:
+  hiai::op::Reshape *ManuallyExpandDims(const ge::Operator *input, std::vector<int64_t> dst_shape, std::string name,
+                                        int idx_from_input = 0);
+
+  hiai::op::Tile *ManuallyTile(const ge::Operator *input, std::vector<int> tile_pattern, std::string name,
+                               int idx_from_input = 0);
+
+  std::vector<ge::Operator *> ManuallyBroadcast(
+    const std::vector<ge::Operator *> &npu_inputs, const std::vector<std::vector<int64_t>> &in_shapes,
+    bool is_matmul_broadcast, std::string name,
+    std::unordered_map<int, std::pair<ge::Operator *, int>> index2_multi_out_index = {});
+
+ protected:
   std::vector<mindspore::MSTensor> inputs_;
   std::vector<mindspore::MSTensor> outputs_;
   std::vector<NPUOp *> in_ops_;
   std::vector<NPUOp *> out_ops_;
+  std::vector<ge::Operator *> op_buffer_;
   schema::PrimitiveType type_ = schema::PrimitiveType_NONE;
   std::string name_;
 };

@@ -18,6 +18,8 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_NPU_OP_ARITHMETICSELF_NPU_H_
 #include <vector>
 #include <string>
+#include <utility>
+#include <unordered_map>
 #include "include/graph/op/math_defs.h"
 #include "src/delegate/npu/op/npu_op.h"
 

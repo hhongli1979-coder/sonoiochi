@@ -37,16 +37,13 @@ int ScaleNPUOp::IsSupport(const schema::Primitive *primitive, const std::vector<
   }
   if (axis_ != NHWC_C && axis_ != NCHW_C) {
     if (in_tensors.size() <= BIAS_INDEX) {
-      MS_LOG(INFO) << "Npu Scale op does not support axis: " << axis_ << ", trying to convert to Mul op.";
+      MS_LOG(WARNING) << "Npu Scale op does not support axis: " << axis_ << ", trying to convert to Mul op.";
       use_mul_ = true;
       return RET_OK;
     } else {
       MS_LOG(WARNING) << "Npu Scale axis attr only support 1 or channel, now is " << axis_;
       return RET_NOT_SUPPORT;
     }
-  }
-  if (input_dims < NPU_SHAPE_SIZE) {
-    need_expand_ = true;
   }
   return RET_OK;
 }
@@ -65,7 +62,7 @@ int ScaleNPUOp::Init(const schema::Primitive *primitive, const std::vector<minds
       MS_LOG(ERROR) << "New Mul npu operator for op " << name_ << "_mul failed.";
       return RET_ERROR;
     }
-    scale_ops_.emplace_back(mul_);
+    op_buffer_.emplace_back(mul_);
   } else {
     // note that Scale only support the default axis(i.e., 1), setting axis is meaningless.
     scale_ = new (std::nothrow) hiai::op::Scale(name_);
@@ -73,16 +70,17 @@ int ScaleNPUOp::Init(const schema::Primitive *primitive, const std::vector<minds
       MS_LOG(ERROR) << "New Scale npu operator for op " << name_ << " failed.";
       return RET_ERROR;
     }
-    scale_ops_.emplace_back(scale_);
+    op_buffer_.emplace_back(scale_);
   }
 
+  need_expand_ = in_tensors.at(INPUT_INDEX).Shape().size() < NPU_SHAPE_SIZE;
   if (need_expand_) {
     out_reshape_ = new (std::nothrow) hiai::op::Reshape(name_ + "_restore");
     if (out_reshape_ == nullptr) {
       MS_LOG(ERROR) << "New Reshape npu operator for op " << name_ << "_restore failed.";
       return RET_ERROR;
     }
-    scale_ops_.emplace_back(out_reshape_);
+    op_buffer_.emplace_back(out_reshape_);
   }
 
   act_type_ = scale_prim->activation_type();
@@ -92,7 +90,7 @@ int ScaleNPUOp::Init(const schema::Primitive *primitive, const std::vector<minds
       MS_LOG(ERROR) << "New activation npu operator for op " << name_ << " failed.";
       return RET_ERROR;
     }
-    scale_ops_.emplace_back(act_);
+    op_buffer_.emplace_back(act_);
   }
   return RET_OK;
 }
@@ -173,14 +171,14 @@ int ScaleNPUOp::ConvertScaleToMul(const std::vector<ge::Operator *> &npu_inputs,
       MS_LOG(ERROR) << "New Reshape npu operator for op " << name_ << "_mul_reshape failed.";
       return RET_ERROR;
     }
-    scale_ops_.emplace_back(reshape);
+    op_buffer_.emplace_back(reshape);
     auto valid_data_ptr = reinterpret_cast<const uint8_t *>(valid_shape.data());
     auto shape = GetNPUConst<int>(valid_data_ptr, {valid_dims}, ge::DT_INT32, name_ + "_mul_expand_shape");
     if (shape == nullptr) {
       MS_LOG(ERROR) << "Get shape const for op " << name_ << "_mul failed.";
       return RET_ERROR;
     }
-    scale_ops_.emplace_back(shape);
+    op_buffer_.emplace_back(shape);
     reshape->set_input_x(*npu_inputs.at(SCALE_INDEX));
     reshape->set_input_shape(*shape);
     mul_->set_input_x2(*reshape);
@@ -196,7 +194,11 @@ int ScaleNPUOp::Adopt4DScale(const std::vector<ge::Operator *> &npu_inputs,
   ge::Operator *actual_input = npu_inputs.at(INPUT_INDEX);
   std::vector<int64_t> org_input_shape = org_input_tensor.Shape();
   if (need_expand_) {
-    actual_input = ChangeDims(npu_inputs.at(INPUT_INDEX), org_input_shape, name_ + "_expand_input", true);
+    std::vector<int64_t> expand_input_shape(NPU_SHAPE_SIZE, 1);
+    for (int i = 0; i < org_input_shape.size(); i++) {
+      expand_input_shape[i] = org_input_shape[i];
+    }
+    actual_input = ManuallyExpandDims(npu_inputs.at(INPUT_INDEX), org_input_shape, name_ + "_expand_input");
     if (actual_input == nullptr) {
       MS_LOG(ERROR) << "Change Scale op input dims failed.";
       return RET_ERROR;
@@ -204,13 +206,14 @@ int ScaleNPUOp::Adopt4DScale(const std::vector<ge::Operator *> &npu_inputs,
   }
   scale_->set_input_x(*actual_input);
 
-  // handle scale, note that the scale axis can only be 1.
+  // handle scale, note that the scale axis must be 1.
   auto org_scale_tensor = in_tensors.at(SCALE_INDEX);
   ge::Operator *actual_scale = npu_inputs.at(SCALE_INDEX);
   if (org_scale_tensor.Shape().size() == DIMENSION_2D) {
     std::vector<int64_t> expand_scale_shape = org_scale_tensor.Shape();
+    // make sure the rank of scale is 3.
     expand_scale_shape.emplace_back(1);
-    actual_scale = ChangeDims(npu_inputs.at(SCALE_INDEX), expand_scale_shape, name_ + "_expand_scale");
+    actual_scale = ManuallyExpandDims(npu_inputs.at(SCALE_INDEX), expand_scale_shape, name_ + "_expand_scale");
     if (actual_scale == nullptr) {
       MS_LOG(ERROR) << "Change Scale op scale dims failed.";
       return RET_ERROR;
@@ -225,7 +228,7 @@ int ScaleNPUOp::Adopt4DScale(const std::vector<ge::Operator *> &npu_inputs,
     if (org_bias_tensor.Shape().size() == DIMENSION_2D) {
       std::vector<int64_t> expand_bias_shape = org_bias_tensor.Shape();
       expand_bias_shape.emplace_back(1);
-      actual_bias = ChangeDims(npu_inputs.at(BIAS_INDEX), expand_bias_shape, name_ + "_expand_bias");
+      actual_bias = ManuallyExpandDims(npu_inputs.at(BIAS_INDEX), expand_bias_shape, name_ + "_expand_bias");
       if (actual_bias == nullptr) {
         MS_LOG(ERROR) << "Change Scale op bias dims failed.";
         return RET_ERROR;
@@ -247,46 +250,10 @@ int ScaleNPUOp::Adopt4DScale(const std::vector<ge::Operator *> &npu_inputs,
       MS_LOG(ERROR) << "Get NPU Const for shape restoration failed.";
       return RET_ERROR;
     }
-    scale_ops_.emplace_back(shape);
+    op_buffer_.emplace_back(shape);
     out_reshape_->set_input_x(*scale_);
     out_reshape_->set_input_shape(*shape);
   }
   return RET_OK;
-}
-
-ge::Operator *ScaleNPUOp::ChangeDims(const ge::Operator *input, std::vector<int64_t> dst_shape, std::string name,
-                                     bool need_expand_4d) {
-  MS_ASSERT(input != nullptr);
-  auto reshape = new (std::nothrow) hiai::op::Reshape(name);
-  if (reshape == nullptr) {
-    MS_LOG(ERROR) << "New Reshape NPU operator failed.";
-    return nullptr;
-  }
-  scale_ops_.emplace_back(reshape);
-  MS_CHECK_LE(dst_shape.size(), NPU_SHAPE_SIZE, nullptr);
-  int64_t actual_dim = need_expand_4d ? NPU_SHAPE_SIZE : dst_shape.size();
-  std::vector<int> valid_shape(actual_dim, 1);
-  for (int i = 0; i < dst_shape.size(); i++) {
-    valid_shape[i] = static_cast<int>(dst_shape.at(i));
-  }
-  auto valid_data_ptr = reinterpret_cast<const uint8_t *>(valid_shape.data());
-  auto shape = GetNPUConst<int>(valid_data_ptr, {actual_dim}, ge::DT_INT32, name_ + "_shape");
-  if (shape == nullptr) {
-    MS_LOG(ERROR) << "Get NPU Const for shape restoration failed.";
-    return nullptr;
-  }
-  scale_ops_.emplace_back(shape);
-  reshape->set_input_x(*input);
-  reshape->set_input_shape(*shape);
-  return reshape;
-}
-
-ScaleNPUOp::~ScaleNPUOp() {
-  for (auto op : scale_ops_) {
-    if (op != nullptr) {
-      delete op;
-      op = nullptr;
-    }
-  }
 }
 }  // namespace mindspore

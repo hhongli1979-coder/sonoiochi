@@ -24,11 +24,6 @@ int ArithmeticNPUOp::IsSupport(const schema::Primitive *primitive, const std::ve
   auto in_shape_0 = in_tensors[0].Shape();
   auto in_shape_1 = in_tensors[1].Shape();
   auto out_shape = out_tensors[0].Shape();
-  if (in_shape_0.size() != 0 && in_shape_1.size() != 0 && in_shape_0.size() != in_shape_1.size()) {
-    MS_LOG(WARNING) << name_ << " for the two inputs, the dimension size must be same. size 1 is: " << in_shape_0.size()
-                    << " size 2 is: " << in_shape_1.size();
-    return RET_NOT_SUPPORT;
-  }
   // a hidden limitation in npu bottom implementation
   if (type_ == schema::PrimitiveType_MulFusion && out_shape.size() == NPU_SHAPE_SIZE) {
     bool is_nhwc = out_tensors[0].format() == Format::NHWC;
