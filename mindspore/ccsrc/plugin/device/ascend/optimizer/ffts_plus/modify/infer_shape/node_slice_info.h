@@ -23,7 +23,6 @@
 #include <utility>
 #include "base/base.h"
 #include "ir/anf.h"
-#include "plugin/device/ascend/optimizer/ffts_plus/modify/op_cut/op_cut.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/modify/infer_shape/tensor_slice_info.h"
 
 namespace mindspore {

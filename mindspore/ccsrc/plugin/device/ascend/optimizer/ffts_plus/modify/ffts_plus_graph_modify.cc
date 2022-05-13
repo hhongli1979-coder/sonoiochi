@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/ascend/optimizer/ffts_plus/modify/ffts_plus_graph_modify.h"
+#include <memory>
 #include "utils/hash_map.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/modify/infer_shape/infer_shape.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/modify/graph_modify/graph_modify.h"
@@ -22,8 +23,9 @@
 
 namespace mindspore {
 namespace opt {
-void FFTSPlusGraphModify(const KernelGraphPtr &graph, const FFTSKnowledgeLibPtr &knowledge_lib) {
-  auto graph_modify = std::make_shared<GraphModify>(graph, knowledge_lib);
+void FFTSPlusGraphModify(const KernelGraphPtr &graph, const FFTSKnowledgeLibPtr &knowledge_lib,
+                         const FFTSCutPlanInfo &cut_plan_info) {
+  auto graph_modify = std::make_shared<GraphModify>(graph, knowledge_lib, cut_plan_info);
   graph_modify->ModifyGraph();
 }
 }  // namespace opt

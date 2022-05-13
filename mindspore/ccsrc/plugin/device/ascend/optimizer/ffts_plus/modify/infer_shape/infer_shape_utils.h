@@ -19,7 +19,7 @@
 
 #include <vector>
 #include <utility>
-#include "plugin/device/ascend/optimizer/ffts_plus/modify/op_cut/op_cut.h"
+#include "plugin/device/ascend/optimizer/ffts_plus/common/cut_utils.h"
 
 namespace mindspore {
 namespace opt {

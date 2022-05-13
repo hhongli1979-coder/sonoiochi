@@ -15,13 +15,14 @@
  */
 
 #include "plugin/device/ascend/optimizer/ffts_plus/common/ffts_utils.h"
+#include <dlfcn.h>
+#include <sys/stat.h>
 #include <string>
 #include <vector>
 #include <utility>
 #include <optional>
+#include <memory>
 #include <nlohmann/json.hpp>
-#include <dlfcn.h>
-#include <sys/stat.h>
 #include "include/common/utils/utils.h"
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
@@ -43,17 +44,6 @@ bool CheckDirPath(char *dir_path) {
   return S_ISDIR(statbuf.st_mode);
 }
 }  // namespace
-
-void from_json(const nlohmann::json &json, OpCut &value) {
-  json.at("split_cut_index").get_to(value.split_cut_index);
-  json.at("reduce_cut_index").get_to(value.reduce_cut_index);
-  json.at("cut_id").get_to(value.cut_id);
-}
-
-void to_json(nlohmann::json &json, const OpCut &value) {
-  json = nlohmann::json{
-    {"split_cut_index", value.split_cut_index}, {"reduce_cut_index", value.reduce_cut_index}, {"cut_id", value.cut_id}};
-}
 
 void from_json(const nlohmann::json &json, ThreadSliceInfo &value) {
   json.at("thread_mode").get_to(value.thread_mode);

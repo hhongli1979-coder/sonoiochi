@@ -22,10 +22,11 @@
 #include "ir/anf.h"
 #include "backend/common/session/kernel_graph.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/knowledge_lib/ffts_knowledge_lib.h"
-
+#include "plugin/device/ascend/optimizer/ffts_plus/cut_plan/ffts_cut_plan.h"
 namespace mindspore {
 namespace opt {
-void FFTSPlusGraphModify(const KernelGraphPtr &graph, const FFTSKnowledgeLibPtr &knowledge_lib);
+void FFTSPlusGraphModify(const KernelGraphPtr &graph, const FFTSKnowledgeLibPtr &knowledge_lib,
+                         const FFTSCutPlanInfo &cut_plan_info);
 }  // namespace opt
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_FFTSPLUS_FFTSPLUS_GRAPH_MODIFY_H_

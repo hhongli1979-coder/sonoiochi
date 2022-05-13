@@ -23,27 +23,25 @@
 #include "utils/hash_map.h"
 #include "backend/common/session/kernel_graph.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/common/ffts_utils.h"
+#include "plugin/device/ascend/optimizer/ffts_plus/common/cut_utils.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/knowledge_lib/ffts_knowledge_lib.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/modify/infer_shape/node_slice_info.h"
-#include "plugin/device/ascend/optimizer/ffts_plus/modify/op_cut/op_cut.h"
+#include "plugin/device/ascend/optimizer/ffts_plus/cut_plan/ffts_cut_plan.h"
 
 namespace mindspore {
 namespace opt {
 class GraphModify {
  public:
-  GraphModify(const KernelGraphPtr &graph, const FFTSKnowledgeLibPtr &knowledge_lib);
+  GraphModify(const KernelGraphPtr &graph, const FFTSKnowledgeLibPtr &knowledge_lib,
+              const FFTSCutPlanInfo &cut_plan_info);
   ~GraphModify() = default;
 
   void ModifyGraph();
 
  private:
-  // for SetNodeCutInfo
   bool CheckNodeInfo(const FFTSNodeInfo &node_info, const AnfNodePtr &node);
-  void SetNodeCutInfo();
-  void GetAutoAndManualNodes(std::vector<CNodePtr> *auto_nodes, std::vector<size_t> *auto_cuts,
-                             std::vector<CNodePtr> *manual_nodes, std::vector<size_t> *manual_cuts);
-  void GetAutoAndManualNodesWithBackwardSort(std::vector<CNodePtr> *auto_nodes, std::vector<size_t> *auto_cuts,
-                                             std::vector<CNodePtr> *manual_nodes, std::vector<size_t> *manual_cuts);
+  void GetAutoAndManualNodes(std::vector<CNodePtr> *auto_nodes, std::vector<CNodePtr> *manual_nodes);
+  void GetAutoAndManualNodesWithBackwardSort(std::vector<CNodePtr> *auto_nodes, std::vector<CNodePtr> *manual_nodes);
   // for SliceGraphNodes
   void SliceNode(const CNodePtr &node, const KernelGraphPtr &graph, const FFTSKnowledgeLibPtr &knowledge_lib);
   bool GetInputSliceNodes(const CNodePtr &node, const KernelGraphPtr &graph, size_t slice_num,
@@ -59,8 +57,7 @@ class GraphModify {
 
   KernelGraphPtr graph_;
   FFTSKnowledgeLibPtr knowledge_lib_;
-  HashMap<AnfNodePtr, std::vector<OpCut>> op_cut_map_;
-  HashMap<AnfNodePtr, NodeCalcInfoPtr> node_calc_info_map_;
+  FFTSCutPlanInfo cut_plan_info_map_;
   HashMap<AnfNodePtr, NodeSliceInfoPtr> node_slice_info_map_;
 };
 }  // namespace opt
