@@ -225,8 +225,9 @@ def test_normalize_md5_01():
 
 def test_normalize_md5_02():
     """
-    Test Normalize with md5 check: len(mean)=len(std)=1 with RGB images
-    expected to pass
+    Feature: Normalize Op
+    Description: Test Normalize op with len(mean)=len(std)=1 and RGB images
+    Expectation: Dataset pipeline runs successfully and md5 results are verified
     """
     logger.info("test_normalize_md5_02")
     data_py = util_test_normalize([0.475], [0.275], True)
@@ -314,8 +315,9 @@ def test_normalize_exception_invalid_range():
 
 def test_normalize_grayscale_md5_01():
     """
-    Test Normalize with md5 check: len(mean)=len(std)=1 with 1 channel grayscale images
-    expected to pass
+    Feature: Normalize Op
+    Description: Test Normalize op with len(mean)=len(std)=1 and 1 channel grayscale images
+    Expectation: Dataset pipeline runs successfully and md5 results are verified
     """
     logger.info("test_normalize_grayscale_md5_01")
     data = util_test_normalize_grayscale(1, [0.5], [0.175])
@@ -326,8 +328,9 @@ def test_normalize_grayscale_md5_01():
 
 def test_normalize_grayscale_md5_02():
     """
-    Test Normalize with md5 check: len(mean)=len(std)=3 with 3 channel grayscale images
-    expected to pass
+    Feature: Normalize Op
+    Description: Test Normalize op with len(mean)=len(std)=1 and 3 channel grayscale images
+    Expectation: Dataset pipeline runs successfully and md5 results are verified
     """
     logger.info("test_normalize_grayscale_md5_02")
     data = util_test_normalize_grayscale(3, [0.5, 0.5, 0.5], [0.175, 0.235, 0.512])
@@ -350,6 +353,12 @@ def test_normalize_grayscale_exception():
 
 
 def test_multiple_channels():
+    """
+    Feature: Normalize Op
+    Description: Test C++ op with multiple channels
+    Expectation: Dataset pipeline runs successfully and results are verified
+    """
+
     logger.info("test_multiple_channels")
 
     def util_test(item, mean, std):
