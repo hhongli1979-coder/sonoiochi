@@ -211,7 +211,7 @@ def test_normalize_md5_01():
     Description: Test Normalize op with HWC input vs CHW input (adding ToTensor op) in similar pipelines
     Expectation: Dataset pipeline runs successfully and md5 results are verified
     """
-    logger.info("test_normalize_md5_01")
+    logger.warning("test_normalize_md5_01")
     data_c = util_test_normalize([121.0, 115.0, 100.0], [70.0, 68.0, 71.0], False)
     data_py = util_test_normalize([0.475, 0.45, 0.392], [0.275, 0.267, 0.278], True)
 
@@ -220,6 +220,7 @@ def test_normalize_md5_01():
     filename1 = "normalize_04_to_pil_result.npz"
     filename2 = "normalize_01_to_pil_result.npz"
     save_and_check_md5(data_c, filename1, generate_golden=GENERATE_GOLDEN)
+    assert False
     save_and_check_md5(data_py, filename2, generate_golden=GENERATE_GOLDEN)
 
 
