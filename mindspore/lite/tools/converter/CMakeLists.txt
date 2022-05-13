@@ -64,12 +64,16 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/import/*.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/adapter/acl/acl_pass.cc
         ${SRC_DIR}/common/quant_utils.cc
-        ${SRC_DIR}/common/dynamic_library_loader.cc
         ${SRC_DIR}/train/train_populate_parameter.cc
-        ${SRC_DIR}/common/config_file.cc
         ${SRC_DIR}/common/primitive_t_utils.cc
         ../optimizer/*.cc
         )
+
+if(MSLITE_ENABLE_RUNTIME_CONVERT)
+    set(CONVERTER_SRC ${CONVERTER_SRC} ${SRC_DIR}/common/config_file.cc)
+    # 删除${TOOLS_DIR}/converter/quantizer/fse_decoder.cc
+    # 删除${TOOLS_DIR}/converter/quantizer/fse_bit_stream.cc
+endif()
 
 if((NOT WIN32) AND MSLITE_ENABLE_DPICO_ATC_ADAPTER)
     add_subdirectory(adapter/dpico)
@@ -104,172 +108,6 @@ if(MSLITE_ENABLE_ACL)
     link_directories(${ASCEND_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH} ${ASCEND_CANN_RUNTIME_PATH})
 endif()
 
-file(GLOB CXX_API_SRCS
-        ${SRC_DIR}/cxx_api/*.cc
-        ${SRC_DIR}/cxx_api/model/*.cc
-        ${SRC_DIR}/cxx_api/graph/*.cc
-        ${SRC_DIR}/cxx_api/tensor/*.cc)
-
-file(GLOB RUNTIME_PASS_SRCS
-        ${SRC_DIR}/runtime/pass/*.cc)
-
-set(LITE_SRC ${API_SRC}
-        ${CXX_API_SRCS}
-        ${RUNTIME_PASS_SRCS}
-        ${SRC_DIR}/ops/ops_def.cc
-        ${SRC_DIR}/ops/ops_utils.cc
-        ${SRC_DIR}/ops/anf_utils.cc
-        ${SRC_DIR}/common/utils.cc
-        ${SRC_DIR}/common/file_utils.cc
-        ${SRC_DIR}/common/context_util.cc
-        ${SRC_DIR}/common/graph_util.cc
-        ${SRC_DIR}/common/string_util.cc
-        ${SRC_DIR}/common/lite_utils.cc
-        ${SRC_DIR}/common/log.cc
-        ${SRC_DIR}/common/prim_util.cc
-        ${SRC_DIR}/common/tensor_util.cc
-        ${SRC_DIR}/common/decrypt.cc
-        ${SRC_DIR}/runtime/allocator.cc
-        ${SRC_DIR}/runtime/inner_allocator.cc
-        ${SRC_DIR}/runtime/runtime_allocator.cc
-        ${SRC_DIR}/runtime/infer_manager.cc
-        ${SRC_DIR}/runtime/runtime_shape_fusion_pass.cc
-        ${SRC_DIR}/runtime/runtime_pass.cc
-        ${SRC_DIR}/inner_context.cc
-        ${SRC_DIR}/tensor.cc
-        ${SRC_DIR}/tensor_category.cc
-        ${SRC_DIR}/schema_tensor_wrapper.cc
-        ${SRC_DIR}/ms_tensor.cc
-        ${SRC_DIR}/tensorlist.cc
-        ${SRC_DIR}/kernel_registry.cc
-        ${SRC_DIR}/registry/register_kernel_impl.cc
-        ${SRC_DIR}/lite_kernel.cc
-        ${SRC_DIR}/kernel_exec.cc
-        ${SRC_DIR}/kernel_exec_util.cc
-        ${SRC_DIR}/scheduler.cc
-        ${SRC_DIR}/sub_graph_kernel.cc
-        ${SRC_DIR}/sub_graph_split.cc
-        ${SRC_DIR}/lite_session.cc
-        ${SRC_DIR}/executor.cc
-        ${SRC_DIR}/lite_model.cc
-        ${SRC_DIR}/errorcode.cc
-        ${SRC_DIR}/weight_decoder.cc
-        ${SRC_DIR}/pack_weight_manager.cc
-        ${SRC_DIR}/huffman_decode.cc
-        ${SRC_DIR}/delegate/tensorrt/distribution/distribution_base.cc
-        ${SRC_DIR}/control_flow/control_flow_scheduler.cc
-        ${SRC_DIR}/control_flow/control_subgraph_creator.cc
-        )
-
-set(MODEL_LOADER_FRAMEWORK_SRC
-        ${MODEL_LOADER_FRAMEWORK_SRC}
-        ${SRC_DIR}/model_loader/model_loader.cc
-)
-
-if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
-add_compile_definitions(ENABLE_CLOUD_FUSION_INFERENCE)
-
-string(REPLACE "-Werror" "" CMAKE_C_FLAGS ${CMAKE_C_FLAGS})
-string(REPLACE "-Werror" "" CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS})
-
-set(MINDIR_MODEL_SRC
-        ${MINDIR_MODEL_SRC}
-        ${SRC_DIR}/model_loader/mindir_model/mindir_model.cc
-        ${SRC_DIR}/model_loader/mindir_model/mindir_model_util.cc
-        ${SRC_DIR}/model_loader/mindir_model/mindir_model_convertor.cc
-        ${SRC_DIR}/model_loader/mindir_model/mindir_model_loader.cc
-        ${SRC_DIR}/model_loader/mindir_model/kernel_mod_util.cc
-        )
-
-set(MINDIR_KERNEL_SRC
-        ${MINDIR_KERNEL_SRC}
-        ${SRC_DIR}/model_loader/mindir_model/inner_kernel.cc)
-endif()
-
-set(LITE_SRC
-        ${LITE_SRC}
-        ${MODEL_LOADER_FRAMEWORK_SRC}
-        ${MINDIR_MODEL_SRC}
-        ${MINDIR_KERNEL_SRC}
-        )
-
-
-if(MSLITE_ENABLE_BFC_MEMORY)
-    set(LITE_SRC
-        ${LITE_SRC}
-        ${SRC_DIR}/runtime/dynamic_mem_allocator.cc
-        ${SRC_DIR}/runtime/dynamic_mem_manager.cc
-        ${SRC_DIR}/runtime/numa_adapter.cc
-        )
-endif()
-
-if(MSLITE_ENABLE_EXPERIMENTAL_KERNEL)
-    set(LITE_SRC ${LITE_SRC}
-        ${SRC_DIR}/../experimental/src/exec_env_utils.cc)
-endif()
-
-
-if(MSLITE_ENABLE_SHARING_MODEL_WEIGHT)
-    set(LITE_SRC
-        ${LITE_SRC}
-        ${SRC_DIR}/pack_weight.cc
-        )
-endif()
-
-if(MSLITE_ENABLE_DYNAMIC_THREAD_DISTRIBUTE)
-    set(LITE_SRC
-        ${LITE_SRC}
-        ${SRC_DIR}/thread_cost_model.cc
-        )
-endif()
-
-if(MSLITE_ENABLE_CONTROLFLOW)
-    file(GLOB CONTROL_FLOW_KERNEL_SRC
-            ${SRC_DIR}/control_flow/kernel/*.cc
-            )
-    set(LITE_SRC ${LITE_SRC} ${CONTROL_FLOW_KERNEL_SRC})
-endif()
-
-if(MSLITE_ENABLE_MINDRT)
-    add_compile_definitions(ENABLE_MINDRT)
-    include_directories(${CORE_DIR}/mindrt)
-    include_directories(${CORE_DIR}/mindrt/include)
-    include_directories(${CORE_DIR}/mindrt/src/)
-    file(GLOB MINDRT_SRC
-            ${CORE_DIR}/mindrt/src/*.cc
-            ${CORE_DIR}/mindrt/src/actor/*.cc
-            ${CORE_DIR}/mindrt/src/async/*.cc
-            ${CORE_DIR}/mindrt/src/evloop/*.cc
-            ${CORE_DIR}/mindrt/src/timer/*.cc
-            ${CORE_DIR}/mindrt/src/thread/*.cc
-            )
-
-    set(LITE_SRC
-            ${LITE_SRC}
-            ${MINDRT_SRC}
-            ${SRC_DIR}/lite_mindrt.cc
-            ${SRC_DIR}/mindrt_executor.cc
-            ${SRC_DIR}/control_flow/control_actor_creator.cc
-            )
-
-    if(MSLITE_ENABLE_CONTROLFLOW)
-        file(GLOB CONTROL_FLOW_ACTOR_SRC
-                ${SRC_DIR}/control_flow/actor/*.cc
-                )
-        set(LITE_SRC ${LITE_SRC} ${CONTROL_FLOW_ACTOR_SRC})
-    endif()
-endif()
-
-if(MSLITE_GPU_BACKEND STREQUAL opencl)
-    file(GLOB_RECURSE OPENCL_RUNTIME_SRC
-            ${SRC_DIR}/runtime/gpu/opencl/*.cc
-            )
-    set(LITE_SRC
-            ${LITE_SRC}
-            ${OPENCL_RUNTIME_SRC}
-            )
-endif()
-
 file(GLOB PROTO_FILE ""
         ${TOP_DIR}/third_party/proto/caffe/caffe.proto
         ${TOP_DIR}/third_party/proto/tensorflow/*.proto
@@ -289,10 +127,6 @@ ms_build_flatbuffers_lite(TFLITE_FBS_FILES ${CMAKE_CURRENT_SOURCE_DIR}/parser/tf
 
 set_property(SOURCE ${CONVERTER_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
 set_property(SOURCE ${CCSRC_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
-set_property(SOURCE ${LITE_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
-
-add_library(converter_runtime_mid OBJECT ${LITE_SRC})
-add_dependencies(converter_runtime_mid fbs_src fbs_inner_src)
 
 add_library(converter_src_mid OBJECT ${CONVERTER_SRC})
 add_dependencies(converter_src_mid fbs_src fbs_inner_src)
@@ -324,10 +158,12 @@ if(MSLITE_ENABLE_FP16)
         )
 endif()
 
+message(STATUS "[SSD]" $<TARGET_OBJECTS:lite_src_mid>)
+
 target_link_libraries(converter_lite PRIVATE
         ccsrc_src_mid
         converter_src_mid
-        converter_runtime_mid
+        lite_src_mid
         cpu_ops_mid
         nnacl_mid
         cpu_kernel_mid
