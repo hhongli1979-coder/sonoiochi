@@ -141,36 +141,69 @@ __global__ void ComputeBetaKernel(const T *log_probs, const int32_t *labels, con
 }
 
 template <typename T>
+__global__ void ComputeRnntLossGrad(const T *log_probs, const int32_t *labels, const int *blank_label, T *alphas,
+                                    T *betas, T *llBackward, const size_t *input_shape, const int32_t *input_lengths,
+                                    const int32_t *label_lengths, int max_block, int block_use_num, int max_thread,
+                                    int thread_use_num, T *grads) {
+  int s_b = blockIdx.x;
+  int s_u_t = threadIdx.x;
+  size_t maxB = input_shape[0];
+  size_t maxT = input_shape[1];
+  size_t maxU = input_shape[2];
+  size_t maxV = input_shape[3];
+
+  for (int i = 0; i < block_use_num; ++i) {
+    int b = s_b + max_block * i;
+    int *grad = grads + b * maxT * maxU * maxV;
+    const int *beta = betas + b * maxT * maxU;
+    const int *alpha = alphas + b * maxT * maxU;
+    const int *label = labels + b * (maxU - 1);
+    const int *log_prob = log_probs + b * maxT * maxU * maxV;
+    const T loglike = llBackward[b];
+    const int T = input_lengths[b];
+    const int U = label_lengths[b] + 1;
+    for (int j = 0; j < thread_use_num; ++j) {
+      int u_t = s_u_t + max_thread * j;
+      int u = u_t % maxU;
+      int t = u_t / maxU;
+      // grad[t,u,blank]
+      if (t == T - 1 && u == U - 1) {
+        // grad[T-1, U-1, blank] = alpha[T-1, U-1]
+        grad[t * maxU * maxV + u * maxV + blank_label] = alpha[t * maxU + u];
+      } else if (t < T - 1 && u < U) {
+        // grad[t, u, blank] = alpha[t, u] + beta[t+1, u]
+        grad[t * maxU * maxV + u * maxV + blank_label] = alpha[t * maxU + u] + beta[(t + 1) * maxU + u];
+      }
+      // grad[t,u,label[u]]
+      if (t < T && u < U - 1) {
+        // grad[t, u, label[u]] = alpha[t, u] + beta[t, u+1]
+        grad[t * maxU * maxV + u * maxV + label[u]] = alpha[t * maxU + u] + beta[t * maxU + u + 1];
+      }
+      // grad[t,u,v]
+      if (t < T && t < U) {
+        for (int v = 0; v < maxV; ++v) {
+          T g = grad[t * maxU * maxV + u * maxV + v];
+          if (g != 0) {
+            // grad[t,u,v] = -exp[log_prob[t,u,v] + g + loglike]
+            grad[t * maxU * maxV + u * maxV + v] = -exp(log_prob[t * maxU * maxV + u * maxV + v] + g + loglike);
+          }
+        }
+      }
+    }
+  }
+}
+
+template <typename T>
 void RnntLossForward(const T *log_probs, const int32_t *labels, const int32_t *input_lengths,
                      const int32_t *label_lengths, const int *blank_label, const size_t *input_shape, int32_t *costs,
                      T *grads, T *alphas, T *llforward, T *betas, T *llbackward, uint32_t device_id,
                      cudaStream_t cuda_stream) {
-  size_t B = input_shape[0];
-  size_t T = input_shape[1];
-  size_t U = input_shape[2];
-  /**
-  int cuda_block_num = CUDA_BLOCKS(device_id, B);
-  int max_thread;
-  if (U < T) {
-    max_thread = U;
-  } else {
-    max_thread = T;
-  }
-  int cuda_thread_num = CUDA_THREADS(device_id, max_thread);
-    // if cuda_block_num or cuda_thread_num is less than B/T/U, use it repeatly
-    int block_use_num = B / cuda_block_num;
-  if (B % cuda_block_num != 0) {
-    block_use_num += 1;
-  }
-  int thread_use_num = max_thread / cuda_thread_num;
-  if (max_thread % cuda_thread_num != 0) {
-    thread_use_num += 1;
-  }*/
-  int cuda_thread_num = CUDA_THREADS(device_id, B);
-  int thread_use_num = B / cuda_thread_num;
-  if (B % cuda_thread_num != 0) {
-    thread_use_num += 1;
-  }
+  size_t maxB = input_shape[0];
+  size_t maxT = input_shape[1];
+  size_t maxU = input_shape[2];
+
+  int cuda_thread_num = CUDA_THREADS(device_id, maxB);
+  int thread_use_num = (maxB + cuda_thread_num - 1) / cuda_thread_num;
 
   ComputeAlphaKernel<<<1, cuda_thread_num, 0, cuda_stream>>>(log_probs, labels, input_lengths, label_lengths,
                                                              blank_label, input_shape, thread_use_num, cuda_thread_num,
@@ -180,7 +213,14 @@ void RnntLossForward(const T *log_probs, const int32_t *labels, const int32_t *i
                                                             blank_label, input_shape, thread_use_num, cuda_thread_num,
                                                             betas, llbackward);
   // compute grads
-  //------
+  int cuda_block_num = CUDA_BLOCKS(device_id, maxB);
+  int block_use_num = (maxB + cuda_block_num - 1) / cuda_block_num;
+  cuda_thread_num = CUDA_THREADS(device_id, maxT * maxU);
+  thread_use_num = (maxT * maxU + cuda_thread_num - 1) / cuda_thread_num;
+
+  ComputeRnntLossGrad<<<cuda_block_num, cuda_thread_num, 0, cuda_stream>>>(
+    log_probs, labels, blank_label, alphas, betas, llbackward, input_shape, input_lengths, label_lengths,
+    cuda_block_num, block_use_num, cuda_thread_num, thread_use_num, grads);
 }
 template CUDA_LIB_EXPORT void RnntLossForward<float>(const float *log_probs, const int32_t *labels,
                                                      const int32_t *input_lengths, const int32_t *label_lengths,
