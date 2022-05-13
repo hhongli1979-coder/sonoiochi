@@ -23,6 +23,7 @@
 #include "ir/dtype.h"
 #include "kernel/kernel.h"
 #include "kernel/oplib/op_info_keys.h"
+#include "kernel/oplib/op_info_constants.h"
 
 namespace mindspore::kernel {
 class OpAttr {
@@ -118,7 +119,7 @@ class OpInfo {
   bool cube_op() const { return cube_op_; }
   bool dynamic_shape_support() const { return dynamic_shape_support_; }
   OpPattern op_pattern() const { return op_pattern_; }
-  std::string slice_pattern() const { return slice_pattern_; }
+  SlicePattern slice_pattern() const { return slice_pattern_; }
   bool need_check_supported() const { return need_check_supported_; }
   std::string range_limit() const { return range_limit_; }
   std::vector<std::string> sagt_key_attrs() const { return sagt_key_attrs_; }
@@ -148,7 +149,7 @@ class OpInfo {
   void set_dynamic_format(bool dynamic_format) { dynamic_format_ = dynamic_format; }
   void set_dynamic_shape_support(bool flag) { dynamic_shape_support_ = flag; }
   void set_op_pattern(const OpPattern op_pattern) { op_pattern_ = op_pattern; }
-  void set_slice_pattern(const std::string &slice_pattern) { slice_pattern_ = slice_pattern; }
+  void set_slice_pattern(const SlicePattern &slice_pattern) { slice_pattern_ = slice_pattern; }
   void set_need_check_supported(bool need_check_supported) { need_check_supported_ = need_check_supported; }
   void set_range_limit(const std::string &range_limit) { range_limit_ = range_limit; }
   void set_sagt_key_attrs(const std::vector<std::string> &sagt_key_attrs) { sagt_key_attrs_ = sagt_key_attrs; }
@@ -190,7 +191,7 @@ class OpInfo {
   bool heavy_op_ = false;
   bool cube_op_ = false;
   OpPattern op_pattern_ = kCommonPattern;
-  std::string slice_pattern_;
+  SlicePattern slice_pattern_ = PATTERN_RESERVED;
   bool need_check_supported_ = false;
   std::string range_limit_;
   std::vector<std::string> sagt_key_attrs_ = {};
