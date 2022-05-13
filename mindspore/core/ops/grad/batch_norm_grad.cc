@@ -56,8 +56,10 @@ abstract::TupleShapePtr BatchNormGradInferShape(const PrimitivePtr &primitive,
   (void)CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, prim_name);
   auto x_shape_ptr = input_args[kInputIndex1]->BuildShape();
   auto scale_shape_ptr = input_args[kInputIndex2]->BuildShape();
-  return std::make_shared<abstract::TupleShape>(
-    std::vector<abstract::BaseShapePtr>{x_shape_ptr, scale_shape_ptr, scale_shape_ptr});
+  auto reserve4_shape_ptr = input_args[kInputIndex3]->BuildShape();
+  auto reserve5_shape_ptr = input_args[kInputIndex4]->BuildShape();
+  return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{
+    x_shape_ptr, scale_shape_ptr, scale_shape_ptr, reserve4_shape_ptr, reserve5_shape_ptr});
 }
 
 TuplePtr BatchNormGradInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
@@ -66,7 +68,10 @@ TuplePtr BatchNormGradInferType(const PrimitivePtr &primitive, const std::vector
   (void)CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, prim_name);
   auto x_type_ptr = input_args[kInputIndex1]->BuildType();
   auto scale_type_ptr = input_args[kInputIndex2]->BuildType();
-  return std::make_shared<Tuple>(std::vector<TypePtr>{x_type_ptr, scale_type_ptr, scale_type_ptr});
+  auto reserve4_type_ptr = input_args[kInputIndex3]->BuildType();
+  auto reserve5_type_ptr = input_args[kInputIndex4]->BuildType();
+  return std::make_shared<Tuple>(
+    std::vector<TypePtr>{x_type_ptr, scale_type_ptr, scale_type_ptr, reserve4_type_ptr, reserve5_type_ptr});
 }
 
 AbstractBasePtr BatchNormGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
