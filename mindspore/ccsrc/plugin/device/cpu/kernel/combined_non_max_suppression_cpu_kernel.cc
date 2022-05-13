@@ -51,8 +51,8 @@ constexpr size_t k4 = 4;
 constexpr int k_5 = 0.5;
 }  // namespace
 
-void CombinedNonMaxSuppressionCpuKernelMod::regular_input2buffer(float **boxes_buffer, float *box_src,
-                                                                 const int class_idx) {
+void CombinedNonMaxSuppressionCpuKernelMod::regular_input2buffer(std::vector<std::vector<float>> *boxes_buffer,
+                                                                 std::vector<float> *box_src, const int class_idx) {
   /**
    * shape of box_src
    * box_src[num_boxes_*q_*4]
@@ -63,27 +63,27 @@ void CombinedNonMaxSuppressionCpuKernelMod::regular_input2buffer(float **boxes_b
   int box_len2 = (class_idx << k2);
   for (int i = 0; i < num_boxes_; i++) {
     int box_len1 = i * sub_box_len1 + box_len2;
-    if (box_src[box_len1] > box_src[box_len1 + k2]) {
-      boxes_buffer[i][0] = box_src[box_len1 + k2];
-      boxes_buffer[i][kInputIndex2] = box_src[box_len1 + 0];
+    if ((*box_src)[box_len1] > (*box_src)[box_len1 + k2]) {
+      (*boxes_buffer)[i][0] = (*box_src)[box_len1 + k2];
+      (*boxes_buffer)[i][kInputIndex2] = (*box_src)[box_len1 + 0];
     } else {
-      boxes_buffer[i][0] = box_src[box_len1 + 0];
-      boxes_buffer[i][kInputIndex2] = box_src[box_len1 + k2];
+      (*boxes_buffer)[i][0] = (*box_src)[box_len1 + 0];
+      (*boxes_buffer)[i][kInputIndex2] = (*box_src)[box_len1 + k2];
     }
-    if (box_src[box_len1 + kInputIndex1] > box_src[box_len1 + k3]) {
-      boxes_buffer[i][kInputIndex1] = box_src[box_len1 + k3];
-      boxes_buffer[i][kInputIndex3] = box_src[box_len1 + k1];
+    if ((*box_src)[box_len1 + kInputIndex1] > (*box_src)[box_len1 + k3]) {
+      (*boxes_buffer)[i][kInputIndex1] = (*box_src)[box_len1 + k3];
+      (*boxes_buffer)[i][kInputIndex3] = (*box_src)[box_len1 + k1];
     } else {
-      boxes_buffer[i][kInputIndex1] = box_src[box_len1 + k1];
-      boxes_buffer[i][kInputIndex3] = box_src[box_len1 + k3];
+      (*boxes_buffer)[i][kInputIndex1] = (*box_src)[box_len1 + k1];
+      (*boxes_buffer)[i][kInputIndex3] = (*box_src)[box_len1 + k3];
     }
   }
 }
 
 // Calculate the area ratio of the intersection of two squares
-float CombinedNonMaxSuppressionCpuKernelMod::IOU(float **boxes_buffer, int i, int j) {
-  const float *box_a = boxes_buffer[i];
-  const float *box_b = boxes_buffer[j];
+float CombinedNonMaxSuppressionCpuKernelMod::IOU(std::vector<std::vector<float>> *boxes_buffer, int i, int j) {
+  std::vector<float> box_a = (*boxes_buffer)[i];
+  std::vector<float> box_b = (*boxes_buffer)[j];
   float lx, ly, rx, ry;
   float w, h;
   float area;
@@ -107,12 +107,13 @@ float CombinedNonMaxSuppressionCpuKernelMod::IOU(float **boxes_buffer, int i, in
  * if soft_nms_sigma_ <= 0.0, nms is used, means delete it when iou > iou_threshold_
  * run non max suppression per bath per class
  */
-void CombinedNonMaxSuppressionCpuKernelMod::non_max_suppression(float **boxes_buffer, float *scores_buffer,
+void CombinedNonMaxSuppressionCpuKernelMod::non_max_suppression(std::vector<std::vector<float>> **boxes_buffer,
+                                                                std::vector<float> *scores_buffer,
                                                                 std::vector<int> &selected) {
   std::priority_queue<non_max_suppression_local::score_index> pq;
   for (int i = 0; i < num_boxes_; i++) {
-    if (scores_buffer[i] > score_threshold_) {
-      pq.push(non_max_suppression_local::score_index(i, scores_buffer[i], 0));
+    if ((*scores_buffer)[i] > score_threshold_) {
+      pq.push(non_max_suppression_local::score_index(i, (*scores_buffer)[i], 0));
     }
   }
 
@@ -132,7 +133,7 @@ void CombinedNonMaxSuppressionCpuKernelMod::non_max_suppression(float **boxes_bu
     bool should_hard_suppress = false;
 
     for (int j = static_cast<int>(selected.size() - 1); j >= next_si.suppress_begin_index; j--) {
-      similarity = IOU(boxes_buffer, next_si.box_index, selected[j]);
+      similarity = IOU(&boxes_buffer, next_si.box_index, selected[j]);
       if (is_soft_nms) {
         next_si.score *=
           similarity <= iou_threshold_ ? std::exp(scale * similarity * similarity) : static_cast<float>(0.0);
@@ -164,29 +165,29 @@ void CombinedNonMaxSuppressionCpuKernelMod::nms_perclass(
   int boxe_len1;
   int sub_box_len1 = q_ * k4;
   int box_len2 = 0;
-  float **boxes_buffer = new float *[num_boxes_]();
-  float *scores_buffer = new float[num_boxes_]();
-  for (int i = 0; i < num_boxes_; i++) {
-    boxes_buffer[i] = new float[k4];
-  }
+  std::vector<std::vector<float>> boxes_buffer(num_boxes_, std::vector<float>(k4));
+  std::vector<float> scores_buffer(num_boxes_);
+//  for (int i = 0; i < num_boxes_; i++) {
+//    boxes_buffer[i] = std::vector<float>(k4);
+//  }
   /**
    * shape of score and boxes
    * score[num_boxes_*num_class_]
    * boxes[num_boxes_*q_*4]
    */
   if (q_ == 1) {
-    regular_input2buffer(boxes_buffer, boxes, 0);
+    regular_input2buffer(&boxes_buffer, &boxes, 0);
   }
   for (int j = 0; j < num_class_; j++) {
     for (int i = 0; i < num_boxes_; i++) {
       scores_buffer[i] = scores[i * num_class_ + j];
     }
     if (q_ > 1) {
-      regular_input2buffer(boxes_buffer, boxes, j);
+      regular_input2buffer(&boxes_buffer, &boxes, j);
       box_len2 = j * k4;
     }
     std::vector<int> selected;
-    non_max_suppression(boxes_buffer, scores_buffer, selected);
+    non_max_suppression(&boxes_buffer, &scores_buffer, selected);
     for (size_t i = 0; i < selected.size(); i++) {
       box_idx = selected[i];
       boxe_len1 = box_idx * sub_box_len1 + box_len2;
@@ -198,12 +199,6 @@ void CombinedNonMaxSuppressionCpuKernelMod::nms_perclass(
     }
     result_size += selected.size();
   }
-  for (int i = 0; i < num_boxes_; i++) {
-    delete[] boxes_buffer[i];
-  }
-  delete[] boxes_buffer;
-  delete[] scores_buffer;
-  return;
 }
 
 size_t CombinedNonMaxSuppressionCpuKernelMod::nms_perbath(float *boxes, float *scores, float *nmsed_boxes,
@@ -266,35 +261,43 @@ size_t CombinedNonMaxSuppressionCpuKernelMod::nms_perbath(float *boxes, float *s
 void CombinedNonMaxSuppressionCpuKernelMod::CheckInput() {
   constexpr int kInputDimension0 = 4;
   if (input0_shape_.size() != kInputDimension0) {
-    MS_LOG(EXCEPTION) << "For " << kKernelName << " The input0's dims must be 4";
+    MS_LOG(EXCEPTION) << "For " << kKernelName << " The boxes's dims must be 4 but got " << input0_shape_.size();
   }
   constexpr int kInputDimension1 = 3;
   if (input1_shape_.size() != kInputDimension1) {
-    MS_LOG(EXCEPTION) << "For " << kKernelName << " The input1's dims must be 3";
+    MS_LOG(EXCEPTION) << "For " << kKernelName << " The scores's dims must be 3 but got " << input1_shape_.size();
   }
   if (input2_shape_.size() != 0) {
-    MS_LOG(EXCEPTION) << "For " << kKernelName << " The input2's dims must be 0";
+    MS_LOG(EXCEPTION) << "For " << kKernelName << " The max_output_size_per_class's dims must be 0 but got "
+                      << input1_shape_.size();
   }
   if (input3_shape_.size() != 0) {
-    MS_LOG(EXCEPTION) << "For " << kKernelName << " The input3's dims must be 0";
+    MS_LOG(EXCEPTION) << "For " << kKernelName << " The max_total_size's dims must be 0 but got "
+                      << input1_shape_.size();
   }
   if (input4_shape_.size() != 0) {
-    MS_LOG(EXCEPTION) << "For " << kKernelName << " The input4's dims must be 0";
+    MS_LOG(EXCEPTION) << "For " << kKernelName << " The iou_threshold's dims must be 0 but got "
+                      << input1_shape_.size();
   }
   if (input5_shape_.size() != 0) {
-    MS_LOG(EXCEPTION) << "For " << kKernelName << " The input5's dims must be 0";
+    MS_LOG(EXCEPTION) << "For " << kKernelName << " The score_threshold's dims must be 0 but got "
+                      << input1_shape_.size();
   }
   if (input0_shape_[0] != input1_shape_[0]) {
-    MS_LOG(EXCEPTION) << "For " << kKernelName << " The input0's 1st dim is not same with the input1's 1st dim";
+    MS_LOG(EXCEPTION) << "For " << kKernelName << " The boxes's 1st dim is not same with the scores's 1st dim but got "
+                      << input0_shape_[0] << " and " << input1_shape_[0];
   }
   if (input0_shape_[kInputIndex1] != input1_shape_[kInputIndex1]) {
-    MS_LOG(EXCEPTION) << "For " << kKernelName << " The input0's 2nd dim is not same with the input1's 2nd dim";
+    MS_LOG(EXCEPTION) << "For " << kKernelName << " The boxes's 2nd dim is not same with the scores's 2nd dim but got "
+                      << input0_shape_[kInputIndex1] << " and " << input1_shape_[kInputIndex1];
   }
   if (input0_shape_[kInputIndex2] != input1_shape_[kInputIndex2] && input0_shape_[kInputIndex2] != 1) {
-    MS_LOG(EXCEPTION) << "For " << kKernelName << " The input0's 3rd dim is not same with the input1's 3rd dim or 1";
+    MS_LOG(EXCEPTION) << "For " << kKernelName << " The boxes's 3rd dim is not same with the scores's 3rd dim or 1 but "
+                      << "got " << input0_shape_[kInputIndex2];
   }
   if (input0_shape_[kInputIndex3] != k4) {
-    MS_LOG(EXCEPTION) << "For " << kKernelName << " The input0's 4th dim is not equal to 4";
+    MS_LOG(EXCEPTION) << "For " << kKernelName << " The boxes's 4th dim is not equal to 4 but got "
+                      << input0_shape_[kInputIndex3];
   }
 }
 
@@ -304,37 +307,47 @@ void CombinedNonMaxSuppressionCpuKernelMod::CheckOutput() {
   constexpr int kOutputDimension2 = 2;
   constexpr int kOutputDimension3 = 1;
   if (output0_shape_.size() != kOutputDimension0) {
-    MS_LOG(EXCEPTION) << "For " << kKernelName << " The output0's dims must be 3";
+    MS_LOG(EXCEPTION) << "For " << kKernelName << " The nmsed_boxes's dims must be 3 but got " << output0_shape_.size();
   }
   if (output1_shape_.size() != kOutputDimension1) {
-    MS_LOG(EXCEPTION) << "For " << kKernelName << " The output1's dims must be 2";
+    MS_LOG(EXCEPTION) << "For " << kKernelName << " The nmsed_scores's dims must be 2 but got "
+                      << output1_shape_.size();
   }
   if (output2_shape_.size() != kOutputDimension2) {
-    MS_LOG(EXCEPTION) << "For " << kKernelName << " The output2's dims must be 2";
+    MS_LOG(EXCEPTION) << "For " << kKernelName << " The nmsed_classes's dims must be 2 but got "
+                      << output2_shape_.size();
   }
   if (output3_shape_.size() != kOutputDimension3) {
-    MS_LOG(EXCEPTION) << "For " << kKernelName << " The output0's dims must be 1";
+    MS_LOG(EXCEPTION) << "For " << kKernelName << " The valid_detection's dims must be 1 but got "
+                      << output3_shape_.size();
   }
   if ((output0_shape_[0] != output1_shape_[0] || output0_shape_[0] != output2_shape_[0]) ||
       output0_shape_[0] != output3_shape_[0]) {
-    MS_LOG(EXCEPTION) << "For " << kKernelName << " The input0's 1st dim, input1's 1st dim,"
-                      << " input2's 1st dim, input3's 1st dim, need be same with each other";
+    MS_LOG(EXCEPTION) << "For " << kKernelName << " The nmsed_boxes's 1st dim, nmsed_scores's 1st dim,"
+                      << " nmsed_classes's 1st dim, valid_detection's 1st dim, need be same with each other, but got"
+                      << " four as follows" << output0_shape_[0] << " and " << output1_shape_[0] << " and "
+                      << output2_shape_[0] << " and " << output3_shape_[0];
   }
   if (output0_shape_[1] != output1_shape_[1] || output0_shape_[1] != output2_shape_[1]) {
-    MS_LOG(EXCEPTION) << "For " << kKernelName << "The input0's 2nd dim, input1's 2nd dim, input2's 2nd dim,"
-                      << " need be same with each other";
+    MS_LOG(EXCEPTION) << "For " << kKernelName << "The nmsed_boxes's 2nd dim, nmsed_scores's 2nd dim, nmsed_classes's"
+                      << " 2nd dim need be same with each other but got the three as follows" << output0_shape_[1]
+                      << " and " << output1_shape_[1] << " and " << output2_shape_[1];
   }
   if (static_cast<int>(output0_shape_[0]) != num_bath_) {
-    MS_LOG(EXCEPTION) << "For " << kKernelName << " The output0's 1st dim is not same with the input0's 1st dim";
+    MS_LOG(EXCEPTION) << "For " << kKernelName << " The nmsed_boxes's 1st dim need be same with the boxes's 1st dim"
+                      << " but got " << output0_shape_[0];
   }
   if (static_cast<int>(output1_shape_[0]) != num_bath_) {
-    MS_LOG(EXCEPTION) << "For " << kKernelName << " The output1's 1st dim is not same with the input0's 1st dim";
+    MS_LOG(EXCEPTION) << "For " << kKernelName << " The nmsed_scores's 1st dim need be same with the boxes's 1st dim";
+                      << " but got " << output1_shape_[0];
   }
   if (static_cast<int>(output2_shape_[0]) != num_bath_) {
-    MS_LOG(EXCEPTION) << "For " << kKernelName << " The output2's 1st dim is not same with the input0's 1st dim";
+    MS_LOG(EXCEPTION) << "For " << kKernelName << " The nmsed_classes's 1st dim need be same with the boxes's 1st dim"
+                      << " but got " << output2_shape_[0];
   }
   if (static_cast<int>(output3_shape_[0]) != num_bath_) {
-    MS_LOG(EXCEPTION) << "For " << kKernelName << " The output3's 1st dim is not same with the input0's 1st dim";
+    MS_LOG(EXCEPTION) << "For " << kKernelName << " The valid_detection's 1st dim need be same with the boxes's 1st dim"
+                      << " but got " << output3_shape_[0];
   }
 }
 
@@ -413,13 +426,13 @@ bool CombinedNonMaxSuppressionCpuKernelMod::Launch(const std::vector<kernel::Add
     MS_LOG(EXCEPTION) << "For " << kernel_name_ << " iou_threshold_ must be in [0,1]";
   }
   if (static_cast<int>(output0_shape_[1]) != num_detection_) {
-    MS_LOG(EXCEPTION) << "For " << kernel_name_ << " The output0's 2nd dims need be same with " << num_detection_;
+    MS_LOG(EXCEPTION) << "For " << kernel_name_ << " The nmsed_boxes's 2nd dims need be same with " << num_detection_;
   }
   if (static_cast<int>(output1_shape_[1]) != num_detection_) {
-    MS_LOG(EXCEPTION) << "For " << kernel_name_ << " The output1's 2nd dims need be same with " << num_detection_;
+    MS_LOG(EXCEPTION) << "For " << kernel_name_ << " The nmsed_scores's 2nd dims need be same with " << num_detection_;
   }
   if (static_cast<int>(output2_shape_[1]) != num_detection_) {
-    MS_LOG(EXCEPTION) << "For " << kernel_name_ << " The output2's 2nd dims need be same with " << num_detection_;
+    MS_LOG(EXCEPTION) << "For " << kernel_name_ << " The nmsed_classes's 2nd dims need be same with " << num_detection_;
   }
   nms_perbath(boxes, scores, nmsed_boxes, nmsed_scores, nmsed_class, valid_detection);
   return true;

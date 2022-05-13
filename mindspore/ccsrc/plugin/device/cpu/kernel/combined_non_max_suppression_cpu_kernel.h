@@ -58,14 +58,14 @@ class CombinedNonMaxSuppressionCpuKernelMod : public NativeCpuKernelMod {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
 
-  protected:
-    std::vector<KernelAttr> GetOpSupport() override;
+ protected:
+  std::vector<KernelAttr> GetOpSupport() override;
 
  private:
   size_t nms_perbath(float *, float *, float *, float *, float *, int *);
-  void regular_input2buffer(float **, float *, const int);
-  float IOU(float **, int, int);
-  void non_max_suppression(float **, float *, std::vector<int> &);
+  void regular_input2buffer(std::vector<std::vector<float>> *, std::vector<float> *, const int);
+  float IOU(std::vector<std::vector<float>> *, int, int);
+  void non_max_suppression(std::vector<std::vector<float>> *, std::vector<float> *, std::vector<int> &);
   void nms_perclass(float *, float *, std::vector<non_max_suppression_local::result_para> &, int &);
   void CheckInput();
   void CheckOutput();
