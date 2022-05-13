@@ -52,7 +52,7 @@ def test_xdivy():
     print(y_np)
     print(out_mindspore)
     print(expect_output_np)
-    eps = np.array([1e-3 for i in range(9)]).reshape(3, 3)
+    eps = np.array([1e-6 for i in range(9)]).reshape(3, 3)
     print(np.all(abs(expect_output_np - out_mindspore) < eps))
     assert np.all(abs(expect_output_np - out_mindspore) < eps)
 test_xdivy()

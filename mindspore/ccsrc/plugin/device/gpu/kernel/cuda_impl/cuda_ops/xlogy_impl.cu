@@ -19,48 +19,48 @@
 #include "math.h"
 
 template <typename T,typename S,typename G>
-__global__ void XlogyKernel(const size_t size,
+__global__ void XlogyKernel(const int64_t size,
                             const T *x,
                             const S *y,
                                   G *output) {
-  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < size; i += gridDim.x * blockDim.x) {
+  for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < size; i += gridDim.x * blockDim.x) {
     output[i] = x[i] * log(y[i]);
   }
 }
 
 template <>
-__global__ void XlogyKernel(const size_t size,
+__global__ void XlogyKernel(const int64_t size,
                             const half *x,
                             const half *y,
                                   half *output) {
-  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < size; i += gridDim.x * blockDim.x) {
+  for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < size; i += gridDim.x * blockDim.x) {
     output[i] = 	__float2half(__half2float(x[i]) * log(__half2float(y[i])));
   }
 }
 
 template <>
-__global__ void XlogyKernel(const size_t size,
+__global__ void XlogyKernel(const int64_t size,
                             const float *x,
                             const float *y,
                                   float *output) {
-  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < size; i += gridDim.x * blockDim.x) {
+  for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < size; i += gridDim.x * blockDim.x) {
     output[i] = x[i] * log(y[i]);
   }
 }
 
 template <>
-__global__ void XlogyKernel(const size_t size,
+__global__ void XlogyKernel(const int64_t size,
                             const double *x,
                             const double *y,
                              double *output) {
-  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < size; i += gridDim.x * blockDim.x) {
+  for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < size; i += gridDim.x * blockDim.x) {
     output[i] = x[i] * log(y[i]);
   }
 }
 
 
 template <typename T,typename S,typename G>
-void Xlogy(const size_t size,
+void Xlogy(const int64_t size,
            const T *x,
            const S *y,
              G *output,
@@ -72,21 +72,21 @@ void Xlogy(const size_t size,
 
 
 
-template CUDA_LIB_EXPORT void Xlogy<half, half, half>(const size_t size,
+template CUDA_LIB_EXPORT void Xlogy<half, half, half>(const int64_t size,
 								const half *x,
 								const half *y,
                 half *output,
                                                                 const uint32_t &device_id,
                                                                 cudaStream_t cuda_stream);
 
-template CUDA_LIB_EXPORT void Xlogy<float, float, float>(const size_t size,
+template CUDA_LIB_EXPORT void Xlogy<float, float, float>(const int64_t size,
 								const float *x,
 								const float *y,
                 float *output,
                                                                 const uint32_t &device_id,
                                                                 cudaStream_t cuda_stream);
 
-template CUDA_LIB_EXPORT void Xlogy<double, double, double>(const size_t size,
+template CUDA_LIB_EXPORT void Xlogy<double, double, double>(const int64_t size,
 								const double *x,
 								const double *y,
                 double *output,
