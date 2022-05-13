@@ -917,6 +917,8 @@ void UpdateTensorInfo(const tensor::TensorPtr &new_tensor, const std::vector<ten
 
       if (new_device_address->from_mem_pool()) {
         pre_tensor->set_device_address(new_device_address, false);
+        new_device_address->set_original_ref_count(old_device_address->original_ref_count());
+        new_device_address->ResetRefCount();
         continue;
       }
 
