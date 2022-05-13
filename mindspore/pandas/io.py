@@ -104,6 +104,15 @@ def read_csv(
                         memory_map=memory_map, float_precision=float_precision,
                         storage_options=storage_options)
 
+def read_feather(path, columns=None, use_threads=True, storage_options=None):
+    if config.mode == 'lazy':
+        from .compiler.logicalplan_builder import LogicalPlanBuilder as qc
+        qc_ = qc
+    else:
+        from .compiler.query_compiler import QueryCompiler as qc
+        qc_ = qc
+
+    return qc.read_feather(path, columns=columns, use_threads=use_threads, storage_options=storage_options)
 
 def from_numpy(input_array):
     if config.mode == 'lazy':

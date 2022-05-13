@@ -27,6 +27,10 @@ class BaseIO:
         return cls.io_module_.read_csv(filepath, **kwargs)
 
     @classmethod
+    def read_feather(cls, filepath, **kwargs):
+        return cls.io_module_.read_feather(filepath, **kwargs)
+
+    @classmethod
     def from_numpy(cls, input_array):
         return cls.io_module_.from_numpy(input_array)
 

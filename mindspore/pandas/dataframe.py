@@ -442,9 +442,10 @@ class DataFrame(PlanOpMixin):
         if skipna is None:
             skipna = True
 
-        # Reason: making sure multiindexing is not selected
+        # Reason: making sure multiindexing defaults to pandas behavior
         if level is not None:
-            raise NotImplementedError("mindspore.DataFrame.sum() does not support multiindex yet")
+            return pandas.DataFrame.std(input_dataframe=self, axis=axis, skipna=skipna, level=level,
+                                            ddof=ddof, numeric_only=numeric_only,**kwargs)
 
         # No checks required for ddof.
 
