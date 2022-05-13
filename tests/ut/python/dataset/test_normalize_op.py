@@ -223,6 +223,7 @@ def test_normalize_md5_01():
     filename1 = "invert_01_result_py_unified.npz"
     filename2 = "normalize_01_to_pil_result.npz"
     save_and_check_md5(data_c, filename1, generate_golden=GENERATE_GOLDEN)
+    assert False
     save_and_check_md5(data_py, filename2, generate_golden=GENERATE_GOLDEN)
 
 
