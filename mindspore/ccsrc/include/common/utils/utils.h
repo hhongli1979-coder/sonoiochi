@@ -646,6 +646,7 @@ constexpr auto kFlagPyNativeRunInGraph = "pynative_run_in_graph";
 constexpr auto kFlagNeedRenormalize = "need_renormalize";
 constexpr auto kAttrGraphInputIdx = "graph_input_idx";
 constexpr auto kAttrFftsGraph = "ffts_graph";
+constexpr auto kAttrFftsPlus = "ffts_plus";
 constexpr auto kAttrOpSliceInfo = "_op_slice_info";
 
 // TODO(dsj): for ms_function running in graph_mode. should be delete later

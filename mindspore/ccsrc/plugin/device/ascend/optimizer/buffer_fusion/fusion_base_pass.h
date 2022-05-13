@@ -59,6 +59,9 @@ struct BufferFusionInfo_t {
   kernel::KernelBuildInfoPtr kernel_build_info;
   bool all_inputs_to_first_node = true;
   bool all_outputs_from_last_node = true;
+  // the i-th element of input_dest_nodes_with_index {A, j} and the i-th node of inputs_list B
+  // where j-th input of A is B
+  std::vector<std::pair<AnfNodePtr, size_t>> input_dest_nodes_with_index;
 };
 
 class FusionBasePass : public PassWithSwitch {

@@ -23,6 +23,7 @@
 #include <algorithm>
 #include "utils/hash_map.h"
 #include "kernel/common_utils.h"
+#include "plugin/device/ascend/optimizer/ffts_plus/common/ffts_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_compile.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_utils.h"
 #include "include/common/debug/anf_ir_dump.h"
@@ -398,6 +399,176 @@ void SetFusionOpRefInfos(session::KernelGraph *kernel_graph, const std::vector<A
   }
 }
 
+size_t GetSliceNumFromSgtSliceInfo(const ThreadSliceInfo &slice_info) {
+  return slice_info.thread_mode == static_cast<uint32_t>(ThreadMode::MANUAL) ? 1 : slice_info.slice_num;
+}
+
+void CopyBasicSgtSliceInfo(const ThreadSliceInfo &src, ThreadSliceInfo *dst) {
+  dst->thread_scope_id = src.thread_scope_id;
+  dst->thread_mode = src.thread_mode;
+  dst->is_first_node = src.is_first_node;
+  dst->is_last_node = src.is_last_node;
+  dst->orig_node = src.orig_node;
+  dst->slice_num = src.slice_num;
+  dst->window_size = src.window_size;
+  dst->slice_id = src.slice_id;
+  dst->cut_type = src.cut_type;
+  dst->dependencies = src.dependencies;
+
+  size_t slice_num = GetSliceNumFromSgtSliceInfo(*dst);
+  for (size_t i = 0; i < slice_num; ++i) {
+    (void)dst->input_tensor_slices.emplace_back(std::vector<std::vector<std::pair<size_t, size_t>>>{});
+    (void)dst->output_tensor_slices.emplace_back(std::vector<std::vector<std::pair<size_t, size_t>>>{});
+    (void)dst->input_shapes.emplace_back(std::vector<std::vector<size_t>>{});
+    (void)dst->output_shapes.emplace_back(std::vector<std::vector<size_t>>{});
+  }
+}
+
+bool IsInputSgtSliceInfoContinuous(const ThreadSliceInfo &src, const ThreadSliceInfo &dst) {
+  bool is_compatible =
+    src.thread_scope_id == dst.thread_scope_id && src.thread_mode == dst.thread_mode && src.slice_num == dst.slice_num;
+  if (!is_compatible) {
+    return false;
+  }
+  size_t slice_num = GetSliceNumFromSgtSliceInfo(dst);
+  std::vector<size_t> sizes{src.input_shapes.size(), dst.input_shapes.size(), src.input_tensor_slices.size(),
+                            dst.input_tensor_slices.size()};
+  bool is_continuous = std::all_of(sizes.begin(), sizes.end(), [&slice_num](const auto &s) { return slice_num == s; });
+  return is_continuous;
+}
+
+bool IsOutputSgtSliceInfoContinuous(const ThreadSliceInfo &src, const ThreadSliceInfo &dst) {
+  bool is_compatible =
+    src.thread_scope_id == dst.thread_scope_id && src.thread_mode == dst.thread_mode && src.slice_num == dst.slice_num;
+  if (!is_compatible) {
+    return false;
+  }
+  size_t slice_num = GetSliceNumFromSgtSliceInfo(dst);
+  std::vector<size_t> sizes{src.output_shapes.size(), dst.output_shapes.size(), src.output_tensor_slices.size(),
+                            dst.output_tensor_slices.size()};
+  bool is_continuous = std::all_of(sizes.begin(), sizes.end(), [&slice_num](const auto &s) { return slice_num == s; });
+  return is_continuous;
+}
+
+void CopyInputSgtSliceInfo(const ThreadSliceInfo &src, size_t input_index, ThreadSliceInfo *dst) {
+  if (!IsInputSgtSliceInfoContinuous(src, *dst)) {
+    MS_LOG(WARNING) << "Discontinuous slice info detected, " << ThreadSliceInfoDebugString(src) << " and "
+                    << ThreadSliceInfoDebugString(*dst);
+    return;
+  }
+  size_t slice_num = GetSliceNumFromSgtSliceInfo(*dst);
+  for (size_t tid = 0; tid < slice_num; ++tid) {
+    if (input_index >= src.input_tensor_slices[tid].size() || input_index >= src.input_shapes[tid].size()) {
+      MS_LOG(WARNING) << "Input index is out of the range of thread " << tid << " of input tensor slices, "
+                      << input_index << " vs " << src.input_tensor_slices[tid].size();
+      return;
+    }
+    (void)dst->input_tensor_slices[tid].emplace_back(src.input_tensor_slices[tid][input_index]);
+    (void)dst->input_shapes[tid].emplace_back(src.input_shapes[tid][input_index]);
+  }
+  if (input_index >= src.orig_input_shapes.size()) {
+    MS_LOG(WARNING) << "Input index is out of the range of original input shapes, " << input_index << " vs "
+                    << src.orig_input_shapes.size();
+    return;
+  }
+  (void)dst->orig_input_shapes.emplace_back(src.orig_input_shapes[input_index]);
+}
+
+void CopyOutputSgtSliceInfo(const ThreadSliceInfo &src, size_t output_index, ThreadSliceInfo *dst) {
+  if (!IsOutputSgtSliceInfoContinuous(src, *dst)) {
+    MS_LOG(WARNING) << "Discontinuous slice info detected, " << ThreadSliceInfoDebugString(src) << " and "
+                    << ThreadSliceInfoDebugString(*dst);
+    return;
+  }
+  size_t slice_num = GetSliceNumFromSgtSliceInfo(*dst);
+  for (size_t tid = 0; tid < slice_num; ++tid) {
+    if (output_index >= src.output_tensor_slices[tid].size() || output_index >= src.output_shapes[tid].size()) {
+      MS_LOG(WARNING) << "Output index is out of the range of thread " << tid << " of output tensor slices, "
+                      << output_index << " vs " << src.output_tensor_slices[tid].size();
+      return;
+    }
+    (void)dst->output_tensor_slices[tid].emplace_back(src.output_tensor_slices[tid][output_index]);
+    (void)dst->output_shapes[tid].emplace_back(src.output_shapes[tid][output_index]);
+  }
+  if (output_index >= src.orig_output_shapes.size()) {
+    MS_LOG(WARNING) << "Output index is out of the range of original output shapes, " << output_index << " vs "
+                    << src.orig_output_shapes.size();
+    return;
+  }
+  (void)dst->orig_output_shapes.emplace_back(src.orig_output_shapes[output_index]);
+}
+
+bool SetInputSgtSliceInfo(const std::vector<std::pair<AnfNodePtr, size_t>> &input_dest_nodes_with_index,
+                          const AnfNodePtr &fusion_kernel, ThreadSliceInfo *fused_slice_info) {
+  MS_EXCEPTION_IF_NULL(fusion_kernel);
+  bool changed = false;
+  for (const auto &node_with_idx : input_dest_nodes_with_index) {
+    const auto &src_node = node_with_idx.first;
+    MS_EXCEPTION_IF_NULL(src_node);
+    ThreadSliceInfo src_slice_info;
+    bool has_slice_info = GetThreadSliceInfoFromNode(src_node, &src_slice_info);
+    if (!has_slice_info) {
+      continue;
+    }
+    // set attrs and copy basic info for the first time
+    if (!changed) {
+      changed = true;
+      common::AnfAlgo::SetNodeAttr(kAttrThreadScopeId, MakeValue(src_slice_info.thread_scope_id), fusion_kernel);
+      common::AnfAlgo::SetNodeAttr(kAttrThreadMode, MakeValue(src_slice_info.thread_mode), fusion_kernel);
+      if (src_slice_info.thread_mode == static_cast<uint32_t>(ThreadMode::MANUAL)) {
+        common::AnfAlgo::SetNodeAttr(kAttrFftsPlus, MakeValue(true), fusion_kernel);
+      }
+      MS_LOG(DEBUG) << "Copy basic slice info from node: " << src_node->fullname_with_scope()
+                    << " to node: " << fusion_kernel->fullname_with_scope();
+      CopyBasicSgtSliceInfo(src_slice_info, fused_slice_info);
+    }
+
+    MS_LOG(DEBUG) << "Copy input slice info from node: " << src_node->fullname_with_scope()
+                  << " to node: " << fusion_kernel->fullname_with_scope();
+    CopyInputSgtSliceInfo(src_slice_info, node_with_idx.second - 1, fused_slice_info);
+  }
+  return changed;
+}
+
+void SetOutputSgtSliceInfo(const std::vector<AnfNodePtr> &outputs_list, const AnfNodePtr &fusion_kernel,
+                           ThreadSliceInfo *fused_slice_info) {
+  MS_EXCEPTION_IF_NULL(fusion_kernel);
+  for (const auto &src_node : outputs_list) {
+    AnfNodePtr real_src_node = src_node;
+    size_t out_index = 0;
+    if (common::AnfAlgo::GetCNodeName(src_node) == prim::kPrimTupleGetItem->name()) {
+      MS_EXCEPTION_IF_NULL(src_node);
+      auto tuple_getitem = src_node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(tuple_getitem);
+      real_src_node = tuple_getitem->input(kIndex1);
+      out_index = LongToSize(GetValue<int64_t>(GetValueNode(tuple_getitem->input(kIndex2))));
+    }
+    ThreadSliceInfo src_slice_info;
+    bool has_slice_info = GetThreadSliceInfoFromNode(real_src_node, &src_slice_info);
+    if (!has_slice_info) {
+      continue;
+    }
+    MS_LOG(DEBUG) << "Copy output slice info from node: " << real_src_node->fullname_with_scope()
+                  << " to node: " << fusion_kernel->fullname_with_scope();
+    CopyOutputSgtSliceInfo(src_slice_info, out_index, fused_slice_info);
+  }
+}
+
+void SetFusionOpSgtSliceInfo(const std::vector<std::pair<AnfNodePtr, size_t>> &input_dest_nodes_with_index,
+                             const std::vector<AnfNodePtr> &outputs_list, const AnfNodePtr &fusion_kernel) {
+  MS_EXCEPTION_IF_NULL(fusion_kernel);
+  ThreadSliceInfo fused_slice_info;
+  if (!SetInputSgtSliceInfo(input_dest_nodes_with_index, fusion_kernel, &fused_slice_info)) {
+    MS_LOG(INFO) << "Set slice info of fusion node: " << fusion_kernel->fullname_with_scope()
+                 << " failed, none of the input dest nodes have slice info";
+    return;
+  }
+  SetOutputSgtSliceInfo(outputs_list, fusion_kernel, &fused_slice_info);
+  MS_LOG(DEBUG) << "Slice info of fusion node: " << fusion_kernel->fullname_with_scope() << " is set to "
+                << ThreadSliceInfoDebugString(fused_slice_info);
+  SetThreadSliceInfoToNode(fusion_kernel, fused_slice_info);
+}
+
 // As shown in the following graph, if A, B, and C are combined into E,
 //  A -> B -> C
 //    -> D ->
@@ -525,6 +696,8 @@ bool UbPatternFusion::ReplaceFusionOp(mindspore::HashMap<int64_t, BufferFusionIn
   common::AnfAlgo::SetOutputTypeAndDetailShape(types, shapes, buffer_fusion.get());
   common::AnfAlgo::SetNodeAttr(kAttrIsUBFusionOp, MakeValue(true), buffer_fusion);
   SetFusionOpRefInfos(kernel_graph, buffer_fusion_info.outputs_list, buffer_fusion);
+  SetFusionOpSgtSliceInfo(buffer_fusion_info.input_dest_nodes_with_index, buffer_fusion_info.outputs_list,
+                          buffer_fusion);
   ReplaceOldNode(buffer_fusion_infos, fusion_id, buffer_fusion, kernel_graph);
   return true;
 }
