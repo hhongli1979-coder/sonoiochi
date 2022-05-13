@@ -1623,15 +1623,15 @@ if __name__ == "__main__":
     test_min()
     test_max()
     if args.performance == True:
-        test_apply(run_long=False)
+       test_apply(run_long=False)
     else:
-        test_apply(run_long=True)
+       test_apply(run_long=True)
     test_insert()
     #multicol is too slow to run on large dataset
     if args.performance != True:
-        test_groupby_grouper()
-        test_groupby_multicol()
-        test_groupby_getitem()
+       test_groupby_grouper()
+       test_groupby_multicol()
+       test_groupby_getitem()
     test_reindex()
     test_select()
     test_set_index()

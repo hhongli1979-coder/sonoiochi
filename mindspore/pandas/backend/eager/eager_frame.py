@@ -86,6 +86,8 @@ class EagerFrame(BaseFrame):
         df_in = self.axis_repartition(axis=1, by='split_pos', by_data=df_row_split_points)
         df_other = other.axis_repartition(axis=1, by='split_pos', by_data=df_row_split_points)
         new_part = np.append(df_in.partitions, df_other.partitions, axis=0)
+        # update the coord of the appended new partitions
+        self.ops.reset_coord(new_part)
         return EagerFrame(new_part) 
 
     def columns_from_partitions(self):

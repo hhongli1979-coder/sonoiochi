@@ -6,7 +6,7 @@ from functools import partial
 
 from .ds_partition import DSPartition as Partition
 from .multithread_operators import to_csv
-from .partition_operators import get_axis_repart_range, values, get_axis_split_points
+from .partition_operators import get_axis_repart_range, values, get_axis_split_points, reset_coord
 
 import mindspore.pandas as mpd
 if mpd.config.concurrency == "multiprocess":
@@ -274,14 +274,14 @@ def repartition(parts, output_shape, mblock_size):
     else:
         cur_rp, cur_cp = parts.shape
         if cur_rp != row_size:
-            parts = axis_repartition(parts, output_shape[0], axis=0, mblock_size=mblock_size)
+            parts = axis_repartition(parts, axis=0, mblock_size=mblock_size, by_data=output_shape[0])
         if cur_cp != col_size:
-            parts = axis_repartition(parts, output_shape[1], axis=1, mblock_size=mblock_size)
+            parts = axis_repartition(parts, axis=1, mblock_size=mblock_size, by_data=output_shape[1])
         return parts
 
 
-def axis_repartition(partitions, expect_axis_size, axis=0, mblock_size=32):
-    repart_range_dict, axis_size = get_axis_repart_range(partitions, axis, mblock_size, by_data=expect_axis_size)
+def axis_repartition(partitions, axis=0, mblock_size=32, by='size', by_data=None):
+    repart_range_dict, axis_size = get_axis_repart_range(partitions, axis, mblock_size, by=by, by_data=by_data)
     if axis == 0:
         new_shape_row = axis_size
         new_shape_col = partitions.shape[1]
@@ -505,8 +505,10 @@ def to_pandas(partitions, force_series=False):
     else:
         row_dfs = [pandas.concat([part.get() for part in row_parts], axis=1) for row_parts in partitions]
         output_df = pandas.concat(row_dfs)
-    if force_series and  isinstance(output_df, pandas.DataFrame):
+    if force_series and isinstance(output_df, pandas.DataFrame):
         output_df = output_df.squeeze()
+        if not isinstance(output_df, pandas.Series):
+            return pandas.Series(output_df)
     return output_df
 
 
