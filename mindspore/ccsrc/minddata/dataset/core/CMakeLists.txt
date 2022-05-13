@@ -23,7 +23,9 @@ endif()
 
 ms_protobuf_generate(EXAMPLE_SRCS EXAMPLE_HDRS example.proto)
 ms_protobuf_generate(FEATURE_SRCS FEATURE_HDRS feature.proto)
-add_library(core OBJECT ${DATASET_CORE_SRC_FILES} ${EXAMPLE_SRCS} ${FEATURE_SRCS})
+
+add_library(core_proto STATIC ${EXAMPLE_SRCS} ${FEATURE_SRCS})
+add_library(core OBJECT ${DATASET_CORE_SRC_FILES})
 add_dependencies(core mindspore::protobuf)
 
 if(ENABLE_PYTHON)

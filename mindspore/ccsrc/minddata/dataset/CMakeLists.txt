@@ -79,6 +79,7 @@ add_subdirectory(text)
 add_subdirectory(callback)
 add_subdirectory(plugin)
 ######################################################################
+add_dependencies(core core_proto)
 add_dependencies(utils core)
 add_dependencies(kernels-image core)
 add_dependencies(kernels-data core)
@@ -155,6 +156,7 @@ endif()
 
 ################### Create _c_dataengine Library ######################
 set(dataengine_submodules
+        $<TARGET_OBJECTS:core_proto>
         $<TARGET_OBJECTS:core>
         $<TARGET_OBJECTS:callback>
         $<TARGET_OBJECTS:utils>
@@ -194,6 +196,7 @@ if(ENABLE_ACL)
             ${dataengine_submodules}
             $<TARGET_OBJECTS:kernels-dvpp-image>
             $<TARGET_OBJECTS:dvpp-utils>)
+    add_dependencies(dvpp-utils core)
 endif()
 
 if(ENABLE_PYTHON)
