@@ -207,8 +207,9 @@ def test_decode_normalize_op():
 
 def test_normalize_md5_01():
     """
-    Test Normalize with md5 check: valid mean and std
-    expected to pass
+    Feature: Normalize Op
+    Description: Test Normalize op with HWC input vs CHW input (adding ToTensor op) in similar pipelines
+    Expectation: Dataset pipeline runs successfully and md5 results are verified
     """
     logger.info("test_normalize_md5_01")
     data_c = util_test_normalize([121.0, 115.0, 100.0], [70.0, 68.0, 71.0], False)
