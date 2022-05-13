@@ -96,7 +96,10 @@ def _remote_map_axis(data_id_list, func, axis):
     else:
         axis_df = pandas.concat(data_list, axis=axis)
     output = func(axis_df)
-    meta_data = partition.RemoteMetaData.create_meta_data(output)
+    if numpy.isscalar(output):
+        meta_data = None
+    else:
+        meta_data = partition.RemoteMetaData.create_meta_data(output)
     return output, meta_data
 
 

@@ -40,7 +40,7 @@ class Partition(object):
 
     @classmethod
     def put(cls, data, coord=None, num_rows=None, num_cols=None, container_type=pandas.DataFrame):
-        if num_rows is None:
+        if num_rows is None and not isscalar(data):
             num_rows = len(data)
 
         if num_cols is None:
