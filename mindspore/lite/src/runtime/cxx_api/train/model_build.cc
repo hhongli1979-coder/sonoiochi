@@ -17,6 +17,7 @@
 #include "include/api/model.h"
 #include "src/common/log_adapter.h"
 #include "src/runtime/cxx_api/model/model_impl.h"
+#include "include/train/train_loop.h"
 namespace mindspore {
 Status Model::Build(GraphCell lossGraphCell, Node *optimizer, std::vector<Expr *> inputs,
                     const std::shared_ptr<Context> &model_context, const std::shared_ptr<TrainCfg> &train_cfg) {
@@ -76,5 +77,63 @@ Status Model::BuildTransferLearning(GraphCell backbone, GraphCell head, const st
     return ret;
   }
   return kSuccess;
+}
+
+Status Model::Train(int epochs, int steps, std::vector<TrainCallBack *> i_cbs) {
+  MS_CHECK_TRUE_MSG(impl_ != nullptr && impl_->session_ != nullptr, kLiteUninitializedObj,
+                    "Model implement is nullptr");
+  auto loop = std::unique_ptr<session::TrainLoop>(session::TrainLoop::CreateTrainLoop((impl_->session_).get()));
+  MS_CHECK_TRUE_MSG(loop != nullptr, kLiteNullptr, "Create train loop failed.");
+
+  // Convert Metrics to MS Lite and init loop
+  std::vector<session::Metrics *> metrics;
+  std::vector<session::Metrics *> adapter_metrics;
+  auto status = impl_->PrepareMetrics(this, &metrics, &adapter_metrics);
+  MS_CHECK_TRUE_MSG(status != kSuccess, status, "Prepare metrics failed.");
+  (void)loop->Init(metrics);
+
+  // Convert Callbacks to be used by loop
+  std::vector<session::TrainLoopCallBack *> cbs;
+  std::vector<session::TrainLoopCallBack *> adapter_cbs;
+  status = impl_->ConvertCallbacks(this, &i_cbs, &cbs, &adapter_cbs);
+  if (status != kSuccess) {
+    MS_LOG(ERROR) << "Error during preparation of callbacks";
+    clearVectorOfPointers(&adapter_metrics);
+    return status;
+  }
+
+  auto ret = loop->Train(epochs, steps, cbs);
+  clearVectorOfPointers(&adapter_metrics);
+  clearVectorOfPointers(&adapter_cbs);
+  return (ret == mindspore::lite::RET_OK) ? kSuccess : kLiteError;
+}
+
+Status Model::Evaluate(int steps, std::vector<TrainCallBack *> i_cbs) {
+  MS_CHECK_TRUE_MSG(impl_ != nullptr && impl_->session_ != nullptr, kLiteUninitializedObj,
+                    "Model implement is nullptr");
+  auto loop = std::unique_ptr<session::TrainLoop>(session::TrainLoop::CreateTrainLoop((impl_->session_).get()));
+  MS_CHECK_TRUE_MSG(loop != nullptr, kLiteNullptr, "Create train loop failed.");
+
+  // Convert Metrics to MS Lite and init loop
+  std::vector<session::Metrics *> metrics;
+  std::vector<session::Metrics *> adapter_metrics;
+  auto status = impl_->PrepareMetrics(this, &metrics, &adapter_metrics);
+  MS_CHECK_TRUE_MSG(status != kSuccess, status, "Prepare metrics failed.");
+  (void)loop->Init(metrics);
+
+  // Convert Callbacks to be used by loop
+  std::vector<session::TrainLoopCallBack *> cbs;
+  std::vector<session::TrainLoopCallBack *> adapter_cbs;
+  status = impl_->ConvertCallbacks(this, &i_cbs, &cbs, &adapter_cbs);
+  if (status != kSuccess) {
+    MS_LOG(ERROR) << "Error during preparation of callbacks";
+    clearVectorOfPointers(&adapter_metrics);
+    return status;
+  }
+
+  auto ret = loop->Eval(cbs, steps);
+  clearVectorOfPointers(&adapter_metrics);
+  clearVectorOfPointers(&adapter_cbs);
+  return (ret == mindspore::lite::RET_OK) ? kSuccess : kLiteError;
 }
 }  // namespace mindspore

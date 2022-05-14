@@ -79,7 +79,16 @@ class TrainLoop {
 
   /// \brief Performs the training Loop
   ///
-  /// \param[in] epoch The number of epochs to run
+  /// \param[in] epochs The number of epochs to run
+  /// \param[in] steps The number of steps to run in single epoch
+  /// \param[in] cbs A vector of TrainLoopCallBack objects
+  ///
+  /// \return 0 on success or -1 in case of error
+  virtual int Train(int epochs, int steps, std::vector<TrainLoopCallBack *> cbs) = 0;
+
+  /// \brief Performs the training Loop
+  ///
+  /// \param[in] epochs The number of epochs to run
   /// \param[in] dataset Pointer to MindData Dataset object
   /// \param[in] cbs A vector of TrainLoopCallBack objects
   /// \param[in] load_func a function that load (and can manipulate) data from Minddata Dataset array into model
@@ -87,6 +96,14 @@ class TrainLoop {
   /// \return 0 on success or -1 in case of error
   virtual int Train(int epochs, mindspore::dataset::Dataset *dataset, std::vector<TrainLoopCallBack *> cbs,
                     LoadDataFunc load_func) = 0;
+
+  /// \brief Performs loop over all data in Eval Mode
+  ///
+  /// \param[in] cbs A vector of TrainLoopCallBack objects
+  /// \param[in] steps The number of step to run in single epoch.
+  ///
+  /// \return 0 on success or -1 in case of error
+  virtual int Eval(std::vector<TrainLoopCallBack *> cbs, int steps) = 0;
 
   /// \brief Performs loop over all data in Eval Mode
   ///
