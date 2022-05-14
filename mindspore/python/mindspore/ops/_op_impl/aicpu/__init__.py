@@ -138,3 +138,4 @@ from .tril import _tril_aicpu
 from .real import _real_aicpu
 from .imag import _imag_aicpu
 from .complex import _complex_aicpu
+from .angle import _angle_aicpu

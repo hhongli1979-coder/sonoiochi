@@ -89,6 +89,7 @@ constexpr auto kRealInner = "RealInner";
 constexpr auto kReal = "Real";
 constexpr auto kImag = "Imag";
 constexpr auto kComplex = "Complex";
+constexpr auto kAngle = "Angle";
 constexpr auto kConj = "Conj";
 constexpr auto kGer = "Ger";
 
@@ -367,6 +368,7 @@ GVAR_DEF(PrimitivePtr, kPrimDiagPart, std::make_shared<Primitive>(kDiagPart));
 GVAR_DEF(PrimitivePtr, kPrimNonZero, std::make_shared<Primitive>("NonZero"));
 GVAR_DEF(PrimitivePtr, kPrimRealInner, std::make_shared<Primitive>(kRealInner));
 GVAR_DEF(PrimitivePtr, kPrimReal, std::make_shared<Primitive>(kReal));
+GVAR_DEF(PrimitivePtr, kPrimAngle, std::make_shared<Primitive>(kAngle));
 GVAR_DEF(PrimitivePtr, kPrimImag, std::make_shared<Primitive>(kImag));
 GVAR_DEF(PrimitivePtr, kPrimConj, std::make_shared<Primitive>(kConj));
 GVAR_DEF(PrimitivePtr, kPrimFillV2, std::make_shared<Primitive>(kFillV2));

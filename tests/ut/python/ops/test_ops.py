@@ -1134,6 +1134,10 @@ test_case_math_ops = [
         'block': P.Complex(),
         'desc_inputs': [[1, 3, 4, 4], [1, 2, 3, 4]],
         'desc_bprop': [[1, 3, 4, 4]]}),
+    ('Angle', {
+        'block': P.Angle(),
+        'desc_inputs': [[-1.5 + 7.8j, 3 + 5.75j]],
+        'skip': ['backward']}),
     ('BitwiseXor_1', {
         'block': P.BitwiseXor(),
         'desc_inputs': [Tensor(np.array([[1, 2, 3], [-1, -2, -3]]), mstype.int16),
