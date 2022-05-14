@@ -20,7 +20,7 @@ from ..._checkparam import Validator as validator
 from ..._checkparam import Rel
 from ...common import dtype as mstype
 from ...common.dtype import tensor, dtype_to_pytype
-from ..primitive import prim_attr_register, PrimitiveWithInfer
+from ..primitive import prim_attr_register, PrimitiveWithInfer, Primitive
 from .. import signature as sig
 
 
@@ -668,3 +668,25 @@ class ScaleGrad(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize ScaleGrad"""
+
+
+class WeightDecay(Primitive):
+    """
+    Weight decay.
+
+    Inputs:
+        - **weight_decay** (scalar or Tensor).
+        - **apply_flags** (list of bool or tupe of bool).
+        - **weights** (list of Tensor or tupe of Tensor).
+        - **gradients** (list of Tensor or tupe of Tensor).
+
+    Outputs:
+        tuple[Tensor], the shape of each output tensor is the same to the input gradient.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize WeightDecay"""
