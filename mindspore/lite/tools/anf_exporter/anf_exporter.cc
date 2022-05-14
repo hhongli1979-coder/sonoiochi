@@ -910,7 +910,7 @@ int AnfExporter::SetOpOutputNode(const CNodePtr &cnode, const std::unique_ptr<sc
             node_id_map_[key] = meta_graphT->allTensors.size();
             ms_tensor->name = cnode_name;
           } else {
-            node_id_map_[key] = meta_graphT->allTensors.size();
+            node_id_map_[key] = static_cast<int>(meta_graphT->allTensors.size());
             ms_tensor->name = cnode_name + "_o:" + std::to_string(i);
           }
         }
@@ -957,7 +957,7 @@ int AnfExporter::SetOpOutputNode(const CNodePtr &cnode, const std::unique_ptr<sc
     fb_node->outputIndex.emplace_back(meta_graphT->allTensors.size());
 
     auto key = std::make_pair(cnode, 0);
-    node_id_map_[key] = meta_graphT->allTensors.size();
+    node_id_map_[key] = static_cast<int>(meta_graphT->allTensors.size());
     meta_graphT->allTensors.emplace_back(ms_tensor);
   }
   return RET_OK;

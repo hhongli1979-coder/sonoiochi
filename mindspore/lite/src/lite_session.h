@@ -103,7 +103,6 @@ class LiteSession : public session::LiteSession {
   void InitGraphInputMap(const lite::Model *model);
   void InitGraphOutputNodeMap(const lite::Model *model);
   void InitGraphOutputTensorMap(const lite::Model *model);
-  void AdjustModelOutputTensorInitRefCount(const lite::Model *model);
   int UpdateInputShapeMap();
   int ResizeInputs(const std::vector<mindspore::tensor::MSTensor *> &inputs, const std::vector<std::vector<int>> &dims);
   int SetAllocatorForDelegateKernels(const kernel::LiteKernel *kernel);
@@ -119,9 +118,6 @@ class LiteSession : public session::LiteSession {
     const std::vector<kernel::LiteKernel *> &kernels,
     const std::unordered_map<Tensor *, Tensor *> &isolate_input_map = std::unordered_map<Tensor *, Tensor *>());
   static void FreePackOpWeight(const std::vector<kernel::LiteKernel *> &kernels);
-#ifdef SHARING_MODEL_WEIGHT
-  int IniPackWeightData(Model *model);
-#endif
 
  private:
   int PreCheck(Model *model);

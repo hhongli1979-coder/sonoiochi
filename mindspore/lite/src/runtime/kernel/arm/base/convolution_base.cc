@@ -50,14 +50,8 @@ ConvolutionBaseCPUKernel::~ConvolutionBaseCPUKernel() {
   if (addr_map.find(reinterpret_cast<uintptr_t>(packed_weight_)) != addr_map.end()) {
     FreeAlignedData(reinterpret_cast<void **>(&packed_weight_));
   } else if (!op_parameter_->is_train_session_) {
-#ifdef SERVER_INFERENCE
-    if (packed_weight_ != nullptr && weight_is_packed_ == lite::MALLOC) {
-#endif
-      free(packed_weight_);
-      packed_weight_ = nullptr;
-#ifdef SERVER_INFERENCE
-    }
-#endif
+    lite::PackWeightManager::GetInstance()->Free(packed_weight_);
+    packed_weight_ = nullptr;
   }
   if (addr_map.find(reinterpret_cast<uintptr_t>(bias_data_)) != addr_map.end()) {
     FreeAlignedData(reinterpret_cast<void **>(&bias_data_));
@@ -179,12 +173,10 @@ int ConvolutionBaseCPUKernel::InitConvWeightBias() {
     MS_ASSERT(in_tensors_.size() == kInputSize1);
   }
   if (!op_parameter_->is_train_session_) {
-#ifdef SERVER_INFERENCE
-    if (weight_is_packed_ == lite::PACKED) {
+    if (weight_is_packed_) {
       MS_LOG(DEBUG) << "not do weight pack.";
       return RET_OK;
     }
-#endif
     if (origin_weight_ != nullptr) {
       PackWeight();
     } else {
@@ -350,7 +342,7 @@ int ConvolutionBaseCPUKernel::SetQuantMultiplier() {
   // now only support weight tensor is per channel, others are per tensor.
   int weight_arg_num = kPerTensor;
   if (conv_quant_arg_->per_channel_ & FILTER_PER_CHANNEL) {
-    weight_arg_num = conv_quant_arg_->filter_arg_num_;
+    weight_arg_num = static_cast<int>(conv_quant_arg_->filter_arg_num_);
   }
   conv_quant_arg_->real_multiplier_ = reinterpret_cast<double *>(malloc(weight_arg_num * sizeof(double)));
   if (conv_quant_arg_->real_multiplier_ == nullptr) {

@@ -29,6 +29,7 @@
 #include <memory>
 #include <cfloat>
 #include <utility>
+#include <mutex>
 #ifndef BENCHMARK_CLIP_JSON
 #include <nlohmann/json.hpp>
 #endif
@@ -150,6 +151,8 @@ class MS_API BenchmarkFlags : public virtual FlagParser {
     AddFlag(&BenchmarkFlags::parallel_num_, "parallelNum", "parallel num of parallel predict", 2);
     AddFlag(&BenchmarkFlags::parallel_task_num_, "parallelTaskNum", "parallel task num of parallel predict", 2);
     AddFlag(&BenchmarkFlags::workers_num_, "workersNum", "works num of parallel predict", 2);
+    AddFlag(&BenchmarkFlags::inter_op_parallel_num_, "interOpParallelNum", "parallel number of operators in predict",
+            1);
 #ifdef ENABLE_OPENGL_TEXTURE
     AddFlag(&BenchmarkFlags::enable_gl_texture_, "enableGLTexture", "Enable GlTexture2D", false);
 #endif
@@ -166,6 +169,7 @@ class MS_API BenchmarkFlags : public virtual FlagParser {
   bool enable_parallel_predict_ = false;
   int parallel_num_ = 2;
   int parallel_task_num_ = 2;
+  int inter_op_parallel_num_ = 1;
   int workers_num_ = 2;
   std::string model_file_;
   std::string in_data_file_;
@@ -261,8 +265,12 @@ class MS_API BenchmarkBase {
       std::vector<size_t> castedMSShape;
       size_t shapeSize = 1;
       for (ST dim : msShape) {
+        if (dim <= 0) {
+          MS_LOG(ERROR) << "Invalid shape.";
+          return RET_ERROR;
+        }
         castedMSShape.push_back(dim);
-        shapeSize *= dim;
+        shapeSize *= static_cast<size_t>(dim);
       }
 
       CheckTensor *calibTensor = iter->second;
@@ -361,8 +369,12 @@ class MS_API BenchmarkBase {
       std::vector<size_t> castedMSShape;
       size_t shapeSize = 1;
       for (int64_t dim : msShape) {
+        if (dim <= 0) {
+          MS_LOG(ERROR) << "Invalid shape.";
+          return RET_ERROR;
+        }
         castedMSShape.push_back(size_t(dim));
-        shapeSize *= dim;
+        shapeSize *= static_cast<size_t>(dim);
       }
 
       CheckTensor *calibTensor = iter->second;
@@ -439,6 +451,8 @@ class MS_API BenchmarkBase {
   float op_cost_total_ = 0.0f;
   std::map<std::string, std::pair<int, float>> op_times_by_type_;
   std::map<std::string, std::pair<int, float>> op_times_by_name_;
+  std::map<std::string, float> op_start_times_by_name_;
+  std::mutex op_times_mutex_;
 #ifndef BENCHMARK_CLIP_JSON
   // dump data
   nlohmann::json dump_cfg_json_;

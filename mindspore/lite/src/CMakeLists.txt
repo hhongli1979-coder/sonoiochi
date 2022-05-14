@@ -132,6 +132,7 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/lite_session.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/errorcode.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/cpu_info.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/pack_weight_manager.cc
         )
 
 if(MSLITE_ENABLE_MODEL_ENCRYPTION)
@@ -154,7 +155,7 @@ endif()
 if(MSLITE_ENABLE_SHARING_MODEL_WEIGHT)
     set(LITE_SRC
         ${LITE_SRC}
-        ${CMAKE_CURRENT_SOURCE_DIR}/pack_weight_manager.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/pack_weight.cc
         )
 endif()
 
@@ -392,6 +393,11 @@ endif()
 target_link_libraries(mindspore-lite cpu_kernel_mid nnacl_mid cpu_ops_mid)
 target_link_libraries(mindspore-lite_static cpu_kernel_mid nnacl_mid cpu_ops_mid)
 
+if(SUPPORT_TRAIN)
+    target_link_libraries(mindspore-lite train_cpu_kernel_mid)
+    target_link_libraries(mindspore-lite_static train_cpu_kernel_mid)
+endif()
+
 if(MSLITE_ENABLE_MINDRT)
     target_link_libraries(mindspore-lite mindrt_mid)
     target_link_libraries(mindspore-lite_static mindrt_mid)
@@ -482,12 +488,18 @@ if(MSLITE_ENABLE_RUNTIME_CONVERT)
             quantizer_mid fusion_mid proto_mid graph_pass_mid preprocess_mid
             cpu_kernel_mid ccsrc_src_mid converter_src_mid anf_exporter_mid
             config_parser_mid mslite_converter_plugin mindspore_core coder_mid
-            mindspore::protobuf ${SECUREC_LIBRARY})
+            mindir_serializer_mid mindspore::protobuf ${SECUREC_LIBRARY})
     target_link_libraries(mindspore-lite_static
             quantizer_mid fusion_mid proto_mid graph_pass_mid preprocess_mid
             cpu_kernel_mid ccsrc_src_mid converter_src_mid anf_exporter_mid
             config_parser_mid mslite_converter_plugin mindspore_core coder_mid
-            mindspore::protobuf ${SECUREC_LIBRARY})
+            mindir_serializer_mid mindspore::protobuf ${SECUREC_LIBRARY})
+    if(NOT ENABLE_CLOUD_AND_LITE)
+        target_link_libraries(mindspore-lite
+                ccsrc_debug_common_mid_ mindir_proto_mid _mindspore_transform_express_ir_obj)
+        target_link_libraries(mindspore-lite_static
+                ccsrc_debug_common_mid_ mindir_proto_mid _mindspore_transform_express_ir_obj)
+    endif()
     if(MSLITE_ENABLE_ACL)
         target_link_libraries(mindspore-lite lite_acl_mid
                 mindspore_shared_lib)
@@ -533,4 +545,8 @@ endif()
 if(MSLITE_ENABLE_ACL)
     target_link_libraries(mindspore-lite ascend_kernel_mid)
     target_link_libraries(mindspore-lite_static ascend_kernel_mid)
+endif()
+
+if(ENABLE_CLOUD_AND_LITE)
+    set_target_properties(mindspore-lite PROPERTIES INSTALL_RPATH $ORIGIN)
 endif()

@@ -86,7 +86,7 @@ STATUS ComputeDataToInt8(const std::unique_ptr<TensorT> &tensor) {
 
 STATUS ComputeDataToInt32(const std::unique_ptr<TensorT> &tensor) {
   MS_ASSERT(tensor != nullptr);
-  auto bShapeSize = GetShapeSize(*(tensor));
+  size_t bShapeSize = GetShapeSize(*(tensor));
   auto qDatas = std::make_unique<int32_t[]>(bShapeSize);
   if (qDatas == nullptr) {
     MS_LOG(ERROR) << "new qDatas failed";

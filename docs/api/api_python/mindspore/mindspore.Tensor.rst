@@ -8,7 +8,7 @@ mindspore.Tensor
     **参数：**
 
     - **input_data** (Union[Tensor, float, int, bool, tuple, list, numpy.ndarray]) - 被存储的数据，可以是其它Tensor，也可以是Python基本数据（如int，float，bool等），或是一个NumPy对象。默认值：None。
-    - **dtype** (:class:`mindspore.dtype`) - 用于定义该Tensor的数据类型，必须是 *mindSpore.dtype* 中定义的类型。如果该参数为None，则数据类型与 `input_data` 一致，默认值：None。
+    - **dtype** (:class:`mindspore.dtype`) - 用于定义该Tensor的数据类型，必须是 *mindspore.dtype* 中定义的类型。如果该参数为None，则数据类型与 `input_data` 一致，默认值：None。
     - **shape** (Union[tuple, list, int]) - 用于定义该Tensor的形状。如果指定了 `input_data` ，则无需设置该参数。默认值：None。
     - **init** (Initializer) - 用于在并行模式中延迟Tensor的数据的初始化，如果指定该参数，则 `dtype` 和 `shape` 也必须被指定。不推荐在非自动并行之外的场景下使用该接口。只有当调用 `Tensor.init_data` 时，才会使用指定的 `init` 来初始化Tensor数据。默认值：None。
     - **internal** (bool) - Tensor是否由框架创建。 如果为True，表示Tensor是由框架创建的，如果为False，表示Tensor是由用户创建的。默认值：False。
@@ -242,14 +242,17 @@ mindspore.Tensor
         沿指定轴扩展Tensor维度。
 
         **参数：**
-            - **axis** (int) - 扩展维度指定的轴。
+
+        - **axis** (int) - 扩展维度指定的轴。
 
         **返回：**
-            Tensor, 指定轴上扩展的维度为1。
+
+        Tensor, 指定轴上扩展的维度为1。
 
         **异常：**
-            - **TypeError** - axis不是int类型。
-            - **ValueError** - axis的取值不在[-self.ndim - 1, self.ndim + 1)。
+
+        - **TypeError** - axis不是int类型。
+        - **ValueError** - axis的取值不在[-self.ndim - 1, self.ndim + 1)。
 
     .. py:method:: fill(value)
 
@@ -374,16 +377,19 @@ mindspore.Tensor
         根据mask矩阵，将值为True对应位置填充为value值。mask矩阵的shape必须与原Tensor相同。
 
         **参数：**
-            - **mask** (Tensor[bool]) - mask矩阵，值为bool类型的Tensor。
-            - **value** (Union[int, float]) - 填充值，可以为int或float类型。
+
+        - **mask** (Tensor[bool]) - mask矩阵，值为bool类型的Tensor。
+        - **value** (Union[int, float]) - 填充值，可以为int或float类型。
 
         **返回：**
-            Tensor, shape和dtype与原Tensor相同。
+
+        Tensor, shape和dtype与原Tensor相同。
 
         **异常：**
-            - **TypeError** - mask不是Tensor。
-            - **TypeError** - mask不是bool类型的Tensor。
-            - **TypeError** - value不是int或float类型。
+
+        - **TypeError** - mask不是Tensor。
+        - **TypeError** - mask不是bool类型的Tensor。
+        - **TypeError** - value不是int或float类型。
 
     .. py:method:: max(axis=None, keepdims=False, initial=None, where=True)
 
@@ -441,20 +447,23 @@ mindspore.Tensor
         沿指定轴，指定起始位置获取指定长度的Tensor。
 
         **参数：**
-            - **axis** (int) - 指定的轴。
-            - **start** (int) - 指定的起始位置。
-            - **length** (int) - 指定的长度。
+
+        - **axis** (int) - 指定的轴。
+        - **start** (int) - 指定的起始位置。
+        - **length** (int) - 指定的长度。
 
         **返回：**
-            Tensor。
+
+        Tensor。
 
         **异常：**
-            - **TypeError** - axis不是int类型。
-            - **TypeError** - start不是int类型。
-            - **TypeError** - length不是int类型。
-            - **ValueError** - axis取值不在[0, ndim-1]范围内。
-            - **ValueError** - start取值不在[0, shape[axis]-1]范围内。
-            - **ValueError** - start+length超出Tensor的维度范围shape[axis]-1。
+
+        - **TypeError** - axis不是int类型。
+        - **TypeError** - start不是int类型。
+        - **TypeError** - length不是int类型。
+        - **ValueError** - axis取值不在[0, ndim-1]范围内。
+        - **ValueError** - start取值不在[0, shape[axis]-1]范围内。
+        - **ValueError** - start+length超出Tensor的维度范围shape[axis]-1。
 
     .. py:method:: nbytes
         :property:

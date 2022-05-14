@@ -1,16 +1,24 @@
-package com.mindspore.lite;
+package com.mindspore.config;
 
-import com.mindspore.config.Version;
 import java.io.*;
+import java.util.StringTokenizer;
 import java.util.logging.Logger;
 
 public class NativeLibrary {
     private static final Logger LOGGER = Logger.getLogger(NativeLibrary.class.toString());
 
     private static final String GLOG_LIBNAME = "glog";
+    private static final String JPEG_LIBNAME = "jpeg";
+    private static final String TURBOJPEG_LIBNAME = "turbojpeg";
+    private static final String MINDDATA_LITE_LIBNAME = "minddata-lite";
     private static final String MINDSPORE_LITE_LIBNAME = "mindspore-lite";
     private static final String MINDSPORE_LITE_JNI_LIBNAME = "mindspore-lite-jni";
+    private static final String MINDSPORE_LITE_TRAIN_LIBNAME = "mindspore-lite-train";
+    private static final String MINDSPORE_LITE_TRAIN_JNI_LIBNAME = "mindspore-lite-train-jni";
 
+    /**
+     * Load function.
+     */
     public static void load() {
         if (isLibLoaded() || loadLibrary()) {
             LOGGER.info("Native lib has been loaded.");
@@ -19,10 +27,18 @@ public class NativeLibrary {
         loadLibs();
     }
 
+    /**
+     * Load native libs function.
+     */
     public static void loadLibs() {
         loadLib(makeResourceName("lib" + GLOG_LIBNAME + ".so"));
+        loadLib(makeResourceName("lib" + JPEG_LIBNAME + ".so"));
+        loadLib(makeResourceName("lib" + TURBOJPEG_LIBNAME + ".so"));
+        loadLib(makeResourceName("lib" + MINDDATA_LITE_LIBNAME + ".so"));
         loadLib(makeResourceName("lib" + MINDSPORE_LITE_LIBNAME + ".so"));
         loadLib(makeResourceName("lib" + MINDSPORE_LITE_JNI_LIBNAME + ".so"));
+        loadLib(makeResourceName("lib" + MINDSPORE_LITE_TRAIN_LIBNAME + ".so"));
+        loadLib(makeResourceName("lib" + MINDSPORE_LITE_TRAIN_JNI_LIBNAME + ".so"));
     }
 
     private static boolean isLibLoaded() {
@@ -34,17 +50,29 @@ public class NativeLibrary {
         return true;
     }
 
+    /**
+     * Load library function.
+     * If any jni lib is loaded successfully, the function return True.
+     * jni lib: mindspore-lite-jni, mindspore-lite-train-jni
+     * export LD_LIBRARY_PATH
+     */
     private static boolean loadLibrary() {
+        boolean loadSuccess = false;
         try {
-            System.loadLibrary(GLOG_LIBNAME);
-            System.loadLibrary(MINDSPORE_LITE_LIBNAME);
             System.loadLibrary(MINDSPORE_LITE_JNI_LIBNAME);
-            LOGGER.info("loadLibrary: success");
-            return true;
+            loadSuccess = true;
+            LOGGER.info("loadLibrary " + MINDSPORE_LITE_JNI_LIBNAME + ": success.");
         } catch (UnsatisfiedLinkError e) {
-            LOGGER.warning("tryLoadLibraryFailed: " + e.getMessage());
-            return false;
+            LOGGER.info("tryLoadLibrary " + MINDSPORE_LITE_JNI_LIBNAME + " failed.");
         }
+        try {
+            System.loadLibrary(MINDSPORE_LITE_TRAIN_JNI_LIBNAME);
+            loadSuccess = true;
+            LOGGER.info("loadLibrary " + MINDSPORE_LITE_TRAIN_JNI_LIBNAME + ": success.");
+        } catch (UnsatisfiedLinkError e) {
+            LOGGER.info("tryLoadLibrary " + MINDSPORE_LITE_TRAIN_JNI_LIBNAME + " failed.");
+        }
+        return loadSuccess;
     }
 
     private static void loadLib(String libResourceName) {
