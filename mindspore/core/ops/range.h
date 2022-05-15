@@ -17,9 +17,8 @@
 #ifndef MINDSPORE_CORE_OPS_RANGE_H_
 #define MINDSPORE_CORE_OPS_RANGE_H_
 #include <map>
-#include <vector>
-#include <string>
 #include <memory>
+#include <vector>
 
 #include "ops/base_operator.h"
 #include "mindapi/base/types.h"

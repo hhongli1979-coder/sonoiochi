@@ -6462,15 +6462,39 @@ class Identity(Primitive):
         self.add_prim_attr('side_effect_propagate', 1)
 
 
-class Range(PrimitiveWithCheck):
+class Range(Primitive):
     r"""
     Creates a sequence of numbers that begins at `start` and extends by increments of
     `delta` up to but not including `limit`.
 
     Refer to :func"`mindspore.ops.range` for more detailed.
+    The types of all 3 inputs must be the same. The type of the resulting tensor is
+    the same as the type of the inputs.
+
+    Args:
+        maxlen (int): Memory that can fit `maxlen` many elements
+            will be allocated for the output. Optional, must be positive, defaults to 1000000.
+            If the output has more than `maxlen` elements, a runtime error
+            will occur.
+
+    Inputs:
+        - **start** (Tensor) - A scalar Tensor. The first number in the sequence. Must have
+          type: int32 or float32 or int64 or double
+        - **limit** (Tensor) - A scalar Tensor. Upper limit of the sequence, exclusive. Must
+          have type: int32 or float32 or int64 or double
+        - **delta** (Tensor) - A scalar Tensor. Number that increments `start`. Must have
+          type: int32 or float32 or int64 or double
+
+    Outputs:
+       A 1-D Tensor, with the same type as the inputs.
+
+    Raises:
+        TypeError: If `start` or `limit` or `delta` is not supported type.
+        ValueError: If value of `max_len` is negative.
+        ValueError: If `start` or `limit` or `delta` is not scalar Tensor.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``GPU`` ``Ascend`` ``CPU``
 
     Examples:
         >>> start = Tensor(0, mstype.int32)
@@ -6483,30 +6507,13 @@ class Range(PrimitiveWithCheck):
 
     @prim_attr_register
     def __init__(self, maxlen=1000000):
-        self.init_prim_io_names(inputs=['start', 'limit', 'delta'], outputs=['output'])
+        """Initialize Range"""
+        self.add_prim_attr("cust_aicpu", self.name)
+        self.init_prim_io_names(inputs=['start', 'limit', 'delta'], outputs=['y'])
         validator.check_value_type("maxlen", maxlen, [int], self.name)
         validator.check_positive_int(maxlen, "maxlen", self.name)
         self.maxlen = maxlen
         self.add_prim_attr('maxlen', maxlen)
-
-    def check_shape(self, start_shape, limit_shape, delta_shape):
-        validator.check("start_shape", len(start_shape), "", 0, Rel.EQ, self.name)
-        validator.check("limit_shape", len(limit_shape), "", 0, Rel.EQ, self.name)
-        validator.check("delta_shape", len(delta_shape), "", 0, Rel.EQ, self.name)
-
-    def check_dtype(self, start_dtype, limit_dtype, delta_dtype):
-        valid_dtypes = [mstype.int32, mstype.float32]
-        inputs = {"start": start_dtype, "limit": limit_dtype, "delta": delta_dtype}
-        validator.check_tensors_dtypes_same_and_valid(inputs, valid_dtypes, self.name)
-
-    def infer_value(self, start_value, limit_value, delat_value):
-        """Infer the value of input for Range."""
-        if start_value is not None and limit_value is not None and delat_value is not None:
-            start = np.asscalar(start_value.asnumpy())
-            limit = np.asscalar(limit_value.asnumpy())
-            delat = np.asscalar(delat_value.asnumpy())
-            return Tensor(np.arange(start, limit, delat), dtype=start_value.dtype)
-        return None
 
 
 class MaskedFill(Primitive):
