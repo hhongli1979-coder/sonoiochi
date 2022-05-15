@@ -67,6 +67,14 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     mindspore.ops.atan
     mindspore.ops.atan2
     mindspore.ops.atanh
+    mindspore.ops.bessel_i0
+    mindspore.ops.bessel_i0e
+    mindspore.ops.bessel_j0
+    mindspore.ops.bessel_j1
+    mindspore.ops.bessel_k0
+    mindspore.ops.bessel_k0e
+    mindspore.ops.bessel_y0
+    mindspore.ops.bessel_y1
     mindspore.ops.bitwise_and
     mindspore.ops.bitwise_or
     mindspore.ops.bitwise_xor
@@ -88,6 +96,7 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     mindspore.ops.mul
     mindspore.ops.neg
     mindspore.ops.pow
+    mindspore.ops.round
     mindspore.ops.sin
     mindspore.ops.sinh
     mindspore.ops.sub
@@ -202,7 +211,8 @@ Reduction算子
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.ops.matmul 
+    mindspore.ops.matmul
+    mindspore.ops.cdist
 
 Tensor操作算子
 ----------------
@@ -245,12 +255,17 @@ Array操作
     mindspore.ops.gather
     mindspore.ops.gather_d
     mindspore.ops.gather_nd
+    mindspore.ops.nonzero
+    mindspore.ops.range
     mindspore.ops.rank
     mindspore.ops.reshape
     mindspore.ops.scatter_nd
     mindspore.ops.select
     mindspore.ops.shape
     mindspore.ops.size
+    mindspore.ops.tensor_scatter_add
+    mindspore.ops.tensor_scatter_div
+    mindspore.ops.space_to_batch_nd
     mindspore.ops.tile
     mindspore.ops.transpose
     mindspore.ops.unique
@@ -277,8 +292,6 @@ Array操作
      - Refer to :class:`mindspore.ops.Stack`.
    * - mindspore.ops.strided_slice
      - Refer to :class:`mindspore.ops.StridedSlice`.
-   * - mindspore.ops.tensor_scatter_add
-     - Refer to :class:`mindspore.ops.TensorScatterAdd`.
    * - mindspore.ops.tensor_scatter_update
      - Refer to :class:`mindspore.ops.TensorScatterUpdate`.
    * - mindspore.ops.tensor_slice
@@ -309,6 +322,7 @@ Parameter操作算子
     mindspore.ops.assign_add
     mindspore.ops.assign_sub
     mindspore.ops.index_add
+    mindspore.ops.scatter_min
 
 .. list-table::
    :widths: 50 50
@@ -399,7 +413,7 @@ Parameter操作算子
    * - mindspore.ops.shape_mul
      - The input of shape_mul must be shape multiply elements in tuple(shape).
    * - mindspore.ops.stop_gradient
-     - Disable update during back propagation. (`stop_gradient <https://www.mindspore.cn/tutorials/en/master/beginner/autograd.html#stopping-gradient>`_)
+     - Disable update during back propagation. (`stop_gradient <https://www.mindspore.cn/tutorials/en/master/beginner/autograd.html#stopping-gradient-calculation>`_)
    * - mindspore.ops.string_concat
      - Concatenate two strings.
    * - mindspore.ops.string_eq
@@ -419,8 +433,10 @@ Parameter操作算子
     mindspore.ops.core
     mindspore.ops.count_nonzero
     mindspore.ops.cummin
+    mindspore.ops.derivative
     mindspore.ops.dot
     mindspore.ops.grad
+    mindspore.ops.jet
     mindspore.ops.jvp
     mindspore.ops.laplace
     mindspore.ops.narrow

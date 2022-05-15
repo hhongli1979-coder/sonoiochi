@@ -34,6 +34,7 @@ from .unique_with_pad import _unique_with_pad_aicpu
 from .add_n import _add_n_aicpu
 from .sub_and_filter import _sub_and_filter_aicpu
 from .pad_and_shift import _pad_and_shift_aicpu
+from .data_format_vec_permute import _data_format_vec_permute_aicpu
 from .dropout_genmask import _dropout_genmask_aicpu
 from .dropout_genmask_v3 import _dropout_genmask_v3_aicpu
 from .dropout2d import _dropout2d_aicpu
@@ -48,6 +49,9 @@ from .asin_grad import _asin_grad_aicpu
 from .is_finite import _is_finite_aicpu
 from .is_inf import _is_inf_aicpu
 from .is_nan import _is_nan_aicpu
+from .igamma import _igamma_aicpu
+from .igammac import _igammac_aicpu
+from .igammagrada import _igammagrada_aicpu
 from .reshape import _reshape_aicpu
 from .fill_v2 import _fill_v2_aicpu
 from .flatten import _flatten_aicpu
@@ -59,13 +63,16 @@ from .sign import _sign_aicpu
 from .squeeze import _squeeze_aicpu
 from .acos import _acos_aicpu
 from .acos_grad import _acos_grad_aicpu
+from .real_div import _real_div_aicpu
 from .expand_dims import _expand_dims_aicpu
 from .randperm import _randperm_aicpu
+from .random_poisson import _random_poisson_aicpu
 from .random_choice_with_mask import _random_choice_with_mask_aicpu
 from .rsqrt import _rsqrt_aicpu
 from .rsqrt_grad import _rsqrt_grad_aicpu
 from .search_sorted import _search_sorted_aicpu
 from .stack import _stack_aicpu
+from .addcmul import _addcmul_aicpu
 from .uniform_candidate_sampler import _uniform_candidate_sampler_aicpu
 from .log_uniform_candidate_sampler import _log_uniform_candidate_sampler_aicpu
 from .compute_accidental_hits import _compute_accidental_hits_aicpu
@@ -160,3 +167,9 @@ from .fractional_max_pool3d_grad_with_fixed_ksize import _fractional_max_pool3d_
 from .nth_element import _nth_element_aicpu
 from .transpose import _transpose_aicpu
 from .dense_to_sparse_set_operation import _dense_to_sparse_set_operation_aicpu
+from .trace import _trace_aicpu
+from .tracegrad import _tracegrad_aicpu
+from .zeta import _zeta_aicpu
+from .adjust_hue import _adjust_hue_aicpu
+from .maxpool_v1 import _maxpool_v1_aicpu
+from .maxpool_grad_v1 import _maxpool_grad_v1_aicpu

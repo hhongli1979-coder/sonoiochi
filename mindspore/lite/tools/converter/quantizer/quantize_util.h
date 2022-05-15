@@ -49,7 +49,7 @@
 #include "tools/converter/quantizer/huffman_encode.h"
 #include "tools/converter/quantizer/bitpacking.h"
 #include "tools/converter/quantizer/mixed_bit_weight_quantizer.h"
-#include "src/lite_session.h"
+#include "src/runtime/lite_session.h"
 #include "tools/converter/graphdef_transform.h"
 #include "src/common/file_utils.h"
 #include "src/common/quant_utils.h"
@@ -195,7 +195,7 @@ Status BuildModelByFuncGraph(const std::shared_ptr<mindspore::Model> &model, con
 
 mindspore::lite::Tensor *MSTensorToLiteTensor(const mindspore::MSTensor &tensor);
 
-std::vector<mindspore::lite::Tensor *> MSTensorToLiteTensors(const std::vector<mindspore::MSTensor> &srcTensors);
+std::vector<mindspore::lite::Tensor *> MSTensorToLiteTensors(const std::vector<mindspore::MSTensor> &src_tensors);
 
 void GetLiteParameter(const AnfNodePtr &node, ParameterPtr *param_node, tensor::TensorPtr *tensor_info);
 
@@ -334,15 +334,15 @@ size_t CalCoorBestBit(const std::vector<T> &quant_data, size_t elem_cnt,
   size_t min_len_in_bit = std::numeric_limits<size_t>::max();
   for (size_t bit = k2Bit; bit <= k10Bit; bit++) {
     // search
-    size_t nn_cnt = 0;
-    size_t prev_index = -1;
+    int nn_cnt = 0;
+    int prev_index = -1;
     auto channel_cnt = quant_params.size();
     MS_ASSERT(channel_cnt > 0);
     auto elem_perchannel = elem_cnt / channel_cnt;
     for (size_t i = 0; i < elem_cnt; i++) {
       auto cur_channel = i / elem_perchannel;
       auto zp = quant_params[cur_channel]->zeroPoint;
-      if (quant_data[i] != zp || (i - prev_index) >= static_cast<size_t>((1 << bit))) {
+      if (quant_data[i] != zp || (static_cast<int>(i) - prev_index) >= ((1 << bit))) {
         nn_cnt++;
         prev_index = i;
       }

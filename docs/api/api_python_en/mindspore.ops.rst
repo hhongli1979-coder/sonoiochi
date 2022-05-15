@@ -434,6 +434,7 @@ Array Operation
     mindspore.ops.Meshgrid
     mindspore.ops.ParallelConcat
     mindspore.ops.PopulationCount
+    mindspore.ops.Range
     mindspore.ops.Rank
     mindspore.ops.Reshape
     mindspore.ops.ReverseSequence
@@ -454,6 +455,7 @@ Array Operation
     mindspore.ops.Stack
     mindspore.ops.StridedSlice
     mindspore.ops.TensorScatterAdd
+    mindspore.ops.TensorScatterDiv
     mindspore.ops.TensorScatterMax
     mindspore.ops.TensorScatterMin
     mindspore.ops.TensorScatterSub

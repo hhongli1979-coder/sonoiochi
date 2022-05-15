@@ -36,7 +36,7 @@ class ComputeGraphNode : public NodeBase {
   bool Initialize() override;
   bool Initialized() override;
 
-  bool Finalize() override;
+  bool Finalize(bool force = false) override;
 
   // Send the specified message to the meta server node.
   bool SendMessageToMSN(const std::string msg_name, const std::string &msg_body);
@@ -44,6 +44,10 @@ class ComputeGraphNode : public NodeBase {
   // Query the specified message from the meta server node according to the given message name.
   // Returns nullptr if no message returned after timeout.
   std::shared_ptr<std::string> RetrieveMessageFromMSN(const std::string &msg_name, uint32_t timeout = 5);
+
+  // Write and read user defined metadata to the meta server node.
+  bool PutMetadata(const std::string &name, const std::string &value);
+  std::string GetMetadata(const std::string &name, uint32_t timeout = 5);
 
  private:
   // Send the register message to the meta server node when this node process startup.

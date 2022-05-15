@@ -70,7 +70,7 @@
 #endif
 #endif
 
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
 #include "ps/constants.h"
 #include "ps/util.h"
 #include "ps/worker.h"
@@ -734,19 +734,7 @@ std::vector<ActionItem> GetPipeline(const ResourcePtr &resource, const std::stri
 
   std::string backend = MsContext::GetInstance()->backend_policy();
 
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
-  const std::string &server_mode = ps::PSContext::instance()->server_mode();
-  if ((server_mode == ps::kServerModeFL || server_mode == ps::kServerModeHybrid) &&
-      ps::PSContext::instance()->is_server()) {
-    return ServerPipeline(resource);
-  }
-  if (ps::PSContext::instance()->is_server()) {
-    resource->SetResult(kBackend, compile::CreateBackend());
-    return PServerPipeline(resource);
-  }
-  if (ps::PSContext::instance()->is_scheduler()) {
-    return PSchedulerPipeline(resource);
-  }
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
   if (distributed::cluster::ClusterContext::instance()->initialized()) {
     auto node = distributed::cluster::ClusterContext::instance()->node();
     MS_EXCEPTION_IF_NULL(node);
@@ -756,6 +744,19 @@ std::vector<ActionItem> GetPipeline(const ResourcePtr &resource, const std::stri
     if (cluster_ctx->node_role() == distributed::kEnvRoleOfServer) {
       return PServerPipeline(resource);
     } else if (cluster_ctx->node_role() == distributed::kEnvRoleOfScheduler) {
+      return PSchedulerPipeline(resource);
+    }
+  } else {
+    const std::string &server_mode = ps::PSContext::instance()->server_mode();
+    if ((server_mode == ps::kServerModeFL || server_mode == ps::kServerModeHybrid) &&
+        ps::PSContext::instance()->is_server()) {
+      return ServerPipeline(resource);
+    }
+    if (ps::PSContext::instance()->is_server()) {
+      resource->SetResult(kBackend, compile::CreateBackend());
+      return PServerPipeline(resource);
+    }
+    if (ps::PSContext::instance()->is_scheduler()) {
       return PSchedulerPipeline(resource);
     }
   }
@@ -1319,7 +1320,7 @@ bool InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t ba
 bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batch_size,
                        const std::vector<TypePtr> &types, const std::vector<std::vector<int64_t>> &shapes,
                        const std::vector<int64_t> &input_indexes, bool need_run) {
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
   if ((ps::PSContext::instance()->is_ps_mode()) && (!ps::PSContext::instance()->is_worker())) {
     return true;
   }
@@ -1538,10 +1539,10 @@ void InitPipeline() {
   // open tsd before ge initialize
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+  (void)context::InitGe(ms_context);
   if (!context::OpenTsd(ms_context)) {
     MS_LOG(EXCEPTION) << "Open tsd failed";
   }
-  (void)context::InitGe(ms_context);
 }
 
 void FinalizeBackend() {
@@ -1579,7 +1580,7 @@ void ClearResAtexit() {
   device::DeviceContextManager::GetInstance().WaitTaskFinishOnDevice();
 
   RecordExitStatus();
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
   if (ps::PSContext::instance()->is_ps_mode() && ps::PSContext::instance()->is_worker()) {
     if (ps::PsDataPrefetch::GetInstance().cache_enable()) {
       ps::ps_cache_instance.Finalize();

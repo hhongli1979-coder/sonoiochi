@@ -109,12 +109,14 @@ MindSpore中 `mindspore.nn` 接口与上一版本相比，新增、删除和支�
     mindspore.nn.ELU
     mindspore.nn.FastGelu
     mindspore.nn.GELU
+    mindspore.nn.Hardtanh
     mindspore.nn.HShrink
     mindspore.nn.HSigmoid
     mindspore.nn.HSwish
     mindspore.nn.LeakyReLU
     mindspore.nn.LogSigmoid
     mindspore.nn.LogSoftmax
+    mindspore.nn.Softsign
     mindspore.nn.PReLU
     mindspore.nn.ReLU
     mindspore.nn.ReLU6
@@ -182,6 +184,10 @@ Dropout层
     :template: classtemplate.rst
 
     mindspore.nn.Pad
+    mindspore.nn.ConstantPad1d
+    mindspore.nn.ConstantPad2d
+    mindspore.nn.ConstantPad3d
+    mindspore.nn.ZeroPad2d
 
 损失函数
 --------
@@ -196,6 +202,7 @@ Dropout层
     mindspore.nn.CosineEmbeddingLoss
     mindspore.nn.DiceLoss
     mindspore.nn.FocalLoss
+    mindspore.nn.HuberLoss
     mindspore.nn.L1Loss
     mindspore.nn.MSELoss
     mindspore.nn.MultiClassDiceLoss
@@ -231,7 +238,7 @@ Dropout层
     mindspore.nn.SGD
     mindspore.nn.thor
 
-评估指标
+评价指标
 --------
 
 .. mscnplatformautosummary::

@@ -22,7 +22,7 @@
 #include <deque>
 #include <map>
 #include <set>
-#include "tools/anf_exporter/fetch_content.h"
+#include "tools/lite_exporter/fetch_content.h"
 #include "base/base.h"
 #include "tools/converter/quantizer/quantize_util.h"
 #include "tools/converter/quantizer/weight_quantizer.h"
@@ -30,7 +30,8 @@
 #include "tools/converter/quantizer/debug_info_manager.h"
 #include "tools/converter/quantizer/parameter_tunner.h"
 #include "tools/converter/quantizer/dynamic_quantizer.h"
-#include "tools/anf_exporter/anf_exporter.h"
+#include "tools/lite_exporter/anf_exporter.h"
+#include "tools/converter/quantizer/cle_strategy.h"
 
 namespace mindspore::lite::quant {
 void GetFuncGraphs(const FuncGraphPtr &func_graph, std::set<FuncGraphPtr> *all_func_graphs) {
@@ -169,9 +170,8 @@ int DoQuantDebug(const FuncGraphPtr &old_graph, const converter::Flags *config,
     MS_LOG(ERROR) << "Parse lite model failed";
     return RET_ERROR;
   }
-  auto status = manager.CompareOriginWithQuant(origin_model, quant_model, op_parameters,
-                                               config->commonQuantParam.debug_info_save_path,
-                                               config->dataPreProcessParam, origin_lite_model, quant_lite_model);
+  auto status = manager.CompareOriginWithQuant(origin_model, quant_model, op_parameters, *config, *origin_lite_model,
+                                               *quant_lite_model);
   auto free_buffer = [&] {
     for (auto parameter : op_parameters) {
       if (parameter.second != nullptr) {
@@ -191,10 +191,22 @@ int DoQuantDebug(const FuncGraphPtr &old_graph, const converter::Flags *config,
 }
 
 int DoSingleGraphQuantize(const FuncGraphPtr &old_graph, const converter::Flags *config) {
+  CHECK_NULL_RETURN(config);
   if (config->commonQuantParam.quant_type == schema::QuantType_QUANT_NONE) {
     return RET_OK;
   }
   int status;
+
+  bool per_layer =
+    config->commonQuantParam.quant_type == schema::QuantType_QUANT_ALL && !config->fullQuantParam.per_channel;
+  if (per_layer) {
+    CLEStrategy cle_strategy(old_graph, *config);
+    status = cle_strategy.Run();
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "do pre process failed!";
+      return status;
+    }
+  }
 
   std::shared_ptr<mindspore::Model> origin;
   lite::LiteModel *origin_lite_model = nullptr;

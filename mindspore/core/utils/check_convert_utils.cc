@@ -120,6 +120,7 @@ static std::map<std::string, std::map<std::string, AttrConverterPair>> PrimAttrC
   {"DepthwiseConv2dNativeBackpropInput", FormatAndPadAttrMap},
   {"DepthwiseConv2dNativeBackpropFilter", FormatAndPadAttrMap},
   {"AvgPool", FormatAndPadUpperAttrMap},
+  {"MaxPoolV1", FormatAndPadUpperAttrMap},
   {"MaxPool", FormatAndPadUpperAttrMap},
   {"MaxPoolWithArgmax", FormatAndPadUpperAttrMap},
   {"AvgPoolGrad", FormatAndPadUpperAttrMap},
@@ -127,6 +128,7 @@ static std::map<std::string, std::map<std::string, AttrConverterPair>> PrimAttrC
   {"AvgPoolGradGpu", FormatAndPadUpperAttrMap},
   {"AvgPoolGradCpu", FormatAndPadUpperAttrMap},
   {"MaxPoolGrad", FormatAndPadUpperAttrMap},
+  {"MaxPoolGradV1", FormatAndPadUpperAttrMap},
   {"MaxPoolGradGrad", FormatAndPadUpperAttrMap},
   {"MaxPoolGradWithArgmax", FormatAndPadUpperAttrMap},
   {"MaxPoolGradGradWithArgmax", FormatAndPadUpperAttrMap},
@@ -505,7 +507,7 @@ TypePtr CheckAndConvertUtils::CheckTensorTypeSame(const std::map<std::string, Ty
       buffer << "] must be all tensor and those type must be same.";
       for (const auto &type_info : types) {
         if (!type_info.second->isa<TensorType>()) {
-          buffer << "But got input argument[" << type_info.first << "]"
+          buffer << " But got input argument[" << type_info.first << "]"
                  << ":" << type_info.second->ToString() << "\n";
         }
       }

@@ -129,8 +129,7 @@ class NativeGpuKernelMod : public GpuKernelMod {
  protected:
   virtual void InitResource() {}
   uint32_t device_id_;
-  static std::map<std::string, std::vector<KernelAttr>> support_map_;
-  static std::set<std::string> initialize_;
+  static mindspore::HashMap<std::string, std::vector<KernelAttr>> support_map_;
 };
 
 class DeprecatedNativeGpuKernelMod : public NativeGpuKernelMod {
@@ -140,7 +139,7 @@ class DeprecatedNativeGpuKernelMod : public NativeGpuKernelMod {
 
   void SetGpuRefMapToKernelInfo(const CNodePtr &apply_kernel);
   bool IsDynamicShape() { return common::AnfAlgo::IsDynamicShape(kernel_node_.lock()); }
-  bool Resize(
+  int Resize(
     const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
     const std::vector<KernelTensorPtr> &outputs,
     const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;

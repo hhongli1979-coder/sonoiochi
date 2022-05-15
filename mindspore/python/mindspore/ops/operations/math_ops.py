@@ -144,22 +144,10 @@ class Ger(Primitive):
     shape :math:`(m,)` and `x2` is a 1D Tensor of shape :math:`(n,)`,then `output` must be a Tensor of shape
     :math:`(m * n)`.
 
-
-    Inputs:
-        - **x1** - (Tensor) - 1-D input Tensor, with dtype of float16 or float32.
-        - **x2** - (Tensor) - 1-D input Tensor, with dtype of float16 or float32.
-
-    Outputs:
-        Tensor, output matrix with the same dtype as inputs.With `x1` shape :math:`(m,)` and
-        `x2` shape of :math:`(n,)`,the `output` has shape :math:`(m * n)`.
-
-    Raises:
-        TypeError: If `x1` or `x2` is not a Tensor.
-        TypeError: If the dtype of `x1` and `x2` is neither float16 nor float32.
-        ValueError: If `x1` or `x2` is not a 1D Tensor.
+    Refer to :func:`mindspore.ops.ger` for more detail
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> x1 = Tensor([1., 2., 3., 4.], mindspore.float32)
@@ -297,10 +285,10 @@ class Addcmul(Primitive):
         output[i] = input\_data[i] + value[i] * (x1[i] * x2[i])
 
     Inputs:
-        - **input_data** (Tensor) - The tensor to be added, with data type float16, float32 and int32.
-        - **x1** (Tensor) - The tensor to be multiplied, with data type float16, float32 and int32.
-        - **x2** (Tensor) - The tensor to be multiplied, with data type float16, float32 and int32.
-        - **value** (Tensor) - The multiplier for tensor x1*x2, with data type float16, float32 and int32.
+        - **input_data** (Tensor) - The tensor to be added.
+        - **x1** (Tensor) - The tensor to be multiplied.
+        - **x2** (Tensor) - The tensor to be multiplied.
+        - **value** (Tensor) - The multiplier for tensor x1*x2.
 
     Outputs:
         Tensor, has the same shape and dtype as x1*x2.
@@ -315,7 +303,7 @@ class Addcmul(Primitive):
         ValueError: If `input_data` could not be broadcast to tensors with shapes of `value*(x1*x2)`.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> input_data = Tensor(np.array([1, 1, 1]), mindspore.float32)
@@ -1208,7 +1196,7 @@ class Cdist(Primitive):
         ValueError: If dimension of `input_x` or `input_y` is neither 2 nor 3.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> input_x = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))
@@ -1236,35 +1224,15 @@ class LpNorm(Primitive):
     .. math::
         output = sum(abs(input)**p)**(1/p)
 
-    Args:
-        axis(int,list,tuple): Specifies which dimension or dimensions of input to calculate the norm across.
-        p(int): The order of norm. Default: 2.
-        keep_dims(bool): Whether the output tensors have dim retained or not. Default: False.
-        epsilon(float): A value added to the denominator for numerical stability. Default: 1e-12.
-
-    Inputs:
-        - **input** (Tensor) - Input tensor.
-
-    Outputs:
-        Tensor, has the same dtype as `input`, which shape depends on the args axis. For example, if the size of input
-        is (2, 3, 4), axis is [0, 1], Outputs' shape will be (4,).
-
-    Raises:
-        TypeError: If `input` is not a Tensor.
-        TypeError: If dtype of `input` is not one of: float16, float32.
-        TypeError: If `p` is not an int.
-        TypeError: If `axis` is not an int, a tuple or a list.
-        TypeError: If `axis` is a tuple or a list, but the element of `axis` is not an int.
-        TypeError: If `keep_dims` is not a bool.
-        ValueError: If the element of `axis` is out of the range [-len(input.shape), len(input.shape)).
-        ValueError: If the length of shape of `axis` is bigger than the length of shape of `input`.
+    Refer to :func:`mindspore.ops.lp_norm` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> from mindspore.ops.operations.math_ops import LpNorm
         >>> input_x = Tensor(np.array([[[1.0, 2.0], [3.0, 4.0]], [[5.0, 6.0], [7.0, 8.0]]]).astype(np.float32))
-        >>> op = ops.LpNorm(axis=[0, 1], p=2, keep_dims=False)
+        >>> op = LpNorm(axis=[0, 1], p=2, keep_dims=False)
         >>> output = op(input_x)
         >>> print(output)
         [ 9.165152 10.954452]
@@ -1441,7 +1409,7 @@ class BatchMatMul(MatMul):
 
     def check_shape_size(self, x, y):
         if len(x) < 3 or len(y) < 2:
-            raise ValueError(f"For '{self.name}', input 'x' should be greater than or equal to 3, input 'y' should "
+            raise ValueError(f"For '{self.name}', input 'x' must be greater than or equal to 3, input 'y' should "
                              f"be greater than or equal to 2, but got 'x' size: {len(x)}, 'y' size: {len(y)}.")
 
 
@@ -1566,7 +1534,7 @@ class AddN(Primitive):
             return False, None
         if isinstance(inputs[0], Tensor):
             return True, inputs[0]
-        raise TypeError(f"For '{self.name}', the type of 'inputs[0]' should be a tensor, but "
+        raise TypeError(f"For '{self.name}', the type of 'inputs[0]' must be a tensor, but "
                         f"got {type(inputs[0]).__name__}, "
                         f"or the length of 'inputs' should not be equal to 1, but got ({len(inputs)}).")
 
@@ -1624,7 +1592,7 @@ class AccumulateNV2(Primitive):
             return False, None
         if isinstance(inputs[0], Tensor):
             return True, inputs[0]
-        raise TypeError(f"For '{self.name}', the type of 'inputs[0]' should be a tensor, "
+        raise TypeError(f"For '{self.name}', the type of 'inputs[0]' must be a tensor, "
                         f"but got {type(inputs[0]).__name__}, "
                         f"or the length of 'inputs' should not be equal to 1, but got ({len(inputs)}).")
 
@@ -2483,7 +2451,7 @@ class Erf(Primitive):
     Refer to :func:`mindspore.ops.erf` for more detail.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([-1, 0, 1, 2, 3]), mindspore.float32)
@@ -2519,7 +2487,7 @@ class Erfc(Primitive):
         TypeError: If dtype of `x` is not float16 or float32.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU``  ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([-1, 0, 1, 2, 3]), mindspore.float32)
@@ -3081,7 +3049,7 @@ class Ceil(PrimitiveWithInfer):
         TypeError: If dtype of x is not float16 or float32.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([1.1, 2.5, -1.5]), mindspore.float32)
@@ -3522,41 +3490,18 @@ class GreaterEqual(_LogicBinaryOp):
 
 class Lerp(Primitive):
     """
-    Does a linear interpolation of two tensors start and end based on a float or tensor weight.
+    Computes the minimum of input tensors element-wise.
 
-    If `weight` is a tensor, the shapes of three inputs need to be broadcast;
-    If `weight` is a float, the shapes of `start` and `end` need to be broadcast.
-
-    .. math::
-
-        output_{i} = start_{i} + weight_{i} * (end_{i} - start_{i})
-
-    Inputs:
-        - **start** (Tensor) - The tensor with the starting points. Data type must be float16 or float32.
-        - **end** (Tensor) - The tensor with the ending points. Data type must be float16 or float32.
-        - **weight** (Union[float, Tensor]) – The weight for the interpolation formula. Must be a float
-          or a scalar tensor with float16 or float32 data type.
-
-    Outputs:
-        Tensor, has the same type and shape as input `start`.
-
-    Raises:
-        TypeError: If `start` or `end` is not a tensor.
-        TypeError: If `weight` is neither float nor tensor.
-        TypeError: If dtype of `start` or `end` is neither float16 nor float32.
-        TypeError: If dtype of `weight` is neither float16 nor float32 when it is a tensor.
-        TypeError: If `start` and `end` have different data types.
-        TypeError: If `start`, `end` and `weight` have different data types when `weight` is a tensor.
-        ValueError: If `end` could not be broadcast to a tensor with shape of `start`.
-        ValueError: If `weight` could not be broadcast to tensors with shapes of `start` and `end` when it is a tensor.
+    Refer to :func:`mindspore.ops.lerp` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
 
     Examples:
+        >>> from mindspore.ops.operations.math_ops import Lerp
         >>> start = Tensor(np.array([1., 2., 3., 4.]), mindspore.float32)
         >>> end = Tensor(np.array([10., 10., 10., 10.]), mindspore.float32)
-        >>> lerp = ops.Lerp()
+        >>> lerp = Lerp()
         >>> output = lerp(start, end, 0.5)
         >>> print(output)
         [5.5 6. 6.5 7. ]
@@ -4250,18 +4195,7 @@ class Round(Primitive):
     r"""
     Returns half to even of a tensor element-wise.
 
-    .. math::
-
-        out_i \approx x_i
-
-    Inputs:
-        - **x** (Tensor) - The input tensor.
-
-    Outputs:
-        Tensor, has the same shape and type as the `x`.
-
-    Raises:
-        TypeError: If `x` is not a Tensor.
+    Refer to :func"`mindspore.ops.round` for more detailed.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -4432,7 +4366,7 @@ class BitwiseAnd(_BitwiseBinaryOp):
     Refer to :func:`mindspore.ops.bitwise_and` for more detail.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([0, 0, 1, -1, 1, 1, 1]), mindspore.int16)
@@ -4451,7 +4385,7 @@ class BitwiseOr(_BitwiseBinaryOp):
     Refer to :func:`mindspore.ops.bitwise_or` for more detail.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([0, 0, 1, -1, 1, 1, 1]), mindspore.int16)
@@ -4470,7 +4404,7 @@ class BitwiseXor(_BitwiseBinaryOp):
     Refer to :func:`mindspore.ops.bitwise_xor` for more detail.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([0, 0, 1, -1, 1, 1, 1]), mindspore.int16)
@@ -4526,10 +4460,10 @@ class BesselI1(Primitive):
         Tensor, has the same shape as `x`.
 
     Raises:
-        TypeError: If `x` is not a Tensor of float16, float32.
+        TypeError: If `x` is not a Tensor of float16, float32 or float64.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> bessel_i1 = ops.BesselI1()
@@ -4605,10 +4539,10 @@ class BesselI1e(Primitive):
 
     Raises:
         TypeError: If `x` is not a Tensor.
-        TypeError: If dtype of `x` is not float16 or float32.
+        TypeError: If dtype of `x` is not float16, float32 or float64.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> bessel_i1e = ops.BesselI1e()
@@ -4761,7 +4695,7 @@ class BesselJ0(Primitive):
         Tensor, has the same shape as `x`.
 
     Raises:
-        TypeError: If `x` is not a Tensor of float16, float32.
+        TypeError: If `x` is not a Tensor of float16, float32 or float64.
 
     Supported Platforms:
         ``CPU``
@@ -4793,7 +4727,7 @@ class BesselJ1(Primitive):
         Tensor, has the same shape as `x`.
 
     Raises:
-        TypeError: If `x` is not a Tensor of float16, float32.
+        TypeError: If `x` is not a Tensor of float16, float32 or float64.
 
     Supported Platforms:
         ``CPU``
@@ -4809,6 +4743,70 @@ class BesselJ1(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize BesselJ1"""
+        self.init_prim_io_names(inputs=['x'], outputs=['output'])
+
+
+class BesselY0(Primitive):
+    """
+    Computes BesselY0 of input element-wise.
+
+    Inputs:
+        - **x** (Tensor) - The shape of tensor is
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+          Data type must be float16, float32 or float64.
+
+    Outputs:
+        Tensor, has the same shape as `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor of float16, float32.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> bessel_y0 = ops.BesselY0()
+        >>> x = Tensor(np.array([0.5, 1., 2., 4.]), mindspore.float32)
+        >>> output = bessel_y0(x)
+        >>> print(output)
+        [-0.44451873  0.08825696  0.51037567  -0.01694074]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize BesselY0"""
+        self.init_prim_io_names(inputs=['x'], outputs=['output'])
+
+
+class BesselY1(Primitive):
+    """
+    Computes BesselY1 of input element-wise.
+
+    Inputs:
+        - **x** (Tensor) - The shape of tensor is
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+          Data type must be float16, float32 or float64.
+
+    Outputs:
+        Tensor, has the same shape as `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor of float16, float32.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> bessel_y1 = ops.BesselY1()
+        >>> x = Tensor(np.array([0.5, 1., 2., 4.]), mindspore.float32)
+        >>> output = bessel_y1(x)
+        >>> print(output)
+        [-1.47147239  -0.78121282  -0.10703243  0.39792571]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize BesselY1"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
 
@@ -5031,24 +5029,15 @@ class MatrixDeterminant(Primitive):
     """
     Computes the determinant of one or more square matrices.
 
-    Inputs:
-        - **x** (Tensor) - A matrix to be calculated. The matrix must be at least two dimensions, and the last two
-          dimensions must be the same size.
-
-    Outputs:
-        Tensor, the shape is `x_shape[:-2]`, the dtype is same as `x`.
-
-    Raises:
-        TypeError: If `x` is not a Tensor.
-        ValueError: If the last two dimensions of `x` is not same size.
-        ValueError: If the dimension of `x` is less than 2.
+    Refer to :func:`mindspore.ops.matrix_determinant` for more detail.
 
     Supported Platforms:
         ``GPU`` ``CPU``
 
     Examples:
+        >>> from mindspore.ops.operations.math_ops import MatrixDeterminant
         >>> input_x = Tensor(np.array([[[-4.5, -1.5], [7.0, 6.0]], [[2.5, 0.5], [3.0, 9.0]]]), mindspore.float32)
-        >>> op = P.MatrixDeterminant()
+        >>> op = MatrixDeterminant()
         >>> output = op(input_x)
         >>> print(output)
         [-16.5 21. ]
@@ -5065,26 +5054,15 @@ class LogMatrixDeterminant(Primitive):
     """
     Computes the sign and the log of the absolute value of the determinant of one or more square matrices.
 
-    Inputs:
-        - **x** (Tensor) - A matrix to be calculated. The matrix must be at least two dimensions, and the last two
-          dimensions must be the same size.
-
-    Outputs:
-        - **sign** (Tensor) - The signs of the log determinants. The shape is `x_shape[:-2]`, the dtype is same as `x`.
-        - **y** (Tensor) - The absolute values of the log determinants. The shape is `x_shape[:-2]`, the dtype is same
-          as `x`.
-
-    Raises:
-        TypeError: If `x` is not a Tensor.
-        ValueError: If the last two dimensions of `x` is not same size.
-        ValueError: If the dimension of `x` is less than 2.
+    Refer to :func:`mindspore.ops.log_matrix_determinant` for more detail.
 
     Supported Platforms:
         ``GPU`` ``CPU``
 
     Examples:
+        >>> from mindspore.ops.operations.math_ops import LogMatrixDeterminant
         >>> input_x = Tensor(np.array([[[-4.5, -1.5], [7.0, 6.0]], [[2.5, 0.5], [3.0, 9.0]]]), mindspore.float32)
-        >>> op = P.LogMatrixDeterminant()
+        >>> op = LogMatrixDeterminant()
         >>> output = op(input_x)
         >>> print(output)
         (Tensor(shape=[2], dtype=Float32, value= [-1.00000000e+00,  1.00000000e+00]), Tensor(shape=[2], dtype=Float32,
@@ -5105,12 +5083,14 @@ class IndexAdd(Primitive):
 
     Args:
         axis (int): The dimension along which to index.
-        use_lock (bool): If true, use lock mode. If false, don't use lock mode. Default: True.
+        use_lock (bool): Whether to enable a lock to protect the updating process of variable tensors.
+            If true, when updating the value of `x`, this process will be protected by a lock by using atomic operation.
+            If false, the result may be unpredictable. Default: True.
         check_index_bound (bool): If true, check index boundary. If false, don't check index boundary. Default: True.
 
     Inputs:
         - **x** (Parameter) - The input Parameter to add to.
-        - **indices** (Tensor) - Add the  value of `x` and `y` along the dimension of the `axis` according to the
+        - **indices** (Tensor) - Add the value of `x` and `y` along the dimension of the `axis` according to the
           specified index value, with data type int32.
           The `indices` must be 1D with the same size as the size of `y` in the `axis` dimension. The values
           of `indices` should be in [0, b), where the b is the size of `x` in the `axis` dimension.
@@ -5163,6 +5143,7 @@ class IndexAdd(Primitive):
         self.init_prim_io_names(inputs=['input_x', 'indices', 'input_y'], outputs=['output'])
         self.axis = axis
         validator.check_value_type('axis', axis, [int], self.name)
+        self.add_prim_attr('side_effect_mem', True)
 
 
 class Erfinv(Primitive):
@@ -5355,6 +5336,106 @@ class Trunc(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize Trunc"""
+
+
+class Igamma(Primitive):
+    r"""
+    Calculates lower regularized incomplete Gamma function.
+    The lower regularized incomplete Gamma function is defined as:
+
+    .. math::
+        P(a, x) = gamma(a, x) / Gamma(a) = 1 - Q(a, x)
+
+    where
+
+    .. math::
+        gamma(a, x) = \int_0^x t^{a-1} \exp^{-t} dt
+
+    is the lower incomplete Gamma function.
+
+    Above :math:`Q(a, x)` is the upper regularized complete Gamma function.
+
+    .. warning::
+        This is an experimental prototype that is subject to change and/or deletion.
+
+    Inputs:
+        - **a** (Tensor) - The input tensor. With type of float32 or float64.
+        - **x** (Tensor) - The input tensor. With float32 or float64 type. `x` should have
+          the same dtype with `a`.
+
+    Outputs:
+        Tensor, has the same dtype as `a` and `x`.
+
+    Raises:
+        TypeError: If a or x is not a Tensor.
+        TypeError: If dtype of input x and a is not float32 nor float64.
+        TypeError: If x has different dtype with a.
+        ValueError: If `a` could not be broadcast to a tensor with shape of `x`.
+
+    Supported Platforms:
+        ``Ascend````CPU``
+
+    Examples:
+        >>> a = Tensor(np.array([2.0, 4.0, 6.0, 8.0]).astype(np.float32))
+        >>> x = Tensor(np.array([2.0, 3.0, 4.0, 5.0]).astype(np.float32))
+        >>> igamma = P.IGamma()
+        >>> output = igamma(a, x)
+        >>> print (output)
+        [0.593994  0.35276785  0.21486944  0.13337152]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Igamma"""
+        self.init_prim_io_names(inputs=['a', 'x'], outputs=['z'])
+
+
+class Igammac(Primitive):
+    r"""
+    Compute the upper regularized incomplete Gamma function Q(a, x).
+
+    The upper regularized incomplete Gamma function is defined as:
+    \(Q(a, x) = Gamma(a, x) / Gamma(a) = 1 - P(a, x)\)
+    where
+    \(Gamma(a, x) = int_{x}^{\infty} t^{a-1} exp(-t) dt\)
+
+    is the upper incomplete Gama function.
+
+    Note, above P(a, x) (Igamma) is the lower regularized complete Gamma function.
+
+    .. warning::
+        This is an experimental prototype that is subject to change and/or deletion.
+
+    Inputs:
+        - **a** (Tensor) - The input tensor of igammac. With float32 or float64 data type.
+        - **x** (Tensor) - The input tensor of igammac. With float32 or float64 type. `x` should have
+          the same type with `a`.
+
+    Outputs:
+        A Tensor, has the same dtype as `a` and `x`.
+
+    Raises:
+        TypeError: If dtype of input x and a is not float32 nor float64.
+        TypeError: If a or x is not a Tensor.
+        TypeError: If x has different dtype with a.
+        ValueError: If `a` could not be broadcast to a tensor with shape of `x`.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> a = Tensor(np.array([2.0, 4.0, 6.0, 8.0]).astype(np.float32))
+        >>> x = Tensor(np.array([2.0, 3.0, 4.0, 5.0]).astype(np.float32))
+        >>> igammac = P.IGammac()
+        >>> output = igammac(a, x)
+        >>> print (output)
+        [0.40600586 0.6472318  0.7851304  0.8666283 ]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Igammac"""
+        self.init_prim_io_names(inputs=['a', 'x'], outputs=['z'])
 
 
 class IsClose(Primitive):
@@ -5626,3 +5707,77 @@ class RaggedRange(Primitive):
         validator.check_value_type("Tsplits", Tsplits, [mstype.Type], self.name)
         valid_values = (mstype.int64, mstype.int32)
         validator.check_type_name("Tsplits", Tsplits, valid_values, self.name)
+
+
+class Trace(Primitive):
+    """
+    Returns a new tensor that is the sum of the input trace.
+
+    Note:
+        Input must be matrix, and complex number is nor supported at present.
+
+    Inputs:
+        - **x**(Tensor) - A matrix to be calculated. The matrix must be two dimensional.
+
+    Output:
+        Tensor, with the same data type as input 'x', and size equals to 1.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        ValueError: If the dimension of `x` is not equal to 2.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)
+        >>> trace = ops.Trace()
+        >>> output = trace(x)
+        >>> print(output)
+        15.
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        pass
+
+
+class Zeta(Primitive):
+    """
+    Compute the Hurwitz zeta function ζ(x,q).
+
+    .. warning::
+        This is an experimental prototype that is subject to change and/or deletion.
+
+    .. math::
+
+        \\zeta \\left ( x,q \\right )=  \\textstyle \\sum_{n=0} ^ {\\infty} \\left (  q+n\\right )^{-x}
+
+    Inputs:
+        - **x** (Tensor) - A Tensor, types: float32, float64.
+        - **q** (Tensor) - A Tensor, must have the same type as x.
+
+    Outputs:
+        Tensor, has the same dtype and shape as the x.
+
+    Raises:
+        TypeError: If either of `x` and `q` is not tensor.
+        TypeError: If dtype of `x` is neither float32 nor float64.
+        TypeError: If dtype of `q` is neither float32 nor float64.
+        ValueError: If shape of `x` is not same as the `q`.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Example:
+        >>> x = Tensor(np.array([10.]), mindspore.float32)
+        >>> q = Tensor(np.array([1.]), mindspore.float32)
+        >>> zeta = P.Zeta()
+        >>> z = zeta(x, q)
+        >>> print(z)
+        [1.0009946]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Zeta"""

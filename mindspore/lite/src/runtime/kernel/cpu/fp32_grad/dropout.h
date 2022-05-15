@@ -16,8 +16,9 @@
 #ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_GRAD_DROPOUT_H_
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_GRAD_DROPOUT_H_
 
+#include <random>
 #include <vector>
-#include "src/lite_kernel.h"
+#include "src/runtime/lite_kernel.h"
 
 namespace mindspore::kernel {
 class DropoutCPUKernel : public LiteKernel {
@@ -36,6 +37,8 @@ class DropoutCPUKernel : public LiteKernel {
  private:
   float scale_ = 1.0;
   int thread_count_ = 1;
+  std::default_random_engine generator_;
+  std::bernoulli_distribution distribution_;
 };
 
 }  // namespace mindspore::kernel

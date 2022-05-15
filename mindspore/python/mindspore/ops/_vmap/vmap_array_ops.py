@@ -44,6 +44,21 @@ def get_cast_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
+@constexpr
+def _get_transpose_batch_perm(dim, perm, x_rank):
+    """Generate batch_perm based on the original perm of transpose operation and dim of the input."""
+    if dim < 0:
+        dim = dim + x_rank
+    batch_perm = (dim,)
+    for i in perm:
+        if i < dim:
+            batch_perm = batch_perm + (i,)
+        else:
+            index = i + 1
+            batch_perm = batch_perm + (index,)
+    return batch_perm
+
+
 @vmap_rules_getters.register(P.Transpose)
 def get_transpose_vmap_rule(prim, axis_size):
     """VmapRule for `Transpose` operation."""
@@ -60,14 +75,8 @@ def get_transpose_vmap_rule(prim, axis_size):
         if perm_dim is not None:
             _raise_value_error("The source axis of perm in `Transpose` must be None, "
                                "but got {}.".format(perm_dim))
-        batch_perm = (dim,)
-        for i in perm:
-            if i < dim:
-                batch_perm = batch_perm + (i,)
-            else:
-                index = i + 1
-                batch_perm = batch_perm + (index,)
-
+        x_rank = F.rank(x)
+        batch_perm = _get_transpose_batch_perm(dim, perm, x_rank)
         out = prim(x, batch_perm)
         return (out, 0)
 
@@ -116,6 +125,7 @@ def get_tile_vmap_rule(prim, axis_size):
 @vmap_rules_getters.register(P.Reshape)
 def get_reshape_vmap_rule(prim, axis_size):
     """VmapRule for `Reshape` operation."""
+
     def vmap_rule(operand_bdim, shape_bdim):
         is_all_none, result = vmap_general_preprocess(prim, operand_bdim, shape_bdim)
         if is_all_none:
@@ -134,6 +144,30 @@ def get_reshape_vmap_rule(prim, axis_size):
         return (out, 0)
 
     return vmap_rule
+
+
+@vmap_rules_getters.register(P.Select)
+def get_select_vmap_rule(prim, axis_size):
+    """VmapRule for 'Select' operation."""
+    def vmap_rule(condition_bdim, x_bdim, y_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, condition_bdim, x_bdim, y_bdim)
+        if is_all_none:
+            return result
+
+        condition, condition_dim = condition_bdim
+        x, x_dim = x_bdim
+        y, y_dim = y_bdim
+
+        condition = _bdim_at_front(condition, condition_dim, axis_size)
+        x = _bdim_at_front(x, x_dim, axis_size)
+        y = _bdim_at_front(y, y_dim, axis_size)
+
+        out = prim(condition, x, y)
+
+        return (out, 0)
+
+    return vmap_rule
+
 
 
 @vmap_rules_getters.register(P.ScatterAdd)
@@ -220,6 +254,26 @@ def get_fill_vmap_rule(prim, axis_size):
         value = F.reshape(value, (axis_size,) + (1,) * len(value_shape))
         out = P.BroadcastTo((axis_size,) + value_shape)(value)
         return (out, 0)
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register(P.Range)
+def get_range_vmap_rule(prim, axis_size):
+    """VmapRule for `Range` operation."""
+    if isinstance(prim, str):
+        prim = Primitive(prim)
+
+    def vmap_rule(start_bdim, limit_bdim, delta_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, start_bdim, limit_bdim, delta_bdim)
+        if not is_all_none:
+            _, start_dim = start_bdim
+            _, limit_dim = limit_bdim
+            _, delta_dim = delta_bdim
+            _raise_value_error("For operator Range, all axis for inputs should be None, but got start_dim: {},"
+                               " limit_dim: {} and delta_dim: {}.".format(start_dim, limit_dim, delta_dim))
+        return result
+
     return vmap_rule
 
 
@@ -239,5 +293,24 @@ def get_tensor_shape_vmap_rule(prim, axis_size):
         out = prim(sub_x)
 
         return (out, None)
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register(P.Ger)
+def get_fast_gelu_grad_vmap_rule(prim, axis_size):
+    """VmapRule for `Ger`."""
+
+    def vmap_rule(x1_bdim, x2_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x1_bdim, x2_bdim)
+        if is_all_none:
+            return result
+
+        x1, x1_dim = x1_bdim
+        x2, x2_dim = x2_bdim
+        x1 = _bdim_at_front(x1, x1_dim, axis_size)
+        x2 = _bdim_at_front(x2, x2_dim, axis_size)
+        out = prim(x1, x2)
+        return (out, 0)
 
     return vmap_rule

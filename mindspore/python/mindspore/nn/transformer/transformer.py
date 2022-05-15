@@ -241,7 +241,7 @@ class TransformerOpParallelConfig(_Config):
     @recompute.setter
     def recompute(self, value):
         if not isinstance(value, TransformerRecomputeConfig) and not isinstance(value, bool):
-            raise TypeError(f"recompute should be a TransformerRecomputeConfig/bool, but got {type(value).__name__}.")
+            raise TypeError(f"recompute must be a TransformerRecomputeConfig/bool, but got {type(value).__name__}.")
         if isinstance(value, bool):
             logger.warning(f"TransformerRecomputeConfig is recommended as the recompute configuration type.")
         self._recompute = value
@@ -858,7 +858,7 @@ class MultiHeadAttention(Cell):
                 raise ValueError("For 'MultiHeadAttention', the class variable 'attention_dropout_rate' must be "
                                  "in range [0, 1.0), but got the value : {}.".format(attention_dropout_rate))
             if hidden_size % num_heads != 0:
-                raise ValueError("For 'MultiHeadAttention', the class variable 'hidden_size' should be a multiple "
+                raise ValueError("For 'MultiHeadAttention', the class variable 'hidden_size' must be a multiple "
                                  "of 'num_heads', but got the hidden_size is {} and the num_heads is {}."
                                  .format(hidden_size, num_heads))
             if num_heads % parallel_config.model_parallel != 0:
@@ -952,7 +952,7 @@ class MultiHeadAttention(Cell):
                 raise ValueError("For 'MultiHeadAttention', the class variable 'attention_dropout_rate' must be "
                                  "in range [0, 1.0), but got the value : {}.".format(attention_dropout_rate))
             if hidden_size % num_heads != 0:
-                raise ValueError("For 'MultiHeadAttention', the class variable 'hidden_size' should be a multiple "
+                raise ValueError("For 'MultiHeadAttention', the class variable 'hidden_size' must be a multiple "
                                  "of 'num_heads', but got the hidden_size is {} and the num_heads is {}."
                                  .format(hidden_size, num_heads))
             if num_heads % parallel_config.model_parallel != 0:
@@ -1009,7 +1009,9 @@ class MultiHeadAttention(Cell):
             self.prob_dropout.shard(
                 ((parallel_config.data_parallel, parallel_config.model_parallel, 1, 1),))
             self.softmax = nn.Softmax().to_float(softmax_compute_type)
-            self.softmax.softmax.shard(((parallel_config.data_parallel, parallel_config.model_parallel, 1),))
+            self.softmax.softmax.shard(((parallel_config.data_parallel, parallel_config.model_parallel, 1, 1),))
+            self.softmax_3d = nn.Softmax().to_float(softmax_compute_type)
+            self.softmax_3d.softmax.shard(((parallel_config.data_parallel, parallel_config.model_parallel, 1),))
             self.expand_dims = P.ExpandDims().shard(((parallel_config.data_parallel, 1, 1),))
 
             # Query
@@ -1036,6 +1038,7 @@ class MultiHeadAttention(Cell):
                                              (parallel_config.model_parallel,)))
             self.dtype = compute_dtype
             self.softmax_dtype = softmax_compute_type
+            self._is_ascend = context.get_context('device_target') in ["Ascend"]
             if self.use_past:
                 # operators used for state reuse
                 seq_range = np.arange(src_seq_length).reshape(1, 1, -1)
@@ -1215,6 +1218,24 @@ class MultiHeadAttention(Cell):
         x_merge = self.reshape(x, new_shape)
         return x_merge
 
+    def _softmax(self, attention_scores):
+        """
+        For the consideration of the performance, do softmax according to different situations
+        :param attention_scores: a 3d tensor before softmax
+        :return: the attention scores.
+        """
+
+        if self._is_ascend and self.softmax_dtype == mstype.float16 or not self._is_ascend:
+            attention_probs = self.softmax(attention_scores)
+        else:
+            shape = F.shape(attention_scores)
+            # attention probs
+            attention_probs = self.softmax_3d(
+                F.reshape(attention_scores,
+                          (shape[0], -1, shape[-1])))
+            attention_probs = F.reshape(attention_probs, shape)
+        return attention_probs
+
     def _attn(self, query, key, value, attention_mask):
         """
         Get the weighted score along the seq_length
@@ -1261,13 +1282,9 @@ class MultiHeadAttention(Cell):
         adder = self.mul(multiplu_out, self.multiply_data)
         attention_scores = self.add(adder, score)
 
-        shape = F.shape(attention_scores)
         # attention probs
-        attention_probs = self.softmax(
-            F.reshape(attention_scores,
-                      (shape[0], -1, shape[-1])))
+        attention_probs = self._softmax(attention_scores)
         attention_probs = P.Cast()(attention_probs, ori_dtype)
-        attention_probs = F.reshape(attention_probs, shape)
 
         attention_probs = self.prob_dropout(attention_probs)
         # Weighted sum output [bs, num_heads, seq_length, size_per_head]

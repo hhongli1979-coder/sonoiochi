@@ -103,10 +103,10 @@ class CommonPattern:
         if dom.pattern != PrimLib.RESHAPE or len(dom.ops) != 1:
             return []
         for a, _ in dom.out_relations.items():
-            if dom.check_acyclic(a):
+            if a.mode == GraphSplitByPattern.Area.MODE_COMPOSITE and dom.check_acyclic(a):
                 return [a], False
         for a, _ in dom.in_relations.items():
-            if a.check_acyclic(dom):
+            if a.mode == GraphSplitByPattern.Area.MODE_COMPOSITE and a.check_acyclic(dom):
                 return [a], True
         return []
 
@@ -745,7 +745,7 @@ class GraphSplitGpu(GraphSplitByPattern):
             fused = []
             for a, r in dom.out_relations.items():
                 if _broadcast_pat_exclude(dom, a, r) or not dom.check_acyclic(a) or \
-                        (fused and fused[0].dom_op().output.shape != a.dom_op().output.shape):
+                        (fused and tensor_size(fused[0].dom_op().output) != tensor_size(a.dom_op().output)):
                     return []
                 fused.append(a)
             return fused, False
@@ -970,12 +970,13 @@ class GraphSplitGpu(GraphSplitByPattern):
             fuse_tensor = dom.dom_op().inputs[arg_idx]
 
             for a, _ in dom.in_relations.items():
+                if not a.check_acyclic(dom):
+                    continue
                 # Rule 1: Same type with at lease one same input.
                 if a.dom_op().prim == dom.dom_op().prim and _same_input(dom.dom_op(), a.dom_op()):
                     return [a], True
                 # Rule 2: Fuse op(reshape/elementwise/broadcast) in specified position inputs.
-                if a.pattern <= PrimLib.BROADCAST and dom.check_acyclic(a) and \
-                        any((op.output in fuse_tensor for op in a.ops)):
+                if a.pattern <= PrimLib.BROADCAST and any((op.output in fuse_tensor for op in a.ops)):
                     return [a], True
             return []
 
@@ -994,6 +995,18 @@ class GraphSplitGpu(GraphSplitByPattern):
 
             return fused, fwd
 
+        def _elemwise_elemany(dom):
+            """Fuse rule for elemany."""
+            if dom.dom_op().prim != "ElemAny":
+                return None
+
+            fused = []
+            for a, _ in dom.in_relations.items():
+                if a.pattern <= PrimLib.BROADCAST and a.check_acyclic(dom):
+                    fused.append(a)
+
+            return fused, True
+
         def _injective_output(dom):
             """Fuse rule for injective """
             injective_ops = {"Transpose", "StridedSlice"}
@@ -1004,10 +1017,10 @@ class GraphSplitGpu(GraphSplitByPattern):
                 return None
             to_area = list(dom.out_relations.keys())[0]
             if (to_area.pattern > PrimLib.REDUCE and to_area.dom_op().prim not in injective_ops) or \
-                to_ops[0] not in to_area.ops:
+                    to_ops[0] not in to_area.ops:
                 return None
             if len(to_area.ops) > self.TRANSPOSE_FUSE_DEPTH or \
-                any((PrimLib.iter_type(op) == PrimLib.RESHAPE for op in to_area.ops)):
+                    any((PrimLib.iter_type(op) == PrimLib.RESHAPE for op in to_area.ops)):
                 return None
             return [to_area], False
 
@@ -1060,6 +1073,7 @@ class GraphSplitGpu(GraphSplitByPattern):
                 self.hfuse(_h_broadcast)
                 self.hfuse(_h_reduce)
                 self.hfuse(_h_opaque)
+            self.fuse(_elemwise_elemany)
 
         def _fuse_once(fuse_func):
             if fuse_func(CommonPattern.reshape) or fuse_func(CommonPattern.elemwise_depth) or \
@@ -1126,7 +1140,7 @@ class GraphSplitAscend(GraphSplitByPattern):
             fused = []
             for a, r in dom.out_relations.items():
                 if _broadcast_pat_exclude(dom, a, r) or not dom.check_acyclic(a) or \
-                        (fused and fused[0].dom_op().output.shape != a.dom_op().output.shape):
+                        (fused and tensor_size(fused[0].dom_op().output) != tensor_size(a.dom_op().output)):
                     return []
                 fused.append(a)
             return fused, False

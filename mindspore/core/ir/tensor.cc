@@ -484,6 +484,9 @@ class TensorSubData : public TensorData {
   // Get the owner Tensor.
   const TensorPtr &GetOwner() const { return data_owner_; }
 
+  // Data offset in bytes.
+  size_t data_offset() const { return data_offset_; }
+
  protected:
   const TensorPtr data_owner_;
   size_t data_offset_{0};
@@ -747,8 +750,7 @@ abstract::AbstractBasePtr Tensor::ToAbstract() {
   if (is_parameter_) {
     auto param_name = param_info_->name();
     auto ref_key = std::make_shared<RefKey>(param_name);
-    auto abs_ref_key = ref_key->ToAbstract();
-    abs_tensor = std::make_shared<abstract::AbstractRef>(abs_ref_key, abs_tensor);
+    abs_tensor = std::make_shared<abstract::AbstractRef>(abs_tensor, ref_key);
   } else {
     abs_tensor->set_value(shared_from_base<Tensor>());
   }
@@ -819,6 +821,18 @@ TypeId Tensor::set_data_type(TypeId data_type) {
     return MetaTensor::set_data_type(data_type);
   }
   return data_type;
+}
+
+std::pair<void *, size_t> Tensor::GetChunkOffset() const {
+  // Get sub-data.
+  auto sub_data = std::dynamic_pointer_cast<TensorSubData>(data_ptr());
+  if (sub_data == nullptr) {
+    return {nullptr, 0};
+  }
+  // Get owner tensor from sub-data.
+  auto owner_tensor = sub_data->GetOwner();
+  MS_EXCEPTION_IF_NULL(owner_tensor);
+  return {owner_tensor->data_c(), sub_data->data_offset()};
 }
 
 // A helper data structure for flatten tensors.
@@ -915,8 +929,6 @@ TensorPtrList Tensor::GetFlattenedTensors(const TensorPtrList &tensors) {
 CSRTensor::CSRTensor(const TensorPtr indptr, const TensorPtr indices, const TensorPtr values, const ShapeVector &shape)
     : MetaSparseTensor(values->data_type(), shape), indptr_(indptr), indices_(indices), values_(values) {}
 
-bool CSRTensor::operator==(const CSRTensor &csr_tensor) const { return (&csr_tensor == this); }
-
 std::string CSRTensor::ToString() const {
   std::ostringstream buf;
   MS_EXCEPTION_IF_NULL(values_);
@@ -982,6 +994,35 @@ abstract::AbstractBasePtr COOTensor::ToAbstract() {
     MS_LOG(EXCEPTION) << "Expect tensor type kNumber or kString or kTensor but got: " << dtype->ToString() << ".";
   }
   auto abs_sparse_tensor = std::make_shared<abstract::AbstractCOOTensor>(dtype, shape_);
+
+  abs_sparse_tensor->set_indices(indices_->ToAbstract()->cast<abstract::AbstractTensorPtr>());
+  abs_sparse_tensor->set_values(values_->ToAbstract()->cast<abstract::AbstractTensorPtr>());
+
+  std::vector<abstract::AbstractBasePtr> abstract_shape;
+  (void)std::transform(
+    shape_.begin(), shape_.end(), std::back_inserter(abstract_shape),
+    [](auto shp) -> abstract::AbstractScalarPtr { return std::make_shared<abstract::AbstractScalar>(shp); });
+  abs_sparse_tensor->set_dense_shape(std::make_shared<abstract::AbstractTuple>(abstract_shape));
+
+  return abs_sparse_tensor;
+}
+
+std::string RowTensor::ToString() const {
+  std::ostringstream buf;
+  MS_EXCEPTION_IF_NULL(indices_);
+  MS_EXCEPTION_IF_NULL(values_);
+  auto dtype = values_->Dtype();
+  buf << "RowTensor(shape=" << ShapeToString(shape_) << ", dtype=" << dtype->ToString()
+      << ", indices=" << indices_->ToString() << ", values=" << values_->ToString() << ")";
+  return buf.str();
+}
+
+abstract::AbstractBasePtr RowTensor::ToAbstract() {
+  auto dtype = values_->Dtype();
+  if (!IsSubType(dtype, kNumber) && !IsSubType(dtype, kString) && !IsSubType(dtype, kTensorType)) {
+    MS_LOG(EXCEPTION) << "Expect tensor type kNumber or kString or kTensor but got: " << dtype->ToString() << ".";
+  }
+  auto abs_sparse_tensor = std::make_shared<abstract::AbstractRowTensor>(dtype, shape_);
 
   abs_sparse_tensor->set_indices(indices_->ToAbstract()->cast<abstract::AbstractTensorPtr>());
   abs_sparse_tensor->set_values(values_->ToAbstract()->cast<abstract::AbstractTensorPtr>());

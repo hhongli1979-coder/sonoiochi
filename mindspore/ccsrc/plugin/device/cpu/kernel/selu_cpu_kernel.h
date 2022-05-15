@@ -16,22 +16,31 @@
 
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_SELU_CPU_KERNEL_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_SELU_CPU_KERNEL_H_
+
 #include <string>
 #include <vector>
 #include <utility>
+#include <map>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
+
 namespace mindspore {
 namespace kernel {
-class SeluCpuKernelMod : public DeprecatedNativeCpuKernelMod {
+class SeluCpuKernelMod : public NativeCpuKernelMod {
  public:
   SeluCpuKernelMod() = default;
   ~SeluCpuKernelMod() override = default;
-  void InitKernel(const CNodePtr &kernel_node) override;
+
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
               const std::vector<AddressPtr> &outputs) override {
     return kernel_func_(this, inputs, outputs);
   }
+
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override;
+
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
 
  protected:
   std::vector<KernelAttr> GetOpSupport() override;
@@ -43,7 +52,6 @@ class SeluCpuKernelMod : public DeprecatedNativeCpuKernelMod {
                                       const std::vector<kernel::AddressPtr> &)>;
   size_t output_size_{1};
   SeluFunc kernel_func_;
-  std::vector<size_t> input_shape_;
   std::vector<size_t> output_shape_;
   static std::vector<std::pair<KernelAttr, SeluFunc>> func_list_;
 };

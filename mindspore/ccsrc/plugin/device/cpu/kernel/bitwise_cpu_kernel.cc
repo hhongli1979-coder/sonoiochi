@@ -63,30 +63,22 @@ bool BitwiseCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::
   return true;
 }
 
-bool BitwiseCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                                 const std::vector<KernelTensorPtr> &outputs,
-                                 const std::map<uint32_t, tensor::TensorPtr> &others) {
-  if (!NativeCpuKernelMod::Resize(base_operator, inputs, outputs, others)) {
-    MS_LOG(WARNING) << kernel_name_ << " reinit failed.";
-    return false;
+int BitwiseCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                const std::vector<KernelTensorPtr> &outputs,
+                                const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  int ret = KRET_OK;
+  if ((ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost)) != 0) {
+    return ret;
   }
   std::vector<int64_t> input_shape_1 = inputs[0]->GetShapeVector();
   std::vector<int64_t> input_shape_2 = inputs[1]->GetShapeVector();
   std::vector<int64_t> output_shape = outputs[0]->GetShapeVector();
-  auto in_shape_size_1 = input_shape_1.size();
-  auto in_shape_size_2 = input_shape_2.size();
-  auto output_shape_size = output_shape.size();
-  if (in_shape_size_1 != in_shape_size_2 || in_shape_size_1 != output_shape_size) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', input shape is invalid, input0 shape size should be the same as "
-                  << "input1 shape size and output shape size but got input0 shape size " << in_shape_size_1
-                  << " input 1 shape size" << in_shape_size_2 << " output shape size " << output_shape_size;
-    return false;
-  }
 
   if (output_shape.size() > max_dims_) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
                       << "', the dimension of output should be less than or equal to 7, but got " << output_shape.size()
                       << ".";
+    return KRET_RESIZE_FAILED;
   }
   input_shape_1_.resize(input_shape_1.size(), 1);
   input_shape_2_.resize(input_shape_2.size(), 1);
@@ -101,7 +93,7 @@ bool BitwiseCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std
     output_shape_[i] = static_cast<size_t>(output_shape[i]);
   }
 
-  return true;
+  return KRET_OK;
 }
 
 template <typename T>

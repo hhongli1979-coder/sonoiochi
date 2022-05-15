@@ -26,6 +26,7 @@
 #include "common/graph_kernel/graph_kernel_helper.h"
 #include "common/graph_kernel/adapter/callback_impl.h"
 #include "kernel/common_utils.h"
+#include "utils/ms_context.h"
 
 namespace mindspore::graphkernel {
 ExpanderPtr GetExpander(const AnfNodePtr &node, bool abstract) {
@@ -40,12 +41,14 @@ ExpanderPtr GetExpander(const AnfNodePtr &node, bool abstract) {
   constexpr size_t kLambWeightInputIdx = 4;
   constexpr size_t kRandomInputIdx = 1;
   constexpr size_t kAdamInputIdx = 10;
+  constexpr size_t kAdamWeightDecayInputIdx = 9;
   std::map<std::string, ExpanderCreatorFuncList> creators = {
     {prim::kPrimAssignAdd->name(), {OpUMonadExpanderDeco::GetCreator(kAssignInputIdx)}},
     {prim::kLambApplyOptimizerAssign->name(), {OpUMonadExpanderDeco::GetCreator(kLambOptimizerInputIdx)}},
     {prim::kLambApplyWeightAssign->name(), {OpUMonadExpanderDeco::GetCreator(kLambWeightInputIdx)}},
     {prim::kPrimStandardNormal->name(), {OpUMonadExpanderDeco::GetCreator(kRandomInputIdx)}},
     {prim::kPrimAdam->name(), {OpUMonadExpanderDeco::GetCreator(kAdamInputIdx)}},
+    {prim::kPrimAdamWeightDecay->name(), {OpUMonadExpanderDeco::GetCreator(kAdamWeightDecayInputIdx)}},
     {prim::kPrimDropout->name(), {DropoutExpanderDeco::Creator}},
   };
   auto iter = creators.find(GetCNodePrimitive(node)->name());
@@ -56,11 +59,8 @@ ExpanderPtr GetExpander(const AnfNodePtr &node, bool abstract) {
 }
 
 FuncGraphPtr TryExpandCNode(const AnfNodePtr &node, const std::function<bool(const CNodePtr &kernel_node)> &func) {
-  auto processor = kernel::GetStrProcessorFromContext();
-  bool fallback = processor != kernel::kProcessorAiCore;
-  if (common::GetEnv("EXPANDERFALLBACK") == "on") fallback = true;
-  if (common::GetEnv("EXPANDERFALLBACK") == "off") fallback = false;
-  if (!fallback) return nullptr;
+  if (common::AnfAlgo::IsDynamicShape(node)) return nullptr;
+  if (common::GetEnv("MS_DEV_EXPANDER_FALLBACK") == "off") return nullptr;
   auto expand_fg = GetCNodeFuncGraph(graphkernel::GetExpander(node)->Run(node));
   if (expand_fg != nullptr) {
     auto todos = TopoSort(expand_fg->get_return());
@@ -85,22 +85,7 @@ bool PyExpander::CreateJsonInfo(const AnfNodePtr &node, nlohmann::json *kernel_j
   return json_generator.CollectJson(node, kernel_json);
 }
 
-FuncGraphPtr PyExpander::ExpandToGraph(const CNodePtr &node) {
-  auto op_name = AnfUtils::GetCNodeName(node);
-  // use cpp OpDesc in priority
-  auto use_py = common::GetEnv("PYEXPANDER");
-  if (use_py.empty()) {
-    if (expanders::OpDescFactory::Instance().HasOp(op_name)) {
-      return DefaultExpander::ExpandToGraph(node);
-    }
-  }
-  // Acquire Python GIL
-  py::gil_scoped_acquire gil;
-  if (Py_IsInitialized() == 0) {
-    MS_LOG(ERROR) << "Python Interpreter is finalized";
-    return nullptr;
-  }
-
+FuncGraphPtr PyExpander::ExpandToGraphByCallPyFn(const CNodePtr &node) {
   MS_LOG(DEBUG) << "CallPyFn: [" << kGetGraphKernelExpanderOpList << "].";
   auto res = python_adapter::CallPyFn(kGraphKernelModule, kGetGraphKernelExpanderOpList);
   // parse result.
@@ -110,6 +95,7 @@ FuncGraphPtr PyExpander::ExpandToGraph(const CNodePtr &node) {
   }
 
   std::string expander_op_list = py::cast<std::string>(res);
+  auto op_name = AnfUtils::GetCNodeName(node);
   if (expander_op_list.find(op_name) == std::string::npos) {
     MS_LOG(DEBUG) << "Do not support to expand: " << op_name;
     return nullptr;
@@ -138,6 +124,31 @@ FuncGraphPtr PyExpander::ExpandToGraph(const CNodePtr &node) {
   }
   // decode json to func_graph.
   return JsonDescToAnf(kernel_desc_str);
+}
+
+FuncGraphPtr PyExpander::ExpandToGraph(const CNodePtr &node) {
+  auto op_name = AnfUtils::GetCNodeName(node);
+  // use cpp OpDesc in priority
+  auto use_py = common::GetEnv("PYEXPANDER");
+  if (use_py.empty()) {
+    if (expanders::OpDescFactory::Instance().HasOp(op_name)) {
+      return DefaultExpander::ExpandToGraph(node);
+    }
+  }
+  auto ms_context = MsContext::GetInstance();
+  const bool pynative_mode = (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode);
+  if (pynative_mode && PyGILState_Check() == 0) {
+    // Acquire Python GIL
+    py::gil_scoped_acquire gil;
+    if (PyGILState_Check() == 0) {
+      MS_LOG(ERROR) << "Can not acquire python GIL.";
+      return nullptr;
+    }
+    auto fg = ExpandToGraphByCallPyFn(node);
+    py::gil_scoped_release rel;
+    return fg;
+  }
+  return ExpandToGraphByCallPyFn(node);
 }
 
 AnfNodePtr ComplexOpDecorator::Run(const AnfNodePtr &node) {

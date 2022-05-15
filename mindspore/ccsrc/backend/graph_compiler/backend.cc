@@ -1174,10 +1174,16 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(con
   std::vector<KernelGraphPtr> graphs;
   std::vector<DeviceContext *> device_contexts;
   std::string name = "kernel_graph";
+  size_t graph_index = 0;
   for (const auto &graph_id_to_context : graph_id_to_device_context_) {
     (void)graphs.emplace_back(graph_compiler_->Fetch(graph_id_to_context.first));
     (void)device_contexts.emplace_back(graph_id_to_context.second);
-    (void)name.append("_").append(std::to_string(graph_id_to_context.first));
+    if (graph_index == 0) {
+      (void)name.append("_").append(std::to_string(graph_id_to_context.first));
+    } else if (graph_index == graph_id_to_device_context_.size() - 1) {
+      (void)name.append("-").append(std::to_string(graph_id_to_context.first));
+    }
+    ++graph_index;
   }
 
   FuncGraphToKernelGraphGroup func_graph_to_kernel_graphs;
@@ -1412,7 +1418,6 @@ void MindRTBackend::RunOpImpl(bool single_op_cache_hit, GraphCompilerInfo *graph
   bool async_exec_disabled = is_dynamic_shape || graph_compiler_info->need_erase_ || !op_run_info->lazy_build ||
                              OpInBlackList(*op_run_info) || GetExecutionMode() == kGraphMode ||
                              EnablePyNativeSyncRunning();
-  MS_LOG(DEBUG) << "Pynative async_exec_disabled " << async_exec_disabled;
   if (!async_exec_disabled) {
     MS_LOG(DEBUG) << "Async exec enabled, op:" << op_run_info->op_name;
     DispatchOpTask(single_op_cache_hit, outputs, graph_compiler_info, op_run_info);
@@ -1420,7 +1425,7 @@ void MindRTBackend::RunOpImpl(bool single_op_cache_hit, GraphCompilerInfo *graph
   }
 
   MS_LOG(DEBUG) << "Async exec disabled, op:" << op_run_info->op_name;
-  if (!op_executor.BuildQueueEmpty()) {
+  if (!op_executor.RunQueueEmpty()) {
     WaitTaskFinish();
   }
   if (!single_op_cache_hit) {

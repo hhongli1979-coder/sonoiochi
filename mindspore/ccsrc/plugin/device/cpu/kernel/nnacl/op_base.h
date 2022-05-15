@@ -22,8 +22,9 @@
 #include <stdbool.h>
 #include <string.h>
 #include <limits.h>
-
-#include "nnacl/intrinsics/ms_simd_instructions.h"
+#ifdef ENABLE_ARM
+#include <arm_neon.h>
+#endif
 
 #define C0NUM 0
 #define C1NUM 1
@@ -497,8 +498,10 @@ enum PrimType {
   PrimType_NLLLoss = 207,
   PrimType_NLLLossGrad = 208,
   PrimType_FormatTranspose = 209,
+  PrimType_GatherD = 210,
+  PrimType_GroupNormFusion = 211,
   PrimType_MIN = PrimType_NONE,
-  PrimType_MAX = PrimType_FormatTranspose + 1,
+  PrimType_MAX = PrimType_GroupNormFusion + 1,
 
   // inner operators.
   PrimType_Inner_ToFormat = 10000,

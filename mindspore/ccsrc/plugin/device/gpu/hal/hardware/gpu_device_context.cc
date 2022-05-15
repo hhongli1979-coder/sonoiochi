@@ -37,6 +37,7 @@
 #include "profiler/device/gpu/gpu_profiling_utils.h"
 #include "backend/common/session/kernel_graph.h"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
+#include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "backend/common/optimizer/common_backend_optimization.h"
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 #ifdef ENABLE_DUMP_IR
@@ -183,47 +184,6 @@ void GPUDeviceContext::Destroy() {
   }
 }
 
-bool GPUDeviceContext::AllocateMemory(DeviceAddress *const &address, size_t size) const {
-  MS_EXCEPTION_IF_NULL(address);
-  if (address->DeviceType() != DeviceAddressType::kGPU) {
-    MS_LOG(EXCEPTION) << "The device address type is wrong: " << address->DeviceType();
-  }
-
-  if (!BindDeviceToCurrentThread()) {
-    return false;
-  }
-  auto device_ptr = mem_manager_->MallocMemFromMemPool(size, address->from_persistent_mem_);
-  if (!device_ptr) {
-    return false;
-  }
-  address->ptr_ = device_ptr;
-  address->size_ = size;
-  address->from_mem_pool_ = true;
-  return true;
-}
-
-void GPUDeviceContext::FreeMemory(DeviceAddress *const &address) const {
-  MS_EXCEPTION_IF_NULL(address);
-  MS_EXCEPTION_IF_NULL(address->ptr_);
-  if (address->DeviceType() != DeviceAddressType::kGPU) {
-    MS_LOG(EXCEPTION) << "The device address type is wrong: " << address->DeviceType();
-  }
-
-  if (!address->from_mem_pool()) {
-    return;
-  }
-  mem_manager_->FreeMemFromMemPool(address->ptr_);
-  address->ptr_ = nullptr;
-}
-
-bool GPUDeviceContext::AllocateContinuousMemory(const std::vector<DeviceAddressPtr> &addr_list, size_t total_size,
-                                                const std::vector<size_t> &size_list) const {
-  if (!BindDeviceToCurrentThread()) {
-    return false;
-  }
-  return mem_manager_->MallocContinuousMemFromMemPool(addr_list, total_size, size_list);
-}
-
 void *GPUDeviceContext::AllocateMemory(size_t size) const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   if (!BindDeviceToCurrentThread()) {
@@ -232,10 +192,18 @@ void *GPUDeviceContext::AllocateMemory(size_t size) const {
   return mem_manager_->MallocMemFromMemPool(size, false);
 }
 
-void GPUDeviceContext::FreeMemory(void *const ptr) const {
+void GPUDeviceContext::FreeMemory(void *ptr) const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   MS_EXCEPTION_IF_NULL(ptr);
   mem_manager_->FreeMemFromMemPool(ptr);
+}
+
+std::vector<void *> GPUDeviceContext::AllocateContinuousMemory(const std::vector<size_t> &size_list) const {
+  if (!BindDeviceToCurrentThread()) {
+    std::vector<void *> ptr_list;
+    return ptr_list;
+  }
+  return mem_manager_->MallocContinuousMemFromMemPool(size_list);
 }
 
 DeviceAddressPtr GPUDeviceContext::CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format,
@@ -390,6 +358,23 @@ void RunOpRemoveNopNode(const KernelGraphPtr &kernel_graph) {
     opt::RemoveNopNode(kernel_graph.get());
   }
 }
+
+// Before creating the kernel, check whether the node has completed the operator selection. If not, the operator
+// selection needs to be performed to set kernel info.
+void SetKernelInfoBeforeCreateKernel(const std::vector<CNodePtr> &nodes) {
+  // Check whether the node has completed operator selection.
+  for (const auto &node : nodes) {
+    if (AnfAlgo::GetSelectKernelBuildInfo(node) != nullptr) {
+      continue;
+    }
+
+    // Kernel selection process.
+    auto [msg, etype] = SetKernelInfoWithMsg(node);
+    if (!msg.empty()) {
+      MS_EXCEPTION(etype) << msg;
+    }
+  }
+}
 }  // namespace
 
 void GPUDeviceContext::OptimizeSingleOpGraph(const KernelGraphPtr &graph) const {
@@ -403,6 +388,27 @@ void GPUDeviceContext::OptimizeSingleOpGraph(const KernelGraphPtr &graph) const 
 
   RunOpHideNopNode(graph);
   RunOpRemoveNopNode(graph);
+  UpdateKernelRefInfo(graph);
+}
+
+void GPUDeviceContext::UpdateKernelRefInfo(const KernelGraphPtr &graph) const {
+  MS_EXCEPTION_IF_NULL(graph);
+  const std::vector<CNodePtr> &kernels = graph->execution_order();
+  for (const auto &kernel : kernels) {
+    MS_EXCEPTION_IF_NULL(kernel);
+    const std::string &op_name = common::AnfAlgo::GetCNodeName(kernel);
+
+    auto kernel_attr_list = kernel::NativeGpuKernelModFactory::GetInstance().GetGpuSupportedList(op_name);
+    if (kernel_attr_list.empty()) {
+      MS_LOG(DEBUG) << "kernel_attr_list is empty";
+      return;
+    }
+
+    auto kernel_info = dynamic_cast<device::KernelInfo *>(kernel->kernel_info());
+    MS_EXCEPTION_IF_NULL(kernel_info);
+    // For the same kernel, there are currently no multiple Ref info.
+    kernel_info->set_ref_map(kernel_attr_list[0].GetAllOutInRef(), kernel_attr_list[0].GetOutInRefMap());
+  }
 }
 
 void GPUDeviceContext::SetOperatorInfo(const KernelGraphPtr &graph) const {
@@ -431,56 +437,18 @@ void GPUDeviceContext::SetOperatorInfo(const KernelGraphPtr &graph) const {
   }
 }
 
-void GPUDeviceContext::CreateKernel(const std::vector<CNodePtr> &nodes) const { CreateGPUKernel(nodes); }
-
-void GPUDeviceContext::UpdateDynamicShape(const CNodePtr &kernel) const {
-  MS_EXCEPTION_IF_NULL(kernel);
-  if (session::AnfRuntimeAlgorithm::GetKernelType(kernel) == KernelType::AKG_KERNEL) {
-    MS_LOG(EXCEPTION) << "Akg kernel do not support dynamic shape: " << kernel->fullname_with_scope();
-  }
-
-  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
-  MS_EXCEPTION_IF_NULL(kernel_mod);
-  auto func_graph = kernel->func_graph();
-  MS_EXCEPTION_IF_NULL(func_graph);
-  if (!(func_graph->has_attr(kAttrHasCustomOp) && GetValue<bool>(func_graph->get_attr(kAttrHasCustomOp)))) {
-    opt::dynamic_shape::InferOp(kernel);
-    auto args = kernel::GetArgsFromCNode(kernel);
-    if (kernel_mod->GetKernelModType() == kernel::KernelModType::NativeGpuKernelMod) {
-      auto update = kernel::AbstractArgsFromCNode(kernel);
-      if (args == nullptr) {
-        args = std::make_shared<kernel::KernelArgs>();
-      }
-      args->op = update.op;
-      update.depend_tensor_map = args->depend_tensor_map;
-      kernel::SetArgsToCNode(kernel, update);
-    }
-    if (!kernel_mod->Resize(args->op, args->inputs, args->outputs, args->depend_tensor_map)) {
-      MS_LOG(EXCEPTION) << "Node " << kernel->fullname_with_scope() << " Resize failed.";
-    }
-  }
-}
-
-bool GPUDeviceContext::LaunchCustomFunc(const AnfNodePtr &kernel) const {
-  MS_EXCEPTION_IF_NULL(kernel);
-  auto custom_func = AnfUtils::GetCustomFunc(kernel);
-  if (!BindDeviceToCurrentThread()) {
-    return false;
-  }
-  custom_func(nullptr);
-  return true;
+void GPUDeviceContext::CreateKernel(const std::vector<CNodePtr> &nodes) const {
+  SetKernelInfoBeforeCreateKernel(nodes);
+  CreateGPUKernel(nodes);
 }
 
 bool GPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,
-                                    const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs,
-                                    bool is_dynamic_shape) const {
+                                    const std::vector<AddressPtr> &workspace,
+                                    const std::vector<AddressPtr> &outputs) const {
   MS_EXCEPTION_IF_NULL(kernel);
   if (!BindDeviceToCurrentThread()) {
     return false;
   }
-
-  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
-  MS_EXCEPTION_IF_NULL(kernel_mod);
   bool ret = true;
 
 #ifndef ENABLE_SECURITY
@@ -491,7 +459,7 @@ bool GPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<Ad
 #endif
     std::lock_guard<std::mutex> locker(launch_mutex_);
     MS_LOG(DEBUG) << "Launch kernel: " << kernel->fullname_with_scope();
-    ret = DoLaunchKernel(kernel_mod, inputs, workspace, outputs);
+    ret = DoLaunchKernel(kernel, inputs, workspace, outputs);
 #ifndef ENABLE_SECURITY
   } else {
     std::lock_guard<std::mutex> locker(launch_mutex_);
@@ -532,12 +500,10 @@ bool GPUDeviceContext::LaunchKernelWithProfiling(const CNodePtr &kernel, const s
     profiler_inst->SetStepTraceOpName(profiling_trace);
   }
 
-  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
-  MS_EXCEPTION_IF_NULL(kernel_mod);
-
   profiler_inst->OpDataProducerBegin(kernel->fullname_with_scope(), streams_.front());
-  bool ret = DoLaunchKernel(kernel_mod, inputs, workspace, outputs);
+  bool ret = DoLaunchKernel(kernel, inputs, workspace, outputs);
   profiler_inst->OpDataProducerEnd();
+  profiler_inst->RecordFrameWorkInfo(kernel);
 
   auto op_launch_start_end_time = profiler_inst->GetSingleOpLaunchTime();
   MS_LOG(DEBUG) << "Launch kernel:" << kernel->fullname_with_scope() << " cost:"
@@ -549,18 +515,41 @@ bool GPUDeviceContext::LaunchKernelWithProfiling(const CNodePtr &kernel, const s
   return ret;
 }
 #endif
-bool GPUDeviceContext::DoLaunchKernel(KernelMod *kernel_mod, const std::vector<AddressPtr> &inputs,
+bool GPUDeviceContext::DoLaunchKernel(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,
                                       const std::vector<AddressPtr> &workspace,
                                       const std::vector<AddressPtr> &outputs) const {
+  void *stream = nullptr;
+  if (common::AnfAlgo::HasNodeAttr(kAttrStream, kernel)) {
+    auto stream_id = common::AnfAlgo::GetNodeAttr<size_t>(kernel, kAttrStream);
+    auto iter = stream_ids_.find(stream_id);
+    if (iter == stream_ids_.end()) {
+      MS_LOG(EXCEPTION) << "Can not find stream for stream id: " << stream_id;
+    }
+    stream = iter->second;
+  } else {
+    stream = streams_.front();
+  }
+
+  MS_EXCEPTION_IF_NULL(stream);
+  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
-  return kernel_mod->Launch(inputs, workspace, outputs, streams_.front());
+  return kernel_mod->Launch(inputs, workspace, outputs, stream);
 }
 
 bool GPUDeviceContext::SyncStream(size_t stream_id) const {
-  if (stream_id >= streams_.size()) {
-    MS_LOG(EXCEPTION) << "The stream_id: " << stream_id << " is greater than stream array size: " << streams_.size();
+  void *stream = nullptr;
+  auto iter = stream_ids_.find(stream_id);
+  if (iter != stream_ids_.end()) {
+    stream = iter->second;
+  } else {
+    if (stream_id >= streams_.size()) {
+      MS_LOG(EXCEPTION) << "The stream_id: " << stream_id << " is greater than stream array size: " << streams_.size();
+    }
+    stream = streams_[stream_id];
   }
-  bool result = GPUDeviceManager::GetInstance().SyncStream(streams_[stream_id]);
+
+  MS_EXCEPTION_IF_NULL(stream);
+  bool result = GPUDeviceManager::GetInstance().SyncStream(stream);
 #ifdef ENABLE_DUMP_IR
   if (!result) {
     mindspore::RDR::TriggerAll();
@@ -569,6 +558,24 @@ bool GPUDeviceContext::SyncStream(size_t stream_id) const {
   mindspore::RDR::ClearMemAddressInfo();
 #endif
   return result;
+}
+
+bool GPUDeviceContext::CreateStream(void **stream) const {
+  MS_EXCEPTION_IF_NULL(stream);
+  if (!CudaDriver::CreateStream(stream)) {
+    MS_LOG(ERROR) << "Failed to create CUDA stream.";
+    return false;
+  }
+  return true;
+}
+
+bool GPUDeviceContext::DestroyStream(void *stream) const {
+  MS_EXCEPTION_IF_NULL(stream);
+  if (!CudaDriver::DestroyStream(stream)) {
+    MS_LOG(ERROR) << "Failed to destroy CUDA stream.";
+    return false;
+  }
+  return true;
 }
 
 uint32_t GPUDeviceContext::GetRankID() const {

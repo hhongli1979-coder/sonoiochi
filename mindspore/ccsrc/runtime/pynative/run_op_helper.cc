@@ -22,6 +22,7 @@
 #include <algorithm>
 #include "utils/log_adapter.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 #include "include/common/utils/convert_utils.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "runtime/pynative/op_runtime_info.h"
@@ -47,7 +48,7 @@ void UpdateInputTensorFromDevice(const std::vector<AnfNodePtr> &input_nodes,
     // node_address can't be null
     MS_EXCEPTION_IF_NULL(node_address);
     if (tensor_address != nullptr) {
-      if (tensor_address->DeviceType() != device_context->GetDeviceAddressType() ||
+      if (tensor_address->GetDeviceType() != device_context->GetDeviceType() ||
           tensor_address->format() != node_address->format()) {
         // Need wait for OpExecutor task finish
         tensor->data_sync();
@@ -144,7 +145,6 @@ void CopyTensorDataToDevice(const tensor::TensorPtr &tensor, const AnfNodePtr &n
       (!device_context->AllocateMemory(device_address.get(), device_address->GetSize()))) {
     MS_LOG(EXCEPTION) << "Allocate memory failed";
   }
-
   // Copy data from host tensor to device.
   auto tensor_size = LongToSize(tensor->data().nbytes());
   auto tensor_type = tensor->data_type();
@@ -230,6 +230,15 @@ void CopyParameterDataToDevice(const std::vector<AnfNodePtr> &input_nodes,
   for (size_t i = 0; i < input_size; ++i) {
     MS_EXCEPTION_IF_NULL(input_tensors[i]);
     if (input_tensors[i]->NeedSyncHostToDeviceImmediately()) {
+      // First op in dynamic shape scenario(feed mode)
+      if (input_tensors[i]->base_shape_ptr() != nullptr) {
+        auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(input_tensors[i]->device_address());
+        MS_EXCEPTION_IF_NULL(device_address);
+        auto tensor_size = LongToSize(input_tensors[i]->data().nbytes());
+        if (tensor_size != device_address->GetSize()) {
+          device_address->SetSize(tensor_size);
+        }
+      }
       CopyTensorDataToDevice(input_tensors[i], input_nodes[i], device_context);
       input_tensors[i]->set_sync_status(kNoNeedSync);
     }
@@ -412,6 +421,31 @@ void ChangeInputDynamicAbsToActualAbs(const CNodePtr &cnode) {
   }
 }
 
+void UpdateDynamicShape(const CNodePtr &kernel) {
+  MS_EXCEPTION_IF_NULL(kernel);
+  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  if (session::AnfRuntimeAlgorithm::GetKernelType(kernel) == KernelType::AKG_KERNEL) {
+    MS_LOG(EXCEPTION) << "Akg kernel do not support dynamic shape: " << kernel->fullname_with_scope();
+  }
+  opt::dynamic_shape::InferOp(kernel);
+  auto args = kernel::GetArgsFromCNode(kernel);
+  if (kernel_mod->GetKernelModType() == kernel::KernelModType::NativeGpuKernelMod ||
+      kernel_mod->GetKernelModType() == kernel::KernelModType::NativeCpuKernelMod) {
+    auto update = kernel::AbstractArgsFromCNode(kernel);
+    if (args == nullptr) {
+      args = std::make_shared<kernel::KernelArgs>();
+    }
+    args->op = update.op;
+    update.depend_tensor_map = args->depend_tensor_map;
+    kernel::SetArgsToCNode(kernel, update);
+  }
+  if (kernel_mod->Resize(args->op, args->inputs, args->outputs, args->depend_tensor_map) ==
+      kernel::KRET_RESIZE_FAILED) {
+    MS_LOG(EXCEPTION) << "Node " << kernel->fullname_with_scope() << " Resize failed.";
+  }
+}
+
 // kernel_mode launch
 void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(graph);
@@ -433,7 +467,7 @@ void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *dev
 
     if (is_dynamic_shape) {
       ChangeInputDynamicAbsToActualAbs(node);
-      device_context->UpdateDynamicShape(node);
+      UpdateDynamicShape(node);
     }
 
     auto workspaces = CreateKernelWorkspaceAddress(runtime_info, device_context, node, is_dynamic_shape);
@@ -442,7 +476,7 @@ void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *dev
       MS_LOG(EXCEPTION) << "Malloc for kernel output failed, Memory isn't enough, node:" << node->fullname_with_scope();
     }
     auto outputs = CreateKernelOutputAddress(runtime_info);
-    if (!device_context->LaunchKernel(node, inputs, workspaces, outputs, is_dynamic_shape)) {
+    if (!device_context->LaunchKernel(node, inputs, workspaces, outputs)) {
       MS_LOG(EXCEPTION) << "Launch kernel failed, name:" << node->fullname_with_scope();
     }
 

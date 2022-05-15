@@ -110,7 +110,6 @@ int QuantParamParser::ParseCommonQuant(const CommonQuantString &common_quant_str
   if (!common_quant->debug_info_save_path.empty()) {
     common_quant->is_debug = true;
   }
-
   return RET_OK;
 }
 
@@ -154,11 +153,6 @@ int QuantParamParser::ParseFullQuant(const FullQuantString &full_quant_string, q
   }
   if (!full_quant_string.per_channel.empty() && !ConvertBool(full_quant_string.per_channel, &full_quant->per_channel)) {
     MS_LOG(ERROR) << "INPUT ILLEGAL: per_channel should be true or false.";
-    return RET_INPUT_PARAM_INVALID;
-  }
-
-  if (!full_quant_string.cle.empty() && !ConvertBool(full_quant_string.cle, &full_quant->cle)) {
-    MS_LOG(ERROR) << "INPUT ILLEGAL: cle should be true or false.";
     return RET_INPUT_PARAM_INVALID;
   }
   return RET_OK;

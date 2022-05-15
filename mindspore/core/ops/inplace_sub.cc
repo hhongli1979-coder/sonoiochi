@@ -37,10 +37,10 @@ abstract::ShapePtr InplaceSubInferShape(const PrimitivePtr &primitive, const std
   auto v_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->GetShapeTrack());
 
   if (x_shape_map.empty()) {
-    MS_LOG(EXCEPTION) << "For '" << primitive->name() << ", the input x should be Tensor.";
+    MS_EXCEPTION(TypeError) << "For '" << primitive->name() << ", the input x must be Tensor.";
   }
   if (v_shape_map.empty()) {
-    MS_LOG(EXCEPTION) << "For '" << primitive->name() << ", the input v should be Tensor.";
+    MS_EXCEPTION(TypeError) << "For '" << primitive->name() << ", the input v must be Tensor.";
   }
 
   auto x_in_shape = x_shape_map[kShape];
@@ -61,8 +61,8 @@ abstract::ShapePtr InplaceSubInferShape(const PrimitivePtr &primitive, const std
   CheckAndConvertUtils::CheckValue<size_t>("size of indices", indices.size(), kEqual, v_in_shape.at(0),
                                            primitive->name());
   for (size_t i = 0; i < indices.size(); ++i) {
-    CheckAndConvertUtils::CheckInRange<int64_t>("the value of indices", indices.at(i), kIncludeLeft,
-                                                {0, x_in_shape.at(0)}, primitive->name());
+    CheckAndConvertUtils::CheckInRange<int64_t>("value of indices", indices.at(i), kIncludeLeft, {0, x_in_shape.at(0)},
+                                                primitive->name());
   }
 
   if (!x_min_shape.empty() && !x_max_shape.empty()) {
@@ -98,8 +98,9 @@ std::vector<int64_t> InplaceSub::get_indices() {
 MIND_API_OPERATOR_IMPL(InplaceSub, BaseOperator);
 AbstractBasePtr InplaceSubInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                 const std::vector<AbstractBasePtr> &input_args) {
-  return abstract::MakeAbstract(InplaceSubInferShape(primitive, input_args),
-                                InplaceSubInferType(primitive, input_args));
+  auto dtype = InplaceSubInferType(primitive, input_args);
+  auto shape = InplaceSubInferShape(primitive, input_args);
+  return abstract::MakeAbstract(shape, dtype);
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(InplaceSub, prim::kPrimInplaceSub, InplaceSubInfer, nullptr, true);
 }  // namespace ops

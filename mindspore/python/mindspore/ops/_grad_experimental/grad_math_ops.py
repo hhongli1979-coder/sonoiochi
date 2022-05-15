@@ -19,13 +19,17 @@ from mindspore.common import dtype as mstype
 from mindspore import nn
 import mindspore.numpy as mnp
 import numpy as np
+from ...nn.layer import math
 from .. import functional as F
 from .. import operations as P
+from ..operations.math_ops import Trace
+from ..functional import broadcast_gradient_args
 from .._grad.grad_base import bprop_getters
 from .._grad.grad_math_ops import binop_grad_common
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from ..operations import _grad_ops as G
 from ..operations import math_ops as math
+from ..operations.math_ops import Igamma, Igammac
 from ..primitive import constexpr
 from ..operations.math_ops import ReduceStd
 
@@ -172,10 +176,26 @@ def get_bprop_index_addcmul(self):
     mul_op = P.Mul()
 
     def bprop(input_data, x1, x2, value, out, dout):
+        if dout.dtype in [mstype.float16, mstype.float64, mstype.uint8, mstype.int8]:
+            input_data = F.cast(input_data, mstype.float32)
+            x1 = F.cast(x1, mstype.float32)
+            x2 = F.cast(x2, mstype.float32)
+            value = F.cast(value, mstype.float32)
+        dinput_data = dout
         dx1 = mul_op(dout, mul_op(value, x2))
         dx2 = mul_op(dout, mul_op(value, x1))
+        inner_out = mul_op(x1, x2) * value + input_data
         dvalue = mul_op(dout, mul_op(x1, x2))
-        return dout, dx1, dx2, dvalue
+        _, dinput_data = binop_grad_common(inner_out, input_data, dout, dinput_data)
+        _, dx1 = binop_grad_common(inner_out, x1, dout, dx1)
+        _, dx2 = binop_grad_common(inner_out, x2, dout, dx2)
+        _, dvalue = binop_grad_common(inner_out, value, dout, dvalue)
+        if dout.dtype in [mstype.float16, mstype.uint8, mstype.int8, mstype.float64]:
+            dinput_data = F.cast(dinput_data, dout.dtype)
+            dx1 = F.cast(dx1, dout.dtype)
+            dx2 = F.cast(dx2, dout.dtype)
+            dvalue = F.cast(dvalue, dout.dtype)
+        return dinput_data, dx1, dx2, dvalue
 
     return bprop
 
@@ -341,6 +361,33 @@ def get_bprop_bessel_i1(self):
     return bprop
 
 
+@bprop_getters.register(math.BesselJ0)
+def get_bprop_bessel_j0(self):
+    """Generate bprop for BesselJ0"""
+    bessel_j1 = math.BesselJ1()
+
+    def bprop(x, out, dout):
+        dx = -dout * bessel_j1(x)
+        return (dx,)
+    return bprop
+
+
+@bprop_getters.register(math.BesselJ1)
+def get_bprop_bessel_j1(self):
+    """Generate bprop for BesselJ1"""
+    equal = P.Equal()
+    div = P.Div()
+    cast = P.Cast()
+    dtype = P.DType()
+    bessel_j0 = math.BesselJ0()
+
+    def bprop(x, out, dout):
+        dout_dx = mnp.where(equal(x, 0.), cast(0.5, dtype(x)), bessel_j0(x) - div(out, x))
+        dx = dout * dout_dx
+        return (dx,)
+    return bprop
+
+
 @bprop_getters.register(math.BesselK0)
 def get_bprop_bessel_k0(self):
     """Generate bprop for BesselK0"""
@@ -450,5 +497,69 @@ def get_bprop_mul_no_nan(self):
         bc_x = mul_func(dout, y)
         bc_y = mul_func(x, dout)
         return binop_grad_common(x, y, bc_x, bc_y)
+
+    return bprop
+
+
+@bprop_getters.register(Trace)
+def get_bprop_trace(self):
+    """Grad definition for `Trace` operation."""
+    input_grad = G.TraceGrad()
+    shape_op = P.Shape()
+    to_array = P.TupleToArray()
+    cast = P.Cast()
+
+    def bprop(x, out, dout):
+        shape = shape_op(x)
+        dx = input_grad(dout, cast(to_array(shape), mstype.int64))
+        return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(Igamma)
+def get_bprop_igamma(self):
+    """Grad definition for `Igamma` operation."""
+    shape_ = P.Shape()
+    igammagrada = G.IgammaGradA()
+    lgamma = math.LGamma()
+    log_ = P.Log()
+    exp_ = P.Exp()
+    reshape_ = P.Reshape()
+    reduce_sum_ = P.ReduceSum()
+    def bprop(a, x, out, dout):
+        sa = shape_(a)
+        sx = shape_(x)
+        ra, rx = broadcast_gradient_args(sa, sx)
+        partial_a = igammagrada(a, x)
+        partial_x = exp_(-x + (a - 1) * log_(x) - lgamma(a))
+        if ra != () or rx != ():
+            return reshape_(reduce_sum_(partial_a * dout, ra), sa), reshape_(reduce_sum_(partial_x * dout, rx), sx)
+        return reshape_(partial_a * dout, sa), reshape_(partial_x * dout, sx)
+
+    return bprop
+
+
+@bprop_getters.register(Igammac)
+def get_bprop_igammac(self):
+    """Grad definition for `Igammac` operation."""
+    shape_ = P.Shape()
+    igammagrada = G.IgammaGradA()
+    lgamma = math.LGamma()
+    log_ = P.Log()
+    exp_ = P.Exp()
+    reshape_ = P.Reshape()
+    reduce_sum_ = P.ReduceSum()
+    neg_ = P.Neg()
+    def bprop(a, x, out, dout):
+        sa = shape_(a)
+        sx = shape_(x)
+        ra, rx = broadcast_gradient_args(sa, sx)
+        partial_a = igammagrada(a, x)
+        partial_x = exp_(-x + (a - 1) * log_(x) - lgamma(a))
+        if ra != () or rx != ():
+            return neg_(reshape_(reduce_sum_(partial_a * dout, ra), sa)), \
+                   neg_(reshape_(reduce_sum_(partial_x * dout, rx), sx))
+        return neg_(reshape_(partial_a * dout, sa)), neg_(reshape_(partial_x * dout, sx))
 
     return bprop
