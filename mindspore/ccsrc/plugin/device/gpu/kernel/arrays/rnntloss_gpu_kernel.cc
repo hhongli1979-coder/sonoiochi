@@ -89,17 +89,17 @@ template <typename T>
 bool RnntLossGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                                         const std::vector<AddressPtr> &outputs) {
   T *acts = GetDeviceAddress<T>(inputs, kIndex0);
-  int32_t *labels = GetDeviceAddress<T>(inputs, kIndex1);
-  int32_t *input_lengths = GetDeviceAddress<T>(inputs, kIndex2);
-  int32_t *label_lengths = GetDeviceAddress<T>(inputs, kIndex3);
+  int32_t *labels = GetDeviceAddress<int32_t>(inputs, kIndex1);
+  int32_t *input_lengths = GetDeviceAddress<int32_t>(inputs, kIndex2);
+  int32_t *label_lengths = GetDeviceAddress<int32_t>(inputs, kIndex3);
 
-  int32_t *costs = GetDeviceAddress<T>(outputs, kIndex0);
+  int32_t *costs = GetDeviceAddress<int32_t>(outputs, kIndex0);
   T *grads = GetDeviceAddress<T>(outputs, kIndex1);
 
-  T *alphas = GetDeviceAddress<bool>(workspace, kIndex0);
-  T *llforward = GetDeviceAddress<bool>(workspace, kIndex1);
-  T *betas = GetDeviceAddress<bool>(workspace, kIndex2);
-  T *llbackward = GetDeviceAddress<bool>(workspace, kIndex3);
+  T *alphas = GetDeviceAddress<T>(workspace, kIndex0);
+  T *llforward = GetDeviceAddress<T>(workspace, kIndex1);
+  T *betas = GetDeviceAddress<T>(workspace, kIndex2);
+  T *llbackward = GetDeviceAddress<T>(workspace, kIndex3);
 
   RnntLossForward(acts, labels, input_lengths, label_lengths, blank_label_, input_shape_, costs, grads, alphas,
                   llforward, betas, llbackward, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
