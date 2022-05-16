@@ -198,12 +198,10 @@ FuncGraphPtr PyExpander::ExpandToGraph(const CNodePtr &node) {
     if (expanders::OpDescFactory::Instance().HasOp(op_name)) {
       return DefaultExpander::ExpandToGraph(node);
     }
-    // expander fallback do not use python
-    if (std::dynamic_pointer_cast<CallbackImplWithInferShape>(cb_) != nullptr) return nullptr;
   }
-  auto ms_context = MsContext::GetInstance();
-  const bool pynative_mode = (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode);
-  if (pynative_mode && PyGILState_Check() == 0) {
+  // Release GIL before calling into (potentially long-running) C++ code
+  py::gil_scoped_release rel;
+  if (PyGILState_Check() == 0) {
     // Acquire Python GIL
     py::gil_scoped_acquire gil;
     if (PyGILState_Check() == 0) {
@@ -211,7 +209,6 @@ FuncGraphPtr PyExpander::ExpandToGraph(const CNodePtr &node) {
       return nullptr;
     }
     auto fg = ExpandToGraphByCallPyFn(node);
-    py::gil_scoped_release rel;
     return fg;
   }
   return ExpandToGraphByCallPyFn(node);
