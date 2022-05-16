@@ -45,7 +45,8 @@ void RNNTLoss::Init(const int64_t blank_label) {
 }
 
 namespace {
-abstract::ShapePtr RNNTLossInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+std::vector<abstract::ShapePtr> RNNTLossInferShape(const PrimitivePtr &primitive,
+                                                   const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
