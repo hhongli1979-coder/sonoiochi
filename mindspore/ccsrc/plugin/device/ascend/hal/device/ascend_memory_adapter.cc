@@ -211,7 +211,7 @@ size_t AscendMemAdapter::GetDeviceMemSizeFromContext() {
   size_t size_from_context;
   auto max_device_memory = context->get_param<float>(MS_CTX_MAX_DEVICE_MEMORY);
   auto max_device_memory_env = common::GetEnv("MS_ENV_MAX_DEVICE_MEMORY");
-  if (!max_device_memory_env.empty()){
+  if (!max_device_memory_env.empty()) {
     max_device_memory = atoi(max_device_memory_env.c_str());
   }
   if (max_device_memory <= kAscendMaxDeviceMemory) {
