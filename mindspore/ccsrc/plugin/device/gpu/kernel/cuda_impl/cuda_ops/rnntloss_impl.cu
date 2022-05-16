@@ -38,10 +38,10 @@ __global__ void ComputeAlphaKernel(const T *log_probs, const int32_t *labels, co
                                    const int32_t *label_lengths, const int *blank_label, const size_t *input_shape,
                                    const int thread_use_num, const int max_thread_num, T *alphas, T *llForward) {
   int b = threadIdx.x;
-  size_t maxB = input_shape[0];
-  size_t maxT = input_shape[1];
-  size_t maxU = input_shape[2];
-  size_t maxV = input_shape[3];
+  int maxB = (int)input_shape[0];
+  int maxT = (int)input_shape[1];
+  int maxU = (int)input_shape[2];
+  int maxV = (int)input_shape[3];
   for (int i = 0; i < thread_use_num; ++i) {
     b = b + i * max_thread_num;
     if (b >= maxB) {
@@ -91,10 +91,10 @@ __global__ void ComputeBetaKernel(const T *log_probs, const int32_t *labels, con
                                   const int32_t *label_lengths, const int *blank_label, const size_t *input_shape,
                                   const int thread_use_num, const int max_thread_num, T *betas, T *llBackward) {
   int b = threadIdx.x;
-  size_t maxB = input_shape[0];
-  size_t maxT = input_shape[1];
-  size_t maxU = input_shape[2];
-  size_t maxV = input_shape[3];
+  int maxB = (int)input_shape[0];
+  int maxT = (int)input_shape[1];
+  int maxU = (int)input_shape[2];
+  int maxV = (int)input_shape[3];
   for (int i = 0; i < thread_use_num; ++i) {
     b = b + i * max_thread_num;
     if (b >= maxB) {
@@ -147,10 +147,10 @@ __global__ void ComputeRnntLossGrad(const T *log_probs, const int32_t *labels, c
                                     int thread_use_num, T *grads) {
   int s_b = blockIdx.x;
   int s_u_t = threadIdx.x;
-  size_t maxB = input_shape[0];
-  size_t maxT = input_shape[1];
-  size_t maxU = input_shape[2];
-  size_t maxV = input_shape[3];
+  int maxB = (int)input_shape[0];
+  int maxT = (int)input_shape[1];
+  int maxU = (int)input_shape[2];
+  int maxV = (int)input_shape[3];
 
   for (int i = 0; i < block_use_num; ++i) {
     int b = s_b + max_block * i;
@@ -198,9 +198,9 @@ void RnntLossForward(const T *log_probs, const int32_t *labels, const int32_t *i
                      const int32_t *label_lengths, const int *blank_label, const size_t *input_shape, int32_t *costs,
                      T *grads, T *alphas, T *llforward, T *betas, T *llbackward, uint32_t device_id,
                      cudaStream_t cuda_stream) {
-  size_t maxB = input_shape[0];
-  size_t maxT = input_shape[1];
-  size_t maxU = input_shape[2];
+  int maxB = (int)input_shape[0];
+  int maxT = (int)input_shape[1];
+  int maxU = (int)input_shape[2];
 
   int cuda_thread_num = CUDA_THREADS_MAXSIZE(device_id, maxB);
   int thread_use_num = (maxB + cuda_thread_num - 1) / cuda_thread_num;
