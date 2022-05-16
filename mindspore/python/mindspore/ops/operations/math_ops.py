@@ -5304,11 +5304,11 @@ class ComplexAbs(Primitive):
        TypeError: If the input is not a Tensor.
 
     Supported Platforms:
-        ``CPU`` ``GPU``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.asarray(np.complex(3+4j)), mindspore.complex64)
-        >>> complex_abs = ops.ComplexAbs(Tout='DT_FLOAT')
+        >>> complex_abs = ops.ComplexAbs()
         >>> output = complex_abs(x)
         >>> print(output)
         5.0
@@ -5318,7 +5318,6 @@ class ComplexAbs(Primitive):
     def __init__(self):
         """Initialize ComplexAbs"""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
-        self.add_prim_attr('Tout', Tout)
         self.add_prim_attr("cust_aicpu", self.name)
 
 

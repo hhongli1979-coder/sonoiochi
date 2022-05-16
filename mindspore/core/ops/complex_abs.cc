@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,11 +27,7 @@ namespace mindspore {
 namespace ops {
 namespace {
 abstract::ShapePtr ComplexAbsInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape());
-  auto in_shape = shape_map[kShape];
-  auto min_shape = shape_map[kMinShape];
-  auto max_shape = shape_map[kMaxShape];
-  return std::make_shared<abstract::Shape>(in_shape, min_shape, max_shape);
+  return CheckAndConvertUtils::GetTensorInputShape(primitive->name(), input_args, 0);
 }
 
 TypePtr ComplexAbsInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
@@ -41,10 +37,10 @@ TypePtr ComplexAbsInferType(const PrimitivePtr &prim, const std::vector<Abstract
   auto input_tensor = input_type->cast<TensorTypePtr>();
   TypeId input_tensor_id = input_tensor->element()->type_id();
   if (input_tensor_id == kNumberTypeComplex64) {
-    return kFloat32;
+    return std::make_shared<TensorType>(kFloat32);
   }
   if (input_tensor_id == kNumberTypeComplex128) {
-    return kFloat64;
+    return std::make_shared<TensorType>(kFloat64);
   }
   return input_type;
 }
@@ -56,10 +52,12 @@ AbstractBasePtr ComplexAbsInfer(const abstract::AnalysisEnginePtr &, const Primi
   const int64_t input_num = 1;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
 
-  return abstract::MakeAbstract(ComplexAbsInferShape(primitive, input_args), ComplexAbsInferType(primitive, input_args));
+  auto infertype = ComplexAbsInferType(primitive, input_args);
+  auto infershape = ComplexAbsInferShape(primitive, input_args);
+  return abstract::MakeAbstract(infershape, infertype);
 }
 
-MIND_API_BASE_IMPL(ComplexAbs, PrimitiveC, BaseOperator);
+MIND_API_OPERATOR_IMPL(ComplexAbs, BaseOperator);
 REGISTER_PRIMITIVE_EVAL_IMPL(ComplexAbs, prim::kPrimComplexAbs, ComplexAbsInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
