@@ -65,6 +65,15 @@ TypePtr LowerBoundInferType(const PrimitivePtr &primitive, const std::vector<Abs
 }
 }  // namespace
 
+void LowerBound::Init(const TypeId out_type) { set_out_type(out_type); }
+
+void LowerBound::set_out_type(const TypeId out_type) { (void)this->AddAttr(kOutType, api::Type::GetType(out_type)); }
+
+TypeId LowerBound::get_out_type() const {
+  auto type_ptr = GetAttr(kOutType)->cast<api::TensorTypePtr>()->element();
+  return type_ptr->type_id();
+}
+
 MIND_API_OPERATOR_IMPL(LowerBound, BaseOperator);
 AbstractBasePtr LowerBoundInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                 const std::vector<AbstractBasePtr> &input_args) {
