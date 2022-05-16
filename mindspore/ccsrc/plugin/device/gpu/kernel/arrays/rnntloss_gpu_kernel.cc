@@ -21,7 +21,7 @@
 
 namespace mindspore {
 namespace kernel {
-template <typename T>
+template <class T>
 bool RnntLossGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                 const std::vector<KernelTensorPtr> &outputs) {
   auto kernel_name = base_operator->name();
@@ -50,7 +50,7 @@ bool RnntLossGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std:
   return true;
 }
 
-template <typename T>
+template <class T>
 int RnntLossGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                  const std::vector<KernelTensorPtr> &outputs,
                                  const std::map<uint32_t, tensor::TensorPtr> &) {
@@ -84,7 +84,7 @@ int RnntLossGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std
   return KRET_OK;
 }
 
-template <typename T>
+template <class T>
 bool RnntLossGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                                         const std::vector<AddressPtr> &outputs) {
   T *acts = GetDeviceAddress<T>(inputs, kIndex0);
