@@ -5,22 +5,21 @@ mindspore.ops.rnntloss
 
     基于网络的softmax输出计算其RNNTLoss和反向梯度。
 
-    .. note::
-        结合ReverseV2算子可以得到一个反对角线为1的Tensor，但是目前ReverseV2算子只支持Ascend和GPU平台。
-
     **参数：**
 
-    - **blank_label** (int) - blank_label。仅支持常量值，默认为0。
-    - **acts** (mindspore.dtype) - 指定返回Tensor的列数。数据类型必须是 `float16 <https://www.mindspore.cn/docs/zh-CN/master/api_python/mindspore/mindspore.dtype.html#mindspore.dtype>`_ 或 `float32 <https://www.mindspore.cn/docs/zh-CN/master/api_python/mindspore/mindspore.dtype.html#mindspore.dtype>`_ 。
-    - **labels** (mindspore.dtype) - 指定返回Tensor的数据类型。数据类型必须是 `int32 <https://www.mindspore.cn/docs/zh-CN/master/api_python/mindspore/mindspore.dtype.html#mindspore.dtype>`_ 。
-    - **input_lengths** (mindspore.dtype) - 指定返回Tensor的数据类型。数据类型必须是 `int32 <https://www.mindspore.cn/docs/zh-CN/master/api_python/mindspore/mindspore.dtype.html#mindspore.dtype>`_ 。
-    - **label_lengths** (mindspore.dtype) - 指定返回Tensor的数据类型。数据类型必须是 `int32 <https://www.mindspore.cn/docs/zh-CN/master/api_python/mindspore/mindspore.dtype.html#mindspore.dtype>`_ 。
+    - **blank_label** (int) - blank_label。仅支持常量值, 默认为0。
+    - **acts** (Tensor) - 指定返回Tensor的列数。 Tensor的shape为 :math:`(B, T, U, V)`。数据类型必须是float16或float32
+    - **labels** (Tensor) - 指定返回Tensor的数据类型。 Tensor的shape为 :math:`(B, U-1)`。数据类型必须是int32。
+    - **input_lengths** (Tensor) - 指定返回Tensor的数据类型。Tensor的shape为 :math:`(B,)`。数据类型必须是int32。
+    - **label_lengths** (Tensor) - 指定返回Tensor的数据类型。Tensor的shape为 :math:`(B,)`。数据类型必须是int32。
 
     **返回：**
 
-    Tensor，主对角线上为1，其余的元素为0。它的shape由 `n` 和 `m` 指定。数据类型由 `t` 指定。
+    - **costs** (Tensor) - loss值。shape为 :math:`(B,)`的Tensor。 数据类型为int32。
+    - **grads** (Tensor) - 反向梯度。返回值的shape和数据类型和 `acts`一致。
 
     **异常：**
 
-    - **TypeError** - `m` 或 `n` 不是int。
-    - **ValueError** - `m` 或 `n` 小于1。
+    - **TypeError** - `acts`, `labels`, `input_lengths` 或 `label_lengths` 不是Tensor。
+    - **TypeError** - `acts`的数据类型不是float16或float32。
+    - **TypeError** - `labels`, `input_lengths` 或 `label_lengths`的数据类型不是int32。

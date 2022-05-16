@@ -21,6 +21,7 @@
 #include <vector>
 #include <map>
 #include <utility>
+#include <string>
 
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
@@ -65,6 +66,8 @@ class RnntLossGpuKernelMod : public NativeGpuKernelMod {
   RNNTLossFunc kernel_func_{};
   std::vector<int64_t> input_shape_;
   void *cuda_stream_{nullptr};
+  std::string kernel_name_;
+  size_t unit_size_{1};
 };
 }  // namespace kernel
 }  // namespace mindspore
