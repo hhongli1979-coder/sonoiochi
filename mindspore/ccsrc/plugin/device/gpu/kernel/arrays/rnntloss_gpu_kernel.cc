@@ -24,13 +24,13 @@ namespace kernel {
 
 bool RnntLossGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                 const std::vector<KernelTensorPtr> &outputs) {
-  kernel_name_ = base_operator->name();
-  if (kernel_name_ != prim::kPrimRNNTLoss->name()) {
-    MS_LOG(ERROR) << "The node is not RNNTLoss, but got " << kernel_name_;
+  auto kernel_name = base_operator->name();
+  if (kernel_name != prim::kPrimRNNTLoss->name()) {
+    MS_LOG(ERROR) << "The node is not RNNTLoss, but got " << kernel_name;
     return false;
   }
   if (inputs.empty() || outputs.empty()) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "' got empty inputs or outputs, which is invalid.";
+    MS_LOG(ERROR) << "For '" << kernel_name << "' got empty inputs or outputs, which is invalid.";
     return false;
   }
 
@@ -42,7 +42,7 @@ bool RnntLossGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std:
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "' does not support this kernel type: " << kernel_attr;
+    MS_LOG(ERROR) << "For '" << kernel_name << "' does not support this kernel type: " << kernel_attr;
     return false;
   }
   kernel_func_ = func_list_[index].second;
