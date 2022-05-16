@@ -110,7 +110,7 @@ __global__ void ComputeBetaKernel(const T *log_probs, const int32_t *labels, con
     const T *log_prob = log_probs + b * maxT * maxU * maxV;
 
     // beta[T-1, U-1] = log_prob[T-1, U-1, blank_label];
-    beta[(T - 1) * maxU + U - 1] = log_prob[(T - 1) * maxU * maxV + (U - 1) * maxV + blank_label];
+    beta[(input_T - 1) * maxU + U - 1] = log_prob[(input_T - 1) * maxU * maxV + (U - 1) * maxV + blank_label];
 
     for (int t = input_T - 1; t >= 0; --t) {
       for (int u = U - 1; u >= 0; --u) {
@@ -120,8 +120,8 @@ __global__ void ComputeBetaKernel(const T *log_probs, const int32_t *labels, con
             beta[(t + 1) * maxU + U - 1] + log_prob[t * maxU * maxV + (U - 1) * maxV + blank_label];
         } else if (t == input_T - 1 && u < U - 1) {
           // beta[T-1, u] = beta[T-1, u+1] + log_prob[T-1, u, label[u]];
-          beta[(T - 1) * maxU + u] =
-            beta[(T - 1) * maxU + u + 1] + log_probs[(T - 1) * maxU * maxV + u * maxV + label[u]];
+          beta[(input_T - 1) * maxU + u] =
+            beta[(input_T - 1) * maxU + u + 1] + log_probs[(input_T - 1) * maxU * maxV + u * maxV + label[u]];
         } else if (t < input_T - 1 && u < U - 1) {
           // no_emit = beta[t+1,u] + log_probs[t, u, blank_label]
           // emit = beta[t, u+1] + log_probs[t, u, label[u]]
