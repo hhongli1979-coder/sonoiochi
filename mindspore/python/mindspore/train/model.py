@@ -530,7 +530,7 @@ class Model:
             callbacks = cb_params.list_callback
         cb_params.train_dataset_element = None
         cb_params.network = self._network
-        if _is_role_pserver() or _is_role_sched():
+        if _is_role_sched():
             epoch = 1
         cb_params.last_save_ckpt_step = None
         cb_params.latest_ckpt_file = None
@@ -632,7 +632,7 @@ class Model:
                 if need_exec_callback_step_end:
                     list_callback.step_end(run_context)
 
-                if _is_role_pserver() or _is_role_sched():
+                if _is_role_sched():
                     os._exit(0)
 
             dataset_helper.continue_send()
@@ -799,7 +799,7 @@ class Model:
                     self._loss_scale_manager.update_loss_scale(overflow)
 
                 list_callback.step_end(run_context)
-                if _is_role_pserver() or _is_role_sched():
+                if _is_role_sched():
                     os._exit(0)
                 should_stop = should_stop or run_context.get_stop_requested()
                 if should_stop:

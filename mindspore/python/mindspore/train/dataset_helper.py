@@ -175,7 +175,7 @@ def connect_network_with_dataset(network, dataset_helper):
     if isinstance(dataset_iter, _DatasetIterNormal):
         raise RuntimeError("The API 'connect_network_with_dataset' should be called in dataset sink mode.")
 
-    if _is_role_sched() or _is_role_pserver():
+    if _is_role_sched():
         return network
 
     if not hasattr(aux, '__network__'):
@@ -268,7 +268,7 @@ class DatasetHelper:
                 iterclass = _DatasetIterGE
             else:
                 if context.get_context("mode") == context.GRAPH_MODE:
-                    if _is_role_sched() or _is_role_pserver():
+                    if _is_role_sched():
                         iterclass = _DatasetIterPSServer
                     elif _is_role_worker() and _is_ps_mode():
                         iterclass = _DatasetIterPSWork

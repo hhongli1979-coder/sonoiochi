@@ -55,6 +55,18 @@ bool SendActor::ConnectServer() {
   return true;
 }
 
+template <typename T>
+std::string PrintContent(void *data, size_t size, const std::string &name = "") {
+  T *f_data = static_cast<T *>(data);
+  size_t s = (size <= 32) ? size / sizeof(T) : 32 / sizeof(T);
+  std::string zpc = "";
+  for (size_t i = 0; i < s; i++) {
+    zpc += std::to_string(f_data[i]) + " ";
+  }
+  MS_LOG(ERROR) << name << " " << zpc;
+  return zpc;
+}
+
 void SendActor::SendOutput(OpContext<DeviceTensor> *const context) {
   MS_ERROR_IF_NULL_WO_RET_VAL(context);
   MS_ERROR_IF_NULL_WO_RET_VAL(client_);

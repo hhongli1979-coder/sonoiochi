@@ -26,6 +26,7 @@ from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
 from .optimizer import Optimizer
 from .optimizer import opt_init_args_register
+from mindspore.parallel._ps_context import _get_ps_context
 
 _adam_opt = C.MultitypeFuncGraph("adam_opt")
 _scaler_one = Tensor(1, mstype.int32)
@@ -89,20 +90,16 @@ def _update_run_op(beta1, beta2, eps, lr, weight_decay, param, m, v, gradient, d
 
 
 @_adam_opt.register("Function", "Function", "Function", "Function", "Bool", "Bool", "Bool", "Tensor", "Tensor",
-                    "Tensor", "Tensor", "Tensor", "Tensor", "RowTensor", "Tensor", "Tensor", "Tensor", "Bool", "Bool")
+                    "Tensor", "Tensor", "Tensor", "Tensor", "RowTensor", "Tensor", "Tensor", "Tensor", "Bool", "Bool", "Function", "Function")
 def _run_opt_with_sparse(opt, sparse_opt, push, pull, use_locking, use_nesterov, target, beta1_power,
-                         beta2_power, beta1, beta2, eps, lr, gradient, param, m, v, ps_parameter, cache_enable):
+                         beta2_power, beta1, beta2, eps, lr, gradient, param, m, v, ps_parameter, cache_enable, d_sparse_opt, d_opt):
     """Apply sparse adam optimizer to the weight parameter when the gradient is sparse."""
     success = True
     indices = gradient.indices
     values = gradient.values
     if ps_parameter and not cache_enable:
-        op_shape = P.Shape()
-        shapes = (op_shape(param), op_shape(m), op_shape(v),
-                  op_shape(beta1_power), op_shape(beta2_power), op_shape(lr), op_shape(beta1),
-                  op_shape(beta2), op_shape(eps), op_shape(values), op_shape(indices))
-        success = F.depend(success, pull(push((beta1_power, beta2_power, lr, beta1, beta2,
-                                               eps, values, indices), shapes), param))
+        success = success = F.depend(success, d_sparse_opt(param, m, v, beta1_power, beta2_power, lr, beta1, beta2,
+                                               eps, values, indices))
         return success
 
     if not target:
@@ -150,16 +147,15 @@ def _run_opt_with_sparse(opt, sparse_opt, push, pull, use_locking, use_nesterov,
 
 
 @_adam_opt.register("Function", "Function", "Function", "Function", "Bool", "Bool", "Bool", "Tensor", "Tensor",
-                    "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Bool", "Bool")
+                    "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Bool", "Bool", "Function", "Function")
 def _run_opt_with_one_number(opt, sparse_opt, push, pull, use_locking, use_nesterov, target,
                              beta1_power, beta2_power, beta1, beta2, eps, lr, gradient, param,
-                             moment1, moment2, ps_parameter, cache_enable):
+                             moment1, moment2, ps_parameter, cache_enable, d_sparse_opt, d_opt):
     """Apply adam optimizer to the weight parameter using Tensor."""
     success = True
     if ps_parameter and not cache_enable:
-        op_shape = P.Shape()
-        success = F.depend(success, pull(push((beta1_power, beta2_power, lr, beta1, beta2, eps, gradient),
-                                              (op_shape(param), op_shape(moment1), op_shape(moment2))), param))
+        success = F.depend(success, d_opt(param, moment1, moment2, beta1_power, beta2_power, lr, beta1, beta2,
+                                        eps, gradient))
     else:
         success = F.depend(success, opt(param, moment1, moment2, beta1_power, beta2_power, lr, beta1, beta2,
                                         eps, gradient))
@@ -383,6 +379,32 @@ class Adam(Optimizer):
         self._ps_push = P.Push("Adam", [0, 1, 2])
         self._ps_push.add_prim_attr("use_nesterov", use_nesterov)
 
+        self.d_sparse_opts = []
+        self.d_opts = []
+        for index in range(len(self.parameters)):
+            d_sparse_opt = P.FusedSparseAdam(use_locking, use_nesterov)
+            d_opt = P.Adam(use_locking, use_nesterov)
+            param = self.parameters[index]
+            if param.is_param_ps:
+                d_sparse_opt.add_prim_attr("rank_id", index % _get_ps_context("server_num"))
+                d_sparse_opt.add_prim_attr("ms_role", "MS_SERVER")
+                d_sparse_opt.add_prim_attr("primitive_target", "CPU")
+                d_sparse_opt.add_prim_attr("update_parameter", "True")
+                d_sparse_opt.add_prim_attr("gradient_type", "sparse_gradient")
+                d_sparse_opt.add_prim_attr("parameter_input_index", 0)
+                d_sparse_opt.add_prim_attr("gradient_input_index", 9)
+                d_sparse_opt.add_prim_attr("indices_input_index", 10)
+
+                d_opt.add_prim_attr("rank_id", index % _get_ps_context("server_num"))
+                d_opt.add_prim_attr("ms_role", "MS_SERVER")
+                d_opt.add_prim_attr("primitive_target", "CPU")
+                d_opt.add_prim_attr("update_parameter", "True")
+                d_opt.add_prim_attr("gradient_type", "dense_gradient")
+                d_opt.add_prim_attr("parameter_input_index", 0)
+                d_opt.add_prim_attr("gradient_input_index", 9)
+            self.d_sparse_opts.append(d_sparse_opt)
+            self.d_opts.append(d_opt)
+
     def construct(self, gradients):
         params = self._parameters
         moment1 = self.moment1
@@ -401,13 +423,13 @@ class Adam(Optimizer):
         if self.is_group_lr:
             success = self.map_(F.partial(_adam_opt, self.opt, self.sparse_opt, self._ps_push, self._ps_pull,
                                           self.use_locking, self.use_nesterov, self._is_device,
-                                          beta1_power, beta2_power, self.beta1, self.beta2, self.eps),
-                                lr, gradients, params, moment1, moment2, self.ps_parameters, self.cache_enable)
+                                          beta1_power, beta2_power, self.beta1, self.beta2, self.eps), lr, gradients, params, moment1, moment2, self.ps_parameters, self.cache_enable,
+                                self.d_sparse_opts, self.d_opts)
         else:
             success = self.map_(F.partial(_adam_opt, self.opt, self.sparse_opt, self._ps_push, self._ps_pull,
                                           self.use_locking, self.use_nesterov, self._is_device,
-                                          beta1_power, beta2_power, self.beta1, self.beta2, self.eps, lr),
-                                gradients, params, moment1, moment2, self.ps_parameters, self.cache_enable)
+                                          beta1_power, beta2_power, self.beta1, self.beta2, self.eps, lr), gradients, params, moment1, moment2, self.ps_parameters, self.cache_enable,
+                                self.d_sparse_opts, self.d_opts)
         return success
 
     @Optimizer.target.setter

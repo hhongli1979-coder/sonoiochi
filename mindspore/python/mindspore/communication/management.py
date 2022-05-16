@@ -14,7 +14,7 @@
 # ============================================================================
 """Communication management API"""
 from mindspore import context
-from mindspore.parallel._ps_context import _is_role_pserver, _is_role_sched
+from mindspore.parallel._ps_context import _is_role_pserver, _is_role_sched, _is_role_worker
 from ._comm_helper import Backend, _get_rank_helper, _get_size_helper, \
     _get_world_rank_from_group_rank_helper, _get_group_rank_from_world_rank_helper, \
     _create_group_helper, _destroy_group_helper, HCCL_WORLD_COMM_GROUP, NCCL_WORLD_COMM_GROUP, \
@@ -120,15 +120,13 @@ def init(backend_name=None):
         >>> from mindspore.communication import init
         >>> init()
     """
-    if _is_role_pserver() or _is_role_sched():
-        return
     mpi_init = _check_mpi_envs()
     device_target = context.get_context("device_target")
 
     if backend_name is None:
         if device_target == "Ascend":
             backend_name = "hccl"
-        elif device_target == "GPU":
+        elif device_target == "GPU" or device_target == "CPU":
             backend_name = "nccl"
         elif device_target == "CPU":
             backend_name = "mccl"
@@ -153,7 +151,14 @@ def init(backend_name=None):
     elif backend_name == "nccl":
         init_gpu_collective()
         GlobalComm.BACKEND = Backend("nccl")
-        GlobalComm.WORLD_COMM_GROUP = NCCL_WORLD_COMM_GROUP
+        if device_target == "GPU":
+            GlobalComm.WORLD_COMM_GROUP = NCCL_WORLD_COMM_GROUP
+        else:
+            if _is_role_worker():
+                qianzhui = "MS_WORKER"
+            else:
+                qianzhui = "MS_SERVER"
+            GlobalComm.WORLD_COMM_GROUP = qianzhui + "_" + "ms_world_group"
     elif backend_name == "mccl":
         GlobalComm.BACKEND = Backend("mccl")
         # Init cluster.

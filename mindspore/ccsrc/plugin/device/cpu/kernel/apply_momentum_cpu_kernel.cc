@@ -26,12 +26,13 @@ constexpr size_t kApplyMomentumInputsNum = 5;
 
 void ApplyMomentumCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
+  kernel_name_ = kernel_node->fullname_with_scope();
+  param_name_ = common::AnfAlgo::GetInputNode(kernel_node, 0)->fullname_with_scope();
 }
 
 bool ApplyMomentumCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
                                        const std::vector<kernel::AddressPtr> &,
-                                       const std::vector<kernel::AddressPtr> &) {
+                                       const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kApplyMomentumInputsNum, kernel_name_);
   if (inputs[0]->size != inputs[1]->size) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
@@ -45,6 +46,10 @@ bool ApplyMomentumCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &in
                          "same, but got the memory size of 'gradient': "
                       << inputs[3]->size << " and 'variable': " << inputs[0]->size;
   }
+
+  auto before_weight_context = PrintContent<float>(inputs[0]->addr, inputs[0]->size);
+  MS_LOG(ERROR) << param_name_ << " " << kernel_name_ << " " << inputs[0]->addr << " " << before_weight_context;
+
   auto *weight = reinterpret_cast<float *>(inputs[0]->addr);
   auto *accumulate = reinterpret_cast<float *>(inputs[1]->addr);
   float learning_rate = reinterpret_cast<float *>(inputs[2]->addr)[0];
@@ -55,6 +60,20 @@ bool ApplyMomentumCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &in
     accumulate[i] = accumulate[i] * moment + gradient[i];
     weight[i] -= accumulate[i] * learning_rate;
   }
+
+  auto weight_context = PrintContent<float>(inputs[0]->addr, inputs[0]->size);
+  auto accumulate_context = PrintContent<float>(inputs[1]->addr, inputs[1]->size);
+  auto learning_rate_context = PrintContent<float>(inputs[2]->addr, inputs[2]->size);
+  auto gradient_context = PrintContent<float>(inputs[3]->addr, inputs[3]->size);
+  auto moment_context = PrintContent<float>(inputs[4]->addr, inputs[4]->size);
+  auto output_context = PrintContent<float>(outputs[0]->addr, outputs[0]->size);
+
+  MS_LOG(ERROR) << param_name_ << " " << kernel_name_ << " " << inputs[0]->addr << " " << weight_context;
+  MS_LOG(ERROR) << param_name_ << " " << kernel_name_ << " " << inputs[1]->addr << " " << accumulate_context;
+  MS_LOG(ERROR) << param_name_ << " " << kernel_name_ << " " << inputs[2]->addr << " " << learning_rate_context;
+  MS_LOG(ERROR) << param_name_ << " " << kernel_name_ << " " << inputs[3]->addr << " " << gradient_context;
+  MS_LOG(ERROR) << param_name_ << " " << kernel_name_ << " " << inputs[4]->addr << " " << moment_context;
+  MS_LOG(ERROR) << param_name_ << " " << kernel_name_ << " " << outputs[0]->addr << " " << output_context;
   return true;
 }
 

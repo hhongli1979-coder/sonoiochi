@@ -413,8 +413,8 @@ class ModelCheckpoint(Callback):
         Args:
             run_context (RunContext): Context of the train running.
         """
-        if _is_role_pserver():
-            self._prefix = "PServer_" + str(_get_ps_mode_rank()) + "_" + self._prefix
+        # if _is_role_pserver():
+        #     self._prefix = "PServer_" + str(_get_ps_mode_rank()) + "_" + self._prefix
         cb_params = run_context.original_args()
 
         # In disaster recovery scenario, the training process may be rolled back to the last step where

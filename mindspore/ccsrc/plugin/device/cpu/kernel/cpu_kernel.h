@@ -205,6 +205,18 @@ class BACKEND_EXPORT DeprecatedNativeCpuKernelMod : public NativeCpuKernelMod {
     return reinterpret_cast<T *>(addr_list[index]->addr);
   }
 
+  template <typename T>
+  std::string PrintContent(void *data, size_t size, const std::string &name = "") const {
+    T *f_data = static_cast<T *>(data);
+    size_t s = (size <= 32) ? size / sizeof(T) : 32 / sizeof(T);
+    std::string zpc = "";
+    for (size_t i = 0; i < s; i++) {
+      zpc += std::to_string(f_data[i]) + " ";
+    }
+    MS_LOG(ERROR) << name << " " << zpc;
+    return zpc;
+  }
+
  private:
   std::vector<TypeId> GetInputDtypes(const CNodePtr &kernel_node);
   std::vector<TypeId> GetOutputDtypes(const CNodePtr &kernel_node);
