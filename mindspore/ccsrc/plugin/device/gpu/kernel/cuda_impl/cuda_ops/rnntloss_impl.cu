@@ -26,6 +26,12 @@ inline __device__ half Exp(half a){
 inline __device__ float Exp(float a){
   return expf(a);
 }
+inline __device__ half Log(half a){
+  return hlog(a);
+}
+inline __device__ float Log(float a){
+  return logf(a);
+}
 
 template <typename T>
 inline __device__ T LogSumExp(T a, T b) {
@@ -36,9 +42,9 @@ inline __device__ T LogSumExp(T a, T b) {
     return a;
   }
   if (a > b) {
-    return log1p(Exp(b - a)) + a;
+    return Log(Exp(b - a)) + a;
   } else {
-    return log1p(Exp(a - b)) + b;
+    return Log(Exp(a - b)) + b;
   }
 }
 // parallel in B dim
