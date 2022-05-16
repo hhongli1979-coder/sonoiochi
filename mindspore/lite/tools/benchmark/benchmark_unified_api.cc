@@ -1068,13 +1068,20 @@ int BenchmarkUnifiedApi::CompileGraph(ModelType model_type, const std::shared_pt
     }
     flags_->decrypt_key_str_.clear();
   }
+  size_t size = 0;
+  auto *graph_buf = ReadFile(flags_->model_file_.c_str(), &size);
+  if (graph_buf == nullptr) {
+    MS_LOG(ERROR) << "Read model file failed while running " << model_name.c_str();
+    std::cerr << "Read model file failed while running " << model_name.c_str() << std::endl;
+    return RET_ERROR;
+  }
   Status ret;
   if (flags_->crypto_lib_path_.empty()) {
-    ret = ms_model_.Build(flags_->model_file_, model_type, context);
+    ret = ms_model_.Build(graph_buf, size, model_type, context);
   } else {
-    ret =
-      ms_model_.Build(flags_->model_file_, model_type, context, dec_key, flags_->dec_mode_, flags_->crypto_lib_path_);
+    ret = ms_model_.Build(graph_buf, size, model_type, context, dec_key, flags_->dec_mode_, flags_->crypto_lib_path_);
   }
+  delete[] graph_buf;
   memset(dec_key.key, 0, kEncMaxLen);
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "ms_model_.Build failed while running ", model_name.c_str();
