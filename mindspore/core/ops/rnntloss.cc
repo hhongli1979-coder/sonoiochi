@@ -67,7 +67,7 @@ abstract::TupleShapePtr RNNTLossInferShape(const PrimitivePtr &primitive,
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{costs_shape_ptr, grads_shape});
 }
 
-std::vector<TypePtr> RNNTLossInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+TypePtr RNNTLossInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   if (std::any_of(input_args.begin(), input_args.end(), [](const AbstractBasePtr &a) { return a == nullptr; })) {
     MS_LOG(EXCEPTION) << "For '" << prim->name()
                       << ", the input args used for infer shape and type is necessary, but missing it.";
@@ -79,7 +79,7 @@ std::vector<TypePtr> RNNTLossInferType(const PrimitivePtr &prim, const std::vect
   std::vector<TypePtr> type_tuple;
   type_tuple.push_back(kInt32);
   type_tuple.push_back(grads_type);
-  return type_tuple;
+  return std::make_shared<Tuple>(type_tuple);
 }
 }  // namespace
 
