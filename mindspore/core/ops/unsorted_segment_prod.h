@@ -17,8 +17,11 @@
 #ifndef MINDSPORE_CORE_OPS_UNSORTED_SEGMENT_PROD_H_
 #define MINDSPORE_CORE_OPS_UNSORTED_SEGMENT_PROD_H_
 
-#include <memory>
+#include <map>
 #include <vector>
+#include <string>
+#include <memory>
+
 #include "ops/base_operator.h"
 #include "mindapi/base/types.h"
 
@@ -34,7 +37,13 @@ class MIND_API UnsortedSegmentProd : public BaseOperator {
   UnsortedSegmentProd() : BaseOperator(kNameUnsortedSegmentProd) {
     InitIOName({"x", "segment_ids", "num_segments"}, {"y"});
   }
+  /// \brief Init.
+  void Init() const {}
 };
+
+abstract::AbstractBasePtr UnsortedSegmentProdInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                                   const std::vector<abstract::AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
+
 #endif  // MINDSPORE_CORE_OPS_UNSORTED_SEGMENT_PROD_H_
