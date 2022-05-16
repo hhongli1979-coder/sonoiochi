@@ -225,8 +225,10 @@ void RnntLossForward(const T *log_probs, const int32_t *labels, const int32_t *i
 template CUDA_LIB_EXPORT void RnntLossForward<float>(const float *log_probs, const int32_t *labels,
                                                      const int32_t *input_lengths, const int32_t *label_lengths,
                                                      const int *blank_label, const size_t *input_shape, int32_t *costs,
-                                                     float *grads, uint32_t device_id, cudaStream_t cuda_stream);
+                                                     float *grads, float *alphas, float *llforward, float *betas,
+                                                     float *llbackward, uint32_t device_id, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void RnntLossForward<half>(const half *log_probs, const int32_t *labels,
                                                     const int32_t *input_lengths, const int32_t *label_lengths,
                                                     const int *blank_label, const size_t *input_shape, int32_t *costs,
-                                                    half *grads, uint32_t device_id, cudaStream_t cuda_stream);
+                                                    half *grads, half *alphas, half *llforward, half *betas,
+                                                    half *llbackward, uint32_t device_id, cudaStream_t cuda_stream);
