@@ -202,7 +202,7 @@ void RnntLossForward(const T *log_probs, const int32_t *labels, const int32_t *i
   size_t maxT = input_shape[1];
   size_t maxU = input_shape[2];
 
-  int cuda_thread_num = CUDA_THREADS(device_id, maxB);
+  int cuda_thread_num = CUDA_THREADS_MAXSIZE(device_id, maxB);
   int thread_use_num = (maxB + cuda_thread_num - 1) / cuda_thread_num;
 
   ComputeAlphaKernel<<<1, cuda_thread_num, 0, cuda_stream>>>(log_probs, labels, input_lengths, label_lengths,
@@ -215,7 +215,7 @@ void RnntLossForward(const T *log_probs, const int32_t *labels, const int32_t *i
   // compute grads
   int cuda_block_num = CUDA_BLOCKS(device_id, maxB);
   int block_use_num = (maxB + cuda_block_num - 1) / cuda_block_num;
-  cuda_thread_num = CUDA_THREADS(device_id, maxT * maxU);
+  cuda_thread_num = CUDA_THREADS_MAXSIZE(device_id, maxT * maxU);
   thread_use_num = (maxT * maxU + cuda_thread_num - 1) / cuda_thread_num;
 
   ComputeRnntLossGrad<<<cuda_block_num, cuda_thread_num, 0, cuda_stream>>>(

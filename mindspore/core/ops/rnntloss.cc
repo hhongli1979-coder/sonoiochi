@@ -54,7 +54,8 @@ abstract::ShapePtr RNNTLossInferShape(const PrimitivePtr &primitive, const std::
   auto acts_shape_max = shape_map[kMaxShape];
   (void)CheckAndConvertUtils::CheckInteger("acts shape size", acts_shape.size(), kEqual, 4, op_name);
 
-  auto costs_shape = std::make_shared<abstract::Shape>({acts_shape[0]});
+  std::vector<int64_t> costs_shape = {acts_shape[0]};
+  auto costs_shape_ptr = std::make_shared<abstract::Shape>(costs_shape);
   abstract::ShapePtr grads_shape;
   if (acts_shape_min.size() != 0 && acts_shape_max.size() != 0) {
     grads_shape = std::make_shared<abstract::Shape>(acts_shape, acts_shape_min, acts_shape_max);
@@ -62,7 +63,7 @@ abstract::ShapePtr RNNTLossInferShape(const PrimitivePtr &primitive, const std::
     grads_shape = std::make_shared<abstract::Shape>(acts_shape)
   }
 
-  std::vector<abstract::ShapePtr> shape_tuple = {costs_shape, grads_shape};
+  std::vector<abstract::ShapePtr> shape_tuple = {costs_shape_ptr, grads_shape};
   return shape_tuple;
 }
 
