@@ -27,22 +27,16 @@
 
 namespace mindspore {
 namespace ops {
-void RNNTLoss::set_blank_label(const std::vector<int64_t> &blank_label) {
+void RNNTLoss::set_blank_label(const int64_t &blank_label) {
   (void)this->AddAttr(kBlankLabel, api::MakeValue(blank_label));
 }
 
-std::vector<int64_t> RNNTLoss::get_blank_label() const {
+int64_t RNNTLoss::get_blank_label() const {
   auto value_ptr = GetAttr(kBlankLabel);
-  return GetValue<std::vector<int64_t>>(value_ptr);
+  return GetValue<int64_t>(value_ptr);
 }
 
-void RNNTLoss::Init(const int64_t blank_label) {
-  auto op_name = this->name();
-  std::vector<int64_t> blank_label_vec = {blank_label};
-  (void)CheckAndConvertUtils::CheckInteger("blank_label_len", SizeToLong(blank_label_vec.size()), kEqual, 1, op_name);
-
-  this->set_blank_label(blank_label_vec);
-}
+void RNNTLoss::Init(const int64_t blank_label) { this->set_blank_label(blank_label); }
 
 namespace {
 abstract::TupleShapePtr RNNTLossInferShape(const PrimitivePtr &primitive,

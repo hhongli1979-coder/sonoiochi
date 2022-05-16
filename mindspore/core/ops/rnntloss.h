@@ -39,11 +39,11 @@ class MIND_API RNNTLoss : public BaseOperator {
   /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.RNNTLoss for the inputs.
   void Init(const int64_t blank_label = 0);
   /// \brief Set blank_label.
-  void set_blank_label(const std::vector<int64_t> &blank_label);
+  void set_blank_label(const int64_t &blank_label);
   /// \brief Get blank_label.
   ///
   /// \return blank_label.
-  std::vector<int64_t> get_blank_label() const;
+  int64_t get_blank_label() const;
 };
 
 abstract::AbstractBasePtr RNNTLossInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
