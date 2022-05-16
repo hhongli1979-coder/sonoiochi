@@ -80,7 +80,7 @@ __global__ void ComputeAlphaKernel(const T *log_probs, const int32_t *labels, co
     }
 
     // loglike = alpha[T-1, U-1] + log_probs[T-1, U-1, blank_label]
-    T loglike = alpha[(T - 1) * maxU + U - 1] + log_prob[(T - 1) * maxU * maxV + (U - 1) * maxV + blank_label];
+    T loglike = alpha[(input_T - 1) * maxU + U - 1] + log_prob[(input_T - 1) * maxU * maxV + (U - 1) * maxV + blank_label];
     llForward[b] = loglike;
   }
 }
