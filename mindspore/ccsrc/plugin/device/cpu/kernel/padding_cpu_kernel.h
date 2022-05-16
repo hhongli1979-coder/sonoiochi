@@ -37,6 +37,9 @@ class PaddingCpuKernelMod : public NativeCpuKernelMod {
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
               const std::vector<AddressPtr> &outputs) override {
+    if (is_null_input_) {
+      return true;
+    }
     return kernel_func_(this, inputs, outputs);
   }
 
@@ -51,10 +54,12 @@ class PaddingCpuKernelMod : public NativeCpuKernelMod {
   static std::vector<std::pair<KernelAttr, PaddingFunc>> func_list_;
   PaddingFunc kernel_func_;
   std::vector<size_t> shapes_{};
+  size_t input_element_num_{0};
   size_t output_element_num_{0};
   size_t output_outer_size_{1};
   size_t x_last_dim_{1};
   size_t pad_dim_size_{8};
+  bool is_null_input_{false};
 };
 }  // namespace kernel
 }  // namespace mindspore
