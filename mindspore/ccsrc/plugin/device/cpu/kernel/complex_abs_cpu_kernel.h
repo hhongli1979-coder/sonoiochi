@@ -26,12 +26,12 @@
 
 namespace mindspore {
 namespace kernel {
-class ComplexAbsCpuKernelMod : public NativeCpuKernelMod {
+class ComplexAbsCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   ComplexAbsCpuKernelMod() = default;
   ~ComplexAbsCpuKernelMod() override = default;
 
-  void Init(const CNodePtr &kernel_node) override;
+  void InitKernel(const CNodePtr &kernel_node) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;

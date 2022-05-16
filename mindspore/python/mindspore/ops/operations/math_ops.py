@@ -5317,14 +5317,14 @@ class ComplexAbs(Primitive):
 
     Examples:
         >>> x = Tensor(np.asarray(np.complex(3+4j)), mindspore.complex64)
-        >>> complex_abs = ops.ComplexAbs()
-        >>> output = real(x)
+        >>> complex_abs = ops.ComplexAbs(Tout='DT_FLOAT')
+        >>> output = complex_abs(x)
         >>> print(output)
-        5
+        5.0
     """
 
     @prim_attr_register
-    def __init__(self,Tout):
+    def __init__(self):
         """Initialize ComplexAbs"""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
         self.add_prim_attr('Tout', Tout)
