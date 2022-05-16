@@ -20,20 +20,13 @@
 #include "include/cuda_fp16.h"
 
 
-template <>
-inline __device__ half LogSumExp(half a, half b) {
-  if (a == -half(INFINITY)) {
-    return b;
-  }
-  if (b == -half(INFINITY)) {
-    return a;
-  }
-  if (a > b) {
-    return log1p(hexp(b - a)) + a;
-  } else {
-    return log1p(hexp(a - b)) + b;
-  }
+inline __device__ half Exp(half a){
+  return hexp(a);
 }
+inline __device__ float Exp(float a){
+  return expf(a);
+}
+
 template <typename T>
 inline __device__ T LogSumExp(T a, T b) {
   if (a == -T(INFINITY)) {
@@ -43,9 +36,9 @@ inline __device__ T LogSumExp(T a, T b) {
     return a;
   }
   if (a > b) {
-    return log1p(expf(b - a)) + a;
+    return log1p(Exp(b - a)) + a;
   } else {
-    return log1p(expf(a - b)) + b;
+    return log1p(Exp(a - b)) + b;
   }
 }
 // parallel in B dim
