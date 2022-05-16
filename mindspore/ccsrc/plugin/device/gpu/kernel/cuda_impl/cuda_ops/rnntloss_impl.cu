@@ -208,7 +208,7 @@ void RnntLossForward(const T *log_probs, const int32_t *labels, const int32_t *i
   thread_use_num = (maxT * maxU + cuda_thread_num - 1) / cuda_thread_num;
 
   ComputeRnntLossGrad<<<cuda_block_num, cuda_thread_num, 0, cuda_stream>>>(
-    log_probs, labels, blank_label, alphas, betas, llbackward, input_shape, input_lengths, label_lengths,
+    log_probs, labels, blank_label, alphas, betas, llbackward, maxB, maxT, maxU, maxV, input_lengths, label_lengths,
     cuda_block_num, block_use_num, cuda_thread_num, thread_use_num, grads);
 }
 template CUDA_LIB_EXPORT void RnntLossForward<float>(const float *log_probs, const int32_t *labels,
