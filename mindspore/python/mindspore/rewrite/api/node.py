@@ -17,6 +17,7 @@
 from typing import Union, Optional
 
 from mindspore.nn import Cell
+from ..._checkparam import Validator
 from ..node import Node as NodeImpl
 from ..symbol_tree import SymbolTree as SymbolTreeImpl
 from .node_type import NodeType
@@ -42,14 +43,8 @@ class Node:
     def __init__(self, node: NodeImpl):
         self._node = node
 
-    def get_handler(self) -> NodeImpl:
-        """
-        Get handler of node implementation.
-
-        Returns:
-            An instance of `NodeImpl`.
-        """
-        return self._node
+    def __eq__(self, other: 'Node'):
+        return self._node == other._node
 
     @staticmethod
     def create_call_cell(cell: Cell, targets: [Union[ScopedValue, str]], args: [ScopedValue] = None,
@@ -90,8 +85,23 @@ class Node:
             RuntimeError: If value of kwarg in `kwargs` is not a `NamingValue`-`ScopedValue` or a
                 `CustomObjValue`-`ScopedValue`.
         """
+        Validator.check_value_type("cell", cell, [Cell], "Node")
+        Validator.check_element_type_of_iterable("targets", targets, [ScopedValue, str], "Node")
+        if args is not None:
+            Validator.check_element_type_of_iterable("args", args, [ScopedValue], "Node")
+        if kwargs is not None:
+            Validator.check_element_type_of_dict("kwargs", kwargs, [str], [ScopedValue], "Node")
         return Node(NodeImpl.create_call_op(cell, None, targets, ScopedValue.create_naming_value(name, "self"),
                                             args, kwargs, name, is_sub_net))
+
+    def get_handler(self) -> NodeImpl:
+        """
+        Get handler of node implementation.
+
+        Returns:
+            An instance of `NodeImpl`.
+        """
+        return self._node
 
     def get_prev(self) -> 'Node':
         """
@@ -150,6 +160,8 @@ class Node:
             RuntimeError: If `arg` a `NamingValue`-`ScopedValue` or a `CustomObjValue`-`ScopedValue` when `arg` is an
                 `ScopedValue`.
         """
+        Validator.check_value_type("index", index, [int], "Node")
+        Validator.check_value_type("arg", arg, [ScopedValue, str], "Node")
         belong_symbol_tree: SymbolTreeImpl = self._node.get_belong_symbol_tree()
         if belong_symbol_tree is None:
             self._node.set_arg(arg, index)
@@ -173,6 +185,10 @@ class Node:
             RuntimeError: If `out_idx` is out of range.
             RuntimeError: If `src_node` has multi-outputs while `out_idx` is None or `out_idx` is not offered.
         """
+        Validator.check_value_type("arg_idx", arg_idx, [int], "Node")
+        Validator.check_value_type("src_node", src_node, [Node], "Node")
+        if out_idx is not None:
+            Validator.check_value_type("out_idx", out_idx, [int], "Node")
         belong_symbol_tree: SymbolTreeImpl = self._node.get_belong_symbol_tree()
         if belong_symbol_tree is None:
             self._node.set_arg_by_node(arg_idx, src_node._node, out_idx)
@@ -280,6 +296,7 @@ class Node:
             key (str): Key of attribute.
             value (object): Value of attribute.
         """
+        Validator.check_value_type("key", key, [str], "Node attribute")
         self._node.set_attribute(key, value)
 
     def get_attributes(self) -> {str: object}:
@@ -298,7 +315,5 @@ class Node:
         Returns:
             A object as attribute.
         """
+        Validator.check_value_type("key", key, [str], "Node attribute")
         return self._node.get_attribute(key)
-
-    def __eq__(self, other: 'Node'):
-        return self._node == other._node

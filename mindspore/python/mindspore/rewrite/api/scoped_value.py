@@ -16,6 +16,8 @@
 from enum import Enum
 from typing import Optional
 
+from ..._checkparam import Validator
+
 
 class ValueType(Enum):
     """
@@ -102,6 +104,8 @@ class ScopedValue:
         Returns:
             An instance of `ScopedValue`.
         """
+        Validator.check_value_type("name", name, [str], "ScopedValue")
+        Validator.check_value_type("scope", scope, [str], "ScopedValue")
         return cls(ValueType.NamingValue, scope, name)
 
     @staticmethod
@@ -119,7 +123,9 @@ class ScopedValue:
         Raise:
             RuntimeError: If the length of names is not equal to the length of scopes when scopes are not None.
         """
+        Validator.check_element_type_of_iterable("names", names, [str], "ScopedValue")
         if scopes is not None:
+            Validator.check_element_type_of_iterable("scopes", scopes, [str], "ScopedValue")
             if len(names) != len(scopes):
                 raise RuntimeError("Length of names should be equal to length of scopes")
         result = []

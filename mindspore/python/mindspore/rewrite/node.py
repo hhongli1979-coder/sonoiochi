@@ -20,6 +20,7 @@ import inspect
 from mindspore.nn import Cell
 from mindspore.ops import Primitive
 from mindspore import log as logger
+from .._checkparam import Validator, Rel
 from .ast_helpers import AstModifier
 from .api.scoped_value import ScopedValue, ValueType
 from .api.node_type import NodeType
@@ -88,8 +89,8 @@ class Node:
         self._name = name
         self._func: Optional[ScopedValue] = func
         self._targets: [ScopedValue] = targets
-        self._args_num = len(args)
-        self._kwargs_num = len(kwargs)
+        self._args_num = len(args) if args is not None else 0
+        self._kwargs_num = len(kwargs) if kwargs is not None else 0
         self._normalized_args_keys = []  # for saving args' order
         self._normalized_args = self._get_normalized_args(args, kwargs)
         # edge of node
@@ -121,7 +122,6 @@ class Node:
             name (str): A string represents name of node. Name of node will be unique when inserted into `SymbolTree`.
                 Name of node also used as field name in network class.
         """
-
         if not isinstance(op, (Cell, Primitive)):
             raise ValueError("Input op is not a buildin op(Cell or Primitive): ", type(op))
         non_custom_args = Node._handle_custom_obj_in_args(args)
@@ -241,6 +241,15 @@ class Node:
             is_sub_net (bool): Indicate that is `cell` a network. If `is_sub_net` is true, Rewrite will try to parse the
                 `cell` to a TreeNode, else a CallCell Node. Default is a False.
         """
+        Validator.check_value_type("op", op, [Cell, Primitive], "Node")
+        if ast_node is not None:
+            Validator.check_value_type("ast_node", ast_node, [ast.AST], "Node")
+        Validator.check_element_type_of_iterable("targets", targets, [ScopedValue, str], "Node")
+        Validator.check_value_type("func", func, [ScopedValue, str], "Node")
+        if args is not None:
+            Validator.check_element_type_of_iterable("args", args, [ScopedValue], "Node")
+        if kwargs is not None:
+            Validator.check_element_type_of_dict("kwargs", kwargs, [str], [ScopedValue], "Node")
         cls_name = type(op).__name__
 
         if args is None:
@@ -704,16 +713,13 @@ class Node:
             RuntimeError: If 'arg_idx' is out of range.
             RuntimeError: If 'node' has multi-outputs while 'out_idx' is None or 'out_idx' is not offered.
         """
-        if not isinstance(node, Node):
-            raise TypeError("node should be Node, got: ", type(node))
-        if arg_idx >= self._args_num or arg_idx < 0:
-            raise RuntimeError("arg_idx out of range: ", arg_idx)
+        Validator.check_value_type("node", node, [Node], "Node")
+        Validator.check_int_range(arg_idx, 0, self._args_num, Rel.INC_LEFT, "arg_idx")
         if out_idx is None:
             if len(node._targets) != 1:
                 raise RuntimeError("node should has one output when out_idx is not provided")
             out_idx = 0
-        if out_idx >= len(node._targets):
-            raise RuntimeError("out_idx out of range: ", out_idx)
+        Validator.check_int_range(arg_idx, 0, len(node._targets), Rel.INC_LEFT, "arg_idx")
         new_arg = node._targets[out_idx]
         self._normalized_args[self._normalized_args_keys[arg_idx]] = new_arg
         self._sync_arg()
@@ -730,8 +736,8 @@ class Node:
         Raises:
             ValueError: If 'index' is out of range.
         """
-        if index < 0 or index >= self._args_num:
-            raise ValueError("Index out of range while setting arg, index:", index, ", range:[0, ", self._args_num, ")")
+        Validator.check_int_range(index, 0, self._args_num, Rel.INC_LEFT, "index")
+        Validator.check_value_type("arg", arg, [ScopedValue, str], "Node")
         if isinstance(arg, str):
             arg = ScopedValue.create_naming_value(arg)
         old_arg = self._normalized_args.get(self._normalized_args_keys[index])
@@ -872,6 +878,7 @@ class Node:
             key (str): Key of new attribute.
             value (object): Value of new attribute.
         """
+        Validator.check_value_type("key", key, [str], "Node attribute")
         self._attribute[key] = value
 
     def set_attributes(self, attributes):
@@ -902,6 +909,7 @@ class Node:
         Returns:
             A object as attribute.
         """
+        Validator.check_value_type("key", key, [str], "Node attribute")
         return self._attribute.get(key)
 
     def _get_normalized_args(self, args: [ScopedValue], kwargs: {str: ScopedValue}) -> dict:
@@ -1128,7 +1136,7 @@ class Node:
 class TreeNode(Node):
     """Tree type Node who holds a handler of SymbolTree."""
 
-    def __init__(self, tree, ast_node: ast.AST, targets: [ScopedValue], func: Union[ScopedValue, str],
+    def __init__(self, tree, ast_node: ast.AST, targets: [ScopedValue], func: ScopedValue,
                  args: [ScopedValue], kwargs: {str: ScopedValue}, name: str, instance):
         """
         Constructor of Node. Rewrite recommend to invoking class method of Node to instantiate an instance of Node such
@@ -1152,8 +1160,8 @@ class TreeNode(Node):
         self.symbol_tree = tree
 
     @classmethod
-    def create_tree_node(cls, tree, ast_node: ast.AST, targets: [ScopedValue], func: ScopedValue, args: [ScopedValue],
-                         kwargs: {str: ScopedValue}, name: str = "", instance=None):
+    def create_tree_node(cls, tree, ast_node: ast.AST, targets: Union[ScopedValue, str], func: Union[ScopedValue, str],
+                         args: [ScopedValue], kwargs: {str: ScopedValue}, name: str = "", instance=None):
         """
         Class method of TreeNode. Instantiate an instance of node whose type is Tree. A Tree node represents an invoking
         to sub-network.
@@ -1169,11 +1177,12 @@ class TreeNode(Node):
                 Name of node also used as field name in network class.
             instance: Object in network corresponding to this node.
         """
-
-        if not isinstance(tree, Cell):
-            raise ValueError("Argument tree should be a Cell: ", type(tree))
         non_custom_args = Node._handle_custom_obj_in_args(args)
         non_custom_kwargs = Node._handle_custom_obj_in_kwargs(kwargs)
+        new_targets = Node._handle_targets(targets)
+        if isinstance(func, str):
+            func = ScopedValue.create_naming_value(func)
+        new_targets = Node._handle_targets(targets)
         if ast_node is None:
-            ast_node = AstModifier.create_call_assign(targets, func, non_custom_args, non_custom_kwargs)
-        return cls(tree, ast_node, targets, func, args, kwargs, name, instance)
+            ast_node = AstModifier.create_call_assign(new_targets, func, non_custom_args, non_custom_kwargs)
+        return cls(tree, ast_node, new_targets, func, args, kwargs, name, instance)

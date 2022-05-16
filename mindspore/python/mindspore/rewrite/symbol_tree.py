@@ -22,6 +22,7 @@ import astunparse
 
 from mindspore.nn import Cell
 from mindspore import log as logger
+from .._checkparam import Validator
 from .node import Node, TreeNode
 from .api.node_type import NodeType
 from .ast_helpers import AstModifier, AstReplacer, StrChecker
@@ -314,7 +315,8 @@ class SymbolTree(Observer, Observable):
 
     def add_global_vars(self, key: str, value):
         if self._global_vars.get(key) is not None:
-            raise RuntimeError("Key of global_vars duplicated:", key)
+            logger.info(f"The key '{key}' is duplicated")
+            return
         self._global_vars[key] = value
 
     def get_nodes_dict(self):
@@ -349,7 +351,7 @@ class SymbolTree(Observer, Observable):
         Returns:
             An instance of Node if found else None.
         """
-
+        Validator.check_value_type("node_name", node_name, [str])
         return self._nodes.get(node_name)
 
     def get_node_inputs(self, node_or_name: Union[Node, str]) -> [Node]:
@@ -802,6 +804,7 @@ class SymbolTree(Observer, Observable):
             A str represents source code of modified network.
         """
         self._remove_unused_import()
+        self._remove_duplicated_import()
         ast.fix_missing_locations(self._module_ast)
         # Find all ast.ClassDef which can be export to code
         # Replace duplicated ast.ClassDef reference in main-ClassDef
@@ -1044,3 +1047,14 @@ class SymbolTree(Observer, Observable):
     def _on_change(self, event: Event):
         self._modified = True
         self.changed(event)
+
+    def _remove_duplicated_import(self):
+        """Remove duplicated import of 'net'."""
+        imports = []
+        for body in self._module_ast.body:
+            if isinstance(body, (ast.ImportFrom, ast.Import)):
+                import_str = astunparse.unparse(body)
+                if import_str not in imports:
+                    imports.append(import_str)
+                else:
+                    self._module_ast.body.remove(body)

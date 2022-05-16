@@ -19,6 +19,7 @@ import abc
 
 from mindspore.nn import Cell
 from mindspore import log as logger
+from ..._checkparam import Validator
 from .node_type import NodeType
 from .node import Node
 from .symbol_tree import SymbolTree
@@ -54,7 +55,7 @@ class PatternNode:
         Returns:
             A `PatternNode` created from `node`.
         """
-
+        Validator.check_value_type("node", node, [Node], "PatternNode")
         pattern_node: PatternNode = PatternNode(node.get_targets()[0])
         if node.get_node_type() is NodeType.CallCell:
             pattern_node._type = node.get_instance_type()
@@ -72,6 +73,7 @@ class PatternNode:
             A `PatternNode` as root of pattern created from rewrite node.
         """
 
+        Validator.check_value_type("node", node, [Node], "PatternNode")
         pattern_node: PatternNode = PatternNode.from_node(node)
         inputs = []
         for node_input in node.get_inputs():
@@ -90,7 +92,7 @@ class PatternNode:
         Returns:
             A `PatternNode` as root of pattern created from cell type list.
         """
-
+        Validator.check_value_type("type_list", type_list, [list], "PatternNode")
         last_node = None
         for i, cell_type in enumerate(type_list):
             cur_node: PatternNode = PatternNode(str(i) + "-" + str(cell_type), cell_type, [])
@@ -108,7 +110,7 @@ class PatternNode:
         Args:
             node (PatternNode): Cell type as an input.
         """
-
+        Validator.check_value_type("node", node, [PatternNode], "PatternNode")
         self._inputs.append(node)
 
     def set_inputs(self, inputs):
@@ -118,7 +120,7 @@ class PatternNode:
         Args:
             inputs (list[PatternNode]) : Inputs to be set as inputs of current `PatternNode`.
         """
-
+        Validator.check_element_type_of_iterable("inputs", inputs, [PatternNode], "PatternNode")
         self._inputs = inputs
 
     def match(self, node: Node) -> bool:
@@ -128,7 +130,7 @@ class PatternNode:
         Args:
             node (Node) : A rewrite node to be match.
         """
-
+        Validator.check_value_type("node", node, [Node], "PatternNode")
         return self._type == node.get_instance_type()
 
     def get_inputs(self):
@@ -278,7 +280,7 @@ class PatternEngine:
         Raises:
             RuntimeError: If `SymbolTree` has no return node.
         """
-
+        Validator.check_value_type("stree", stree, [SymbolTree], "PatternEngine")
         changed = False
         # IR match
         queue: [Node] = stree.get_inputs()
