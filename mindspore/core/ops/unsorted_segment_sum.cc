@@ -69,16 +69,12 @@ abstract::ShapePtr UnsortedSegmentSumInferShape(const PrimitivePtr &primitive,
   for (size_t i = LongToSize(segment_ids_shape.size()); i < LongToSize(x_shape.size()); ++i) {
     output_shape.push_back(x_shape[i]);
   }
-  if (input_args[kInputIndex2]->isa<abstract::AbstractTensor>()) {
-    auto min_value_ptr = input_args[kInputIndex2]->cast<abstract::AbstractTensorPtr>()->get_min_value();
-    auto max_value_ptr = input_args[kInputIndex2]->cast<abstract::AbstractTensorPtr>()->get_max_value();
-    if (!min_value_ptr || !max_value_ptr) {
-      output_min_shape = CheckAndConvertUtils::CheckTensorIntValue("num_segments value", num_segments_ptr, prim_name);
-      output_max_shape = CheckAndConvertUtils::CheckTensorIntValue("num_segments value", num_segments_ptr, prim_name);
-    } else {
-      output_min_shape = GetValue<std::vector<int64_t>>(min_value_ptr);
-      output_max_shape = GetValue<std::vector<int64_t>>(max_value_ptr);
-    }
+  auto num_segment_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex2]->BuildShape));
+  auto num_segment_min_shape = segment_id_shape_map[kMinShape];
+  auto num_segment_max_shape = segment_id_shape_map[kMaxShape];
+  if (!num_segment_min_shape.empty() && !num_segment_id_max_shape.empty()) {
+    output_min_shape = num_segment_min_shape;
+    output_max_shape = num_segment_max_shape;
   } else {
     if (num_segments_ptr->isa<tensor::Tensor>()) {
       MS_EXCEPTION(TypeError)
