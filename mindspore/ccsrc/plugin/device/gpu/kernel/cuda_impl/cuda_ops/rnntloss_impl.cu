@@ -50,15 +50,15 @@ __global__ void ComputeAlphaKernel(const T *log_probs, const int32_t *labels, co
     const int input_T = input_lengths[b];
     const int U = label_lengths[b] + 1;
     // labels: [maxB, maxU-1], label([maxU-1]) = labels[b, 0] = labels + b * (maxU - 1)
-    const int *label = labels + b * (maxU - 1);
+    const int32_t *label = labels + b * (maxU - 1);
     // alphas: [maxB, maxT, maxU], alpha ([maxT, maxU]) = alphas[b, 0, 0] = alphas + b * maxT * maxU;
     // alpha[t,u] = alpha[t * maxU + u]
-    const int *alpha = alphas + b * maxT * maxU;
+    const T *alpha = alphas + b * maxT * maxU;
     alpha[0] = 0;
     // log_probs: [maxB, maxT, maxU, maxV], log_prob ([maxT, maxU, maxV]) = log_probs[b, 0, 0, 0]
     //  = log_probs + b * maxT * maxU * maxV
     // log_prob[t, u, v] = log_prob[t * maxU * maxV + u * maxV + v]
-    const int *log_prob = log_probs + b * maxT * maxU * maxV;
+    const T *log_prob = log_probs + b * maxT * maxU * maxV;
 
     for (int t = 0; t < input_T; ++t) {
       for (int u = 0; u < U; ++u) {
@@ -103,14 +103,14 @@ __global__ void ComputeBetaKernel(const T *log_probs, const int32_t *labels, con
     const int input_T = input_lengths[b];
     const int U = label_lengths[b] + 1;
     // labels: [maxB, maxU-1], label([maxU-1]) = labels[b, 0] = labels + b * (maxU - 1)
-    const int *label = labels + b * (maxU - 1);
+    const int32_t *label = labels + b * (maxU - 1);
     // betas: [maxB, maxT, maxU], beta ([maxT, maxU]) = betas[b, 0, 0] = betas + b * maxT * maxU;
     // beta[t,u] = beta[t * maxU + u]
-    const int *beta = betas + b * maxT * maxU;
+    const T *beta = betas + b * maxT * maxU;
     // log_probs: [maxB, maxT, maxU, maxV], log_prob ([maxT, maxU, maxV]) = log_probs[b, 0, 0, 0]
     //  = log_probs + b * maxT * maxU * maxV
     // log_prob[t, u, v] = log_prob[t * maxU * maxV + u * maxV + v]
-    const int *log_prob = log_probs + b * maxT * maxU * maxV;
+    const T *log_prob = log_probs + b * maxT * maxU * maxV;
 
     // beta[T-1, U-1] = log_prob[T-1, U-1, blank_label];
     beta[(T - 1) * maxU + u - 1] = log_prob[(T - 1) * maxU * maxV + (U - 1) * maxV + blank_label];
@@ -155,10 +155,10 @@ __global__ void ComputeRnntLossGrad(const T *log_probs, const int32_t *labels, c
   for (int i = 0; i < block_use_num; ++i) {
     int b = s_b + max_block * i;
     int *grad = grads + b * maxT * maxU * maxV;
-    const int *beta = betas + b * maxT * maxU;
-    const int *alpha = alphas + b * maxT * maxU;
-    const int *label = labels + b * (maxU - 1);
-    const int *log_prob = log_probs + b * maxT * maxU * maxV;
+    const T *beta = betas + b * maxT * maxU;
+    const T *alpha = alphas + b * maxT * maxU;
+    const int32_t *label = labels + b * (maxU - 1);
+    const T *log_prob = log_probs + b * maxT * maxU * maxV;
     const T loglike = llBackward[b];
     const int input_T = input_lengths[b];
     const int U = label_lengths[b] + 1;
