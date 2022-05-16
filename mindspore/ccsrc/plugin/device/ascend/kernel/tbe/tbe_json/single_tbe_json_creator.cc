@@ -178,7 +178,7 @@ void SingleTbeJsonCreator::GenInputDescJson(const AnfNodePtr &anf_node, size_t r
   (*input_desc)[kJFormat] = format;
   (*input_desc)[kJValid] = true;
   (*input_desc)[kJRange] = tbe::TbeDynamicShapeUtil::GetInputDynamicRange(anf_node, real_input_index, format, d_type);
-  (*input_desc)[kJSgtSliceShape] = {};
+  (*input_desc)[kJSgtSliceShape] = nlohmann::json::array();
   opt::ThreadSliceInfo slice_info;
   if (GetThreadSliceInfoFromNode(anf_node, &slice_info)) {
     auto input_slice_shape = slice_info.input_tensor_slices;
