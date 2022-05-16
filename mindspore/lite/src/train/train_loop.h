@@ -30,36 +30,36 @@
 namespace mindspore {
 namespace lite {
 
-class TrainLoop : virtual public session::TrainLoop {
+class TrainLoop {
  public:
   explicit TrainLoop(session::LiteSession *session) : train_session_(session) {}
 
-  const session::LiteSession *train_session() override { return train_session_; }
+  const session::LiteSession *train_session() { return train_session_; }
 
-  int Reset() override {
+  int Reset() {
     epoch_ = 0;
     return RET_OK;
   }
 
   virtual ~TrainLoop();
 
-  int Init(std::vector<mindspore::session::Metrics *> metrics) override {
+  int Init(std::vector<mindspore::session::Metrics *> metrics) {
     metrics_ = metrics;
     return RET_OK;
   }
 
-  int SetKernelCallBack(const KernelCallBack &before, const KernelCallBack &after) override {
+  int SetKernelCallBack(const KernelCallBack &before, const KernelCallBack &after) {
     before_cb_ = before;
     after_cb_ = after;
     return RET_OK;
   }
 
   int Train(int epochs, dataset::Dataset *dataset, std::vector<session::TrainLoopCallBack *> cbs,
-            LoadDataFunc load_func = nullptr) override;
+            LoadDataFunc load_func = nullptr);
   int Eval(dataset::Dataset *dataset, std::vector<session::TrainLoopCallBack *> cbs, LoadDataFunc load_func = nullptr,
-           int max_steps = 0) override;
+           int max_steps = 0);
 
-  std::vector<mindspore::session::Metrics *> GetMetrics() override { return metrics_; }
+  std::vector<mindspore::session::Metrics *> GetMetrics() { return metrics_; }
 
  protected:
   static int LoadData(std::vector<tensor::MSTensor *> inputs, dataset::MSTensorVec *dataset_vec);
