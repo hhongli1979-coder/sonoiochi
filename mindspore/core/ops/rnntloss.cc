@@ -61,7 +61,7 @@ std::vector<abstract::ShapePtr> RNNTLossInferShape(const PrimitivePtr &primitive
   if (acts_shape_min.size() != 0 && acts_shape_max.size() != 0) {
     grads_shape = std::make_shared<abstract::Shape>(acts_shape, acts_shape_min, acts_shape_max);
   } else {
-    grads_shape = std::make_shared<abstract::Shape>(acts_shape)
+    grads_shape = std::make_shared<abstract::Shape>(acts_shape);
   }
 
   std::vector<abstract::ShapePtr> shape_tuple = {costs_shape_ptr, grads_shape};
