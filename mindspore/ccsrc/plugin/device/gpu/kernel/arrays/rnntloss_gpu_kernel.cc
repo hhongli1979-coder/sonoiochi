@@ -18,6 +18,9 @@
 #include <utility>
 #include <functional>
 #include <memory>
+#include "mindspore/core/ops/rnntloss.h"
+#include "abstract/utils.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/rnntloss_impl.cuh"
 
 namespace mindspore {
 namespace kernel {
@@ -66,7 +69,7 @@ int RnntLossGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std
     MS_LOG(ERROR) << "The shape size of input 0 is wrong, expect have 4 dims.";
     return false;
   }
-  size_t input_size0 = std::accumulate(input_shape_.begin(), input_shape_.end(), 1, multiplies<size_t>());
+  size_t input_size0 = std::accumulate(input_shape_.begin(), input_shape_.end(), 1, std::multiplies<size_t>());
   input_size_list_.push_back(input_size0 * unit_size_);
   input_size_list_.push_back(input_shape_[kIndex0] * (input_shape_[kIndex2] - 1) * sizeof(int32_t));
   input_size_list_.push_back(input_shape_[kIndex0] * sizeof(int32_t));
