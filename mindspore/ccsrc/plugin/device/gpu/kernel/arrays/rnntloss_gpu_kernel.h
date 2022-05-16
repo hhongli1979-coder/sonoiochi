@@ -102,7 +102,12 @@ class RnntLossGpuKernelMod : public NativeGpuKernelMod {
     workspace_size_list_.push_back(input_shape_[kIndex0] * unit_size_);
     return KRET_OK;
   }
-  std::vector<KernelAttr> GetOpSupport() override;
+  std::vector<KernelAttr> GetOpSupport() override {
+    std::vector<KernelAttr> support_list;
+    (void)std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
+                         [](const std::pair<KernelAttr, RNNTLossFunc> &pair) { return pair.first; });
+    return support_list;
+  }
 
  private:
   void ResetResource() noexcept {
