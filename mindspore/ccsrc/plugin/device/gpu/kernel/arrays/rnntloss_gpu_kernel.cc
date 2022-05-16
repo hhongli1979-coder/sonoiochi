@@ -102,8 +102,9 @@ bool RnntLossGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, c
   T *betas = GetDeviceAddress<T>(workspace, kIndex2);
   T *llbackward = GetDeviceAddress<T>(workspace, kIndex3);
 
-  RnntLossForward(acts, labels, input_lengths, label_lengths, blank_label_, input_shape_, costs, grads, alphas,
-                  llforward, betas, llbackward, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
+  RnntLossForward(acts, labels, input_lengths, label_lengths, blank_label_, input_shape_[0], input_shape_[1],
+                  input_shape_[2], input_shape_[3], costs, grads, alphas, llforward, betas, llbackward, device_id_,
+                  reinterpret_cast<cudaStream_t>(cuda_stream_));
 
   return true;
 }
