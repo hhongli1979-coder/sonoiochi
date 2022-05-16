@@ -16,6 +16,7 @@
 #include <math.h>
 #include "nnacl/fp32/exp_fp32.h"
 #include "nnacl/fp32/adam_fp32.h"
+#include "nnacl/intrinsics/ms_simd_instructions.h"
 
 int AdamFp32(float *var, float *m, float *v, float lr, float beta1, float beta2, float epsilon, const float *gradient,
              size_t start, size_t end, bool use_nesterov) {
@@ -158,13 +159,13 @@ int AdamWeightDecayFp32(float *var, float *m, float *v, float lr, float beta1, f
   const float beta1_minus = 1 - beta1;
   const float beta2_minus = 1 - beta2;
 #ifdef ENABLE_AVX512
-  __m512 beta1_r = _mm512_set1_ps(beta1);
-  __m512 beta2_r = _mm512_set1_ps(beta2);
-  __m512 beta1_minus_r = _mm512_set1_ps(beta1_minus);
-  __m512 beta2_minus_r = _mm512_set1_ps(beta2_minus);
-  __m512 lr_neg_r = _mm512_set1_ps(-lr);
-  __m512 epsilon_r = _mm512_set1_ps(epsilon);
-  __m512 decay_r = _mm512_set1_ps(decay);
+  __m512 beta1_r = MS_MOV512_F32(beta1);
+  __m512 beta2_r = MS_MOV512_F32(beta2);
+  __m512 beta1_minus_r = MS_MOV512_F32(beta1_minus);
+  __m512 beta2_minus_r = MS_MOV512_F32(beta2_minus);
+  __m512 lr_neg_r = MS_MOV512_F32(-lr);
+  __m512 epsilon_r = MS_MOV512_F32(epsilon);
+  __m512 decay_r = MS_MOV512_F32(decay);
   size_t c16 = ((end - start) / C16NUM) * C16NUM + start;
 
   const float *gradient_ptr = gradient + start;
@@ -173,23 +174,23 @@ int AdamWeightDecayFp32(float *var, float *m, float *v, float lr, float beta1, f
   float *v_ptr = v + start;
 
   for (; c1 < c16; c1 += C16NUM) {
-    __m512 var_r = _mm512_loadu_ps(var_ptr);
-    __m512 m_r = _mm512_loadu_ps(m_ptr);
-    __m512 v_r = _mm512_loadu_ps(v_ptr);
-    __m512 g_r = _mm512_loadu_ps(gradient_ptr);
+    __m512 var_r = MS_LD512_F32(var_ptr);
+    __m512 m_r = MS_LD512_F32(m_ptr);
+    __m512 v_r = MS_LD512_F32(v_ptr);
+    __m512 g_r = MS_LD512_F32(gradient_ptr);
 
-    m_r = _mm512_mul_ps(m_r, beta1_r);
-    v_r = _mm512_mul_ps(v_r, beta2_r);
-    __m512 avx_r0 = _mm512_mul_ps(g_r, g_r);
-    m_r = _mm512_fmadd_ps(g_r, beta1_minus_r, m_r);
-    v_r = _mm512_fmadd_ps(avx_r0, beta2_minus_r, v_r);
-    avx_r0 = _mm512_sqrt_ps(v_r);
-    avx_r0 = _mm512_div_ps(m_r, _mm512_add_ps(avx_r0, epsilon_r));
-    avx_r0 = _mm512_fmadd_ps(var_r, decay_r, avx_r0);
-    var_r = _mm512_fmadd_ps(avx_r0, lr_neg_r, var_r);
-    _mm512_storeu_ps(m_ptr, m_r);
-    _mm512_storeu_ps(v_ptr, v_r);
-    _mm512_storeu_ps(var_ptr, var_r);
+    m_r = MS_MUL512_F32(m_r, beta1_r);
+    v_r = MS_MUL512_F32(v_r, beta2_r);
+    __m512 avx_r0 = MS_MUL512_F32(g_r, g_r);
+    m_r = MS_FMADD512_F32(g_r, beta1_minus_r, m_r);
+    v_r = MS_FMADD512_F32(avx_r0, beta2_minus_r, v_r);
+    avx_r0 = MS_SQRT512_F32(v_r);
+    avx_r0 = MS_DIV512_F32(m_r, MS_ADD512_F32(avx_r0, epsilon_r));
+    avx_r0 = MS_FMADD512_F32(var_r, decay_r, avx_r0);
+    var_r = MS_FMADD512_F32(avx_r0, lr_neg_r, var_r);
+    MS_ST512_F32(m_ptr, m_r);
+    MS_ST512_F32(v_ptr, v_r);
+    MS_ST512_F32(var_ptr, var_r);
 
     gradient_ptr += C16NUM;
     var_ptr += C16NUM;
@@ -210,14 +211,14 @@ size_t FusedCastAdamFp32(float *var, float *m, float *v, float lr, float beta1, 
                          const int16_t *gradient16, float global_norm_reciprocal, size_t start, size_t end) {
   size_t c1 = start;
 #ifdef ENABLE_AVX512
-  __m512 beta1_r = _mm512_set1_ps(beta1);
-  __m512 beta2_r = _mm512_set1_ps(beta2);
-  __m512 beta1_minus_r = _mm512_set1_ps(1.0f - beta1);
-  __m512 beta2_minus_r = _mm512_set1_ps(1.0f - beta2);
-  __m512 lr_neg_r = _mm512_set1_ps(-lr);
-  __m512 epsilon_r = _mm512_set1_ps(epsilon);
-  __m512 decay_r = _mm512_set1_ps(decay);
-  __m512 global_norm_reciprocal_r = _mm512_set1_ps(global_norm_reciprocal);
+  __m512 beta1_r = MS_MOV512_F32(beta1);
+  __m512 beta2_r = MS_MOV512_F32(beta2);
+  __m512 beta1_minus_r = MS_MOV512_F32(1.0f - beta1);
+  __m512 beta2_minus_r = MS_MOV512_F32(1.0f - beta2);
+  __m512 lr_neg_r = MS_MOV512_F32(-lr);
+  __m512 epsilon_r = MS_MOV512_F32(epsilon);
+  __m512 decay_r = MS_MOV512_F32(decay);
+  __m512 global_norm_reciprocal_r = MS_MOV512_F32(global_norm_reciprocal);
   size_t c16 = ((end - start) / C16NUM) * C16NUM + start;
 
   const int16_t *gradient16_ptr = gradient16 + start;
@@ -226,24 +227,24 @@ size_t FusedCastAdamFp32(float *var, float *m, float *v, float lr, float beta1, 
   float *v_ptr = v + start;
 
   for (; c1 < c16; c1 += C16NUM) {
-    __m512 var_r = _mm512_loadu_ps(var_ptr);
-    __m512 m_r = _mm512_loadu_ps(m_ptr);
-    __m512 v_r = _mm512_loadu_ps(v_ptr);
-    __m512 g_r = _mm512_cvtph_ps(_mm256_loadu_si256((__m256i *)(gradient16_ptr)));
+    __m512 var_r = MS_LD512_F32(var_ptr);
+    __m512 m_r = MS_LD512_F32(m_ptr);
+    __m512 v_r = MS_LD512_F32(v_ptr);
+    __m512 g_r = MS_CVTPH_F32(_mm256_loadu_si256((__m256i *)(gradient16_ptr)));
 
-    g_r = _mm512_mul_ps(g_r, global_norm_reciprocal_r);
-    m_r = _mm512_mul_ps(m_r, beta1_r);
-    v_r = _mm512_mul_ps(v_r, beta2_r);
-    __m512 avx_r0 = _mm512_mul_ps(g_r, g_r);
-    m_r = _mm512_fmadd_ps(g_r, beta1_minus_r, m_r);
-    v_r = _mm512_fmadd_ps(avx_r0, beta2_minus_r, v_r);
-    avx_r0 = _mm512_sqrt_ps(v_r);
-    avx_r0 = _mm512_div_ps(m_r, _mm512_add_ps(avx_r0, epsilon_r));
-    avx_r0 = _mm512_fmadd_ps(var_r, decay_r, avx_r0);
-    var_r = _mm512_fmadd_ps(avx_r0, lr_neg_r, var_r);
-    _mm512_storeu_ps(var_ptr, var_r);
-    _mm512_storeu_ps(m_ptr, m_r);
-    _mm512_storeu_ps(v_ptr, v_r);
+    g_r = MS_MUL512_F32(g_r, global_norm_reciprocal_r);
+    m_r = MS_MUL512_F32(m_r, beta1_r);
+    v_r = MS_MUL512_F32(v_r, beta2_r);
+    __m512 avx_r0 = MS_MUL512_F32(g_r, g_r);
+    m_r = MS_FMADD512_F32(g_r, beta1_minus_r, m_r);
+    v_r = MS_FMADD512_F32(avx_r0, beta2_minus_r, v_r);
+    avx_r0 = MS_SQRT512_F32(v_r);
+    avx_r0 = MS_DIV512_F32(m_r, MS_ADD512_F32(avx_r0, epsilon_r));
+    avx_r0 = MS_FMADD512_F32(var_r, decay_r, avx_r0);
+    var_r = MS_FMADD512_F32(avx_r0, lr_neg_r, var_r);
+    MS_ST512_F32(var_ptr, var_r);
+    MS_ST512_F32(m_ptr, m_r);
+    MS_ST512_F32(v_ptr, v_r);
 
     gradient16_ptr += C16NUM;
     var_ptr += C16NUM;
@@ -259,14 +260,14 @@ size_t FusedCastAdamFp16(int16_t *var16, float *m, float *v, float lr, float bet
                          size_t end) {
   size_t c1 = start;
 #ifdef ENABLE_AVX512
-  __m512 beta1_r = _mm512_set1_ps(beta1);
-  __m512 beta2_r = _mm512_set1_ps(beta2);
-  __m512 beta1_minus_r = _mm512_set1_ps(1.0f - beta1);
-  __m512 beta2_minus_r = _mm512_set1_ps(1.0f - beta2);
-  __m512 lr_neg_r = _mm512_set1_ps(-lr);
-  __m512 epsilon_r = _mm512_set1_ps(epsilon);
-  __m512 decay_r = _mm512_set1_ps(decay);
-  __m512 global_norm_reciprocal_r = _mm512_set1_ps(global_norm_reciprocal);
+  __m512 beta1_r = MS_MOV512_F32(beta1);
+  __m512 beta2_r = MS_MOV512_F32(beta2);
+  __m512 beta1_minus_r = MS_MOV512_F32(1.0f - beta1);
+  __m512 beta2_minus_r = MS_MOV512_F32(1.0f - beta2);
+  __m512 lr_neg_r = MS_MOV512_F32(-lr);
+  __m512 epsilon_r = MS_MOV512_F32(epsilon);
+  __m512 decay_r = MS_MOV512_F32(decay);
+  __m512 global_norm_reciprocal_r = MS_MOV512_F32(global_norm_reciprocal);
   size_t c16 = ((end - start) / C16NUM) * C16NUM + start;
 
   const int16_t *gradient16_ptr = gradient16 + start;
@@ -275,23 +276,23 @@ size_t FusedCastAdamFp16(int16_t *var16, float *m, float *v, float lr, float bet
   float *v_ptr = v + start;
 
   for (; c1 < c16; c1 += C16NUM) {
-    __m512 var_r = _mm512_cvtph_ps(_mm256_loadu_si256((__m256i *)(var16_ptr)));
-    __m512 m_r = _mm512_loadu_ps(m_ptr);
-    __m512 v_r = _mm512_loadu_ps(v_ptr);
-    __m512 g_r = _mm512_cvtph_ps(_mm256_loadu_si256((__m256i *)(gradient16_ptr)));
-    g_r = _mm512_mul_ps(g_r, global_norm_reciprocal_r);
-    m_r = _mm512_mul_ps(m_r, beta1_r);
-    v_r = _mm512_mul_ps(v_r, beta2_r);
-    __m512 avx_r0 = _mm512_mul_ps(g_r, g_r);
-    m_r = _mm512_fmadd_ps(g_r, beta1_minus_r, m_r);
-    v_r = _mm512_fmadd_ps(avx_r0, beta2_minus_r, v_r);
-    avx_r0 = _mm512_sqrt_ps(v_r);
-    avx_r0 = _mm512_div_ps(m_r, _mm512_add_ps(avx_r0, epsilon_r));
-    avx_r0 = _mm512_fmadd_ps(var_r, decay_r, avx_r0);
-    var_r = _mm512_fmadd_ps(avx_r0, lr_neg_r, var_r);
-    _mm512_storeu_ps(m_ptr, m_r);
-    _mm512_storeu_ps(v_ptr, v_r);
-    _mm256_storeu_si256((__m256i *)var16_ptr, _mm512_cvtps_ph(var_r, 0));
+    __m512 var_r = MS_CVTPH_F32(_mm256_loadu_si256((__m256i *)(var16_ptr)));
+    __m512 m_r = MS_LD512_F32(m_ptr);
+    __m512 v_r = MS_LD512_F32(v_ptr);
+    __m512 g_r = MS_CVTPH_F32(_mm256_loadu_si256((__m256i *)(gradient16_ptr)));
+    g_r = MS_MUL512_F32(g_r, global_norm_reciprocal_r);
+    m_r = MS_MUL512_F32(m_r, beta1_r);
+    v_r = MS_MUL512_F32(v_r, beta2_r);
+    __m512 avx_r0 = MS_MUL512_F32(g_r, g_r);
+    m_r = MS_FMADD512_F32(g_r, beta1_minus_r, m_r);
+    v_r = MS_FMADD512_F32(avx_r0, beta2_minus_r, v_r);
+    avx_r0 = MS_SQRT512_F32(v_r);
+    avx_r0 = MS_DIV512_F32(m_r, MS_ADD512_F32(avx_r0, epsilon_r));
+    avx_r0 = MS_FMADD512_F32(var_r, decay_r, avx_r0);
+    var_r = MS_FMADD512_F32(avx_r0, lr_neg_r, var_r);
+    MS_ST512_F32(m_ptr, m_r);
+    MS_ST512_F32(v_ptr, v_r);
+    _mm256_storeu_si256((__m256i *)var16_ptr, MS_CVTPS_F32(var_r));
 
     gradient16_ptr += C16NUM;
     var16_ptr += C16NUM;
