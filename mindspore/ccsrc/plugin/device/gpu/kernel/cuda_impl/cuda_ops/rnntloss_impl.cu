@@ -51,7 +51,7 @@ __global__ void ComputeAlphaKernel(const T *log_probs, const int32_t *labels, co
     const int32_t *label = labels + b * (maxU - 1);
     // alphas: [maxB, maxT, maxU], alpha ([maxT, maxU]) = alphas[b, 0, 0] = alphas + b * maxT * maxU;
     // alpha[t,u] = alpha[t * maxU + u]
-    const T *alpha = alphas + b * maxT * maxU;
+    T *alpha = alphas + b * maxT * maxU;
     alpha[0] = 0;
     // log_probs: [maxB, maxT, maxU, maxV], log_prob ([maxT, maxU, maxV]) = log_probs[b, 0, 0, 0]
     //  = log_probs + b * maxT * maxU * maxV
@@ -103,7 +103,7 @@ __global__ void ComputeBetaKernel(const T *log_probs, const int32_t *labels, con
     const int32_t *label = labels + b * (maxU - 1);
     // betas: [maxB, maxT, maxU], beta ([maxT, maxU]) = betas[b, 0, 0] = betas + b * maxT * maxU;
     // beta[t,u] = beta[t * maxU + u]
-    const T *beta = betas + b * maxT * maxU;
+    T *beta = betas + b * maxT * maxU;
     // log_probs: [maxB, maxT, maxU, maxV], log_prob ([maxT, maxU, maxV]) = log_probs[b, 0, 0, 0]
     //  = log_probs + b * maxT * maxU * maxV
     // log_prob[t, u, v] = log_prob[t * maxU * maxV + u * maxV + v]
@@ -147,7 +147,7 @@ __global__ void ComputeRnntLossGrad(const T *log_probs, const int32_t *labels, c
 
   for (int i = 0; i < block_use_num; ++i) {
     int b = s_b + max_block * i;
-    int *grad = grads + b * maxT * maxU * maxV;
+    T *grad = grads + b * maxT * maxU * maxV;
     const T *beta = betas + b * maxT * maxU;
     const T *alpha = alphas + b * maxT * maxU;
     const int32_t *label = labels + b * (maxU - 1);
