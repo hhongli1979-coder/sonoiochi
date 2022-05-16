@@ -21,7 +21,7 @@
 
 namespace mindspore {
 namespace kernel {
-
+template <typename T>
 bool RnntLossGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                 const std::vector<KernelTensorPtr> &outputs) {
   auto kernel_name = base_operator->name();
@@ -50,6 +50,7 @@ bool RnntLossGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std:
   return true;
 }
 
+template <typename T>
 int RnntLossGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                  const std::vector<KernelTensorPtr> &outputs,
                                  const std::map<uint32_t, tensor::TensorPtr> &) {
