@@ -60,7 +60,7 @@ class RnntLossGpuKernelMod : public NativeGpuKernelMod {
 
  private:
   static std::vector<std::pair<KernelAttr, RNNTLossFunc>> func_list_;
-  int64_t blank_label_ = 0;
+  int blank_label_ = 0;
   RNNTLossFunc kernel_func_{};
   std::vector<int64_t> input_shape_;
   void *cuda_stream_{nullptr};

@@ -37,7 +37,9 @@ bool RnntLossGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std:
   }
 
   auto kernel_ptr = std::make_shared<ops::RNNTLoss>(base_operator->GetPrim());
-  blank_label_ = kernel_ptr->get_blank_label();  // 待实现，mindspore/core/ops/rnnt_loss.h/cc
+  auto blank_label = kernel_ptr->get_blank_label();
+  (void)std::transform(blank_label.begin(), blank_label.end(), std::back_inserter(blank_label_),
+                       [](const int64_t &value) { return LongToInt(value); });
 
   // need resize()?
 
