@@ -43,7 +43,7 @@ class ActorWorker : public Worker {
   void RunWithSpin();
   bool RunQueueActorTask();
 };
-
+typedef void (ActorThreadPool::*PushActorToQueueTP)(ActorBase *actor);
 class ActorThreadPool : public ThreadPool {
  public:
   // create ThreadPool that contains actor thread and kernel thread
@@ -59,7 +59,29 @@ class ActorThreadPool : public ThreadPool {
   ~ActorThreadPool() override;
 
   virtual int ActorQueueInit();
-  virtual void PushActorToQueue(ActorBase *actor);
+  PushActorToQueueTP PushActorToQueue = &ActorThreadPool::PushActorToQueueA;
+  void PushActorToQueueA(ActorBase *actor);
+
+  void PushActorToQueueB(ActorBase *actor) {
+    if (!actor) {
+      return;
+    }
+    {
+#ifdef USE_HQUEUE
+      while (!actor_queue_.Enqueue(actor)) {
+      }
+#else
+      std::lock_guard<std::mutex> _l(actor_mutex_);
+      actor_queue_.push(actor);
+#endif
+    }
+    THREAD_DEBUG("actor[%s] enqueue success", actor->GetAID().Name().c_str());
+    size_t size = workers_.size() > tasks_size_ ? tasks_size_ : workers_.size();
+    for (size_t i = 0; i < size; i++) {
+      workers_[i]->Active();
+    }
+  }
+
   virtual ActorBase *PopActorFromQueue();
 
  protected:
@@ -72,6 +94,7 @@ class ActorThreadPool : public ThreadPool {
 #else
   std::queue<ActorBase *> actor_queue_;
 #endif
+  size_t tasks_size_ = 0;
 
  private:
   int CreateThreads(size_t actor_thread_num, size_t all_thread_num, const std::vector<int> &core_list);

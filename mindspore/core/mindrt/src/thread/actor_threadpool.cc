@@ -126,7 +126,7 @@ ActorBase *ActorThreadPool::PopActorFromQueue() {
 #endif
 }
 
-void ActorThreadPool::PushActorToQueue(ActorBase *actor) {
+void ActorThreadPool::PushActorToQueueA(ActorBase *actor) {
   if (!actor) {
     return;
   }

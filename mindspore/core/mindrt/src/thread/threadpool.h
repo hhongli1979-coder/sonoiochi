@@ -81,7 +81,7 @@ class Worker {
   // whether or not it is idle and marked as held
   bool available();
   // assigns task first before running
-  virtual bool RunLocalKernelTask();
+  bool RunLocalKernelTask();
   // set max spin count before running
   void SetMaxSpinCount(int max_spin_count) { max_spin_count_ = max_spin_count; }
   void InitWorkerMask(const std::vector<int> &core_list, const size_t workers_size);
@@ -111,7 +111,7 @@ class Worker {
   void SetAffinity();
   void Run();
   void YieldAndDeactive();
-  virtual void WaitUntilActive();
+  void WaitUntilActive();
 
   bool alive_{true};
   std::thread thread_;
