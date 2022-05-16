@@ -42,7 +42,7 @@ const size_t kInputsNum = 1;
 namespace mindspore {
 namespace kernel {
 
-void ComplexAbsCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
+void ComplexAbsCpuKernelMod::Init(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
   //node_ = kernel_node;
