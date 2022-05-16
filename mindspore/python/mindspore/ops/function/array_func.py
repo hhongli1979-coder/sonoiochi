@@ -303,6 +303,45 @@ def unique(x):
     return y, idx
 
 
+def rnntloss(blank_label, acts, labels, input_lengths, label_lengths):
+    """
+    Computes the RNNTLoss and its gradient with respect to the softmax outputs.
+
+    Args:
+        blank_label (int): blank label. Default: 0.
+        acts (Tensor): Tensor of shape :math:`(B, T, U, V)`. Data type must be float16 or float32.
+        labels (Tensor): Tensor of shape :math:`(B, U-1)`. Data type is int32.
+        input_lengths (Tensor): Tensor of shape :math:`(B,)`. Data type is int32.
+        label_lengths (Tensor): Tensor of shape :math:`(B,)`. Data type is int32.
+
+    Returns:
+        costs (Tensor): Tensor of shape :math:`(B,)`. Data type is int32.
+        grads (Tensor): Has the same shape and dtype as `acts`.
+
+    Raises:
+        TypeError: If `acts`, `labels`, `input_lengths` or `label_lengths` is not a Tensor.
+        TypeError: If dtype of `acts` is neither float16 nor float32.
+        TypeError: If dtype of `labels`, `input_lengths` or `label_lengths` is not int32.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
+    Examples:
+        >>> B, T, U, V = 1, 2, 3, 5
+        >>> blank = 0
+        >>> acts = np.random.random((B, T, U, V)).astype(np.float32)
+        >>> labels = np.array([[1, 2]]).astype(np.int32)
+        >>> input_length = np.array([T] * B).astype(np.int32)
+        >>> label_length = np.array([len(l) for l in labels]).astype(np.int32)
+        >>> costs, grads = ops.RNNTLoss(blank_label=0, Tensor(acts), Tensor(labels), Tensor(input_length), Tensor(label_length))
+        >>> print(costs.shape)
+        (1,)
+        >>> print(grads.shape)
+        (1, 2, 3, 5)
+    """
+    return P.RNNTLoss(blank_label)(acts, labels, input_lengths, label_lengths)
+
+
 size_ = P.Size()
 def size(input_x):
     r"""
@@ -1297,6 +1336,7 @@ __all__ = [
     'masked_fill',
     'tensor_scatter_div',
     'scatter_max',
-    'scatter_min'
+    'scatter_min',
+    'rnntloss'
 ]
 __all__.sort()

@@ -52,7 +52,7 @@ class RnntLossGpuKernelMod : public NativeGpuKernelMod {
     output_size_list_.clear();
     workspace_size_list_.clear();
   }
-  template <typename T>
+
   bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                     const std::vector<AddressPtr> &outputs);
   using RNNTLossFunc =

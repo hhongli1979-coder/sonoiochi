@@ -219,6 +219,7 @@ Tensor创建
     mindspore.ops.fill
     mindspore.ops.ones
     mindspore.ops.ones_like
+    mindspore.ops.rnntloss
     mindspore.ops.zeros_like
 
 随机生成算子

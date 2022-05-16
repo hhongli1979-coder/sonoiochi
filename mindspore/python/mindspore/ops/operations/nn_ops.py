@@ -2663,26 +2663,10 @@ class RNNTLoss(PrimitiveWithInfer):
     """
     Computes the RNNTLoss and its gradient with respect to the softmax outputs.
 
-    Args:
-        blank_label (int): blank label. Default: 0.
-
-    Inputs:
-        - **acts** (Tensor) - Tensor of shape :math:`(B, T, U, V)`. Data type must be float16 or float32.
-        - **labels** (Tensor) - Tensor of shape :math:`(B, U-1)`. Data type is int32.
-        - **input_lengths** (Tensor) - Tensor of shape :math:`(B,)`. Data type is int32.
-        - **label_lengths** (Tensor) - Tensor of shape :math:`(B,)`. Data type is int32.
-
-    Outputs:
-        - **costs** (Tensor) - Tensor of shape :math:`(B,)`. Data type is int32.
-        - **grads** (Tensor) - Has the same shape and dtype as `acts`.
-
-    Raises:
-        TypeError: If `acts`, `labels`, `input_lengths` or `label_lengths` is not a Tensor.
-        TypeError: If dtype of `acts` is neither float16 nor float32.
-        TypeError: If dtype of `labels`, `input_lengths` or `label_lengths` is not int32.
+    Refer to :func:`mindspore.ops.rnntloss` for more detail.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> B, T, U, V = 1, 2, 3, 5
