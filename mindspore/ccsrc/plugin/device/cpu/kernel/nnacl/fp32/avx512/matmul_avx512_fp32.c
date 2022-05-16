@@ -13,9 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifdef ENABLE_AVX512
-#include "nnacl/fp32/matmul_avx512_fp32.h"
-#include "nnacl/op_base.h"
+#include "nnacl/fp32/avx512/matmul_avx512_fp32.h"
+#include "nnacl/intrinsics/ms_simd_avx512_instructions.h"
 
 void GemmRowxColKernelFp32(float *dst, const float *src, const float *weight, const float *bias, const size_t act_flag,
                            const size_t row_block, const size_t col_block, const size_t depth, const size_t src_stride,
@@ -91,47 +90,47 @@ void MatMulAvx512Fp32(const float *a, const float *b, float *c, const float *bia
     }
   }
 #else
-  kernel[0][1] = nnacl_gemm_avx512_1x16_kernel_nhwc_fp32;
-  kernel[0][2] = nnacl_gemm_avx512_2x16_kernel_nhwc_fp32;
-  kernel[0][3] = nnacl_gemm_avx512_3x16_kernel_nhwc_fp32;
-  kernel[0][4] = nnacl_gemm_avx512_4x16_kernel_nhwc_fp32;
-  kernel[0][5] = nnacl_gemm_avx512_5x16_kernel_nhwc_fp32;
-  kernel[0][6] = nnacl_gemm_avx512_6x16_kernel_nhwc_fp32;
-  kernel[0][7] = nnacl_gemm_avx512_7x16_kernel_nhwc_fp32;
-  kernel[0][8] = nnacl_gemm_avx512_8x16_kernel_nhwc_fp32;
-  kernel[0][9] = nnacl_gemm_avx512_9x16_kernel_nhwc_fp32;
-  kernel[0][10] = nnacl_gemm_avx512_10x16_kernel_nhwc_fp32;
-  kernel[0][11] = nnacl_gemm_avx512_11x16_kernel_nhwc_fp32;
-  kernel[0][12] = nnacl_gemm_avx512_12x16_kernel_nhwc_fp32;
+  kernel[0][1] = nnacl_gemm_avx512_1x16_kernel_nhwc_fp32;    // kernel[0][1] : 1 x 16 shape gemm calc
+  kernel[0][2] = nnacl_gemm_avx512_2x16_kernel_nhwc_fp32;    // kernel[0][2] : 2 x 16 shape gemm calc
+  kernel[0][3] = nnacl_gemm_avx512_3x16_kernel_nhwc_fp32;    // kernel[0][3] : 3 x 16 shape gemm calc
+  kernel[0][4] = nnacl_gemm_avx512_4x16_kernel_nhwc_fp32;    // kernel[0][4] : 4 x 16 shape gemm calc
+  kernel[0][5] = nnacl_gemm_avx512_5x16_kernel_nhwc_fp32;    // kernel[0][5] : 5 x 16 shape gemm calc
+  kernel[0][6] = nnacl_gemm_avx512_6x16_kernel_nhwc_fp32;    // kernel[0][6] : 6 x 16 shape gemm calc
+  kernel[0][7] = nnacl_gemm_avx512_7x16_kernel_nhwc_fp32;    // kernel[0][7] : 7 x 16 shape gemm calc
+  kernel[0][8] = nnacl_gemm_avx512_8x16_kernel_nhwc_fp32;    // kernel[0][8] : 8 x 16 shape gemm calc
+  kernel[0][9] = nnacl_gemm_avx512_9x16_kernel_nhwc_fp32;    // kernel[0][9] : 9 x 16 shape gemm calc
+  kernel[0][10] = nnacl_gemm_avx512_10x16_kernel_nhwc_fp32;  // kernel[0][10] : 10 x 16 shape gemm calc
+  kernel[0][11] = nnacl_gemm_avx512_11x16_kernel_nhwc_fp32;  // kernel[0][11] : 11 x 16 shape gemm calc
+  kernel[0][12] = nnacl_gemm_avx512_12x16_kernel_nhwc_fp32;  // kernel[0][12] : 12 x 16 shape gemm calc
 
-  kernel[1][1] = nnacl_gemm_avx512_1x32_kernel_nhwc_fp32;
-  kernel[1][2] = nnacl_gemm_avx512_2x32_kernel_nhwc_fp32;
-  kernel[1][3] = nnacl_gemm_avx512_3x32_kernel_nhwc_fp32;
-  kernel[1][4] = nnacl_gemm_avx512_4x32_kernel_nhwc_fp32;
-  kernel[1][5] = nnacl_gemm_avx512_5x32_kernel_nhwc_fp32;
-  kernel[1][6] = nnacl_gemm_avx512_6x32_kernel_nhwc_fp32;
-  kernel[1][7] = nnacl_gemm_avx512_7x32_kernel_nhwc_fp32;
-  kernel[1][8] = nnacl_gemm_avx512_8x32_kernel_nhwc_fp32;
-  kernel[1][9] = nnacl_gemm_avx512_9x32_kernel_nhwc_fp32;
-  kernel[1][10] = nnacl_gemm_avx512_10x32_kernel_nhwc_fp32;
-  kernel[1][11] = nnacl_gemm_avx512_11x32_kernel_nhwc_fp32;
-  kernel[1][12] = nnacl_gemm_avx512_12x32_kernel_nhwc_fp32;
+  kernel[1][1] = nnacl_gemm_avx512_1x32_kernel_nhwc_fp32;    // kernel[1][1] : 1 x 32 shape gemm calc
+  kernel[1][2] = nnacl_gemm_avx512_2x32_kernel_nhwc_fp32;    // kernel[1][2] : 2 x 32 shape gemm calc
+  kernel[1][3] = nnacl_gemm_avx512_3x32_kernel_nhwc_fp32;    // kernel[1][3] : 3 x 32 shape gemm calc
+  kernel[1][4] = nnacl_gemm_avx512_4x32_kernel_nhwc_fp32;    // kernel[1][4] : 4 x 32 shape gemm calc
+  kernel[1][5] = nnacl_gemm_avx512_5x32_kernel_nhwc_fp32;    // kernel[1][5] : 5 x 32 shape gemm calc
+  kernel[1][6] = nnacl_gemm_avx512_6x32_kernel_nhwc_fp32;    // kernel[1][6] : 6 x 32 shape gemm calc
+  kernel[1][7] = nnacl_gemm_avx512_7x32_kernel_nhwc_fp32;    // kernel[1][7] : 7 x 32 shape gemm calc
+  kernel[1][8] = nnacl_gemm_avx512_8x32_kernel_nhwc_fp32;    // kernel[1][8] : 8 x 32 shape gemm calc
+  kernel[1][9] = nnacl_gemm_avx512_9x32_kernel_nhwc_fp32;    // kernel[1][9] : 9 x 32 shape gemm calc
+  kernel[1][10] = nnacl_gemm_avx512_10x32_kernel_nhwc_fp32;  // kernel[1][10] : 10 x 32 shape gemm calc
+  kernel[1][11] = nnacl_gemm_avx512_11x32_kernel_nhwc_fp32;  // kernel[1][11] : 11 x 32 shape gemm calc
+  kernel[1][12] = nnacl_gemm_avx512_12x32_kernel_nhwc_fp32;  // kernel[1][12] : 12 x 32 shape gemm calc
 
-  kernel[2][1] = nnacl_gemm_avx512_1x48_kernel_nhwc_fp32;
-  kernel[2][2] = nnacl_gemm_avx512_2x48_kernel_nhwc_fp32;
-  kernel[2][3] = nnacl_gemm_avx512_3x48_kernel_nhwc_fp32;
-  kernel[2][4] = nnacl_gemm_avx512_4x48_kernel_nhwc_fp32;
-  kernel[2][5] = nnacl_gemm_avx512_5x48_kernel_nhwc_fp32;
-  kernel[2][6] = nnacl_gemm_avx512_6x48_kernel_nhwc_fp32;
-  kernel[2][7] = nnacl_gemm_avx512_7x48_kernel_nhwc_fp32;
-  kernel[2][8] = nnacl_gemm_avx512_8x48_kernel_nhwc_fp32;
+  kernel[2][1] = nnacl_gemm_avx512_1x48_kernel_nhwc_fp32;  // kernel[2][1] : 1 x 48 shape gemm calc
+  kernel[2][2] = nnacl_gemm_avx512_2x48_kernel_nhwc_fp32;  // kernel[2][2] : 2 x 48 shape gemm calc
+  kernel[2][3] = nnacl_gemm_avx512_3x48_kernel_nhwc_fp32;  // kernel[2][3] : 3 x 48 shape gemm calc
+  kernel[2][4] = nnacl_gemm_avx512_4x48_kernel_nhwc_fp32;  // kernel[2][4] : 4 x 48 shape gemm calc
+  kernel[2][5] = nnacl_gemm_avx512_5x48_kernel_nhwc_fp32;  // kernel[2][5] : 5 x 48 shape gemm calc
+  kernel[2][6] = nnacl_gemm_avx512_6x48_kernel_nhwc_fp32;  // kernel[2][6] : 6 x 48 shape gemm calc
+  kernel[2][7] = nnacl_gemm_avx512_7x48_kernel_nhwc_fp32;  // kernel[2][7] : 7 x 48 shape gemm calc
+  kernel[2][8] = nnacl_gemm_avx512_8x48_kernel_nhwc_fp32;  // kernel[2][8] : 8 x 48 shape gemm calc
 
-  kernel[3][1] = nnacl_gemm_avx512_1x64_kernel_nhwc_fp32;
-  kernel[3][2] = nnacl_gemm_avx512_2x64_kernel_nhwc_fp32;
-  kernel[3][3] = nnacl_gemm_avx512_3x64_kernel_nhwc_fp32;
-  kernel[3][4] = nnacl_gemm_avx512_4x64_kernel_nhwc_fp32;
-  kernel[3][5] = nnacl_gemm_avx512_5x64_kernel_nhwc_fp32;
-  kernel[3][6] = nnacl_gemm_avx512_6x64_kernel_nhwc_fp32;
+  kernel[3][1] = nnacl_gemm_avx512_1x64_kernel_nhwc_fp32;  // kernel[3][1] : 1 x 64 shape gemm calc
+  kernel[3][2] = nnacl_gemm_avx512_2x64_kernel_nhwc_fp32;  // kernel[3][2] : 2 x 64 shape gemm calc
+  kernel[3][3] = nnacl_gemm_avx512_3x64_kernel_nhwc_fp32;  // kernel[3][3] : 3 x 64 shape gemm calc
+  kernel[3][4] = nnacl_gemm_avx512_4x64_kernel_nhwc_fp32;  // kernel[3][4] : 4 x 64 shape gemm calc
+  kernel[3][5] = nnacl_gemm_avx512_5x64_kernel_nhwc_fp32;  // kernel[3][5] : 5 x 64 shape gemm calc
+  kernel[3][6] = nnacl_gemm_avx512_6x64_kernel_nhwc_fp32;  // kernel[3][6] : 6 x 64 shape gemm calc
 #endif
 
   int inc_flag;
@@ -199,4 +198,3 @@ void MatVecMulAvx512Fp32(const float *a, const float *b, float *c, const float *
     }
   }
 }
-#endif
