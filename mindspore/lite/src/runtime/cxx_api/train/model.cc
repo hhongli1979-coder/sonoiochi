@@ -21,7 +21,6 @@
 #include "src/runtime/cxx_api/model/model_impl.h"
 #include "src/runtime/cxx_api/callback/callback_impl.h"
 #include "src/common/log_adapter.h"
-#include "include/train/train_loop.h"
 #include "include/train/train_loop_callback.h"
 
 namespace mindspore {

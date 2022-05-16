@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_LITE_INCLUDE_TRAIN_TRAIN_SESSION_H_
 #define MINDSPORE_LITE_INCLUDE_TRAIN_TRAIN_SESSION_H_
 #include <string>
-#include "include/lite_session.h"
+#include "src/runtime/lite_session.h"
 
 namespace mindspore {
 namespace session {

@@ -20,7 +20,7 @@
 #include <string>
 #include <utility>
 #include <unordered_map>
-#include "include/train/train_loop.h"
+#include "include/train/train_loop_callback.h"
 
 namespace mindspore {
 namespace lite {
