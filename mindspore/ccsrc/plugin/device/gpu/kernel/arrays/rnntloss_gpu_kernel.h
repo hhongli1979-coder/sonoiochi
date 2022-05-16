@@ -28,7 +28,7 @@
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "mindspore/core/ops/rnntloss.h"
-#include "core/abstract/utils.h"
+#include "mindspore/core/abstract/utils.h"
 
 namespace mindspore {
 namespace kernel {
