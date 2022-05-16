@@ -227,6 +227,8 @@ union PrimitiveType {
     NLLLoss,
     NLLLossGrad,
     FormatTranspose,
+    GatherD,
+    GroupNormFusion,
 }
 
 table Abs {
@@ -1271,4 +1273,13 @@ table NLLLossGrad {
 table FormatTranspose {
     src_format: Format = 1;
     dst_format: Format = 1;
+}
+
+table GatherD {
+}
+
+table GroupNormFusion {
+    num_groups: long;
+    epsilon: float = 1e-5;
+    affine: bool = true;
 }

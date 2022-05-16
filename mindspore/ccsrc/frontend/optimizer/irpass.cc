@@ -52,6 +52,7 @@
 #include "frontend/optimizer/irpass/recompute_prepare.h"
 #include "frontend/optimizer/irpass/real_op_eliminate.h"
 #include "frontend/optimizer/irpass/ge_tensor_array.h"
+#include "frontend/optimizer/irpass/sparse_softmax_cross_entropy_with_logits_split.h"
 
 namespace mindspore {
 namespace opt {
@@ -158,6 +159,8 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
 
   // branch culling
   switch_simplify_ = MakeSubstitution(std::make_shared<SwitchSimplify>(), "switch_simplify", prim::kPrimSwitch);
+  compare_switch_simplify_ =
+    MakeSubstitution(std::make_shared<CompareSwitchSimplify>(), "compare_switch_simplify", prim::kPrimSwitch);
   float_tuple_getitem_switch_ = MakeSubstitution(std::make_shared<FloatTupleGetItemSwitch>(),
                                                  "float_tuple_getitem_switch", prim::kPrimTupleGetItem);
   float_environ_get_switch_ =
@@ -279,6 +282,9 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   // ge_tensor_array_cast_index
   ge_tensor_array_cast_index_ = MakeSubstitution(std::make_shared<GeTensorArrayCastIndex>(),
                                                  "ge_tensor_array_cast_index", prim::kPrimTensorArrayWrite);
+  // sparse_softmax_cross_entropy_with_logits split for ge
+  sparse_softmax_cross_entropy_with_logits_ = MakeSubstitution(
+    std::make_shared<SparseSoftmaxCrossEntropyWithLogitsSplit>(), "sparse_softmax_cross_entropy_with_logits_", IsCNode);
 }
 
 ResolveIRPassLib::ResolveIRPassLib() {

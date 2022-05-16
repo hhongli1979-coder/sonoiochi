@@ -69,20 +69,25 @@ if(ENABLE_MINDDATA)
             ./vm/*.cc
             ./ps/*.cc
             ./fl/*.cc
-            ./distributed/persistent/*.cc
-            ./distributed/rpc/tcp/*.cc
-            ./distributed/cluster/*.cc
-            ./distributed/cluster/topology/*.cc
-            ./distributed/recovery/*.cc
             ./cxx_api/*.cc
             ./tbe/*.cc
             ./mindapi/*.cc
             ./runtime/graph_scheduler/*.cc
+            ./plugin/device/cpu/hal/*.cc
             )
     if(NOT ENABLE_SECURITY)
         file(GLOB_RECURSE UT_SRCS_DEBUG RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
                 ./debug/*.cc)
         list(APPEND UT_SRCS ${UT_SRCS_DEBUG})
+    endif()
+    if(NOT ENABLE_CPU OR WIN32 OR APPLE)
+        file(GLOB_RECURSE UT_DISTRIBUTED_SRCS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
+                ./distributed/persistent/*.cc
+                ./distributed/rpc/tcp/*.cc
+                ./distributed/cluster/*.cc
+                ./distributed/cluster/topology/*.cc
+                ./distributed/recovery/*.cc)
+        list(APPEND UT_SRCS ${UT_DISTRIBUTED_SRCS})
     endif()
     if(NOT ENABLE_PYTHON)
         set(PYTHON_RELATED_SRCS
@@ -148,6 +153,7 @@ file(GLOB_RECURSE MINDSPORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/device/lic_manager.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/hardware/ascend_device_context.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/hardware/ascend_graph_optimization.cc"
+        "../../../mindspore/ccsrc/plugin/device/cpu/hal/hardware/ms_collective_topo.cc"
         "../../../mindspore/ccsrc/plugin/device/cpu/kernel/cpu_kernel.cc"
         "../../../mindspore/ccsrc/plugin/factory/ms_factory.h"
         "../../../mindspore/ccsrc/plugin/device/cpu/kernel/sparse_apply_adam_cpu_kernel.cc"

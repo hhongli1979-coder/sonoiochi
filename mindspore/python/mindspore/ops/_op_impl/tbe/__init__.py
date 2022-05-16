@@ -102,6 +102,7 @@ from .gelu_ds import _gelu_ds_tbe
 from .gelu_grad import _gelu_grad_tbe
 from .gelu_grad_ds import _gelu_grad_ds_tbe
 from .ger import _ger_tbe
+from .ger_ds import _ger_ds_tbe
 from .fast_gelu import _fast_gelu_tbe
 from .fast_gelu_ds import _fast_gelu_ds_tbe
 from .fast_gelu_grad import _fast_gelu_grad_tbe
@@ -267,6 +268,7 @@ from .logsoftmax_grad_ds import _logsoftmax_grad_ds_tbe
 from .logsoftmax import _logsoftmax_tbe
 from .logsoftmax_ds import _logsoftmax_ds_tbe
 from .select import _select_tbe
+from .select_ds import _select_ds_tbe
 from .pow import _pow_tbe
 from .pow_ds import _pow_ds_tbe
 from .maximum import _maximum_tbe
@@ -509,6 +511,7 @@ from .mod_ds import _mod_ds_tbe
 from .max_pool_grad_grad import _max_pool_grad_grad_tbe
 from .max_pool_grad_grad_with_argmax import _max_pool_grad_grad_with_argmax_tbe
 from .tensor_move import _tensor_move_tbe
+from .tensor_move_ds import _tensor_move_ds_tbe
 from .population_count import _population_count_tbe
 from .parallel_concat import _parallel_concat_tbe
 from .adam_apply_one_assign import _adam_apply_one_assign_tbe
@@ -568,3 +571,5 @@ from .expm1_ds import _expm1_ds_tbe
 from .deformable_offsets import _deformable_offsets_tbe
 from .parallel_resize_bilinear import _parallel_resize_bilinear_op_info_tbe
 from .parallel_resize_bilinear_grad import _parallel_resize_bilinear_grad_op_info_tbe
+from .p_s_r_o_i_pooling import _p_s_r_o_i_pooling_tbe
+from .p_s_r_o_i_pooling_grad import _p_s_r_o_i_pooling_grad_tbe

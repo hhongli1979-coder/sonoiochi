@@ -19,7 +19,7 @@
 
 #include <vector>
 #include "nnacl/fp32/strided_slice_fp32.h"
-#include "src/lite_kernel.h"
+#include "src/runtime/lite_kernel.h"
 
 namespace mindspore::kernel {
 class StridedSliceCPUKernel : public LiteKernel {
@@ -45,8 +45,8 @@ class StridedSliceCPUKernel : public LiteKernel {
   uint8_t *input_ptr_ = nullptr;
   uint8_t *output_ptr_ = nullptr;
   int split_axis_{-1};
-  int inner_{1};
-  int outer_{1};
+  size_t inner_{1};
+  size_t outer_{1};
   int cal_num_per_thread_{1};
   size_t inner_size_{1};
   bool fast_run_{false};

@@ -19,7 +19,6 @@ from .symbol_tree import SymbolTree
 from .node import Node
 from .node_type import NodeType
 from ..symbol_tree import SymbolTree as SymbolTreeImpl
-from ..node import TreeNode
 
 
 class TreeNodeHelper:
@@ -32,10 +31,10 @@ class TreeNodeHelper:
     @staticmethod
     def get_sub_tree(node: Node) -> Optional[SymbolTree]:
         """
-         Getting symbol_tree from a `Tree` type `Node`.
+        Getting symbol_tree from a `Tree` type `Node`.
 
-         Args:
-             node (Node): A `Node` who may hold a sub-symbol_tree.
+        Args:
+            node (Node): A `Node` who may hold a sub-symbol_tree.
 
         Returns:
             An instance of SymbolTree represents sub-symbol_tree. Note that `node`'s symbol_tree maybe None, in this
@@ -47,7 +46,6 @@ class TreeNodeHelper:
 
         if node.get_node_type() == NodeType.Tree:
             node_impl = node.get_handler()
-            assert isinstance(node_impl, TreeNode)
             subtree: SymbolTreeImpl = node_impl.symbol_tree
             if subtree is None:
                 return None

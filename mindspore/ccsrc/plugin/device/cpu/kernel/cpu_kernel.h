@@ -143,18 +143,13 @@ class BACKEND_EXPORT NativeCpuKernelMod : public CpuKernelMod {
   virtual bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                       const std::vector<AddressPtr> &outputs) = 0;
 
-  bool Resize(
-    const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-    const std::vector<KernelTensorPtr> &outputs,
-    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
-
   // Must be called before Init.
   void SetThreadPool(ThreadPool *pool) { pool_ = pool; }
 
   static std::vector<KernelAttr> GetCpuSupportedList(const std::string &kernel_name) {
     auto temp_mod = kernel::Factory<NativeCpuKernelMod>::Instance().Create(kernel_name);
     if (temp_mod == nullptr) {
-      MS_LOG(ERROR) << "Get cpu supported list failed!";
+      MS_LOG(WARNING) << "Not register CPU kernel of operator: " << kernel_name;
       return std::vector<KernelAttr>{};
     }
     return temp_mod->GetAllSupportedList(kernel_name);
@@ -171,8 +166,7 @@ class BACKEND_EXPORT NativeCpuKernelMod : public CpuKernelMod {
  private:
   std::vector<KernelAttr> GetAllSupportedList(const std::string &kernel_name);
   std::vector<KernelAttr> GetSupportFromOpLib(const std::string &kernel_name);
-  static std::map<std::string, std::vector<KernelAttr>> support_map_;
-  static std::set<std::string> initialize_;
+  static mindspore::HashMap<std::string, std::vector<KernelAttr>> support_map_;
 };
 
 class BACKEND_EXPORT DeprecatedNativeCpuKernelMod : public NativeCpuKernelMod {
@@ -180,7 +174,7 @@ class BACKEND_EXPORT DeprecatedNativeCpuKernelMod : public NativeCpuKernelMod {
   DeprecatedNativeCpuKernelMod() = default;
   ~DeprecatedNativeCpuKernelMod() override = default;
 
-  bool Resize(
+  int Resize(
     const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
     const std::vector<KernelTensorPtr> &outputs,
     const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;

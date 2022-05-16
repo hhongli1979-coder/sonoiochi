@@ -17,13 +17,83 @@
 
 from mindspore.ops import operations as P
 
+#####################################
+# Public Operation Functions.
+#####################################
+absolute = P.Abs()
+tensor_add = P.Add()
+neg_tensor = P.Neg()
+tensor_sub = P.Sub()
+tensor_mul = P.Mul()
+tensor_div = P.RealDiv()
+tensor_floordiv = P.FloorDiv()
+floordiv = tensor_floordiv
+tensor_pow = P.Pow()
+pows = tensor_pow
+tensor_mod = P.FloorMod()
+floormod = tensor_mod
+tensor_exp = P.Exp()
+tensor_expm1 = P.Expm1()
+tensor_lt = P.Less()
+tensor_le = P.LessEqual()
+tensor_gt = P.Greater()
+tensor_ge = P.GreaterEqual()
+not_equal = P.NotEqual()
+
+#####################################
+# Private Operation Functions.
+#####################################
+addn_ = P.AddN()
+log_ = P.Log()
+floor_ = P.Floor()
+logical_not_ = P.LogicalNot()
+logical_or_ = P.LogicalOr()
+logical_and_ = P.LogicalAnd()
+sin_ = P.Sin()
+cos_ = P.Cos()
+tan_ = P.Tan()
+asin_ = P.Asin()
+acos_ = P.ACos()
+atan_ = P.Atan()
+sinh_ = P.Sinh()
+cosh_ = P.Cosh()
+tanh_ = P.Tanh()
+asinh_ = P.Asinh()
+acosh_ = P.Acosh()
+atanh_ = P.Atanh()
+atan2_ = P.Atan2()
+bitwise_and_ = P.BitwiseAnd()
+bitwise_or_ = P.BitwiseOr()
+bitwise_xor_ = P.BitwiseXor()
+invert_ = P.Invert()
+erf_ = P.Erf()
+erfc_ = P.Erfc()
+bessel_j1_ = P.BesselJ1()
+bessel_j0_ = P.BesselJ0()
+bessel_i0_ = P.BesselI0()
+bessel_i0e_ = P.BesselI0e()
+bessel_k0_ = P.BesselK0()
+bessel_k0e_ = P.BesselK0e()
+bessel_y0_ = P.BesselY0()
+bessel_y1_ = P.BesselY1()
+equal_ = P.Equal()
+isfinite_ = P.IsFinite()
+isnan_ = P.IsNan()
+same_type_shape_ = P.SameTypeShape()
+maximum_ = P.Maximum()
+minimum_ = P.Minimum()
+lerp_ = P.Lerp()
+tensor_round_ = P.Round()
+bessel_y0_ = P.BesselY0()
+bessel_y1_ = P.BesselY1()
+matrix_determinant_ = P.MatrixDeterminant()
+log_matrix_determinant_ = P.LogMatrixDeterminant()
+
 
 #####################################
 # Element-wise Operation Functions.
 #####################################
 
-
-addn_ = P.AddN()
 def addn(x):
     """
     Computes addition of all input tensors element-wise.
@@ -55,7 +125,6 @@ def addn(x):
     return addn_(x)
 
 
-absolute = P.Abs()
 def abs(x):
     r"""
     Returns absolute value of a tensor element-wise.
@@ -86,7 +155,6 @@ def abs(x):
     return absolute(x)
 
 
-tensor_add = P.Add()
 def add(x, y):
     r"""
     Adds two input tensors element-wise.
@@ -142,7 +210,6 @@ def add(x, y):
     return tensor_add(x, y)
 
 
-neg_tensor = P.Neg()
 def neg(x):
     """
     Returns a tensor with negative values of the input tensor element-wise.
@@ -173,7 +240,35 @@ def neg(x):
     return neg_tensor(x)
 
 
-tensor_sub = P.Sub()
+def round(x):
+    r"""
+    Returns half to even of a tensor element-wise.
+
+    .. math::
+
+        out_i \approx x_i
+
+    Args:
+        x (Tensor): The input tensor.
+
+    Returns:
+        Tensor, has the same shape and type as the `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+         >>> x = Tensor(np.array([0.8, 1.5, 2.3, 2.5, -4.5]), mindspore.float32)
+         >>> output = ops.round(x)
+         >>> print(output)
+         [ 1.  2.  2.  2. -4.]
+    """
+    return tensor_round_(x)
+
+
 def sub(x, y):
     r"""
     Subtracts the second input tensor from the first input tensor element-wise.
@@ -218,7 +313,6 @@ def sub(x, y):
     return tensor_sub(x, y)
 
 
-tensor_mul = P.Mul()
 def mul(x, y):
     r"""
     Multiplies two tensors element-wise.
@@ -263,7 +357,6 @@ def mul(x, y):
     return tensor_mul(x, y)
 
 
-tensor_div = P.RealDiv()
 def div(x, y):
     """
     Divides the first input tensor by the second input tensor in floating-point type element-wise.
@@ -305,8 +398,6 @@ def div(x, y):
     return tensor_div(x, y)
 
 
-tensor_floordiv = P.FloorDiv()
-floordiv = tensor_floordiv
 def floor_div(x, y):
     """
     Divides the first input tensor by the second input tensor element-wise and round down to the closest integer.
@@ -350,8 +441,6 @@ def floor_div(x, y):
     return tensor_floordiv(x, y)
 
 
-tensor_pow = P.Pow()
-pows = tensor_pow
 def pow(x, y):
     r"""
     Calculates the `y` power of each element in `x`.
@@ -365,7 +454,6 @@ def pow(x, y):
         - The inputs must be two tensors or one tensor and one scalar.
         - When the inputs are two tensors,
           dtypes of them cannot be bool at the same time, and the shapes of them can be broadcast.
-        - When the inputs are one tensor and one scalar, the scalar could only be a constant.
 
     Args:
         x (Union[Tensor, number.Number, bool]): The first input is a number.Number or
@@ -382,7 +470,7 @@ def pow(x, y):
 
     Raises:
         TypeError: If `x` and `y` is not one of the following: Tensor, number.Number or bool.
-        ValueError: If `x` and `y` are not the same shape.
+        ValueError: If the shape of `x` and `y` are different.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -403,8 +491,6 @@ def pow(x, y):
     return tensor_pow(x, y)
 
 
-tensor_mod = P.FloorMod()
-floormod = tensor_mod
 def floor_mod(x, y):
     r"""
     Computes the remainder of division element-wise. It's a flooring divide.
@@ -456,7 +542,6 @@ def floor_mod(x, y):
     return tensor_mod(x, y)
 
 
-tensor_exp = P.Exp()
 def exp(x):
     r"""
     Returns exponential of a tensor element-wise.
@@ -487,7 +572,6 @@ def exp(x):
     return tensor_exp(x)
 
 
-tensor_expm1 = P.Expm1()
 def expm1(x):
     r"""
     Returns exponential then minus 1 of a tensor element-wise.
@@ -519,7 +603,6 @@ def expm1(x):
     return tensor_expm1(x)
 
 
-log_ = P.Log()
 def log(x):
     """
     Returns the natural logarithm of a tensor element-wise.
@@ -558,7 +641,6 @@ def log(x):
     return log_(x)
 
 
-floor_ = P.Floor()
 def floor(x):
     r"""
     Rounds a tensor down to the closest integer element-wise.
@@ -590,7 +672,6 @@ def floor(x):
     return floor_(x)
 
 
-logical_not_ = P.LogicalNot()
 def logical_not(x):
     """
     Computes the "logical NOT" of a tensor element-wise.
@@ -622,7 +703,6 @@ def logical_not(x):
     return logical_not_(x)
 
 
-logical_or_ = P.LogicalOr()
 def logical_or(x):
     """
     Computes the "logical OR" of two tensors element-wise.
@@ -665,7 +745,6 @@ def logical_or(x):
     return logical_or_(x)
 
 
-logical_and_ = P.LogicalAnd()
 def logical_and(x):
     r"""
     Computes the "logical AND" of two tensors element-wise.
@@ -708,7 +787,6 @@ def logical_and(x):
     return logical_and_(x)
 
 
-sin_ = P.Sin()
 def sin(x):
     r"""
     Computes sine of the input element-wise.
@@ -739,7 +817,6 @@ def sin(x):
     return sin_(x)
 
 
-cos_ = P.Cos()
 def cos(x):
     r"""
     Computes cosine of input element-wise.
@@ -773,7 +850,6 @@ def cos(x):
     return cos_(x)
 
 
-tan_ = P.Tan()
 def tan(x):
     r"""
     Computes tangent of `x` element-wise.
@@ -806,7 +882,6 @@ def tan(x):
     return tan_(x)
 
 
-asin_ = P.Asin()
 def asin(x):
     r"""
     Computes arcsine of input tensors element-wise.
@@ -839,7 +914,6 @@ def asin(x):
     return asin_(x)
 
 
-acos_ = P.ACos()
 def acos(x):
     r"""
     Computes arccosine of input tensors element-wise.
@@ -872,7 +946,6 @@ def acos(x):
     return acos_(x)
 
 
-atan_ = P.Atan()
 def atan(x):
     r"""
     Computes the trigonometric inverse tangent of the input element-wise.
@@ -905,7 +978,6 @@ def atan(x):
     return atan_(x)
 
 
-sinh_ = P.Sinh()
 def sinh(x):
     r"""
     Computes hyperbolic sine of the input element-wise.
@@ -936,7 +1008,6 @@ def sinh(x):
     return sinh_(x)
 
 
-cosh_ = P.Cosh()
 def cosh(x):
     r"""
     Computes hyperbolic cosine of input element-wise.
@@ -967,7 +1038,6 @@ def cosh(x):
     return cosh_(x)
 
 
-tanh_ = P.Tanh()
 def tanh(input_x):
     r"""
     Tanh activation function.
@@ -1003,7 +1073,6 @@ def tanh(input_x):
     return tanh_(input_x)
 
 
-asinh_ = P.Asinh()
 def asinh(x):
     r"""
     Computes inverse hyperbolic sine of the input element-wise.
@@ -1034,7 +1103,6 @@ def asinh(x):
     return asinh_(x)
 
 
-acosh_ = P.Acosh()
 def acosh(x):
     r"""
     Computes inverse hyperbolic cosine of the inputs element-wise.
@@ -1069,7 +1137,6 @@ def acosh(x):
     return acosh_(x)
 
 
-atanh_ = P.Atanh()
 def atanh(x):
     r"""
     Computes inverse hyperbolic tangent of the input element-wise.
@@ -1105,7 +1172,6 @@ def atanh(x):
     return atanh_(x)
 
 
-atan2_ = P.Atan2()
 def atan2(x, y):
     r"""
     Returns arctangent of x/y element-wise.
@@ -1143,7 +1209,6 @@ def atan2(x, y):
     return atan2_(x, y)
 
 
-bitwise_and_ = P.BitwiseAnd()
 def bitwise_and(x, y):
     r"""
     Returns bitwise `and` of two tensors element-wise.
@@ -1171,7 +1236,7 @@ def bitwise_and(x, y):
                       when data type conversion of Parameter is not supported.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([0, 0, 1, -1, 1, 1, 1]), mindspore.int16)
@@ -1183,7 +1248,6 @@ def bitwise_and(x, y):
     return bitwise_and_(x, y)
 
 
-bitwise_or_ = P.BitwiseOr()
 def bitwise_or(x, y):
     r"""
     Returns bitwise `or` of two tensors element-wise.
@@ -1210,7 +1274,7 @@ def bitwise_or(x, y):
                       when data type conversion of Parameter is not supported.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([0, 0, 1, -1, 1, 1, 1]), mindspore.int16)
@@ -1222,7 +1286,6 @@ def bitwise_or(x, y):
     return bitwise_or_(x, y)
 
 
-bitwise_xor_ = P.BitwiseXor()
 def bitwise_xor(x, y):
     r"""
     Returns bitwise `xor` of two tensors element-wise.
@@ -1249,7 +1312,7 @@ def bitwise_xor(x, y):
                       when data type conversion of Parameter is not supported.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([0, 0, 1, -1, 1, 1, 1]), mindspore.int16)
@@ -1261,7 +1324,6 @@ def bitwise_xor(x, y):
     return bitwise_xor_(x, y)
 
 
-invert_ = P.Invert()
 def invert(x):
     r"""
     Flips all bits of input tensor element-wise.
@@ -1292,7 +1354,6 @@ def invert(x):
     return invert_(x)
 
 
-erf_ = P.Erf()
 def erf(x):
     r"""
     Computes the Gauss error function of `x` element-wise.
@@ -1313,7 +1374,7 @@ def erf(x):
         TypeError: If dtype of `x` is neither float16 nor float32.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([-1, 0, 1, 2, 3]), mindspore.float32)
@@ -1324,7 +1385,6 @@ def erf(x):
     return erf_(x)
 
 
-erfc_ = P.Erfc()
 def erfc(x):
     r"""
     Computes the complementary error function of `x` element-wise.
@@ -1345,7 +1405,7 @@ def erfc(x):
         TypeError: If dtype of `x` is not float16 or float32.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([-1, 0, 1, 2, 3]), mindspore.float32)
@@ -1356,12 +1416,286 @@ def erfc(x):
     return erfc_(x)
 
 
+def bessel_j0(x):
+    r"""
+    Computes the Bessel j0 function of x element-wise.
+
+    Args:
+        x (Tensor): The input tensor. The data type must be float16, float32 or float64.
+            :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+
+    Returns:
+        Tensor, has the same shape and dtype as the `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is not float16, float32 or float64.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([0.5, 1., 2., 4.]), mindspore.float32)
+        >>> output = ops.bessel_j0(x)
+        >>> print(output)
+        [1.8427168e+00 1.0000000e+00 1.5728319e-01 4.6912432e-03 2.2351742e-05]
+    """
+    return bessel_j0_(x)
+
+
+def bessel_j1(x):
+    r"""
+    Computes the Bessel j1 function of x element-wise.
+
+    Args:
+        x (Tensor): The input tensor. The data type must be float16, float32 or float64.
+            :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+
+    Returns:
+        Tensor, has the same shape and dtype as the `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is not float16, float32 or float64.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([0.5, 1., 2., 4.]), mindspore.float32)
+        >>> output = ops.bessel_j1(x)
+        >>> print(output)
+        [0.24226846,  0.44005059,  0.57672481, -0.06604333]
+    """
+    return bessel_j1_(x)
+
+
+def bessel_i0(x):
+    r"""
+    Computes the Bessel i0 function of x element-wise.
+
+    Args:
+        x (Tensor): The input tensor. The data type must be float16, float32 or float64.
+            :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+
+    Returns:
+        Tensor, has the same shape and dtype as the `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is not float16, float32 or float64.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([-1, -0.5, 0.5, 1]), mindspore.float32)
+        >>> output = ops.bessel_i0(x)
+        >>> print(output)
+        [1.26606588, 1.06348337, 1.06348337, 1.26606588]
+    """
+    return bessel_i0_(x)
+
+
+def bessel_i0e(x):
+    r"""
+    Computes the Bessel i0e function of x element-wise.
+
+    Args:
+        x (Tensor): The input tensor. The data type must be float16, float32 or float64.
+            :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+
+    Returns:
+        Tensor, has the same shape and dtype as the `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is not float16, float32 or float64.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([-1, -0.5, 0.5, 1]), mindspore.float32)
+        >>> output = ops.bessel_i0e(x)
+        >>> print(output)
+        [0.46575961, 0.64503527, 0.64503527, 0.46575961]
+    """
+    return bessel_i0e_(x)
+
+
+def bessel_k0(x):
+    r"""
+    Computes the Bessel k0 function of x element-wise.
+
+    Args:
+        x (Tensor): The input tensor. The data type must be float16, float32 or float64.
+            :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+
+    Returns:
+        Tensor, has the same shape and dtype as the `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is not float16, float32 or float64.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([0.5, 1., 2., 4.]), mindspore.float32)
+        >>> output = ops.bessel_k0(x)
+        >>> print(output)
+        [0.92441907, 0.42102444, 0.11389387, 0.01115968]
+    """
+    return bessel_k0_(x)
+
+
+def bessel_k0e(x):
+    r"""
+    Computes the Bessel k0e function of x element-wise.
+
+    Args:
+        x (Tensor): The input tensor. The data type must be float16, float32 or float64.
+            :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+
+    Returns:
+        Tensor, has the same shape and dtype as the `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is not float16, float32 or float64.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([0.5, 1., 2., 4.]), mindspore.float32)
+        >>> output = ops.bessel_k0e(x)
+        >>> print(output)
+        [1.52410939, 1.14446308, 0.84156822, 0.60929767]
+    """
+    return bessel_k0e_(x)
+
+
+def bessel_y0(x):
+    r"""
+    Computes the Bessel y0 function of x element-wise.
+
+    Args:
+        x (Tensor): The input tensor. The data type must be float16, float32 or float64.
+            :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+
+    Returns:
+        Tensor, has the same shape and dtype as the `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is not float16, float32 or float64.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([0.5, 1., 2., 4.]), mindspore.float32)
+        >>> output = ops.bessel_y0(x)
+        >>> print(output)
+        [-0.44451874  0.08825696  0.51037567  -0.01694074]
+    """
+    return bessel_y0_(x)
+
+
+def bessel_y1(x):
+    r"""
+    Computes the Bessel y1 function of x element-wise.
+
+    Args:
+        x (Tensor): The input tensor. The data type must be float16, float32 or float64.
+            :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+
+    Returns:
+        Tensor, has the same shape and dtype as the `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is not float16, float32 or float64.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([0.5, 1., 2., 4.]), mindspore.float32)
+        >>> output = ops.bessel_y1(x)
+        >>> print(output)
+        [-1.47147239  -0.78121282  -0.10703243  0.39792571]
+    """
+    return bessel_y1_(x)
+
+
+def matrix_determinant(x):
+    """
+    Computes the determinant of one or more square matrices.
+
+    Args:
+        x (Tensor): A matrix to be calculated. The matrix must be at least two dimensions, and the last two
+          dimensions must be the same size.
+
+    Returns:
+       y (Tensor): The shape is `x_shape[:-2]`, the dtype is same as `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        ValueError: If the last two dimensions of `x` is not same size.
+        ValueError: If the dimension of `x` is less than 2.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor(np.array([[[-4.5, -1.5], [7.0, 6.0]], [[2.5, 0.5], [3.0, 9.0]]]), mindspore.float32)
+        >>> output = ops.matrix_determinant(input_x)
+        >>> print(output)
+        [-16.5 21. ]
+    """
+    return matrix_determinant_(x)
+
+
+def log_matrix_determinant(x):
+    """
+    Computes the sign and the log of the absolute value of the determinant of one or more square matrices.
+
+    Args:
+        x (Tensor): A matrix to be calculated. The matrix must be at least two dimensions, and the last two
+          dimensions must be the same size.
+
+    Returns:
+       sign (Tensor): The signs of the log determinants. The shape is `x_shape[:-2]`, the dtype is same as `x`.
+       y (Tensor): The absolute values of the log determinants. The shape is `x_shape[:-2]`, the dtype is same
+         as `x`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        ValueError: If the last two dimensions of `x` is not same size.
+        ValueError: If the dimension of `x` is less than 2.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor(np.array([[[-4.5, -1.5], [7.0, 6.0]], [[2.5, 0.5], [3.0, 9.0]]]), mindspore.float32)
+        >>> output = ops.log_matrix_determinant(input_x)
+        >>> print(output)
+        (Tensor(shape=[2], dtype=Float32, value= [-1.00000000e+00,  1.00000000e+00]), Tensor(shape=[2], dtype=Float32,
+        value= [ 2.80336046e+00,  3.04452229e+00]))
+    """
+    return log_matrix_determinant_(x)
+
+
 #####################################
 # Comparison Operation Functions.
 #####################################
 
 
-tensor_lt = P.Less()
 def less(x, y):
     r"""
     Computes the boolean value of :math:`x < y` element-wise.
@@ -1405,7 +1739,6 @@ def less(x, y):
     return tensor_lt(x, y)
 
 
-tensor_le = P.LessEqual()
 def le(x, y):
     r"""
     Computes the boolean value of :math:`x <= y` element-wise.
@@ -1452,7 +1785,6 @@ def le(x, y):
     return tensor_le(x, y)
 
 
-tensor_gt = P.Greater()
 def gt(x, y):
     r"""
     Compare the value of the input parameters :math:`x,y` element-wise, and the output result is a bool value.
@@ -1502,7 +1834,6 @@ def gt(x, y):
     return tensor_gt(x, y)
 
 
-tensor_ge = P.GreaterEqual()
 def ge(x, y):
     r"""
     Computes the boolean value of :math:`x >= y` element-wise.
@@ -1546,7 +1877,6 @@ def ge(x, y):
     return tensor_ge(x, y)
 
 
-equal_ = P.Equal()
 def equal(x, y):
     r"""
     Computes the equivalence between two tensors element-wise.
@@ -1595,7 +1925,6 @@ def equal(x, y):
     return equal_(x, y)
 
 
-not_equal = P.NotEqual()
 def ne(x, y):
     r"""
     Computes the non-equivalence of two tensors element-wise.
@@ -1643,7 +1972,6 @@ def ne(x, y):
     return not_equal(x, y)
 
 
-isfinite_ = P.IsFinite()
 def isfinite(x):
     r"""
     Determines which elements are finite for each position.
@@ -1677,7 +2005,6 @@ def isfinite(x):
     return isfinite_(x)
 
 
-isnan_ = P.IsNan()
 def isnan(x):
     r"""
     Determines which elements are NaN for each position.
@@ -1713,7 +2040,6 @@ def isnan(x):
     return isnan_(x)
 
 
-same_type_shape_ = P.SameTypeShape()
 def same_type_shape(input_x, input_y):
     """
     Checks whether the data type and shape of two tensors are the same.
@@ -1744,7 +2070,6 @@ def same_type_shape(input_x, input_y):
     return same_type_shape_(input_x, input_y)
 
 
-maximum_ = P.Maximum()
 def maximum(x, y):
     """
     Computes the maximum of input tensors element-wise.
@@ -1794,7 +2119,6 @@ def maximum(x, y):
     return maximum_(x, y)
 
 
-minimum_ = P.Minimum()
 def minimum(x, y):
     r"""
     Computes the minimum of input tensors element-wise.
@@ -1844,9 +2168,114 @@ def minimum(x, y):
     return minimum_(x, y)
 
 
+def cdist(x, y, p=2.0):
+    """
+    Computes batched the p-norm distance between each pair of the two collections of row vectors.
+
+    Refer to :func:`mindspore.ops.cdist` for more detal
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))
+        >>> input_y = Tensor(np.array([[[3.0, 3.0], [3.0, 3.0]]]).astype(np.float32))
+        >>> output = ops.cdist(input_x, input_y, 2.0)
+        >>> print(output)
+        [[[2.8284273 2.8284273]
+          [1.4142137 1.4142137]]]
+    """
+
+    cdist_ = P.Cdist(p)
+    return cdist_(x, y)
+
+
+def lerp(start, end, weight):
+    """
+    Does a linear interpolation of two tensors start and end based on a float or tensor weight.
+
+    If `weight` is a tensor, the shapes of three inputs need to be broadcast;
+    If `weight` is a float, the shapes of `start` and `end` need to be broadcast.
+
+    .. math::
+
+        output_{i} = start_{i} + weight_{i} * (end_{i} - start_{i})
+
+    Args:
+        start (Tensor) - The tensor with the starting points. Data type must be float16 or float32.
+        end (Tensor) - The tensor with the ending points. Data type must be float16 or float32.
+        weight (Union[float, Tensor]) – The weight for the interpolation formula. Must be a float
+            or a scalar tensor with float16 or float32 data type.
+
+    Returns:
+        Tensor, has the same type and shape as input `start`.
+
+    Raises:
+        TypeError: If `start` or `end` is not a tensor.
+        TypeError: If `weight` is neither float nor tensor.
+        TypeError: If dtype of `start` or `end` is neither float16 nor float32.
+        TypeError: If dtype of `weight` is neither float16 nor float32 when it is a tensor.
+        TypeError: If `start` and `end` have different data types.
+        TypeError: If `start`, `end` and `weight` have different data types when `weight` is a tensor.
+        ValueError: If `end` could not be broadcast to a tensor with shape of `start`.
+        ValueError: If `weight` could not be broadcast to tensors with shapes of `start` and `end` when it is a tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> start = Tensor(np.array([1., 2., 3., 4.]), mindspore.float32)
+        >>> end = Tensor(np.array([10., 10., 10., 10.]), mindspore.float32)
+        >>> output = ops.lerp(start, end, 0.5)
+        >>> print(output)
+        [5.5 6. 6.5 7. ]
+    """
+    return lerp_(start, end, weight)
+
+
 #####################################
 # Reduction Operation Functions.
 #####################################
+
+def lp_norm(input_x, axis, p=2, keep_dims=False, epsilon=1e-12):
+    r"""
+    Returns the matrix norm or vector norm of a given tensor.
+
+    .. math::
+        output = sum(abs(input)**p)**(1/p)
+
+    Args:
+        input_x (Tensor): Input tensor.
+        axis (Union[int,list,tuple]): Specifies which dimension or dimensions of input to calculate the norm across.
+        p (int): The order of norm. Default: 2.
+        keep_dims (bool): Whether the output tensors have dim retained or not. Default: False.
+        epsilon (float): A value added to the denominator for numerical stability. Default: 1e-12.
+
+    Returns:
+        Tensor, has the same dtype as `input`, which shape depends on the args axis. For example, if the size of input
+        is (2, 3, 4), axis is [0, 1], Outputs' shape will be (4,).
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+        TypeError: If dtype of `input` is not one of: float16, float32.
+        TypeError: If `p` is not an int.
+        TypeError: If `axis` is not an int, a tuple or a list.
+        TypeError: If `axis` is a tuple or a list, but the element of `axis` is not an int.
+        TypeError: If `keep_dims` is not a bool.
+        ValueError: If the element of `axis` is out of the range [-len(input.shape), len(input.shape)).
+        ValueError: If the length of shape of `axis` is bigger than the length of shape of `input`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor(np.array([[[1.0, 2.0], [3.0, 4.0]], [[5.0, 6.0], [7.0, 8.0]]]).astype(np.float32))
+        >>> output = ops.lp_norm(input_x, 2, [0, 1])
+        >>> print(output)
+        [ 9.165152 10.954452]
+    """
+    lp_norm_ = P.LpNorm(axis, p, keep_dims, epsilon)
+    return lp_norm_(input_x)
 
 
 __all__ = [
@@ -1861,6 +2290,8 @@ __all__ = [
     'less',
     'tensor_le',
     'le',
+    'lerp',
+    'lp_norm',
     'tensor_gt',
     'gt',
     'tensor_ge',
@@ -1890,6 +2321,8 @@ __all__ = [
     'isfinite',
     'isnan',
     'log',
+    'log_matrix_determinant',
+    'matrix_determinant',
     'same_type_shape',
     'maximum',
     'minimum',
@@ -1910,11 +2343,21 @@ __all__ = [
     'acosh',
     'atanh',
     'atan2',
+    'round',
     'bitwise_and',
     'bitwise_or',
     'bitwise_xor',
     'invert',
     'erf',
-    'erfc'
+    'erfc',
+    'cdist',
+    'bessel_j0',
+    'bessel_j1',
+    'bessel_i0',
+    'bessel_i0e',
+    'bessel_k0',
+    'bessel_k0e',
+    'bessel_y0',
+    'bessel_y1'
 ]
 __all__.sort()

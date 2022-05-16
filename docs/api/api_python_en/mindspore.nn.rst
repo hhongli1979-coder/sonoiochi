@@ -109,12 +109,14 @@ Nonlinear Activation Function Layer
     mindspore.nn.ELU
     mindspore.nn.FastGelu
     mindspore.nn.GELU
+    mindspore.nn.Hardtanh
     mindspore.nn.HShrink
     mindspore.nn.HSigmoid
     mindspore.nn.HSwish
     mindspore.nn.LeakyReLU
     mindspore.nn.LogSigmoid
     mindspore.nn.LogSoftmax
+    mindspore.nn.Softsign
     mindspore.nn.PReLU
     mindspore.nn.ReLU
     mindspore.nn.ReLU6
@@ -182,6 +184,10 @@ Filling Layer
     :template: classtemplate.rst
 
     mindspore.nn.Pad
+    mindspore.nn.ConstantPad1d
+    mindspore.nn.ConstantPad2d
+    mindspore.nn.ConstantPad3d
+    mindspore.nn.ZeroPad2d
 
 Loss Function
 -------------
@@ -196,6 +202,7 @@ Loss Function
     mindspore.nn.CosineEmbeddingLoss
     mindspore.nn.DiceLoss
     mindspore.nn.FocalLoss
+    mindspore.nn.HuberLoss
     mindspore.nn.L1Loss
     mindspore.nn.MSELoss
     mindspore.nn.MultiClassDiceLoss

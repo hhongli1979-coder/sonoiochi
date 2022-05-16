@@ -23,8 +23,6 @@
 #include <functional>
 #include <iomanip>
 #include <limits>
-#include "include/ms_tensor.h"
-#include "include/version.h"
 #include "schema/model_generated.h"
 #include "src/common/common.h"
 #include "src/tensor.h"
@@ -81,6 +79,9 @@ int BenchmarkUnifiedApi::GenerateGLTexture(std::map<std::string, GLuint> *input_
 
 int BenchmarkUnifiedApi::FillGLTextureToTensor(std::map<std::string, GLuint> *gl_texture, mindspore::MSTensor *tensor,
                                                std::string name, void *data) {
+  MS_ASSERT(gl_texture != nullptr);
+  MS_ASSERT(tensor != nullptr);
+
   auto image_id = 0;
 
   int width = 1, height = 1, channel = 1;
@@ -785,7 +786,7 @@ int BenchmarkUnifiedApi::MarkPerformance() {
   }
 
   if (flags_->loop_count_ > 0) {
-    time_avg /= flags_->loop_count_;
+    time_avg /= static_cast<size_t>(flags_->loop_count_);
     MS_LOG(INFO) << "Model = " << flags_->model_file_.substr(flags_->model_file_.find_last_of(DELIM_SLASH) + 1).c_str()
                  << ", NumThreads = " << flags_->num_threads_ << ", MinRunTime = " << time_min / kFloatMSEC
                  << ", MaxRuntime = " << time_max / kFloatMSEC << ", AvgRunTime = " << time_avg / kFloatMSEC;
@@ -959,8 +960,8 @@ int BenchmarkUnifiedApi::ParallelInference(std::shared_ptr<mindspore::Context> c
 
   // model runner init
   auto runner_config = std::make_shared<RunnerConfig>();
-  runner_config->context = context;
-  runner_config->workers_num = flags_->workers_num_;
+  runner_config->SetContext(context);
+  runner_config->SetWorkersNum(flags_->workers_num_);
   auto model_init_start = GetTimeUs();
   auto ret = model_runner_.Init(flags_->model_file_, runner_config);
   MS_CHECK_FALSE_MSG(ret != kSuccess, RET_ERROR, "model pool init failed.");
@@ -1147,52 +1148,107 @@ int BenchmarkUnifiedApi::RunBenchmark() {
 }
 
 int BenchmarkUnifiedApi::InitTimeProfilingCallbackParameter() {
-  // before callback
-  ms_before_call_back_ = [&](const std::vector<mindspore::MSTensor> &before_inputs,
-                             const std::vector<mindspore::MSTensor> &before_outputs,
-                             const MSCallBackParam &call_param) {
-    if (before_inputs.empty()) {
-      MS_LOG(INFO) << "The num of beforeInputs is empty";
-    }
-    if (before_outputs.empty()) {
-      MS_LOG(INFO) << "The num of beforeOutputs is empty";
-    }
-    if (op_times_by_type_.find(call_param.node_type) == op_times_by_type_.end()) {
-      op_times_by_type_.insert(std::make_pair(call_param.node_type, std::make_pair(0, 0.0f)));
-    }
-    if (op_times_by_name_.find(call_param.node_name) == op_times_by_name_.end()) {
-      op_times_by_name_.insert(std::make_pair(call_param.node_name, std::make_pair(0, 0.0f)));
-    }
+  if (flags_->inter_op_parallel_num_ > 1) {
+    // before callback
+    ms_before_call_back_ = [&](const std::vector<mindspore::MSTensor> &before_inputs,
+                               const std::vector<mindspore::MSTensor> &before_outputs,
+                               const MSCallBackParam &call_param) {
+      if (before_inputs.empty()) {
+        MS_LOG(INFO) << "The num of beforeInputs is empty";
+      }
+      if (before_outputs.empty()) {
+        MS_LOG(INFO) << "The num of beforeOutputs is empty";
+      }
+      {
+        std::lock_guard<std::mutex> _l(op_times_mutex_);
+        if (op_times_by_type_.find(call_param.node_type) == op_times_by_type_.end()) {
+          op_times_by_type_.insert(std::make_pair(call_param.node_type, std::make_pair(0, 0.0f)));
+        }
+        if (op_times_by_name_.find(call_param.node_name) == op_times_by_name_.end()) {
+          op_times_by_name_.insert(std::make_pair(call_param.node_name, std::make_pair(0, 0.0f)));
+        }
+        op_start_times_by_name_[call_param.node_name] = GetTimeUs();
+        op_call_times_total_++;
+      }
+      return true;
+    };
 
-    op_call_times_total_++;
-    op_begin_ = GetTimeUs();
-    return true;
-  };
+    // after callback
+    ms_after_call_back_ = [&](const std::vector<mindspore::MSTensor> &after_inputs,
+                              const std::vector<mindspore::MSTensor> &after_outputs,
+                              const MSCallBackParam &call_param) {
+      uint64_t opEnd = GetTimeUs();
 
-  // after callback
-  ms_after_call_back_ = [&](const std::vector<mindspore::MSTensor> &after_inputs,
-                            const std::vector<mindspore::MSTensor> &after_outputs, const MSCallBackParam &call_param) {
-    uint64_t opEnd = GetTimeUs();
+      if (after_inputs.empty()) {
+        MS_LOG(INFO) << "The num of after inputs is empty";
+      }
+      if (after_outputs.empty()) {
+        MS_LOG(INFO) << "The num of after outputs is empty";
+      }
+      {
+        std::lock_guard<std::mutex> _l(op_times_mutex_);
+        float cost = static_cast<float>(opEnd - op_start_times_by_name_[call_param.node_name]) / kFloatMSEC;
+        if (flags_->device_ == "GPU") {
+          auto gpu_param = reinterpret_cast<const GPUCallBackParam &>(call_param);
+          cost = static_cast<float>(gpu_param.execute_time);
+        }
+        op_cost_total_ += cost;
+        op_times_by_type_[call_param.node_type].first++;
+        op_times_by_type_[call_param.node_type].second += cost;
+        op_times_by_name_[call_param.node_name].first++;
+        op_times_by_name_[call_param.node_name].second += cost;
+      }
+      return true;
+    };
+  } else {
+    // before callback
+    ms_before_call_back_ = [&](const std::vector<mindspore::MSTensor> &before_inputs,
+                               const std::vector<mindspore::MSTensor> &before_outputs,
+                               const MSCallBackParam &call_param) {
+      if (before_inputs.empty()) {
+        MS_LOG(INFO) << "The num of beforeInputs is empty";
+      }
+      if (before_outputs.empty()) {
+        MS_LOG(INFO) << "The num of beforeOutputs is empty";
+      }
+      if (op_times_by_type_.find(call_param.node_type) == op_times_by_type_.end()) {
+        op_times_by_type_.insert(std::make_pair(call_param.node_type, std::make_pair(0, 0.0f)));
+      }
+      if (op_times_by_name_.find(call_param.node_name) == op_times_by_name_.end()) {
+        op_times_by_name_.insert(std::make_pair(call_param.node_name, std::make_pair(0, 0.0f)));
+      }
 
-    if (after_inputs.empty()) {
-      MS_LOG(INFO) << "The num of after inputs is empty";
-    }
-    if (after_outputs.empty()) {
-      MS_LOG(INFO) << "The num of after outputs is empty";
-    }
+      op_call_times_total_++;
+      op_begin_ = GetTimeUs();
+      return true;
+    };
 
-    float cost = static_cast<float>(opEnd - op_begin_) / kFloatMSEC;
-    if (flags_->device_ == "GPU") {
-      auto gpu_param = reinterpret_cast<const GPUCallBackParam &>(call_param);
-      cost = static_cast<float>(gpu_param.execute_time);
-    }
-    op_cost_total_ += cost;
-    op_times_by_type_[call_param.node_type].first++;
-    op_times_by_type_[call_param.node_type].second += cost;
-    op_times_by_name_[call_param.node_name].first++;
-    op_times_by_name_[call_param.node_name].second += cost;
-    return true;
-  };
+    // after callback
+    ms_after_call_back_ = [&](const std::vector<mindspore::MSTensor> &after_inputs,
+                              const std::vector<mindspore::MSTensor> &after_outputs,
+                              const MSCallBackParam &call_param) {
+      uint64_t opEnd = GetTimeUs();
+
+      if (after_inputs.empty()) {
+        MS_LOG(INFO) << "The num of after inputs is empty";
+      }
+      if (after_outputs.empty()) {
+        MS_LOG(INFO) << "The num of after outputs is empty";
+      }
+
+      float cost = static_cast<float>(opEnd - op_begin_) / kFloatMSEC;
+      if (flags_->device_ == "GPU") {
+        auto gpu_param = reinterpret_cast<const GPUCallBackParam &>(call_param);
+        cost = static_cast<float>(gpu_param.execute_time);
+      }
+      op_cost_total_ += cost;
+      op_times_by_type_[call_param.node_type].first++;
+      op_times_by_type_[call_param.node_type].second += cost;
+      op_times_by_name_[call_param.node_name].first++;
+      op_times_by_name_[call_param.node_name].second += cost;
+      return true;
+    };
+  }
   return RET_OK;
 }
 

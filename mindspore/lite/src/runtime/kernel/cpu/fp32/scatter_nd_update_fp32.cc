@@ -17,7 +17,7 @@
 #include "src/runtime/kernel/cpu/fp32/scatter_nd_update_fp32.h"
 #include <cstring>
 #include "schema/model_generated.h"
-#include "src/kernel_registry.h"
+#include "src/runtime/kernel_registry.h"
 #include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH;
@@ -169,6 +169,7 @@ int ScatterNdUpdateCPUKernel::Run() {
   return ret;
 }
 
+REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_ScatterNdUpdate, LiteKernelCreator<ScatterNdUpdateCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_ScatterNdUpdate, LiteKernelCreator<ScatterNdUpdateCPUKernel>)
 #ifdef ENABLE_FP16
 REG_KERNEL(kCPU, kNumberTypeFloat16, PrimitiveType_ScatterNdUpdate, LiteKernelCreator<ScatterNdUpdateCPUKernel>)

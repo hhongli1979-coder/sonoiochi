@@ -65,6 +65,9 @@ class TCPComm {
   // The flag sync means if the message is sent directly or added to the task queue.
   ssize_t Send(MessageBase *msg, bool sync = false);
 
+  // Force the data in the send buffer to be sent out.
+  bool Flush(const std::string &dst_url);
+
   // Set the message processing handler.
   void SetMessageHandler(const MessageHandler &handler);
 
@@ -88,10 +91,10 @@ class TCPComm {
   static void DropMessage(MessageBase *msg);
 
   // Read and write events.
-  static void ReadCallBack(void *conn);
-  static void WriteCallBack(void *conn);
+  void ReadCallBack(void *conn);
+  void WriteCallBack(void *conn);
   // Connected and Disconnected events.
-  static void EventCallBack(void *conn);
+  void EventCallBack(void *conn);
 
   // The server url.
   std::string url_;

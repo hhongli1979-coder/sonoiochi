@@ -133,6 +133,9 @@ int Benchmark::GenerateGLTexture(std::map<std::string, GLuint> *input_gl_texture
 
 int Benchmark::FillGLTextureToTensor(std::map<std::string, GLuint> *gl_texture, mindspore::tensor::MSTensor *tensor,
                                      std::string name, void *data) {
+  MS_ASSERT(gl_texture != nullptr);
+  MS_ASSERT(tensor != nullptr);
+
   auto image_id = 0;
 
   int width = 1, height = 1, channel = 1;
@@ -228,7 +231,6 @@ int Benchmark::ReadGLTextureFile(std::map<std::string, GLuint> *input_gl_texture
     }
   }
   for (const auto &output : ms_outputs_) {
-    MS_ASSERT(tensor != nullptr);
     auto status = FillGLTextureToTensor(output_gl_texture, output.second, output.first);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "Fill GLTexture to output tensor" << status;
@@ -544,7 +546,7 @@ int Benchmark::MarkPerformance() {
   }
 
   if (flags_->loop_count_ > 0) {
-    time_avg /= flags_->loop_count_;
+    time_avg /= static_cast<size_t>(flags_->loop_count_);
     MS_LOG(INFO) << "Model = " << flags_->model_file_.substr(flags_->model_file_.find_last_of(DELIM_SLASH) + 1).c_str()
                  << ", NumThreads = " << flags_->num_threads_ << ", MinRunTime = " << time_min / 1000.0f
                  << ", MaxRuntime = " << time_max / 1000.0f << ", AvgRunTime = " << time_avg / 1000.0f;

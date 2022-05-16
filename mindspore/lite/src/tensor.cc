@@ -101,7 +101,7 @@ Tensor *Tensor::CopyTensor(const Tensor &src_tensor, bool copy_data, AllocatorPt
 }
 
 Tensor::~Tensor() {
-  FreeData();
+  FreeData(false);
   this->data_ = nullptr;
 }
 
@@ -257,7 +257,7 @@ size_t Tensor::Size() const {
     MS_LOG(INFO) << "Element number of tensor should large than 0 : " << element_num << ", shape: " << shape_;
     return 0;
   }
-  return element_size * element_num;
+  return element_size * static_cast<size_t>(element_num);
 }
 
 int64_t Tensor::ElementsNum() const {
@@ -404,14 +404,14 @@ int Tensor::MallocData(const AllocatorPtr allocator) {
   return RET_OK;
 }
 
-void Tensor::FreeData() {
+void Tensor::FreeData(bool is_force) {
   if (IS_RUNTIME_ALLOCATOR(allocator_)) {
     return;
   }
   if (this->data_ != nullptr && this->own_data_) {
     if (this->allocator_ != nullptr) {
-      if (allocator_->DecRefCount(this->data_, 1) <= 0) {
-        allocator_->Free(this->data_);
+      if (is_force || allocator_->DecRefCount(this->data_, 1) <= 0) {
+        allocator_->Free(this->data_);  // Due to existing various allocator, here do not set data to nullptr.
       }
       if (!IS_STATIC_ALLOCATOR(allocator_) || allocator_->RefCount(this->data_) != 0) {
         this->data_ = nullptr;
@@ -454,7 +454,7 @@ void Tensor::DecRefCount() {
   }
   int tensor_ref_count = --ref_count_;
   if (tensor_ref_count <= 0) {
-    FreeData();
+    FreeData(false);
   } else if (allocator_ != nullptr) {
     (void)allocator_->DecRefCount(this->data_, 1);
   }

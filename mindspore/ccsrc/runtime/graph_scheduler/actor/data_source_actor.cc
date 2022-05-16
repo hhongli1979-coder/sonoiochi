@@ -148,7 +148,7 @@ void DeviceQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *co
   // Copy data from device queue by data kernel launching.
   try {
     auto ret = device_contexts_[0]->LaunchKernel(data_kernel_, launch_info_.inputs_, launch_info_.workspaces_,
-                                                 launch_info_.outputs_, common::AnfAlgo::IsDynamicShape(data_kernel_));
+                                                 launch_info_.outputs_);
     if (!ret) {
       std::string error_info = "Launch kernel failed: " + data_kernel_->fullname_with_scope();
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
@@ -167,8 +167,8 @@ void DeviceQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *co
 
   if (common::AnfAlgo::IsDynamicShape(data_kernel_)) {
     kernel::UpdateNodeShape(data_kernel_);
-    UpdateOutputAddrSize(kernel_info_, data_kernel_);
-    UpdateInternalParameterShape(internal_parameters_, data_kernel_);
+    AnfAlgo::UpdateOutputAddrSize(kernel_info_, data_kernel_);
+    AnfAlgo::UpdateInternalParameterShape(internal_parameters_, data_kernel_);
   }
   PostRun(context);
 }

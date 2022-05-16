@@ -18,6 +18,38 @@
 from mindspore.ops.primitive import constexpr
 from mindspore.ops import operations as P
 import mindspore.common.dtype as mstype
+from ...common import Tensor
+from ..operations.array_ops import NonZero
+
+eye_ = P.Eye()
+fill_ = P.Fill()
+ones_ = P.Ones()
+ones_like_ = P.OnesLike()
+tile_ = P.Tile()
+size_ = P.Size()
+shape_ = P.Shape()
+rank_ = P.Rank()
+tensor_shape = P.TensorShape()
+reshape_ = P.Reshape()
+tensor_slice = P.Slice()
+expand_dims_ = P.ExpandDims()
+transpose_ = P.Transpose()
+scatter_max_ = P.ScatterMax()
+scatter_min_ = P.ScatterMin()
+scatter_nd_ = P.ScatterNd()
+gather_ = P.Gather()
+gather_d_ = P.GatherD()
+gather_nd_ = P.GatherNd()
+tensor_scatter_add_ = P.TensorScatterAdd()
+nonzero_ = NonZero()
+scalar_cast_ = P.ScalarCast()
+tensor_scatter_div_ = P.TensorScatterDiv()
+scalar_to_array_ = P.ScalarToArray()
+scalar_to_tensor_ = P.ScalarToTensor()
+tuple_to_array_ = P.TupleToArray()
+masked_fill_ = P.MaskedFill()
+matrix_band_part_ = P.array_ops.MatrixBandPart()
+ger_ = P.Ger()
 
 
 @constexpr
@@ -33,7 +65,6 @@ def get_x_shape(x_shape):
 ##############################
 
 
-eye_ = P.Eye()
 def eye(n, m, t):
     """
     Creates a tensor with ones on the diagonal and zeros in the rest.
@@ -75,7 +106,48 @@ def eye(n, m, t):
     return eye_(n, m, t)
 
 
-fill_ = P.Fill()
+def matrix_band_part(x, lower, upper):
+    r"""
+    Copy a tensor setting everything outside a central band in each innermost matrix to zero.
+
+    Args:
+        - **x** (Tensor) - Input tensor. :math:`(*, m, n)` where :math:`*` means, any number of additional dimensions.
+          The data type must be float16, float32, float64, int32 or int64.
+        - **lower** (int) - Number of subdiagonals to keep. It must be int32 or int64.
+          If negative, keep entire lower triangle.
+        - **upper** (int) - Number of superdiagonals to keep. It must be int32 or int64.
+          If negative, keep entire upper triangle.
+
+    Returns:
+        Tensor, has the same type and shape as input shape value.
+
+    Raises:
+        TypeError: If dtype of `x` is not one of float16, float32, float64, int32 or int64.
+        TypeError: If dtype of `lower` is not int32 or int64.
+        TypeError: If dtype of `upper` is not int32 or int64.
+        ValueError: If the shape of `x` is not greater than or equal to 2D.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> from mindspore.ops import functional as F
+        >>> x = np.ones([2, 4, 4]).astype(np.float32)
+        >>> output = F.matrix_band_part(Tensor(x), 2, 1)
+        >>> print(output)
+        [[[1. 1. 0. 0.]
+          [1. 1. 1. 0.]
+          [1. 1. 1. 1.]
+          [0. 1. 1. 1.]]
+
+         [[1. 1. 0. 0.]
+          [1. 1. 1. 0.]
+          [1. 1. 1. 1.]
+          [0. 1. 1. 1.]]]
+    """
+    return matrix_band_part_(x, lower, upper)
+
+
 def fill(type, shape, value):
     """
     Create a Tensor of the specified shape and fill it with the specified value.
@@ -110,7 +182,6 @@ def fill(type, shape, value):
     return fill_(type, shape, value)
 
 
-ones_ = P.Ones()
 def ones(shape, type):
     r"""
     Creates a tensor filled with value ones.
@@ -145,7 +216,6 @@ def ones(shape, type):
     return ones_(shape, type)
 
 
-ones_like_ = P.OnesLike()
 def ones_like(input_x):
     """
     Returns a Tensor with a value of 1 and its shape and data type is the same as the input.
@@ -172,7 +242,6 @@ def ones_like(input_x):
     return ones_like_(input_x)
 
 
-tile_ = P.Tile()
 def tile(input_x, multiples):
     r"""
     Replicates an input tensor with given multiples times.
@@ -240,6 +309,42 @@ def tile(input_x, multiples):
     return tile_(input_x, multiples)
 
 
+range_ = P.Range()
+
+
+def range(start, limit, delta):
+    r"""
+    Creates a sequence of numbers that begins at `start` and extends by increments of
+    `delta` up to but not including `limit`.
+
+    The types of all 3 inputs must be the same. The type of the resulting tensor is
+    the same as the type of the inputs.
+
+    Args:
+        start (Tensor): A scalar Tensor. The first number in the sequence. Must have
+          type: int32 or float32.
+        limit (Tensor): - A scalar Tensor. Upper limit of the sequence, exclusive. Must
+          have type: int32 or float32.
+        delta (Tensor): - A scalar Tensor. Number that increments `start`. Must have
+          type: int32 or float32.
+
+    Returns:
+        A 1-D Tensor, with the same type as the inputs.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> start = Tensor(0, mstype.int32)
+        >>> limit = Tensor(10, mstype.int32)
+        >>> delta = Tensor(4, mstype.int32)
+        >>> output = ops.range(start, limit, delta)
+        >>> print(output)
+        [0, 4, 8]
+    """
+    return range_(start, limit, delta)
+
+
 ##############################
 # Tensor Operation Functions.
 ##############################
@@ -303,7 +408,46 @@ def unique(x):
     return y, idx
 
 
-size_ = P.Size()
+def ger(x1, x2):
+    r"""
+    Ger product of `x1` and `x2`. Calculate the outer product of two arrays. If `x1` is a 1D Tensor of
+    shape :math:`(m,)` and `x2` is a 1D Tensor of shape :math:`(n,)`, then `output` must be a 2D Tensor of shape
+    :math:`(m, n)`. If `x1` is a Tensor of shape :math:`(*B, m)` and `x2` is a Tensor of shape :math:`(*B, n)`, then
+    `output` must be a Tensor of shape :math:`(*B, m, n)`.
+
+    Notes:
+        In Ascend, batch dimension input is not supported. Specifically, `x1` and `x2` are both required to be 1D input
+        Tensors.
+
+    Args:
+        x1 (Tensor): input Tensor, with dtype of float16 or float32.
+        x2 (Tensor): input Tensor, with dtype of float16 or float32.
+
+    Returns:
+        Tensor, output matrix with the same dtype as inputs. With `x1` shape :math:`(*B, m)` and
+        `x2` shape of :math:`(*B, n)`, the `output` has shape :math:`(*B, m, n)`.
+
+    Raises:
+        TypeError: If `x1` or `x2` is not a Tensor.
+        TypeError: If the dtype of `x1` and `x2` is neither float16 nor float32.
+        ValueError: If the batch dimension shapes :math:`(*B,)` of `x1` and `x2` are different.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x1 = Tensor([1., 2., 3., 4.], mindspore.float32)
+        >>> x2 = Tensor([1., 2., 3.], mindspore.float32)
+        >>> output = ops.ger(x1, x2)
+        >>> print(output)
+        [[ 1.  2.  3.]
+         [ 2.  4.  6.]
+         [ 3.  6.  9.]
+         [ 4.  8. 12.]]
+    """
+    return ger_(x1, x2)
+
+
 def size(input_x):
     r"""
     Returns a Scalar of type int that represents the size of the input Tensor and the total number of elements in the
@@ -332,7 +476,6 @@ def size(input_x):
     return size_(input_x)
 
 
-shape_ = P.Shape()
 def shape(input_x):
     """
     Returns the shape of the input tensor. And it used to be static shape.
@@ -363,7 +506,6 @@ def shape(input_x):
     return shape_(input_x)
 
 
-tensor_shape = P.TensorShape()
 def dyn_shape(input_x):
     """
     Returns the shape of the input tensor.
@@ -389,7 +531,6 @@ def dyn_shape(input_x):
     return tensor_shape(input_x)
 
 
-rank_ = P.Rank()
 def rank(input_x):
     """
     Returns the rank of a tensor.
@@ -420,7 +561,6 @@ def rank(input_x):
     return rank_(input_x)
 
 
-reshape_ = P.Reshape()
 def reshape(input_x, input_shape):
     """
     Rearranges the input Tensor based on the given shape.
@@ -455,7 +595,124 @@ def reshape(input_x, input_shape):
     return reshape_(input_x, input_shape)
 
 
-tensor_slice = P.Slice()
+zeros_like = P.ZerosLike()
+cast = P.Cast()
+tensor_select = P.Select()
+
+
+@constexpr
+def _check_select_type_match(scalar, tensor_type, scalar_name, tensor_name):
+    if isinstance(scalar, int) and tensor_type != mstype.int32:
+        raise TypeError(f"For functional operator[select], the input[{scalar_name}] is int, "
+                        f"then the input[{tensor_name}] must be a Tensor of int32.")
+    if isinstance(scalar, float) and tensor_type != mstype.float32:
+        raise TypeError(f"For functional operator[select], the input[{scalar_name}] is float, "
+                        f"then the input[{tensor_name}] must be a Tensor of float32.")
+
+
+@constexpr
+def _check_select_shape_match(input_shape, cond_shape, tensor_name):
+    if input_shape != cond_shape:
+        raise ValueError(f"For functional operator[select], the cond shape must be same as {tensor_name} shape.")
+
+
+@constexpr
+def _check_select_type(is_cond_tensor, is_x_scalar, is_y_scalar, is_x_tensor, is_y_tensor):
+    if not is_cond_tensor:
+        raise TypeError(f"For functional operator[select], the input[cond] must be a Tensor.")
+    if is_x_scalar and not is_y_tensor:
+        raise TypeError(f"For functional operator[select], the input[x] is int or float, "
+                        f"then the input[y] must be a Tensor.")
+    if is_y_scalar and not is_x_tensor:
+        raise TypeError(f"For functional operator[select], the input[y] is int or float, "
+                        f"then the input[x] must be a Tensor.")
+
+
+def select(cond, x, y):
+    r"""
+    Returns the selected elements, either from input :math:`x` or input :math:`y`, depending on the condition `cond`.
+
+    The conditional tensor acts as an optional compensation (mask), which
+    determines whether the corresponding element / row in the output must be
+    selected from :math:`x` (if true) or :math:`y` (if false) based on the value of each
+    element.
+
+    It can be defined as:
+
+    .. math::
+        out_i = \begin{cases}
+        x_i, & \text{if } condition_i \\
+        y_i, & \text{otherwise}
+        \end{cases}
+
+    The condition has the same shape as :math:`x` and :math:`y`, you can choose to copy these elements from :math:`x`
+    and :math:`y`.
+
+    Args:
+        cond (Tensor[bool]): The shape is :math:`(x_1, x_2, ..., x_N, ..., x_R)`.
+          The condition tensor, decides which element is chosen.
+        x (Union[Tensor, int, float]): The shape is :math:`(x_1, x_2, ..., x_N, ..., x_R)`.
+          The first input tensor. If x is an int or a float, it will be cast to the type of int32 or float32,
+          and broadcast to the same shape as y. One of x and y must be a Tensor.
+        y (Union[Tensor, int, float]): The shape is :math:`(x_1, x_2, ..., x_N, ..., x_R)`.
+          The second input tensor. If y is an int or a float, it will be cast to the type of int32 or float32,
+          and broadcast to the same shape as x. One of x and y must be a Tensor.
+
+    Returns:
+        Tensor, has the same shape as `cond`. The shape is :math:`(x_1, x_2, ..., x_N, ..., x_R)`.
+
+    Raises:
+        TypeError: If `x` or `y` is not a Tensor, int or float.
+        ValueError: The shapes of inputs are different.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> # 1) Both inputs are Tensor
+        >>>
+        >>> cond = Tensor([True, False])
+        >>> x = Tensor([2,3], mindspore.float32)
+        >>> y = Tensor([1,2], mindspore.float32)
+        >>> output = ops.select(cond, x, y)
+        >>> print(output)
+        [2. 2.]
+        >>> # 2) y is a float
+        >>> cond = Tensor([True, False])
+        >>> x = Tensor([2,3], mindspore.float32)
+        >>> y = 2.0
+        >>> output = ops.select(cond, x, y)
+        >>> print(output)
+        [2. 2.]
+    """
+    is_x_scalar = isinstance(x, (int, float))
+    is_y_scalar = isinstance(y, (int, float))
+    is_x_tensor = isinstance(x, Tensor)
+    is_y_tensor = isinstance(y, Tensor)
+    is_cond_tensor = isinstance(cond, Tensor)
+    _check_select_type(is_cond_tensor, is_x_scalar, is_y_scalar, is_x_tensor, is_y_tensor)
+    input_x = x
+    input_y = y
+    if is_x_scalar:
+        _check_select_shape_match(y.shape, cond.shape, "y")
+        _check_select_type_match(x, y.dtype, "x", "y")
+        input_x = zeros_like(y) + x
+        if isinstance(x, int):
+            input_x = cast(input_x, mstype.int32)
+        else:
+            input_x = cast(input_x, mstype.float32)
+
+    if is_y_scalar:
+        _check_select_shape_match(x.shape, cond.shape, "x")
+        _check_select_type_match(y, x.dtype, "y", "x")
+        input_y = zeros_like(x) + y
+        if isinstance(y, int):
+            input_y = cast(input_y, mstype.int32)
+        else:
+            input_y = cast(input_y, mstype.float32)
+    return tensor_select(cond, input_x, input_y)
+
+
 def slice(input_x, begin, size):
     """
     Slices a tensor in the specified shape.
@@ -507,7 +764,6 @@ def slice(input_x, begin, size):
     return tensor_slice(input_x, begin, size)
 
 
-expand_dims_ = P.ExpandDims()
 def expand_dims(input_x, axis):
     """
     Adds an additional dimension to `input_x` at the given axis.
@@ -542,7 +798,6 @@ def expand_dims(input_x, axis):
     return expand_dims_(input_x, axis)
 
 
-transpose_ = P.Transpose()
 def transpose(input_x, input_perm):
     """
     Permutes the dimensions of the input tensor according to input permutation.
@@ -587,28 +842,77 @@ def transpose(input_x, input_perm):
     return transpose_(input_x, input_perm)
 
 
-def scatter_min(input_x, indices, updates, use_locking=False):
+def scatter_max(input_x, indices, updates):
     r"""
-    Using given values to update tensor value through the min operation, along with the input indices.
+    Using given values to update tensor value through the max operation, along with the input indices.
     This operation outputs the `input_x` after the update is done, which makes it convenient to use the updated value.
 
     Args:
         - **input_x** (Parameter) - The target tensor, with data type of Parameter.
           The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
-        - **indices** (Tensor) - The index to do min operation whose data type must be mindspore.int32.
-        - **updates** (Tensor) - The tensor doing the min operation with `input_x`,
+        - **indices** (Tensor) - The index to do max operation whose data type must be mindspore.int32.
+        - **updates** (Tensor) - The tensor doing the max operation with `input_x`,
           the data type is same as `input_x`, the shape is `indices.shape + x.shape[1:]`.
-        - use_locking (bool): Whether to protect the assignment by a lock. Default: False.
+
+    Outputs:
+        Tensor, the updated `input_x`, the type and shape same as `input_x`.
+
+    Raises:
+        TypeError: If `use_locking` is not a bool.
+        TypeError: If `indices` is not an int32.
+        ValueError: If the shape of `updates` is not equal to `indices.shape + x.shape[1:]`.
+        RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
+                      is required when data type conversion of Parameter is not supported.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU`` ``GPU``
+
+    Examples:
+        >>> input_x = Parameter(Tensor(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]), mindspore.float32), name="input_x")
+        >>> indices = Tensor(np.array([[0, 0], [1, 1]]), mindspore.int32)
+        >>> updates = Tensor(np.ones([2, 2, 3]) * 88, mindspore.float32)
+        >>> scatter_max = ops.ScatterMax()
+        >>> output = scatter_max(input_x, indices, updates)
+        >>> print(output)
+        [[88. 88. 88.]
+         [88. 88. 88.]]
+    """
+    return scatter_max_(input_x, indices, updates)
+
+
+def scatter_min(input_x, indices, updates):
+    """
+    Updates the value of the input tensor through the minimum operation.
+
+    Using given values to update tensor value through the min operation, along with the input indices.
+    This operation outputs the `input_x` after the update is done, which makes it convenient to use the updated value.
+
+    for each :math:`i, ..., j` in `indices.shape`:
+
+    .. math::
+
+        \text{input_x}[\text{indices}[i, ..., j], :]
+        = min(\text{input_x}[\text{indices}[i, ..., j], :], \text{updates}[i, ..., j, :])
+
+    Inputs of `input_x` and `updates` comply with the implicit type conversion rules to make the data types consistent.
+    If they have different data types, the lower priority data type will be converted to
+    the relatively highest priority data type.
+
+    Args:
+        input_x (Parameter): The target tensor, with data type of Parameter.
+            The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
+        indices (Tensor): The index to do min operation whose data type must be mindspore.int32 or mindspore.int64.
+        updates (Tensor): The tensor doing the min operation with `input_x`,
+            the data type is same as `input_x`, the shape is `indices.shape + input_x.shape[1:]`.
 
     Outputs:
         Tensor, the updated `input_x`, has the same shape and type as `input_x`.
 
     Raises:
-        TypeError: If `indices` is not an int32.
-        TypeError: If `use_locking` is not a bool.
+        TypeError: If `indices` is not an int32 or an int64.
         RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
                       is required when data type conversion of Parameter is not supported.
-        ValueError: If the shape of `updates` is not equal to `indices.shape + x.shape[1:]`.
+        ValueError: If the shape of `updates` is not equal to `indices.shape + input_x.shape[1:]`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -627,10 +931,9 @@ def scatter_min(input_x, indices, updates, use_locking=False):
         [[0. 0. 0.]
          [0. 0. 0.]]
     """
-    return P.ScatterMin(use_locking)(input_x, indices, updates)
+    return scatter_min_(input_x, indices, updates)
 
 
-scatter_nd_ = P.ScatterNd()
 def scatter_nd(indices, updates, shape):
     r"""
     Scatters a tensor into a new tensor depending on the specified indices.
@@ -732,7 +1035,6 @@ def scatter_nd(indices, updates, shape):
     return scatter_nd_(indices, updates, shape)
 
 
-gather_ = P.Gather()
 def gather(input_params, input_indices, axis):
     r"""
     Returns the slice of the input tensor corresponding to the elements of `input_indices` on the specified `axis`.
@@ -808,7 +1110,6 @@ def gather(input_params, input_indices, axis):
     return gather_(input_params, input_indices, axis)
 
 
-gather_d_ = P.GatherD()
 def gather_d(x, dim, index):
     """
     Gathers values along an axis specified by dim.
@@ -856,7 +1157,6 @@ def gather_d(x, dim, index):
     return gather_d_(x, dim, index)
 
 
-gather_nd_ = P.GatherNd()
 def gather_nd(input_x, indices):
     r"""
     Gathers slices from a tensor by indices.
@@ -896,12 +1196,151 @@ def gather_nd(input_x, indices):
     return gather_nd_(input_x, indices)
 
 
+def tensor_scatter_add(input_x, indices, updates):
+    """
+    Creates a new tensor by adding the values from the positions in `input_x` indicated by
+    `indices`, with values from `updates`. When multiple values are given for the same
+    index, the updated result will be the sum of all values. This operation is almost
+    equivalent to using ScatterNdAdd, except that the updates are applied on output `Tensor`
+    instead of input `Parameter`.
+
+    The last axis of `indices` is the depth of each index vectors. For each index vector,
+    there must be a corresponding value in `updates`. The shape of `updates` should be
+    equal to the shape of `input_x[indices]`. For more details, see use cases.
+
+    Note:
+        If some values of the `indices` are out of bound, instead of raising an index error,
+        the corresponding `updates` will not be updated to `input_x`.
+
+    Args:
+        - **input_x** (Tensor) - The target tensor. The dimension of input_x must be no less than indices.shape[-1].
+        - **indices** (Tensor) - The index of input tensor whose data type is int32 or int64.
+          The rank must be at least 2.
+        - **updates** (Tensor) - The tensor to update the input tensor, has the same type as input,
+          and updates. Shape should be equal to indices.shape[:-1] + input_x.shape[indices.shape[-1]:].
+
+    Returns:
+        Tensor, has the same shape and type as `input_x`.
+
+    Raises:
+        TypeError: If dtype of `indices` is neither int32 nor int64.
+        ValueError: If length of shape of `input_x` is less than the last dimension of shape of `indices`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, nn
+        >>> from mindspore import ops
+        >>> input_x = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mindspore.float32)
+        >>> indices = Tensor(np.array([[0, 0], [0, 0]]), mindspore.int32)
+        >>> updates = Tensor(np.array([1.0, 2.2]), mindspore.float32)
+        >>> output = ops.tensor_scatter_add(input_x, indices, updates)
+        >>> print(output)
+        [[ 3.1  0.3  3.6]
+         [ 0.4  0.5 -3.2]]
+    """
+
+    return tensor_scatter_add_(input_x, indices, updates)
+
+
+def space_to_batch_nd(input_x, block_size, paddings):
+    r"""
+    Divides a tensor's spatial dimensions into blocks and combines the block sizes with the original batch.
+
+    This operation will divide spatial dimensions into blocks with `block_shape`,
+    and after division, the output tensor's spatial dimension is the corresponding number of blocks.
+    The output tensor's batch dimension is the product of the original batch and the product of `block_shape`.
+    Before division, the spatial dimensions of the input are zero padded according to paddings if necessary.
+    Assume input shape is :math:`(n, c_1, ... c_k, w_1, ..., w_M)` with
+    :math:`block\_shape` and :math:`paddings`. Then the shape of the output tensor will be
+    :math:`(n', c_1, ... c_k, w'_1, ..., w'_M)`, where
+
+        :math:`n' = n*(block\_shape[0]*...*block\_shape[M])`
+
+        :math:`w'_i = (w_i+paddings[i][0]+paddings[i][1])//block\_shape[i]`
+
+    Args:
+        input_x (Tensor): The input tensor. It must be a 4-D tensor on Ascend.
+        block_shape (Union[list(int), tuple(int), int]): The block shape of dividing block with all value greater
+            than 1. If `block_shape` is a tuple or list, the length of `block_shape` is M corresponding to the
+            number of spatial dimensions. If `block_shape` is an int, the block size of M dimensions are the same,
+            equal to `block_shape`. M must be 2 on Ascend.
+        paddings (Union[tuple, list]): The padding values for spatial dimensions, containing 2 subtraction list.
+            Each contains M integer values. All values must be greater than 0.
+            `paddings[i]` specifies the paddings for the spatial dimension i,
+            which corresponds to the input dimension i + offset.
+            It is required that input_shape[i+offset]+paddings[i][0]+paddings[i][1] is divisible by block_shape[i].
+            M must be 2 on Ascend.
+
+    Returns:
+        Tensor, the output tensor with the same data type as input.
+
+    Raises:
+        ValueError: If `block_shape` is not one dimensional when `block_shape` is a list or tuple.
+        ValueError: If the length of `block_shape` is not 2 on Ascend.
+        ValueError: If the element of `block_shape` is not an integer larger than 1.
+        ValueError: If shape of `paddings` is not (2, M), where M is the length of `block_shape`.
+        ValueError: If the element of `paddings` is not an integer larger than 0.
+        TypeError: If `block_shape` is not one of list, tuple, int.
+        TypeError: If `paddings` is neither list nor tuple.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
+    Examples:
+        >>> block_shape = [2, 2]
+        >>> paddings = [[0, 0], [0, 0]]
+        >>> input_x = Tensor(np.array([[[[1, 2], [3, 4]]]]), mindspore.float32)
+        >>> output = ops.space_to_batch_nd(input_x, block_shape, paddings)
+        >>> print(output)
+        [[[[1.]]]
+         [[[2.]]]
+         [[[3.]]]
+         [[[4.]]]]`
+    """
+    return P.SpaceToBatchND(block_size, paddings)(input_x)
+
+
+def nonzero(x):
+    """
+    Return a tensor of the positions of all non-zero values.
+
+    Args:
+        x (int): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`. The data type is Number or Bool.
+
+    Returns:
+        y (Tensor): The shape of tensor is 2-D. The data type is int64.
+
+    Raises:
+       TypeError: If `x` is not Tensor.
+       ValueError: If 'x' dim equal to 0.
+
+    Supported Platforms:
+       ``GPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> import mindspore.ops as ops
+        >>> x = Tensor(np.array([[[1,  0], [-5, 0]]]), mindspore.int32)
+        >>> nonzero = ops.nonzero()
+        >>> output = nonzero(x)
+        >>> print(output)
+        [[0 0 0]
+         [0 1 0]]
+    """
+    return nonzero_(x)
+
+
 ##############################
 # Type Conversion Functions.
 ##############################
 
 
-scalar_cast_ = P.ScalarCast()
 def scalar_cast(input_x, input_y):
     """
     Casts the input scalar to another type.
@@ -927,7 +1366,55 @@ def scalar_cast(input_x, input_y):
     return scalar_cast_(input_x, input_y)
 
 
-scalar_to_array_ = P.ScalarToArray()
+def tensor_scatter_div(input_x, indices, updates):
+    """
+    Creates a new tensor by dividing the values from the positions in `input_x` indicated by
+    `indices`, with values from `updates`. When divided values are provided for the same
+    index, the result of the update will be to divided these values respectively. Except that
+    the updates are applied on output `Tensor` instead of input `Parameter`.
+
+    The last axis of `indices` is the depth of each index vectors. For each index vector,
+    there must be a corresponding value in `updates`. The shape of `updates` should be
+    equal to the shape of `input_x[indices]`. For more details, see use cases.
+
+    Note:
+        - If some values of the `indices` are out of bound, instead of raising an index error,
+          the corresponding `updates` will not be updated to `input_x`.
+        - The operator can't handle division by 0 exceptions, so the user needs to make sure
+          there is no 0 value in `updates`.
+
+    Inputs:
+        - **input_x** (Tensor) - The target tensor. The dimension of input_x must be no less than indices.shape[-1].
+        - **indices** (Tensor) - The index of input tensor whose data type is int32 or int64.
+          The rank must be at least 2.
+        - **updates** (Tensor) - The tensor to update the input tensor, has the same type as input,
+          and updates.shape should be equal to indices.shape[:-1] + input_x.shape[indices.shape[-1]:].
+
+    Outputs:
+        Tensor, has the same shape and type as `input_x`.
+
+    Raises:
+        TypeError: If dtype of `indices` is neither int32 nor int64.
+        ValueError: If length of shape of `input_x` is less than the last dimension of shape of `indices`.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> import mindspore
+        >>> from mindspore import Tensor, nn, ops
+        >>> input_x = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mindspore.float32)
+        >>> indices = Tensor(np.array([[0, 0], [0, 0]]), mindspore.int32)
+        >>> updates = Tensor(np.array([1.0, 2.0]), mindspore.float32)
+        >>> output = ops.tensor_scatter_div(input_x, indices, updates)
+        >>> print(output)
+        [[-0.05, 0.3, 3.6  ]
+         [ 0.4,  0.5, -3.2 ]]
+    """
+    return tensor_scatter_div_(input_x, indices, updates)
+
+
 def scalar_to_array(input_x):
     """
     Converts a scalar to a `Tensor`.
@@ -957,7 +1444,6 @@ def scalar_to_array(input_x):
     return scalar_to_array_(input_x)
 
 
-scalar_to_tensor_ = P.ScalarToTensor()
 def scalar_to_tensor(input_x, dtype=mstype.float32):
     """
     Converts a scalar to a `Tensor`, and converts the data type to the specified type.
@@ -985,7 +1471,6 @@ def scalar_to_tensor(input_x, dtype=mstype.float32):
     return scalar_to_tensor_(input_x, dtype)
 
 
-tuple_to_array_ = P.TupleToArray()
 def tuple_to_array(input_x):
     """
     Converts a tuple to a tensor.
@@ -1020,7 +1505,6 @@ def tuple_to_array(input_x):
     return tuple_to_array_(input_x)
 
 
-masked_fill_ = P.MaskedFill()
 def masked_fill(x, mask, value):
     """
     Fills elements of self tensor with value where mask is True.
@@ -1056,19 +1540,23 @@ def masked_fill(x, mask, value):
     """
     return masked_fill_(x, mask, value)
 
+
 __all__ = [
     'unique',
     'eye',
+    'matrix_band_part',
     'fill',
     'fill_',
     'tile',
     'size',
+    'ger',
     'ones',
     'ones_like',
     'shape',
     'shape_',
     'dyn_shape',
     'rank',
+    'range',
     'reshape',
     'reshape_',
     'tensor_slice',
@@ -1076,14 +1564,20 @@ __all__ = [
     'scalar_cast',
     'scalar_to_array',
     'scalar_to_tensor',
+    'space_to_batch_nd',
     'tuple_to_array',
     'expand_dims',
     'transpose',
     'scatter_nd',
+    'tensor_scatter_add',
     'gather',
     'gather_d',
     'gather_nd',
     'masked_fill',
-    'scatter_min'
+    'tensor_scatter_div',
+    'scatter_max',
+    'scatter_min',
+    'select',
+    'nonzero'
 ]
 __all__.sort()

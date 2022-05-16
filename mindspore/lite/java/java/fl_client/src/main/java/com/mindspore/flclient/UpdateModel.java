@@ -18,14 +18,12 @@ package com.mindspore.flclient;
 
 import com.google.flatbuffers.FlatBufferBuilder;
 
-import com.mindspore.flclient.model.AlTrainBert;
+import com.mindspore.flclient.common.FLLoggerGenerater;
 import com.mindspore.flclient.model.Client;
 import com.mindspore.flclient.model.ClientManager;
 import com.mindspore.flclient.model.CommonUtils;
-import com.mindspore.flclient.model.SessionUtil;
 import com.mindspore.flclient.model.Status;
-import com.mindspore.flclient.model.TrainLenet;
-import com.mindspore.lite.MSTensor;
+import com.mindspore.MSTensor;
 import com.mindspore.flclient.compression.EncodeExecutor;
 import com.mindspore.flclient.compression.CompressWeight;
 
@@ -44,16 +42,13 @@ import java.util.Map;
 import java.util.logging.Logger;
 import java.security.SecureRandom;
 
-import static com.mindspore.flclient.LocalFLParameter.ALBERT;
-import static com.mindspore.flclient.LocalFLParameter.LENET;
-
 /**
  * Define the serialization method, handle the response message returned from server for updateModel request.
  *
  * @since 2021-06-30
  */
 public class UpdateModel {
-    private static final Logger LOGGER = Logger.getLogger(UpdateModel.class.toString());
+    private static final Logger LOGGER = FLLoggerGenerater.getModelLogger(UpdateModel.class.toString());
     private static volatile UpdateModel updateModel;
 
     static {
@@ -128,23 +123,23 @@ public class UpdateModel {
      */
     public FLClientStatus doResponse(ResponseUpdateModel response) {
         retCode = response.retcode();
-        LOGGER.info(Common.addTag("[updateModel] ==========the response message of updateModel is================"));
-        LOGGER.info(Common.addTag("[updateModel] ==========retCode: " + retCode));
-        LOGGER.info(Common.addTag("[updateModel] ==========reason: " + response.reason()));
-        LOGGER.info(Common.addTag("[updateModel] ==========next request time: " + response.nextReqTime()));
+        LOGGER.info("[updateModel] ==========the response message of updateModel is================");
+        LOGGER.info("[updateModel] ==========retCode: " + retCode);
+        LOGGER.info("[updateModel] ==========reason: " + response.reason());
+        LOGGER.info("[updateModel] ==========next request time: " + response.nextReqTime());
         switch (response.retcode()) {
             case (ResponseCode.SUCCEED):
-                LOGGER.info(Common.addTag("[updateModel] updateModel success"));
+                LOGGER.info("[updateModel] updateModel success");
                 return FLClientStatus.SUCCESS;
             case (ResponseCode.OutOfTime):
                 return FLClientStatus.RESTART;
             case (ResponseCode.RequestError):
             case (ResponseCode.SystemError):
-                LOGGER.warning(Common.addTag("[updateModel] catch RequestError or SystemError"));
+                LOGGER.warning("[updateModel] catch RequestError or SystemError");
                 return FLClientStatus.FAILED;
             default:
-                LOGGER.severe(Common.addTag("[updateModel]the return <retCode> from server is invalid: " +
-                        response.retcode()));
+                LOGGER.severe("[updateModel]the return <retCode> from server is invalid: " +
+                        response.retcode());
                 return FLClientStatus.FAILED;
         }
     }
@@ -158,54 +153,16 @@ public class UpdateModel {
         }
         List<MSTensor> features = client.getFeatures();
         Map<String, float[]> trainedMap = CommonUtils.convertTensorToFeatures(features);
-        LOGGER.info(Common.addTag("[updateModel] ===========free session============="));
+        LOGGER.info("[updateModel] ===========free session=============");
         Common.freeSession();
         if (trainedMap.isEmpty()) {
-            LOGGER.severe(Common.addTag("[updateModel] the return trainedMap is empty in <CommonUtils" +
-                    ".convertTensorToFeatures>"));
+            LOGGER.severe("[updateModel] the return trainedMap is empty in <CommonUtils" +
+                    ".convertTensorToFeatures>");
             retCode = ResponseCode.RequestError;
             status = FLClientStatus.FAILED;
             throw new IllegalArgumentException();
         }
         return trainedMap;
-    }
-
-    private Map<String, float[]> deprecatedGetFeatureMap() {
-        status = Common.initSession(flParameter.getTrainModelPath());
-        if (status == FLClientStatus.FAILED) {
-            retCode = ResponseCode.RequestError;
-            throw new IllegalArgumentException();
-        }
-        Map<String, float[]> map = new HashMap<String, float[]>();
-        if (flParameter.getFlName().equals(ALBERT)) {
-            LOGGER.info(Common.addTag("[updateModel] serialize feature map for " +
-                    flParameter.getFlName()));
-            AlTrainBert alTrainBert = AlTrainBert.getInstance();
-            map = SessionUtil.convertTensorToFeatures(SessionUtil.getFeatures(alTrainBert.getTrainSession()));
-            if (map.isEmpty()) {
-                LOGGER.severe(Common.addTag("[updateModel] the return map is empty in <SessionUtil" +
-                        ".convertTensorToFeatures>"));
-                status = FLClientStatus.FAILED;
-                throw new IllegalArgumentException();
-            }
-        } else if (flParameter.getFlName().equals(LENET)) {
-            LOGGER.info(Common.addTag("[updateModel] serialize feature map for " +
-                    flParameter.getFlName()));
-            TrainLenet trainLenet = TrainLenet.getInstance();
-            map = SessionUtil.convertTensorToFeatures(SessionUtil.getFeatures(trainLenet.getTrainSession()));
-            if (map.isEmpty()) {
-                LOGGER.severe(Common.addTag("[updateModel] the return map is empty in <SessionUtil" +
-                        ".convertTensorToFeatures>"));
-                status = FLClientStatus.FAILED;
-                throw new IllegalArgumentException();
-            }
-        } else {
-            LOGGER.severe(Common.addTag("[updateModel] the flName is not valid"));
-            status = FLClientStatus.FAILED;
-            throw new IllegalArgumentException();
-        }
-        Common.freeSession();
-        return map;
     }
 
     class RequestUpdateModelBuilder {
@@ -239,7 +196,7 @@ public class UpdateModel {
          */
         private RequestUpdateModelBuilder flName(String name) {
             if (name == null || name.isEmpty()) {
-                LOGGER.severe(Common.addTag("[updateModel] the parameter of <name> is null or empty, please check!"));
+                LOGGER.severe("[updateModel] the parameter of <name> is null or empty, please check!");
                 throw new IllegalArgumentException();
             }
             this.nameOffset = this.builder.createString(name);
@@ -254,8 +211,8 @@ public class UpdateModel {
          */
         private RequestUpdateModelBuilder time(String setTime) {
             if (setTime == null || setTime.isEmpty()) {
-                LOGGER.severe(Common.addTag("[updateModel] the parameter of <setTime> is null or empty, please " +
-                        "check!"));
+                LOGGER.severe("[updateModel] the parameter of <setTime> is null or empty, please " +
+                        "check!");
                 throw new IllegalArgumentException();
             }
             if (setTime.equals("null")) {
@@ -287,7 +244,7 @@ public class UpdateModel {
          */
         private RequestUpdateModelBuilder id(String id) {
             if (id == null || id.isEmpty()) {
-                LOGGER.severe(Common.addTag("[updateModel] the parameter of <id> is null or empty, please check!"));
+                LOGGER.severe("[updateModel] the parameter of <id> is null or empty, please check!");
                 throw new IllegalArgumentException();
             }
             this.idOffset = this.builder.createString(id);
@@ -297,11 +254,7 @@ public class UpdateModel {
         private RequestUpdateModelBuilder featuresMap(SecureProtocol secureProtocol, int trainDataSize) {
             ArrayList<String> updateFeatureName = secureProtocol.getUpdateFeatureName();
             Map<String, float[]> trainedMap = new HashMap<String, float[]>();
-            if (Common.checkFLName(flParameter.getFlName())) {
-                trainedMap = deprecatedGetFeatureMap();
-            } else {
-                trainedMap = getFeatureMap();
-            }
+            trainedMap = getFeatureMap();
             Map<String, List<Float>> featureMaps = new HashMap<>();
             long startTime;
             long endTime;
@@ -313,7 +266,7 @@ public class UpdateModel {
                                 "null, please check");
                         throw new IllegalArgumentException();
                     }
-                    LOGGER.info(Common.addTag("[Encrypt] pairwise mask model ok!"));
+                    LOGGER.info("[Encrypt] pairwise mask model ok!");
                     break;
                 case DP_ENCRYPT:
                     startTime = System.currentTimeMillis();
@@ -325,9 +278,9 @@ public class UpdateModel {
                         status = FLClientStatus.FAILED;
                         throw new IllegalArgumentException();
                     }
-                    LOGGER.info(Common.addTag("[Encrypt] DP mask model ok!"));
+                    LOGGER.info("[Encrypt] DP mask model ok!");
                     endTime = System.currentTimeMillis();
-                    LOGGER.info(Common.addTag("dp time is " + (endTime - startTime) + "ms"));
+                    LOGGER.info("dp time is " + (endTime - startTime) + "ms");
                     break;
                 case SIGNDS:
                     startTime = System.currentTimeMillis();
@@ -357,9 +310,9 @@ public class UpdateModel {
                         fmOffsetsSignds[i] = featureMap;
                     }
                     this.fmOffset = RequestUpdateModel.createFeatureMapVector(builder, fmOffsetsSignds);
-                    LOGGER.info(Common.addTag("[Encrypt] SignDS mask model ok!"));
+                    LOGGER.info("[Encrypt] SignDS mask model ok!");
                     endTime = System.currentTimeMillis();
-                    LOGGER.info(Common.addTag("signds time is " + (endTime - startTime) + "ms"));
+                    LOGGER.info("signds time is " + (endTime - startTime) + "ms");
                     return this;
                 case NOT_ENCRYPT:
                 default:
@@ -373,7 +326,7 @@ public class UpdateModel {
                         featureMaps.put(name, featureMap);
                     }
                     endTime = System.currentTimeMillis();
-                    LOGGER.info(Common.addTag("not encrypt time is " + (endTime - startTime) + "ms"));
+                    LOGGER.info("not encrypt time is " + (endTime - startTime) + "ms");
                     break;
             }
             byte uploadCompressType = localFLParameter.getUploadCompressType();
@@ -384,7 +337,7 @@ public class UpdateModel {
                 this.uploadSparseRate = localFLParameter.getUploadSparseRatio();
                 this.nameVecOffset = buildNameVecOffset(updateFeatureName);
                 endTime = System.currentTimeMillis();
-                LOGGER.info(Common.addTag("compression time is " + (endTime - startTime) + "ms"));
+                LOGGER.info("compression time is " + (endTime - startTime) + "ms");
                 return this;
             }
             this.fmOffset = buildFmOffset(featureMaps, updateFeatureName);
@@ -409,8 +362,8 @@ public class UpdateModel {
                 float minVal = compressWeight.getMinValue();
                 float maxVal = compressWeight.getMaxValue();
                 byte[] data = new byte[compressData.size()];
-                LOGGER.info(Common.addTag("[updateModel build compressWeight] feature name: "
-                        + weightFullname + ", feature size: " + data.length));
+                LOGGER.info("[updateModel build compressWeight] feature name: "
+                        + weightFullname + ", feature size: " + data.length);
                 for (int j = 0; j < data.length; j++) {
                     data[j] = compressData.get(j);
                 }
@@ -418,10 +371,10 @@ public class UpdateModel {
                 int weight = CompressFeatureMap.createCompressDataVector(builder, data);
                 int featureMap = CompressFeatureMap.createCompressFeatureMap(builder, featureName, weight,
                         minVal, maxVal);
-                LOGGER.info(Common.addTag("[Compression]" +
+                LOGGER.info("[Compression]" +
                         " featureName: " + weightFullname +
                         ", min_val: " + minVal +
-                        ", max_val: " + maxVal));
+                        ", max_val: " + maxVal);
                 compFmOffsets[index] = featureMap;
                 index += 1;
             }
@@ -446,8 +399,8 @@ public class UpdateModel {
                 String key = updateFeatureName.get(i);
                 List<Float> featureMap = featureMaps.get(key);
                 float[] data = new float[featureMap.size()];
-                LOGGER.info(Common.addTag("[updateModel build featuresMap] feature name: " + key + " feature " +
-                        "size: " + data.length));
+                LOGGER.fine("[updateModel build featuresMap] feature name: " + key + " feature " +
+                        "size: " + data.length);
                 for (int j = 0; j < data.length; j++) {
                     data[j] = featureMap.get(j);
                 }
@@ -467,8 +420,8 @@ public class UpdateModel {
          */
         private RequestUpdateModelBuilder signData(byte[] signData) {
             if (signData == null || signData.length == 0) {
-                LOGGER.severe(Common.addTag("[updateModel] the parameter of <signData> is null or empty, please " +
-                        "check!"));
+                LOGGER.severe("[updateModel] the parameter of <signData> is null or empty, please " +
+                        "check!");
                 throw new IllegalArgumentException();
             }
             this.signDataOffset = RequestUpdateModel.createSignatureVector(builder, signData);

@@ -2108,6 +2108,10 @@ AnfNodePtr DfGraphConvertor::GetRealInputNode(const CNodePtr &node, const AnfNod
 
   if (IsPrimitiveCNode(pred, prim::kPrimLoad)) {
     pred = ParseLoadInput(pred->cast<CNodePtr>());
+    // for scenario like: Depend->Load->TensorMove
+    if (IsPrimitiveCNode(pred, prim::kPrimDepend)) {
+      return GetRealInputNode(node, pred);
+    }
   }
 
   return TransformConstOp(node, pred);
@@ -2135,6 +2139,19 @@ OutHandler DfGraphConvertor::GetNormalOpInput(const AnfNodePtr &pred) {
   return out_handler;
 }
 
+void DfGraphConvertor::DrawOpInput(const AnfNodePtr &node, const AnfNodePtr &pred, size_t i) {
+  if (pred->isa<CNode>() && GetCNodeTargetFuncName(pred->cast<CNodePtr>()) == prim::kTupleGetItem) {
+    compute_sout_ << op_draw_name_[pred->cast<CNodePtr>()->input(1).get()] << " -> " << op_draw_name_[node.get()] << ":"
+                  << i << endl;
+  } else if (pred->isa<Parameter>()) {
+    compute_sout_ << op_draw_name_[pred.get()] << " -> " << op_draw_name_[node.get()] << ":" << i << endl;
+  } else {
+    // don't draw anything.
+    MS_LOG(INFO) << "DRAW_GE_GRAPH: Shouldn't have this case.";
+  }
+  return;
+}
+
 void DfGraphConvertor::SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node) {
   OperatorPtr src = Convert(node);
   int case_flag = 0;
@@ -2152,46 +2169,34 @@ void DfGraphConvertor::SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node
   MS_LOG(DEBUG) << "op:  " << src->GetName() << "'s input size is " << input_size - 1;
 
   for (size_t i = 1; i < input_size; i++) {
-    AnfNodePtr pred = nullptr;
-    if (case_flag != 0) {
-      pred = case_input_handle_cache_[node.get()]->at(i - 1);
-    } else {
-      pred = inputs[i];
-    }
+    AnfNodePtr pred = (case_flag != 0) ? case_input_handle_cache_[node.get()]->at(i - 1) : inputs[i];
     pred = GetRealInputNode(node, pred);
-    if (pred == nullptr) {
-      continue;
-    }
-    if (HasAbstractMonad(pred)) {
+    if (pred == nullptr || HasAbstractMonad(pred)) {
       continue;
     }
 
     int index = SizeToInt(i);
-    // find in out_hadnle_cache_ first
+    // find in out_handle_cache_ first
     auto it = out_handle_cache_.find(pred.get());
     if (it != out_handle_cache_.end()) {
       int ret = adpt->setInput(src, index, it->second);
       if (ret == 0) {
-        if (pred->isa<CNode>() && GetCNodeTargetFuncName(pred->cast<CNodePtr>()) == prim::kTupleGetItem) {
-          compute_sout_ << op_draw_name_[pred->cast<CNodePtr>()->input(1).get()] << " -> " << op_draw_name_[node.get()]
-                        << ":" << i << endl;
-        } else if (pred->isa<Parameter>()) {
-          compute_sout_ << op_draw_name_[pred.get()] << " -> " << op_draw_name_[node.get()] << ":" << i << endl;
-        } else {
-          // don't draw anything.
-          MS_LOG(INFO) << "DRAW_GE_GRAPH: Shouldn't have this case.";
-        }
+        DrawOpInput(node, pred, i);
         AddGraphConstInput(it->second.op);
       }
     } else if (tuple_out_handle_cache_.find(pred.get()) != tuple_out_handle_cache_.end()) {
       SetTupleOpInput(adpt, node, pred, src, index);
     } else {
       OutHandler handler = GetNormalOpInput(pred);
-      bool is_pred_handler = IsAfterGraph() && pred->isa<Parameter>();
-      int ret = is_pred_handler ? adpt->setInput(src, index, handler) : adpt->setInput(src, index, handler.op);
-      if (ret == 0 && !is_pred_handler) {
-        compute_sout_ << op_draw_name_[pred.get()] << " -> " << op_draw_name_[node.get()] << ":" << index << endl;
-        AddGraphConstInput(handler.op);
+      if (handler.op != nullptr) {
+        bool is_pred_handler = IsAfterGraph() && pred->isa<Parameter>();
+        int ret = is_pred_handler ? adpt->setInput(src, index, handler) : adpt->setInput(src, index, handler.op);
+        if (ret == 0 && !is_pred_handler) {
+          compute_sout_ << op_draw_name_[pred.get()] << " -> " << op_draw_name_[node.get()] << ":" << index << endl;
+          AddGraphConstInput(handler.op);
+        }
+      } else if (tuple_out_handle_cache_.find(pred.get()) != tuple_out_handle_cache_.end()) {
+        SetTupleOpInput(adpt, node, pred, src, index);
       }
     }
   }
@@ -2307,6 +2312,22 @@ void DfGraphConvertor::UpdateOpDesc(const AnfNodePtr node) {
   // get Operator from op_cache_
   OperatorPtr op = Convert(node);
   adpt->updateOutputDesc(op, node->Shape(), node->Type(), node);
+
+  std::string name = op->GetOpType();
+  if (name == prim::kPrimNonZeroWithValueShape->name()) {
+    MS_EXCEPTION_IF_NULL(op);
+    auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(*op);
+    if (op_desc == nullptr) {
+      return;
+    }
+    const auto output_desc0 = op_desc->MutableOutputDesc("out_value");
+    ge::TensorUtils::SetReuseInput(*output_desc0, true);
+    ge::TensorUtils::SetReuseInputIndex(*output_desc0, 0);
+
+    const auto output_desc1 = op_desc->MutableOutputDesc("out_index");
+    ge::TensorUtils::SetReuseInput(*output_desc1, true);
+    ge::TensorUtils::SetReuseInputIndex(*output_desc1, 1);
+  }
 }
 
 OperatorPtr DfGraphConvertor::Convert(const AnfNodePtr node) {
@@ -2657,48 +2678,69 @@ void DfGraphConvertor::ConvertTupleGetItem(const CNodePtr node) {
   out_handle_cache_[node.get()] = handle;
 }
 
+AnfNodePtr DfGraphConvertor::GetRealOpForMakeTuple(const AnfNodePtr &node, const AnfNodePtr &make_tuple,
+                                                   int64_t index) {
+  MS_EXCEPTION_IF_NULL(make_tuple);
+  auto make_tuple_cnode = make_tuple->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(make_tuple_cnode);
+  auto tuple_inputs = make_tuple_cnode->inputs();
+  if (tuple_inputs.size() < LongToSize(index + 1L)) {
+    MS_LOG(ERROR) << "Make tuple input items node not correct! size:" << tuple_inputs.size()
+                  << ", item index:" << index;
+    error_ = FAILED;
+    return node;
+  }
+  return GetRealOpNode(tuple_inputs[LongToSize(index + 1L)]);
+}
+
 // Get the real op for tuple_getitem through make tuple, or depend
 AnfNodePtr DfGraphConvertor::GetRealOpNode(AnfNodePtr node) {
   const int TUPLE_GET_ITEM_INDEX = 2;
   if (IsPrimitiveCNode(node, prim::kPrimTupleGetItem)) {
     auto node_inputs = node->cast<CNodePtr>()->inputs();
     if (node_inputs.size() != 3) {  // "tuple_getitem" primitive must have 3 inputs
-      MS_LOG(ERROR) << "tuple get item node not correct!";
+      MS_LOG(ERROR) << "Tuple get item node not correct!";
       error_ = FAILED;
       return node;
     }
     MS_EXCEPTION_IF_NULL(node_inputs[TUPLE_GET_ITEM_INDEX]);
     if (!node_inputs[TUPLE_GET_ITEM_INDEX]->isa<ValueNode>()) {
       error_ = INVALID_ARGUMENT;
-      MS_LOG(EXCEPTION) << "can't convert get item with non-constant index";
+      MS_LOG(EXCEPTION) << "Can't convert get item with non-constant index";
     }
-    auto value_ptr = GetValueNode(node_inputs[TUPLE_GET_ITEM_INDEX])->cast<Int32ImmPtr>();
+    auto value_ptr = GetValueNode(node_inputs[TUPLE_GET_ITEM_INDEX])->cast<Int64ImmPtr>();
     if (value_ptr == nullptr) {
       MS_LOG(ERROR) << "Can not convert get item as value is nullptr!";
       error_ = FAILED;
       return node;
     }
     int64_t index = value_ptr->value();
-
-    // make_tuple apply inputs:make_tuple, [tuple_items,]
-    if (IsPrimitiveCNode(node_inputs[1], prim::kPrimMakeTuple)) {
-      auto tuple_inputs = node->cast<CNodePtr>()->inputs();
-      if (tuple_inputs.size() < LongToSize(index + 1L)) {
-        MS_LOG(ERROR) << "make tuple input items node not correct! size:" << tuple_inputs.size()
-                      << ", item index:" << index;
+    // Handle scenario like: MakeTuple->Depend->TupleGetItem
+    if (IsPrimitiveCNode(node_inputs[1], prim::kPrimDepend)) {
+      auto depend_node = node_inputs[1]->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(depend_node);
+      auto depend_inputs = depend_node->inputs();
+      if (depend_inputs.size() != 3) {  // "Depend" primitive have 3 inputs
+        MS_LOG(ERROR) << "Depend input items not correct";
         error_ = FAILED;
         return node;
       }
-      return GetRealOpNode(tuple_inputs[LongToSize(index + 1L)]);
+      if (IsPrimitiveCNode(depend_inputs[1], prim::kPrimMakeTuple)) {
+        return GetRealOpForMakeTuple(depend_node, depend_inputs[1], index);
+      }
+    }
+    // Make_tuple apply inputs:make_tuple, [tuple_items,]
+    if (IsPrimitiveCNode(node_inputs[1], prim::kPrimMakeTuple)) {
+      return GetRealOpForMakeTuple(node, node_inputs[1], index);
     }
     return GetRealOpNode(node_inputs[1]);
   }
 
-  // depend apply inputs: depend,output,depended_node
+  // Depend apply inputs: depend,output,depended_node
   if (IsPrimitiveCNode(node, prim::kPrimDepend)) {
     auto depend_inputs = node->cast<CNodePtr>()->inputs();
     if (depend_inputs.size() != 3) {  // "Depend" primitive have 3 inputs
-      MS_LOG(ERROR) << "depend input items not correct";
+      MS_LOG(ERROR) << "Depend input items not correct";
       error_ = FAILED;
       return node;
     }

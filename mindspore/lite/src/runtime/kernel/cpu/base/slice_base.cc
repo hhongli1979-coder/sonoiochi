@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include "src/runtime/kernel/cpu/base/slice_base.h"
-#include "src/kernel_registry.h"
+#include "src/runtime/kernel_registry.h"
 #include "nnacl/base/slice_base.h"
 #include "src/tensor.h"
 
@@ -53,7 +53,7 @@ int SliceCPUKernel::ReSize() {
   auto size = reinterpret_cast<int32_t *>(size_tensor->data());
   CHECK_NULL_RETURN(size);
 
-  param_->param_length_ = in_tensor->shape().size();
+  param_->param_length_ = static_cast<int>(in_tensor->shape().size());
   if (param_->param_length_ > DIMENSION_8D) {
     MS_LOG(ERROR) << "input dimension num should <= " << DIMENSION_8D;
     return RET_ERROR;

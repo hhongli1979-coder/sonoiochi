@@ -17,7 +17,7 @@
 #include "src/runtime/kernel/cpu/string/skip_gram.h"
 
 #include "include/errorcode.h"
-#include "src/kernel_registry.h"
+#include "src/runtime/kernel_registry.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -108,6 +108,7 @@ int SkipGramCPUKernel::Run() {
     }
   }
   auto ret = mindspore::lite::WriteSeperatedStringsToTensor(out_tensors_.at(0), result);
+  out_tensors_.at(0)->ResetRefCount();  // ref-count of data will be lost due to "WriteSeperatedStringsToTensor"
   return ret;
 }
 

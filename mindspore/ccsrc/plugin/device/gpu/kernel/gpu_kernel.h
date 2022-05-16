@@ -54,6 +54,9 @@ constexpr size_t kShapeIndex1st = 1;
 constexpr size_t kShapeIndex2nd = 2;
 constexpr size_t kShapeIndex3rd = 3;
 constexpr size_t kShapeIndex4th = 4;
+constexpr size_t kShapeIndex5nd = 5;
+constexpr size_t kShapeIndex6rd = 6;
+constexpr size_t kShapeIndex7th = 7;
 
 constexpr size_t kDim2DShapeSize = 4;
 constexpr size_t kDim3DShapeSize = 5;
@@ -129,8 +132,7 @@ class NativeGpuKernelMod : public GpuKernelMod {
  protected:
   virtual void InitResource() {}
   uint32_t device_id_;
-  static std::map<std::string, std::vector<KernelAttr>> support_map_;
-  static std::set<std::string> initialize_;
+  static mindspore::HashMap<std::string, std::vector<KernelAttr>> support_map_;
 };
 
 class DeprecatedNativeGpuKernelMod : public NativeGpuKernelMod {
@@ -140,7 +142,7 @@ class DeprecatedNativeGpuKernelMod : public NativeGpuKernelMod {
 
   void SetGpuRefMapToKernelInfo(const CNodePtr &apply_kernel);
   bool IsDynamicShape() { return common::AnfAlgo::IsDynamicShape(kernel_node_.lock()); }
-  bool Resize(
+  int Resize(
     const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
     const std::vector<KernelTensorPtr> &outputs,
     const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
@@ -253,6 +255,22 @@ class DeprecatedNativeGpuKernelMod : public NativeGpuKernelMod {
       MS_EXCEPTION(ValueError) << src.size() << "-D data is not supported!";
     }
 
+    dst->push_back(src.size() < kShapeIndex4th ? 1 : src[src.size() - kShapeIndex4th]);
+    dst->push_back(src.size() < kShapeIndex3rd ? 1 : src[src.size() - kShapeIndex3rd]);
+    dst->push_back(src.size() < kShapeIndex2nd ? 1 : src[src.size() - kShapeIndex2nd]);
+    dst->push_back(src.size() == 0 ? 1 : src[src.size() - kShapeIndex1st]);
+  }
+
+  // expand Nd Shape to 7d (N in [0,7])
+  void ShapeNdTo7d(const std::vector<size_t> &src, std::vector<size_t> *dst) {
+    const size_t nd_maximum_size = 7;
+    if (src.size() > nd_maximum_size) {
+      MS_EXCEPTION(ValueError) << src.size() << "-D data is not supported!";
+    }
+
+    dst->push_back(src.size() < kShapeIndex7th ? 1 : src[src.size() - kShapeIndex7th]);
+    dst->push_back(src.size() < kShapeIndex6rd ? 1 : src[src.size() - kShapeIndex6rd]);
+    dst->push_back(src.size() < kShapeIndex5nd ? 1 : src[src.size() - kShapeIndex5nd]);
     dst->push_back(src.size() < kShapeIndex4th ? 1 : src[src.size() - kShapeIndex4th]);
     dst->push_back(src.size() < kShapeIndex3rd ? 1 : src[src.size() - kShapeIndex3rd]);
     dst->push_back(src.size() < kShapeIndex2nd ? 1 : src[src.size() - kShapeIndex2nd]);

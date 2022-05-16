@@ -99,11 +99,11 @@ class GraphCompiler {
   // Construct kernel graph from anf nodes list and compile kernel graph in Graph mode,
   // the detailed implementation of compiling graph is in 'CompileGraphImpl'.
   GraphId CompileGraph(const GraphSegmentPtr &segment, const AnfNodePtrList &outputs,
-                       const DeviceContext *device_context, bool run_in_pynative = false);
+                       const DeviceContext *device_context, device::RunMode run_mode, bool run_in_pynative = false);
 
   // Construct kernel graph from function graph and compile kernel graph in Graph mode,
   // the detailed implementation of compiling graph is in 'CompileGraphImpl'.
-  GraphId CompileGraph(const FuncGraphPtr &func_graph, const DeviceContext *device_context);
+  GraphId CompileWholeGraphForGraphRunMode(const FuncGraphPtr &func_graph, const DeviceContext *device_context);
 
   // Construct single op kernel graph and compile the kernel graph in PyNative mode.
   GraphId CompileGraph(const session::OpRunInfo &op_run_info, bool *single_op_cache_hit,
@@ -192,6 +192,9 @@ class GraphCompiler {
 
   // Add operators' output and input reference map to the graph.
   void AddOutInRefToGraph(const KernelGraphPtr &graph) const;
+
+  // Update ref info of graph, before create kernel.
+  void UpdateRefInfoBeforeCreateKernel(const session::OpRunInfo &op_run_info, const KernelGraphPtr &graph);
 
   // Create device address for all anf nodes of graph.
   void CreateDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *device_context,

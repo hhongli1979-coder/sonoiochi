@@ -78,6 +78,25 @@ TypePtr DropoutNDInferType(const PrimitivePtr &primitive, const std::vector<Abst
 
 MIND_API_OPERATOR_IMPL(Dropout2D, BaseOperator);
 MIND_API_OPERATOR_IMPL(Dropout3D, BaseOperator);
+
+void Dropout2D::Init(float keep_prob) { set_keep_prob(keep_prob); }
+
+void Dropout2D::set_keep_prob(float keep_prob) { (void)AddAttr(kKeepProb, api::MakeValue(keep_prob)); }
+
+float Dropout2D::get_keep_prob() const {
+  auto value_ptr = GetAttr(kKeepProb);
+  return GetValue<float>(value_ptr);
+}
+
+void Dropout3D::Init(float keep_prob) { set_keep_prob(keep_prob); }
+
+void Dropout3D::set_keep_prob(float keep_prob) { (void)AddAttr(kKeepProb, api::MakeValue(keep_prob)); }
+
+float Dropout3D::get_keep_prob() const {
+  auto value_ptr = GetAttr(kKeepProb);
+  return GetValue<float>(value_ptr);
+}
+
 AbstractBasePtr Dropout2DInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                const std::vector<AbstractBasePtr> &input_args) {
   TypePtr output_type = DropoutNDInferType(primitive, input_args);

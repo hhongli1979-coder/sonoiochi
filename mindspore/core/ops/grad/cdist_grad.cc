@@ -38,7 +38,7 @@ abstract::ShapePtr CdistGradInferShape(const PrimitivePtr &primitive, const std:
   auto y_size = y_shape.size();
   CheckAndConvertUtils::Check("grad shape", grad_shape, kEqual, cdist_shape, prim_name, ValueError);
   if (x_size != y_size) {
-    MS_EXCEPTION(ValueError) << "For 'CdistGrad', rank of input_x and input_y should be equal, but got input_x size: "
+    MS_EXCEPTION(ValueError) << "For 'CdistGrad', rank of input_x and input_y must be equal, but got input_x size: "
                              << x_size << ", input_y size: " << y_size << ".";
   }
   CheckAndConvertUtils::CheckInRange("input_x dim", x_size, kIncludeBoth, {2, 3}, "CdistGrad");
@@ -59,6 +59,12 @@ TypePtr CdistGradInferType(const PrimitivePtr &primitive, const std::vector<Abst
   return CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, primitive->name());
 }
 }  // namespace
+
+float CdistGrad::get_p() const {
+  auto value_ptr = this->GetAttr(kP);
+  return GetValue<float>(value_ptr);
+}
+void CdistGrad::set_p(const float p) { (void)this->AddAttr(kP, api::MakeValue(p)); }
 
 MIND_API_OPERATOR_IMPL(CdistGrad, BaseOperator);
 AbstractBasePtr CdistGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
