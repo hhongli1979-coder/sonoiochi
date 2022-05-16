@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include <x86intrin.h>
-#include "nnacl/fp32/matmul_avx512_fp32.h"
+#include "nnacl/fp32/avx512/matmul_avx512_fp32.h"
 
 // nnacl gemm in x86 avx512 asm code
 void nnacl_gemm_avx512_9x32_kernel_nhwc_fp32(float *dst, const float *src, const float *weight, const float *bias,

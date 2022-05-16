@@ -1272,15 +1272,15 @@ void MatVecMulRowxColKernel(float *dst, const float *src, const float *weight, c
 void GemmIsNotPack(const float *a, const float *b, float *c, const float *bias, int row, int deep, int act_type) {
   int index = 0;
 #ifdef ENABLE_AVX512
-  __m512 down_threshold512 = _mm512_setzero_ps();
-  __m512 up_threshold512 = _mm512_set1_ps(C6NUM);
-  __m512 b_data16 = _mm512_set1_ps(b[0]);
-  __m512 bias_data16 = _mm512_set1_ps(bias[0]);
+  __m512 down_threshold512 = MS_SET_ZERO_F32();
+  __m512 up_threshold512 = MS_MOV512_F32(C6NUM);
+  __m512 b_data16 = MS_MOV512_F32(b[0]);
+  __m512 bias_data16 = MS_MOV512_F32(bias[0]);
   for (; index < row - C16NUM; index += C16NUM) {
-    __m512 a_data = _mm512_loadu_ps(a + index);
+    __m512 a_data = MS_LD512_F32(a + index);
     __m512 dst = b_data16 * a_data + bias_data16;
     ActCompute(512, down_threshold512, up_threshold512);
-    _mm512_storeu_ps(c + index, dst);
+    MS_ST512_F32(c + index, dst);
   }
 #endif
 
@@ -1330,7 +1330,7 @@ void GemmIsNotPackOptimize(const float *a, const float *b, float *c, const float
     MS_FLOAT32X8 dst = MS_MOV256_F32(bias[0]);
     MS_SET_ZERO512X8_F32(dst16_)
     for (; k_index <= k - C16NUM; k_index += C16NUM) {
-      __m512 weight = _mm512_loadu_ps(b + k_index);
+      __m512 weight = MS_LD512_F32(b + k_index);
       MS_LOAD512X8_F32(src, a + m_index * k + k_index, k)
       MS_FMADD512X8_F32(src, weight, dst16_)
     }
@@ -1389,13 +1389,13 @@ void GemmIsNotPackOptimize(const float *a, const float *b, float *c, const float
     float dst = bias[0];
     int k_index = 0;
 #ifdef ENABLE_AVX512
-    __m512 dst1 = _mm512_setzero_ps();
+    __m512 dst1 = MS_SET_ZERO_F32();
     for (; k_index <= k - C16NUM; k_index += C16NUM) {
-      __m512 weight = _mm512_loadu_ps(b + k_index);
-      __m512 a1 = _mm512_loadu_ps(a + m_index * k + k_index);
-      dst1 = _mm512_fmadd_ps(weight, a1, dst1);
+      __m512 weight = MS_LD512_F32(b + k_index);
+      __m512 a1 = MS_LD512_F32(a + m_index * k + k_index);
+      dst1 = MS_FMADD512_F32(weight, a1, dst1);
     }
-    dst += _mm512_reduce_add_ps(dst1);
+    dst += MS_REDUCE_ADD512_F32(dst1);
 #endif
 #ifdef ENABLE_AVX
     __m256 dst2 = _mm256_setzero_ps();
