@@ -22,10 +22,10 @@
 
 template <>
 inline __device__ half LogSumExp(half a, half b) {
-  if (a == -T(INFINITY)) {
+  if (a == -half(INFINITY)) {
     return b;
   }
-  if (b == -T(INFINITY)) {
+  if (b == -half(INFINITY)) {
     return a;
   }
   if (a > b) {
