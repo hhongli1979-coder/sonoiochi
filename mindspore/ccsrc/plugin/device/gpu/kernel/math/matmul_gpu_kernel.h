@@ -80,19 +80,26 @@ class MatMulGpuKernelMod : public DeprecatedNativeGpuKernelMod {
                        compute_type, algo_),
           "cublasGemmEx failed. Possible reasons: the GPU is occupied by other processes.");
       } else {
-				T* work1_ptr = input1_addr;
-				T* work2_ptr = input2_addr;
-			  if (shape1_is_broadcast_) {
-					work1_ptr = GetDeviceAddress<T>(workspace, 0);
-					
-				}
-				if (shape2_is_broadcast_) {
-					work2_ptr = GetDeviceAddress<T>(workspace, 1);
-				}
+        T *work1_ptr = input1_addr;
+        T *work2_ptr = input2_addr;
+        if (shape1_is_broadcast_) {
+          work1_ptr = GetDeviceAddress<T>(workspace, 0);
+          MulDimBroadcastTo(broadcast_shape1_.size(), &expend_shape1_, &broadcast_shape1_, input1_addr, work1_ptr,
+                            stream);
+          if (shape2_is_broadcast_) {
+            work2_ptr = GetDeviceAddress<T>(workspace, 1);
+            MulDimBroadcastTo(broadcast_shape2_.size(), &expend_shape2_, &broadcast_shape2_, input2_addr, work2_ptr,
+                              stream);
+          }
+        } else if (shape2_is_broadcast_) {
+          work2_ptr = GetDeviceAddress<T>(workspace, 0);
+          MulDimBroadcastTo(broadcast_shape2_.size(), &expend_shape2_, &broadcast_shape2_, input2_addr, work2_ptr,
+                            stream);
+        }
         CHECK_CUBLAS_RET_WITH_EXCEPT(
           kernel_node_,
           cublasGemmStridedBatchedEx(handle_, transpose_x2_, transpose_x1_, SizeToInt(n_), SizeToInt(m_), SizeToInt(k_),
-                                     &alpha, input2_addr, dtype_b_, ldb, stride_b, input1_addr, dtype_a_, lda, stride_a,
+                                     &alpha, work2_ptr, dtype_b_, ldb, stride_b, work1_ptr, dtype_a_, lda, stride_a,
                                      &beta, output_addr, dtype_c_, ldc, stride_c, batch_, compute_type, algo_),
           "cublasGemmStridedBatchedEx failed. Possible reasons: the GPU is occupied by other processes.");
       }
@@ -121,16 +128,9 @@ class MatMulGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     auto output_shape = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
     auto input1_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     auto input2_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
-    auto shape_size_func = [](size_t byte_size, std::vector<size_t> &shape) {
-      size_t size = byte_size;
-      for (auto &val : shape) {
-        size *= val;
-      }
-      return size;
-    };
-    input1_size_ = shape_size_func(sizeof(T), input1_shape);
-    input2_size_ = shape_size_func(sizeof(T), input2_shape);
-    output_size_ = shape_size_func(sizeof(T), output_shape);
+    input1_size_ = std::accumulate(input1_shape.begin(), input1_shape.end(), sizeof(T), std::multiplies<int>());
+    input2_size_ = std::accumulate(input2_shape.begin(), input2_shape.end(), sizeof(T), std::multiplies<int>());
+    output_size_ = std::accumulate(output_shape.begin(), output_shape.end(), sizeof(T), std::multiplies<int>());
     is_null_input_ = CHECK_SHAPE_NULL(input1_shape, kernel_name_, "input") ||
                      CHECK_SHAPE_NULL(output_shape, kernel_name_, "output") ||
                      CHECK_SHAPE_NULL(input2_shape, kernel_name_, "input");
@@ -142,6 +142,16 @@ class MatMulGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     if (!BroadCastShape(kDimOffset2, input1_shape, input2_shape, &shape1_is_broadcast_, &shape2_is_broadcast_,
                         &broadcast_shape1_, &broadcast_shape2_)) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the input shape can not be broadcast";
+    }
+    expend_shape1_.resize(broadcast_shape1_.size(), 1);
+    expend_shape2_.resize(broadcast_shape2_.size(), 1);
+    int64_t offset = broadcast_shape1_.size() - input1_shape.size();
+    for (int64_t idx = 0; idx < input1_shape.size(); ++idx) {
+      expend_shape1_[idx + offset] = input1_shape[idx];
+    }
+    offset = broadcast_shape2_.size() - input2_shape.size();
+    for (int64_t idx = 0; idx < input2_shape.size(); ++idx) {
+      expend_shape2_[idx + offset] = input2_shape[idx];
     }
     auto dims = output_shape.size();
     if (dims < kDimLowerLimit) {
@@ -231,8 +241,10 @@ class MatMulGpuKernelMod : public DeprecatedNativeGpuKernelMod {
   size_t output_size_;
   bool shape1_is_broadcast_;
   bool shape2_is_broadcast_;
-  std::vector<size_t> broadcast_shape1_;
-  std::vector<size_t> broadcast_shape2_;
+  std::vector<int64_t> broadcast_shape1_;
+  std::vector<int64_t> broadcast_shape2_;
+  std::vector<int64_t> expend_shape1_;
+  std::vector<int64_t> expend_shape2_;
   bool is_fused_matmul_biasadd_;
 };
 }  // namespace kernel
