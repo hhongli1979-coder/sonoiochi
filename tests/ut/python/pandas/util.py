@@ -327,9 +327,9 @@ class TestUtil:
             ms_pd.config.mode = 'eager'
 
 
-        #print("df_ms -----",df_ms)
-        #print("df pandas ---- ",df)
-        #print(df.compare(df_ms.to_pandas()))
+        # print("df_ms -----",df_ms)
+        # print("df pandas ---- ",df)
+        # print(df.compare(df_ms.to_pandas()))
         if hasattr(df, 'equals'):
             if compare_pd_ms:
                 if hasattr(df_ms, 'to_pandas'):

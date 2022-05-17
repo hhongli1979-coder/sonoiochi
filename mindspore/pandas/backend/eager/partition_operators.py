@@ -68,7 +68,7 @@ def to_pandas(partitions, force_series=False):
     else:
         row_dfs = [pandas.concat([part.get() for part in row_parts], axis=1) for row_parts in partitions]
         output_df = pandas.concat(row_dfs)
-    if force_series and  isinstance(output_df, pandas.DataFrame):
+    if force_series and isinstance(output_df, pandas.DataFrame):
         output_df = output_df.squeeze()
         if not isinstance(output_df, pandas.Series):
             return pandas.Series(output_df)
