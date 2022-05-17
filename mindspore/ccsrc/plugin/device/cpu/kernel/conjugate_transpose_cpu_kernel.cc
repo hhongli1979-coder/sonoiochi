@@ -18,6 +18,7 @@
 #include <vector>
 #include "nnacl/errorcode.h"
 #include "include/common/thread_pool.h"
+#include "nnacl/matmul_parameter.h"
 #include "plugin/device/cpu/kernel/conjugate_transpose_cpu_kernel.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 
@@ -125,7 +126,7 @@ void ConjugateTransposeCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> 
 }
 
 template <typename T>
-void ConjugateTransposeCpuKernelMod::ConjComplexFunc(const T *input, T *output, size_t start, size_t end) {
+void ConjugateTransposeCpuKernelMod::ConjComplexFunc(T *input, T *output, size_t start, size_t end) {
   for (size_t i = start; i < end; i++) {
     output[i] = std::conj(input[i]);
   }
@@ -137,7 +138,7 @@ void ConjugateTransposeCpuKernelMod::LaunchComplexKernel(const std::vector<Addre
   auto *input_addr = reinterpret_cast<T *>(inputs[0]->addr);
   auto *output_addr = reinterpret_cast<T *>(outputs[0]->addr);
   transpose_param_.data_num_ = SizeToInt(inputs[0]->size / sizeof(T));
-  ConjComplexFunc(input_addr, input_addr, 0, transpose_param_.data_num_);
+  ConjComplexFunc<T>(input_addr, input_addr, 0, transpose_param_.data_num_);
   int output_shape[SizeToInt(output_shape_.size())];
   for (size_t i = 0; i < output_shape_.size(); ++i) {
     output_shape[i] = SizeToInt(output_shape_[i]);
