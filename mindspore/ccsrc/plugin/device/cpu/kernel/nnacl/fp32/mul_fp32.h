@@ -39,6 +39,18 @@ int ElementOptMulRelu6Int(const int *in0, const int *in1, int *out, int size, co
 int BroadcastMul(const float *in0, const float *in1, float *tile_in0, float *tile_in1, float *out, int size,
                  ArithmeticParameter *param);
 
+#if defined(SERVER_INFERENCE)
+/**
+ * 2D-compute to get greater parallelism when data-num of 1D-compute is small such as that the data-num is not greater
+ * than 128.
+ * unit_shape0: the shape of first input's unit, which must be 2D(K x N and K >= 1, N >= 1).
+ * unit_shape1: the shape of second input's unit, which must be 2D(K x N and K >= 1, N >= 1).
+ * act_type: only support no-act, relu and relu6. Corresponding values are correspond with ENUM *ActType* in op_base.h.
+ * data_type: only support float and int. Corresponding values are correspond with ENUM *TypeIdC* in op_base.h.
+ */
+void ElementMul2D(const void *in0, const void *in1, void *out, int64_t *unit_shape0, int64_t *unit_shape1, int act_type,
+                  int data_type);
+#endif
 #ifdef __cplusplus
 }
 #endif

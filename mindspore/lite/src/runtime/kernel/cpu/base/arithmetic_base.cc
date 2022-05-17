@@ -82,7 +82,7 @@ int ArithmeticBaseCPUKernel::Run() {
     MS_LOG(ERROR) << "exist tensor's data is a nullptr.";
     return RET_ERROR;
   }
-  auto ret = ParallelLaunch(this->ms_context_, ArithmeticBaseRun, this, block_boundary_infos_.size());
+  auto ret = ParallelLaunch(this->ms_context_, ArithmeticBaseRun, this, thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "arithmetic failed";
     return RET_ERROR;
@@ -254,35 +254,18 @@ int ArithmeticBaseCPUKernel::BroadCastConstTensor() {
 }
 
 void ArithmeticBaseCPUKernel::ComputeOfflineInfo() {
-  int bread_pos{-1};
-  int last_dim = static_cast<int>(a_matric_.shape.size()) - 1;
-  for (int i = last_dim; i >= 0; --i) {
-    if (a_matric_.shape[i] != b_matric_.shape[i]) {
-      bread_pos = i;
-      break;
-    }
-  }
-  batch_tail_dim_ = bread_pos;
-  if (bread_pos == last_dim && batch_tail_dim_ >= 0) {
-    --batch_tail_dim_;
-  }
-  for (int i = last_dim; i > batch_tail_dim_; --i) {
-    a_matric_.inner_size *= a_matric_.shape[i];
-    b_matric_.inner_size *= b_matric_.shape[i];
-    c_matric_.inner_size *= c_matric_.shape[i];
-  }
-  a_matric_.batch_post_sum = std::vector<int64_t>(a_matric_.shape.size() + 1, 1);
-  b_matric_.batch_post_sum = std::vector<int64_t>(b_matric_.shape.size() + 1, 1);
-  c_matric_.batch_post_sum = std::vector<int64_t>(c_matric_.shape.size() + 1, 1);
-  for (int i = batch_tail_dim_; i >= 0; --i) {
-    if (i == batch_tail_dim_) {
-      a_matric_.batch_post_sum[i] = a_matric_.shape[i];
-      b_matric_.batch_post_sum[i] = b_matric_.shape[i];
-      c_matric_.batch_post_sum[i] = c_matric_.shape[i];
-    } else {
-      a_matric_.batch_post_sum[i] = a_matric_.shape[i] * a_matric_.batch_post_sum[i + 1];
-      b_matric_.batch_post_sum[i] = b_matric_.shape[i] * b_matric_.batch_post_sum[i + 1];
-      c_matric_.batch_post_sum[i] = c_matric_.shape[i] * c_matric_.batch_post_sum[i + 1];
+  int dims = c_matric_.shape.size();
+  a_matric_.inner_size = dims > 0 ? a_matric_.shape.back() : 1;
+  b_matric_.inner_size = dims > 0 ? b_matric_.shape.back() : 1;
+  c_matric_.inner_size = dims > 0 ? c_matric_.shape.back() : 1;
+  if (dims >= C2NUM) {
+    a_matric_.batch_post_sum = std::vector<int64_t>(dims, 1);
+    b_matric_.batch_post_sum = std::vector<int64_t>(dims, 1);
+    c_matric_.batch_post_sum = std::vector<int64_t>(dims, 1);
+    for (int i = dims - C2NUM; i >= 0; --i) {
+      a_matric_.batch_post_sum[i] = a_matric_.batch_post_sum[i + 1] * a_matric_.shape[i + 1];
+      b_matric_.batch_post_sum[i] = b_matric_.batch_post_sum[i + 1] * b_matric_.shape[i + 1];
+      c_matric_.batch_post_sum[i] = c_matric_.batch_post_sum[i + 1] * c_matric_.shape[i + 1];
     }
   }
   if (a_matric_.inner_size == 1) {
@@ -318,6 +301,7 @@ int ArithmeticBaseCPUKernel::ChooseThreadCuttingStrategy() {
     block_boundary_infos_.push_back(block_boundary_info);
     split_point = end;
   }
+  thread_num_ = block_boundary_infos_.size();
   return RET_OK;
 }
 
@@ -386,26 +370,26 @@ void ArithmeticBaseCPUKernel::ComputeOffset(int task_id) {
   if (s_end != 0) {
     ++b_end;
   }
+  int dims = c_matric_.shape.size();
+  if (dims < C2NUM) {
+    block_boundary_infos_[task_id].a_offset.push_back(0);
+    block_boundary_infos_[task_id].b_offset.push_back(0);
+    return;
+  }
   for (; b_start < b_end; ++b_start) {
-    int64_t delta = b_start;
     int64_t a_offset = 0;
     int64_t b_offset = 0;
-    for (int j = 0; j <= batch_tail_dim_; ++j) {
-      if (j > 0) {
-        delta = delta % c_matric_.batch_post_sum[j];
-      }
-      if (j < batch_tail_dim_) {
-        a_offset += (delta / c_matric_.batch_post_sum[j + 1] * a_matric_.shape[j] / c_matric_.shape[j]) *
-                    a_matric_.batch_post_sum[j + 1];
-        b_offset += (delta / c_matric_.batch_post_sum[j + 1] * b_matric_.shape[j] / c_matric_.shape[j]) *
-                    b_matric_.batch_post_sum[j + 1];
-      } else {
-        a_offset += (delta * a_matric_.shape[j] / c_matric_.shape[j]);
-        b_offset += (delta * b_matric_.shape[j] / c_matric_.shape[j]);
-      }
+    int64_t cur_batch = b_start;
+    for (int i = dims - C2NUM; i >= 0; --i) {
+      auto cur_dim = cur_batch % c_matric_.shape[i];
+      int64_t a_cur_dim = a_matric_.shape[i] == 1 ? 0 : cur_dim;
+      int64_t b_cur_dim = b_matric_.shape[i] == 1 ? 0 : cur_dim;
+      a_offset += (a_cur_dim * a_matric_.batch_post_sum[i]);
+      b_offset += (b_cur_dim * b_matric_.batch_post_sum[i]);
+      cur_batch /= c_matric_.shape[i];
     }
-    block_boundary_infos_[task_id].a_offset.push_back(a_offset * a_matric_.inner_size * in_data_size_);
-    block_boundary_infos_[task_id].b_offset.push_back(b_offset * b_matric_.inner_size * in_data_size_);
+    block_boundary_infos_[task_id].a_offset.push_back(a_offset * in_data_size_);
+    block_boundary_infos_[task_id].b_offset.push_back(b_offset * in_data_size_);
   }
 }
 }  // namespace mindspore::kernel

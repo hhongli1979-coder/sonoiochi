@@ -39,7 +39,7 @@ class ArithmeticBaseCPUKernel : public LiteKernel {
   int Prepare() override;
   int ReSize() override;
   int Run() override;
-  int DoArithmetic(int task_id);
+  virtual int DoArithmetic(int task_id);
 
  protected:
   template <class T>
@@ -65,7 +65,9 @@ class ArithmeticBaseCPUKernel : public LiteKernel {
   virtual void DoBroadcast(void *out_data, int input_index) = 0;
   virtual void InitRunFunction(int primitive_type) = 0;
   virtual int DoExecute(const void *input0, const void *input1, void *output, int64_t size) = 0;
+  virtual int ChooseThreadCuttingStrategy();
   bool scalar_opt_{false};
+  int primitive_type_{0};
   int in_data_size_{0};
   int out_data_size_{0};
   ArithmeticParameter *param_{nullptr};
@@ -88,10 +90,7 @@ class ArithmeticBaseCPUKernel : public LiteKernel {
   int UpdateParameter();
   int BroadCastConstTensor();
   void ComputeOfflineInfo();
-  int ChooseThreadCuttingStrategy();
   void ComputeOffset(int task_id);
-  int primitive_type_{0};
-  int batch_tail_dim_{-1};
   std::vector<void *> broadcast_buffer_;
   std::vector<BlockBoundaryInfo> block_boundary_infos_;
 };
