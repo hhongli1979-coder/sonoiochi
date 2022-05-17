@@ -40,7 +40,7 @@
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "profiler/device/cpu/cpu_profiling.h"
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
 #include "plugin/device/cpu/hal/hardware/ms_collective_comm_lib.h"
 #endif
 #ifndef ENABLE_SECURITY
@@ -80,58 +80,19 @@ void CPUDeviceContext::Destroy() {
   }
 }
 
-bool CPUDeviceContext::AllocateMemory(DeviceAddress *const &address, size_t size) const {
-  MS_EXCEPTION_IF_NULL(address);
-  MS_EXCEPTION_IF_NULL(mem_manager_);
-  if (address->DeviceType() != DeviceAddressType::kCPU) {
-    MS_LOG(ERROR) << "The device address type is wrong: " << address->DeviceType();
-    return false;
-  }
-
-  if (address->GetPtr() != nullptr) {
-    MS_LOG(ERROR) << "Memory leak detected!";
-    return false;
-  }
-
-  auto device_ptr = mem_manager_->MallocMemFromMemPool(size, 0);
-  if (!device_ptr) {
-    return false;
-  }
-  address->ptr_ = device_ptr;
-  address->size_ = size;
-  address->from_mem_pool_ = true;
-  return true;
-}
-
-void CPUDeviceContext::FreeMemory(DeviceAddress *const &address) const {
-  MS_EXCEPTION_IF_NULL(address);
-  MS_EXCEPTION_IF_NULL(address->ptr_);
-  MS_EXCEPTION_IF_NULL(mem_manager_);
-  if (address->DeviceType() != DeviceAddressType::kCPU) {
-    MS_LOG(EXCEPTION) << "The device address type is wrong: " << address->DeviceType();
-  }
-
-  if (!address->from_mem_pool()) {
-    return;
-  }
-  mem_manager_->FreeMemFromMemPool(address->ptr_);
-  address->ptr_ = nullptr;
-}
-
 void *CPUDeviceContext::AllocateMemory(size_t size) const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->MallocMemFromMemPool(size, false);
 }
 
-void CPUDeviceContext::FreeMemory(void *const ptr) const {
+void CPUDeviceContext::FreeMemory(void *ptr) const {
   MS_EXCEPTION_IF_NULL(ptr);
   MS_EXCEPTION_IF_NULL(mem_manager_);
   mem_manager_->FreeMemFromMemPool(ptr);
 }
 
-bool CPUDeviceContext::AllocateContinuousMemory(const std::vector<DeviceAddressPtr> &addr_list, size_t total_size,
-                                                const std::vector<size_t> &size_list) const {
-  return mem_manager_->MallocContinuousMemFromMemPool(addr_list, total_size, size_list);
+std::vector<void *> CPUDeviceContext::AllocateContinuousMemory(const std::vector<size_t> &size_list) const {
+  return mem_manager_->MallocContinuousMemFromMemPool(size_list);
 }
 
 DeviceAddressPtr CPUDeviceContext::CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format,
@@ -226,6 +187,28 @@ void SetControlOpInfo(const CNodePtr &kernel_node) {
 
   AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), kernel_node.get());
 }
+
+// Before creating the kernel, check whether the node has completed the operator selection. If not, the operator
+// selection needs to be performed to set kernel info.
+void SetKernelInfoBeforeCreateKernel(const std::vector<CNodePtr> &nodes) {
+  // Check whether the node has completed operator selection.
+  for (const auto &node : nodes) {
+    if (AnfAlgo::GetSelectKernelBuildInfo(node) != nullptr) {
+      continue;
+    }
+
+    // Kernel selection process for non control op.
+    if (!common::AnfAlgo::IsControlOpExecInBackend(node)) {
+      auto [msg, etype] = SetKernelInfoWithMsg(node);
+      if (!msg.empty()) {
+        MS_EXCEPTION(etype) << msg;
+      }
+    } else {
+      // Kernel selection process for control op.
+      SetControlOpInfo(node);
+    }
+  }
+}
 }  // namespace
 
 void CPUDeviceContext::SetOperatorInfo(const KernelGraphPtr &graph) const {
@@ -266,6 +249,8 @@ void CPUDeviceContext::SetOperatorInfo(const KernelGraphPtr &graph) const {
 #endif
 }
 void CPUDeviceContext::CreateKernel(const std::vector<CNodePtr> &nodes) const {
+  SetKernelInfoBeforeCreateKernel(nodes);
+
   kernel::KernelMeta *bin_map = kernel::KernelMeta::GetInstance();
   MS_EXCEPTION_IF_NULL(bin_map);
   std::vector<AnfNodePtr> akg_nodes;
@@ -319,34 +304,6 @@ void CPUDeviceContext::CreateKernel(const std::vector<CNodePtr> &nodes) const {
 #endif
 }
 
-void CPUDeviceContext::UpdateDynamicShape(const CNodePtr &kernel) const {
-  MS_EXCEPTION_IF_NULL(kernel);
-  if (session::AnfRuntimeAlgorithm::GetKernelType(kernel) == KernelType::AKG_KERNEL) {
-    MS_LOG(EXCEPTION) << "Akg kernels do not support dynamic shape by now.";
-  }
-  auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
-  MS_EXCEPTION_IF_NULL(kernel_mod);
-  auto func_graph = kernel->func_graph();
-  MS_EXCEPTION_IF_NULL(func_graph);
-  if (!(func_graph->has_attr(kAttrHasCustomOp) && GetValue<bool>(func_graph->get_attr(kAttrHasCustomOp)))) {
-    opt::dynamic_shape::InferOp(kernel);
-    auto args = kernel::GetArgsFromCNode(kernel);
-    if (kernel_mod->GetKernelModType() == kernel::KernelModType::NativeCpuKernelMod) {
-      auto update = kernel::AbstractArgsFromCNode(kernel);
-      if (args == nullptr) {
-        args = std::make_shared<kernel::KernelArgs>();
-      }
-      args->op = update.op;
-      update.depend_tensor_map = args->depend_tensor_map;
-      kernel::SetArgsToCNode(kernel, update);
-    }
-    if (kernel_mod->Resize(args->op, args->inputs, args->outputs, args->depend_tensor_map) ==
-        kernel::KRET_RESIZE_FAILED) {
-      MS_LOG(EXCEPTION) << "Node " << kernel->fullname_with_scope() << " Resize failed.";
-    }
-  }
-}
-
 void CPUDeviceContext::PreprocessBeforeRunGraph(const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
 
@@ -362,16 +319,9 @@ void CPUDeviceContext::PreprocessBeforeRunGraph(const KernelGraphPtr &graph) con
   }
 }
 
-bool CPUDeviceContext::LaunchCustomFunc(const AnfNodePtr &kernel) const {
-  MS_EXCEPTION_IF_NULL(kernel);
-  auto custom_func = AnfUtils::GetCustomFunc(kernel);
-  custom_func(nullptr);
-  return true;
-}
-
 bool CPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,
-                                    const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs,
-                                    bool) const {
+                                    const std::vector<AddressPtr> &workspace,
+                                    const std::vector<AddressPtr> &outputs) const {
   MS_EXCEPTION_IF_NULL(kernel);
   MS_LOG(DEBUG) << "Launch kernel: " << kernel->fullname_with_scope();
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
@@ -414,7 +364,7 @@ bool CPUDeviceContext::LoadCollectiveCommLib() {
     collective_comm_lib_ = instance_func();
     MS_EXCEPTION_IF_NULL(collective_comm_lib_);
   } else {
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
     collective_comm_lib_ = &MsCollectiveCommLib::GetInstance();
     MS_EXCEPTION_IF_NULL(collective_comm_lib_);
 #endif

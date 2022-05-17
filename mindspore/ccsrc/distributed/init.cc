@@ -29,14 +29,14 @@ bool Initialize() {
     return false;
   }
 
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
   if (cluster::ClusterContext::instance()->initialized() && !collective::CollectiveManager::instance()->initialized()) {
     // Server and Scheduler don't use collective communication library.
     auto node = cluster::ClusterContext::instance()->node();
     MS_EXCEPTION_IF_NULL(node);
     const auto &cluster_ctx = cluster::ClusterContext::instance();
     MS_EXCEPTION_IF_NULL(cluster_ctx);
-    if (cluster_ctx->node_role() != kEnvRoleOfScheduler && cluster_ctx->node_role() != kEnvRoleOfServer) {
+    if (cluster_ctx->node_role() != kEnvRoleOfScheduler) {
       // Global rank id and size should be manually set if cluster is initialized by MindSpore communication framework.
       auto abstract_node = std::dynamic_pointer_cast<ps::core::AbstractNode>(cluster_ctx->node());
       MS_EXCEPTION_IF_NULL(abstract_node);

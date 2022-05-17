@@ -17,28 +17,29 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_BESSEL_I0_CPU_KERNEL_H
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_BESSEL_I0_CPU_KERNEL_H
 
-#include <cmath>
 #include <vector>
-#include <tuple>
-#include <map>
 #include <memory>
-#include <string>
+#include <map>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
-double chbevl(double x, double array[], size_t n);
-
-class BesselI0CpuKernelMod : public DeprecatedNativeCpuKernelMod {
+class BesselI0CpuKernelMod : public NativeCpuKernelMod {
  public:
   BesselI0CpuKernelMod() = default;
   ~BesselI0CpuKernelMod() override = default;
 
-  void InitKernel(const CNodePtr &kernel_node) override;
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs) override;
-
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override;
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs,
+             const std::map<uint32_t, tensor::TensorPtr> &others = std::map<uint32_t, tensor::TensorPtr>()) override;
+  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
+              const std::vector<AddressPtr> &outputs) override {
+    return kernel_func_(this, inputs, outputs);
+  }
+  static double chbevl(double x, const double array[], int n);
   static double bessel_i0_func(double x);
   template <typename T>
   static void BesselI0Func(const T *input, T *output, size_t start, size_t end);
@@ -49,20 +50,30 @@ class BesselI0CpuKernelMod : public DeprecatedNativeCpuKernelMod {
  private:
   template <typename T>
   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs);
+  using BesselKernel = std::function<bool(BesselI0CpuKernelMod *, const std::vector<kernel::AddressPtr> &,
+                                          const std::vector<kernel::AddressPtr> &)>;
+  BesselKernel kernel_func_;
+
   size_t input_size_;
-  std::vector<size_t> input_shape_;
-  std::vector<size_t> output_shape_;
+  std::vector<int64_t> input_shape_;
+  std::vector<int64_t> output_shape_;
   TypeId input_dtype_;
 };
 
-class BesselI0eCpuKernelMod : public DeprecatedNativeCpuKernelMod {
+class BesselI0eCpuKernelMod : public NativeCpuKernelMod {
  public:
   BesselI0eCpuKernelMod() = default;
   ~BesselI0eCpuKernelMod() override = default;
 
-  void InitKernel(const CNodePtr &kernel_node) override;
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs) override;
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+            const std::vector<KernelTensorPtr> &outputs) override;
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+             const std::vector<KernelTensorPtr> &outputs,
+             const std::map<uint32_t, tensor::TensorPtr> &others = std::map<uint32_t, tensor::TensorPtr>()) override;
+  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
+              const std::vector<AddressPtr> &outputs) override {
+    return kernel_func_(this, inputs, outputs);
+  }
   static double bessel_i0e_func(double x);
   template <typename T>
   static void BesselI0eFunc(const T *input, T *output, size_t start, size_t end);
@@ -73,9 +84,13 @@ class BesselI0eCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  private:
   template <typename T>
   bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs);
+  using BesselKernel = std::function<bool(BesselI0eCpuKernelMod *, const std::vector<kernel::AddressPtr> &,
+                                          const std::vector<kernel::AddressPtr> &)>;
+  BesselKernel kernel_func_;
+
   size_t input_size_;
-  std::vector<size_t> input_shape_;
-  std::vector<size_t> output_shape_;
+  std::vector<int64_t> input_shape_;
+  std::vector<int64_t> output_shape_;
   TypeId input_dtype_;
 };
 }  // namespace kernel

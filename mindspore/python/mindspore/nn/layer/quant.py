@@ -31,6 +31,9 @@ from .activation import get_activation
 from ..cell import Cell
 from ... import nn
 from ...ops.operations import _quant_ops as Q
+from .combined import Conv2dBnAct
+from .conv import Conv2d
+from .basic import Dense
 
 __all__ = [
     'FakeQuantWithMinMaxObserver',
@@ -408,7 +411,7 @@ class FakeQuantWithMinMaxObserver(UniformQuantObserver):
         min_array = self._get_init_array(self.min_init)
         max_array = self._get_init_array(self.max_init)
         if not np.greater(max_array, min_array).all():
-            raise ValueError(f"For '{self.cls_name}', the 'max_init' should be greater than 'min_init', "
+            raise ValueError(f"For '{self.cls_name}', the 'max_init' must be greater than 'min_init', "
                              f"but got 'max_init': {max_init}, 'min_init': {min_init}.")
         if self.mode == "DEFAULT":
             self._default_init(min_array, max_array)
@@ -440,7 +443,7 @@ class FakeQuantWithMinMaxObserver(UniformQuantObserver):
             min_array = self._get_init_array(self.min_init)
             max_array = self._get_init_array(self.max_init)
             if not np.greater(max_array, min_array).all():
-                raise ValueError(f"For '{self.cls_name}', the 'max_init' should be greater than 'min_init', "
+                raise ValueError(f"For '{self.cls_name}', the 'max_init' must be greater than 'min_init', "
                                  f"but got 'max_init': {max_init}, 'min_init': {min_init}.")
 
             self.minq.set_data(Tensor(min_array))
@@ -525,11 +528,11 @@ class FakeQuantWithMinMaxObserver(UniformQuantObserver):
         Convert the initial value to array.
         """
         if isinstance(init_date, list) and self.per_channel and len(init_date) != self.num_channels:
-            raise ValueError(f"For '{self.cls_name}', the length of 'min_init/max_init' list should be equal to "
+            raise ValueError(f"For '{self.cls_name}', the length of 'min_init/max_init' list must be equal to "
                              f"'num_channels' for perchannel quant scenario, but got 'min_init/max_init': {init_date} "
                              f"and num_channels: {self.num_channels}.")
         if isinstance(init_date, list) and not self.per_channel and len(init_date) != 1:
-            raise ValueError(f"For '{self.cls_name}', the length of the 'min_init/max_init' list should be 1 for "
+            raise ValueError(f"For '{self.cls_name}', the length of the 'min_init/max_init' list must be 1 for "
                              f"perlayer quant scenario, but got {len(init_date)}.")
 
         if isinstance(init_date, list):
@@ -702,7 +705,7 @@ class Conv2dBnFoldQuantOneConv(Cell):
         for dilation_elem in self.dilation:
             Validator.check_positive_int(dilation_elem, 'dilation item', self.cls_name)
         if pad_mode not in ('valid', 'same', 'pad'):
-            raise ValueError(f"For '{self.cls_name}', the 'pad_mode' should be one of values "
+            raise ValueError(f"For '{self.cls_name}', the 'pad_mode' must be one of values "
                              f"in ('valid', 'same', 'pad'), but got {pad_mode}.")
         self.pad_mode = pad_mode
         if isinstance(padding, int):
@@ -721,7 +724,6 @@ class Conv2dBnFoldQuantOneConv(Cell):
         self.has_bias = has_bias
         self.fake = Validator.check_bool(fake, "fake", self.cls_name)
         self.quant_config = quant_config
-        self.quant_dtype = quant_dtype
         data_format = 'NCHW'
         self.format = Validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.cls_name)
         self._target = context.get_context("device_target")
@@ -759,11 +761,8 @@ class Conv2dBnFoldQuantOneConv(Cell):
         # initialize fake ops
         self.fake_quant_weight = quant_config.weight(ema=False,
                                                      channel_axis=channel_axis,
-                                                     num_channels=out_channels,
-                                                     quant_dtype=quant_dtype)
-        self.freeze_bn = False
-        if self.fake_quant_weight.mode == "LEARNED_SCALE":
-            self.freeze_bn = True
+                                                     num_channels=out_channels)
+        self.freeze_bn = True
         self.bn_train = P.BatchNorm(is_training=True, epsilon=self.eps,
                                     momentum=self.momentum, data_format=self.format)
 
@@ -775,6 +774,33 @@ class Conv2dBnFoldQuantOneConv(Cell):
         self.assign_sub_mean = P.AssignSub()
         self.assign_sub_var = P.AssignSub()
         self.reshape = P.Reshape()
+
+    @classmethod
+    def from_float(cls, convbn: Conv2dBnAct, quant_config: QuantConfig):
+        """A class method to create `Conv2dBnFoldQuantOneConv` from a `Conv2dBnAct`"""
+
+        kwargs = {'in_channels': convbn.conv.in_channels,
+                  'out_channels': convbn.conv.out_channels,
+                  'kernel_size': convbn.conv.kernel_size,
+                  'stride': convbn.conv.stride,
+                  'pad_mode': convbn.conv.pad_mode,
+                  'padding': convbn.conv.padding,
+                  'dilation': convbn.conv.dilation,
+                  'group': convbn.conv.group,
+                  'has_bias': convbn.conv.has_bias,
+                  'bias_init': convbn.conv.bias_init,
+                  'weight_init': convbn.conv.weight_init,
+                  'quant_config': quant_config,
+                  'fake': True,
+                  }
+        if hasattr(convbn, 'batchnorm'):
+            kwargs['eps'] = convbn.batchnorm.eps
+            kwargs['momentum'] = convbn.batchnorm.momentum
+            kwargs['beta_init'] = convbn.batchnorm.beta_init
+            kwargs['gamma_init'] = convbn.batchnorm.gamma_init
+            kwargs['mean_init'] = convbn.batchnorm.moving_mean_init
+            kwargs['var_init'] = convbn.batchnorm.moving_var_init
+        return cls(**kwargs)
 
     def extend_repr(self):
         """Display instance object as string."""
@@ -942,7 +968,7 @@ class Conv2dBnFoldQuant(Cell):
         for dilation_elem in self.dilation:
             Validator.check_positive_int(dilation_elem, 'dilation item', self.cls_name)
         if pad_mode not in ('valid', 'same', 'pad'):
-            raise ValueError(f"For '{self.cls_name}', the 'pad_mode' should be one of values in "
+            raise ValueError(f"For '{self.cls_name}', the 'pad_mode' must be one of values in "
                              f"('valid', 'same', 'pad'), but got {pad_mode}.")
         self.pad_mode = pad_mode
         if isinstance(padding, int):
@@ -1154,7 +1180,7 @@ class Conv2dBnWithoutFoldQuant(Cell):
         for dilation_elem in self.dilation:
             Validator.check_positive_int(dilation_elem, 'dilation item', self.cls_name)
         if pad_mode not in ('valid', 'same', 'pad'):
-            raise ValueError(f"For '{self.cls_name}', the 'pad_mode' should be one of values in "
+            raise ValueError(f"For '{self.cls_name}', the 'pad_mode' must be one of values in "
                              f"('valid', 'same', 'pad'), but got {pad_mode}.")
         self.pad_mode = pad_mode
         if isinstance(padding, int):
@@ -1298,7 +1324,7 @@ class Conv2dQuant(Cell):
         for dilation_elem in self.dilation:
             Validator.check_positive_int(dilation_elem, 'dilation item', self.cls_name)
         if pad_mode not in ('valid', 'same', 'pad'):
-            raise ValueError(f"For '{self.cls_name}', the 'pad_mode' should be one of values "
+            raise ValueError(f"For '{self.cls_name}', the 'pad_mode' must be one of values "
                              f"in ('valid', 'same', 'pad'), but got {pad_mode}.")
         self.pad_mode = pad_mode
         if isinstance(padding, int):
@@ -1333,8 +1359,25 @@ class Conv2dQuant(Cell):
         channel_axis = 0
         self.fake_quant_weight = quant_config.weight(ema=False,
                                                      channel_axis=channel_axis,
-                                                     num_channels=out_channels,
-                                                     quant_dtype=quant_dtype)
+                                                     num_channels=out_channels)
+
+    @classmethod
+    def from_float(cls, conv: Conv2d, quant_config: QuantConfig):
+        """A class method to create `Conv2dQuant` from a `Conv2d`"""
+        conv_quant = cls(
+            conv.in_channels,
+            conv.out_channels,
+            kernel_size=conv.kernel_size,
+            stride=conv.stride,
+            pad_mode=conv.pad_mode,
+            padding=conv.padding,
+            dilation=conv.dilation,
+            group=conv.group,
+            has_bias=conv.has_bias,
+            bias_init=conv.bias_init,
+            weight_init=conv.weight_init,
+            quant_config=quant_config)
+        return conv_quant
 
     def construct(self, x):
         weight = self.fake_quant_weight(self.weight)
@@ -1429,8 +1472,8 @@ class DenseQuant(Cell):
             if weight_init.ndim != 2 or weight_init.shape[0] != out_channels or \
                     weight_init.shape[1] != in_channels:
                 raise ValueError(f"For '{self.cls_name}', weight init shape error. The ndim of 'weight_init' should "
-                                 f"be equal to 2, and the first dim should be equal to 'out_channels', and the "
-                                 f"second dim should be equal to 'in_channels'. But got 'weight_init': {weight_init}, "
+                                 f"be equal to 2, and the first dim must be equal to 'out_channels', and the "
+                                 f"second dim must be equal to 'in_channels'. But got 'weight_init': {weight_init}, "
                                  f"'out_channels': {out_channels}, 'in_channels': {in_channels}.")
 
         self.weight = Parameter(initializer(
@@ -1440,7 +1483,7 @@ class DenseQuant(Cell):
             if isinstance(bias_init, Tensor):
                 if bias_init.ndim != 1 or bias_init.shape[0] != out_channels:
                     raise ValueError(f"For '{self.cls_name}', bias init shape error. The ndim of 'bias_init' should "
-                                     f"be equal to 1, and the first dim should be equal to 'out_channels'. But got "
+                                     f"be equal to 1, and the first dim must be equal to 'out_channels'. But got "
                                      f"'bias_init': {bias_init}, 'out_channels': {out_channels}.")
 
             self.bias = Parameter(initializer(
@@ -1457,8 +1500,20 @@ class DenseQuant(Cell):
         self.activation_flag = self.activation is not None
         self.fake_quant_weight = quant_config.weight(ema=False,
                                                      channel_axis=0,
-                                                     num_channels=out_channels,
-                                                     quant_dtype=quant_dtype)
+                                                     num_channels=out_channels)
+
+    @classmethod
+    def from_float(cls, dense: Dense, quant_config: QuantConfig):
+        """A class method to create `DenseQuant` from a `Dense`"""
+        dense_quant = cls(
+            dense.in_channels,
+            dense.out_channels,
+            dense.weight,
+            dense.bias,
+            dense.has_bias,
+            dense.activation,
+            quant_config=quant_config)
+        return dense_quant
 
     def construct(self, x):
         """Use operators to construct the Dense layer.

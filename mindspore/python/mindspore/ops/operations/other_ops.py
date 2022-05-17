@@ -77,6 +77,35 @@ class Load(PrimitiveWithCheck):
             validator.check_tensors_dtypes_same_and_valid({"variable": variable}, mstype.number_type, self.name)
 
 
+class _DynamicLossScale(PrimitiveWithInfer):
+    """
+    Dynamic multi layer loss scale operator.
+
+    Inputs:
+        - **input_x** (Tensor) - Output of last operator.
+        - **loss_scale** (Tensor) - Dynamic loss scale.
+
+    Outputs:
+        Tensor - The same as `input_x`.
+    """
+    __mindspore_signature__ = (
+        sig.make_sig('input_x', dtype=sig.sig_dtype.T),
+        sig.make_sig('loss_scale', dtype=sig.sig_dtype.T)
+    )
+
+    @prim_attr_register
+    def __init__(self, layer=-1):
+        """Initialize DynamicLossScale."""
+        validator.check_value_type('layer', layer, (int,), self.name)
+        self.init_prim_io_names(inputs=['input_x', 'loss_scale'], outputs=['output'])
+
+    def infer_shape(self, input_x, loss_scale):
+        return input_x
+
+    def infer_dtype(self, input_x, loss_scale):
+        return input_x
+
+
 class BoundingBoxEncode(PrimitiveWithInfer):
     """
     Encodes bounding boxes locations.
@@ -494,7 +523,7 @@ class CheckBprop(PrimitiveWithInfer):
         validator.check_value_type('grads', xshapes, (tuple,), tips)
         validator.check_value_type('params', yshapes, (tuple,), tips)
         if not len(xshapes) == len(yshapes):
-            raise ValueError(f"For {tips} the number of return values(gradients) should be equal to "
+            raise ValueError(f"For {tips} the number of return values(gradients) must be equal to "
                              f"the number of input arguments except 'out' and 'dout', "
                              f"which is:{len(yshapes)} but got {len(xshapes)}.")
         checking_range = len(yshapes)
@@ -514,7 +543,7 @@ class CheckBprop(PrimitiveWithInfer):
         validator.check_value_type('grads', xdtypes, (tuple,), tips)
         validator.check_value_type('params', ydtypes, (tuple,), tips)
         if not len(xdtypes) == len(ydtypes):
-            raise ValueError(f"For {tips}, the number of return values(gradients) should be equal to "
+            raise ValueError(f"For {tips}, the number of return values(gradients) must be equal to "
                              f"the number of input arguments except 'out' and 'dout', "
                              f"which is:{len(ydtypes)} but got {len(xdtypes)}.")
         checking_range = len(ydtypes)

@@ -25,7 +25,7 @@ from mindspore import nn
 from mindspore._checkparam import Validator
 from mindspore.train._utils import _make_directory
 from mindspore.train.serialization import save_checkpoint, _save_graph
-from mindspore.parallel._ps_context import _is_role_pserver, _get_ps_mode_rank
+from mindspore.parallel._ps_context import _is_role_pserver, _get_ps_mode_rank, _enable_distributed_mindrt
 from mindspore.parallel._cell_wrapper import destroy_allgather_cell
 from mindspore.parallel._recovery_context import _set_recovery_context, _get_recovery_context
 from ._callback import Callback, set_cur_net
@@ -105,7 +105,7 @@ class CheckpointConfig:
     Examples:
         >>> from mindspore import Model, nn
         >>> from mindspore import ModelCheckpoint, CheckpointConfig
-        >>> from mindspore import Normal
+        >>> from mindspore.common.initializer import Normal
         >>>
         >>> class LeNet5(nn.Cell):
         ...     def __init__(self, num_class=10, num_channel=1):
@@ -413,7 +413,7 @@ class ModelCheckpoint(Callback):
         Args:
             run_context (RunContext): Context of the train running.
         """
-        if _is_role_pserver():
+        if _is_role_pserver() and not _enable_distributed_mindrt():
             self._prefix = "PServer_" + str(_get_ps_mode_rank()) + "_" + self._prefix
         cb_params = run_context.original_args()
 

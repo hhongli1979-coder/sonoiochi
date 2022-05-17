@@ -24,7 +24,7 @@
 
 namespace mindspore {
 namespace transform {
-constexpr const char kNameCustomOp[] = "CustomOp";
+constexpr const char kNameCustomOp[] = "Custom";
 constexpr const char kNameConst[] = "Const";
 constexpr const char kNameParam[] = "parameter";
 constexpr const char kNameRandomUniform[] = "RandomUniform";
@@ -36,7 +36,7 @@ constexpr const char kNameBroadcastTo[] = "BroadcastTo";
 constexpr const char kNameAllgather[] = "AllGather";
 constexpr const char kNameReduceScatter[] = "ReduceScatter";
 constexpr const char kNameReduceSum[] = "ReduceSum";
-constexpr const char kNameIsFinite[] = "isFinite";
+constexpr const char kNameIsFinite[] = "IsFinite";
 constexpr const char kNameReciprocal[] = "Reciprocal";
 constexpr const char kNameRsqrt[] = "Rsqrt";
 constexpr const char kNameSqrt[] = "Sqrt";

@@ -85,7 +85,7 @@ static std::map<std::string, std::pair<std::map<size_t, size_t>, std::map<size_t
 
 std::string PrintKernelFormatAndType(const std::string &fmt, const TypeId &type, const std::vector<size_t> &shape) {
   std::ostringstream buffer;
-  buffer << "<" << TypeToShortString(type);
+  buffer << "<" << TypeIdLabel(type);
   if (!fmt.empty()) {
     buffer << "x" << fmt << shape;
   }
@@ -390,8 +390,7 @@ std::string AnfRuntimeAlgorithm::GetInputReshapeType(const AnfNodePtr &node, siz
   auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
   MS_EXCEPTION_IF_NULL(kernel_info);
   auto build_info = kernel_info->select_kernel_build_info();
-  MS_EXCEPTION_IF_NULL(build_info);
-  if (build_info->IsInputDefaultPadding()) {
+  if (build_info == nullptr || build_info->IsInputDefaultPadding()) {
     return "";
   }
   return build_info->GetInputReshapeType(input_idx);
@@ -410,8 +409,7 @@ std::string AnfRuntimeAlgorithm::GetOutputReshapeType(const AnfNodePtr &node, si
   auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
   MS_EXCEPTION_IF_NULL(kernel_info);
   auto build_info = kernel_info->select_kernel_build_info();
-  MS_EXCEPTION_IF_NULL(build_info);
-  if (build_info->IsOutputDefaultPadding()) {
+  if (build_info == nullptr || build_info->IsOutputDefaultPadding()) {
     return "";
   }
   return build_info->GetOutputReshapeType(output_idx);
@@ -1016,7 +1014,7 @@ bool SkipDataSync(const CNodePtr &node, const std::map<uint32_t, tensor::TensorP
     if (iter_tensor != depend_tensors.end()) {
       auto output_addr = AnfAlgo::GetOutputAddr(real_input, 0);
       MS_EXCEPTION_IF_NULL(output_addr);
-      if (output_addr->DeviceType() != device::DeviceAddressType::kCPU) {
+      if (output_addr->GetDeviceType() != device::DeviceType::kCPU) {
         return false;
       }
     }

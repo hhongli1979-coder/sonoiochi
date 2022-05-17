@@ -26,12 +26,14 @@ from mindspore import ms_function
 from mindspore.common import dtype as mstype
 from mindspore.ops import functional as F
 from mindspore.ops import operations as P
-from mindspore.ops.operations.image_ops import CropAndResizeGradBoxes
+from mindspore.ops.operations.image_ops import CropAndResizeGradBoxes, AdjustHue, AdjustContrastv2
 from mindspore.ops.operations import _grad_ops as G
 from mindspore.ops.operations import _inner_ops as inner
 from mindspore.ops.operations import _quant_ops as Q
-from mindspore.ops.operations.math_ops import BesselK0, BesselK1, BesselK0e, BesselK1e, Bucketize
+from mindspore.ops.operations.math_ops import BesselJ0, BesselJ1, BesselK0, BesselK1, BesselK0e, \
+                                              BesselK1e, Bucketize
 from mindspore.ops.operations.math_ops import ReduceStd
+from mindspore.ops.operations.math_ops import Trace
 from mindspore.ops.operations import nn_ops as nps
 from mindspore.ops.operations.array_ops import Tril
 from mindspore.ops.operations.random_ops import NonDeterministicInts
@@ -41,7 +43,7 @@ from mindspore.ops.operations.array_ops import MatrixDiagV3
 from mindspore.ops.operations.array_ops import MatrixDiagPartV3
 from mindspore.ops.operations.array_ops import MatrixSetDiagV3
 from mindspore.ops.operations.math_ops import RaggedRange
-from mindspore.ops.operations.nn_ops import FractionalMaxPool
+from mindspore.ops.operations.nn_ops import FractionalMaxPool, DataFormatVecPermute
 from mindspore.ops.operations._grad_ops import FractionalMaxPoolGrad
 from mindspore.ops.operations.nn_ops import FractionalMaxPool3DWithFixedKsize
 from mindspore.ops.operations._grad_ops import FractionalMaxPool3DGradWithFixedKsize
@@ -49,6 +51,8 @@ from mindspore.ops.operations.nn_ops import FractionalAvgPool
 from mindspore.ops.operations._grad_ops import FractionalAvgPoolGrad
 from mindspore.ops.operations.nn_ops import NthElement
 from mindspore.ops.operations.nn_ops import PSROIPooling
+from mindspore.ops.operations.nn_ops import MaxPoolV1
+from mindspore.ops.operations._grad_ops import MaxPoolGradV1
 from mindspore.nn.layer import normalization
 from mindspore.ops.operations.array_ops import RightShift
 from mindspore._c_expression import security
@@ -1832,6 +1836,14 @@ test_case_math_ops = [
         'block': P.BesselI1e(),
         'desc_inputs': [[2, 3]],
         'desc_bprop': [[2, 3]]}),
+    ('BesselJ0', {
+        'block': BesselJ0(),
+        'desc_inputs': [[2, 3]],
+        'desc_bprop': [[2, 3]]}),
+    ('BesselJ1', {
+        'block': BesselJ1(),
+        'desc_inputs': [[2, 3]],
+        'desc_bprop': [[2, 3]]}),
     ('BesselK0', {
         'block': BesselK0(),
         'desc_inputs': [[2, 3]],
@@ -1944,6 +1956,10 @@ test_case_math_ops = [
         'block': Bucketize(boundaries=[1., 3., 5., 7., 9.]),
         'desc_inputs': [Tensor(np.array([[-1, 6, 8], [3, 6, 9]]).astype(np.float))],
         'skip': ['backward']}),
+    ('Trace', {
+        'block': Trace(),
+        'desc_inputs': [Tensor(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]]).astype(np.float32))],
+        'desc_bprop': [Tensor([15.0], dtype=mstype.float32)]}),
 ]
 
 test_case_nn_ops = [
@@ -2059,6 +2075,15 @@ test_case_nn_ops = [
         'desc_bprop': [[100, 3, 14, 14]]}),
     ('MaxPoolGrad', {
         'block': G.MaxPoolGrad(kernel_size=(2, 2), strides=(2, 2), pad_mode="VALID"),
+        'desc_inputs': [[3, 4, 6, 6], [3, 4, 3, 3], [3, 4, 3, 3]],
+        'desc_bprop': [[3, 4, 6, 6]],
+        'skip': ['backward']}),
+    ('MaxPoolV1', {
+        'block': MaxPoolV1(kernel_size=(2, 2), strides=(2, 2), pad_mode="VALID"),
+        'desc_inputs': [[100, 3, 28, 28]],
+        'desc_bprop': [[100, 3, 14, 14]]}),
+    ('MaxPoolGradV1', {
+        'block': MaxPoolGradV1(kernel_size=(2, 2), strides=(2, 2), pad_mode="VALID"),
         'desc_inputs': [[3, 4, 6, 6], [3, 4, 3, 3], [3, 4, 3, 3]],
         'desc_bprop': [[3, 4, 6, 6]],
         'skip': ['backward']}),
@@ -2239,6 +2264,11 @@ test_case_nn_ops = [
         'desc_const': [4],
         'desc_inputs': [[3, 2, 1, 3], Tensor(np.array([0, 1, 0]).astype(np.int32))],
         'desc_bprop': [[4, 2, 1, 3]]}),
+    ('DataFormatVecPermute', {
+        'block': DataFormatVecPermute(),
+        'desc_const': [Tensor(np.array([1, 2, 3, 4]).astype(np.int32))],
+        'desc_inputs': [],
+        'skip': ['backward']}),
     ('DropoutGenMask', {
         'block': P.DropoutGenMask(),
         'desc_const': [(2, 2), Tensor(0.5, mstype.float32)],
@@ -3052,6 +3082,24 @@ test_case_array_ops = [
 ]
 
 test_case_image_ops = [
+    ('AdjustHue', {
+        'block': AdjustHue(),
+        'desc_inputs': [Tensor(np.array([[[1, 2, 3],
+                                          [4, 5, 6]],
+                                         [[7, 8, 9],
+                                          [10, 11, 12]],
+                                         [[13, 14, 15],
+                                          [16, 17, 18]]]).astype(np.float32)),
+                        Tensor(0.2, mstype.float32)],
+        'skip': ['backward']}),
+    ('AdjustContrastv2', {
+        'block': AdjustContrastv2(),
+        'desc_inputs': [Tensor([[[1.0, 2.0, 3.0],
+                                 [4.0, 5.0, 6.0]],
+                                [[7.0, 8.0, 9.0],
+                                 [10.0, 11.0, 12.0]]]),
+                        Tensor(0.5, mstype.float32)],
+        'skip': ['backward']}),
     ('NonMaxSuppressionV3', {
         'block': P.NonMaxSuppressionV3(),
         'desc_inputs': [Tensor(np.array([[20, 5, 200, 100],
@@ -3105,6 +3153,18 @@ test_case_other_ops = [
         'desc_bprop': [([3, 3], {'dtype': np.int32})]}),
     ('TensorScatterUpdate', {
         'block': P.TensorScatterUpdate(),
+        'desc_inputs': (Tensor(np.arange(3 * 4 * 5).reshape((3, 4, 5)), mstype.float32),
+                        Tensor(np.array([[0, 1], [1, 2]], np.int32)),
+                        Tensor(np.ones([2, 5], np.float32) * 99)),
+        'desc_bprop': [([3, 4, 5], {'dtype': np.float32})]}),
+    ('TensorScatterAdd', {
+        'block': P.TensorScatterAdd(),
+        'desc_inputs': (Tensor(np.arange(3 * 4 * 5).reshape((3, 4, 5)), mstype.float32),
+                        Tensor(np.array([[0, 1], [1, 2]], np.int32)),
+                        Tensor(np.ones([2, 5], np.float32) * 99)),
+        'desc_bprop': [([3, 4, 5], {'dtype': np.float32})]}),
+    ('TensorScatterSub', {
+        'block': P.TensorScatterSub(),
         'desc_inputs': (Tensor(np.arange(3 * 4 * 5).reshape((3, 4, 5)), mstype.float32),
                         Tensor(np.array([[0, 1], [1, 2]], np.int32)),
                         Tensor(np.ones([2, 5], np.float32) * 99)),
@@ -3401,7 +3461,7 @@ test_case_other_ops = [
                                           [778.7322],
                                           [562.7321]]]).astype(np.float32))
                         ],
-        'skip': ['backward']}),
+        'desc_bprop': [Tensor(np.random.rand(4, 3, 7, 7).astype(np.float32))]}),
 ]
 
 test_case_quant_ops = [

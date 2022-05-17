@@ -44,6 +44,7 @@ Activation Functions
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.fast_gelu
     mindspore.ops.tanh
 
 Mathematical Operators
@@ -67,6 +68,14 @@ Element-by-Element Operations
     mindspore.ops.atan
     mindspore.ops.atan2
     mindspore.ops.atanh
+    mindspore.ops.bessel_i0
+    mindspore.ops.bessel_i0e
+    mindspore.ops.bessel_j0
+    mindspore.ops.bessel_j1
+    mindspore.ops.bessel_k0
+    mindspore.ops.bessel_k0e
+    mindspore.ops.bessel_y0
+    mindspore.ops.bessel_y1
     mindspore.ops.bitwise_and
     mindspore.ops.bitwise_or
     mindspore.ops.bitwise_xor
@@ -81,6 +90,7 @@ Element-by-Element Operations
     mindspore.ops.floor_div
     mindspore.ops.floor_mod
     mindspore.ops.invert
+    mindspore.ops.lerp
     mindspore.ops.log
     mindspore.ops.logical_and
     mindspore.ops.logical_not
@@ -88,9 +98,11 @@ Element-by-Element Operations
     mindspore.ops.mul
     mindspore.ops.neg
     mindspore.ops.pow
+    mindspore.ops.round
     mindspore.ops.sin
     mindspore.ops.sinh
     mindspore.ops.sub
+    mindspore.ops.svd
     mindspore.ops.tan
 
 .. list-table::
@@ -203,6 +215,7 @@ Linear Algebraic Operators
     :template: classtemplate.rst
 
     mindspore.ops.matmul
+    mindspore.ops.ger
 
 Tensor Operation Operators
 --------------------------
@@ -245,6 +258,8 @@ Array Operation
     mindspore.ops.gather
     mindspore.ops.gather_d
     mindspore.ops.gather_nd
+    mindspore.ops.nonzero
+    mindspore.ops.range
     mindspore.ops.rank
     mindspore.ops.reshape
     mindspore.ops.scatter_nd
@@ -310,6 +325,7 @@ Parameter Operation Oprators
     mindspore.ops.assign_add
     mindspore.ops.assign_sub
     mindspore.ops.index_add
+    mindspore.ops.scatter_min
 
 .. list-table::
    :widths: 50 50
@@ -420,8 +436,10 @@ Other Operators
     mindspore.ops.core
     mindspore.ops.count_nonzero
     mindspore.ops.cummin
+    mindspore.ops.derivative
     mindspore.ops.dot
     mindspore.ops.grad
+    mindspore.ops.jet
     mindspore.ops.jvp
     mindspore.ops.laplace
     mindspore.ops.narrow

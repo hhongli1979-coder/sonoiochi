@@ -52,7 +52,7 @@ import mindspore._c_dataengine as cde
 from mindspore._c_expression import typing
 
 from mindspore import log as logger
-from mindspore.parallel._ps_context import _is_role_pserver, _is_role_sched
+from mindspore.parallel._ps_context import _is_role_pserver, _is_role_sched, _get_ps_context, _enable_distributed_mindrt
 from mindspore.dataset.engine.offload import GetOffloadModel
 
 import mindspore.dataset.transforms.c_transforms as c_transforms
@@ -457,7 +457,7 @@ class Dataset:
 
     @staticmethod
     def _noop_mode():
-        if _is_role_sched() or _is_role_pserver():
+        if _is_role_sched() or (_is_role_pserver() and not _enable_distributed_mindrt()):
             return True
         return False
 
@@ -1899,6 +1899,19 @@ class Dataset:
     def parse(self, children=None):
         raise NotImplementedError("Dataset has to implement parse method.")
 
+    @staticmethod
+    def _update_data_shard(num_shards, shard_id):
+        """
+        Update the shard number and shard id if necessary.
+        This is normally used in distributed training mode like Parameter Server training.
+        """
+        # If this is in distributed execution mode,
+        # the shard number and shard id might need to be updated according to the process's rank or role.
+        if _is_role_pserver() and _enable_distributed_mindrt():
+            num_shards = _get_ps_context("worker_num")
+            shard_id = 0
+        return num_shards, shard_id
+
     def post_parse(self, ir_node):
         if self.cache:
             ir_node = ir_node.set_cache_client(self.cache.cache_client)
@@ -2163,6 +2176,7 @@ class MappableDataset(SourceDataset):
 
     def __init__(self, num_parallel_workers=None, sampler=None, num_samples=None, shuffle=None, num_shards=None,
                  shard_id=None, cache=None):
+        num_shards, shard_id = self._update_data_shard(num_shards, shard_id)
         super().__init__(num_parallel_workers=num_parallel_workers, num_samples=num_samples, shuffle=shuffle,
                          num_shards=num_shards, shard_id=shard_id, cache=cache)
         self.shuffle_flag = replace_none(shuffle, True)
@@ -3240,12 +3254,9 @@ class MapDataset(UnionBaseDataset):
     def parse(self, children=None):
         operations = self.__decompose_callable_operations()
 
-        count_old_transforms = sum(
-            [1 if "c_transforms" in str(op) or ("py_transforms" in str(op) and not isinstance(op, FuncWrapper))
-             else 0 for op in operations])
-        count_new_transforms = sum([1 if hasattr(op, "implementation") and not isinstance(op, FuncWrapper)
-                                    else 0 for op in operations])
-        count_pyfunc = sum([1 if isinstance(op, FuncWrapper) else 0 for op in operations])
+        count_old_transforms, count_new_transforms, count_non_data_vision_transforms = \
+            self.__count_transforms(operations)
+        count_pyfunc = self.__count_pyfuncs(operations)
         if count_new_transforms + count_pyfunc == len(operations):
             prev_op = None
             for op in operations:
@@ -3256,10 +3267,10 @@ class MapDataset(UnionBaseDataset):
                         op.implementation = Implementation.C
                 prev_op = op
             operations = transforms.transforms.Compose.reduce(operations)
-        elif count_old_transforms + count_pyfunc == len(operations):
+        elif count_old_transforms + count_pyfunc + count_non_data_vision_transforms == len(operations):
             operations = transforms.py_transforms.Compose.reduce(operations)
         else:
-            raise RuntimeError("Mixing old and new transforms is not allowed.")
+            raise RuntimeError("Mixing old legacy c/py_transforms and new unified transforms is not allowed.")
 
         self.operations = self.__process_final_operations(operations)
         self.prepare_multiprocessing()
@@ -3270,6 +3281,30 @@ class MapDataset(UnionBaseDataset):
 
     def __deepcopy__(self, memodict):
         return self.__safe_deepcopy__(memodict, exclude=("operations", "callbacks", "__transfer_dataset__"))
+
+    @staticmethod
+    def __count_pyfuncs(operations):
+        """
+        Count the number of pyfuncs operations
+        """
+        return sum([1 if isinstance(op, FuncWrapper) else 0 for op in operations])
+
+    @staticmethod
+    def __count_transforms(operations):
+        """
+        Count the various flavors of transforms operations
+        """
+        # Count the number of old legacy data and vision c_transforms and py_transforms
+        count_old_transforms = sum(
+            [1 if "c_transforms" in str(op) or ("py_transforms" in str(op) and not isinstance(op, FuncWrapper))
+             else 0 for op in operations])
+        # Count the number of new unified data and vision transforms
+        count_new_transforms = sum([1 if hasattr(op, "implementation") and not isinstance(op, FuncWrapper)
+                                    else 0 for op in operations])
+        # Count the number of non-data transforms and non-vision transforms
+        count_non_data_vision_transforms = sum(
+            [1 if "text.transforms" in str(op) or "audio.transforms" in str(op) else 0 for op in operations])
+        return count_old_transforms, count_new_transforms, count_non_data_vision_transforms
 
     @staticmethod
     def __operation_valid_for_multiprocessing(op):

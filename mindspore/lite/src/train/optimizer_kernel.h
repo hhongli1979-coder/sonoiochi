@@ -21,8 +21,7 @@
 #include <algorithm>
 #include <string>
 #include <iostream>
-#include "src/kernel_exec.h"
-#include "include/ms_tensor.h"
+#include "src/runtime/kernel_exec.h"
 #include "include/errorcode.h"
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -70,7 +69,7 @@ class OptimizerKernel : public LiteKernel {
     indices.push_back(lr_idx_);
     for (size_t ix = 0; ix < indices.size(); ix++) {
       auto param = in_tensors_.at(indices[ix]);
-      if (param->data() == nullptr) {
+      if (!param->IsConst()) {
         continue;
       }
       params.push_back(param);
