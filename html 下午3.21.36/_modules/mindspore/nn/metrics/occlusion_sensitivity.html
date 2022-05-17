@@ -1,0 +1,450 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.nn.metrics.occlusion_sensitivity &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../../" src="../../../../_static/documentation_options.js"></script>
+        <script src="../../../../_static/jquery.js"></script>
+        <script src="../../../../_static/underscore.js"></script>
+        <script src="../../../../_static/doctools.js"></script>
+        <script src="../../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../../index.html">Module code</a> &raquo;</li>
+        
+          <li><a href="../metrics.html">mindspore.nn.metrics</a> &raquo;</li>
+        
+      <li>mindspore.nn.metrics.occlusion_sensitivity</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.nn.metrics.occlusion_sensitivity</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2021 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ============================================================================</span>
+<span class="sd">&quot;&quot;&quot;OcclusionSensitivity.&quot;&quot;&quot;</span>
+<span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+<span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">nn</span>
+<span class="kn">from</span> <span class="nn">mindspore.common.tensor</span> <span class="kn">import</span> <span class="n">Tensor</span>
+<span class="kn">from</span> <span class="nn">mindspore._checkparam</span> <span class="kn">import</span> <span class="n">Validator</span> <span class="k">as</span> <span class="n">validator</span>
+<span class="kn">from</span> <span class="nn">.metric</span> <span class="kn">import</span> <span class="n">Metric</span><span class="p">,</span> <span class="n">rearrange_inputs</span>
+
+<span class="k">try</span><span class="p">:</span>
+    <span class="kn">from</span> <span class="nn">tqdm</span> <span class="kn">import</span> <span class="n">trange</span>
+<span class="k">except</span> <span class="p">(</span><span class="ne">ImportError</span><span class="p">,</span> <span class="ne">AttributeError</span><span class="p">):</span>
+    <span class="n">trange</span> <span class="o">=</span> <span class="nb">range</span>
+<span class="k">finally</span><span class="p">:</span>
+    <span class="k">pass</span>
+
+
+<div class="viewcode-block" id="OcclusionSensitivity"><a class="viewcode-back" href="../../../../api_python/nn/mindspore.nn.OcclusionSensitivity.html#mindspore.nn.OcclusionSensitivity">[docs]</a><span class="k">class</span> <span class="nc">OcclusionSensitivity</span><span class="p">(</span><span class="n">Metric</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Calculates the occlusion sensitivity of the model for a given image. It illustrates which parts of an image are</span>
+<span class="sd">    most important for a network&#39;s classification.</span>
+
+<span class="sd">    Occlusion sensitivity refers to how the predicted probability changes with the change of the occluded</span>
+<span class="sd">    part of an image. The higher the value in the output image is, the greater the decline of certainty, indicating</span>
+<span class="sd">    that the occluded area is more important in the decision-making process.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        pad_val (float): The padding value of the occluded part in an image. Default: 0.0.</span>
+<span class="sd">        margin (Union[int, Sequence]): Create a cuboid / cube around the voxel you want to occlude. Default: 2.</span>
+<span class="sd">        n_batch (int): number of images in a batch. Default: 128.</span>
+<span class="sd">        b_box (Sequence): Bounding box on which to perform the analysis. The output image will also match in size.</span>
+<span class="sd">                          There should be a minimum and maximum for all dimensions except batch:</span>
+<span class="sd">                          ``[min1, max1, min2, max2,...]``. If no bounding box is supplied, this will be the same size</span>
+<span class="sd">                          as the input image. If a bounding box is used, the output image will be cropped to this size.</span>
+<span class="sd">                          Default: None.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+
+<span class="sd">    Example:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import nn, Tensor</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; class DenseNet(nn.Cell):</span>
+<span class="sd">        ...     def __init__(self):</span>
+<span class="sd">        ...         super(DenseNet, self).__init__()</span>
+<span class="sd">        ...         w = np.array([[0.1, 0.8, 0.1, 0.1],[1, 1, 1, 1]]).astype(np.float32)</span>
+<span class="sd">        ...         b = np.array([0.3, 0.6]).astype(np.float32)</span>
+<span class="sd">        ...         self.dense = nn.Dense(4, 2, weight_init=Tensor(w), bias_init=Tensor(b))</span>
+<span class="sd">        ...</span>
+<span class="sd">        ...     def construct(self, x):</span>
+<span class="sd">        ...         return self.dense(x)</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; model = DenseNet()</span>
+<span class="sd">        &gt;&gt;&gt; test_data = np.array([[0.1, 0.2, 0.3, 0.4]]).astype(np.float32)</span>
+<span class="sd">        &gt;&gt;&gt; label = np.array(1).astype(np.int32)</span>
+<span class="sd">        &gt;&gt;&gt; metric = nn.OcclusionSensitivity()</span>
+<span class="sd">        &gt;&gt;&gt; metric.clear()</span>
+<span class="sd">        &gt;&gt;&gt; metric.update(model, test_data, label)</span>
+<span class="sd">        &gt;&gt;&gt; score = metric.eval()</span>
+<span class="sd">        &gt;&gt;&gt; print(score)</span>
+<span class="sd">        [0.29999995    0.6    1.    0.9]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">pad_val</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">margin</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">n_batch</span><span class="o">=</span><span class="mi">128</span><span class="p">,</span> <span class="n">b_box</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">pad_val</span> <span class="o">=</span> <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;pad_val&quot;</span><span class="p">,</span> <span class="n">pad_val</span><span class="p">,</span> <span class="p">[</span><span class="nb">float</span><span class="p">])</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">margin</span> <span class="o">=</span> <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;margin&quot;</span><span class="p">,</span> <span class="n">margin</span><span class="p">,</span> <span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">list</span><span class="p">])</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">n_batch</span> <span class="o">=</span> <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;n_batch&quot;</span><span class="p">,</span> <span class="n">n_batch</span><span class="p">,</span> <span class="p">[</span><span class="nb">int</span><span class="p">])</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">b_box</span> <span class="o">=</span> <span class="n">b_box</span> <span class="k">if</span> <span class="n">b_box</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;b_box&quot;</span><span class="p">,</span> <span class="n">b_box</span><span class="p">,</span> <span class="p">[</span><span class="nb">list</span><span class="p">])</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
+
+<div class="viewcode-block" id="OcclusionSensitivity.clear"><a class="viewcode-back" href="../../../../api_python/nn/mindspore.nn.OcclusionSensitivity.html#mindspore.nn.OcclusionSensitivity.clear">[docs]</a>    <span class="k">def</span> <span class="nf">clear</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Clears the internal evaluation result.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_baseline</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_sensitivity_im</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_is_update</span> <span class="o">=</span> <span class="kc">False</span></div>
+
+<div class="viewcode-block" id="OcclusionSensitivity.update"><a class="viewcode-back" href="../../../../api_python/nn/mindspore.nn.OcclusionSensitivity.html#mindspore.nn.OcclusionSensitivity.update">[docs]</a>    <span class="nd">@rearrange_inputs</span>
+    <span class="k">def</span> <span class="nf">update</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">inputs</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Updates input, including `model`, `y_pred` and `label`.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            inputs: `y_pred` and `label` are a Tensor, list or numpy.ndarray.</span>
+<span class="sd">                `y_pred`: a batch of images to test, which could be 2D or 3D.</span>
+<span class="sd">                `label`: classification labels to check for changes. `label` is normally the true label, but</span>
+<span class="sd">                doesn&#39;t have to be.</span>
+<span class="sd">                `model` is the neural network.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            ValueError: If the number of inputs is not 3.</span>
+<span class="sd">            RuntimeError: If y_pred.shape[0] is not 1.</span>
+<span class="sd">            RuntimeError: If the number of labels is different from the number of batches.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">inputs</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">3</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;For &#39;OcclusionSensitivity.update&#39;, it needs 3 inputs (classification model, &quot;</span>
+                             <span class="s2">&quot;predicted value, label), but got </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">inputs</span><span class="p">)))</span>
+
+        <span class="n">model</span> <span class="o">=</span> <span class="n">inputs</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">y_pred</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_convert_data</span><span class="p">(</span><span class="n">inputs</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+        <span class="n">label</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_convert_data</span><span class="p">(</span><span class="n">inputs</span><span class="p">[</span><span class="mi">2</span><span class="p">])</span>
+        <span class="n">model</span> <span class="o">=</span> <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;model&quot;</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="p">[</span><span class="n">nn</span><span class="o">.</span><span class="n">Cell</span><span class="p">])</span>
+
+        <span class="k">if</span> <span class="n">y_pred</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;OcclusionSensitivity.update&#39;, the shape at index 0 of the predicted value &quot;</span>
+                               <span class="sa">f</span><span class="s2">&quot;(input[1]) should be 1, but got </span><span class="si">{</span><span class="n">y_pred</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">label</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
+            <span class="n">label</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="n">label</span><span class="p">]],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
+        <span class="c1"># If the label is a tensor, make sure  there&#39;s only 1 element</span>
+        <span class="k">elif</span> <span class="n">np</span><span class="o">.</span><span class="n">prod</span><span class="p">(</span><span class="n">label</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span> <span class="o">!=</span> <span class="n">y_pred</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;OcclusionSensitivity.update&#39;, the number of the label (input[2]) should be &quot;</span>
+                               <span class="sa">f</span><span class="s2">&quot;same as the batches, but got the label number </span><span class="si">{</span><span class="n">np</span><span class="o">.</span><span class="n">prod</span><span class="p">(</span><span class="n">label</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span><span class="si">}</span><span class="s2">, &quot;</span>
+                               <span class="sa">f</span><span class="s2">&quot;and batches </span><span class="si">{</span><span class="n">y_pred</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+
+        <span class="n">y_pred_shape</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">y_pred</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">:])</span>
+        <span class="n">b_box_min</span><span class="p">,</span> <span class="n">b_box_max</span> <span class="o">=</span> <span class="n">_check_input_bounding_box</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">b_box</span><span class="p">,</span> <span class="n">y_pred_shape</span><span class="p">)</span>
+
+        <span class="n">temp</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">Tensor</span><span class="p">(</span><span class="n">y_pred</span><span class="p">))</span><span class="o">.</span><span class="n">asnumpy</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_baseline</span> <span class="o">=</span> <span class="n">temp</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="n">label</span><span class="p">]</span><span class="o">.</span><span class="n">item</span><span class="p">()</span>
+
+        <span class="n">batch_images</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">batch_ids</span> <span class="o">=</span> <span class="p">[]</span>
+
+        <span class="n">sensitivity_im</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+
+        <span class="n">output_im_shape</span> <span class="o">=</span> <span class="n">y_pred_shape</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">b_box</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">b_box_max</span> <span class="o">-</span> <span class="n">b_box_min</span> <span class="o">+</span> <span class="mi">1</span>
+        <span class="n">num_required_predictions</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">prod</span><span class="p">(</span><span class="n">output_im_shape</span><span class="p">)</span>
+
+        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">trange</span><span class="p">(</span><span class="n">num_required_predictions</span><span class="p">):</span>
+            <span class="n">idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unravel_index</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="n">output_im_shape</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">b_box_min</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">idx</span> <span class="o">+=</span> <span class="n">b_box_min</span>
+
+            <span class="n">min_idx</span> <span class="o">=</span> <span class="p">[</span><span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">i</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">margin</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">idx</span><span class="p">]</span>
+            <span class="n">max_idx</span> <span class="o">=</span> <span class="p">[</span><span class="nb">min</span><span class="p">(</span><span class="n">j</span><span class="p">,</span> <span class="n">i</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">margin</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">idx</span><span class="p">,</span> <span class="n">y_pred_shape</span><span class="p">)]</span>
+
+            <span class="n">occlu_im</span> <span class="o">=</span> <span class="n">y_pred</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+            <span class="n">occlu_im</span><span class="p">[(</span><span class="o">...</span><span class="p">,)</span> <span class="o">+</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">slice</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="n">j</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">min_idx</span><span class="p">,</span> <span class="n">max_idx</span><span class="p">))]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">pad_val</span>
+
+            <span class="n">batch_images</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">occlu_im</span><span class="p">)</span>
+            <span class="n">batch_ids</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">label</span><span class="p">)</span>
+
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">batch_images</span><span class="p">)</span> <span class="o">==</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_batch</span> <span class="ow">or</span> <span class="n">i</span> <span class="o">==</span> <span class="n">num_required_predictions</span> <span class="o">-</span> <span class="mi">1</span><span class="p">:</span>
+                <span class="n">sensitivity_im</span> <span class="o">=</span> <span class="n">_append_to_sensitivity_im</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">batch_images</span><span class="p">,</span> <span class="n">batch_ids</span><span class="p">,</span> <span class="n">sensitivity_im</span><span class="p">)</span>
+                <span class="n">batch_images</span> <span class="o">=</span> <span class="p">[]</span>
+                <span class="n">batch_ids</span> <span class="o">=</span> <span class="p">[]</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_sensitivity_im</span> <span class="o">=</span> <span class="n">sensitivity_im</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">output_im_shape</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_is_update</span> <span class="o">=</span> <span class="kc">True</span></div>
+
+<div class="viewcode-block" id="OcclusionSensitivity.eval"><a class="viewcode-back" href="../../../../api_python/nn/mindspore.nn.OcclusionSensitivity.html#mindspore.nn.OcclusionSensitivity.eval">[docs]</a>    <span class="k">def</span> <span class="nf">eval</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">         Computes the occlusion_sensitivity.</span>
+
+<span class="sd">         Returns:</span>
+<span class="sd">             A numpy ndarray.</span>
+
+<span class="sd">         Raises:</span>
+<span class="sd">            RuntimeError: If the update method is not called first, an error will be reported.</span>
+
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_is_update</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Please call the &#39;update&#39; method before calling &#39;eval&#39; method.&quot;</span><span class="p">)</span>
+
+        <span class="n">sensitivity</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_baseline</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">squeeze</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_sensitivity_im</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">sensitivity</span></div></div>
+
+
+<span class="k">def</span> <span class="nf">_append_to_sensitivity_im</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">batch_images</span><span class="p">,</span> <span class="n">batch_ids</span><span class="p">,</span> <span class="n">sensitivity_im</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    For a given number of images, the probability of predicting a given label is obtained. Attach to previous</span>
+<span class="sd">    assessment.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">batch_images</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">vstack</span><span class="p">(</span><span class="n">batch_images</span><span class="p">)</span>
+    <span class="n">batch_ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">expand_dims</span><span class="p">(</span><span class="n">batch_ids</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="n">model_numpy</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">Tensor</span><span class="p">(</span><span class="n">batch_images</span><span class="p">))</span><span class="o">.</span><span class="n">asnumpy</span><span class="p">()</span>
+    <span class="n">first_indices</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">batch_ids</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])[:,</span> <span class="kc">None</span><span class="p">]</span>
+    <span class="n">scores</span> <span class="o">=</span> <span class="n">model_numpy</span><span class="p">[</span><span class="n">first_indices</span><span class="p">,</span> <span class="n">batch_ids</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">sensitivity_im</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">vstack</span><span class="p">(</span><span class="n">scores</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">vstack</span><span class="p">((</span><span class="n">sensitivity_im</span><span class="p">,</span> <span class="n">scores</span><span class="p">))</span>
+
+
+<span class="k">def</span> <span class="nf">_check_input_bounding_box</span><span class="p">(</span><span class="n">b_box</span><span class="p">,</span> <span class="n">im_shape</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Check that the bounding box (if supplied) is as expected.&quot;&quot;&quot;</span>
+    <span class="c1"># If no bounding box has been supplied, set min and max to None</span>
+    <span class="k">if</span> <span class="n">b_box</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">b_box_min</span> <span class="o">=</span> <span class="n">b_box_max</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">b_box</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">2</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">im_shape</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;OcclusionSensitivity&#39;, the bounding box should contain upper and lower for &quot;</span>
+                             <span class="sa">f</span><span class="s2">&quot;all dimensions (except batch number), and the length of &#39;b_box&#39; should be twice &quot;</span>
+                             <span class="sa">f</span><span class="s2">&quot;as long as predicted value&#39;s (except batch number), but got &#39;b_box&#39; length &quot;</span>
+                             <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">b_box</span><span class="p">)</span><span class="si">}</span><span class="s2">, predicted value length (except batch number) </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">im_shape</span><span class="p">)</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+
+        <span class="n">b_box_min</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">b_box</span><span class="p">[::</span><span class="mi">2</span><span class="p">])</span>
+        <span class="n">b_box_max</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">b_box</span><span class="p">[</span><span class="mi">1</span><span class="p">::</span><span class="mi">2</span><span class="p">])</span>
+        <span class="n">b_box_min</span><span class="p">[</span><span class="n">b_box_min</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="n">b_box_max</span><span class="p">[</span><span class="n">b_box_max</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">im_shape</span><span class="p">[</span><span class="n">b_box_max</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="mi">1</span>
+        <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">b_box_max</span> <span class="o">&gt;=</span> <span class="n">im_shape</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;For &#39;OcclusionSensitivity&#39;, maximum bounding box should be smaller than image size &quot;</span>
+                             <span class="s2">&quot;for all values.&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">b_box_min</span> <span class="o">&gt;</span> <span class="n">b_box_max</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;For &#39;OcclusionSensitivity&#39;, minimum bounding box should be smaller than maximum &quot;</span>
+                             <span class="s2">&quot;bounding box for all values.&quot;</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">b_box_min</span><span class="p">,</span> <span class="n">b_box_max</span>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

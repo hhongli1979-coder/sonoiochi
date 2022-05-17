@@ -1,0 +1,351 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.nn.probability.bijector.invert &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../../../" src="../../../../../_static/documentation_options.js"></script>
+        <script src="../../../../../_static/jquery.js"></script>
+        <script src="../../../../../_static/underscore.js"></script>
+        <script src="../../../../../_static/doctools.js"></script>
+        <script src="../../../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.nn.probability.bijector.invert</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.nn.probability.bijector.invert</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2020 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ============================================================================</span>
+<span class="sd">&quot;&quot;&quot;Invert Bijector&quot;&quot;&quot;</span>
+<span class="kn">from</span> <span class="nn">mindspore._checkparam</span> <span class="kn">import</span> <span class="n">Validator</span> <span class="k">as</span> <span class="n">validator</span>
+<span class="kn">from</span> <span class="nn">.bijector</span> <span class="kn">import</span> <span class="n">Bijector</span>
+
+
+<div class="viewcode-block" id="Invert"><a class="viewcode-back" href="../../../../../api_python/nn_probability/mindspore.nn.probability.bijector.Invert.html#mindspore.nn.probability.bijector.Invert">[docs]</a><span class="k">class</span> <span class="nc">Invert</span><span class="p">(</span><span class="n">Bijector</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Invert Bijector. Compute the inverse function of the input bijector.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        bijector (Bijector): Base Bijector.</span>
+<span class="sd">        name (str): The name of the Bijector. Default: &quot;&quot;. When name is set to &quot;&quot;, it is actually</span>
+<span class="sd">            &#39;Invert&#39; + bijector.name.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt; import mindspore</span>
+<span class="sd">        &gt;&gt;&gt; import mindspore.nn as nn</span>
+<span class="sd">        &gt;&gt;&gt; import mindspore.nn.probability.bijector as msb</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import Tensor</span>
+<span class="sd">        &gt;&gt;&gt; class Net(nn.Cell):</span>
+<span class="sd">        ...     def __init__(self):</span>
+<span class="sd">        ...         super(Net, self).__init__()</span>
+<span class="sd">        ...         self.origin = msb.ScalarAffine(scale=2.0, shift=1.0)</span>
+<span class="sd">        ...         self.invert = msb.Invert(self.origin)</span>
+<span class="sd">        ...</span>
+<span class="sd">        ...     def construct(self, x_):</span>
+<span class="sd">        ...         return self.invert.forward(x_)</span>
+<span class="sd">        &gt;&gt;&gt; forward = Net()</span>
+<span class="sd">        &gt;&gt;&gt; x = np.array([2.0, 3.0, 4.0, 5.0]).astype(np.float32)</span>
+<span class="sd">        &gt;&gt;&gt; ans = forward(Tensor(x, dtype=mindspore.float32))</span>
+<span class="sd">        &gt;&gt;&gt; print(ans.shape)</span>
+<span class="sd">        (4,)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span>
+                 <span class="n">bijector</span><span class="p">,</span>
+                 <span class="n">name</span><span class="o">=</span><span class="s2">&quot;&quot;</span><span class="p">):</span>
+        <span class="n">param</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">locals</span><span class="p">())</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;bijector&#39;</span><span class="p">,</span> <span class="n">bijector</span><span class="p">,</span> <span class="p">[</span><span class="n">Bijector</span><span class="p">],</span> <span class="s2">&quot;Invert&quot;</span><span class="p">)</span>
+        <span class="n">name</span> <span class="o">=</span> <span class="n">name</span> <span class="ow">or</span> <span class="p">(</span><span class="s1">&#39;Invert&#39;</span> <span class="o">+</span> <span class="n">bijector</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">param</span><span class="p">[</span><span class="s2">&quot;name&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">name</span>
+        <span class="nb">super</span><span class="p">(</span><span class="n">Invert</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">is_constant_jacobian</span><span class="o">=</span><span class="n">bijector</span><span class="o">.</span><span class="n">is_constant_jacobian</span><span class="p">,</span>
+                                     <span class="n">is_injective</span><span class="o">=</span><span class="n">bijector</span><span class="o">.</span><span class="n">is_injective</span><span class="p">,</span>
+                                     <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
+                                     <span class="n">dtype</span><span class="o">=</span><span class="n">bijector</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span>
+                                     <span class="n">param</span><span class="o">=</span><span class="n">param</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_bijector</span> <span class="o">=</span> <span class="n">bijector</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_batch_shape</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">bijector</span><span class="o">.</span><span class="n">batch_shape</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_is_scalar_batch</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">bijector</span><span class="o">.</span><span class="n">is_scalar_batch</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span> <span class="nf">bijector</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Return base bijector.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_bijector</span>
+
+<div class="viewcode-block" id="Invert.inverse"><a class="viewcode-back" href="../../../../../api_python/nn_probability/mindspore.nn.probability.bijector.Invert.html#mindspore.nn.probability.bijector.Invert.inverse">[docs]</a>    <span class="k">def</span> <span class="nf">inverse</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">y</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Perform the inverse transformation of the inverse bijector,</span>
+<span class="sd">        namely the forward transformation of the underlying bijector.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            y (Tensor): the value of the transformed random variable.</span>
+
+<span class="sd">        Output:</span>
+<span class="sd">            Tensor, the value of the input random variable.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">bijector</span><span class="p">(</span><span class="s2">&quot;forward&quot;</span><span class="p">,</span> <span class="n">y</span><span class="p">)</span></div>
+
+<div class="viewcode-block" id="Invert.forward"><a class="viewcode-back" href="../../../../../api_python/nn_probability/mindspore.nn.probability.bijector.Invert.html#mindspore.nn.probability.bijector.Invert.forward">[docs]</a>    <span class="k">def</span> <span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Perform the forward transformation of the inverse bijector,</span>
+<span class="sd">        namely the inverse transformation of the underlying bijector.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            x (Tensor): the value of the input random variable.</span>
+
+<span class="sd">        Output:</span>
+<span class="sd">            Tensor, the value of the transformed random variable.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">bijector</span><span class="p">(</span><span class="s2">&quot;inverse&quot;</span><span class="p">,</span> <span class="n">x</span><span class="p">)</span></div>
+
+<div class="viewcode-block" id="Invert.inverse_log_jacobian"><a class="viewcode-back" href="../../../../../api_python/nn_probability/mindspore.nn.probability.bijector.Invert.html#mindspore.nn.probability.bijector.Invert.inverse_log_jacobian">[docs]</a>    <span class="k">def</span> <span class="nf">inverse_log_jacobian</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">y</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Logarithm of the derivative of the inverse transformation of the inverse bijector,</span>
+<span class="sd">        namely logarithm of the derivative of the forward transformation of the underlying bijector.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            y (Tensor): the value of the transformed random variable.</span>
+
+<span class="sd">        Output:</span>
+<span class="sd">            Tensor, logarithm of the derivative of the inverse transformation of the inverse bijector.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">bijector</span><span class="p">(</span><span class="s2">&quot;forward_log_jacobian&quot;</span><span class="p">,</span> <span class="n">y</span><span class="p">)</span></div>
+
+<div class="viewcode-block" id="Invert.forward_log_jacobian"><a class="viewcode-back" href="../../../../../api_python/nn_probability/mindspore.nn.probability.bijector.Invert.html#mindspore.nn.probability.bijector.Invert.forward_log_jacobian">[docs]</a>    <span class="k">def</span> <span class="nf">forward_log_jacobian</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Logarithm of the derivative of the forward transformation of the inverse bijector,</span>
+<span class="sd">        namely logarithm of the derivative of the inverse transformation of the underlying bijector.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            x (Tensor): the value of the input random variable.</span>
+
+<span class="sd">        Output:</span>
+<span class="sd">            Tensor, logarithm of the derivative of the forward transformation of the inverse bijector.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">bijector</span><span class="p">(</span><span class="s2">&quot;inverse_log_jacobian&quot;</span><span class="p">,</span> <span class="n">x</span><span class="p">)</span></div></div>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

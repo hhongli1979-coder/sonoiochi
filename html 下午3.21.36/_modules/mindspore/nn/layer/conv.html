@@ -1,0 +1,1591 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.nn.layer.conv &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../../" src="../../../../_static/documentation_options.js"></script>
+        <script src="../../../../_static/jquery.js"></script>
+        <script src="../../../../_static/underscore.js"></script>
+        <script src="../../../../_static/doctools.js"></script>
+        <script src="../../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.nn.layer.conv</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.nn.layer.conv</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2020-2021 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ============================================================================</span>
+<span class="sd">&quot;&quot;&quot;conv&quot;&quot;&quot;</span>
+<span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+<span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">log</span> <span class="k">as</span> <span class="n">logger</span>
+<span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">context</span>
+<span class="kn">from</span> <span class="nn">mindspore.ops</span> <span class="kn">import</span> <span class="n">operations</span> <span class="k">as</span> <span class="n">P</span>
+<span class="kn">from</span> <span class="nn">mindspore.ops.primitive</span> <span class="kn">import</span> <span class="n">constexpr</span>
+<span class="kn">from</span> <span class="nn">mindspore.common.parameter</span> <span class="kn">import</span> <span class="n">Parameter</span>
+<span class="kn">from</span> <span class="nn">mindspore.common.initializer</span> <span class="kn">import</span> <span class="n">initializer</span>
+<span class="kn">from</span> <span class="nn">mindspore.common.tensor</span> <span class="kn">import</span> <span class="n">Tensor</span>
+<span class="kn">from</span> <span class="nn">mindspore._checkparam</span> <span class="kn">import</span> <span class="n">Validator</span><span class="p">,</span> <span class="n">Rel</span><span class="p">,</span> <span class="n">twice</span><span class="p">,</span> <span class="n">_check_3d_int_or_tuple</span>
+<span class="kn">from</span> <span class="nn">mindspore._extends</span> <span class="kn">import</span> <span class="n">cell_attr_register</span>
+<span class="kn">from</span> <span class="nn">..cell</span> <span class="kn">import</span> <span class="n">Cell</span>
+
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;Conv2d&#39;</span><span class="p">,</span> <span class="s1">&#39;Conv2dTranspose&#39;</span><span class="p">,</span> <span class="s1">&#39;Conv1d&#39;</span><span class="p">,</span> <span class="s1">&#39;Conv1dTranspose&#39;</span><span class="p">,</span> <span class="s1">&#39;Conv3d&#39;</span><span class="p">,</span> <span class="s1">&#39;Conv3dTranspose&#39;</span><span class="p">]</span>
+
+
+<span class="k">class</span> <span class="nc">_Conv</span><span class="p">(</span><span class="n">Cell</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Applies a N-D convolution over an input signal composed of several input planes.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span>
+                 <span class="n">in_channels</span><span class="p">,</span>
+                 <span class="n">out_channels</span><span class="p">,</span>
+                 <span class="n">kernel_size</span><span class="p">,</span>
+                 <span class="n">stride</span><span class="p">,</span>
+                 <span class="n">pad_mode</span><span class="p">,</span>
+                 <span class="n">padding</span><span class="p">,</span>
+                 <span class="n">dilation</span><span class="p">,</span>
+                 <span class="n">group</span><span class="p">,</span>
+                 <span class="n">has_bias</span><span class="p">,</span>
+                 <span class="n">weight_init</span><span class="p">,</span>
+                 <span class="n">bias_init</span><span class="p">,</span>
+                 <span class="n">data_format</span><span class="o">=</span><span class="s1">&#39;NCHW&#39;</span><span class="p">,</span>
+                 <span class="n">transposed</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize _Conv.&quot;&quot;&quot;</span>
+        <span class="nb">super</span><span class="p">(</span><span class="n">_Conv</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">in_channels</span> <span class="o">=</span> <span class="n">Validator</span><span class="o">.</span><span class="n">check_positive_int</span><span class="p">(</span><span class="n">in_channels</span><span class="p">,</span> <span class="s1">&#39;in_channels&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">out_channels</span> <span class="o">=</span> <span class="n">Validator</span><span class="o">.</span><span class="n">check_positive_int</span><span class="p">(</span><span class="n">out_channels</span><span class="p">,</span> <span class="s1">&#39;out_channels&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">kernel_size</span> <span class="o">=</span> <span class="n">kernel_size</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">stride</span> <span class="o">=</span> <span class="n">stride</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">pad_mode</span> <span class="o">=</span> <span class="n">pad_mode</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">weight_init</span> <span class="o">=</span> <span class="n">weight_init</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">bias_init</span> <span class="o">=</span> <span class="n">bias_init</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">format</span> <span class="o">=</span> <span class="n">Validator</span><span class="o">.</span><span class="n">check_string</span><span class="p">(</span><span class="n">data_format</span><span class="p">,</span> <span class="p">[</span><span class="s1">&#39;NCHW&#39;</span><span class="p">,</span> <span class="s1">&#39;NHWC&#39;</span><span class="p">,</span> <span class="s1">&#39;NCDHW&#39;</span><span class="p">],</span> <span class="s1">&#39;format&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;device_target&quot;</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">&quot;GPU&quot;</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">format</span> <span class="o">==</span> <span class="s2">&quot;NHWC&quot;</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="si">}</span><span class="s2">&#39;, the </span><span class="se">\&quot;</span><span class="s2">NHWC</span><span class="se">\&quot;</span><span class="s2"> format only support in GPU target, &quot;</span>
+                             <span class="sa">f</span><span class="s2">&quot;but got the &#39;format&#39; is </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">format</span><span class="si">}</span><span class="s2"> and &quot;</span>
+                             <span class="sa">f</span><span class="s2">&quot;the platform is </span><span class="si">{</span><span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s1">&#39;device_target&#39;</span><span class="p">)</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">padding</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
+            <span class="n">Validator</span><span class="o">.</span><span class="n">check_non_negative_int</span><span class="p">(</span><span class="n">padding</span><span class="p">,</span> <span class="s1">&#39;padding&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">padding</span> <span class="o">=</span> <span class="n">padding</span>
+        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">padding</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">):</span>
+            <span class="k">for</span> <span class="n">pad</span> <span class="ow">in</span> <span class="n">padding</span><span class="p">:</span>
+                <span class="n">Validator</span><span class="o">.</span><span class="n">check_non_negative_int</span><span class="p">(</span><span class="n">pad</span><span class="p">,</span> <span class="s1">&#39;padding item&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">padding</span> <span class="o">=</span> <span class="n">padding</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="si">}</span><span class="s2">&#39;, the type of &#39;padding&#39; must be int or tuple(int), &quot;</span>
+                            <span class="sa">f</span><span class="s2">&quot;but got </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">padding</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">dilation</span> <span class="o">=</span> <span class="n">dilation</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">group</span> <span class="o">=</span> <span class="n">Validator</span><span class="o">.</span><span class="n">check_positive_int</span><span class="p">(</span><span class="n">group</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">has_bias</span> <span class="o">=</span> <span class="n">has_bias</span>
+        <span class="k">for</span> <span class="n">kernel_size_elem</span> <span class="ow">in</span> <span class="n">kernel_size</span><span class="p">:</span>
+            <span class="n">Validator</span><span class="o">.</span><span class="n">check_positive_int</span><span class="p">(</span><span class="n">kernel_size_elem</span><span class="p">,</span> <span class="s1">&#39;kernel_size item&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">stride_elem</span> <span class="ow">in</span> <span class="n">stride</span><span class="p">:</span>
+            <span class="n">Validator</span><span class="o">.</span><span class="n">check_positive_int</span><span class="p">(</span><span class="n">stride_elem</span><span class="p">,</span> <span class="s1">&#39;stride item&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">dilation_elem</span> <span class="ow">in</span> <span class="n">dilation</span><span class="p">:</span>
+            <span class="n">Validator</span><span class="o">.</span><span class="n">check_positive_int</span><span class="p">(</span><span class="n">dilation_elem</span><span class="p">,</span> <span class="s1">&#39;dilation item&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">in_channels</span> <span class="o">%</span> <span class="n">group</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="si">}</span><span class="s2">&#39;, the attr &#39;in_channels&#39; must be divisible by attr &#39;group&#39;, &quot;</span>
+                             <span class="sa">f</span><span class="s2">&quot;but got &#39;in_channels&#39;: </span><span class="si">{</span><span class="n">in_channels</span><span class="si">}</span><span class="s2"> and &#39;group&#39;: </span><span class="si">{</span><span class="n">group</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">out_channels</span> <span class="o">%</span> <span class="n">group</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="si">}</span><span class="s2">&#39;, the &#39;out_channels&#39; must be divisible by attr &#39;group&#39;, &quot;</span>
+                             <span class="sa">f</span><span class="s2">&quot;but got &#39;out_channels&#39;: </span><span class="si">{</span><span class="n">out_channels</span><span class="si">}</span><span class="s2"> and &#39;group&#39;: </span><span class="si">{</span><span class="n">group</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">transposed</span><span class="p">:</span>
+            <span class="n">shape</span> <span class="o">=</span> <span class="p">[</span><span class="n">in_channels</span><span class="p">,</span> <span class="n">out_channels</span> <span class="o">//</span> <span class="n">group</span><span class="p">,</span> <span class="o">*</span><span class="n">kernel_size</span><span class="p">]</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">shape</span> <span class="o">=</span> <span class="p">[</span><span class="n">out_channels</span><span class="p">,</span> <span class="o">*</span><span class="n">kernel_size</span><span class="p">,</span> <span class="n">in_channels</span> <span class="o">//</span> <span class="n">group</span><span class="p">]</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">format</span> <span class="o">==</span> <span class="s2">&quot;NHWC&quot;</span> <span class="k">else</span> \
+                <span class="p">[</span><span class="n">out_channels</span><span class="p">,</span> <span class="n">in_channels</span> <span class="o">//</span> <span class="n">group</span><span class="p">,</span> <span class="o">*</span><span class="n">kernel_size</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">weight</span> <span class="o">=</span> <span class="n">Parameter</span><span class="p">(</span><span class="n">initializer</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">weight_init</span><span class="p">,</span> <span class="n">shape</span><span class="p">),</span> <span class="n">name</span><span class="o">=</span><span class="s1">&#39;weight&#39;</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">Validator</span><span class="o">.</span><span class="n">check_bool</span><span class="p">(</span><span class="n">has_bias</span><span class="p">,</span> <span class="s2">&quot;has_bias&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">bias</span> <span class="o">=</span> <span class="n">Parameter</span><span class="p">(</span><span class="n">initializer</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">bias_init</span><span class="p">,</span> <span class="p">[</span><span class="n">out_channels</span><span class="p">]),</span> <span class="n">name</span><span class="o">=</span><span class="s1">&#39;bias&#39;</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">bias_init</span> <span class="o">!=</span> <span class="s1">&#39;zeros&#39;</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;Value of &#39;has_bias&#39; is False, value of &#39;bias_init&#39; will be ignored.&quot;</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">bias</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="k">def</span> <span class="nf">construct</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">inputs</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Must be overridden by all subclasses.&quot;&quot;&quot;</span>
+        <span class="k">raise</span> <span class="ne">NotImplementedError</span>
+
+
+<div class="viewcode-block" id="Conv2d"><a class="viewcode-back" href="../../../../api_python/nn/mindspore.nn.Conv2d.html#mindspore.nn.Conv2d">[docs]</a><span class="k">class</span> <span class="nc">Conv2d</span><span class="p">(</span><span class="n">_Conv</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    2D convolution layer.</span>
+
+<span class="sd">    Calculates the 2D convolution on the input tensor which is typically of shape :math:`(N, C_{in}, H_{in}, W_{in})`,</span>
+<span class="sd">    where :math:`N` is batch size, :math:`C_{in}` is a number of channels,</span>
+<span class="sd">    :math:`H_{in}, W_{in}` are the height and width of the feature layer respectively.</span>
+<span class="sd">    For the tensor of each batch, its shape is :math:`(C_{in}, H_{in}, W_{in})`, the formula is defined as:</span>
+
+<span class="sd">    .. math::</span>
+
+<span class="sd">        \text{out}(N_i, C_{\text{out}_j}) = \text{bias}(C_{\text{out}_j}) +</span>
+<span class="sd">        \sum_{k = 0}^{C_{in} - 1} \text{ccor}({\text{weight}(C_{\text{out}_j}, k), \text{X}(N_i, k)})</span>
+
+<span class="sd">    where :math:`ccor` is the `cross-correlation &lt;https://en.wikipedia.org/wiki/Cross-correlation&gt;`_,</span>
+<span class="sd">    :math:`C_{in}` is the channel number of the input, :math:`out_{j}` corresponds to the jth channel of</span>
+<span class="sd">    the output and :math:`j` is in the range of :math:`[0，C_{out}-1]`. :math:`\text{weight}(C_{\text{out}_j}, k)`</span>
+<span class="sd">    is a convolution kernel slice with shape :math:`(\text{kernel_size[0]}, \text{kernel_size[1]})`,</span>
+<span class="sd">    where :math:`\text{kernel_size[0]}` and :math:`\text{kernel_size[1]}` are the height and width of the convolution</span>
+<span class="sd">    kernel respectively. :math:`\text{bias}` is the bias parameter and :math:`\text{X}` is the input tensor.</span>
+<span class="sd">    The shape of full convolution kernel is</span>
+<span class="sd">    :math:`(C_{out}, C_{in} / \text{group}, \text{kernel_size[0]}, \text{kernel_size[1]})`,</span>
+<span class="sd">    where `group` is the number of groups to split the input `x` in the channel dimension.</span>
+
+<span class="sd">    For more details, please refers to the paper `Gradient Based Learning Applied to Document</span>
+<span class="sd">    Recognition &lt;http://vision.stanford.edu/cs598_spring07/papers/Lecun98.pdf&gt;`_.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        in_channels (int): The channel number of the input tensor of the Conv2d layer.</span>
+<span class="sd">        out_channels (int): The channel number of the output tensor of the Conv2d layer.</span>
+<span class="sd">        kernel_size (Union[int, tuple[int]]): Specifies the height and width of the 2D convolution kernel.</span>
+<span class="sd">            The data type is an integer or a tuple of two integers. An integer represents the height</span>
+<span class="sd">            and width of the convolution kernel. A tuple of two integers represents the height</span>
+<span class="sd">            and width of the convolution kernel respectively.</span>
+<span class="sd">        stride (Union[int, tuple[int]]): The movement stride of the 2D convolution kernel.</span>
+<span class="sd">            The data type is an integer or a tuple of two integers. An integer represents the movement step size</span>
+<span class="sd">            in both height and width directions. A tuple of two integers represents the movement step size in the height</span>
+<span class="sd">            and width directions respectively. Default: 1.</span>
+<span class="sd">        pad_mode (str): Specifies padding mode. The optional values are</span>
+<span class="sd">            &quot;same&quot;, &quot;valid&quot;, &quot;pad&quot;. Default: &quot;same&quot;.</span>
+
+<span class="sd">            - same: The width of the output is the same as the value of the input divided by `stride`.</span>
+<span class="sd">              If this mode is set, the value of `padding` must be 0.</span>
+
+<span class="sd">            - valid: Returns a valid calculated output without padding. Excess pixels that do not satisfy the</span>
+<span class="sd">              calculation will be discarded. If this mode is set, the value of `padding` must be 0.</span>
+
+<span class="sd">            - pad: Pads the input. Padding `padding` size of zero on both sides of the input.</span>
+<span class="sd">              If this mode is set, the value of `padding` must be greater than or equal to 0.</span>
+
+<span class="sd">        padding (Union[int, tuple[int]]): The number of padding on the height and width directions of the input.</span>
+<span class="sd">            The data type is an integer or a tuple of four integers. If `padding` is an integer,</span>
+<span class="sd">            then the top, bottom, left, and right padding are all equal to `padding`.</span>
+<span class="sd">            If `padding` is a tuple of 4 integers, then the top, bottom, left, and right padding</span>
+<span class="sd">            is equal to `padding[0]`, `padding[1]`, `padding[2]`, and `padding[3]` respectively.</span>
+<span class="sd">            The value should be greater than or equal to 0. Default: 0.</span>
+<span class="sd">        dilation (Union[int, tuple[int]]): Dilation size of 2D convolution kernel.</span>
+<span class="sd">            The data type is an integer or a tuple of two integers. If :math:`k &gt; 1`, the kernel is sampled</span>
+<span class="sd">            every `k` elements. The value of `k` on the height and width directions is in range of [1, H]</span>
+<span class="sd">            and [1, W] respectively. Default: 1.</span>
+<span class="sd">        group (int): Splits filter into groups, `in_channels` and `out_channels` must be</span>
+<span class="sd">            divisible by `group`. If the group is equal to `in_channels` and `out_channels`,</span>
+<span class="sd">            this 2D convolution layer also can be called 2D depthwise convolution layer. Default: 1.</span>
+<span class="sd">        has_bias (bool): Whether the Conv2d layer has a bias parameter. Default: False.</span>
+<span class="sd">        weight_init (Union[Tensor, str, Initializer, numbers.Number]): Initialization method of weight parameter.</span>
+<span class="sd">            It can be a Tensor, a string, an Initializer or a numbers.Number. When a string is specified,</span>
+<span class="sd">            values from &#39;TruncatedNormal&#39;, &#39;Normal&#39;, &#39;Uniform&#39;, &#39;HeUniform&#39; and &#39;XavierUniform&#39; distributions as well</span>
+<span class="sd">            as constant &#39;One&#39; and &#39;Zero&#39; distributions are possible. Alias &#39;xavier_uniform&#39;, &#39;he_uniform&#39;, &#39;ones&#39;</span>
+<span class="sd">            and &#39;zeros&#39; are acceptable. Uppercase and lowercase are both acceptable. Refer to the values of</span>
+<span class="sd">            Initializer for more details. Default: &#39;normal&#39;.</span>
+<span class="sd">        bias_init (Union[Tensor, str, Initializer, numbers.Number]): Initialization method of bias parameter.</span>
+<span class="sd">            Available initialization methods are the same as &#39;weight_init&#39;. Refer to the values of</span>
+<span class="sd">            Initializer for more details. Default: &#39;zeros&#39;.</span>
+<span class="sd">        data_format (str): The optional value for data format, is &#39;NHWC&#39; or &#39;NCHW&#39;.</span>
+<span class="sd">            Default: &#39;NCHW&#39;.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})` \</span>
+<span class="sd">          or :math:`(N, H_{in}, W_{in}, C_{in})`.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})` or :math:`(N, H_{out}, W_{out}, C_{out})`.</span>
+
+<span class="sd">        pad_mode is &#39;same&#39;:</span>
+
+<span class="sd">        .. math::</span>
+<span class="sd">            \begin{array}{ll} \\</span>
+<span class="sd">                H_{out} ＝ \left \lfloor{\frac{H_{in}}{\text{stride[0]}} + 1} \right \rfloor \\</span>
+<span class="sd">                W_{out} ＝ \left \lfloor{\frac{W_{in}}{\text{stride[1]}} + 1} \right \rfloor \\</span>
+<span class="sd">            \end{array}</span>
+
+<span class="sd">        pad_mode is &#39;valid&#39;:</span>
+
+<span class="sd">        .. math::</span>
+<span class="sd">            \begin{array}{ll} \\</span>
+<span class="sd">                H_{out} ＝ \left \lfloor{\frac{H_{in} - \text{dilation[0]} \times (\text{kernel_size[0]} - 1) }</span>
+<span class="sd">                {\text{stride[0]}} + 1} \right \rfloor \\</span>
+<span class="sd">                W_{out} ＝ \left \lfloor{\frac{W_{in} - \text{dilation[1]} \times (\text{kernel_size[1]} - 1) }</span>
+<span class="sd">                {\text{stride[1]}} + 1} \right \rfloor \\</span>
+<span class="sd">            \end{array}</span>
+
+<span class="sd">        pad_mode is &#39;pad&#39;:</span>
+
+<span class="sd">        .. math::</span>
+<span class="sd">            \begin{array}{ll} \\</span>
+<span class="sd">                H_{out} ＝ \left \lfloor{\frac{H_{in} + padding[0] + padding[1] - (\text{dilation[0]} - 1) \times</span>
+<span class="sd">                \text{kernel_size[0]} - 1 }{\text{stride[0]}} + 1} \right \rfloor \\</span>
+<span class="sd">                W_{out} ＝ \left \lfloor{\frac{W_{in} + padding[2] + padding[3] - (\text{dilation[1]} - 1) \times</span>
+<span class="sd">                \text{kernel_size[1]} - 1 }{\text{stride[1]}} + 1} \right \rfloor \\</span>
+<span class="sd">            \end{array}</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `in_channels`, `out_channels` or `group` is not an int.</span>
+<span class="sd">        TypeError: If `kernel_size`, `stride`, `padding` or `dilation` is neither an int not a tuple.</span>
+<span class="sd">        ValueError: If `in_channels`, `out_channels`, `kernel_size`, `stride` or `dilation` is less than 1.</span>
+<span class="sd">        ValueError: If `padding` is less than 0.</span>
+<span class="sd">        ValueError: If `pad_mode` is not one of &#39;same&#39;, &#39;valid&#39;, &#39;pad&#39;.</span>
+<span class="sd">        ValueError: If `padding` is a tuple whose length is not equal to 4.</span>
+<span class="sd">        ValueError: If `pad_mode` is not equal to &#39;pad&#39; and `padding` is not equal to (0, 0, 0, 0).</span>
+<span class="sd">        ValueError: If `data_format` is neither &#39;NCHW&#39; not &#39;NHWC&#39;.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; net = nn.Conv2d(120, 240, 4, has_bias=False, weight_init=&#39;normal&#39;)</span>
+<span class="sd">        &gt;&gt;&gt; x = Tensor(np.ones([1, 120, 1024, 640]), mindspore.float32)</span>
+<span class="sd">        &gt;&gt;&gt; output = net(x).shape</span>
+<span class="sd">        &gt;&gt;&gt; print(output)</span>
+<span class="sd">        (1, 240, 1024, 640)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@cell_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span>
+                 <span class="n">in_channels</span><span class="p">,</span>
+                 <span class="n">out_channels</span><span class="p">,</span>
+                 <span class="n">kernel_size</span><span class="p">,</span>
+                 <span class="n">stride</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+                 <span class="n">pad_mode</span><span class="o">=</span><span class="s1">&#39;same&#39;</span><span class="p">,</span>
+                 <span class="n">padding</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+                 <span class="n">dilation</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+                 <span class="n">group</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+                 <span class="n">has_bias</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                 <span class="n">weight_init</span><span class="o">=</span><span class="s1">&#39;normal&#39;</span><span class="p">,</span>
+                 <span class="n">bias_init</span><span class="o">=</span><span class="s1">&#39;zeros&#39;</span><span class="p">,</span>
+                 <span class="n">data_format</span><span class="o">=</span><span class="s1">&#39;NCHW&#39;</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize Conv2d.&quot;&quot;&quot;</span>
+        <span class="n">kernel_size</span> <span class="o">=</span> <span class="n">twice</span><span class="p">(</span><span class="n">kernel_size</span><span class="p">)</span>
+        <span class="n">stride</span> <span class="o">=</span> <span class="n">twice</span><span class="p">(</span><span class="n">stride</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_dilation</span> <span class="o">=</span> <span class="n">dilation</span>
+        <span class="n">dilation</span> <span class="o">=</span> <span class="n">twice</span><span class="p">(</span><span class="n">dilation</span><span class="p">)</span>
+        <span class="nb">super</span><span class="p">(</span><span class="n">Conv2d</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
+            <span class="n">in_channels</span><span class="p">,</span>
+            <span class="n">out_channels</span><span class="p">,</span>
+            <span class="n">kernel_size</span><span class="p">,</span>
+            <span class="n">stride</span><span class="p">,</span>
+            <span class="n">pad_mode</span><span class="p">,</span>
+            <span class="n">padding</span><span class="p">,</span>
+            <span class="n">dilation</span><span class="p">,</span>
+            <span class="n">group</span><span class="p">,</span>
+            <span class="n">has_bias</span><span class="p">,</span>
+            <span class="n">weight_init</span><span class="p">,</span>
+            <span class="n">bias_init</span><span class="p">,</span>
+            <span class="n">data_format</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">conv2d</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Conv2D</span><span class="p">(</span><span class="n">out_channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">out_channels</span><span class="p">,</span>
+                               <span class="n">kernel_size</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">kernel_size</span><span class="p">,</span>
+                               <span class="n">mode</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+                               <span class="n">pad_mode</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">pad_mode</span><span class="p">,</span>
+                               <span class="n">pad</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">padding</span><span class="p">,</span>
+                               <span class="n">stride</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">stride</span><span class="p">,</span>
+                               <span class="n">dilation</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">dilation</span><span class="p">,</span>
+                               <span class="n">group</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">group</span><span class="p">,</span>
+                               <span class="n">data_format</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">format</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">bias_add</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">BiasAdd</span><span class="p">(</span><span class="n">data_format</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">format</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">construct</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
+        <span class="n">output</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">conv2d</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">weight</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">has_bias</span><span class="p">:</span>
+            <span class="n">output</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">bias_add</span><span class="p">(</span><span class="n">output</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">bias</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">output</span>
+
+    <span class="k">def</span> <span class="nf">extend_repr</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="n">s</span> <span class="o">=</span> <span class="s1">&#39;input_channels=</span><span class="si">{}</span><span class="s1">, output_channels=</span><span class="si">{}</span><span class="s1">, kernel_size=</span><span class="si">{}</span><span class="s1">, &#39;</span> \
+            <span class="s1">&#39;stride=</span><span class="si">{}</span><span class="s1">, pad_mode=</span><span class="si">{}</span><span class="s1">, padding=</span><span class="si">{}</span><span class="s1">, dilation=</span><span class="si">{}</span><span class="s1">, &#39;</span> \
+            <span class="s1">&#39;group=</span><span class="si">{}</span><span class="s1">, has_bias=</span><span class="si">{}</span><span class="s1">, &#39;</span> \
+            <span class="s1">&#39;weight_init=</span><span class="si">{}</span><span class="s1">, bias_init=</span><span class="si">{}</span><span class="s1">, format=</span><span class="si">{}</span><span class="s1">&#39;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">in_channels</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">out_channels</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">kernel_size</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">stride</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">pad_mode</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">padding</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">dilation</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">group</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">has_bias</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">weight_init</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">bias_init</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">format</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">s</span></div>
+
+
+<span class="nd">@constexpr</span>
+<span class="k">def</span> <span class="nf">_check_input_3d</span><span class="p">(</span><span class="n">input_shape</span><span class="p">,</span> <span class="n">op_name</span><span class="p">):</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">input_shape</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">3</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="n">op_name</span><span class="si">}</span><span class="s2">&#39;, the dimension of input should be 3d, but got </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">input_shape</span><span class="p">)</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="Conv1d"><a class="viewcode-back" href="../../../../api_python/nn/mindspore.nn.Conv1d.html#mindspore.nn.Conv1d">[docs]</a><span class="k">class</span> <span class="nc">Conv1d</span><span class="p">(</span><span class="n">_Conv</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    1D convolution layer.</span>
+
+<span class="sd">    Calculates the 1D convolution on the input tensor which is typically of shape :math:`(N, C_{in}, L_{in})`,</span>
+<span class="sd">    where :math:`N` is batch size, :math:`C_{in}` is a number of channels and :math:`L_{in}` is a length of sequence.</span>
+<span class="sd">    For the tensor of each batch, its shape is :math:`(C_{in}, L_{in})`, the formula is defined as:</span>
+
+<span class="sd">    .. math::</span>
+
+<span class="sd">        \text{out}(N_i, C_{\text{out}_j}) = \text{bias}(C_{\text{out}_j}) +</span>
+<span class="sd">        \sum_{k = 0}^{C_{in} - 1} \text{ccor}({\text{weight}(C_{\text{out}_j}, k), \text{X}(N_i, k)})</span>
+
+<span class="sd">    where :math:`ccor` is the `cross-correlation &lt;https://en.wikipedia.org/wiki/Cross-correlation&gt;`_,</span>
+<span class="sd">    :math:`C_{in}` is the channel number of the input, :math:`out_{j}` corresponds to the jth channel of</span>
+<span class="sd">    the output and :math:`j` is in the range of :math:`[0，C_{out}-1]`. :math:`\text{weight}(C_{\text{out}_j}, k)`</span>
+<span class="sd">    is a convolution kernel slice with shape :math:`(kernel_size)`, where :math:`\text{kernel_size}` is the width of</span>
+<span class="sd">    the convolution kernel. :math:`\text{bias}` is the bias parameter, and :math:`\text{X}` is the input tensor.</span>
+<span class="sd">    The shape of full convolution kernel is :math:`(C_{out}, C_{in} / \text{group}, \text{kernel_size})`,</span>
+<span class="sd">    where `group` is the number of groups to split the input `x` in the channel dimension.</span>
+
+<span class="sd">    For more details, please refers to the paper `Gradient Based Learning Applied to Document</span>
+<span class="sd">    Recognition &lt;http://vision.stanford.edu/cs598_spring07/papers/Lecun98.pdf&gt;`_.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        in_channels (int): The channel number of the input tensor of the Conv1d layer.</span>
+<span class="sd">        out_channels (int): The channel number of the output tensor of the Conv1d layer.</span>
+<span class="sd">        kernel_size (int): Specifies the width of the 1D convolution kernel.</span>
+<span class="sd">        stride (int): The movement stride of the 1D convolution kernel. Default: 1.</span>
+<span class="sd">        pad_mode (str): Specifies padding mode. The optional values are</span>
+<span class="sd">            &quot;same&quot;, &quot;valid&quot;, &quot;pad&quot;. Default: &quot;same&quot;.</span>
+
+<span class="sd">            - same: The width of the output is the same as the value of the input divided by `stride`.</span>
+<span class="sd">              If this mode is set, the value of `padding` must be 0.</span>
+
+<span class="sd">            - valid: Returns a valid calculated output without padding. Excess pixels that do not satisfy the</span>
+<span class="sd">              calculation will be discarded. If this mode is set, the value of `padding` must be 0.</span>
+
+<span class="sd">            - pad: Pads the input. Padding `padding` size of zero on both sides of the input.</span>
+<span class="sd">              If this mode is set, the value of `padding` must be greater than or equal to 0.</span>
+
+<span class="sd">        padding (int): The number of padding on both sides of input.</span>
+<span class="sd">            The value should be greater than or equal to 0. Default: 0.</span>
+<span class="sd">        dilation (int): Dilation size of 1D convolution kernel. If :math:`k &gt; 1`, the kernel is sampled</span>
+<span class="sd">            every `k` elements. The value of `k` is in range of [1, L]. Default: 1.</span>
+<span class="sd">        group (int): Splits filter into groups, `in_channels` and `out_channels` must be</span>
+<span class="sd">            divisible by `group`. Default: 1.</span>
+<span class="sd">        has_bias (bool): Whether the Conv1d layer has a bias parameter. Default: False.</span>
+<span class="sd">        weight_init (Union[Tensor, str, Initializer, numbers.Number]): Initialization method of weight parameter.</span>
+<span class="sd">            It can be a Tensor, a string, an Initializer or a numbers.Number. When a string is specified,</span>
+<span class="sd">            values from &#39;TruncatedNormal&#39;, &#39;Normal&#39;, &#39;Uniform&#39;, &#39;HeUniform&#39; and &#39;XavierUniform&#39; distributions as well</span>
+<span class="sd">            as constant &#39;One&#39; and &#39;Zero&#39; distributions are possible. Alias &#39;xavier_uniform&#39;, &#39;he_uniform&#39;, &#39;ones&#39;</span>
+<span class="sd">            and &#39;zeros&#39; are acceptable. Uppercase and lowercase are both acceptable. Refer to the values of</span>
+<span class="sd">            Initializer for more details. Default: &#39;normal&#39;.</span>
+<span class="sd">        bias_init (Union[Tensor, str, Initializer, numbers.Number]): Initialization method of bias parameter.</span>
+<span class="sd">            Available initialization methods are the same as &#39;weight_init&#39;. Refer to the values of</span>
+<span class="sd">            Initializer for more details. Default: &#39;zeros&#39;.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, L_{in})`.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        Tensor of shape :math:`(N, C_{out}, L_{out})`.</span>
+
+<span class="sd">        pad_mode is &#39;same&#39;:</span>
+
+<span class="sd">        .. math::</span>
+<span class="sd">            L_{out} ＝ \left \lfloor{\frac{L_{in}}{\text{stride}} + 1} \right \rfloor</span>
+
+<span class="sd">        pad_mode is &#39;valid&#39;:</span>
+
+<span class="sd">        .. math::</span>
+<span class="sd">            L_{out} ＝ \left \lfloor{\frac{L_{in} - \text{dilation} \times (\text{kernel_size} - 1) }</span>
+<span class="sd">            {\text{stride}} + 1} \right \rfloor</span>
+
+<span class="sd">        pad_mode is &#39;pad&#39;:</span>
+
+<span class="sd">        .. math::</span>
+<span class="sd">            L_{out} ＝ \left \lfloor{\frac{L_{in} + 2 \times padding - (\text{dilation} - 1) \times</span>
+<span class="sd">            \text{kernel_size} - 1 }{\text{stride}} + 1} \right \rfloor</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `in_channels`, `out_channels`, `kernel_size`, `stride`, `padding` or `dilation` is not an int.</span>
+<span class="sd">        ValueError: If `in_channels`, `out_channels`, `kernel_size`, `stride` or `dilation` is less than 1.</span>
+<span class="sd">        ValueError: If `padding` is less than 0.</span>
+<span class="sd">        ValueError: If `pad_mode` is not one of &#39;same&#39;, &#39;valid&#39;, &#39;pad&#39;.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; net = nn.Conv1d(120, 240, 4, has_bias=False, weight_init=&#39;normal&#39;)</span>
+<span class="sd">        &gt;&gt;&gt; x = Tensor(np.ones([1, 120, 640]), mindspore.float32)</span>
+<span class="sd">        &gt;&gt;&gt; output = net(x).shape</span>
+<span class="sd">        &gt;&gt;&gt; print(output)</span>
+<span class="sd">        (1, 240, 640)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@cell_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span>
+                 <span class="n">in_channels</span><span class="p">,</span>
+                 <span class="n">out_channels</span><span class="p">,</span>
+                 <span class="n">kernel_size</span><span class="p">,</span>
+                 <span class="n">stride</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+                 <span class="n">pad_mode</span><span class="o">=</span><span class="s1">&#39;same&#39;</span><span class="p">,</span>
+                 <span class="n">padding</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+                 <span class="n">dilation</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+                 <span class="n">group</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+                 <span class="n">has_bias</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                 <span class="n">weight_init</span><span class="o">=</span><span class="s1">&#39;normal&#39;</span><span class="p">,</span>
+                 <span class="n">bias_init</span><span class="o">=</span><span class="s1">&#39;zeros&#39;</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize Conv1d.&quot;&quot;&quot;</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;kernel_size&quot;</span><span class="p">,</span> <span class="n">kernel_size</span><span class="p">,</span> <span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;stride&quot;</span><span class="p">,</span> <span class="n">stride</span><span class="p">,</span> <span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;padding&quot;</span><span class="p">,</span> <span class="n">padding</span><span class="p">,</span> <span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;dilation&quot;</span><span class="p">,</span> <span class="n">dilation</span><span class="p">,</span> <span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_int</span><span class="p">(</span><span class="n">kernel_size</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">GE</span><span class="p">,</span> <span class="s1">&#39;kernel_size&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_int</span><span class="p">(</span><span class="n">stride</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">GE</span><span class="p">,</span> <span class="s1">&#39;stride&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_non_negative_int</span><span class="p">(</span><span class="n">padding</span><span class="p">,</span> <span class="s1">&#39;padding&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_int</span><span class="p">(</span><span class="n">dilation</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">GE</span><span class="p">,</span> <span class="s1">&#39;dilation&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="n">kernel_size</span> <span class="o">=</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">kernel_size</span><span class="p">)</span>
+        <span class="n">stride</span> <span class="o">=</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">stride</span><span class="p">)</span>
+        <span class="n">dilation</span> <span class="o">=</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">dilation</span><span class="p">)</span>
+        <span class="n">get_shape</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Shape</span><span class="p">()</span>
+        <span class="n">get_dtype</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">DType</span><span class="p">()</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">weight_init</span><span class="p">,</span> <span class="n">Tensor</span><span class="p">):</span>
+            <span class="n">weight_init_shape</span> <span class="o">=</span> <span class="n">get_shape</span><span class="p">(</span><span class="n">weight_init</span><span class="p">)</span>
+            <span class="n">Validator</span><span class="o">.</span><span class="n">check_equal_int</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">weight_init_shape</span><span class="p">),</span> <span class="mi">3</span><span class="p">,</span> <span class="s1">&#39;weight_init_shape&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+            <span class="n">weight_init_dtype</span> <span class="o">=</span> <span class="n">get_dtype</span><span class="p">(</span><span class="n">weight_init</span><span class="p">)</span>
+            <span class="n">weight_init_value</span> <span class="o">=</span> <span class="n">weight_init</span><span class="o">.</span><span class="n">asnumpy</span><span class="p">()</span>
+            <span class="n">weight_init_value</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">expand_dims</span><span class="p">(</span><span class="n">weight_init_value</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+            <span class="n">weight_init</span> <span class="o">=</span> <span class="n">Tensor</span><span class="p">(</span><span class="n">weight_init_value</span><span class="p">,</span> <span class="n">weight_init_dtype</span><span class="p">)</span>
+
+        <span class="nb">super</span><span class="p">(</span><span class="n">Conv1d</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
+            <span class="n">in_channels</span><span class="p">,</span>
+            <span class="n">out_channels</span><span class="p">,</span>
+            <span class="n">kernel_size</span><span class="p">,</span>
+            <span class="n">stride</span><span class="p">,</span>
+            <span class="n">pad_mode</span><span class="p">,</span>
+            <span class="n">padding</span><span class="p">,</span>
+            <span class="n">dilation</span><span class="p">,</span>
+            <span class="n">group</span><span class="p">,</span>
+            <span class="n">has_bias</span><span class="p">,</span>
+            <span class="n">weight_init</span><span class="p">,</span>
+            <span class="n">bias_init</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">padding</span> <span class="o">=</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">padding</span><span class="p">,</span> <span class="n">padding</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_string</span><span class="p">(</span><span class="n">pad_mode</span><span class="p">,</span> <span class="p">[</span><span class="s1">&#39;valid&#39;</span><span class="p">,</span> <span class="s1">&#39;same&#39;</span><span class="p">,</span> <span class="s1">&#39;pad&#39;</span><span class="p">],</span> <span class="s1">&#39;pad_mode&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">conv2d</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Conv2D</span><span class="p">(</span><span class="n">out_channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">out_channels</span><span class="p">,</span>
+                               <span class="n">kernel_size</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">kernel_size</span><span class="p">,</span>
+                               <span class="n">mode</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+                               <span class="n">pad_mode</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">pad_mode</span><span class="p">,</span>
+                               <span class="n">pad</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">padding</span><span class="p">,</span>
+                               <span class="n">stride</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">stride</span><span class="p">,</span>
+                               <span class="n">dilation</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">dilation</span><span class="p">,</span>
+                               <span class="n">group</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">group</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">bias_add</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">BiasAdd</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">expand_dims</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">ExpandDims</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">squeeze</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Squeeze</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">shape</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Shape</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">construct</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
+        <span class="n">x_shape</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+        <span class="n">_check_input_3d</span><span class="p">(</span><span class="n">x_shape</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">expand_dims</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+        <span class="n">output</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">conv2d</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">weight</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">has_bias</span><span class="p">:</span>
+            <span class="n">output</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">bias_add</span><span class="p">(</span><span class="n">output</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">bias</span><span class="p">)</span>
+
+        <span class="n">output</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">squeeze</span><span class="p">(</span><span class="n">output</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">output</span>
+
+    <span class="k">def</span> <span class="nf">extend_repr</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="n">s</span> <span class="o">=</span> <span class="s1">&#39;input_channels=</span><span class="si">{}</span><span class="s1">, output_channels=</span><span class="si">{}</span><span class="s1">, kernel_size=</span><span class="si">{}</span><span class="s1">, &#39;</span> \
+            <span class="s1">&#39;stride=</span><span class="si">{}</span><span class="s1">, pad_mode=</span><span class="si">{}</span><span class="s1">, padding=</span><span class="si">{}</span><span class="s1">, dilation=</span><span class="si">{}</span><span class="s1">, &#39;</span> \
+            <span class="s1">&#39;group=</span><span class="si">{}</span><span class="s1">, has_bias=</span><span class="si">{}</span><span class="s1">, &#39;</span> \
+            <span class="s1">&#39;weight_init=</span><span class="si">{}</span><span class="s1">, bias_init=</span><span class="si">{}</span><span class="s1">&#39;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">in_channels</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">out_channels</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">kernel_size</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">stride</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">pad_mode</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">padding</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">dilation</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">group</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">has_bias</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">weight_init</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">bias_init</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">s</span></div>
+
+
+<span class="nd">@constexpr</span>
+<span class="k">def</span> <span class="nf">_check_input_5dims</span><span class="p">(</span><span class="n">input_shape</span><span class="p">,</span> <span class="n">op_name</span><span class="p">):</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">input_shape</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">5</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;</span><span class="si">{</span><span class="n">op_name</span><span class="si">}</span><span class="s2">&#39;, the dimension of input should be 5d, but got </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">input_shape</span><span class="p">)</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="Conv3d"><a class="viewcode-back" href="../../../../api_python/nn/mindspore.nn.Conv3d.html#mindspore.nn.Conv3d">[docs]</a><span class="k">class</span> <span class="nc">Conv3d</span><span class="p">(</span><span class="n">_Conv</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    3D convolution layer.</span>
+
+<span class="sd">    Calculates the 3D convolution on the input tensor which is typically of shape</span>
+<span class="sd">    :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})`,</span>
+<span class="sd">    where :math:`N` is batch size, :math:`C_{in}` is a number of channels,</span>
+<span class="sd">    :math:`D_{in}, H_{in}, W_{in}` are the depth, height and width of the feature layer respectively.</span>
+<span class="sd">    For the tensor of each batch, its shape is :math:`(C_{in}, D_{in}, H_{in}, W_{in})`, the formula is defined as:</span>
+
+<span class="sd">    .. math::</span>
+
+<span class="sd">        \text{out}(N_i, C_{\text{out}_j}) = \text{bias}(C_{\text{out}_j}) +</span>
+<span class="sd">        \sum_{k = 0}^{C_{in} - 1} \text{ccor}({\text{weight}(C_{\text{out}_j}, k), \text{X}(N_i, k)})</span>
+
+<span class="sd">    where :math:`ccor` is the `cross-correlation &lt;https://en.wikipedia.org/wiki/Cross-correlation&gt;`_,</span>
+<span class="sd">    :math:`C_{in}` is the channel number of the input, :math:`out_{j}` corresponds to the jth channel of</span>
+<span class="sd">    the output and :math:`j` is in the range of :math:`[0，C_{out}-1]`. :math:`\text{weight}(C_{\text{out}_j}, k)`</span>
+<span class="sd">    is a convolution kernel slice with shape</span>
+<span class="sd">    :math:`(\text{kernel_size[0]}, \text{kernel_size[1]}, \text{kernel_size[2]})`,</span>
+<span class="sd">    where :math:`\text{kernel_size[0]}`, :math:`\text{kernel_size[1]}` and :math:`\text{kernel_size[2]}` are</span>
+<span class="sd">    the depth, height and width of the convolution kernel respectively. :math:`\text{bias}` is the bias parameter</span>
+<span class="sd">    and :math:`\text{X}` is the input tensor.</span>
+<span class="sd">    The shape of full convolution kernel is</span>
+<span class="sd">    :math:`(C_{out}, C_{in} / \text{group}, \text{kernel_size[0]}, \text{kernel_size[1]}, \text{kernel_size[2]})`,</span>
+<span class="sd">    where `group` is the number of groups to split the input `x` in the channel dimension.</span>
+
+<span class="sd">    For more details, please refers to the paper `Gradient Based Learning Applied to Document</span>
+<span class="sd">    Recognition &lt;http://vision.stanford.edu/cs598_spring07/papers/Lecun98.pdf&gt;`_.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        in_channels (int): The channel number of the input tensor of the Conv3d layer.</span>
+<span class="sd">        out_channels (int): The channel number of the output tensor of the Conv3d layer.</span>
+<span class="sd">        kernel_size (Union[int, tuple[int]]): Specifies the depth, height and width of the 3D convolution kernel.</span>
+<span class="sd">            The data type is an integer or a tuple of three integers. An integer represents the depth, height</span>
+<span class="sd">            and width of the convolution kernel. A tuple of three integers represents the depth, height</span>
+<span class="sd">            and width of the convolution kernel respectively.</span>
+<span class="sd">        stride (Union[int, tuple[int]]): The movement stride of the 3D convolution kernel.</span>
+<span class="sd">            The data type is an integer or a tuple of three integers. An integer represents the movement step size</span>
+<span class="sd">            in depth, height and width directions. A tuple of three integers represents the movement step size</span>
+<span class="sd">            in the depth, height and width directions respectively. Default: 1.</span>
+<span class="sd">        pad_mode (str): Specifies padding mode. The optional values are</span>
+<span class="sd">            &quot;same&quot;, &quot;valid&quot;, &quot;pad&quot;. Default: &quot;same&quot;.</span>
+
+<span class="sd">            - same: The width of the output is the same as the value of the input divided by `stride`.</span>
+<span class="sd">              If this mode is set, the value of `padding` must be 0.</span>
+
+<span class="sd">            - valid: Returns a valid calculated output without padding. Excess pixels that do not satisfy the</span>
+<span class="sd">              calculation will be discarded. If this mode is set, the value of `padding` must be 0.</span>
+
+<span class="sd">            - pad: Pads the input. Padding `padding` size of zero on both sides of the input.</span>
+<span class="sd">              If this mode is set, the value of `padding` must be greater than or equal to 0.</span>
+
+<span class="sd">        padding (Union(int, tuple[int])): The number of padding on the depth, height and width directions of the input.</span>
+<span class="sd">            The data type is an integer or a tuple of six integers. If `padding` is an integer,</span>
+<span class="sd">            then the head, tail, top, bottom, left, and right padding are all equal to `padding`.</span>
+<span class="sd">            If `padding` is a tuple of six integers, then the head, tail, top, bottom, left, and right padding</span>
+<span class="sd">            is equal to `padding[0]`, `padding[1]`, `padding[2]`, `padding[3]`, `padding[4]` and `padding[5]`</span>
+<span class="sd">            respectively. The value should be greater than or equal to 0. Default: 0.</span>
+<span class="sd">        dilation (Union[int, tuple[int]]): Dilation size of 3D convolution kernel.</span>
+<span class="sd">            The data type is an integer or a tuple of three integers. If :math:`k &gt; 1`, the kernel is sampled</span>
+<span class="sd">            every `k` elements. The value of `k` on the depth, height and width directions is in range of</span>
+<span class="sd">            [1, D], [1, H] and [1, W] respectively. Default: 1.</span>
+<span class="sd">        group (int): Splits filter into groups, `in_channels` and `out_channels` must be</span>
+<span class="sd">            divisible by `group`. Default: 1. Only 1 is currently supported.</span>
+<span class="sd">        has_bias (bool): Whether the Conv3d layer has a bias parameter. Default: False.</span>
+<span class="sd">        weight_init (Union[Tensor, str, Initializer, numbers.Number]): Initialization method of weight parameter.</span>
+<span class="sd">            It can be a Tensor, a string, an Initializer or a numbers.Number. When a string is specified,</span>
+<span class="sd">            values from &#39;TruncatedNormal&#39;, &#39;Normal&#39;, &#39;Uniform&#39;, &#39;HeUniform&#39; and &#39;XavierUniform&#39; distributions as well</span>
+<span class="sd">            as constant &#39;One&#39; and &#39;Zero&#39; distributions are possible. Alias &#39;xavier_uniform&#39;, &#39;he_uniform&#39;, &#39;ones&#39;</span>
+<span class="sd">            and &#39;zeros&#39; are acceptable. Uppercase and lowercase are both acceptable. Refer to the values of</span>
+<span class="sd">            Initializer for more details. Default: &#39;normal&#39;.</span>
+<span class="sd">        bias_init (Union[Tensor, str, Initializer, numbers.Number]): Initialization method of bias parameter.</span>
+<span class="sd">            Available initialization methods are the same as &#39;weight_init&#39;. Refer to the values of</span>
+<span class="sd">            Initializer for more details. Default: &#39;zeros&#39;.</span>
+<span class="sd">        data_format (str): The optional value for data format. Currently only support &quot;NCDHW&quot;.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})`.</span>
+<span class="sd">          Currently input data type only support float16 and float32.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        Tensor of shape is :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`.</span>
+
+<span class="sd">        pad_mode is &#39;same&#39;:</span>
+
+<span class="sd">        .. math::</span>
+<span class="sd">            \begin{array}{ll} \\</span>
+<span class="sd">                D_{out} ＝ \left \lfloor{\frac{D_{in}}{\text{stride[0]}} + 1} \right \rfloor \\</span>
+<span class="sd">                H_{out} ＝ \left \lfloor{\frac{H_{in}}{\text{stride[1]}} + 1} \right \rfloor \\</span>
+<span class="sd">                W_{out} ＝ \left \lfloor{\frac{W_{in}}{\text{stride[2]}} + 1} \right \rfloor \\</span>
+<span class="sd">            \end{array}</span>
+
+
+<span class="sd">        pad_mode is &#39;valid&#39;:</span>
+
+<span class="sd">        .. math::</span>
+<span class="sd">            \begin{array}{ll} \\</span>
+<span class="sd">                D_{out} ＝ \left \lfloor{\frac{D_{in} - \text{dilation[0]} \times (\text{kernel_size[0]} - 1) }</span>
+<span class="sd">                {\text{stride[0]}} + 1} \right \rfloor \\</span>
+<span class="sd">                H_{out} ＝ \left \lfloor{\frac{H_{in} - \text{dilation[1]} \times (\text{kernel_size[1]} - 1) }</span>
+<span class="sd">                {\text{stride[1]}} + 1} \right \rfloor \\</span>
+<span class="sd">                W_{out} ＝ \left \lfloor{\frac{W_{in} - \text{dilation[2]} \times (\text{kernel_size[2]} - 1) }</span>
+<span class="sd">                {\text{stride[2]}} + 1} \right \rfloor \\</span>
+<span class="sd">            \end{array}</span>
+
+<span class="sd">        pad_mode is &#39;pad&#39;:</span>
+
+<span class="sd">        .. math::</span>
+<span class="sd">            \begin{array}{ll} \\</span>
+<span class="sd">                D_{out} ＝ \left \lfloor{\frac{D_{in} + padding[0] + padding[1] - (\text{dilation[0]} - 1) \times</span>
+<span class="sd">                \text{kernel_size[0]} - 1 }{\text{stride[0]}} + 1} \right \rfloor \\</span>
+<span class="sd">                H_{out} ＝ \left \lfloor{\frac{H_{in} + padding[2] + padding[3] - (\text{dilation[1]} - 1) \times</span>
+<span class="sd">                \text{kernel_size[1]} - 1 }{\text{stride[1]}} + 1} \right \rfloor \\</span>
+<span class="sd">                W_{out} ＝ \left \lfloor{\frac{W_{in} + padding[4] + padding[5] - (\text{dilation[2]} - 1) \times</span>
+<span class="sd">                \text{kernel_size[2]} - 1 }{\text{stride[2]}} + 1} \right \rfloor \\</span>
+<span class="sd">            \end{array}</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `in_channels`, `out_channels` or `group` is not an int.</span>
+<span class="sd">        TypeError: If `kernel_size`, `stride`, `padding` or `dilation` is neither an int nor a tuple.</span>
+<span class="sd">        ValueError: If `out_channels`, `kernel_size`, `stride` or `dilation` is less than 1.</span>
+<span class="sd">        ValueError: If `padding` is less than 0.</span>
+<span class="sd">        ValueError: If `pad_mode` is not one of &#39;same&#39;, &#39;valid&#39;, &#39;pad&#39;.</span>
+<span class="sd">        ValueError: If `padding` is a tuple whose length is not equal to 6.</span>
+<span class="sd">        ValueError: If `pad_mode` is not equal to &#39;pad&#39; and `padding` is not equal to (0, 0, 0, 0, 0, 0).</span>
+<span class="sd">        ValueError: If `data_format` is not &#39;NCDHW&#39;.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; x = Tensor(np.ones([16, 3, 10, 32, 32]), mindspore.float32)</span>
+<span class="sd">        &gt;&gt;&gt; conv3d = nn.Conv3d(in_channels=3, out_channels=32, kernel_size=(4, 3, 3))</span>
+<span class="sd">        &gt;&gt;&gt; output = conv3d(x)</span>
+<span class="sd">        &gt;&gt;&gt; print(output.shape)</span>
+<span class="sd">        (16, 32, 10, 32, 32)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@cell_attr_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span>
+                 <span class="n">in_channels</span><span class="p">,</span>
+                 <span class="n">out_channels</span><span class="p">,</span>
+                 <span class="n">kernel_size</span><span class="p">,</span>
+                 <span class="n">stride</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+                 <span class="n">pad_mode</span><span class="o">=</span><span class="s1">&#39;same&#39;</span><span class="p">,</span>
+                 <span class="n">padding</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+                 <span class="n">dilation</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+                 <span class="n">group</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+                 <span class="n">has_bias</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                 <span class="n">weight_init</span><span class="o">=</span><span class="s1">&#39;normal&#39;</span><span class="p">,</span>
+                 <span class="n">bias_init</span><span class="o">=</span><span class="s1">&#39;zeros&#39;</span><span class="p">,</span>
+                 <span class="n">data_format</span><span class="o">=</span><span class="s1">&#39;NCDHW&#39;</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize Conv3d.&quot;&quot;&quot;</span>
+        <span class="n">kernel_size</span> <span class="o">=</span> <span class="n">_check_3d_int_or_tuple</span><span class="p">(</span><span class="s2">&quot;kernel_size&quot;</span><span class="p">,</span> <span class="n">kernel_size</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="n">stride</span> <span class="o">=</span> <span class="n">_check_3d_int_or_tuple</span><span class="p">(</span><span class="s2">&quot;stride&quot;</span><span class="p">,</span> <span class="n">stride</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="n">dilation</span> <span class="o">=</span> <span class="n">_check_3d_int_or_tuple</span><span class="p">(</span><span class="s2">&quot;dilation&quot;</span><span class="p">,</span> <span class="n">dilation</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;padding&#39;</span><span class="p">,</span> <span class="n">padding</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">padding</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">):</span>
+            <span class="n">Validator</span><span class="o">.</span><span class="n">check_equal_int</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">padding</span><span class="p">),</span> <span class="mi">6</span><span class="p">,</span> <span class="s1">&#39;padding size&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="nb">super</span><span class="p">(</span><span class="n">Conv3d</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
+            <span class="n">in_channels</span><span class="p">,</span>
+            <span class="n">out_channels</span><span class="p">,</span>
+            <span class="n">kernel_size</span><span class="p">,</span>
+            <span class="n">stride</span><span class="p">,</span>
+            <span class="n">pad_mode</span><span class="p">,</span>
+            <span class="n">padding</span><span class="p">,</span>
+            <span class="n">dilation</span><span class="p">,</span>
+            <span class="n">group</span><span class="p">,</span>
+            <span class="n">has_bias</span><span class="p">,</span>
+            <span class="n">weight_init</span><span class="p">,</span>
+            <span class="n">bias_init</span><span class="p">,</span>
+            <span class="n">data_format</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">conv3d</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Conv3D</span><span class="p">(</span><span class="n">out_channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">out_channels</span><span class="p">,</span>
+                               <span class="n">kernel_size</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">kernel_size</span><span class="p">,</span>
+                               <span class="n">mode</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+                               <span class="n">pad_mode</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">pad_mode</span><span class="p">,</span>
+                               <span class="n">pad</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">padding</span><span class="p">,</span>
+                               <span class="n">stride</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">stride</span><span class="p">,</span>
+                               <span class="n">dilation</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">dilation</span><span class="p">,</span>
+                               <span class="n">group</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">group</span><span class="p">,</span>
+                               <span class="n">data_format</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">format</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">bias_add</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">BiasAdd</span><span class="p">(</span><span class="n">data_format</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">format</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">shape</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Shape</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">construct</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
+        <span class="n">x_shape</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+        <span class="n">_check_input_5dims</span><span class="p">(</span><span class="n">x_shape</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="n">output</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">conv3d</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">weight</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">has_bias</span><span class="p">:</span>
+            <span class="n">output</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">bias_add</span><span class="p">(</span><span class="n">output</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">bias</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">output</span>
+
+    <span class="k">def</span> <span class="nf">extend_repr</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="n">s</span> <span class="o">=</span> <span class="s1">&#39;input_channels=</span><span class="si">{}</span><span class="s1">, output_channels=</span><span class="si">{}</span><span class="s1">, kernel_size=</span><span class="si">{}</span><span class="s1">, &#39;</span> \
+            <span class="s1">&#39;stride=</span><span class="si">{}</span><span class="s1">, pad_mode=</span><span class="si">{}</span><span class="s1">, padding=</span><span class="si">{}</span><span class="s1">, dilation=</span><span class="si">{}</span><span class="s1">, &#39;</span> \
+            <span class="s1">&#39;group=</span><span class="si">{}</span><span class="s1">, has_bias=</span><span class="si">{}</span><span class="s1">, &#39;</span> \
+            <span class="s1">&#39;weight_init=</span><span class="si">{}</span><span class="s1">, bias_init=</span><span class="si">{}</span><span class="s1">, format=</span><span class="si">{}</span><span class="s1">&#39;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">in_channels</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">out_channels</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">kernel_size</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">stride</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">pad_mode</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">padding</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">dilation</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">group</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">has_bias</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">weight_init</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">bias_init</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">format</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">s</span></div>
+
+
+<div class="viewcode-block" id="Conv3dTranspose"><a class="viewcode-back" href="../../../../api_python/nn/mindspore.nn.Conv3dTranspose.html#mindspore.nn.Conv3dTranspose">[docs]</a><span class="k">class</span> <span class="nc">Conv3dTranspose</span><span class="p">(</span><span class="n">_Conv</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    3D transposed convolution layer.</span>
+
+<span class="sd">    Calculates a 3D transposed convolution, which can be regarded as Conv3d for the gradient of the input.</span>
+<span class="sd">    It also called deconvolution (although it is not an actual deconvolution).</span>
+
+<span class="sd">    The input is typically of shape :math:`(N, C, D, H, W)`, where :math:`N` is batch size, :math:`C` is a number of</span>
+<span class="sd">    channels, :math:`D_{in}, H_{in}, W_{in}` are the depth, height and width of the feature layer respectively.</span>
+
+<span class="sd">    When Conv3d and Conv3dTranspose are initialized with the same parameters, and `pad_mode` is set to &#39;pad&#39;,</span>
+<span class="sd">    :math:`dilation * (kernel\_size - 1) - padding` amount of zero will be paded to the depth, height and width</span>
+<span class="sd">    directions of the input, they are inverses of each other in regard to the input and output shapes in this case.</span>
+<span class="sd">    However, when `stride` &gt; 1, Conv2d maps multiple input shapes to the same output shape. Deconvolutional network</span>
+<span class="sd">    can refer to `Deconvolutional Networks &lt;https://www.matthewzeiler.com/mattzeiler/deconvolutionalnetworks.pdf&gt;`_.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        in_channels (int): The channel number of the input tensor of the Conv3dTranspose layer.</span>
+<span class="sd">        out_channels (int): The channel number of the output tensor of the Conv3dTranspose layer.</span>
+<span class="sd">        kernel_size (Union[int, tuple[int]]): Specifies the depth, height and width of the 3D convolution kernel.</span>
+<span class="sd">            The data type is an integer or a tuple of three integers. An integer represents the depth, height</span>
+<span class="sd">            and width of the convolution kernel. A tuple of three integers represents the depth, height</span>
+<span class="sd">            and width of the convolution kernel respectively.</span>
+<span class="sd">        stride (Union[int, tuple[int]]): The movement stride of the 3D convolution kernel.</span>
+<span class="sd">            The data type is an integer or a tuple of three integers. An integer represents the movement step size</span>
+<span class="sd">            in depth, height and width directions. A tuple of three integers represents the movement step size</span>
+<span class="sd">            in the depth, height and width directions respectively. Default: 1.</span>
+<span class="sd">        pad_mode (str): Specifies padding mode. The optional values are</span>
+<span class="sd">            &quot;same&quot;, &quot;valid&quot;, &quot;pad&quot;. Default: &quot;same&quot;.</span>
+
+<span class="sd">            - same: The width of the output is the same as the value of the input divided by `stride`.</span>
+<span class="sd">              If this mode is set, the value of `padding` must be 0.</span>
+
+<span class="sd">            - valid: Returns a valid calculated output without padding. Excess pixels that do not satisfy the</span>
+<span class="sd">              calculation will be discarded. If this mode is set, the value of `padding` must be 0.</span>
+
+<span class="sd">            - pad: Pads the input. Padding `padding` size of zero on both sides of the input.</span>
+<span class="sd">              If this mode is set, the value of `padding` must be greater than or equal to 0.</span>
+
+<span class="sd">        padding (Union(int, tuple[int])): The number of padding on the depth, height and width directions of the input.</span>
+<span class="sd">            The data type is an integer or a tuple of six integers. If `padding` is an integer,</span>
+<span class="sd">            then the head, tail, top, bottom, left, and right padding are all equal to `padding`.</span>
+<span class="sd">            If `padding` is a tuple of six integers, then the head, tail, top, bottom, left, and right padding</span>
+<span class="sd">            is equal to `padding[0]`, `padding[1]`, `padding[2]`, `padding[3]`, `padding[4]` and `padding[5]`</span>
+<span class="sd">            respectively. The value should be greater than or equal to 0. Default: 0.</span>
+<span class="sd">        dilation (Union(int, tuple[int])): Dilation size of 3D convolution kernel.</span>
+<span class="sd">            The data type is an integer or a tuple of three integers. If :math:`k &gt; 1`, the kernel is sampled</span>
+<span class="sd">            every `k` elements. The value of `k` on the depth, height and width directions is in range of</span>
+<span class="sd">            [1, D], [1, H] and [1, W] respectively. Default: 1.</span>
+<span class="sd">        group (int): Splits filter into groups, `in_channels` and `out_channels` must be</span>
+<span class="sd">            divisible by `group`. Default: 1. Only 1 is currently supported.</span>
+<span class="sd">        output_padding (Union(int, tuple[int])): The number of padding on the depth, height and width directions of</span>
+<span class="sd">            the output. The data type is an integer or a tuple of six integers. If `output_padding` is an integer,</span>
+<span class="sd">            then the head, tail, top, bottom, left, and right padding are all equal to `output_padding`.</span>
+<span class="sd">            If `output_padding` is a tuple of six integers, then the head, tail, top, bottom, left, and right padding</span>
+<span class="sd">            is equal to `output_padding[0]`, `output_padding[1]`, `output_padding[2]`, `output_padding[3]`,</span>
+<span class="sd">            `output_padding[4]` and `output_padding[5]` respectively. The value should be greater than or equal to 0.</span>
+<span class="sd">            Default: 0.</span>
+<span class="sd">        has_bias (bool): Whether the Conv3dTranspose layer has a bias parameter. Default: False.</span>
+<span class="sd">        weight_init (Union[Tensor, str, Initializer, numbers.Number]): Initialization method of weight parameter.</span>
+<span class="sd">            It can be a Tensor, a string, an Initializer or a numbers.Number. When a string is specified,</span>
+<span class="sd">            values from &#39;TruncatedNormal&#39;, &#39;Normal&#39;, &#39;Uniform&#39;, &#39;HeUniform&#39; and &#39;XavierUniform&#39; distributions as well</span>
+<span class="sd">            as constant &#39;One&#39; and &#39;Zero&#39; distributions are possible. Alias &#39;xavier_uniform&#39;, &#39;he_uniform&#39;, &#39;ones&#39;</span>
+<span class="sd">            and &#39;zeros&#39; are acceptable. Uppercase and lowercase are both acceptable. Refer to the values of</span>
+<span class="sd">            Initializer for more details. Default: &#39;normal&#39;.</span>
+<span class="sd">        bias_init (Union[Tensor, str, Initializer, numbers.Number]): Initialization method of bias parameter.</span>
+<span class="sd">            Available initialization methods are the same as &#39;weight_init&#39;. Refer to the values of</span>
+<span class="sd">            Initializer for more details. Default: &#39;zeros&#39;.</span>
+<span class="sd">        data_format (str): The optional value for data format. Currently only support &#39;NCDHW&#39;.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})`.</span>
+<span class="sd">          Currently input data type only support float16 and float32.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        Tensor, the shape is :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`.</span>
+
+<span class="sd">        pad_mode is &#39;same&#39;:</span>
+
+<span class="sd">        .. math::</span>
+<span class="sd">            \begin{array}{ll} \\</span>
+<span class="sd">                D_{out} ＝ \left \lfloor{\frac{D_{in}}{\text{stride[0]}} + 1} \right \rfloor \\</span>
+<span class="sd">                H_{out} ＝ \left \lfloor{\frac{H_{in}}{\text{stride[1]}} + 1} \right \rfloor \\</span>
+<span class="sd">                W_{out} ＝ \left \lfloor{\frac{W_{in}}{\text{stride[2]}} + 1} \right \rfloor \\</span>
+<span class="sd">            \end{array}</span>
+
+
+<span class="sd">        pad_mode is &#39;valid&#39;:</span>
+
+<span class="sd">        .. math::</span>
+<span class="sd">            \begin{array}{ll} \\</span>
+<span class="sd">                D_{out} ＝ \left \lfloor{\frac{D_{in} - \text{dilation[0]} \times (\text{kernel_size[0]} - 1) }</span>
+<span class="sd">                {\text{stride[0]}} + 1} \right \rfloor \\</span>
+<span class="sd">                H_{out} ＝ \left \lfloor{\frac{H_{in} - \text{dilation[1]} \times (\text{kernel_size[1]} - 1) }</span>
+<span class="sd">                {\text{stride[1]}} + 1} \right \rfloor \\</span>
+<span class="sd">                W_{out} ＝ \left \lfloor{\frac{W_{in} - \text{dilation[2]} \times (\text{kernel_size[2]} - 1) }</span>
+<span class="sd">                {\text{stride[2]}} + 1} \right \rfloor \\</span>
+<span class="sd">            \end{array}</span>
+
+<span class="sd">        pad_mode is &#39;pad&#39;:</span>
+
+<span class="sd">        .. math::</span>
+<span class="sd">            \begin{array}{ll} \\</span>
+<span class="sd">                D_{out} ＝ \left \lfloor{\frac{D_{in} + padding[0] + padding[1] - (\text{dilation[0]} - 1) \times</span>
+<span class="sd">                \text{kernel_size[0]} - 1 }{\text{stride[0]}} + 1} \right \rfloor \\</span>
+<span class="sd">                H_{out} ＝ \left \lfloor{\frac{H_{in} + padding[2] + padding[3] - (\text{dilation[1]} - 1) \times</span>
+<span class="sd">                \text{kernel_size[1]} - 1 }{\text{stride[1]}} + 1} \right \rfloor \\</span>
+<span class="sd">                W_{out} ＝ \left \lfloor{\frac{W_{in} + padding[4] + padding[5] - (\text{dilation[2]} - 1) \times</span>
+<span class="sd">                \text{kernel_size[2]} - 1 }{\text{stride[2]}} + 1} \right \rfloor \\</span>
+<span class="sd">            \end{array}</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU``</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `in_channels`, `out_channels` or `group` is not an int.</span>
+<span class="sd">        TypeError: If `kernel_size`, `stride`, `padding` , `dilation` or `output_padding`</span>
+<span class="sd">                   is neither an int not a tuple of three.</span>
+<span class="sd">        TypeError: If input data type is not float16 or float32.</span>
+<span class="sd">        ValueError: If `in_channels`, `out_channels`, `kernel_size`, `stride` or `dilation` is less than 1.</span>
+<span class="sd">        ValueError: If `padding` is less than 0.</span>
+<span class="sd">        ValueError: If `pad_mode` is not one of &#39;same&#39;, &#39;valid&#39;, &#39;pad&#39;.</span>
+<span class="sd">        ValueError: If `padding` is a tuple whose length is not equal to 6.</span>
+<span class="sd">        ValueError: If `pad_mode` is not equal to &#39;pad&#39; and `padding` is not equal to (0, 0, 0, 0, 0, 0).</span>
+<span class="sd">        ValueError: If `data_format` is not &#39;NCDHW&#39;.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; x = Tensor(np.ones([32, 16, 10, 32, 32]), mindspore.float32)</span>
+<span class="sd">        &gt;&gt;&gt; conv3d_transpose = nn.Conv3dTranspose(in_channels=16, out_channels=3, kernel_size=(4, 6, 2),</span>
+<span class="sd">        ...                                       pad_mode=&#39;pad&#39;)</span>
+<span class="sd">        &gt;&gt;&gt; output = conv3d_transpose(x)</span>
+<span class="sd">        &gt;&gt;&gt; print(output.shape)</span>
+<span class="sd">        (32, 3, 13, 37, 33)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span>
+                 <span class="n">in_channels</span><span class="p">,</span>
+                 <span class="n">out_channels</span><span class="p">,</span>
+                 <span class="n">kernel_size</span><span class="p">,</span>
+                 <span class="n">stride</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+                 <span class="n">pad_mode</span><span class="o">=</span><span class="s1">&#39;same&#39;</span><span class="p">,</span>
+                 <span class="n">padding</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+                 <span class="n">dilation</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+                 <span class="n">group</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+                 <span class="n">output_padding</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+                 <span class="n">has_bias</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                 <span class="n">weight_init</span><span class="o">=</span><span class="s1">&#39;normal&#39;</span><span class="p">,</span>
+                 <span class="n">bias_init</span><span class="o">=</span><span class="s1">&#39;zeros&#39;</span><span class="p">,</span>
+                 <span class="n">data_format</span><span class="o">=</span><span class="s1">&#39;NCDHW&#39;</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize Conv3dTranspose.&quot;&quot;&quot;</span>
+        <span class="n">kernel_size</span> <span class="o">=</span> <span class="n">_check_3d_int_or_tuple</span><span class="p">(</span><span class="s2">&quot;kernel_size&quot;</span><span class="p">,</span> <span class="n">kernel_size</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="n">stride</span> <span class="o">=</span> <span class="n">_check_3d_int_or_tuple</span><span class="p">(</span><span class="s2">&quot;stride&quot;</span><span class="p">,</span> <span class="n">stride</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="n">dilation</span> <span class="o">=</span> <span class="n">_check_3d_int_or_tuple</span><span class="p">(</span><span class="s2">&quot;dilation&quot;</span><span class="p">,</span> <span class="n">dilation</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;padding&#39;</span><span class="p">,</span> <span class="n">padding</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">padding</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">):</span>
+            <span class="n">Validator</span><span class="o">.</span><span class="n">check_equal_int</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">padding</span><span class="p">),</span> <span class="mi">6</span><span class="p">,</span> <span class="s1">&#39;padding size&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">output_padding</span> <span class="o">=</span> <span class="n">_check_3d_int_or_tuple</span><span class="p">(</span><span class="s2">&quot;output_padding&quot;</span><span class="p">,</span> <span class="n">output_padding</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">,</span>
+                                                     <span class="n">greater_zero</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="nb">super</span><span class="p">(</span><span class="n">Conv3dTranspose</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
+            <span class="n">in_channels</span><span class="p">,</span>
+            <span class="n">out_channels</span><span class="p">,</span>
+            <span class="n">kernel_size</span><span class="p">,</span>
+            <span class="n">stride</span><span class="p">,</span>
+            <span class="n">pad_mode</span><span class="p">,</span>
+            <span class="n">padding</span><span class="p">,</span>
+            <span class="n">dilation</span><span class="p">,</span>
+            <span class="n">group</span><span class="p">,</span>
+            <span class="n">has_bias</span><span class="p">,</span>
+            <span class="n">weight_init</span><span class="p">,</span>
+            <span class="n">bias_init</span><span class="p">,</span>
+            <span class="n">data_format</span><span class="p">,</span>
+            <span class="n">transposed</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">conv3d_transpose</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Conv3DTranspose</span><span class="p">(</span><span class="n">in_channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">in_channels</span><span class="p">,</span>
+                                                  <span class="n">out_channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">out_channels</span><span class="p">,</span>
+                                                  <span class="n">kernel_size</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">kernel_size</span><span class="p">,</span>
+                                                  <span class="n">mode</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+                                                  <span class="n">pad_mode</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">pad_mode</span><span class="p">,</span>
+                                                  <span class="n">pad</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">padding</span><span class="p">,</span>
+                                                  <span class="n">stride</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">stride</span><span class="p">,</span>
+                                                  <span class="n">dilation</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">dilation</span><span class="p">,</span>
+                                                  <span class="n">group</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">group</span><span class="p">,</span>
+                                                  <span class="n">output_padding</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">output_padding</span><span class="p">,</span>
+                                                  <span class="n">data_format</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">format</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">bias_add</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">BiasAdd</span><span class="p">(</span><span class="n">data_format</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">format</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">shape</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Shape</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">construct</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
+        <span class="n">x_shape</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+        <span class="n">_check_input_5dims</span><span class="p">(</span><span class="n">x_shape</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="n">output</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">conv3d_transpose</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">weight</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">has_bias</span><span class="p">:</span>
+            <span class="n">output</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">bias_add</span><span class="p">(</span><span class="n">output</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">bias</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">output</span>
+
+    <span class="k">def</span> <span class="nf">extend_repr</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="n">s</span> <span class="o">=</span> <span class="s1">&#39;input_channels=</span><span class="si">{}</span><span class="s1">, output_channels=</span><span class="si">{}</span><span class="s1">, kernel_size=</span><span class="si">{}</span><span class="s1">, &#39;</span> \
+            <span class="s1">&#39;stride=</span><span class="si">{}</span><span class="s1">, pad_mode=</span><span class="si">{}</span><span class="s1">, padding=</span><span class="si">{}</span><span class="s1">, dilation=</span><span class="si">{}</span><span class="s1">, &#39;</span> \
+            <span class="s1">&#39;group=</span><span class="si">{}</span><span class="s1">, has_bias=</span><span class="si">{}</span><span class="s1">, &#39;</span> \
+            <span class="s1">&#39;weight_init=</span><span class="si">{}</span><span class="s1">, bias_init=</span><span class="si">{}</span><span class="s1">&#39;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">in_channels</span><span class="p">,</span>
+                                                  <span class="bp">self</span><span class="o">.</span><span class="n">out_channels</span><span class="p">,</span>
+                                                  <span class="bp">self</span><span class="o">.</span><span class="n">kernel_size</span><span class="p">,</span>
+                                                  <span class="bp">self</span><span class="o">.</span><span class="n">stride</span><span class="p">,</span>
+                                                  <span class="bp">self</span><span class="o">.</span><span class="n">pad_mode</span><span class="p">,</span>
+                                                  <span class="bp">self</span><span class="o">.</span><span class="n">padding</span><span class="p">,</span>
+                                                  <span class="bp">self</span><span class="o">.</span><span class="n">dilation</span><span class="p">,</span>
+                                                  <span class="bp">self</span><span class="o">.</span><span class="n">group</span><span class="p">,</span>
+                                                  <span class="bp">self</span><span class="o">.</span><span class="n">has_bias</span><span class="p">,</span>
+                                                  <span class="bp">self</span><span class="o">.</span><span class="n">weight_init</span><span class="p">,</span>
+                                                  <span class="bp">self</span><span class="o">.</span><span class="n">bias_init</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">s</span></div>
+
+
+<span class="k">def</span> <span class="nf">_deconv_output_length</span><span class="p">(</span><span class="n">is_valid</span><span class="p">,</span> <span class="n">is_same</span><span class="p">,</span> <span class="n">is_pad</span><span class="p">,</span> <span class="n">input_length</span><span class="p">,</span> <span class="n">filter_size</span><span class="p">,</span> <span class="n">stride_size</span><span class="p">,</span> <span class="n">dilation_size</span><span class="p">,</span> <span class="n">padding</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Calculate the width and height of output.&quot;&quot;&quot;</span>
+    <span class="n">length</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="n">filter_size</span> <span class="o">=</span> <span class="n">filter_size</span> <span class="o">+</span> <span class="p">(</span><span class="n">filter_size</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">dilation_size</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">is_valid</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">filter_size</span> <span class="o">-</span> <span class="n">stride_size</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">length</span> <span class="o">=</span> <span class="n">input_length</span> <span class="o">*</span> <span class="n">stride_size</span> <span class="o">+</span> <span class="n">filter_size</span> <span class="o">-</span> <span class="n">stride_size</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">length</span> <span class="o">=</span> <span class="n">input_length</span> <span class="o">*</span> <span class="n">stride_size</span>
+    <span class="k">elif</span> <span class="n">is_same</span><span class="p">:</span>
+        <span class="n">length</span> <span class="o">=</span> <span class="n">input_length</span> <span class="o">*</span> <span class="n">stride_size</span>
+    <span class="k">elif</span> <span class="n">is_pad</span><span class="p">:</span>
+        <span class="n">length</span> <span class="o">=</span> <span class="n">input_length</span> <span class="o">*</span> <span class="n">stride_size</span> <span class="o">-</span> <span class="n">padding</span> <span class="o">+</span> <span class="n">filter_size</span> <span class="o">-</span> <span class="n">stride_size</span>
+
+    <span class="k">return</span> <span class="n">length</span>
+
+
+<div class="viewcode-block" id="Conv2dTranspose"><a class="viewcode-back" href="../../../../api_python/nn/mindspore.nn.Conv2dTranspose.html#mindspore.nn.Conv2dTranspose">[docs]</a><span class="k">class</span> <span class="nc">Conv2dTranspose</span><span class="p">(</span><span class="n">_Conv</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    2D transposed convolution layer.</span>
+
+<span class="sd">    Calculates a 2D transposed convolution, which can be regarded as Conv2d for the gradient of the input.</span>
+<span class="sd">    It also called deconvolution (although it is not an actual deconvolution).</span>
+
+<span class="sd">    The input is typically of shape :math:`(N, C, H, W)`, where :math:`N` is batch size, :math:`C` is a number of</span>
+<span class="sd">    channels, :math:`H_{in}, W_{in}` are the height and width of the feature layer respectively.</span>
+
+<span class="sd">    When Conv2d and Conv2dTranspose are initialized with the same parameters, and `pad_mode` is set to &#39;pad&#39;,</span>
+<span class="sd">    :math:`dilation * (kernel\_size - 1) - padding` amount of zero will be paded to the height and width</span>
+<span class="sd">    directions of the input, they are inverses of each other in regard to the input and output shapes in this case.</span>
+<span class="sd">    However, when `stride` &gt; 1, Conv2d maps multiple input shapes to the same output shape. Deconvolutional network</span>
+<span class="sd">    can refer to `Deconvolutional Networks &lt;https://www.matthewzeiler.com/mattzeiler/deconvolutionalnetworks.pdf&gt;`_.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        in_channels (int): The channel number of the input tensor of the Conv2dTranspose layer.</span>
+<span class="sd">        out_channels (int): The channel number of the output tensor of the Conv2dTranspose layer.</span>
+<span class="sd">        kernel_size (Union[int, tuple]): Specifies the height and width of the 2D convolution kernel.</span>
+<span class="sd">            The data type is an integer or a tuple of two integers. An integer represents the height</span>
+<span class="sd">            and width of the convolution kernel. A tuple of two integers represents the height</span>
+<span class="sd">            and width of the convolution kernel respectively.</span>
+<span class="sd">        stride (Union[int, tuple[int]]): The movement stride of the 2D convolution kernel.</span>
+<span class="sd">            The data type is an integer or a tuple of two integers. An integer represents the movement step size</span>
+<span class="sd">            in both height and width directions. A tuple of two integers represents the movement step size in the height</span>
+<span class="sd">            and width directions respectively. Default: 1.</span>
+<span class="sd">        pad_mode (str): Specifies padding mode. The optional values are</span>
+<span class="sd">            &quot;same&quot;, &quot;valid&quot;, &quot;pad&quot;. Default: &quot;same&quot;.</span>
+
+<span class="sd">            - same: The width of the output is the same as the value of the input divided by `stride`.</span>
+<span class="sd">              If this mode is set, the value of `padding` must be 0.</span>
+
+<span class="sd">            - valid: Returns a valid calculated output without padding. Excess pixels that do not satisfy the</span>
+<span class="sd">              calculation will be discarded. If this mode is set, the value of `padding` must be 0.</span>
+
+<span class="sd">            - pad: Pads the input. Padding `padding` size of zero on both sides of the input.</span>
+<span class="sd">              If this mode is set, the value of `padding` must be greater than or equal to 0.</span>
+
+<span class="sd">        padding (Union[int, tuple[int]]): The number of padding on the height and width directions of the input.</span>
+<span class="sd">            The data type is an integer or a tuple of four integers. If `padding` is an integer,</span>
+<span class="sd">            then the top, bottom, left, and right padding are all equal to `padding`.</span>
+<span class="sd">            If `padding` is a tuple of 4 integers, then the top, bottom, left, and right padding</span>
+<span class="sd">            is equal to `padding[0]`, `padding[1]`, `padding[2]`, and `padding[3]` respectively.</span>
+<span class="sd">            The value should be greater than or equal to 0. Default: 0.</span>
+<span class="sd">        dilation (Union[int, tuple[int]]): Dilation size of 2D convolution kernel.</span>
+<span class="sd">            The data type is an integer or a tuple of two integers. If :math:`k &gt; 1`, the kernel is sampled</span>
+<span class="sd">            every `k` elements. The value of `k` on the height and width directions is in range of [1, H]</span>
+<span class="sd">            and [1, W] respectively. Default: 1.</span>
+<span class="sd">        group (int): Splits filter into groups, `in_channels` and `out_channels` must be divisible by `group`.</span>
+<span class="sd">            Default: 1.</span>
+<span class="sd">        has_bias (bool): Whether the Conv2dTranspose layer has a bias parameter. Default: False.</span>
+<span class="sd">        weight_init (Union[Tensor, str, Initializer, numbers.Number]): Initialization method of weight parameter.</span>
+<span class="sd">            It can be a Tensor, a string, an Initializer or a numbers.Number. When a string is specified,</span>
+<span class="sd">            values from &#39;TruncatedNormal&#39;, &#39;Normal&#39;, &#39;Uniform&#39;, &#39;HeUniform&#39; and &#39;XavierUniform&#39; distributions as well</span>
+<span class="sd">            as constant &#39;One&#39; and &#39;Zero&#39; distributions are possible. Alias &#39;xavier_uniform&#39;, &#39;he_uniform&#39;, &#39;ones&#39;</span>
+<span class="sd">            and &#39;zeros&#39; are acceptable. Uppercase and lowercase are both acceptable. Refer to the values of</span>
+<span class="sd">            Initializer for more details. Default: &#39;normal&#39;.</span>
+<span class="sd">        bias_init (Union[Tensor, str, Initializer, numbers.Number]): Initialization method of bias parameter.</span>
+<span class="sd">            Available initialization methods are the same as &#39;weight_init&#39;. Refer to the values of</span>
+<span class="sd">            Initializer for more details. Default: &#39;zeros&#39;.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})`.</span>
+
+<span class="sd">        pad_mode is &#39;same&#39;:</span>
+
+<span class="sd">        .. math::</span>
+<span class="sd">            \begin{array}{ll} \\</span>
+<span class="sd">                H_{out} ＝ \left \lfloor{\frac{H_{in}}{\text{stride[0]}} + 1} \right \rfloor \\</span>
+<span class="sd">                W_{out} ＝ \left \lfloor{\frac{W_{in}}{\text{stride[1]}} + 1} \right \rfloor \\</span>
+<span class="sd">            \end{array}</span>
+
+<span class="sd">        pad_mode is &#39;valid&#39;:</span>
+
+<span class="sd">        .. math::</span>
+<span class="sd">            \begin{array}{ll} \\</span>
+<span class="sd">                H_{out} ＝ \left \lfloor{\frac{H_{in} - \text{dilation[0]} \times (\text{kernel_size[0]} - 1) }</span>
+<span class="sd">                {\text{stride[0]}} + 1} \right \rfloor \\</span>
+<span class="sd">                W_{out} ＝ \left \lfloor{\frac{W_{in} - \text{dilation[1]} \times (\text{kernel_size[1]} - 1) }</span>
+<span class="sd">                {\text{stride[1]}} + 1} \right \rfloor \\</span>
+<span class="sd">            \end{array}</span>
+
+<span class="sd">        pad_mode is &#39;pad&#39;:</span>
+
+<span class="sd">        .. math::</span>
+<span class="sd">            \begin{array}{ll} \\</span>
+<span class="sd">                H_{out} ＝ \left \lfloor{\frac{H_{in} + padding[0] + padding[1] - (\text{dilation[0]} - 1) \times</span>
+<span class="sd">                \text{kernel_size[0]} - 1 }{\text{stride[0]}} + 1} \right \rfloor \\</span>
+<span class="sd">                W_{out} ＝ \left \lfloor{\frac{W_{in} + padding[2] + padding[3] - (\text{dilation[1]} - 1) \times</span>
+<span class="sd">                \text{kernel_size[1]} - 1 }{\text{stride[1]}} + 1} \right \rfloor \\</span>
+<span class="sd">            \end{array}</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `in_channels`, `out_channels` or `group` is not an int.</span>
+<span class="sd">        TypeError: If `kernel_size`, `stride`, `padding` or `dilation` is neither an int not a tuple.</span>
+<span class="sd">        ValueError: If `in_channels`, `out_channels`, `kernel_size`, `stride` or `dilation` is less than 1.</span>
+<span class="sd">        ValueError: If `padding` is less than 0.</span>
+<span class="sd">        ValueError: If `pad_mode` is not one of &#39;same&#39;, &#39;valid&#39;, &#39;pad&#39;.</span>
+<span class="sd">        ValueError: If `padding` is a tuple whose length is not equal to 4.</span>
+<span class="sd">        ValueError: If `pad_mode` is not equal to &#39;pad&#39; and `padding` is not equal to (0, 0, 0, 0).</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; net = nn.Conv2dTranspose(3, 64, 4, has_bias=False, weight_init=&#39;normal&#39;, pad_mode=&#39;pad&#39;)</span>
+<span class="sd">        &gt;&gt;&gt; x = Tensor(np.ones([1, 3, 16, 50]), mindspore.float32)</span>
+<span class="sd">        &gt;&gt;&gt; output = net(x).shape</span>
+<span class="sd">        &gt;&gt;&gt; print(output)</span>
+<span class="sd">        (1, 64, 19, 53)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span>
+                 <span class="n">in_channels</span><span class="p">,</span>
+                 <span class="n">out_channels</span><span class="p">,</span>
+                 <span class="n">kernel_size</span><span class="p">,</span>
+                 <span class="n">stride</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+                 <span class="n">pad_mode</span><span class="o">=</span><span class="s1">&#39;same&#39;</span><span class="p">,</span>
+                 <span class="n">padding</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+                 <span class="n">dilation</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+                 <span class="n">group</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+                 <span class="n">has_bias</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                 <span class="n">weight_init</span><span class="o">=</span><span class="s1">&#39;normal&#39;</span><span class="p">,</span>
+                 <span class="n">bias_init</span><span class="o">=</span><span class="s1">&#39;zeros&#39;</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize Conv2dTranspose.&quot;&quot;&quot;</span>
+        <span class="n">kernel_size</span> <span class="o">=</span> <span class="n">twice</span><span class="p">(</span><span class="n">kernel_size</span><span class="p">)</span>
+        <span class="n">stride</span> <span class="o">=</span> <span class="n">twice</span><span class="p">(</span><span class="n">stride</span><span class="p">)</span>
+        <span class="n">dilation</span> <span class="o">=</span> <span class="n">twice</span><span class="p">(</span><span class="n">dilation</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;padding&#39;</span><span class="p">,</span> <span class="n">padding</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">padding</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">):</span>
+            <span class="n">Validator</span><span class="o">.</span><span class="n">check_equal_int</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">padding</span><span class="p">),</span> <span class="mi">4</span><span class="p">,</span> <span class="s1">&#39;padding size&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="c1"># out_channels and in_channels swap.</span>
+        <span class="c1"># cause Conv2DBackpropInput&#39;s out_channel refers to Conv2D&#39;s out_channel,</span>
+        <span class="c1"># then Conv2dTranspose&#39;s out_channel refers to Conv2DBackpropInput&#39;s in_channel.</span>
+        <span class="nb">super</span><span class="p">(</span><span class="n">Conv2dTranspose</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
+            <span class="n">in_channels</span><span class="p">,</span>
+            <span class="n">out_channels</span><span class="p">,</span>
+            <span class="n">kernel_size</span><span class="p">,</span>
+            <span class="n">stride</span><span class="p">,</span>
+            <span class="n">pad_mode</span><span class="p">,</span>
+            <span class="n">padding</span><span class="p">,</span>
+            <span class="n">dilation</span><span class="p">,</span>
+            <span class="n">group</span><span class="p">,</span>
+            <span class="n">has_bias</span><span class="p">,</span>
+            <span class="n">weight_init</span><span class="p">,</span>
+            <span class="n">bias_init</span><span class="p">,</span>
+            <span class="n">transposed</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">in_channels</span> <span class="o">=</span> <span class="n">in_channels</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">out_channels</span> <span class="o">=</span> <span class="n">out_channels</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">shape</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Shape</span><span class="p">()</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_string</span><span class="p">(</span><span class="n">pad_mode</span><span class="p">,</span> <span class="p">[</span><span class="s1">&#39;valid&#39;</span><span class="p">,</span> <span class="s1">&#39;same&#39;</span><span class="p">,</span> <span class="s1">&#39;pad&#39;</span><span class="p">],</span> <span class="s1">&#39;pad_mode&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">is_valid</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">pad_mode</span> <span class="o">==</span> <span class="s1">&#39;valid&#39;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">is_same</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">pad_mode</span> <span class="o">==</span> <span class="s1">&#39;same&#39;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">is_pad</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">pad_mode</span> <span class="o">==</span> <span class="s1">&#39;pad&#39;</span>
+        <span class="k">if</span> <span class="n">Validator</span><span class="o">.</span><span class="n">check_bool</span><span class="p">(</span><span class="n">has_bias</span><span class="p">,</span> <span class="s2">&quot;has_bias&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">bias</span> <span class="o">=</span> <span class="n">Parameter</span><span class="p">(</span><span class="n">initializer</span><span class="p">(</span><span class="n">bias_init</span><span class="p">,</span> <span class="p">[</span><span class="n">out_channels</span><span class="p">]),</span> <span class="n">name</span><span class="o">=</span><span class="s1">&#39;bias&#39;</span><span class="p">)</span>
+
+        <span class="c1"># cause Conv2DTranspose&#39;s out_channel refers to Conv2D&#39;s out_channel.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">conv2d_transpose</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Conv2DTranspose</span><span class="p">(</span><span class="n">out_channel</span><span class="o">=</span><span class="n">in_channels</span><span class="p">,</span>
+                                                  <span class="n">kernel_size</span><span class="o">=</span><span class="n">kernel_size</span><span class="p">,</span>
+                                                  <span class="n">mode</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+                                                  <span class="n">pad_mode</span><span class="o">=</span><span class="n">pad_mode</span><span class="p">,</span>
+                                                  <span class="n">pad</span><span class="o">=</span><span class="n">padding</span><span class="p">,</span>
+                                                  <span class="n">stride</span><span class="o">=</span><span class="n">stride</span><span class="p">,</span>
+                                                  <span class="n">dilation</span><span class="o">=</span><span class="n">dilation</span><span class="p">,</span>
+                                                  <span class="n">group</span><span class="o">=</span><span class="n">group</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">bias_add</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">BiasAdd</span><span class="p">()</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">padding</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">padding_top</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">padding_bottom</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">padding_left</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">padding_right</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">padding</span><span class="p">,)</span> <span class="o">*</span> <span class="mi">4</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">padding_top</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">padding_bottom</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">padding_left</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">padding_right</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">padding</span>
+
+    <span class="k">def</span> <span class="nf">shard</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">strategy</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">conv2d_transpose</span><span class="o">.</span><span class="n">shard</span><span class="p">(</span><span class="n">strategy</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span>
+
+    <span class="k">def</span> <span class="nf">construct</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
+        <span class="n">n</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="n">w</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+        <span class="n">h_out</span> <span class="o">=</span> <span class="n">_deconv_output_length</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">is_valid</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_same</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_pad</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">kernel_size</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+                                      <span class="bp">self</span><span class="o">.</span><span class="n">stride</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">dilation</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">padding_top</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">padding_bottom</span><span class="p">)</span>
+        <span class="n">w_out</span> <span class="o">=</span> <span class="n">_deconv_output_length</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">is_valid</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_same</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_pad</span><span class="p">,</span> <span class="n">w</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">kernel_size</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
+                                      <span class="bp">self</span><span class="o">.</span><span class="n">stride</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">dilation</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">padding_left</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">padding_right</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">has_bias</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">bias_add</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">conv2d_transpose</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">weight</span><span class="p">,</span> <span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">out_channels</span><span class="p">,</span> <span class="n">h_out</span><span class="p">,</span> <span class="n">w_out</span><span class="p">)),</span>
+                                 <span class="bp">self</span><span class="o">.</span><span class="n">bias</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">conv2d_transpose</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">weight</span><span class="p">,</span> <span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">out_channels</span><span class="p">,</span> <span class="n">h_out</span><span class="p">,</span> <span class="n">w_out</span><span class="p">))</span>
+
+    <span class="k">def</span> <span class="nf">extend_repr</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="n">s</span> <span class="o">=</span> <span class="s1">&#39;input_channels=</span><span class="si">{}</span><span class="s1">, output_channels=</span><span class="si">{}</span><span class="s1">, kernel_size=</span><span class="si">{}</span><span class="s1">, &#39;</span> \
+            <span class="s1">&#39;stride=</span><span class="si">{}</span><span class="s1">, pad_mode=</span><span class="si">{}</span><span class="s1">, padding=</span><span class="si">{}</span><span class="s1">, dilation=</span><span class="si">{}</span><span class="s1">, &#39;</span> \
+            <span class="s1">&#39;group=</span><span class="si">{}</span><span class="s1">, has_bias=</span><span class="si">{}</span><span class="s1">, &#39;</span> \
+            <span class="s1">&#39;weight_init=</span><span class="si">{}</span><span class="s1">, bias_init=</span><span class="si">{}</span><span class="s1">&#39;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">in_channels</span><span class="p">,</span>
+                                                  <span class="bp">self</span><span class="o">.</span><span class="n">out_channels</span><span class="p">,</span>
+                                                  <span class="bp">self</span><span class="o">.</span><span class="n">kernel_size</span><span class="p">,</span>
+                                                  <span class="bp">self</span><span class="o">.</span><span class="n">stride</span><span class="p">,</span>
+                                                  <span class="bp">self</span><span class="o">.</span><span class="n">pad_mode</span><span class="p">,</span>
+                                                  <span class="bp">self</span><span class="o">.</span><span class="n">padding</span><span class="p">,</span>
+                                                  <span class="bp">self</span><span class="o">.</span><span class="n">dilation</span><span class="p">,</span>
+                                                  <span class="bp">self</span><span class="o">.</span><span class="n">group</span><span class="p">,</span>
+                                                  <span class="bp">self</span><span class="o">.</span><span class="n">has_bias</span><span class="p">,</span>
+                                                  <span class="bp">self</span><span class="o">.</span><span class="n">weight_init</span><span class="p">,</span>
+                                                  <span class="bp">self</span><span class="o">.</span><span class="n">bias_init</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">s</span></div>
+
+
+<div class="viewcode-block" id="Conv1dTranspose"><a class="viewcode-back" href="../../../../api_python/nn/mindspore.nn.Conv1dTranspose.html#mindspore.nn.Conv1dTranspose">[docs]</a><span class="k">class</span> <span class="nc">Conv1dTranspose</span><span class="p">(</span><span class="n">_Conv</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    1D transposed convolution layer.</span>
+
+<span class="sd">    Calculates a 1D transposed convolution, which can be regarded as Conv1d for the gradient of the input.</span>
+<span class="sd">    It also called deconvolution (although it is not an actual deconvolution).</span>
+
+<span class="sd">    The input is typically of shape :math:`(N, C, L)`, where :math:`N` is batch size, :math:`C` is a number of channels</span>
+<span class="sd">    and :math:`L_{in}` is a length of sequence.</span>
+
+<span class="sd">    When Conv1d and ConvTranspose1d are initialized with the same parameters, and `pad_mode` is set to &#39;pad&#39;,</span>
+<span class="sd">    :math:`dilation * (kernel\_size - 1) - padding` amount of zero will be paded to both sizes of input,</span>
+<span class="sd">    they are inverses of each other in regard to the input and output shapes in this case.</span>
+<span class="sd">    However, when `stride` &gt; 1, Conv1d maps multiple input shapes to the same output shape. Deconvolutional network</span>
+<span class="sd">    can refer to `Deconvolutional Networks &lt;https://www.matthewzeiler.com/mattzeiler/deconvolutionalnetworks.pdf&gt;`_.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        in_channels (int): The channel number of the input tensor of the Conv1dTranspose layer.</span>
+<span class="sd">        out_channels (int): The channel number of the output tensor of the Conv1dTranspose layer.</span>
+<span class="sd">        kernel_size (int): Specifies the width of the 1D convolution kernel.</span>
+<span class="sd">        stride (int): The movement stride of the 1D convolution kernel. Default: 1.</span>
+<span class="sd">        pad_mode (str): Specifies padding mode. The optional values are</span>
+<span class="sd">            &quot;same&quot;, &quot;valid&quot;, &quot;pad&quot;. Default: &quot;same&quot;.</span>
+
+<span class="sd">            - same: The width of the output is the same as the value of the input divided by `stride`.</span>
+<span class="sd">              If this mode is set, the value of `padding` must be 0.</span>
+
+<span class="sd">            - valid: Returns a valid calculated output without padding. Excess pixels that do not satisfy the</span>
+<span class="sd">              calculation will be discarded. If this mode is set, the value of `padding` must be 0.</span>
+
+<span class="sd">            - pad: Pads the input. Padding `padding` size of zero on both sides of the input.</span>
+<span class="sd">              If this mode is set, the value of `padding` must be greater than or equal to 0.</span>
+
+<span class="sd">        padding (int): The number of padding on both sides of input.</span>
+<span class="sd">            The value should be greater than or equal to 0. Default: 0.</span>
+<span class="sd">        dilation (int): Dilation size of 1D convolution kernel. If :math:`k &gt; 1`, the kernel is sampled</span>
+<span class="sd">            every `k` elements. The value of `k` is in range of [1, L]. Default: 1.</span>
+<span class="sd">        group (int): Splits filter into groups, `in_channels` and `out_channels` must be</span>
+<span class="sd">            divisible by `group`. When `group` &gt; 1, the Ascend platform is not supported yet. Default: 1.</span>
+<span class="sd">        has_bias (bool): Whether the Conv1dTranspose layer has a bias parameter. Default: False.</span>
+<span class="sd">        weight_init (Union[Tensor, str, Initializer, numbers.Number]): Initialization method of weight parameter.</span>
+<span class="sd">            It can be a Tensor, a string, an Initializer or a numbers.Number. When a string is specified,</span>
+<span class="sd">            values from &#39;TruncatedNormal&#39;, &#39;Normal&#39;, &#39;Uniform&#39;, &#39;HeUniform&#39; and &#39;XavierUniform&#39; distributions as well</span>
+<span class="sd">            as constant &#39;One&#39; and &#39;Zero&#39; distributions are possible. Alias &#39;xavier_uniform&#39;, &#39;he_uniform&#39;, &#39;ones&#39;</span>
+<span class="sd">            and &#39;zeros&#39; are acceptable. Uppercase and lowercase are both acceptable. Refer to the values of</span>
+<span class="sd">            Initializer for more details. Default: &#39;normal&#39;.</span>
+<span class="sd">        bias_init (Union[Tensor, str, Initializer, numbers.Number]): Initialization method of bias parameter.</span>
+<span class="sd">            Available initialization methods are the same as &#39;weight_init&#39;. Refer to the values of</span>
+<span class="sd">            Initializer for more details. Default: &#39;zeros&#39;.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, L_{in})`.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        Tensor of shape :math:`(N, C_{out}, L_{out})`.</span>
+
+<span class="sd">        pad_mode is &#39;same&#39;:</span>
+
+<span class="sd">        .. math::</span>
+<span class="sd">            L_{out} ＝ \left \lfloor{\frac{L_{in}}{\text{stride}} + 1} \right \rfloor</span>
+
+<span class="sd">        pad_mode is &#39;valid&#39;:</span>
+
+<span class="sd">        .. math::</span>
+<span class="sd">            L_{out} ＝ \left \lfloor{\frac{L_{in} - \text{dilation} \times (\text{kernel_size} - 1) }</span>
+<span class="sd">            {\text{stride}} + 1} \right \rfloor</span>
+
+<span class="sd">        pad_mode is &#39;pad&#39;:</span>
+
+<span class="sd">        .. math::</span>
+<span class="sd">            L_{out} ＝ \left \lfloor{\frac{L_{in} + 2 \times padding - (\text{dilation} - 1) \times</span>
+<span class="sd">            \text{kernel_size} - 1 }{\text{stride}} + 1} \right \rfloor</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `in_channels`, `out_channels`, `kernel_size`, `stride`, `padding` or `dilation` is not an int.</span>
+<span class="sd">        ValueError: If `in_channels`, `out_channels`, `kernel_size`, `stride` or `dilation` is less than 1.</span>
+<span class="sd">        ValueError: If `padding` is less than 0.</span>
+<span class="sd">        ValueError: If `pad_mode` is not one of &#39;same&#39;, &#39;valid&#39;, &#39;pad&#39;.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; net = nn.Conv1dTranspose(3, 64, 4, has_bias=False, weight_init=&#39;normal&#39;, pad_mode=&#39;pad&#39;)</span>
+<span class="sd">        &gt;&gt;&gt; x = Tensor(np.ones([1, 3, 50]), mindspore.float32)</span>
+<span class="sd">        &gt;&gt;&gt; output = net(x).shape</span>
+<span class="sd">        &gt;&gt;&gt; print(output)</span>
+<span class="sd">        (1, 64, 53)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span>
+                 <span class="n">in_channels</span><span class="p">,</span>
+                 <span class="n">out_channels</span><span class="p">,</span>
+                 <span class="n">kernel_size</span><span class="p">,</span>
+                 <span class="n">stride</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+                 <span class="n">pad_mode</span><span class="o">=</span><span class="s1">&#39;same&#39;</span><span class="p">,</span>
+                 <span class="n">padding</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+                 <span class="n">dilation</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+                 <span class="n">group</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+                 <span class="n">has_bias</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                 <span class="n">weight_init</span><span class="o">=</span><span class="s1">&#39;normal&#39;</span><span class="p">,</span>
+                 <span class="n">bias_init</span><span class="o">=</span><span class="s1">&#39;zeros&#39;</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Initialize Conv1dTranspose.&quot;&quot;&quot;</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;kernel_size&quot;</span><span class="p">,</span> <span class="n">kernel_size</span><span class="p">,</span> <span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;stride&quot;</span><span class="p">,</span> <span class="n">stride</span><span class="p">,</span> <span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;padding&quot;</span><span class="p">,</span> <span class="n">padding</span><span class="p">,</span> <span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;dilation&quot;</span><span class="p">,</span> <span class="n">dilation</span><span class="p">,</span> <span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_int</span><span class="p">(</span><span class="n">kernel_size</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">GE</span><span class="p">,</span> <span class="s1">&#39;kernel_size&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_int</span><span class="p">(</span><span class="n">stride</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">GE</span><span class="p">,</span> <span class="s1">&#39;stride&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_non_negative_int</span><span class="p">(</span><span class="n">padding</span><span class="p">,</span> <span class="s1">&#39;padding&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_int</span><span class="p">(</span><span class="n">dilation</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">Rel</span><span class="o">.</span><span class="n">GE</span><span class="p">,</span> <span class="s1">&#39;dilation&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="n">kernel_size</span> <span class="o">=</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">kernel_size</span><span class="p">)</span>
+        <span class="n">stride</span> <span class="o">=</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">stride</span><span class="p">)</span>
+        <span class="n">dilation</span> <span class="o">=</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">dilation</span><span class="p">)</span>
+        <span class="n">get_shape</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Shape</span><span class="p">()</span>
+        <span class="n">get_dtype</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">DType</span><span class="p">()</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">weight_init</span><span class="p">,</span> <span class="n">Tensor</span><span class="p">):</span>
+            <span class="n">weight_init_shape</span> <span class="o">=</span> <span class="n">get_shape</span><span class="p">(</span><span class="n">weight_init</span><span class="p">)</span>
+            <span class="n">Validator</span><span class="o">.</span><span class="n">check_equal_int</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">weight_init_shape</span><span class="p">),</span> <span class="mi">3</span><span class="p">,</span> <span class="s1">&#39;weight_init_shape&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+            <span class="n">weight_init_dtype</span> <span class="o">=</span> <span class="n">get_dtype</span><span class="p">(</span><span class="n">weight_init</span><span class="p">)</span>
+            <span class="n">weight_init_value</span> <span class="o">=</span> <span class="n">weight_init</span><span class="o">.</span><span class="n">asnumpy</span><span class="p">()</span>
+            <span class="n">weight_init_value</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">expand_dims</span><span class="p">(</span><span class="n">weight_init_value</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+            <span class="n">weight_init</span> <span class="o">=</span> <span class="n">Tensor</span><span class="p">(</span><span class="n">weight_init_value</span><span class="p">,</span> <span class="n">weight_init_dtype</span><span class="p">)</span>
+        <span class="c1"># out_channels and in_channels swap.</span>
+        <span class="c1"># cause Conv2DBackpropInput&#39;s out_channel refers to Conv2D&#39;s out_channel,</span>
+        <span class="c1"># then Conv1dTranspose&#39;s out_channel refers to Conv2DBackpropInput&#39;s in_channel.</span>
+        <span class="nb">super</span><span class="p">(</span><span class="n">Conv1dTranspose</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
+            <span class="n">in_channels</span><span class="p">,</span>
+            <span class="n">out_channels</span><span class="p">,</span>
+            <span class="n">kernel_size</span><span class="p">,</span>
+            <span class="n">stride</span><span class="p">,</span>
+            <span class="n">pad_mode</span><span class="p">,</span>
+            <span class="n">padding</span><span class="p">,</span>
+            <span class="n">dilation</span><span class="p">,</span>
+            <span class="n">group</span><span class="p">,</span>
+            <span class="n">has_bias</span><span class="p">,</span>
+            <span class="n">weight_init</span><span class="p">,</span>
+            <span class="n">bias_init</span><span class="p">,</span>
+            <span class="n">transposed</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">padding</span> <span class="o">=</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">padding</span><span class="p">,</span> <span class="n">padding</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">in_channels</span> <span class="o">=</span> <span class="n">in_channels</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">out_channels</span> <span class="o">=</span> <span class="n">out_channels</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">shape</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Shape</span><span class="p">()</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_string</span><span class="p">(</span><span class="n">pad_mode</span><span class="p">,</span> <span class="p">[</span><span class="s1">&#39;valid&#39;</span><span class="p">,</span> <span class="s1">&#39;same&#39;</span><span class="p">,</span> <span class="s1">&#39;pad&#39;</span><span class="p">],</span> <span class="s1">&#39;pad_mode&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">is_valid</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">pad_mode</span> <span class="o">==</span> <span class="s1">&#39;valid&#39;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">is_same</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">pad_mode</span> <span class="o">==</span> <span class="s1">&#39;same&#39;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">is_pad</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">pad_mode</span> <span class="o">==</span> <span class="s1">&#39;pad&#39;</span>
+        <span class="k">if</span> <span class="n">Validator</span><span class="o">.</span><span class="n">check_bool</span><span class="p">(</span><span class="n">has_bias</span><span class="p">,</span> <span class="s2">&quot;has_bias&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">bias</span> <span class="o">=</span> <span class="n">Parameter</span><span class="p">(</span><span class="n">initializer</span><span class="p">(</span><span class="n">bias_init</span><span class="p">,</span> <span class="p">[</span><span class="n">out_channels</span><span class="p">]),</span> <span class="n">name</span><span class="o">=</span><span class="s1">&#39;bias&#39;</span><span class="p">)</span>
+
+        <span class="c1"># cause Conv2DBackpropInput&#39;s out_channel refers to Conv2D&#39;s out_channel.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">conv2d_transpose</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Conv2DBackpropInput</span><span class="p">(</span><span class="n">out_channel</span><span class="o">=</span><span class="n">in_channels</span><span class="p">,</span>
+                                                      <span class="n">kernel_size</span><span class="o">=</span><span class="n">kernel_size</span><span class="p">,</span>
+                                                      <span class="n">mode</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+                                                      <span class="n">pad_mode</span><span class="o">=</span><span class="n">pad_mode</span><span class="p">,</span>
+                                                      <span class="n">pad</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">padding</span><span class="p">,</span>
+                                                      <span class="n">stride</span><span class="o">=</span><span class="n">stride</span><span class="p">,</span>
+                                                      <span class="n">dilation</span><span class="o">=</span><span class="n">dilation</span><span class="p">,</span>
+                                                      <span class="n">group</span><span class="o">=</span><span class="n">group</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">bias_add</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">BiasAdd</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">expand_dims</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">ExpandDims</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">squeeze</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Squeeze</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">shard</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">strategy</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">conv2d_transpose</span><span class="o">.</span><span class="n">shard</span><span class="p">(</span><span class="n">strategy</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span>
+
+    <span class="k">def</span> <span class="nf">construct</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
+        <span class="n">x_shape</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+        <span class="n">_check_input_3d</span><span class="p">(</span><span class="n">x_shape</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">expand_dims</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+
+        <span class="n">n</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="n">w</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+
+        <span class="n">h_out</span> <span class="o">=</span> <span class="n">_deconv_output_length</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">is_valid</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_same</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_pad</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">kernel_size</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+                                      <span class="bp">self</span><span class="o">.</span><span class="n">stride</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">dilation</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">padding</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">padding</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+        <span class="n">w_out</span> <span class="o">=</span> <span class="n">_deconv_output_length</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">is_valid</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_same</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_pad</span><span class="p">,</span> <span class="n">w</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">kernel_size</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
+                                      <span class="bp">self</span><span class="o">.</span><span class="n">stride</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">dilation</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">padding</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">padding</span><span class="p">[</span><span class="mi">3</span><span class="p">])</span>
+        <span class="n">output</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">conv2d_transpose</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">weight</span><span class="p">,</span> <span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">out_channels</span><span class="p">,</span> <span class="n">h_out</span><span class="p">,</span> <span class="n">w_out</span><span class="p">))</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">has_bias</span><span class="p">:</span>
+            <span class="n">output</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">bias_add</span><span class="p">(</span><span class="n">output</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">bias</span><span class="p">)</span>
+
+        <span class="n">output</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">squeeze</span><span class="p">(</span><span class="n">output</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">output</span>
+
+    <span class="k">def</span> <span class="nf">extend_repr</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="n">s</span> <span class="o">=</span> <span class="s1">&#39;input_channels=</span><span class="si">{}</span><span class="s1">, output_channels=</span><span class="si">{}</span><span class="s1">, kernel_size=</span><span class="si">{}</span><span class="s1">, &#39;</span> \
+            <span class="s1">&#39;stride=</span><span class="si">{}</span><span class="s1">, pad_mode=</span><span class="si">{}</span><span class="s1">, padding=</span><span class="si">{}</span><span class="s1">, dilation=</span><span class="si">{}</span><span class="s1">, &#39;</span> \
+            <span class="s1">&#39;group=</span><span class="si">{}</span><span class="s1">, has_bias=</span><span class="si">{}</span><span class="s1">, &#39;</span> \
+            <span class="s1">&#39;weight_init=</span><span class="si">{}</span><span class="s1">, bias_init=</span><span class="si">{}</span><span class="s1">&#39;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">in_channels</span><span class="p">,</span>
+                                                  <span class="bp">self</span><span class="o">.</span><span class="n">out_channels</span><span class="p">,</span>
+                                                  <span class="bp">self</span><span class="o">.</span><span class="n">kernel_size</span><span class="p">,</span>
+                                                  <span class="bp">self</span><span class="o">.</span><span class="n">stride</span><span class="p">,</span>
+                                                  <span class="bp">self</span><span class="o">.</span><span class="n">pad_mode</span><span class="p">,</span>
+                                                  <span class="bp">self</span><span class="o">.</span><span class="n">padding</span><span class="p">,</span>
+                                                  <span class="bp">self</span><span class="o">.</span><span class="n">dilation</span><span class="p">,</span>
+                                                  <span class="bp">self</span><span class="o">.</span><span class="n">group</span><span class="p">,</span>
+                                                  <span class="bp">self</span><span class="o">.</span><span class="n">has_bias</span><span class="p">,</span>
+                                                  <span class="bp">self</span><span class="o">.</span><span class="n">weight_init</span><span class="p">,</span>
+                                                  <span class="bp">self</span><span class="o">.</span><span class="n">bias_init</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">s</span></div>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

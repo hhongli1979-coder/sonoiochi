@@ -386,6 +386,14 @@ class ErfcNet(nn.Cell):
         return self.erfc(x)
 
 
+class BatchMatMulNet(nn.Cell):
+    def __init__(self):
+        super(BatchMatMulNet, self).__init__()
+        self.batchmatmul = P.BatchMatMul()
+
+    def construct(self, x1, x2):
+        return self.batchmatmul(x1, x2)
+
 test_case_math_ops = [
     ('MatMulGrad', {
         'block': GradWrap(NetWithLoss(MatMulNet())),
@@ -441,6 +449,11 @@ test_case_math_ops = [
         'desc_inputs': [Tensor(np.array([[1.0, 2.0, 4.0]], np.float32))],
         'desc_bprop': [Tensor(np.array([[1.0, 2.0, 4.0]], np.float32))],
     }),
+    ('BatchMatMul', {
+        'block': BatchMatMulNet(),
+        'desc_inputs': [Tensor(np.ones([2, 4, 1, 3]).astype(np.float32)),
+                        Tensor(np.ones([2, 4, 3, 4]).astype(np.float32))],
+        'skip': ['backward']}),
 ]
 
 test_case_lists = [test_case_math_ops]

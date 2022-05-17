@@ -1,0 +1,372 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.nn.ConfusionMatrixMetric &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../" src="../../_static/documentation_options.js"></script>
+        <script src="../../_static/jquery.js"></script>
+        <script src="../../_static/underscore.js"></script>
+        <script src="../../_static/doctools.js"></script>
+        <script src="../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+    <link rel="next" title="mindspore.nn.CosineSimilarity" href="mindspore.nn.CosineSimilarity.html" />
+    <link rel="prev" title="mindspore.nn.ConfusionMatrix" href="mindspore.nn.ConfusionMatrix.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../mindspore.nn.html">mindspore.nn</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#cell">Cell</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#containers">Containers</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#convolution-layers">Convolution Layers</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#gradient">Gradient</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#recurrent-layers">Recurrent Layers</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#sparse-layers">Sparse Layers</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#non-linear-activations">Non-linear Activations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#utilities">Utilities</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#images-functions">Images Functions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#normalization-layers">Normalization Layers</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#pooling-layers">Pooling layers</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#quantized-functions">Quantized Functions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#loss-functions">Loss Functions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#optimizer-functions">Optimizer Functions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#wrapper-functions">Wrapper Functions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#math-functions">Math Functions</a></li>
+<li class="toctree-l2 current"><a class="reference internal" href="../mindspore.nn.html#metrics">Metrics</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.Accuracy.html">mindspore.nn.Accuracy</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.auc.html">mindspore.nn.auc</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.BleuScore.html">mindspore.nn.BleuScore</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.ConfusionMatrix.html">mindspore.nn.ConfusionMatrix</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">mindspore.nn.ConfusionMatrixMetric</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.CosineSimilarity.html">mindspore.nn.CosineSimilarity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.Dice.html">mindspore.nn.Dice</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.F1.html">mindspore.nn.F1</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.Fbeta.html">mindspore.nn.Fbeta</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.HausdorffDistance.html">mindspore.nn.HausdorffDistance</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.get_metric_fn.html">mindspore.nn.get_metric_fn</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.Loss.html">mindspore.nn.Loss</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.MAE.html">mindspore.nn.MAE</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.MeanSurfaceDistance.html">mindspore.nn.MeanSurfaceDistance</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.Metric.html">mindspore.nn.Metric</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.MSE.html">mindspore.nn.MSE</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.names.html">mindspore.nn.names</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.OcclusionSensitivity.html">mindspore.nn.OcclusionSensitivity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.Perplexity.html">mindspore.nn.Perplexity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.Precision.html">mindspore.nn.Precision</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.Recall.html">mindspore.nn.Recall</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.ROC.html">mindspore.nn.ROC</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.RootMeanSquareDistance.html">mindspore.nn.RootMeanSquareDistance</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.rearrange_inputs.html">mindspore.nn.rearrange_inputs</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.Top1CategoricalAccuracy.html">mindspore.nn.Top1CategoricalAccuracy</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.Top5CategoricalAccuracy.html">mindspore.nn.Top5CategoricalAccuracy</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.TopKCategoricalAccuracy.html">mindspore.nn.TopKCategoricalAccuracy</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#dynamic-learning-rate">Dynamic Learning Rate</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../mindspore.nn.html">mindspore.nn</a> &raquo;</li>
+        
+      <li>mindspore.nn.ConfusionMatrixMetric</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+          
+            <a href="../../_sources/api_python/nn/mindspore.nn.ConfusionMatrixMetric.rst.txt" rel="nofollow"> View page source</a>
+          
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <div class="section" id="mindspore-nn-confusionmatrixmetric">
+<h1>mindspore.nn.ConfusionMatrixMetric<a class="headerlink" href="#mindspore-nn-confusionmatrixmetric" title="Permalink to this headline">¶</a></h1>
+<dl class="class">
+<dt id="mindspore.nn.ConfusionMatrixMetric">
+<em class="property">class </em><code class="sig-prename descclassname">mindspore.nn.</code><code class="sig-name descname">ConfusionMatrixMetric</code><span class="sig-paren">(</span><em class="sig-param">skip_channel=True</em>, <em class="sig-param">metric_name=&quot;sensitivity&quot;</em>, <em class="sig-param">calculation_method=False</em>, <em class="sig-param">decrease=&quot;mean&quot;</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/metrics/confusion_matrix.html#ConfusionMatrixMetric"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.ConfusionMatrixMetric" title="Permalink to this definition">¶</a></dt>
+<dd><p>Computes metrics related to confusion matrix. The calculation based on full-scale tensor, average values of
+batch, class channel and iteration are collected. All metrics supported by the interface are listed in comments
+of <cite>metric_name</cite>.</p>
+<p>If you want to calculate metrics related to confusion matrix, such as ‘PPV’, ‘TPR’, ‘TNR’, use this class.
+If you only want to calculate confusion matrix, please use ‘mindspore.metrics.ConfusionMatrix’.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>skip_channel</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#bool" title="(in Python v3.8)"><em>bool</em></a>) – Whether to skip the measurement calculation on the first channel of the predicted output.
+Default: True.</p></li>
+<li><p><strong>metric_name</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a>) – Names of supported metrics , users can also set the industry common aliases for them.  Choose
+from: [“sensitivity”, “specificity”, “precision”, “negative predictive value”, “miss rate”,
+“fall out”, “false discovery rate”, “false omission rate”, “prevalence threshold”,
+“threat score”, “accuracy”, “balanced accuracy”, “f1 score”,
+“matthews correlation coefficient”, “fowlkes mallows index”, “informedness”, “markedness”].
+Default: “sensitivity”.</p></li>
+<li><p><strong>calculation_method</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#bool" title="(in Python v3.8)"><em>bool</em></a>) – If true, the measurement for each sample will be calculated first.
+If not, the confusion matrix of all samples will be accumulated first.
+As for classification task, ‘calculation_method’ should be False. Default: False.</p></li>
+<li><p><strong>decrease</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a>) – The reduction method on data batch. <cite>decrease</cite> takes effect only when calculation_method
+is True. Default: “mean”. Choose from:
+[“none”, “mean”, “sum”, “mean_batch”, “sum_batch”, “mean_channel”, “sum_channel”].</p></li>
+</ul>
+</dd>
+</dl>
+<dl class="simple">
+<dt>Supported Platforms:</dt><dd><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">nn</span><span class="p">,</span> <span class="n">Tensor</span>
+<span class="go">&gt;&gt;&gt;</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">metric</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">ConfusionMatrixMetric</span><span class="p">(</span><span class="n">skip_channel</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">metric_name</span><span class="o">=</span><span class="s2">&quot;tpr&quot;</span><span class="p">,</span>
+<span class="gp">... </span>                                  <span class="n">calculation_method</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">decrease</span><span class="o">=</span><span class="s2">&quot;mean&quot;</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">metric</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">x</span> <span class="o">=</span> <span class="n">Tensor</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[[</span><span class="mi">0</span><span class="p">],</span> <span class="p">[</span><span class="mi">1</span><span class="p">]],</span> <span class="p">[[</span><span class="mi">1</span><span class="p">],</span> <span class="p">[</span><span class="mi">0</span><span class="p">]]]))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">y</span> <span class="o">=</span> <span class="n">Tensor</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[[</span><span class="mi">0</span><span class="p">],</span> <span class="p">[</span><span class="mi">1</span><span class="p">]],</span> <span class="p">[[</span><span class="mi">0</span><span class="p">],</span> <span class="p">[</span><span class="mi">1</span><span class="p">]]]))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">metric</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">avg_output</span> <span class="o">=</span> <span class="n">metric</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">avg_output</span><span class="p">)</span>
+<span class="go">[0.5]</span>
+</pre></div>
+</div>
+<dl class="method">
+<dt id="mindspore.nn.ConfusionMatrixMetric.clear">
+<code class="sig-name descname">clear</code><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/metrics/confusion_matrix.html#ConfusionMatrixMetric.clear"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.ConfusionMatrixMetric.clear" title="Permalink to this definition">¶</a></dt>
+<dd><p>Clears the internal evaluation result.</p>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.ConfusionMatrixMetric.eval">
+<code class="sig-name descname">eval</code><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/metrics/confusion_matrix.html#ConfusionMatrixMetric.eval"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.ConfusionMatrixMetric.eval" title="Permalink to this definition">¶</a></dt>
+<dd><p>Computes confusion matrix metric.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns</dt>
+<dd class="field-odd"><p>ndarray, the computed result.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.ConfusionMatrixMetric.update">
+<code class="sig-name descname">update</code><span class="sig-paren">(</span><em class="sig-param">*inputs</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/metrics/confusion_matrix.html#ConfusionMatrixMetric.update"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.ConfusionMatrixMetric.update" title="Permalink to this definition">¶</a></dt>
+<dd><p>Update state with predictions and targets.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>inputs</strong> – Input <cite>y_pred</cite> and <cite>y</cite>. <cite>y_pred</cite> and <cite>y</cite> are a <cite>Tensor</cite>, list or numpy.ndarray.
+<cite>y_pred</cite>: The batch data shape is <span class="math notranslate nohighlight">\((N, C, ...)\)</span> or <span class="math notranslate nohighlight">\((N, ...)\)</span>, representing onehot format
+or category index format respectively. As for classification tasks, y_pred should have the shape [BN]
+where N is larger than 1. As for segmentation tasks, the shape should be [BNHW] or [BNHWD].
+<cite>y</cite>: It must be one-hot format. The batch data shape is <span class="math notranslate nohighlight">\((N, C, ...)\)</span>.</p>
+</dd>
+<dt class="field-even">Raises</dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#ValueError" title="(in Python v3.8)"><strong>ValueError</strong></a> – If the number of the inputs is not 2.</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+</div>
+
+
+           </div>
+           
+          </div>
+          <footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="footer navigation">
+        <a href="mindspore.nn.CosineSimilarity.html" class="btn btn-neutral float-right" title="mindspore.nn.CosineSimilarity" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="mindspore.nn.ConfusionMatrix.html" class="btn btn-neutral float-left" title="mindspore.nn.ConfusionMatrix" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

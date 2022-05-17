@@ -1,0 +1,435 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.train.loss_scale_manager &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../" src="../../../_static/documentation_options.js"></script>
+        <script src="../../../_static/jquery.js"></script>
+        <script src="../../../_static/underscore.js"></script>
+        <script src="../../../_static/doctools.js"></script>
+        <script src="../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.train.loss_scale_manager</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.train.loss_scale_manager</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2020-2021 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ============================================================================</span>
+<span class="sd">&quot;&quot;&quot;Loss scale manager abstract class.&quot;&quot;&quot;</span>
+
+<span class="kn">from</span> <span class="nn">.._checkparam</span> <span class="kn">import</span> <span class="n">Validator</span> <span class="k">as</span> <span class="n">validator</span>
+<span class="kn">from</span> <span class="nn">..</span> <span class="kn">import</span> <span class="n">nn</span>
+
+
+<div class="viewcode-block" id="LossScaleManager"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.LossScaleManager.html#mindspore.LossScaleManager">[docs]</a><span class="k">class</span> <span class="nc">LossScaleManager</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Loss scale (Magnification factor of gradients when mix precision is used) manager abstract class when using</span>
+<span class="sd">    mixed precision.</span>
+
+<span class="sd">    Derived class needs to implement all of its methods. `get_loss_scale` is used to get current loss scale value.</span>
+<span class="sd">    `update_loss_scale` is used to update loss scale value, `update_loss_scale` will be called during the training.</span>
+<span class="sd">    `get_update_cell` is used to get the instance of :class:`mindspore.nn.Cell` that is used to update the loss scale,</span>
+<span class="sd">    the instance will be called during the training. Currently, the `get_update_cell` is mostly used.</span>
+
+<span class="sd">    For example, :class:`mindspore.FixedLossScaleManager` and :class:`mindspore.DynamicLossScaleManager`.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+<div class="viewcode-block" id="LossScaleManager.get_loss_scale"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.LossScaleManager.html#mindspore.LossScaleManager.get_loss_scale">[docs]</a>    <span class="k">def</span> <span class="nf">get_loss_scale</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Get the value of loss scale, which is the amplification factor of the gradients.&quot;&quot;&quot;</span></div>
+
+<div class="viewcode-block" id="LossScaleManager.update_loss_scale"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.LossScaleManager.html#mindspore.LossScaleManager.update_loss_scale">[docs]</a>    <span class="k">def</span> <span class="nf">update_loss_scale</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">overflow</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Update the loss scale value according to the status of `overflow`.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            overflow (bool): Whether the overflow occurs during the training.</span>
+<span class="sd">        &quot;&quot;&quot;</span></div>
+<div class="viewcode-block" id="LossScaleManager.get_update_cell"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.LossScaleManager.html#mindspore.LossScaleManager.get_update_cell">[docs]</a>    <span class="k">def</span> <span class="nf">get_update_cell</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Get the instance of :class:`mindspore.nn.Cell` that is used to update the loss scale.&quot;&quot;&quot;</span></div></div>
+
+
+<div class="viewcode-block" id="FixedLossScaleManager"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.FixedLossScaleManager.html#mindspore.FixedLossScaleManager">[docs]</a><span class="k">class</span> <span class="nc">FixedLossScaleManager</span><span class="p">(</span><span class="n">LossScaleManager</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Loss scale(Magnification factor of gradients when mix precision is used) manager with a fixed loss scale value,</span>
+<span class="sd">    inherits from :class:`mindspore.LossScaleManager`.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        loss_scale (float): Magnification factor of gradients. Note that if `drop_overflow_update` is set to False,</span>
+<span class="sd">            the value of `loss_scale` in optimizer should be set to the same as here. Default: 128.0.</span>
+<span class="sd">        drop_overflow_update (bool): Whether to execute optimizer if there is an overflow. If True, the optimizer will</span>
+<span class="sd">            not executed when overflow occurs. Default: True.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import Model, nn, FixedLossScaleManager</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; net = Net()</span>
+<span class="sd">        &gt;&gt;&gt; #1) Drop the parameter update if there is an overflow</span>
+<span class="sd">        &gt;&gt;&gt; loss_scale_manager = FixedLossScaleManager()</span>
+<span class="sd">        &gt;&gt;&gt; optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)</span>
+<span class="sd">        &gt;&gt;&gt; model = Model(net, loss_scale_manager=loss_scale_manager, optimizer=optim)</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; #2) Execute parameter update even if overflow occurs</span>
+<span class="sd">        &gt;&gt;&gt; loss_scale = 1024.0</span>
+<span class="sd">        &gt;&gt;&gt; loss_scale_manager = FixedLossScaleManager(loss_scale, False)</span>
+<span class="sd">        &gt;&gt;&gt; optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9, loss_scale=loss_scale)</span>
+<span class="sd">        &gt;&gt;&gt; model = Model(net, loss_scale_manager=loss_scale_manager, optimizer=optim)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">loss_scale</span><span class="o">=</span><span class="mf">128.0</span><span class="p">,</span> <span class="n">drop_overflow_update</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">loss_scale</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;The argument &#39;loss_scale&#39; must be &gt;= 1, &quot;</span>
+                             <span class="s2">&quot;but got </span><span class="si">{}</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">loss_scale</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_loss_scale</span> <span class="o">=</span> <span class="n">loss_scale</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_drop_overflow_update</span> <span class="o">=</span> <span class="n">drop_overflow_update</span>
+
+<div class="viewcode-block" id="FixedLossScaleManager.get_loss_scale"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.FixedLossScaleManager.html#mindspore.FixedLossScaleManager.get_loss_scale">[docs]</a>    <span class="k">def</span> <span class="nf">get_loss_scale</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get loss scale value.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            bool, `loss_scale` value.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_loss_scale</span></div>
+
+<div class="viewcode-block" id="FixedLossScaleManager.get_drop_overflow_update"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.FixedLossScaleManager.html#mindspore.FixedLossScaleManager.get_drop_overflow_update">[docs]</a>    <span class="k">def</span> <span class="nf">get_drop_overflow_update</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get `drop_overflow_update`, whether to drop optimizer update for current step when there is an overflow.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            bool, `drop_overflow_update` value.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_drop_overflow_update</span></div>
+
+<div class="viewcode-block" id="FixedLossScaleManager.update_loss_scale"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.FixedLossScaleManager.html#mindspore.FixedLossScaleManager.update_loss_scale">[docs]</a>    <span class="k">def</span> <span class="nf">update_loss_scale</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">overflow</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Update loss scale value. The interface at `FixedLossScaleManager` will do nothing.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            overflow (bool): Whether it overflows.</span>
+<span class="sd">        &quot;&quot;&quot;</span></div>
+
+<div class="viewcode-block" id="FixedLossScaleManager.get_update_cell"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.FixedLossScaleManager.html#mindspore.FixedLossScaleManager.get_update_cell">[docs]</a>    <span class="k">def</span> <span class="nf">get_update_cell</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Returns the instance of :class:`mindspore.nn.Cell` that used to update the loss scale which will be called at</span>
+<span class="sd">        :class:`mindspore.nn.TrainOneStepWithLossScaleCell`. As the loss scale is fixed in this class, the instance</span>
+<span class="sd">        will do nothing.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            None or :class:`mindspore.nn.FixedLossScaleUpdateCell`. Instance of</span>
+<span class="sd">            :class:`mindspore.nn.FixedLossScaleUpdateCell` when `drop_overflow_update` is True. None when</span>
+<span class="sd">            `drop_overflow_update` is False.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_drop_overflow_update</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="n">nn</span><span class="o">.</span><span class="n">FixedLossScaleUpdateCell</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_loss_scale</span><span class="p">)</span></div></div>
+
+
+<div class="viewcode-block" id="DynamicLossScaleManager"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.DynamicLossScaleManager.html#mindspore.DynamicLossScaleManager">[docs]</a><span class="k">class</span> <span class="nc">DynamicLossScaleManager</span><span class="p">(</span><span class="n">LossScaleManager</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Loss scale(Magnification factor of gradients when mix precision is used) manager with loss scale dynamically</span>
+<span class="sd">    adjusted, inherits from :class:`mindspore.LossScaleManager`.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        init_loss_scale (float): Initialize loss scale. Default: 2**24.</span>
+<span class="sd">        scale_factor (int): Coefficient of increase and decrease. Default: 2.</span>
+<span class="sd">        scale_window (int): Maximum continuous normal steps when there is no overflow. Default: 2000.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import Model, nn, DynamicLossScaleManager</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; net = Net()</span>
+<span class="sd">        &gt;&gt;&gt; loss_scale_manager = DynamicLossScaleManager()</span>
+<span class="sd">        &gt;&gt;&gt; optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)</span>
+<span class="sd">        &gt;&gt;&gt; model = Model(net, loss_scale_manager=loss_scale_manager, optimizer=optim)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span>
+                 <span class="n">init_loss_scale</span><span class="o">=</span><span class="mi">2</span> <span class="o">**</span> <span class="mi">24</span><span class="p">,</span>
+                 <span class="n">scale_factor</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+                 <span class="n">scale_window</span><span class="o">=</span><span class="mi">2000</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">init_loss_scale</span> <span class="o">&lt;</span> <span class="mf">1.0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;The argument &#39;init_loss_scale&#39; must be &gt; 1, but got </span><span class="si">{}</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">init_loss_scale</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">loss_scale</span> <span class="o">=</span> <span class="n">init_loss_scale</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_positive_int</span><span class="p">(</span><span class="n">scale_window</span><span class="p">,</span> <span class="s2">&quot;scale_window&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">scale_window</span> <span class="o">=</span> <span class="n">scale_window</span>
+        <span class="k">if</span> <span class="n">scale_factor</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;The argument &#39;scale_factor&#39; must be &gt; 0, but got </span><span class="si">{}</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">scale_factor</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">scale_factor</span> <span class="o">=</span> <span class="n">scale_factor</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">increase_ratio</span> <span class="o">=</span> <span class="n">scale_factor</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">decrease_ratio</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">/</span> <span class="n">scale_factor</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">cur_iter</span> <span class="o">=</span> <span class="mi">1</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">last_overflow_iter</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">bad_step_max</span> <span class="o">=</span> <span class="mi">1000</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">bad_step</span> <span class="o">=</span> <span class="mi">0</span>
+
+<div class="viewcode-block" id="DynamicLossScaleManager.get_loss_scale"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.DynamicLossScaleManager.html#mindspore.DynamicLossScaleManager.get_loss_scale">[docs]</a>    <span class="k">def</span> <span class="nf">get_loss_scale</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get the current loss scale value.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            float, `loss_scale` value.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">loss_scale</span></div>
+
+<div class="viewcode-block" id="DynamicLossScaleManager.update_loss_scale"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.DynamicLossScaleManager.html#mindspore.DynamicLossScaleManager.update_loss_scale">[docs]</a>    <span class="k">def</span> <span class="nf">update_loss_scale</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">overflow</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Update the loss scale value according to the status of `overflow`. If overflow occurs, decrease loss scale per</span>
+<span class="sd">        `scale_window`, otherwise, increase the loss scale.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            overflow (bool): Whether it overflows.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">overflow</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">loss_scale</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">loss_scale</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">decrease_ratio</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">last_overflow_iter</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cur_iter</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">bad_step</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">if</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cur_iter</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">last_overflow_iter</span><span class="p">)</span> <span class="o">%</span> <span class="bp">self</span><span class="o">.</span><span class="n">scale_window</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">loss_scale</span> <span class="o">*=</span> <span class="bp">self</span><span class="o">.</span><span class="n">increase_ratio</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">bad_step</span> <span class="o">=</span> <span class="mi">0</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">bad_step</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">bad_step_max</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Dynamic loss scale Continuous overflow &quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">bad_step</span><span class="p">,</span>
+                               <span class="s2">&quot; times, has exceeded maximum threshold.&quot;</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">cur_iter</span> <span class="o">+=</span> <span class="mi">1</span></div>
+
+<div class="viewcode-block" id="DynamicLossScaleManager.get_drop_overflow_update"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.DynamicLossScaleManager.html#mindspore.DynamicLossScaleManager.get_drop_overflow_update">[docs]</a>    <span class="k">def</span> <span class="nf">get_drop_overflow_update</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Whether to drop optimizer update for current step when there is an overflow.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            bool, always True.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="kc">True</span></div>
+
+<div class="viewcode-block" id="DynamicLossScaleManager.get_update_cell"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.DynamicLossScaleManager.html#mindspore.DynamicLossScaleManager.get_update_cell">[docs]</a>    <span class="k">def</span> <span class="nf">get_update_cell</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Returns the instance of :class:`mindspore.nn.Cell` that is used to update the loss scale which will be called at</span>
+<span class="sd">        :class:`mindspore.nn.TrainOneStepWithLossScaleCell`.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            :class:`mindspore.nn.DynamicLossScaleUpdateCell`.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="n">nn</span><span class="o">.</span><span class="n">DynamicLossScaleUpdateCell</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">loss_scale</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">scale_factor</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">scale_window</span><span class="p">)</span></div></div>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

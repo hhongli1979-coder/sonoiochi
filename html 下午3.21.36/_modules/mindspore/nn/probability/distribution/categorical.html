@@ -1,0 +1,668 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.nn.probability.distribution.categorical &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../../../" src="../../../../../_static/documentation_options.js"></script>
+        <script src="../../../../../_static/jquery.js"></script>
+        <script src="../../../../../_static/underscore.js"></script>
+        <script src="../../../../../_static/doctools.js"></script>
+        <script src="../../../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.nn.probability.distribution.categorical</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.nn.probability.distribution.categorical</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2020 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ============================================================================</span>
+<span class="sd">&quot;&quot;&quot;Categorical Distribution&quot;&quot;&quot;</span>
+<span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+<span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">context</span>
+<span class="kn">from</span> <span class="nn">mindspore.ops</span> <span class="kn">import</span> <span class="n">operations</span> <span class="k">as</span> <span class="n">P</span>
+<span class="kn">from</span> <span class="nn">mindspore.ops</span> <span class="kn">import</span> <span class="n">composite</span> <span class="k">as</span> <span class="n">C</span>
+<span class="kn">from</span> <span class="nn">mindspore.ops.functional</span> <span class="kn">import</span> <span class="n">stop_gradient</span>
+<span class="kn">from</span> <span class="nn">mindspore._checkparam</span> <span class="kn">import</span> <span class="n">Validator</span>
+<span class="kn">import</span> <span class="nn">mindspore.nn</span> <span class="k">as</span> <span class="nn">nn</span>
+<span class="kn">from</span> <span class="nn">mindspore.common</span> <span class="kn">import</span> <span class="n">dtype</span> <span class="k">as</span> <span class="n">mstype</span>
+<span class="kn">from</span> <span class="nn">.distribution</span> <span class="kn">import</span> <span class="n">Distribution</span>
+<span class="kn">from</span> <span class="nn">._utils.utils</span> <span class="kn">import</span> <span class="n">check_prob</span><span class="p">,</span> <span class="n">check_sum_equal_one</span><span class="p">,</span> <span class="n">check_rank</span><span class="p">,</span>\
+    <span class="n">check_distribution_name</span><span class="p">,</span> <span class="n">raise_not_implemented_util</span>
+<span class="kn">from</span> <span class="nn">._utils.custom_ops</span> <span class="kn">import</span> <span class="n">exp_generic</span><span class="p">,</span> <span class="n">log_generic</span><span class="p">,</span> <span class="n">broadcast_to</span>
+
+
+<div class="viewcode-block" id="Categorical"><a class="viewcode-back" href="../../../../../api_python/nn_probability/mindspore.nn.probability.distribution.Categorical.html#mindspore.nn.probability.distribution.Categorical">[docs]</a><span class="k">class</span> <span class="nc">Categorical</span><span class="p">(</span><span class="n">Distribution</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Categorical distribution.</span>
+<span class="sd">    A Categorical Distribution is a discrete distribution with the range {1, 2, ..., k}</span>
+<span class="sd">    and the probability mass function as :math:`P(X = i) = p_i, i = 1, ..., k`.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        probs (Tensor, list, numpy.ndarray): Event probabilities. Default: None.</span>
+<span class="sd">        seed (int): The global seed is used in sampling. Global seed is used if it is None. Default: None.</span>
+<span class="sd">        dtype (mindspore.dtype): The type of the event samples. Default: mstype.int32.</span>
+<span class="sd">        name (str): The name of the distribution. Default: Categorical.</span>
+
+<span class="sd">    Inputs and Outputs of APIs:</span>
+<span class="sd">        The accessible APIs of the Categorical distribution are defined in the base class, including:</span>
+
+<span class="sd">        - `prob`, `log_prob`, `cdf`, `log_cdf`, `survival_function`, and `log_survival`</span>
+<span class="sd">        - `mean`, `sd`, `var`, and `entropy`</span>
+<span class="sd">        - `kl_loss` and `cross_entropy`</span>
+<span class="sd">        - `sample`</span>
+
+<span class="sd">        For more details of all APIs, including the inputs and outputs of the APIs of the Categorical distribution,</span>
+<span class="sd">        please refer to :class:`mindspore.nn.probability.distribution.Distribution`, and examples below.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU``</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        `probs` must have rank at least 1, values are proper probabilities and sum to 1.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: When the sum of all elements in `probs` is not 1.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import mindspore</span>
+<span class="sd">        &gt;&gt;&gt; import mindspore.nn as nn</span>
+<span class="sd">        &gt;&gt;&gt; import mindspore.nn.probability.distribution as msd</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import Tensor</span>
+<span class="sd">        &gt;&gt;&gt; # To initialize a Categorical distribution of probs [0.5, 0.5]</span>
+<span class="sd">        &gt;&gt;&gt; ca1 = msd.Categorical(probs=[0.2, 0.8], dtype=mindspore.int32)</span>
+<span class="sd">        &gt;&gt;&gt; # A Categorical distribution can be initialized without arguments.</span>
+<span class="sd">        &gt;&gt;&gt; # In this case, `probs` must be passed in through arguments during function calls.</span>
+<span class="sd">        &gt;&gt;&gt; ca2 = msd.Categorical(dtype=mindspore.int32)</span>
+<span class="sd">        &gt;&gt;&gt; # Here are some tensors used below for testing</span>
+<span class="sd">        &gt;&gt;&gt; value = Tensor([1, 0], dtype=mindspore.int32)</span>
+<span class="sd">        &gt;&gt;&gt; probs_a = Tensor([0.5, 0.5], dtype=mindspore.float32)</span>
+<span class="sd">        &gt;&gt;&gt; probs_b = Tensor([0.35, 0.65], dtype=mindspore.float32)</span>
+<span class="sd">        &gt;&gt;&gt; # Private interfaces of probability functions corresponding to public interfaces, including</span>
+<span class="sd">        &gt;&gt;&gt; # `prob`, `log_prob`, `cdf`, `log_cdf`, `survival_function`, and `log_survival`, are the same as follows.</span>
+<span class="sd">        &gt;&gt;&gt; # Args:</span>
+<span class="sd">        &gt;&gt;&gt; #     value (Tensor): the value to be evaluated.</span>
+<span class="sd">        &gt;&gt;&gt; #     probs (Tensor): event probabilities. Default: self.probs.</span>
+<span class="sd">        &gt;&gt;&gt; # Examples of `prob`.</span>
+<span class="sd">        &gt;&gt;&gt; # Similar calls can be made to other probability functions</span>
+<span class="sd">        &gt;&gt;&gt; # by replacing `prob` by the name of the function.</span>
+<span class="sd">        &gt;&gt;&gt; ans = ca1.prob(value)</span>
+<span class="sd">        &gt;&gt;&gt; print(ans.shape)</span>
+<span class="sd">        (2,)</span>
+<span class="sd">        &gt;&gt;&gt; # Evaluate `prob` with respect to distribution b.</span>
+<span class="sd">        &gt;&gt;&gt; ans = ca1.prob(value, probs_b)</span>
+<span class="sd">        &gt;&gt;&gt; print(ans.shape)</span>
+<span class="sd">        (2,)</span>
+<span class="sd">        &gt;&gt;&gt; # `probs` must be passed in during function calls.</span>
+<span class="sd">        &gt;&gt;&gt; ans = ca2.prob(value, probs_a)</span>
+<span class="sd">        &gt;&gt;&gt; print(ans.shape)</span>
+<span class="sd">        (2,)</span>
+<span class="sd">        &gt;&gt;&gt; # Functions `mean`, `sd`, `var`, and `entropy` have the same arguments.</span>
+<span class="sd">        &gt;&gt;&gt; # Args:</span>
+<span class="sd">        &gt;&gt;&gt; #     probs (Tensor): event probabilities. Default: self.probs.</span>
+<span class="sd">        &gt;&gt;&gt; # Examples of `mean`. `sd`, `var`, and `entropy` are similar.</span>
+<span class="sd">        &gt;&gt;&gt; ans = ca1.mean() # return 0.8</span>
+<span class="sd">        &gt;&gt;&gt; print(ans.shape)</span>
+<span class="sd">        (1,)</span>
+<span class="sd">        &gt;&gt;&gt; ans = ca1.mean(probs_b)</span>
+<span class="sd">        &gt;&gt;&gt; print(ans.shape)</span>
+<span class="sd">        (1,)</span>
+<span class="sd">        &gt;&gt;&gt; # `probs` must be passed in during function calls.</span>
+<span class="sd">        &gt;&gt;&gt; ans = ca2.mean(probs_a)</span>
+<span class="sd">        &gt;&gt;&gt; print(ans.shape)</span>
+<span class="sd">        (1,)</span>
+<span class="sd">        &gt;&gt;&gt; # Interfaces of `kl_loss` and `cross_entropy` are the same as follows:</span>
+<span class="sd">        &gt;&gt;&gt; # Args:</span>
+<span class="sd">        &gt;&gt;&gt; #     dist (str): the name of the distribution. Only &#39;Categorical&#39; is supported.</span>
+<span class="sd">        &gt;&gt;&gt; #     probs_b (Tensor): event probabilities of distribution b.</span>
+<span class="sd">        &gt;&gt;&gt; #     probs (Tensor): event probabilities of distribution a. Default: self.probs.</span>
+<span class="sd">        &gt;&gt;&gt; # Examples of `kl_loss`, `cross_entropy` is similar.</span>
+<span class="sd">        &gt;&gt;&gt; ans = ca1.kl_loss(&#39;Categorical&#39;, probs_b)</span>
+<span class="sd">        &gt;&gt;&gt; print(ans.shape)</span>
+<span class="sd">        ()</span>
+<span class="sd">        &gt;&gt;&gt; ans = ca1.kl_loss(&#39;Categorical&#39;, probs_b, probs_a)</span>
+<span class="sd">        &gt;&gt;&gt; print(ans.shape)</span>
+<span class="sd">        ()</span>
+<span class="sd">        &gt;&gt;&gt; # An additional `probs` must be passed in.</span>
+<span class="sd">        &gt;&gt;&gt; ans = ca2.kl_loss(&#39;Categorical&#39;, probs_b, probs_a)</span>
+<span class="sd">        &gt;&gt;&gt; print(ans.shape)</span>
+<span class="sd">        ()</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span>
+                 <span class="n">probs</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                 <span class="n">seed</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                 <span class="n">dtype</span><span class="o">=</span><span class="n">mstype</span><span class="o">.</span><span class="n">int32</span><span class="p">,</span>
+                 <span class="n">name</span><span class="o">=</span><span class="s2">&quot;Categorical&quot;</span><span class="p">):</span>
+        <span class="n">param</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">locals</span><span class="p">())</span>
+        <span class="n">param</span><span class="p">[</span><span class="s1">&#39;param_dict&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s1">&#39;probs&#39;</span><span class="p">:</span> <span class="n">probs</span><span class="p">}</span>
+        <span class="n">valid_dtype</span> <span class="o">=</span> <span class="n">mstype</span><span class="o">.</span><span class="n">uint_type</span> <span class="o">+</span> <span class="n">mstype</span><span class="o">.</span><span class="n">int_type</span> <span class="o">+</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float_type</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_type_name</span><span class="p">(</span>
+            <span class="s2">&quot;dtype&quot;</span><span class="p">,</span> <span class="n">dtype</span><span class="p">,</span> <span class="n">valid_dtype</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">)</span>
+        <span class="nb">super</span><span class="p">(</span><span class="n">Categorical</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">seed</span><span class="p">,</span> <span class="n">dtype</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">param</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_probs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_add_parameter</span><span class="p">(</span><span class="n">probs</span><span class="p">,</span> <span class="s1">&#39;probs&#39;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">probs</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">check_rank</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">probs</span><span class="p">)</span>
+            <span class="n">check_prob</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">probs</span><span class="p">)</span>
+            <span class="n">check_sum_equal_one</span><span class="p">(</span><span class="n">probs</span><span class="p">)</span>
+
+            <span class="c1"># update is_scalar_batch and broadcast_shape</span>
+            <span class="c1"># drop one dimension</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">probs</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="p">():</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_is_scalar_batch</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_broadcast_shape</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_broadcast_shape</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">argmax</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">ArgMaxWithValue</span><span class="p">(</span><span class="n">axis</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">broadcast</span> <span class="o">=</span> <span class="n">broadcast_to</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">cast</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Cast</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">clip_by_value</span> <span class="o">=</span> <span class="n">C</span><span class="o">.</span><span class="n">clip_by_value</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">concat</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Concat</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">cumsum</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">CumSum</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">dtypeop</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">DType</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">exp</span> <span class="o">=</span> <span class="n">exp_generic</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">expand_dim</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">ExpandDims</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">fill</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Fill</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">gather</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">GatherNd</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">greater</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Greater</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">issubclass</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">IsSubClass</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">less</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Less</span><span class="p">()</span>
+        <span class="c1"># when the graph kernel mode is enable</span>
+        <span class="c1"># use Log directly as akg will handle the corner cases</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">log</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Log</span><span class="p">()</span> <span class="k">if</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span>
+            <span class="s2">&quot;enable_graph_kernel&quot;</span><span class="p">)</span> <span class="k">else</span> <span class="n">log_generic</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">log_softmax</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">LogSoftmax</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">logicor</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">LogicalOr</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">logicand</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">LogicalAnd</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">multinomial</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Multinomial</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">seed</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">reshape</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Reshape</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">reduce_sum</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">ReduceSum</span><span class="p">(</span><span class="n">keep_dims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">select</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Select</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">shape</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Shape</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">softmax</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Softmax</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">squeeze</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Squeeze</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">squeeze_first_axis</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Squeeze</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">squeeze_last_axis</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Squeeze</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">square</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Square</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">transpose</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Transpose</span><span class="p">()</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">index_type</span> <span class="o">=</span> <span class="n">mstype</span><span class="o">.</span><span class="n">int32</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">nan</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span> <span class="nf">probs</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Return the probability after casting to dtype.</span>
+
+<span class="sd">        Output:</span>
+<span class="sd">            Tensor, the probs of the distribution.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_probs</span>
+
+<div class="viewcode-block" id="Categorical.extend_repr"><a class="viewcode-back" href="../../../../../api_python/nn_probability/mindspore.nn.probability.distribution.Categorical.html#mindspore.nn.probability.distribution.Categorical.extend_repr">[docs]</a>    <span class="k">def</span> <span class="nf">extend_repr</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Display instance object as string.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_scalar_batch</span><span class="p">:</span>
+            <span class="n">s</span> <span class="o">=</span> <span class="s1">&#39;probs = </span><span class="si">{}</span><span class="s1">&#39;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">probs</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">s</span> <span class="o">=</span> <span class="s1">&#39;batch_shape = </span><span class="si">{}</span><span class="s1">&#39;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_broadcast_shape</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">s</span></div>
+
+    <span class="k">def</span> <span class="nf">_get_dist_type</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s2">&quot;Categorical&quot;</span>
+
+    <span class="k">def</span> <span class="nf">_get_dist_args</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">probs</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">probs</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">checktensor</span><span class="p">(</span><span class="n">probs</span><span class="p">,</span> <span class="s1">&#39;probs&#39;</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">probs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">probs</span>
+        <span class="k">return</span> <span class="p">(</span><span class="n">probs</span><span class="p">,)</span>
+
+    <span class="k">def</span> <span class="nf">_mean</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">probs</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        .. math::</span>
+<span class="sd">            E[X] = \sum_{i=0}^{num_classes-1} i*p_i</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">probs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_param_type</span><span class="p">(</span><span class="n">probs</span><span class="p">)</span>
+        <span class="n">num_classes</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">probs</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+        <span class="n">index</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Range</span><span class="p">(</span><span class="mf">0.</span><span class="p">,</span> <span class="n">num_classes</span><span class="p">,</span> <span class="mf">1.</span><span class="p">)()</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">reduce_sum</span><span class="p">(</span><span class="n">index</span> <span class="o">*</span> <span class="n">probs</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_mode</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">probs</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="n">probs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_param_type</span><span class="p">(</span><span class="n">probs</span><span class="p">)</span>
+        <span class="n">index</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">probs</span><span class="p">)</span>
+        <span class="n">mode</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">index</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">mode</span>
+
+    <span class="k">def</span> <span class="nf">_var</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">probs</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        .. math::</span>
+<span class="sd">            VAR(X) = E[X^{2}] - (E[X])^{2}</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">probs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_param_type</span><span class="p">(</span><span class="n">probs</span><span class="p">)</span>
+        <span class="n">num_classes</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">probs</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+        <span class="n">index</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Range</span><span class="p">(</span><span class="mf">0.</span><span class="p">,</span> <span class="n">num_classes</span><span class="p">,</span> <span class="mf">1.</span><span class="p">)()</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">reduce_sum</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">square</span><span class="p">(</span><span class="n">index</span><span class="p">)</span> <span class="o">*</span> <span class="n">probs</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span> <span class="o">-</span>\
+            <span class="bp">self</span><span class="o">.</span><span class="n">square</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">reduce_sum</span><span class="p">(</span><span class="n">index</span> <span class="o">*</span> <span class="n">probs</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">))</span>
+
+    <span class="k">def</span> <span class="nf">_entropy</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">probs</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate entropy.</span>
+
+<span class="sd">        .. math::</span>
+<span class="sd">            H(X) = -\sum(logits * probs)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">probs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_param_type</span><span class="p">(</span><span class="n">probs</span><span class="p">)</span>
+        <span class="n">logits</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">probs</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">squeeze</span><span class="p">(</span><span class="o">-</span><span class="bp">self</span><span class="o">.</span><span class="n">reduce_sum</span><span class="p">(</span><span class="n">logits</span> <span class="o">*</span> <span class="n">probs</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">))</span>
+
+    <span class="k">def</span> <span class="nf">_kl_loss</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dist</span><span class="p">,</span> <span class="n">probs_b</span><span class="p">,</span> <span class="n">probs</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate KL divergence between Categorical distributions.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            dist (str): The type of the distributions. Should be &quot;Categorical&quot; in this case.</span>
+<span class="sd">            probs_b (Tensor): Event probabilities of distribution b.</span>
+<span class="sd">            probs (Tensor): Event probabilities of distribution a. Default: self.probs.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">check_distribution_name</span><span class="p">(</span><span class="n">dist</span><span class="p">,</span> <span class="s1">&#39;Categorical&#39;</span><span class="p">)</span>
+        <span class="n">probs_b</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_value</span><span class="p">(</span><span class="n">probs_b</span><span class="p">,</span> <span class="s1">&#39;probs_b&#39;</span><span class="p">)</span>
+        <span class="n">probs_b</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">probs_b</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">parameter_type</span><span class="p">)</span>
+        <span class="n">probs_a</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_param_type</span><span class="p">(</span><span class="n">probs</span><span class="p">)</span>
+        <span class="n">logits_a</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">probs_a</span><span class="p">)</span>
+        <span class="n">logits_b</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">probs_b</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">squeeze</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">reduce_sum</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">softmax</span><span class="p">(</span><span class="n">logits_a</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">log_softmax</span><span class="p">(</span><span class="n">logits_a</span><span class="p">)</span> <span class="o">-</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">log_softmax</span><span class="p">(</span><span class="n">logits_b</span><span class="p">))),</span> <span class="o">-</span><span class="mi">1</span><span class="p">))</span>
+
+    <span class="k">def</span> <span class="nf">_cross_entropy</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dist</span><span class="p">,</span> <span class="n">probs_b</span><span class="p">,</span> <span class="n">probs</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate cross entropy between Categorical distributions.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            dist (str): The type of the distributions. Should be &quot;Categorical&quot; in this case.</span>
+<span class="sd">            probs_b (Tensor): Event probabilities of distribution b.</span>
+<span class="sd">            probs (Tensor): Event probabilities of distribution a. Default: self.probs.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">check_distribution_name</span><span class="p">(</span><span class="n">dist</span><span class="p">,</span> <span class="s1">&#39;Categorical&#39;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_entropy</span><span class="p">(</span><span class="n">probs</span><span class="p">)</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">_kl_loss</span><span class="p">(</span><span class="n">dist</span><span class="p">,</span> <span class="n">probs_b</span><span class="p">,</span> <span class="n">probs</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_log_prob</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">probs</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate log probability.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            value (Tensor): The value to be evaluated.</span>
+<span class="sd">            probs (Tensor): Event probabilities. Default: self.probs.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_value</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s1">&#39;value&#39;</span><span class="p">)</span>
+
+        <span class="n">probs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_param_type</span><span class="p">(</span><span class="n">probs</span><span class="p">)</span>
+        <span class="n">logits</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">probs</span><span class="p">)</span>
+
+        <span class="c1"># find the right integer to compute index</span>
+        <span class="c1"># here we simulate casting to int but still keeping float dtype</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">dtypeop</span><span class="p">(</span><span class="n">probs</span><span class="p">))</span>
+
+        <span class="n">zeros</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fill</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dtypeop</span><span class="p">(</span><span class="n">value</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">value</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">)</span>
+        <span class="n">between_zero_neone</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">logicand</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">less</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="mi">0</span><span class="p">,),</span>
+                                           <span class="bp">self</span><span class="o">.</span><span class="n">greater</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.</span><span class="p">))</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">between_zero_neone</span><span class="p">,</span>
+                            <span class="n">zeros</span><span class="p">,</span>
+                            <span class="n">P</span><span class="o">.</span><span class="n">Floor</span><span class="p">()(</span><span class="n">value</span><span class="p">))</span>
+
+        <span class="c1"># handle the case when value is of shape () and probs is a scalar batch</span>
+        <span class="n">drop_dim</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">==</span> <span class="p">()</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">probs</span><span class="p">)[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="p">():</span>
+            <span class="n">drop_dim</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="c1"># manually add one more dimension: () -&gt; (1,)</span>
+            <span class="c1"># drop this dimension before return</span>
+            <span class="n">value</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">expand_dim</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+
+        <span class="n">value</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">expand_dim</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+
+        <span class="n">broadcast_shape_tensor</span> <span class="o">=</span> <span class="n">logits</span> <span class="o">*</span> <span class="n">value</span>
+        <span class="n">broadcast_shape</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">broadcast_shape_tensor</span><span class="p">)</span>
+        <span class="n">num_classes</span> <span class="o">=</span> <span class="n">broadcast_shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+        <span class="n">label_shape</span> <span class="o">=</span> <span class="n">broadcast_shape</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+
+        <span class="c1"># broadcasting logits and value</span>
+        <span class="c1"># logit_pmf shape (num of labels, C)</span>
+        <span class="n">logits</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">broadcast</span><span class="p">(</span><span class="n">logits</span><span class="p">,</span> <span class="n">broadcast_shape_tensor</span><span class="p">)</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">broadcast</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">broadcast_shape_tensor</span><span class="p">)[</span><span class="o">...</span><span class="p">,</span> <span class="p">:</span><span class="mi">1</span><span class="p">]</span>
+
+        <span class="c1"># flatten value to shape (number of labels, 1)</span>
+        <span class="c1"># clip value to be in range from 0 to num_classes -1 and cast into int32</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+        <span class="n">out_of_bound</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">squeeze_last_axis</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">logicor</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">less</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">less</span><span class="p">(</span><span class="n">num_classes</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">value</span><span class="p">)))</span>
+        <span class="c1"># deal with the case the there is only one class.</span>
+        <span class="n">value_clipped</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">clip_by_value</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="n">num_classes</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="n">value_clipped</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">value_clipped</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">index_type</span><span class="p">)</span>
+        <span class="c1"># create index from 0 ... NumOfLabels</span>
+        <span class="n">index</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">value</span><span class="p">)[</span><span class="mi">0</span><span class="p">],</span> <span class="mi">1</span><span class="p">)(),</span> <span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+        <span class="n">index</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">concat</span><span class="p">((</span><span class="n">index</span><span class="p">,</span> <span class="n">value_clipped</span><span class="p">))</span>
+
+        <span class="c1"># index into logit_pmf, fill in out_of_bound places with -inf</span>
+        <span class="c1"># reshape into label shape N</span>
+        <span class="n">logits_pmf</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gather</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span>
+            <span class="n">logits</span><span class="p">,</span> <span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">num_classes</span><span class="p">)),</span> <span class="n">index</span><span class="p">)</span>
+        <span class="n">nan</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fill</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dtypeop</span><span class="p">(</span><span class="n">logits_pmf</span><span class="p">),</span>
+                        <span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">logits_pmf</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">nan</span><span class="p">)</span>
+        <span class="n">logits_pmf</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">out_of_bound</span><span class="p">,</span> <span class="n">nan</span><span class="p">,</span> <span class="n">logits_pmf</span><span class="p">)</span>
+        <span class="n">ans</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">logits_pmf</span><span class="p">,</span> <span class="n">label_shape</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">drop_dim</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">squeeze</span><span class="p">(</span><span class="n">ans</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">ans</span>
+
+    <span class="k">def</span> <span class="nf">_cdf</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">probs</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Cumulative distribution function (cdf) of Categorical distributions.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            value (Tensor): The value to be evaluated.</span>
+<span class="sd">            probs (Tensor): Event probabilities. Default: self.probs.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_value</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s1">&#39;value&#39;</span><span class="p">)</span>
+        <span class="n">probs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_param_type</span><span class="p">(</span><span class="n">probs</span><span class="p">)</span>
+
+        <span class="n">value</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">dtypeop</span><span class="p">(</span><span class="n">probs</span><span class="p">))</span>
+
+        <span class="n">zeros</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fill</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dtypeop</span><span class="p">(</span><span class="n">value</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">value</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">)</span>
+        <span class="n">between_zero_neone</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">logicand</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">less</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="mi">0</span><span class="p">,),</span> <span class="bp">self</span><span class="o">.</span><span class="n">greater</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.</span><span class="p">))</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">between_zero_neone</span><span class="p">,</span> <span class="n">zeros</span><span class="p">,</span> <span class="n">P</span><span class="o">.</span><span class="n">Floor</span><span class="p">()(</span><span class="n">value</span><span class="p">))</span>
+
+        <span class="n">drop_dim</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">==</span> <span class="p">()</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">probs</span><span class="p">)[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="p">():</span>
+            <span class="n">drop_dim</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="n">value</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">expand_dim</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+
+        <span class="n">value</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">expand_dim</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+
+        <span class="n">broadcast_shape_tensor</span> <span class="o">=</span> <span class="n">probs</span> <span class="o">*</span> <span class="n">value</span>
+        <span class="n">broadcast_shape</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">broadcast_shape_tensor</span><span class="p">)</span>
+        <span class="n">num_classes</span> <span class="o">=</span> <span class="n">broadcast_shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+        <span class="n">label_shape</span> <span class="o">=</span> <span class="n">broadcast_shape</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+
+        <span class="n">probs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">broadcast</span><span class="p">(</span><span class="n">probs</span><span class="p">,</span> <span class="n">broadcast_shape_tensor</span><span class="p">)</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">broadcast</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">broadcast_shape_tensor</span><span class="p">)[</span><span class="o">...</span><span class="p">,</span> <span class="p">:</span><span class="mi">1</span><span class="p">]</span>
+
+        <span class="c1"># flatten value to shape (number of labels, 1)</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+
+        <span class="c1"># drop one dimension to match cdf</span>
+        <span class="c1"># clip value to be in range from 0 to num_classes -1 and cast into int32</span>
+        <span class="n">less_than_zero</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">squeeze_last_axis</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">less</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">))</span>
+        <span class="n">value_clipped</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">clip_by_value</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="n">num_classes</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="n">value_clipped</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">value_clipped</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">index_type</span><span class="p">)</span>
+
+        <span class="n">index</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">value</span><span class="p">)[</span><span class="mi">0</span><span class="p">],</span> <span class="mi">1</span><span class="p">)(),</span> <span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+        <span class="n">index</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">concat</span><span class="p">((</span><span class="n">index</span><span class="p">,</span> <span class="n">value_clipped</span><span class="p">))</span>
+
+        <span class="c1"># reshape probs and fill less_than_zero places with 0</span>
+        <span class="n">probs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">probs</span><span class="p">,</span> <span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">num_classes</span><span class="p">))</span>
+        <span class="n">cdf</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gather</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cumsum</span><span class="p">(</span><span class="n">probs</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">index</span><span class="p">)</span>
+        <span class="n">zeros</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fill</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dtypeop</span><span class="p">(</span><span class="n">cdf</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">cdf</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">)</span>
+        <span class="n">cdf</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">less_than_zero</span><span class="p">,</span> <span class="n">zeros</span><span class="p">,</span> <span class="n">cdf</span><span class="p">)</span>
+        <span class="n">cdf</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">cdf</span><span class="p">,</span> <span class="n">label_shape</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">drop_dim</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">squeeze</span><span class="p">(</span><span class="n">cdf</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">cdf</span>
+
+    <span class="k">def</span> <span class="nf">_sample</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="p">(),</span> <span class="n">probs</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Sampling.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            shape (tuple): The shape of the sample. Default: ().</span>
+<span class="sd">            probs (Tensor): Event probabilities. Default: self.probs.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Tensor, shape is shape(probs)[:-1] + sample_shape</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">device_target</span> <span class="o">==</span> <span class="s1">&#39;Ascend&#39;</span><span class="p">:</span>
+            <span class="n">raise_not_implemented_util</span><span class="p">(</span><span class="s1">&#39;On d backend, sample&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">shape</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">checktuple</span><span class="p">(</span><span class="n">shape</span><span class="p">,</span> <span class="s1">&#39;shape&#39;</span><span class="p">)</span>
+        <span class="n">probs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_param_type</span><span class="p">(</span><span class="n">probs</span><span class="p">)</span>
+        <span class="n">num_classes</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">probs</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+        <span class="n">batch_shape</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">probs</span><span class="p">)[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+
+        <span class="n">sample_shape</span> <span class="o">=</span> <span class="n">shape</span> <span class="o">+</span> <span class="n">batch_shape</span>
+        <span class="n">drop_dim</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="k">if</span> <span class="n">sample_shape</span> <span class="o">==</span> <span class="p">():</span>
+            <span class="n">drop_dim</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="n">sample_shape</span> <span class="o">=</span> <span class="p">(</span><span class="mi">1</span><span class="p">,)</span>
+
+        <span class="n">probs_2d</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">probs</span><span class="p">,</span> <span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">num_classes</span><span class="p">))</span>
+        <span class="n">sample_tensor</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fill</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span> <span class="n">shape</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
+        <span class="n">sample_tensor</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">sample_tensor</span><span class="p">,</span> <span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+        <span class="n">num_sample</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">sample_tensor</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">samples</span> <span class="o">=</span> <span class="n">C</span><span class="o">.</span><span class="n">multinomial</span><span class="p">(</span><span class="n">probs_2d</span><span class="p">,</span> <span class="n">num_sample</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">seed</span><span class="p">)</span>
+        <span class="n">samples</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">squeeze</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="n">samples</span><span class="p">,</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">)))</span>
+        <span class="n">samples</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">samples</span><span class="p">,</span> <span class="n">sample_shape</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">drop_dim</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">squeeze_first_axis</span><span class="p">(</span><span class="n">samples</span><span class="p">)</span>
+        <span class="n">samples</span> <span class="o">=</span> <span class="n">stop_gradient</span><span class="p">(</span><span class="n">samples</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">samples</span></div>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>
