@@ -19,12 +19,14 @@
 
 #include <vector>
 #include <memory>
+#include <string>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 #include "nnacl/fp32/strided_slice_fp32.h"
 
 namespace mindspore {
 namespace kernel {
+constexpr auto kStridedSlice = "StridedSlice";
 class StridedSliceCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   StridedSliceCpuKernelMod() = default;
@@ -36,38 +38,7 @@ class StridedSliceCpuKernelMod : public DeprecatedNativeCpuKernelMod {
               const std::vector<AddressPtr> &outputs) override;
 
  protected:
-  std::vector<KernelAttr> GetOpSupport() override {
-    static std::vector<KernelAttr> support_list = {
-      KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool),
-      KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
-      KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-      KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
-      KernelAttr()
-        .AddInputAttr(kNumberTypeBool)
-        .AddInputAttr(kNumberTypeInt64)
-        .AddInputAttr(kNumberTypeInt64)
-        .AddInputAttr(kNumberTypeInt64)
-        .AddOutputAttr(kNumberTypeBool),
-      KernelAttr()
-        .AddInputAttr(kNumberTypeInt32)
-        .AddInputAttr(kNumberTypeInt64)
-        .AddInputAttr(kNumberTypeInt64)
-        .AddInputAttr(kNumberTypeInt64)
-        .AddOutputAttr(kNumberTypeInt32),
-      KernelAttr()
-        .AddInputAttr(kNumberTypeFloat32)
-        .AddInputAttr(kNumberTypeInt64)
-        .AddInputAttr(kNumberTypeInt64)
-        .AddInputAttr(kNumberTypeInt64)
-        .AddOutputAttr(kNumberTypeFloat32),
-      KernelAttr()
-        .AddInputAttr(kNumberTypeFloat64)
-        .AddInputAttr(kNumberTypeInt64)
-        .AddInputAttr(kNumberTypeInt64)
-        .AddInputAttr(kNumberTypeInt64)
-        .AddOutputAttr(kNumberTypeFloat64)};
-    return support_list;
-  }
+  std::vector<KernelAttr> GetOpSupport() override;
 
  private:
   enum ParallelStrategy { kOnSplitAxis, kOnOuter };
@@ -76,6 +47,8 @@ class StridedSliceCpuKernelMod : public DeprecatedNativeCpuKernelMod {
   bool MatchParallelPattern();
   void InitParallelParam();
   void ParallelRun(const uint8_t *input_addr, uint8_t *output_addr, int thread_num);
+  bool StridedSliceLaunchCal(const std::vector<kernel::AddressPtr> &inputs,
+                             const std::vector<kernel::AddressPtr> &outputs);
   common::Status RunTaskOnOuter(const uint8_t *input_addr, uint8_t *output_addr, int start_pos);
   common::Status RunTaskOnSplitAxis(const uint8_t *input_addr, uint8_t *output_addr, int start_pos);
   void ParseMasks(const CNodePtr &kernel_node);

@@ -34,6 +34,7 @@
 #include "ops/mod.h"
 #include "ops/sub.h"
 #include "ops/strided_slice.h"
+#include "ops/strided_slice_v2.h"
 #include "ops/reduce_sum.h"
 #include "abstract/abstract_function.h"
 #include "abstract/ops/infer_functions.h"
@@ -57,6 +58,7 @@ std::set<int64_t> GetDependsFormMap(const std::string &prim_name, size_t input_n
   static const auto &kDropoutGenMask = prim::kPrimDropoutGenMask->name();
   static const auto &kTranspose = prim::kPrimTranspose->name();
   static const auto &kStridedSlice = prim::kPrimStridedSlice->name();
+  static const auto &kStridedSliceV2 = prim::kPrimStridedSliceV2->name();
   static const auto &kStridedSliceGrad = prim::kPrimStridedSliceGrad->name();
   static const auto &kReduceSum = prim::kPrimReduceSum->name();
   static const auto &kRandomPoisson = prim::kPrimRandomPoisson->name();
@@ -102,6 +104,7 @@ std::set<int64_t> GetDependsFormMap(const std::string &prim_name, size_t input_n
                                                         {kOneHot, ShapeSet{1, 3}},
                                                         {kDropoutGenMask, ShapeSet{0}},
                                                         {kStridedSlice, ShapeSet{1, 2, 3}},
+                                                        {kStridedSliceV2, ShapeSet{1, 2, 3}},
                                                         {kStridedSliceGrad, ShapeSet{1, 2, 3, 4}},
                                                         {kTile, ShapeSet{1}},
                                                         {kReshape, ShapeSet{1}},
@@ -320,6 +323,7 @@ PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap() {
     {prim::kPrimTranspose, R{InferImplTranspose, nullptr, true}},
     {prim::kPrimTransposeNOD, R{InferImplTranspose, nullptr, true}},
     {prim::kPrimStridedSlice, R{ops::StridedSliceInfer, nullptr, true}},
+    {prim::kPrimStridedSliceV2, R{ops::StridedSliceV2Infer, nullptr, true}},
     {prim::kPrimSlice, R{ops::SliceInfer, nullptr, true}},
     {prim::kPrimSliceGrad, R{ops::SliceGradInfer, nullptr, true}},
     {prim::kPrimReshape, R{InferImplReshape, nullptr, true}},

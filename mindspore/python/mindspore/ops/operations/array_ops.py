@@ -3802,6 +3802,24 @@ class StridedSlice(PrimitiveWithInfer):
         return ret_shape
 
 
+class StridedSliceV2(Primitive):
+    """
+    Same as operator StridedSlice. StridedSliceV2 will be deprecated in the future.
+    Please use StridedSlice instead.
+    """
+
+    @prim_attr_register
+    def __init__(self,
+                 begin_mask=0,
+                 end_mask=0,
+                 ellipsis_mask=0,
+                 new_axis_mask=0,
+                 shrink_axis_mask=0):
+        """Initialize StridedSliceV2"""
+        self.add_prim_attr("cust_aicpu", "StridedSlice")
+        self.init_prim_io_names(inputs=['x', 'begin', 'end', 'strides'], outputs=['output'])
+
+
 class Diag(PrimitiveWithInfer):
     r"""
 
