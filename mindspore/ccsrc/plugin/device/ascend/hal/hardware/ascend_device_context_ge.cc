@@ -297,7 +297,7 @@ void AscendDeviceContext::CompileGraph(const FuncGraphPtr &graph) const {
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  // auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
 
   auto outputs = common::AnfAlgo::GetAllOutputWithIndex(kg->output());
   for (const auto &[output_node, i] : outputs) {
