@@ -99,6 +99,7 @@ constexpr auto kZeta = "Zeta";
 // Math
 constexpr auto kCross = "Cross";
 constexpr auto kEditDistance = "EditDistance";
+constexpr auto kMatrixLogarithm = "MatrixLogarithm";
 
 // Arrays
 constexpr auto kDynamicShape = "DynamicShape";
