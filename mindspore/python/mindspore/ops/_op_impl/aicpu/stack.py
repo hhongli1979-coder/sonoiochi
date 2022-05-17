@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,6 +18,8 @@ from mindspore.ops.op_info_register import op_info_register, AiCPURegOp, DataTyp
 
 stack_op_info = AiCPURegOp("Stack") \
     .fusion_type("OPAQUE") \
+    .attr("num", "int") \
+    .attr("N", "int") \
     .attr("axis", "int") \
     .input(0, "x", "dynamic") \
     .output(0, "y", "required") \
@@ -33,6 +35,8 @@ stack_op_info = AiCPURegOp("Stack") \
     .dtype_format(DataType.F32_Default, DataType.F32_Default) \
     .dtype_format(DataType.F64_Default, DataType.F64_Default) \
     .dtype_format(DataType.BOOL_Default, DataType.BOOL_Default) \
+    .dtype_format(DataType.C64_Default, DataType.C64_Default) \
+    .dtype_format(DataType.C128_Default, DataType.C128_Default) \
     .get_op_info()
 
 @op_info_register(stack_op_info)
