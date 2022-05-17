@@ -39,9 +39,8 @@ abstract::TupleShapePtr FractionalMaxPoolInferShape(const PrimitivePtr &primitiv
   (void)CheckAndConvertUtils::CheckInteger("input_rank", SizeToLong(in_shape.size()), kEqual, x_rank, op_name);
   for (int i = 0; i < x_rank; i++) {
     if (in_shape[i] <= 0) {
-      MS_EXCEPTION(ValueError) << "For '" << op_name
-                               << "', input shape must be greater than 0, but got: " << std::to_string(in_shape[i])
-                               << ".";
+      MS_EXCEPTION(ValueError) << "For '" << op_name << "', input shape must be greater than 0, but got "
+                               << std::to_string(in_shape[i]) << ".";
     }
   }
   auto pooling_ratio = GetValue<std::vector<float>>(primitive->GetAttr(kPoolingRatio));
@@ -56,16 +55,17 @@ abstract::TupleShapePtr FractionalMaxPoolInferShape(const PrimitivePtr &primitiv
   }
   if (pooling_ratio[kInputIndex1] < 1.0) {
     MS_EXCEPTION(ValueError) << "For '" << op_name
-                             << "', the second element of pooling ratio must be greater than or equal to 1.0, but got: "
+                             << "', the second element of pooling ratio must be greater than or equal to 1.0, but got "
                              << std::to_string(pooling_ratio[kInputIndex1]) << ".";
   }
   if (pooling_ratio[kInputIndex2] < 1.0) {
     MS_EXCEPTION(ValueError) << "For '" << op_name
-                             << "', the third element of pooling ratio must be greater than or equal to 1.0, but got: "
+                             << "', the third element of pooling ratio must be greater than or equal to 1.0, but got "
                              << std::to_string(pooling_ratio[kInputIndex2]) << ".";
   }
   if (pooling_ratio[kInputIndex3] != 1.0) {
-    MS_EXCEPTION(ValueError) << "For '" << op_name << "', the forth element of 'pooling_ratio' must be 1.0, but got: "
+    MS_EXCEPTION(ValueError) << "For '" << op_name
+                             << "', the forth element of parameter 'pooling_ratio' must be 1.0, but got "
                              << std::to_string(pooling_ratio[kInputIndex3]) << ".";
   }
   std::vector<int64_t> out_shape(x_rank);
@@ -106,6 +106,37 @@ AbstractBasePtr FractionalMaxPoolInfer(const abstract::AnalysisEnginePtr &, cons
   auto infer_shape = FractionalMaxPoolInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
+
+std::vector<float> FractionalMaxPool::get_pooling_ratio() const {
+  auto value_ptr = GetAttr("pooling_ratio");
+  return GetValue<std::vector<float>>(value_ptr);
+}
+
+bool FractionalMaxPool::get_pseudo_random() const {
+  auto value_ptr = GetAttr("pseudo_random");
+  return GetValue<bool>(value_ptr);
+}
+
+bool FractionalMaxPool::get_overlapping() const {
+  auto value_ptr = GetAttr("overlapping");
+  return GetValue<bool>(value_ptr);
+}
+
+bool FractionalMaxPool::get_deterministic() const {
+  auto value_ptr = GetAttr("deterministic");
+  return GetValue<bool>(value_ptr);
+}
+
+int64_t FractionalMaxPool::get_seed() const {
+  auto value_ptr = GetAttr("seed");
+  return GetValue<int64_t>(value_ptr);
+}
+
+int64_t FractionalMaxPool::get_seed2() const {
+  auto value_ptr = GetAttr("seed2");
+  return GetValue<int64_t>(value_ptr);
+}
+
 REGISTER_PRIMITIVE_EVAL_IMPL(FractionalMaxPool, prim::kPrimFractionalMaxPool, FractionalMaxPoolInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

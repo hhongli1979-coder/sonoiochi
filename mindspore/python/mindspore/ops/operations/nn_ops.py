@@ -9154,7 +9154,7 @@ class FractionalMaxPool(Primitive):
         ValueError: If `seed` or `seed2` not equal to 0 when `deterministic` is false.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = np.array([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]).reshape([1,4,4,1]).astype(np.int64)
@@ -9332,7 +9332,7 @@ class FractionalAvgPool(Primitive):
         ValueError: If seed or seed2 not equals to 0 when deterministic is false.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = np.array([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]).reshape([1,4,4,1]).astype(np.int64)
