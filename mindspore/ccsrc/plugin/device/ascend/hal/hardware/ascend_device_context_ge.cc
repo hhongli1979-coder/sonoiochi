@@ -375,6 +375,7 @@ void AscendDeviceContext::RunGraph(const FuncGraphPtr &graph) const {
     output_addr->SyncHostToDevice(tensor->shape(), tensor->data().nbytes(), static_cast<TypeId>(tensor->data_type_c()),
                                   tensor->data_c());
   }
+  MS_LOG(INFO) << "GE run graph end.";
 }
 }  // namespace ascend
 }  // namespace device
