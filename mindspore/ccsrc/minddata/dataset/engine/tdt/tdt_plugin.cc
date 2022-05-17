@@ -33,10 +33,15 @@ TdtPlugin::TdtPlugin(const std::string &channel_name, int32_t device_id) {
     MS_LOG(WARNING) << "[Internal Error] Init ErrorManager failed.";
   }
   // create acl tdt handle
-  acl_handle_ = acltdtCreateChannel(device_id, channel_name.c_str());
+  size_t capacity = 128;
+  acl_handle_ = acltdtCreateChannelWithCapacity(device_id, channel_name.c_str(), capacity);
   if (acl_handle_ == nullptr) {
-    MS_LOG(ERROR) << "Create channel for sending data failed, please check DEVICE ID setting, DEVICE ID that passed "
-                     "into dataset(from context) and training process should be the same.";
+    MS_LOG(INFO) << "Old process when call acltdtCreateChannel";
+    acl_handle_ = acltdtCreateChannel(device_id, channel_name.c_str());
+    if (acl_handle_ == nullptr) {
+      MS_LOG(ERROR) << "Create channel for sending data failed, please check DEVICE ID setting, DEVICE ID that passed "
+                       "into dataset(from context) and training process should be the same.";
+    }
     ReportErrorMessage();
   }
   TdtHandle::AddHandle(&acl_handle_, nullptr);
