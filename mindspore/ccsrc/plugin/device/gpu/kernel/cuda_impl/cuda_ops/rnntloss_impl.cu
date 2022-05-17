@@ -191,9 +191,10 @@ __global__ void ComputeRnntLossGrad(const T *log_probs, const int32_t *labels, c
       if (t < input_T && t < U) {
         for (int v = 0; v < maxV; ++v) {
           T g = grad[t * maxU * maxV + u * maxV + v];
-          if (g != 0) {
+          T zero = 0;
+          if (g != zero) {
             // grad[t,u,v] = -exp[log_prob[t,u,v] + g + loglike]
-            grad[t * maxU * maxV + u * maxV + v] = -exp(log_prob[t * maxU * maxV + u * maxV + v] + g + loglike);
+            grad[t * maxU * maxV + u * maxV + v] = -Exp(log_prob[t * maxU * maxV + u * maxV + v] + g + loglike);
           }
         }
       }
