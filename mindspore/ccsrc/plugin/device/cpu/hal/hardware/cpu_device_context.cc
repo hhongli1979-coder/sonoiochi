@@ -81,6 +81,9 @@ void CPUDeviceContext::Destroy() {
 }
 
 void *CPUDeviceContext::AllocateMemory(size_t size) const {
+  if (mem_manager_ == nullptr) {
+    Initialize();
+  }
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->MallocMemFromMemPool(size, false);
 }
