@@ -318,6 +318,7 @@ void AscendDeviceContext::CompileGraph(const FuncGraphPtr &graph) const {
 
 void AscendDeviceContext::RunGraph(const FuncGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
+  MS_LOG(INFO) << "GE run graph " << graph->ToString() << " start.";
   // copy input from device to host
   const auto &inputs = graph->get_inputs();
   std::vector<tensor::TensorPtr> input_tensors;
