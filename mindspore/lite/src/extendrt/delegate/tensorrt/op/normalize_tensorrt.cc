@@ -66,11 +66,11 @@ int NormalizeTensorRT::PreprocessInputs(nvinfer1::INetworkDefinition *network) {
     return RET_ERROR;
   }
   if (in_tensors_.size() == BETA_INDEX + 1) {
-    size_t expand_shape_size = in_tensors_[0].Shape().size();
-    gamma_ = ConvertTensorWithExpandDims(network, in_tensors_[1], expand_shape_size, in_tensors_[1].Name());
+    gamma_ =
+      ConvertTensorWithExpandDims(network, in_tensors_[1], in_tensors_[0].Shape(), op_name_ + in_tensors_[1].Name());
     CHECK_NULL_RETURN(gamma_);
-    beta_ =
-      ConvertTensorWithExpandDims(network, in_tensors_[BETA_INDEX], expand_shape_size, in_tensors_[BETA_INDEX].Name());
+    beta_ = ConvertTensorWithExpandDims(network, in_tensors_[BETA_INDEX], in_tensors_[0].Shape(),
+                                        op_name_ + in_tensors_[BETA_INDEX].Name());
     CHECK_NULL_RETURN(beta_);
   }
   return RET_OK;

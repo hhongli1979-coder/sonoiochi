@@ -76,6 +76,12 @@ int ReduceTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     }
   }
   MS_LOG(DEBUG) << "after transpose input " << GetTensorFormat(reduce_input, out_format_, true);
+  // if (reduce_op->mode() == schema::ReduceMode::ReduceMode_ReduceL2) {
+  //   nvinfer1::IUnaryLayer *exp_layer = network->addUnary(*reduce_input, nvinfer1::UnaryOperation::kEXP);
+  //   CHECK_NULL_RETURN(exp_layer);
+  //   exp_layer->setName((op_name_ + "_exp").c_str());
+  //   reduce_input = exp_layer->getOutput(0);
+  // }
 
   uint32_t reduceAxis = GetAxis();
   auto reduce_operation_opt = TryConvertTRTReduceMode(reduce_op->mode());

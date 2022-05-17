@@ -25,7 +25,8 @@ namespace mindspore::lite {
 namespace {
 bool HasCustomActivationPlugin(schema::ActivationType type) {
   std::unordered_set<schema::ActivationType> plugin_activation = {schema::ActivationType::ActivationType_SIGMOID,
-                                                                  schema::ActivationType::ActivationType_GELU};
+                                                                  schema::ActivationType::ActivationType_GELU,
+                                                                  schema::ActivationType::ActivationType_SWISH};
   return plugin_activation.find(type) != plugin_activation.end();
 }
 }  // namespace

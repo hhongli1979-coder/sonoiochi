@@ -27,22 +27,43 @@ int SplitTensorRT::IsSupport(const mindspore::schema::Primitive *primitive,
     MS_LOG(ERROR) << "Unsupported input tensor unknown shape: " << op_name_;
     return RET_ERROR;
   }
-  if (in_tensors.size() != 1) {
+  if (in_tensors.size() != 1 && in_tensors.size() != INPUT_SIZE2) {
     MS_LOG(ERROR) << "Unsupported input tensor size, size is " << in_tensors.size();
     return RET_ERROR;
   }
+  auto split_op = primitive->value_as_Split();
+  CHECK_NULL_RETURN(split_op);
+  axis_ = split_op->axis();
+  axis_ = axis_ < 0 ? axis_ + in_tensors_[0].Shape().size() : axis_;
+  if (axis_ < 0 || axis_ >= in_tensors_[0].Shape().size()) {
+    MS_LOG(ERROR) << op_name_ << " has invalid axis: " << axis_;
+    return RET_ERROR;
+  }
 
-  if (out_tensors.size() < 1 || out_tensors.size() != output_num_) {
+  output_num_ = split_op->output_num();
+  if (out_tensors.size() != output_num_) {
     MS_LOG(ERROR) << "Unsupported output tensor size, size is " << out_tensors.size();
     return RET_ERROR;
   }
-  if (axis_ < 0 || axis_ >= in_tensors_[0].Shape().size()) {
-    MS_LOG(ERROR) << "invalid axis : " << primitive->value_as_Split()->axis();
+
+  auto size_splits_ptr = split_op->size_splits();
+  if (size_splits_ptr != nullptr) {
+    size_splits_.resize(size_splits_ptr->size());
+    std::copy(size_splits_ptr->begin(), size_splits_ptr->end(), size_splits_.begin());
+  } else if (in_tensors.size() == INPUT_SIZE2 && in_tensors[1].Data() != nullptr &&
+             in_tensors[1].DataType() == DataType::kNumberTypeInt32) {
+    size_splits_.resize(in_tensors[1].ElementNum());
+    auto split_out_ptr = static_cast<const int *>(in_tensors[1].Data().get());
+    for (int i = 0; i < in_tensors[1].ElementNum(); i++) {
+      size_splits_[i] = split_out_ptr[i];
+    }
+  } else {
+    MS_LOG(ERROR) << op_name_ << " has invalid input size and size_splits: " << in_tensors.size();
     return RET_ERROR;
   }
 
   if (size_splits_.empty()) {
-    if (in_tensors_[0].Shape().at(axis_) % output_num_ != 0) {
+    if (output_num_ == 0 || in_tensors_[0].Shape().at(axis_) % output_num_ != 0) {
       MS_LOG(ERROR) << "axis dim can not be split into same subdim";
       return RET_ERROR;
     }
