@@ -91,6 +91,12 @@ AbstractBasePtr FractionalMaxPoolGradInfer(const abstract::AnalysisEnginePtr &, 
   auto infer_shape = FractionalMaxPoolGradInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
+
+bool FractionalMaxPoolGrad::get_overlapping() const {
+  auto value_ptr = GetAttr("overlapping");
+  return GetValue<bool>(value_ptr);
+}
+
 REGISTER_PRIMITIVE_EVAL_IMPL(FractionalMaxPoolGrad, prim::kPrimFractionalMaxPoolGrad, FractionalMaxPoolGradInfer,
                              nullptr, true);
 }  // namespace ops
