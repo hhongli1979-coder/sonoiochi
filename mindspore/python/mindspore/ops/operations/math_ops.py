@@ -5796,3 +5796,44 @@ class Bernoulli(Primitive):
         validator.check_value_type("seed", seed, [int], self.name)
         if seed != -1 and seed < 0:
             raise ValueError(f"Seed must be -1 or a non-negative integer, but got {seed}.")
+class MatrixLogarithm(Primitive):
+    """
+    Summary:
+        Returns the matrix logarithm of one or more square matrices.
+
+    Inputs:
+        - **x** (Tensor) - x is a tensor.
+         Must be one of the following types:complex64, complex128.
+
+    Outputs:
+        Tensor, has the same shape and type as input.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is not one of: complex64, complex128.
+        ValueError: If the dimension of `x` is less to 2.
+        ValueError: If the inner two dimension is not equal.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+         >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> from mindspore.common import dtype as mstype
+        >>> import mindspore.ops as ops
+        >>> import tensorflow as tf
+        >>> cross = ops.Cross(dim = 0)
+        >>> x = tf.convert_to_tensor(
+            [[1 + 2j, 2 + 1j],
+             [4 + 1j, 5 + 2j]])
+        >>> y = tf.raw_ops.MatrixLogarithm(input=x)
+        >>> print(y)
+        [[0.69155775+1.71618359j, 0.64665196-0.34928196j],
+         [1.02426074-0.88736831j, 1.44677531+0.6400109j]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize MatrixLogarithm"""

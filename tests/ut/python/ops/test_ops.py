@@ -2006,6 +2006,10 @@ test_case_math_ops = [
         'block': Trace(),
         'desc_inputs': [Tensor(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]]).astype(np.float32))],
         'desc_bprop': [Tensor([15.0], dtype=mstype.float32)]}),
+    ('MatrixLogarithm', {
+        'block': MatrixLogarithm(),
+        'desc_inputs': [Tensor(np.array([1 + 2j, 2 + 1j],[4 + 1j, 5 + 2j]).astype(np.complex64))],
+        'skip': ['backward']}),
 ]
 
 test_case_nn_ops = [
