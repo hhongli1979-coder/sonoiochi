@@ -557,7 +557,11 @@ bool ConvertData(const py::object &obj, ValuePtr *data, bool use_signature, cons
   const auto &converters = GetDataConverters();
   for (auto &converter : converters) {
     if (converter->Matched(obj)) {
-      converted = converter->ConvertPyObject(obj, use_signature, dtype);
+      if (dtype != nullptr && dtype->isa<External>()) {
+        converted = converter->ConvertPyObject(obj, use_signature, nullptr);
+      } else {
+        converted = converter->ConvertPyObject(obj, use_signature, dtype);
+      }
       matched = true;
       break;
     }

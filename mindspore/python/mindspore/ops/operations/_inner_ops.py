@@ -1976,3 +1976,25 @@ class FlattenConcat(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize FlattenConcat"""
+
+
+class AbsInner(PrimitiveWithInfer):
+    '''
+    Abs function use in the graph mode
+    '''
+    @prim_attr_register
+    def __init__(self):
+        """Initialize AbsInner"""
+        self.add_prim_attr("is_built_function", True)
+
+
+    def infer_shape(self, x_shape):
+        return x_shape
+
+    def infer_dtype(self, x_type):
+        return x_type
+
+    def infer_value(self, x):
+        if x is not None:
+            return abs(x)
+        return None

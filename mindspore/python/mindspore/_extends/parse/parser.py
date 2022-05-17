@@ -32,8 +32,8 @@ from mindspore import Tensor
 from mindspore import log as logger
 from mindspore import nn
 from mindspore import ops
-from mindspore.common.api import _MindsporeFunctionExecutor, _convert_python_data
 from mindspore.common import dtype as mstype
+from mindspore.common.api import _MindsporeFunctionExecutor, _convert_python_data
 from mindspore.common.parameter import Parameter
 from .namespace import CellNamespace, ClosureNamespace, ClassMemberNamespace, ClassAttrNamespace
 from .resources import parse_object_map, ops_symbol_map, convert_object_map, trope_ns, SYMBOL_UNDEFINE, NO_IMPLEMENT
@@ -66,21 +66,21 @@ AST_MAIN_TYPE_SLICE = 2                 # ast.Slice
 AST_MAIN_TYPE_UNKNOWN = 0xFF            # unknown
 
 # Ast sub type
-AST_SUB_TYPE_AND = 3                   # ast.And
-AST_SUB_TYPE_OR = 4                    # ast.Or
-AST_SUB_TYPE_NAME = 5                  # ast.Name
-AST_SUB_TYPE_TUPLE = 6                 # ast.Tuple
-AST_SUB_TYPE_SUBSCRIPT = 7             # ast.Subscript
-AST_SUB_TYPE_STARRED = 8               # ast.Starred
-AST_SUB_TYPE_ATTRIBUTE = 9             # ast.Attribute
-AST_SUB_TYPE_UNKNOWN = 0xFF            # unknown
+AST_SUB_TYPE_AND = 3                    # ast.And
+AST_SUB_TYPE_OR = 4                     # ast.Or
+AST_SUB_TYPE_NAME = 5                   # ast.Name
+AST_SUB_TYPE_TUPLE = 6                  # ast.Tuple
+AST_SUB_TYPE_SUBSCRIPT = 7              # ast.Subscript
+AST_SUB_TYPE_STARRED = 8                # ast.Starred
+AST_SUB_TYPE_ATTRIBUTE = 9              # ast.Attribute
+AST_SUB_TYPE_UNKNOWN = 0xFF             # unknown
 
 # Syntax support
-SYNTAX_SUPPORTED = 0                   # supported syntax
-SYNTAX_UNSUPPORTED_INTERNAL_TYPE = 1   # unsupported internal type
-SYNTAX_UNSUPPORTED_EXTERNAL_TYPE = 2   # unsupported external type
-SYNTAX_UNSUPPORTED_SPECIAL_TYPE = 3    # unsupported special type
-SYNTAX_UNSUPPORTED_NAMESPACE = 4       # unsupported namespace
+SYNTAX_SUPPORTED = 0                    # supported syntax
+SYNTAX_UNSUPPORTED_INTERNAL_TYPE = 1    # unsupported internal type
+SYNTAX_UNSUPPORTED_EXTERNAL_TYPE = 2    # unsupported external tyjiushi jius
+SYNTAX_UNSUPPORTED_SPECIAL_TYPE = 3     # unsupported special type
+SYNTAX_UNSUPPORTED_NAMESPACE = 4        # unsupported namespace
 
 # Process expr statement white list
 # add as needed, eg: "clear", "extend", "insert", "remove", "reverse"
@@ -88,7 +88,7 @@ parse_expr_statement_white_list = (
     "append", "insert",
 )
 
-_builtin_function_or_method_type = type(abs)
+_builitin_function_or_method_type = type(abs)
 
 _unsupported_python_builtin_type = (
     list, tuple, set, dict, slice, bool, int, float, str, complex, reversed, type,
@@ -647,6 +647,13 @@ def _in_sys_path(file_path):
 
 def is_third_party_module(value):
     """To check if value is a third-party module."""
+    # Check if module is in whitelist.
+    if value in convert_object_map:
+        return False
+
+    if isinstance(value, _builitin_function_or_method_type):
+        return True
+
     # Check if value is a module or package, check if module file is under the sys path.
     if not inspect.ismodule(value) or not hasattr(value, '__file__') or not _in_sys_path(value.__file__):
         return False
@@ -657,9 +664,8 @@ def is_third_party_module(value):
     module_name = value.__name__
     module_leftmost_name = module_name.split('.')[0]
     # Ignore mindspore package.
-    if module_leftmost_name == "mindspore":
+    if module_leftmost_name == "mindspore" or value in convert_object_map:
         return False
-    # Check if module is in whitelist.
     if module_leftmost_name in support_modules_:
         logger.debug(f"Found support modules from env: {module_name}")
         return True
@@ -731,7 +737,7 @@ class Parser:
     @staticmethod
     def is_unsupported_namespace(value):
         """To check if not supported for namespace"""
-        unsupported = isinstance(value, _builtin_function_or_method_type) and value not in convert_object_map
+        unsupported = isinstance(value, _builitin_function_or_method_type) and value not in convert_object_map
         logger.debug(f"'{value}' unsupported: {unsupported}.")
         return unsupported
 
@@ -830,7 +836,7 @@ class Parser:
                 support_info = self.global_namespace, var, value, SYNTAX_UNSUPPORTED_EXTERNAL_TYPE
             elif self.is_unsupported_special_type(value):
                 support_info = self.global_namespace, var, value, SYNTAX_UNSUPPORTED_SPECIAL_TYPE
-            elif self.is_unsupported_namespace(value) or is_third_party_module(value):
+            elif is_third_party_module(value):
                 support_info = self.global_namespace, var, value, SYNTAX_UNSUPPORTED_NAMESPACE
             else:
                 support_info = self.global_namespace, var, value, SYNTAX_SUPPORTED
@@ -839,6 +845,7 @@ class Parser:
         error_info = f"The name '{var}' is not defined, or not supported in graph mode."
         logger.debug(f"error_info: {error_info}")
         return None, error_info
+
 
     def analyze_super(self, class_type_node, subclass_instance):
         """Analyze super and return a class instance."""

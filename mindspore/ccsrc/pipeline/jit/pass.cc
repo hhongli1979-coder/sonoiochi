@@ -297,6 +297,7 @@ opt::OptPassConfig GetOptPassA1(const opt::irpass::OptimizeIRPassLib &irpass) {
     irpass.environ_add_const_eliminate_,
 
     irpass.cast_eliminate_,
+    irpass.builtin_converter_,
     irpass.reshape_eliminate_,
     irpass.reduce_eliminate_,
     irpass.tile_eliminate_,

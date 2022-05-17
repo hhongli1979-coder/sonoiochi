@@ -53,10 +53,30 @@
 #include "frontend/optimizer/irpass/real_op_eliminate.h"
 #include "frontend/optimizer/irpass/ge_tensor_array.h"
 #include "frontend/optimizer/irpass/sparse_softmax_cross_entropy_with_logits_split.h"
+#include "frontend/optimizer/irpass/convert_builtin_inner_ops.h"
 
 namespace mindspore {
 namespace opt {
 namespace irpass {
+namespace {
+// Check if Primitive is Python builtin ops
+bool IsBuiltinOps(const AnfNodePtr &node) {
+  if (node == nullptr || !node->isa<CNode>()) {
+    return false;
+  }
+  auto inp0 = node->cast<CNodePtr>()->input(0);
+  auto prim = GetValueNode<PrimitivePtr>(inp0);
+  if (prim == nullptr) {
+    return false;
+  }
+  auto builtin_type = prim->GetAttr("is_built_function");
+  if (builtin_type == nullptr) {
+    return false;
+  }
+  auto builtin_flag = GetValue<bool>(builtin_type);
+  return builtin_flag;
+}
+}  // namespace
 OptimizeIRPassLib::OptimizeIRPassLib() {
   arithmetic_simplify_ = MakeSubstitution(std::make_shared<ArithmeticSimplify>(), "arithmetic_simplify",
                                           {prim::kPrimScalarAdd, prim::kPrimScalarMul, prim::kPrimAdd,
@@ -233,6 +253,9 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
     MakeSubstitution(std::make_shared<VirtualAssignAddEliminater>(), "virtual_assign_add", prim::kPrimVirtualAssignAdd);
   mirror_micro_step_ =
     MakeSubstitution(std::make_shared<MirrorMicroStepEliminater>(), "mirror_micro_step", prim::kPrimMirrorMicroStep);
+
+  // convert builtin inner ops
+  builtin_converter_ = MakeSubstitution(std::make_shared<BuiltinInnerConverter>(), "builtin_converter", IsBuiltinOps);
 
   // Convert
   print_tuple_wrapper_ =

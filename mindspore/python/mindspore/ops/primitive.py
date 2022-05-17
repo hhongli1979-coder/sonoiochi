@@ -14,17 +14,20 @@
 # ============================================================================
 
 """primitive"""
+import copy
 import functools
 import inspect
-import copy
+
+from mindspore.common.api import _convert_python_data
 from mindspore.common.api import _wrap_func
-from mindspore.log import _LogActionOnce
-from mindspore import context, log as logger
-from mindspore.parallel._utils import _is_in_auto_parallel_mode
 from mindspore.common.parameter import Parameter
+from mindspore.log import _LogActionOnce
+from mindspore.parallel._utils import _is_in_auto_parallel_mode
+
+from mindspore import context, log as logger
+from . import signature as sig
 from .._c_expression import Primitive_, real_run_op, prim_type
 from .._checkparam import Validator
-from . import signature as sig
 
 
 class Primitive(Primitive_):
@@ -51,11 +54,12 @@ class Primitive(Primitive_):
     _repr_ignore_list = ['input_names', 'output_names']
 
     def __init__(self, name):
+        Primitive_.__init__(self, name)
         self.name = name
         self.attrs = {}
         self.init_attrs = {"name": name}
         self._update_parameter = False
-        Primitive_.__init__(self, name)
+        self.is_built_function = False
         if hasattr(self.__class__, '__mindspore_signature__'):
             out = self._fill_signature(self.__class__.__mindspore_signature__)
             self.set_signatures(out)
@@ -556,23 +560,17 @@ class PrimitiveWithInfer(Primitive):
 
     def __infer__(self, *args):
         """Infer shape, type, and value at the same time by using dictionary as arguments."""
-        is_graph_mode = context.get_context("mode") == context.GRAPH_MODE
-        fn_infer_dynamic_shape = getattr(self, 'infer_dynamic_shape', None)
-        if is_graph_mode and fn_infer_dynamic_shape is not None:
-            out = fn_infer_dynamic_shape(*args)
-            tracks = ['dtype', 'value']
-            for track in tracks:
-                fn = getattr(self, 'infer_' + track)
-                # fn may return None
-                out[track] = fn(*(x[track] for x in args))
-            return out
-
         tracks = ['dtype', 'shape', 'value']
+        is_graph_mode = context.get_context("mode") == context.GRAPH_MODE
         out = {}
         for track in tracks:
             fn = getattr(self, 'infer_' + track)
             # fn may return None
-            out[track] = fn(*(x[track] for x in args))
+            if track == "value" and self.is_built_function:
+                # the tensor of args may be a c++ Tensor should convert to the python tensor
+                out[track] = fn(*(_convert_python_data(x[track]) for x in args))
+            else:
+                out[track] = fn(*(x[track] for x in args))
 
         # output does not contain dynamic shape, no need to calculate min/max shape
 
