@@ -1003,6 +1003,15 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const GraphCompilerInf
       }
     }
 
+    for (auto &input_node : graph->input_nodes()) {
+      auto input_address = AnfAlgo::GetMutableOutputAddr(input_node, 0);
+      if (input_address == nullptr) {
+        continue;
+      }
+      input_address->set_original_ref_count(SIZE_MAX);
+      input_address->ResetRefCount();
+    }
+
     // Run actor DAG.
     mindspore::ScopedLongRunning long_running;
     const auto &actor_set = runtime::GraphScheduler::GetInstance().Fetch(actor_info);
