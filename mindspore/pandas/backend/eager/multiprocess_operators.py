@@ -151,6 +151,20 @@ def reduce(partitions, reduce_func, axis=0):
     return output_partitions
 
 
+def combine_reduce(partitions, other_df_partitions, orig_df_cols, orig_other_cols, reduce_func):
+    def merge_rows(parts):
+        num_cols = parts.shape[1]
+        return repartition(parts, (1, num_cols), 0)
+
+    def combine_cols(cols, other_cols, _other):
+        return reduce_func(cols, other_cols, orig_df_cols, orig_other_cols)
+
+    cols = merge_rows(partitions)
+    other_cols = merge_rows(other_df_partitions)
+
+    return injective_map(cols, other_cols, None, combine_cols, is_scalar=True)
+
+
 def repartition(parts, output_shape, mblock_size):
     """Perform repartition on partitions.
 
