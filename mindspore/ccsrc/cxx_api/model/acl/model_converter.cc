@@ -16,8 +16,8 @@
 
 #include "cxx_api/model/acl/model_converter.h"
 #include <memory>
-#include "include/transform/graph_ir/convert.h"
-#include "include/transform/graph_ir/graph_runner.h"
+#include "include/transform/graph_ir/ascend/df_convert.h"
+#include "include/transform/graph_ir/ascend/graph_runner.h"
 #include "mindspore/core/utils/ms_context.h"
 #include "include/api/serialization.h"
 #include "graph/model.h"
@@ -81,12 +81,13 @@ transform::DfGraphPtr ModelConverter::ConvertFuncGraphToAIR(const FuncGraphPtr &
     MS_LOG(ERROR) << "Convert df graph failed, err:" << converter.ErrCode();
     return nullptr;
   }
-  (void)transform::DfGraphManager::GetInstance().AddGraph(anf_graph->ToString(), converter.GetComputeGraph());
-  (void)transform::DfGraphManager::GetInstance().AddGraph(init_graph, converter.GetInitGraph());
-  (void)transform::DfGraphManager::GetInstance().AddGraph(BROADCAST_GRAPH_NAME, converter.GetBroadcastGraph());
+  using transform::DfGraph;
+  (void)transform::DfGraphManager::GetInstance().AddGraph(anf_graph->ToString(), converter.GetComputeGraph<DfGraph>());
+  (void)transform::DfGraphManager::GetInstance().AddGraph(init_graph, converter.GetInitGraph<DfGraph>());
+  (void)transform::DfGraphManager::GetInstance().AddGraph(BROADCAST_GRAPH_NAME, converter.GetBroadcastGraph<DfGraph>());
 
   transform::Status ret =
-    transform::DfGraphManager::GetInstance().AddGraph(checkpoint_name, converter.GetSaveCheckpointGraph());
+    transform::DfGraphManager::GetInstance().AddGraph(checkpoint_name, converter.GetSaveCheckpointGraph<DfGraph>());
   if (ret == transform::Status::SUCCESS) {
     transform::DfGraphManager::GetInstance().SetAnfGraph(checkpoint_name, anf_graph);
   }
@@ -108,7 +109,7 @@ transform::DfGraphPtr ModelConverter::ConvertFuncGraphToAIR(const FuncGraphPtr &
     MS_LOG(ERROR) << "The export graph is null";
     return nullptr;
   }
-
+  MS_LOG(INFO) << "Convert func graph to air success.";
   return ge_graph;
 }
 

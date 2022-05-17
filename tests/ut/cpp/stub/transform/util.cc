@@ -25,7 +25,6 @@
 
 namespace mindspore {
 namespace transform {
-const size_t kErrorSize = 0;
 static std::map<MeDataType, size_t> datatype_size_map = {
   {MeDataType::kNumberTypeFloat16, sizeof(float) / 2}, {MeDataType::kNumberTypeFloat32, sizeof(float)},  // 1/2 of float
   {MeDataType::kNumberTypeFloat64, sizeof(double)},    {MeDataType::kNumberTypeInt8, sizeof(int8_t)},
@@ -34,12 +33,12 @@ static std::map<MeDataType, size_t> datatype_size_map = {
   {MeDataType::kNumberTypeUInt16, sizeof(uint16_t)},   {MeDataType::kNumberTypeUInt32, sizeof(uint32_t)},
   {MeDataType::kNumberTypeUInt64, sizeof(uint64_t)},   {MeDataType::kNumberTypeBool, sizeof(bool)}};
 
-size_t TransformUtil::GetDataTypeSize(const MeDataType &type) {
+size_t TransformUtilBase::GetDataTypeSize(const MeDataType &type) {
   if (datatype_size_map.find(type) != datatype_size_map.end()) {
     return datatype_size_map[type];
   } else {
     MS_LOG(ERROR) << "Illegal tensor data type!";
-    return kErrorSize;
+    return 0;
   }
 }
 }  // namespace transform

@@ -28,46 +28,89 @@
 #include "ir/anf.h"
 #include "ir/primitive.h"
 #include "ir/value.h"
-#include "include/transform/graph_ir/types.h"
-#include "graph/operator_reg.h"
-#include "external/ge/ge_api.h"
-#include "graph/tensor.h"
-
-namespace ge {
-class CustomOperator : public Operator {
- public:
-  CustomOperator(const string &name, const string &type) : Operator(name, type) {}
-
-  ~CustomOperator() override{};
-
-  void CustomInputRegister(const string &name) { Operator::InputRegister(name); }
-
-  void CustomOutputRegister(const string &name) { Operator::OutputRegister(name); }
-
-  void CustomInferFuncRegister(const std::function<graphStatus(Operator &)> &func) {
-    Operator::InferFuncRegister(func);
-  }
-};
-}  // namespace ge
 
 namespace mindspore {
 namespace transform {
-using CusOperatorPtr = std::shared_ptr<ge::CustomOperator>;
-using CustomOperator = ge::CustomOperator;
-using AttrFunc = std::function<void(OperatorPtr, ValuePtr)>;
-using OutputFunc = std::function<OutHandler(OperatorPtr)>;
-using InputOpFunc = std::function<void(OperatorPtr, OperatorPtr)>;
-using InputHandleFunc = std::function<void(OperatorPtr, OutHandler)>;
-using CreateDynInputOpFunc = std::function<void(OperatorPtr, unsigned int)>;
-using DynInputOpFunc = std::function<void(OperatorPtr, unsigned int, OperatorPtr)>;
-using DynInputHandleFunc = std::function<void(OperatorPtr, unsigned int, OutHandler)>;
-using UpdateOutputDescFunc = std::function<void(OperatorPtr, GeTensorDesc)>;
-using CreateDynOutputOpFunc = std::function<void(OperatorPtr, unsigned int)>;
-using UpdateDynOutputDescFunc = std::function<void(OperatorPtr, unsigned int, GeTensorDesc)>;
-using SubGraphFunc = std::function<void(OperatorPtr, DfGraphPtr)>;
-using CreateDynSubGraphFunc = std::function<void(OperatorPtr, unsigned int)>;
+using std::dynamic_pointer_cast;
+using std::static_pointer_cast;
 
-using DynSubGraphFunc = std::function<void(OperatorPtr, unsigned int, DfGraphPtr)>;
+class BaseTensorDesc {
+ public:
+  BaseTensorDesc() = default;
+  virtual ~BaseTensorDesc() {}
+};
+using BaseTensorDescPtr = std::shared_ptr<BaseTensorDesc>;
+
+template <typename TensorDesc>
+class TensorDescGen : public BaseTensorDesc {
+ public:
+  explicit TensorDescGen(const std::shared_ptr<TensorDesc> &desc) : desc_(desc) {}
+  void Set(const std::shared_ptr<TensorDesc> &desc) { desc_ = desc; }
+  std::shared_ptr<TensorDesc> Get() const { return desc_; }
+
+ private:
+  std::shared_ptr<TensorDesc> desc_;
+};
+
+class BaseOp {
+ public:
+  BaseOp() = default;
+  virtual ~BaseOp() {}
+};
+using BaseOpPtr = std::shared_ptr<BaseOp>;
+
+template <typename OpType>
+class OpGen : public BaseOp {
+ public:
+  explicit OpGen(const std::shared_ptr<OpType> &op) : op_(op) {}
+  void Set(const std::shared_ptr<OpType> &op) { op_ = op; }
+  std::shared_ptr<OpType> Get() const { return op_; }
+
+ private:
+  std::shared_ptr<OpType> op_;
+};
+
+class BaseGraph {
+ public:
+  BaseGraph() = default;
+  virtual ~BaseGraph() {}
+};
+using BaseGraphPtr = std::shared_ptr<BaseGraph>;
+
+template <typename GraphType>
+class GraphGen : public BaseGraph {
+ public:
+  explicit GraphGen(const std::shared_ptr<GraphType> &graph) : graph_(graph) {}
+  void Set(const std::shared_ptr<GraphType> &graph) { graph_ = graph; }
+  std::shared_ptr<GraphType> Get() const { return graph_; }
+
+ private:
+  std::shared_ptr<GraphType> graph_;
+};
+
+template <typename T>
+static std::shared_ptr<T> GetRealOpPtr(const BaseOpPtr &base_op) {
+  MS_EXCEPTION_IF_NULL(base_op);
+  auto op_gen = dynamic_pointer_cast<OpGen<T>>(base_op);
+  MS_EXCEPTION_IF_NULL(op_gen);
+  auto real_op = op_gen->Get();
+  MS_EXCEPTION_IF_NULL(real_op);
+  return real_op;
+}
+
+using AttrFunc = std::function<void(const BaseOpPtr &, const ValuePtr &)>;
+using OutputFunc = std::function<OutHandler(const BaseOpPtr &)>;
+using InputOpFunc = std::function<void(const BaseOpPtr &, const BaseOpPtr &)>;
+using InputHandleFunc = std::function<void(const BaseOpPtr &, const OutHandler &)>;
+using CreateDynInputOpFunc = std::function<void(const BaseOpPtr &, unsigned int)>;
+using DynInputOpFunc = std::function<void(const BaseOpPtr &, unsigned int, const BaseOpPtr &)>;
+using DynInputHandleFunc = std::function<void(const BaseOpPtr &, unsigned int, const OutHandler &)>;
+using CreateDynOutputOpFunc = std::function<void(const BaseOpPtr &, unsigned int)>;
+using CreateDynSubGraphFunc = std::function<void(const BaseOpPtr &, unsigned int)>;
+using SubGraphFunc = std::function<void(const BaseOpPtr &, const BaseGraphPtr &)>;
+using DynSubGraphFunc = std::function<void(const BaseOpPtr &, unsigned int, const BaseGraphPtr &)>;
+using UpdateOutputDescFunc = std::function<void(const BaseOpPtr &, const BaseTensorDescPtr &)>;
+using UpdateDynOutputDescFunc = std::function<void(const BaseOpPtr &, unsigned int, const BaseTensorDescPtr &)>;
 
 struct AttrDesc {
   std::string name;
@@ -110,43 +153,51 @@ struct DynOutputDesc {
   UpdateDynOutputDescFunc update_dyn_output_desc;
 };
 
+using InputDescMap = mindspore::HashMap<int, InputDesc>;
+using DynInputDescMap = mindspore::HashMap<int, DynInputDesc>;
+using AttrDescMap = mindspore::HashMap<unsigned int, AttrDesc>;
+using OutputDescMap = mindspore::HashMap<int, OutputDesc>;
+using SubGraphDescMap = mindspore::HashMap<int, SubGraphDesc>;
+using DynSubGraphDescMap = mindspore::HashMap<int, DynSubGraphDesc>;
+
 class BaseOpAdapter {
  public:
   virtual ~BaseOpAdapter() {}
-  virtual OperatorPtr generate(const AnfNodePtr &anf) = 0;
-  virtual OperatorPtr generate(const std::string &type) { return std::make_shared<ge::Operator>(type); }
-  virtual OperatorPtr generateDynOutputOp(const AnfNodePtr &anf) { return nullptr; }
-  virtual void setDynamicOutputNum(const OperatorPtr &op, size_t dyn_output_size) { return; }
-  virtual int setSubgraph(const OperatorPtr &op, std::shared_ptr<std::vector<DfGraph>> subgraphs) = 0;
-  virtual int setSubgraph(const OperatorPtr &op, int index, const std::shared_ptr<std::vector<DfGraph>> &branches) = 0;
-  virtual int setInput(const OperatorPtr &op, int index, const OperatorPtr &input) = 0;
-  virtual int setInput(const OperatorPtr &op, int index, const OutHandler &handle) = 0;
-  virtual int setInput(const OperatorPtr &op, int index,
-                       const std::shared_ptr<std::vector<OutHandler>> &handler_vec) = 0;
-  virtual int setAttr(const OperatorPtr &op, const std::string &attrKey, const ValuePtr &attrValue) = 0;
-  virtual int setAttr(const OperatorPtr &op, const PrimitivePtr &prim) = 0;
-  virtual int setAttr(const OperatorPtr &op, const AnfNodePtr &node) = 0;
+  virtual BaseOpPtr Generate(const AnfNodePtr &anf) = 0;
+  virtual BaseOpPtr Generate(const std::string &type) { return nullptr; }
+  virtual BaseOpPtr GenerateDynOutputOp(const AnfNodePtr &anf) { return nullptr; }
+  virtual void SetDynamicOutputNum(const BaseOpPtr &op, size_t dyn_output_size) = 0;
+  virtual int SetSubgraph(const BaseOpPtr &op, std::shared_ptr<std::vector<BaseGraphPtr>> subgraphs) = 0;
+  virtual int SetSubgraph(const BaseOpPtr &op, int index,
+                          const std::shared_ptr<std::vector<BaseGraphPtr>> &branches) = 0;
+  virtual int SetInput(const BaseOpPtr &op, int index, const BaseOpPtr &input) = 0;
+  virtual int SetInput(const BaseOpPtr &op, int index, const OutHandler &handle) = 0;
+  virtual int SetInput(const BaseOpPtr &op, int index, const std::shared_ptr<std::vector<OutHandler>> &handler_vec) = 0;
+  virtual int SetAttr(const BaseOpPtr &op, const std::string &attrKey, const ValuePtr &attrValue) = 0;
+  virtual int SetAttr(const BaseOpPtr &op, const PrimitivePtr &prim) = 0;
+  virtual int SetAttr(const BaseOpPtr &op, const AnfNodePtr &node) = 0;
   virtual mindspore::HashMap<std::string, ValuePtr> GetExtraAttr() = 0;
   template <typename T, typename _ = typename std::enable_if<!std::is_base_of<Value, T>::value>::type>
-  int setAttr(const OperatorPtr &op, const std::string &attrKey, const std::shared_ptr<T> &attrValue) {
-    return setAttr(op, attrKey, MakeValue(attrValue));
+  int SetAttr(const BaseOpPtr &op, const std::string &attrKey, const std::shared_ptr<T> &attrValue) {
+    return SetAttr(op, attrKey, MakeValue(attrValue));
   }
   template <typename T, typename _ = typename std::enable_if<!is_shared_ptr<T>::value>::type>
-  int setAttr(const OperatorPtr &op, const std::string &attrKey, const T &attrValue) {
-    return setAttr(op, attrKey, MakeValue(attrValue));
+  int SetAttr(const BaseOpPtr &op, const std::string &attrKey, const T &attrValue) {
+    return SetAttr(op, attrKey, MakeValue(attrValue));
   }
-  virtual OutHandler getOutput(const OperatorPtr &op, int index) = 0;
-  virtual void updateOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
+  virtual OutHandler GetOutput(const BaseOpPtr &op, int index) = 0;
+  virtual void UpdateOutputDesc(const BaseOpPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
                                 const AnfNodePtr &node) = 0;
-  virtual const mindspore::HashMap<int, InputDesc> &getInputMap() = 0;
-  virtual const mindspore::HashMap<unsigned int, AttrDesc> &getInputAttrMap() = 0;
-  virtual const mindspore::HashMap<int, DynInputDesc> &getDynInputMap() = 0;
-  virtual const mindspore::HashMap<int, OutputDesc> &getOutputMap() = 0;
-  virtual const mindspore::HashMap<int, SubGraphDesc> &getSubgraphMap() = 0;
-  virtual const mindspore::HashMap<int, DynSubGraphDesc> &getDynSubgraphMap() = 0;
+  virtual const InputDescMap &GetInputMap() = 0;
+  virtual const AttrDescMap &GetInputAttrMap() = 0;
+  virtual const DynInputDescMap &GetDynInputMap() = 0;
+  virtual const OutputDescMap &GetOutputMap() = 0;
+  virtual const SubGraphDescMap &GetSubgraphMap() = 0;
+  virtual const DynSubGraphDescMap &GetDynSubgraphMap() = 0;
+
   void AddAttrToDrawGraph(const std::string &attr_str) { attrs_vec_.push_back(attr_str); }
   const std::vector<std::string> &GetAttrsFromDrawGraph() const { return attrs_vec_; }
-  void clearAttrVect() { attrs_vec_.clear(); }
+  void ClearAttrVect() { attrs_vec_.clear(); }
 
  private:
   std::vector<std::string> attrs_vec_;
@@ -165,10 +216,6 @@ enum AttrType {
   ATTR_LIST_ANY_INT,
   ATTR_ENUM
 };
-
-struct GeEnum {};
-struct TFType {};
-struct GEType {};
 
 // declare Any type
 template <typename T>

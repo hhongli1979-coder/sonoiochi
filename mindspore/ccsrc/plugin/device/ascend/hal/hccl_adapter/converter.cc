@@ -26,7 +26,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "utils/log_adapter.h"
 #include "mindspore/core/ops/core_ops.h"
-#include "include/transform/graph_ir/util.h"
+#include "include/transform/graph_ir/ascend/util.h"
 #include "plugin/device/ascend/hal/hccl_adapter/all_to_all_v_calc_param.h"
 
 namespace mindspore::hccl {
