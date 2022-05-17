@@ -20,7 +20,8 @@
 #include "mindapi/src/helper.h"
 #include "ops/unsorted_segment_max.h"
 #include "ops/unsorted_segment_min.h"
-
+#include "ops/unsorted_segment_prod.h"
+#include "ops/unsorted_segment_sum.h"
 namespace mindspore {
 namespace ops {
 namespace {
@@ -106,5 +107,9 @@ REGISTER_PRIMITIVE_EVAL_IMPL(UnsortedSegmentMax, prim::kPrimUnsortedSegmentMax, 
                              true);
 REGISTER_PRIMITIVE_EVAL_IMPL(UnsortedSegmentMin, prim::kPrimUnsortedSegmentMin, UnsortedSegmentArithmeticInfer, nullptr,
                              true);
+REGISTER_PRIMITIVE_EVAL_IMPL(UnsortedSegmentSum, prim::kPrimUnsortedSegmentSum, UnsortedSegmentArithmeticInfer, nullptr,
+                             true);
+REGISTER_PRIMITIVE_EVAL_IMPL(UnsortedSegmentProd, prim::kPrimUnsortedSegmentProd, UnsortedSegmentArithmeticInfer,
+                             nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
