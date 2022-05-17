@@ -40,7 +40,7 @@ def test_create_by_cell():
     Description: Call create_call_buildin_op to create a CallCell node.
     Expectation: Success.
     """
-    node = Node.create_call_buildin_op(FakeCell(), None, [ScopedValue.create_naming_value('x')],
+    node = Node.create_call_buildin_op(FakeCell(), None, None, [ScopedValue.create_naming_value('x')],
                                        ScopedValue.create_naming_value('new_conv'),
                                        [ScopedValue.create_naming_value('x'), ScopedValue.create_variable_value(1)],
                                        {"cool_boy": ScopedValue.create_naming_value('Naroto')}, 'new_conv')
@@ -89,7 +89,7 @@ def test_create_by_cell2():
     Description: Call create_call_buildin_op to create a CallCell node.
     Expectation: Success.
     """
-    node = Node.create_call_buildin_op(FakeCell2(), None, [ScopedValue.create_naming_value('x')],
+    node = Node.create_call_buildin_op(FakeCell2(), None, None, [ScopedValue.create_naming_value('x')],
                                        ScopedValue.create_naming_value('new_conv'),
                                        [ScopedValue.create_naming_value('x'), ScopedValue.create_naming_value("x"),
                                         ScopedValue.create_naming_value('x'), ScopedValue.create_naming_value("x"),
@@ -112,7 +112,7 @@ def test_create_by_cell3():
     Description: Call create_call_buildin_op to create a CallCell node.
     Expectation: Success.
     """
-    node = Node.create_call_buildin_op(FakeCell3(), None, [ScopedValue.create_naming_value('x')],
+    node = Node.create_call_buildin_op(FakeCell3(), None, None, [ScopedValue.create_naming_value('x')],
                                        ScopedValue.create_naming_value('new_conv'),
                                        [ScopedValue.create_naming_value('x'), ScopedValue.create_naming_value("x"),
                                         ScopedValue.create_naming_value('x'), ScopedValue.create_naming_value("x")],

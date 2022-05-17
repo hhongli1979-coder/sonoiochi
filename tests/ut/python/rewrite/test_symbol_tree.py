@@ -65,28 +65,28 @@ def create_symbol_tree():
     stree.set_init_func_ast(ast_init_func)
     stree.set_ast_root(ast_construct_func)
     stree.append_input_node(ast.arg(arg="x", annotation=None, type_comment=None), "x")
-    conv_node = Node.create_call_buildin_op(net.conv, ast_conv, [ScopedValue.create_naming_value("x")],
+    conv_node = Node.create_call_buildin_op(net.conv, None, ast_conv, [ScopedValue.create_naming_value("x")],
                                             ScopedValue.create_naming_value("conv", "self"),
                                             [ScopedValue.create_naming_value("x")],
                                             {},
                                             "conv")
     stree.append_origin_field(conv_node)
-    bn_node = Node.create_call_buildin_op(net.bn, ast_bn, [ScopedValue.create_naming_value("x")],
+    bn_node = Node.create_call_buildin_op(net.bn, None, ast_bn, [ScopedValue.create_naming_value("x")],
                                           ScopedValue.create_naming_value("bn", "self"),
                                           [ScopedValue.create_naming_value("x")], {},
                                           "bn")
     bn_node = stree.append_origin_field(bn_node)
-    relu1_node = Node.create_call_buildin_op(net.relu1, ast_relu1, [ScopedValue.create_naming_value("x")],
+    relu1_node = Node.create_call_buildin_op(net.relu1, None, ast_relu1, [ScopedValue.create_naming_value("x")],
                                              ScopedValue.create_naming_value("relu1", "self"),
                                              [ScopedValue.create_naming_value("x")],
                                              {}, "relu1")
     relu1_node = stree.append_origin_field(relu1_node)
-    relu2_node = Node.create_call_buildin_op(net.relu2, ast_relu2, [ScopedValue.create_naming_value("x")],
+    relu2_node = Node.create_call_buildin_op(net.relu2, None, ast_relu2, [ScopedValue.create_naming_value("x")],
                                              ScopedValue.create_naming_value("relu2", "self"),
                                              [ScopedValue.create_naming_value("x")],
                                              {}, "relu2")
     relu2_node = stree.append_origin_field(relu2_node)
-    relu3_node = Node.create_call_buildin_op(net.relu3, ast_relu3, [ScopedValue.create_naming_value("x")],
+    relu3_node = Node.create_call_buildin_op(net.relu3, None, ast_relu3, [ScopedValue.create_naming_value("x")],
                                              ScopedValue.create_naming_value("relu3", "self"),
                                              [ScopedValue.create_naming_value("x")],
                                              {}, "relu3")
@@ -114,7 +114,7 @@ def test_insert_node():
     assert len(relu2.get_normalized_args().values()) == 1
     assert relu1.get_targets()[0] == list(relu2.get_normalized_args().values())[0]
     input1 = 1
-    node = Node.create_call_buildin_op(Add(), None, [ScopedValue.create_naming_value('x')],
+    node = Node.create_call_buildin_op(Add(), None, None, [ScopedValue.create_naming_value('x')],
                                        ScopedValue.create_naming_value('new_conv'),
                                        [ScopedValue.create_naming_value('x'),
                                         ScopedValue.create_variable_value(input1)], {},
@@ -161,7 +161,7 @@ def test_insert_node_before_input():
     """
     stree, _, _, _ = create_symbol_tree()
     input1 = 1
-    node = Node.create_call_buildin_op(Add(), None, [ScopedValue.create_naming_value('x')],
+    node = Node.create_call_buildin_op(Add(), None, None, [ScopedValue.create_naming_value('x')],
                                        ScopedValue.create_naming_value('new_conv'),
                                        [ScopedValue.create_naming_value('x'),
                                         ScopedValue.create_variable_value(input1)], {},
@@ -328,8 +328,8 @@ def test_replace_one_to_one():
     assert get_symbol_tree_nodes_count(stree) == 7
 
     new_conv = Conv2d(16, 16, 5)
-    new_conv_node = NodeApi.create_call_cell(new_conv, [ScopedValue.create_naming_value("new_conv")],
-                                             bn.get_targets()).get_handler()
+    new_conv_node = NodeApi.create_call_op(new_conv, [ScopedValue.create_naming_value("new_conv")],
+                                           bn.get_targets()).get_handler()
     new_conv_node = stree.replace(relu1, [new_conv_node])
     assert get_symbol_tree_nodes_count(stree) == 7
     # check ast
@@ -368,10 +368,10 @@ def test_replace_one_to_multi():
     assert len(construct_ast.body) == 6
     assert get_symbol_tree_nodes_count(stree) == 7
 
-    new_conv_node = NodeApi.create_call_cell(Conv2d(16, 16, 5), [ScopedValue.create_naming_value("new_conv")],
-                                             bn.get_targets()).get_handler()
-    new_relu_node = NodeApi.create_call_cell(ReLU(), [ScopedValue.create_naming_value("new_relu")],
-                                             new_conv_node.get_targets()).get_handler()
+    new_conv_node = NodeApi.create_call_op(Conv2d(16, 16, 5), [ScopedValue.create_naming_value("new_conv")],
+                                           bn.get_targets()).get_handler()
+    new_relu_node = NodeApi.create_call_op(ReLU(), [ScopedValue.create_naming_value("new_relu")],
+                                           new_conv_node.get_targets()).get_handler()
     new_relu_node = stree.replace(relu1, [new_relu_node, new_conv_node])
     new_conv_node = new_relu_node.get_inputs()[0]
 

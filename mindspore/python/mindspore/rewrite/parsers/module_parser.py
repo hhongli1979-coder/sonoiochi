@@ -21,6 +21,7 @@ import inspect
 import astunparse
 
 from mindspore import log as logger
+from mindspore import nn
 from ..symbol_tree import SymbolTree
 from ..parser import Parser
 from ..parser_register import ParserRegister, reg_parser
@@ -75,12 +76,19 @@ class ModuleParser(Parser):
     def _add_import_to_module(module: ast.Module, origin_net):
         """Insert two groups of import nodes to ast.Module, common ones and those from class definition file."""
         module.body.insert(0, ast.Import([ast.alias(name='mindspore', asname=None)]))
-        module.body.insert(1, ast.ImportFrom(module='mindspore', names=[ast.alias(name='nn', asname=None)], level=0))
+        module.body.insert(1, ast.ImportFrom(module='mindspore', level=0,
+                                             names=[ast.alias(name='nn', asname=None),
+                                                    ast.alias(name='ms_function', asname=None)]))
         module.body.insert(2, ast.ImportFrom(module='mindspore.nn', names=[ast.alias(name='Cell', asname=None)],
                                              level=0))
         module.body.insert(3, ast.ImportFrom(module='mindspore.ops', names=[ast.alias(name='functional', asname='F')],
                                              level=0))
-        origin_net_source_code_file = inspect.getfile(type(origin_net))
+        module.body.insert(4, ast.ImportFrom(module='mindspore.ops', names=[ast.alias(name='operations', asname='P')],
+                                             level=0))
+        if isinstance(origin_net, nn.Cell):
+            origin_net_source_code_file = inspect.getfile(type(origin_net))
+        else:
+            origin_net_source_code_file = inspect.getfile(origin_net)
         if not os.path.exists(origin_net_source_code_file):
             raise RuntimeError("File ", origin_net_source_code_file, " not exist")
         try:
@@ -97,11 +105,12 @@ class ModuleParser(Parser):
     def process(self, stree: SymbolTree, node: ast.Module):
         """Process ast.ClassDef nodes in ast.Module."""
         ModuleParser._add_import_to_module(node, stree.get_origin_network())
-        class_ast = ModuleParser._find_class(node)
-        stree.set_class_ast(class_ast)
         for body in node.body:
             if isinstance(body, ast.ClassDef):
                 parser: Parser = ParserRegister.instance().get_parser(ast.ClassDef)
+                parser.process(stree, body)
+            elif isinstance(body, ast.FunctionDef):
+                parser: Parser = ParserRegister.instance().get_parser(ast.FunctionDef)
                 parser.process(stree, body)
             else:
                 logger.info(f"Ignoring unsupported node({astunparse.unparse(body)}) in ast.Module.")

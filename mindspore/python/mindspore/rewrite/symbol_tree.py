@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """SymbolTree class define of Rewrite according to forward function of a network."""
+
 from typing import Optional, Union, Tuple
 import os
 import sys
@@ -33,6 +34,8 @@ from .common.observer import Observer
 from .common.observable import Observable
 from .common.event import Event
 from .node_visitor import NodeVisitor
+from .net_type import NetType
+from .constants import GLOBAL_VARS_KEY_SUFFIX, HANDLER_FIELD_NAME
 
 
 class Position:
@@ -82,41 +85,59 @@ class SymbolTree(Observer, Observable):
         module_ast (ast.Module): An instance of ast.AST represents ast node of original network.
     """
 
-    def __init__(self, origin_network: Cell, module_ast: ast.Module):
+    def __init__(self, origin_network, module_ast: Optional[ast.Module] = None,
+                 class_ast: Optional[ast.ClassDef] = None, init_ast: Optional[ast.FunctionDef] = None,
+                 root_ast: Optional[ast.FunctionDef] = None):
         super().__init__()
         Observable.__init__(self)
-        origin_network_key = "handler"
         # init unique-namers
         self._target_namer = TargetNamer()
         self._node_name_namer = NodeNamer()
         # name or node would use as name of field, so name of origin network handler field should be added into \
         # _node_name_namer.
-        self._node_name_namer.add_name(origin_network_key)
         self._topo_mgr = TopoManager()
         self._topo_mgr.reg_observer(self)
 
-        self._global_vars: {str, object} = {origin_network_key: origin_network}
         self._nodes: {str, Node} = {}
         # parameters of forward method
         self._inputs: [Node] = []
-        self._ori_cls_name = type(origin_network).__name__
-        self._opt_cls_name = ClassNamer.instance().get_name(self._ori_cls_name)
-        self._origin_network = origin_network
-        self._module_ast: ast.Module = module_ast
-        self._class_ast: Optional[ast.ClassDef] = None
-        self._root_ast: Optional[ast.FunctionDef] = None
-        self._init_func_ast: Optional[ast.FunctionDef] = None
-
+        self._ori_cls_name = ""
+        self._opt_cls_name = ""
         # head node is always point to the first node(in source code order) of SymbolTree
         self._head = None
         # tail node is always point to the last node(in source code order) of SymbolTree
         self._tail = None
         self._return: Optional[Node] = None
-
         self._modified = False
         self._node_visitor = None
-
         self._tmp_file = None
+
+        self._module_ast: Optional[ast.Module] = module_ast
+        self._class_ast: Optional[ast.ClassDef] = class_ast
+        self._root_ast: Optional[ast.FunctionDef] = root_ast
+        self._init_func_ast: Optional[ast.FunctionDef] = init_ast
+        if isinstance(origin_network, Cell):  # cell network
+            self._net_type = NetType.CellNet
+            if not isinstance(self._module_ast, ast.Module):
+                raise RuntimeError("Please provide module_ast when network is a Cell-network")
+            self._global_vars: {str, object} = {HANDLER_FIELD_NAME: origin_network}
+            self._node_name_namer.add_name(HANDLER_FIELD_NAME)
+            self._origin_network = origin_network
+        else:  # func-block or functional
+            self._net_type = NetType.FunctionalNet
+            self._global_vars: {str, object} = {}
+            if not isinstance(self._root_ast, ast.FunctionDef):
+                raise RuntimeError("Please provide root_ast when network is a functional or a code-block")
+            self._ori_cls_name = self._root_ast.name
+            self._origin_network = origin_network
+
+    @classmethod
+    def from_cell_network(cls, origin_network: Cell, module_ast: ast.Module):
+        return cls(origin_network, module_ast=module_ast)
+
+    @classmethod
+    def from_functional_network(cls, func, module_ast: ast.Module, function_ast: ast.FunctionDef):
+        return cls(func, module_ast=module_ast, root_ast=function_ast)
 
     @staticmethod
     def _link_nodes_and_find_root(nodes: [Node]) -> Node:
@@ -186,6 +207,9 @@ class SymbolTree(Observer, Observable):
                 seen_class[type(sub_stree.get_origin_network())] = sub_stree._class_ast.name
                 allow_class_name.append(sub_stree._class_ast.name)
 
+    def get_net_type(self):
+        return self._net_type
+
     def finish_build(self):
         self.add_event(Event.TopologicalChangeEvent)
 
@@ -244,6 +268,11 @@ class SymbolTree(Observer, Observable):
                                         corresponding network class.
         """
         self._root_ast = ast_node
+        if self._net_type == NetType.FunctionalNet:
+            self._ori_cls_name = ast_node.name
+            self._opt_cls_name = ClassNamer.instance().get_name(self._ori_cls_name)
+            replacer = AstReplacer(self._root_ast)
+            replacer.replace_all(self._ori_cls_name, self._opt_cls_name)
 
     def get_class_ast(self):
         """
@@ -262,6 +291,11 @@ class SymbolTree(Observer, Observable):
             ast_node (ast.ClassDef): An instance of ast.ClassDef represents ast node of corresponding network class.
         """
         self._class_ast = ast_node
+        if self._net_type == NetType.CellNet:
+            self._ori_cls_name = ast_node.name
+            self._opt_cls_name = ClassNamer.instance().get_name(self._ori_cls_name)
+            replacer = AstReplacer(self._class_ast)
+            replacer.replace_all(self._ori_cls_name, self._opt_cls_name)
 
     def get_init_func_ast(self):
         """
@@ -487,6 +521,8 @@ class SymbolTree(Observer, Observable):
                 valid = False
             if not valid:
                 raise RuntimeError("Can not insert a node before or between parameters:", position)
+        if self._net_type == NetType.FunctionalNet and node.get_node_type() in (NodeType.CallCell, NodeType.Tree):
+            raise NotImplementedError("Functional symboltree not support to insert a CallCall or a Tree type node")
         # unique targets, name while insert node into symbol_tree
         node_name = self._node_name_namer.get_name(node)
         node.set_name(node_name)
@@ -495,41 +531,22 @@ class SymbolTree(Observer, Observable):
         self._unique_targets(node)
         self._insert_node(position, node)
         if isinstance(node, TreeNode):
+            # Sub-network in main-network is expressed as:
+            # self._subnet = SubNet(global_vars.get("subnet_args"))
+            # when subnet is changed, its class will change, take SubNet1 as new class-name, so code main-network
+            # also need to change:
+            # self._subnet = SubNet1(global_vars.get("subnet_args"))
+            # so a change in sub-network should also be identified as a change in main-network.
+            # so main-network should observe sub-network
             node.symbol_tree.reg_observer(self)
         if self._node_visitor:
             self._node_visitor.append_node(node)
         # update init-function-ast and construct-function-ast
         if insert_to_ast:
-            node.set_func(ScopedValue.create_naming_value(node_name, "self"))
-            node_ast = node.get_ast()
-            if not isinstance(node_ast, ast.Assign):
-                raise RuntimeError("Only support insert cell op now")
-            if isinstance(node, TreeNode):
-                global_vars_key = node.get_name() + "_args"
-                self.add_global_vars(global_vars_key, node.symbol_tree.get_global_vars())
-                args_call = AstModifier.create_call(ScopedValue.create_naming_value("get", "global_vars"),
-                                                    [ScopedValue.create_variable_value(global_vars_key)])
-                value = ast.Call(func=ast.Name(node.symbol_tree.get_opt_cls_name(), ast.Store(), lineno=0,
-                                               col_offset=0), args=[args_call], keywords=[], lineno=0, col_offset=0)
-
-                ast_target = ast.Name("self." + node.get_name(), ast.Store(), lineno=0, col_offset=0)
-                assign = ast.Assign(targets=[ast_target], value=value, lineno=0, col_offset=0)
-                AstModifier.insert_assign_ast_to_function(self._init_func_ast, assign)
-
-                AstModifier.insert_assign_ast_to_function(self._root_ast, node_ast,
-                                                          None if position is None else position.node.get_ast(),
-                                                          position.before_node)
-                sub_stree: SymbolTree = node.symbol_tree
-                from .symbol_tree_builder import SymbolTreeBuilder
-                SymbolTreeBuilder.merge_module_of_subtree(self, sub_stree)
+            if self._net_type == NetType.FunctionalNet:
+                self._insert_ast_to_functional_network(position, node)
             else:
-                AstModifier.insert_assign_to_function(self._init_func_ast,
-                                                      targets=[ScopedValue(ValueType.NamingValue, "self", node_name)],
-                                                      expr=ScopedValue(ValueType.NamingValue, "global_vars", "get"),
-                                                      args=[ScopedValue(ValueType.StringValue, "", node_name)])
-                AstModifier.insert_assign_ast_to_function(self._root_ast, node_ast,
-                                                          None if position is None else position.node.get_ast(),
-                                                          position.before_node)
+                self._insert_ast_to_cell_network(position, node)
             self._global_vars[node_name] = node.get_instance()
         return node
 
@@ -805,23 +822,26 @@ class SymbolTree(Observer, Observable):
         if self._init_func_ast:
             self._remove_unused_field()
         ast.fix_missing_locations(self._module_ast)
-        # Find all ast.ClassDef which can be export to code
-        # Replace duplicated ast.ClassDef reference in main-ClassDef
-        seen_class: {type, str} = {}
-        allow_class_name = [self._class_ast.name]
         replacers = []
-        SymbolTree._find_all_class_in_symboltree(self, seen_class, allow_class_name, replacers)
-        # Add all non-ClassDef body to gencode_module
-        # Add all ClassDef in allow_class_name to gencode_module
-        # Use gencode_module to generate code
-        bodies = []
-        for body in self._module_ast.body:
-            if not isinstance(body, ast.ClassDef):
-                bodies.append(body)
-                continue
-            if body.name in allow_class_name:
-                bodies.append(body)
-        gencode_module = ast.Module(body=bodies)
+        if self._net_type == NetType.CellNet:
+            # Find all ast.ClassDef which can be export to code
+            # Replace duplicated ast.ClassDef reference in main-ClassDef
+            seen_class: {type, str} = {}
+            allow_class_name = [self._class_ast.name]
+            SymbolTree._find_all_class_in_symboltree(self, seen_class, allow_class_name, replacers)
+            # Add all non-ClassDef body to gencode_module
+            # Add all ClassDef in allow_class_name to gencode_module
+            # Use gencode_module to generate code
+            bodies = []
+            for body in self._module_ast.body:
+                if not isinstance(body, ast.ClassDef):
+                    bodies.append(body)
+                    continue
+                if body.name in allow_class_name:
+                    bodies.append(body)
+            gencode_module = ast.Module(body=bodies)
+        else:
+            gencode_module = self._module_ast
         code = astunparse.unparse(gencode_module)
         # Restore main-ClassDef
         for replacer in replacers:
@@ -836,7 +856,9 @@ class SymbolTree(Observer, Observable):
             A network object.
         """
         cls = self._get_cls_through_file()
-        return cls(self._global_vars)
+        if self._net_type == NetType.CellNet:
+            return cls(self._global_vars)
+        return cls
 
     def _remove_unused_import(self):
         """remove unused import in self._module_ast"""
@@ -943,6 +965,37 @@ class SymbolTree(Observer, Observable):
                 if original_input is not None:
                     self.set_node_arg_by_node(todo, arg_idx, original_input)
         return root
+
+    def _insert_ast_to_functional_network(self, position: Optional[Position], node: Node):
+        """Insert corresponding ast while inserting a node into a FunctionalNet type SymbolTree."""
+        if node.get_node_type() != NodeType.CallPrimitive:
+            raise NotImplementedError("Functional symboltree only support to insert a CallPrimitive type node")
+        node_ast = node.get_ast()
+        if not isinstance(node_ast, ast.Assign):
+            raise RuntimeError("Only support insert call op now")
+        AstModifier.insert_assign_ast_to_function(self._root_ast, node_ast,
+                                                  None if position is None else position.node.get_ast(),
+                                                  position.before_node)
+
+    def _insert_ast_to_cell_network(self, position: Optional[Position], node: Node):
+        """Insert corresponding ast while inserting a node into a CellNet type SymbolTree."""
+        node_name = node.get_name()
+        node.set_func(ScopedValue.create_naming_value(node_name, "self"))
+        init_ast = node.get_init_ast()
+        call_ast = node.get_ast()
+        if not isinstance(call_ast, ast.Assign):
+            raise RuntimeError("Only support insert call op now")
+        if init_ast:
+            AstModifier.insert_assign_ast_to_function(self._init_func_ast, init_ast)
+        AstModifier.insert_assign_ast_to_function(self._root_ast, call_ast,
+                                                  None if position is None else position.node.get_ast(),
+                                                  position.before_node)
+        if isinstance(node, TreeNode):
+            global_vars_key = node.get_name() + GLOBAL_VARS_KEY_SUFFIX
+            self.add_global_vars(global_vars_key, node.symbol_tree.get_global_vars())
+            sub_stree: SymbolTree = node.symbol_tree
+            from .symbol_tree_builder import SymbolTreeBuilder
+            SymbolTreeBuilder.merge_module_of_subtree(self, sub_stree)
 
     def _unique_targets(self, node: Node):
         """

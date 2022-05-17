@@ -38,9 +38,9 @@ class SymbolTree:
 
     @classmethod
     def create(cls, network):
-        if not isinstance(network, Cell):
-            raise RuntimeError("Only support Cell-type-network now, ", network)
-        return cls(SymbolTreeBuilder(network).build())
+        if isinstance(network, Cell):
+            return cls(SymbolTreeBuilder().build_from_network(network))
+        return cls(SymbolTreeBuilder().build_from_functional(network))
 
     def get_handler(self) -> SymbolTreeImpl:
         """

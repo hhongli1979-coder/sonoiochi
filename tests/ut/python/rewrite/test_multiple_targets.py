@@ -20,6 +20,7 @@ from .utils import get_node_by_index
 
 class SubNet(Cell):
     """Sample cell which returns multiple features."""
+
     def __init__(self):
         """Init."""
         super().__init__()
@@ -35,6 +36,7 @@ class SubNet(Cell):
 
 class NetMultiTargets(Cell):
     """Test cls for multiple targets."""
+
     def __init__(self):
         """Init."""
         super(NetMultiTargets, self).__init__()

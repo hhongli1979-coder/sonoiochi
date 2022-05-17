@@ -25,6 +25,7 @@ from .api.scoped_value import ScopedValue, ValueType
 from .api.node_type import NodeType
 from .namespace import is_subtree
 from .ast_helpers.ast_replacer import AstReplacer
+from .constants import GLOBAL_VARS_KEY_SUFFIX, GLOBAL_VARS_NAME
 
 PASS_THROUGH_METHOD = ScopedValue.create_naming_value("PassThrough")
 
@@ -62,8 +63,9 @@ class Node:
       instance.
     """
 
-    def __init__(self, node_type: NodeType, ast_node: Optional[ast.AST], targets: [ScopedValue],
-                 func: Optional[ScopedValue], args: [ScopedValue], kwargs: {str: ScopedValue}, name: str, instance):
+    def __init__(self, node_type: NodeType, init_ast: Optional[ast.AST], call_ast: Optional[ast.AST],
+                 targets: [ScopedValue], func: Optional[ScopedValue], args: [ScopedValue], kwargs: {str: ScopedValue},
+                 name: str, instance):
         """
         Constructor of Node. Rewrite recommend invoking class method of Node to instantiate an instance of Node such
         as `create_call_op`, `create_call_method`, `create_python_node`, `create_input_node` and
@@ -71,8 +73,10 @@ class Node:
 
         Args:
             node_type (NodeType): A NodeType as type of Node.
-            ast_node (ast.AST, optional): An instance of ast.AST represents corresponding node in ast. `ast_node` should
-                not be None except when node type is Unknown.
+            init_ast (ast.AST, optional): An instance of ast.AST represents corresponding ast node in __init__ function
+                ast.
+            call_ast (ast.AST, optional): An instance of ast.AST represents corresponding ast node in forward function
+                ast. `call_ast` should not be None except when node type is Unknown.
             targets (list[ScopedValue]): A list of instance of ScopedValue. See detail in docstring of Node class.
             func (ScopedValue, optional): An instance of ScopedValue. See detail in docstring of Node class.
             args (list[ScopedValue]): A list of instance of ScopedValue. See detail in docstring of Node class.
@@ -82,7 +86,8 @@ class Node:
             instance: Object in network corresponding to this node.
         """
         self._node_type: NodeType = node_type
-        self._ast_node: Optional[ast.AST] = ast_node
+        self._init_ast: Optional[ast.AST] = init_ast
+        self._call_ast: Optional[ast.AST] = call_ast
         self._attribute: {str, object} = Node._get_cell_or_prim_op_attribute(instance)
         self._instance = instance
         self._name = name
@@ -102,9 +107,9 @@ class Node:
         self._belong_tree = None
 
     @classmethod
-    def create_call_buildin_op(cls, op: Union[Cell, Primitive], ast_node: Optional[ast.AST], targets: [ScopedValue],
-                               func: ScopedValue, args: [ScopedValue] = None, kwargs: {str: ScopedValue}=None,
-                               name: str = ""):
+    def create_call_buildin_op(cls, op: Union[Cell, Primitive], init_ast: Optional[ast.AST],
+                               call_ast: Optional[ast.AST], targets: [ScopedValue], func: ScopedValue,
+                               args: [ScopedValue] = None, kwargs: {str: ScopedValue}=None, name: str = ""):
         """
         Class method of Node. Instantiate an instance of node whose type is `CallCell` or `CallPrimitive`.
         A `CallCell` node represents an invoking to cell-op.
@@ -112,7 +117,10 @@ class Node:
 
         Args:
             op (Union[Cell, Primitive]): An instance of `Cell` or `Primitive` corresponding to this node.
-            ast_node ([ast.AST, optional]): An instance of ast.AST represents corresponding node in ast.
+            init_ast ([ast.AST, optional]): An instance of ast.AST represents corresponding ast node in __init__
+                function ast.
+            call_ast ([ast.AST, optional]): An instance of ast.AST represents corresponding ast node in forward function
+                ast.
             targets (list[ScopedValue]): A list of instance of `ScopedValue`. See detail in docstring of Node class.
             func ([ScopedValue, optional]): An instance of `ScopedValue`. See detail in docstring of Node class.
             args (list[ScopedValue]): A list of instance of `ScopedValue`. See detail in docstring of Node class.
@@ -126,13 +134,23 @@ class Node:
             raise ValueError("Input op is not a buildin op(Cell or Primitive): ", type(op))
         non_custom_args = Node._handle_custom_obj_in_args(args)
         non_custom_kwargs = Node._handle_custom_obj_in_kwargs(kwargs)
-        if ast_node is None:
-            ast_node = AstModifier.create_call_assign(targets, func, non_custom_args, non_custom_kwargs)
+        if init_ast is None:
+            if isinstance(op, Cell):  # Primitive op don't need to add fields in __init__ function.
+                init_ast = AstModifier.create_call_assign([ScopedValue.create_naming_value(name, "self")],
+                                                          ScopedValue.create_naming_value("get", GLOBAL_VARS_NAME),
+                                                          args=[ScopedValue.create_variable_value(name)], kwargs={})
+        if call_ast is None:
+            if isinstance(op, Cell):
+                call_ast = AstModifier.create_call_assign(targets, func, non_custom_args, non_custom_kwargs)
+            else:
+                func_call = AstModifier.create_call(ScopedValue.create_naming_value(type(op).__name__, "P"), [], {})
+                ast_node_call = AstModifier.create_call(func_call, non_custom_args, non_custom_kwargs)
+                call_ast = AstModifier.create_call_assign_from_call(targets, ast_node_call)
         if isinstance(op, Cell):
             node_type = NodeType.CallCell
         else:
             node_type = NodeType.CallPrimitive
-        return cls(node_type, ast_node, targets, func, args, kwargs, name, op)
+        return cls(node_type, init_ast, call_ast, targets, func, args, kwargs, name, op)
 
     @classmethod
     def create_call_method(cls, ast_node: Optional[ast.AST], targets: [Union[ScopedValue, str]],
@@ -161,7 +179,7 @@ class Node:
         new_targets = Node._handle_targets(targets)
         if ast_node is None:
             raise RuntimeError("Input ast_node is None")
-        return cls(NodeType.CallMethod, ast_node, new_targets, func, args, kwargs, name, None)
+        return cls(NodeType.CallMethod, None, ast_node, new_targets, func, args, kwargs, name, None)
 
     @classmethod
     def create_call_pass_through_method(cls, ast_node: Optional[ast.AST], targets: [Union[ScopedValue, str]],
@@ -180,7 +198,7 @@ class Node:
                 Name of node also used as field name in network class.
             instance: An object corresponding to this node in network.
         """
-        return cls(NodeType.Python, ast_node, None, None, [], {}, name, instance)
+        return cls(NodeType.Python, None, ast_node, None, None, [], {}, name, instance)
 
     @classmethod
     def create_input_node(cls, ast_node: ast.AST, arg_name: str, default: Optional[ScopedValue] = None, name: str = ""):
@@ -200,7 +218,7 @@ class Node:
             args = []
         else:
             args = [default]
-        return cls(NodeType.Input, ast_node, [target], None, args, {}, name, None)
+        return cls(NodeType.Input, None, ast_node, [target], None, args, {}, name, None)
 
     @classmethod
     def create_output_node(cls, ast_node: ast.AST, return_values: [str], name: str = "return"):
@@ -215,13 +233,13 @@ class Node:
                 Name of node also used as field name in network class.
         """
         real_return_values = ScopedValue.create_name_values(return_values)
-        return cls(NodeType.Output, ast_node, None, ScopedValue.create_naming_value("return"), real_return_values, {},
-                   name, None)
+        return cls(NodeType.Output, None, ast_node, None, ScopedValue.create_naming_value("return"), real_return_values,
+                   {}, name, None)
 
     @staticmethod
-    def create_call_op(op: Union[Cell, Primitive], ast_node: Optional[ast.AST], targets: [Union[ScopedValue, str]],
-                       func: Union[ScopedValue, str], args: [ScopedValue] = None, kwargs: {str: ScopedValue}=None,
-                       name: str = "", is_sub_net: bool = False):
+    def create_call_op(op: Union[Cell, Primitive], init_ast: Optional[ast.AST], call_ast: Optional[ast.AST],
+                       targets: [Union[ScopedValue, str]], func: Union[ScopedValue, str], args: [ScopedValue] = None,
+                       kwargs: {str: ScopedValue}=None, name: str = "", is_sub_net: bool = False):
         """
         Static method of Node. Instantiate an instance of node whose type is `CallCell` or `CallPrimitive`.
         If op is custom defined, it is treated by TreeNode.
@@ -230,7 +248,10 @@ class Node:
 
         Args:
             op (Union[Cell, Primitive]): An instance of `Cell` or `Primitive` corresponding to this node.
-            ast_node ([ast.AST, optional]): An instance of ast.AST represents corresponding node in ast.
+            init_ast ([ast.AST, optional]): An instance of ast.AST represents corresponding ast node in __init__
+                function ast.
+            call_ast ([ast.AST, optional]): An instance of ast.AST represents corresponding ast node in forward function
+                ast.
             targets (list[ScopedValue]): A list of instance of `ScopedValue`. See detail in docstring of Node class.
             func ([ScopedValue, optional]): An instance of `ScopedValue`. See detail in docstring of Node class.
             args (list[ScopedValue]): A list of instance of `ScopedValue`. See detail in docstring of Node class.
@@ -252,13 +273,13 @@ class Node:
         new_targets = Node._handle_targets(targets)
         if is_sub_net and is_subtree(cls_name):
             from .symbol_tree_builder import SymbolTreeBuilder
-            stb = SymbolTreeBuilder(op)
-            stree = stb.build()
+            stb = SymbolTreeBuilder()
+            stree = stb.build_from_network(op)
             replacer = AstReplacer(stree.get_class_ast())
             replacer.replace_all(stree.get_ori_cls_name(), stree.get_opt_cls_name())
-            return TreeNode.create_tree_node(stree, ast_node, new_targets, func, args, kwargs, name, op)
+            return TreeNode.create_tree_node(stree, init_ast, call_ast, new_targets, func, args, kwargs, name, op)
 
-        return Node.create_call_buildin_op(op, ast_node, new_targets, func, args, kwargs, name)
+        return Node.create_call_buildin_op(op, init_ast, call_ast, new_targets, func, args, kwargs, name)
 
     @staticmethod
     def _get_construct_arg_names(parameters):
@@ -478,30 +499,39 @@ class Node:
             A bool.
         """
         if isinstance(node, Node):
-            return self.has_same_ast(node._ast_node)
+            return self.has_same_ast(node._call_ast)
         if isinstance(node, ast.AST):
-            return id(self._ast_node) == id(node)
+            return id(self._call_ast) == id(node)
         return False
+
+    def get_init_ast(self) -> Optional[ast.AST]:
+        """
+        Getter of _init_ast.
+
+        Returns:
+            An instance of ast.AST if self._init_ast if not None else None.
+        """
+        return self._init_ast
 
     def get_ast(self) -> Optional[ast.AST]:
         """
-        Getter of _ast_node.
+        Getter of _call_ast.
 
         Returns:
-            An instance of ast.AST if self._ast_node if not None else None.
+            An instance of ast.AST if self._call_ast if not None else None.
         """
-        return self._ast_node
+        return self._call_ast
 
     def set_ast(self, ast_node: ast.AST):
         """
-        Setter of _ast_node.
+        Setter of _call_ast.
 
         Args:
-            ast_node (ast.AST): An instance of ast.AST as new value for _ast_node.
+            ast_node (ast.AST): An instance of ast.AST as new value for _call_ast.
         """
         if not isinstance(ast_node, ast.AST):
             raise TypeError("ast_node should be ast.AST, got: ", type(ast_node))
-        self._ast_node = ast_node
+        self._call_ast = ast_node
 
     def get_belong_symbol_tree(self):
         return self._belong_tree
@@ -946,15 +976,19 @@ class Node:
 
     def _sync_assign_func_to_ast(self):
         """Sync func of ast.Call of ast.Assign from self._name when NodeType is CallCell or CallPrimitive."""
-        if self._ast_node is None:
+        if self._call_ast is None:
             return
-        assign_ast = self._ast_node
+        assign_ast = self._call_ast
         if not isinstance(assign_ast, ast.Assign):
             raise TypeError("assign_ast should be ast.Assign, got: ", type(assign_ast))
         call_ast = assign_ast.value
         if not isinstance(call_ast, ast.Call):
             raise TypeError("call_ast should be ast.Call, got: ", type(call_ast))
         func_ast = call_ast.func
+        # CallPrimitive's _func not sync with ast.
+        # Because CallPrimitive op's ast func is fix like: P.Mul()(args, kwargs)
+        if not isinstance(func_ast, (ast.Name, ast.Attribute)):
+            return
         if not self._func.value:
             if isinstance(func_ast, ast.Name):
                 func_ast.id = self._func.value
@@ -973,9 +1007,9 @@ class Node:
 
     def _sync_assign_targets_to_ast(self):
         """Sync targets of ast.Assign from self._targets when NodeType is CallCell, CallPrimitive or CallMethod."""
-        if self._ast_node is None:
+        if self._call_ast is None:
             return
-        assign_ast = self._ast_node
+        assign_ast = self._call_ast
         if not isinstance(assign_ast, ast.Assign):
             raise TypeError("assign_ast should be ast.Assign, got: ", type(assign_ast))
         # update targets
@@ -1000,9 +1034,9 @@ class Node:
 
     def _sync_call_cell_args_to_ast(self):
         """Sync args of ast.Cell of ast.Assign from self._normalized_args when NodeType is CallCell or CallPrimitive."""
-        if self._ast_node is None:
+        if self._call_ast is None:
             return
-        assign_ast = self._ast_node
+        assign_ast = self._call_ast
         if not isinstance(assign_ast, ast.Assign):
             raise TypeError("assign_ast should be ast.Assign, got: ", type(assign_ast))
         assign_value = assign_ast.value
@@ -1063,9 +1097,9 @@ class Node:
 
     def _sync_call_method_args_to_ast(self):
         """Sync args of ast.Cell of ast.Assign from self._normalized_args when NodeType is CallMethod."""
-        if self._ast_node is None:
+        if self._call_ast is None:
             return
-        assign_ast = self._ast_node
+        assign_ast = self._call_ast
         if not isinstance(assign_ast, ast.Assign):
             raise TypeError("assign_ast should be ast.Assign, got: ", type(assign_ast))
         assign_value = assign_ast.value
@@ -1095,9 +1129,9 @@ class Node:
 
     def _sync_return_node_to_ast(self):
         """Sync return value of ast.Return from self._normalized_args when NodeType is Output."""
-        if self._ast_node is None:
+        if self._call_ast is None:
             return
-        return_ast = self._ast_node
+        return_ast = self._call_ast
         if not isinstance(return_ast, ast.Return):
             raise TypeError("return_ast should be ast.Return, got: ", type(return_ast))
         # update args
@@ -1134,8 +1168,8 @@ class Node:
 class TreeNode(Node):
     """Tree type Node who holds a handler of SymbolTree."""
 
-    def __init__(self, tree, ast_node: ast.AST, targets: [ScopedValue], func: Union[ScopedValue, str],
-                 args: [ScopedValue], kwargs: {str: ScopedValue}, name: str, instance):
+    def __init__(self, tree, init_ast: ast.AST, call_ast: ast.AST, targets: [ScopedValue],
+                 func: Union[ScopedValue, str], args: [ScopedValue], kwargs: {str: ScopedValue}, name: str, instance):
         """
         Constructor of Node. Rewrite recommend to invoking class method of Node to instantiate an instance of Node such
         as `create_call_buildin_op`, `create_call_method`, `create_python_node`, `create_input_node` and
@@ -1143,7 +1177,10 @@ class TreeNode(Node):
 
         Args:
             tree: An instance of SymbolTree represents a handler of sub-symbol-tree.
-            ast_node (ast.AST): An instance of ast.AST represents corresponding node in ast.
+            init_ast (ast.AST): An instance of ast.AST represents corresponding ast node in __init__
+                function ast.
+            call_ast (ast.AST): An instance of ast.AST represents corresponding ast node in forward function
+                ast.
             targets (list[ScopedValue]): A list of instance of ScopedValue. See detail in docstring of Node class.
             func ([ScopedValue, optional]): An instance of ScopedValue. See detail in docstring of Node class.
             args (list[ScopedValue]): A list of instance of ScopedValue. See detail in docstring of Node class.
@@ -1154,19 +1191,23 @@ class TreeNode(Node):
         """
         if isinstance(func, str):
             func = ScopedValue.create_naming_value(func)
-        super().__init__(NodeType.Tree, ast_node, targets, func, args, kwargs, name, instance)
+        super().__init__(NodeType.Tree, init_ast, call_ast, targets, func, args, kwargs, name, instance)
         self.symbol_tree = tree
 
     @classmethod
-    def create_tree_node(cls, tree, ast_node: ast.AST, targets: [ScopedValue], func: ScopedValue, args: [ScopedValue],
-                         kwargs: {str: ScopedValue}, name: str = "", instance=None):
+    def create_tree_node(cls, tree, init_ast: Optional[ast.AST], call_ast: Optional[ast.AST], targets: [ScopedValue],
+                         func: ScopedValue, args: [ScopedValue], kwargs: {str: ScopedValue}, name: str = "",
+                         instance=None):
         """
         Class method of TreeNode. Instantiate an instance of node whose type is Tree. A Tree node represents an invoking
         to sub-network.
 
         Args:
             tree: An instance of SymbolTree represents a handler of sub-symbol-tree.
-            ast_node (ast.AST): An instance of ast.AST represents corresponding node in ast.
+            init_ast ([ast.AST, optional]): An instance of ast.AST represents corresponding ast node in __init__
+                function ast.
+            call_ast ([ast.AST, optional]): An instance of ast.AST represents corresponding ast node in forward function
+                ast.
             targets (list[ScopedValue]): A list of instance of ScopedValue. See detail in docstring of Node class.
             func ([ScopedValue, optional]): An instance of ScopedValue. See detail in docstring of Node class.
             args (list[ScopedValue]): A list of instance of ScopedValue. See detail in docstring of Node class.
@@ -1180,6 +1221,16 @@ class TreeNode(Node):
             raise ValueError("Argument instance should be a Cell: ", type(instance))
         non_custom_args = Node._handle_custom_obj_in_args(args)
         non_custom_kwargs = Node._handle_custom_obj_in_kwargs(kwargs)
-        if ast_node is None:
-            ast_node = AstModifier.create_call_assign(targets, func, non_custom_args, non_custom_kwargs)
-        return cls(tree, ast_node, targets, func, args, kwargs, name, instance)
+        if init_ast is None:
+            global_vars_key = name + GLOBAL_VARS_KEY_SUFFIX
+            args_call = AstModifier.create_call(ScopedValue.create_naming_value("get", GLOBAL_VARS_NAME),
+                                                [ScopedValue.create_variable_value(global_vars_key)])
+            value = ast.Call(func=ast.Name(tree.get_opt_cls_name(), ast.Store(), lineno=0, col_offset=0),
+                             args=[args_call], keywords=[], lineno=0, col_offset=0)
+
+            ast_target = ast.Attribute(value=ast.Name(id="self", ctx=ast.Store()), attr=name, ctx=ast.Store())
+            init_ast = ast.Assign(targets=[ast_target], value=value, lineno=0, col_offset=0)
+            ast.fix_missing_locations(init_ast)
+        if call_ast is None:
+            call_ast = AstModifier.create_call_assign(targets, func, non_custom_args, non_custom_kwargs)
+        return cls(tree, init_ast, call_ast, targets, func, args, kwargs, name, instance)

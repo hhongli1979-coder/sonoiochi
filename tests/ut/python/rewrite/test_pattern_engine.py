@@ -76,7 +76,7 @@ def test_one_to_one_pattern():
             assert bn_node is not None
 
             conv = Conv2d(16, 16, 3)
-            conv_node = Node.create_call_cell(conv, ['x1'], bn_node.get_args(), bn_node.get_kwargs())
+            conv_node = Node.create_call_op(conv, ['x1'], bn_node.get_args(), bn_node.get_kwargs())
             return [conv_node]
 
     class BnReplace(PatternEngine):
@@ -149,9 +149,9 @@ def test_one_to_multi_chain_pattern():
             # Replacement should ensure target is unique in result
             # Replacement should ensure args and kwargs are well set by topological relation
             conv1 = Conv2d(16, 16, 3)
-            conv_node1 = Node.create_call_cell(conv1, ['x1'], bn_node.get_args(), bn_node.get_kwargs())
+            conv_node1 = Node.create_call_op(conv1, ['x1'], bn_node.get_args(), bn_node.get_kwargs())
             conv2 = Conv2d(16, 16, 5)
-            conv_node2 = Node.create_call_cell(conv2, ['x2'], [ScopedValue.create_naming_value('x1')])
+            conv_node2 = Node.create_call_op(conv2, ['x2'], [ScopedValue.create_naming_value('x1')])
             return [conv_node1, conv_node2]
 
     class BnReplace(PatternEngine):
@@ -264,17 +264,17 @@ def test_tree_pattern():
 
             # can not use add_node here
             new_add1 = Add()
-            new_add1_node = Node.create_call_cell(new_add1, ['new_add_1'], add_node.get_args(), add_node.get_kwargs())
+            new_add1_node = Node.create_call_op(new_add1, ['new_add_1'], add_node.get_args(), add_node.get_kwargs())
             new_relu1 = ReLU()
-            new_relu1_node = Node.create_call_cell(new_relu1, ['new_relu_1'],
-                                                   [ScopedValue.create_naming_value('new_add_1')])
+            new_relu1_node = Node.create_call_op(new_relu1, ['new_relu_1'],
+                                                 [ScopedValue.create_naming_value('new_add_1')])
             new_relu2 = ReLU()
-            new_relu2_node = Node.create_call_cell(new_relu2, ['new_relu_2'],
-                                                   [ScopedValue.create_naming_value('new_add_1')])
+            new_relu2_node = Node.create_call_op(new_relu2, ['new_relu_2'],
+                                                 [ScopedValue.create_naming_value('new_add_1')])
             new_add2 = Add()
-            new_add2_node = Node.create_call_cell(new_add2, ['new_add_2'],
-                                                  [ScopedValue.create_naming_value('new_relu_1'),
-                                                   ScopedValue.create_naming_value('new_relu_2')])
+            new_add2_node = Node.create_call_op(new_add2, ['new_add_2'],
+                                                [ScopedValue.create_naming_value('new_relu_1'),
+                                                 ScopedValue.create_naming_value('new_relu_2')])
             return [new_add1_node, new_relu1_node, new_relu2_node, new_add2_node]
 
     class AddReluPattern(PatternEngine):
@@ -442,10 +442,10 @@ class MultiInputPattern(PatternEngine):
 
             # can not use add_node here
             new_add1 = Add()
-            new_add1_node = Node.create_call_cell(new_add1, ['new_add1'], [arg1, arg2])
+            new_add1_node = Node.create_call_op(new_add1, ['new_add1'], [arg1, arg2])
             new_add2 = Add()
-            new_add2_node = Node.create_call_cell(new_add2, ['new_add2'], [ScopedValue.create_naming_value('new_add1'),
-                                                                           arg3])
+            new_add2_node = Node.create_call_op(new_add2, ['new_add2'], [ScopedValue.create_naming_value('new_add1'),
+                                                                         arg3])
             return [new_add1_node, new_add2_node]
 
     def __init__(self):

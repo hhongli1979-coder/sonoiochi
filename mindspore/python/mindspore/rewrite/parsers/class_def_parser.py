@@ -18,11 +18,16 @@ import ast
 import astunparse
 from mindspore import log as logger
 from mindspore._extends.parse.namespace import CellNamespace
+
+from ..common.event import Event
 from ..symbol_tree import SymbolTree
 from ..parser import Parser
 from ..parser_register import ParserRegister, reg_parser
 from ..api.scoped_value import ScopedValue
-from ..ast_helpers import AstReplacer, AstModifier
+from ..ast_helpers import AstModifier
+from ..constants import HANDLER_FIELD_NAME, GLOBAL_VARS_NAME, GLOBAL_VARS_KEY_SUFFIX
+from ..node import Node
+from ..api.node_type import NodeType
 
 
 class AstScopeChecker:
@@ -116,15 +121,6 @@ class ClassDefParser(Parser):
         op = getattr(ori_net, field)
         return not type(op).__name__ in self._cell_namespace
 
-    def _process_init_func_ast(self, stree: SymbolTree, init_ast: ast.FunctionDef):
-        """Process init func"""
-        super_index = ClassDefParser._find_super_expr_of_init_func(init_ast)
-        ClassDefParser._modify_arguments_of_init_func(init_ast)
-        self._replace_ori_field_of_init_func(stree, init_ast.body, super_index)
-        # re-find super_index for init_func changed in _replace_ori_field_of_init_func
-        super_index = ClassDefParser._find_super_expr_of_init_func(init_ast)
-        ClassDefParser._insert_handler_to_init_func(init_ast, super_index)
-
     @staticmethod
     def _find_super_expr_of_init_func(ast_init_fn: ast.FunctionDef) -> int:
         """Find index of super(XXnet).__init__() in body of init ast.FunctionDef"""
@@ -184,7 +180,81 @@ class ClassDefParser(Parser):
         for counter, index in enumerate(body_index_to_be_deleted):
             bodies.pop(index - counter)
 
-    def _replace_ori_field_of_init_func(self, stree: SymbolTree, bodies: [], super_index: int):
+    @staticmethod
+    def _insert_handler_to_init_func(ast_init_fn: ast.FunctionDef, super_index):
+        """Insert 'self._handler = global_vars.get('_handler')' to init ast.FunctionDef.body"""
+        if super_index == -1:
+            super_index = 0
+        AstModifier.insert_assign_to_function(ast_init_fn, [ScopedValue.create_naming_value(HANDLER_FIELD_NAME,
+                                                                                            "self")],
+                                              ScopedValue.create_naming_value("get", GLOBAL_VARS_NAME),
+                                              [ScopedValue.create_variable_value(HANDLER_FIELD_NAME)], None,
+                                              ast_init_fn.body[super_index], False)
+
+    def process(self, stree: SymbolTree, node: ast.ClassDef):
+        """
+        Parse init and construct in ast.ClassDef.
+
+        Args:
+            stree ([SymbolTree]): Symbol Tree under parsing.
+            node ([ast.ClassDef]): An ast.ClassDef node.
+        """
+        stree.set_class_ast(node)
+
+        for body in node.body:
+            if isinstance(body, ast.FunctionDef):
+                if body.name == "__init__":
+                    stree.set_init_func_ast(body)
+                elif body.name == "construct":
+                    parser: Parser = ParserRegister.instance().get_parser(ast.FunctionDef)
+                    parser.process(stree, body)
+                else:
+                    logger.info(
+                        "Ignoring ast.FunctionDef in ast.ClassDef except __init__ and construct function: %s",
+                        body.name)
+            else:
+                logger.info("Ignoring unsupported node(%s) in ast.ClassDef.", type(body).__name__)
+
+        edited = []
+        for rw_node in stree.nodes():
+            rw_node: Node = rw_node
+            if rw_node.get_node_type() == NodeType.Tree:
+                sub_tree: SymbolTree = rw_node.symbol_tree
+                class_name = sub_tree.get_opt_cls_name()
+                init_ast = rw_node.get_init_ast()
+                edited.append(init_ast)
+                call_ast = rw_node.get_ast()
+                call = call_ast.value
+                func_name = call.func.attr
+                global_vars_key = func_name + GLOBAL_VARS_KEY_SUFFIX
+                stree.add_global_vars(global_vars_key, sub_tree.get_global_vars())
+                args_call = AstModifier.create_call(ScopedValue.create_naming_value("get", GLOBAL_VARS_NAME),
+                                                    [ScopedValue.create_variable_value(global_vars_key)])
+                init_ast.value = ast.Call(func=ast.Name(class_name, ast.Store()), args=[args_call], keywords=[])
+                stree.on_change(Event.CodeChangeEvent)
+            elif rw_node.get_node_type() in (NodeType.CallCell, NodeType.CallPrimitive):
+                init_ast = rw_node.get_init_ast()
+                if not isinstance(init_ast, ast.Assign):
+                    continue
+                edited.append(init_ast)
+                target: ast.Attribute = init_ast.targets[0]
+                field_name = target.attr
+                init_ast.value = ast.Call(ast.Name('getattr', ast.Load()),
+                                          [ast.Attribute(ast.Name('self', ast.Load()), HANDLER_FIELD_NAME, ast.Load()),
+                                           ast.Constant(value=field_name, kind=None)], [])
+
+        self._process_init_func_ast(stree, stree.get_init_func_ast(), edited)
+
+    def _process_init_func_ast(self, stree: SymbolTree, init_ast: ast.FunctionDef, edited_ast: []):
+        """Process init func"""
+        ClassDefParser._modify_arguments_of_init_func(init_ast)
+        super_index = ClassDefParser._find_super_expr_of_init_func(init_ast)
+        self._replace_ori_field_of_init_func(stree, init_ast.body, super_index, edited_ast)
+        # re-find super_index for init_func changed in _replace_ori_field_of_init_func
+        super_index = ClassDefParser._find_super_expr_of_init_func(init_ast)
+        ClassDefParser._insert_handler_to_init_func(init_ast, super_index)
+
+    def _replace_ori_field_of_init_func(self, stree: SymbolTree, bodies: [], super_index: int, edited: []):
         """
         Replace original field in init func to self.XX = getattr(self._handler, "XX").
         Only keep following two kinds of ast nodes in bodies right now:
@@ -197,17 +267,19 @@ class ClassDefParser(Parser):
 
         Raises:
             RuntimeError: Not support multi-targets in assign.
-            RuntimeError: Only support target.value in [ast.Name] in assign node.
+            NotImplementedError: Only support target.value in [ast.Name] in assign node.
         """
         body_index_to_be_deleted = []
         scope_checker = AstScopeChecker("self")
         for body_index, body in enumerate(bodies):
             if body_index == super_index:
                 continue  # ignoring super.__init__()
+            if body in edited:
+                continue
             if isinstance(body, ast.If):
                 if scope_checker.check(body.test):
-                    self._replace_ori_field_of_init_func(stree, body.body, -1)
-                    self._replace_ori_field_of_init_func(stree, body.orelse, -1)
+                    self._replace_ori_field_of_init_func(stree, body.body, -1, edited)
+                    self._replace_ori_field_of_init_func(stree, body.orelse, -1, edited)
                     continue
                 else:
                     logger.info("Ignoring un-eval-able if: %s", astunparse.unparse(body.test))
@@ -221,56 +293,17 @@ class ClassDefParser(Parser):
                 body_index_to_be_deleted.append(body_index)
                 continue
             if not isinstance(target.value, ast.Name):
-                raise RuntimeError("Only support target.value in ast.Name now!")
+                raise NotImplementedError("Only support target.value in ast.Name now!")
             target_value: ast.Name = target.value
             if target_value.id != "self":
                 body_index_to_be_deleted.append(body_index)
                 continue
             field_name = target.attr
             body.value = ast.Call(ast.Name('getattr', ast.Load()),
-                                  [ast.Attribute(ast.Name('self', ast.Load()), '_handler', ast.Load()),
+                                  [ast.Attribute(ast.Name('self', ast.Load()), HANDLER_FIELD_NAME, ast.Load()),
                                    ast.Constant(value=field_name, kind=None)], [])
         for counter, index in enumerate(body_index_to_be_deleted):
             bodies.pop(index - counter)
         ClassDefParser._remove_empty_ast_in_init_func(bodies)
-
-    @staticmethod
-    def _insert_handler_to_init_func(ast_init_fn: ast.FunctionDef, super_index):
-        """Insert 'self._handler = global_vars.get('handler')' to init ast.FunctionDef.body"""
-        if super_index == -1:
-            super_index = 0
-        AstModifier.insert_assign_to_function(ast_init_fn, [ScopedValue.create_naming_value("_handler", "self")],
-                                              ScopedValue.create_naming_value("get", "global_vars"),
-                                              [ScopedValue.create_variable_value("handler")], None,
-                                              ast_init_fn.body[super_index], False)
-
-    def process(self, stree: SymbolTree, node: ast.ClassDef):
-        """
-        Parse init and construct in ast.ClassDef.
-
-        Args:
-            stree ([SymbolTree]): Symbol Tree under parsing.
-            node ([ast.ClassDef]): An ast.ClassDef node.
-        """
-        replacer = AstReplacer(node)
-        replacer.replace_all(stree.get_ori_cls_name(), stree.get_opt_cls_name())
-
-        stree.set_class_ast(node)
-
-        for body in node.body:
-            if isinstance(body, ast.FunctionDef):
-                if body.name == "__init__":
-                    self._process_init_func_ast(stree, body)
-                    stree.set_init_func_ast(body)
-                elif body.name == "construct":
-                    parser: Parser = ParserRegister.instance().get_parser(ast.FunctionDef)
-                    parser.process(stree, body)
-                else:
-                    logger.info(
-                        "Ignoring ast.FunctionDef in ast.ClassDef except __init__ and construct function: %s",
-                        body.name)
-            else:
-                logger.info("Ignoring unsupported node(%s) in ast.ClassDef.", type(body).__name__)
-
 
 g_classdef_parser = reg_parser(ClassDefParser())

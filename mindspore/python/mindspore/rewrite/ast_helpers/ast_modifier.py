@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Ast utils for create or update ast node."""
-from typing import Optional
+from typing import Optional, Union
 import ast
 
 from ..api.scoped_value import ScopedValue, ValueType
@@ -187,7 +187,7 @@ class AstModifier(ast.NodeTransformer):
     def create_call_assign(targets: [ScopedValue], expr: ScopedValue, args: [ScopedValue],
                            kwargs: {str, ScopedValue}) -> ast.Assign:
         """
-        Create an instance of ast.Assign whose value must ba a ast.Call.
+        Create an instance of ast.Assign whose value must ba an ast.Call.
 
         Args:
             targets ([ScopedValue]): Targets of ast.Assign.
@@ -197,25 +197,133 @@ class AstModifier(ast.NodeTransformer):
 
         Returns:
             An instance of ast.Assign.
+        """
+
+        call = AstModifier.create_call(expr, args, kwargs)
+        return AstModifier.create_call_assign_from_call(targets, call)
+
+    @staticmethod
+    def create_call_assign_from_call(targets: [ScopedValue], call: ast.Call) -> ast.Assign:
+        """
+        Create an instance of ast.Assign whose value must ba an ast.Call.
+
+        Args:
+            targets ([ScopedValue]): Targets of ast.Assign.
+            call (ast.Call): Value of new ast.Assign.
+
+        Returns:
+            An instance of ast.Assign.
 
         Raises:
             RuntimeError: If 'targets' is None.
             RuntimeError: If value_type of element of 'targets' is not ValueType.NamingValue.
-
-            RuntimeError: If length of 'targets' is not 1. Multi-targets will be support in the future.
+            NotImplementedError: If length of 'targets' is not 1. Multi-targets will be support in the future.
         """
         if targets is None or len(targets) != 1:
-            raise RuntimeError("Only support one target in insert_cell_to_init now")
+            raise NotImplementedError("Only support one target in insert_cell_to_init now")
         if targets[0].type != ValueType.NamingValue:
             raise RuntimeError("Target must be a right-value, got: ", targets[0])
         if targets[0].scope:
             ast_target = ast.Attribute(ast.Name(targets[0].scope, ast.Load()), targets[0].value, ast.Store())
         else:
             ast_target = ast.Name(targets[0].value, ast.Store())
-        call = AstModifier.create_call(expr, args, kwargs)
+
         result = ast.Assign(targets=[ast_target], value=call)
         ast.fix_missing_locations(result)
         return result
+
+    @staticmethod
+    def create_call(expr: Union[ScopedValue, ast.AST], args: [ScopedValue] = None, kwargs: {str: ScopedValue}=None) -> \
+            ast.Call:
+        """
+        Create an instance of ast.Call.
+
+        Args:
+            expr (Union[ScopedValue, ast.AST]): Func of ast.Call.
+            args ([ScopedValue]): Args of ast.Call.
+            kwargs ({str, ScopedValue}): Kwargs of ast.Call.
+
+        Returns:
+            An instance of ast.Call.
+        """
+
+        ast_func = AstModifier._create_call_func(expr)
+        ast_args = AstModifier._create_call_args(args)
+        keywords = AstModifier._create_call_kwargs(kwargs)
+        result = ast.Call(func=ast_func, args=ast_args, keywords=keywords)
+        ast.fix_missing_locations(result)
+        return result
+
+    @staticmethod
+    def update_arg_value(src_argument: ScopedValue, dst_ast: ast.AST):
+        """
+        Update 'arg_value' by 'input_argument'
+
+        Args:
+            src_argument (ScopedValue): An instance of ScopedValue represents new argument.
+            dst_ast (ast.AST): Targets of ast.Assign.
+
+        Raises:
+            TypeError: Input src_argument is not a ScopedValue
+            RuntimeError: If 'dst_ast' is an instance of ast.Constant but type of 'src_argument' is not
+                ValueType.IntValue, ValueType.FloatValue or ValueType.StringValue.
+            RuntimeError: If 'dst_ast' is an instance of ast.Name or ast.Attribute but type of 'src_argument' is not
+                ValueType.NamingValue.
+            RuntimeError: When 'dst_ast' is an instance of ast.Name, scope of 'src_argument' is not empty.
+            RuntimeError: When 'dst_ast' is an instance of ast.Attribute, value of 'dst_ast' is not an instance of
+                ast.Name.
+            RuntimeError: If 'dst_ast' is an instance of ast.Tuple but type of 'src_argument' is not
+                ValueType.TupleValue.
+            NotImplementedError: If 'dst_ast' is not an instance of ast.Constant, ast.Name, ast.Attribute, ast.Num,
+                ast.Str or ast.Tuple.
+            RuntimeError: When 'dst_ast' is an instance of ast.Tuple, length of elts of 'dst_ast' is not equal to length
+                of value of 'src_argument'.
+        """
+        if not isinstance(src_argument, ScopedValue):
+            raise TypeError("src_argument should be ScopedValue, got: ", type(src_argument))
+        if isinstance(dst_ast, ast.Constant):
+            if src_argument.type not in [ValueType.IntValue, ValueType.FloatValue, ValueType.StringValue]:
+                raise RuntimeError("src_argument should be a IntValue, FloatValue or StringValue, got:",
+                                   str(src_argument.type))
+            dst_ast.value = src_argument.value
+            return
+        if isinstance(dst_ast, ast.Num):
+            if src_argument.type not in [ValueType.IntValue, ValueType.FloatValue]:
+                raise RuntimeError("src_argument should be a IntValue or FloatValue, got:",
+                                   str(src_argument.type))
+            dst_ast.n = src_argument.value
+            return
+        if isinstance(dst_ast, ast.Str):
+            if src_argument.type != ValueType.StringValue:
+                raise RuntimeError("src_argument should be a IntValue or FloatValue, got:",
+                                   str(src_argument.type))
+            dst_ast.s = src_argument.value
+            return
+        if isinstance(dst_ast, ast.Name):
+            if src_argument.type not in [ValueType.NamingValue, ValueType.StringValue]:
+                raise RuntimeError("src_argument.type should be ValueType.NamingValue or ValueType.StringValue.")
+            if src_argument.scope:
+                raise RuntimeError("src_argument.scope should be empty")
+            dst_ast.id = src_argument.value
+            return
+        if isinstance(dst_ast, ast.Attribute):
+            if src_argument.type != ValueType.NamingValue:
+                raise RuntimeError("src_argument.type should equal to ValueType.NamingValue")
+            attr_value = dst_ast.value
+            if not isinstance(attr_value, ast.Name):
+                raise RuntimeError("Only support ast.Name as value of attribute ", type(attr_value))
+            attr_value.id = src_argument.scope
+            dst_ast.attr = src_argument.value
+            return
+        if isinstance(dst_ast, ast.Tuple):
+            if src_argument.type != ValueType.TupleValue:
+                raise RuntimeError("src_argument.type should equal to ValueType.TupleValue")
+            if len(src_argument.value) != len(dst_ast.elts):
+                raise RuntimeError("src_argument.value and elts in ast should have same length")
+            for elt_index, elt in enumerate(dst_ast.elts):
+                AstModifier.update_arg_value(src_argument.value[elt_index], elt)
+            return
+        raise NotImplementedError("keyword value type is not supported", type(dst_ast))
 
     @staticmethod
     def _create_call_args(args: [ScopedValue]) -> [ast.AST]:
@@ -289,94 +397,30 @@ class AstModifier(ast.NodeTransformer):
         return results
 
     @staticmethod
-    def create_call(expr: ScopedValue, args: [ScopedValue] = None, kwargs: {str: ScopedValue}=None) -> ast.Call:
+    def _create_call_func(expr: Union[ScopedValue, ast.AST]) -> ast.AST:
         """
-        Create an instance of ast.Call.
+        Create an ast.AST as func of ast.Call.
 
         Args:
-            expr (ScopedValue): Func of ast.Call.
-            args ([ScopedValue]): Args of ast.Call.
-            kwargs ({str, ScopedValue}): Kwargs of ast.Call.
+            expr (Union[ScopedValue, ast.AST]): Func of ast.Call.
 
         Returns:
-            An instance of ast.Call.
+            A list of ast.AST as args of ast.Call.
 
         Raises:
-            RuntimeError: If value_type of 'expr' is ValueType.CustomObjValue.
-            RuntimeError: If value_type of 'expr' is not ValueType.NamingValue.
-            TypeError: If expr is not an instance of ScopedValue.
+            TypeError: If `expr` neither an instance of `ScopedValue` nor an instance of ast.AST.
+            ValueError: If value_type of 'expr' is not `ValueType.NamingValue` when `expr` is an instance of
+                `ScopedValue`.
         """
-        if not isinstance(expr, ScopedValue):
-            raise TypeError("expr should be ScopedValue, got: ", type(expr))
-        if expr.type == ValueType.CustomObjValue:
-            raise RuntimeError("Please handle custom-object first")
-        if expr.type != ValueType.NamingValue:
-            raise RuntimeError("Expr must not be a constant, because constant can not been called: ", expr.type)
-        if expr.scope:
-            ast_func = ast.Attribute(ast.Name(expr.scope, ast.Load()), expr.value, ast.Store())
-        else:
-            ast_func = ast.Name(expr.value, ast.Store())
 
-        ast_args = AstModifier._create_call_args(args)
-        keywords = AstModifier._create_call_kwargs(kwargs)
-        result = ast.Call(func=ast_func, args=ast_args, keywords=keywords)
-        ast.fix_missing_locations(result)
-        return result
-
-    @staticmethod
-    def update_arg_value(src_argument: ScopedValue, dst_ast: ast.AST):
-        """
-        Update 'arg_value' by 'input_argument'
-
-        Args:
-            src_argument (ScopedValue): An instance of ScopedValue represents new argument.
-            dst_ast (ast.AST): Targets of ast.Assign.
-
-        Raises:
-            TypeError: Input src_argument is not a ScopedValue
-            RuntimeError: If 'dst_ast' is an instance of ast.Constant but type of 'src_argument' is not
-                ValueType.IntValue, ValueType.FloatValue or ValueType.StringValue.
-            RuntimeError: If 'dst_ast' is an instance of ast.Name or ast.Attribute but type of 'src_argument' is not
-                ValueType.NamingValue.
-            RuntimeError: When 'dst_ast' is an instance of ast.Name, scope of 'src_argument' is not empty.
-            RuntimeError: When 'dst_ast' is an instance of ast.Attribute, value of 'dst_ast' is not an instance of
-                ast.Name.
-            RuntimeError: If 'dst_ast' is an instance of ast.Tuple but type of 'src_argument' is not
-                ValueType.TupleValue.
-            RuntimeError: If 'dst_ast' is an instance of ast.Constant, ast.Name, ast.Attribute or ast.Tuple.
-            RuntimeError: When 'dst_ast' is an instance of ast.Tuple, length of elts of 'dst_ast' is not equal to length
-                of value of 'src_argument'.
-        """
-        if not isinstance(src_argument, ScopedValue):
-            raise TypeError("src_argument should be ScopedValue, got: ", type(src_argument))
-        if isinstance(dst_ast, ast.Constant):
-            if src_argument.type not in [ValueType.IntValue, ValueType.FloatValue, ValueType.StringValue]:
-                raise RuntimeError("src_argument should be a IntValue, FloatValue or StringValue, got:",
-                                   str(src_argument.type))
-            dst_ast.value = src_argument.value
-            return
-        if isinstance(dst_ast, ast.Name):
-            if src_argument.type not in [ValueType.NamingValue, ValueType.StringValue]:
-                raise RuntimeError("src_argument.type should be ValueType.NamingValue or ValueType.StringValue.")
-            if src_argument.scope:
-                raise RuntimeError("src_argument.scope should be empty")
-            dst_ast.id = src_argument.value
-            return
-        if isinstance(dst_ast, ast.Attribute):
-            if src_argument.type != ValueType.NamingValue:
-                raise RuntimeError("src_argument.type should equal to ValueType.NamingValue")
-            attr_value = dst_ast.value
-            if not isinstance(attr_value, ast.Name):
-                raise RuntimeError("Only support ast.Name as value of attribute ", type(attr_value))
-            attr_value.id = src_argument.scope
-            dst_ast.attr = src_argument.value
-            return
-        if isinstance(dst_ast, ast.Tuple):
-            if src_argument.type != ValueType.TupleValue:
-                raise RuntimeError("src_argument.type should equal to ValueType.TupleValue")
-            if len(src_argument.value) != len(dst_ast.elts):
-                raise RuntimeError("src_argument.value and elts in ast should have same length")
-            for elt_index, elt in enumerate(dst_ast.elts):
-                AstModifier.update_arg_value(src_argument.value[elt_index], elt)
-            return
-        raise RuntimeError("keyword value type is not supported", type(dst_ast))
+        if isinstance(expr, ScopedValue):
+            if expr.type == ValueType.CustomObjValue:
+                raise ValueError("Please handle custom-object first")
+            if expr.type != ValueType.NamingValue:
+                raise ValueError("Expr must not be a constant, because constant can not been called: ", expr.type)
+            if expr.scope:
+                return ast.Attribute(ast.Name(expr.scope, ast.Load()), expr.value, ast.Store())
+            return ast.Name(expr.value, ast.Store())
+        if isinstance(expr, ast.AST):
+            return expr
+        raise TypeError("expr should be a ScopedValue or a ast.AST, got: ", type(expr))
