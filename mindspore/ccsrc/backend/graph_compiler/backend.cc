@@ -992,7 +992,7 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const GraphCompilerInf
           MS_LOG(EXCEPTION) << "Get value node old device address empty";
         }
         MS_EXCEPTION_IF_NULL(old_address[0]);
-        device_address->set_ref_count(old_address[0]->ref_count());
+        device_address->set_original_ref_count(old_address[0]->original_ref_count());
         device_address->ResetRefCount();
 
         device_address->SetNodeIndex(value_node, i);
