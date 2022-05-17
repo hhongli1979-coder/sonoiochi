@@ -140,9 +140,14 @@ class _BitwiseBinaryOp(_MathBinaryOp):
 
 class Ger(Primitive):
     r"""
-    Ger product of `x1` and `x2`. Calculate the outer product of two one-dimensional arrays.If `x1` is a 1D Tensor of
-    shape :math:`(m,)` and `x2` is a 1D Tensor of shape :math:`(n,)`,then `output` must be a Tensor of shape
-    :math:`(m * n)`.
+    Ger product of `x1` and `x2`. Calculate the outer product of two arrays. If `x1` is a 1D Tensor of
+    shape :math:`(m,)` and `x2` is a 1D Tensor of shape :math:`(n,)`, then `output` must be a 2D Tensor of shape
+    :math:`(m, n)`. If `x1` is a Tensor of shape :math:`(*B, m)` and `x2` is a Tensor of shape :math:`(*B, n)`, then
+    `output` must be a Tensor of shape :math:`(*B, m, n)`.
+
+    Notes:
+        In Ascend, batch dimension input is not supported. Specifically, `x1` and `x2` are both required to be 1D input
+        Tensors.
 
     Refer to :func:`mindspore.ops.ger` for more detail
 
@@ -1224,7 +1229,7 @@ class LpNorm(Primitive):
     .. math::
         output = sum(abs(input)**p)**(1/p)
 
-    Refer to :func: `mindspore.ops.lp_norm` for more detail.
+    Refer to :func:`mindspore.ops.lp_norm` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -3078,9 +3083,10 @@ class Xdivy(Primitive):
 
     Inputs:
         - **x** (Union[Tensor, Number, bool]) - The first input is a number, or a bool,
-          or a tensor whose data type is float16, float32 or bool.
+          or a tensor whose data type is float16, float32, float64, complex64, complex128 or bool.
         - **y** (Union[Tensor, Number, bool]) - The second input is a number,
-          or a bool when the first input is a tensor, or a tensor whose data type is float16, float32 or bool.
+          or a bool when the first input is a tensor, or a tensor whose data type is float16,
+          float32, float64, complex64, complex128 or bool.
 
     Outputs:
         Tensor, the shape is the same as the one after broadcasting,
@@ -3088,9 +3094,13 @@ class Xdivy(Primitive):
 
     Raises:
         TypeError: If `x` and `y` is not one of the following: Tensor, Number, bool.
+        TypeError: If dtype of `x` and 'y' is not in [float16, float32, float64, complex64, complex128, bool].
+        ValueError: If `x` could not be broadcast to a tensor with shape of `y`.
+        RuntimeError: If the data type of `x`, `y` conversion of Parameter is given
+                      but data type conversion of Parameter is not supported.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.array([2, 4, -1]), mindspore.float32)
@@ -3269,7 +3279,7 @@ class _LogicBinaryOp(_BinaryOp):
         return _LogicBinaryOp.do_infer_dtype(x_dtype, y_dtype, prim_name=self.name)
 
 
-class Equal(_LogicBinaryOp):
+class Equal(Primitive):
     r"""
     Computes the equivalence between two tensors element-wise.
 
@@ -3294,17 +3304,12 @@ class Equal(_LogicBinaryOp):
         [ True  True False]
     """
 
-    def infer_dtype(self, x_dtype, y_dtype):
-        return _LogicBinaryOp.do_infer_dtype(x_dtype, y_dtype, mstype.number_type + (mstype.bool_,), self.name)
+    __mindspore_signature__ = (sig.sig_dtype.T, sig.sig_dtype.T)
 
-    def infer_value(self, x, y):
-        if x is None or y is None:
-            return None
-        if isinstance(x, Tensor) and x.has_init:
-            x = x.init_data()
-        if isinstance(y, Tensor) and y.has_init:
-            y = y.init_data()
-        return Tensor(x.asnumpy() == y.asnumpy())
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Equal"""
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
 
 class ApproximateEqual(_LogicBinaryOp):
@@ -5029,24 +5034,15 @@ class MatrixDeterminant(Primitive):
     """
     Computes the determinant of one or more square matrices.
 
-    Inputs:
-        - **x** (Tensor) - A matrix to be calculated. The matrix must be at least two dimensions, and the last two
-          dimensions must be the same size.
-
-    Outputs:
-        Tensor, the shape is `x_shape[:-2]`, the dtype is same as `x`.
-
-    Raises:
-        TypeError: If `x` is not a Tensor.
-        ValueError: If the last two dimensions of `x` is not same size.
-        ValueError: If the dimension of `x` is less than 2.
+    Refer to :func:`mindspore.ops.matrix_determinant` for more detail.
 
     Supported Platforms:
         ``GPU`` ``CPU``
 
     Examples:
+        >>> from mindspore.ops.operations.math_ops import MatrixDeterminant
         >>> input_x = Tensor(np.array([[[-4.5, -1.5], [7.0, 6.0]], [[2.5, 0.5], [3.0, 9.0]]]), mindspore.float32)
-        >>> op = P.MatrixDeterminant()
+        >>> op = MatrixDeterminant()
         >>> output = op(input_x)
         >>> print(output)
         [-16.5 21. ]
@@ -5063,26 +5059,15 @@ class LogMatrixDeterminant(Primitive):
     """
     Computes the sign and the log of the absolute value of the determinant of one or more square matrices.
 
-    Inputs:
-        - **x** (Tensor) - A matrix to be calculated. The matrix must be at least two dimensions, and the last two
-          dimensions must be the same size.
-
-    Outputs:
-        - **sign** (Tensor) - The signs of the log determinants. The shape is `x_shape[:-2]`, the dtype is same as `x`.
-        - **y** (Tensor) - The absolute values of the log determinants. The shape is `x_shape[:-2]`, the dtype is same
-          as `x`.
-
-    Raises:
-        TypeError: If `x` is not a Tensor.
-        ValueError: If the last two dimensions of `x` is not same size.
-        ValueError: If the dimension of `x` is less than 2.
+    Refer to :func:`mindspore.ops.log_matrix_determinant` for more detail.
 
     Supported Platforms:
         ``GPU`` ``CPU``
 
     Examples:
+        >>> from mindspore.ops.operations.math_ops import LogMatrixDeterminant
         >>> input_x = Tensor(np.array([[[-4.5, -1.5], [7.0, 6.0]], [[2.5, 0.5], [3.0, 9.0]]]), mindspore.float32)
-        >>> op = P.LogMatrixDeterminant()
+        >>> op = LogMatrixDeterminant()
         >>> output = op(input_x)
         >>> print(output)
         (Tensor(shape=[2], dtype=Float32, value= [-1.00000000e+00,  1.00000000e+00]), Tensor(shape=[2], dtype=Float32,
@@ -5797,6 +5782,7 @@ class Zeta(Primitive):
         >>> print(z)
         [1.0009946]
     """
+
     @prim_attr_register
     def __init__(self):
         """Initialize Zeta"""

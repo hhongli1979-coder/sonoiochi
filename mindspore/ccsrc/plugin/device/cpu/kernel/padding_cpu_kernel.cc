@@ -15,11 +15,11 @@
  */
 
 #include "plugin/device/cpu/kernel/padding_cpu_kernel.h"
+#include <functional>
 #include <algorithm>
 #include <utility>
 #include <memory>
 #include "mindspore/core/ops/padding.h"
-#include "utils/ms_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -27,11 +27,11 @@ bool PaddingCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::
                                const std::vector<KernelTensorPtr> &outputs) {
   kernel_name_ = base_operator->name();
   if (kernel_name_ != prim::kPrimPadding->name()) {
-    MS_LOG(ERROR) << "For 'Padding' kernel name get failed, but got " << kernel_name_;
+    MS_LOG(ERROR) << "For 'Padding', the kernel name must be 'Padding', but got " << kernel_name_;
     return false;
   }
   if (inputs.empty() || outputs.empty()) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', got empty inputs or outputs, which is invalid.";
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', it got empty inputs or outputs, which is invalid.";
     return false;
   }
   auto kernel_ptr = std::make_shared<ops::Padding>(base_operator->GetPrim());
@@ -39,7 +39,7 @@ bool PaddingCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
-    MS_LOG(ERROR) << "Padding does not support this kernel data type: " << kernel_attr;
+    MS_LOG(ERROR) << "For 'Padding', it does not support this kernel data type: " << kernel_attr;
     return false;
   }
   kernel_func_ = func_list_[index].second;
@@ -49,15 +49,17 @@ bool PaddingCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::
 int PaddingCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                 const std::vector<KernelTensorPtr> &outputs,
                                 const std::map<uint32_t, tensor::TensorPtr> &) {
-  shapes_.clear();
-  output_element_num_ = 0;
-  output_outer_size_ = 1;
   if (int ret = KernelMod::Resize(base_operator, inputs, outputs) != KRET_OK) {
     return ret;
   }
-
+  shapes_.clear();
   auto input_shape = inputs.at(kIndex0)->GetShapeVector();
   (void)std::transform(input_shape.begin(), input_shape.end(), std::back_inserter(shapes_), LongToSize);
+  input_element_num_ = std::accumulate(shapes_.begin(), shapes_.end(), 1, std::multiplies<size_t>());
+  is_null_input_ = (input_element_num_ == 0);
+  if (is_null_input_) {
+    return KRET_OK;
+  }
   // The input_shape size have been checked in Padding C++ primitive.
   x_last_dim_ = shapes_[shapes_.size() - kDim1];
   if (x_last_dim_ != 1) {
@@ -65,6 +67,7 @@ int PaddingCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std:
                   << ".";
     return KRET_RESIZE_FAILED;
   }
+  output_outer_size_ = 1;
   for (size_t i = 0; i < shapes_.size() - kDim1; i++) {
     output_outer_size_ *= shapes_[i];
   }
@@ -80,7 +83,7 @@ bool PaddingCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &in
 
   auto memset_errno = memset_s(output_ptr, output_element_num_ * sizeof(T), 0, output_element_num_ * sizeof(T));
   if (memset_errno != EOK) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', memset output to 0 failed. Error no: " << memset_errno;
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', it's memset failed. Error no: " << memset_errno;
   }
   auto task = [this, input_ptr, output_ptr](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {

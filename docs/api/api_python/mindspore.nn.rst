@@ -170,6 +170,7 @@ Dropout层
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.nn.AdaptiveAvgPool1d
     mindspore.nn.AvgPool1d
     mindspore.nn.AvgPool2d
     mindspore.nn.MaxPool1d
@@ -184,6 +185,10 @@ Dropout层
     :template: classtemplate.rst
 
     mindspore.nn.Pad
+    mindspore.nn.ConstantPad1d
+    mindspore.nn.ConstantPad2d
+    mindspore.nn.ConstantPad3d
+    mindspore.nn.ZeroPad2d
 
 损失函数
 --------
@@ -198,6 +203,7 @@ Dropout层
     mindspore.nn.CosineEmbeddingLoss
     mindspore.nn.DiceLoss
     mindspore.nn.FocalLoss
+    mindspore.nn.HuberLoss
     mindspore.nn.L1Loss
     mindspore.nn.MSELoss
     mindspore.nn.MultiClassDiceLoss

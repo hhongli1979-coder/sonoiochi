@@ -679,6 +679,13 @@ def min(x, axis=None, keepdims=False, initial=None, where=True):  # pylint: disa
                                  axis=axis, keepdims=keepdims, initial=initial, where=where)
 
 
+def pow(x, y):  # pylint: disable=redefined-builtin
+    """
+    Calculate the power of Tensor.
+    """
+    return F.pow(x, y)
+
+
 def round(x):  # pylint: disable=redefined-builtin
     """
     Returns half to even of a tensor element-wise.
@@ -1412,6 +1419,44 @@ def repeat(x, repeats, axis=None):
     return P.Concat(axis)(repeated_subs)
 
 
+def hardshrink(x, lambd=0.5):
+    r"""
+    Apply the Hard Shrink function for a tensor. Calculates the output according to the input elements.
+
+    The formula is defined as follows:
+
+    .. math::
+        \text{HardShrink}(x) =
+        \begin{cases}
+        x, & \text{ if } x > \lambda \\
+        x, & \text{ if } x < -\lambda \\
+        0, & \text{ otherwise }
+        \end{cases}
+
+    Args:
+        x (Tensor): Input tensor.
+        lambd (float): The threshold :math:`\lambda` defined by the Hard Shrink formula. Default: 0.5.
+
+    Returns:
+        Tensor, has the same shape and data type as input tensor.
+
+    Raises:
+        TypeError: If `lambd` is not a float.
+        TypeError: If dtype of the input tensor is neither float16 nor float32.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> x = np.array([[0.5,  1,  2.0], [0.0533, 0.0776, -2.1233]])
+        >>> print(x.hardshrink())
+        [[ 0.      1.      2.    ]
+        [ 0.      0.     -2.1233]]
+    """
+    return P.HShrink(lambd)(x)
+
+
 def getitem(data, index):
     """Implementation of `getitem`."""
     return data.__getitem__(index)
@@ -1535,6 +1580,47 @@ def narrow(x, axis, start, length):
     The dimension axis is input from start to start + length.
     """
     return F.narrow(x, axis, start, length)
+
+
+@constexpr
+def check_select_condition(cond_type):
+    """
+    Check select input condition.
+    """
+    if isinstance(cond_type, mstype.tensor_type):
+        return
+    raise TypeError(f"For select, the argument condition should be Tensor, but got {cond_type}.")
+
+
+@constexpr
+def check_select_input(y, x_dtype):
+    """
+    Check select input x and y.
+    """
+    if not isinstance(y, (int, float)):
+        raise TypeError(f"For 'Tensor.select', the argument 'y' should be Tensor, int or float,"
+                        f" but got {type(y)}.")
+    if isinstance(y, int) and x_dtype != mstype.int32:
+        raise TypeError(f"For 'Tensor.select', if the argument 'y' is int,"
+                        f" then the tensor type should be int32 but got {x_dtype}")
+    if isinstance(y, float) and x_dtype != mstype.float32:
+        raise TypeError(f"For 'Tensor.select', if the argument 'y' is float,"
+                        f" then the tensor type should be float32 but got {x_dtype}")
+
+
+def select(x, condition, y):
+    """Returns the selected elements for tensor 'x' and input 'y' according to input 'condition'"""
+    check_select_condition(F.typeof(condition))
+    if not isinstance(y, Tensor):
+        check_select_input(y, x.dtype)
+    input_y = y
+    if isinstance(y, (int, float)):
+        input_y = F.zeros_like(x) + y
+        if isinstance(y, int):
+            input_y = F.cast(input_y, mstype.int32)
+        else:
+            input_y = F.cast(input_y, mstype.float32)
+    return F.select(condition, x, y)
 
 
 def view(x, *shape):
@@ -1765,14 +1851,24 @@ def str_bool(x):
     return True
 
 
+def matrix_determinant(x):
+    """Computes the determinant of one or more square matrices."""
+    return F.matrix_determinant(x)
+
+
+def log_matrix_determinant(x):
+    """Computes the sign and the log of the absolute value of the determinant of one or more square matrices."""
+    return F.log_matrix_determinant(x)
+
+
 def lerp(start, end, weight):
     """Does a linear interpolation of two tensors start and end based on a float or tensor weight."""
     return F.lerp(start, end, weight)
 
 
-def lp_norm(input_x, p, dims, keep_dims=False, epsilon=1e-12):
+def lp_norm(input_x, axis, p=2, keep_dims=False, epsilon=1e-12):
     """Returns the matrix norm or vector norm of a given tensor."""
-    return F.lp_norm(input_x, p, dims, keep_dims, epsilon)
+    return F.lp_norm(input_x, axis, p, keep_dims, epsilon)
 
 
 def list_bool(x):

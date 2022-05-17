@@ -22,10 +22,7 @@ __global__ void SqrtGradKernel(const T *input, const T *dout, T *output, const s
   for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
     float input_f = static_cast<float>(input[i]);
     float dout_f = static_cast<float>(dout[i]);
-    float res_vmul = 0.0;
-    if (std::abs(input_f) > 1e-9) {
-        res_vmul = dout_f / (input_f * 2.0);
-    }
+    float res_vmul = dout_f / (2.0 * input_f);
     output[i] = static_cast<T>(res_vmul);
   }
   return;
@@ -66,7 +63,7 @@ __global__ void AsinGradKernel(const half *input, const half *dout, half *output
 template <typename T>
 __global__ void ACosGradKernel(const T *input, const T *dout, T *output, const size_t count) {
   for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
-    T neg_one = -1;
+    T neg_one = static_cast<T>(-1);
     T one = 1;
     T sqt = sqrtf(one - input[i] * input[i]);
     output[i] = neg_one * dout[i] / sqt;

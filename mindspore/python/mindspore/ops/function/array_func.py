@@ -18,8 +18,8 @@
 from mindspore.ops.primitive import constexpr
 from mindspore.ops import operations as P
 import mindspore.common.dtype as mstype
+from ...common import Tensor
 from ..operations.array_ops import NonZero
-
 
 eye_ = P.Eye()
 fill_ = P.Fill()
@@ -110,7 +110,7 @@ def matrix_band_part(x, lower, upper):
     r"""
     Copy a tensor setting everything outside a central band in each innermost matrix to zero.
 
-    Inputs:
+    Args:
         - **x** (Tensor) - Input tensor. :math:`(*, m, n)` where :math:`*` means, any number of additional dimensions.
           The data type must be float16, float32, float64, int32 or int64.
         - **lower** (int) - Number of subdiagonals to keep. It must be int32 or int64.
@@ -118,7 +118,7 @@ def matrix_band_part(x, lower, upper):
         - **upper** (int) - Number of superdiagonals to keep. It must be int32 or int64.
           If negative, keep entire upper triangle.
 
-    Outputs:
+    Returns:
         Tensor, has the same type and shape as input shape value.
 
     Raises:
@@ -128,7 +128,7 @@ def matrix_band_part(x, lower, upper):
         ValueError: If the shape of `x` is not greater than or equal to 2D.
 
     Supported Platforms:
-        ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> from mindspore.ops import functional as F
@@ -595,6 +595,124 @@ def reshape(input_x, input_shape):
     return reshape_(input_x, input_shape)
 
 
+zeros_like = P.ZerosLike()
+cast = P.Cast()
+tensor_select = P.Select()
+
+
+@constexpr
+def _check_select_type_match(scalar, tensor_type, scalar_name, tensor_name):
+    if isinstance(scalar, int) and tensor_type != mstype.int32:
+        raise TypeError(f"For functional operator[select], the input[{scalar_name}] is int, "
+                        f"then the input[{tensor_name}] must be a Tensor of int32.")
+    if isinstance(scalar, float) and tensor_type != mstype.float32:
+        raise TypeError(f"For functional operator[select], the input[{scalar_name}] is float, "
+                        f"then the input[{tensor_name}] must be a Tensor of float32.")
+
+
+@constexpr
+def _check_select_shape_match(input_shape, cond_shape, tensor_name):
+    if input_shape != cond_shape:
+        raise ValueError(f"For functional operator[select], the cond shape must be same as {tensor_name} shape.")
+
+
+@constexpr
+def _check_select_type(is_cond_tensor, is_x_scalar, is_y_scalar, is_x_tensor, is_y_tensor):
+    if not is_cond_tensor:
+        raise TypeError(f"For functional operator[select], the input[cond] must be a Tensor.")
+    if is_x_scalar and not is_y_tensor:
+        raise TypeError(f"For functional operator[select], the input[x] is int or float, "
+                        f"then the input[y] must be a Tensor.")
+    if is_y_scalar and not is_x_tensor:
+        raise TypeError(f"For functional operator[select], the input[y] is int or float, "
+                        f"then the input[x] must be a Tensor.")
+
+
+def select(cond, x, y):
+    r"""
+    Returns the selected elements, either from input :math:`x` or input :math:`y`, depending on the condition `cond`.
+
+    The conditional tensor acts as an optional compensation (mask), which
+    determines whether the corresponding element / row in the output must be
+    selected from :math:`x` (if true) or :math:`y` (if false) based on the value of each
+    element.
+
+    It can be defined as:
+
+    .. math::
+        out_i = \begin{cases}
+        x_i, & \text{if } condition_i \\
+        y_i, & \text{otherwise}
+        \end{cases}
+
+    The condition has the same shape as :math:`x` and :math:`y`, you can choose to copy these elements from :math:`x`
+    and :math:`y`.
+
+    Args:
+        cond (Tensor[bool]): The shape is :math:`(x_1, x_2, ..., x_N, ..., x_R)`.
+          The condition tensor, decides which element is chosen.
+        x (Union[Tensor, int, float]): The shape is :math:`(x_1, x_2, ..., x_N, ..., x_R)`.
+          The first input tensor. If x is an int or a float, it will be cast to the type of int32 or float32,
+          and broadcast to the same shape as y. One of x and y must be a Tensor.
+        y (Union[Tensor, int, float]): The shape is :math:`(x_1, x_2, ..., x_N, ..., x_R)`.
+          The second input tensor. If y is an int or a float, it will be cast to the type of int32 or float32,
+          and broadcast to the same shape as x. One of x and y must be a Tensor.
+
+    Returns:
+        Tensor, has the same shape as `cond`. The shape is :math:`(x_1, x_2, ..., x_N, ..., x_R)`.
+
+    Raises:
+        TypeError: If `x` or `y` is not a Tensor, int or float.
+        ValueError: The shapes of inputs are different.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> # 1) Both inputs are Tensor
+        >>>
+        >>> cond = Tensor([True, False])
+        >>> x = Tensor([2,3], mindspore.float32)
+        >>> y = Tensor([1,2], mindspore.float32)
+        >>> output = ops.select(cond, x, y)
+        >>> print(output)
+        [2. 2.]
+        >>> # 2) y is a float
+        >>> cond = Tensor([True, False])
+        >>> x = Tensor([2,3], mindspore.float32)
+        >>> y = 2.0
+        >>> output = ops.select(cond, x, y)
+        >>> print(output)
+        [2. 2.]
+    """
+    is_x_scalar = isinstance(x, (int, float))
+    is_y_scalar = isinstance(y, (int, float))
+    is_x_tensor = isinstance(x, Tensor)
+    is_y_tensor = isinstance(y, Tensor)
+    is_cond_tensor = isinstance(cond, Tensor)
+    _check_select_type(is_cond_tensor, is_x_scalar, is_y_scalar, is_x_tensor, is_y_tensor)
+    input_x = x
+    input_y = y
+    if is_x_scalar:
+        _check_select_shape_match(y.shape, cond.shape, "y")
+        _check_select_type_match(x, y.dtype, "x", "y")
+        input_x = zeros_like(y) + x
+        if isinstance(x, int):
+            input_x = cast(input_x, mstype.int32)
+        else:
+            input_x = cast(input_x, mstype.float32)
+
+    if is_y_scalar:
+        _check_select_shape_match(x.shape, cond.shape, "x")
+        _check_select_type_match(y, x.dtype, "y", "x")
+        input_y = zeros_like(x) + y
+        if isinstance(y, int):
+            input_y = cast(input_y, mstype.int32)
+        else:
+            input_y = cast(input_y, mstype.float32)
+    return tensor_select(cond, input_x, input_y)
+
+
 def slice(input_x, begin, size):
     """
     Slices a tensor in the specified shape.
@@ -769,7 +887,7 @@ def scatter_min(input_x, indices, updates):
     Using given values to update tensor value through the min operation, along with the input indices.
     This operation outputs the `input_x` after the update is done, which makes it convenient to use the updated value.
 
-    for each `i, ..., j` in `indices.shape`:
+    for each :math:`i, ..., j` in `indices.shape`:
 
     .. math::
 
@@ -781,21 +899,20 @@ def scatter_min(input_x, indices, updates):
     the relatively highest priority data type.
 
     Args:
-        - **input_x** (Parameter) - The target tensor, with data type of Parameter.
-          The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
-        - **indices** (Tensor) - The index to do min operation whose data type must be mindspore.int32.
-        - **updates** (Tensor) - The tensor doing the min operation with `input_x`,
-          the data type is same as `input_x`, the shape is `indices.shape + x.shape[1:]`.
+        input_x (Parameter): The target tensor, with data type of Parameter.
+            The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
+        indices (Tensor): The index to do min operation whose data type must be mindspore.int32 or mindspore.int64.
+        updates (Tensor): The tensor doing the min operation with `input_x`,
+            the data type is same as `input_x`, the shape is `indices.shape + input_x.shape[1:]`.
 
     Outputs:
         Tensor, the updated `input_x`, has the same shape and type as `input_x`.
 
     Raises:
-        TypeError: If `indices` is not an int32.
-        TypeError: If `use_locking` is not a bool.
+        TypeError: If `indices` is not an int32 or an int64.
         RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
                       is required when data type conversion of Parameter is not supported.
-        ValueError: If the shape of `updates` is not equal to `indices.shape + x.shape[1:]`.
+        ValueError: If the shape of `updates` is not equal to `indices.shape + input_x.shape[1:]`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1460,6 +1577,7 @@ __all__ = [
     'tensor_scatter_div',
     'scatter_max',
     'scatter_min',
-    'nonzero',
+    'select',
+    'nonzero'
 ]
 __all__.sort()

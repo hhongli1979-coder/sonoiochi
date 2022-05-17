@@ -146,6 +146,30 @@ def get_reshape_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
+@vmap_rules_getters.register(P.Select)
+def get_select_vmap_rule(prim, axis_size):
+    """VmapRule for 'Select' operation."""
+    def vmap_rule(condition_bdim, x_bdim, y_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, condition_bdim, x_bdim, y_bdim)
+        if is_all_none:
+            return result
+
+        condition, condition_dim = condition_bdim
+        x, x_dim = x_bdim
+        y, y_dim = y_bdim
+
+        condition = _bdim_at_front(condition, condition_dim, axis_size)
+        x = _bdim_at_front(x, x_dim, axis_size)
+        y = _bdim_at_front(y, y_dim, axis_size)
+
+        out = prim(condition, x, y)
+
+        return (out, 0)
+
+    return vmap_rule
+
+
+
 @vmap_rules_getters.register(P.ScatterAdd)
 @vmap_rules_getters.register(P.ScatterNdAdd)
 def get_scatter_add_vmap_rule(prim, axis_size):
@@ -288,5 +312,22 @@ def get_fast_gelu_grad_vmap_rule(prim, axis_size):
         x2 = _bdim_at_front(x2, x2_dim, axis_size)
         out = prim(x1, x2)
         return (out, 0)
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register(P.SpaceToBatchND)
+def get_space_to_batch_nd_vmap_rule(prim, axis_size):
+    """VmapRule for `SpaceToBatchND`."""
+
+    def vmap_rule(input_xdim):
+        is_all_none, result = vmap_general_preprocess(prim, input_xdim)
+        if is_all_none:
+            return result
+
+        x, x_dim = input_xdim
+        x_trans = mnp.moveaxis(x, x_dim, 1)
+        out = prim(x_trans)
+        return (out, 1)
 
     return vmap_rule

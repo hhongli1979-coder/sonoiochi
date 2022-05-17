@@ -323,15 +323,28 @@ void AscendDeviceContext::Destroy() {
   MS_LOG(INFO) << "Status record: Destroy success.";
 }
 
-std::vector<GraphSegmentPtr> AscendDeviceContext::PartitionGraph(
-  const FuncGraphPtr &func_graph, const std::vector<GraphSegmentPtr> &default_partition_segments) {
-  MS_EXCEPTION_IF_NULL(func_graph);
+// @todo move SetRunMode to here when old runtime is delete
+bool AscendDeviceContext::PartitionGraph(const FuncGraphPtr &func_graph) const {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK)) {
-    return std::vector<GraphSegmentPtr>();
+  return context_ptr->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK);
+}
+
+bool IsDynamicShapeGraph(const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return());
+  return std::any_of(node_list.begin(), node_list.end(),
+                     [](const AnfNodePtr &node) { return common::AnfAlgo::IsDynamicShape(node); });
+}
+
+RunMode AscendDeviceContext::GetRunMode(const FuncGraphPtr &func_graph) const {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK) && IsGraphMode() && !IsDynamicShapeGraph(func_graph)) {
+    return RunMode::kGraphMode;
+  } else {
+    return RunMode::kKernelMode;
   }
-  return default_partition_segments;
 }
 
 void AscendDeviceContext::UnifyMindIR(const KernelGraphPtr &graph) const {
@@ -682,16 +695,6 @@ bool AscendDeviceContext::DestroyStream(void *stream) const {
   return true;
 }
 
-bool AscendDeviceContext::IsExecutingSink(const KernelGraphPtr &graph) const {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  return ms_context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK) && IsGraphMode() && !graph->is_dynamic_shape();
-}
-
-bool AscendDeviceContext::IsLoopCountSink(const KernelGraphPtr &graph) const {
-  return device::KernelAdjust::NeedLoopSink() && IsGraphMode();
-}
-
 // kernel by kernel mode interface
 void AscendDeviceContext::OptimizeSingleOpGraph(const KernelGraphPtr &graph) const {
   AscendGraphOptimization::GetInstance().OptimizeSingleOpGraph(graph);
@@ -725,9 +728,16 @@ void AscendDeviceContext::PreprocessBeforeRunSingleOpGraph(const KernelGraphPtr 
     static mindspore::HashSet<std::string> nop_nodes = {prim::kPrimReshape->name(), prim::kPrimExpandDims->name(),
                                                         prim::kPrimSqueeze->name(), prim::kPrimFlatten->name(),
                                                         prim::kPrimFlattenGrad->name()};
+    // If the 2nd input of reshape is not a value node, then there are two inputs to select the host reshape operator
+    bool is_host_reshape_op = false;
+    if (op_name == prim::kPrimReshape->name()) {
+      auto kernel_mod = AnfAlgo::GetKernelMod(node);
+      MS_EXCEPTION_IF_NULL(kernel_mod);
+      is_host_reshape_op = kernel_mod->GetKernelModType() == kernel::KernelModType::HostKernelMod;
+    }
     bool nop_op_is_not_dynamic_shape = !graph->is_dynamic_shape() && nop_nodes.find(op_name) != nop_nodes.end();
-    if ((op_name == prim::kPrimTranspose->name() && common::AnfAlgo::HasNodeAttr(kAttrNopOp, node)) ||
-        nop_op_is_not_dynamic_shape) {
+    bool is_transpose_nop = op_name == prim::kPrimTranspose->name() && common::AnfAlgo::HasNodeAttr(kAttrNopOp, node);
+    if (is_transpose_nop || (nop_op_is_not_dynamic_shape && !is_host_reshape_op)) {
       nop_op_to_memcpy_.insert(node);
     }
   }
@@ -795,14 +805,6 @@ bool AscendDeviceContext::MemoryCopyAsync(const CNodePtr &node, const vector<Add
   return true;
 }
 
-bool AscendDeviceContext::LaunchCustomFunc(const AnfNodePtr &kernel) const {
-  MS_EXCEPTION_IF_NULL(kernel);
-  auto custom_func = AnfUtils::GetCustomFunc(kernel);
-  BindDeviceToCurrentThread();
-  custom_func(nullptr);
-  return true;
-}
-
 void *AscendDeviceContext::GetKernelStream(const CNodePtr &node) const {
   auto kernel_mod = AnfAlgo::GetKernelMod(node);
   MS_EXCEPTION_IF_NULL(kernel_mod);
@@ -849,8 +851,7 @@ bool AscendDeviceContext::GetKernelRealInputs(const CNodePtr &kernel, const vect
 }
 
 bool AscendDeviceContext::LaunchKernel(const CNodePtr &kernel, const vector<AddressPtr> &inputs,
-                                       const vector<AddressPtr> &workspace, const vector<AddressPtr> &outputs,
-                                       bool is_dynamic_shape) const {
+                                       const vector<AddressPtr> &workspace, const vector<AddressPtr> &outputs) const {
   MS_EXCEPTION_IF_NULL(kernel);
   MS_LOG(DEBUG) << "Launch kernel: " << kernel->fullname_with_scope();
   BindDeviceToCurrentThread();
@@ -866,7 +867,7 @@ bool AscendDeviceContext::LaunchKernel(const CNodePtr &kernel, const vector<Addr
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  if (!is_dynamic_shape || !(common::AnfAlgo::GetBooleanAttr(kernel, kAttrMSFunction))) {
+  if (!common::AnfAlgo::IsDynamicShape(kernel) || !(common::AnfAlgo::GetBooleanAttr(kernel, kAttrMSFunction))) {
     std::lock_guard<std::mutex> locker(launch_mutex_);
     // launch atomic clean
     if (!LaunchAtomicClean(kernel, workspace, outputs)) {
