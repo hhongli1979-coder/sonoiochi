@@ -42,7 +42,7 @@ class Net(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-def test_xdivy():
+def test_xlogy():
     # numpy op
     expect_output_np = x_np *np.log(y_np)
     net = Net()
