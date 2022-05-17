@@ -79,8 +79,8 @@ void ConjugateTransposeCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   launch_map_[kNumberTypeInt64] = &ConjugateTransposeCpuKernelMod::LaunchKernel<int64_t>;
   launch_map_[kNumberTypeUInt8] = &ConjugateTransposeCpuKernelMod::LaunchKernel<uint8_t>;
   launch_map_[kNumberTypeUInt16] = &ConjugateTransposeCpuKernelMod::LaunchKernel<uint16_t>;
-  launch_map_[kNumberTypeUInt32] = &ConjugateTransposeCpuKernelMod::LaunchKernel<uint32_t>;
-  launch_map_[kNumberTypeUInt64] = &ConjugateTransposeCpuKernelMod::LaunchKernel<uint64_t>;
+  // launch_map_[kNumberTypeUInt32] = &ConjugateTransposeCpuKernelMod::LaunchKernel<uint32_t>;
+  // launch_map_[kNumberTypeUInt64] = &ConjugateTransposeCpuKernelMod::LaunchKernel<uint64_t>;
   launch_map_[kNumberTypeFloat16] = &ConjugateTransposeCpuKernelMod::LaunchKernel<float16>;
   launch_map_[kNumberTypeFloat32] = &ConjugateTransposeCpuKernelMod::LaunchKernel<float>;
   launch_map_[kNumberTypeFloat64] = &ConjugateTransposeCpuKernelMod::LaunchKernel<double>;
