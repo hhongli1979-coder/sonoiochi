@@ -227,15 +227,15 @@ void RnntLossForward(const T *log_probs, const int32_t *labels, const int32_t *i
     log_probs, labels, blank_label, alphas, betas, llbackward, maxB, maxT, maxU, maxV, input_lengths, label_lengths,
     cuda_block_num, block_use_num, cuda_thread_num, thread_use_num, grads);
 }
-template CUDA_LIB_EXPORT void RnntLossForward<float>(const float *log_probs, const int32_t *labels,
-                                                     const int32_t *input_lengths, const int32_t *label_lengths,
-                                                     const int blank_label, const int maxB, const int maxT,
-                                                     const int maxU, const int maxV, int32_t *costs, float *grads,
-                                                     float *alphas, float *llforward, float *betas, float *llbackward,
-                                                     uint32_t device_id, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void RnntLossForward<half>(const half *log_probs, const int32_t *labels,
                                                     const int32_t *input_lengths, const int32_t *label_lengths,
                                                     const int blank_label, const int maxB, const int maxT,
                                                     const int maxU, const int maxV, int32_t *costs, half *grads,
                                                     half *alphas, half *llforward, half *betas, half *llbackward,
                                                     uint32_t device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void RnntLossForward<float>(const float *log_probs, const int32_t *labels,
+                                                     const int32_t *input_lengths, const int32_t *label_lengths,
+                                                     const int blank_label, const int maxB, const int maxT,
+                                                     const int maxU, const int maxV, int32_t *costs, float *grads,
+                                                     float *alphas, float *llforward, float *betas, float *llbackward,
+                                                     uint32_t device_id, cudaStream_t cuda_stream);
