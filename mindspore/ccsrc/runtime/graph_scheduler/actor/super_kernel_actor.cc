@@ -20,6 +20,7 @@
 #include "runtime/graph_scheduler/actor/debug_actor.h"
 #include "mindrt/include/async/async.h"
 #include "utils/log_adapter.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace runtime {
@@ -75,10 +76,14 @@ void SuperKernelActor::Run(OpContext<DeviceTensor> *const context) {
   }
 
   try {
-    auto ret = device_contexts_[0]->LaunchGraph(graph_);
-    if (!ret) {
-      std::string error_info = "Launch graph failed, graph id: " + std::to_string(graph_->graph_id());
-      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+    if (MsContext::GetInstance()->backend_policy() == "ge") {
+      device_contexts_[0]->RunGraph(graph_);
+    } else {
+      auto ret = device_contexts_[0]->LaunchGraph(graph_);
+      if (!ret) {
+        std::string error_info = "Launch graph failed, graph id: " + std::to_string(graph_->graph_id());
+        SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+      }
     }
   } catch (const std::exception &e) {
     MsException::Instance().SetException();

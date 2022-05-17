@@ -579,7 +579,8 @@ void KernelRuntime::AssignStaticMemoryInput(const session::KernelGraph &graph) {
     }
     auto input_param = node->cast<ParameterPtr>();
     if (input_param != nullptr && !input_param->IsUsedByRealKernelInGraph(graph_id)) {
-      return;
+      // todo: delete
+      // return;
     }
     need_alloc_nodes.push_back(node);
   };

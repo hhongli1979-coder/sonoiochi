@@ -37,7 +37,7 @@ struct GraphRunnerOptions {
   std::string target{"default_graph_runner"};
   SessionOptions options;
   // if sess_ptr is nullptr, GraphRunner will create a new ge session
-  std::shared_ptr<ge::Session> sess_ptr{nullptr};
+  std::shared_ptr<::ge::Session> sess_ptr{nullptr};
 };
 
 struct RunOptions {
@@ -53,10 +53,11 @@ class COMMON_EXPORT GraphRunner {
   Status RunGraph(const RunOptions &options, const std::vector<GeTensorPtr> &inputs, std::vector<GeTensorPtr> *outputs);
   Status RunGraph(const RunOptions &options, const std::vector<GeTensorPtr> &inputs, std::vector<MeTensorPtr> *outputs,
                   const std::vector<TypeId> &me_types);
-  static std::shared_ptr<ge::Session> NewSession(const SessionOptions &sess_options);
+  Status BuildAllGraphs();
+  static std::shared_ptr<::ge::Session> NewSession(const SessionOptions &sess_options);
 
  private:
-  std::shared_ptr<ge::Session> sess_;
+  std::shared_ptr<::ge::Session> sess_;
   transform::GraphRunnerOptions options_;
   DfGraphManager &graph_manager_;
 };

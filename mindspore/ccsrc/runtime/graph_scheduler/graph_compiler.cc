@@ -487,6 +487,12 @@ GraphId GraphCompiler::CompileWholeGraphForGraphRunMode(const FuncGraphPtr &func
     graph->set_root_graph_id(root_graph->graph_id());
   }
 
+  if (MsContext::GetInstance()->backend_policy() == "ge") {
+    device_context->CompileGraph(root_graph);
+    root_graph->CacheGraphOutputToFrontNodeWithIndex({root_graph->output()}, {func_graph->output()});
+    return root_graph->graph_id();
+  }
+
   // set executing sink true in graph mode
   root_graph->set_is_executing_sink(true);
   root_graph->set_is_loop_count_sink(true);

@@ -187,7 +187,6 @@ bool AddDFGraph(const std::map<std::string, ExecutorInfoPtr> &info, const py::di
   TensorOrderMap init_tensors{};
   ConvertObjectToTensors(init_params, &init_tensors);
   (void)converter.ConvertAllNode().InitParam(init_tensors).BuildGraph();
-
   if (!broadcast_params.is_none()) {
     if (!py::isinstance<py::dict>(broadcast_params)) {
       MS_LOG(ERROR) << "Invalid broadcast params, it must be py::dict type";
@@ -220,7 +219,8 @@ bool AddDFGraph(const std::map<std::string, ExecutorInfoPtr> &info, const py::di
   std::string init_graph = "init_subgraph." + net_id;
   std::string checkpoint_name = "save." + net_id;
   if (phase.find("train") != std::string::npos) {
-    (void)DfGraphManager::GetInstance().AddGraph(phase, converter.GetComputeGraph(), {{"ge.exec.variable_acc", "1"}});
+    (void)DfGraphManager::GetInstance().AddGraph(phase, converter.GetComputeGraph(), {},
+                                                 {{"ge.exec.variable_acc", "1"}});
   } else {
     (void)DfGraphManager::GetInstance().AddGraph(phase, converter.GetComputeGraph());
   }

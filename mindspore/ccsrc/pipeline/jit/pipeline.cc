@@ -761,8 +761,8 @@ std::vector<ActionItem> GetPipeline(const ResourcePtr &resource, const std::stri
   }
 #endif
 
+  compile::SetMindRTEnable();
   if (use_vm && backend != "ge" && !is_air) {
-    compile::SetMindRTEnable();
     if (IsPhaseLoadFromMindIR(phase)) {
       return MindIRPipeline();
     }
@@ -1179,7 +1179,12 @@ py::object GraphExecutorPy::Run(const py::tuple &args, const py::object &phase_o
   auto ms_context = MsContext::GetInstance();
 #ifdef ENABLE_D
   if (ms_context->backend_policy() == "ge") {
-    return ExecDFGraph(info_, args, phase);
+    std::string phase_prefix = GetPhasePrefix(phase);
+    if (phase_prefix == "save") {
+      DoExecNonInputGraph(phase);
+      ConfigManager::GetInstance().ResetConfig();
+      return py::none();
+    }
   }
 #endif
   auto ret_val = std::make_shared<py::object>();
@@ -1187,13 +1192,6 @@ py::object GraphExecutorPy::Run(const py::tuple &args, const py::object &phase_o
     if (IsGraphOutputValueNodeOrParameter(info_[phase]->func_graph->output(), args, ret_val)) {
       return *ret_val;
     }
-  }
-  if (ms_context->backend_policy() == "ge") {
-    // Virtual output constructed for test cases.
-    if (!args.empty()) {
-      return args[0];
-    }
-    return args;
   }
   auto iter = info_.find(phase);
   if (iter == info_.end()) {
