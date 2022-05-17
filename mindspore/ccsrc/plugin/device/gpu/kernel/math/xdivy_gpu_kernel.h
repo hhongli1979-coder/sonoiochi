@@ -69,10 +69,10 @@ class XdivyGpuKernelMod : public NativeGpuKernelMod {
   void InitSizeLists() {
     input_size_list_.clear();
     output_size_list_.clear();
-    size_t x_size_ = input_elements_ * t_size_;
-    size_t y_size_ = input_elements_ * s_size_;
-    size_t output_size_ = input_elements_ * g_size_;
-    size_t workspace_size_ = sizeof(float);
+    int64_t x_size_ = input_elements_ * t_size_;
+    int64_t y_size_ = input_elements_ * s_size_;
+    int64_t output_size_ = input_elements_ * g_size_;
+    int64_t workspace_size_ = sizeof(float);
     input_size_list_.push_back(x_size_);
     input_size_list_.push_back(y_size_);
     output_size_list_.push_back(output_size_);
@@ -87,13 +87,13 @@ class XdivyGpuKernelMod : public NativeGpuKernelMod {
                                          const std::vector<AddressPtr> &, const std::vector<AddressPtr> &)>;
 
  private:
-  size_t x_size_{4};
-  size_t y_size_{4};
-  size_t output_size_{4};
-  size_t t_size_{4};
-  size_t s_size_{4};
-  size_t g_size_{4};
-  size_t input_elements_;
+  int64_t x_size_{4};
+  int64_t y_size_{4};
+  int64_t output_size_{4};
+  int64_t t_size_{4};
+  int64_t s_size_{4};
+  int64_t g_size_{4};
+  int64_t input_elements_;
   bool is_null_input_{false};
   BaseOperatorPtr kernel_ptr_{nullptr};
   void *stream_ptr_{nullptr};

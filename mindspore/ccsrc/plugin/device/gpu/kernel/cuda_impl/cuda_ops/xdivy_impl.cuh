@@ -2,7 +2,7 @@
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_XDIVY_IMPL_CUH_
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
 template <typename T,typename S,typename G>
-CUDA_LIB_EXPORT void Xdivy(const size_t size,
+CUDA_LIB_EXPORT void Xdivy(const int64_t size,
                            const  T *x,
                            const  S *y,
                                   G *output,

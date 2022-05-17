@@ -25,6 +25,8 @@
 #include <functional>
 #include <iostream>
 #include "mindspore/core/ops/xdivy.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
+#include <thrust/complex.h>
 
 namespace mindspore {
 namespace kernel {
@@ -46,18 +48,27 @@ bool XdivyGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::ve
   kernel_func_ = func_list_[index].second;
   t_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(kIndex0).first);
   s_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(kIndex1).first);
+  g_size_ = abstract::TypeIdSize(kernel_attr.GetOutputAttr(kIndex0).first);
   
-  std::vector<size_t> x_shape_ = std::vector<size_t>(inputs.at(kIndex0)->GetDeviceShapeAdaptively().begin(),
+  std::vector<int64_t> x_shape_ = std::vector<int64_t>(inputs.at(kIndex0)->GetDeviceShapeAdaptively().begin(),
                                                             inputs.at(kIndex0)->GetDeviceShapeAdaptively().end());
-  std::vector<size_t> y_shape_ = std::vector<size_t>(inputs.at(kIndex1)->GetDeviceShapeAdaptively().begin(),
+  std::vector<int64_t> y_shape_ = std::vector<int64_t>(inputs.at(kIndex1)->GetDeviceShapeAdaptively().begin(),
                                                                 inputs.at(kIndex1)->GetDeviceShapeAdaptively().end());
-  input_elements_ = std::accumulate(x_shape_.begin(), x_shape_.end(), 1, std::multiplies<size_t>());
+  std::vector<int64_t> output_shape_ = std::vector<int64_t>(outputs.at(kIndex0)->GetDeviceShapeAdaptively().begin(),
+                                                                outputs.at(kIndex0)->GetDeviceShapeAdaptively().end());                                                           
+  input_elements_ = std::accumulate(x_shape_.begin(), x_shape_.end(), 1, std::multiplies<int64_t>());
 
-  for(size_t i = 0; i < x_shape_.size(); i++) {
+  int64_t dimx = static_cast<int64_t>(x_shape_.size());
+  int64_t dimy = static_cast<int64_t>(y_shape_.size());
+  int64_t dimo = static_cast<int64_t>(output_shape_.size());
+  for(int64_t i = 0; i < dimx; i++) {
     x_size_ *= x_shape_[i];
   }
-  for(size_t i = 0; i < y_shape_.size(); i++) {
+  for(int64_t i = 0; i < dimy; i++) {
     y_size_ *= y_shape_[i];
+  }
+  for(int64_t i = 0; i < dimo; i++) {
+    output_size_ *= output_shape_[i];
   }
 
   is_null_input_ = (input_elements_ == 0);
@@ -108,13 +119,16 @@ bool XdivyGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
                                      const std::vector<AddressPtr> &outputs) {
 
   T *x = GetDeviceAddress<T>(inputs, kIndex0);
-  T *y = GetDeviceAddress<T>(inputs, kIndex1);
-  T *output = GetDeviceAddress<T>(outputs, kIndex0);
+  S *y = GetDeviceAddress<S>(inputs, kIndex1);
+  G *output = GetDeviceAddress<G>(outputs, kIndex0);
 
 
   Xdivy(inputs[0]->size / sizeof(T), x, y, output, device_id_, reinterpret_cast<cudaStream_t>(stream_ptr_));
   return true;
 }
+
+template <typename T>
+using Complex = mindspore::utils::Complex<T>;
 
 std::vector<std::pair<KernelAttr, XdivyGpuKernelMod::XdivyFunc>>
  XdivyGpuKernelMod::func_list_ = {
@@ -123,7 +137,12 @@ std::vector<std::pair<KernelAttr, XdivyGpuKernelMod::XdivyFunc>>
   {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
    &XdivyGpuKernelMod::LaunchKernel<half, half, half>},
   {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
-   &XdivyGpuKernelMod::LaunchKernel<double, double, double>}};
+   &XdivyGpuKernelMod::LaunchKernel<double, double, double>},
+   {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
+   &XdivyGpuKernelMod::LaunchKernel<Complex<float>, Complex<float>, Complex<float>>},
+   {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+   &XdivyGpuKernelMod::LaunchKernel<Complex<double>, Complex<double>, Complex<double>>}
+   };
 
 std::vector<KernelAttr> XdivyGpuKernelMod::GetOpSupport() {
   static std::vector<KernelAttr> support_list;
