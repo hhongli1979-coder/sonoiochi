@@ -434,11 +434,11 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
     MS_EXCEPTION_IF_NULL(session_);
     // Graph kernel does not support pynative mode now, print a warning here.
     graphkernel::GraphKernelFlags::GetInstance().CheckSupport();
-    session_->InitAllBucket(graph, device_context);
     graph_id = graph->graph_id();
   } else {
     graph_id = CompileGraphImpl(graph, device_context);
   }
+  session_->InitAllBucket(graph, device_context);
 
   graph->set_front_outputs(outputs);
 
@@ -558,7 +558,6 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   graph->set_is_all_nop_node(opt::IsAllNopNode(graph.get()));
 
   MS_EXCEPTION_IF_NULL(session_);
-  session_->InitAllBucket(graph, device_context);
   SetSummaryNodesRefCount(graph.get());
 #ifdef ENABLE_DUMP_IR
   // Dump .pb graph after graph optimization.

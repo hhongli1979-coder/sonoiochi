@@ -1066,6 +1066,7 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const GraphCompilerInf
 
     // Clear bucket resources every step
     if (graph->is_bprop()) {
+      graph_compiler_->AddGradAddrToBucket(graph->graph_id(), actor_set->output_actor_->outputs());
       graph_compiler_->ClearAllBucket(graph->graph_id());
     }
     ClearGraphInputAddress(graph_compiler_info);
