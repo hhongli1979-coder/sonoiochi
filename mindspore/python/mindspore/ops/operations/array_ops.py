@@ -771,7 +771,7 @@ class ConjugateTranspose(Primitive):
 
     Inputs:
         - x (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
-        - perm (tuple[int]) - The permutation to be converted. The elements in `perm` are composed of
+        - perm (Union[tuple[int], Tensor]) - The permutation to be converted. The elements in `perm` are composed of
           the indexes of each dimension of `x`. The length of `perm` and the shape of `x` must be
           the same. Only constant value is allowed. Must be in the range [0, rank(x)).
 
@@ -780,7 +780,7 @@ class ConjugateTranspose(Primitive):
         shape of `x` and the value of `Conj(perm)`.
 
     Raises:
-        TypeError: If `perm` is not a tuple.
+        TypeError: If `perm` is not a tuple or Tensor.
         ValueError: If length of shape of `x` is not equal to length of shape of `perm`.
         ValueError: If the same element exists in `perm`.
 

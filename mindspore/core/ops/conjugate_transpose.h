@@ -26,7 +26,6 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameConjugateTranspose = "ConjugateTranspose";
 /// \brief Permutes the dimensions of the input tensor according to input permutation.
-/// Refer to Python API @ref mindspore.ops.ConjugateTranspose for more details.
 class MIND_API ConjugateTranspose : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ConjugateTranspose);

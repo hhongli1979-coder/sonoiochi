@@ -37,20 +37,24 @@ abstract::ShapePtr ConjugateTransposeInferShape(const PrimitivePtr &primitive, c
   auto perm_value = input_args[1]->BuildValue();
   MS_EXCEPTION_IF_NULL(perm_value);
   if (perm_value->isa<tensor::Tensor>()) {
+    auto perm_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
+    if (perm_shape.size() != 1){
+    MS_EXCEPTION(ValueError) << "For '" << op_name << "', if the perm is Tensor, it must be 1D, but got " << perm_shape.size() << "D .";
+    }
     p_value_raw = CheckAndConvertUtils::CheckTensorIntValue("perm", perm_value, op_name);
   } else if(perm_value->isa<abstract::AbstractTuple>){
     p_value_raw = CheckAndConvertUtils::CheckTupleInt("input[perm]", perm_value, op_name);
   } else{
-    MS_EXCEPTION(ValueError) << "For '" << op_name << "', The type of perm must be Tensor or Tuple, but got " << input_args[1]->BuildType()->ToString();
+    MS_EXCEPTION(ValueError) << "For '" << op_name << "', the type of perm must be Tensor or Tuple, but got " << input_args[1]->BuildType()->ToString() << " .";
   }
   for (auto p : p_value_raw) {
     p = (p >= 0) ? p : (p_value_raw.size() + p);
     p_value.emplace_back(p);
   }
   if (x_shape.size() != p_value.size()) {
-    MS_EXCEPTION(ValueError) << "For '" << op_name << "', The dimension of x " << x_shape.size() << " and perm "
+    MS_EXCEPTION(ValueError) << "For '" << op_name << "', the dimension of x " << x_shape.size() << " and perm "
                              << p_value.size() << " must be equal, but got the dimension of x " << x_shape.size() << " and perm "
-                             << p_value.size();
+                             << p_value.size() << " .";
   }
   for (auto i : p_value) {
     (void)CheckAndConvertUtils::CheckInteger("perm element", i, kLessThan, SizeToLong(p_value.size()), op_name);
@@ -62,7 +66,7 @@ abstract::ShapePtr ConjugateTransposeInferShape(const PrimitivePtr &primitive, c
       it = tmp.erase(it);
     }
     if (std::find(tmp.begin(), tmp.end(), dim) != tmp.end()) {
-      MS_EXCEPTION(ValueError) << "For '" << op_name << "', The value of perm must be different.";
+      MS_EXCEPTION(ValueError) << "For '" << op_name << "', the value of perm must be different.";
     }
   }
   std::vector<int64_t> in_shape(p_value);
