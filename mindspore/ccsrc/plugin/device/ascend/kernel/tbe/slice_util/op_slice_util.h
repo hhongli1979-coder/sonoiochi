@@ -30,6 +30,7 @@ class OpSliceUtil {
  public:
   // set op slice info for node according to slice pattern
   static bool SetOpSliceInfo(const CNodePtr &node, const bool &support_stride_write);
+  static bool GetOpSliceInfo(const CNodePtr &node, OpCalcInfo &op_calc_info);
 
  private:
   static FillupSliceInfoPtr QuerySliceInfoFiller(const SlicePattern &slice_pattern);
