@@ -100,7 +100,7 @@ void UpdateInputNodeDeviceAddress(const std::vector<AnfNodePtr> &input_nodes,
 
     MS_EXCEPTION_IF_NULL(node_address);
     if (tensor_address == nullptr) {
-      input_tensor->set_device_address(node_address, false);
+      input_tensor->set_device_address(node_address);
       input_tensor->set_sync_status(kNeedSyncHostToDeviceImmediately);
       input_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().Wait(); });
       node_address->set_from_persistent_mem(input_tensor->is_parameter());
@@ -172,7 +172,7 @@ void CopyValueNodeTensorToDevice(const ValueNodePtr &node, const device::DeviceC
     if (node_address->GetPtr() != nullptr) {
       return;
     }
-    tensor->set_device_address(node_address, false);
+    tensor->set_device_address(node_address);
     CopyTensorDataToDevice(tensor, node, device_context);
   }
 }

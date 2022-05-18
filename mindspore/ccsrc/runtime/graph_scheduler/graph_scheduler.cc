@@ -2013,6 +2013,8 @@ void GraphScheduler::LinkDeviceTensorStoreForAutoMonadActor(const std::vector<Ab
   }
 }
 
+// The device address of graph value node need to release
+// if the value node is output of forward_graph in PyNative mode.
 void UpdateRefCountForValueNode(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   // Initialize device address ref_count
@@ -2065,12 +2067,8 @@ void UpdateRefCountForValueNode(const KernelGraphPtr &graph) {
         if (tensor->is_forward_output()) {
           auto device_sync = tensor->device_address();
           if (device_sync != nullptr) {
-            if (device_sync->ref_count() != SIZE_MAX) {
-              device_sync->IncreaseOriginalRefCount();
-              device_sync->ResetRefCount();
-            } else {
-              MS_LOG(WARNING) << "The value node tensor is forward output, but the address ref_cout is SIZE_MAX";
-            }
+            device_sync->IncreaseOriginalRefCount();
+            device_sync->ResetRefCount();
           } else {
             MS_LOG(WARNING) << "The device_address of forward output value node " << value_node->DebugString() << " is null";
           }
@@ -2098,15 +2096,7 @@ void GraphScheduler::PersistDeviceTensor(const GraphCompilerInfo &graph_compiler
       auto device_tensor = AnfAlgo::GetMutableOutputAddr(value_node, 0, false);
       const auto &front_node = AnfAlgo::FetchFrontNodeByBackendNode(value_node, *graph);
       device_tensor->SetNodeIndex(value_node, 0);
-      bool is_forward_output = false;
-      auto value_ptr = value_node->value();
-      if (value_ptr != nullptr) {
-        auto tensor = value_ptr->cast<tensor::TensorPtr>();
-        if (tensor != nullptr) {
-          is_forward_output = tensor->is_forward_output();
-        }
-      }
-      SchedulerHelper::AddDeviceTensorStore(front_node.get(), device_tensor, !is_forward_output);
+      SchedulerHelper::AddDeviceTensorStore(front_node.get(), device_tensor);
     }
 
     UpdateRefCountForValueNode(graph);
