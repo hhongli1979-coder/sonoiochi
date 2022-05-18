@@ -42,7 +42,7 @@ abstract::ShapePtr ConjugateTransposeInferShape(const PrimitivePtr &primitive, c
     MS_EXCEPTION(ValueError) << "For '" << op_name << "', if the perm is Tensor, it must be 1D, but got " << perm_shape.size() << "D .";
     }
     p_value_raw = CheckAndConvertUtils::CheckTensorIntValue("perm", perm_value, op_name);
-  } else if(perm_value->isa<abstract::AbstractTuple>){
+  } else if(perm_value->isa<abstract::AbstractTuple>()){
     p_value_raw = CheckAndConvertUtils::CheckTupleInt("input[perm]", perm_value, op_name);
   } else{
     MS_EXCEPTION(ValueError) << "For '" << op_name << "', the type of perm must be Tensor or Tuple, but got " << input_args[1]->BuildType()->ToString() << " .";
