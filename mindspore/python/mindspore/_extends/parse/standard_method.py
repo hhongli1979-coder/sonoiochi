@@ -1284,6 +1284,43 @@ def std(x, axis=None, ddof=0, keepdims=False):
     return F.tensor_pow(x_var, 0.5)
 
 
+def gather_elements(x, dim, index):
+    """
+    Gathers values along an axis specified by dim.
+
+    Args:
+        x (Tensor): Input tensor.
+        dim (int): The axis along which to index. It must be int32 or int64.
+            Only constant value is allowed.
+        index (Tensor): The indices of elements to gather. It can be one of the following data types:
+            int32, int64. The value range of each index element is [-x_rank[dim], x_rank[dim]).
+
+    Returns:
+        Tensor, has the same shape as index tensor and same data type as input tensor.
+
+    Raises:
+        TypeError: If dtype of `dim` or `index` is neither int32 nor int64.
+        ValueError: If length of shape of `x` is not equal to length of shape of `index`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> x = np.array([[1,2],[3,4]])
+        >>> index = np.array([[0, 0], [1, 0]])
+        >>> dim = 1
+        >>> output = x.gather_elements(dim, index)
+        >>> print(output)
+        [[1 1]
+         [4 3]]
+    """
+    check_value_type('x', x, (Tensor,), 'Tensor.gather_elements')
+    check_value_type('dim', dim, (int,), 'Tensor.gather_elements')
+    check_value_type('index', index, (Tensor,), 'Tensor.gather_elements')
+    return F.gather_elements(x, dim, index)
+
+
 def sum(x, axis=None, dtype=None, keepdims=False, initial=None):  # pylint: disable=redefined-builtin
     """
     Return sum of array elements over a given axis.
