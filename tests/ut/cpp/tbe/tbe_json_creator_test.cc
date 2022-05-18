@@ -182,14 +182,6 @@ TEST_F(TestHWTBEJsonCreator, test_tbe_single_dynamic_rnn) {
   EXPECT_TRUE(tbe_json_creator_build->GenJson(dynamic_rnn, &kernel_json));
   EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 11572005077409464386U)
     << "Error json is:" << kernel_json << ", for expected json, see file: tbe_single_dynamic_rnn_build.json";
-}
-
-TEST_F(TestHWTBEJsonCreator, test_tbe_single_layer_norm) {
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  context->set_param<std::string>(MS_CTX_DEVICE_TARGET, kAscendDevice);
-  FuncGraphPtr g = get_py_fun_.CallAndParseRet("test_tbe_json_creator", "func_layer_norm");
-  std::vector<int64_t> x_shp{2, 3};
   std::vector<int64_t> gamma_shp{3};
   std::vector<int64_t> beta_shp{3};
   auto x_abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, x_shp);
