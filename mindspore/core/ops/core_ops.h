@@ -210,6 +210,9 @@ constexpr auto kJ = "J";
 constexpr auto kVmap = "Vmap";
 constexpr auto kTaylor = "Taylor";
 
+// random
+constexpr auto kGumbelSoftmax = "GumbelSoftmax";
+
 // Others
 constexpr auto kMakeTuple = "MakeTuple";
 constexpr auto kAssign = "Assign";
@@ -430,6 +433,7 @@ GVAR_DEF(PrimitivePtr, kPrimTril, std::make_shared<Primitive>(kTril));
 GVAR_DEF(PrimitivePtr, kPrimEye, std::make_shared<Primitive>(kEye));
 GVAR_DEF(PrimitivePtr, kPrimTriu, std::make_shared<Primitive>(kTriu));
 GVAR_DEF(PrimitivePtr, kPrimMeshgrid, std::make_shared<Primitive>(kMeshgrid));
+GVAR_DEF(PrimitivePtr, kPrimGumbelSoftmax, std::make_shared<Primitive>(kGumbelSoftmax));
 
 // image
 GVAR_DEF(PrimitivePtr, kPrimCropAndResizeGradBoxes, std::make_shared<Primitive>(kCropAndResizeGradBoxes));
