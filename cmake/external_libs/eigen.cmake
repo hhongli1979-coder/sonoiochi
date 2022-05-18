@@ -14,5 +14,5 @@ mindspore_add_pkg(Eigen3
 find_package(Eigen3 3.3.9 REQUIRED ${MS_FIND_NO_DEFAULT_PATH})
 include_directories(${Eigen3_INC})
 include_directories(${EIGEN3_INCLUDE_DIR})
-set_property(TARGET Eigen3::Eigen PROPERTY IMPORTED_GLOBAL TRUE)
+# set_property(TARGET Eigen3::Eigen PROPERTY IMPORTED_GLOBAL TRUE)
 add_library(mindspore::eigen ALIAS Eigen3::Eigen)
