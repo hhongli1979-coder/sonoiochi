@@ -2931,6 +2931,11 @@ test_case_array_ops = [
         'desc_inputs': [Tensor(np.array([[1, 2, 3], [4, 5, 6]]).astype(np.float32)),
                         Tensor(np.array([5, 2, 3]).astype(np.int32))],
         'skip': ['backward']}),
+    ('ConjugateTranspose', {
+        'block': P.ConjugateTranspose(),
+        'desc_inputs': [Tensor(np.array([[1], [1]]).astype(np.float32)),
+                        (0, 1)],
+        'desc_bprop': [Tensor(np.array([[1], [1]]).astype(np.float32))]}),
     ('ExpandDims', {
         'block': P.ExpandDims(),
         'desc_const': [0],
