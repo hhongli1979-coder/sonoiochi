@@ -41,7 +41,7 @@ class UnravelIndexHelperGpuKernel : public GpuKernelHelperBase {
   virtual ~UnravelIndexHelperGpuKernel() = default;
   int CalMemSize(const std::vector<std::vector<int64_t>> &input_shapes,
                  const std::vector<std::vector<int64_t>> &output_shapes) override {
-    constexpr size_t INPUT_NUM = 1;
+    constexpr size_t INPUT_NUM = 2;
     constexpr size_t OUTPUT_NUM = 1;
     ResetResource();
     int inp_flag = CalShapesSizeInBytes<T>(input_shapes, INPUT_NUM, kernel_name_, "input_shapes", &input_size_list_);
@@ -63,11 +63,11 @@ class UnravelIndexHelperGpuKernel : public GpuKernelHelperBase {
     if (is_null_input_) {
       return 0;
     }
-    size_t outer_size = 1;
+    size_t outer_size = 2;
     // for (int64_t i = input_shape_.size() - 1; i >= 0; i--) {
     //   outer_size *= input_shape_[i];
     // }
-    size_t inner_size = 1;
+    size_t inner_size = 3;
     // for (int64_t i = axis_ + 1; i < static_cast<int64_t>(input_shape_.size()); i++) {
     //   inner_size *= input_shape_[i];
     // }

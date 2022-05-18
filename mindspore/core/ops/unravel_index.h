@@ -34,6 +34,8 @@ class MIND_API UnravelIndex : public BaseOperator {
   MIND_API_BASE_MEMBER(UnravelIndex);
   UnravelIndex() : BaseOperator(kNameUnravelIndex) { InitIOName({"indices", "dims"}, {"y"}); }
   explicit UnravelIndex(const std::string k_name) : BaseOperator(k_name) { InitIOName({"indices", "dims"}, {"y"});}
+  /// \brief Init.
+  void Init() const {}
 };
 abstract::AbstractBasePtr UnravelIndexInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                             const std::vector<abstract::AbstractBasePtr> &input_args);
