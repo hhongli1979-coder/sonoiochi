@@ -25,6 +25,8 @@ from ..operations.array_ops import MatrixDiagV3
 from ..operations.array_ops import MatrixDiagPartV3
 from ..operations.array_ops import MatrixSetDiagV3
 from ..operations.array_ops import Triu
+from ..operations.image_ops import CropAndResize
+from ..operations.image_ops import CropAndResizeGradBoxes
 from .. import functional as F
 from .. import operations as P
 from .._utils.utils import is_shape_unknown
@@ -277,5 +279,17 @@ def get_bprop_tril(self):
     def bprop(x, out, dout):
         dx = tril(dout)
         return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(CropAndResize)
+def get_bprop_crop_and_resize(self):
+    """Grad definition for `CropAndResize` operation."""
+    gradboxes = CropAndResizeGradBoxes(method=self.method)
+
+    def bprop(x, boxes, box_index, crop_size, out, dout):
+        dbox = gradboxes(dout, x, boxes, box_index)
+        return zeros_like(x), dbox, zeros_like(box_index), zeros_like(box_index)
 
     return bprop
