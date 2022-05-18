@@ -335,7 +335,8 @@ STATUS TfliteModelParser::ConvertOps(const std::unique_ptr<tflite::SubGraphT> &t
     ConvertInputTensor(tflite_subgraph, func_graph, op, tflite_op_type, anf_node_map, op_name, &op_inputs);
     auto new_cnode = func_graph->NewCNode(op_inputs);
     MSLITE_CHECK_PTR(new_cnode);
-    new_cnode->set_fullname_with_scope(op_name);
+    std::string node_name = tflite_subgraph->tensors[op->outputs[0]]->name;
+    new_cnode->set_fullname_with_scope(node_name);
     status = ProcessControlFlowOp(op, new_cnode, op_type);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "ProcessControlFlowOp failed.";
@@ -504,7 +505,7 @@ STATUS TfliteModelParser::ConvertGraphInputs(const std::unique_ptr<tflite::SubGr
     if (tflite_subgraph == tflite_model_->subgraphs.front()) {
       parameter->set_name(tensor->name);
     } else {
-      parameter->set_name(tflite_subgraph->name + "_input_" + std::to_string(i) + "_parameter");
+      parameter->set_name(tflite_subgraph->tensors[tflite_graph_input]->name);
     }
     anf_node_map->insert(std::pair(tflite_graph_input, parameter));
   }
