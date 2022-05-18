@@ -364,7 +364,9 @@ def get_gather_vmap_rule(prim, axis_size):
 	x = _bdim_at_front(x, x_dim, axis_size)
 	indices = _bdim_at_front(indices, indices_dim, axis_size)
 
-        axis = axis + 1
+        if axis >= 0:
+            axis = axis + 1
+
         x = mnp.moveaxis(x, axis, 1)
 
         x_dst_shape = x.shape[2:]
