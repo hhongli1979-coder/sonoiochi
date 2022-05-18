@@ -463,3 +463,65 @@ class CropAndResizeGradBoxes(Primitive):
         validator.check_value_type("method", method, [str], self.name)
         validator.check_string(method, ["bilinear"], "method", self.name)
         self.method = method
+
+
+class ResizeBicubic(Primitive):
+    """
+    Resizes a tensor to a certain size using the bicubic interpolation.
+
+    The resizing only affects the lower two dimensions which represent the height and width. The input images
+    can be represented by different data types, but the data types of output images are always float32.
+
+    Args:
+        align_corners (bool): If true, rescale input by :math:`(new\_height - 1) / (height - 1)`,
+                       which exactly aligns the 4 corners of images and resized images. If false,
+                       rescale by :math:`new\_height / height`. Default: False.
+        half_pixel_centers (bool): Whether half pixel center. If set to True, `align_corners` should be False.
+                           Default: False.
+
+    Inputs:
+        - **x** (Tensor) - Image to be resized. Input images must be a 4-D tensor with shape
+          :math:`(batch, channels, height, width)`, with data type of float32 or float16.
+        - **size** (Tensor) - A 1-D tensor of shape [2], with 2 elements: new_height, new_width.
+          Types allowed: int32.
+
+    Outputs:
+        Tensor, resized image. 4-D with shape :math:`(batch, channels, new\_height, new\_width)`,
+        with the same data type as input `x`.
+
+    Raises:
+        TypeError: If `images` type is not allowed.
+        TypeError: If `size` type is not allowed.
+        TypeError: If `align_corners` type is not allowed.
+        TypeError: If `half_pixel_centers` type is not allowed.
+        ValueError: If `images` dim is not 4.
+        ValueError: If `size` dim is not 1.
+        ValueError: If `size` size is not 2.
+        ValueError: If `size` value is not positive.
+        ValueError: If `align_corners` and `half_pixel_centers` value are both true.
+
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([1, 2, 3, 4]).reshape(1, 2, 2, 1).astype(np.float32))
+        >>> size = Tensor([1, 4], mindspore.int32)
+        >>> resize_bicubic = ops.ResizeBicubic((5, 5))
+        >>> output = resize_bicubic(x, size)
+        >>> print(output)
+        [[[[1.     ]
+            [1.5    ]
+            [2.     ]
+            [2.09375]]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, align_corners=False, half_pixel_centers=False):
+        """Initialize"""
+        validator.check_value_type(
+            'align_corners', align_corners, bool, self.name)
+        validator.check_value_type(
+            'half_pixel_centers', half_pixel_centers, bool, self.name)
+        self.init_prim_io_names(inputs=['images', 'size'], outputs=['y'])
+        self.set_const_input_indexes([1])
