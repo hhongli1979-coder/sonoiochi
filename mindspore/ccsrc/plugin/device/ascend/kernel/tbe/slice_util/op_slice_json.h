@@ -40,7 +40,7 @@ void from_json(const nlohmann::json &json, OutputReduceInfo &output_reduce_info)
 
 namespace mindspore::kernel {
 std::string OpCalcInfoToJSON(const OpCalcInfo &op_calc_info);
-OpCalcInfo OpCalcInfoFromJSON(const std::string &op_calc_info);
+bool OpCalcInfoFromJSON(const std::string &op_calc_info_str, OpCalcInfo &op_calc_info);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_TBE_OP_SLICE_JSON_H_
