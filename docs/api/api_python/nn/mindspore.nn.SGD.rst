@@ -13,15 +13,15 @@ mindspore.nn.SGD
     ..math::
         \begin{aligned}
             \hline
-            &\text{\textbf{Input:}}\ \eta\text{（学习率）,}\ w_0\text{（参数初值）,}\ f(w)\text{（目标函数）,} \\
+            &\text{\textbf{Input:}}\ \eta\text{（学习率）,}\ w_0\text{（参数初值）,}\ f(w)\text{（目标函数）,} \ \lambda\text{（权值衰减）,}\\
             &\qquad\quad\ \mu\ \text{（动量因数）, \texttt{use\_nesterov}} \\
             &\text{\textbf{Output:}}\ w_t\text{（输出参数）} \\
             \hline
             &v_0 = 0 \\
             &\text{For}\ t\leftarrow 1\ \text{to}\ \dots \\
-            &\qquad \text{If \texttt{use\_nesterov} then}\ v_{t} \leftarrow \mu v_{t-1} + \nabla_w f(w_{t-1} - \mu\eta v_{t-1}) \\
-            &\qquad \text{else}\ v_{t} \leftarrow \mu v_{t-1} + \nabla_w f(w_{t-1}) \\
-            &\qquad w_{t} \leftarrow w_{t-1} - \eta v_{t} \\
+            &\qquad \text{If \texttt{use\_nesterov} then}\ v_{t} \leftarrow \mu v_{t-1} - \eta \nabla_w f(w_{t-1} - \mu\eta v_{t-1}) \\
+            &\qquad \text{else}\ v_{t} \leftarrow \mu v_{t-1} - \eta \nabla_w f(w_{t-1}) \\
+            &\qquad w_{t} \leftarrow (1-\eta\lambda) w_{t-1} + v_{t} \\
             &\qquad \text{If converges then break} \\
             \hline
         \end{aligned}

@@ -44,15 +44,15 @@ class SGD(Optimizer):
     ..math::
         \begin{aligned}
             \hline
-            &\text{\textbf{Input:}}\ \eta\text{(learning rate),}\ w_0\text{(initial params),}\ f(w)\text{(objective),} \\
-            &\qquad\quad\ \mu\ \text{(momentum), \texttt{use\_nesterov}} \\
+            &\text{\textbf{Input:}}\ \eta\text{(learning rate),}\ w_0\text{(initial params),}\ f(w)\text{(objective),}\ \lambda\text{(weight decay),} \\
+            &\qquad\quad\ \mu\ \text{(momentum coefficient), \texttt{use\_nesterov}} \\
             &\text{\textbf{Output:}}\ w_t\text{(output params)} \\
             \hline
             &v_0 = 0 \\
             &\text{For}\ t\leftarrow 1\ \text{to}\ \dots \\
-            &\qquad \text{If \texttt{use\_nesterov} then}\ v_{t} \leftarrow \mu v_{t-1} + \nabla_w f(w_{t-1} - \mu\eta v_{t-1}) \\
-            &\qquad \text{else}\ v_{t} \leftarrow \mu v_{t-1} + \nabla_w f(w_{t-1}) \\
-            &\qquad w_{t} \leftarrow w_{t-1} - \eta v_{t} \\
+            &\qquad \text{If \texttt{use\_nesterov} then}\ v_{t} \leftarrow \mu v_{t-1} - \eta \nabla_w f(w_{t-1} - \mu\eta v_{t-1}) \\
+            &\qquad \text{else}\ v_{t} \leftarrow \mu v_{t-1} - \eta \nabla_w f(w_{t-1}) \\
+            &\qquad w_{t} \leftarrow (1-\eta\lambda) w_{t-1} + v_{t} \\
             &\qquad \text{If converges then break} \\
             \hline
         \end{aligned}

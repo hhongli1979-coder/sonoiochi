@@ -10,15 +10,16 @@ mindspore.nn.RMSProp
     .. math::
         \begin{aligned}
             \hline
-            &\text{\textbf{Input:}}\ \eta\text{（学习率）,}\ w_0\text{（参数初值）,}\ f(w)\text{（目标函数）,} \\
-            &\qquad\quad\ \lambda\text{（权重衰减）,}\ \rho\ \text{（$h$衰减）,}\ h_0\text{（初始$h$值）} \\
+            &\text{\textbf{Input:}}\ \eta\text{（学习率）,}\ w_0\text{（参数初值）,}\ f(w)\text{（目标函数）,} \ \beta{（动量系数）,}\\
+            &\qquad\quad\ \lambda\text{（权重衰减）,}\ \rho\ \text{（$h$衰减）,}\ s_0,h_0\text{（累加器初值），}\ \epsilon\text{（平滑因子）} \\
             &\text{\textbf{Output:}}\ w_t\text{（输出参数）} \\
             \hline
             &\text{For}\ t\leftarrow 1\ \text{to}\ \dots \\
             &\qquad g\leftarrow\nabla_w f(w_{t-1}) \\
-            &\qquad \text{If}\ \lambda\neq 0\ \text{then}\ g\leftarrow g+\lambda w_{t-1} \\
-            &\qquad h_{t} \leftarrow h_{t-1} + g\odot g \\
-            &\qquad w_{t} \leftarrow w_{t_1} - \dfrac{\eta g}{\sqrt{h_{t}}} \\
+            &\qquad s_{t} \leftarrow \rho s_{t-1} + (1-\rho) g \\
+            &\qquad h_{t} \leftarrow \rho h_{t-1} + (1-\rho) g\odot g \\
+            &\qquad m_{t} \leftarrow \beta m_{t_1} + \dfrac{\eta g}{\sqrt{h_{t} - s_{t}^2 + \epsilon}} \\
+            &\qquad w_{t} \leftarrow (1-\eta\lambda) w_{t-1} - m_{t} \\
             &\qquad \text{If converges then break} \\
             \hline
         \end{aligned}

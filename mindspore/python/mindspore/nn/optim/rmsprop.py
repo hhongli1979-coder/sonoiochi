@@ -51,15 +51,17 @@ class RMSProp(Optimizer):
     ..math::
         \begin{aligned}
             \hline
-            &\text{\textbf{Input:}}\ \eta\text{(learning rate),}\ w_0\text{(initial params),}\ f(w)\text{(objective),} \\
-            &\qquad\quad\ \lambda\text{(weight decay),}\ \rho\ \text{(decay),}\ h_0\text{(initial accumulator value)} \\
+            &\text{\textbf{Input:}}\ \eta\text{(learning rate),}\ w_0\text{(initial params),}\ f(w)\text{(objective),}\ \beta{(momentum term),}\\
+            &\qquad\quad\ \lambda\text{(weight decay),}\ \rho\ \text{(decay),}\ s_0, h_0\text{(initial accumulator value),}\ \epsilon\text{(smoothing term)} \\
             &\text{\textbf{Output:}}\ w_t\text{(output params)} \\
             \hline
             &\text{For}\ t\leftarrow 1\ \text{to}\ \dots \\
             &\qquad g\leftarrow\nabla_w f(w_{t-1}) \\
             &\qquad \text{If}\ \lambda\neq 0\ \text{then}\ g\leftarrow g+\lambda w_{t-1} \\
+            &\qquad s_{t} \leftarrow \rho s_{t-1} + (1-\rho) g \\
             &\qquad h_{t} \leftarrow \rho h_{t-1} + (1-\rho) g\odot g \\
-            &\qquad w_{t} \leftarrow w_{t_1} - \dfrac{\eta g}{\sqrt{h_{t}}} \\
+            &\qquad m_{t} \leftarrow \beta m_{t_1} + \dfrac{\eta g}{\sqrt{h_{t} - s_{t}^2 + \epsilon}} \\
+            &\qquad w_{t} \leftarrow (1-\eta\lambda) w_{t-1} - m_{t} \\
             &\qquad \text{If converges then break} \\
             \hline
         \end{aligned}
