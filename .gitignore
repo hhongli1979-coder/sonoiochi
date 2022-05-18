@@ -111,3 +111,4 @@ mindspore/lite/test/do_test/
 
 # test csv files
 model_zoo/pandas/*.csv
+tests/ut/python/pandas/*.csv
