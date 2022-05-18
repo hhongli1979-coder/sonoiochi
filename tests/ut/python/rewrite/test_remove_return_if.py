@@ -21,6 +21,7 @@ from mindspore.rewrite.ast_transformers import RemoveReturnOutOfIf
 
 class TestIf:
     """Simple test."""
+
     @staticmethod
     def construct(x):
         """construct"""
@@ -31,6 +32,7 @@ class TestIf:
 
 class TestIf2:
     """Test multiple if and test if in if."""
+
     @staticmethod
     def construct(x):
         """construct"""
@@ -48,6 +50,7 @@ class TestIf2:
 
 class TestIf3:
     """Test else."""
+
     @staticmethod
     def construct(x):
         """construct"""
@@ -61,6 +64,7 @@ class TestIf3:
 
 class TestIf4:
     """Test elif."""
+
     @staticmethod
     def construct(x):
         """construct"""

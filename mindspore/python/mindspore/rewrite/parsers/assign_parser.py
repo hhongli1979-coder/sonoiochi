@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Parse ast.Assign in construct function to node of SymbolTree."""
+import inspect
 from typing import Union
 import ast
 import astunparse
@@ -29,7 +30,7 @@ from ..parser_register import reg_parser
 from ..api.scoped_value import ScopedValue, ValueType
 from ..symbol_tree_builder import SymbolTreeBuilder
 from ..ast_helpers import AstReplacer, AstModifier
-from ..common.event import Event
+from ..constants import GLOBAL_VARS_KEY_SUFFIX, GLOBAL_VARS_NAME
 
 
 class AssignParser(Parser):
@@ -191,12 +192,76 @@ class AssignParser(Parser):
         return results
 
     def _is_subtree_cell(self, cell: Cell) -> bool:
+        """Check if `cell` is a subtree"""
         return not type(cell).__name__ in self._cell_namespce
 
     @staticmethod
-    def _find_op_and_type(func_scope, func_name, stree: SymbolTree):
+    def _ms_ops_math_func_parser(func):
         """
-        Get the func scope from ast.Call.
+        Parser operations name from a functional function in mindspore.ops.function.math_func.py.
+        """
+        ast_module = ast.parse(inspect.getsource(func))
+        if not isinstance(ast_module, ast.Module):
+            raise RuntimeError("Except ast.Module as ast root")
+        mod_bodies = ast_module.body
+        if len(mod_bodies) != 1 or not isinstance(mod_bodies[0], ast.FunctionDef):
+            raise RuntimeError("Except only one ast.FunctionDef node in ast.Module")
+        ast_func: ast.FunctionDef = mod_bodies[0]
+        func_bodies = ast_func.body
+        if not isinstance(func_bodies[-1], ast.Return):
+            raise RuntimeError("Except ast.Return as last body of ast.FunctionDef")
+        ast_return: ast.Return = func_bodies[-1]
+        return_value = ast_return.value
+        if not isinstance(return_value, ast.Call):
+            raise RuntimeError("Except ast.Call as value of ast.Return")
+        return_func = return_value.func
+        if not isinstance(return_func, ast.Name):
+            raise RuntimeError("Except ast.Name as func_name of value of ast.Return")
+        return return_func.id
+
+    @staticmethod
+    def _find_init_ast(func_scope, func_name, stree: SymbolTree):
+        """
+        Find initializing ast node in __init__ function corresponding to `func_scope` and `func_name`.
+
+        Args:
+            func_scope (str): Func scope.
+            func_name (str): Func name.
+            stree (SymbolTree): Belong SymbolTree.
+
+        Returns:
+            A ast node.
+        """
+
+        init_func_ast: ast.FunctionDef = stree.get_init_func_ast()
+        if not init_func_ast:
+            return None
+        if func_scope != "self":
+            return None
+
+        for i in range(len(init_func_ast.body) - 1, -1, -1):
+            body = init_func_ast.body[i]
+            if not isinstance(body, ast.Assign):
+                continue
+            targets = body.targets
+            multi_targets_flag = len(targets) > 1
+            for target in targets:
+                if not isinstance(target, ast.Attribute):
+                    continue
+                scope = target.value
+                if not isinstance(scope, ast.Name) or scope.id != "self":
+                    continue
+                if target.attr == func_name:
+                    if multi_targets_flag:
+                        raise NotImplementedError("Not support multi-class-field inited in one assign:",
+                                                  astunparse.unparse(body))
+                    return body
+        return None
+
+    @staticmethod
+    def _find_op_instance(func_scope, func_name, stree: SymbolTree):
+        """
+        Find operator instance in network corresponding to `func_scope` and `func_name`.
 
         Args:
             func_scope (str): Func scope.
@@ -207,18 +272,52 @@ class AssignParser(Parser):
             A type represents type of op and an instance represents operator instance.
         """
 
-        if func_scope != "self":
+        if func_scope == "self":
+            var_dict = stree.get_origin_network().__dict__
+            for key, value in var_dict["_cells"].items():
+                if key == func_name:
+                    return value
+
+            for key, value in var_dict["_primitives"].items():
+                if key == func_name:
+                    return value
+        if not func_scope:
             logger.warning("Not support parse operator which is instantiated at runtime now: %s; name: %s", func_scope,
                            func_name)
-        var_dict = stree.get_origin_network().__dict__
-        for key, value in var_dict["_cells"].items():
-            if key == func_name:
-                return type(value), value
+            return None
 
-        for key, value in var_dict["_primitives"].items():
-            if key == func_name:
-                return type(value), value
-        return type(None), None
+        # try match scope in import
+        symbol_dict = {}
+        module_bodies = stree.get_module_ast().body
+        for body in module_bodies:
+            if isinstance(body, ast.Import):
+                for name in body.names:
+                    if name.asname:
+                        symbol_dict[name.asname] = name.name
+                    else:
+                        symbol_dict[name.name] = name.name
+            if isinstance(body, ast.ImportFrom):
+                module = body.module
+                for name in body.names:
+                    if name.asname:
+                        symbol_dict[name.asname] = f"{module}.{name.name}"
+                    else:
+                        symbol_dict[name.name] = f"{module}.{name.name}"
+        # if F or P, create op and type
+        scope = symbol_dict.get(func_scope)
+        if scope is None:
+            return None
+        if scope == "mindspore.ops.operations":
+            raise NotImplementedError("Not support operator from mindspore.ops.operations now!")
+        if scope == "mindspore.ops.primitive":
+            raise NotImplementedError("Not support operator from mindspore.ops.primitive now!")
+        if scope == "mindspore.ops.functional":
+            tmp_module = __import__("mindspore.ops.functional", fromlist=['_'])
+            func = getattr(tmp_module, func_name)
+            primitive_var_name = AssignParser._ms_ops_math_func_parser(func)
+            primitive = getattr(tmp_module, primitive_var_name)
+            return primitive
+        raise NotImplementedError(f"Not support operator from {scope} now!")
 
     @staticmethod
     def _get_targets(all_targets: ScopedValue) -> [Union[ScopedValue, str]]:
@@ -278,9 +377,9 @@ class AssignParser(Parser):
             if target.attr != func_name:
                 continue
             changed = True
-            global_vars_key = func_name + "_args"
+            global_vars_key = func_name + GLOBAL_VARS_KEY_SUFFIX
             stree.add_global_vars(global_vars_key, sub_tree.get_global_vars())
-            args_call = AstModifier.create_call(ScopedValue.create_naming_value("get", "global_vars"),
+            args_call = AstModifier.create_call(ScopedValue.create_naming_value("get", GLOBAL_VARS_NAME),
                                                 [ScopedValue.create_variable_value(global_vars_key)])
             body.value = ast.Call(func=ast.Name(class_name, ast.Store()), args=[args_call], keywords=[])
             break
@@ -298,7 +397,7 @@ class AssignParser(Parser):
         father_ast_node.value = ast.Call(func=func_ast, args=[ast_node.left, ast_node.right], keywords=[])
         targets = AssignParser._get_targets(AssignParser._create_scopedvalue(father_ast_node.targets[0]))
         call_args = [AssignParser._create_scopedvalue(arg) for arg in father_ast_node.value.args]
-        return Node.create_call_buildin_op(op, father_ast_node, targets, func, call_args, {})
+        return Node.create_call_buildin_op(op, None, father_ast_node, targets, func, call_args, {})
 
     def _convert_ast_call_to_node(self, ast_node: ast.Call, father_ast_node: ast.Assign, stree: SymbolTree) -> Node:
         """
@@ -324,58 +423,25 @@ class AssignParser(Parser):
         call_args = [AssignParser._create_scopedvalue(arg) for arg in ast_node.args]
         call_kwargs = AssignParser._create_kwargs(ast_node.keywords)
 
-        _, op = AssignParser._find_op_and_type(func_scope, func_name, stree)
+        op = AssignParser._find_op_instance(func_scope, func_name, stree)
         if op is None:
             raise RuntimeError("Operator instance undefined: '", astunparse.unparse(ast_node.func), "' of '",
                                astunparse.unparse(ast_node), "'")
+        init_ast = AssignParser._find_init_ast(func_scope, func_name, stree)
         if isinstance(op, Primitive):
-            return Node.create_call_buildin_op(op, father_ast_node, targets, func, call_args, call_kwargs, func_name)
+            return Node.create_call_buildin_op(op, init_ast, father_ast_node, targets, func, call_args, call_kwargs,
+                                               func_name)
         if isinstance(op, Cell):
             is_sub_tree = self._is_subtree_cell(op)
             if is_sub_tree:
-                stb = SymbolTreeBuilder(op)
-                new_stree = stb.build()
-                changed = AssignParser._update_field_in_init(func_scope, func_name, stree, new_stree)
-                if changed:
-                    # class SubSubNet:
-                    #     def __init__(self, global_vars):
-                    #         self._handler = global_vars.get("handler")
-                    #
-                    # class SubNet:
-                    #     def __init__(self, global_vars):
-                    #         self._handler = global_vars.get("handler")
-                    #         self._subsubnet = None
-                    #         if xxx:
-                    #             self._subsubnet = SubSubNet(xxx)
-                    #
-                    # Assuming there are two instance of SubNet A and B. "if xxx" in A is True, and in B is False.
-                    # So self._subsubnet in A is an instance of SubSubNet, and in B is None.
-                    # So After rewrite, A's code:
-                    # class SubNetA:
-                    #     def __init__(self, global_vars):
-                    #         self._handler = global_vars.get("handler")
-                    #         self._subsubnet = SubSubNet(global_vars.get("subsubnet_args"))
-                    # while B's code:
-                    # class SubNetB:
-                    #     def __init__(self, global_vars):
-                    #         self._handler = global_vars.get("handler")
-                    #         self._subsubnet = getattr(self._handler, "_subsubnet")
-                    # So SubNet should use SubNetA as its code when _update_field_in_init return True.
-                    # So SubNet should use SubNetB as its code when _update_field_in_init return False or undefined
-                    # error will occur to "global_vars.get("subsubnet_args")".
-                    stree.on_change(Event.CodeChangeEvent)
-                # Sub-network in main-network is expressed as:
-                # self._subnet = SubNet(global_vars.get("subnet_args"))
-                # when subnet is changed, its class will change, take SubNet1 as new class-name, so code main-network
-                # also need to change:
-                # self._subnet = SubNet1(global_vars.get("subnet_args"))
-                # so a change in sub-network should also be identified as a change in main-network.
-                # so main-network should observe sub-network
+                stb = SymbolTreeBuilder()
+                new_stree = stb.build_from_network(op)
                 replacer = AstReplacer(new_stree.get_class_ast())
                 replacer.replace_all(new_stree.get_ori_cls_name(), new_stree.get_opt_cls_name())
-                return TreeNode(new_stree, father_ast_node, targets, func, call_args, call_kwargs, func_name,
-                                new_stree.get_origin_network())
-            return Node.create_call_buildin_op(op, father_ast_node, targets, func, call_args, call_kwargs, func_name)
+                return TreeNode.create_tree_node(new_stree, init_ast, father_ast_node, targets, func, call_args,
+                                                 call_kwargs, func_name, new_stree.get_origin_network())
+            return Node.create_call_buildin_op(op, init_ast, father_ast_node, targets, func, call_args, call_kwargs,
+                                               func_name)
         raise RuntimeError("Only support Cell operator or Primitive operator, got ", type(op).__name__)
 
     def process(self, stree: SymbolTree, node: ast.Assign):

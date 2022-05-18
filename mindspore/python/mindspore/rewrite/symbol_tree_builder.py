@@ -13,36 +13,22 @@
 # limitations under the License.
 # ============================================================================
 """SymbolTree builder."""
-from copy import copy
-from typing import Optional
 import ast
 import inspect
+from copy import copy
 
 from mindspore.nn import Cell
 from .symbol_tree import SymbolTree
 from .node import TreeNode
 from .parser_register import ParserRegister
 from .parser import Parser
-from .ast_transformers import FlattenRecursiveStmt, RemoveReturnOutOfIf
+from .ast_transformers import FlattenRecursiveStmt
 from .ast_helpers import AstModifier
 from .ast_helpers import AstFinder
 
 
 class SymbolTreeBuilder:
-    """
-    `SymbolTreeBuilder` for building a SymbolTree from network.
-
-    Args:
-         network (Cell): An instance of Cell represents a network from which SymbolTree will be built.
-    """
-
-    def __init__(self, network: Cell):
-        if not isinstance(network, Cell):
-            raise RuntimeError("Only support network with Cell type now, ", network)
-        self._origin_net = network
-        network_str = inspect.getsource(type(network))
-        self._ast_root: ast.Module = ast.parse(network_str)
-        self._root_tree: Optional[SymbolTree] = None
+    """`SymbolTreeBuilder` for building a SymbolTree from network."""
 
     @staticmethod
     def merge_module_of_subtree(main_tree: SymbolTree, sub_stree: SymbolTree):
@@ -71,7 +57,7 @@ class SymbolTreeBuilder:
         Returns:
              An instance of ast been optimized.
         """
-        transform_list = [FlattenRecursiveStmt(), RemoveReturnOutOfIf()]
+        transform_list = [FlattenRecursiveStmt()]
         for transformer in transform_list:
             ast_root = transformer.transform(ast_root)
         return ast_root
@@ -98,6 +84,8 @@ class SymbolTreeBuilder:
         imports_in_main = copy(main_mod_finder.find_all((ast.Import, ast.ImportFrom)))
         first_import = imports_in_main[0]
         for clazz in imports_in_sub:
+            if clazz.names[0].name in ["Cell", "nn", "mindspore"]:
+                continue
             AstModifier.insert_sub_ast(main_mod, clazz, first_import, True)
 
     @staticmethod
@@ -122,7 +110,8 @@ class SymbolTreeBuilder:
         for clazz in classes_in_sub:
             AstModifier.insert_class_into_module(main_mod, clazz, first_class, True)
 
-    def _merge_module_of_subtrees(self):
+    @staticmethod
+    def _merge_module_of_subtree(root_tree: SymbolTree):
         """
         Merge ast.Module of all sub-networks into ast.Module of main-network.
 
@@ -131,18 +120,19 @@ class SymbolTreeBuilder:
         3. Use merged ast.Module as module of main-network and sub-network.
         """
 
-        for node in self._root_tree.nodes():
+        for node in root_tree.nodes():
             if isinstance(node, TreeNode):
-                SymbolTreeBuilder.merge_module_of_subtree(self._root_tree, node.symbol_tree)
+                SymbolTreeBuilder.merge_module_of_subtree(root_tree, node.symbol_tree)
 
-    def _reduce_redundant_import(self):
+    @staticmethod
+    def _reduce_redundant_import(root_tree: SymbolTree):
         """
         Reduce redundant imports of ast.Module.
 
         Redundant imports may be introduced into ast.Module while merging ast.Module of sub-network to main-network.
         """
 
-        module: ast.Module = self._root_tree.get_module_ast()
+        module: ast.Module = root_tree.get_module_ast()
         import_list = []
         exist_import = []
         exist_import_from = []
@@ -176,7 +166,65 @@ class SymbolTreeBuilder:
         for import_ast in import_list:
             AstModifier.insert_sub_ast(module, import_ast, insert_pos, True)
 
-    def build(self) -> SymbolTree:
+    @staticmethod
+    def build_from_network(network: Cell) -> SymbolTree:
+        """
+        Build SymbolTree from a cell-network.
+
+        Args:
+            network (Cell): An instance of Cell represents a network from which SymbolTree will be built.
+
+        Returns:
+             An instance of SymbolTree.
+        """
+
+        if not isinstance(network, Cell):
+            raise RuntimeError("Only support network with Cell type now, ", network)
+        network_str = inspect.getsource(type(network))
+        ast_root: ast.Module = ast.parse(network_str)
+
+        ast_root = SymbolTreeBuilder._ast_transform(ast_root)
+        if not isinstance(ast_root, ast.Module):
+            raise RuntimeError("ast_root should be a ast.Module")
+        root_tree: SymbolTree = SymbolTree.from_cell_network(network, ast_root)
+        parser: Parser = ParserRegister.instance().get_parser(ast.Module)
+        parser.process(root_tree, ast_root)
+        SymbolTreeBuilder._merge_module_of_subtree(root_tree)
+        SymbolTreeBuilder._reduce_redundant_import(root_tree)
+        ast.fix_missing_locations(root_tree.get_module_ast())
+        root_tree.finish_build()
+        return root_tree
+
+    @staticmethod
+    def build_from_functional(func) -> SymbolTree:
+        """
+        Build SymbolTree from a function-network.
+
+        Args:
+            func: A function symbol represents a network from which SymbolTree will be built.
+
+        Returns:
+             An instance of SymbolTree.
+        """
+
+        func_str = inspect.getsource(func)
+        ast_root: ast.Module = ast.parse(func_str)
+
+        ast_root = SymbolTreeBuilder._ast_transform(ast_root)
+        if not isinstance(ast_root, ast.Module):
+            raise RuntimeError("ast_root should be a ast.Module")
+        func_ast: ast.FunctionDef = ast_root.body[0]
+        root_tree: SymbolTree = SymbolTree.from_functional_network(func, ast_root, func_ast)
+        parser: Parser = ParserRegister.instance().get_parser(ast.Module)
+        parser.process(root_tree, ast_root)
+        SymbolTreeBuilder._merge_module_of_subtree(root_tree)
+        SymbolTreeBuilder._reduce_redundant_import(root_tree)
+        ast.fix_missing_locations(root_tree.get_module_ast())
+        root_tree.finish_build()
+        return root_tree
+
+    @staticmethod
+    def build_from_func_block(bodies: [ast.AST]) -> SymbolTree:
         """
         Build SymbolTree.
 
@@ -184,14 +232,4 @@ class SymbolTreeBuilder:
              An instance of SymbolTree.
         """
 
-        self._ast_root = SymbolTreeBuilder._ast_transform(self._ast_root)
-        if not isinstance(self._ast_root, ast.Module):
-            raise RuntimeError("ast_root should be a ast.Module")
-        self._root_tree: SymbolTree = SymbolTree(self._origin_net, self._ast_root)
-        parser: Parser = ParserRegister.instance().get_parser(ast.Module)
-        parser.process(self._root_tree, self._ast_root)
-        self._merge_module_of_subtrees()
-        self._reduce_redundant_import()
-        ast.fix_missing_locations(self._root_tree.get_module_ast())
-        self._root_tree.finish_build()
-        return self._root_tree
+        raise NotImplementedError("build_from_func_block not supported yet!")

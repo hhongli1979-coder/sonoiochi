@@ -18,6 +18,7 @@ import inspect
 from .node import Node
 from .api.node_type import NodeType
 from .api.scoped_value import ScopedValue, ValueType
+from .net_type import NetType
 
 
 class SymbolTreeDumper:
@@ -64,6 +65,11 @@ class SymbolTreeDumper:
             self._dump_buffer += f"{input_name}\n"
         self._dump_buffer += f"\n"
 
+    def _get_network_location_str(self):
+        if getattr(self._symbol_tree, '_net_type') == NetType.CellNet:
+            return f"      # In file {inspect.getfile(type(self._symbol_tree.get_origin_network()))}"
+        return f"      # In file {inspect.getfile(self._symbol_tree.get_origin_network())}"
+
     def _dump_nodes(self):
         """Dump nodes of SymbolTree."""
         self._dump_buffer += f"Symbol Tree @construct {{ \n"
@@ -74,8 +80,7 @@ class SymbolTreeDumper:
             if node.get_node_type() is NodeType.Output:
                 self._dump_buffer += f"  Return(%{node_no}) \n"
                 self._dump_buffer += f"      : (null) \n"
-                self._dump_buffer += f"      # In file {inspect.getfile(type(self._symbol_tree.get_origin_network()))}"
-
+                self._dump_buffer += self._get_network_location_str()
                 node = node.get_next()
                 continue
 
@@ -128,7 +133,7 @@ class SymbolTreeDumper:
             self._dump_buffer += f"      : (null) -> (null)\n"
             cls_real_path = inspect.getfile(node.get_instance_type()) if node.get_instance() else None
             self._dump_buffer += f"      # In file {cls_real_path}\n"
-            self._dump_buffer += f"      # In file {inspect.getfile(type(self._symbol_tree.get_origin_network()))}\n"
+            self._dump_buffer += self._get_network_location_str() + "\n"
 
             node = node.get_next()
         self._dump_buffer += f"}}\n"

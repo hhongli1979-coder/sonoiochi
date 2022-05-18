@@ -45,6 +45,19 @@ class AstReplacer(ast.NodeTransformer):
             self._trace.append((node, "name", self._src, self._dst))
         return self.generic_visit(node)
 
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> Any:
+        """
+        An override method, call back when visiting an ast.FunctionDef node.
+
+        Args:
+            node (ast.FunctionDef): An instance of ast.FunctionDef which is visited currently.
+        """
+
+        if node.name == self._src:
+            node.name = self._dst
+            self._trace.append((node, "name", self._src, self._dst))
+        return self.generic_visit(node)
+
     def visit_Name(self, node: ast.Name) -> Any:
         """
         An override method, call back when visiting an ast.Name node.

@@ -69,8 +69,8 @@ def add_conv_before_flatten(stree: SymbolTree):
         if node.get_instance_type() == mindspore.nn.Flatten:
             position = stree.before(node)
             new_conv = nn.Conv2d(16, 16, 3)
-            new_conv_node = Node.create_call_cell(new_conv, targets=['x_1'], name='new_conv',
-                                                  args=[ScopedValue.create_naming_value('self_max_po')])
+            new_conv_node = Node.create_call_op(new_conv, targets=['x_1'], name='new_conv',
+                                                args=[ScopedValue.create_naming_value('self_max_po')])
             stree.insert(position, new_conv_node)
             break
     if new_conv_node is not None:
@@ -92,9 +92,9 @@ def add_my_cell_after_x_12(stree: SymbolTree):
             position = stree.after(node)
             custom_cell = MyCell()
             bias = Tensor(1, mindspore.int32)
-            new_custom_node = Node.create_call_cell(custom_cell, targets=['nx2'],
-                                                    args=[ScopedValue.create_naming_value('nx3'),
-                                                          ScopedValue.create_variable_value(bias)], name='my_cell')
+            new_custom_node = Node.create_call_op(custom_cell, targets=['nx2'],
+                                                  args=[ScopedValue.create_naming_value('nx3'),
+                                                        ScopedValue.create_variable_value(bias)], name='my_cell')
             stree.insert(position, new_custom_node)
             new_custom_node.set_arg(0, "x_12")
             break

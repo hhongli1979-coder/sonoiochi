@@ -17,6 +17,7 @@
 from typing import Union, Optional
 
 from mindspore.nn import Cell
+from mindspore.ops import Primitive
 from ..node import Node as NodeImpl
 from ..symbol_tree import SymbolTree as SymbolTreeImpl
 from .node_type import NodeType
@@ -52,10 +53,10 @@ class Node:
         return self._node
 
     @staticmethod
-    def create_call_cell(cell: Cell, targets: [Union[ScopedValue, str]], args: [ScopedValue] = None,
-                         kwargs: {str: ScopedValue}=None, name: str = "", is_sub_net: bool = False) -> 'Node':
+    def create_call_op(op: Union[Cell, Primitive], targets: [Union[ScopedValue, str]], args: [ScopedValue] = None,
+                       kwargs: {str: ScopedValue}=None, name: str = "", is_sub_net: bool = False) -> 'Node':
         """
-        Create a node. Only support create from a `Cell` now.
+        Create a node from a `Cell` or a `Primitive`.
 
         A node is corresponding to source code like:
 
@@ -64,7 +65,7 @@ class Node:
             `targets` = self.`name`(*`args`, **`kwargs`)
 
         Args:
-            cell (Cell): Cell-operator of this forward-layer.
+            op (Union[Cell, Primitive]): An instance of `Cell` or `Primitive` represents operator of this forward-layer.
             targets (list[ScopedValue]): Indicate output names. Used as targets of an assign statement in source code.
                 Rewrite will check and ensure the uniqueness of each target while node being inserted.
             args (list[ScopedValue]): Indicate input names. Used as args of a call expression of an assign statement in
@@ -76,21 +77,21 @@ class Node:
             name (str): Indicate the name of node. Used as field name in source code. Default is None. Rewrite will
                 generate name from `targets` when name is None. Rewrite will check and ensure the uniqueness of `name`
                 while node being inserted.
-            is_sub_net (bool): Indicate that is `cell` a network. If `is_sub_net` is true, Rewrite will try to parse the
-                `cell` to a TreeNode, else a CallCell Node. Default is a False.
+            is_sub_net (bool): Indicate that if `op` is a network. If `is_sub_net` is true, Rewrite will try to parse
+                the `op` to a TreeNode, else a CallCell or CallPrimitive Node. Default is a False.
 
         Returns:
             An instance of `Node`.
 
         Raises:
-            RuntimeError: If `cell` is not a `Cell`.
+            RuntimeError: If `op` is neither a `Cell` nor a `Primitive`.
             RuntimeError: If `targets` is None.
             RuntimeError: If target in `targets` is not a `NamingValue`-`ScopedValue`.
             RuntimeError: If arg in `args` is not a `NamingValue`-`ScopedValue` or a `CustomObjValue`-`ScopedValue`.
             RuntimeError: If value of kwarg in `kwargs` is not a `NamingValue`-`ScopedValue` or a
                 `CustomObjValue`-`ScopedValue`.
         """
-        return Node(NodeImpl.create_call_op(cell, None, targets, ScopedValue.create_naming_value(name, "self"),
+        return Node(NodeImpl.create_call_op(op, None, None, targets, ScopedValue.create_naming_value(name, "self"),
                                             args, kwargs, name, is_sub_net))
 
     def get_prev(self) -> 'Node':
