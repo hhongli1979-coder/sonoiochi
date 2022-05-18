@@ -101,9 +101,11 @@ class _BatchNorm(Cell):
             self.rank_list_idx = len(self.rank_list)
             self._create_global_groups()
         # for SyncBatchNorm
+        print("process_groups=======", self.process_groups)
         if self.process_groups != 0:
             self.rank_id = get_rank()
             self.rank_size = get_group_size()
+            print("rank_size=======", self.rank_size)
             if self.process_groups is not None:
                 validator.check_isinstance("process_groups", self.process_groups, list)
                 self._check_rank_ids(self.process_groups, self.rank_size)
@@ -117,6 +119,7 @@ class _BatchNorm(Cell):
                         SYNC_BN_GROUP_NAME = "sync_bn_group0"
                         management.create_group(SYNC_BN_GROUP_NAME, self.device_list)
                 elif context.get_context("device_target") == "GPU":
+                    print("nccl_world_group=======")
                     if SYNC_BN_GROUP_NAME == "":
                         SYNC_BN_GROUP_NAME = "nccl_world_group"
 
@@ -139,6 +142,7 @@ class _BatchNorm(Cell):
                                     epsilon=self.eps,
                                     momentum=self.momentum,
                                     data_format=self.format)
+        print("is_global=======", self.is_global)
         if self.is_global:
             self.bn_train = inner.SyncBatchNorm(epsilon=self.eps,
                                                 momentum=self.momentum,
