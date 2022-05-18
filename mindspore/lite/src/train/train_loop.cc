@@ -35,14 +35,63 @@ using session::RET_STOP_TRAINING;
 
 TrainLoop::~TrainLoop() {}
 
+int TrainLoop::Train(int epochs, int steps, std::vector<session::TrainLoopCallBack *> cbs) {
+  MS_CHECK_TRUE_MSG(train_session_ != nullptr, RET_ERROR, "train_session_ cannot be nullptr");
+  MS_CHECK_GE(epochs, 0, RET_ERROR);
+  auto ret = train_session_->Train();
+  MS_CHECK_TRUE_MSG(ret == RET_OK, RET_ERROR, "set train mode for lite session failed.");
+  session::TrainLoopCallBackData cb_data(true, epoch_, train_session_, this);
+
+  for (auto cb : cbs) {
+    MS_CHECK_TRUE_MSG(cb != nullptr, RET_ERROR, "callback cannot be nullptr");
+    cb->Begin(cb_data);
+  }
+
+  for (int i = 0; i < epochs; i++) {
+    cb_data.epoch_ = epoch_++;
+    for (auto cb : cbs) {
+      cb->EpochBegin(cb_data);
+    }
+    for (int s = 0; s < steps; s++) {
+      cb_data.step_ = s;
+      for (auto cb : cbs) {
+        cb->StepBegin(cb_data);
+      }
+      ret = train_session_->RunGraph(before_cb_, after_cb_);
+      MS_CHECK_TRUE_MSG(ret == RET_OK, RET_ERROR, "run train graph failed.");
+      for (auto cb : cbs) {
+        cb->StepEnd(cb_data);
+      }
+    }
+    bool break_loop = false;
+    for (auto cb : cbs) {
+      ret = cb->EpochEnd(cb_data);
+      if (ret != RET_CONTINUE) {
+        if (ret == RET_EXIT) {
+          MS_LOG(ERROR) << "Error in TrainLoop callback";
+          return RET_ERROR;
+        }
+        if (ret == RET_STOP_TRAINING) {
+          break_loop = true;
+        }
+      }
+    }
+    if (break_loop) {
+      break;
+    }
+  }
+
+  for (auto cb : cbs) {
+    cb->End(cb_data);
+  }
+  return RET_OK;
+}
+
 int TrainLoop::Train(int epochs, Dataset *ds, std::vector<session::TrainLoopCallBack *> cbs, LoadDataFunc load_func) {
   MS_CHECK_TRUE_MSG(train_session_ != nullptr && ds != nullptr, RET_ERROR, "graph data cannot be nullptr");
   MS_CHECK_GE(epochs, 0, RET_ERROR);
   auto ret = train_session_->Train();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "TrainLoop train failed";
-    return RET_ERROR;
-  }
+  MS_CHECK_TRUE_MSG(ret == RET_OK, RET_ERROR, "set train mode for lite session failed.");
   session::TrainLoopCallBackData cb_data(true, epoch_, train_session_, this);
 
   if (load_func == nullptr) load_func = TrainLoop::LoadData;
@@ -84,7 +133,7 @@ int TrainLoop::Train(int epochs, Dataset *ds, std::vector<session::TrainLoopCall
         return RET_ERROR;
       }
     }
-    int break_loop = false;
+    bool break_loop = false;
     for (auto cb : cbs) {
       ret = cb->EpochEnd(cb_data);
       if (ret != RET_CONTINUE) {
@@ -106,13 +155,54 @@ int TrainLoop::Train(int epochs, Dataset *ds, std::vector<session::TrainLoopCall
   return RET_OK;
 }
 
+int TrainLoop::Eval(std::vector<session::TrainLoopCallBack *> cbs, int steps) {
+  MS_CHECK_TRUE_MSG(train_session_ != nullptr, RET_ERROR, "train_session_ cannot be nullptr");
+  auto ret = train_session_->Eval();
+  MS_CHECK_TRUE_MSG(ret == RET_OK, RET_ERROR, "set eval mode for lite session failed.");
+  session::TrainLoopCallBackData cb_data(true, epoch_, train_session_, this);
+  for (auto metric : metrics_) {
+    MS_CHECK_TRUE_MSG(metric != nullptr, RET_ERROR, "metric cannot be nullptr");
+    metric->Clear();
+  }
+
+  for (auto cb : cbs) {
+    MS_CHECK_TRUE_MSG(cb != nullptr, RET_ERROR, "callback cannot be nullptr");
+    cb->Begin(cb_data);
+  }
+
+  for (auto cb : cbs) {  // epoch equals 1 in Eval Mode
+    cb->EpochBegin(cb_data);
+  }
+
+  for (int s = 0; s < steps; s++) {
+    cb_data.step_ = s;
+    for (auto cb : cbs) {
+      cb->StepBegin(cb_data);
+    }
+    ret = train_session_->RunGraph(before_cb_, after_cb_);
+    MS_CHECK_TRUE_MSG(ret == RET_OK, RET_ERROR, "run graph failed.");
+    for (auto cb : cbs) {
+      cb->StepEnd(cb_data);
+    }
+
+    auto outputs = cb_data.session_->GetPredictions();
+    for (auto metric : metrics_) {
+      metric->Update(cb_data.session_->GetInputs(), outputs);
+    }
+  }
+  for (auto cb : cbs) {
+    cb->EpochEnd(cb_data);
+  }
+  for (auto cb : cbs) {
+    cb->End(cb_data);
+  }
+  return RET_OK;
+}
+
 int TrainLoop::Eval(Dataset *ds, std::vector<session::TrainLoopCallBack *> cbs, LoadDataFunc load_func, int max_steps) {
   MS_CHECK_TRUE_MSG(train_session_ != nullptr && ds != nullptr, RET_ERROR, "graph data cannot be nullptr");
   auto ret = train_session_->Eval();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "TrainLoop train failed";
-    return RET_ERROR;
-  }
+  MS_CHECK_TRUE_MSG(ret == RET_OK, RET_ERROR, "set eval mode for lite session failed.");
   session::TrainLoopCallBackData cb_data(false, epoch_, train_session_, this);
 
   if (load_func == nullptr) load_func = TrainLoop::LoadData;

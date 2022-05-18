@@ -54,8 +54,13 @@ class TrainLoop : virtual public session::TrainLoop {
     return RET_OK;
   }
 
+  int Train(int epochs, int steps, std::vector<session::TrainLoopCallBack *> cbs) override;
+
   int Train(int epochs, dataset::Dataset *dataset, std::vector<session::TrainLoopCallBack *> cbs,
             LoadDataFunc load_func = nullptr) override;
+
+  int Eval(std::vector<session::TrainLoopCallBack *> cbs, int steps) override;
+
   int Eval(dataset::Dataset *dataset, std::vector<session::TrainLoopCallBack *> cbs, LoadDataFunc load_func = nullptr,
            int max_steps = 0) override;
 
