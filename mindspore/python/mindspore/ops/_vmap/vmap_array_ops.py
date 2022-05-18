@@ -385,8 +385,7 @@ def get_gather_vmap_rule(prim, axis_size):
         counts = F.reshape(counts, counts.shape)
         indices = F.add(indices, counts)
 
-        x = prim(x, indices, 0)
-        out = mnp.moveaxis(x, 1, axis)
+        out = prim(x, indices, 0)
 
         return (out, 0);
     return vmap_rule
