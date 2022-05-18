@@ -301,7 +301,8 @@ Status ShardHeader::ParseSchema(const json &schemas) {
     std::string schema_description = schema["desc"].get<std::string>();
     std::vector<std::string> blob_fields = schema["blob_fields"].get<std::vector<std::string>>();
     json schema_body = schema["schema"];
-    std::shared_ptr<Schema> parsed_schema = Schema::Build(schema_description, schema_body);
+    Status schema_log;
+    std::shared_ptr<Schema> parsed_schema = Schema::Build(schema_description, schema_body, schema_log);
     RETURN_UNEXPECTED_IF_NULL(parsed_schema);
     AddSchema(parsed_schema);
   }
@@ -668,9 +669,11 @@ Status ShardHeader::Initialize(const std::shared_ptr<ShardHeader> *header_ptr, c
                                const std::vector<std::string> &index_fields, std::vector<std::string> &blob_fields,
                                uint64_t &schema_id) {
   RETURN_UNEXPECTED_IF_NULL(header_ptr);
-  auto schema_ptr = Schema::Build("mindrecord", schema);
+  Status schema_log;
+  auto schema_ptr = Schema::Build("mindrecord", schema, schema_log);
   CHECK_FAIL_RETURN_UNEXPECTED(schema_ptr != nullptr, "[Internal ERROR] Failed to build schema: " + schema.dump() +
-                                                        "." + "Check the [ERROR] logs before for more details.");
+                                                        ". Check the [ERROR] logs before for more details." +
+                                                        schema_log.ToString());
   schema_id = (*header_ptr)->AddSchema(schema_ptr);
   // create index
   std::vector<std::pair<uint64_t, std::string>> id_index_fields;

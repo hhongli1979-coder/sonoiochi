@@ -50,7 +50,8 @@ TEST_F(TestShard, TestShardSchemaPart) {
   nlohmann::json j = nlohmann::json::parse(kCvatSchema);
   std::string desc = kCvatSchemaDesc;
 
-  std::shared_ptr<Schema> schema = Schema::Build(desc, j);
+  Status schema_log;
+  std::shared_ptr<Schema> schema = Schema::Build(desc, j, schema_log);
   ASSERT_TRUE(schema != nullptr);
   MS_LOG(INFO) << "schema description: " << schema->GetDesc() << ", schema:  " <<
     common::SafeCStr(schema->GetSchema().dump());
@@ -94,7 +95,8 @@ TEST_F(TestShard, TestShardHeaderPart) {
   std::string schema_desc1 = "test schema1";
   std::string statistics_desc1 = "test statistics1";
 
-  std::shared_ptr<Schema> schema1 = Schema::Build(schema_desc1, schema_json1);
+  Status schema_log;
+  std::shared_ptr<Schema> schema1 = Schema::Build(schema_desc1, schema_json1, schema_log);
   ASSERT_TRUE(schema1 != nullptr);
   std::vector<Schema> validate_schema;
   validate_schema.push_back(*schema1);

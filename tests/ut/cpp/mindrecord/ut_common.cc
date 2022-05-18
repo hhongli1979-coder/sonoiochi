@@ -166,7 +166,9 @@ void ShardWriterImageNet() {
 
   // create schema
   json anno_schema_json = R"({"file_name": {"type": "string"}, "label": {"type": "int32"}})"_json;
-  std::shared_ptr<mindrecord::Schema> anno_schema = mindrecord::Schema::Build("annotation", anno_schema_json);
+  Status schema_log;
+  std::shared_ptr<mindrecord::Schema> anno_schema =
+    mindrecord::Schema::Build("annotation", anno_schema_json, schema_log);
   if (anno_schema == nullptr) {
     MS_LOG(ERROR) << "Build annotation schema failed";
     return;
@@ -245,7 +247,9 @@ void ShardWriterImageNetOneSample() {
 
   // create schema
   json anno_schema_json = R"({"file_name": {"type": "string"}, "label": {"type": "int32"}})"_json;
-  std::shared_ptr<mindrecord::Schema> anno_schema = mindrecord::Schema::Build("annotation", anno_schema_json);
+  Status schema_log;
+  std::shared_ptr<mindrecord::Schema> anno_schema =
+    mindrecord::Schema::Build("annotation", anno_schema_json, schema_log);
   if (anno_schema == nullptr) {
     MS_LOG(ERROR) << "Build annotation schema failed";
     return;
@@ -333,7 +337,9 @@ void ShardWriterImageNetOpenForAppend(string filename) {
 
   // create schema
   json anno_schema_json = R"({"file_name": {"type": "string"}, "label": {"type": "int32"}})"_json;
-  std::shared_ptr<mindrecord::Schema> anno_schema = mindrecord::Schema::Build("annotation", anno_schema_json);
+  Status schema_log;
+  std::shared_ptr<mindrecord::Schema> anno_schema =
+    mindrecord::Schema::Build("annotation", anno_schema_json, schema_log);
   if (anno_schema == nullptr) {
     MS_LOG(ERROR) << "Build annotation schema failed";
     return;
@@ -399,7 +405,6 @@ void ShardWriterImageNetOpenForAppend(string filename) {
   sg.WriteToDatabase();
   MS_LOG(INFO) << "Done create index";
 }
-
 
 }  // namespace mindrecord
 }  // namespace mindspore
