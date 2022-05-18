@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -34,26 +34,6 @@ abstract::ShapePtr ConjugateTransposeInferShape(const PrimitivePtr &primitive, c
   auto x_max_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kMaxShape];
   ShapeVector p_value;
   ShapeVector p_value_raw;
-  if (input_args.size() == 1) {
-    if (!primitive->HasAttr("perm")) {
-      MS_EXCEPTION(ValueError) << "For '" << op_name << "', the value of input_perm is required!";
-    }
-    ValuePtr perm = primitive->GetAttr("perm");
-    MS_EXCEPTION_IF_NULL(perm);
-    auto perm_val = perm->cast<ValueTuplePtr>();
-    MS_EXCEPTION_IF_NULL(perm_val);
-    auto perm_val_data = perm_val->value();
-    (void)std::transform(std::begin(perm_val_data), std::end(perm_val_data), std::back_inserter(p_value_raw),
-                         [](const ValuePtr &e) -> int64_t { return GetValue<int64_t>(e); });
-  } else {
-    auto perm_value = input_args[1]->BuildValue();
-    MS_EXCEPTION_IF_NULL(perm_value);
-    if (perm_value->isa<tensor::Tensor>()) {
-      p_value_raw = CheckAndConvertUtils::CheckTensorIntValue("perm", perm_value, op_name);
-    } else {
-      p_value_raw = CheckAndConvertUtils::CheckTupleInt("input[perm]", perm_value, op_name);
-    }
-  }
   for (auto p : p_value_raw) {
     p = (p >= 0) ? p : (p_value_raw.size() + p);
     p_value.emplace_back(p);
@@ -108,8 +88,9 @@ AbstractBasePtr ConjugateTransposeInfer(const abstract::AnalysisEnginePtr &, con
   }
   // The second input is optional.
   constexpr size_t input_size1 = 1;
-  (void)CheckAndConvertUtils::CheckInteger("ConjugateTranspose infer", SizeToLong(input_args.size()), kGreaterEqual, input_size1,
-                                           primitive->name());
+  MS_EXCEPTION_IF_NULL(primitive);
+  const int64_t kInputsNum = 2;
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputsNum, primitive->name());
   auto type = ConjugateTransposeInferType(primitive, input_args);
   auto shape = ConjugateTransposeInferShape(primitive, input_args);
   return abstract::MakeAbstract(shape, type);
