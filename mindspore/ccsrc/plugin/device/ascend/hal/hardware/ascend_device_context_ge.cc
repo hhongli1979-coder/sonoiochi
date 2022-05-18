@@ -28,7 +28,6 @@
 #include "include/common/utils/scoped_long_running.h"
 #include "abstract/abstract_value.h"
 #include "backend/common/session/kernel_graph.h"
-#include "plugin/device/cpu/hal/device//cpu_device_address.h"
 
 namespace mindspore {
 namespace device {
@@ -297,7 +296,7 @@ void AscendDeviceContext::CompileGraph(const FuncGraphPtr &graph) const {
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  // auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
 
   auto outputs = common::AnfAlgo::GetAllOutputWithIndex(kg->output());
   for (const auto &[output_node, i] : outputs) {
@@ -305,8 +304,9 @@ void AscendDeviceContext::CompileGraph(const FuncGraphPtr &graph) const {
     std::vector<size_t> shape = common::AnfAlgo::GetOutputInferShape(output_node, i);
     size_t type_size = GetTypeByte(TypeIdToType(output_type_id));
     size_t tensor_size = std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>());
-    auto ascend_device_address_ptr = std::make_shared<cpu::CPUDeviceAddress>(
-      new char[tensor_size], tensor_size, kOpFormat_DEFAULT, output_type_id, kCPUDevice, 0);
+    auto ascend_device_address_ptr =
+      std::make_shared<AscendDeviceAddress>(AllocateMemory(tensor_size), tensor_size, kOpFormat_DEFAULT, output_type_id,
+                                            KernelWithIndex{output_node, i}, kAscendDevice, device_id);
     ascend_device_address_ptr->set_is_ptr_persisted(true);
     MS_LOG(INFO) << "Set output addr for node " << output_node->DebugString() << " idx " << i;
     AnfAlgo::SetOutputAddr(ascend_device_address_ptr, i, output_node.get());
