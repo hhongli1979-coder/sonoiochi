@@ -2030,7 +2030,7 @@ void UpdateRefCountForValueNode(const KernelGraphPtr &graph) {
         MS_LOG(WARNING) << "The device address of value node:" << value_node->DebugString() << " is null";
         continue;
       }
-      device_address->set_original_ref_count(1);
+      device_address->set_original_ref_count(0);
       device_address->ResetRefCount();
     }
   }
