@@ -179,8 +179,8 @@ set(MSLITE_EXTEND_RUNTIME_SRC ${MSLITE_EXTEND_RUNTIME_SRC}
         ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/mindir_loader/mindir_model/less_test_kernel_mod.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/mindir_loader/mindir_model/kernel_mod_mock.cc)
 
-add_subdirectory(extendrt)
 endif()
+add_subdirectory(extendrt)
 
 set(LITE_SRC
         ${LITE_SRC}
