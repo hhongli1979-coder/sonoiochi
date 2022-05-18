@@ -42,7 +42,7 @@ int ReshapeBaseCPUKernel::Run() {
   auto out_tensor = out_tensors().front();
   CHECK_NULL_RETURN(out_tensor);
   if (in_tensor->allocator() == nullptr || in_tensor->allocator() != out_tensor->allocator() ||
-      op_parameter_->is_train_session_) {
+      op_parameter_->is_train_session_ || in_tensor->ref_count() > 1) {
     CHECK_NULL_RETURN(out_tensor->data());
     CHECK_NULL_RETURN(in_tensor->data());
     memcpy(out_tensor->data(), in_tensor->data(), in_tensor->Size());
