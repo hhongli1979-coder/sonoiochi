@@ -292,5 +292,29 @@ bool HostQueueDataSourceActor::IsSameDeviceType() const {
   }
   return true;
 }
+
+void HostQueueDataSourceActor::ReleaseDataNodeAddress() {
+  for (auto &data_node : data_nodes_) {
+    if (!AnfAlgo::OutputAddrExist(data_node, 0)) {
+      continue;
+    }
+    auto old_address = AnfAlgo::GetMutableOutputAddr(data_node, 0);
+    if (old_address->original_ref_count() == SIZE_MAX) {
+      if (device_contexts_.empty()) {
+        MS_LOG(WARNING) << "Release data node address failed, no device_context found";
+        return;
+      }
+      MS_EXCEPTION_IF_NULL(device_contexts_[0]);
+      auto new_address = device_contexts_[0]->CreateDeviceAddress(nullptr, old_address->GetSize(), old_address->format(),
+                                                                  old_address->type_id(), old_address->host_shape());
+      MS_EXCEPTION_IF_NULL(new_address);
+      new_address->set_original_ref_count(old_address->original_ref_count());
+      new_address->ResetRefCount();
+      auto [node, index] = old_address->GetNodeIndex();
+      new_address->SetNodeIndex(node, index);
+      AnfAlgo::SetOutputAddr(new_address, 0, data_node.get());
+    }
+  }
+}
 }  // namespace runtime
 }  // namespace mindspore
