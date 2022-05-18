@@ -199,12 +199,11 @@ std::string OpCalcInfoToJSON(const OpCalcInfo &op_calc_info) {
   return op_calc_info_str;
 }
 
-OpCalcInfo OpCalcInfoFromJSON(const std::string &op_calc_info_str) {
+bool OpCalcInfoFromJSON(const std::string &op_calc_info_str, OpCalcInfo &op_calc_info) {
   MS_LOG(DEBUG) << "Start parse json for OpCalcInfo";
-  OpCalcInfo op_calc_info;
-  if (!op_calc_info.Initialize()) {
+  if (op_calc_info.IsPtrNull() && !op_calc_info.Initialize()) {
     MS_LOG(WARNING) << "op_calc_info initialize failed";
-    return op_calc_info;
+    return false;
   }
   try {
     auto json = nlohmann::json::parse(op_calc_info_str);
@@ -212,8 +211,9 @@ OpCalcInfo OpCalcInfoFromJSON(const std::string &op_calc_info_str) {
   } catch (nlohmann::json::exception &e) {
     MS_LOG(WARNING) << "Parse json for OpCalcInfo failed, input json is \"" << op_calc_info_str
                     << "\"\n    Original error is: " << e.what();
+    return false;
   }
   MS_LOG(DEBUG) << "End parse json for OpCalcInfo";
-  return op_calc_info;
+  return true;
 }
 }  // namespace mindspore::kernel

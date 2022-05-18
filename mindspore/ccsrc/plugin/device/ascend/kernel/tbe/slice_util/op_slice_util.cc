@@ -79,6 +79,15 @@ bool OpSliceUtil::SetOpSliceInfo(const CNodePtr &node, const bool &support_strid
   return true;
 }
 
+bool OpSliceUtil::GetOpSliceInfo(const CNodePtr &node, OpCalcInfo &op_calc_info) {
+  if (!common::AnfAlgo::HasNodeAttr(kAttrOpSliceInfo, node)) {
+    MS_LOG(INFO) << "Can not get op_calc_info attr from node: " << node->fullname_with_scope();
+    return false;
+  }
+  auto op_calc_info_str = common::AnfAlgo::GetNodeAttr<std::string>(node, kAttrOpSliceInfo);
+  return OpCalcInfoFromJSON(op_calc_info_str, op_calc_info);
+}
+
 FillupSliceInfoPtr OpSliceUtil::QuerySliceInfoFiller(const SlicePattern &slice_pattern) {
   static const std::map<SlicePattern, FillupSliceInfoPtr> split_func_map = {
     {ELEMENT_WISE, std::make_shared<FillupSliceInfo>(FillupElemwiseSliceInfo)},
