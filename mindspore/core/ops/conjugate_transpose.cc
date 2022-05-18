@@ -34,6 +34,16 @@ abstract::ShapePtr ConjugateTransposeInferShape(const PrimitivePtr &primitive, c
   auto x_max_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kMaxShape];
   ShapeVector p_value;
   ShapeVector p_value_raw;
+  if (x_shape[0] == 0) {
+    MS_EXCEPTION(ValueError) << "For Transpose, the input_x must hava value.";
+  }
+  auto perm_value = input_args[1]->BuildValue();
+  MS_EXCEPTION_IF_NULL(perm_value);
+  if (perm_value->isa<tensor::Tensor>()) {
+    p_value_raw = CheckAndConvertUtils::CheckTensorIntValue("perm", perm_value, op_name);
+  } else {
+    p_value_raw = CheckAndConvertUtils::CheckTupleInt("input[perm]", perm_value, op_name);
+  }
   for (auto p : p_value_raw) {
     p = (p >= 0) ? p : (p_value_raw.size() + p);
     p_value.emplace_back(p);
