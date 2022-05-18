@@ -17,14 +17,13 @@
 #include "ops/asin.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "abstract/param_validator.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
 namespace {
-const size_t InputNum = 1;
-
 abstract::ShapePtr AsinInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
@@ -44,10 +43,12 @@ TypePtr AsinInferType(const PrimitivePtr &primitive, const std::vector<AbstractB
 }
 }  // namespace
 
+MIND_API_OPERATOR_IMPL(Asin, BaseOperator);
 AbstractBasePtr AsinInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
+  const size_t InputNum = 1;
   (void)CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, InputNum, prim_name);
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
   auto types = AsinInferType(primitive, input_args);

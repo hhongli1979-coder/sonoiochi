@@ -17,9 +17,9 @@
 
 #include <vector>
 #include "utils/anf_utils.h"
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 #include "utils/log_adapter.h"
-#include "base/core_ops.h"
+#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
 namespace opt {
@@ -58,6 +58,9 @@ ConstInputToAttrInfoRegistry::ConstInputToAttrInfoRegistry() {
   Register(prim::kPrimUnsortedSegmentMin->name(), {2});
   Register(prim::kPrimUnsortedSegmentMax->name(), {2});
   Register(prim::kPrimCSRReduceSum->name(), {1});
+  Register(prim::kPrimCSRGather->name(), {3});
+  Register(prim::kPrimCSR2COO->name(), {1});
+  Register(prim::kPrimCOO2CSR->name(), {1});
   Register(kSparseGatherV2OpName, {2});
   Register(kUnsortedSegmentProdOpName, {2});
   Register(kSimpleMeanGradOpName, {1});
@@ -68,6 +71,7 @@ ConstInputToAttrInfoRegistry::ConstInputToAttrInfoRegistry() {
   Register(kScatterNdOpName, {2});
   Register(kStridedSliceAssignOpName, {1, 2, 3});
   Register(kStridedSliceOpName, {1, 2, 3});
+  Register(kEyeOpName, {0, 1, 2});
   Register(kStridedSliceGradOpName, {1, 2, 3, 4});
   Register(kTensorCopySlicesOpName, {2, 3, 4});
   Register(kFlattenGradOpName, {1});
@@ -91,7 +95,7 @@ ConstInputToAttrInfoRegistry::ConstInputToAttrInfoRegistry() {
 }
 
 ConstInputToAttrInfoRegistry &ConstInputToAttrInfoRegistry::Instance() {
-  static ConstInputToAttrInfoRegistry instance;
+  static ConstInputToAttrInfoRegistry instance{};
   return instance;
 }
 

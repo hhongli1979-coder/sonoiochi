@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,18 +19,17 @@
 #include <vector>
 #include <string>
 #include <memory>
-#include "ops/primitive_c.h"
-#include "ops/op_utils.h"
-#include "abstract/abstract_value.h"
-#include "utils/check_convert_utils.h"
+#include "ops/base_operator.h"
+#include "mindapi/base/types.h"
 
 namespace mindspore {
 namespace ops {
-class MS_CORE_API IOU : public PrimitiveC {
+constexpr auto kNameIOU = "IOU";
+
+class MIND_API IOU : public BaseOperator {
  public:
-  IOU() : PrimitiveC(prim::kPrimIOU->name()) { InitIOName({"x,y"}, {"output"}); }
-  ~IOU() = default;
-  MS_DECLARE_PARENT(IOU, PrimitiveC);
+  MIND_API_BASE_MEMBER(IOU);
+  IOU() : BaseOperator(kNameIOU) { InitIOName({"x,y"}, {"output"}); }
   void Init() {}
 };
 }  // namespace ops

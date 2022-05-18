@@ -20,7 +20,7 @@ CPU_TRAIN_MAPPING_OUTPUT_FILE=${CROPPER_OUTPUT_DIR}/cropper_mapping_cpu_train.cf
 [ -n "${CPU_TRAIN_MAPPING_OUTPUT_FILE}" ] && rm -f ${CPU_TRAIN_MAPPING_OUTPUT_FILE}
 
 ops_list=()
-DEFINE_STR="-DENABLE_ANDROID -DENABLE_ARM -DENABLE_ARM64 -DENABLE_NEON -DNO_DLIB -DUSE_ANDROID_LOG -DANDROID -DENABLE_FP16"
+DEFINE_STR="-DENABLE_ANDROID -DENABLE_ARM -DENABLE_ARM64 -DENABLE_NEON -DNO_DLIB -DUSE_ANDROID_LOG -DANDROID -DENABLE_FP16 -DMSLITE_ENABLE_EXPERIMENTAL_KERNEL -DENABLE_MINDRT -DBUILD_CORE_RUNTIME"
 # get the flatbuffers path
 if [ ${MSLIBS_CACHE_PATH} ]; then
   FLATBUFFERS_LIST=()
@@ -41,7 +41,7 @@ HEADER_LOCATION="-I${MINDSPORE_HOME}
 -I${MINDSPORE_HOME}/mindspore/ccsrc
 -I${MINDSPORE_HOME}/mindspore/lite
 -I${MINDSPORE_HOME}/mindspore/lite/src
--I${MINDSPORE_HOME}/mindspore/lite/src/runtime/kernel/arm
+-I${MINDSPORE_HOME}/mindspore/lite/src/runtime/kernel/cpu
 -I${MINDSPORE_HOME}/third_party
 -I${MINDSPORE_HOME}/mindspore/lite/build
 -I${MINDSPORE_HOME}/cmake/../third_party/securec/include
@@ -65,7 +65,7 @@ getDeep() {
       if [[ "$4" != "train_source" ]] ; then
         echo "${1},${3},${file_split%h*}cc.o" >>${MAPPING_OUTPUT_FILE_NAME_TMP}
       fi
-      echo "${1},${3},${file_split%h*}cc.o" >>${MAPPING_OUTPUT_FILE_NAME_TRAIN_TMP} 
+      echo "${1},${3},${file_split%h*}cc.o" >>${MAPPING_OUTPUT_FILE_NAME_TRAIN_TMP}
     fi
     if [[ -e ${array_deep_file%h*}c ]]; then
       file_split=$(echo ${array_deep_file} | awk -F '/' '{print $NF}')
@@ -138,7 +138,7 @@ getFilesFromArr() {
         getDeep "CommonFile" ${array_runtime_file%h*}c "common" $2 &
       fi
     done
-  done  
+  done
 }
 
 getCommonFile() {
@@ -160,7 +160,7 @@ getCommonFile() {
     mindspore/lite/src/runtime/infer_manager.h
     mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/infer/infer_register.h
     mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/nnacl_utils.h
-    mindspore/lite/src/ops/populate/populate_register.h
+    mindspore/lite/src/common/ops/populate/populate_register.h
     mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/op_base.h
     mindspore/core/ir/dtype/type_id.h
     mindspore/core/utils/overload.h
@@ -183,15 +183,16 @@ getCommonFile() {
   done
 
   cxx_api_files=()
-  while IFS='' read -r line; do cxx_api_files+=("$line"); done < <(ls mindspore/lite/src/cxx_api/graph/*.cc)
-  while IFS='' read -r line; do cxx_api_files+=("$line"); done < <(ls mindspore/lite/src/cxx_api/model/*.cc)
-  while IFS='' read -r line; do cxx_api_files+=("$line"); done < <(ls mindspore/lite/src/cxx_api/tensor/*.cc)
-  while IFS='' read -r line; do cxx_api_files+=("$line"); done < <(ls mindspore/lite/src/cxx_api/*.cc)
-  while IFS='' read -r line; do cxx_api_files+=("$line"); done < <(ls mindspore/lite/src/c_api/*.cc)
+  while IFS='' read -r line; do cxx_api_files+=("$line"); done < <(ls mindspore/lite/src/runtime/cxx_api/graph/*.cc)
+  while IFS='' read -r line; do cxx_api_files+=("$line"); done < <(ls mindspore/lite/src/runtime/cxx_api/model/*.cc)
+  while IFS='' read -r line; do cxx_api_files+=("$line"); done < <(ls mindspore/lite/src/runtime/cxx_api/tensor/*.cc)
+  while IFS='' read -r line; do cxx_api_files+=("$line"); done < <(ls mindspore/lite/src/runtime/cxx_api/*.cc)
+  while IFS='' read -r line; do cxx_api_files+=("$line"); done < <(ls mindspore/lite/src/runtime/c_api/*.cc)
   mindrt_files=()
   while IFS='' read -r line; do mindrt_files+=("$line"); done < <(ls mindspore/core/mindrt/src/*.cc)
   while IFS='' read -r line; do mindrt_files+=("$line"); done < <(ls mindspore/core/mindrt/src/async/*.cc)
   while IFS='' read -r line; do mindrt_files+=("$line"); done < <(ls mindspore/core/mindrt/src/actor/*.cc)
+  while IFS='' read -r line; do mindrt_files+=("$line"); done < <(ls mindspore/core/mindrt/src/thread/*.cc)
   src_files=()
   while IFS='' read -r line; do src_files+=("$line"); done < <(ls mindspore/lite/src/*.cc)
   regist_files=()
@@ -206,16 +207,19 @@ getCommonFile() {
   others_files_c=(
     mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/nnacl_utils.c
     mindspore/lite/src/runtime/infer_manager.cc
-    mindspore/lite/src/ops/populate/populate_register.cc
+    mindspore/lite/src/common/ops/populate/populate_register.cc
+    mindspore/lite/src/common/ops/populate/custom_populate.cc
     mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/infer/infer_register.c
+    mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/infer/shape_fusion_infer.c
+    mindspore/lite/src/runtime/kernel/cpu/fp32/shape_fusion_fp32.cc
     mindspore/core/utils/status.cc
   )
   # save train files
   train_files=()
   while IFS='' read -r line; do train_files+=("$line"); done < <(ls mindspore/lite/src/train/*.cc)
-  while IFS='' read -r line; do train_files+=("$line"); done < <(ls mindspore/lite/src/cxx_api/callback/*.cc)
-  while IFS='' read -r line; do train_files+=("$line"); done < <(ls mindspore/lite/src/cxx_api/metrics/*.cc)
-  while IFS='' read -r line; do train_files+=("$line"); done < <(ls mindspore/lite/src/cxx_api/train/*.cc)
+  while IFS='' read -r line; do train_files+=("$line"); done < <(ls mindspore/lite/src/runtime/cxx_api/callback/*.cc)
+  while IFS='' read -r line; do train_files+=("$line"); done < <(ls mindspore/lite/src/runtime/cxx_api/metrics/*.cc)
+  while IFS='' read -r line; do train_files+=("$line"); done < <(ls mindspore/lite/src/runtime/cxx_api/train/*.cc)
   others_train_files=(
     mindspore/lite/tools/common/storage.cc
   )
@@ -265,8 +269,10 @@ getOpsFileWithNoDeepSearch() {
       # concat schemaType + fileType + fileName append to files
       echo "${type},${3},${out_file}.o" >>${MAPPING_OUTPUT_FILE_NAME_TMP}
 
-      local ret=$(egrep -r *.h\" ${file} | awk -F '\"' '{print $2}')
-      local ret_h=$(egrep -r *.h\" ${file%cc*}h | awk -F '\"' '{print $2}')
+      local ret=""
+      ret=$(egrep -r *.h\" ${file} | awk -F '\"' '{print $2}')
+      local ret_h=""
+      ret_h=$(egrep -r *.h\" ${file%cc*}h | awk -F '\"' '{print $2}')
       local depend_file=("${ret}" "${ret_h}")
       for array_file in ${depend_file[@]}; do
         # only add existing files
@@ -296,15 +302,15 @@ generateOpsList
 getCommonFile
 wait
 sleep 1
-# get src/ops
-getOpsFile "REG_POPULATE\(PrimitiveType_" "mindspore/lite/src/ops/populate" "prototype" &
+# get src/common/ops
+getOpsFile "REG_POPULATE\(PrimitiveType_" "mindspore/lite/src/common/ops/populate" "prototype" &
 getOpsFile "REG_INFER\(.*?, PrimType_" "mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/infer" "prototype" &
 # support for cpu
-getOpsFile "REG_KERNEL\(.*?, kNumberTypeFloat32, PrimitiveType_" "mindspore/lite/src/runtime/kernel/arm" "kNumberTypeFloat32" &
-getOpsFile "REG_KERNEL\(.*?, kNumberTypeFloat16, PrimitiveType_" "mindspore/lite/src/runtime/kernel/arm" "kNumberTypeFloat16" &
-getOpsFile "REG_KERNEL\(.*?, kNumberTypeInt8, PrimitiveType_" "mindspore/lite/src/runtime/kernel/arm" "kNumberTypeInt8" &
-getOpsFile "REG_KERNEL\(.*?, kNumberTypeInt32, PrimitiveType_" "mindspore/lite/src/runtime/kernel/arm" "kNumberTypeInt32" &
-getOpsFile "REG_KERNEL\(.*?, kNumberTypeBool, PrimitiveType_" "mindspore/lite/src/runtime/kernel/arm" "kNumberTypeInt32" &
+getOpsFile "REG_KERNEL\(.*?, kNumberTypeFloat32, PrimitiveType_" "mindspore/lite/src/runtime/kernel/cpu" "kNumberTypeFloat32" &
+getOpsFile "REG_KERNEL\(.*?, kNumberTypeFloat16, PrimitiveType_" "mindspore/lite/src/runtime/kernel/cpu" "kNumberTypeFloat16" &
+getOpsFile "REG_KERNEL\(.*?, kNumberTypeInt8, PrimitiveType_" "mindspore/lite/src/runtime/kernel/cpu" "kNumberTypeInt8" &
+getOpsFile "REG_KERNEL\(.*?, kNumberTypeInt32, PrimitiveType_" "mindspore/lite/src/runtime/kernel/cpu" "kNumberTypeInt32" &
+getOpsFile "REG_KERNEL\(.*?, kNumberTypeBool, PrimitiveType_" "mindspore/lite/src/runtime/kernel/cpu" "kNumberTypeInt32" &
 wait
 sleep 1
 # remove duplicate files
@@ -319,7 +325,7 @@ chmod 444 ${CPU_TRAIN_MAPPING_OUTPUT_FILE}
 # support for gpu
 opencl_files=()
 while IFS='' read -r line; do opencl_files+=("$line"); done < <(ls mindspore/lite/src/runtime/kernel/opencl/*.cc)
-while IFS='' read -r line; do opencl_files+=("$line"); done < <(ls mindspore/lite/src/runtime/gpu/opencl/*.cc)
+while IFS='' read -r line; do opencl_files+=("$line"); done < <(ls mindspore/lite/src/runtime/kernel/gpu/opencl/*.cc)
 opencl_others_files=(
   "mindspore/lite/src/runtime/kernel/opencl/kernel/fusion_eltwise.cc"
   "mindspore/lite/src/runtime/kernel/opencl/kernel/to_format.cc"
@@ -344,9 +350,9 @@ chmod 444 ${GPU_MAPPING_OUTPUT_FILE}
 
 # support for npu
 npu_files=()
-while IFS='' read -r line; do npu_files+=("$line"); done < <(ls mindspore/lite/src/delegate/npu/*.cc)
-while IFS='' read -r line; do npu_files+=("$line"); done < <(ls mindspore/lite/src/delegate/npu/op/*.cc)
-while IFS='' read -r line; do npu_files+=("$line"); done < <(ls mindspore/lite/src/delegate/npu/pass/*.cc)
+while IFS='' read -r line; do npu_files+=("$line"); done < <(ls mindspore/lite/src/runtime/delegate/npu/*.cc)
+while IFS='' read -r line; do npu_files+=("$line"); done < <(ls mindspore/lite/src/runtime/delegate/npu/op/*.cc)
+while IFS='' read -r line; do npu_files+=("$line"); done < <(ls mindspore/lite/src/runtime/delegate/npu/pass/*.cc)
 
 # shellcheck disable=SC2068
 for file in ${npu_files[@]}; do

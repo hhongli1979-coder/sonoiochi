@@ -18,7 +18,8 @@
 #include <map>
 #include <string>
 #include "backend/common/session/anf_runtime_algorithm.h"
-#include "transform/graph_ir/util.h"
+#include "include/common/utils/anfalgo.h"
+#include "include/transform/graph_ir/util.h"
 #include "runtime/device/memory_manager.h"
 
 namespace mindspore::hccl {
@@ -44,15 +45,15 @@ AllToAllvCalcParam::AllToAllvCalcParam(const CNodeWeakPtr &cnode, uint32_t rank_
 void AllToAllvCalcParam::CalcOpParam() {
   CNodePtr cnode = node_.lock();
   MS_EXCEPTION_IF_NULL(cnode);
-  size_t input_num = AnfAlgo::GetInputTensorNum(cnode);
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(cnode);
   // ignore send empty input
-  if (AnfAlgo::HasNodeAttr(kAttrNeedDropInput, cnode)) {
-    bool need_drop_input = AnfAlgo::GetNodeAttr<bool>(cnode, kAttrNeedDropInput);
+  if (common::AnfAlgo::HasNodeAttr(kAttrNeedDropInput, cnode)) {
+    bool need_drop_input = common::AnfAlgo::GetNodeAttr<bool>(cnode, kAttrNeedDropInput);
     if (need_drop_input) {
       input_num = 0;
     }
   }
-  size_t output_num = AnfAlgo::GetOutputTensorNum(cnode);
+  size_t output_num = common::AnfAlgo::GetOutputTensorNum(cnode);
   std::vector<size_t> input_aligned_mem_size(input_num);
   std::vector<size_t> output_aligned_mem_size(output_num);
   std::vector<size_t> input_real_mem_size(input_num);
@@ -88,7 +89,7 @@ void AllToAllvCalcParam::CalcMemOffset(const std::vector<size_t> &mem_sizes, con
                                        std::vector<int64_t> *displs) {
   CNodePtr cnode = node_.lock();
   MS_EXCEPTION_IF_NULL(cnode);
-  auto rank_ids = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, rank_ids_attr);
+  auto rank_ids = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, rank_ids_attr);
   if (mem_sizes.size() != rank_ids.size() || real_sizes.size() != rank_ids.size()) {
     MS_LOG(EXCEPTION) << "Invalid addr num " << mem_sizes.size() << " and " << real_sizes.size()
                       << " must be equal to rank ids size " << rank_ids.size();
@@ -103,26 +104,27 @@ void AllToAllvCalcParam::CalcMemOffset(const std::vector<size_t> &mem_sizes, con
       if (rank_ids[i] < 0 || static_cast<size_t>(rank_ids[i]) >= rank_size_) {
         MS_LOG(EXCEPTION) << "Invalid rank id " << rank_ids[i] << " at index " << i << " as rank size " << rank_size_;
       }
-      (*counts)[rank_ids[i]] = real_sizes[i];
-      (*displs)[rank_ids[i]] = mem_offset[i];
+      (*counts)[LongToSize(rank_ids[i])] = static_cast<int64_t>(real_sizes[i]);
+      (*displs)[LongToSize(rank_ids[i])] = static_cast<int64_t>(mem_offset[i]);
     }
     return;
   }
 
   std::map<int64_t, size_t> rank_id_map;
   for (size_t i = 0; i < rank_ids.size(); ++i) {
-    if (rank_ids[i] < 0 || static_cast<size_t>(rank_ids[i]) >= rank_size_) {
-      MS_LOG(EXCEPTION) << "Invalid rank id " << rank_ids[i] << " at index " << i << " as rank size " << rank_size_;
+    auto rank_id = rank_ids.at(i);
+    if (rank_id < 0 || LongToSize(rank_id) >= rank_size_) {
+      MS_LOG(EXCEPTION) << "Invalid rank id " << rank_id << " at index " << i << " as rank size " << rank_size_;
     }
-    rank_id_map.emplace(rank_ids[i], i);
+    (void)rank_id_map.emplace(rank_id, i);
   }
 
   size_t offset = 0;
   for (uint32_t i = 0; i < rank_size_; ++i) {
-    (*displs)[i] = offset;
+    (*displs)[i] = SizeToLong(offset);
     auto iter = rank_id_map.find(i);
     if (iter != rank_id_map.end()) {
-      (*counts)[i] = real_sizes[iter->second];
+      (*counts)[i] = static_cast<int64_t>(real_sizes[iter->second]);
       offset += mem_sizes[iter->second];
     } else {
       (*counts)[i] = 0;

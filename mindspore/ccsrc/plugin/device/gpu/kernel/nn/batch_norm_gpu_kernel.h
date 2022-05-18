@@ -22,14 +22,14 @@
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/kernel_constants.h"
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore {
 namespace kernel {
 constexpr size_t CUDNN_BATCHNORM_OPS_BN_ADD_ACTIVATION_INPUT_NUM = 6;
 constexpr size_t NO_CUDNN_BATCHNORM_OPS_BN_ADD_ACTIVATION_INPUT_NUM = 5;
 template <typename T>
-class BatchNormGpuKernelMod : public NativeGpuKernelMod {
+class BatchNormGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   BatchNormGpuKernelMod() { ResetResource(); }
   ~BatchNormGpuKernelMod() override { DestroyResource(); }
@@ -80,7 +80,7 @@ class BatchNormGpuKernelMod : public NativeGpuKernelMod {
   bool Init(const CNodePtr &kernel_node) override {
     kernel_node_ = kernel_node;
     MS_EXCEPTION_IF_NULL(kernel_node);
-    std::string kernel_name = AnfAlgo::GetCNodeName(kernel_node);
+    std::string kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
     if (kernel_name == kBatchNorm) {
       bn_ops_ = CUDNN_BATCHNORM_OPS_BN;
     } else if (kernel_name == kBatchNormWithActivation) {
@@ -98,22 +98,22 @@ class BatchNormGpuKernelMod : public NativeGpuKernelMod {
     exp_avg_factor_ = GetAttr<float>(kernel_node, "momentum");
 
     cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(AnfAlgo::GetInputDeviceDataType(kernel_node, 0)));
-    size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     if (bn_ops_ == CUDNN_BATCHNORM_OPS_BN_ADD_ACTIVATION) {
       if (input_num != CUDNN_BATCHNORM_OPS_BN_ADD_ACTIVATION_INPUT_NUM) {
-        MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be "
+        MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be "
                           << CUDNN_BATCHNORM_OPS_BN_ADD_ACTIVATION_INPUT_NUM << ", but got " << input_num;
       }
     } else {
       if (input_num != NO_CUDNN_BATCHNORM_OPS_BN_ADD_ACTIVATION_INPUT_NUM) {
-        MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be "
+        MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be "
                           << NO_CUDNN_BATCHNORM_OPS_BN_ADD_ACTIVATION_INPUT_NUM << ", but got " << input_num;
       }
     }
 
     auto shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
     if (shape.size() != 4 && shape.size() != 2) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of input should be 2 or 4, but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of input must be 2 or 4, but got "
                         << shape.size();
     }
     is_null_input_ = CHECK_SHAPE_NULL(shape, kernel_name, "input");

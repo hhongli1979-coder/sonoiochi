@@ -20,19 +20,20 @@
 #include <memory>
 #include "ops/diag_part.h"
 #include "ops/op_utils.h"
+#include "utils/check_convert_utils.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
 namespace {
-constexpr size_t kScaleNum = 2;
-
 abstract::ShapePtr DiagPartInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  constexpr size_t kScaleNum = 2;
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack())[kShape];
   if ((input_shape.size() % kScaleNum) != 0 || input_shape.size() == 0) {
-    MS_EXCEPTION(ValueError) << "For DiagPart, input rank must be non-zero and even, but got rank "
-                             << input_shape.size();
+    MS_EXCEPTION(ValueError) << "For 'DiagPart', input rank must be non-zero and even, but got rank: "
+                             << input_shape.size() << ".";
   }
   auto length = input_shape.size() / kScaleNum;
   std::vector<int64_t> out_shape;
@@ -50,6 +51,8 @@ TypePtr DiagPartInferType(const PrimitivePtr &primitive, const std::vector<Abstr
   return CheckAndConvertUtils::CheckTensorTypeValid("input type", x_dtype, common_valid_types, primitive->name());
 }
 }  // namespace
+
+MIND_API_OPERATOR_IMPL(DiagPart, BaseOperator);
 AbstractBasePtr DiagPartInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                               const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);

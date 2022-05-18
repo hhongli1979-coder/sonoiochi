@@ -19,11 +19,11 @@
 #include <vector>
 #include <string>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
-#include "plugin/device/cpu/kernel/cpu_kernel_factory.h"
+#include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
-class TensorArrayClearCpuKernelMod : public NativeCpuKernelMod {
+class TensorArrayClearCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   TensorArrayClearCpuKernelMod();
   ~TensorArrayClearCpuKernelMod() = default;
@@ -31,10 +31,14 @@ class TensorArrayClearCpuKernelMod : public NativeCpuKernelMod {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
   void InitKernel(const CNodePtr &kernel_node) override;
-};
 
-MS_REG_CPU_KERNEL(TensorArrayClear, KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
-                  TensorArrayClearCpuKernelMod);
+ protected:
+  std::vector<KernelAttr> GetOpSupport() override {
+    static std::vector<KernelAttr> support_list = {
+      KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64)};
+    return support_list;
+  }
+};
 }  // namespace kernel
 }  // namespace mindspore
 

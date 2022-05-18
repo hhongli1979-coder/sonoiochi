@@ -25,6 +25,9 @@
 
 namespace mindspore {
 namespace lite {
+namespace {
+static const size_t max_malloc_size_ = GetMaxMallocSize();
+}
 #if ENABLE_HIGH_PERFORMANCE
 #define CHECK_INT64_MUL_OVERFLOW(x, y)
 #else
@@ -98,7 +101,7 @@ Tensor *Tensor::CopyTensor(const Tensor &src_tensor, bool copy_data, AllocatorPt
 }
 
 Tensor::~Tensor() {
-  FreeData();
+  FreeData(false);
   this->data_ = nullptr;
 }
 
@@ -107,6 +110,7 @@ bool Tensor::operator==(const Tensor &tensor) {
 }
 
 int32_t Tensor::Batch() const {
+  // Only 2D or 4D tensors have valid batch.
   if (this->shape_.size() != 4 && this->shape_.size() != 2) {
     MS_LOG(ERROR) << "Unsupported tensor shape: " << this->shape().size();
     return RET_ERROR;
@@ -116,6 +120,7 @@ int32_t Tensor::Batch() const {
     case mindspore::NHWC4:
     case mindspore::NCHW:
     case mindspore::NC4HW4:
+    case mindspore::NC8HW8:
     case mindspore::KCHW:
     case mindspore::KHWC:
     case mindspore::NC:
@@ -123,8 +128,14 @@ int32_t Tensor::Batch() const {
       return this->shape_[0];
     case mindspore::HWCK:
     case mindspore::CHWK:
+      if (this->shape_.size() != 4) {
+        return RET_ERROR;
+      }
       return this->shape_[3];
     case mindspore::HWKC:
+      if (this->shape_.size() != 4) {
+        return RET_ERROR;
+      }
       return this->shape_[2];
     case mindspore::CKHW:
       return this->shape_[1];
@@ -135,6 +146,7 @@ int32_t Tensor::Batch() const {
 }
 
 int32_t Tensor::Channel() const {
+  // Only 2D or 4D tensors have valid channel.
   if (this->shape_.size() != 4 && this->shape_.size() != 2) {
     MS_LOG(ERROR) << "Unsupported tensor shape: " << this->shape().size();
     return RET_ERROR;
@@ -144,14 +156,21 @@ int32_t Tensor::Channel() const {
     case mindspore::KCHW:
     case mindspore::NC:
     case mindspore::NC4:
+    case mindspore::NC4HW4:
+    case mindspore::NC8HW8:
       return this->shape_[1];
     case mindspore::HWCK:
+      if (this->shape_.size() != 4) {
+        return RET_ERROR;
+      }
       return this->shape_[2];
     case mindspore::HWKC:
     case mindspore::NHWC:
     case mindspore::NHWC4:
-    case mindspore::NC4HW4:
     case mindspore::KHWC:
+      if (this->shape_.size() != 4) {
+        return RET_ERROR;
+      }
       return this->shape_[3];
     case mindspore::CKHW:
     case mindspore::CHWK:
@@ -162,6 +181,7 @@ int32_t Tensor::Channel() const {
 }
 
 int32_t Tensor::Height() const {
+  // Only 2D or 4D tensors have valid height.
   if (this->shape_.size() != 4 && this->shape_.size() != 2) {
     MS_LOG(ERROR) << "Unsupported tensor shape: " << this->shape().size();
     return RET_ERROR;
@@ -170,10 +190,14 @@ int32_t Tensor::Height() const {
     case mindspore::NCHW:
     case mindspore::KCHW:
     case mindspore::CKHW:
+    case mindspore::NC4HW4:
+    case mindspore::NC8HW8:
+      if (this->shape_.size() != 4) {
+        return RET_ERROR;
+      }
       return this->shape_[2];
     case mindspore::NHWC:
     case mindspore::NHWC4:
-    case mindspore::NC4HW4:
     case mindspore::KHWC:
     case mindspore::CHWK:
       return this->shape_[1];
@@ -189,6 +213,7 @@ int32_t Tensor::Height() const {
 }
 
 int32_t Tensor::Width() const {
+  // Only 2D or 4D tensors have valid width.
   if (this->shape_.size() != 4 && this->shape_.size() != 2) {
     MS_LOG(ERROR) << "Unsupported tensor shape: " << this->shape().size();
     return RET_ERROR;
@@ -197,12 +222,19 @@ int32_t Tensor::Width() const {
     case mindspore::NCHW:
     case mindspore::KCHW:
     case mindspore::CKHW:
+    case mindspore::NC4HW4:
+    case mindspore::NC8HW8:
+      if (this->shape_.size() != 4) {
+        return RET_ERROR;
+      }
       return this->shape_[3];
     case mindspore::KHWC:
     case mindspore::NHWC:
     case mindspore::NHWC4:
-    case mindspore::NC4HW4:
     case mindspore::CHWK:
+      if (this->shape_.size() != 4) {
+        return RET_ERROR;
+      }
       return this->shape_[2];
     case mindspore::HWCK:
     case mindspore::HWKC:
@@ -225,12 +257,18 @@ size_t Tensor::Size() const {
     MS_LOG(INFO) << "Element number of tensor should large than 0 : " << element_num << ", shape: " << shape_;
     return 0;
   }
-  return element_size * element_num;
+  return element_size * static_cast<size_t>(element_num);
 }
 
 int64_t Tensor::ElementsNum() const {
   if (this->category_ == CONST_SCALAR) {
     return 1;
+  }
+  if (format_ == mindspore::NC4HW4) {
+    return ElementsC4Num();
+  }
+  if (format_ == mindspore::NC8HW8) {
+    return ElementsC8Num();
   }
   int64_t num = 1;
   for (size_t i = 0; i < shape_.size(); ++i) {
@@ -264,6 +302,30 @@ int64_t Tensor::ElementsC4Num() const {
   return result;
 }
 
+int64_t Tensor::ElementsC8Num() const {
+  if (this->category_ == CONST_SCALAR) {
+    return 1;
+  }
+  int64_t result = 1;
+  constexpr int kC8Align = 8;
+  if (this->shape_.size() == 4) {
+    CHECK_INT64_MUL_OVERFLOW(result, Batch());
+    result *= Batch();
+    CHECK_INT64_MUL_OVERFLOW(result, Height());
+    result *= Height();
+    CHECK_INT64_MUL_OVERFLOW(result, Width());
+    result *= Width();
+    CHECK_INT64_MUL_OVERFLOW(result, (Channel() + 7LL) / kC8Align * kC8Align);
+    result *= (Channel() + 7LL) / kC8Align * kC8Align;
+  } else if (this->shape_.size() == 2) {
+    CHECK_INT64_MUL_OVERFLOW(result, this->shape_[0]);
+    result *= this->shape_[0];
+    CHECK_INT64_MUL_OVERFLOW(result, (this->shape_[1] + 7LL) / kC8Align * kC8Align);
+    result *= (this->shape_[1] + 7LL) / kC8Align * kC8Align;
+  }
+  return result;
+}
+
 int Tensor::DimensionSize(const size_t index) const {
   int dim_size = -1;
   if (index < shape_.size()) {
@@ -276,7 +338,8 @@ int Tensor::DimensionSize(const size_t index) const {
 
 std::string Tensor::ToString() const {
   std::ostringstream oss;
-  oss << "schema::Format: " << EnumNameFormat(static_cast<schema::Format>(this->format_));
+  oss << "Tensor name: " << this->tensor_name();
+  oss << " schema::Format: " << EnumNameFormat(static_cast<schema::Format>(this->format_));
   oss << " DataType: " << this->data_type_;
   oss << " Category: " << this->category_;
   oss << " Shape:";
@@ -324,7 +387,7 @@ int Tensor::MallocData(const AllocatorPtr allocator) {
     MS_LOG(INFO) << "Data size=" << data_size << " bytes";
     // expect return, currently not return for case (0,xx) shape tensor (where_fp32)
   }
-  if (data_size > GetMaxMallocSize()) {
+  if (data_size > max_malloc_size_) {
     MS_LOG(ERROR) << "Malloc size is too big while coping data, " << data_size << " bytes";
     return RET_ERROR;
   }
@@ -341,14 +404,16 @@ int Tensor::MallocData(const AllocatorPtr allocator) {
   return RET_OK;
 }
 
-void Tensor::FreeData() {
+void Tensor::FreeData(bool is_force) {
   if (IS_RUNTIME_ALLOCATOR(allocator_)) {
     return;
   }
   if (this->data_ != nullptr && this->own_data_) {
     if (this->allocator_ != nullptr) {
-      this->allocator_->Free(this->data_);
-      if (!IS_STATIC_ALLOCATOR(allocator_) || (allocator_->RefCount(this->data_) != 0)) {
+      if (is_force || allocator_->DecRefCount(this->data_, 1) <= 0) {
+        allocator_->Free(this->data_);  // Due to existing various allocator, here do not set data to nullptr.
+      }
+      if (!IS_STATIC_ALLOCATOR(allocator_) || allocator_->RefCount(this->data_) != 0) {
         this->data_ = nullptr;
       }
     } else {
@@ -388,17 +453,10 @@ void Tensor::DecRefCount() {
     return;
   }
   int tensor_ref_count = --ref_count_;
-  int data_ref_count = tensor_ref_count;
-
-  if (allocator_ != nullptr) {
-    data_ref_count = allocator_->DecRefCount(this->data_, 1);
-  }
   if (tensor_ref_count <= 0) {
-    if (data_ref_count <= 0) {
-      FreeData();
-    } else {
-      data_ = nullptr;
-    }
+    FreeData(false);
+  } else if (allocator_ != nullptr) {
+    (void)allocator_->DecRefCount(this->data_, 1);
   }
 }
 

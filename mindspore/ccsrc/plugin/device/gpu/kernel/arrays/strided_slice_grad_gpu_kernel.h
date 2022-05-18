@@ -23,12 +23,13 @@
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/arrays/strided_slice_gpu_common.h"
-#include "plugin/device/gpu/kernel/cuda_impl/slice_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/slice_impl.cuh"
 
 namespace mindspore {
 namespace kernel {
-template <typename T>
-class StridedSliceGradGpuKernelMod : public NativeGpuKernelMod, public StridedSliceGpuCommon {
+constexpr int DynamicInputNum = 5;
+template <typename T, typename S = int64_t>
+class StridedSliceGradGpuKernelMod : public DeprecatedNativeGpuKernelMod, public StridedSliceGpuCommon {
  public:
   StridedSliceGradGpuKernelMod() = default;
   ~StridedSliceGradGpuKernelMod() override = default;
@@ -47,9 +48,21 @@ class StridedSliceGradGpuKernelMod : public NativeGpuKernelMod, public StridedSl
     return true;
   }
   bool Init(const CNodePtr &kernel_node) override {
-    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
-    std::vector<int64_t> shapex = GetAttr<std::vector<int64_t>>(kernel_node, "shapex");
-    for (auto x : shapex) {
+    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
+    kernel_node_ = kernel_node;
+    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
+    if (input_num == DynamicInputNum) {
+      is_dynamic_attr_ = true;
+    }
+    if (is_dynamic_attr_) {
+      GetDynamicAttrIntValue(kernel_node, kShapexIndex_, &shapex_, kernel::GetKernelDepends(kernel_node));
+      GetDynamicAttrIntValue(kernel_node, kBeginIndex_, &begin_, kernel::GetKernelDepends(kernel_node));
+      GetDynamicAttrIntValue(kernel_node, kEndIndex_, &end_, kernel::GetKernelDepends(kernel_node));
+      GetDynamicAttrIntValue(kernel_node, kStrideIndex_, &strides_, kernel::GetKernelDepends(kernel_node));
+    } else {
+      shapex_ = GetAttr<std::vector<int64_t>>(kernel_node, "shapex");
+    }
+    for (auto x : shapex_) {
       input_shape_.push_back(static_cast<size_t>(x));
     }
     if (input_shape_.size() > MAX_DIMS) {
@@ -57,9 +70,18 @@ class StridedSliceGradGpuKernelMod : public NativeGpuKernelMod, public StridedSl
                         << ", but got " << input_shape_.size();
     }
 
-    CollectInfo(kernel_node);
+    CollectInfo(kernel_node, is_dynamic_attr_);
     InitSizeLists();
     return true;
+  }
+  void ResetResource() noexcept override {
+    ResetSizeLists();
+    begin_.clear();
+    end_.clear();
+    strides_.clear();
+    input_shape_.clear();
+    output_shape_.clear();
+    is_dynamic_attr_ = false;
   }
 
  protected:
@@ -76,6 +98,14 @@ class StridedSliceGradGpuKernelMod : public NativeGpuKernelMod, public StridedSl
     }
     output_size_list_.push_back(size1);
   }
+  bool is_null_input_{false};
+  bool is_dynamic_attr_{false};
+  bool get_dynamic_attr_value_{false};
+  static constexpr size_t kShapexIndex_{1};
+  static constexpr size_t kBeginIndex_{2};
+  static constexpr size_t kEndIndex_{3};
+  static constexpr size_t kStrideIndex_{4};
+  std::vector<int64_t> shapex_;
 };
 }  // namespace kernel
 }  // namespace mindspore

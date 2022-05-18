@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <utility>
 #include <unordered_map>
+#include <tuple>
 #include "utils/ms_utils.h"
 
 namespace mindspore {
@@ -35,8 +36,7 @@ constexpr size_t kColIndex = 1;
 constexpr int kZeroThreshold = INT32_MIN;
 }  // namespace
 
-template <typename T>
-void LUCpuKernelMod<T>::InitMatrixInfo(const std::vector<size_t> &shape, size_t *row, size_t *col) {
+void LUCpuKernelMod::InitMatrixInfo(const std::vector<size_t> &shape, size_t *row, size_t *col) {
   constexpr size_t lu_min_dim = 1;
   if (shape.size() <= lu_min_dim) {
     MS_LOG_EXCEPTION << kernel_name_ << "shape is " << shape.size() << " which is invalid.";
@@ -46,12 +46,11 @@ void LUCpuKernelMod<T>::InitMatrixInfo(const std::vector<size_t> &shape, size_t 
   *col = shape.at(shape.size() - 1);
   batch_size_ = lu_min_dim;
   for (int batch = 0; batch < static_cast<int>(shape.size() - lu_reverse_row_dim); ++batch) {
-    batch_size_ *= shape.at(batch);
+    batch_size_ *= shape.at(SizeToInt(batch));
   }
 }
 
-template <typename T>
-void LUCpuKernelMod<T>::InitPivotVecInfo(const std::vector<size_t> &shape, size_t *row, size_t *col) {
+void LUCpuKernelMod::InitPivotVecInfo(const std::vector<size_t> &shape, size_t *row, size_t *col) {
   constexpr size_t pivot_min_dim = 1;
   if (shape.size() < pivot_min_dim) {
     MS_LOG_EXCEPTION << kernel_name_ << "pivots shape is " << shape.size() << " which is invalid.";
@@ -64,44 +63,52 @@ void LUCpuKernelMod<T>::InitPivotVecInfo(const std::vector<size_t> &shape, size_
   }
 }
 
-template <typename T>
-void LUCpuKernelMod<T>::InitKernel(const CNodePtr &kernel_node) {
+void LUCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
+  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
   dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
-  size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
   CHECK_KERNEL_INPUTS_NUM(input_num, kLUInputsNum, kernel_name_);
-  size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
+  size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
   CHECK_KERNEL_OUTPUTS_NUM(output_num, kLUOutputsNum, kernel_name_);
-  auto a_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kLUaIndex);
+  auto a_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kLUaIndex);
   InitMatrixInfo(a_shape, &a_row_, &a_col_);
-  auto lu_shape = AnfAlgo::GetOutputInferShape(kernel_node, kLuIndex);
+  auto lu_shape = common::AnfAlgo::GetOutputInferShape(kernel_node, kLuIndex);
   InitMatrixInfo(lu_shape, &lu_row_, &lu_col_);
-  auto permutation_shape = AnfAlgo::GetOutputInferShape(kernel_node, kPermutationIndex);
+  auto permutation_shape = common::AnfAlgo::GetOutputInferShape(kernel_node, kPermutationIndex);
   InitMatrixInfo(permutation_shape, &permutation_row_, &permutation_col_);
-  auto pivots_shape = AnfAlgo::GetOutputInferShape(kernel_node, kPivotsIndex);
+  auto pivots_shape = common::AnfAlgo::GetOutputInferShape(kernel_node, kPivotsIndex);
   InitPivotVecInfo(pivots_shape, &pivots_row_, &pivots_col_);
+
+  auto kernel_attr = GetKernelAttrFromNode(kernel_node);
+  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
+  if (!is_match) {
+    MS_LOG(EXCEPTION) << "LU does not support this kernel data type: " << kernel_attr;
+  }
+  kernel_func_ = std::get<1>(func_list_[index]);
+  const size_t kTwoIdx = 2;
+  init_io_func_ = std::get<kTwoIdx>(func_list_[index]);
 }
 
 template <typename T>
-void LUCpuKernelMod<T>::InitInputOutputSize(const CNodePtr &kernel_node) {
-  NativeCpuKernelMod::InitInputOutputSize(kernel_node);
+void LUCpuKernelMod::InitIOSize(const CNodePtr &kernel_node) {
+  DeprecatedNativeCpuKernelMod::InitInputOutputSize(kernel_node);
   size_t lu_size = lu_col_ * sizeof(T);
   (void)workspace_size_list_.emplace_back(lu_size);
   (void)workspace_size_list_.emplace_back(lu_size);
 }
 
 template <typename T>
-T LUCpuKernelMod<T>::GetPermutatedValue(const T *lu_value, const std::vector<int> &per_value, size_t i, size_t j) {
-  const T *pered_lu_value = lu_value + per_value[i] * lu_col_ + j;
+T LUCpuKernelMod::GetPermutatedValue(const T *lu_value, const std::vector<int> &per_value, size_t i, size_t j) {
+  const T *pered_lu_value = lu_value + per_value[i] * SizeToInt(lu_col_) + SizeToInt(j);
   return *pered_lu_value;
 }
 
 template <typename T>
-bool LUCpuKernelMod<T>::UpdateMajorPermutation(T *lu_value, std::vector<int> *const per_value, int *pivots, size_t k,
-                                               size_t rows) {
+bool LUCpuKernelMod::UpdateMajorPermutation(T *lu_value, std::vector<int> *per_value, int *pivots, size_t k,
+                                            size_t rows) {
   T max_major_value = static_cast<T>(kZeroThreshold);
-  int max_major_index = 0;
+  size_t max_major_index = 0;
   for (size_t i = k; i < rows; ++i) {
     T value = GetPermutatedValue(lu_value, *per_value, i, k);
     T abs_value = std::abs(value);
@@ -113,21 +120,21 @@ bool LUCpuKernelMod<T>::UpdateMajorPermutation(T *lu_value, std::vector<int> *co
   int per_k = per_value->at(k);
   (*per_value)[k] = per_value->at(max_major_index);
   (*per_value)[max_major_index] = per_k;
-  pivots[k] = max_major_index;
+  pivots[k] = SizeToInt(max_major_index);
   return max_major_value != static_cast<T>(kZeroThreshold);
 }
 
 template <typename T>
-void LUCpuKernelMod<T>::SetPermutatedValue(T *lu_value, const std::vector<int> &per_value, size_t i, size_t j,
-                                           const T &value) {
-  T *per_lu_value = lu_value + per_value[i] * lu_col_ + j;
+void LUCpuKernelMod::SetPermutatedValue(T *lu_value, const std::vector<int> &per_value, size_t i, size_t j,
+                                        const T &value) {
+  T *per_lu_value = lu_value + per_value[i] * SizeToInt(lu_col_) + SizeToInt(j);
   *per_lu_value = value;
 }
 
 template <typename T>
-bool LUCpuKernelMod<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                               const std::vector<kernel::AddressPtr> &workspace,
-                               const std::vector<kernel::AddressPtr> &outputs) {
+bool LUCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
+                                  const std::vector<kernel::AddressPtr> &workspace,
+                                  const std::vector<kernel::AddressPtr> &outputs) {
   // input matrix of (m,n) PA = LU
   T *batch_a_value = reinterpret_cast<T *>(inputs[kLUaIndex]->addr);
   T *batch_lu_value = reinterpret_cast<T *>(outputs[kLuIndex]->addr);
@@ -145,14 +152,14 @@ bool LUCpuKernelMod<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
     // init pivots
     std::vector<int> per_value(pivots_col_, 0);
     for (size_t i = 0; i < pivots_col_; ++i) {
-      per_value[i] = i;
+      per_value[i] = SizeToInt(i);
     }
     // 1. memcpy input to output, do full lu inplace.
     (void)memcpy_s(lu_value, lu_row_ * lu_col_ * sizeof(T), a_value, a_row_ * a_col_ * sizeof(T));
 
-    int s = std::min(a_row_, a_col_);
+    size_t s = std::min(a_row_, a_col_);
     // 2. do lu decompose inplace
-    for (int k = 0; k < s; ++k) {
+    for (size_t k = 0; k < s; ++k) {
       // 2.1 choose major element of current col if return false means current col elements are all zero, just continue.
       if (!UpdateMajorPermutation(lu_value, &per_value, pivots, k, lu_row_)) {
         continue;
@@ -179,8 +186,8 @@ bool LUCpuKernelMod<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
 
     // 3. calculate final lu by permutation list
     std::unordered_map<int, std::pair<int, bool>> pivots_map;
-    for (int i = 0; i < static_cast<int>(lu_row_); ++i) {
-      pivots_map[per_value[i]] = {i, false};
+    for (size_t i = 0; i < lu_row_; ++i) {
+      pivots_map[per_value[i]] = {SizeToInt(i), false};
     }
     int pivots_count = 0;
     for (const auto &pivot : pivots_map) {
@@ -192,8 +199,8 @@ bool LUCpuKernelMod<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
         continue;
       }
 
-      T *lu_ori_row = lu_value + index * lu_col_;
-      T *lu_trans_row = lu_value + key * lu_col_;
+      T *lu_ori_row = lu_value + index * SizeToInt(lu_col_);
+      T *lu_trans_row = lu_value + key * SizeToInt(lu_col_);
       // copy ori data to trans lu
       (void)memcpy_s(lu_trans_wk, lu_col_ * sizeof(T), lu_ori_row, lu_col_ * sizeof(T));
       // copy new data to ori data ptr
@@ -226,12 +233,36 @@ bool LUCpuKernelMod<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
     (void)memset_s(reinterpret_cast<void *>(permutation_value), count, 0, count);
     for (size_t i = 0; i < pivots_col_; ++i) {
       int position = per_value[i];
-      int *per_addr = permutation_value + position * permutation_row_ + i;
+      int *per_addr = permutation_value + position * SizeToInt(permutation_row_) + SizeToInt(i);
       *per_addr = 1;
     }
   }
 
   return true;
 }
+
+std::vector<std::tuple<KernelAttr, LUCpuKernelMod::LUFunc, LUCpuKernelMod::InitFunc>> LUCpuKernelMod::func_list_ = {
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddOutputAttr(kNumberTypeFloat32)
+     .AddOutputAttr(kNumberTypeInt32)
+     .AddOutputAttr(kNumberTypeInt32),
+   &LUCpuKernelMod::LaunchKernel<float>, &LUCpuKernelMod::InitIOSize<float>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeFloat64)
+     .AddOutputAttr(kNumberTypeFloat64)
+     .AddOutputAttr(kNumberTypeInt32)
+     .AddOutputAttr(kNumberTypeInt32),
+   &LUCpuKernelMod::LaunchKernel<double>, &LUCpuKernelMod::InitIOSize<double>}};
+
+std::vector<KernelAttr> LUCpuKernelMod::GetOpSupport() {
+  std::vector<KernelAttr> support_list;
+  (void)std::transform(
+    func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
+    [](const std::tuple<KernelAttr, LUFunc, InitFunc> &tuple_item) { return std::get<0>(tuple_item); });
+  return support_list;
+}
+
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, LU, LUCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

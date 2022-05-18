@@ -18,7 +18,7 @@
 #include <memory>
 #include <set>
 #include <vector>
-#include "src/ops/populate/populate_register.h"
+#include "src/common/ops/populate/populate_register.h"
 #include "src/common/common.h"
 #include "src/common/log_adapter.h"
 #include "tools/common/graph_util.h"
@@ -44,17 +44,6 @@ std::vector<CNodePtr> GetInputCNode(const CNodePtr &cnode) {
     inputs.emplace_back(utils::cast<CNodePtr>(input));
   }
   return inputs;
-}
-
-const schema::Primitive *ConvertToPrimitive(schema::PrimitiveT *primitive_t, flatbuffers::FlatBufferBuilder *fbb) {
-  if (primitive_t == nullptr || fbb == nullptr) {
-    MS_LOG(ERROR) << "primitiveT or fbb is nullptr.";
-    return nullptr;
-  }
-  auto prim_offset = schema::CreatePrimitive(*fbb, primitive_t);
-  fbb->Finish(prim_offset);
-  auto prim_buf = fbb->GetBufferPointer();
-  return flatbuffers::GetRoot<schema::Primitive>(prim_buf);
 }
 
 STATUS NodeUtils::ConvertDims(mindspore::schema::Format src_format, const std::vector<int32_t> &src_dims,
@@ -372,6 +361,10 @@ bool IsSwitchLayer(const AnfNodePtr &node) {
   return opt::CheckPrimitiveType(node, prim::kPrimSwitchLayer);
 }
 
+bool IsControlFlowOp(const AnfNodePtr &node) {
+  return IsPartialFusion(node) || IsCall(node) || IsSwitch(node) || IsSwitchLayer(node);
+}
+
 bool IsMakeTuple(const AnfNodePtr &node) {
   if (node == nullptr) {
     return false;
@@ -385,7 +378,9 @@ bool IsMakeTuple(const AnfNodePtr &node) {
 ValueNodePtr GetPartialFusionPrim() {
   auto partial_prim = std::make_shared<mindspore::ops::PartialFusion>();
   MS_CHECK_TRUE_MSG(partial_prim != nullptr, nullptr, "partial_prim is nullptr");
-  ValueNodePtr partial_anf_prim = NewValueNode(partial_prim);
+  auto partial_prim_c = partial_prim->GetPrim();
+  MS_CHECK_TRUE_MSG(partial_prim_c != nullptr, nullptr, "partial_prim_c is nullptr");
+  ValueNodePtr partial_anf_prim = NewValueNode(partial_prim_c);
   MS_CHECK_TRUE_MSG(partial_anf_prim != nullptr, nullptr, "partial_anf_prim is nullptr");
   return partial_anf_prim;
 }
@@ -393,7 +388,9 @@ ValueNodePtr GetPartialFusionPrim() {
 ValueNodePtr GetSwitchAnfPrim() {
   auto switch_prim = std::make_shared<mindspore::ops::Switch>();
   MS_CHECK_TRUE_MSG(switch_prim != nullptr, nullptr, "switch_prim is nullptr");
-  ValueNodePtr switch_anf_prim = NewValueNode(switch_prim);
+  auto switch_prim_c = switch_prim->GetPrim();
+  MS_CHECK_TRUE_MSG(switch_prim_c != nullptr, nullptr, "switch_prim_c is nullptr");
+  ValueNodePtr switch_anf_prim = NewValueNode(switch_prim_c);
   MS_CHECK_TRUE_MSG(switch_prim != nullptr, nullptr, "switch_prim is nullptr");
   return switch_anf_prim;
 }
@@ -401,7 +398,9 @@ ValueNodePtr GetSwitchAnfPrim() {
 ValueNodePtr GetCallAnfPrim() {
   auto call_prim = std::make_shared<mindspore::ops::Call>();
   MS_CHECK_TRUE_MSG(call_prim != nullptr, nullptr, "call_prim is nullptr");
-  ValueNodePtr call_anf_prim = NewValueNode(call_prim);
+  auto call_prim_c = call_prim->GetPrim();
+  MS_CHECK_TRUE_MSG(call_prim_c != nullptr, nullptr, "call_prim_c is nullptr");
+  ValueNodePtr call_anf_prim = NewValueNode(call_prim_c);
   MS_CHECK_TRUE_MSG(call_anf_prim != nullptr, nullptr, "call_anf_prim is nullptr");
   return call_anf_prim;
 }

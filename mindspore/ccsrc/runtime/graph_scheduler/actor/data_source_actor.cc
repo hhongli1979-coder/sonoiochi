@@ -22,6 +22,7 @@
 #include "runtime/graph_scheduler/actor/debug_actor.h"
 #include "mindrt/include/async/async.h"
 #include "utils/log_adapter.h"
+#include "kernel/common_utils.h"
 
 namespace mindspore {
 namespace runtime {
@@ -35,7 +36,8 @@ void DataSourceActor::Init() {
   for (auto &data_arrow : output_data_arrows_) {
     MS_EXCEPTION_IF_NULL(data_arrow);
     auto data = std::make_unique<OpData<DeviceTensor>>(data_arrow->to_op_id_, nullptr, data_arrow->to_input_index_);
-    (void)output_data_.emplace_back(std::move(data));
+    bool is_to_stack = (data_arrow->to_op_id_.Name().find(kStackActorNameSuffix) != std::string::npos);
+    (void)output_data_.emplace_back(std::make_pair(std::move(data), is_to_stack));
   }
 }
 
@@ -88,7 +90,8 @@ void DeviceQueueDataSourceActor::Init() {
   for (auto &data_arrow : output_data_arrows_) {
     MS_EXCEPTION_IF_NULL(data_arrow);
     auto data = std::make_unique<OpData<DeviceTensor>>(data_arrow->to_op_id_, nullptr, data_arrow->to_input_index_);
-    (void)output_data_.emplace_back(std::move(data));
+    bool is_to_stack = (data_arrow->to_op_id_.Name().find(kStackActorNameSuffix) != std::string::npos);
+    (void)output_data_.emplace_back(std::make_pair(std::move(data), is_to_stack));
   }
 
   // Init kernel launch info.
@@ -145,7 +148,7 @@ void DeviceQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *co
   // Copy data from device queue by data kernel launching.
   try {
     auto ret = device_contexts_[0]->LaunchKernel(data_kernel_, launch_info_.inputs_, launch_info_.workspaces_,
-                                                 launch_info_.outputs_, AnfAlgo::IsDynamicShape(data_kernel_));
+                                                 launch_info_.outputs_);
     if (!ret) {
       std::string error_info = "Launch kernel failed: " + data_kernel_->fullname_with_scope();
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
@@ -162,6 +165,11 @@ void DeviceQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *co
     return;
   }
 
+  if (common::AnfAlgo::IsDynamicShape(data_kernel_)) {
+    kernel::UpdateNodeShape(data_kernel_);
+    AnfAlgo::UpdateOutputAddrSize(kernel_info_, data_kernel_);
+    AnfAlgo::UpdateInternalParameterShape(internal_parameters_, data_kernel_);
+  }
   PostRun(context);
 }
 
@@ -242,7 +250,7 @@ void HostQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *cons
       if (tensor_device_address.get() == device_tensor) {
         continue;
       }
-      if ((!Copy(device_tensor, tensor_device_address.get()))) {
+      if (!Copy(device_tensor, tensor_device_address.get())) {
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "Copy data failed.");
       }
       continue;

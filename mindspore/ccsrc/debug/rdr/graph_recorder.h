@@ -19,15 +19,14 @@
 #include <string>
 #include <memory>
 
-#include "debug/rdr/base_recorder.h"
+#include "include/common/debug/rdr/base_recorder.h"
+#include "include/backend/visible.h"
 
 namespace mindspore {
 struct DumpGraphParams {
   bool dump_full_name;
   int dump_mode;
 };
-class FuncGraph;
-using FuncGraphPtr = std::shared_ptr<FuncGraph>;
 class GraphRecorder : public BaseRecorder {
  public:
   GraphRecorder() : BaseRecorder(), func_graph_(nullptr), graph_type_("") {}
@@ -37,7 +36,7 @@ class GraphRecorder : public BaseRecorder {
   ~GraphRecorder() {}
   void SetGraphType(const std::string &file_type) { graph_type_ = file_type; }
   void SetFuncGraph(const FuncGraphPtr &func_graph) { func_graph_ = func_graph; }
-  void SetDumpFlag(DumpGraphParams info) { dump_graph_info_ = info; }
+  void SetDumpFlag(const DumpGraphParams &info) { dump_graph_info_ = info; }
 
   virtual void Export();
 
@@ -47,5 +46,10 @@ class GraphRecorder : public BaseRecorder {
   DumpGraphParams dump_graph_info_{false, 0};
 };
 using GraphRecorderPtr = std::shared_ptr<GraphRecorder>;
+
+namespace RDR {
+BACKEND_EXPORT bool RecordAnfGraph(const SubModuleId module, const std::string &name, const FuncGraphPtr &graph,
+                                   const DumpGraphParams &info, const std::string &file_type = ".ir;.pb;.dat");
+}  // namespace RDR
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_DEBUG_RDR_GRAPH_RECORDER_H_

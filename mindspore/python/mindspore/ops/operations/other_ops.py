@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -27,23 +27,7 @@ class Assign(Primitive):
     """
     Assigns `Parameter` with a value.
 
-    Inputs of `variable` and `value` comply with the implicit type conversion rules to make the data types consistent.
-    If they have different data types, the lower priority data type will be converted to
-    the relatively highest priority data type.
-
-    Inputs:
-        - **variable** (Parameter) - The `Parameter`. :math:`(N,*)` where :math:`*` means,
-          any number of additional dimensions, its rank should be less than 8.
-        - **value** (Tensor) - The value to be assigned, has the same shape with `variable`.
-
-    Outputs:
-        Tensor, has the same data type and shape as original `variable`.
-
-    Raises:
-        TypeError: If `variable` is not a Parameter.
-        TypeError: If `value` is not a Tensor.
-        RuntimeError: If the data type of `variable` and `value` conversion of Parameter
-                      is required when data type conversion of Parameter is not supported.
+    Refer to :func:`mindspore.ops.assign` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -91,6 +75,35 @@ class Load(PrimitiveWithCheck):
     def check_dtype(self, variable):
         if variable != mstype.type_refkey:
             validator.check_tensors_dtypes_same_and_valid({"variable": variable}, mstype.number_type, self.name)
+
+
+class _DynamicLossScale(PrimitiveWithInfer):
+    """
+    Dynamic multi layer loss scale operator.
+
+    Inputs:
+        - **input_x** (Tensor) - Output of last operator.
+        - **loss_scale** (Tensor) - Dynamic loss scale.
+
+    Outputs:
+        Tensor - The same as `input_x`.
+    """
+    __mindspore_signature__ = (
+        sig.make_sig('input_x', dtype=sig.sig_dtype.T),
+        sig.make_sig('loss_scale', dtype=sig.sig_dtype.T)
+    )
+
+    @prim_attr_register
+    def __init__(self, layer=-1):
+        """Initialize DynamicLossScale."""
+        validator.check_value_type('layer', layer, (int,), self.name)
+        self.init_prim_io_names(inputs=['input_x', 'loss_scale'], outputs=['output'])
+
+    def infer_shape(self, input_x, loss_scale):
+        return input_x
+
+    def infer_dtype(self, input_x, loss_scale):
+        return input_x
 
 
 class BoundingBoxEncode(PrimitiveWithInfer):
@@ -155,7 +168,7 @@ class BoundingBoxEncode(PrimitiveWithInfer):
         return anchor_box
 
 
-class BoundingBoxDecode(PrimitiveWithInfer):
+class BoundingBoxDecode(Primitive):
     """
     Decodes bounding boxes locations.
 
@@ -211,19 +224,6 @@ class BoundingBoxDecode(PrimitiveWithInfer):
             validator.check_value_type('max_shape', max_shape, [tuple], self.name)
             validator.check_equal_int(len(max_shape), 2, "max_shape len", self.name)
 
-    def infer_shape(self, anchor_box, deltas):
-        validator.check('anchor_box shape[0]', anchor_box[0], 'deltas shape[0]', deltas[0], Rel.EQ, self.name)
-        validator.check("anchor_box rank", len(anchor_box), "", 2, Rel.EQ, self.name)
-        validator.check("deltas rank", len(deltas), "", 2, Rel.EQ, self.name)
-        validator.check_equal_int(anchor_box[1], 4, 'anchor_box shape[1]', self.name)
-        validator.check_equal_int(deltas[1], 4, 'deltas shape[1]', self.name)
-        return anchor_box
-
-    def infer_dtype(self, anchor_box, deltas):
-        args = {"anchor_box": anchor_box, "deltas": deltas}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
-        return anchor_box
-
 
 class CheckValid(PrimitiveWithInfer):
     """
@@ -235,12 +235,14 @@ class CheckValid(PrimitiveWithInfer):
         specifying the valid boundary (heights x ratio, weights x ratio).
 
     Inputs:
-        - **bboxes** (Tensor) - Bounding boxes tensor with shape (N, 4). Data type must be float16 or float32.
-        - **img_metas** (Tensor) - Raw image size information with the format of (height, width, ratio).
-          Data type must be float16 or float32.
+        - **bboxes** (Tensor) - Bounding boxes tensor with shape (N, 4). "N" indicates the number of
+          bounding boxes, the value "4" indicates "x0", "x1", "y0", and "y1". Data type must be float16 or float32.
+        - **img_metas** (Tensor) - Raw image size information with the format of (height, width, ratio), specifying
+          the valid boundary(height * ratio, width * ratio). Data type must be float16 or float32.
 
     Outputs:
-        Tensor, with shape of (N,) and dtype of bool.
+        Tensor, with shape of (N,) and dtype of bool, specifying whether the bounding boxes is in the image.
+        "True" indicates valid, while "False" indicates invalid.
 
     Raises:
         TypeError: If `bboxes` or `img_metas` is not a Tensor.
@@ -521,7 +523,7 @@ class CheckBprop(PrimitiveWithInfer):
         validator.check_value_type('grads', xshapes, (tuple,), tips)
         validator.check_value_type('params', yshapes, (tuple,), tips)
         if not len(xshapes) == len(yshapes):
-            raise ValueError(f"For {tips} the number of return values(gradients) should be equal to "
+            raise ValueError(f"For {tips} the number of return values(gradients) must be equal to "
                              f"the number of input arguments except 'out' and 'dout', "
                              f"which is:{len(yshapes)} but got {len(xshapes)}.")
         checking_range = len(yshapes)
@@ -541,7 +543,7 @@ class CheckBprop(PrimitiveWithInfer):
         validator.check_value_type('grads', xdtypes, (tuple,), tips)
         validator.check_value_type('params', ydtypes, (tuple,), tips)
         if not len(xdtypes) == len(ydtypes):
-            raise ValueError(f"For {tips}, the number of return values(gradients) should be equal to "
+            raise ValueError(f"For {tips}, the number of return values(gradients) must be equal to "
                              f"the number of input arguments except 'out' and 'dout', "
                              f"which is:{len(ydtypes)} but got {len(xdtypes)}.")
         checking_range = len(ydtypes)
@@ -622,7 +624,8 @@ class ConfusionMatrix(PrimitiveWithInfer):
 
 class PopulationCount(PrimitiveWithInfer):
     r"""
-    Calculates population count.
+    Computes element-wise population count(a.k.a bitsum, bitcount).
+    For each entry in `input` , calculates the number of 1 bits in the binary representation of that entry.
 
     Inputs:
         - **input** (Tensor) -  The data type must be int16 or uint16.
@@ -677,8 +680,8 @@ class Push(PrimitiveWithInfer):
     def __init__(self, optim_type='ApplyMomentum', only_shape_indices=None):
         """Initialize Push"""
         self.add_prim_attr("primitive_target", "CPU")
-        self.add_prim_attr("_side_effect", True)
         self.init_prim_io_names(inputs=['optim_inputs', 'optim_input_shapes'], outputs=['key'])
+        self.add_prim_attr("side_effect_hidden", True)
 
     def infer_shape(self, inputs, shapes):
         return [1]

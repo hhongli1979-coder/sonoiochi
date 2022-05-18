@@ -26,8 +26,8 @@ class DatasetCache:
     """
     A client to interface with tensor caching service.
 
-    For details, please check `Tutorial <https://www.mindspore.cn/docs/programming_guide/en/master/enable_cache.html>`_,
-    `Programming guide <https://www.mindspore.cn/docs/programming_guide/en/master/cache.html>`_.
+    For details, please check `Tutorial <https://www.mindspore.cn/
+    tutorials/experts/en/master/dataset/cache.html>`_.
 
     Args:
         session_id (int): A user assigned session id for the current pipeline.
@@ -47,7 +47,7 @@ class DatasetCache:
             >>> # In the following code, suppose the session_id is 780643335
             >>> some_cache = ds.DatasetCache(session_id=780643335, size=0)
             >>>
-            >>> dataset_dir = "path/to/imagefolder_directory"
+            >>> dataset_dir = "/path/to/image_folder_dataset_directory"
             >>> ds1 = ds.ImageFolderDataset(dataset_dir, cache=some_cache)
     """
 

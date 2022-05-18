@@ -20,6 +20,7 @@
 #include <csignal>
 #ifdef ENABLE_ARMOUR
 #include "fl/armour/secure_protocol/secret_sharing.h"
+#include "fl/armour/cipher/cipher_init.h"
 #endif
 #include "fl/server/round.h"
 #include "fl/server/model_store.h"
@@ -28,6 +29,7 @@
 #include "fl/server/distributed_metadata_store.h"
 #include "fl/server/distributed_count_service.h"
 #include "fl/server/kernel/round/round_kernel_factory.h"
+#include "ps/core/comm_util.h"
 
 namespace mindspore {
 namespace fl {
@@ -45,6 +47,11 @@ void SignalHandler(int signal) {
 
   MS_ERROR_IF_NULL_WO_RET_VAL(g_communicator_with_server);
   (void)g_communicator_with_server->Stop();
+}
+
+Server &Server::GetInstance() {
+  static Server instance;
+  return instance;
 }
 
 void Server::Initialize(bool use_tcp, bool use_http, uint16_t http_port, const std::vector<RoundConfig> &rounds_config,
@@ -84,8 +91,10 @@ void Server::Run() {
   RegisterRoundKernel();
   InitMetrics();
   Recover();
+  iteration_->StartThreadToRecordDataRate();
   MS_LOG(INFO) << "Server started successfully.";
   safemode_ = false;
+  is_ready_ = true;
   lock.unlock();
 
   // Wait communicators to stop so the main thread is blocked.
@@ -146,6 +155,7 @@ void Server::InitServerContext() {
 void Server::InitCluster() {
   server_node_ = std::make_shared<ps::core::ServerNode>();
   MS_EXCEPTION_IF_NULL(server_node_);
+  server_node_->SetCancelSafeModeCallBack([this]() -> void { CancelSafeMode(); });
   task_executor_ = std::make_shared<ps::core::TaskExecutor>(kExecutorThreadPoolSize);
   MS_EXCEPTION_IF_NULL(task_executor_);
   if (!InitCommunicatorWithServer()) {
@@ -157,6 +167,13 @@ void Server::InitCluster() {
     return;
   }
   return;
+}
+
+bool Server::SubmitTask(std::function<void()> &&task) {
+  if (task_executor_ == nullptr) {
+    return false;
+  }
+  return task_executor_->Submit(task);
 }
 
 bool Server::InitCommunicatorWithServer() {
@@ -183,7 +200,10 @@ bool Server::InitCommunicatorWithWorker() {
     communicators_with_worker_.push_back(tcp_comm);
   }
   if (use_http_) {
-    auto http_comm = server_node_->GetOrCreateHttpComm(server_node_->BoundIp(), http_port_, task_executor_);
+    std::string server_ip = "";
+    std::string interface = "";
+    ps::core::CommUtil::GetAvailableInterfaceAndIP(&interface, &server_ip);
+    auto http_comm = server_node_->GetOrCreateHttpComm(server_ip, http_port_, task_executor_);
     MS_EXCEPTION_IF_NULL(http_comm);
     communicators_with_worker_.push_back(http_comm);
   }
@@ -242,6 +262,14 @@ void Server::InitIteration() {
   iteration_->InitRounds(communicators_with_worker_, time_out_cb, finish_iter_cb);
 
   iteration_->InitGlobalIterTimer(time_out_cb);
+  auto file_config_ptr = std::make_shared<ps::core::FileConfiguration>(ps::PSContext::instance()->config_file_path());
+  MS_EXCEPTION_IF_NULL(file_config_ptr);
+  if (!file_config_ptr->Initialize()) {
+    MS_LOG(WARNING) << "Initializing for Config file path failed!" << ps::PSContext::instance()->config_file_path()
+                    << " may be invalid or not exist.";
+    return;
+  }
+  iteration_->SetFileConfig(file_config_ptr);
   return;
 }
 
@@ -382,6 +410,8 @@ void Server::RegisterMessageCallback(const std::shared_ptr<ps::core::TcpCommunic
                                     std::bind(&Server::HandleQueryInstanceRequest, this, std::placeholders::_1));
   communicator->RegisterMsgCallBack("syncAfterRecover",
                                     std::bind(&Server::HandleSyncAfterRecoveryRequest, this, std::placeholders::_1));
+  communicator->RegisterMsgCallBack("queryNodeScaleState",
+                                    std::bind(&Server::HandleQueryNodeScaleStateRequest, this, std::placeholders::_1));
 }
 
 void Server::InitExecutor() {
@@ -395,7 +425,9 @@ void Server::InitExecutor() {
   // so the required_cnt of these kernels must be the same as executor_threshold_.
   MS_LOG(INFO) << "Required count for push-type and pull-type kernels is " << executor_threshold_;
   Executor::GetInstance().Initialize(func_graph, executor_threshold_);
-  ModelStore::GetInstance().Initialize();
+  ModelStore::GetInstance().Initialize(server_node_->rank_id());
+  // init weight memory to 0 after get model
+  Executor::GetInstance().ResetAggregationStatus();
   return;
 }
 
@@ -417,7 +449,11 @@ void Server::RegisterRoundKernel() {
     }
 
     // For some round kernels, the threshold count should be set.
-    round_kernel->InitKernel(round->threshold_count());
+    if (name == "reconstructSecrets") {
+      round_kernel->InitKernel(server_node_->server_num());
+    } else {
+      round_kernel->InitKernel(round->threshold_count());
+    }
     round->BindRoundKernel(round_kernel);
   }
   return;
@@ -442,25 +478,29 @@ void Server::StartCommunicator() {
     return;
   }
 
+  MS_LOG(INFO) << "Start communicator with worker.";
+  (void)std::for_each(communicators_with_worker_.begin(), communicators_with_worker_.end(),
+                      [](const std::shared_ptr<ps::core::CommunicatorBase> &communicator) {
+                        MS_ERROR_IF_NULL_WO_RET_VAL(communicator);
+                        const auto &ptr = *communicator.get();
+                        if (typeid(ptr) != typeid(ps::core::TcpCommunicator)) {
+                          if (!communicator->Start()) {
+                            MS_LOG(EXCEPTION) << "Starting communicator with worker failed.";
+                          }
+                        }
+                      });
+
   MS_EXCEPTION_IF_NULL(server_node_);
   MS_EXCEPTION_IF_NULL(communicator_with_server_);
   MS_LOG(INFO) << "Start communicator with server.";
   if (!communicator_with_server_->Start()) {
     MS_LOG(EXCEPTION) << "Starting communicator with server failed.";
   }
+
   DistributedMetadataStore::GetInstance().Initialize(server_node_);
   CollectiveOpsImpl::GetInstance().Initialize(server_node_);
   DistributedCountService::GetInstance().Initialize(server_node_, kLeaderServerRank);
   MS_LOG(INFO) << "This server rank is " << server_node_->rank_id();
-
-  MS_LOG(INFO) << "Start communicator with worker.";
-  (void)std::for_each(communicators_with_worker_.begin(), communicators_with_worker_.end(),
-                      [](const std::shared_ptr<ps::core::CommunicatorBase> &communicator) {
-                        MS_ERROR_IF_NULL_WO_RET_VAL(communicator);
-                        if (!communicator->Start()) {
-                          MS_LOG(EXCEPTION) << "Starting communicator with worker failed.";
-                        }
-                      });
 }
 
 void Server::Recover() {
@@ -491,6 +531,7 @@ void Server::Recover() {
   // Set the recovery handler to Iteration.
   MS_EXCEPTION_IF_NULL(iteration_);
   iteration_->set_recovery_handler(server_recovery_);
+  iteration_->set_instance_state(LocalMetaStore::GetInstance().curr_instance_state());
 }
 
 void Server::ProcessBeforeScalingOut() {
@@ -523,6 +564,11 @@ void Server::ProcessAfterScalingOut() {
   if (!Executor::GetInstance().ReInitForScaling()) {
     MS_LOG(WARNING) << "Executor reinitializing failed.";
   }
+#ifdef ENABLE_ARMOUR
+  if (!armour::CipherInit::GetInstance().ReInitForScaling()) {
+    MS_LOG(WARNING) << "CipherInit reinitializing failed.";
+  }
+#endif
   std::this_thread::sleep_for(std::chrono::milliseconds(kServerSleepTimeForNetworking));
   safemode_ = false;
 }
@@ -551,6 +597,11 @@ void Server::ProcessAfterScalingIn() {
   if (!Executor::GetInstance().ReInitForScaling()) {
     MS_LOG(WARNING) << "Executor reinitializing failed.";
   }
+#ifdef ENABLE_ARMOUR
+  if (!armour::CipherInit::GetInstance().ReInitForScaling()) {
+    MS_LOG(WARNING) << "CipherInit reinitializing failed.";
+  }
+#endif
   std::this_thread::sleep_for(std::chrono::milliseconds(kServerSleepTimeForNetworking));
   safemode_ = false;
 }
@@ -664,6 +715,24 @@ void Server::HandleSyncAfterRecoveryRequest(const std::shared_ptr<ps::core::Mess
     }
   }
 }
+
+void Server::HandleQueryNodeScaleStateRequest(const std::shared_ptr<ps::core::MessageHandler> &message) {
+  MS_ERROR_IF_NULL_WO_RET_VAL(message);
+
+  nlohmann::basic_json<std::map, std::vector, std::string> response;
+  response["node_scale_state"] = server_node_->node_scale_state_str();
+
+  auto tcp_comm = std::dynamic_pointer_cast<ps::core::TcpCommunicator>(communicator_with_server_);
+  MS_ERROR_IF_NULL_WO_RET_VAL(tcp_comm);
+  if (!tcp_comm->SendResponse(response.dump().c_str(), response.dump().size(), message)) {
+    MS_LOG(ERROR) << "Sending response failed.";
+    return;
+  }
+
+  MS_LOG(INFO) << "Response query node scale state success, response data is " << response.dump().c_str();
+}
+
+bool Server::IsReady() const { return is_ready_.load(); }
 }  // namespace server
 }  // namespace fl
 }  // namespace mindspore

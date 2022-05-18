@@ -33,67 +33,64 @@ int CalQuantizationParams(schema::QuantParamT *quant_param, double real_min, dou
                                narrow_range);
 }
 
-int CalQuantizationParams(schema::QuantParamT *quant_param, double real_min, double real_max, int num_bits,
-                          int quant_min, int quant_max, bool symmetric, bool narrow_range) {
-  CHECK_NULL_RETURN(quant_param);
+void EncodeMinMax(float min_value, float max_value, int quant_min, int quant_max, bool symmetric, float *encode_min,
+                  float *encode_max) {
+  // handle case where encode_min_ == encode_max_
+  float epsilon = 1e-10;
+  if (max_value - min_value < epsilon) {
+    MS_LOG(INFO) << min_value << " - " << max_value;
+  }
+  max_value = std::max(max_value, min_value + epsilon);
   if (symmetric) {
-    auto abs_max = std::max(std::abs(real_min), std::abs(real_max));
-    real_min = -abs_max;
-    real_max = abs_max;
-    narrow_range = true;
+    auto abs_max = std::max(std::fabs(min_value), std::fabs(max_value));
+    *encode_min = -abs_max;
+    *encode_max = abs_max;
+  } else {
+    *encode_min = min_value;
+    *encode_max = max_value;
   }
   // Handling 0
   // Inputs are strictly positive, set the real min to 0. e.g. input range = [1.0, 5.0] -> [0.0, 5.0]
-  if (real_min > 0.0f) {
-    MS_LOG(DEBUG) << "min " << real_min << " is bigger then 0, set to 0, this may course low precision";
-    real_min = 0.0f;
+  if (*encode_min > 0.0f) {
+    MS_LOG(DEBUG) << "min " << *encode_min << " is bigger then 0, set to 0, this may course low precision";
+    *encode_min = 0.0f;
   }
   // Inputs are strictly negative, set the real max to 0. e.g. input range = [-5.0, -1.0] -> [-5.0, 0.0]
-  if (real_max < 0.0f) {
-    MS_LOG(DEBUG) << "real_max " << real_max << " is smaller than 0, set to 0, this may course low precision";
-    real_max = 0.0f;
+  if (*encode_max < 0.0f) {
+    MS_LOG(DEBUG) << "real_max " << *encode_max << " is smaller than 0, set to 0, this may course low precision";
+    *encode_max = 0.0f;
   }
+  auto q_range = quant_max - quant_min;
+  MS_ASSERT(quant_max - quant_min > 0);
   // Inputs are both negative and positive, real_min and real_max are slightly shifted to make the floating point zero
   // exactly representable. e.g. input range = [-5.1, 5.1] -> [-5.12, 5.08]
+  double step_size = static_cast<double>(*encode_max - *encode_min) / q_range;
+  auto close_0 = std::round(-(*encode_min) / step_size);
+  *encode_min = (0 - close_0) * step_size;
+  *encode_max = (q_range - close_0) * step_size;
+}
 
-  if (real_min > real_max) {
-    MS_LOG(ERROR) << "cal error while min" << real_min << ">" << real_max;
-    return RET_PARAM_INVALID;
-  }
-  if (real_max - real_min <= 0.0f) {
-    if (real_min != 0.0f) {
-      MS_LOG(ERROR) << "min and max should both be zero if they are equal to each other";
-      return RET_ERROR;
-    }
-    MS_LOG(INFO) << "The maximum and minimum values are equal to 0.";
-    quant_param->inited = true;
-    quant_param->min = real_min;
-    quant_param->max = real_max;
-    quant_param->scale = 1;
-    quant_param->zeroPoint = 0;
-    quant_param->narrowRange = narrow_range;
-    quant_param->numBits = num_bits;
-    return RET_OK;
-  }
-
-  if (quant_max - quant_min == 0) {
-    MS_LOG(ERROR) << "divisor cannot be 0";
-    return RET_ERROR;
-  }
-  double scale = (real_max - real_min) / (quant_max - quant_min);
+int CalQuantizationParams(schema::QuantParamT *quant_param, double real_min, double real_max, int num_bits,
+                          int quant_min, int quant_max, bool symmetric, bool narrow_range) {
+  CHECK_NULL_RETURN(quant_param);
+  float encode_min = real_min;
+  float encode_max = real_max;
+  EncodeMinMax(real_min, real_max, quant_min, quant_max, symmetric, &encode_min, &encode_max);
+  auto q_range = quant_max - quant_min;
+  double scale = (encode_max - encode_min) / q_range;
   if (fabs(scale) <= 0.0f) {
     MS_LOG(ERROR) << "divisor 'scale' cannot be 0";
     return RET_ERROR;
   }
-  int zero_point = static_cast<int32_t>(std::round(quant_min - real_min / scale));
+  int zero_point = static_cast<int32_t>(std::round(quant_min - encode_min / scale));
 
   // The zero point should always be in the range of quantized value,
   // [qmin, qmax].
   MS_ASSERT(zero_point >= quant_min);
   MS_ASSERT(zero_point <= quant_max);
   quant_param->inited = true;
-  quant_param->min = real_min;
-  quant_param->max = real_max;
+  quant_param->min = encode_min;
+  quant_param->max = encode_max;
   quant_param->scale = scale;
   quant_param->zeroPoint = zero_point;
   quant_param->narrowRange = narrow_range;
@@ -106,7 +103,7 @@ int CalQuantizationParams(schema::QuantParamT *quant_param, double real_min, dou
 int GetBucketIndex(const std::vector<int> &dims, int preferred_dim, int data_index) {
   int stride = 1;
   int bucket_count = dims[preferred_dim];
-  for (size_t i = preferred_dim + 1; i < dims.size(); i++) {
+  for (size_t i = static_cast<size_t>(preferred_dim + 1); i < dims.size(); i++) {
     stride *= dims[i];
   }
   if (stride == 0 || bucket_count == 0) {
@@ -116,36 +113,33 @@ int GetBucketIndex(const std::vector<int> &dims, int preferred_dim, int data_ind
   return (data_index / stride) % bucket_count;
 }
 
-int GetAllChannelMinMax(const float *raw_datas, int elem_count, const std::vector<int> &dims, int preferred_dim,
-                        std::map<int, MinMax> *per_channel_min_max) {
+void GetAllChannelMinMax(const float *raw_datas, int elem_count, const std::vector<int> &dims, int preferred_dim,
+                         std::map<int, MinMax> *per_channel_min_max) {
+  MS_ASSERT(raw_datas != nullptr);
+  MS_ASSERT(per_channel_min_max != nullptr);
   // the key is bucket_index
-  std::map<int, std::vector<float>> sorted_data;
+  for (int i = 0; i < dims[preferred_dim]; ++i) {
+    per_channel_min_max->insert({i, {FLT_MAX, -FLT_MAX}});
+  }
   for (int i = 0; i < elem_count; ++i) {
     auto bucket_index = GetBucketIndex(dims, preferred_dim, i);
-    auto iter = sorted_data.find(bucket_index);
-    if (iter == sorted_data.end()) {
-      sorted_data.insert({bucket_index, {raw_datas[i]}});
-    } else {
-      iter->second.push_back(raw_datas[i]);
-    }
+    auto iter = per_channel_min_max->find(bucket_index);
+    iter->second.min = std::min(iter->second.min, raw_datas[i]);
+    iter->second.max = std::max(iter->second.max, raw_datas[i]);
   }
-  for (size_t i = 0; i < sorted_data.size(); ++i) {
-    auto data = sorted_data.at(i);
-    MinMax min_max;
-    min_max.max = *max_element(data.begin(), data.end());
-    min_max.min = *min_element(data.begin(), data.end());
-    per_channel_min_max->insert({i, min_max});
-  }
-  return RET_OK;
 }
 
 int CalPerChannelGain(size_t bit_num, const std::vector<int> &dims, int preferred_dim) {
   auto elem_count = std::accumulate(std::begin(dims), std::end(dims), 1, std::multiplies<>());
-  static const int quant_param_size = 32 * 8;
+  const int bits_per_byte = 8;
+  const int quant_param_size = 32;
   int channels = dims.at(preferred_dim);
-  CHECK_LESS_RETURN(channels, 1);
-  size_t bucket_size = elem_count / channels;
-  bool do_quant = quant_param_size / (sizeof(float) * 8 - bit_num) < bucket_size;
+  if (channels < 1) {
+    MS_LOG(ERROR) << "channels must not less 1";
+    return RET_ERROR;
+  }
+  size_t bucket_size = static_cast<size_t>(elem_count / channels);
+  bool do_quant = (quant_param_size * bits_per_byte) / (sizeof(float) * bits_per_byte - bit_num) < bucket_size;
   if (do_quant) {
     return RET_OK;
   } else {
@@ -166,7 +160,7 @@ int CalWeightQuantBias(const float *raw_datas, size_t elem_count, const std::vec
   std::map<int, double> var_raws;
   std::map<int, double> var_dequants;
   size_t bucket_size = quant_params->size();
-  int bucket_volume = elem_count / dims[preferred_dim];
+  int bucket_volume = static_cast<size_t>(elem_count / dims[preferred_dim]);
   // Init Map
   for (size_t i = 0; i < bucket_size; i++) {
     total_raws[i] = 0;

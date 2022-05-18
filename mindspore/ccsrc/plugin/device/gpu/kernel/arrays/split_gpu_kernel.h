@@ -22,12 +22,12 @@
 #include <memory>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/kernel/cuda_impl/split_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/split_impl.cuh"
 
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class SplitFwdGpuKernelMod : public NativeGpuKernelMod {
+class SplitFwdGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   SplitFwdGpuKernelMod() { ResetResource(); }
   ~SplitFwdGpuKernelMod() override = default;
@@ -52,9 +52,9 @@ class SplitFwdGpuKernelMod : public NativeGpuKernelMod {
   }
 
   bool Init(const CNodePtr &kernel_node) override {
-    kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
+    kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
     kernel_node_ = kernel_node;
-    auto input_shape = AnfAlgo::GetInputRealDeviceShapeIfExist(kernel_node, 0);
+    auto input_shape = AnfAlgo::GetInputDeviceShapeAdaptively(kernel_node, 0);
     is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name_, "input");
     if (is_null_input_) {
       InitSizeLists();
@@ -63,7 +63,7 @@ class SplitFwdGpuKernelMod : public NativeGpuKernelMod {
     int dims = SizeToInt(input_shape.size());
     axis_ = static_cast<int64_t>(GetAttr<int64_t>(kernel_node, "axis"));
     if (axis_ < -dims || axis_ >= dims) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'axis' should be in the range [-" << dims << "," << dims
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'axis' must be in the range [-" << dims << "," << dims
                         << "), but got " << axis_;
     }
     if (axis_ < 0) {
@@ -96,7 +96,7 @@ class SplitFwdGpuKernelMod : public NativeGpuKernelMod {
 
     for (int i = 0; i < output_num_; i++) {
       size_t output_size = 1;
-      auto output_shape = AnfAlgo::GetOutputRealDeviceShapeIfExist(kernel_node, i);
+      auto output_shape = AnfAlgo::GetOutputDeviceShapeAdaptively(kernel_node, i);
       is_null_input_ = CHECK_SHAPE_NULL(output_shape, kernel_name_, "output");
       if (is_null_input_) {
         InitSizeLists();
@@ -133,22 +133,22 @@ class SplitFwdGpuKernelMod : public NativeGpuKernelMod {
 
  private:
   void CheckParam(const CNodePtr &kernel_node) {
-    auto input_num = AnfAlgo::GetInputTensorNum(kernel_node);
-    auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    auto input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
+    auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     int dims = SizeToInt(input_shape.size());
-    int output_num = SizeToInt(AnfAlgo::GetOutputTensorNum(kernel_node));
+    int output_num = SizeToInt(common::AnfAlgo::GetOutputTensorNum(kernel_node));
     if (output_num <= 0) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs should be greater than 0, but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs must be greater than 0, but got "
                         << output_num;
     }
     if (input_num != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 1, but got " << input_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be 1, but got " << input_num;
     }
     if (dims == 0) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input cannot be 0, but got " << dims;
     }
     if (axis_ < -dims || axis_ >= dims) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'axis' should be in the range [-" << dims << "," << dims
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'axis' must be in the range [-" << dims << "," << dims
                         << "), but got " << axis_;
     }
     if (output_num_ > SizeToInt(input_shape[axis_])) {
@@ -156,8 +156,8 @@ class SplitFwdGpuKernelMod : public NativeGpuKernelMod {
                         << SizeToInt(input_shape[axis_]) << ", but got " << output_num_;
     }
     if (output_num_ != output_num) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs should be " << output_num_
-                        << ", but got " << output_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs must be " << output_num_ << ", but got "
+                        << output_num;
     }
   }
   int axis_;

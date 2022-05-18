@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -53,19 +53,19 @@ class Evaluator : public Base {
   virtual EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                             const AnfNodeConfigPtr &out_conf);
 
-  virtual EvalResultPtr Eval(AnalysisEnginePtr engine, const AbstractBasePtrList &args_spec_list,
+  virtual EvalResultPtr Eval(AnalysisEnginePtr engine, const AbstractBasePtrList &args_abs_list,
                              const AnfNodeConfigPtr &out_conf) = 0;
 
   virtual EvalResultPtr SingleRun(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                                   const AnfNodeConfigPtr &out_conf);
 
-  virtual AbstractBasePtrList NormalizeArgs(const AbstractBasePtrList &args_spec_list) const { return args_spec_list; }
+  virtual AbstractBasePtrList NormalizeArgs(const AbstractBasePtrList &args_abs_list) const { return args_abs_list; }
 
-  virtual AbstractBasePtrList BroadenUndeterminedArgs(const AbstractBasePtrList &args_spec_list) {
-    return args_spec_list;
+  virtual AbstractBasePtrList BroadenUndeterminedArgs(const AbstractBasePtrList &args_abs_list) {
+    return args_abs_list;
   }
 
-  virtual EvalResultPtr AbstractEval(const AbstractBasePtrList &args_spec_list) {
+  virtual EvalResultPtr EvalUndeterminedArgs(const AbstractBasePtrList &args_abs_list) {
     auto context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context);
     bool enable_sparse = context->get_param<bool>(MS_CTX_ENABLE_SPARSE);
@@ -73,7 +73,7 @@ class Evaluator : public Base {
       return nullptr;
     }
 
-    auto is_abstract = std::any_of(args_spec_list.begin(), args_spec_list.end(), [](auto &arg) -> bool {
+    auto is_abstract = std::any_of(args_abs_list.begin(), args_abs_list.end(), [](auto &arg) -> bool {
       if (arg->BuildType()->type_id() == kObjectTypeUndeterminedType) {
         return true;
       }
@@ -125,7 +125,7 @@ class TrivialPrimEvaluator : public PrimEvaluator {
   MS_DECLARE_PARENT(TrivialPrimEvaluator, PrimEvaluator);
   EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                     const AnfNodeConfigPtr &out_conf) final;
-  virtual EvalResultPtr EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_spec_list) = 0;
+  virtual EvalResultPtr EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_abs_list) = 0;
 
  protected:
   PrimitiveEvalCachePtr eval_cache_;
@@ -139,7 +139,7 @@ class TransitionPrimEvaluator : public PrimEvaluator {
   EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                     const AnfNodeConfigPtr &out_conf) final;
   // Parameter in_conf0 : the first element in args_conf_list;
-  virtual EvalResultPtr EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_spec_list,
+  virtual EvalResultPtr EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_abs_list,
                                  const ConfigPtr &in_conf, const AnfNodeConfigPtr &out_conf) = 0;
 };
 
@@ -213,18 +213,32 @@ class BaseFuncGraphEvaluator : public Evaluator {
   ~BaseFuncGraphEvaluator() override = default;
   MS_DECLARE_PARENT(BaseFuncGraphEvaluator, Evaluator);
 
-  EvalResultPtr Eval(AnalysisEnginePtr engine, const AbstractBasePtrList &args_spec_list,
+  EvalResultPtr Eval(AnalysisEnginePtr engine, const AbstractBasePtrList &args_abs_list,
                      const AnfNodeConfigPtr &out_conf) override;
 
-  virtual FuncGraphPtr GetFuncGraph(AnalysisEnginePtr engine, const AbstractBasePtrList &args_spec_list) = 0;
+  virtual FuncGraphPtr GetFuncGraph(AnalysisEnginePtr engine, const AbstractBasePtrList &args_abs_list) = 0;
 
   AnalysisContextPtr parent_context() const { return parent_context_; }
   void set_parent_context(const AnalysisContextPtr &parent_context) { parent_context_ = parent_context; }
+
+  void PushAlwaysEvalFlag(bool flag) { always_eval_flags_.push_back(flag); }
+  void PopAlwaysEvalFlag() { always_eval_flags_.pop_back(); }
+  bool always_eval_flag() const {
+    if (always_eval_flags_.empty()) {
+      MS_LOG(EXCEPTION) << "Always_eval_flag should not be empty";
+    }
+    return always_eval_flags_.back();
+  }
+
+  void CollectSideEffectNodes(const AnfNodePtr &node, std::vector<AnfNodePtr> *side_effect_nodes);
+  void CheckSideEffectNodes(const AbstractBasePtr &abstract, const std::vector<AnfNodePtr> &side_effect_nodes);
 
  protected:
   AnalysisContextPtr parent_context_;
 
  private:
+  // As evaluator can be recursively called, so use a vector to simulate a stack of flags.
+  std::vector<bool> always_eval_flags_;
   AbstractBasePtr LaunchRecursiveEval(const AnalysisEnginePtr &engine, const FuncGraphPtr &fg,
                                       const AnalysisContextPtr &context);
   // Add functions for stack frame routine.
@@ -243,12 +257,12 @@ class FuncGraphEvaluator : public BaseFuncGraphEvaluator {
   ~FuncGraphEvaluator() override = default;
   MS_DECLARE_PARENT(FuncGraphEvaluator, BaseFuncGraphEvaluator);
 
-  FuncGraphPtr GetFuncGraph(AnalysisEnginePtr engine, const AbstractBasePtrList &args_spec_list) override;
+  FuncGraphPtr GetFuncGraph(AnalysisEnginePtr engine, const AbstractBasePtrList &args_abs_list) override;
 
   FuncGraphPtr func_graph() { return func_graph_; }
 
-  AbstractBasePtrList NormalizeArgs(const AbstractBasePtrList &args_spec_list) const override;
-  AbstractBasePtrList BroadenUndeterminedArgs(const AbstractBasePtrList &args_spec_list) override;
+  AbstractBasePtrList NormalizeArgs(const AbstractBasePtrList &args_abs_list) const override;
+  AbstractBasePtrList BroadenUndeterminedArgs(const AbstractBasePtrList &args_abs_list) override;
   std::string ToString() const override { return identifier_ + "_" + func_graph_->ToString(); }
 
  private:
@@ -266,11 +280,11 @@ class MetaFuncGraphEvaluator : public BaseFuncGraphEvaluator {
   ~MetaFuncGraphEvaluator() override = default;
   MS_DECLARE_PARENT(MetaFuncGraphEvaluator, BaseFuncGraphEvaluator);
 
-  FuncGraphPtr GetFuncGraph(AnalysisEnginePtr engine, const AbstractBasePtrList &args_spec_list) override;
+  FuncGraphPtr GetFuncGraph(AnalysisEnginePtr engine, const AbstractBasePtrList &args_abs_list) override;
 
   // Return normalized versions of the arguments.
-  AbstractBasePtrList NormalizeArgs(const AbstractBasePtrList &args_spec_list) const override {
-    return meta_func_graph_->NormalizeArgs(args_spec_list);
+  AbstractBasePtrList NormalizeArgs(const AbstractBasePtrList &args_abs_list) const override {
+    return meta_func_graph_->NormalizeArgs(args_abs_list);
   }
   std::string ToString() const override { return identifier_ + "_" + meta_func_graph_->ToString(); }
 
@@ -315,12 +329,12 @@ class PartialAppEvaluator : public Evaluator {
 
 class VirtualEvaluator : public Evaluator {
  public:
-  VirtualEvaluator(const AbstractBasePtrList &args_spec_list, const AbstractBasePtr &output)
-      : Evaluator("virtual"), args_spec_list_(args_spec_list), output_(output) {}
+  VirtualEvaluator(const AbstractBasePtrList &args_abs_list, const AbstractBasePtr &output)
+      : Evaluator("virtual"), args_spec_list_(args_abs_list), output_(output) {}
   ~VirtualEvaluator() override = default;
   MS_DECLARE_PARENT(VirtualEvaluator, Evaluator);
 
-  EvalResultPtr Eval(AnalysisEnginePtr engine, const AbstractBasePtrList &args_spec_list,
+  EvalResultPtr Eval(AnalysisEnginePtr engine, const AbstractBasePtrList &args_abs_list,
                      const AnfNodeConfigPtr &out_conf) override;
   std::string ToString() const override { return identifier_; }
 
@@ -332,7 +346,7 @@ class VirtualEvaluator : public Evaluator {
 class JEvaluator : public Evaluator {
  public:
   JEvaluator(const EvaluatorPtr &evaluator, const AbstractFunctionPtr &orig_func)
-      : Evaluator("JEvaluator"), evaluator_(evaluator), orig_func_(orig_func) {}
+      : Evaluator("JEvaluator"), evaluator_(evaluator), primal_func_(orig_func) {}
   ~JEvaluator() override = default;
   MS_DECLARE_PARENT(JEvaluator, Evaluator);
   AnfNodePtr bound_node() const override {
@@ -358,13 +372,45 @@ class JEvaluator : public Evaluator {
 
  private:
   EvaluatorPtr evaluator_;
-  AbstractFunctionPtr orig_func_;
+  AbstractFunctionPtr primal_func_;
+};
+
+class TaylorEvaluator : public Evaluator {
+ public:
+  TaylorEvaluator(const EvaluatorPtr &evaluator, const AbstractFunctionPtr &orig_func)
+      : Evaluator("TaylorEvaluator"), evaluator_(evaluator), primal_func_(orig_func) {}
+  ~TaylorEvaluator() override = default;
+  MS_DECLARE_PARENT(TaylorEvaluator, Evaluator);
+  AnfNodePtr bound_node() const override {
+    if (evaluator_ != nullptr) {
+      return evaluator_->bound_node();
+    }
+    return bound_node_.lock();
+  }
+
+  void set_bound_node(const AnfNodePtr &node) override {
+    if (evaluator_ != nullptr) {
+      evaluator_->set_bound_node(node);
+    }
+    bound_node_ = AnfNodeWeakPtr(node);
+  }
+
+  EvalResultPtr Eval(AnalysisEnginePtr, const AbstractBasePtrList &, const AnfNodeConfigPtr &) override {
+    MS_LOG(EXCEPTION) << "Should not be called, Run() method should be called";
+  }
+  EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
+                    const AnfNodeConfigPtr &out_conf) override;
+  std::string ToString() const override { return identifier_ + "_" + evaluator_->ToString(); }
+
+ private:
+  EvaluatorPtr evaluator_;
+  AbstractFunctionPtr primal_func_;
 };
 
 class ShardEvaluator : public Evaluator {
  public:
   ShardEvaluator(const EvaluatorPtr &evaluator, const AbstractFunctionPtr &orig_func)
-      : Evaluator("ShardEvaluator"), evaluator_(evaluator), orig_func_(orig_func) {}
+      : Evaluator("ShardEvaluator"), evaluator_(evaluator), primal_func_(orig_func) {}
   ~ShardEvaluator() override = default;
   MS_DECLARE_PARENT(ShardEvaluator, Evaluator);
 
@@ -393,10 +439,51 @@ class ShardEvaluator : public Evaluator {
 
  private:
   EvaluatorPtr evaluator_;
-  AbstractFunctionPtr orig_func_;
+  AbstractFunctionPtr primal_func_;
 };
 
-void BroadenArgs(const AbstractBasePtrList &args_spec_list, AbstractBasePtrList *broaded_args);
+class VmapEvaluator : public Evaluator {
+ public:
+  VmapEvaluator(const EvaluatorPtr &evaluator, const AbstractFunctionPtr &orig_func, const ValuePtr &in_axes,
+                const ValuePtr &out_axes)
+      : Evaluator("VmapEvaluator"),
+        evaluator_(evaluator),
+        primal_func_(orig_func),
+        in_axes_(in_axes),
+        out_axes_(out_axes) {}
+  ~VmapEvaluator() override = default;
+  MS_DECLARE_PARENT(VmapEvaluator, Evaluator);
+  AnfNodePtr bound_node() const override {
+    if (evaluator_ != nullptr) {
+      return evaluator_->bound_node();
+    }
+    return bound_node_.lock();
+  }
+
+  void set_bound_node(const AnfNodePtr &node) override {
+    if (evaluator_ != nullptr) {
+      evaluator_->set_bound_node(node);
+    }
+    bound_node_ = AnfNodeWeakPtr(node);
+  }
+
+  EvalResultPtr Eval(AnalysisEnginePtr, const AbstractBasePtrList &, const AnfNodeConfigPtr &) override {
+    MS_LOG(EXCEPTION) << "Should not be called, Run() method should be called";
+  }
+  EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
+                    const AnfNodeConfigPtr &out_conf) override;
+  std::string ToString() const override { return identifier_ + "_" + evaluator_->ToString(); }
+
+ private:
+  EvaluatorPtr evaluator_;
+  AbstractFunctionPtr primal_func_;
+  ValuePtr in_axes_;
+  ValuePtr out_axes_;
+};
+
+void BroadenArgs(const AbstractBasePtrList &args_abs_list, AbstractBasePtrList *broaded_args);
+
+bool CheckIfAlwaysEval(const AnfNodeConfigPtr &conf, const AbstractBasePtr &arg);
 }  // namespace abstract
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PIPELINE_JIT_STATIC_ANALYSIS_EVALUATOR_H_

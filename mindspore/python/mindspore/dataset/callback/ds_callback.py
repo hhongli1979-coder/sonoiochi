@@ -35,14 +35,15 @@ class DSCallback:
 
     Examples:
         >>> from mindspore.dataset import DSCallback
+        >>> from mindspore.dataset.transforms import c_transforms
         >>>
         >>> class PrintInfo(DSCallback):
         ...     def ds_epoch_end(self, ds_run_context):
         ...         print(ds_run_context.cur_epoch_num)
         ...         print(ds_run_context.cur_step_num)
         >>>
-        >>> # dataset is a MindSpore dataset object and op is a certain data processing operator
-        >>> op = c_transforms.Fill(3)
+        >>> dataset = ds.MnistDataset(mnist_dataset_dir, num_samples=100)
+        >>> op = c_transforms.OneHot(10)
         >>> dataset = dataset.map(operations=op, callbacks=PrintInfo())
     """
 
@@ -126,25 +127,26 @@ class DSCallback:
 
 
 class WaitedDSCallback(Callback, DSCallback):
-    """
+    r"""
     Abstract base class used to build dataset callback classes that are synchronized with the training callback class
-    `mindspore.train.callback <https://mindspore.cn/docs/api/en/master/api_python/
-    mindspore.train.html#mindspore.train.callback.Callback>`_.
+    `mindspore.Callback \
+    <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.Callback.html#mindspore.Callback>`_.
 
     It can be used to execute a custom callback method before a step or an epoch, such as
     updating the parameters of operators according to the loss of the previous training epoch in auto augmentation.
-
-    Note that the call is triggered only at the beginning of the second step or epoch.
 
     Users can obtain the network training context through `train_run_context`, such as
     `network`, `train_network`, `epoch_num`, `batch_num`, `loss_fn`, `optimizer`, `parallel_mode`,
     `device_number`, `list_callback`, `cur_epoch_num`, `cur_step_num`, `dataset_sink_mode`,
     `net_outputs`, etc., see
-    `mindspore.train.callback <https://mindspore.cn/docs/api/en/master/api_python/
-    mindspore.train.html#mindspore.train.callback.Callback>`_.
+    `mindspore.Callback \
+    <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.Callback.html#mindspore.Callback>`_.
 
     Users can obtain the dataset pipeline context through `ds_run_context`, including
     `cur_epoch_num`, `cur_step_num_in_epoch` and `cur_step_num`.
+
+    Note:
+        Note that the call is triggered only at the beginning of the second step or epoch.
 
     Args:
        step_size (int, optional): The number of rows in each step, usually set equal to the batch size. Default: 1.
@@ -152,11 +154,12 @@ class WaitedDSCallback(Callback, DSCallback):
     Examples:
         >>> import mindspore.nn as nn
         >>> from mindspore.dataset import WaitedDSCallback
-        >>> from mindspore import context
-        >>> from mindspore.train import Model
-        >>> from mindspore.train.callback import Callback
+        >>> from mindspore import set_context, GRAPH_MODE
+        >>> from mindspore import Model
+        >>> from mindspore import Callback
+        >>> import mindspore.dataset as ds
         >>>
-        >>> context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+        >>> set_context(mode=GRAPH_MODE, device_target="CPU")
         >>>
         >>> # custom callback class for data synchronization in data pipeline
         >>> class MyWaitedCallback(WaitedDSCallback):

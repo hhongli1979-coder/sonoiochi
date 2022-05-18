@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,25 +16,28 @@
 
 #ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_PARAMETER_TUNNER_H
 #define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_PARAMETER_TUNNER_H
+
 #include <utility>
 #include <map>
 #include <vector>
+#include <memory>
 #include "tools/converter/quantizer/quantize_util.h"
 #include "tools/converter/quantizer/weight_quantizer.h"
 #include "tools/converter/export_model.h"
 #include "tools/common/tensor_util.h"
 #include "tools/converter/parser/parser_utils.h"
-#include "include/lite_session.h"
 #include "include/model.h"
 #include "base/base.h"
 #include "tools/converter/converter_flags.h"
+
 namespace mindspore::lite::quant {
 struct InferenceParam {
-  int start_scale;
-  int end_scale;
-  int step;
+  size_t rounds;
+  float start_scale;
+  float step;
   int thread_num;
 };
+
 class ParameterOptimizer {
  public:
   ParameterOptimizer() = default;
@@ -49,14 +52,12 @@ class ParameterOptimizer {
   int CloneFuncGraph(const FuncGraphPtr &func_graph, converter::Flags *flags, FuncGraphPtr *func_graph_bak);
 
   int WeightQuantModelInference(const FuncGraphPtr &func_graph, converter::Flags *flags,
-                                session::LiteSession *origin_session, int origin_model_size,
-                                const InferenceParam &param, int *ret_scale, float *best_compress_ratio,
-                                bool *found_valid_scale);
+                                std::shared_ptr<mindspore::Model> origin_model, int origin_model_size,
+                                const InferenceParam &param, double *init_scale, std::vector<float> *candidate_scales,
+                                bool is_run_all);
 
-  int OriginModelInference(const FuncGraphPtr &func_graph, converter::Flags *flags, SessionModel *sm,
-                           int *origin_model_size);
-
-  int CopyDataAndRun(session::LiteSession *origin_session, session::LiteSession *quant_session);
+  int OriginModelInference(const FuncGraphPtr &func_graph, converter::Flags *flags,
+                           std::shared_ptr<mindspore::Model> origin_model, int *origin_model_size);
 };
 }  // namespace mindspore::lite::quant
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_PARAMETER_TUNNER_H

@@ -20,12 +20,12 @@
 #include <vector>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/kernel/cuda_impl/layer_norm_grad_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/layer_norm_grad_impl.cuh"
 
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class LayerNormGradGpuKernelMod : public NativeGpuKernelMod {
+class LayerNormGradGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   LayerNormGradGpuKernelMod() : input_row_(1), input_col_(1), param_dim_(1), is_null_input_(false) {}
   ~LayerNormGradGpuKernelMod() override = default;
@@ -50,11 +50,12 @@ class LayerNormGradGpuKernelMod : public NativeGpuKernelMod {
     return true;
   }
   bool Init(const CNodePtr &kernel_node) override {
-    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
+    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
+    kernel_node_ = kernel_node;
     int begin_norm_axis = static_cast<int>(GetAttr<int64_t>(kernel_node, "begin_norm_axis"));
     int begin_params_axis = static_cast<int>(GetAttr<int64_t>(kernel_node, "begin_params_axis"));
 
-    auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name, "input");
     if (is_null_input_) {
       InitSizeLists();
@@ -69,7 +70,7 @@ class LayerNormGradGpuKernelMod : public NativeGpuKernelMod {
     }
 
     if (IntToSize(begin_norm_axis) > input_shape.size()) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the value of 'begin_norm_axis' should be less than or equal "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the value of 'begin_norm_axis' must be less than or equal "
                         << "to the dimension of input, but got begin_norm_axis: " << IntToSize(begin_norm_axis)
                         << ", the dimension of input: " << input_shape.size();
     }
@@ -87,6 +88,16 @@ class LayerNormGradGpuKernelMod : public NativeGpuKernelMod {
 
     InitSizeLists();
     return true;
+  }
+
+  void ResetResource() noexcept override {
+    input_row_ = 1;
+    input_col_ = 1;
+    param_dim_ = 1;
+    is_null_input_ = false;
+    input_size_list_.clear();
+    output_size_list_.clear();
+    workspace_size_list_.clear();
   }
 
  protected:

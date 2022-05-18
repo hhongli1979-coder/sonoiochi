@@ -45,17 +45,14 @@ HttpServer::~HttpServer() {
   if (!Stop()) {
     MS_LOG(WARNING) << "Stop http server failed.";
   }
+  for (size_t i = 0; i < worker_threads_.size(); i++) {
+    if (worker_threads_[i] != nullptr && worker_threads_[i]->joinable()) {
+      worker_threads_[i]->join();
+    }
+  }
 }
 
 bool HttpServer::InitServer() {
-  if (server_address_ == "") {
-    MS_LOG(WARNING) << "The server address is empty.";
-    std::string interface;
-    std::string server_ip;
-    CommUtil::GetAvailableInterfaceAndIP(&interface, &server_ip);
-    server_address_ = server_ip;
-  }
-
   if (!CommUtil::CheckIp(server_address_)) {
     MS_LOG(ERROR) << "The http server ip:" << server_address_ << " is illegal!";
     return false;
@@ -133,12 +130,21 @@ bool HttpServer::RegisterRoute(const std::string &url, OnRequestReceive *functio
   if (!function || !(*function)) {
     return false;
   }
-  MS_LOG(INFO) << "request handler url is: " << url;
+  std::string http_url = "";
+  if (ps::PSContext::instance()->enable_ssl()) {
+    http_url = "https://" + server_address_ + ":" + std::to_string(server_port_) + url;
+  } else {
+    http_url = "http://" + server_address_ + ":" + std::to_string(server_port_) + url;
+  }
+  if (!CommUtil::CheckHttpUrl(http_url)) {
+    MS_LOG(EXCEPTION) << "The http url:" << http_url << " is illegal!";
+  }
+  MS_LOG(INFO) << "request handler http url is: " << http_url;
   request_handlers_[url] = function;
   return true;
 }
 
-bool HttpServer::Start(bool is_detach) {
+bool HttpServer::Start() {
   MS_LOG(INFO) << "Start http server!";
   for (size_t i = 0; i < thread_num_; i++) {
     auto http_request_handler = std::make_shared<HttpRequestHandler>();
@@ -150,9 +156,6 @@ bool HttpServer::Start(bool is_detach) {
     http_request_handlers.push_back(http_request_handler);
     auto thread = std::make_shared<std::thread>(&HttpRequestHandler::Run, http_request_handler);
     MS_EXCEPTION_IF_NULL(thread);
-    if (is_detach) {
-      thread->detach();
-    }
     worker_threads_.emplace_back(thread);
   }
   return true;

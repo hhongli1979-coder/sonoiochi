@@ -74,7 +74,7 @@ metrics_file_path = args.metrics_file_path
 
 headers = {'Content-Type': 'application/json'}
 session = requests.Session()
-base_url = http_type + "://" + ip + ":" + str(port) + "/"
+BASE_URL = '{}://{}:{}/'.format(http_type, ip, str(port))
 
 
 def call_scale():
@@ -118,7 +118,7 @@ def call_scaleout(scale_out_server_num, scale_out_worker_num=0):
     """
     call scaleout
     """
-    url = base_url + Restful.SCALE_OUT.value
+    url = BASE_URL + Restful.SCALE_OUT.value
     data = {"server_num": scale_out_server_num, "worker_num": scale_out_worker_num}
     res = session.post(url, headers=headers, verify=False, data=json.dumps(data))
     res_json = json.loads(res.text)
@@ -133,7 +133,7 @@ def call_scaleout_rollback():
     """
     call scaleout rollback
     """
-    url = base_url + Restful.SCALE_OUT_ROLLBACK.value
+    url = BASE_URL + Restful.SCALE_OUT_ROLLBACK.value
     res = session.get(url, verify=False)
     res_json = json.loads(res.text)
     if res_json["code"] == Status.FAILED.value:
@@ -148,7 +148,7 @@ def call_scalein(scale_in_node_ids):
     if not scale_in_node_ids:
         return process_self_define_json(Status.FAILED.value, "error. node ids is empty.")
 
-    url = base_url + Restful.SCALE_IN.value
+    url = BASE_URL + Restful.SCALE_IN.value
     data = {"node_ids": scale_in_node_ids}
     res = session.post(url, headers=headers, verify=False, data=json.dumps(data))
     res_json = json.loads(res.text)
@@ -162,7 +162,7 @@ def call_nodes():
     """
     get nodes info
     """
-    url = base_url + Restful.NODES.value
+    url = BASE_URL + Restful.NODES.value
     res = session.get(url, verify=False)
     res_json = json.loads(res.text)
     if res_json["code"] == Status.FAILED.value:
@@ -178,10 +178,6 @@ def call_get_instance_detail():
         return process_self_define_json(Status.FAILED.value, "error. metrics file is not existed.")
 
     ans_json_obj = {}
-    metrics_auc_list = []
-    metrics_loss_list = []
-    iteration_execution_time_list = []
-    client_visited_info_list = []
 
     with open(metrics_file_path, 'r') as f:
         metrics_list = f.readlines()
@@ -189,28 +185,13 @@ def call_get_instance_detail():
     if not metrics_list:
         return process_self_define_json(Status.FAILED.value, "error. metrics file has no content")
 
-    for metrics in metrics_list:
-        json_obj = json.loads(metrics)
-        iteration_execution_time_list.append(json_obj['iterationExecutionTime'])
-        client_visited_info_list.append(json_obj['clientVisitedInfo'])
-        metrics_auc_list.append(json_obj['metricsAuc'])
-        metrics_loss_list.append(json_obj['metricsLoss'])
 
     last_metrics = metrics_list[len(metrics_list) - 1]
     last_metrics_obj = json.loads(last_metrics)
 
     ans_json_obj["code"] = Status.SUCCESS.value
     ans_json_obj["describe"] = "get instance metrics detail successful."
-    ans_json_obj["result"] = {}
-    ans_json_result = ans_json_obj.get("result")
-    ans_json_result['currentIteration'] = last_metrics_obj['currentIteration']
-    ans_json_result['flIterationNum'] = last_metrics_obj['flIterationNum']
-    ans_json_result['flName'] = last_metrics_obj['flName']
-    ans_json_result['instanceStatus'] = last_metrics_obj['instanceStatus']
-    ans_json_result['iterationExecutionTime'] = iteration_execution_time_list
-    ans_json_result['clientVisitedInfo'] = client_visited_info_list
-    ans_json_result['metricsAuc'] = metrics_auc_list
-    ans_json_result['metricsLoss'] = metrics_loss_list
+    ans_json_obj["result"] = last_metrics_obj
 
     return json.dumps(ans_json_obj)
 
@@ -224,7 +205,7 @@ def call_new_instance():
     instance_param_list = instance_param.split(sep=",")
     instance_param_json_obj = {}
 
-    url = base_url + Restful.NEW_INSTANCE.value
+    url = BASE_URL + Restful.NEW_INSTANCE.value
     for cur in instance_param_list:
         pair = cur.split(sep="=")
         instance_param_json_obj[pair[0]] = float(pair[1])
@@ -241,7 +222,7 @@ def call_query_instance():
     """
     query cluster instance
     """
-    url = base_url + Restful.QUERY_INSTANCE.value
+    url = BASE_URL + Restful.QUERY_INSTANCE.value
     res = session.post(url, verify=False)
     res_json = json.loads(res.text)
     if res_json["code"] == Status.FAILED.value:
@@ -253,7 +234,7 @@ def call_enable_fls():
     """
     enable cluster fls
     """
-    url = base_url + Restful.ENABLE_FLS.value
+    url = BASE_URL + Restful.ENABLE_FLS.value
     res = session.post(url, verify=False)
     res_json = json.loads(res.text)
     if res_json["code"] == Status.FAILED.value:
@@ -265,7 +246,7 @@ def call_disable_fls():
     """
     disable cluster fls
     """
-    url = base_url + Restful.DISABLE_FLS.value
+    url = BASE_URL + Restful.DISABLE_FLS.value
     res = session.post(url, verify=False)
     res_json = json.loads(res.text)
     if res_json["code"] == Status.FAILED.value:
@@ -277,7 +258,7 @@ def call_state():
     """
     get cluster state
     """
-    url = base_url + Restful.STATE.value
+    url = BASE_URL + Restful.STATE.value
     res = session.get(url, verify=False)
     res_json = json.loads(res.text)
     if res_json["code"] == Status.FAILED.value:

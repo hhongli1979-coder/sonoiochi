@@ -22,13 +22,13 @@
 #include <string>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cross_entropy_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cross_entropy_impl.cuh"
 #include "plugin/device/gpu/kernel/kernel_constants.h"
 
 namespace mindspore {
 namespace kernel {
 template <typename T, typename S>
-class SoftmaxCrossEntropyWithLogitsGpuKernelMod : public NativeGpuKernelMod {
+class SoftmaxCrossEntropyWithLogitsGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   SoftmaxCrossEntropyWithLogitsGpuKernelMod()
       : cudnn_handle_(nullptr),
@@ -74,16 +74,16 @@ class SoftmaxCrossEntropyWithLogitsGpuKernelMod : public NativeGpuKernelMod {
     return true;
   }
   bool Init(const CNodePtr &kernel_node) override {
-    kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
+    kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
     kernel_node_ = kernel_node;
     InitResource();
-    size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 2) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 2, but got " << input_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be 2, but got " << input_num;
     }
-    size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
+    size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 2) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs should be 2, but got " << output_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs must be 2, but got " << output_num;
     }
     cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(AnfAlgo::GetInputDeviceDataType(kernel_node, 0)));
 
@@ -126,8 +126,8 @@ class SoftmaxCrossEntropyWithLogitsGpuKernelMod : public NativeGpuKernelMod {
 
  private:
   void InferInputOutputSize(const CNodePtr &kernel_node) {
-    auto logits_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    auto labels_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
+    auto logits_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    auto labels_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
     is_null_input_ =
       CHECK_SHAPE_NULL(logits_shape, kernel_name_, "logits") || CHECK_SHAPE_NULL(labels_shape, kernel_name_, "labels");
     if (is_null_input_) {
@@ -166,12 +166,12 @@ class SoftmaxCrossEntropyWithLogitsGpuKernelMod : public NativeGpuKernelMod {
     }
 
     if (labels_dim_length != logits_dim_length) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of logits and labels should be the same, but "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of logits and labels must be the same, but "
                         << "got the dimension of labels: " << labels_dim_length
                         << ", the dimension of logits: " << logits_dim_length;
     }
     if (!std::equal(labels_shape.begin(), labels_shape.end(), logits_shape.begin())) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the shape of logits and labels should be the same except "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the shape of logits and labels must be the same except "
                         << "the last dimension, but got the shape of logits: " << CONVERT_VECTOR_TO_STRING(logits_shape)
                         << ", the shape of labels: " << CONVERT_VECTOR_TO_STRING(labels_shape);
     }

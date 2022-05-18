@@ -49,7 +49,7 @@ class ReduceOp:
         The user needs to preset
         communication environment variables before running the following example, please check the details on the
         official website of `MindSpore \
-        <https://www.mindspore.cn/docs/api/zh-CN/master/api_python/mindspore.ops.html#communication-operators>`_.
+        <https://www.mindspore.cn/docs/en/master/api_python/mindspore.ops.html#communication-operator>`_.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
@@ -82,7 +82,14 @@ class ReduceOp:
     PROD = "prod"
 
 
-target_dtypes = (mstype.int8, mstype.int32, mstype.float16, mstype.float32)
+def check_collective_target_dtype(data_name, data_dtype, prim_name):
+    """Check if data type is valid."""
+    default_target_dtypes = (mstype.int8, mstype.int32, mstype.float16, mstype.float32)
+    gpu_target_dtypes = (mstype.bool_, mstype.int8, mstype.int32, mstype.int64, mstype.uint32, mstype.uint64,
+                         mstype.float16, mstype.float32, mstype.float64)
+
+    valid_dtype = gpu_target_dtypes if context.get_context("device_target") == "GPU" else default_target_dtypes
+    validator.check_tensor_dtype_valid(data_name, data_dtype, valid_dtype, prim_name)
 
 
 def check_hcom_group_valid(group, prim_name=None):
@@ -104,7 +111,7 @@ class AllReduce(PrimitiveWithInfer):
         The tensors must have the same shape and format in all processes of the collection. The user needs to preset
         communication environment variables before running the following example, please check the details on the
         official website of `MindSpore \
-        <https://www.mindspore.cn/docs/api/zh-CN/master/api_python/mindspore.ops.html#communication-operators>`_.
+        <https://www.mindspore.cn/docs/en/master/api_python/mindspore.ops.html#communication-operator>`_.
 
     Args:
         op (str): Specifies an operation used for element-wise reductions,
@@ -156,9 +163,9 @@ class AllReduce(PrimitiveWithInfer):
     def __init__(self, op=ReduceOp.SUM, group=GlobalComm.WORLD_COMM_GROUP):
         """Initialize AllReduce."""
         if not isinstance(op, type(ReduceOp.SUM)):
-            raise TypeError(f"For '{self.name}', the 'op' should be str, but got {type(op).__name__}.")
+            raise TypeError(f"For '{self.name}', the 'op' must be str, but got {type(op).__name__}.")
         if not isinstance(_get_group(group), str):
-            raise TypeError(f"For '{self.name}', the 'group' should be str, "
+            raise TypeError(f"For '{self.name}', the 'group' must be str, "
                             f"but got {type(_get_group(group)).__name__}.")
         check_hcom_group_valid(group, prim_name=self.name)
         self.op = op
@@ -171,7 +178,7 @@ class AllReduce(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, target_dtypes, self.name)
+        check_collective_target_dtype('x', x_dtype, self.name)
         return x_dtype
 
 
@@ -183,7 +190,7 @@ class AllGather(PrimitiveWithInfer):
         The tensors must have the same shape and format in all processes of the collection. The user needs to preset
         communication environment variables before running the following example, please check the details on the
         official website of `MindSpore \
-        <https://www.mindspore.cn/docs/api/zh-CN/master/api_python/mindspore.ops.html#communication-operators>`_.
+        <https://www.mindspore.cn/docs/en/master/api_python/mindspore.ops.html#communication-operator>`_.
 
     Args:
         group (str): The communication group to work on. Default: "GlobalComm.WORLD_COMM_GROUP".
@@ -209,9 +216,9 @@ class AllGather(PrimitiveWithInfer):
         >>> import mindspore.ops as ops
         >>> import mindspore.nn as nn
         >>> from mindspore.communication import init
-        >>> from mindspore import Tensor, context
+        >>> from mindspore import Tensor, set_context, GRAPH_MODE
         >>>
-        >>> context.set_context(mode=context.GRAPH_MODE)
+        >>> set_context(mode=GRAPH_MODE)
         >>> init()
         >>> class Net(nn.Cell):
         ...     def __init__(self):
@@ -251,7 +258,7 @@ class AllGather(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, target_dtypes, self.name)
+        check_collective_target_dtype('x', x_dtype, self.name)
         return x_dtype
 
     def __call__(self, tensor):
@@ -280,6 +287,7 @@ class _MiniStepAllGather(PrimitiveWithInfer):
         self.add_prim_attr('fusion', 1)
         self.grad_accumulation_step = grad_accumulation_step
         self.mean_flag = mean_flag
+        self.add_prim_attr('order_enforce_skip', True)
 
     def infer_shape(self, x_shape, z_shape):
         validator.check_positive_int(len(x_shape), "x shape", self.name)
@@ -288,7 +296,7 @@ class _MiniStepAllGather(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_dtype, z_shape):
-        validator.check_tensor_dtype_valid('x', x_dtype, target_dtypes, self.name)
+        check_collective_target_dtype('x', x_dtype, self.name)
         return x_dtype
 
 
@@ -312,6 +320,7 @@ class _MicroStepAllGather(PrimitiveWithInfer):
         self.add_prim_attr('fusion', 1)
         self.add_prim_attr('do_mirror', False)
         self.mean_flag = mean_flag
+        self.add_prim_attr('order_enforce_skip', True)
 
     def infer_shape(self, x_shape, z_shape):
         validator.check_positive_int(len(x_shape), "x shape", self.name)
@@ -320,7 +329,7 @@ class _MicroStepAllGather(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_dtype, z_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, target_dtypes, self.name)
+        check_collective_target_dtype('x', x_dtype, self.name)
         return x_dtype
 
 
@@ -362,6 +371,7 @@ class _HostAllGather(PrimitiveWithInfer):
         self.group_size = len(group)
         self.add_prim_attr('group', group)
         self.add_prim_attr('no_eliminate', True)
+        self.add_prim_attr('order_enforce_skip', True)
 
     def infer_shape(self, x_shape):
         validator.check_positive_int(len(x_shape), "x shape", self.name)
@@ -370,7 +380,7 @@ class _HostAllGather(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, target_dtypes, self.name)
+        check_collective_target_dtype('x', x_dtype, self.name)
         return x_dtype
 
     def __call__(self, tensor):
@@ -386,7 +396,7 @@ class ReduceScatter(PrimitiveWithInfer):
         The tensors must have the same shape and format in all processes of the collection. The user needs to preset
         communication environment variables before running the following example, please check the details on the
         official website of `MindSpore \
-        <https://www.mindspore.cn/docs/api/zh-CN/master/api_python/mindspore.ops.html#communication-operators>`_.
+        <https://www.mindspore.cn/docs/en/master/api_python/mindspore.ops.html#communication-operator>`_.
 
     Args:
         op (str): Specifies an operation used for element-wise reductions,
@@ -402,14 +412,14 @@ class ReduceScatter(PrimitiveWithInfer):
 
     Examples:
         >>> # This example should be run with two devices. Refer to the tutorial > Distributed Training on mindspore.cn
-        >>> from mindspore import Tensor, context
+        >>> from mindspore import Tensor, set_context, GRAPH_MODE
         >>> from mindspore.communication import init
         >>> from mindspore.ops import ReduceOp
         >>> import mindspore.nn as nn
         >>> import mindspore.ops as ops
         >>> import numpy as np
         >>>
-        >>> context.set_context(mode=context.GRAPH_MODE)
+        >>> set_context(mode=GRAPH_MODE)
         >>> init()
         >>> class Net(nn.Cell):
         ...     def __init__(self):
@@ -443,15 +453,15 @@ class ReduceScatter(PrimitiveWithInfer):
 
     def infer_shape(self, x_shape):
         if self.rank_size == 0:
-            raise ValueError(f"For '{self.name}', the 'rank_size' cannot be zero, but got {self.rank_size}.")
+            raise ValueError(f"For '{self.name}', the 'rank_size' can not be zero, but got {self.rank_size}.")
         if x_shape[0] % self.rank_size != 0:
-            raise ValueError(f"For '{self.name}', the first dimension of 'x_shape' should be divided by 'rank_size', "
+            raise ValueError(f"For '{self.name}', the first dimension of 'x_shape' must be divided by 'rank_size', "
                              f"but got 'x_shape[0]': {x_shape[0]}, 'rank_size': {self.rank_size}.")
         x_shape[0] = int(x_shape[0] / self.rank_size)
         return x_shape
 
     def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, target_dtypes, self.name)
+        check_collective_target_dtype('x', x_dtype, self.name)
         return x_dtype
 
     def __call__(self, tensor):
@@ -495,16 +505,17 @@ class _HostReduceScatter(PrimitiveWithInfer):
         self.group_size = len(group)
         self.add_prim_attr('group', group)
         self.add_prim_attr('no_eliminate', True)
+        self.add_prim_attr('order_enforce_skip', True)
 
     def infer_shape(self, x_shape):
         if x_shape[0] % self.group_size != 0:
-            raise ValueError(f"For '{self.name}', the first dimension of 'x_shape' should be divided by 'group_size', "
+            raise ValueError(f"For '{self.name}', the first dimension of 'x_shape' must be divided by 'group_size', "
                              f"but got 'x_shape[0]': {x_shape[0]}, 'rank_size': {self.group_size}.")
         x_shape[0] = int(x_shape[0] / self.group_size)
         return x_shape
 
     def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, target_dtypes, self.name)
+        check_collective_target_dtype('x', x_dtype, self.name)
         return x_dtype
 
     def __call__(self, tensor):
@@ -519,7 +530,7 @@ class Broadcast(PrimitiveWithInfer):
         The tensors must have the same shape and format in all processes of the collection. The user needs to preset
         communication environment variables before running the following example, please check the details on the
         official website of `MindSpore \
-        <https://www.mindspore.cn/docs/api/zh-CN/master/api_python/mindspore.ops.html#communication-operators>`_.
+        <https://www.mindspore.cn/docs/en/master/api_python/mindspore.ops.html#communication-operator>`_.
 
     Args:
         root_rank (int): Source rank. Required in all processes except the one
@@ -545,13 +556,13 @@ class Broadcast(PrimitiveWithInfer):
         >>> # on mindspore.cn and focus on the contents of these three parts: Configuring Distributed Environment
         >>> # Variables, Calling the Collective Communication Library, Running The Script.
         >>> from mindspore import Tensor
-        >>> from mindspore import context
+        >>> from mindspore import set_context, GRAPH_MODE
         >>> from mindspore.communication import init
         >>> import mindspore.nn as nn
         >>> import mindspore.ops as ops
         >>> import numpy as np
         >>>
-        >>> context.set_context(mode=context.GRAPH_MODE)
+        >>> set_context(mode=GRAPH_MODE)
         >>> init()
         >>> class Net(nn.Cell):
         ...     def __init__(self):
@@ -584,9 +595,9 @@ class Broadcast(PrimitiveWithInfer):
 
     def infer_dtype(self, x_dtype):
         if not isinstance(x_dtype, tuple):
-            raise TypeError(f"For '{self.name}', the 'input_x' should be a tuple, but got {type(x_dtype).__name__}!")
+            raise TypeError(f"For '{self.name}', the 'input_x' must be a tuple, but got {type(x_dtype).__name__}!")
         for _ele in x_dtype:
-            validator.check_tensor_dtype_valid('x', _ele, target_dtypes, self.name)
+            check_collective_target_dtype('x', _ele, self.name)
         return x_dtype
 
 
@@ -625,6 +636,7 @@ class _AllSwap(PrimitiveWithCheck):
         self.init_prim_io_names(inputs=['tensor_in', 'send_size', 'recv_size'], outputs=['tensor_out'])
         self.add_prim_attr('group', _get_group(group))
         self.add_prim_attr('no_eliminate', True)
+        self.add_prim_attr('order_enforce_skip', True)
 
     def __check__(self, tensor_in, send_size, recv_size):
         validator.check_subclass("tensor_in", tensor_in['dtype'], mstype.tensor, self.name)
@@ -655,11 +667,11 @@ class NeighborExchange(Primitive):
         The user needs to preset
         communication environment variables before running the following example, please check the details on the
         official website of `MindSpore \
-        <https://www.mindspore.cn/docs/api/zh-CN/master/api_python/mindspore.ops.html#communication-operators>`_.
+        <https://www.mindspore.cn/docs/en/master/api_python/mindspore.ops.html#communication-operator>`_.
 
         This operator requires a full-mesh network topology, each device has the same vlan id, and the ip & mask are
         in the same subnet, please check the `details \
-        <https://www.mindspore.cn/docs/programming_guide/zh-CN/master/distributed_training_ops.html#id2>`_.
+        <https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/communicate_ops.html#注意事项>`_.
 
     Args:
         send_rank_ids (list(int)): Ranks which the data is sent to.
@@ -677,7 +689,7 @@ class NeighborExchange(Primitive):
         >>> import os
         >>> import mindspore as ms
         >>> from mindspore import Tensor
-        >>> from mindspore import context
+        >>> from mindspore import set_context, GRAPH_MODE
         >>> from mindspore.communication import init
         >>> import mindspore.nn as nn
         >>> import mindspore.ops as ops
@@ -693,7 +705,7 @@ class NeighborExchange(Primitive):
         ...     def construct(self, x):
         ...         out = self.neighborexchange((x,))
         ...
-        >>> context.set_context(mode=context.GRAPH_MODE, device_target='Ascend')
+        >>> set_context(mode=GRAPH_MODE, device_target='Ascend')
         >>> init()
         >>> net = Net()
         >>> input_x = Tensor(np.ones([3, 3]), dtype = ms.float32)
@@ -731,11 +743,11 @@ class AlltoAll(PrimitiveWithInfer):
         The tensors must have the same shape and format in all processes of the collection. The user needs to preset
         communication environment variables before running the following example, please check the details on the
         official website of `MindSpore \
-        <https://www.mindspore.cn/docs/api/zh-CN/master/api_python/mindspore.ops.html#communication-operators>`_.
+        <https://www.mindspore.cn/docs/en/master/api_python/mindspore.ops.html#communication-operator>`_.
 
         This operator requires a full-mesh network topology, each device has the same vlan id, and the ip & mask are
         in the same subnet, please check the `details \
-        <https://www.mindspore.cn/docs/programming_guide/zh-CN/master/distributed_training_ops.html#id2>`_.
+        <https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/communicate_ops.html#注意事项>`_.
 
     Args:
         split_count (int): On each process, divide blocks into split_count number.
@@ -754,7 +766,7 @@ class AlltoAll(PrimitiveWithInfer):
         >>> import os
         >>> import mindspore as ms
         >>> from mindspore import Tensor
-        >>> from mindspore import context
+        >>> from mindspore import set_context, GRAPH_MODE
         >>> from mindspore.communication import init
         >>> import mindspore.nn as nn
         >>> import mindspore.ops as ops
@@ -768,7 +780,7 @@ class AlltoAll(PrimitiveWithInfer):
         ...         out = self.alltoall(x)
         ...         return out
         ...
-        >>> context.set_context(mode=context.GRAPH_MODE, device_target='Ascend')
+        >>> set_context(mode=GRAPH_MODE, device_target='Ascend')
         >>> init()
         >>> net = Net()
         >>> rank_id = int(os.getenv("RANK_ID"))
@@ -804,11 +816,12 @@ class AlltoAll(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, target_dtypes, self.name)
+        check_collective_target_dtype('x', x_dtype, self.name)
         return x_dtype
 
     def __call__(self, tensor):
         raise NotImplementedError
+
 
 class NeighborExchangeV2(Primitive):
     """
@@ -821,11 +834,11 @@ class NeighborExchangeV2(Primitive):
         The user needs to preset
         communication environment variables before running the following example, please check the details on the
         official website of `MindSpore \
-        <https://www.mindspore.cn/docs/api/zh-CN/master/api_python/mindspore.ops.html#communication-operators>`_.
+        <https://www.mindspore.cn/docs/en/master/api_python/mindspore.ops.html#communication-operator>`_.
 
         This operator requires a full-mesh network topology, each device has the same vlan id, and the ip & mask are
         in the same subnet, please check the `details \
-        <https://www.mindspore.cn/docs/programming_guide/zh-CN/master/distributed_training_ops.html#id2>`_.
+        <https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/communicate_ops.html#注意事项>`_.
 
     Args:
         send_rank_ids (list(int)): Ranks which the data is sent to. 8 rank_ids represents 8 directions, if one
@@ -847,7 +860,7 @@ class NeighborExchangeV2(Primitive):
         >>> import os
         >>> import mindspore as ms
         >>> from mindspore import Tensor
-        >>> from mindspore import context
+        >>> from mindspore import set_context, GRAPH_MODE
         >>> from mindspore.communication import init
         >>> import mindspore.nn as nn
         >>> import mindspore.ops as ops
@@ -865,7 +878,7 @@ class NeighborExchangeV2(Primitive):
         ...         out = self.neighborexchangev2(x)
         ...         return out
         ...
-        >>> context.set_context(mode=context.GRAPH_MODE, device_target='Ascend')
+        >>> set_context(mode=GRAPH_MODE, device_target='Ascend')
         >>> init()
         >>> input_x = Tensor(np.ones([1, 1, 2, 2]), dtype = ms.float32)
         >>> net = Net()
@@ -889,6 +902,7 @@ class NeighborExchangeV2(Primitive):
     def __call__(self, tensor):
         raise NotImplementedError
 
+
 class _MirrorOperator(PrimitiveWithInfer):
     """
     Auto parallel virtual operator. Do nothing in forward, do all reduce and mean in backward. It is only for
@@ -907,6 +921,7 @@ class _MirrorOperator(PrimitiveWithInfer):
         self.dev_num = dev_num
         self.mean_flag = mean_flag
         self.add_prim_attr("fusion", 1)
+        self.add_prim_attr('order_enforce_skip', True)
 
     def infer_shape(self, x_shape):
         return x_shape
@@ -937,6 +952,7 @@ class _MirrorMiniStepOperator(PrimitiveWithInfer):
         self.dev_num = dev_num
         self.mean_flag = mean_flag
         self.grad_accumulation_step = grad_accumulation_step
+        self.add_prim_attr('order_enforce_skip', True)
 
     def infer_shape(self, x_shape, z_shape):
         return x_shape
@@ -960,6 +976,7 @@ class _VirtualDiv(PrimitiveWithInfer):
     def __init__(self, divisor=None):
         """Initialize _VirtualDiv."""
         self.divisor = divisor
+        self.add_prim_attr('order_enforce_skip', True)
 
     def infer_shape(self, x_shape):
         return x_shape
@@ -977,6 +994,7 @@ class _VirtualAdd(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize _VirtualAdd."""
+        self.add_prim_attr('order_enforce_skip', True)
 
     def infer_shape(self, x_shape, y_shape):
         return x_shape
@@ -995,6 +1013,7 @@ class _VirtualDataset(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize _VirtualDataset."""
+        self.add_prim_attr('order_enforce_skip', True)
 
     def infer_shape(self, *args):
         return args
@@ -1016,6 +1035,7 @@ class _VirtualAssignAdd(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize _VirtualAssignAdd."""
+        self.add_prim_attr('order_enforce_skip', True)
 
     def infer_shape(self, x_shape, y_shape):
         return x_shape
@@ -1036,6 +1056,7 @@ class _VirtualAccuGrad(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize _VirtualAccuGrad."""
+        self.add_prim_attr('order_enforce_skip', True)
 
     def infer_shape(self, x_shape, y_shape):
         return x_shape
@@ -1064,6 +1085,7 @@ class _MirrorMicroStepOperator(PrimitiveWithInfer):
         self.group = group
         self.dev_num = dev_num
         self.mean_flag = mean_flag
+        self.add_prim_attr('order_enforce_skip', True)
 
     def infer_shape(self, x_shape, z_shape):
         return x_shape
@@ -1082,6 +1104,7 @@ class _VirtualOutput(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize _VirtualOutput."""
+        self.add_prim_attr('order_enforce_skip', True)
 
     def infer_shape(self, x_shape):
         return x_shape
@@ -1102,6 +1125,7 @@ class _GetTensorSlice(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize _GetTensorSlice."""
+        self.add_prim_attr('order_enforce_skip', True)
 
     def infer_value(self, x, dev_mat, tensor_map):
         from mindspore.parallel._tensor import _load_tensor

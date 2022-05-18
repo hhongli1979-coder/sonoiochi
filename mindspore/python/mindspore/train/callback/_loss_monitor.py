@@ -15,8 +15,9 @@
 """LossMonitor Callback class."""
 
 import numpy as np
-from mindspore.common.tensor import Tensor
 
+from mindspore.common.tensor import Tensor
+from mindspore._checkparam import Validator
 from ._callback import Callback
 
 
@@ -28,13 +29,10 @@ class LossMonitor(Callback):
 
     Note:
         If per_print_times is 0, do not print loss.
-        Parameter `has_trained_epoch` use for failure recovery scenarios.
 
     Args:
         per_print_times (int): How many steps to print once loss. During sink mode, it will print loss in the
                                nearest step. Default: 1.
-        has_trained_epoch (int): How many epochs has trained. If this parameter is set, LossMonitor will monitor the
-                                 loss after has_trained_epoch's epoch. Default: 0.
 
     Raises:
         ValueError: If per_print_times is not an integer or less than zero.
@@ -52,24 +50,19 @@ class LossMonitor(Callback):
         >>> model.train(10, dataset, callbacks=loss_monitor)
     """
 
-    def __init__(self, per_print_times=1, has_trained_epoch=0):
+    def __init__(self, per_print_times=1):
         super(LossMonitor, self).__init__()
-        if not isinstance(per_print_times, int) or per_print_times < 0:
-            raise ValueError("The argument 'per_print_times' must be int and >= 0, "
-                             "but got {}".format(per_print_times))
-        if not isinstance(has_trained_epoch, int) or has_trained_epoch < 0:
-            raise ValueError("The argument 'has_trained_epoch' must be int and >= 0, "
-                             "but got {}".format(has_trained_epoch))
+        Validator.check_non_negative_int(per_print_times)
         self._per_print_times = per_print_times
         self._last_print_time = 0
-        self._has_trained_epoch = has_trained_epoch
 
     def step_end(self, run_context):
         """
         Print training loss at the end of step.
 
         Args:
-            run_context (RunContext): Include some information of the model.
+            run_context (RunContext): Include some information of the model.  For more details,
+                    please refer to :class:`mindspore.RunContext`.
         """
         cb_params = run_context.original_args()
         loss = cb_params.net_outputs
@@ -85,8 +78,15 @@ class LossMonitor(Callback):
 
         if isinstance(loss, float) and (np.isnan(loss) or np.isinf(loss)):
             raise ValueError("epoch: {} step: {}. Invalid loss, terminating training.".format(
-                cb_params.cur_epoch_num, cur_step_in_epoch + self._has_trained_epoch))
+                cb_params.cur_epoch_num, cur_step_in_epoch))
+
+        #In disaster recovery scenario, the cb_params.cur_step_num may be rollback to previous step
+        # and be less than self._last_print_time, so self._last_print_time need to be updated.
+        if self._per_print_times != 0 and (cb_params.cur_step_num <= self._last_print_time):
+            while cb_params.cur_step_num <= self._last_print_time:
+                self._last_print_time -=\
+                    max(self._per_print_times, cb_params.batch_num if cb_params.dataset_sink_mode else 1)
+
         if self._per_print_times != 0 and (cb_params.cur_step_num - self._last_print_time) >= self._per_print_times:
             self._last_print_time = cb_params.cur_step_num
-            print("epoch: %s step: %s, loss is %s" % (cb_params.cur_epoch_num + self._has_trained_epoch,
-                                                      cur_step_in_epoch, loss), flush=True)
+            print("epoch: %s step: %s, loss is %s" % (cb_params.cur_epoch_num, cur_step_in_epoch, loss), flush=True)

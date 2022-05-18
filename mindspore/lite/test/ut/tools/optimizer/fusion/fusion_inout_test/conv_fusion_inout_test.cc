@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#define USE_DEPRECATED_API
 #include "test/ut/tools/optimizer/fusion/fusion_inout_test/conv_fusion_inout_test.h"
 #include <memory>
 #include "src/common/log_adapter.h"
@@ -25,16 +26,19 @@ namespace mindspore {
 ValueNodePtr ConvFusionInoutTest::CreateConvPrimitiveValue() {
   auto prim = std::make_unique<ops::Conv2DFusion>();
   MS_CHECK_TRUE_MSG(prim != nullptr, nullptr, "create Conv2d primitivec failed");
+  auto prim_c = prim->GetPrim();
+  MS_CHECK_TRUE_MSG(prim_c != nullptr, nullptr, "prim_c is nullptr");
   prim->Init(ic_, oc_, {kh_, kw_});
   prim->set_pad_mode(PadMode::SAME);
-  return NewValueNode(std::shared_ptr<ops::PrimitiveC>(prim.release()));
+  return NewValueNode(prim_c);
 }
 
 CNodePtr ConvFusionInoutTest::AddConv(const FuncGraphPtr &graph, const AnfNodePtr &input, const std::string &name) {
   auto conv_primitive = CreateConvPrimitiveValue();
   MS_CHECK_TRUE_RET(conv_primitive != nullptr, nullptr);
-  auto weight = AddParameter(graph, ic_ * oc_ * kh_ * kw_, {oc_, kh_, kw_, ic_}, kNumberTypeFloat32, name + "_weight");
-  auto bias = AddParameter(graph, oc_, {oc_}, kNumberTypeFloat32, name + "_bias");
+  auto weight = AddParameter(graph, ic_ * oc_ * kh_ * kw_ * sizeof(float), {oc_, kh_, kw_, ic_}, kNumberTypeFloat32,
+                             name + "_weight");
+  auto bias = AddParameter(graph, oc_ * sizeof(float), {oc_}, kNumberTypeFloat32, name + "_bias");
   auto conv = graph->NewCNode({conv_primitive, input, weight, bias});
   MS_CHECK_TRUE_MSG(conv != nullptr, nullptr, "create Conv2d failed");
   conv->set_fullname_with_scope(name);

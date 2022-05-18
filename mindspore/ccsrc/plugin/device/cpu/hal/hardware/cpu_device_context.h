@@ -37,33 +37,34 @@ class CPUDeviceContext : public DeviceContext {
 
   void Destroy() override;
 
-  bool AllocateMemory(DeviceAddress *const &address, size_t size) const override;
-  void FreeMemory(DeviceAddress *const &address) const override;
   // Relevant function to allocate and free device memory of raw ptr.
   void *AllocateMemory(size_t size) const override;
-  void FreeMemory(void *const ptr) const override;
+  void FreeMemory(void *ptr) const override;
 
-  DeviceAddressPtr CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format,
-                                       TypeId type_id) const override;
-  DeviceAddressType GetDeviceAddressType() const override { return DeviceAddressType::kCPU; }
+  std::vector<void *> AllocateContinuousMemory(const std::vector<size_t> &size_list) const override;
+
+  DeviceAddressPtr CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format, TypeId type_id,
+                                       const ShapeVector &shape = ShapeVector()) const override;
 
   void OptimizeGraph(const KernelGraphPtr &graph) const override;
   void OptimizeSingleOpGraph(const KernelGraphPtr &graph) const override;
 
-  void SetOperatorInfo(const std::vector<CNodePtr> &nodes) const override;
   void CreateKernel(const std::vector<CNodePtr> &nodes) const override;
-  void UpdateDynamicShape(const CNodePtr &kernel) const override;
 
   void PreprocessBeforeRunGraph(const KernelGraphPtr &graph) const override;
 
   bool LaunchKernel(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,
-                    const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs,
-                    bool is_dynamic_shape = false) const override;
+                    const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs) const override;
 
   bool LoadCollectiveCommLib() override;
 
  private:
   DISABLE_COPY_AND_ASSIGN(CPUDeviceContext);
+
+  // Select the matching backend kernels according to the data type and format of input and output for all
+  // execution operators, and set final device data type and format information for backend kernels, device
+  // data type and format which replace original data type and format will use for executing kernels.
+  void SetOperatorInfo(const KernelGraphPtr &graph) const;
 
   void OptimizeGraphImpl(const KernelGraphPtr &graph) const;
 #ifndef ENABLE_SECURITY
@@ -75,6 +76,8 @@ class CPUDeviceContext : public DeviceContext {
   // Launch a kernel by 'KernelMod' of the kernel.
   bool DoLaunchKernel(KernelMod *const kernel_mod, const std::vector<AddressPtr> &inputs,
                       const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs) const;
+
+  void UpdateKernelRefInfo(const KernelGraphPtr &graph) const;
 
   mutable std::mutex launch_mutex_;
   std::shared_ptr<MemoryManager> mem_manager_;

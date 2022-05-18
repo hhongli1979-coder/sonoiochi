@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -24,19 +24,25 @@ from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
 from .optimizer import Optimizer
 from .optimizer import opt_init_args_register
+from ._dist_optimizer_registry import _register_dist_optimizer
 
 _lazy_adam_opt = C.MultitypeFuncGraph("lazy_adam_opt")
 
 
 @_lazy_adam_opt.register("Function", "Function", "Function", "Function", "Bool", "Bool", "Bool", "Tensor", "Tensor",
                          "Tensor", "Tensor", "Tensor", "Tensor", "RowTensor", "Tensor", "Tensor", "Tensor", "Bool",
-                         "Bool")
+                         "Bool", "Function", "Bool", "Function", "Bool")
 def _run_opt_with_sparse(opt, sparse_opt, push, pull, use_locking, use_nesterov, target, beta1_power, beta2_power,
-                         beta1, beta2, eps, lr, gradient, params, m, v, ps_parameter, cache_enable):
+                         beta1, beta2, eps, lr, gradient, params, m, v, ps_parameter, cache_enable,
+                         distributed_opt, use_flag, distributed_sparse_opt, use_sparse_flag):
     """Apply sparse lazy adam optimizer to the weight parameter when the gradient is sparse."""
     success = True
     indices = gradient.indices
     values = gradient.values
+    if use_sparse_flag:
+        success = F.depend(success, distributed_sparse_opt(params, m, v, beta1_power, beta2_power, lr, beta1, beta2,
+                                                           eps, values, indices))
+        return success
     if ps_parameter and not cache_enable:
         op_shape = P.Shape()
         shapes = (op_shape(params), op_shape(m), op_shape(v),
@@ -77,12 +83,17 @@ def _run_opt_with_sparse(opt, sparse_opt, push, pull, use_locking, use_nesterov,
 
 
 @_lazy_adam_opt.register("Function", "Function", "Function", "Function", "Bool", "Bool", "Bool", "Tensor", "Tensor",
-                         "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Bool", "Bool")
+                         "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Bool", "Bool",
+                         "Function", "Bool", "Function", "Bool")
 def _run_opt_with_one_number(opt, sparse_opt, push, pull, use_locking, use_nesterov, target, beta1_power, beta2_power,
-                             beta1, beta2, eps, lr, gradient, params, moment1, moment2, ps_parameter, cache_enable):
+                             beta1, beta2, eps, lr, gradient, params, moment1, moment2, ps_parameter, cache_enable,
+                             distributed_opt, use_flag, distributed_sparse_opt, use_sparse_flag):
     """Apply lazy adam optimizer to the weight parameter using Tensor."""
     success = True
-    if ps_parameter and not cache_enable:
+    if use_flag:
+        success = F.depend(success, distributed_opt(params, moment1, moment2, beta1_power, beta2_power, lr, beta1,
+                                                    beta2, eps, gradient))
+    elif ps_parameter and not cache_enable:
         op_shape = P.Shape()
         success = F.depend(success, pull(push((beta1_power, beta2_power, lr, beta1, beta2, eps, gradient),
                                               (op_shape(params), op_shape(moment1), op_shape(moment2))), params))
@@ -150,7 +161,11 @@ class LazyAdam(Optimizer):
               If not, the `learning_rate` in optimizer will be used. Fixed and dynamic learning rate are supported.
 
             - weight_decay: Optional. If "weight_decay" in the keys, the value of corresponding weight decay
-              will be used. If not, the `weight_decay` in the optimizer will be used.
+              will be used. If not, the `weight_decay` in the optimizer will be used. It should be noted that weight
+              decay can be a constant value or a Cell. It is a Cell only when dynamic weight decay is applied. Dynamic
+              weight decay is similar to dynamic learning rate, users need to customize a weight decay schedule only
+              with global step as input, and during training, the optimizer calls the instance of WeightDecaySchedule
+              to get the weight decay value of current step.
 
             - grad_centralization: Optional. Must be Boolean. If "grad_centralization" is in the keys, the set value
               will be used. If not, the `grad_centralization` is False by default. This configuration only works on the
@@ -188,7 +203,16 @@ class LazyAdam(Optimizer):
         use_nesterov (bool): Whether to use Nesterov Accelerated Gradient (NAG) algorithm to update the gradients.
             If true, update the gradients using NAG.
             If false, update the gradients without using NAG. Default: False.
-        weight_decay (Union[float, int]): Weight decay (L2 penalty). Default: 0.0.
+
+        weight_decay (Union[float, int, Cell]): Weight decay (L2 penalty). Default: 0.0.
+
+            - float: The fixed weight decay value. Must be equal to or greater than 0.
+
+            - int: The fixed weight decay value. Must be equal to or greater than 0. It will be converted to float.
+
+            - Cell: Weight decay is dynamic. During training, the optimizer calls the instance of
+              the Cell with step as the input to get the weight decay value of current step.
+
         loss_scale (float): A floating point value for the loss scale. Should be equal to or greater than 1. In general,
             use the default value. Only when `FixedLossScaleManager` is used for training and the `drop_overflow_update`
             in `FixedLossScaleManager` is set to False, then this value needs to be the same as the `loss_scale` in
@@ -254,8 +278,8 @@ class LazyAdam(Optimizer):
         self.use_nesterov = use_nesterov
         self.use_locking = use_locking
         self._is_device = True
-        self.moment1 = self.parameters.clone(prefix="moment1", init='zeros')
-        self.moment2 = self.parameters.clone(prefix="moment2", init='zeros')
+        self.moment1 = self._parameters.clone(prefix="moment1", init='zeros')
+        self.moment2 = self._parameters.clone(prefix="moment2", init='zeros')
         self.opt = P.Adam(use_locking, use_nesterov)
         self.sparse_opt = P.FusedSparseLazyAdam(use_locking, use_nesterov)
         self.sparse_opt.add_prim_attr("primitive_target", "CPU")
@@ -263,29 +287,38 @@ class LazyAdam(Optimizer):
         self._ps_push = P.Push("Adam", [0, 1, 2])
         self._ps_push.add_prim_attr("use_nesterov", use_nesterov)
 
+        self._init_distributed_opts(use_locking, use_nesterov)
+
     def construct(self, gradients):
+        gradients = self.flatten_gradients(gradients)
         gradients = self.decay_weight(gradients)
         gradients = self.gradients_centralization(gradients)
         gradients = self.scale_grad(gradients)
         gradients = self._grad_sparse_indices_deduplicate(gradients)
         lr = self.get_lr()
 
-        self.beta1_power = self.beta1_power * self.beta1
-        self.beta2_power = self.beta2_power * self.beta2
+        beta1_power = self.beta1_power * self.beta1
+        self.beta1_power = beta1_power
+        beta2_power = self.beta2_power * self.beta2
+        self.beta2_power = beta2_power
 
         if self.is_group_lr:
             success = self.map_reverse(F.partial(_lazy_adam_opt, self.opt, self.sparse_opt, self._ps_push,
                                                  self._ps_pull, self.use_locking, self.use_nesterov, self._is_device,
-                                                 self.beta1_power, self.beta2_power, self.beta1, self.beta2, self.eps),
-                                       lr, gradients, self.parameters, self.moment1, self.moment2, self.ps_parameters,
-                                       self.cache_enable)
+                                                 beta1_power, beta2_power, self.beta1, self.beta2, self.eps),
+                                       lr, gradients, self._parameters, self.moment1, self.moment2, self.ps_parameters,
+                                       self.cache_enable,
+                                       self.dense_lazyadam_opts, self.use_dense_opt_flags,
+                                       self.sparse_lazyadam_opts, self.use_sparse_opt_flags)
         else:
             success = self.map_reverse(F.partial(_lazy_adam_opt, self.opt, self.sparse_opt, self._ps_push,
                                                  self._ps_pull, self.use_locking, self.use_nesterov, self._is_device,
-                                                 self.beta1_power, self.beta2_power, self.beta1, self.beta2, self.eps,
+                                                 beta1_power, beta2_power, self.beta1, self.beta2, self.eps,
                                                  lr),
-                                       gradients, self.parameters, self.moment1, self.moment2, self.ps_parameters,
-                                       self.cache_enable)
+                                       gradients, self._parameters, self.moment1, self.moment2, self.ps_parameters,
+                                       self.cache_enable,
+                                       self.dense_lazyadam_opts, self.use_dense_opt_flags,
+                                       self.sparse_lazyadam_opts, self.use_sparse_opt_flags)
         return success
 
     @Optimizer.target.setter
@@ -295,3 +328,29 @@ class LazyAdam(Optimizer):
         optimizer operation.
         """
         self._set_base_target(value)
+
+    def _init_distributed_opts(self, use_locking, use_nesterov):
+        self.dense_lazyadam_opts, self.use_dense_opt_flags =\
+        self.get_distributed_optimizer_list("adam", use_locking, use_nesterov)
+        self.sparse_lazyadam_opts, self.use_sparse_opt_flags =\
+        self.get_distributed_optimizer_list("fused_sparse_lazy_adam", use_locking, use_nesterov)
+
+
+def create_distributed_adam(*args, **kwargs):
+    adam = P.Adam(*args, **kwargs)
+    adam.add_prim_attr("gradient_type", "dense_gradient")
+    adam.add_prim_attr("parameter_input_index", 0)
+    adam.add_prim_attr("gradient_input_index", 9)
+    return adam
+
+
+def create_distributed_fused_sparse_lazy_adam(*args, **kwargs):
+    sparse_lazy_adam = P.FusedSparseLazyAdam(*args, **kwargs)
+    sparse_lazy_adam.add_prim_attr("gradient_type", "sparse_gradient")
+    sparse_lazy_adam.add_prim_attr("parameter_input_index", 0)
+    sparse_lazy_adam.add_prim_attr("gradient_input_index", 9)
+    sparse_lazy_adam.add_prim_attr("indices_input_index", 10)
+    return sparse_lazy_adam
+
+_register_dist_optimizer("adam", create_distributed_adam)
+_register_dist_optimizer("fused_sparse_lazy_adam", create_distributed_fused_sparse_lazy_adam)

@@ -27,7 +27,7 @@ install(
 )
 
 install(
-        TARGETS mindspore_core
+        TARGETS mindspore_core mindspore_common mindspore_backend
         DESTINATION ${INSTALL_LIB_DIR}
         COMPONENT mindspore
 )
@@ -40,17 +40,6 @@ if(USE_GLOG)
             COMPONENT mindspore
     )
 endif()
-
-file(GLOB_RECURSE LIBEVENT_LIB_LIST
-        ${libevent_LIBPATH}/libevent*${CMAKE_SHARED_LIBRARY_SUFFIX}*
-        ${libevent_LIBPATH}/libevent_pthreads*${CMAKE_SHARED_LIBRARY_SUFFIX}*
-        )
-
-install(
-        FILES ${LIBEVENT_LIB_LIST}
-        DESTINATION ${INSTALL_LIB_DIR}
-        COMPONENT mindspore
-)
 
 if(ENABLE_MINDDATA)
     install(

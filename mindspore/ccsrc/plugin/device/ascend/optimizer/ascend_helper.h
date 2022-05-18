@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,6 +24,7 @@
 #include "kernel/kernel_query.h"
 #include "kernel/oplib/oplib.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_dynaminc_shape_util.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/tbe_kernel_select.h"
 
@@ -65,7 +66,7 @@ class KernelQuery {
     if (!node->isa<CNode>()) {
       return false;
     }
-    auto op_info = mindspore::kernel::tbe::TbeDynamicShapeUtil::FindOp(AnfAlgo::GetCNodeName(node), node);
+    auto op_info = mindspore::kernel::tbe::TbeDynamicShapeUtil::FindOp(common::AnfAlgo::GetCNodeName(node), node);
     if (op_info != nullptr) {
       return op_info->is_ref();
     }
@@ -78,9 +79,8 @@ class TbeKernelQuery {
  public:
   TbeKernelQuery() = default;
   virtual ~TbeKernelQuery() = default;
-  virtual void GetTbeKernelMetaInfo(const CNodePtr &kernel_node,
-                                    std::vector<std::shared_ptr<kernel::KernelBuildInfo>> *kernel_info_list) {
-    kernel::TbeMetadataInfo(kernel_node, kernel_info_list);
+  virtual bool TbeCheckIsKernelInfoEmpty(const CNodePtr &kernel_node) {
+    return kernel::TbeCheckIsKernelInfoEmpty(kernel_node);
   }
 };
 using TbeKernelQueryPtr = std::shared_ptr<TbeKernelQuery>;
@@ -124,6 +124,11 @@ AnfNodePtr CreateTensorMoveOp(const FuncGraphPtr &graph, const AnfNodePtr &node)
 
 AnfNodePtr AddTransOpNodeToGraph(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                  const KernelSelectPtr &kernel_select, size_t insert_index, bool is_insert_input);
+
+AnfNodePtr AddTransOpNodeToGraphWithFormat(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node,
+                                           const AnfNodePtr &node, const KernelSelectPtr &kernel_select,
+                                           const std::string &input_format, const std::string &dst_format,
+                                           const std::string &reshape_type, const TypeId &type_id = kTypeUnknown);
 
 const std::set<std::string> kCommonFormatSet = {kOpFormat_DEFAULT, kOpFormat_ND, kOpFormat_NCHW, kOpFormat_NCDHW};
 }  // namespace opt

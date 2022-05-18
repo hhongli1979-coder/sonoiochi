@@ -40,6 +40,7 @@ class RandomChoiceWithMaskInfo : public OperatorInfo {
   std::vector<StrategyPtr> GenerateOpStrategies(int64_t stage_id) override;
   Status SetCostUnderStrategy(const StrategyPtr &strategy) override { return SetCostUnderStrategyBase(strategy); }
   void ReplaceNodeInputOrAttrs() override;
+  void ReComputeBatchSplitFlagList() override;
 
  protected:
   Status GetAttrs() override;

@@ -30,6 +30,7 @@
 #include "fl/server/common.h"
 #include "fl/server/executor.h"
 #include "fl/server/iteration.h"
+#include "include/backend/visible.h"
 
 namespace mindspore {
 namespace fl {
@@ -38,12 +39,9 @@ namespace server {
 constexpr uint32_t kServerSleepTimeForNetworking = 1000;
 constexpr uint64_t kDefaultReplayAttackTimeDiff = 600000;
 // Class Server is the entrance of MindSpore's parameter server training mode and federated learning.
-class Server {
+class BACKEND_EXPORT Server {
  public:
-  static Server &GetInstance() {
-    static Server instance;
-    return instance;
-  }
+  static Server &GetInstance();
 
   void Initialize(bool use_tcp, bool use_http, uint16_t http_port, const std::vector<RoundConfig> &rounds_config,
                   const CipherConfig &cipher_config, const FuncGraphPtr &func_graph, size_t executor_threshold);
@@ -75,6 +73,10 @@ class Server {
 
   // Whether the training job of the server is enabled.
   InstanceState instance_state() const;
+
+  bool SubmitTask(std::function<void()> &&task);
+
+  bool IsReady() const;
 
  private:
   Server()
@@ -109,7 +111,8 @@ class Server {
         cipher_get_list_sign_cnt_(0),
         minimum_clients_for_reconstruct(0),
         minimum_secret_shares_for_reconstruct(0),
-        cipher_time_window_(0) {}
+        cipher_time_window_(0),
+        is_ready_(false) {}
   ~Server() = default;
   Server(const Server &) = delete;
   Server &operator=(const Server &) = delete;
@@ -175,6 +178,8 @@ class Server {
 
   // Synchronize after recovery is completed to ensure consistency.
   void HandleSyncAfterRecoveryRequest(const std::shared_ptr<ps::core::MessageHandler> &message);
+
+  void HandleQueryNodeScaleStateRequest(const std::shared_ptr<ps::core::MessageHandler> &message);
 
   // The server node is initialized in Server.
   std::shared_ptr<ps::core::ServerNode> server_node_;
@@ -247,6 +252,9 @@ class Server {
   size_t minimum_clients_for_reconstruct;
   size_t minimum_secret_shares_for_reconstruct;
   uint64_t cipher_time_window_;
+
+  // The flag that represents whether server is starting successful.
+  std::atomic_bool is_ready_;
 };
 }  // namespace server
 }  // namespace fl

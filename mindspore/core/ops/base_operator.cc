@@ -15,17 +15,32 @@
  */
 
 #include "ops/base_operator.h"
-
 #include "ops/primitive_c.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
+MIND_API_BASE_IMPL(BaseOperator, PrimitiveC, api::Primitive);
 BaseOperator::BaseOperator(const std::string &name) : api::Primitive(std::make_shared<PrimitiveC>(name)) {}
 
+PrimitiveCPtr BaseOperator::GetPrim() {
+  PrimitiveCPtr res = std::dynamic_pointer_cast<PrimitiveC>(impl_);
+  return res;
+}
 void BaseOperator::InitIOName(const std::vector<std::string> &inputs_name,
                               const std::vector<std::string> &outputs_name) {
   (void)AddAttr("input_names", api::MakeValue(inputs_name));
-  (void)AddAttr("output_name", api::MakeValue(outputs_name));
+  (void)AddAttr("output_names", api::MakeValue(outputs_name));
+}
+
+OperatorRegister &OperatorRegister::GetInstance() {
+  static OperatorRegister instance;
+  return instance;
+}
+
+std::map<std::string, OperatorDefineFunc> OperatorRegister::GetOperatorMap() { return operator_fns_; }
+void OperatorRegister::SetOperatorMap(const std::string &kname, const OperatorDefineFunc &fn) {
+  operator_fns_[kname] = fn;
 }
 }  // namespace ops
 }  // namespace mindspore

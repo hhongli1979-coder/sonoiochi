@@ -28,6 +28,8 @@ namespace mindspore {
 namespace kernel {
 constexpr auto kLibAicpuKernelSoName = "libaicpu_kernels.so";
 constexpr auto kLibCpuKernelSoName = "libcpu_kernels.so";
+constexpr auto kFormat = "format";
+constexpr auto kDataFormat = "data_format";
 constexpr auto kInitDataSetQueue = "InitDataSetQueue";
 constexpr auto kInitData = "InitData";
 constexpr auto kGetNext = "GetNext";
@@ -48,6 +50,7 @@ constexpr auto kSeed2 = "seed2";
 constexpr auto kTopK = "TopK";
 constexpr auto kTopKV2 = "TopKV2";
 constexpr auto kStack = "Stack";
+constexpr auto kUnstack = "Unstack";
 constexpr auto kStackInit = "StackInit";
 constexpr auto kStackPush = "StackPush";
 constexpr auto kStackPop = "StackPop";
@@ -75,14 +78,30 @@ constexpr auto kEnvironCreate = "EnvironCreate";
 constexpr auto kEnvironSet = "EnvironSet";
 constexpr auto kEnvironGet = "EnvironGet";
 constexpr auto kEnvironDestroyAll = "EnvironDestroyAll";
+constexpr auto kPriorityReplayBufferCreate = "PriorityReplayBufferCreate";
+constexpr auto kPriorityReplayBufferPush = "PriorityReplayBufferPush";
+constexpr auto kPriorityReplayBufferSample = "PriorityReplayBufferSample";
+constexpr auto kPriorityReplayBufferUpdate = "PriorityReplayBufferUpdate";
+constexpr auto kMaxPoolV1 = "MaxPoolV1";
+constexpr auto kMaxPoolGradV1 = "MaxPoolGradV1";
 const std::set<std::string> kCpuKernelOps{kIdentity,     kMaskedSelect,   kMaskedSelectGrad,   kDynamicStitch,
                                           kSearchSorted, kResizeBilinear, kResizeBilinearGrad, kScatterElements};
-const std::set<std::string> kCacheKernelOps{kUpdateCache, kCacheSwapTable, kSubAndFilter,       kPadAndShift,
-                                            kDropout3D,   kDropout2D,      kNonMaxSuppressionV3};
-const std::set<std::string> kCpuKernelBaseOps{kGetNext,    kInitData,   kRandomChoiceWithMask, kEnvironCreate,
-                                              kEnvironSet, kEnvironGet, kEnvironDestroyAll};
+const std::set<std::string> kCacheKernelOps{kUpdateCache, kCacheSwapTable,      kSubAndFilter, kPadAndShift, kDropout3D,
+                                            kDropout2D,   kNonMaxSuppressionV3, kGetNext,      kInitData,    kPrint};
+const std::set<std::string> kCpuKernelBaseOps{kRandomChoiceWithMask,
+                                              kEnvironCreate,
+                                              kEnvironSet,
+                                              kEnvironGet,
+                                              kEnvironDestroyAll,
+                                              kPriorityReplayBufferCreate,
+                                              kPriorityReplayBufferPush,
+                                              kPriorityReplayBufferSample,
+                                              kPriorityReplayBufferUpdate};
 const std::set<std::string> kDynamicInputOps{
-  kPrint, kPack, kMeshgrid, kStackInitOpName, kStackDestroyOpName, kStackPushOpName, kStackPopOpName, kDynamicStitch};
+  kPrint,           kPack,           kMeshgrid,      kStackInitOpName,          kStackDestroyOpName,
+  kStackPushOpName, kStackPopOpName, kDynamicStitch, kPriorityReplayBufferPush, kPriorityReplayBufferSample};
+const std::map<std::string, std::string> kOpNameToAicpuOpNameMap{
+  {kMaxPoolV1, "MaxPool"}, {kMaxPoolGradV1, "MaxPoolGrad"}, {kStack, "Pack"}, {kUnstack, "Unpack"}};
 struct AicpuParamHead {
   uint32_t length;         // Total length: include cunstom message
   uint32_t ioAddrNum;      // Input and output address number

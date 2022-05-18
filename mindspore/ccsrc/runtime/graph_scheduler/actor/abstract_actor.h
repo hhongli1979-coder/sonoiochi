@@ -22,6 +22,7 @@
 #include <memory>
 #include <utility>
 #include <set>
+#include <map>
 #include "mindrt/include/actor/op_actor.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include "runtime/graph_scheduler/device_tensor_store.h"
@@ -43,7 +44,7 @@ class AbstractActor : public OpActor<DeviceTensor> {
         input_datas_num_(0),
         input_controls_num_(0),
         running_dependent_msg_num_(0) {}
-  virtual ~AbstractActor() = default;
+  ~AbstractActor() override = default;
 
   bool IsActive(int msg_num) override { return msg_num >= running_dependent_msg_num_ ? true : false; }
 
@@ -64,10 +65,12 @@ class AbstractActor : public OpActor<DeviceTensor> {
   }
   const std::vector<AID> &input_data_arrow_aids() const { return input_data_arrow_aids_; }
   const std::vector<AID> &input_control_arrow_aids() const { return input_control_arrow_aids_; }
+  const std::map<size_t, AnfNodeWeakPtr> &internal_parameters() const { return internal_parameters_; }
 
  protected:
   friend class GraphScheduler;
   friend class ControlNodeScheduler;
+  friend class SchedulerHelper;
 
   // Check whether satisfy the actor running condition.
   virtual bool CheckRunningCondition(const OpContext<DeviceTensor> *context) const;
@@ -95,7 +98,9 @@ class AbstractActor : public OpActor<DeviceTensor> {
 
   // The output_data_nodes_ and output_data_ corresponds to the output_data_arrows_ one by one.
   std::vector<AnfNodePtr> output_data_nodes_;
-  std::vector<OpDataUniquePtr<DeviceTensor>> output_data_;
+  // Bool which is the second of pair, indicating whether the output data destination is stack actor, and the output
+  // data cannot be reused.
+  std::vector<std::pair<OpDataUniquePtr<DeviceTensor>, bool>> output_data_;
   // When there is recursion in the graph, the actor will send data to the same stack actor multiple times. Since
   // messages are sent asynchronously between actors, there will be multiple messages that remain unprocessed in
   // the channel. In order to prevent old data from being overwritten, it is necessary to allocate a new op data,
@@ -107,6 +112,11 @@ class AbstractActor : public OpActor<DeviceTensor> {
   std::vector<std::pair<size_t, AnfNodePtr>> device_tensor_store_keys_;
   // The device tensor stores which have the auto monad attribute.
   std::set<AnfNodePtr> auto_monad_device_tensor_stores_;
+
+  // HashMap <output_index, internal_parameter> is used to update the shape of internal parameter node for inferring the
+  // dynamic shape information of the nodes located at the boundary of the graph partition, such as heterogeneous
+  // scenario and so on.
+  std::map<size_t, AnfNodeWeakPtr> internal_parameters_;
 
   // The dependent input actors.
   std::vector<AID> input_data_arrow_aids_;

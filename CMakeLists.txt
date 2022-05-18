@@ -4,8 +4,8 @@ project(MindSpore)
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     if(CMAKE_CXX_COMPILER_VERSION VERSION_LESS 7.3.0)
         message(FATAL_ERROR "GCC version ${CMAKE_CXX_COMPILER_VERSION} must not be less than 7.3.0")
-    elseif(CMAKE_CXX_COMPILER_VERSION VERSION_GREATER 7.3.0)
-        message(WARNING "GCC version ${CMAKE_CXX_COMPILER_VERSION} is greater than 7.3.0, may cause unknown problems.")
+    elseif(CMAKE_CXX_COMPILER_VERSION VERSION_GREATER 9.4.0)
+        message(WARNING "GCC version ${CMAKE_CXX_COMPILER_VERSION} is greater than 9.4.0, may cause unknown problems.")
     endif()
 endif()
 
@@ -19,51 +19,14 @@ if(NOT CMAKE_SYSTEM_NAME MATCHES "Windows")
 endif()
 
 if(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
-    # find appropriate macosx SDK and set SDKROOT
-    if(NOT DEFINED ENV{SDKROOT})
-        # arm64: macosx11.x
-        # x86_64: macosx10.x, macosx11.x
-        if(${CMAKE_HOST_SYSTEM_PROCESSOR} MATCHES "arm64")
-            set(MACOSX_SDK_REGEX "MacOSX11(\\.\\d+)?")
-        else()
-            set(MACOSX_SDK_REGEX "MacOSX1[01](\\.\\d+)?")
-        endif()
-        exec_program(xcrun ARGS --show-sdk-path OUTPUT_VARIABLE MACOSX_SDK_PATH)
-        get_filename_component(MACOSX_SDK_PATH ${MACOSX_SDK_PATH} DIRECTORY)
-        file(GLOB ALL_SDK_NAME RELATIVE ${MACOSX_SDK_PATH} ${MACOSX_SDK_PATH}/*)
-        # get highest SDK version meets the requirements
-        execute_process(
-            COMMAND bash -c "echo '${ALL_SDK_NAME}' | grep -Eo '${MACOSX_SDK_REGEX}' | sort -n | tail -1 | tr -d '\\n'"
-            OUTPUT_VARIABLE MACOSX_FIND_SDK_NAME
-        )
-        if(NOT MACOSX_FIND_SDK_NAME)
-            message(FATAL_ERROR "can not find appropriate macosx SDK, you may need upgrade xcode")
-        endif()
-        set(ENV{SDKROOT} "${MACOSX_SDK_PATH}/${MACOSX_FIND_SDK_NAME}.sdk")
+    set(MACOSX_CXX_WARNING_FLAGS "-Wno-inconsistent-missing-override \
+        -Wno-unused-lambda-capture -Wno-unneeded-internal-declaration -Wno-unused-variable \
+        -Wno-return-std-move")
+    if("${CMAKE_CXX_COMPILER_ID}" MATCHES "Clang" AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER 13.1)
+        set(MACOSX_CXX_WARNING_FLAGS "${MACOSX_CXX_WARNING_FLAGS} -Wno-unused-but-set-variable")
     endif()
-    message("macosx sdkroot: $ENV{SDKROOT}")
-    # set macosx deployment target based on SDK
-    if(NOT DEFINED ENV{MACOSX_DEPLOYMENT_TARGET})
-        execute_process(
-            COMMAND bash -c "cat $ENV{SDKROOT}/SDKSettings.json | \
-                grep -Eo 'MACOSX_DEPLOYMENT_TARGET\\\":\\\"\\d{2}\\.\\d+' | cut -d '\"' -f 3 | tr -d '\\n'"
-            OUTPUT_VARIABLE MACOSX_FIND_SDK_VERSION
-        )
-        if(NOT MACOSX_FIND_SDK_VERSION)
-            message(FATAL_ERROR "can not find MACOSX_DEPLOYMENT_TARGET in SDKROOT, \
-                please check whether it's a valid SDK path")
-        endif()
-        set(CMAKE_OSX_DEPLOYMENT_TARGET ${MACOSX_FIND_SDK_VERSION} CACHE STRING
-            "minimum macosx deployment target version" FORCE)
-        if(${CMAKE_HOST_SYSTEM_PROCESSOR} MATCHES "arm64")
-            set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0")
-        endif()
-    endif()
-    message("macosx deployment target version: ${CMAKE_OSX_DEPLOYMENT_TARGET}")
-    set(CMAKE_CXX_FLAGS_RELEASE "$ENV{CXXFLAGS} -O2 -Winconsistent-missing-override -Wno-user-defined-warnings \
-        -Wno-return-std-move -Wno-unused-private-field -Wno-unused-lambda-capture -Wno-sign-compare \
-        -Wno-overloaded-virtual -Wno-unneeded-internal-declaration -Wno-unused-variable -Wno-pessimizing-move \
-        -Wno-inconsistent-missing-override -DHALF_ENABLE_CPP11_USER_LITERALS=0 -D_FORTIFY_SOURCE=2")
+    set(CMAKE_CXX_FLAGS_RELEASE
+        "$ENV{CXXFLAGS} -O2 ${MACOSX_CXX_WARNING_FLAGS} -DHALF_ENABLE_CPP11_USER_LITERALS=0 -D_FORTIFY_SOURCE=2")
 elseif(ENABLE_SYM_FILE)
     set(CMAKE_CXX_FLAGS_RELEASE "$ENV{CXXFLAGS} -O2 -g -ggdb -Wl,--allow-shlib-undefined \
         -DHALF_ENABLE_CPP11_USER_LITERALS=0 -D_FORTIFY_SOURCE=2")
@@ -76,9 +39,15 @@ if(ENABLE_PYTHON)
     add_compile_definitions(ENABLE_PYTHON)
 endif()
 
-set(CMAKE_CXX_FLAGS_DEBUG "$ENV{CXXFLAGS} -O0 -g2 -ggdb -fno-inline-functions -fno-omit-frame-pointer \
-    -Wl,--allow-shlib-undefined -D_LIBCPP_INLINE_VISIBILITY='' -D_LIBCPP_DISABLE_EXTERN_TEMPLATE=1 \
-    -DHALF_ENABLE_CPP11_USER_LITERALS=0 -D_FORTIFY_SOURCE=2 -Wno-cpp")
+if(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
+    set(CMAKE_CXX_FLAGS_DEBUG "$ENV{CXXFLAGS} -O0 -g2 -ggdb -fno-inline-functions -fno-omit-frame-pointer \
+        -D_LIBCPP_INLINE_VISIBILITY='' -D_LIBCPP_DISABLE_EXTERN_TEMPLATE=1 -DHALF_ENABLE_CPP11_USER_LITERALS=0 \
+        -D_FORTIFY_SOURCE=2 -Wno-cpp ${MACOSX_CXX_WARNING_FLAGS}")
+else()
+    set(CMAKE_CXX_FLAGS_DEBUG "$ENV{CXXFLAGS} -O0 -g2 -ggdb -fno-inline-functions -fno-omit-frame-pointer \
+        -Wl,--allow-shlib-undefined -D_LIBCPP_INLINE_VISIBILITY='' -D_LIBCPP_DISABLE_EXTERN_TEMPLATE=1 \
+        -DHALF_ENABLE_CPP11_USER_LITERALS=0 -D_FORTIFY_SOURCE=2 -Wno-cpp")
+endif()
 
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -I/usr/local/include -std=c++17 \
     -Werror -Wall -Wno-deprecated-declarations -fPIC")
@@ -138,6 +107,16 @@ endif()
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fvisibility=hidden")
 add_subdirectory(mindspore/ccsrc)
 add_subdirectory(mindspore/core)
+
+if(DEFINED ENV{ENABLE_CLOUD_AND_LITE})
+    set(ENABLE_CLOUD_AND_LITE $ENV{ENABLE_CLOUD_AND_LITE})
+endif()
+if(ENABLE_CLOUD_AND_LITE)
+    set(ENV{MSLITE_ENABLE_RUNTIME_CONVERT} "on")
+    set(ENV{MSLITE_ENABLE_ACL} "on")
+    add_subdirectory(mindspore/lite)
+endif()
+
 if(ENABLE_TESTCASES OR ENABLE_CPP_ST)
     add_subdirectory(tests)
 endif()

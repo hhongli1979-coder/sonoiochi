@@ -30,8 +30,9 @@
 #include "ir/func_graph.h"
 #include "ir/anf.h"
 #include "ir/graph_utils.h"
-#include "utils/contract.h"
+#include "include/common/utils/contract.h"
 #include "runtime/device/kernel_info.h"
+#include "include/backend/visible.h"
 
 namespace mindspore {
 namespace session {
@@ -49,10 +50,10 @@ struct KernelWithIndexCmp {
   }
 };
 
-using DeviceAddressType = device::DeviceAddressType;
+using DeviceType = device::DeviceType;
 using KernelMapTensor = std::map<session::KernelWithIndex, BaseRef, session::KernelWithIndexCmp>;
 
-class KernelGraph : public FuncGraph {
+class BACKEND_EXPORT KernelGraph : public FuncGraph {
  public:
   KernelGraph() : graph_id_(0), start_label_(nullptr), end_goto_(nullptr), current_epoch_(0), is_dynamic_shape_(false) {
     inputs_ = std::make_shared<std::vector<AnfNodePtr>>();
@@ -61,7 +62,7 @@ class KernelGraph : public FuncGraph {
     executable_ = true;
     summary_node_exist_ = false;
     stream_distinction_label_ = kInvalidDistincLabel;
-    device_target_ = DeviceAddressType::kUnknown;
+    device_target_ = DeviceType::kUnknown;
   }
 
   KernelGraph(const KernelGraph &graph) : FuncGraph(graph) {
@@ -105,8 +106,8 @@ class KernelGraph : public FuncGraph {
     input_nodes_ = graph.input_nodes_;
     pre_graphs_ = graph.pre_graphs_;
     post_graphs_ = graph.post_graphs_;
-    allreduce_from_send_recv_pairs_ = graph.allreduce_from_send_recv_pairs_;
-    allreduce_to_send_recv_pairs_ = graph.allreduce_to_send_recv_pairs_;
+    send_recv_pairs_for_parallel_op_inputs_ = graph.send_recv_pairs_for_parallel_op_inputs_;
+    send_recv_pairs_for_parallel_op_outputs_ = graph.send_recv_pairs_for_parallel_op_outputs_;
     size_t pre_graph_finished_count = graph.pre_graph_finished_count_;
     pre_graph_finished_count_ = pre_graph_finished_count;
     size_t post_graph_finished_count = graph.post_graph_finished_count_;
@@ -151,8 +152,8 @@ class KernelGraph : public FuncGraph {
   void set_graph_id(uint32_t graph_id) { graph_id_ = graph_id; }
   uint32_t root_graph_id() const { return root_graph_id_; }
   void set_root_graph_id(uint32_t root_graph_id) { root_graph_id_ = root_graph_id; }
-  DeviceAddressType device_target() const { return device_target_; }
-  void set_device_target(DeviceAddressType target) { device_target_ = target; }
+  DeviceType device_target() const { return device_target_; }
+  void set_device_target(DeviceType target) { device_target_ = target; }
 
   // and a new front to backend anf relation to maop
   void FrontBackendMapAdd(const AnfNodePtr &front_anf, const AnfNodePtr &backend_anf);
@@ -181,6 +182,8 @@ class KernelGraph : public FuncGraph {
   AnfWithOutIndex GetRefCorrespondOutput(const AnfWithOutIndex &out_pair) const;
   // add ref correspond pairs
   void AddRefCorrespondPairs(const AnfWithOutIndex &final_pair, const AnfWithOutIndex &origin_pair);
+  // Replace ref pair
+  void ReplaceRefPair(const AnfWithOutIndex &old_pair, const AnfWithOutIndex &new_pair);
   // get map
   std::map<AnfWithOutIndex, AnfWithOutIndex> GetRefMap() const { return ref_out_in_map_; }
   // update ref map
@@ -205,7 +208,7 @@ class KernelGraph : public FuncGraph {
   // set stream label of graph
   void set_stream_distinction_label(uint32_t stream_label) { stream_distinction_label_ = stream_label; }
   // get stream label of graph
-  uint32_t stream_distinction_label() { return stream_distinction_label_; }
+  uint32_t stream_distinction_label() const { return stream_distinction_label_; }
   // refresh execute kernel stream label
   void UpdateExecuteKernelStreamLabel();
   // calculate the leaf graph order of root graph
@@ -349,8 +352,8 @@ class KernelGraph : public FuncGraph {
 
   bool HasPostGraph() const { return !post_graphs_.empty(); }
 
-  void IncPreGraphFinishedCount() { pre_graph_finished_count_++; }
-  void IncPostGraphFinishedCount() { post_graph_finished_count_++; }
+  void IncPreGraphFinishedCount() { ++pre_graph_finished_count_; }
+  void IncPostGraphFinishedCount() { ++post_graph_finished_count_; }
   void ResetGraphRunningStatus() {
     first_step_ = false;
     post_graph_finished_count_ = 0;
@@ -372,18 +375,34 @@ class KernelGraph : public FuncGraph {
   }
   // end of handle graph dependency
 
-  // The interface of allreduce send/recv pairs map.
-  void InsertFromSendRecvPair(const CNodePtr &allreduce, const std::pair<CNodePtr, CNodePtr> &send_recv_pair) {
-    allreduce_from_send_recv_pairs_[allreduce] = send_recv_pair;
+  // The interface of parallel op send/recv pairs map.
+  void InsertSendRecvPairForParallelOpInputs(const CNodePtr &parallel_op,
+                                             const std::pair<CNodePtr, CNodePtr> &send_recv_pair) {
+    auto iter = send_recv_pairs_for_parallel_op_inputs_.find(parallel_op);
+    if (iter == send_recv_pairs_for_parallel_op_inputs_.end()) {
+      send_recv_pairs_for_parallel_op_inputs_[parallel_op] = {send_recv_pair};
+    } else {
+      iter->second.emplace_back(send_recv_pair);
+    }
   }
-  void InsertToSendRecvPair(const CNodePtr &allreduce, const std::pair<CNodePtr, CNodePtr> &send_recv_pair) {
-    allreduce_to_send_recv_pairs_[allreduce] = send_recv_pair;
+
+  void InsertSendRecvPairForParallelOpOutputs(const CNodePtr &parallel_op,
+                                              const std::pair<CNodePtr, CNodePtr> &send_recv_pair) {
+    auto iter = send_recv_pairs_for_parallel_op_outputs_.find(parallel_op);
+    if (iter == send_recv_pairs_for_parallel_op_outputs_.end()) {
+      send_recv_pairs_for_parallel_op_outputs_[parallel_op] = {send_recv_pair};
+    } else {
+      iter->second.emplace_back(send_recv_pair);
+    }
   }
-  const mindspore::HashMap<CNodePtr, std::pair<CNodePtr, CNodePtr>> &allreduce_from_send_recv_pairs() const {
-    return allreduce_from_send_recv_pairs_;
+
+  const mindspore::HashMap<CNodePtr, std::vector<std::pair<CNodePtr, CNodePtr>>>
+    &send_recv_pairs_for_parallel_op_inputs() const {
+    return send_recv_pairs_for_parallel_op_inputs_;
   }
-  const mindspore::HashMap<CNodePtr, std::pair<CNodePtr, CNodePtr>> &allreduce_to_send_recv_pairs() const {
-    return allreduce_to_send_recv_pairs_;
+  const mindspore::HashMap<CNodePtr, std::vector<std::pair<CNodePtr, CNodePtr>>>
+    &send_recv_pairs_for_parallel_op_outputs() const {
+    return send_recv_pairs_for_parallel_op_outputs_;
   }
 
   uint32_t label_num() const { return label_num_; }
@@ -406,7 +425,7 @@ class KernelGraph : public FuncGraph {
 
   // The interface to set/get the graph GIL flag.
   void set_is_need_gil(bool flag) { is_need_gil_ = flag; }
-  bool is_need_gil() { return is_need_gil_; }
+  bool is_need_gil() const { return is_need_gil_; }
 
   bool IsDatasetGraph() const;
 
@@ -414,7 +433,7 @@ class KernelGraph : public FuncGraph {
   void set_is_executing_sink(bool is_executing_sink) { is_executing_sink_ = is_executing_sink; }
   bool is_loop_count_sink() const { return is_loop_count_sink_; }
   void set_is_loop_count_sink(bool is_loop_count_sink) { is_loop_count_sink_ = is_loop_count_sink; }
-  const mindspore::HashMap<AnfNodePtr, AnfNodePtr> &front_backend_anf_map() { return front_backend_anf_map_; }
+  const mindspore::HashMap<AnfNodePtr, AnfNodePtr> &front_backend_anf_map() const { return front_backend_anf_map_; }
 
   AnfWithOutIndex GetElementInTupleBackendFrontIndexMap(const AnfNodePtr &back_node) const {
     auto iter = tuple_backend_front_anf_index_map_.find(back_node);
@@ -454,7 +473,7 @@ class KernelGraph : public FuncGraph {
   std::vector<CNodePtr> mem_reuse_exec_order_;
   uint32_t graph_id_;
   uint32_t stream_distinction_label_;
-  DeviceAddressType device_target_;
+  DeviceType device_target_;
   uint32_t root_graph_id_{0};
 
   // record map bettween front anf and backend anf,use two map implement bidirectional map
@@ -518,10 +537,11 @@ class KernelGraph : public FuncGraph {
   std::map<session::KernelWithIndex, session::KernelWithIndex, session::KernelWithIndexCmp> nop_node_output_map_;
   mindspore::HashMap<uint32_t, std::weak_ptr<session::KernelGraph>> pre_graphs_;
   mindspore::HashMap<uint32_t, std::weak_ptr<session::KernelGraph>> post_graphs_;
-  // The send/recv pairs inserted for allreduce, the key is allreduce kernel, the first of pair is send node, the second
-  // of pair is recv node.
-  mindspore::HashMap<CNodePtr, std::pair<CNodePtr, CNodePtr>> allreduce_from_send_recv_pairs_;
-  mindspore::HashMap<CNodePtr, std::pair<CNodePtr, CNodePtr>> allreduce_to_send_recv_pairs_;
+
+  // key:parallel op ptr, value:vector of <send op receive op > pairs
+  mindspore::HashMap<CNodePtr, std::vector<std::pair<CNodePtr, CNodePtr>>> send_recv_pairs_for_parallel_op_inputs_;
+  // key:parallel op ptr, value:vector of <send op receive op > pairs
+  mindspore::HashMap<CNodePtr, std::vector<std::pair<CNodePtr, CNodePtr>>> send_recv_pairs_for_parallel_op_outputs_;
   std::atomic<size_t> pre_graph_finished_count_{0};
   std::atomic<size_t> post_graph_finished_count_{0};
   bool first_step_{true};

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,20 +15,21 @@
  */
 
 #include <pybind11/operators.h>
+#include <stack>
 #include "kernel/oplib/oplib.h"
 #include "pipeline/jit/pipeline.h"
 #include "frontend/operator/composite/composite.h"
 #include "pipeline/pynative/pynative_execute.h"
 #include "utils/symbolic.h"
-#include "pybind_api/api_register.h"
-#include "pipeline/jit/parse/python_adapter.h"
+#include "include/common/pybind_api/api_register.h"
+#include "include/common/utils/python_adapter.h"
 #ifndef ENABLE_SECURITY
-#include "utils/summary/event_writer.h"
+#include "include/common/utils/summary/event_writer.h"
 #endif
-#include "utils/config_manager.h"
-#include "utils/mpi/mpi_config.h"
+#include "include/common/utils/config_manager.h"
+#include "include/common/utils/mpi/mpi_config.h"
 #include "utils/ms_utils.h"
-#include "frontend/parallel/context.h"
+#include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/costmodel_context.h"
 #include "frontend/optimizer/ad/dfunctor.h"
 #ifdef ENABLE_GPU_COLLECTIVE
@@ -40,6 +41,9 @@
 #include "ps/util.h"
 #endif
 #include "ps/ps_context.h"
+#include "distributed/init.h"
+#include "distributed/recovery/recovery_context.h"
+#include "distributed/collective/collective_manager.h"
 
 #include "pybind_api/gil_scoped_long_running.h"
 
@@ -57,6 +61,8 @@ using ParallelContext = mindspore::parallel::ParallelContext;
 using CostModelContext = mindspore::parallel::CostModelContext;
 using mindspore::MsCtxParam;
 using PSContext = mindspore::ps::PSContext;
+using CollectiveManager = mindspore::distributed::collective::CollectiveManager;
+using RecoveryContext = mindspore::distributed::recovery::RecoveryContext;
 
 // Interface with python
 PYBIND11_MODULE(_c_expression, m) {
@@ -66,8 +72,33 @@ PYBIND11_MODULE(_c_expression, m) {
   m.doc() = "MindSpore c plugin";
 
   auto fns = mindspore::PybindDefineRegister::AllFuncs();
+  auto inheritance_map = mindspore::PybindDefineRegister::GetInheritanceMap();
+  std::set<std::string> has_inited = {""};
+
+  auto get_inherit_stack = [&inheritance_map](const string &class_name) -> std::vector<std::string> {
+    std::vector<string> parent_names;
+    for (auto parent_name = inheritance_map.find(class_name); parent_name != inheritance_map.end();
+         parent_name = inheritance_map.find(parent_name->second)) {
+      parent_names.emplace_back(parent_name->second);
+    }
+    return parent_names;
+  };
+
   for (auto &item : fns) {
+    if (has_inited.find(item.first) != has_inited.end()) {
+      continue;
+    }
+    auto parent_names = get_inherit_stack(item.first);
+    // Init parent class
+    std::for_each(parent_names.rbegin(), parent_names.rend(), [&fns, &has_inited, &m](const std::string &parent_name) {
+      if (has_inited.find(parent_name) == has_inited.end()) {
+        fns[parent_name](&m);
+        has_inited.emplace(parent_name);
+      }
+    });
+    // Init current class
     item.second(&m);
+    has_inited.emplace(item.first);
   }
 
   mindspore::ScopedLongRunning::SetHook(std::make_unique<mindspore::GilScopedLongRunningHook>());
@@ -86,6 +117,8 @@ PYBIND11_MODULE(_c_expression, m) {
          py::arg("params"), "Fetch the inputs of Conv or Matmul for quant export.")
     .def("get_parameter_layout", &GraphExecutorPy::GetParameterLayout, py::arg("phase") = py::str("train"),
          "Get Parameter Tensor Layout Dictionary.")
+    .def("get_parallel_graph_info", &GraphExecutorPy::GetParallelGraphInfo, py::arg("phase") = py::str("train"),
+         "Get graph info in step_parallel stage.")
     .def("get_parallel_parameter_name_list", &GraphExecutorPy::GetParallelParameterNameList,
          py::arg("phase") = py::str("train"), "Get Parallel Parameter Name List.")
     .def("get_strategy", &GraphExecutorPy::GetCNodeStrategy, py::arg("phase") = py::str("train"),
@@ -134,6 +167,8 @@ PYBIND11_MODULE(_c_expression, m) {
   (void)m.def("load_mindir", &mindspore::pipeline::LoadMindIR, py::arg("file_name"), py::arg("dec_key") = nullptr,
               py::arg("key_len") = py::int_(0), py::arg("dec_mode") = py::str("AES-GCM"), "Load model as Graph.");
 
+  (void)m.def("init_cluster", &mindspore::distributed::Initialize, "Init Cluster");
+
   (void)py::class_<mindspore::MpiConfig, std::shared_ptr<mindspore::MpiConfig>>(m, "MpiConfig")
     .def_static("get_instance", &mindspore::MpiConfig::GetInstance, "Get mpi config instance.")
     .def("get_enable_mpi", &mindspore::MpiConfig::enable_mpi, "Get whether enable mpi.")
@@ -161,6 +196,8 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("set_global_rank", &ParallelContext::set_global_rank, "Set global rank.")
     .def("get_grad_accumulation_shard", &ParallelContext::grad_accumulation_shard, "Get grad_accumulation_shard.")
     .def("set_grad_accumulation_shard", &ParallelContext::set_grad_accumulation_shard, "Set grad_accumulation_shard.")
+    .def("get_parallel_optimizer_threshold", &ParallelContext::get_parallel_optimizer_threshold, "Get opt threshold.")
+    .def("set_parallel_optimizer_threshold", &ParallelContext::set_parallel_optimizer_threshold, "Set opt threshold.")
     .def("get_global_rank_is_set", &ParallelContext::global_rank_is_set, "Get global rank is set.")
     .def("get_gradients_mean", &ParallelContext::gradients_mean, "Get mirror mean.")
     .def("set_gradients_mean", &ParallelContext::set_gradients_mean, "Set mirror mean.")
@@ -339,7 +376,7 @@ PYBIND11_MODULE(_c_expression, m) {
     MS_LOG(INFO) << "End release dataset handles.";
 #endif
     // only in case that c++ calling python interface, ClearResAtexit should be called.
-    if (mindspore::parse::python_adapter::IsPythonEnv()) {
+    if (mindspore::python_adapter::IsPythonEnv()) {
       mindspore::pipeline::ClearResAtexit();
     }
   }});
@@ -379,6 +416,11 @@ PYBIND11_MODULE(_c_expression, m) {
               "Finalize gpu collective communication mode.");
 #endif
 
+  (void)py::class_<CollectiveManager, std::shared_ptr<CollectiveManager>>(m, "CollectiveManager")
+    .def_static("get_instance", &CollectiveManager::instance, "Get collective manager instance.")
+    .def("get_rank_id", &CollectiveManager::GetRankId, "Get the node rank id.")
+    .def("get_group_size", &CollectiveManager::GetGroupSize, "Get the nodes number in the collective communication.");
+
   (void)py::class_<PSContext, std::shared_ptr<PSContext>>(m, "PSContext")
     .def_static("get_instance", &PSContext::instance, "Get PS context instance.")
     .def("set_ps_enable", &PSContext::SetPSEnable, "Set PS mode enabled or disabled.")
@@ -395,6 +437,7 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("insert_accumu_init_info", &PSContext::InsertAccumuInitInfo, "Insert accumulation initialization value.")
     .def("clone_hash_table", &PSContext::CloneHashTable, "Clone a hash table.")
     .def("set_cache_enable", &PSContext::set_cache_enable, "Set ps mode cache enable or not.")
+    .def("cache_enable", &PSContext::cache_enable, "Get ps mode cache enable or not.")
     .def("set_rank_id", &PSContext::set_rank_id, "Set rank id for worker on ps mode.")
     .def("set_server_mode", &PSContext::set_server_mode, "Set server mode.")
     .def("server_mode", &PSContext::server_mode, "Get server mode.")
@@ -500,10 +543,40 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("http_url_prefix", &PSContext::http_url_prefix, "http url prefix for http communication.")
     .def("set_global_iteration_time_window", &PSContext::set_global_iteration_time_window,
          "Set global iteration time window.")
-    .def("global_iteration_time_window", &PSContext::global_iteration_time_window, "Get global iteration time window.");
+    .def("global_iteration_time_window", &PSContext::global_iteration_time_window, "Get global iteration time window.")
+    .def("set_upload_compress_type", &PSContext::set_upload_compress_type, "Set upload compress type.")
+    .def("upload_compress_type", &PSContext::upload_compress_type, "Get upload compress type.")
+    .def("set_upload_sparse_rate", &PSContext::set_upload_sparse_rate, "Set upload sparse rate.")
+    .def("upload_sparse_rate", &PSContext::upload_sparse_rate, "Get upload sparse rate.")
+    .def("set_download_compress_type", &PSContext::set_download_compress_type, "Set download compress type.")
+    .def("download_compress_type", &PSContext::download_compress_type, "Get download compress type.")
+    .def("set_checkpoint_dir", &PSContext::set_checkpoint_dir, "Set server checkpoint directory.")
+    .def("checkpoint_dir", &PSContext::checkpoint_dir, "Server checkpoint directory.")
+    .def("set_instance_name", &PSContext::set_instance_name, "Set instance name.")
+    .def("instance_name", &PSContext::instance_name, "Get instance name.")
+    .def("set_participation_time_level", &PSContext::set_participation_time_level, "Set participation time level.")
+    .def("participation_time_level", &PSContext::participation_time_level, "Get participation time level.")
+    .def("set_continuous_failure_times", &PSContext::set_continuous_failure_times, "Set continuous failure times")
+    .def("continuous_failure_times", &PSContext::continuous_failure_times, "Get continuous failure times.")
+    .def("enable_distributed_mindrt", &PSContext::enable_distributed_mindrt, "Whether distributed MindRT is enabled.");
   (void)m.def("_encrypt", &mindspore::pipeline::PyEncrypt, "Encrypt the data.");
   (void)m.def("_decrypt", &mindspore::pipeline::PyDecrypt, "Decrypt the data.");
   (void)m.def("_is_cipher_file", &mindspore::pipeline::PyIsCipherFile, "Determine whether the file is encrypted");
+
+  (void)py::class_<RecoveryContext, std::shared_ptr<RecoveryContext>>(m, "RecoveryContext")
+    .def_static("get_instance", &RecoveryContext::GetInstance, "Get recovery context instance.")
+    .def("enable_recovery", &RecoveryContext::enable_recovery, "Get whether enable recovery.")
+    .def("latest_ckpt_file", &RecoveryContext::latest_ckpt_file, "Get latest checkpoint file path.")
+    .def("latest_ckpt_epoch", &RecoveryContext::latest_ckpt_epoch, "Get the epoch of latest checkpoint.")
+    .def("latest_ckpt_step", &RecoveryContext::latest_ckpt_step, "Get the step of latest checkpoint.")
+    .def("set_need_reset", &RecoveryContext::set_need_reset,
+         "Set whether should call reset minddata and load ckpt for disaster recovery.")
+    .def("need_reset", &RecoveryContext::need_reset,
+         "Get whether should call reset minddata and load ckpt for disaster recovery.")
+    .def("recovery_path", &RecoveryContext::recovery_path,
+         "Get the recovery path used to save that need to be persisted.")
+    .def("ckpt_path", &RecoveryContext::GetCkptPath, "Get the recovery path used to save checkpoint.")
+    .def("set_ckpt_path", &RecoveryContext::SetCkptPath, "Set the recovery path used to save checkpoint.");
 
 #ifndef _WIN32
   (void)m.def("_export_bprop_mindir", &mindspore::ad::KPrim::ExportBpropMindir,

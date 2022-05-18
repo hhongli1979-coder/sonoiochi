@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,13 +23,14 @@
 #include <map>
 
 #include "abstract/abstract_value.h"
+#include "pipeline/jit/parse/resolve.h"
 #include "pipeline/jit/static_analysis/prim.h"
 #include "abstract/param_validator.h"
 #include "pybind_api/ir/tensor_py.h"
 #include "frontend/operator/ops.h"
-#include "abstract/infer_functions.h"
-#include "utils/convert_utils_py.h"
-#include "utils/utils.h"
+#include "abstract/ops/infer_functions.h"
+#include "include/common/utils/convert_utils_py.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore {
 namespace abstract {
@@ -48,7 +49,8 @@ struct SlideInfo {
 template <typename T>
 AbstractBasePtr InferImplTupleOrListEqual(const std::string &op_name, const AbstractBasePtrList &args_spec_list) {
   // Inputs: two tuples or two lists.
-  CheckArgsSize(op_name, args_spec_list, 2);
+  const size_t args_num = 2;
+  CheckArgsSize(op_name, args_spec_list, args_num);
   auto input_x = CheckArg<T>(op_name, args_spec_list, 0);
   auto input_y = CheckArg<T>(op_name, args_spec_list, 1);
   ValuePtr x_value = input_x->BuildValue();
@@ -72,6 +74,9 @@ void CheckSlideInput(const ValuePtr &arg_value) {
 void CalcSlidePara(const AbstractBasePtrList &args_spec_list, SlideInfo *slide) {
   int64_t arg1 = 0;
   int64_t arg2 = 0;
+  const size_t two_args = 2;
+  const size_t three_args = 3;
+  const size_t second_index = 2;
   if (!args_spec_list.empty()) {
     MS_EXCEPTION_IF_NULL(args_spec_list[0]);
     auto arg_value = args_spec_list[0]->BuildValue();
@@ -81,7 +86,7 @@ void CalcSlidePara(const AbstractBasePtrList &args_spec_list, SlideInfo *slide) 
     arg1 = GetValue<int64_t>(arg_value);
   }
 
-  if (args_spec_list.size() >= 2) {
+  if (args_spec_list.size() >= two_args) {
     MS_EXCEPTION_IF_NULL(args_spec_list[1]);
     auto arg_value = args_spec_list[1]->BuildValue();
     if (!arg_value->isa<Int64Imm>()) {
@@ -90,9 +95,9 @@ void CalcSlidePara(const AbstractBasePtrList &args_spec_list, SlideInfo *slide) 
     arg2 = GetValue<int64_t>(arg_value);
   }
 
-  if (args_spec_list.size() == 3) {
-    MS_EXCEPTION_IF_NULL(args_spec_list[2]);
-    auto arg_value = args_spec_list[2]->BuildValue();
+  if (args_spec_list.size() == three_args) {
+    MS_EXCEPTION_IF_NULL(args_spec_list[second_index]);
+    auto arg_value = args_spec_list[second_index]->BuildValue();
     if (!arg_value->isa<Int64Imm>()) {
       CheckSlideInput(arg_value);
     }
@@ -101,7 +106,7 @@ void CalcSlidePara(const AbstractBasePtrList &args_spec_list, SlideInfo *slide) 
     slide->stop = arg2;
   }
 
-  if (args_spec_list.size() == 2) {
+  if (args_spec_list.size() == two_args) {
     slide->start = arg1;
     slide->stop = arg2;
   }
@@ -198,7 +203,8 @@ AbstractBasePtr InferImplHasType(const AnalysisEnginePtr &, const PrimitivePtr &
   MS_EXCEPTION_IF_NULL(primitive);
   // Inputs: a pointer to an AbstractBase object and a pointer to a Type
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 2);
+  const size_t args_num = 2;
+  CheckArgsSize(op_name, args_spec_list, args_num);
   AbstractTypePtr abs_type = CheckArg<AbstractType>(op_name, args_spec_list, 1);
   MS_EXCEPTION_IF_NULL(abs_type);
   auto mode_v = abs_type->GetValueTrack();
@@ -211,6 +217,203 @@ AbstractBasePtr InferImplHasType(const AnalysisEnginePtr &, const PrimitivePtr &
   MS_EXCEPTION_IF_NULL(args_spec_list[0]);
   bool v = IsSubtype(args_spec_list[0], mode_t);
   return std::make_shared<AbstractScalar>(std::make_shared<BoolImm>(v), kBool);
+}
+
+bool CheckPythonIsInstance(const py::object &x, const AbstractBasePtr &cmp, const py::module &mod, bool is_const) {
+  if (cmp->isa<abstract::AbstractTuple>()) {
+    const auto &cmp_tuple_elements = cmp->cast<abstract::AbstractTuplePtr>()->elements();
+    return std::any_of(cmp_tuple_elements.begin(), cmp_tuple_elements.end(),
+                       [&x, &mod, is_const](const AbstractBasePtr &element) {
+                         return CheckPythonIsInstance(x, element, mod, is_const);
+                       });
+  }
+  if (std::find(kSparsePrimStr.begin(), kSparsePrimStr.end(), cmp->ToString()) != kSparsePrimStr.end()) {
+    return false;
+  }
+
+  py::object cmp_type;
+  if (cmp->isa<abstract::PartialAbstractClosure>()) {
+    const auto &cmp_closure_args = cmp->cast<abstract::PartialAbstractClosurePtr>()->args();
+    // CheckCmpValid ensures size of cmp_closure_args to be 1.
+    auto cmp_closure_first_input = cmp_closure_args[0];
+    cmp_type = ValueToPyData(cmp_closure_first_input->BuildValue());
+  } else {
+    auto cmp_value = cmp->BuildValue();
+    if (cmp_value == kAnyValue) {
+      return false;
+    }
+    cmp_type = ValueToPyData(cmp_value);
+  }
+
+  py::object result = is_const ? python_adapter::CallPyModFn(mod, parse::PYTHON_MOD_PYTHON_ISINSTANCE, x, cmp_type)
+                               : python_adapter::CallPyModFn(mod, parse::PYTHON_MOD_MS_ISINSTANCE, x, cmp_type);
+  return result.cast<bool>();
+}
+
+bool CheckIsInstanceForFunc(const py::object &x_py_obj, const AbstractBasePtr &cmp, const py::module &mod) {
+  if (cmp->isa<abstract::AbstractTuple>()) {
+    const auto &cmp_tuple_elements = cmp->cast<abstract::AbstractTuplePtr>()->elements();
+    return std::any_of(
+      cmp_tuple_elements.begin(), cmp_tuple_elements.end(),
+      [&x_py_obj, &mod](const AbstractBasePtr &element) { return CheckIsInstanceForFunc(x_py_obj, element, mod); });
+  }
+
+  if (!cmp->isa<abstract::PartialAbstractClosure>()) {
+    return false;
+  }
+  const auto &cmp_closure_args = cmp->cast<abstract::PartialAbstractClosurePtr>()->args();
+  // CheckCmpValid ensures size of cmp_closure_args to be 1.
+  auto cmp_closure_first_input = cmp_closure_args[0];
+  auto cmp_py_obj = ValueToPyData(cmp_closure_first_input->BuildValue());
+  auto result = python_adapter::CallPyModFn(mod, parse::PYTHON_MOD_PYTHON_ISINSTANCE, x_py_obj, cmp_py_obj);
+  return result.cast<bool>();
+}
+
+bool CheckIsInstanceForSparse(const AbstractBasePtr &cmp, const std::string &target) {
+  if (!cmp->isa<abstract::AbstractTuple>()) {
+    return cmp->ToString() == target;
+  }
+  const auto &cmp_tuple_elements = cmp->cast<abstract::AbstractTuplePtr>()->elements();
+  return std::any_of(cmp_tuple_elements.begin(), cmp_tuple_elements.end(),
+                     [&target](const AbstractBasePtr &element) { return CheckIsInstanceForSparse(element, target); });
+}
+
+py::object GetPrimitivePyObj(const abstract::PrimitiveAbstractClosurePtr &prim_abs) {
+  auto prim = prim_abs->prim();
+  MS_EXCEPTION_IF_NULL(prim);
+  auto prim_signature = prim->cast<prim::DoSignaturePrimitivePtr>();
+  MS_EXCEPTION_IF_NULL(prim_signature);
+  auto function = prim_signature->function();
+  MS_EXCEPTION_IF_NULL(function);
+  auto primitive_py_function = function->cast<PrimitivePyPtr>();
+  return primitive_py_function->GetPyObj();
+}
+
+py::object GetMsClassPyObj(const abstract::PartialAbstractClosurePtr &ms_class_abs) {
+  const auto &ms_class_args = ms_class_abs->args();
+  if (ms_class_args.size() != 1) {
+    MS_LOG(EXCEPTION) << "When the first input to IsInstance is PartialAbstractClosure, its args size should be 1 but "
+                      << "got: " << ms_class_args.size() << ".";
+  }
+  auto first_arg = ms_class_args[0];
+  auto arg_type = first_arg->BuildType();
+  auto arg_type_id = arg_type->type_id();
+  if (arg_type_id != kObjectTypeClass) {
+    MS_LOG(EXCEPTION) << "When the first input to IsInstance is PartialAbstractClosure, its first arg should be of "
+                      << "type kObjectTypeClass but got: " << TypeIdToString(arg_type_id) << ".";
+  }
+  auto class_value = first_arg->BuildValue();
+  MS_EXCEPTION_IF_NULL(class_value);
+  return ValueToPyData(class_value);
+}
+
+bool CheckCmpValid(const AbstractBasePtr &cmp) {
+  if (cmp->isa<abstract::AbstractSequence>()) {
+    if (!cmp->isa<abstract::AbstractTuple>()) {
+      return false;
+    }
+    const auto &elements = cmp->cast<abstract::AbstractTuplePtr>()->elements();
+    return std::all_of(elements.begin(), elements.end(),
+                       [](const AbstractBasePtr &element) { return CheckCmpValid(element); });
+  }
+  if (cmp->isa<abstract::AbstractScalar>()) {
+    auto cmp_type = cmp->BuildType();
+    MS_EXCEPTION_IF_NULL(cmp_type);
+    return cmp_type->type_id() == kMetaTypeTypeType;
+  } else if (cmp->isa<abstract::PartialAbstractClosure>()) {
+    auto cmp_closure = cmp->cast<abstract::PartialAbstractClosurePtr>();
+    const auto &cmp_closure_args = cmp_closure->args();
+    if (cmp_closure_args.size() != 1) {
+      return false;
+    }
+    auto cmp_closure_first_input = cmp_closure_args[0];
+    auto cmp_type = cmp_closure_first_input->BuildType();
+    MS_EXCEPTION_IF_NULL(cmp_type);
+    auto cmp_type_id = cmp_type->type_id();
+    if (cmp_type_id == kObjectTypeClass) {
+      // When cmp type is ms_class, fn should be create_instance.
+      auto cmp_closure_fn = cmp_closure->fn();
+      MS_EXCEPTION_IF_NULL(cmp_closure_fn);
+      const std::string ms_class_type_fn_name = "Prim: create_instance";
+      return cmp_closure_fn->ToString() == ms_class_type_fn_name;
+    }
+    return cmp_type_id == kMetaTypeTypeType;
+  }
+  return std::find(kSparsePrimStr.begin(), kSparsePrimStr.end(), cmp->ToString()) != kSparsePrimStr.end();
+}
+
+AbstractBasePtr InferImplIsInstance(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                    const AbstractBasePtrList &args_spec_list) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  constexpr size_t args_num = 2;
+  CheckArgsSize(primitive->name(), args_spec_list, args_num);
+  py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
+  auto x = args_spec_list[0];
+  auto cmp = args_spec_list[1];
+  bool result = false;
+
+  if (!CheckCmpValid(cmp)) {
+    MS_EXCEPTION(TypeError) << "isinstance() arg 2 must be a type or tuple of types.";
+  }
+
+  // x is Cell object.
+  if (x->isa<abstract::FuncGraphAbstractClosure>()) {
+    auto x_fg = x->cast<abstract::FuncGraphAbstractClosurePtr>()->func_graph();
+    MS_EXCEPTION_IF_NULL(x_fg);
+    auto wrapper_obj = x_fg->python_obj();
+    if (wrapper_obj != nullptr) {
+      if (!wrapper_obj->isa<parse::PyObjectWrapper>()) {
+        MS_LOG(EXCEPTION) << "The wrapper_obj of FuncGraphAbstractClosure must be PyObjectWrapper but got: "
+                          << wrapper_obj->ToString() << ".";
+      }
+      auto x_py_obj = wrapper_obj->cast<parse::PyObjectWrapperPtr>()->obj();
+      result = CheckIsInstanceForFunc(x_py_obj, cmp, mod);
+    }
+    return std::make_shared<AbstractScalar>(std::make_shared<BoolImm>(result), kBool);
+  }
+
+  // x is Primitive.
+  if (x->isa<abstract::PrimitiveAbstractClosure>()) {
+    auto x_py_obj = GetPrimitivePyObj(x->cast<abstract::PrimitiveAbstractClosurePtr>());
+    result = CheckIsInstanceForFunc(x_py_obj, cmp, mod);
+    return std::make_shared<AbstractScalar>(std::make_shared<BoolImm>(result), kBool);
+  }
+
+  // x is ms_class.
+  if (x->isa<abstract::PartialAbstractClosure>()) {
+    auto x_py = GetMsClassPyObj(x->cast<abstract::PartialAbstractClosurePtr>());
+    result = CheckIsInstanceForFunc(x_py, cmp, mod);
+    return std::make_shared<AbstractScalar>(std::make_shared<BoolImm>(result), kBool);
+  }
+
+  // x is sparse tensor, now support RowTensor, CSRTensor, COOTensor.
+  if (x->isa<abstract::AbstractCSRTensor>()) {
+    const size_t csr_index = 0;
+    result = CheckIsInstanceForSparse(cmp, kSparsePrimStr[csr_index]);
+    return std::make_shared<AbstractScalar>(std::make_shared<BoolImm>(result), kBool);
+  } else if (x->isa<abstract::AbstractCOOTensor>()) {
+    const size_t coo_index = 1;
+    result = CheckIsInstanceForSparse(cmp, kSparsePrimStr[coo_index]);
+    return std::make_shared<AbstractScalar>(std::make_shared<BoolImm>(result), kBool);
+  } else if (x->isa<abstract::AbstractRowTensor>()) {
+    const size_t row_index = 2;
+    result = CheckIsInstanceForSparse(cmp, kSparsePrimStr[row_index]);
+    return std::make_shared<AbstractScalar>(std::make_shared<BoolImm>(result), kBool);
+  }
+
+  auto x_value = x->BuildValue();
+  // x is variable built-in type.
+  if (x_value == kAnyValue) {
+    auto x_abs_type = std::make_shared<AbstractType>(x->BuildType());
+    auto py_x_type = ValueToPyData(x_abs_type->BuildValue());
+    result = CheckPythonIsInstance(py_x_type, cmp, mod, false);
+    return std::make_shared<AbstractScalar>(std::make_shared<BoolImm>(result), kBool);
+  }
+
+  // x is python built-in constant type or external type.
+  py::object x_py_obj = ValueToPyData(x_value);
+  result = CheckPythonIsInstance(x_py_obj, cmp, mod, true);
+  return std::make_shared<AbstractScalar>(std::make_shared<BoolImm>(result), kBool);
 }
 
 bool CompareShape(const std::vector<ValuePtr> &x_shape, const std::vector<ValuePtr> &y_shape) {
@@ -296,37 +499,6 @@ AbstractBasePtr InferImplBroadcastGradientArgs(const AnalysisEnginePtr &, const 
     return std::make_shared<AbstractTuple>(elem_list);
   }
   return BroadcastGradientArgsDiff(x_shape, y_shape);
-}
-
-AbstractBasePtr InferImplListMap(const AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
-                                 const AbstractBasePtrList &args_spec_list) {
-  // Inputs: fn, list1, list2, ...
-  MS_EXCEPTION_IF_NULL(engine);
-  MS_EXCEPTION_IF_NULL(primitive);
-  if (args_spec_list.size() <= 1) {
-    MS_LOG(EXCEPTION) << "The ListMap operator requires at least 1 list. But the input size is "
-                      << args_spec_list.size() << ".";
-  }
-  AbstractFunctionPtr fn = CheckArg<AbstractFunction>(primitive->name(), args_spec_list, 0);
-  // check args from 1.
-  CheckArgsSpec<AbstractList>(AbstractBasePtrList(args_spec_list.begin() + 1, args_spec_list.end()));
-
-  AbstractBasePtrList subargs;
-  for (std::size_t i = 1; i < args_spec_list.size(); i++) {
-    AbstractListPtr l_ptr = dyn_cast<AbstractList>(args_spec_list[i]);
-    if (l_ptr == nullptr) {
-      MS_LOG(EXCEPTION) << "The " << i << "th argument of ListMap should be a list, but got "
-                        << args_spec_list[i]->ToString() << ".";
-    }
-    subargs.push_back(AbstractJoin(l_ptr->elements()));
-  }
-  EvalResultPtr engin_exc = engine->Execute(fn, subargs);
-  MS_EXCEPTION_IF_NULL(engin_exc);
-  AbstractBasePtrList result;
-  for (std::size_t i = 1; i < args_spec_list.size(); i++) {
-    result.push_back(engin_exc->abstract());
-  }
-  return std::make_shared<AbstractList>(result);
 }
 
 AbstractBasePtr InferImplListReduce(const AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
@@ -600,7 +772,11 @@ AbstractBasePtr InferImplMakeSlice(const AnalysisEnginePtr &, const PrimitivePtr
     }
   }
   // Slice: start, end, step
-  return std::make_shared<AbstractSlice>(slice_args[0], slice_args[1], slice_args[2]);
+  constexpr size_t kMakeSliceInput0 = 0;
+  constexpr size_t kMakeSliceInput1 = 1;
+  constexpr size_t kMakeSliceInput2 = 2;
+  return std::make_shared<AbstractSlice>(slice_args[kMakeSliceInput0], slice_args[kMakeSliceInput1],
+                                         slice_args[kMakeSliceInput2]);
 }
 
 AbstractBasePtr InferImplMakeRange(const AnalysisEnginePtr &, const PrimitivePtr &,
@@ -678,7 +854,8 @@ AbstractBasePtr InferImplStringEqual(const AnalysisEnginePtr &, const PrimitiveP
                                      const AbstractBasePtrList &args_spec_list) {
   // Inputs: two scalars whose value is a string.
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 2);
+  const size_t args_num = 2;
+  CheckArgsSize(op_name, args_spec_list, args_num);
   AbstractScalarPtr scalar_x = CheckArg<AbstractScalar>(op_name, args_spec_list, 0);
   AbstractScalarPtr scalar_y = CheckArg<AbstractScalar>(op_name, args_spec_list, 1);
 
@@ -697,7 +874,8 @@ AbstractBasePtr InferImplStringConcat(const AnalysisEnginePtr &, const Primitive
                                       const AbstractBasePtrList &args_spec_list) {
   // Inputs: two scalars whose value is a string.
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, 2);
+  const size_t args_num = 2;
+  CheckArgsSize(op_name, args_spec_list, args_num);
   AbstractScalarPtr scalar_x = CheckArg<AbstractScalar>(op_name, args_spec_list, 0);
   AbstractScalarPtr scalar_y = CheckArg<AbstractScalar>(op_name, args_spec_list, 1);
 
@@ -738,6 +916,25 @@ AbstractBasePtr InferImplJ(const AnalysisEnginePtr &, const PrimitivePtr &primit
   return AbstractFunction::MakeAbstractFunction(jv);
 }
 
+AbstractBasePtr InferImplTaylor(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                const AbstractBasePtrList &args_spec_list) {
+  // args: An object of AbstractFunction.
+  CheckArgsSize(primitive->name(), args_spec_list, 1);
+  MS_LOG(DEBUG) << "evaluate Taylor: " << args_spec_list[0]->ToString();
+
+  AbstractFunctionPtr x = dyn_cast<AbstractFunction>(args_spec_list[0]);
+  MS_EXCEPTION_IF_NULL(x);
+
+  AbstractFuncAtomPtrList taylor_v;
+  auto build_taylor_v = [&taylor_v](const AbstractFuncAtomPtr &func) {
+    auto taylor_closure = std::make_shared<TaylorTransformedAbstractClosure>(func);
+    taylor_v.push_back(taylor_closure);
+  };
+  x->Visit(build_taylor_v);
+
+  return AbstractFunction::MakeAbstractFunction(taylor_v);
+}
+
 AbstractBasePtr InferImplShard(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                const AbstractBasePtrList &args_spec_list) {
   // Inputs: func, in_axes, out_axes, device, level.
@@ -758,6 +955,29 @@ AbstractBasePtr InferImplShard(const AnalysisEnginePtr &, const PrimitivePtr &pr
   return AbstractFunction::MakeAbstractFunction(shard_v);
 }
 
+AbstractBasePtr InferImplVmap(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                              const AbstractBasePtrList &args_spec_list) {
+  // args: An object of AbstractFunction.
+  CheckArgsSize(primitive->name(), args_spec_list, 1);
+  auto fn_arg = args_spec_list[0];
+  MS_LOG(DEBUG) << "Evaluate Vmap: " << fn_arg->ToString() << ".";
+
+  AbstractFunctionPtr x = dyn_cast<AbstractFunction>(fn_arg);
+  MS_EXCEPTION_IF_NULL(x);
+
+  ValuePtr in_axes = primitive->GetAttr("in_axes");
+  ValuePtr out_axes = primitive->GetAttr("out_axes");
+
+  AbstractFuncAtomPtrList vmap_v;
+  auto build_vmap_v = [&vmap_v, &in_axes, &out_axes](const AbstractFuncAtomPtr &func) {
+    auto vmap_closure = std::make_shared<VmapTransformedAbstractClosure>(func, in_axes, out_axes);
+    vmap_v.push_back(vmap_closure);
+  };
+  x->Visit(build_vmap_v);
+
+  return AbstractFunction::MakeAbstractFunction(vmap_v);
+}
+
 AbstractBasePtr InferImplFakeBprop(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                    const AbstractBasePtrList &args_spec_list) {
   // Inputs: a tensor.
@@ -765,49 +985,9 @@ AbstractBasePtr InferImplFakeBprop(const AnalysisEnginePtr &, const PrimitivePtr
   return args_spec_list[0]->Broaden();
 }
 
-// Eval the return type of make_record
-AbstractBasePtr InferImplMakeRecord(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                    const AbstractBasePtrList &args_spec_list) {
-  // Inputs: at lease two objects of a subclass of AbstractBase.
-  if (args_spec_list.size() < 2) {
-    MS_LOG(EXCEPTION) << "The size of arguments of MakeRecord operator must greater than 1, but the input size is "
-                      << args_spec_list.size() << ".";
-  }
-
-  // args_spec_list[0] maybe AbstractScalarPtr or AbstractTypePtr
-  MS_EXCEPTION_IF_NULL(args_spec_list[0]);
-  TypePtr type = args_spec_list[0]->GetTypeTrack();
-  MS_EXCEPTION_IF_NULL(type);
-  if (type->type_id() != kMetaTypeTypeType) {
-    MS_LOG(EXCEPTION) << "The type of first argument of MakeRecord must be TypeType, but got " << type->ToString();
-  }
-
-  auto value_track = args_spec_list[0]->GetValueTrack();
-  MS_EXCEPTION_IF_NULL(value_track);
-  auto type_ptr = value_track->cast<TypePtr>();
-  if (type_ptr == nullptr) {
-    MS_LOG(EXCEPTION) << "The value type of first argument of MakeRecord is wrong, the type is "
-                      << value_track->ToString();
-  }
-
-  auto cls = dyn_cast<Class>(type_ptr);
-  MS_EXCEPTION_IF_NULL(cls);
-  ClassAttrVector attributes = cls->GetAttributes();
-  CheckArgsSize(primitive->name(), args_spec_list, attributes.size() + 1);
-
-  std::vector<AbstractAttribute> abs_attributes;
-  for (size_t i = 0; i < attributes.size(); i++) {
-    AbstractAttribute elem(attributes[i].first, args_spec_list[i + 1]);
-    abs_attributes.push_back(elem);
-  }
-
-  return std::make_shared<AbstractClass>(cls->tag(), abs_attributes, cls->methods());
-}
-
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(TypeOf, prim::kPrimTypeOf, InferImplTypeof, nullptr);
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(HasType, prim::kPrimHasType, InferImplHasType, nullptr);
-REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(MakeRecord, prim::kPrimMakeRecord, InferImplMakeRecord, nullptr);
-REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(ListMap, prim::kPrimListMap, InferImplListMap, nullptr);
+REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(IsInstance, prim::kPrimIsInstance, InferImplIsInstance, nullptr);
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(ListReduce, prim::kPrimListReduce, InferImplListReduce, nullptr);
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(TupleReversed, prim::kPrimTupleReversed, InferImplTupleReversed, nullptr);
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(ReducedShape, prim::kPrimReducedShape, InferImplReduceShape, nullptr);
@@ -823,7 +1003,9 @@ REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(StringConcat, prim::kPrimStringConcat, InferI
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(DictLen, prim::kPrimDictLen, InferImplDictLen, nullptr);
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(FakeBprop, prim::kPrimFakeBprop, InferImplFakeBprop, nullptr);
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(J, prim::kPrimJ, InferImplJ, nullptr);
+REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(Taylor, prim::kPrimTaylor, InferImplTaylor, nullptr);
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(Shard, prim::kPrimShard, InferImplShard, nullptr);
+REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(Vmap, prim::kPrimVmap, InferImplVmap, nullptr);
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(BroadcastGradientArgs, prim::kPrimBroadcastGradientArgs,
                                    InferImplBroadcastGradientArgs, nullptr);
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(MakeSlice, prim::kPrimMakeSlice, InferImplMakeSlice, nullptr);

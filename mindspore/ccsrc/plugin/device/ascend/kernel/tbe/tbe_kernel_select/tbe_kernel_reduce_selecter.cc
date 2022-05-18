@@ -17,8 +17,9 @@
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/tbe_kernel_reduce_selecter.h"
 #include <string>
 #include <vector>
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/common_utils.h"
 #include "kernel/common_utils.h"
 
@@ -35,16 +36,16 @@ bool TbeKernelReduceSelecter::GetShapeInfo(SupportFormat *support_format) {
   input_shape_.clear();
   output_shape_.clear();
   axis_.clear();
-  auto input_num = AnfAlgo::GetInputTensorNum(cnode_ptr_);
-  auto output_num = AnfAlgo::GetOutputTensorNum(cnode_ptr_);
+  auto input_num = common::AnfAlgo::GetInputTensorNum(cnode_ptr_);
+  auto output_num = common::AnfAlgo::GetOutputTensorNum(cnode_ptr_);
   if (input_num != 1 || output_num != 1) {
     MS_LOG(EXCEPTION) << "Reduce operator only support one input/output, input num: " << input_num
                       << ", output num: " << output_num;
   }
   // get input/output shape
-  input_shape_ = AnfAlgo::GetPrevNodeOutputInferShape(cnode_ptr_, kInputIndex_0);
+  input_shape_ = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode_ptr_, kInputIndex_0);
   PadScalarShape(&input_shape_);
-  output_shape_ = AnfAlgo::GetOutputInferShape(cnode_ptr_, kOutputIndex_0);
+  output_shape_ = common::AnfAlgo::GetOutputInferShape(cnode_ptr_, kOutputIndex_0);
   PadScalarShape(&output_shape_);
   // get keep dim attr
   GetReduceAttrKeepDim();
@@ -133,12 +134,12 @@ bool TbeKernelReduceSelecter::IsFracZAndC1HWNCoC0Common(const std::string &forma
 }
 
 void TbeKernelReduceSelecter::GetReduceAttrKeepDim() {
-  if (!AnfAlgo::HasNodeAttr(kAttrKeepDims, cnode_ptr_)) {
+  if (!common::AnfAlgo::HasNodeAttr(kAttrKeepDims, cnode_ptr_)) {
     MS_LOG(INFO) << "This node doesn't have keep_attr.";
     keep_dims_ = false;
     return;
   }
-  keep_dims_ = AnfAlgo::GetNodeAttr<bool>(cnode_ptr_, kAttrKeepDims);
+  keep_dims_ = common::AnfAlgo::GetNodeAttr<bool>(cnode_ptr_, kAttrKeepDims);
 }
 
 void TbeKernelReduceSelecter::AssignSupportFormat(const std::string &support_format_str,
@@ -146,10 +147,10 @@ void TbeKernelReduceSelecter::AssignSupportFormat(const std::string &support_for
   MS_EXCEPTION_IF_NULL(support_format);
   SupportFormatItem input_support_format;
   SupportFormatItem output_support_format;
-  input_support_format.emplace_back(support_format_str);
-  output_support_format.emplace_back(support_format_str);
-  support_format->input_format.emplace_back(input_support_format);
-  support_format->output_format.emplace_back(output_support_format);
+  (void)input_support_format.emplace_back(support_format_str);
+  (void)output_support_format.emplace_back(support_format_str);
+  (void)support_format->input_format.emplace_back(input_support_format);
+  (void)support_format->output_format.emplace_back(output_support_format);
 }
 
 bool TbeKernelReduceSelecter::Is4DShape(const std::vector<size_t> &shape) const { return shape.size() == kShape4dDims; }
@@ -159,7 +160,7 @@ bool TbeKernelReduceSelecter::Is5DShape(const std::vector<size_t> &shape) const 
 void TbeKernelReduceSelecter::PadScalarShape(std::vector<size_t> *shape) const {
   MS_EXCEPTION_IF_NULL(shape);
   if (shape->empty()) {
-    shape->emplace_back(1);
+    (void)shape->emplace_back(1);
   }
 }
 }  // namespace kernel

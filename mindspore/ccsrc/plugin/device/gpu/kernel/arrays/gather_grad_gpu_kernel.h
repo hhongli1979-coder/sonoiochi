@@ -20,12 +20,12 @@
 #include <vector>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/kernel/cuda_impl/gather_grad.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/gather_grad.cuh"
 
 namespace mindspore {
 namespace kernel {
 template <typename T, typename S>
-class GatherGradGpuKernelMod : public NativeGpuKernelMod {
+class GatherGradGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   GatherGradGpuKernelMod() : axis_(0), is_null_input_(false) {}
   ~GatherGradGpuKernelMod() = default;
@@ -45,15 +45,16 @@ class GatherGradGpuKernelMod : public NativeGpuKernelMod {
     return true;
   }
   bool Init(const CNodePtr &kernel_node) override {
-    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
+    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
+    kernel_node_ = kernel_node;
     InitResource();
-    size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 2) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be 2, but got " << input_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be 2, but got " << input_num;
     }
-    index_shapes_ = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    grad_shapes_ = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
-    output_shapes_ = AnfAlgo::GetOutputInferShape(kernel_node, 0);
+    index_shapes_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    grad_shapes_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
+    output_shapes_ = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
     is_null_input_ = CHECK_SHAPE_NULL(index_shapes_, kernel_name, "index") ||
                      CHECK_SHAPE_NULL(grad_shapes_, kernel_name, "grad") ||
                      CHECK_SHAPE_NULL(output_shapes_, kernel_name, "output");
@@ -63,14 +64,14 @@ class GatherGradGpuKernelMod : public NativeGpuKernelMod {
     }
     if (grad_shapes_.size() != index_shapes_.size() || grad_shapes_.size() != output_shapes_.size()) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name
-                        << "', the dimension of grad, index and output should be the same, but got the dimension of "
+                        << "', the dimension of grad, index and output must be the same, but got the dimension of "
                         << "grad: " << grad_shapes_.size() << ", the dimension of index: " << index_shapes_.size()
                         << ", the dimension of output: " << output_shapes_.size();
     }
     int dims = SizeToInt(grad_shapes_.size());
     axis_ = static_cast<int>(GetAttr<int64_t>(kernel_node, "dim"));
     if (axis_ < -dims || axis_ >= dims) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'axis' should be in the range [-" << dims << "," << dims
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'axis' must be in the range [-" << dims << "," << dims
                         << "), but got " << axis_;
     }
     if (axis_ < 0) {

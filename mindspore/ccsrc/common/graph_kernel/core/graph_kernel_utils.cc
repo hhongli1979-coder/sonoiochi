@@ -19,10 +19,19 @@
 #include <memory>
 #include <sstream>
 #include <utility>
-#include "base/core_ops.h"
+
+#ifdef ENABLE_GPU
+#include <cuda.h>
+#endif
+
+#include "mindspore/core/ops/core_ops.h"
 #include "utils/anf_utils.h"
-#include "utils/utils.h"
-#include "common/graph_kernel/core/graph_kernel_callback.h"
+#include "utils/ms_context.h"
+#include "include/common/utils/utils.h"
+#include "common/graph_kernel/model/op_node.h"
+#include "common/graph_kernel/model/graph_builder.h"
+
+constexpr int MINIMUM_MAJOR_VERSION = 7;
 
 namespace mindspore::graphkernel {
 std::string GkUtils::ExtractGraphKernelName(const AnfNodePtrList &nodes, const std::string &prefix,
@@ -90,6 +99,56 @@ std::vector<PrimitivePtr> GkUtils::GetValidOps(const std::vector<OpWithLevel> &o
   return ops;
 }
 
+std::vector<PrimitivePtr> GkUtils::FilterExcludedOps(const std::vector<PrimitivePtr> &ops) {
+#ifdef ENABLE_GPU
+  if (Callback::Instance()->GetTargetFromContext() != kGPUDevice) {
+    return ops;
+  }
+
+  // Check device computing capacity.
+  int major_version = 0;
+  auto ret = cuDeviceGetAttribute(&major_version, CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR, 0);
+  if (ret != CUDA_SUCCESS) {
+    const char *msg = nullptr;
+    cuGetErrorName(ret, &msg);
+    MS_LOG(ERROR) << "Get CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR fail, error message: " << msg;
+  }
+  if (major_version >= MINIMUM_MAJOR_VERSION) {
+    return ops;
+  }
+
+  // Filter excluded ops.
+  std::vector<std::string> excluded_ops{prim::kPrimConv2D->name(), prim::kPrimMatMul->name(),
+                                        prim::kPrimBatchMatMul->name()};
+  std::vector<PrimitivePtr> res;
+  (void)std::copy_if(ops.begin(), ops.end(), std::back_inserter(res), [&excluded_ops](const PrimitivePtr &p) {
+    return std::find(excluded_ops.begin(), excluded_ops.end(), p->name()) == excluded_ops.end();
+  });
+
+  // Give hint for excluded ops.
+  static bool give_hint = false;
+  if (!give_hint && res.size() != ops.size()) {
+    give_hint = true;
+    std::stringstream ss;
+    ss << "(";
+    for (size_t i = 0; i < excluded_ops.size(); ++i) {
+      if (i > 0) {
+        ss << ", ";
+      }
+      ss << excluded_ops[i];
+    }
+    ss << ")";
+    MS_LOG(WARNING) << "Some operators" << ss.str()
+                    << " can not be enabled in GraphKernel because the current device's computing capacity is "
+                    << major_version << ", which is < " << MINIMUM_MAJOR_VERSION
+                    << ". For better performance, it is recommended to use devices with a computing capacity >= "
+                    << MINIMUM_MAJOR_VERSION;
+  }
+  return res;
+#endif
+  return ops;
+}
+
 bool GkUtils::IsKeepBasicNode(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto prim = GetCNodePrimitive(node);
@@ -123,7 +182,7 @@ bool GkUtils::IsKeepBasicNode(const AnfNodePtr &node) {
 }
 
 CNodePtr GkUtils::NewRealCNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &func_graph,
-                               const std::vector<inner::NodeBase> &out_info_list) {
+                               const std::vector<inner::NodeBase> &out_info_list, const CallbackPtr &cb) {
   auto cnode = func_graph->NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(cnode);
 
@@ -145,19 +204,19 @@ CNodePtr GkUtils::NewRealCNode(const std::vector<AnfNodePtr> &inputs, const Func
   }
 
   // Setup kernel build info.
-  Callback::Instance()->SetBasicNodeKernelInfo(cnode, out_info_list);
+  cb->SetBasicNodeKernelInfo(cnode, out_info_list);
   func_graph->AddNode(cnode);
   return cnode;
 }
 
-FuncGraphPtr GkUtils::LiteGraph2AnfGraph(const inner::LiteGraphPtr &lite_graph) {
+FuncGraphPtr GkUtils::LiteGraph2AnfGraph(const inner::LiteGraphPtr &lite_graph, const CallbackPtr &cb) {
   auto func_graph = std::make_shared<FuncGraph>();
   std::map<inner::NodePtr, AnfNodePtr> node_map;
   for (const auto &inp : lite_graph->inputs()) {
     auto param = func_graph->add_parameter();
     node_map[inp] = param;
     param->set_abstract(std::make_shared<abstract::AbstractTensor>(TypeIdToType(inp->type), inp->shape));
-    Callback::Instance()->SetBasicNodeKernelInfo(param, {{inp->shape, inp->type, inp->format}});
+    cb->SetBasicNodeKernelInfo(param, {{inp->shape, inp->type, inp->format}});
   }
   // Create CNodes.
   for (const auto &op_node : lite_graph->GetOrderedNodes()) {
@@ -166,24 +225,23 @@ FuncGraphPtr GkUtils::LiteGraph2AnfGraph(const inner::LiteGraphPtr &lite_graph) 
     }
     auto op = std::static_pointer_cast<inner::PrimOp>(op_node);
     AnfNodePtrList inputs = {NewValueNode(std::make_shared<Primitive>(op->op(), op->attrs()))};
-    (void)std::transform(
-      op->inputs().begin(), op->inputs().end(), std::back_inserter(inputs),
-      [&node_map](const inner::NodePtr &inp) -> AnfNodePtr {
-        auto iter = node_map.find(inp);
-        if (iter != node_map.end()) {
-          return iter->second;
-        } else {
-          if (inp->NodeType() != inner::NType::Value) {
-            MS_LOG(EXCEPTION) << "Node " << inp->debug_name() << " should be a Value node";
-          }
-          auto inp_value = inp->As<inner::ConstTensorNode>()->data();
-          auto value_node = NewValueNode(inp_value);
-          value_node->set_abstract(inp_value->ToAbstract());
-          Callback::Instance()->SetBasicNodeKernelInfo(value_node, {{inp->shape, inp->type, inp->format}});
-          return value_node;
-        }
-      });
-    auto cnode = NewRealCNode(inputs, func_graph, {{op->shape, op->type, op->format}});
+    (void)std::transform(op->inputs().begin(), op->inputs().end(), std::back_inserter(inputs),
+                         [&node_map, &cb](const inner::NodePtr &inp) -> AnfNodePtr {
+                           auto iter = node_map.find(inp);
+                           if (iter != node_map.end()) {
+                             return iter->second;
+                           } else {
+                             if (inp->NodeType() != inner::NType::Value) {
+                               MS_LOG(EXCEPTION) << "Node " << inp->debug_name() << " should be a Value node";
+                             }
+                             auto inp_value = inp->As<inner::ConstTensorNode>()->data();
+                             auto value_node = NewValueNode(inp_value);
+                             value_node->set_abstract(inp_value->ToAbstract());
+                             cb->SetBasicNodeKernelInfo(value_node, {{inp->shape, inp->type, inp->format}});
+                             return value_node;
+                           }
+                         });
+    auto cnode = NewRealCNode(inputs, func_graph, {{op->shape, op->type, op->format}}, cb);
     MS_EXCEPTION_IF_NULL(cnode);
     node_map[op_node] = cnode;
   }
@@ -203,7 +261,7 @@ FuncGraphPtr GkUtils::LiteGraph2AnfGraph(const inner::LiteGraphPtr &lite_graph) 
                          });
     auto mt = func_graph->NewCNode(prim::kPrimMakeTuple, mt_inputs);
     mt->set_abstract(std::make_shared<abstract::AbstractTuple>(out_abs_list));
-    Callback::Instance()->SetEmptyKernelInfo(mt);
+    cb->SetEmptyKernelInfo(mt);
     func_graph->AddNode(mt);
     func_graph->set_output(mt);
   }
@@ -212,7 +270,7 @@ FuncGraphPtr GkUtils::LiteGraph2AnfGraph(const inner::LiteGraphPtr &lite_graph) 
 
 inner::LiteGraphPtr GkUtils::AnfGraph2LiteGraph(const FuncGraphPtr &func_graph,
                                                 HashMap<inner::NodePtr, AnfNodePtr> *op_node_map) {
-  inner::LiteGraph::GraphBuilder gb(GetValue<std::string>(func_graph->get_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL)));
+  inner::GraphBuilder gb(GetValue<std::string>(func_graph->get_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL)));
   std::map<AnfNodePtr, inner::NodePtr> node_map;
   auto todos = TopoSort(func_graph->output());
   const auto &params = func_graph->parameters();

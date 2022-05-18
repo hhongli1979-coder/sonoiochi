@@ -70,6 +70,8 @@ class KernelAdjust {
 #endif
   static bool NeedLoopSink();
   CNodePtr CreateStreamActiveOp(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr);
+  CNodePtr CreateRecvApplyKernel(const std::shared_ptr<session::KernelGraph> &graph_ptr, uint32_t event_id);
+  CNodePtr CreateSendApplyKernel(const std::shared_ptr<session::KernelGraph> &graph_ptr, uint32_t event_id);
 
  private:
   KernelAdjust() = default;
@@ -84,8 +86,6 @@ class KernelAdjust {
                            const AnfNodePtr &specify_para);
   CNodePtr CreateAssign(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr, const AnfNodePtr &specify_para);
   void ReorderGetNext(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr);
-  CNodePtr CreateRecvApplyKernel(const std::shared_ptr<session::KernelGraph> &graph_ptr, uint32_t event_id);
-  CNodePtr CreateSendApplyKernel(const std::shared_ptr<session::KernelGraph> &graph_ptr, uint32_t event_id);
   CNodePtr CreateStreamSwitchOp(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                 const std::map<std::string, mindspore::ParameterPtr> &switch_loop_input,
                                 StreamSwitchKind kind);
@@ -159,6 +159,10 @@ class KernelAdjust {
                                int32_t value);
   void AssignLoopCtrlTensorMem(const session::KernelGraph &kernel_graph, KernelRuntime *runtime_instance,
                                const string name);
+  void InsertGradientOverflowCheckOperations(const AnfNodePtr &specify_para,
+                                             const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr);
+  void InsertDynamicLossScaleCheckOperations(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
+                                             std::vector<AnfNodePtr> *dynamic_loss_scale_param_list);
   std::shared_ptr<Tensor> CreateTensor(int32_t initial_value);
   std::shared_ptr<Parameter> CreateParameter(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
                                              const string parameter_name);

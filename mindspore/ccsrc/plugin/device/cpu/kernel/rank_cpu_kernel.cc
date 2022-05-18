@@ -18,24 +18,25 @@
 #include <functional>
 #include <map>
 #include <type_traits>
-#include "common/thread_pool.h"
+#include <algorithm>
+#include <tuple>
+#include "include/common/thread_pool.h"
 
 namespace mindspore {
 namespace kernel {
 using rank::Method;
 using rank::NaOption;
-template <typename T>
-void RankCpuKernelMod<T>::InitKernel(const CNodePtr &kernel_node) {
+void RankCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+  auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
 
   static const std::map<std::string, Method> kValidMethods = {
     {"max", Method::Max},     {"min", Method::Min},     {"average", Method::Average},
     {"first", Method::First}, {"dense", Method::Dense},
   };
-  auto method = AnfAlgo::GetNodeAttr<std::string>(kernel_node, METHOD);
+  auto method = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, METHOD);
   if (kValidMethods.find(method) == kValidMethods.end()) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the method should be in " << Map2Str(kValidMethods)
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the method must be in " << Map2Str(kValidMethods)
                       << ", but got " << method;
   }
   method_ = kValidMethods.at(method);
@@ -45,30 +46,39 @@ void RankCpuKernelMod<T>::InitKernel(const CNodePtr &kernel_node) {
     {"top", NaOption::Top},
     {"bottom", NaOption::Bottom},
   };
-  auto option = AnfAlgo::GetNodeAttr<std::string>(kernel_node, NA_OPTION);
+  auto option = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, NA_OPTION);
   if (kValidOptions.find(option) == kValidOptions.end()) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the option should be in " << Map2Str(kValidOptions)
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the option must be in " << Map2Str(kValidOptions)
                       << ", but got " << option;
   }
   option_ = kValidOptions.at(option);
 
-  ascending_ = AnfAlgo::GetNodeAttr<bool>(kernel_node, ASCENDING);
-  pct_ = AnfAlgo::GetNodeAttr<bool>(kernel_node, PCT);
-  auto axis = AnfAlgo::GetNodeAttr<int64_t>(kernel_node, AXIS);
+  ascending_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, ASCENDING);
+  pct_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, PCT);
+  auto axis = common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, AXIS);
   axis_ = axis < 0 ? LongToSize(axis + SizeToLong(input_shape.size())) : LongToSize(axis);
   if (axis_ >= input_shape.size()) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the evaluated axis should be smaller than the dimension of input tensor "
+                      << "', the evaluated axis must be smaller than the dimension of input tensor "
                       << input_shape.size() << "D, but got " << axis_;
   }
 
   axisIterator_.Init(input_shape, axis_);
   SetFunc();
+
+  auto kernel_attr = GetKernelAttrFromNode(kernel_node);
+  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
+  if (!is_match) {
+    MS_LOG(EXCEPTION) << "Rank does not support this kernel data type: " << kernel_attr;
+  }
+  kernel_func_ = std::get<1>(func_list_[index]);
+  const size_t kTwoIdx = 2;
+  init_func_ = std::get<kTwoIdx>(func_list_[index]);
 }
 
 template <typename T>
-void RankCpuKernelMod<T>::InitInputOutputSize(const CNodePtr &kernel_node) {
-  NativeCpuKernelMod::InitInputOutputSize(kernel_node);
+void RankCpuKernelMod::InitIOSize(const CNodePtr &kernel_node) {
+  DeprecatedNativeCpuKernelMod::InitInputOutputSize(kernel_node);
   size_t element_size = axisIterator_.OuterSize() * axisIterator_.InnerSize() * axisIterator_.AxisSize();
   // id
   (void)workspace_size_list_.emplace_back((sizeof(size_t) * element_size));
@@ -80,8 +90,7 @@ void RankCpuKernelMod<T>::InitInputOutputSize(const CNodePtr &kernel_node) {
   }
 }
 
-template <typename T>
-void RankCpuKernelMod<T>::SetFunc() {
+void RankCpuKernelMod::SetFunc() {
   switch (method_) {
     case Method::Max: {
       func_ = [](size_t i, size_t duplicate_count, int /* culmutive_rank */, const AxisIterator &axisIterator,
@@ -132,20 +141,20 @@ void RankCpuKernelMod<T>::SetFunc() {
     case Method::MethodNotDefined:
     default:
       MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                        << "', method not init. The method should be 'max', 'min', 'average', 'first', or 'dense', "
+                        << "', method not init. The method must be 'max', 'min', 'average', 'first', or 'dense', "
                         << ", but got " << method_;
   }
 }
 
 template <typename T>
-void RankCpuKernelMod<T>::Launch1D(const T *input_addr, size_t *sort_idx, T *values, const AxisIterator &iter,
-                                   float *output_addr) const {
+void RankCpuKernelMod::Launch1D(const T *input_addr, size_t *sort_idx, T *values, const AxisIterator &iter,
+                                float *output_addr) const {
   const size_t n = axisIterator_.AxisSize();
   for (size_t i = 0; i < n; ++i) {
     values[i] = input_addr[iter.GetPos(i)];
   }
 
-  SortIndex(sort_idx, values, iter);
+  SortIndex<T>(sort_idx, values, iter);
 
   int culmutive_rank = 1;
   size_t duplicate_count = 0;
@@ -161,8 +170,7 @@ void RankCpuKernelMod<T>::Launch1D(const T *input_addr, size_t *sort_idx, T *val
   PctConvert(output_addr, iter, culmutive_rank);
 }
 
-template <typename T>
-void RankCpuKernelMod<T>::PctConvert(float *output_addr, const AxisIterator &iter, int culmutive_rank) const {
+void RankCpuKernelMod::PctConvert(float *output_addr, const AxisIterator &iter, int culmutive_rank) const {
   const size_t n = iter.AxisSize();
   if (pct_) {
     // pct calculation
@@ -181,10 +189,10 @@ void RankCpuKernelMod<T>::PctConvert(float *output_addr, const AxisIterator &ite
 }
 
 template <typename T>
-void RankCpuKernelMod<T>::Launch1D(const T *input_addr, size_t *sort_idx, T *values, bool *is_nan,
-                                   const AxisIterator &iter, float *output_addr) const {
+void RankCpuKernelMod::Launch1D(const T *input_addr, size_t *sort_idx, T *values, bool *is_nan,
+                                const AxisIterator &iter, float *output_addr) const {
   const size_t n = iter.AxisSize();
-  T nan_padding_value = GetPaddingValue();
+  T nan_padding_value = GetPaddingValue<T>();
 
   for (size_t i = 0; i < n; ++i) {
     const T value = input_addr[iter.GetPos(i)];
@@ -197,7 +205,7 @@ void RankCpuKernelMod<T>::Launch1D(const T *input_addr, size_t *sort_idx, T *val
     }
   }
 
-  SortIndex(sort_idx, values, iter);
+  SortIndex<T>(sort_idx, values, iter);
 
   int culmutive_rank = 1;
   size_t duplicate_count = 0;
@@ -224,9 +232,8 @@ void RankCpuKernelMod<T>::Launch1D(const T *input_addr, size_t *sort_idx, T *val
   PctConvert(output_addr, iter, culmutive_rank, nans_count);
 }
 
-template <typename T>
-void RankCpuKernelMod<T>::PctConvert(float *output_addr, const AxisIterator &iter, int culmutive_rank,
-                                     size_t nans_count) const {
+void RankCpuKernelMod::PctConvert(float *output_addr, const AxisIterator &iter, int culmutive_rank,
+                                  size_t nans_count) const {
   const size_t n = iter.AxisSize();
   if (pct_) {
     // pct calculation
@@ -251,22 +258,22 @@ void RankCpuKernelMod<T>::PctConvert(float *output_addr, const AxisIterator &ite
 }
 
 template <typename T>
-bool RankCpuKernelMod<T>::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                                 const std::vector<AddressPtr> &outputs) {
+bool RankCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+                                    const std::vector<AddressPtr> &outputs) {
   if (inputs.size() != 1) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 1, but got " << inputs.size();
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be 1, but got " << inputs.size();
   }
   if (outputs.size() != 1) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs should be 1, but got " << outputs.size();
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs must be 1, but got " << outputs.size();
   }
   if constexpr (std::is_integral_v<T>) {
     if (workspace.size() != 2) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of workspaces should be 2, but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of workspaces must be 2, but got "
                         << workspace.size();
     }
   } else {
     if (workspace.size() != 3) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of workspaces should be 3, but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of workspaces must be 3, but got "
                         << workspace.size();
     }
   }
@@ -275,31 +282,46 @@ bool RankCpuKernelMod<T>::Launch(const std::vector<AddressPtr> &inputs, const st
   auto values_addr = reinterpret_cast<T *>(workspace[1]->addr);
   auto output_addr = reinterpret_cast<float *>(outputs[0]->addr);
 
-  std::vector<common::Task> tasks;
-  tasks.reserve(axisIterator_.OuterSize() * axisIterator_.InnerSize());
-  for (size_t i = 0; i < axisIterator_.OuterSize(); ++i) {
-    for (size_t j = 0; j < axisIterator_.InnerSize(); ++j) {
-      (void)tasks.emplace_back([this, i, j, input_addr, ids_addr, values_addr, workspace, output_addr]() {
-        AxisIterator iter(axisIterator_);
-        iter.SetOffset(i, j);
+  auto task = [this, input_addr, ids_addr, values_addr, workspace, output_addr](size_t start, size_t end) {
+    AxisIterator iter(axisIterator_);
+    for (size_t index = start; index < end; index++) {
+      iter.SetOffset(index);
 
-        size_t offset = (i * iter.InnerSize() + j) * iter.AxisSize();
-        size_t *sort_idx = ids_addr + offset;
-        T *values = values_addr + offset;
+      size_t offset = index * iter.AxisSize();
+      size_t *sort_idx = ids_addr + offset;
+      T *values = values_addr + offset;
 
-        if constexpr (std::is_integral_v<T>) {
-          Launch1D(input_addr, sort_idx, values, iter, output_addr);
-        } else {
-          auto flags_addr = reinterpret_cast<bool *>(workspace[2]->addr);
-          bool *is_nan = flags_addr + offset;
-          Launch1D(input_addr, sort_idx, values, is_nan, iter, output_addr);
-        }
-        return common::SUCCESS;
-      });
+      if constexpr (std::is_integral_v<T>) {
+        Launch1D<T>(input_addr, sort_idx, values, iter, output_addr);
+      } else {
+        auto flags_addr = reinterpret_cast<bool *>(workspace[2]->addr);
+        bool *is_nan = flags_addr + offset;
+        Launch1D<T>(input_addr, sort_idx, values, is_nan, iter, output_addr);
+      }
     }
-  }
-  ParallelLaunch(tasks);
+  };
+  ParallelLaunchAutoSearch(task, axisIterator_.OuterSize() * axisIterator_.InnerSize(), this, &parallel_search_info_);
   return true;
 }
+
+std::vector<std::tuple<KernelAttr, RankCpuKernelMod::RankFunc, RankCpuKernelMod::InitFunc>>
+  RankCpuKernelMod::func_list_ = {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+                                   &RankCpuKernelMod::LaunchKernel<float>, &RankCpuKernelMod::InitIOSize<float>},
+                                  {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat32),
+                                   &RankCpuKernelMod::LaunchKernel<double>, &RankCpuKernelMod::InitIOSize<double>},
+                                  {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32),
+                                   &RankCpuKernelMod::LaunchKernel<int32_t>, &RankCpuKernelMod::InitIOSize<int32_t>},
+                                  {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat32),
+                                   &RankCpuKernelMod::LaunchKernel<int64_t>, &RankCpuKernelMod::InitIOSize<int64_t>}};
+
+std::vector<KernelAttr> RankCpuKernelMod::GetOpSupport() {
+  std::vector<KernelAttr> support_list;
+  (void)std::transform(
+    func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
+    [](const std::tuple<KernelAttr, RankFunc, InitFunc> &tuple_item) { return std::get<0>(tuple_item); });
+  return support_list;
+}
+
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Rank, RankCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

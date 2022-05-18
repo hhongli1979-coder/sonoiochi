@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,23 +21,18 @@
 #include <vector>
 #include <map>
 #include <memory>
-#include "ops/primitive_c.h"
-#include "ops/op_utils.h"
-#include "ir/anf.h"
+
+#include "ops/base_operator.h"
 
 namespace mindspore {
 namespace ops {
 constexpr auto kNameCustom = "Custom";
 /// \brief Custom defined user-defined operator prototype.
-class MS_CORE_API Custom : public PrimitiveC {
+class MIND_API Custom : public BaseOperator {
  public:
+  MIND_API_BASE_MEMBER(Custom);
   /// \brief Constructor.
-  Custom() : PrimitiveC(kNameCustom) {}
-
-  /// \brief Destructor.
-  ~Custom() override = default;
-
-  MS_DECLARE_PARENT(Custom, PrimitiveC);
+  Custom() : BaseOperator(kNameCustom) {}
 
   /// \brief Method to init the op's attributes.
   ///
@@ -65,7 +60,6 @@ class MS_CORE_API Custom : public PrimitiveC {
   /// \return a map which contains all attributes of the custom op.
   std::map<std::string, std::vector<uint8_t>> get_attr() const;
 };
-
 }  // namespace ops
 }  // namespace mindspore
 

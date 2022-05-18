@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,17 +18,49 @@
 #include <string>
 #include <algorithm>
 #include <memory>
-#include <set>
 #include <vector>
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
+namespace {
+abstract::ShapePtr LrnInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto op_name = primitive->name();
+  const int64_t input_num = 1;
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num, op_name);
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+  auto input_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape());
+  auto input_shape = input_shape_map[kShape];
+  // Check Lrn input shape equal to 4D.
+  const int64_t input_rank = 4;
+  CheckAndConvertUtils::CheckValue<size_t>("rank of input ", SizeToLong(input_shape.size()), kEqual, input_rank,
+                                           primitive->name());
+  return std::make_shared<abstract::Shape>(input_shape);
+}
+
+TypePtr LrnInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+  auto op_name = prim->name();
+  const int64_t input_num = 1;
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num, op_name);
+  TypePtr input_type = input_args[0]->BuildType();
+  std::map<std::string, TypePtr> types;
+  (void)types.emplace("x", input_type);
+  return CheckAndConvertUtils::CheckTensorTypeSame(types, {kFloat16, kFloat32}, op_name);
+}
+}  // namespace
+
 void LRN::set_depth_radius(const int64_t depth_radius) {
   (void)CheckAndConvertUtils::CheckInteger(kDepthRadius, depth_radius, kGreaterEqual, 0, this->name());
-  (void)this->AddAttr(kDepthRadius, MakeValue(depth_radius));
+  (void)this->AddAttr(kDepthRadius, api::MakeValue(depth_radius));
 }
 
 int64_t LRN::get_depth_radius() const {
@@ -36,21 +68,21 @@ int64_t LRN::get_depth_radius() const {
   return GetValue<int64_t>(value_ptr);
 }
 
-void LRN::set_bias(const float bias) { (void)this->AddAttr(kBias, MakeValue(bias)); }
+void LRN::set_bias(const float bias) { (void)this->AddAttr(kBias, api::MakeValue(bias)); }
 
 float LRN::get_bias() const {
   auto value_ptr = GetAttr(kBias);
   return GetValue<float>(value_ptr);
 }
 
-void LRN::set_alpha(const float alpha) { (void)this->AddAttr(kAlpha, MakeValue(alpha)); }
+void LRN::set_alpha(const float alpha) { (void)this->AddAttr(kAlpha, api::MakeValue(alpha)); }
 
 float LRN::get_alpha() const {
   auto value_ptr = GetAttr(kAlpha);
   return GetValue<float>(value_ptr);
 }
 
-void LRN::set_beta(const float beta) { (void)this->AddAttr(kBeta, MakeValue(beta)); }
+void LRN::set_beta(const float beta) { (void)this->AddAttr(kBeta, api::MakeValue(beta)); }
 
 float LRN::get_beta() const {
   auto value_ptr = GetAttr(kBeta);
@@ -58,13 +90,14 @@ float LRN::get_beta() const {
 }
 void LRN::set_norm_region(const std::string &norm_region) {
   CheckAndConvertUtils::CheckString(kNormRegion, norm_region, {"ACROSS_CHANNELS"}, this->name());
-  (void)this->AddAttr(kNormRegion, MakeValue(norm_region));
+  (void)this->AddAttr(kNormRegion, api::MakeValue(norm_region));
 }
 
 std::string LRN::get_norm_region() const {
   auto value_ptr = GetAttr(kNormRegion);
   return GetValue<std::string>(value_ptr);
 }
+
 void LRN::Init(const int64_t depth_radius, const float bias, const float alpha, const float beta,
                const std::string &norm_region) {
   this->set_depth_radius(depth_radius);
@@ -74,34 +107,13 @@ void LRN::Init(const int64_t depth_radius, const float bias, const float alpha, 
   this->set_norm_region(norm_region);
 }
 
-namespace {
-abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto prim_name = primitive->name();
-  const int64_t x_size = 4;
-  auto in_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
-  (void)CheckAndConvertUtils::CheckInteger("x rank", SizeToLong(in_shape.size()), kEqual, x_size, prim_name);
-
-  return std::make_shared<abstract::Shape>(in_shape);
-}
-
-TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
-  if (std::any_of(input_args.begin(), input_args.end(), [](const AbstractBasePtr arg) { return arg == nullptr; })) {
-    MS_LOG(EXCEPTION) << "nullptr";
-  }
-  std::map<std::string, TypePtr> types;
-  MS_EXCEPTION_IF_NULL(input_args[0]);
-  (void)types.emplace("x", input_args[0]->BuildType());
-  return CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
-}
-}  // namespace
-
+MIND_API_OPERATOR_IMPL(LRN, BaseOperator);
 AbstractBasePtr LrnInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                          const std::vector<AbstractBasePtr> &input_args) {
-  return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
-                                                    InferShape(primitive, input_args)->shape());
+  TypePtr output_type = LrnInferType(primitive, input_args);
+  abstract::ShapePtr output_shape = LrnInferShape(primitive, input_args);
+  return std::make_shared<abstract::AbstractTensor>(output_type, output_shape->shape());
 }
-REGISTER_PRIMITIVE_C(kNameLRN, LRN);
+REGISTER_PRIMITIVE_EVAL_IMPL(LRN, prim::kPrimLrn, LrnInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

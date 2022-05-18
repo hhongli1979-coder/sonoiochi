@@ -22,7 +22,7 @@
 #include <algorithm>
 #include <map>
 #include <climits>
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 #include "runtime/device/kernel_runtime.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_kernel_mod.h"
 #include "plugin/device/ascend/kernel/aicpu/dynamic_aicpu_kernel_mod.h"
@@ -31,6 +31,7 @@
 #include "proto/attr.pb.h"
 #include "proto/node_def.pb.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_util.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_kernel_load.h"
 #include "backend/common/session/kernel_graph.h"
@@ -81,8 +82,8 @@ bool SetIOSize(const std::shared_ptr<AnfNode> &anf_node, const std::shared_ptr<A
   MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
   std::vector<size_t> input_size_list;
   std::vector<size_t> output_size_list;
-  size_t input_num = AnfAlgo::GetInputTensorNum(anf_node);
-  size_t output_num = AnfAlgo::GetOutputTensorNum(anf_node);
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(anf_node);
+  size_t output_num = common::AnfAlgo::GetOutputTensorNum(anf_node);
 
   if (!SetIOIputSize(anf_node, input_num, &input_size_list)) {
     return false;
@@ -120,6 +121,10 @@ void ParseAttrValue(const std::string &type, const std::string &attr_name, const
   } else if (type == "float") {
     auto attr_value = GetValue<float>(value);
     (*node_attr)[attr_name].set_f(attr_value);
+  } else if (type == "Type") {
+    auto attr_value = GetValue<TypePtr>(value);
+    auto type_value = static_cast<mindspore::DataType>(kernel::AicpuOpUtil::MsTypeToProtoType(attr_value->type_id()));
+    (*node_attr)[attr_name].set_type(type_value);
   } else if (type == "listInt") {
     std::vector<int64_t> attr_value;
     auto value_type = value->type();
@@ -138,6 +143,24 @@ void ParseAttrValue(const std::string &type, const std::string &attr_name, const
       input_shape_attr_list->add_i(shape);
     }
     (*node_attr)[attr_name] = input_shape_attr;
+  } else if (type == "listFloat") {
+    std::vector<float> attr_value;
+    auto value_type = value->type();
+    MS_EXCEPTION_IF_NULL(value_type);
+    auto value_type_str = value_type->ToString();
+    if (value_type_str == "float") {
+      auto data = GetValue<float>(value);
+      attr_value.push_back(data);
+    } else {
+      attr_value = GetValue<std::vector<float>>(value);
+    }
+    mindspore::AttrValue input_shape_attr;
+    mindspore::AttrValue_ArrayValue *input_shape_attr_list = input_shape_attr.mutable_array();
+    MS_EXCEPTION_IF_NULL(input_shape_attr_list);
+    for (const auto shape : attr_value) {
+      input_shape_attr_list->add_f(shape);
+    }
+    (*node_attr)[attr_name] = input_shape_attr;
   } else {
     MS_LOG(EXCEPTION) << "type: " << type << "not support";
   }
@@ -146,7 +169,7 @@ void ParseAttrValue(const std::string &type, const std::string &attr_name, const
 void SetNodeAttr(const std::shared_ptr<AnfNode> &anf_node, mindspore::NodeDef *proto) {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(proto);
-  std::string op_name = AnfAlgo::GetCNodeName(anf_node);
+  std::string op_name = common::AnfAlgo::GetCNodeName(anf_node);
   if (op_name == kInitDataSetQueue) {
     op_name = kInitData;
   }
@@ -157,7 +180,7 @@ void SetNodeAttr(const std::shared_ptr<AnfNode> &anf_node, mindspore::NodeDef *p
   auto op_info_ptr = mindspore::kernel::OpLib::FindOp(op_name, OpImplyType::kAICPU);
   MS_EXCEPTION_IF_NULL(op_info_ptr);
   auto attrs_ptr = op_info_ptr->attrs_ptr();
-  auto primitive = AnfAlgo::GetCNodePrimitive(anf_node);
+  auto primitive = common::AnfAlgo::GetCNodePrimitive(anf_node);
   MS_EXCEPTION_IF_NULL(primitive);
   ::google::protobuf::Map<::std::string, ::mindspore::AttrValue> *node_attr = proto->mutable_attrs();
   for (const auto &attr_ptr : attrs_ptr) {
@@ -171,6 +194,8 @@ void SetNodeAttr(const std::shared_ptr<AnfNode> &anf_node, mindspore::NodeDef *p
         attr_name = kSeed;
       } else if (attr_name == kSeed1) {
         attr_name = kSeed2;
+      } else if (attr_name == kFormat) {
+        attr_name = kDataFormat;
       }
       std::string type = attr_ptr->type();
       ParseAttrValue(type, attr_name, value, node_attr);
@@ -181,15 +206,15 @@ void SetNodeAttr(const std::shared_ptr<AnfNode> &anf_node, mindspore::NodeDef *p
 void SetNodeInputs(const std::shared_ptr<AnfNode> &anf_node, mindspore::NodeDef *proto) {
   MS_EXCEPTION_IF_NULL(proto);
   MS_EXCEPTION_IF_NULL(anf_node);
-  size_t input_num = AnfAlgo::GetInputTensorNum(anf_node);
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(anf_node);
   if (input_num == 0) {
-    MS_LOG(INFO) << "Node [" << AnfAlgo::GetCNodeName(anf_node) << "] does not have input.";
+    MS_LOG(INFO) << "Node [" << common::AnfAlgo::GetCNodeName(anf_node) << "] does not have input.";
     return;
   }
 
   std::vector<size_t> input_size_list;
   if (!SetIOIputSize(anf_node, input_num, &input_size_list)) {
-    MS_LOG(ERROR) << "Node [" << AnfAlgo::GetCNodeName(anf_node) << "] get input size list failed.";
+    MS_LOG(ERROR) << "Node [" << common::AnfAlgo::GetCNodeName(anf_node) << "] get input size list failed.";
     return;
   }
 
@@ -229,12 +254,12 @@ void SetNodeInputs(const std::shared_ptr<AnfNode> &anf_node, mindspore::NodeDef 
 void SetNodeOutputs(const std::shared_ptr<AnfNode> &anf_node, mindspore::NodeDef *proto) {
   MS_EXCEPTION_IF_NULL(proto);
   MS_EXCEPTION_IF_NULL(anf_node);
-  size_t output_num = AnfAlgo::GetOutputTensorNum(anf_node);
+  size_t output_num = common::AnfAlgo::GetOutputTensorNum(anf_node);
   if (output_num == 1 && HasAbstractMonad(anf_node)) {
     output_num = 0;
   }
   if (output_num == 0) {
-    MS_LOG(INFO) << "Node [" << AnfAlgo::GetCNodeName(anf_node) << "] does not have output. ";
+    MS_LOG(INFO) << "Node [" << common::AnfAlgo::GetCNodeName(anf_node) << "] does not have output. ";
     return;
   }
 
@@ -254,7 +279,7 @@ void SetNodeOutputs(const std::shared_ptr<AnfNode> &anf_node, mindspore::NodeDef
 
     int64_t data_size = 1;
     if (!GetShapeSize(output_shape, TypeIdToType(output_type), &data_size)) {
-      MS_LOG(ERROR) << "Node [" << AnfAlgo::GetCNodeName(anf_node) << "] get output size failed for output "
+      MS_LOG(ERROR) << "Node [" << common::AnfAlgo::GetCNodeName(anf_node) << "] get output size failed for output "
                     << output_index;
       return;
     }
@@ -268,9 +293,13 @@ void SetNodeOutputs(const std::shared_ptr<AnfNode> &anf_node, mindspore::NodeDef
 void SetNodedefProto(const std::shared_ptr<AnfNode> &anf_node, mindspore::NodeDef *proto) {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(proto);
-  std::string op_name = AnfAlgo::GetCNodeName(anf_node);
+  std::string op_name = common::AnfAlgo::GetCNodeName(anf_node);
   if (op_name == kInitDataSetQueue) {
     op_name = kInitData;
+  }
+  // when op_name is different in mindspore and aicpu
+  if (auto iter = kOpNameToAicpuOpNameMap.find(op_name); iter != kOpNameToAicpuOpNameMap.end()) {
+    op_name = iter->second;
   }
   // set op name
   proto->set_op(op_name);
@@ -385,14 +414,14 @@ void CreateExtInfo(const std::shared_ptr<AnfNode> &anf_node, const std::shared_p
     return;
   }
 
-  if (!AnfAlgo::IsDynamicShape(anf_node)) {
+  if (!common::AnfAlgo::IsDynamicShape(anf_node)) {
     return;
   }
 
   uint64_t ext_info_head_len = kExtInfoHeadSize;
   std::string ext_info;
-  size_t input_num = AnfAlgo::GetInputTensorNum(anf_node);
-  size_t output_num = AnfAlgo::GetOutputTensorNum(anf_node);
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(anf_node);
+  size_t output_num = common::AnfAlgo::GetOutputTensorNum(anf_node);
 
   // 1.addr:unknown shape type
   uint64_t ext_info_len = ext_info.size();
@@ -409,7 +438,7 @@ void CreateExtInfo(const std::shared_ptr<AnfNode> &anf_node, const std::shared_p
   char *ext_info_buf = ext_info.data();
 
   UnknowShapeOpType shape_type = UnknowShapeOpType::DEPEND_IN_SHAPE;
-  auto op_name = AnfAlgo::GetCNodeName(anf_node);
+  auto op_name = common::AnfAlgo::GetCNodeName(anf_node);
   if (kComputeDepend.find(op_name) != kComputeDepend.end()) {
     shape_type = UnknowShapeOpType::DEPEND_COMPUTE;
   }
@@ -424,12 +453,12 @@ void CreateExtInfo(const std::shared_ptr<AnfNode> &anf_node, const std::shared_p
 
 KernelModPtr AicpuOpBuild(const std::shared_ptr<AnfNode> &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
-  std::string op_name = AnfAlgo::GetCNodeName(anf_node);
+  std::string op_name = common::AnfAlgo::GetCNodeName(anf_node);
   if (op_name == kInitDataSetQueue) {
     op_name = kInitData;
   }
   std::shared_ptr<AicpuOpKernelMod> kernel_mod_ptr;
-  if (AnfAlgo::IsDynamicShape(anf_node)) {
+  if (common::AnfAlgo::IsDynamicShape(anf_node)) {
     kernel_mod_ptr = std::make_shared<DynamicAicpuOpKernelMod>(anf_node);
   } else {
     kernel_mod_ptr = std::make_shared<AicpuOpKernelMod>(anf_node);

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,20 +20,19 @@
 #include <vector>
 #include <set>
 
-#include "abstract/abstract_value.h"
-#include "ops/primitive_c.h"
-#include "utils/check_convert_utils.h"
+#include "ops/base_operator.h"
+#include "mindapi/base/types.h"
 
 namespace mindspore {
 namespace ops {
+constexpr auto kNameSquare = "Square";
+
 /// \brief Returns square of a tensor element-wise. Refer to Python API @ref mindspore.ops.Square for more details.
-class MS_CORE_API Square : public PrimitiveC {
+class MIND_API Square : public BaseOperator {
  public:
+  MIND_API_BASE_MEMBER(Square);
   /// \brief Constructor.
-  Square() : PrimitiveC(prim::kPrimSquare->name()) { InitIOName({"input_x"}, {"output"}); }
-  /// \brief Destructor.
-  ~Square() = default;
-  MS_DECLARE_PARENT(Square, PrimitiveC);
+  Square() : BaseOperator(kNameSquare) { InitIOName({"input_x"}, {"output"}); }
   /// \brief Init.
   void Init() const {}
 };

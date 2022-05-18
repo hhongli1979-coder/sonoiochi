@@ -20,7 +20,7 @@
 #include <map>
 
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
-#include "common/thread_pool.h"
+#include "include/common/thread_pool.h"
 
 namespace mindspore {
 namespace kernel {
@@ -37,18 +37,18 @@ const std::map<TypeId, size_t> input_x_dtype_size_map = {
 
 void AssignCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
-  auto input_x_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-  auto input_y_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
+  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
+  auto input_x_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+  auto input_y_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
   if (input_x_shape.size() != input_y_shape.size()) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the 'x' and 'y' should have the same dimension, but got the dimension of 'x': "
+                      << "', the 'x' and 'y' must have the same dimension, but got the dimension of 'x': "
                       << input_x_shape.size() << " and the dimension of 'y': " << input_y_shape.size();
   }
   for (size_t i = 0; i < input_x_shape.size(); ++i) {
     if (input_x_shape[i] != input_y_shape[i]) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                        << "', the 'x' and 'y' should have the same shape, but got the shape of 'x': "
+                        << "', the 'x' and 'y' must have the same shape, but got the shape of 'x': "
                         << Vector2Str(input_x_shape) << " and the shape of 'y': " << Vector2Str(input_y_shape);
     }
     batch_size_ *= input_x_shape[i];
@@ -57,7 +57,7 @@ void AssignCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   auto type_len = input_x_dtype_size_map.find(input_x_dtype_);
   if (type_len == input_x_dtype_size_map.end()) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the dtype of 'input_x' should be bool, int, uint, or float, but got " << input_x_dtype_;
+                      << "', the dtype of 'input_x' must be bool, int, uint, or float, but got " << input_x_dtype_;
   }
   input_x_dtype_size_ = type_len->second;
 }
@@ -96,5 +96,25 @@ bool AssignCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std
   ParallelLaunchAutoSearch(task, total_size, this, &parallel_search_info_);
   return true;
 }
+
+std::vector<KernelAttr> AssignCpuKernelMod::GetOpSupport() {
+  static std::vector<KernelAttr> kernel_attr_list = {
+    KernelAttr().AddInputAttr(kNumberTypeBool).AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool),
+    KernelAttr().AddInputAttr(kNumberTypeInt8).AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8),
+    KernelAttr().AddInputAttr(kNumberTypeInt16).AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16),
+    KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
+    KernelAttr().AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
+    KernelAttr().AddInputAttr(kNumberTypeUInt8).AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8),
+    KernelAttr().AddInputAttr(kNumberTypeUInt16).AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeUInt16),
+    KernelAttr().AddInputAttr(kNumberTypeUInt32).AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32),
+    KernelAttr().AddInputAttr(kNumberTypeUInt64).AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64),
+    KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+    KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+    KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64)};
+
+  return kernel_attr_list;
+}
+
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Assign, AssignCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

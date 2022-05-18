@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -20,14 +20,20 @@ import mindspore.common.dtype as mstype
 from mindspore._checkparam import Validator
 from .optimizer import Optimizer
 from .optimizer import opt_init_args_register
+from ._dist_optimizer_registry import _register_dist_optimizer
+
 
 _momentum_opt = C.MultitypeFuncGraph("momentum_opt")
 
 
-@_momentum_opt.register("Function", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Bool", "Bool")
-def _tensor_run_opt_ext(opt, momentum, learning_rate, gradient, weight, moment, ps_parameter, cache_enable):
+@_momentum_opt.register("Function", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Bool", "Bool",
+                        "Function", "Bool")
+def _tensor_run_opt_ext(opt, momentum, learning_rate, gradient, weight, moment, ps_parameter, cache_enable,
+                        distributed_opt, use_flag):
     """Apply momentum optimizer to the weight parameter using Tensor."""
-    if ps_parameter and not cache_enable:
+    if use_flag:
+        success = F.depend(True, distributed_opt(weight, moment, learning_rate, gradient, momentum))
+    elif ps_parameter and not cache_enable:
         op_shape = P.Shape()
         _ps_pull = P.Pull()
         _ps_push = P.Push("ApplyMomentum", [])
@@ -79,7 +85,11 @@ class Momentum(Optimizer):
               If not, the `learning_rate` in optimizer will be used. Fixed and dynamic learning rate are supported.
 
             - weight_decay: Optional. If "weight_decay" in the keys, the value of corresponding weight decay
-              will be used. If not, the `weight_decay` in the optimizer will be used.
+              will be used. If not, the `weight_decay` in the optimizer will be used. It should be noted that weight
+              decay can be a constant value or a Cell. It is a Cell only when dynamic weight decay is applied. Dynamic
+              weight decay is similar to dynamic learning rate, users need to customize a weight decay schedule only
+              with global step as input, and during training, the optimizer calls the instance of WeightDecaySchedule
+              to get the weight decay value of current step.
 
             - grad_centralization: Optional. Must be Boolean. If "grad_centralization" is in the keys, the set value
               will be used. If not, the `grad_centralization` is False by default. This configuration only works on the
@@ -107,7 +117,16 @@ class Momentum(Optimizer):
 
         momentum (float): Hyperparameter of type float, means momentum for the moving average.
             It must be at least 0.0.
-        weight_decay (int, float): Weight decay (L2 penalty). It must be equal to or greater than 0.0. Default: 0.0.
+
+        weight_decay (Union[float, int, Cell]): Weight decay (L2 penalty). Default: 0.0.
+
+            - float: The fixed weight decay value. Must be equal to or greater than 0.
+
+            - int: The fixed weight decay value. Must be equal to or greater than 0. It will be converted to float.
+
+            - Cell: Weight decay is dynamic. During training, the optimizer calls the instance of
+              the Cell with step as the input to get the weight decay value of current step.
+
         loss_scale (float): A floating point value for the loss scale. It must be greater than 0.0. In general, use the
             default value. Only when `FixedLossScaleManager` is used for training and the `drop_overflow_update` in
             `FixedLossScaleManager` is set to False, then this value needs to be the same as the `loss_scale` in
@@ -161,25 +180,42 @@ class Momentum(Optimizer):
         super(Momentum, self).__init__(learning_rate, params, weight_decay, loss_scale)
         Validator.check_value_type("momentum", momentum, [float], self.cls_name)
         if isinstance(momentum, float) and momentum < 0.0:
-            raise ValueError("For 'Momentum', the argument 'momentum' should be at least 0.0, "
+            raise ValueError("For 'Momentum', the argument 'momentum' must be at least 0.0, "
                              "but got {}".format(momentum))
         self.momentum = Parameter(Tensor(momentum, mstype.float32), name="momentum")
-        self.params = self.parameters
+        self.params = self._parameters
         self.use_nesterov = Validator.check_bool(use_nesterov)
         self.moments = self.params.clone(prefix="moments", init='zeros')
         self.opt = P.ApplyMomentum(use_nesterov=self.use_nesterov)
 
+        self.distributed_opts, self.use_distributed_opt_flags =\
+        self.get_distributed_optimizer_list("momentum", use_nesterov=self.use_nesterov)
+
     def construct(self, gradients):
         params = self.params
         moments = self.moments
+        gradients = self.flatten_gradients(gradients)
         gradients = self.decay_weight(gradients)
         gradients = self.gradients_centralization(gradients)
         gradients = self.scale_grad(gradients)
         lr = self.get_lr()
         if self.is_group_lr:
             success = self.hyper_map_reverse(F.partial(_momentum_opt, self.opt, self.momentum),
-                                             lr, gradients, params, moments, self.ps_parameters, self.cache_enable)
+                                             lr, gradients, params, moments, self.ps_parameters, self.cache_enable,
+                                             self.distributed_opts, self.use_distributed_opt_flags)
         else:
             success = self.hyper_map_reverse(F.partial(_momentum_opt, self.opt, self.momentum, lr),
-                                             gradients, params, moments, self.ps_parameters, self.cache_enable)
+                                             gradients, params, moments, self.ps_parameters, self.cache_enable,
+                                             self.distributed_opts, self.use_distributed_opt_flags)
         return success
+
+
+def _create_distributed_momentum(*args, **kwargs):
+    momentum = P.ApplyMomentum(*args, **kwargs)
+    momentum.add_prim_attr("gradient_type", "dense_gradient")
+    momentum.add_prim_attr("parameter_input_index", 0)
+    momentum.add_prim_attr("gradient_input_index", 3)
+    return momentum
+
+
+_register_dist_optimizer("momentum", _create_distributed_momentum)

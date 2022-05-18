@@ -26,7 +26,7 @@ constexpr size_t kApplyMomentumInputsNum = 5;
 
 void ApplyMomentumCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
+  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
 }
 
 bool ApplyMomentumCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
@@ -35,13 +35,13 @@ bool ApplyMomentumCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &in
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kApplyMomentumInputsNum, kernel_name_);
   if (inputs[0]->size != inputs[1]->size) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the type of input 'accumulation' and 'variable' should be "
+                      << "', the type of input 'accumulation' and 'variable' must be "
                          "same, but got the memory size of 'accumulation': "
                       << inputs[1]->size << " and 'variable': " << inputs[0]->size;
   }
   if (inputs[0]->size != inputs[3]->size) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the type of input 'gradient' and 'variable' should be "
+                      << "', the type of input 'gradient' and 'variable' must be "
                          "same, but got the memory size of 'gradient': "
                       << inputs[3]->size << " and 'variable': " << inputs[0]->size;
   }
@@ -57,5 +57,28 @@ bool ApplyMomentumCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &in
   }
   return true;
 }
+
+std::vector<KernelAttr> ApplyMomentumCpuKernelMod::GetOpSupport() {
+  static std::vector<KernelAttr> kernel_attr_list = {KernelAttr()
+                                                       .AddInputAttr(kNumberTypeFloat32)
+                                                       .AddInputAttr(kNumberTypeFloat32)
+                                                       .AddInputAttr(kNumberTypeFloat32)
+                                                       .AddInputAttr(kNumberTypeFloat32)
+                                                       .AddInputAttr(kNumberTypeFloat32)
+                                                       .AddOutputAttr(kNumberTypeFloat32)
+                                                       .AddOutInRef(0, 0),
+                                                     KernelAttr()
+                                                       .AddInputAttr(kNumberTypeFloat32)
+                                                       .AddInputAttr(kNumberTypeFloat32)
+                                                       .AddInputAttr(kNumberTypeFloat32)
+                                                       .AddInputAttr(kNumberTypeFloat32)
+                                                       .AddInputAttr(kNumberTypeFloat32)
+                                                       .AddOutputAttr(kNumberTypeFloat32)
+                                                       .AddOutputAttr(kNumberTypeFloat32)
+                                                       .AddOutInRef(0, 0)};
+  return kernel_attr_list;
+}
+
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ApplyMomentum, ApplyMomentumCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

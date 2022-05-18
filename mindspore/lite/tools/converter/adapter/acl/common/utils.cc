@@ -18,10 +18,10 @@
 #include <functional>
 #include "tools/optimizer/common/gllo_utils.h"
 #include "base/base_ref.h"
-#include "base/core_ops.h"
+#include "mindspore/core/ops/core_ops.h"
 #include "abstract/dshape.h"
 #include "abstract/abstract_value.h"
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 #include "src/common/log_util.h"
 #include "ir/func_graph.h"
 #include "nnacl/op_base.h"
@@ -84,6 +84,10 @@ STATUS GetShapeVectorFromCNode(const mindspore::CNodePtr &cnode, std::vector<int
     cnode_abstract = cnode->abstract();
   }
   CHECK_NULL_RETURN(cnode_abstract);
+  if (cnode_abstract->BuildShape() == mindspore::abstract::kNoShape) {
+    *shape_vector = std::vector<int64_t>();
+    return lite::RET_OK;
+  }
   if (!mindspore::utils::isa<mindspore::abstract::AbstractTensorPtr>(cnode_abstract)) {
     MS_LOG(ERROR) << "Abstract is not abstract tensor. " << cnode->fullname_with_scope();
     return lite::RET_ERROR;
@@ -111,7 +115,7 @@ TypeId GetTypeFromNode(const AnfNodePtr &node) {
     auto cnode = node->cast<CNodePtr>();
     MS_CHECK_TRUE_MSG(cnode != nullptr, type, "cnode is nullptr.");
     if (utils::isa<abstract::AbstractTensorPtr>(cnode->abstract())) {
-      auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(cnode->abstract());
+      auto abstract_tensor = cnode->abstract()->cast<abstract::AbstractTensorPtr>();
       if (abstract_tensor == nullptr || abstract_tensor->element() == nullptr) {
         MS_LOG(WARNING) << "Abstract_tensor or abstract_tensor->element() is nullptr.";
         return type;

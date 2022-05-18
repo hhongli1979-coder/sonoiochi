@@ -30,7 +30,7 @@ namespace ascend {
 class AscendMemAdapter {
  public:
   static AscendMemAdapter &GetInstance() {
-    static AscendMemAdapter instance;
+    static AscendMemAdapter instance{};
     return instance;
   }
 
@@ -39,16 +39,19 @@ class AscendMemAdapter {
 
   uint8_t *MallocStaticDevMem(size_t size, const std::string &tag = "");
   uint8_t *MallocDynamicDevMem(size_t size, const std::string &tag = "");
-  bool FreeStaticDevMem(void *devPtr) { return true; }
+  bool FreeStaticDevMem(void *) const { return true; }
   void ResetDynamicMemory();
 
-  uint64_t FreeDevMemSize() { return static_mem_offset_ - max_dynamic_mem_offset_; }
-  uint64_t MaxHbmSizeForMs() { return max_available_ms_hbm_size_; }
-  uint64_t GetMsUsedHbmSize() { return ms_used_hbm_size_; }
-  std::string DevMemStatistics();
-  std::string DevMemDetailInfo();
+  static size_t GetRoundUpAlignSize(size_t input_size);
+
+  [[nodiscard]] uint64_t FreeDevMemSize() const { return static_mem_offset_ - max_dynamic_mem_offset_; }
+  [[nodiscard]] uint64_t MaxHbmSizeForMs() const { return max_available_ms_hbm_size_; }
+  [[nodiscard]] uint64_t GetMsUsedHbmSize() const { return ms_used_hbm_size_; }
+  std::string DevMemStatistics() const;
+  std::string DevMemDetailInfo() const;
 
  private:
+  AscendMemAdapter() = default;
   struct MemoryBlock {
     MemoryBlock(void *ptr, const size_t size, const std::string &tag) {
       mem_ptr = ptr;
@@ -62,7 +65,7 @@ class AscendMemAdapter {
   };
 
   uint8_t *MallocFromRts(size_t size);
-  bool FreeToRts(void *devPtr);
+  bool FreeToRts(void *devPtr) const;
   size_t GetDeviceMemSizeFromContext();
 
   bool initialized_{false};
@@ -86,6 +89,7 @@ class AscendMemAdapter {
   // static memory info, from a high address to a low address
   uint64_t static_mem_offset_{0};
   std::vector<std::shared_ptr<MemoryBlock>> static_memory_block_list_;
+  static size_t GetRoundDownAlignSize(size_t input_size);
 };
 }  // namespace ascend
 }  // namespace device

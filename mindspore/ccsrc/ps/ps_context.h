@@ -23,6 +23,7 @@
 #include "ps/constants.h"
 #include "ps/core/cluster_metadata.h"
 #include "ps/core/cluster_config.h"
+#include "include/backend/visible.h"
 
 namespace mindspore {
 namespace ps {
@@ -40,6 +41,7 @@ constexpr char kPWEncryptType[] = "PW_ENCRYPT";
 constexpr char kStablePWEncryptType[] = "STABLE_PW_ENCRYPT";
 constexpr char kNotEncryptType[] = "NOT_ENCRYPT";
 constexpr char kDSEncryptType[] = "SIGNDS";
+constexpr char kNoCompressType[] = "NO_COMPRESS";
 
 // Use binary data to represent federated learning server's context so that we can judge which round resets the
 // iteration. From right to left, each bit stands for:
@@ -54,7 +56,7 @@ const std::map<uint32_t, ResetterRound> kServerContextToResetRoundMap = {{0b0010
                                                                          {0b1100, ResetterRound::kPushMetrics},
                                                                          {0b0100, ResetterRound::kPushMetrics}};
 
-class PSContext {
+class BACKEND_EXPORT PSContext {
  public:
   ~PSContext() = default;
   PSContext(PSContext const &) = delete;
@@ -230,6 +232,30 @@ class PSContext {
   void set_global_iteration_time_window(const uint64_t &global_iteration_time_window);
   uint64_t global_iteration_time_window() const;
 
+  void set_upload_compress_type(const std::string &upload_compress_type);
+  std::string upload_compress_type() const;
+
+  void set_upload_sparse_rate(float upload_sparse_rate);
+  float upload_sparse_rate() const;
+
+  void set_download_compress_type(const std::string &download_compress_type);
+  std::string download_compress_type() const;
+
+  std::string checkpoint_dir() const;
+  void set_checkpoint_dir(const std::string &checkpoint_dir);
+
+  void set_instance_name(const std::string &instance_name);
+  const std::string &instance_name() const;
+
+  void set_participation_time_level(const std::string &participation_time_level);
+  const std::string &participation_time_level();
+
+  void set_continuous_failure_times(uint32_t continuous_failure_times);
+  uint32_t continuous_failure_times();
+
+  // Whether distributed MindRT is enabled.
+  bool enable_distributed_mindrt() const;
+
  private:
   PSContext()
       : ps_enabled_(false),
@@ -282,7 +308,14 @@ class PSContext {
         client_password_(""),
         server_password_(""),
         http_url_prefix_(""),
-        global_iteration_time_window_(21600000) {}
+        global_iteration_time_window_(3600000),
+        upload_compress_type_(kNoCompressType),
+        upload_sparse_rate_(0.4f),
+        download_compress_type_(kNoCompressType),
+        checkpoint_dir_(""),
+        instance_name_(""),
+        participation_time_level_("5,15"),
+        continuous_failure_times_(10) {}
   bool ps_enabled_;
   bool is_worker_;
   bool is_pserver_;
@@ -415,6 +448,24 @@ class PSContext {
 
   // The time window of startFLJob round in millisecond.
   uint64_t global_iteration_time_window_;
+
+  // Hyper parameters for upload compression.
+  std::string upload_compress_type_;
+  float upload_sparse_rate_;
+  // Hyper parameters for download compression.
+  std::string download_compress_type_;
+
+  // directory of server checkpoint
+  std::string checkpoint_dir_;
+
+  // The name of instance
+  std::string instance_name_;
+
+  // The participation time level
+  std::string participation_time_level_;
+
+  // The times of iteration continuous failure
+  uint32_t continuous_failure_times_;
 };
 }  // namespace ps
 }  // namespace mindspore

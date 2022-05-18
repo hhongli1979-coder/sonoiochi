@@ -14,18 +14,16 @@
  * limitations under the License.
  */
 #include "plugin/device/cpu/kernel/hsv_to_rgb_cpu_kernel.h"
-#include <cmath>
 #include <vector>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
-template <typename T>
-void HSVToRGBCpuKernelMod<T>::InitKernel(const CNodePtr &kernel_node) {
+void HSVToRGBCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   const size_t kNumDims = 3;
-  const size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
-  const size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
+  const size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
+  const size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
   if (input_num != kInputNum) {
     MS_LOG(EXCEPTION) << "Needs " << kInputNum << " input, but got " << input_num << ".";
   }
@@ -39,12 +37,12 @@ void HSVToRGBCpuKernelMod<T>::InitKernel(const CNodePtr &kernel_node) {
   }
 }
 
-template <typename T>
 template <typename T1>
-void HSVToRGBCpuKernelMod<T>::ConvertOnePixel(T1 h, T1 s, T1 v, T1 *r, T1 *g, T1 *b) {
+void HSVToRGBCpuKernelMod::ConvertOnePixel(T1 h, T1 s, T1 v, T1 *r, T1 *g, T1 *b) {
+  const T1 kNumber6 = 6;
   T1 c = s * v;
   T1 m = v - c;
-  T1 dh = h * 6;
+  T1 dh = h * kNumber6;
   T1 rr, gg, bb;
   const int32_t h_category = static_cast<int32_t>(std::floor(dh));
   T1 fmodu = std::abs(dh);
@@ -101,9 +99,8 @@ void HSVToRGBCpuKernelMod<T>::ConvertOnePixel(T1 h, T1 s, T1 v, T1 *r, T1 *g, T1
   *b = bb + m;
 }
 
-template <typename T>
 template <typename T1>
-void HSVToRGBCpuKernelMod<T>::ComputeFloat(void *input, void *output, int64_t pixel_num) {
+void HSVToRGBCpuKernelMod::ComputeFloat(void *input, void *output, int64_t pixel_num) {
   T1 *input_ptr = reinterpret_cast<T1 *>(input);
   T1 *output_ptr = reinterpret_cast<T1 *>(output);
   auto shard_hsv_to_rgb = [&input_ptr, &output_ptr, this](size_t start, size_t end) {
@@ -121,11 +118,10 @@ void HSVToRGBCpuKernelMod<T>::ComputeFloat(void *input, void *output, int64_t pi
       ConvertOnePixel<T1>(*h, *s, *v, r, g, b);
     }
   };
-  CPUKernelUtils::ParallelFor(shard_hsv_to_rgb, pixel_num);
+  CPUKernelUtils::ParallelFor(shard_hsv_to_rgb, static_cast<size_t>(pixel_num));
 }
 
-template <typename T>
-void HSVToRGBCpuKernelMod<T>::ComputeHalf(void *input, void *output, int64_t pixel_num) {
+void HSVToRGBCpuKernelMod::ComputeHalf(void *input, void *output, int64_t pixel_num) {
   float16 *input_ptr = reinterpret_cast<float16 *>(input);
   float16 *output_ptr = reinterpret_cast<float16 *>(output);
   auto shard_hsv_to_rgb = [&input_ptr, &output_ptr, this](size_t start, size_t end) {
@@ -144,12 +140,11 @@ void HSVToRGBCpuKernelMod<T>::ComputeHalf(void *input, void *output, int64_t pix
       output_ptr[pixel_stride * i + third_value] = float16(tmp[third_value]);
     }
   };
-  CPUKernelUtils::ParallelFor(shard_hsv_to_rgb, pixel_num);
+  CPUKernelUtils::ParallelFor(shard_hsv_to_rgb, static_cast<size_t>(pixel_num));
 }
 
-template <typename T>
-bool HSVToRGBCpuKernelMod<T>::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                                     const std::vector<AddressPtr> &outputs) {
+bool HSVToRGBCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+                                  const std::vector<AddressPtr> &outputs) {
   const int64_t pixel_num =
     accumulate(shape.begin(), shape.end(), static_cast<int64_t>(1), [=](int64_t a, int64_t b) { return a * b; }) / 3;
   void *input = inputs[0]->addr;
@@ -166,9 +161,10 @@ bool HSVToRGBCpuKernelMod<T>::Launch(const std::vector<AddressPtr> &inputs, cons
       break;
     default:
       MS_LOG(EXCEPTION) << "Input Tensor data type is not surpported.";
-      break;
   }
   return true;
 }
+
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, HSVToRGB, HSVToRGBCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

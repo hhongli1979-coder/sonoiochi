@@ -19,17 +19,17 @@
 #include <algorithm>
 #include <memory>
 #include <string>
-#include <utility>
 #include <vector>
-#include "backend/common/session/anf_runtime_algorithm.h"
 #include "runtime/device/kernel_info.h"
 #include "utils/ms_utils.h"
+#include "include/common/utils/anfalgo.h"
+#include "common/graph_kernel/reshape_reduce_for_cse.h"
 
 namespace mindspore::graphkernel {
 namespace {
 bool IsCNodePrimitveEqual(const CNodePtr &main, const CNodePtr &node, const std::vector<PrimitivePtr> &black_list) {
-  auto main_primitive = AnfAlgo::GetCNodePrimitive(main);
-  auto node_primitive = AnfAlgo::GetCNodePrimitive(node);
+  auto main_primitive = common::AnfAlgo::GetCNodePrimitive(main);
+  auto node_primitive = common::AnfAlgo::GetCNodePrimitive(node);
   if (main_primitive != nullptr && node_primitive != nullptr) {
     // Some ops such as Reshape is not real op, cse these type will not get gain. And for ops fusion, keep these op
     // alone can prevent some redundant output case (input -> reshape -> output).
@@ -40,8 +40,8 @@ bool IsCNodePrimitveEqual(const CNodePtr &main, const CNodePtr &node, const std:
     }
     auto main_attrs = main_primitive->attrs();
     auto node_attrs = node_primitive->attrs();
-    std::vector<std::string> exclude_attrs{"IsFeatureMapOutput", "IsFeatureMapInputList", "pri_format", "input_names",
-                                           "output_names"};
+    std::vector<std::string> exclude_attrs{"IsFeatureMapOutput", "IsFeatureMapInputList", "pri_format",  "input_names",
+                                           "output_names",       "in_strategy",           "out_strategy"};
     for (auto &attr : exclude_attrs) {
       auto main_attrs_iter = main_attrs.find(attr);
       if (main_attrs_iter != main_attrs.end()) {
@@ -62,7 +62,7 @@ bool GraphKernelBackendCSE::CheckEqualKernelBuildInfo(const AnfNodePtr &main, co
   MS_EXCEPTION_IF_NULL(main);
   MS_EXCEPTION_IF_NULL(node);
 
-  if (!AnfAlgo::IsNodeInGraphKernel(main)) {
+  if (!common::AnfAlgo::IsNodeInGraphKernel(main)) {
     return BackendCSE::CheckEqualKernelBuildInfo(main, node);
   }
 
@@ -98,10 +98,6 @@ bool GraphKernelBackendCSE::CheckEqualCnodeInputs(const AnfNodePtr &main, const 
   auto c_node = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(c_node);
 
-  if (!AnfAlgo::IsNodeInGraphKernel(c_main)) {
-    return BackendCSE::CheckEqualCnodeInputs(main, node);
-  }
-
   const auto &inp1 = c_main->inputs();
   const auto &inp2 = c_node->inputs();
   if (inp1.size() != inp2.size()) {
@@ -119,15 +115,28 @@ bool GraphKernelBackendCSE::CheckEqualCnodeInputs(const AnfNodePtr &main, const 
   return IsCNodePrimitveEqual(c_main, c_node, black_list_);
 }
 
+bool CseForSingleGraph(const std::shared_ptr<GraphKernelBackendCSE> &graphkernel_backend_cse,
+                       const std::shared_ptr<ReshapeReduceForCSE> &reshape_reduce, const FuncGraphPtr &fg) {
+  bool continue_cse = true;
+  bool has_change = false;
+  while (continue_cse) {
+    has_change = graphkernel_backend_cse->Cse(fg, fg->manager()) || has_change;
+    continue_cse = reshape_reduce->Run(fg);
+    has_change = has_change || continue_cse;
+  }
+  return has_change;
+}
+
 bool GraphKernelCSE::Run(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   auto graphkernel_backend_cse = std::make_shared<GraphKernelBackendCSE>(black_list_);
-  auto changed = graphkernel_backend_cse->Cse(func_graph, func_graph->manager());
+  auto reshape_reduce = std::make_shared<ReshapeReduceForCSE>();
+  auto changed = CseForSingleGraph(graphkernel_backend_cse, reshape_reduce, func_graph);
   auto nodes = TopoSort(func_graph->get_return());
   for (auto node : nodes) {
     auto graph_kernel_fg = GetCNodeFuncGraph(node);
     if (graph_kernel_fg != nullptr) {
-      changed = graphkernel_backend_cse->Cse(graph_kernel_fg, graph_kernel_fg->manager()) || changed;
+      changed = CseForSingleGraph(graphkernel_backend_cse, reshape_reduce, graph_kernel_fg) || changed;
     }
   }
   return changed;

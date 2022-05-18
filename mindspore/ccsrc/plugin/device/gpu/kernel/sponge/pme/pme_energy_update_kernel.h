@@ -24,13 +24,13 @@
 #include <vector>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/hal/device/cuda_common.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
 #include "plugin/device/gpu/kernel/cuda_impl/sponge/pme/pme_energy_update_impl.cuh"
 
 namespace mindspore {
 namespace kernel {
 template <typename T, typename T1>
-class PMEEnergyUpdateGpuKernelMod : public NativeGpuKernelMod {
+class PMEEnergyUpdateGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   PMEEnergyUpdateGpuKernelMod() : ele_uint_crd(1) {}
   ~PMEEnergyUpdateGpuKernelMod() override = default;

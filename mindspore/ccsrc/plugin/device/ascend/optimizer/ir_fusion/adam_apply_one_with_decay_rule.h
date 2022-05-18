@@ -20,7 +20,7 @@
 #include <memory>
 #include <string>
 #include "backend/common/optimizer/optimizer.h"
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 namespace mindspore {
 namespace opt {
 class AdamApplyOneWithDecayRule : public PatternProcessPass {
@@ -106,6 +106,15 @@ class AdamApplyOneWithDecayRuleCond5 : public AdamApplyOneWithDecayRule {
       : AdamApplyOneWithDecayRule("adam_apply_one_with_decay_rule_cond5", multigraph) {}
 
   ~AdamApplyOneWithDecayRuleCond5() override = default;
+  const BaseRef DefinePattern() const override;
+};
+
+class AdamApplyOneWithDecayRuleCond6 : public AdamApplyOneWithDecayRule {
+ public:
+  explicit AdamApplyOneWithDecayRuleCond6(bool multigraph = true)
+      : AdamApplyOneWithDecayRule("adam_apply_one_with_decay_rule_cond6", multigraph) {}
+
+  ~AdamApplyOneWithDecayRuleCond6() override = default;
   const BaseRef DefinePattern() const override;
 };
 

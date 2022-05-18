@@ -57,12 +57,12 @@ def _cal_reshape(x_shape, rep, axis):
 
 def repeat_elements(x, rep, axis=0):
     """
-    Repeat elements of a tensor along an axis, like np.repeat.
+    Repeat elements of a tensor along an axis, like `np.repeat` .
 
     Args:
         x (Tensor): The tensor to repeat values for. Must be of type: float16,
             float32, int8, uint8, int16, int32, or int64.
-        rep (int): The number of times to repeat, must be positive, required.
+        rep (int): The number of times to repeat, must be positive.
         axis (int): The axis along which to repeat, default 0.
 
     Outputs:
@@ -122,19 +122,19 @@ tensor_operator_registry.register('repeat_elements', repeat_elements)
 def _check_sequence_mask_input_len(input_shape, prim_name=None):
     msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
     if not input_shape:
-        raise ValueError(f"{msg_prefix} input_shape should be greater than 0, but got {input_shape}.")
+        raise ValueError(f"{msg_prefix} input_shape must be greater than 0, but got {input_shape}.")
     # broadcast only supports 7d shape
     shape_size = len(input_shape)
     if shape_size >= 7:
-        raise ValueError(f"{msg_prefix} dimension of input_shape should be less than 7, but got {shape_size}d.")
+        raise ValueError(f"{msg_prefix} dimension of input_shape must be less than 7, but got {shape_size}d.")
 
 
 def sequence_mask(lengths, maxlen=None):
     """
     Returns a mask tensor representing the first N positions of each cell.
 
-    If lengths has shape [d_1, d_2, ..., d_n], then the resulting tensor mask has type and shape
-    [d_1, d_2, ..., d_n, maxlen], with mask[i_1, i_2, ..., i_n, j] = (j < lengths[i_1, i_2, ..., i_n])
+    If `lengths` has shape (d_1, d_2, ..., d_n), then the resulting tensor mask has type and shape
+    (d_1, d_2, ..., d_n, maxlen), with mask[i_1, i_2, ..., i_n, j] = (j < lengths[i_1, i_2, ..., i_n])
 
     Args:
         lengths (Tensor): Tensor to calculate the mask for. All values in this tensor should be
@@ -143,7 +143,7 @@ def sequence_mask(lengths, maxlen=None):
             type as elements in `lengths`. Default is None.
 
     Outputs:
-        One mask tensor of shape lengths.shape + (maxlen,).
+        One mask tensor of shape `lengths.shape + (maxlen,)` .
 
     Raises:
         TypeError: If `lengths` is not a Tensor.
@@ -208,6 +208,7 @@ def sequence_mask(lengths, maxlen=None):
     mask = expand_op(lengths, -1)
     result = range_vector < mask
     return result
+
 
 def masked_fill(inputs, mask, value):
     masked_value = P.Fill()(inputs.dtype, inputs.shape, value)

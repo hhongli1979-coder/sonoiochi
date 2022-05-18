@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,17 +17,16 @@
 
 #include "minddata/dataset/kernels/ir/vision/hwc_to_chw_ir.h"
 
-#ifndef ENABLE_ANDROID
 #include "minddata/dataset/kernels/image/hwc_to_chw_op.h"
-#endif
 
 #include "minddata/dataset/kernels/ir/validators.h"
 
 namespace mindspore {
 namespace dataset {
 namespace vision {
-#ifndef ENABLE_ANDROID
 // HwcToChwOperation
+HwcToChwOperation::HwcToChwOperation() : TensorOperation() {}
+
 HwcToChwOperation::~HwcToChwOperation() = default;
 
 std::string HwcToChwOperation::Name() const { return kHwcToChwOperation; }
@@ -40,7 +39,6 @@ Status HwcToChwOperation::from_json(nlohmann::json op_params, std::shared_ptr<Te
   *operation = std::make_shared<vision::HwcToChwOperation>();
   return Status::OK();
 }
-#endif
 }  // namespace vision
 }  // namespace dataset
 }  // namespace mindspore

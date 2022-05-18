@@ -23,8 +23,8 @@
 #include <utility>
 #include <set>
 #include "schema/inner/model_generated.h"
-#include "src/lite_kernel.h"
-#include "src/lite_model.h"
+#include "src/runtime/kernel_exec.h"
+#include "src/runtime/lite_model.h"
 #include "include/train/train_cfg.h"
 
 namespace mindspore {
@@ -45,7 +45,7 @@ class TrainExport {
  public:
   explicit TrainExport(const std::string file_name) : file_name_(file_name) {}
   virtual ~TrainExport();
-  int ExportNet(const std::vector<mindspore::kernel::LiteKernel *> &kernels,
+  int ExportNet(const std::vector<mindspore::kernel::KernelExec *> &kernels,
                 const std::vector<mindspore::lite::Tensor *> &tensors, const std::vector<std::string> &output_names,
                 const Model *model, QuantizationType quant_type);
   int ExportInit(const std::string model_name, std::string version);
@@ -68,26 +68,27 @@ class TrainExport {
   bool IsNodeNonDepend(const std::unique_ptr<schema::CNodeT> &node, const std::vector<size_t> &sinked_tensor_idxes);
   int TopologicalSort();
   void PrepareRemap(int offset);
-  Model::Node *FindNode(const mindspore::kernel::LiteKernel *kernel, const Model *model);
-  std::unique_ptr<schema::TensorT> CreateTensor(const Tensor *tensor, schema::Tensor *scTensor, int preferred_dim);
-  std::unique_ptr<schema::CNodeT> CreateCNode(const mindspore::kernel::LiteKernel *kernel,
+  Model::Node *FindNode(const mindspore::kernel::KernelExec *kernel, const Model *model);
+  std::unique_ptr<schema::TensorT> CreateTensor(const Tensor *tensor, schema::Tensor *scTensor, int preferred_dim,
+                                                const int tensor_quant_type);
+  std::unique_ptr<schema::CNodeT> CreateCNode(const mindspore::kernel::KernelExec *kernel,
                                               std::vector<uint32_t> inputIndex, std::vector<uint32_t> outputIndex,
                                               const Model *model);
   bool IsInputTensor(const schema::TensorT &t);
-  int CreateAndAddCNode(const mindspore::kernel::LiteKernel *kernel, std::vector<uint32_t> inputIndex,
+  int CreateAndAddCNode(const mindspore::kernel::KernelExec *kernel, std::vector<uint32_t> inputIndex,
                         std::vector<uint32_t> outputIndex, const Model *model);
   std::unique_ptr<schema::CNodeT> CreateTransformNode(std::vector<uint32_t> inputIndex,
                                                       std::vector<uint32_t> outputIndex, size_t id);
   std::unique_ptr<schema::TensorT> CreateTransformTensor(size_t id);
   std::unique_ptr<schema::TensorT> CreateTransformConst(size_t last_id);
   int AddTransform();
-  bool NeedQuantization(const mindspore::lite::Tensor *tensor);
+  bool NeedQuantization(const mindspore::lite::Tensor *tensor, const int tensor_quant_type);
   int ExportTensor(const Model *model, const std::vector<mindspore::lite::Tensor *> &tensors, int offset,
                    const std::vector<std::pair<size_t, tensor_info>> &map_index,
                    const std::vector<std::string> &output_names, const std::set<size_t> &out_set);
   virtual int QuantTensorData(schema::TensorT *dest_tensor, const mindspore::lite::Tensor *src_tensor,
                               int preferred_dim);
-  mindspore::schema::QuantType GetNodeQuantType(const mindspore::kernel::LiteKernel *kernel);
+  mindspore::schema::QuantType GetNodeQuantType(const mindspore::kernel::KernelExec *kernel);
   void TagQuantizedNodes();
   QuantizationType quant_type_;
 };

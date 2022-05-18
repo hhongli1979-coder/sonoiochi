@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -21,7 +21,7 @@ import math
 import numpy as np
 
 from mindspore import log as logger
-from .serialization import save_checkpoint
+from .serialization import save_checkpoint, load_checkpoint
 from .callback._checkpoint import ModelCheckpoint
 from .callback._checkpoint import _chg_ckpt_file_name_if_same_exist
 from ..common.tensor import Tensor
@@ -31,16 +31,18 @@ from .callback import _InternalCallbackParam, RunContext, _CallbackManager, Call
 from .. import context
 from ..parallel._utils import _get_parallel_mode, _get_device_num, _get_global_rank, \
     _get_parameter_broadcast, _device_number_check, _parameter_broadcast_check, _parallel_predict_check
-from ..parallel._ps_context import _is_role_pserver, _is_role_sched
+from ..parallel._ps_context import _is_role_worker, _is_role_pserver, _is_role_sched, _is_ps_mode, _cache_enable, \
+                                   _enable_distributed_mindrt
 from ..nn.metrics import Loss
 from .. import nn
 from ..boost import AutoBoost
 from ..context import ParallelMode
 from ..parallel._cost_model_context import _set_multi_subgraphs
+from ..parallel._recovery_context import _set_recovery_context, _get_recovery_context
 from .dataset_helper import DatasetHelper, connect_network_with_dataset
 from . import amp
 from ..common.api import _pynative_executor, _cell_graph_executor
-
+from ..dataset.engine.datasets import _set_training_dataset, _reset_training_dataset
 
 def _transfer_tensor_to_tuple(inputs):
     """
@@ -93,6 +95,11 @@ class Model:
 
     `Model` groups layers into an object with training and inference features based on the arguments.
 
+    Note:
+        If use mixed precision functions, need to set parameter `optimizer` at the same time,
+        otherwise mixed precision functions do not take effect.
+        When uses mixed precision functions, `global_step` in optimizer may be different from `cur_step_num` in Model.
+
     Args:
         network (Cell): A training or testing network.
         loss_fn (Cell): Objective function. If `loss_fn` is None, the `network` should contain the calculation of loss
@@ -117,7 +124,7 @@ class Model:
             - "O2": Cast network to float16, keep BatchNorm run in float32, using dynamic loss scale.
             - "O3": Cast network to float16, the BatchNorm is also cast to float16, loss scale will not be used.
             - auto: Set level to recommended level in different devices. Set level to "O2" on GPU, set
-              level to "O3" on Ascend. The recommended level is chosen by the export experience, not applicable to all
+              level to "O3" on Ascend. The recommended level is chosen by the expert experience, not applicable to all
               scenarios. User should specify the level for special network.
 
             "O2" is recommended on GPU, "O3" is recommended on Ascend.
@@ -165,8 +172,9 @@ class Model:
         >>> loss = nn.SoftmaxCrossEntropyWithLogits()
         >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
         >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics=None)
-        >>> # For details about how to build the dataset, please refer to the tutorial
-        >>> # document on the official website.
+        >>> # For details about how to build the dataset, please refer to the function `create_dataset` in tutorial
+        >>> # document on the official website:
+        >>> # https://www.mindspore.cn/tutorials/zh-CN/master/beginner/quick_start.html
         >>> dataset = create_custom_dataset()
         >>> model.train(2, dataset)
     """
@@ -198,6 +206,7 @@ class Model:
         self._build_predict_network()
         self._current_epoch_num = 0
         self._current_step_num = 0
+        self.epoch_iter = 0
 
     def _check_for_graph_cell(self, kwargs):
         """Check for graph cell"""
@@ -287,6 +296,8 @@ class Model:
             if self._optimizer is None:
                 # In this case, multiple optimizer(s) is supposed to be included in 'self._network'
                 _set_multi_subgraphs()
+        if self._network.get_inputs() is not None:
+            network.set_inputs(*self._network.get_inputs())
         return network
 
     def _build_eval_network(self, metrics, eval_network, eval_indexes):
@@ -387,6 +398,10 @@ class Model:
         if dataset_sink_mode:
             network = connect_network_with_dataset(network, dataset_helper)
 
+        if is_train:
+            _set_training_dataset(dataset_helper)  # pylint: disable=W0212
+
+
         network.set_train(is_train)
         network.phase = phase
 
@@ -475,8 +490,19 @@ class Model:
                 eval_network.compile(*inputs)
                 break
 
+    @staticmethod
+    def _transform_callbacks(callbacks):
+        """Transform callback to a list."""
+        if callbacks is None:
+            return []
+
+        if isinstance(callbacks, Iterable):
+            return list(callbacks)
+
+        return [callbacks]
+
     @_save_final_ckpt
-    def _train(self, epoch, train_dataset, callbacks=None, dataset_sink_mode=True, sink_size=-1):
+    def _train(self, epoch, train_dataset, callbacks=None, dataset_sink_mode=True, sink_size=-1, initial_epoch=0):
         """
         Training.
 
@@ -493,6 +519,8 @@ class Model:
                                       Configure pynative mode or CPU, the training process will be performed with
                                       dataset not sink.
             sink_size (int): Control the amount of data in each sink. Default: -1.
+            initial_epoch (int): Epoch at which to start train, it useful for resuming a previous training run.
+                                 Default: 0.
         """
         epoch = Validator.check_positive_int(epoch)
         if self._parameter_broadcast:
@@ -500,7 +528,7 @@ class Model:
 
         cb_params = _InternalCallbackParam()
         cb_params.train_network = self._train_network
-        cb_params.epoch_num = epoch
+        cb_params.epoch_num = epoch - initial_epoch
         if dataset_sink_mode and sink_size > 0:
             cb_params.batch_num = sink_size
         else:
@@ -517,33 +545,26 @@ class Model:
             callbacks = cb_params.list_callback
         cb_params.train_dataset_element = None
         cb_params.network = self._network
-        if _is_role_pserver() or _is_role_sched():
+        if (_is_role_pserver() and not _enable_distributed_mindrt()) or _is_role_sched():
             epoch = 1
+        cb_params.last_save_ckpt_step = None
+        cb_params.latest_ckpt_file = None
 
         # build callback list
         with _CallbackManager(callbacks) as list_callback:
             self._check_reuse_dataset(train_dataset)
             if not dataset_sink_mode:
-                self._train_process(epoch, train_dataset, list_callback, cb_params)
+                self._train_process(epoch, train_dataset, list_callback, cb_params, initial_epoch)
             elif context.get_context("device_target") == "CPU":
-                logger.warning("The CPU cannot support dataset sink mode currently."
-                               "So the training process will be performed with dataset not sink.")
-                self._train_process(epoch, train_dataset, list_callback, cb_params)
+                logger.info("The CPU cannot support dataset sink mode currently."
+                            "So the training process will be performed with dataset not sink.")
+                self._train_process(epoch, train_dataset, list_callback, cb_params, initial_epoch)
             else:
-                self._train_dataset_sink_process(epoch, train_dataset, list_callback, cb_params, sink_size)
+                self._train_dataset_sink_process(epoch, train_dataset, list_callback,
+                                                 cb_params, sink_size, initial_epoch)
 
-    @staticmethod
-    def _transform_callbacks(callbacks):
-        """Transform callback to a list."""
-        if callbacks is None:
-            return []
-
-        if isinstance(callbacks, Iterable):
-            return list(callbacks)
-
-        return [callbacks]
-
-    def _train_dataset_sink_process(self, epoch, train_dataset, list_callback=None, cb_params=None, sink_size=-1):
+    def _train_dataset_sink_process(self, epoch, train_dataset, list_callback=None, cb_params=None,
+                                    sink_size=-1, initial_epoch=0):
         """
         Training process. The data would be passed to network through dataset channel.
 
@@ -557,13 +578,15 @@ class Model:
             list_callback (Callback): Executor of callback list. Default: None.
             cb_params (_InternalCallbackParam): Callback parameters. Default: None.
             sink_size (int): Control the amount of data in each sink. Default: -1.
+            initial_epoch (int): Epoch at which to start train, it useful for resuming a previous training run.
+                                 Default: 0.
         """
         is_graph = (context.get_context("mode") == context.GRAPH_MODE)
         if sink_size == -1:
-            epoch_num = epoch
+            epoch_num = epoch - initial_epoch
         else:
-            epoch_num = math.ceil(epoch * sink_size / train_dataset.get_dataset_size())
-            train_dataset.__total_batch__ = epoch * sink_size
+            epoch_num = math.ceil(epoch * sink_size / train_dataset.get_dataset_size()) - initial_epoch
+            train_dataset.__total_batch__ = (epoch - initial_epoch) * sink_size
 
         cb_params.cur_step_num = 0
         cb_params.dataset_sink_mode = True
@@ -571,12 +594,18 @@ class Model:
         run_context = RunContext(cb_params)
         list_callback.begin(run_context)
         # used to stop training for early stop, such as stopAtTIme or stopATStep
-        should_stop = False
         dataset_helper = None
         if hasattr(train_dataset, '_dataset_helper'):
             dataset_helper = train_dataset._dataset_helper
-        for i in range(epoch):
-            cb_params.cur_epoch_num = i + 1
+
+        self.epoch_iter = 0
+
+        self._check_enable_recovery()
+        # Used to check whether need perform recovery for process which is restarted.
+        self._check_need_load_ckpt(cb_params, train_dataset.get_dataset_size(), sink_size)
+
+        while self.epoch_iter < (epoch - initial_epoch):
+            cb_params.cur_epoch_num = self.epoch_iter + 1 + initial_epoch
             self._current_epoch_num = cb_params.cur_epoch_num
             self._current_step_num = 0
             list_callback.epoch_begin(run_context)
@@ -589,7 +618,12 @@ class Model:
 
             cb_params.train_network = train_network
 
-            # for data sink dataset_helper only iter once, other wise iter epoch_size times.
+            # Perform recovery for process which is restarted.
+            self._reset_training_step_for_abnormal_process(cb_params)
+            # Perform recovery for process which is not restarted.
+            self._reset_training_step_for_normal_process(cb_params, dataset_helper)
+
+            # For data sink dataset_helper only iter once, other wise iter epoch_size times.
             for inputs in dataset_helper:
                 if is_graph:
                     cb_params.cur_step_num += dataset_helper.sink_size()
@@ -600,21 +634,125 @@ class Model:
                 list_callback.step_begin(run_context)
                 outputs = train_network(*inputs)
                 cb_params.net_outputs = outputs
-                list_callback.step_end(run_context)
-                if _is_role_pserver() or _is_role_sched():
+                # In disaster recovery scenarios, need not to execute callbacks if this step executes failed.
+                need_exec_callback_step_end = not (self.enable_recovery and _get_recovery_context("need_reset"))
+                if need_exec_callback_step_end:
+                    list_callback.step_end(run_context)
+
+                if (_is_role_pserver() and not _enable_distributed_mindrt()) or _is_role_sched():
                     os._exit(0)
 
             dataset_helper.continue_send()
-            list_callback.epoch_end(run_context)
-            should_stop = should_stop or run_context.get_stop_requested()
+            # In disaster recovery scenarios, need not to execute callbacks if this epoch executes failed.
+            need_exec_callback_epoch_end = not (self.enable_recovery and _get_recovery_context("need_reset"))
+            if need_exec_callback_epoch_end:
+                list_callback.epoch_end(run_context)
+
+            should_stop = run_context.get_stop_requested()
             if should_stop:
                 break
+
+            need_reset_to_beginning = self.enable_recovery and _get_recovery_context("need_reset")\
+                                      and not _get_recovery_context("latest_ckpt_file")
+            self.epoch_iter += 1
+            if need_reset_to_beginning:
+                self.epoch_iter = 0
+                cb_params.cur_step_num = 0
+
         dataset_helper.stop_send()
         dataset_helper.release()
 
         list_callback.end(run_context)
 
-    def _train_process(self, epoch, train_dataset, list_callback=None, cb_params=None):
+    def _check_enable_recovery(self):
+        """
+        Check whether enable recovery and execution mode consistency.
+        """
+
+        enable_recovery = _get_recovery_context("enable_recovery")
+        if not enable_recovery:
+            self.enable_recovery = False
+        else:
+            if context.get_context("mode") != context.GRAPH_MODE:
+                raise RuntimeError("Recovery for training only support graph mode currently.")
+            self.enable_recovery = enable_recovery and _is_role_worker()
+
+    def _check_need_load_ckpt(self, cb_params, dataset_size, sink_size=-1):
+        """
+        Check whether need to load checkpoint after abnormal process restart.
+
+        Args:
+            cb_params (_InternalCallbackParam): Callback parameters.
+            dataset_size (int): The number of batches in a dataset.
+            sink_size (int): Control the amount of data in each sink. Default: -1.
+        """
+
+        if not self.enable_recovery:
+            self.need_load_ckpt = False
+
+        cb_params.latest_ckpt_file = _get_recovery_context("latest_ckpt_file")
+        if cb_params.latest_ckpt_file:
+            recovery_epoch_num = _get_recovery_context("latest_ckpt_epoch")
+            recovery_step_num = _get_recovery_context("latest_ckpt_step")
+            dataset_sink_size = sink_size if sink_size > 0 else dataset_size
+            cb_params.cur_step_num = (recovery_epoch_num - 1) * dataset_sink_size + recovery_step_num
+            cb_params.last_save_ckpt_step = cb_params.cur_step_num
+            self.epoch_iter = recovery_epoch_num
+            self.need_load_ckpt = True
+        else:
+            self.need_load_ckpt = False
+
+    def _reset_training_step_for_abnormal_process(self, cb_params):
+        """
+        Execute recovery for abnormal exit process when restart.
+
+        Args:
+            cb_params (_InternalCallbackParam): Callback parameters.
+        """
+
+        if self.need_load_ckpt:
+            try:
+                load_checkpoint(cb_params.latest_ckpt_file, cb_params.train_network)
+            except BaseException as e:
+                os.remove(cb_params.latest_ckpt_file)
+                raise RuntimeError(e.__str__() + ", load ckpt failed and remove the ckpt: "\
+                                   + cb_params.latest_ckpt_file)
+            _reset_training_dataset(cb_params.cur_step_num)
+            self.need_load_ckpt = False
+
+    def _reset_training_step_for_normal_process(self, cb_params, dataset_helper):
+        """
+        Execute recovery for normal process when there is process exit abnormally.
+
+        Args:
+            cb_params (_InternalCallbackParam): Callback parameters.
+            dataset_helper (DatasetHelper): A class to process the MindData dataset,
+                it provides the type, shape and queue name of the dataset to wrap the `GetNext`.
+        """
+
+        if self.enable_recovery and _get_recovery_context("need_reset"):
+            cb_params.latest_ckpt_file = _get_recovery_context("latest_ckpt_file")
+            if cb_params.latest_ckpt_file:
+                try:
+                    load_checkpoint(cb_params.latest_ckpt_file, cb_params.train_network)
+                except BaseException as e:
+                    os.remove(cb_params.latest_ckpt_file)
+                    raise RuntimeError(e.__str__() + ", load ckpt failed and remove the ckpt: "\
+                         + cb_params.latest_ckpt_file)
+
+                recovery_epoch_num = _get_recovery_context("latest_ckpt_epoch")
+                recovery_step_num = _get_recovery_context("latest_ckpt_step")
+                cb_params.cur_step_num = (recovery_epoch_num - 1) * dataset_helper.sink_size() + recovery_step_num
+                self.epoch_iter = recovery_epoch_num
+                cb_params.cur_epoch_num = self.epoch_iter + 1
+                cb_params.last_save_ckpt_step = cb_params.cur_step_num
+                _reset_training_dataset(cb_params.cur_step_num)
+            else:
+                _reset_training_dataset(0)
+
+            _set_recovery_context(need_reset=False)
+
+    def _train_process(self, epoch, train_dataset, list_callback=None, cb_params=None, initial_epoch=0):
         """
         Training process. The data would be passed to network directly.
 
@@ -627,18 +765,18 @@ class Model:
                                      function respectively.
             list_callback (Callback): Executor of callback list. Default: None.
             cb_params (_InternalCallbackParam): Callback parameters. Default: None.
+            initial_epoch (int): Epoch at which to start train, it useful for resuming a previous training run.
+                                 Default: 0.
         """
         dataset_helper, _ = self._exec_preprocess(is_train=True,
                                                   dataset=train_dataset,
                                                   dataset_sink_mode=False,
-                                                  epoch_num=epoch)
+                                                  epoch_num=(epoch-initial_epoch))
         cb_params.cur_step_num = 0
         cb_params.dataset_sink_mode = False
         run_context = RunContext(cb_params)
         list_callback.begin(run_context)
-        # used to stop training for early stop, such as stopAtTIme or stopATStep
-        should_stop = False
-        for i in range(epoch):
+        for i in range(initial_epoch, epoch):
             cb_params.cur_epoch_num = i + 1
             self._current_epoch_num = cb_params.cur_epoch_num
             self._current_step_num = 0
@@ -665,9 +803,9 @@ class Model:
                     self._loss_scale_manager.update_loss_scale(overflow)
 
                 list_callback.step_end(run_context)
-                if _is_role_pserver() or _is_role_sched():
+                if (_is_role_pserver() and not _enable_distributed_mindrt()) or _is_role_sched():
                     os._exit(0)
-                should_stop = should_stop or run_context.get_stop_requested()
+                should_stop = run_context.get_stop_requested()
                 if should_stop:
                     break
 
@@ -677,13 +815,13 @@ class Model:
             self._flush_from_cache(cb_params)
 
             list_callback.epoch_end(run_context)
-            should_stop = should_stop or run_context.get_stop_requested()
+            should_stop = run_context.get_stop_requested()
             if should_stop:
                 break
 
         list_callback.end(run_context)
 
-    def train(self, epoch, train_dataset, callbacks=None, dataset_sink_mode=True, sink_size=-1):
+    def train(self, epoch, train_dataset, callbacks=None, dataset_sink_mode=True, sink_size=-1, initial_epoch=0):
         """
         Training API.
 
@@ -709,6 +847,7 @@ class Model:
             epoch (int): Total training epochs. Generally, train network will be trained on complete dataset per epoch.
                          If `dataset_sink_mode` is set to True and `sink_size` is greater than 0, each epoch will
                          train `sink_size` steps instead of total steps of dataset.
+                         If `epoch` used with `initial_epoch`, it is to be understood as "final epoch".
             train_dataset (Dataset): A training dataset iterator. If `loss_fn` is defined, the data and label will be
                                      passed to the `network` and the `loss_fn` respectively, so a tuple (data, label)
                                      should be returned from dataset. If there is multiple data or labels, set `loss_fn`
@@ -726,6 +865,8 @@ class Model:
                              If sink_size = -1, sink the complete dataset for each epoch.
                              If sink_size > 0, sink sink_size data for each epoch.
                              Default: -1.
+            initial_epoch (int): Epoch at which to start train, it useful for resuming a previous training run.
+                                 Default: 0.
 
         Examples:
             >>> from mindspore import Model, nn, FixedLossScaleManager
@@ -740,23 +881,33 @@ class Model:
             >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics=None, loss_scale_manager=loss_scale_manager)
             >>> model.train(2, dataset)
         """
-        dataset_sink_mode = Validator.check_bool(dataset_sink_mode)
+        Validator.check_bool(dataset_sink_mode)
         if isinstance(self._train_network, nn.GraphCell) and dataset_sink_mode:
             raise ValueError("Dataset sink mode is currently not supported when training with a GraphCell.")
 
         if hasattr(train_dataset, '_warmup_epoch') and train_dataset._warmup_epoch != epoch:
-            raise ValueError("Use Model.build to initialize model, but the value of parameter `epoch` in Model.build "
-                             "is not equal to value in Model.train, got {} and {} separately."
+            raise ValueError("when use Model.build to initialize model, the value of parameter 'epoch' in Model.build "
+                             "should be equal to value in Model.train, but got the value of epoch in build {} and "
+                             "the value of epoch in train {} separately."
                              .format(train_dataset._warmup_epoch, epoch))
 
+        if dataset_sink_mode and _is_ps_mode() and not _cache_enable():
+            raise ValueError("Parameter server mode does not support 'data_sink_mode=True'.")
+
         Validator.check_is_int(sink_size)
+        Validator.check_non_negative_int(initial_epoch)
+        if initial_epoch >= epoch:
+            raise ValueError(f"For 'Model.train', the parameter 'epoch' must bigger than parameter 'initial_epoch',"
+                             f" but got the parameter 'epoch' is {epoch}, 'initial_epoch' is {initial_epoch}.")
+
         dataset_size = train_dataset.get_dataset_size()
         if dataset_size == 0:
             raise ValueError("There is no valid data in dataset, please check dataset file firstly.")
         if sink_size == -1:
             sink_size = dataset_size
         if sink_size < -1 or sink_size == 0:
-            raise ValueError("The argument 'sink_size' must be -1 or positive, but got {}.".format(sink_size))
+            raise ValueError("For 'Model.train', The argument 'sink_size' must be -1 or positive, "
+                             "but got {}.".format(sink_size))
 
         _device_number_check(self._parallel_mode, self._device_number)
 
@@ -764,7 +915,8 @@ class Model:
                     train_dataset,
                     callbacks=callbacks,
                     dataset_sink_mode=dataset_sink_mode,
-                    sink_size=sink_size)
+                    sink_size=sink_size,
+                    initial_epoch=initial_epoch)
 
     def build(self, train_dataset=None, valid_dataset=None, sink_size=-1, epoch=1, jit_config=None):
         """
@@ -925,7 +1077,7 @@ class Model:
 
         _device_number_check(self._parallel_mode, self._device_number)
         if not self._metric_fns:
-            raise ValueError("The model argument 'metrics' can not be None or empty, "
+            raise ValueError("For Model.eval, the model argument 'metrics' can not be None or empty, "
                              "you should set the argument 'metrics' for model.")
         if isinstance(self._eval_network, nn.GraphCell) and dataset_sink_mode:
             raise ValueError("Sink mode is currently not supported when evaluating with a GraphCell.")
@@ -943,8 +1095,8 @@ class Model:
 
         if context.get_context("device_target") == "CPU" and dataset_sink_mode:
             dataset_sink_mode = False
-            logger.warning("CPU cannot support dataset sink mode currently."
-                           "So the evaluating process will be performed with dataset non-sink mode.")
+            logger.info("CPU cannot support dataset sink mode currently."
+                        "So the evaluating process will be performed with dataset non-sink mode.")
 
         with _CallbackManager(callbacks) as list_callback:
             if dataset_sink_mode:
@@ -1006,7 +1158,8 @@ class Model:
         if sink_size == -1:
             sink_size = dataset_size
         if sink_size < -1 or sink_size == 0:
-            raise ValueError("The 'sink_size' must be -1 or positive, but got sink_size {}.".format(sink_size))
+            raise ValueError("For 'infer_train_layout', the argument 'sink_size' must be -1 or positive, "
+                             "but got sink_size {}.".format(sink_size))
 
     def infer_train_layout(self, train_dataset, dataset_sink_mode=True, sink_size=-1):
         """
@@ -1042,13 +1195,13 @@ class Model:
             >>> # mindspore.cn.
             >>> import numpy as np
             >>> import mindspore as ms
-            >>> from mindspore import Model, context, Tensor, nn, FixedLossScaleManager
-            >>> from mindspore.context import ParallelMode
+            >>> from mindspore import Model, set_context, Tensor, nn, FixedLossScaleManager, GRAPH_MODE
+            >>> from mindspore import ParallelMode, set_auto_parallel_context
             >>> from mindspore.communication import init
             >>>
-            >>> context.set_context(mode=context.GRAPH_MODE)
+            >>> set_context(mode=GRAPH_MODE)
             >>> init()
-            >>> context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+            >>> set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
             >>>
             >>> # For details about how to build the dataset, please refer to the tutorial
             >>> # document on the official website.
@@ -1098,13 +1251,13 @@ class Model:
             >>> # mindspore.cn.
             >>> import numpy as np
             >>> import mindspore as ms
-            >>> from mindspore import Model, context, Tensor
-            >>> from mindspore.context import ParallelMode
+            >>> from mindspore import Model, set_context, Tensor, GRAPH_MODE
+            >>> from mindspore import ParallelMode, set_auto_parallel_context
             >>> from mindspore.communication import init
             >>>
-            >>> context.set_context(mode=context.GRAPH_MODE)
+            >>> set_context(mode=GRAPH_MODE)
             >>> init()
-            >>> context.set_auto_parallel_context(full_batch=True, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+            >>> set_auto_parallel_context(full_batch=True, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
             >>> input_data = Tensor(np.random.randint(0, 255, [1, 1, 32, 32]), ms.float32)
             >>> model = Model(Net())
             >>> predict_map = model.infer_predict_layout(input_data)

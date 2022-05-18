@@ -144,8 +144,6 @@ int ConfigFileParser::ParseMixedBitQuantString(const std::map<std::string, std::
     std::map<std::string, std::string &> parse_map{
       {"init_scale", mixed_bit_quant_string_.init_scale},
       {"auto_tune", mixed_bit_quant_string_.auto_tune},
-      {"use_cv_data", mixed_bit_quant_string_.use_cv_data},
-      {"max_iterations", mixed_bit_quant_string_.max_iterations},
     };
     return SetMapData(map, parse_map, kMixedBitWeightQuantParam);
   }
@@ -159,6 +157,7 @@ int ConfigFileParser::ParseFullQuantString(const std::map<std::string, std::map<
       {"activation_quant_method", full_quant_string_.activation_quant_method},
       {"bias_correction", full_quant_string_.bias_correction},
       {"target_device", full_quant_string_.target_device},
+      {"per_channel", full_quant_string_.per_channel},
     };
     return SetMapData(map, parse_map, kFullQuantParam);
   }

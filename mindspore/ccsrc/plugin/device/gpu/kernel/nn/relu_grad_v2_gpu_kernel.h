@@ -22,12 +22,12 @@
 #include <functional>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/kernel/cuda_impl/relu_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/relu_impl.cuh"
 
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class ReluGradV2GpuKernelMod : public NativeGpuKernelMod {
+class ReluGradV2GpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   ReluGradV2GpuKernelMod() { ResetResource(); }
   ~ReluGradV2GpuKernelMod() override = default;
@@ -47,7 +47,8 @@ class ReluGradV2GpuKernelMod : public NativeGpuKernelMod {
 
   bool Init(const CNodePtr &kernel_node) override {
     MS_EXCEPTION_IF_NULL(kernel_node);
-    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
+    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
+    kernel_node_ = kernel_node;
     auto shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
     is_null_input_ = CHECK_SHAPE_NULL(shape, kernel_name, "input");
     if (is_null_input_) {

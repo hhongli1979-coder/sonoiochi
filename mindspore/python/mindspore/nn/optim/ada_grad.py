@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -45,23 +45,30 @@ class Adagrad(Optimizer):
     <https://proceedings.neurips.cc/paper/2009/file/621bf66ddb7c962aa0d22ac97d69b793-Paper.pdf>`_.
     Adagrad can adaptively assign different learning rates to each parameter in response to the uneven number of
     samples for different parameters.
-    The updating pseudocodes are as follows,
+    The updating Pseudo codes are as follows,
 
-    ..math::
-        \begin{aligned}
-            \hline
-            &\text{\textbf{Input:}}\ \eta\text{(learning rate),}\ w_0\text{(initial params),}\ f(w)\text{(objective),} \\
-            &\qquad\quad\ \lambda\text{(weight decay),}\ h_0\text{(initial accumulator value)} \\
-            &\text{\textbf{Output:}}\ w_t\text{(output params)} \\
-            \hline
-            &\text{For}\ t\leftarrow 1\ \text{to}\ \dots \\
-            &\qquad g\leftarrow\nabla_w f(w_{t-1}) \\
-            &\qquad \text{If}\ \lambda\neq 0\ \text{then}\ g\leftarrow g+\lambda w_{t-1} \\
-            &\qquad h_{t} \leftarrow h_{t-1} + g\odot g \\
-            &\qquad w_{t} \leftarrow w_{t_1} - \dfrac{\eta g}{\sqrt{h_{t}}} \\
-            &\qquad \text{If converges then break} \\
-            \hline
-        \end{aligned}
+    .. math::
+       \begin{aligned} \\
+            &\newline
+            &\hline \\
+            &\textbf{Parameters}: \text{learning rate } \gamma, \:  \text{ params } w_0, \:
+                \: \text{ weight decay } \lambda, \\
+            &\hspace{12mm} \text{ initial accumulator value } state\_sum\\
+            &\textbf{Init}: state\_sum_0 \leftarrow 0 \\[-1.ex]
+            &\newline
+            &\hline \\
+            &\textbf{for} \: t=1 \: \textbf{to} \: \ldots \: \textbf{do} \\
+            &\hspace{5mm}g_t  \leftarrow  \nabla_{w} f_t (w_{t-1}) \\
+            &\hspace{5mm} \textbf{if} \: \lambda \neq 0 \\
+            &\hspace{10mm} g_t \leftarrow g_t + \lambda w_{t-1} \\
+            &\hspace{5mm}state\_sum_t  \leftarrow  state\_sum_{t-1} + g^2_t \\
+            &\hspace{5mm}w_t \leftarrow w_{t-1}- \gamma*\frac{g_t}{\sqrt{state\_sum_t} + \epsilon} \\
+            &\newline
+            &\hline \\
+            &\bf{return} \:  w_t \\[-1.ex]
+            &\newline
+            &\hline \\
+       \end{aligned}
 
     Note:
         If parameters are not grouped, the `weight_decay` in optimizer will be applied on the network parameters without
@@ -80,7 +87,11 @@ class Adagrad(Optimizer):
               If not, the `learning_rate` in optimizer will be used. Fixed and dynamic learning rate are supported.
 
             - weight_decay: Optional. If "weight_decay" in the keys, the value of corresponding weight decay
-              will be used. If not, the `weight_decay` in the optimizer will be used.
+              will be used. If not, the `weight_decay` in the optimizer will be used. It should be noted that weight
+              decay can be a constant value or a Cell. It is a Cell only when dynamic weight decay is applied. Dynamic
+              weight decay is similar to dynamic learning rate, users need to customize a weight decay schedule only
+              with global step as input, and during training, the optimizer calls the instance of WeightDecaySchedule
+              to get the weight decay value of current step.
 
             - grad_centralization: Optional. Must be Boolean. If "grad_centralization" is in the keys, the set value
               will be used. If not, the `grad_centralization` is False by default. This configuration only works on the
@@ -113,8 +124,14 @@ class Adagrad(Optimizer):
             `FixedLossScaleManager` is set to False, then this value needs to be the same as the `loss_scale` in
             `FixedLossScaleManager`. Refer to class :class:`mindspore.FixedLossScaleManager` for more details.
             Default: 1.0.
-        weight_decay (Union[float, int]): Weight decay value to multiply weight, must be zero or positive value.
-            Default: 0.0.
+        weight_decay (Union[float, int, Cell]): Weight decay (L2 penalty). Default: 0.0.
+
+            - float: The fixed weight decay value. Must be equal to or greater than 0.
+
+            - int: The fixed weight decay value. Must be equal to or greater than 0. It will be converted to float.
+
+            - Cell: Weight decay is dynamic. During training, the optimizer calls the instance of
+              the Cell with step as the input to get the weight decay value of current step.
 
     Inputs:
         - **grads** (tuple[Tensor]) - The gradients of `params` in the optimizer, the shape is the same as the `params`
@@ -164,12 +181,13 @@ class Adagrad(Optimizer):
                  update_slots=True, loss_scale=1.0, weight_decay=0.0):
         super(Adagrad, self).__init__(learning_rate, params, weight_decay, loss_scale)
         _check_param_value(accum, update_slots, self.cls_name)
-        self.accum = self.parameters.clone(prefix="accum", init=accum)
+        self.accum = self._parameters.clone(prefix="accum", init=accum)
         self.opt = P.ApplyAdagrad(update_slots=update_slots)
 
     def construct(self, grads):
-        params = self.parameters
+        params = self._parameters
         accum = self.accum
+        grads = self.flatten_gradients(grads)
         grads = self.decay_weight(grads)
         grads = self.gradients_centralization(grads)
         grads = self.scale_grad(grads)

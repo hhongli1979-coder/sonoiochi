@@ -20,11 +20,11 @@
 #include <vector>
 #include <memory>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
-#include "plugin/device/cpu/kernel/cpu_kernel_factory.h"
+#include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
-class OneHotCpuKernelMod : public NativeCpuKernelMod {
+class OneHotCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   OneHotCpuKernelMod() = default;
   ~OneHotCpuKernelMod() override = default;
@@ -34,13 +34,20 @@ class OneHotCpuKernelMod : public NativeCpuKernelMod {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
 
+ protected:
+  std::vector<KernelAttr> GetOpSupport() override;
+
  private:
+  template <typename ID, typename OD>
+  void LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
+
+  TypeId input_dtype_{kTypeUnknown};
+  TypeId output_dtype_{kTypeUnknown};
   size_t depth_{0};
   size_t stride_{0};
   size_t axis_{0};
+  static std::vector<KernelAttr> support_list_;
 };
-
-MS_REG_CPU_KERNEL(OneHot, KernelAttr(), OneHotCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore
 

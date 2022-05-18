@@ -20,11 +20,12 @@
 #include "nnacl/fp32/winograd_utils.h"
 #include "nnacl/int8/quantize.h"
 #include "coder/log.h"
-#include "src/weight_decoder.h"
+#include "src/runtime/tensor_category.h"
+#include "src/common/quant_utils.h"
 namespace mindspore::lite::micro {
 namespace {
 constexpr int kRoundUp = 2;
-}
+}  // namespace
 Conv2DBaseCoder::~Conv2DBaseCoder() {
   FreeConvQuantParams();
   conv_param_ = nullptr;

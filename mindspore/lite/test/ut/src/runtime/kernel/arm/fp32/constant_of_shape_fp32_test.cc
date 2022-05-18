@@ -15,9 +15,9 @@
  */
 #include "src/common/log_adapter.h"
 #include "common/common_test.h"
-#include "mindspore/lite/src/runtime/kernel/arm/base/constant_of_shape.h"
-#include "src/tensor_category.h"
-#include "src/lite_kernel.h"
+#include "mindspore/lite/src/runtime/kernel/cpu/base/constant_of_shape.h"
+#include "src/runtime/tensor_category.h"
+#include "src/runtime/kernel_exec.h"
 
 namespace mindspore {
 class TestConstantOfShapeFp32 : public mindspore::CommonTest {

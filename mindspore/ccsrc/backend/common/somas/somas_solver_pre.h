@@ -14,11 +14,10 @@
  * limitations under the License.
 */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_SOLVER_PRE_H_
-#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_SOLVER_PRE_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_COMMON_SOMAS_SOMAS_SOLVER_PRE_H_
+#define MINDSPORE_CCSRC_BACKEND_COMMON_SOMAS_SOMAS_SOLVER_PRE_H_
 
 #include <algorithm>
-#include <cassert>
 #include <cstddef>
 #include <cstring>
 #include <iostream>
@@ -72,7 +71,7 @@ class DynamicBitSet {
   inline size_t GetIndex(size_t index) const { return index / bit_width_; }
 
   inline uint64_t GetBitMask(size_t index) const {
-    return (((uint64_t)0x1) << (bit_width_ - 1 - (index % bit_width_)));
+    return (((uint64_t)0x1) << ((bit_width_ - 1) - (index % bit_width_)));
   }
 
   inline void Reset(uint64_t val) {
@@ -169,7 +168,7 @@ struct SomasSolverTensorDesc {
     out << n->index_ << " " << n->size_ << " " << n->offset_ << "\n";
     return out;
   }
-  friend std::istream &operator>>(std::istream &in, SomasSolverTensorDescPtr n) {
+  friend std::istream &operator>>(std::istream &in, const SomasSolverTensorDescPtr &n) {
     in >> n->index_ >> n->size_ >> n->offset_;
     return in;
   }
@@ -184,7 +183,7 @@ class SomasSolverPre {
   SomasSolverPre(const SomasSolverPre &) = delete;
   SomasSolverPre &operator=(const SomasSolverPre &) = delete;
 
-  size_t GetMaxOffset() { return max_offset_; }
+  size_t GetMaxOffset() const { return max_offset_; }
 
   Status Solving(const session::KernelGraph *graph, TensorsDescMap *tensors,
                  const std::vector<DynamicBitSet> *pConstraints, const vector<vector<size_t>> &continuous_v,
@@ -213,4 +212,4 @@ using SomasSolverPrePtr = std::shared_ptr<SomasSolverPre>;
 }  // namespace somas
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_SOLVER_PRE_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_COMMON_SOMAS_SOMAS_SOLVER_PRE_H_

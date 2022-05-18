@@ -25,6 +25,7 @@
 #include "backend/common/session/kernel_graph.h"
 #include "backend/common/session/session_basic.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "utils/any.h"
 #include "profiler/device/cpu/cpu_profiling.h"
 namespace mindspore {
@@ -37,16 +38,15 @@ class CPUKernelRuntime : public KernelRuntime {
 
   bool Init();
   bool Run(const session::KernelGraph &graph, bool is_task_sink) override;
-  void AssignKernelAddress(session::KernelGraph *kernel_graph);
+  void AssignKernelGraphAddress(session::KernelGraph *kernel_graph);
   void CreateOutputTensors(session::KernelGraph *kernel_graph, const std::vector<tensor::TensorPtr> &inputs,
                            VectorRef *outputs, std::map<tensor::TensorPtr, session::KernelWithIndex> *tensor_to_node);
   void BindInputOutput(session::KernelGraph *kernel_graph, const std::vector<tensor::TensorPtr> &inputs,
                        VectorRef *outputs);
   void IncreaseSummaryRefCount(const session::NamedSummaryOutputs &summary_outputs);
   void DecreaseSummaryRefCount(const session::NamedSummaryOutputs &summary_outputs);
-  bool GenDynamicKernel(const session::KernelGraph &graph) override { return true; }
   bool RunDynamicKernelAsync(const session::KernelGraph &graph) override { return true; }
-  DeviceAddressType GetTargetDeviceAddressType() const override { return DeviceAddressType::kCPU; };
+  DeviceType GetTargetDeviceType() const override { return DeviceType::kCPU; };
 
  protected:
   bool SyncStream() override { return true; };
@@ -70,6 +70,8 @@ class CPUKernelRuntime : public KernelRuntime {
   void AssignInputNodeAddress(const session::KernelGraph *kernel_graph);
   void AssignKernelOutputAddress(const session::KernelGraph *kernel_graph);
   void AddRuntimeAddress(DeviceAddress *address, std::vector<kernel::AddressPtr> *input_list);
+  void GetRuntimeAddressFromNode(const AnfNodePtr &node, std::vector<kernel::AddressPtr> *inputs,
+                                 std::vector<kernel::AddressPtr> *outputs, std::vector<kernel::AddressPtr> *workspaces);
 
   bool initialized_{false};
 };

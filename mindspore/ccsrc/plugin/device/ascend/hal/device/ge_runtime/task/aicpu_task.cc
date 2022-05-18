@@ -46,13 +46,17 @@ AicpuTask::AicpuTask(const ModelContext &model_context, const std::shared_ptr<Ai
 AicpuTask::~AicpuTask() {
   ReleaseRtMem(&args_);
   ReleaseRtMem(&ext_info_);
+  stream_ = nullptr;
+  args_ = nullptr;
+  ext_info_ = nullptr;
+  input_output_addr_ = nullptr;
 }
 
 void AicpuTask::Distribute() {
   MS_LOG(INFO) << "InitAicpuTask start.";
   std::vector<void *> io_addrs;
-  io_addrs.insert(io_addrs.end(), task_info_->input_data_addrs().begin(), task_info_->input_data_addrs().end());
-  io_addrs.insert(io_addrs.end(), task_info_->output_data_addrs().begin(), task_info_->output_data_addrs().end());
+  (void)io_addrs.insert(io_addrs.end(), task_info_->input_data_addrs().begin(), task_info_->input_data_addrs().end());
+  (void)io_addrs.insert(io_addrs.end(), task_info_->output_data_addrs().begin(), task_info_->output_data_addrs().end());
   auto io_addrs_num = static_cast<uint32_t>(io_addrs.size());
   auto io_addrs_size = static_cast<uint32_t>(io_addrs_num * sizeof(void *));
   constexpr uint32_t io_addr_offset = sizeof(aicpu::AicpuParamHead);
@@ -79,11 +83,14 @@ void AicpuTask::Distribute() {
   MS_LOG(INFO) << "Distribute AicpuTask start, args_size = " << args_size << ", io_addrs_num =" << io_addrs_num
                << ", so_name = " << task_info_->so_name() << ", kernel_name = " << task_info_->kernel_name()
                << ", dump_flag = " << dump_flag;
-  rt_ret = rtCpuKernelLaunchWithFlag(reinterpret_cast<const void *>(task_info_->so_name().data()),
-                                     reinterpret_cast<const void *>(task_info_->kernel_name().data()), 1, args_,
-                                     args_size, nullptr, stream_, cpu_flag);
+  rtArgsEx_t argsInfo = {};
+  argsInfo.args = args_;
+  argsInfo.argsSize = args_size;
+  rt_ret = rtCpuKernelLaunchWithFlagV2(reinterpret_cast<const void *>(task_info_->so_name().data()),
+                                       reinterpret_cast<const void *>(task_info_->kernel_name().data()), 1, &argsInfo,
+                                       nullptr, stream_, cpu_flag);
   if (rt_ret != RT_ERROR_NONE) {
-    MS_LOG(EXCEPTION) << "Call rt api rtCpuKernelLaunchWithFlag failed, ret: " << rt_ret;
+    MS_LOG(EXCEPTION) << "Call rt api rtCpuKernelLaunchWithFlagV2 failed, ret: " << rt_ret;
   }
 
   MS_LOG(INFO) << "Distribute AicpuTask end.";

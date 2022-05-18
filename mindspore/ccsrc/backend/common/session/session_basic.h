@@ -26,10 +26,11 @@
 #include "backend/common/session/session_context.h"
 #include "backend/common/session/kernel_graph.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "ir/anf.h"
 #include "ir/tensor.h"
 #include "utils/any.h"
-#include "utils/contract.h"
+#include "include/common/utils/contract.h"
 #include "runtime/device/kernel_info.h"
 #include "utils/ms_context.h"
 #include "runtime/device/bucket.h"
@@ -38,6 +39,7 @@
 #endif
 #include "runtime/hardware/device_context.h"
 #include "backend/common/session/pynative_task_manager.h"
+#include "include/backend/visible.h"
 
 namespace mindspore {
 namespace runtime {
@@ -57,11 +59,13 @@ using AnyList = std::vector<Any>;
 using AnyListPtr = std::shared_ptr<AnyList>;
 
 struct OpRunInfo {
+  bool is_infer = false;
   bool is_gradient_out = false;
   std::string op_name;
   Primitive *primitive;
   AbstractBasePtr abstract;
-  bool is_dynamic_shape = false;
+  bool input_is_dynamic_shape = false;
+  bool output_is_dynamic_shape = false;
   bool is_auto_mixed_precision = false;
   bool lazy_build = false;
   std::string next_op_name;
@@ -95,7 +99,7 @@ struct GraphOutputInfo {
 
 class Executor;
 
-class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
+class BACKEND_EXPORT SessionBasic : public std::enable_shared_from_this<SessionBasic> {
  public:
   SessionBasic() : context_(nullptr), summary_callback_(nullptr), device_id_(0) {
 #if defined(ENABLE_DEBUGGER) && !defined(_WIN32) && !defined(_WIN64)
@@ -123,11 +127,11 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
   bool CreateCNodeOfKernelGraph(const AnfNodePtr &node, KernelGraph *graph);
 
   std::shared_ptr<KernelGraph> ConstructKernelGraph(const AnfNodePtrList &lst, const AnfNodePtrList &outputs,
-                                                    DeviceAddressType device_target = DeviceAddressType::kUnknown,
+                                                    DeviceType device_target = DeviceType::kUnknown,
                                                     bool common_opt = true);
   std::shared_ptr<KernelGraph> ConstructKernelGraph(const FuncGraphPtr &func_graph,
                                                     std::vector<KernelGraphPtr> *all_out_graph,
-                                                    DeviceAddressType device_target);
+                                                    DeviceType device_target);
 
   void SetInputNodeUsage(const KernelGraphPtr &graph, const FuncGraphManagerPtr &manager);
 
@@ -232,17 +236,28 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
   virtual void UnifyMindIR(const KernelGraphPtr &graph);
   virtual void FinalOptimize(const KernelGraphPtr &graph) const;
   virtual GraphId CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) { return 0; }
-  virtual GraphId CompileGraphImpl(NotNull<FuncGraphPtr> func_graph) { return kInvalidGraphId; }
+  virtual GraphId CompileGraphImpl(NotNull<FuncGraphPtr>) { return kInvalidGraphId; }
   virtual void BuildGraphImpl(GraphId) {}
   virtual void PreExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_graph,
-                               const std::vector<tensor::TensorPtr> &inputs, VectorRef *const outputs) {}
+                               const std::vector<tensor::TensorPtr> &inputs, VectorRef *const outputs) {
+    MS_EXCEPTION_IF_NULL(kernel_graph);
+    MS_EXCEPTION_IF_NULL(outputs);
+    MS_LOG(INFO) << "Call default PreExecuteGraph with input size: " << inputs.size();
+  }
+
   virtual void PostExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_graph,
-                                const std::vector<tensor::TensorPtr> &inputs, VectorRef *const outputs) {}
-  virtual void ExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_graph) {}
+                                const std::vector<tensor::TensorPtr> &inputs, VectorRef *const outputs) {
+    MS_EXCEPTION_IF_NULL(kernel_graph);
+    MS_EXCEPTION_IF_NULL(outputs);
+    MS_LOG(INFO) << "Call default PostExecuteGraph with input size: " << inputs.size();
+  }
+
+  virtual void ExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_graph) { MS_EXCEPTION_IF_NULL(kernel_graph); }
+
   void RunGraphImpl(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs);
-  virtual KernelGraphPtr BuildOpImpl(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
-                                     const std::vector<tensor::TensorPtr> &input_tensors,
-                                     const std::vector<int64_t> &tensors_mask) {
+  virtual KernelGraphPtr BuildOpImpl(const OpRunInfo & /* op_run_info */, const GraphInfo & /* graph_info */,
+                                     const std::vector<tensor::TensorPtr> & /* input_tensors */,
+                                     const std::vector<int64_t> & /* tensors_mask */) {
     return nullptr;
   }
   virtual void RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info,
@@ -275,7 +290,11 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
   virtual void ExecuteAllTaskInQueue() {}
 
   virtual void LoadInputData(const std::shared_ptr<KernelGraph> &kernel_graph,
-                             const std::vector<tensor::TensorPtr> &inputs_const) const {}
+                             const std::vector<tensor::TensorPtr> &inputs_const) const {
+    MS_EXCEPTION_IF_NULL(kernel_graph);
+    MS_LOG(INFO) << "Call default LoadInputData with input size: " << inputs_const.size();
+  }
+
   void UpdateOutputs(const std::shared_ptr<KernelGraph> &kernel_graph, VectorRef *const outputs,
                      const std::vector<tensor::TensorPtr> &input_tensors,
                      std::map<tensor::TensorPtr, session::KernelWithIndex> *tensor_to_node) const;
@@ -287,7 +306,7 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
   void CreateOutputNode(const CNodePtr &cnode, const std::shared_ptr<KernelGraph> &graph);
   CNodePtr ConstructOutput(const AnfNodePtrList &outputs, const std::shared_ptr<KernelGraph> &graph);
   // Generate graph info for a single op graph
-  GraphInfo GetSingleOpGraphInfo(const CNodePtr &kernel, const std::vector<tensor::TensorPtr> &input_tensors);
+  void GetSingleOpGraphInfo(const CNodePtr &kernel, const InputTensorInfo &tensor_info, GraphInfo *graph_info);
   OpRunInfo GetSingleOpRunInfo(const CNodePtr &cnode, const GraphInfo &graph_info, const InputTensorInfo &tensor_info,
                                GraphOutputInfo *const graph_output_info);
   tensor::TensorPtr GetValueNodeOutputTensor(const AnfNodePtr &node, size_t output_index);
@@ -350,8 +369,8 @@ class SessionBasic : public std::enable_shared_from_this<SessionBasic> {
 using SessionPtr = std::shared_ptr<session::SessionBasic>;
 using NamedSummaryOutputs = std::map<std::string, std::pair<AnfNodePtr, int>>;
 }  // namespace session
-void DumpGraphExeOrder(const std::string &file_name, const std::string &target_dir,
-                       const std::vector<CNodePtr> &execution_order);
+BACKEND_EXPORT void DumpGraphExeOrder(const std::string &file_name, const std::string &target_dir,
+                                      const std::vector<CNodePtr> &execution_order);
 uint32_t GetRankId();
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_SESSION_SESSION_BASIC_H

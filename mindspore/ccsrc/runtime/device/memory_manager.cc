@@ -17,9 +17,10 @@
 #include "runtime/device/memory_manager.h"
 #include <string>
 #include "backend/common/session/anf_runtime_algorithm.h"
-#include "debug/common.h"
+#include "include/common/utils/anfalgo.h"
+#include "include/common/debug/common.h"
 #ifdef ENABLE_DUMP_IR
-#include "debug/rdr/running_data_recorder.h"
+#include "debug/rdr/string_recorder.h"
 #endif
 #include "utils/ms_context.h"
 
@@ -28,11 +29,11 @@ namespace device {
 constexpr size_t kAlignBytes = 32;
 
 size_t MemoryManager::GetCommonAlignSize(size_t input_size) {
-  return (input_size + kMemAlignSize + kAlignBytes - 1) / kMemAlignSize * kMemAlignSize;
+  return ((input_size + kMemAlignSize + kAlignBytes - 1) / kMemAlignSize) * kMemAlignSize;
 }
 
 size_t MemoryManager::GetCommunicationAlignSize(size_t input_size) {
-  return (input_size + kMemAlignSize - 1) / kMemAlignSize * kMemAlignSize + kTwiceMemAlignSize;
+  return ((input_size + kMemAlignSize - 1) / kMemAlignSize) * kMemAlignSize + kTwiceMemAlignSize;
 }
 
 void MemoryManager::MallocSomasDynamicMem(const session::KernelGraph &graph) {
@@ -161,6 +162,26 @@ void *MemoryManager::MallocMemFromMemPool(size_t size, bool from_persistent_mem)
   return nullptr;
 }
 
+bool MemoryManager::MallocContinuousMemFromMemPool(const DeviceAddressPtrList &addr_list, size_t total_size,
+                                                   std::vector<size_t> size_list) {
+  auto device_ptr_list = MallocContinuousMemFromMemPool(size_list);
+  if (device_ptr_list.empty()) {
+    return false;
+  }
+  if (addr_list.size() != device_ptr_list.size()) {
+    MS_LOG(EXCEPTION) << "The size of device list " << addr_list.size() << " is not equal to the size of address list "
+                      << device_ptr_list.size();
+  }
+  for (size_t i = 0; i < addr_list.size(); i++) {
+    MS_EXCEPTION_IF_NULL(device_ptr_list[i]);
+    MS_EXCEPTION_IF_NULL(addr_list[i]);
+    addr_list[i]->ptr_ = device_ptr_list[i];
+    addr_list[i]->size_ = size_list[i];
+    addr_list[i]->from_mem_pool_ = true;
+  }
+  return true;
+}
+
 void MemoryManager::FreeMemFromMemPool(const DeviceAddressPtr address) {
   MS_EXCEPTION_IF_NULL(address);
   MS_EXCEPTION_IF_NULL(address->ptr_);
@@ -174,9 +195,9 @@ void MemoryManager::FreeMemFromMemPool(void *device_ptr) {
   }
 }
 
-std::vector<void *> MemoryManager::MallocContinuousMemFromMemPool(size_t total_size, std::vector<size_t> size_list) {
-  if (total_size == 0) {
-    MS_LOG(ERROR) << "MallocContinuousMemFromMemPool total_size is 0.";
+std::vector<void *> MemoryManager::MallocContinuousMemFromMemPool(const std::vector<size_t> &size_list) {
+  if (size_list.empty()) {
+    MS_LOG(ERROR) << "MallocContinuousMemFromMemPool size list's size is 0.";
   }
   std::vector<void *> device_ptr_list;
   for (size_t i = 0; i < size_list.size(); ++i) {

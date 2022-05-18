@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,11 +24,11 @@
 #include <queue>
 
 #include "utils/hash_map.h"
-#include "base/core_ops.h"
 #include "ir/func_graph.h"
 #include "ir/primitive.h"
 #include "utils/ms_context.h"
 #include "utils/anf_utils.h"
+#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
 const AbstractBasePtr &AnfNode::abstract() const {
@@ -47,29 +47,20 @@ void AnfNode::set_abstract(const AbstractBasePtr &abs) {
 CNode::CNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &func_graph)
     : AnfNode(func_graph),
       inputs_(inputs),
-      stop_gradient_(false),
-      output_value_(std::make_pair(nullptr, "")),
       primal_attrs_(PrimalAttrManager::GetInstance().GetCurrentPrimalAttr()),
-      primal_debug_infos_(PrimalDebugInfoManager::GetInstance().GetCurrentPrimalDebugInfo()),
-      input_tensor_num_(-1) {}
+      primal_debug_infos_(PrimalDebugInfoManager::GetInstance().GetCurrentPrimalDebugInfo()) {}
 
 CNode::CNode(std::vector<AnfNodePtr> &&inputs, const FuncGraphPtr &func_graph)
     : AnfNode(func_graph),
       inputs_(std::move(inputs)),
-      stop_gradient_(false),
-      output_value_(std::make_pair(nullptr, "")),
       primal_attrs_(PrimalAttrManager::GetInstance().GetCurrentPrimalAttr()),
-      primal_debug_infos_(PrimalDebugInfoManager::GetInstance().GetCurrentPrimalDebugInfo()),
-      input_tensor_num_(-1) {}
+      primal_debug_infos_(PrimalDebugInfoManager::GetInstance().GetCurrentPrimalDebugInfo()) {}
 
 CNode::CNode(std::vector<AnfNodePtr> &&inputs, const FuncGraphPtr &func_graph, NodeDebugInfoPtr &&debug_info)
     : AnfNode(func_graph, std::move(debug_info)),
       inputs_(std::move(inputs)),
-      stop_gradient_(false),
-      output_value_(std::make_pair(nullptr, "")),
       primal_attrs_(PrimalAttrManager::GetInstance().GetCurrentPrimalAttr()),
-      primal_debug_infos_(PrimalDebugInfoManager::GetInstance().GetCurrentPrimalDebugInfo()),
-      input_tensor_num_(-1) {}
+      primal_debug_infos_(PrimalDebugInfoManager::GetInstance().GetCurrentPrimalDebugInfo()) {}
 
 // Check if CNode is an apply with the specific Primitive.
 bool CNode::IsApply(const PrimitivePtr &value) const {
@@ -251,11 +242,9 @@ bool IsPrimitiveCNode(const AnfNodePtr &node, const PrimitivePtr &value) {
 
 PrimitivePtr GetCNodePrimitive(const AnfNodePtr &node) {
   auto cnode = dyn_cast<CNode>(node);
-  if (cnode != nullptr) {
-    if (cnode->size() > 0) {
-      auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-      return prim;
-    }
+  if (cnode != nullptr && cnode->size() > 0) {
+    auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+    return prim;
   }
   return nullptr;
 }
@@ -378,8 +367,8 @@ bool IsStateEquivalent(const AnfNodePtr &outer, const AnfNodePtr &inner) {
                      [&monad, kMonadInput](const CNodePtr &load) { return load->inputs().at(kMonadInput) == monad; });
 }
 
-size_t NewSeenGeneration() {
-  static size_t seen_generation = 0;
+SeenNum NewSeenGeneration() {
+  static SeenNum seen_generation = 0;
   return ++seen_generation;
 }
 
@@ -399,7 +388,20 @@ void reset_id() { node_ids.clear(); }
 }  // namespace id_generator
 auto constexpr kTargetUnDefined = "kTargetUnDefined";
 auto constexpr kPrimitiveTarget = "primitive_target";
+auto constexpr kNotSupportOpForDevice = "not_support_op_for_device";
 namespace {
+__attribute__((unused)) void SetCNodeNotSupported(const CNodePtr &node, std::string device_name) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto primitive = GetCNodePrimitive(node);
+  if (primitive != nullptr) {
+    auto value = MakeValue(device_name);
+    primitive->set_attr(kNotSupportOpForDevice, value);
+  } else {
+    MS_LOG(ERROR) << "Get cnode " << node->fullname_with_scope() << "'s primitive failed in device " << device_name;
+  }
+  MS_LOG(INFO) << "Cnode " << node->fullname_with_scope() << " is not supported for device " << device_name;
+}
+
 PrimitivePtr GetPrimitiveFromValueNode(const AnfNodePtr &node) {
   if (node == nullptr) {
     return nullptr;

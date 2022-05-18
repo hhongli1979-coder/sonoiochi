@@ -14,8 +14,8 @@
  * limitations under the License.
 */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_PARAMETER_H_
-#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_PARAMETER_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_COMMON_SOMAS_SOMAS_PARAMETER_H_
+#define MINDSPORE_CCSRC_BACKEND_COMMON_SOMAS_SOMAS_PARAMETER_H_
 
 #include <memory>
 #include <string>
@@ -25,7 +25,7 @@ namespace mindspore {
 namespace somas {
 class SomasParameter {
  public:
-  SomasParameter(size_t id, std::string source_node_name, size_t index, const void *addr, size_t size)
+  SomasParameter(size_t id, const std::string &source_node_name, size_t index, const void *addr, size_t size)
       : id_(id),
         source_node_name_(source_node_name),
         output_index_(index),
@@ -43,4 +43,4 @@ using SomasParameterPtr = std::shared_ptr<SomasParameter>;
 }  // namespace somas
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_PARAMETER_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_COMMON_SOMAS_SOMAS_PARAMETER_H_

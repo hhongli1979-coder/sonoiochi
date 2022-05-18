@@ -32,13 +32,14 @@ import mindspore._c_dataengine as cde
 
 from .datasets import VisionBaseDataset, SourceDataset, MappableDataset, Shuffle, Schema
 from .datasets_user_defined import GeneratorDataset
-from .validators import check_imagefolderdataset, \
+from .validators import check_imagefolderdataset, check_kittidataset,\
     check_mnist_cifar_dataset, check_manifestdataset, check_vocdataset, check_cocodataset, \
     check_celebadataset, check_flickr_dataset, check_sb_dataset, check_flowers102dataset, check_cityscapes_dataset, \
     check_usps_dataset, check_div2k_dataset, check_random_dataset, \
     check_sbu_dataset, check_qmnist_dataset, check_emnist_dataset, check_fake_image_dataset, check_places365_dataset, \
     check_photo_tour_dataset, check_svhn_dataset, check_stl10_dataset, check_semeion_dataset, \
-    check_caltech101_dataset, check_caltech256_dataset, check_wider_face_dataset, check_lsun_dataset
+    check_caltech101_dataset, check_caltech256_dataset, check_wider_face_dataset, check_lfw_dataset, \
+    check_lsun_dataset, check_omniglotdataset
 
 from ..core.validator_helpers import replace_none
 
@@ -122,9 +123,9 @@ class Caltech101Dataset(GeneratorDataset):
         dataset_dir (str): Path to the root directory that contains the dataset. This root directory contains two
             subdirectories, one is called 101_ObjectCategories, which stores images,
             and the other is called Annotations, which stores annotations.
-        target_type (str, optional): Target of the image. If target_type is 'category', return category represents
-            the target class. If target_type is 'annotation', return annotation.
-            If target_type is 'all', return category and annotation (default=None, means 'category').
+        target_type (str, optional): Target of the image. If `target_type` is 'category', return category represents
+            the target class. If `target_type` is 'annotation', return annotation.
+            If `target_type` is 'all', return category and annotation (default=None, means 'category').
         num_samples (int, optional): The number of images to be included in the dataset
             (default=None, all images).
         num_parallel_workers (int, optional): Number of workers to read the data (default=1).
@@ -136,18 +137,18 @@ class Caltech101Dataset(GeneratorDataset):
         num_shards (int, optional): Number of shards that the dataset will be divided
             into (default=None). When this argument is specified, `num_samples` reflects
             the maximum sample number of per shard.
-        shard_id (int, optional): The shard ID within num_shards (default=None). This
-            argument can only be specified when num_shards is also specified.
+        shard_id (int, optional): The shard ID within `num_shards` (default=None). This
+            argument can only be specified when `num_shards` is also specified.
 
     Raises:
-        RuntimeError: If dataset_dir does not contain data files.
-        ValueError: If target_type is not set correctly.
-        ValueError: If num_parallel_workers exceeds the max thread numbers.
-        RuntimeError: If sampler and shuffle are specified at the same time.
-        RuntimeError: If sampler and sharding are specified at the same time.
-        RuntimeError: If num_shards is specified but shard_id is None.
-        RuntimeError: If shard_id is specified but num_shards is None.
-        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+        RuntimeError: If `dataset_dir` does not contain data files.
+        ValueError: If `target_type` is not set correctly.
+        ValueError: If `num_parallel_workers` exceeds the max thread numbers.
+        RuntimeError: If `sampler` and `shuffle` are specified at the same time.
+        RuntimeError: If `sampler` and `num_shards`/`shard_id` are specified at the same time.
+        RuntimeError: If `num_shards` is specified but `shard_id` is None.
+        RuntimeError: If `shard_id` is specified but `num_shards` is None.
+        ValueError: If `shard_id` is invalid (< 0 or >= `num_shards`).
 
     Note:
         - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
@@ -230,7 +231,7 @@ class Caltech101Dataset(GeneratorDataset):
                     An Incremental Bayesian Approach Tested on 101 Object Categories},
         journal   = {Computer Vision and Pattern Recognition Workshop},
         year      = {2004},
-        url       = {http://www.vision.caltech.edu/Image_Datasets/Caltech101/},
+        url       = {https://data.caltech.edu/records/20086},
         }
     """
 
@@ -295,19 +296,20 @@ class Caltech256Dataset(MappableDataset, VisionBaseDataset):
         num_shards (int, optional): Number of shards that the dataset will be divided
             into (default=None). When this argument is specified, `num_samples` reflects
             the maximum sample number of per shard.
-        shard_id (int, optional): The shard ID within num_shards (default=None). This
-            argument can only be specified when num_shards is also specified.
+        shard_id (int, optional): The shard ID within `num_shards` (default=None). This
+            argument can only be specified when `num_shards` is also specified.
         cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
             (default=None, which means no cache is used).
 
     Raises:
-        RuntimeError: If dataset_dir does not contain data files.
-        ValueError: If num_parallel_workers exceeds the max thread numbers.
-        RuntimeError: If sampler and shuffle are specified at the same time.
-        RuntimeError: If sampler and sharding are specified at the same time.
-        RuntimeError: If num_shards is specified but shard_id is None.
-        RuntimeError: If shard_id is specified but num_shards is None.
-        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+        RuntimeError: If `dataset_dir` does not contain data files.
+        ValueError: If `target_type` is not 'category', 'annotation' or 'all'.
+        ValueError: If `num_parallel_workers` exceeds the max thread numbers.
+        RuntimeError: If `sampler` and `shuffle` are specified at the same time.
+        RuntimeError: If `sampler` and `num_shards`/`shard_id` are specified at the same time.
+        RuntimeError: If `num_shards` is specified but `shard_id` is None.
+        RuntimeError: If `shard_id` is specified but `num_shards` is None.
+        ValueError: If `shard_id` is invalid (< 0 or >= `num_shards`).
 
     Note:
         - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
@@ -416,7 +418,7 @@ class CelebADataset(MappableDataset, VisionBaseDataset):
         usage (str, optional): Specify the 'train', 'valid', 'test' part or 'all' parts of dataset
             (default= 'all', will read all samples).
         sampler (Sampler, optional): Object used to choose samples from the dataset (default=None).
-        decode (bool, optional): decode the images after reading (default=False).
+        decode (bool, optional): Whether to decode the images after reading (default=False).
         extensions (list[str], optional): List of file extensions to be included in the dataset (default=None).
         num_samples (int, optional): The number of images to be included in the dataset
             (default=None, will include all images).
@@ -429,14 +431,14 @@ class CelebADataset(MappableDataset, VisionBaseDataset):
             (default=None, which means no cache is used).
 
     Raises:
-        RuntimeError: If dataset_dir does not contain data files.
-        ValueError: If num_parallel_workers exceeds the max thread numbers.
-        ValueError: If usage is not 'train', 'valid', 'test' or 'all'.
-        RuntimeError: If sampler and shuffle are specified at the same time.
-        RuntimeError: If sampler and sharding are specified at the same time.
-        RuntimeError: If num_shards is specified but shard_id is None.
-        RuntimeError: If shard_id is specified but num_shards is None.
-        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+        RuntimeError: If `dataset_dir` does not contain data files.
+        ValueError: If `num_parallel_workers` exceeds the max thread numbers.
+        ValueError: If `usage` is not 'train', 'valid', 'test' or 'all'.
+        RuntimeError: If `sampler` and `shuffle` are specified at the same time.
+        RuntimeError: If `sampler` and `num_shards`/`shard_id` are specified at the same time.
+        RuntimeError: If `num_shards` is specified but `shard_id` is None.
+        RuntimeError: If `shard_id` is specified but `num_shards` is None.
+        ValueError: If `shard_id` is invalid (< 0 or >= `num_shards`).
 
     Note:
         - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
@@ -478,19 +480,19 @@ class CelebADataset(MappableDataset, VisionBaseDataset):
 
     About CelebA dataset:
 
-    CelebFaces Attributes Dataset (CelebA) is a large-scale face attributes dataset
+    CelebFaces Attributes Dataset (CelebA) is a large-scale dataset
     with more than 200K celebrity images, each with 40 attribute annotations.
 
     The images in this dataset cover large pose variations and background clutter.
     CelebA has large diversities, large quantities, and rich annotations, including
 
     * 10,177 number of identities,
-    * 202,599 number of face images,
+    * 202,599 number of images,
     * 5 landmark locations, 40 binary attributes annotations per image.
 
     The dataset can be employed as the training and test sets for the following computer
-    vision tasks: face attribute recognition, face detection, landmark (or facial part)
-    localization, and face editing & synthesis.
+    vision tasks: attribute recognition, detection, landmark (or facial part) and
+    localization.
 
     Original CelebA dataset structure:
 
@@ -530,7 +532,7 @@ class CelebADataset(MappableDataset, VisionBaseDataset):
 
         @article{DBLP:journals/corr/LiuLWT14,
         author        = {Ziwei Liu and Ping Luo and Xiaogang Wang and Xiaoou Tang},
-        title         = {Deep Learning Face Attributes in the Wild},
+        title         = {Deep Learning Attributes in the Wild},
         journal       = {CoRR},
         volume        = {abs/1411.7766},
         year          = {2014},
@@ -589,20 +591,20 @@ class Cifar10Dataset(MappableDataset, VisionBaseDataset):
         num_shards (int, optional): Number of shards that the dataset will be divided
             into (default=None). When this argument is specified, `num_samples` reflects
             the maximum sample number of per shard.
-        shard_id (int, optional): The shard ID within num_shards (default=None). This
-            argument can only be specified when num_shards is also specified.
+        shard_id (int, optional): The shard ID within `num_shards` (default=None). This
+            argument can only be specified when `num_shards` is also specified.
         cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
             (default=None, which means no cache is used).
 
     Raises:
-        RuntimeError: If dataset_dir does not contain data files.
-        ValueError: If num_parallel_workers exceeds the max thread numbers.
-        ValueError: If usage is not 'train', 'test' or 'all'.
-        RuntimeError: If sampler and shuffle are specified at the same time.
-        RuntimeError: If sampler and sharding are specified at the same time.
-        RuntimeError: If num_shards is specified but shard_id is None.
-        RuntimeError: If shard_id is specified but num_shards is None.
-        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+        RuntimeError: If `dataset_dir` does not contain data files.
+        ValueError: If `num_parallel_workers` exceeds the max thread numbers.
+        ValueError: If `usage` is not 'train', 'test' or 'all'.
+        RuntimeError: If `sampler` and `shuffle` are specified at the same time.
+        RuntimeError: If `sampler` and `num_shards`/`shard_id` are specified at the same time.
+        RuntimeError: If `num_shards` is specified but `shard_id` is None.
+        RuntimeError: If `shard_id` is specified but `num_shards` is None.
+        ValueError: If `shard_id` is invalid (< 0 or >= `num_shards`).
 
     Note:
         - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
@@ -720,20 +722,20 @@ class Cifar100Dataset(MappableDataset, VisionBaseDataset):
         num_shards (int, optional): Number of shards that the dataset will be divided
             into (default=None). When this argument is specified, 'num_samples' reflects
             the maximum sample number of per shard.
-        shard_id (int, optional): The shard ID within num_shards (default=None). This
-            argument can only be specified when num_shards is also specified.
+        shard_id (int, optional): The shard ID within `num_shards` (default=None). This
+            argument can only be specified when `num_shards` is also specified.
         cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
             (default=None, which means no cache is used).
 
     Raises:
-        RuntimeError: If dataset_dir does not contain data files.
-        ValueError: If num_parallel_workers exceeds the max thread numbers.
-        ValueError: If usage is not 'train', 'test' or 'all'.
-        RuntimeError: If sampler and shuffle are specified at the same time.
-        RuntimeError: If sampler and sharding are specified at the same time.
-        RuntimeError: If num_shards is specified but shard_id is None.
-        RuntimeError: If shard_id is specified but num_shards is None.
-        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+        RuntimeError: If `dataset_dir` does not contain data files.
+        ValueError: If `num_parallel_workers` exceeds the max thread numbers.
+        ValueError: If `usage` is not 'train', 'test' or 'all'.
+        RuntimeError: If `sampler` and `shuffle` are specified at the same time.
+        RuntimeError: If `sampler` and `num_shards`/`shard_id` are specified at the same time.
+        RuntimeError: If `num_shards` is specified but `shard_id` is None.
+        RuntimeError: If `shard_id` is specified but `num_shards` is None.
+        ValueError: If `shard_id` is invalid (< 0 or >= `num_shards`).
 
     Note:
         - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
@@ -848,23 +850,23 @@ class CityscapesDataset(MappableDataset, VisionBaseDataset):
         num_shards (int, optional): Number of shards that the dataset will be divided
             into (default=None). When this argument is specified, `num_samples` reflects
             the max sample number of per shard.
-        shard_id (int, optional): The shard ID within num_shards (default=None). This
-            argument can only be specified when num_shards is also specified.
+        shard_id (int, optional): The shard ID within `num_shards` (default=None). This
+            argument can only be specified when `num_shards` is also specified.
         cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
             (default=None, which means no cache is used).
 
     Raises:
-        RuntimeError: If dataset_dir is invalid or does not contain data files.
-        ValueError: If num_parallel_workers exceeds the max thread numbers.
-        RuntimeError: If sampler and shuffle are specified at the same time.
-        RuntimeError: If sampler and sharding are specified at the same time.
-        RuntimeError: If num_shards is specified but shard_id is None.
-        RuntimeError: If shard_id is specified but num_shards is None.
-        ValueError: If dataset_dir is not exist.
-        ValueError: If task is invalid.
-        ValueError: If quality_mode is invalid.
-        ValueError: If usage is invalid.
-        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+        RuntimeError: If `dataset_dir` is invalid or does not contain data files.
+        ValueError: If `num_parallel_workers` exceeds the max thread numbers.
+        RuntimeError: If `sampler` and `shuffle` are specified at the same time.
+        RuntimeError: If `sampler` and `num_shards`/`shard_id` are specified at the same time.
+        RuntimeError: If `num_shards` is specified but `shard_id` is None.
+        RuntimeError: If `shard_id` is specified but `num_shards` is None.
+        ValueError: If `dataset_dir` is not exist.
+        ValueError: If `task` is invalid.
+        ValueError: If `quality_mode` is invalid.
+        ValueError: If `usage` is invalid.
+        ValueError: If `shard_id` is invalid (< 0 or >= `num_shards`).
 
     Note:
         - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
@@ -1015,8 +1017,8 @@ class CocoDataset(MappableDataset, VisionBaseDataset):
         num_shards (int, optional): Number of shards that the dataset will be divided
             into (default=None). When this argument is specified, `num_samples` reflects
             the maximum sample number of per shard.
-        shard_id (int, optional): The shard ID within num_shards (default=None). This
-            argument can only be specified when num_shards is also specified.
+        shard_id (int, optional): The shard ID within `num_shards` (default=None). This
+            argument can only be specified when `num_shards` is also specified.
         cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
             (default=None, which means no cache is used).
         extra_metadata(bool, optional): Flag to add extra meta-data to row. If True, an additional column will be
@@ -1059,17 +1061,17 @@ class CocoDataset(MappableDataset, VisionBaseDataset):
     +-------------------------+----------------------------------------------+
 
     Raises:
-        RuntimeError: If dataset_dir does not contain data files.
-        RuntimeError: If sampler and shuffle are specified at the same time.
-        RuntimeError: If sampler and sharding are specified at the same time.
-        RuntimeError: If num_shards is specified but shard_id is None.
-        RuntimeError: If shard_id is specified but num_shards is None.
+        RuntimeError: If `dataset_dir` does not contain data files.
+        RuntimeError: If `sampler` and `shuffle` are specified at the same time.
+        RuntimeError: If `sampler` and `num_shards`/`shard_id` are specified at the same time.
+        RuntimeError: If `num_shards` is specified but `shard_id` is None.
+        RuntimeError: If `shard_id` is specified but `num_shards` is None.
         RuntimeError: If parse JSON file failed.
-        ValueError: If num_parallel_workers exceeds the max thread numbers.
-        ValueError: If task is not in ['Detection', 'Stuff', 'Panoptic', 'Keypoint', 'Captioning'].
-        ValueError: If annotation_file is not exist.
-        ValueError: If dataset_dir is not exist.
-        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+        ValueError: If `num_parallel_workers` exceeds the max thread numbers.
+        ValueError: If `task` is not in ['Detection', 'Stuff', 'Panoptic', 'Keypoint', 'Captioning'].
+        ValueError: If `annotation_file` is not exist.
+        ValueError: If `dataset_dir` is not exist.
+        ValueError: If `shard_id` is invalid (< 0 or >= `num_shards`).
 
     Note:
         - Column '[_meta-filename, dtype=string]' won't be output unless an explicit rename dataset op is added
@@ -1261,25 +1263,25 @@ class DIV2KDataset(MappableDataset, VisionBaseDataset):
         num_shards (int, optional): Number of shards that the dataset will be divided
             into (default=None). When this argument is specified, `num_samples` reflects
             the max sample number of per shard.
-        shard_id (int, optional): The shard ID within num_shards (default=None). This
-            argument can only be specified when num_shards is also specified.
+        shard_id (int, optional): The shard ID within `num_shards` (default=None). This
+            argument can only be specified when `num_shards` is also specified.
         cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
             (default=None, which means no cache is used).
 
     Raises:
-        RuntimeError: If dataset_dir is invalid or does not contain data files.
-        ValueError: If num_parallel_workers exceeds the max thread numbers.
-        RuntimeError: If sampler and shuffle are specified at the same time.
-        RuntimeError: If sampler and sharding are specified at the same time.
-        RuntimeError: If num_shards is specified but shard_id is None.
-        RuntimeError: If shard_id is specified but num_shards is None.
-        ValueError: If dataset_dir is not exist.
-        ValueError: If usage is invalid.
-        ValueError: If downgrade is invalid.
-        ValueError: If scale is invalid.
-        ValueError: If scale equal to 8 and downgrade not equal to 'bicubic'.
-        ValueError: If downgrade in ['mild', 'difficult', 'wild'] and scale not equal to 4.
-        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+        RuntimeError: If `dataset_dir` is invalid or does not contain data files.
+        ValueError: If `num_parallel_workers` exceeds the max thread numbers.
+        RuntimeError: If `sampler` and `shuffle` are specified at the same time.
+        RuntimeError: If `sampler` and `num_shards`/`shard_id` are specified at the same time.
+        RuntimeError: If `num_shards` is specified but `shard_id` is None.
+        RuntimeError: If `shard_id` is specified but `num_shards` is None.
+        ValueError: If `dataset_dir` is not exist.
+        ValueError: If `usage` is invalid.
+        ValueError: If `downgrade` is invalid.
+        ValueError: If `scale` is invalid.
+        ValueError: If `scale` equal to 8 and downgrade not equal to 'bicubic'.
+        ValueError: If `downgrade` in ['mild', 'difficult', 'wild'] and `scale` not equal to 4.
+        ValueError: If `shard_id` is invalid (< 0 or >= `num_shards`).
 
     Note:
         - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
@@ -1450,11 +1452,11 @@ class EMnistDataset(MappableDataset, VisionBaseDataset):
             (default=None, which means no cache is used).
 
     Raises:
-        RuntimeError: If sampler and shuffle are specified at the same time.
-        RuntimeError: If sampler and sharding are specified at the same time.
-        RuntimeError: If num_shards is specified but shard_id is None.
-        RuntimeError: If shard_id is specified but num_shards is None.
-        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+        RuntimeError: If `sampler` and `shuffle` are specified at the same time.
+        RuntimeError: If `sampler` and `num_shards`/`shard_id` are specified at the same time.
+        RuntimeError: If `num_shards` is specified but `shard_id` is None.
+        RuntimeError: If `shard_id` is specified but `num_shards` is None.
+        ValueError: If `shard_id` is invalid (< 0 or >= `num_shards`).
 
     Note:
         - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
@@ -1581,12 +1583,12 @@ class FakeImageDataset(MappableDataset, VisionBaseDataset):
             (default=None, which means no cache is used).
 
     Raises:
-        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
-        RuntimeError: If sampler and shuffle are specified at the same time.
-        RuntimeError: If sampler and sharding are specified at the same time.
-        RuntimeError: If num_shards is specified but shard_id is None.
-        RuntimeError: If shard_id is specified but num_shards is None.
-        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+        ValueError: If `num_parallel_workers` exceeds the max thread numbers.
+        RuntimeError: If `sampler` and `shuffle` are specified at the same time.
+        RuntimeError: If `sampler` and `num_shards`/`shard_id` are specified at the same time.
+        RuntimeError: If `num_shards` is specified but `shard_id` is None.
+        RuntimeError: If `shard_id` is specified but `num_shards` is None.
+        ValueError: If `shard_id` is invalid (< 0 or >= `num_shards`).
 
     Note:
         - This dataset can take in a sampler. 'sampler' and 'shuffle' are mutually exclusive.
@@ -1670,13 +1672,13 @@ class FashionMnistDataset(MappableDataset, VisionBaseDataset):
             (default=None, which means no cache is used).
 
     Raises:
-        RuntimeError: If dataset_dir does not contain data files.
-        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
-        RuntimeError: If sampler and shuffle are specified at the same time.
-        RuntimeError: If sampler and sharding are specified at the same time.
-        RuntimeError: If num_shards is specified but shard_id is None.
-        RuntimeError: If shard_id is specified but num_shards is None.
-        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+        RuntimeError: If `dataset_dir` does not contain data files.
+        ValueError: If `num_parallel_workers` exceeds the max thread numbers.
+        RuntimeError: If `sampler` and `shuffle` are specified at the same time.
+        RuntimeError: If `sampler` and `num_shards`/`shard_id` are specified at the same time.
+        RuntimeError: If `num_shards` is specified but `shard_id` is None.
+        RuntimeError: If `shard_id` is specified but `num_shards` is None.
+        ValueError: If `shard_id` is invalid (< 0 or >= `num_shards`).
 
     Note:
         - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
@@ -1786,21 +1788,21 @@ class FlickrDataset(MappableDataset, VisionBaseDataset):
         num_shards (int, optional): Number of shards that the dataset will be divided
             into (default=None). When this argument is specified, `num_samples` reflects
             the max sample number of per shard.
-        shard_id (int, optional): The shard ID within num_shards (default=None). This
-            argument can only be specified when num_shards is also specified.
+        shard_id (int, optional): The shard ID within `num_shards` (default=None). This
+            argument can only be specified when `num_shards` is also specified.
         cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
             (default=None, which means no cache is used).
 
     Raises:
-        RuntimeError: If dataset_dir is not valid or does not contain data files.
-        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
-        RuntimeError: If sampler and shuffle are specified at the same time.
-        RuntimeError: If sampler and sharding are specified at the same time.
-        RuntimeError: If num_shards is specified but shard_id is None.
-        RuntimeError: If shard_id is specified but num_shards is None.
-        ValueError: If dataset_dir is not exist.
-        ValueError: If annotation_file is not exist.
-        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+        RuntimeError: If `dataset_dir` is not valid or does not contain data files.
+        ValueError: If `num_parallel_workers` exceeds the max thread numbers.
+        RuntimeError: If `sampler` and `shuffle` are specified at the same time.
+        RuntimeError: If `sampler` and `num_shards`/`shard_id` are specified at the same time.
+        RuntimeError: If `num_shards` is specified but `shard_id` is None.
+        RuntimeError: If `shard_id` is specified but `num_shards` is None.
+        ValueError: If `dataset_dir` is not exist.
+        ValueError: If `annotation_file` is not exist.
+        ValueError: If `shard_id` is invalid (< 0 or >= `num_shards`).
 
     Note:
         - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
@@ -2029,17 +2031,17 @@ class Flowers102Dataset(GeneratorDataset):
         num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
             Random accessible input is required. When this argument is specified, 'num_samples' reflects the max
             sample number of per shard.
-        shard_id (int, optional): The shard ID within num_shards (default=None). This argument must be specified only
+        shard_id (int, optional): The shard ID within `num_shards` (default=None). This argument must be specified only
             when num_shards is also specified. Random accessible input is required.
 
     Raises:
-        RuntimeError: If dataset_dir does not contain data files.
-        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
-        RuntimeError: If sampler and shuffle are specified at the same time.
-        RuntimeError: If sampler and sharding are specified at the same time.
-        RuntimeError: If num_shards is specified but shard_id is None.
-        RuntimeError: If shard_id is specified but num_shards is None.
-        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+        RuntimeError: If `dataset_dir` does not contain data files.
+        ValueError: If `num_parallel_workers` exceeds the max thread numbers.
+        RuntimeError: If `sampler` and `shuffle` are specified at the same time.
+        RuntimeError: If `sampler` and `num_shards`/`shard_id` are specified at the same time.
+        RuntimeError: If `num_shards` is specified but `shard_id` is None.
+        RuntimeError: If `shard_id` is specified but `num_shards` is None.
+        ValueError: If `shard_id` is invalid (< 0 or >= `num_shards`).
 
     Note:
         - This dataset can take in a sampler. 'sampler' and 'shuffle' are mutually exclusive.
@@ -2197,20 +2199,20 @@ class ImageFolderDataset(MappableDataset, VisionBaseDataset):
         num_shards (int, optional): Number of shards that the dataset will be divided
             into (default=None). When this argument is specified, `num_samples` reflects
             the maximum sample number of per shard.
-        shard_id (int, optional): The shard ID within num_shards (default=None). This
-            argument can only be specified when num_shards is also specified.
+        shard_id (int, optional): The shard ID within `num_shards` (default=None). This
+            argument can only be specified when `num_shards` is also specified.
         cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
             (default=None, which means no cache is used).
 
     Raises:
-        RuntimeError: If dataset_dir does not contain data files.
-        ValueError: If num_parallel_workers exceeds the max thread numbers.
-        RuntimeError: If sampler and shuffle are specified at the same time.
-        RuntimeError: If sampler and sharding are specified at the same time.
-        RuntimeError: If num_shards is specified but shard_id is None.
-        RuntimeError: If shard_id is specified but num_shards is None.
+        RuntimeError: If `dataset_dir` does not contain data files.
+        ValueError: If `num_parallel_workers` exceeds the max thread numbers.
+        RuntimeError: If `sampler` and `shuffle` are specified at the same time.
+        RuntimeError: If `sampler` and `num_shards`/`shard_id` are specified at the same time.
+        RuntimeError: If `num_shards` is specified but `shard_id` is None.
+        RuntimeError: If `shard_id` is specified but `num_shards` is None.
         RuntimeError: If class_indexing is not a dictionary.
-        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+        ValueError: If `shard_id` is invalid (< 0 or >= `num_shards`).
 
     Note:
         - The shape of the image column is [image_size] if decode flag is False, or [H,W,C] otherwise.
@@ -2296,6 +2298,152 @@ class ImageFolderDataset(MappableDataset, VisionBaseDataset):
 
     def parse(self, children=None):
         return cde.ImageFolderNode(self.dataset_dir, self.decode, self.sampler, self.extensions, self.class_indexing)
+
+
+class KITTIDataset(MappableDataset):
+    """
+    A source dataset that reads and parses the KITTI dataset.
+
+    When usage is "train", the generated dataset has multiple columns: :py:obj:`[image, label, truncated,
+    occluded, alpha, bbox, dimensions, location, rotation_y]`; When usage is "test", the generated dataset
+    has only one column: :py:obj:`[image]`.
+    The tensor of column :py:obj:`image` is of the uint8 type.
+    The tensor of column :py:obj:`label` is of the uint32 type.
+    The tensor of column :py:obj:`truncated` is of the float32 type.
+    The tensor of column :py:obj:`occluded` is of the uint32 type.
+    The tensor of column :py:obj:`alpha` is of the float32 type.
+    The tensor of column :py:obj:`bbox` is of the float32 type.
+    The tensor of column :py:obj:`dimensions` is of the float32 type.
+    The tensor of column :py:obj:`location` is of the float32 type.
+    The tensor of column :py:obj:`rotation_y` is of the float32 type.
+
+    Args:
+        dataset_dir (str): Path to the root directory that contains the dataset.
+        usage (str, optional): Usage of this dataset, can be `train` or `test`. `train` will read 7481
+            train samples, `test` will read from 7518 test samples without label (default=None, will use `train`).
+        num_samples (int, optional): The number of images to be included in the dataset
+            (default=None, will include all images).
+        num_parallel_workers (int, optional): Number of workers to read the data
+            (default=None, number set in the config).
+        shuffle (bool, optional): Whether to perform shuffle on the dataset (default=None, expected
+            order behavior shown in the table).
+        decode (bool, optional): Decode the images after reading (default=False).
+        sampler (Sampler, optional): Object used to choose samples from the dataset
+            (default=None, expected order behavior shown in the table).
+        num_shards (int, optional): Number of shards that the dataset will be divided
+            into (default=None). When this argument is specified, 'num_samples' reflects
+            the max sample number of per shard.
+        shard_id (int, optional): The shard ID within num_shards (default=None). This
+            argument can only be specified when num_shards is also specified.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing
+            (default=None, which means no cache is used).
+
+    Raises:
+        RuntimeError: If `sampler` and `shuffle` are specified at the same time.
+        RuntimeError: If `sampler` and `num_shards`/`shard_id` are specified at the same time.
+        RuntimeError: If `num_shards` is specified but `shard_id` is None.
+        RuntimeError: If `shard_id` is specified but `num_shards` is None.
+        ValueError: If `dataset_dir` is not exist.
+        ValueError: If `shard_id` is invalid (< 0 or >= num_shards).
+
+    Note:
+        - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
+          The table below shows what input arguments are allowed and their expected behavior.
+
+    .. list-table:: Expected Order Behavior of Using `sampler` and `shuffle`
+       :widths: 25 25 50
+       :header-rows: 1
+
+       * - Parameter `sampler`
+         - Parameter `shuffle`
+         - Expected Order Behavior
+       * - None
+         - None
+         - random order
+       * - None
+         - True
+         - random order
+       * - None
+         - False
+         - sequential order
+       * - Sampler object
+         - None
+         - order defined by sampler
+       * - Sampler object
+         - True
+         - not allowed
+       * - Sampler object
+         - False
+         - not allowed
+
+    Examples:
+        >>> kitti_dataset_dir = "/path/to/kitti_dataset_directory"
+        >>>
+        >>> # 1) Read all KITTI train dataset samples in kitti_dataset_dir in sequence
+        >>> dataset = ds.KITTIDataset(dataset_dir=kitti_dataset_dir, usage="train")
+        >>>
+        >>> # 2) Read then decode all KITTI test dataset samples in kitti_dataset_dir in sequence
+        >>> dataset = ds.KITTIDataset(dataset_dir=kitti_dataset_dir, usage="test",
+        ...                           decode=True, shuffle=False)
+
+    About KITTI dataset:
+
+    KITTI (Karlsruhe Institute of Technology and Toyota Technological Institute) is one of the most popular
+    datasets for use in mobile robotics and autonomous driving. It consists of hours of traffic scenarios
+    recorded with a variety of sensor modalities, including high-resolution RGB, grayscale stereo cameras,
+    and a 3D laser scanner. Despite its popularity, the dataset itself does not contain ground truth for
+    semantic segmentation. However, various researchers have manually annotated parts of the dataset to fit
+    their necessities. Álvarez et al. generated ground truth for 323 images from the road detection challenge
+    with three classes: road, vertical,and sky. Zhang et al. annotated 252 (140 for training and 112 for testing)
+    acquisitions – RGB and Velodyne scans – from the tracking challenge for ten object categories: building, sky,
+    road, vegetation, sidewalk, car, pedestrian, cyclist, sign/pole, and fence.
+
+    You can unzip the original KITTI dataset files into this directory structure and read by MindSpore's API.
+
+    .. code-block::
+        .
+        └── kitti_dataset_directory
+            ├── data_object_image_2
+            │    ├──training
+            │    │    ├──image_2
+            │    │    │    ├── 000000000001.jpg
+            │    │    │    ├── 000000000002.jpg
+            │    │    │    ├── ...
+            │    ├──testing
+            │    │    ├── image_2
+            │    │    │    ├── 000000000001.jpg
+            │    │    │    ├── 000000000002.jpg
+            │    │    │    ├── ...
+            ├── data_object_label_2
+            │    ├──training
+            │    │    ├──label_2
+            │    │    │    ├── 000000000001.jpg
+            │    │    │    ├── 000000000002.jpg
+            │    │    │    ├── ...
+
+    Citation:
+
+    .. code-block::
+
+        @INPROCEEDINGS{Geiger2012CVPR,
+        author={Andreas Geiger and Philip Lenz and Raquel Urtasun},
+        title={Are we ready for Autonomous Driving? The KITTI Vision Benchmark Suite},
+        booktitle={Conference on Computer Vision and Pattern Recognition (CVPR)},
+        year={2012}
+        }
+    """
+
+    @check_kittidataset
+    def __init__(self, dataset_dir, usage=None, num_samples=None, num_parallel_workers=None, shuffle=None,
+                 decode=False, sampler=None, num_shards=None, shard_id=None, cache=None):
+        super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
+                         shuffle=shuffle, num_shards=num_shards, shard_id=shard_id, cache=cache)
+        self.dataset_dir = dataset_dir
+        self.usage = replace_none(usage, "train")
+        self.decode = replace_none(decode, False)
+
+    def parse(self, children=None):
+        return cde.KITTINode(self.dataset_dir, self.usage, self.decode, self.sampler)
 
 
 class KMnistDataset(MappableDataset, VisionBaseDataset):
@@ -2417,6 +2565,160 @@ class KMnistDataset(MappableDataset, VisionBaseDataset):
 
     def parse(self, children=None):
         return cde.KMnistNode(self.dataset_dir, self.usage, self.sampler)
+
+
+class LFWDataset(MappableDataset, VisionBaseDataset):
+    """
+    A source dataset that reads and parses the LFW dataset.
+
+    When task is "people", the generated dataset has two columns: :py:obj:`[image, label]`;
+    When task is "pairs", the generated dataset has three columns: :py:obj:`[image1, image2, label]`.
+    The tensor of column :py:obj:`image` is of the uint8 type.
+    The tensor of column :py:obj:`image1` is of the uint8 type.
+    The tensor of column :py:obj:`image2` is of the uint8 type.
+    The tensor of column :py:obj:`label` is a scalar of the uint32 type.
+
+    Args:
+        dataset_dir (str): Path to the root directory that contains the dataset.
+        task (str, optional): Set the task type of reading lfw data, support "people" and "pairs"
+            (default="people").
+        usage (str, optional): The image split to use, support "10fold", "train", "test" and "all"
+            (default="all", will read samples including train and test).
+        image_set (str, optional): Image set of image funneling to use, support "original", "funneled" or
+            "deepfunneled" (default="funneled", will read "funneled" set).
+        num_samples (int, optional): The number of images to be included in the dataset
+            (default=None, all images).
+        num_parallel_workers (int, optional): Number of workers to read the data
+            (default=None, set in the config).
+        shuffle (bool, optional): Whether or not to perform shuffle on the dataset
+            (default=None, expected order behavior shown in the table).
+        decode (bool, optional): Decode the images after reading (default=False).
+        sampler (Sampler, optional): Object used to choose samples from the
+            dataset (default=None, expected order behavior shown in the table).
+        num_shards (int, optional): Number of shards that the dataset will be divided
+            into (default=None). When this argument is specified, 'num_samples' reflects
+            the max sample number of per shard.
+        shard_id (int, optional): The shard ID within num_shards (default=None). This
+            argument can only be specified when num_shards is also specified.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing
+            (default=None, which means no cache is used).
+
+    Raises:
+        RuntimeError: If sampler and shuffle are specified at the same time.
+        RuntimeError: If sampler and sharding are specified at the same time.
+        RuntimeError: If num_shards is specified but shard_id is None.
+        RuntimeError: If shard_id is specified but num_shards is None.
+        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+
+    .. list-table:: Expected Order Behavior of Using 'sampler' and 'shuffle'
+       :widths: 25 25 50
+       :header-rows: 1
+
+       * - Parameter 'sampler'
+         - Parameter 'shuffle'
+         - Expected Order Behavior
+       * - None
+         - None
+         - random order
+       * - None
+         - True
+         - random order
+       * - None
+         - False
+         - sequential order
+       * - Sampler object
+         - None
+         - order defined by sampler
+       * - Sampler object
+         - True
+         - not allowed
+       * - Sampler object
+         - False
+         - not allowed
+
+    Examples:
+        >>> # 1) Read LFW People dataset
+        >>> lfw_people_dataset_dir = "/path/to/lfw_people_dataset_directory"
+        >>> dataset = ds.LFWDataset(dataset_dir=lfw_people_dataset_dir, task="people", usage="10fold",
+        ...                         image_set="original")
+        >>>
+        >>> # 2) Read LFW Pairs dataset
+        >>> lfw_pairs_dataset_dir = "/path/to/lfw_pairs_dataset_directory"
+        >>> dataset = ds.LFWDataset(dataset_dir=lfw_pairs_dataset_dir, task="pairs", usage="test", image_set="funneled")
+
+    About LFW dataset:
+
+    LFW is a database of photographs designed for studying the problem of
+    unconstrained recognition. This database was created and maintained by researchers at the University
+    of Massachusetts, Amherst (specific references are in Acknowledgments section). 13,233 images of 5,749
+    people were detected and centered by the Viola Jones detector and collected from the web. 1,680 of the
+    people pictured have two or more distinct photos in the dataset.
+
+    You can unzip the original LFW dataset files into this directory structure and read by MindSpore's API.
+
+    .. code-block::
+        .
+        └── lfw_dataset_directory
+            ├── lfw
+            │    ├──Aaron_Eckhart
+            │    │    ├──Aaron_Eckhart_0001.jpg
+            │    │    ├──...
+            │    ├──Abbas_Kiarostami
+            │    │    ├── Abbas_Kiarostami_0001.jpg
+            │    │    ├──...
+            │    ├──...
+            ├── lfw-deepfunneled
+            │    ├──Aaron_Eckhart
+            │    │    ├──Aaron_Eckhart_0001.jpg
+            │    │    ├──...
+            │    ├──Abbas_Kiarostami
+            │    │    ├── Abbas_Kiarostami_0001.jpg
+            │    │    ├──...
+            │    ├──...
+            ├── lfw_funneled
+            │    ├──Aaron_Eckhart
+            │    │    ├──Aaron_Eckhart_0001.jpg
+            │    │    ├──...
+            │    ├──Abbas_Kiarostami
+            │    │    ├── Abbas_Kiarostami_0001.jpg
+            │    │    ├──...
+            │    ├──...
+            ├── lfw-names.txt
+            ├── pairs.txt
+            ├── pairsDevTest.txt
+            ├── pairsDevTrain.txt
+            ├── people.txt
+            ├── peopleDevTest.txt
+            ├── peopleDevTrain.txt
+
+    Citation:
+
+    .. code-block::
+
+        @TechReport{LFWTech,
+            title={LFW: A Database for Studying Recognition in Unconstrained Environments},
+            author={Gary B. Huang and Manu Ramesh and Tamara Berg and Erik Learned-Miller},
+            institution ={University of Massachusetts, Amherst},
+            year={2007}
+            number={07-49},
+            month={October},
+            howpublished = {http://vis-www.cs.umass.edu/lfw}
+        }
+    """
+
+    @check_lfw_dataset
+    def __init__(self, dataset_dir, task=None, usage=None, image_set=None, num_samples=None, num_parallel_workers=None,
+                 shuffle=None, decode=False, sampler=None, num_shards=None, shard_id=None, cache=None):
+        super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
+                         shuffle=shuffle, num_shards=num_shards, shard_id=shard_id, cache=cache)
+        self.dataset_dir = dataset_dir
+        self.task = replace_none(task, "people")
+        self.usage = replace_none(usage, "all")
+        self.image_set = replace_none(image_set, "funneled")
+        self.decode = replace_none(decode, False)
+
+    def parse(self, children=None):
+        return cde.LFWNode(self.dataset_dir, self.task, self.usage, self.image_set, self.decode, self.sampler)
 
 
 class LSUNDataset(MappableDataset, VisionBaseDataset):
@@ -2582,13 +2884,13 @@ class ManifestDataset(MappableDataset, VisionBaseDataset):
 
     Raises:
         RuntimeError: If dataset_files are not valid or do not exist.
-        ValueError: If num_parallel_workers exceeds the max thread numbers.
-        RuntimeError: If sampler and shuffle are specified at the same time.
-        RuntimeError: If sampler and sharding are specified at the same time.
-        RuntimeError: If num_shards is specified but shard_id is None.
-        RuntimeError: If shard_id is specified but num_shards is None.
+        ValueError: If `num_parallel_workers` exceeds the max thread numbers.
+        RuntimeError: If `sampler` and `shuffle` are specified at the same time.
+        RuntimeError: If `sampler` and `num_shards`/`shard_id` are specified at the same time.
+        RuntimeError: If `num_shards` is specified but `shard_id` is None.
+        RuntimeError: If `shard_id` is specified but `num_shards` is None.
         RuntimeError: If class_indexing is not a dictionary.
-        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+        ValueError: If `shard_id` is invalid (< 0 or >= `num_shards`).
 
     Note:
         - The shape of the image column is [image_size] if decode flag is False, or [H,W,C] otherwise.
@@ -2697,13 +2999,14 @@ class MnistDataset(MappableDataset, VisionBaseDataset):
             (default=None, which means no cache is used).
 
     Raises:
-        RuntimeError: If dataset_dir does not contain data files.
-        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
-        RuntimeError: If sampler and shuffle are specified at the same time.
-        RuntimeError: If sampler and sharding are specified at the same time.
-        RuntimeError: If num_shards is specified but shard_id is None.
-        RuntimeError: If shard_id is specified but num_shards is None.
-        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+        RuntimeError: If `dataset_dir` does not contain data files.
+        ValueError: If `num_parallel_workers` exceeds the max thread numbers.
+        ValueError: If `usage` is not 'train'、'test' or 'all'.
+        RuntimeError: If `sampler` and `shuffle` are specified at the same time.
+        RuntimeError: If `sampler` and `num_shards`/`shard_id` are specified at the same time.
+        RuntimeError: If `num_shards` is specified but shard_id is None.
+        RuntimeError: If `shard_id` is specified but `num_shards` is None.
+        ValueError: If `shard_id` is invalid (< 0 or >= `num_shards`).
 
     Note:
         - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
@@ -2788,6 +3091,135 @@ class MnistDataset(MappableDataset, VisionBaseDataset):
         return cde.MnistNode(self.dataset_dir, self.usage, self.sampler)
 
 
+class OmniglotDataset(MappableDataset):
+    """
+    A source dataset that reads and parses the Omniglot dataset.
+
+    The generated dataset has two columns :py:obj:`[image, label]`.
+    The tensor of column :py:obj:`image` is of the uint8 type.
+    The tensor of column :py:obj:`label` is a scalar of the uint32 type.
+
+    Args:
+        dataset_dir (str): Path to the root directory that contains the dataset.
+        background(bool, optional): Use the background dataset or the evaluation dataset
+            (default=None, will use the background dataset).
+        num_samples (int, optional): The number of images to be included in the dataset
+            (default=None, all images).
+        num_parallel_workers (int, optional): Number of workers to read the data
+            (default=None, set in the config).
+        shuffle (bool, optional): Whether or not to perform shuffle on the dataset
+            (default=None, expected order behavior shown in the table).
+        decode (bool, optional): Decode the images after reading (default=False).
+        sampler (Sampler, optional): Object used to choose samples from the
+            dataset (default=None, expected order behavior shown in the table).
+        num_shards (int, optional): Number of shards that the dataset will be divided
+            into (default=None). When this argument is specified, 'num_samples' reflects
+            the max sample number of per shard.
+        shard_id (int, optional): The shard ID within num_shards (default=None). This
+            argument can only be specified when num_shards is also specified.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing
+            (default=None, which means no cache is used).
+
+    Raises:
+        RuntimeError: If `sampler` and `shuffle` are specified at the same time.
+        RuntimeError: If `sampler` and `sharding` are specified at the same time.
+        RuntimeError: If `num_shards` is specified but `shard_id` is None.
+        RuntimeError: If `shard_id` is specified but `num_shards` is None.
+        ValueError: If `shard_id` is invalid (< 0 or >= `num_shards`).
+
+    Note:
+        - This dataset can take in a sampler. `sampler` and `shuffle` are mutually exclusive.
+          The table below shows what input arguments are allowed and their expected behavior.
+
+    .. list-table:: Expected Order Behavior of Using `sampler` and `shuffle`
+       :widths: 25 25 50
+       :header-rows: 1
+
+       * - Parameter `sampler`
+         - Parameter `shuffle`
+         - Expected Order Behavior
+       * - None
+         - None
+         - random order
+       * - None
+         - True
+         - random order
+       * - None
+         - False
+         - sequential order
+       * - Sampler object
+         - None
+         - order defined by sampler
+       * - Sampler object
+         - True
+         - not allowed
+       * - Sampler object
+         - False
+         - not allowed
+
+    Examples:
+        >>> omniglot_dataset_dir = "/path/to/omniglot_dataset_directory"
+        >>> dataset = ds.OmniglotDataset(dataset_dir=omniglot_dataset_dir,
+        ...                              num_parallel_workers=8)
+
+    About Omniglot dataset:
+
+    The Omniglot dataset is designed for developing more human-like learning algorithms. Omniglot is a large dataset
+    of hand-written characters with 1623 characters and 20 examples for each character. These characters are collected
+    based upon 50 alphabets from different countries. It contains both images and strokes data. Stroke data are
+    coordinates with time in milliseconds.
+
+    You can unzip the original Omniglot dataset files into this directory structure and read by MindSpore's API.
+
+    .. code-block::
+        .
+        └── omniglot_dataset_directory
+             ├── images_background/
+             │    ├── character_class1/
+             ├    ├──── 01.jpg
+             │    ├──── 02.jpg
+             │    ├── character_class2/
+             ├    ├──── 01.jpg
+             │    ├──── 02.jpg
+             │    ├── ...
+             ├── images_evaluation/
+             │    ├── character_class1/
+             ├    ├──── 01.jpg
+             │    ├──── 02.jpg
+             │    ├── character_class2/
+             ├    ├──── 01.jpg
+             │    ├──── 02.jpg
+             │    ├── ...
+
+    Citation:
+
+    .. code-block::
+
+        @article{lake2015human,
+            title={Human-level concept learning through probabilistic program induction},
+            author={Lake, Brenden M and Salakhutdinov, Ruslan and Tenenbaum, Joshua B},
+            journal={Science},
+            volume={350},
+            number={6266},
+            pages={1332--1338},
+            year={2015},
+            publisher={American Association for the Advancement of Science}
+        }
+    """
+
+    @check_omniglotdataset
+    def __init__(self, dataset_dir, background=None, num_samples=None, num_parallel_workers=None, shuffle=None,
+                 decode=False, sampler=None, num_shards=None, shard_id=None, cache=None):
+        super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
+                         shuffle=shuffle, num_shards=num_shards, shard_id=shard_id, cache=cache)
+        self.dataset_dir = dataset_dir
+        self.background = replace_none(background, True)
+        self.decode = replace_none(decode, False)
+
+    def parse(self, children=None):
+        return cde.OmniglotNode(self.dataset_dir, self.background, self.decode, self.sampler)
+
+
 class PhotoTourDataset(MappableDataset, VisionBaseDataset):
     """
     A source dataset that reads and parses the PhotoTour dataset.
@@ -2824,17 +3256,17 @@ class PhotoTourDataset(MappableDataset, VisionBaseDataset):
             (default=None, which means no cache is used).
 
     Raises:
-        RuntimeError: If dataset_dir does not contain data files.
-        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
-        RuntimeError: If sampler and shuffle are specified at the same time.
-        RuntimeError: If sampler and sharding are specified at the same time.
-        RuntimeError: If num_shards is specified but shard_id is None.
-        RuntimeError: If shard_id is specified but num_shards is None.
-        ValueError: If dataset_dir is not exist.
-        ValueError: If usage is not in ["train", "test"].
+        RuntimeError: If `dataset_dir` does not contain data files.
+        ValueError: If `num_parallel_workers` exceeds the max thread numbers.
+        RuntimeError: If `sampler` and `shuffle` are specified at the same time.
+        RuntimeError: If `sampler` and `num_shards`/`shard_id` are specified at the same time.
+        RuntimeError: If `num_shards` is specified but `shard_id` is None.
+        RuntimeError: If `shard_id` is specified but `num_shards` is None.
+        ValueError: If `dataset_dir` is not exist.
+        ValueError: If `usage` is not in ["train", "test"].
         ValueError: If name is not in ["notredame", "yosemite", "liberty",
             "notredame_harris", "yosemite_harris", "liberty_harris"].
-        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+        ValueError: If `shard_id` is invalid (< 0 or >= `num_shards`).
 
     Note:
         - This dataset can take in a sampler. `sampler` and `shuffle` are mutually exclusive. The table
@@ -2972,15 +3404,15 @@ class Places365Dataset(MappableDataset, VisionBaseDataset):
             (default=None, which means no cache is used).
 
     Raises:
-        RuntimeError: If dataset_dir does not contain data files.
-        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
-        RuntimeError: If sampler and shuffle are specified at the same time.
-        RuntimeError: If sampler and sharding are specified at the same time.
-        RuntimeError: If num_shards is specified but shard_id is None.
-        RuntimeError: If shard_id is specified but num_shards is None.
-        ValueError: If shard_id is invalid (< 0 or >= num_shards).
-        ValueError: If usage is not in ["train-standard", "train-challenge", "val"].
-        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+        RuntimeError: If `dataset_dir` does not contain data files.
+        ValueError: If `num_parallel_workers` exceeds the max thread numbers.
+        RuntimeError: If `sampler` and `shuffle` are specified at the same time.
+        RuntimeError: If `sampler` and `num_shards`/`shard_id` are specified at the same time.
+        RuntimeError: If `num_shards` is specified but `shard_id` is None.
+        RuntimeError: If `shard_id` is specified but `num_shards` is None.
+        ValueError: If `shard_id` is invalid (< 0 or >= `num_shards`).
+        ValueError: If `usage` is not in ["train-standard", "train-challenge", "val"].
+        ValueError: If `shard_id` is invalid (< 0 or >= `num_shards`).
 
     Note:
         - This dataset can take in a sampler. 'sampler' and 'shuffle' are mutually exclusive.
@@ -3114,13 +3546,13 @@ class QMnistDataset(MappableDataset, VisionBaseDataset):
             (default=None, which means no cache is used).
 
     Raises:
-        RuntimeError: If dataset_dir does not contain data files.
-        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
-        RuntimeError: If sampler and shuffle are specified at the same time.
-        RuntimeError: If sampler and sharding are specified at the same time.
-        RuntimeError: If num_shards is specified but shard_id is None.
-        RuntimeError: If shard_id is specified but num_shards is None.
-        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+        RuntimeError: If `dataset_dir` does not contain data files.
+        ValueError: If `num_parallel_workers` exceeds the max thread numbers.
+        RuntimeError: If `sampler` and `shuffle` are specified at the same time.
+        RuntimeError: If `sampler` and `num_shards`/`shard_id` are specified at the same time.
+        RuntimeError: If `num_shards` is specified but `shard_id` is None.
+        RuntimeError: If `shard_id` is specified but `num_shards` is None.
+        ValueError: If `shard_id` is invalid (< 0 or >= `num_shards`).
 
     Note:
         - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
@@ -3230,8 +3662,8 @@ class RandomDataset(SourceDataset, VisionBaseDataset):
         num_shards (int, optional): Number of shards that the dataset will be divided
             into (default=None). When this argument is specified, 'num_samples' reflects
             the maximum sample number of per shard.
-        shard_id (int, optional): The shard ID within num_shards (default=None). This
-            argument can only be specified when num_shards is also specified.
+        shard_id (int, optional): The shard ID within `num_shards` (default=None). This
+            argument can only be specified when `num_shards` is also specified.
     """
 
     @check_random_dataset
@@ -3239,10 +3671,15 @@ class RandomDataset(SourceDataset, VisionBaseDataset):
                  cache=None, shuffle=None, num_shards=None, shard_id=None):
         super().__init__(num_parallel_workers=num_parallel_workers, num_samples=num_samples, shuffle=shuffle,
                          num_shards=num_shards, shard_id=shard_id, cache=cache)
-        self.total_rows = total_rows
+
+        self.total_rows = replace_none(total_rows, 0)
+        if self.total_rows != 0 and self.num_samples != 0:
+            self.total_rows = min(self.total_rows, self.num_samples)
+        if self.num_samples != 0:
+            self.total_rows = self.num_samples
         if schema is not None:
             self.total_rows = replace_none(total_rows, Schema.get_num_rows(schema))
-        self.schema = schema
+        self.schema = replace_none(schema, "")
         self.columns_list = replace_none(columns_list, [])
 
     def parse(self, children=None):
@@ -3335,20 +3772,20 @@ class SBDataset(GeneratorDataset):
         num_shards (int, optional): Number of shards that the dataset will be divided
             into (default=None). When this argument is specified, `num_samples` reflects
             the max sample number of per shard.
-        shard_id (int, optional): The shard ID within num_shards (default=None). This
-            argument can only be specified when num_shards is also specified.
+        shard_id (int, optional): The shard ID within `num_shards` (default=None). This
+            argument can only be specified when `num_shards` is also specified.
 
     Raises:
-        RuntimeError: If dataset_dir is not valid or does not contain data files.
-        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
-        RuntimeError: If sampler and shuffle are specified at the same time.
-        RuntimeError: If sampler and sharding are specified at the same time.
-        RuntimeError: If num_shards is specified but shard_id is None.
-        RuntimeError: If shard_id is specified but num_shards is None.
-        ValueError: If dataset_dir is not exist.
-        ValueError: If task is not in ['Boundaries', 'Segmentation'].
-        ValueError: If usage is not in ['train', 'val', 'train_noval', 'all'].
-        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+        RuntimeError: If `dataset_dir` is not valid or does not contain data files.
+        ValueError: If `num_parallel_workers` exceeds the max thread numbers.
+        RuntimeError: If `sampler` and `shuffle` are specified at the same time.
+        RuntimeError: If `sampler` and `num_shards`/`shard_id` are specified at the same time.
+        RuntimeError: If `num_shards` is specified but `shard_id` is None.
+        RuntimeError: If `shard_id` is specified but `num_shards` is None.
+        ValueError: If `dataset_dir` is not exist.
+        ValueError: If `task` is not in ['Boundaries', 'Segmentation'].
+        ValueError: If `usage` is not in ['train', 'val', 'train_noval', 'all'].
+        ValueError: If `shard_id` is invalid (< 0 or >= `num_shards`).
 
     Note:
         - This dataset can take in a sampler. `sampler` and `shuffle` are mutually exclusive.
@@ -3469,13 +3906,13 @@ class SBUDataset(MappableDataset, VisionBaseDataset):
             (default=None, which means no cache is used).
 
     Raises:
-        RuntimeError: If dataset_dir does not contain data files.
-        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
-        RuntimeError: If sampler and shuffle are specified at the same time.
-        RuntimeError: If sampler and sharding are specified at the same time.
-        RuntimeError: If num_shards is specified but shard_id is None.
-        RuntimeError: If shard_id is specified but num_shards is None.
-        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+        RuntimeError: If `dataset_dir` does not contain data files.
+        ValueError: If `num_parallel_workers` exceeds the max thread numbers.
+        RuntimeError: If `sampler` and `shuffle` are specified at the same time.
+        RuntimeError: If `sampler` and `num_shards`/`shard_id` are specified at the same time.
+        RuntimeError: If `num_shards` is specified but `shard_id` is None.
+        RuntimeError: If `shard_id` is specified but `num_shards` is None.
+        ValueError: If `shard_id` is invalid (< 0 or >= `num_shards`).
 
     Note:
         - This dataset can take in a sampler. 'sampler' and 'shuffle' are mutually exclusive.
@@ -3577,18 +4014,18 @@ class SemeionDataset(MappableDataset, VisionBaseDataset):
         num_shards (int, optional): Number of shards that the dataset will be divided
             into (default=None). When this argument is specified, `num_samples` reflects
             the maximum sample number of per shard.
-        shard_id (int, optional): The shard ID within num_shards (default=None). This
-            argument can only be specified when num_shards is also specified.
+        shard_id (int, optional): The shard ID within `num_shards` (default=None). This
+            argument can only be specified when `num_shards` is also specified.
         cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing
             (default=None, which means no cache is used).
 
     Raises:
-        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
-        RuntimeError: If sampler and shuffle are specified at the same time.
-        RuntimeError: If sampler and sharding are specified at the same time.
-        RuntimeError: If num_shards is specified but shard_id is None.
-        RuntimeError: If shard_id is specified but num_shards is None.
-        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+        ValueError: If `num_parallel_workers` exceeds the max thread numbers.
+        RuntimeError: If `sampler` and `shuffle` are specified at the same time.
+        RuntimeError: If `sampler` and `num_shards`/`shard_id` are specified at the same time.
+        RuntimeError: If `num_shards` is specified but `shard_id` is None.
+        RuntimeError: If `shard_id` is specified but `num_shards` is None.
+        ValueError: If `shard_id` is invalid (< 0 or >= `num_shards`).
 
     Note:
         - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
@@ -3703,20 +4140,20 @@ class STL10Dataset(MappableDataset, VisionBaseDataset):
         num_shards (int, optional): Number of shards that the dataset will be divided
             into (default=None). When this argument is specified, 'num_samples' reflects
             the max sample number of per shard.
-        shard_id (int, optional): The shard ID within num_shards (default=None). This
-            argument can only be specified when num_shards is also specified.
+        shard_id (int, optional): The shard ID within `num_shards` (default=None). This
+            argument can only be specified when `num_shards` is also specified.
         cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
             (default=None, which means no cache is used).
 
     Raises:
-        RuntimeError: If dataset_dir is not valid or does not exist or does not contain data files.
-        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
-        RuntimeError: If sampler and shuffle are specified at the same time.
-        RuntimeError: If sampler and sharding are specified at the same time.
-        RuntimeError: If num_shards is specified but shard_id is None.
-        RuntimeError: If shard_id is specified but num_shards is None.
-        ValueError: If usage is invalid.
-        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+        RuntimeError: If `dataset_dir` is not valid or does not exist or does not contain data files.
+        ValueError: If `num_parallel_workers` exceeds the max thread numbers.
+        RuntimeError: If `sampler` and `shuffle` are specified at the same time.
+        RuntimeError: If `sampler` and `num_shards`/`shard_id` are specified at the same time.
+        RuntimeError: If `num_shards` is specified but `shard_id` is None.
+        RuntimeError: If `shard_id` is specified but `num_shards` is None.
+        ValueError: If `usage` is invalid.
+        ValueError: If `shard_id` is invalid (< 0 or >= `num_shards`).
 
     Note:
         - This dataset can take in a sampler. 'sampler' and 'shuffle' are mutually exclusive.
@@ -3869,18 +4306,18 @@ class SVHNDataset(GeneratorDataset):
         num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
             Random accessible input is required. When this argument is specified, 'num_samples' reflects the max
             sample number of per shard.
-        shard_id (int, optional): The shard ID within num_shards (default=None). This argument must be specified only
+        shard_id (int, optional): The shard ID within `num_shards` (default=None). This argument must be specified only
             when num_shards is also specified. Random accessible input is required.
 
     Raises:
-        RuntimeError: If dataset_dir is not valid or does not exist or does not contain data files.
-        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
-        RuntimeError: If sampler and shuffle are specified at the same time.
-        RuntimeError: If sampler and sharding are specified at the same time.
-        RuntimeError: If num_shards is specified but shard_id is None.
-        RuntimeError: If shard_id is specified but num_shards is None.
-        ValueError: If usage is invalid.
-        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+        RuntimeError: If `dataset_dir` is not valid or does not exist or does not contain data files.
+        ValueError: If `num_parallel_workers` exceeds the max thread numbers.
+        RuntimeError: If `sampler` and `shuffle` are specified at the same time.
+        RuntimeError: If `sampler` and `num_shards`/`shard_id` are specified at the same time.
+        RuntimeError: If `num_shards` is specified but `shard_id` is None.
+        RuntimeError: If `shard_id` is specified but `num_shards` is None.
+        ValueError: If `usage` is invalid.
+        ValueError: If `shard_id` is invalid (< 0 or >= `num_shards`).
 
     Note:
         - This dataset can take in a sampler. 'sampler' and 'shuffle' are mutually exclusive.
@@ -3995,14 +4432,14 @@ class USPSDataset(SourceDataset, VisionBaseDataset):
             (default=None, which means no cache is used).
 
     Raises:
-        RuntimeError: If dataset_dir is not valid or does not exist or does not contain data files.
-        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
-        RuntimeError: If sampler and shuffle are specified at the same time.
-        RuntimeError: If sampler and sharding are specified at the same time.
-        RuntimeError: If num_shards is specified but shard_id is None.
-        RuntimeError: If shard_id is specified but num_shards is None.
-        ValueError: If usage is invalid.
-        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+        RuntimeError: If `dataset_dir` is not valid or does not exist or does not contain data files.
+        ValueError: If `num_parallel_workers` exceeds the max thread numbers.
+        RuntimeError: If `sampler` and `shuffle` are specified at the same time.
+        RuntimeError: If `sampler` and `num_shards`/`shard_id` are specified at the same time.
+        RuntimeError: If `num_shards` is specified but `shard_id` is None.
+        RuntimeError: If `shard_id` is specified but `num_shards` is None.
+        ValueError: If `usage` is invalid.
+        ValueError: If `shard_id` is invalid (< 0 or >= `num_shards`).
 
     Examples:
         >>> usps_dataset_dir = "/path/to/usps_dataset_directory"
@@ -4091,27 +4528,27 @@ class VOCDataset(MappableDataset, VisionBaseDataset):
         num_shards (int, optional): Number of shards that the dataset will be divided
             into (default=None). When this argument is specified, `num_samples` reflects
             the maximum sample number of per shard.
-        shard_id (int, optional): The shard ID within num_shards (default=None). This
-            argument can only be specified when num_shards is also specified.
+        shard_id (int, optional): The shard ID within `num_shards` (default=None). This
+            argument can only be specified when `num_shards` is also specified.
         cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
             (default=None, which means no cache is used).
         extra_metadata(bool, optional): Flag to add extra meta-data to row. If True, an additional column named
             :py:obj:`[_meta-filename, dtype=string]` will be output at the end (default=False).
 
     Raises:
-        RuntimeError: If dataset_dir does not contain data files.
+        RuntimeError: If `dataset_dir` does not contain data files.
         RuntimeError: If xml of Annotations is an invalid format.
         RuntimeError: If xml of Annotations loss attribution of `object`.
         RuntimeError: If xml of Annotations loss attribution of `bndbox`.
-        RuntimeError: If sampler and shuffle are specified at the same time.
-        RuntimeError: If sampler and sharding are specified at the same time.
-        RuntimeError: If num_shards is specified but shard_id is None.
-        RuntimeError: If shard_id is specified but num_shards is None.
-        ValueError: If num_parallel_workers exceeds the max thread numbers.
+        RuntimeError: If `sampler` and `shuffle` are specified at the same time.
+        RuntimeError: If `sampler` and `num_shards`/`shard_id` are specified at the same time.
+        RuntimeError: If `num_shards` is specified but `shard_id` is None.
+        RuntimeError: If `shard_id` is specified but `num_shards` is None.
+        ValueError: If `num_parallel_workers` exceeds the max thread numbers.
         ValueError: If task is not equal 'Segmentation' or 'Detection'.
         ValueError: If task equal 'Segmentation' but class_indexing is not None.
         ValueError: If txt related to mode is not exist.
-        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+        ValueError: If `shard_id` is invalid (< 0 or >= `num_shards`).
 
     Note:
         - Column '[_meta-filename, dtype=string]' won't be output unless an explicit rename dataset op
@@ -4298,17 +4735,17 @@ class WIDERFaceDataset(MappableDataset, VisionBaseDataset):
             (default=None, which means no cache is used).
 
     Raises:
-        RuntimeError: If dataset_dir does not contain data files.
-        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
-        RuntimeError: If sampler and shuffle are specified at the same time.
-        RuntimeError: If sampler and sharding are specified at the same time.
-        RuntimeError: If num_shards is specified but shard_id is None.
-        RuntimeError: If shard_id is specified but num_shards is None.
-        ValueError: If shard_id is invalid (< 0 or >= num_shards).
-        ValueError: If usage is not in ['train', 'test', 'valid', 'all'].
-        ValueError: If annotation_file is not exist.
-        ValueError: If dataset_dir is not exist.
-        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+        RuntimeError: If `dataset_dir` does not contain data files.
+        ValueError: If `num_parallel_workers` exceeds the max thread numbers.
+        RuntimeError: If `sampler` and `shuffle` are specified at the same time.
+        RuntimeError: If `sampler` and `num_shards`/`shard_id` are specified at the same time.
+        RuntimeError: If `num_shards` is specified but `shard_id` is None.
+        RuntimeError: If `shard_id` is specified but `num_shards` is None.
+        ValueError: If `shard_id` is invalid (< 0 or >= `num_shards`).
+        ValueError: If `usage` is not in ['train', 'test', 'valid', 'all'].
+        ValueError: If `annotation_file` is not exist.
+        ValueError: If `dataset_dir` is not exist.
+        ValueError: If `shard_id` is invalid (< 0 or >= `num_shards`).
 
     Note:
         - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
@@ -4348,7 +4785,7 @@ class WIDERFaceDataset(MappableDataset, VisionBaseDataset):
 
     About WIDERFace dataset:
 
-    The WIDERFace database of people faces has a training set of 12,880 samples, a testing set of 16,097 examples
+    The WIDERFace database has a training set of 12,880 samples, a testing set of 16,097 examples
     and a validating set of 3,226 examples. It is a subset of a larger set available from WIDER. The digits have
     been size-normalized and centered in a fixed-size image.
 
@@ -4390,7 +4827,7 @@ class WIDERFaceDataset(MappableDataset, VisionBaseDataset):
     .. code-block::
 
         @inproceedings{2016WIDER,
-          title={WIDER FACE: A Face Detection Benchmark},
+          title={WIDERFACE: A Detection Benchmark},
           author={Yang, S. and Luo, P. and Loy, C. C. and Tang, X.},
           booktitle={IEEE},
           pages={5525-5533},

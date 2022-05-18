@@ -26,6 +26,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "runtime/device/kernel_runtime.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "common/mem_reuse/mem_swap_manager.h"
@@ -45,9 +46,8 @@ class GPUKernelRuntime : public KernelRuntime {
   void ClearGraphRuntimeResource(uint32_t graph_id) override;
   void AssignMemory(const session::KernelGraph &graph) override;
   bool Run(const session::KernelGraph &graph, bool is_task_sink) override;
-  bool GenDynamicKernel(const session::KernelGraph &graph) override { return true; }
   bool RunDynamicKernelAsync(const session::KernelGraph &graph) override { return true; }
-  DeviceAddressType GetTargetDeviceAddressType() const override { return DeviceAddressType::kGPU; }
+  DeviceType GetTargetDeviceType() const override { return DeviceType::kGPU; }
   std::shared_ptr<DeviceEvent> CreateDeviceEvent() override;
   void *compute_stream() const override { return stream_; }
   void *communication_stream() const override { return communication_stream_; }

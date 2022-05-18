@@ -16,14 +16,69 @@
 #include "nnacl/kernel.h"
 #include "nnacl/tensor_c.h"
 #include "nnacl/op_base.h"
-static KernelCreator g_kernelCreatorRegistry[PrimType_MAX][kDataTypeMax][NUM_OF_FORMAT];
+#include "nnacl/experimental/fp32_funcs.h"
+#include "nnacl/experimental/fp16_funcs.h"
+#ifdef _MSC_VER
+#include "nnacl/experimental/conv.h"
+#include "nnacl/kernel/exp.h"
+#endif
 
-void RegKernelCreator(int opType, LiteDataType dataType, TensorCFormat format, KernelCreator creator) {
-  g_kernelCreatorRegistry[opType][dataType][format] = creator;
+static KernelCreator g_kernelCreatorRegistry[PrimType_MAX][Format_MAX][16];
+
+void RegKernelCreator(int opType, int format, int dataType, KernelCreator creator) {
+  g_kernelCreatorRegistry[opType][format][dataType - kNumberTypeBegin - 1] = creator;
 }
 
-KernelStru *CreateKernel(OpParameter *param, TensorC *in[], size_t insize, TensorC *out[], size_t outsize) {
-  int format = in[kInputIndex]->format_;
-  int dtype = in[kInputIndex]->data_type_;
-  return g_kernelCreatorRegistry[param->type_][format][dtype](param, in, insize, out, outsize);
+void Init_MSC_VER_kernels(void) {
+#ifdef _MSC_VER
+  /* VS env do not support automatic register
+   * register here first time */
+  static bool inited = false;
+  if (inited == false) {
+    g_kernelCreatorRegistry[PrimType_Conv2DFusion][Format_NC4HW4][kNumberTypeFloat32 - kNumberTypeBegin - 1] =
+      CreateConv;
+    g_kernelCreatorRegistry[PrimType_ExpFusion][Format_NHWC][kNumberTypeFloat32 - kNumberTypeBegin - 1] = CreateExp;
+    g_kernelCreatorRegistry[PrimType_ExpFusion][Format_NHWC][kNumberTypeFloat16 - kNumberTypeBegin - 1] = CreateExp;
+    g_kernelCreatorRegistry[PrimType_ExpFusion][Format_NCHW][kNumberTypeFloat32 - kNumberTypeBegin - 1] = CreateExp;
+    g_kernelCreatorRegistry[PrimType_ExpFusion][Format_NCHW][kNumberTypeFloat16 - kNumberTypeBegin - 1] = CreateExp;
+    g_kernelCreatorRegistry[PrimType_ExpFusion][Format_NC4HW4][kNumberTypeFloat32 - kNumberTypeBegin - 1] = CreateExp;
+    g_kernelCreatorRegistry[PrimType_ExpFusion][Format_NC8HW8][kNumberTypeFloat16 - kNumberTypeBegin - 1] = CreateExp;
+    inited = true;
+  }
+#endif
+  return;
+}
+
+bool SupportKernelC(int opType, int format, int dataType) {
+  Init_MSC_VER_kernels();
+  KernelCreator creator = g_kernelCreatorRegistry[opType][format][dataType - kNumberTypeBegin - 1];
+  return creator != NULL;
+}
+
+KernelBase *CreateKernel(OpParameter *param, TensorC *in[], size_t insize, TensorC *out[], size_t outsize,
+                         int data_type, FormatC format) {
+  Init_MSC_VER_kernels();
+  KernelCreator creator = g_kernelCreatorRegistry[param->type_][format][data_type - kNumberTypeBegin - 1];
+  if (creator == NULL) {
+    return NULL;
+  }
+  return creator(param, in, insize, out, outsize);
+}
+
+ExecEnv *GetExecEnv() {
+  static ExecEnv kc;
+  return &kc;
+}
+
+CoreFuncs *GetCoreFuncs(bool use_fp16) {
+  static CoreFuncs fp23funcs;
+  InitFp32Funcs(&fp23funcs);
+  static CoreFuncs fp16funcs;
+  InitFp16Funcs(&fp16funcs);
+
+  if (use_fp16) {
+    return &fp16funcs;
+  }
+
+  return &fp23funcs;
 }

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#define USE_DEPRECATED_API
 #include "tools/converter/legacy_optimizer/graph/infershape_pass.h"
 #include <vector>
 #include <deque>
@@ -23,8 +24,9 @@
 #include "src/tensor.h"
 #include "src/tensorlist.h"
 #include "src/common/prim_util.h"
-#include "src/ops/populate/populate_register.h"
+#include "src/common/ops/populate/populate_register.h"
 #include "src/runtime/infer_manager.h"
+#include "src/common/primitive_t_utils.h"
 #include "tools/common/node_util.h"
 #include "tools/converter/converter_flags.h"
 #include "src/common/string_utils.h"
@@ -79,7 +81,7 @@ void FreeTensors(std::vector<Tensor *> *input_tensors, std::vector<Tensor *> *ou
 
 namespace {
 constexpr int kBytesPerInt = 4;
-}
+}  // namespace
 
 void ConvertTensorList(const MetaGraphT *graph, uint32_t index, bool *convert_succ,
                        std::vector<Tensor *> *lite_tensors) {
@@ -227,6 +229,7 @@ std::vector<Tensor *> ConvertTensorToLiteTensor(const MetaGraphT *graph, const s
         ConvertTensorList(graph, tensor_index, &convert_succ, &lite_tensors);
         break;
       case kObjectTypeString:
+        MS_CHECK_TRUE_MSG(tensorT->dims.size() <= 1, {}, "String type tensor dims should be less than or equal to 1.");
         ConvertString(graph, tensor_index, &convert_succ, &lite_tensors);
         break;
       default:

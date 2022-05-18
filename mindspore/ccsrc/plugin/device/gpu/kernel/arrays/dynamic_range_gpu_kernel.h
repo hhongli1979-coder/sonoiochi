@@ -21,14 +21,14 @@
 
 #include <vector>
 
-#include "plugin/device/gpu/kernel/cuda_impl/dynamic_range_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/dynamic_range_impl.cuh"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class DynamicRangeGpuKernelMod : public NativeGpuKernelMod {
+class DynamicRangeGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   DynamicRangeGpuKernelMod() { ResetResource(); }
   ~DynamicRangeGpuKernelMod() = default;
@@ -92,16 +92,6 @@ class DynamicRangeGpuKernelMod : public NativeGpuKernelMod {
     }
   }
 
-  void PostExecute() override {
-    // required synchronize for PostExecute
-    CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_, cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream_ptr_)),
-                               "cudaStreamSynchronize failed");
-
-    std::vector<TypeId> output_type = {AnfAlgo::GetOutputInferDataType(kernel_node_.lock(), 0)};
-    std::vector<std::vector<size_t>> output_shape = {{static_cast<size_t>(output_shape_)}};
-    AnfAlgo::SetOutputInferTypeAndShape(output_type, output_shape, kernel_node_.lock().get());
-  }
-
   void ResetResource() noexcept override {
     stream_ptr_ = nullptr;
     output_shape_ = 0;
@@ -112,16 +102,16 @@ class DynamicRangeGpuKernelMod : public NativeGpuKernelMod {
   }
 
   bool Init(const CNodePtr &kernel_node) override {
-    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
-    size_t input_count = AnfAlgo::GetInputTensorNum(kernel_node);
+    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
+    size_t input_count = common::AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_count != 3) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be 3, but got " << input_count;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be 3, but got " << input_count;
     }
 
     max_output_length_ = GetAttr<int64_t>(kernel_node, "maxlen");
     kernel_node_ = kernel_node;
     InitSizeLists();
-
+    is_need_retrieve_output_shape_ = true;
     return true;
   }
 
@@ -136,6 +126,15 @@ class DynamicRangeGpuKernelMod : public NativeGpuKernelMod {
     workspace_size_list_.push_back(sizeof(int64_t));
     workspace_size_list_.push_back(sizeof(DynamicRangeErrorCode));
     return;
+  }
+  void SyncData() override {
+    // required synchronize for UpdateOp
+    CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_, cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream_ptr_)),
+                               "cudaStreamSynchronize failed");
+
+    std::vector<TypeId> output_type = {common::AnfAlgo::GetOutputInferDataType(kernel_node_.lock(), 0)};
+    std::vector<std::vector<size_t>> output_shape = {{static_cast<size_t>(output_shape_)}};
+    common::AnfAlgo::SetOutputInferTypeAndShape(output_type, output_shape, kernel_node_.lock().get());
   }
 
  private:

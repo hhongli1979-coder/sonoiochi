@@ -27,7 +27,7 @@
 #include "frontend/operator/ops.h"
 #include "ir/pattern_matcher.h"
 #include "pipeline/jit/parse/data_converter.h"
-#include "pipeline/jit/parse/python_adapter.h"
+#include "include/common/utils/python_adapter.h"
 #include "pipeline/jit/parse/parse_base.h"
 
 namespace mindspore {
@@ -40,6 +40,7 @@ namespace irpass {
 // {prim::kPrimGetAttr, {prim::kPrimTupleGetItem, {prim::kPrimResolve, namespace, symbol}, index}, attr}
 // {prim::kPrimGetAttr, {prim::kPrimResolve, namespace, symbol}, attr}
 // {prim::kPrimGetAttr, namespace, attr}
+// {prim::kPrimGetAttr, MsClassObject, attr}
 // {prim::kPrimGetAttr, bool, attr}
 // {prim::kPrimResolve, namespace, symbol}
 class Resolver : public OptimizerCaller {

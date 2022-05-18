@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,6 +28,8 @@ namespace mindspore {
 namespace dataset {
 
 // Constructor for SkipNode
+SkipNode::SkipNode(int32_t count) : skip_count_(count) {}
+
 SkipNode::SkipNode(std::shared_ptr<DatasetNode> child, int32_t count) : skip_count_(count) { this->AddChild(child); }
 
 std::shared_ptr<DatasetNode> SkipNode::Copy() {
@@ -42,6 +44,9 @@ Status SkipNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_ops) 
   auto op = std::make_shared<SkipOp>(skip_count_);
   op->SetTotalRepeats(GetTotalRepeats());
   op->SetNumRepeatsPerEpoch(GetNumRepeatsPerEpoch());
+  if (first_epoch_only_) {
+    op->SetFirstEpochOnly(true);
+  }
   node_ops->push_back(op);
   return Status::OK();
 }
@@ -67,7 +72,7 @@ Status SkipNode::GetDatasetSize(const std::shared_ptr<DatasetSizeGetter> &size_g
   int64_t num_rows;
   RETURN_IF_NOT_OK(children_[0]->GetDatasetSize(size_getter, estimate, &num_rows));
   *dataset_size = 0;
-  if (skip_count_ >= 0 && skip_count_ < num_rows) {
+  if (skip_count_ < num_rows) {
     *dataset_size = num_rows - skip_count_;
   }
   dataset_size_ = *dataset_size;

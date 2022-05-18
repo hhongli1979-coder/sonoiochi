@@ -3,14 +3,14 @@
 
 .. py:class:: mindspore.ops.CumSum(exclusive=False, reverse=False)
 
-    在指定轴上计算输入Tensor的累加和。
+    计算输入Tensor在指定轴上的累加和。
 
     .. math::
         y_i = x_1 + x_2 + x_3 + ...+ x_i
 
     **参数：**
 
-    - **exclusive** (bool) - 如果为True，则执行独占模式。默认值：False。
+    - **exclusive** (bool) - 表示输出结果的第一个元素是否与输入的第一个元素一致。如果为False，表示输出的第一个元素与输入的第一个元素一致。默认值：False。
     - **reverse** (bool) - 如果为True，则逆向计算累加和。默认值：False。
 
     **输入：**

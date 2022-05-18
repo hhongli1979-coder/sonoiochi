@@ -21,13 +21,13 @@
 #include <vector>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cast_impl.cuh"
-#include "plugin/device/gpu/kernel/cuda_impl/topk_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cast_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/topk_impl.cuh"
 
 namespace mindspore {
 namespace kernel {
 template <typename T, typename S>
-class TopKGpuKernelMod : public NativeGpuKernelMod {
+class TopKGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   TopKGpuKernelMod()
       : sorted_(false), is_null_input_(false), outer_size_(1), inner_size_(1), k_(1), input_shape_size_(0) {}
@@ -79,10 +79,10 @@ class TopKGpuKernelMod : public NativeGpuKernelMod {
   }
 
   bool Init(const CNodePtr &kernel_node) override {
-    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
+    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
     kernel_node_ = kernel_node;
-    auto input_shapes = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    auto output_shapes = AnfAlgo::GetOutputInferShape(kernel_node, 0);
+    auto input_shapes = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    auto output_shapes = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
     is_null_input_ =
       CHECK_SHAPE_NULL(input_shapes, kernel_name, "input") || CHECK_SHAPE_NULL(output_shapes, kernel_name, "output");
     if (is_null_input_) {

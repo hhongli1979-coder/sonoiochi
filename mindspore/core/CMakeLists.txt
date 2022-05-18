@@ -13,20 +13,34 @@ if(NOT(BUILD_LITE))
     add_subdirectory(mindrt)
 endif()
 
+if(CMAKE_SIZEOF_VOID_P EQUAL 4 OR NOT BUILD_LITE OR DEFINED ENV{ENABLE_CLOUD_AND_LITE})
+    file(GLOB_RECURSE CORE_OPS_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "ops/*.cc")
+    if(ENABLE_SECURITY)
+        file(GLOB_RECURSE _INFER_SUMMARY_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "ops/*_summary.cc")
+        list(REMOVE_ITEM CORE_OPS_LIST ${_INFER_SUMMARY_FILES})
+    endif()
+else()
+    include(${TOP_DIR}/mindspore/lite/cmake/merge.cmake)
+    if(ENABLE_SECURITY)
+        merge_files(${CMAKE_CURRENT_SOURCE_DIR}/ops/ ${CMAKE_BINARY_DIR}/merge/mindspore/core/ops_merge.cc
+                    "_summary.cc$")
+    else()
+        merge_files(${CMAKE_CURRENT_SOURCE_DIR}/ops/ ${CMAKE_BINARY_DIR}/merge/mindspore/core/ops_merge.cc "")
+    endif()
+    file(GLOB_RECURSE CORE_OPS_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
+        "${CMAKE_BINARY_DIR}/merge/mindspore/core/ops_merge.cc")
+endif()
+
 file(GLOB_RECURSE CORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
   "abstract/*.cc"
   "base/*.cc"
-  "ops/*.cc"
   "ir/*.cc"
   "utils/*.cc"
   "load_mindir/*.cc"
   "mindapi/src/*.cc"
   )
 
-if(ENABLE_SECURITY)
-    file(GLOB_RECURSE _INFER_SUMMARY_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "ops/*_summary.cc")
-    list(REMOVE_ITEM CORE_SRC_LIST ${_INFER_SUMMARY_FILES})
-endif()
+set(CORE_SRC_LIST ${CORE_SRC_LIST} ${CORE_OPS_LIST})
 
 file(GLOB_RECURSE PROTO_FILE RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "proto/*.proto")
 if(NOT(BUILD_LITE))
@@ -50,7 +64,7 @@ add_library(core_proto_obj OBJECT ${PROTO_SRCS})
 add_library(mindspore_core SHARED $<TARGET_OBJECTS:core_obj> $<TARGET_OBJECTS:core_proto_obj>)
 target_link_libraries(mindspore_core PRIVATE mindspore::protobuf securec)
 
-if(CMAKE_SYSTEM_NAME MATCHES "Linux")
+if(CMAKE_SYSTEM_NAME MATCHES "Linux" AND NOT BUILD_LITE)
     target_link_options(mindspore_core PRIVATE -Wl,-init,mindspore_log_init)
 endif()
 

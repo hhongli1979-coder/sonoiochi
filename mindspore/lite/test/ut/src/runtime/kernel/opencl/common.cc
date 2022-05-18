@@ -16,12 +16,11 @@
 #include <set>
 #include <algorithm>
 #include "ut/src/runtime/kernel/opencl/common.h"
-#include "src/kernel_registry.h"
+#include "src/runtime/kernel_registry.h"
 #include "src/runtime/kernel/opencl/opencl_subgraph.h"
 #include "nnacl/conv_parameter.h"
-#include "schema/model_v0_generated.h"
 
-using mindspore::kernel::LiteKernel;
+using mindspore::kernel::KernelExec;
 using mindspore::kernel::OpenCLSubGraph;
 using mindspore::lite::KernelRegistry;
 
@@ -40,14 +39,8 @@ void TestMain(const std::vector<ArgsTuple> &input_infos, const std::vector<ArgsT
 void TestMain(const std::vector<ArgsTupleWithDtype> &input_infos, const std::vector<ArgsTupleOutWithDType> &output_info,
               OpParameter *op_parameter, bool fp16_enable, float atol, float rtol, bool print_data) {
   auto primitive_type = static_cast<schema::PrimitiveType>(op_parameter->type_);
-#ifdef ENABLE_V0
-  static std::set<int> packed_op = {schema::v0::PrimitiveType_Conv2D, schema::v0::PrimitiveType_DeConv2D,
-                                    schema::v0::PrimitiveType_DepthwiseConv2D,
-                                    schema::v0::PrimitiveType_DeDepthwiseConv2D, schema::v0::PrimitiveType_MatMul};
-#else
   static std::set<int> packed_op = {schema::PrimitiveType_Conv2DFusion, schema::PrimitiveType_Conv2dTransposeFusion,
                                     schema::PrimitiveType_MatMulFusion};
-#endif
 
   // simulating benchmark: session::LiteSession::CreateSession() -> session->Init()
   MS_LOG(DEBUG) << "initialize OpenCLRuntime and OpenCLAllocator";
@@ -101,7 +94,7 @@ void TestMain(const std::vector<ArgsTupleWithDtype> &input_infos, const std::vec
 
   // simulating benchmark:  session_->CompileGraph() -> scheduler.Schedule() -> BuildKernels()
   MS_LOG(DEBUG) << "create OpenCLKernel";
-  kernel::KernelKey key{kernel::kGPU, kernel_inputs.front()->data_type(), primitive_type};
+  kernel::KernelKey key{kernel::kGPU, kernel_inputs.front()->data_type(), NHWC, primitive_type};
   if (key.data_type == kNumberTypeFloat32 && fp16_enable) {
     key.data_type = kNumberTypeFloat16;
   }
@@ -112,15 +105,15 @@ void TestMain(const std::vector<ArgsTupleWithDtype> &input_infos, const std::vec
     free(op_parameter);
     FAIL();
   }
-  auto *inner_kernel = creator(kernel_inputs, outputs, op_parameter, nullptr, key);
-  if (inner_kernel == nullptr) {
+  auto *lite_kernel = creator(kernel_inputs, outputs, op_parameter, nullptr, key);
+  if (lite_kernel == nullptr) {
     std::cerr << "call registry function error: " << schema::EnumNamePrimitiveType(primitive_type) << std::endl;
     free(op_parameter);
     FAIL();
   }
 
-  std::shared_ptr<kernel::Kernel> shared_kernel(inner_kernel);
-  auto *kernel = new (std::nothrow) kernel::LiteKernel(shared_kernel);
+  std::shared_ptr<kernel::Kernel> shared_kernel(lite_kernel);
+  auto *kernel = new (std::nothrow) kernel::KernelExec(shared_kernel);
   if (kernel == nullptr) {
     std::cerr << "call registry function error: " << schema::EnumNamePrimitiveType(primitive_type) << std::endl;
     free(op_parameter);
@@ -130,15 +123,15 @@ void TestMain(const std::vector<ArgsTupleWithDtype> &input_infos, const std::vec
   kernel->set_desc(key);
   // simulating benchmark:  session_->CompileGraph() -> scheduler.Schedule() -> ConstructSubGraphs()
   MS_LOG(DEBUG) << "create SubGraph";
-  std::vector<LiteKernel *> kernels{kernel};
-  auto sub_inner_kernel = new (std::nothrow) kernel::InnerKernel(nullptr, subgraph_inputs, outputs, nullptr);
-  if (sub_inner_kernel == nullptr) {
+  std::vector<KernelExec *> kernels{kernel};
+  auto sub_lite_kernel = new (std::nothrow) kernel::LiteKernel(nullptr, subgraph_inputs, outputs, nullptr);
+  if (sub_lite_kernel == nullptr) {
     return;
   }
 
-  auto sub_graph = new (std::nothrow) OpenCLSubGraph(kernels, kernels, kernels, sub_inner_kernel);
+  auto sub_graph = new (std::nothrow) OpenCLSubGraph(kernels, kernels, kernels, sub_lite_kernel);
   if (sub_graph == nullptr) {
-    delete sub_inner_kernel;
+    delete sub_lite_kernel;
     return;
   }
 
@@ -261,7 +254,7 @@ void TestMain(const std::vector<ArgsTupleWithDtype> &input_infos, std::tuple<std
 
   // simulating benchmark:  session_->CompileGraph() -> scheduler.Schedule() -> BuildKernels()
   MS_LOG(DEBUG) << "create OpenCLKernel";
-  kernel::KernelKey key{kernel::kGPU, kernel_inputs.front()->data_type(), primitive_type};
+  kernel::KernelKey key{kernel::kGPU, kernel_inputs.front()->data_type(), NHWC, primitive_type};
   if (key.data_type == kNumberTypeFloat32 && fp16_enable) {
     key.data_type = kNumberTypeFloat16;
   }
@@ -272,16 +265,16 @@ void TestMain(const std::vector<ArgsTupleWithDtype> &input_infos, std::tuple<std
     free(op_parameter);
     FAIL();
   }
-  auto *inner_kernel = creator(kernel_inputs, {&output}, op_parameter, nullptr, key);
-  if (inner_kernel == nullptr) {
+  auto *lite_kernel = creator(kernel_inputs, {&output}, op_parameter, nullptr, key);
+  if (lite_kernel == nullptr) {
     std::cerr << "call registry function error: " << schema::EnumNamePrimitiveType(primitive_type) << std::endl;
     free(op_parameter);
     FAIL();
   }
 
-  inner_kernel->set_registry_data_type(key.data_type);
-  std::shared_ptr<kernel::Kernel> shared_kernel(inner_kernel);
-  auto *kernel = new (std::nothrow) kernel::LiteKernel(shared_kernel);
+  lite_kernel->set_registry_data_type(key.data_type);
+  std::shared_ptr<kernel::Kernel> shared_kernel(lite_kernel);
+  auto *kernel = new (std::nothrow) kernel::KernelExec(shared_kernel);
   if (kernel == nullptr) {
     std::cerr << "call registry function error: " << schema::EnumNamePrimitiveType(primitive_type) << std::endl;
     free(op_parameter);
@@ -291,14 +284,14 @@ void TestMain(const std::vector<ArgsTupleWithDtype> &input_infos, std::tuple<std
   kernel->set_desc(key);
   // simulating benchmark:  session_->CompileGraph() -> scheduler.Schedule() -> ConstructSubGraphs()
   MS_LOG(DEBUG) << "create SubGraph";
-  std::vector<LiteKernel *> kernels{kernel};
-  auto sub_inner_kernel = new (std::nothrow) kernel::InnerKernel(nullptr, subgraph_inputs, {&output}, nullptr);
-  if (sub_inner_kernel == nullptr) {
+  std::vector<KernelExec *> kernels{kernel};
+  auto sub_lite_kernel = new (std::nothrow) kernel::LiteKernel(nullptr, subgraph_inputs, {&output}, nullptr);
+  if (sub_lite_kernel == nullptr) {
     return;
   }
-  auto sub_graph = new (std::nothrow) OpenCLSubGraph(kernels, kernels, kernels, sub_inner_kernel);
+  auto sub_graph = new (std::nothrow) OpenCLSubGraph(kernels, kernels, kernels, sub_lite_kernel);
   if (sub_graph == nullptr) {
-    delete sub_inner_kernel;
+    delete sub_lite_kernel;
     return;
   }
 

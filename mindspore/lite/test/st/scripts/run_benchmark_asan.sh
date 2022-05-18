@@ -37,7 +37,7 @@ basepath=$(pwd)
 echo ${basepath}
 
 # Example:sh run_benchmark_x86.sh -r /home/temp_test -m /home/temp_test/models -e arm_cpu
-while getopts "r:m:e:" opt; do
+while getopts "r:m:e:l:" opt; do
     case ${opt} in
         r)
             release_path=${OPTARG}
@@ -50,6 +50,10 @@ while getopts "r:m:e:" opt; do
         e)
             backend=${OPTARG}
             echo "backend is ${OPTARG}"
+            ;;
+        l)
+            level=${OPTARG}
+            echo "level is ${OPTARG}"
             ;;
         ?)
         echo "unknown para"
@@ -65,7 +69,11 @@ version=${file_name_array[2]}
 cd -
 
 # Set models config filepath
-models_asan_config=${basepath}/../config/models_asan.cfg
+config_folder="config_level0"
+if [[ ${level} == "level1" ]]; then
+    config_folder="config_level1"
+fi
+models_asan_config=${basepath}/../${config_folder}/models_asan.cfg
 
 ms_models_path=${basepath}/ms_models
 
@@ -93,6 +101,11 @@ else
     cat ${run_converter_log_file}
     Print_Converter_Result $run_converter_result_file
     exit 1
+fi
+# Empty config file is allowed, but warning message will be shown
+if [[ $(Exist_File_In_Path ${ms_models_path} ".ms") != "true" ]]; then
+  echo "No ms model found in ${ms_models_path}, please check if config file is empty!"
+  exit 0
 fi
 
 # Write benchmark result to temp file

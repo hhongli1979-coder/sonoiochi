@@ -144,6 +144,11 @@ const size_t &PsCacheManager::QueryHashTableSize(const std::string &param_name) 
   return iter->second.cache_vocab_size;
 }
 
+PsCacheManager &PsCacheManager::GetInstance() {
+  static PsCacheManager instance{};
+  return instance;
+}
+
 void PsCacheManager::Initialize() {
   MS_LOG(INFO) << "PS cache initialize.";
   if (!Worker::GetInstance().running()) {
@@ -360,6 +365,10 @@ void PsCacheManager::ProcessDataTask(uint32_t device_id, const void *context) {
 }
 
 void PsCacheManager::Finalize() {
+  if (finalized_) {
+    return;
+  }
+
   SyncEmbeddingTable();
 
   running_ = false;
@@ -369,6 +378,8 @@ void PsCacheManager::Finalize() {
   if (process_data_thread_.joinable()) {
     process_data_thread_.join();
   }
+
+  finalized_ = true;
 }
 
 bool PsCacheManager::ProcessData() {

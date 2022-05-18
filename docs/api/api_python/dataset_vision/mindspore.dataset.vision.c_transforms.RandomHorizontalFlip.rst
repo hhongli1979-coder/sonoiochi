@@ -3,7 +3,9 @@ mindspore.dataset.vision.c_transforms.RandomHorizontalFlip
 
 .. py:class:: mindspore.dataset.vision.c_transforms.RandomHorizontalFlip(prob=0.5)
 
-    以给定的概率水平随机翻转输入图像。
+    对输入图像按给定的概率进行水平随机翻转。
+
+    .. note:: 此操作支持通过 Offload 在 Ascend 或 GPU 平台上运行。
 
     **参数：**
 

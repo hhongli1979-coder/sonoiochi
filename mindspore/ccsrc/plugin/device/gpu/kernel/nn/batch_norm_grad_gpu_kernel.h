@@ -19,44 +19,21 @@
 
 #include <string>
 #include <vector>
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/kernel_constants.h"
-#include "plugin/device/gpu/kernel/cuda_impl/batchnorm_grad_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/batchnorm_grad_impl.cuh"
 
 namespace mindspore {
 namespace kernel {
 constexpr size_t CUDNN_BATCHNORM_OPS_BN_INPUT_NUM = 6;
 constexpr size_t NO_CUDNN_BATCHNORM_OPS_BN_INPUT_NUM = 8;
 template <typename T>
-class BatchNormGradGpuKernelMod : public NativeGpuKernelMod {
+class BatchNormGradGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
-  BatchNormGradGpuKernelMod()
-      : batch_(0),
-        channel_(0),
-        height_(0),
-        width_(0),
-        x_size_(0),
-        para_size_(0),
-        workspace_size_(0),
-        reserve_size_(0),
-        mode_(CUDNN_BATCHNORM_SPATIAL),
-        bn_ops_(CUDNN_BATCHNORM_OPS_BN),
-        epsilon_(10e-5),
-        is_train_(false),
-        is_null_input_(false),
-        x_desc_(nullptr),
-        y_desc_(nullptr),
-        dy_desc_(nullptr),
-        dx_desc_(nullptr),
-        dz_desc_(nullptr),
-        scale_bias_diff_desc_(nullptr),
-        activation_desc_(nullptr),
-        handle_(nullptr),
-        cudnn_data_type_(CUDNN_DATA_FLOAT),
-        beta_data_diff_(0) {}
+  BatchNormGradGpuKernelMod() { ResetResource(); }
   ~BatchNormGradGpuKernelMod() override { DestroyResource(); }
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
@@ -112,7 +89,7 @@ class BatchNormGradGpuKernelMod : public NativeGpuKernelMod {
   bool Init(const CNodePtr &kernel_node) override {
     kernel_node_ = kernel_node;
     MS_EXCEPTION_IF_NULL(kernel_node);
-    std::string kernel_name = AnfAlgo::GetCNodeName(kernel_node);
+    std::string kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
     if (kernel_name == kBatchNormGradOpName) {
       bn_ops_ = CUDNN_BATCHNORM_OPS_BN;
     } else if (kernel_name == kBatchNormGradWithActivation) {
@@ -129,22 +106,22 @@ class BatchNormGradGpuKernelMod : public NativeGpuKernelMod {
     epsilon_ = GetAttr<float>(kernel_node, "epsilon");
 
     cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(AnfAlgo::GetInputDeviceDataType(kernel_node, 0)));
-    size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     if (bn_ops_ == CUDNN_BATCHNORM_OPS_BN) {
       if (input_num != CUDNN_BATCHNORM_OPS_BN_INPUT_NUM) {
-        MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be "
+        MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be "
                           << CUDNN_BATCHNORM_OPS_BN_INPUT_NUM << ", but got " << input_num;
       }
     } else {
       if (input_num != NO_CUDNN_BATCHNORM_OPS_BN_INPUT_NUM) {
-        MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be "
+        MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be "
                           << NO_CUDNN_BATCHNORM_OPS_BN_INPUT_NUM << ", but got " << input_num;
       }
     }
 
     auto shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
     if (shape.size() != 4 && shape.size() != 2) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of input should be 2 or 4, but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of input must be 2 or 4, but got "
                         << shape.size();
     }
     is_null_input_ = CHECK_SHAPE_NULL(shape, kernel_name, "input");
@@ -169,6 +146,33 @@ class BatchNormGradGpuKernelMod : public NativeGpuKernelMod {
     InitSizeLists();
     is_train_ = GetAttr<bool>(kernel_node, "is_training");
     return true;
+  }
+
+  void ResetResource() noexcept override {
+    ResetSizeLists();
+    batch_ = 0;
+    channel_ = 0;
+    height_ = 0;
+    width_ = 0;
+    x_size_ = 0;
+    para_size_ = 0;
+    workspace_size_ = 0;
+    reserve_size_ = 0;
+    mode_ = CUDNN_BATCHNORM_SPATIAL;
+    bn_ops_ = CUDNN_BATCHNORM_OPS_BN;
+    epsilon_ = 10e-5;
+    is_train_ = false;
+    is_null_input_ = false;
+    x_desc_ = nullptr;
+    y_desc_ = nullptr;
+    dy_desc_ = nullptr;
+    dx_desc_ = nullptr;
+    dz_desc_ = nullptr;
+    scale_bias_diff_desc_ = nullptr;
+    activation_desc_ = nullptr;
+    handle_ = nullptr;
+    cudnn_data_type_ = CUDNN_DATA_FLOAT;
+    beta_data_diff_ = 0;
   }
 
  protected:

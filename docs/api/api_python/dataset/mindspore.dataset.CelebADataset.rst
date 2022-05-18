@@ -19,7 +19,7 @@ mindspore.dataset.CelebADataset
     - **num_samples** (int, 可选) - 指定从数据集中读取的样本数，可以小于数据集总数。默认值：None，读取全部样本图片。
     - **num_shards** (int, 可选) - 指定分布式训练时将数据集进行划分的分片数，默认值：None。指定此参数后， `num_samples` 表示每个分片的最大样本数。
     - **shard_id** (int, 可选) - 指定分布式训练时使用的分片ID号，默认值：None。只有当指定了 `num_shards` 时才能指定此参数。
-    - **cache** (DatasetCache, 可选) - 单节点数据缓存服务，用于加快数据集处理，详情请阅读 `单节点数据缓存 <https://www.mindspore.cn/docs/programming_guide/zh-CN/master/cache.html>`_ 。默认值：None，不使用缓存。
+    - **cache** (DatasetCache, 可选) - 单节点数据缓存服务，用于加快数据集处理，详情请阅读 `单节点数据缓存 <https://www.mindspore.cn/tutorials/experts/zh-CN/master/dataset/cache.html>`_ 。默认值：None，不使用缓存。
 
     **异常：**
 
@@ -27,7 +27,7 @@ mindspore.dataset.CelebADataset
     - **ValueError** - `num_parallel_workers` 参数超过系统最大线程数。
     - **ValueError** - `usage` 参数取值不为'train'、'valid'、'test'或'all'。
     - **RuntimeError** - 同时指定了 `sampler` 和 `shuffle` 参数。
-    - **RuntimeError** - 同时指定了 `sampler` 和 `num_shards` 参数。
+    - **RuntimeError** - 同时指定了 `sampler` 和 `num_shards` 参数或同时指定了 `sampler` 和 `shard_id` 参数。
     - **RuntimeError** - 指定了 `num_shards` 参数，但是未指定 `shard_id` 参数。
     - **RuntimeError** - 指定了 `shard_id` 参数，但是未指定 `num_shards` 参数。
     - **ValueError** - `shard_id` 参数值错误（小于0或者大于等于 `num_shards` ）。
@@ -62,13 +62,13 @@ mindspore.dataset.CelebADataset
 
     **关于CelebA数据集：**
 
-    CelebFaces Attributes Dataset（CelebA）数据集是一个大规模的人脸属性数据集，拥有超过20万张名人图像，每个图像都有40个属性标注。此数据集包含了大量不同姿态、各种背景的人脸图像，种类丰富、数量庞大、标注充分。数据集总体包含：
+    CelebFaces Attributes Dataset（CelebA）数据集是一个大规模数据集，拥有超过20万张名人图像，每个图像都有40个属性标注。此数据集包含了大量不同姿态、各种背景的图像，种类丰富、数量庞大、标注充分。数据集总体包含：
 
     - 10177个不同的身份
-    - 202599张人脸图像
+    - 202599张图像
     - 每张图像拥有5个五官位置标注，40个属性标签
 
-    此数据集可用于各种计算机视觉任务的训练和测试，包括人脸识别、人脸检测、五官定位、人脸编辑和合成等。
+    此数据集可用于各种计算机视觉任务的训练和测试，包括属性识别、检测和五官定位等。
 
     原始CelebA数据集结构：
 
@@ -108,7 +108,7 @@ mindspore.dataset.CelebADataset
 
         @article{DBLP:journals/corr/LiuLWT14,
         author        = {Ziwei Liu and Ping Luo and Xiaogang Wang and Xiaoou Tang},
-        title         = {Deep Learning Face Attributes in the Wild},
+        title         = {Deep Learning Attributes in the Wild},
         journal       = {CoRR},
         volume        = {abs/1411.7766},
         year          = {2014},

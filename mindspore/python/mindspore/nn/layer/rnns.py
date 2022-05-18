@@ -61,7 +61,7 @@ def _check_input_dtype_same_and_valid(args_name, args_value, valid_values, cls_n
 def _check_is_tensor(param_name, input_data, cls_name):
     """Internal function, used to check whether the input data is Tensor."""
     if input_data is not None and not isinstance(P.typeof(input_data), mstype.tensor_type):
-        raise TypeError(f"For '{cls_name}', the '{param_name}' should be '{mstype.tensor_type}', "
+        raise TypeError(f"For '{cls_name}', the '{param_name}' must be '{mstype.tensor_type}', "
                         f"but got '{P.typeof(input_data)}'")
 
 
@@ -69,7 +69,7 @@ def _check_is_tensor(param_name, input_data, cls_name):
 def _check_is_tuple(param_name, input_data, cls_name):
     """Internal function, used to check whether the input data is Tensor."""
     if input_data is not None and not isinstance(P.typeof(input_data), mstype.Tuple):
-        raise TypeError(f"For '{cls_name}', the '{param_name}' should be '{mstype.Tuple}', "
+        raise TypeError(f"For '{cls_name}', the '{param_name}' must be '{mstype.Tuple}', "
                         f"but got '{P.typeof(input_data)}'")
 
 
@@ -77,13 +77,14 @@ def _check_is_tuple(param_name, input_data, cls_name):
 def _check_tuple_length(param_name, input_data, length, cls_name):
     """Internal function, used to check whether the input data is Tensor."""
     if input_data is not None and len(input_data) != length:
-        raise TypeError(f"For '{cls_name}', the length of '{param_name}' should be '{length}', "
+        raise TypeError(f"For '{cls_name}', the length of '{param_name}' must be '{length}', "
                         f"but got '{len(input_data)}'")
+
 
 @constexpr
 def _check_seq_length_size(batch_size_x, seq_length_size, cls_name):
     if batch_size_x != seq_length_size:
-        raise ValueError(f"For '{cls_name}' batch size of x and seq_length should be equal, "
+        raise ValueError(f"For '{cls_name}' batch size of x and seq_length must be equal, "
                          f"but got {batch_size_x} of x and {seq_length_size} of seq_length.")
 
 
@@ -377,7 +378,7 @@ class _RNNBase(Cell):
         validator.check_value_type("bidirectional", bidirectional, [bool], self.cls_name)
 
         if not 0 <= dropout < 1:
-            raise ValueError(f"For '{self.cls_name}', the 'dropout' should be a number in range [0, 1) "
+            raise ValueError(f"For '{self.cls_name}', the 'dropout' must be a number in range [0, 1) "
                              f"representing the probability of an element being zeroed, but got {dropout}.")
 
         if dropout > 0 and num_layers == 1:
@@ -403,7 +404,7 @@ class _RNNBase(Cell):
             gate_size = hidden_size
             self.rnn = _DynamicRNNRelu()
         else:
-            raise ValueError(f"For '{self.cls_name}', the 'mode' should be in ['RNN_RELU', 'RNN_TANH', 'LSTM', 'GRU'], "
+            raise ValueError(f"For '{self.cls_name}', the 'mode' must be in ['RNN_RELU', 'RNN_TANH', 'LSTM', 'GRU'], "
                              f"but got {mode}.")
 
         if context.get_context("device_target") == "CPU":
@@ -579,7 +580,7 @@ class RNN(_RNNBase):
     For each element in the input sequence, each layer computes the following function:
 
     .. math::
-        h_t = \tanh(W_{ih} x_t + b_{ih} + W_{hh} h_{(t-1)} + b_{hh})
+        h_t = activation(W_{ih} x_t + b_{ih} + W_{hh} h_{(t-1)} + b_{hh})
 
     Here :math:`h_t` is the hidden state at time `t`, :math:`x_t` is
     the input at time `t`, and :math:`h_{(t-1)}` is the hidden state of the
@@ -600,22 +601,22 @@ class RNN(_RNNBase):
 
     Inputs:
         - **x** (Tensor) - Tensor of data type mindspore.float32 or mindspore.float16 and
-          shape (seq_len, batch_size, `input_size`) or (batch_size, seq_len, `input_size`).
+          shape :math:`(seq\_len, batch\_size, input\_size)` or :math:`(batch\_size, seq\_len, input\_size)` .
         - **hx** (Tensor) - Tensor of data type mindspore.float32 or mindspore.float16 and
-          shape (num_directions * `num_layers`, batch_size, `hidden_size`). The data type of `hx` must be the same as
-          `x`.
+          shape :math:`(num\_directions * num\_layers, batch\_size, hidden\_size)` .
+          The data type of `hx` must be the same as `x`.
         - **seq_length** (Tensor) - The length of each sequence in an input batch.
-          Tensor of shape :math:`(\text{batch_size})`. Default: None.
+          Tensor of shape :math:`(batch\_size)` . Default: None.
           This input indicates the real sequence length before padding to avoid padded elements
           have been used to compute hidden state and affect the final output. It is recommended to
-          use this input when **x** has padding elements.
+          use this input when `x` has padding elements.
 
     Outputs:
-        Tuple, a tuple contains (`output`, `h_n`).
+        Tuple, a tuple contains (`output`, `hx_n`).
 
-        - **output** (Tensor) - Tensor of shape (seq_len, batch_size, num_directions * `hidden_size`) or
-          (batch_size, seq_len, num_directions * `hidden_size`).
-        - **hx_n** (Tensor) - Tensor of shape (num_directions * `num_layers`, batch_size, `hidden_size`).
+        - **output** (Tensor) - Tensor of shape :math:`(seq\_len, batch\_size, num\_directions * hidden\_size)` or
+          :math:`(batch\_size, seq\_len, num\_directions * hidden\_size)` .
+        - **hx_n** (Tensor) - Tensor of shape :math:`(num\_directions * num\_layers, batch\_size, hidden\_size)` .
 
     Raises:
         TypeError: If `input_size`, `hidden_size` or `num_layers` is not an int.
@@ -643,7 +644,7 @@ class RNN(_RNNBase):
             elif kwargs['nonlinearity'] == 'relu':
                 mode = 'RNN_RELU'
             else:
-                raise ValueError(f"For '{self.cls_name}', the 'nonlinearity' should be in ['tanh', 'relu'], "
+                raise ValueError(f"For '{self.cls_name}', the 'nonlinearity' must be in ['tanh', 'relu'], "
                                  f"but got {kwargs['nonlinearity']}.")
             del kwargs['nonlinearity']
         else:
@@ -690,7 +691,7 @@ class GRU(_RNNBase):
         input_size (int): Number of features of input.
         hidden_size (int):  Number of features of hidden layer.
         num_layers (int): Number of layers of stacked GRU. Default: 1.
-        has_bias (bool): Whether the cell has bias `b_ih` and `b_hh`. Default: True.
+        has_bias (bool): Whether the cell has bias `b_in` and `b_hn`. Default: True.
         batch_first (bool): Specifies whether the first dimension of input `x` is batch_size. Default: False.
         dropout (float): If not 0.0, append `Dropout` layer on the outputs of each
             GRU layer except the last layer. Default 0.0. The range of dropout is [0.0, 1.0).
@@ -774,6 +775,15 @@ class LSTM(_RNNBase):
     <https://www.bioinf.jku.at/publications/older/2604.pdf>`_ and
     `Long Short-Term Memory Recurrent Neural Network Architectures for Large Scale Acoustic Modeling
     <https://static.googleusercontent.com/media/research.google.com/zh-CN//pubs/archive/43905.pdf>`_.
+
+    LSTM hides the cycle of the whole cyclic neural network on the time step of the sequence,
+    and input the sequence and initial state to obtain the matrix spliced by
+    the hidden state of each time step and the hidden state of the last time step.
+    We use the hidden state of the last time step as the coding feature of the input sentence and
+    output it to the next layer.
+
+    .. math::
+        h_{0:n},(h_{n}, c_{n}) = LSTM(x_{0:n},(h_{0},c_{0}))
 
     Args:
         input_size (int): Number of features of input.

@@ -28,10 +28,14 @@
 namespace mindspore {
 namespace device {
 namespace cpu {
-constexpr char kMSGlobalGroupName[] = "ms_world_group";
+constexpr char kMCCLGlobalGroupName[] = "mccl_world_group";
 using ClusterContext = mindspore::distributed::cluster::ClusterContext;
 using CollectiveOpsImpl = mindspore::fl::server::CollectiveOpsImpl;
 using CommunicationGroupInfo = mindspore::fl::server::CommunicationGroupInfo;
+using ps::core::NodeCommand;
+
+// The time interval for send info or query info between worker and scheduler.
+constexpr uint32_t kWaitDuration = 5;
 
 // The collective communication library for MindSpore self developed communication framework.
 class MsCollectiveCommLib : public CollectiveCommunicationLib {
@@ -41,17 +45,19 @@ class MsCollectiveCommLib : public CollectiveCommunicationLib {
     return instance;
   }
 
-  bool Initialize(uint32_t global_rank = UINT32_MAX, uint32_t global_rank_size = UINT32_MAX) override;
+  bool Initialize(uint32_t global_rank, uint32_t global_rank_size) override;
 
   bool CreateCommunicationGroup(const std::string &group_name, const std::vector<uint32_t> &group_ranks) override;
+
+  bool AllGatherHostHashName(size_t host_hash_name, std::vector<size_t> *host_hash_names) const override;
+
+  bool BroadcastUniqueID(const std::string &group_name, size_t root_info_size, void *root_info) override;
 
   bool AllGather(const void *send_buff, void *recv_buff, size_t send_count, TypeId data_type,
                  const std::string &group_name, void *stream = nullptr) override;
 
   bool AllReduce(const void *send_buff, void *recv_buff, size_t send_count, TypeId data_type,
-                 CollectiveOpReduceType reduce_op, const std::string &group_name, void *stream = nullptr) override {
-    return true;
-  }
+                 CollectiveOpReduceType reduce_op, const std::string &group_name, void *stream = nullptr) override;
 
   bool Broadcast(const void *send_buff, void *recv_buff, size_t send_count, TypeId data_type, uint32_t root_rank,
                  const std::string &group_name, void *stream = nullptr) override;
@@ -65,7 +71,19 @@ class MsCollectiveCommLib : public CollectiveCommunicationLib {
   MsCollectiveCommLib();
   ~MsCollectiveCommLib() override = default;
 
-  std::shared_ptr<ps::core::AbstractNode> node_;
+  // Send host hash name to scheduler.
+  bool SendHostHashName(size_t host_hash_name) const;
+
+  // Query host hash names of all nodes from scheduler.
+  bool QueryHostHashNames(std::vector<size_t> *host_hash_names) const;
+
+  // Send unique id to scheduler.
+  bool SendUniqueID(const std::string &group_name, size_t root_info_size, const void *root_info) const;
+
+  // Query unique id from scheduler.
+  bool QueryUniqueID(const std::string &group_name, size_t root_info_size, void *root_info) const;
+
+  ps::core::AbstractNodePtr node_;
 };
 }  // namespace cpu
 }  // namespace device

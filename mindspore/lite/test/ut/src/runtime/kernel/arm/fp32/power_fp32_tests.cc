@@ -15,10 +15,10 @@
  */
 #include "src/common/log_adapter.h"
 #include "common/common_test.h"
-#include "mindspore/lite/src/runtime/kernel/arm/fp32/power_fp32.h"
-#include "src/kernel_registry.h"
-#include "src/lite_kernel.h"
-#include "src/tensor_category.h"
+#include "mindspore/lite/src/runtime/kernel/cpu/fp32/power_fp32.h"
+#include "src/runtime/kernel_registry.h"
+#include "src/runtime/kernel_exec.h"
+#include "src/runtime/tensor_category.h"
 
 namespace mindspore {
 class TestPowerFp32 : public mindspore::CommonTest {

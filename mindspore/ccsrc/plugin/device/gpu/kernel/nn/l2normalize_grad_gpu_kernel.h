@@ -22,15 +22,15 @@
 #include <vector>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/kernel/cuda_impl/broadcast_impl.cuh"
-#include "plugin/device/gpu/kernel/cuda_impl/l2normalize_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/broadcast_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/l2normalize_impl.cuh"
 #include "plugin/device/gpu/kernel/kernel_constants.h"
 namespace mindspore {
 namespace kernel {
 constexpr int MAX_DIMS = 7;
 constexpr size_t INPUT_SIZE = 3;
 template <typename T>
-class L2NormalizeGradGpuKernelMod : public NativeGpuKernelMod {
+class L2NormalizeGradGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   L2NormalizeGradGpuKernelMod()
       : cudnn_handle_(nullptr),
@@ -109,7 +109,7 @@ class L2NormalizeGradGpuKernelMod : public NativeGpuKernelMod {
   bool CheckInputShape(const std::vector<size_t> &output_shape) {
     for (auto &shape : input_shape_list_) {
       if (output_shape != shape) {
-        MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the shape of input and output should be the same, but "
+        MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the shape of input and output must be the same, but "
                           << "got the shape of input: " << CONVERT_VECTOR_TO_STRING(shape)
                           << ", the shape of output: " << CONVERT_VECTOR_TO_STRING(output_shape);
       }
@@ -127,21 +127,21 @@ class L2NormalizeGradGpuKernelMod : public NativeGpuKernelMod {
   }
 
   bool Init(const CNodePtr &kernel_node) override {
-    kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
+    kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
     kernel_node_ = kernel_node;
     InitResource();
     data_type_ = GetCudnnDataType(TypeIdLabel(AnfAlgo::GetInputDeviceDataType(kernel_node, 0)));
     (void)CheckIONumber(kernel_node);
-    int input_dim_length = SizeToInt(AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0).size());
+    int input_dim_length = SizeToInt(common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0).size());
     int axis = static_cast<int>(GetAttr<int64_t>(kernel_node, "axis"));
     axis_ = axis < 0 ? (axis + input_dim_length) : axis;
 
     epsilon_ = GetAttr<float>(kernel_node, "epsilon");
 
     for (size_t i = 0; i < INPUT_SIZE; i++) {
-      input_shape_list_.emplace_back(AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, i));
+      input_shape_list_.emplace_back(common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, i));
     }
-    auto output_shape = AnfAlgo::GetOutputInferShape(kernel_node, 0);
+    auto output_shape = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
     is_null_input_ = CHECK_SHAPE_NULL(output_shape, kernel_name_, "output");
     if (is_null_input_) {
       InitSizeLists();
@@ -158,7 +158,7 @@ class L2NormalizeGradGpuKernelMod : public NativeGpuKernelMod {
 
     std::vector<size_t> output_reduce_shape = output_shape;
     if ((size_t)axis_ >= output_shape.size()) {
-      MS_LOG(EXCEPTION) << "For 'L2NormalizeGradGpuKernelMod', axis_ should be less than the rank of output "
+      MS_LOG(EXCEPTION) << "For 'L2NormalizeGradGpuKernelMod', axis_ must be less than the rank of output "
                         << "but got axis_: " << axis_ << ", rank of output: " << output_shape.size();
     }
     output_reduce_shape[axis_] = 1;
@@ -185,14 +185,14 @@ class L2NormalizeGradGpuKernelMod : public NativeGpuKernelMod {
 
  protected:
   void CheckIONumber(const CNodePtr &kernel_node) {
-    size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != INPUT_SIZE) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be " << INPUT_SIZE << ", but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be " << INPUT_SIZE << ", but got "
                         << input_num;
     }
-    size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
+    size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs should be 1, but got " << output_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs must be 1, but got " << output_num;
     }
   }
   void InitResource() override {

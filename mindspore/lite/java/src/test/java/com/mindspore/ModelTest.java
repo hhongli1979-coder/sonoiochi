@@ -16,10 +16,7 @@
 
 package com.mindspore;
 
-import com.mindspore.config.DataType;
-import com.mindspore.config.DeviceType;
-import com.mindspore.config.MSContext;
-import com.mindspore.config.TrainCfg;
+import com.mindspore.config.*;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
@@ -34,16 +31,14 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.*;
 
 @RunWith(JUnit4.class)
 public class ModelTest {
 
     @Test
     public void testBuildByGraphSuccess() {
+        System.out.println(Version.version());
         Graph g = new Graph();
         assertTrue(g.load("../test/ut/src/runtime/kernel/arm/test_data/nets/lenet_train.ms"));
         MSContext context = new MSContext();

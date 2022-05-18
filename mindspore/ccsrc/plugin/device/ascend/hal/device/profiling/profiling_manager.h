@@ -21,7 +21,7 @@
 #include <string>
 #include <memory>
 #include <nlohmann/json.hpp>
-#include "utils/contract.h"
+#include "include/common/utils/contract.h"
 #include "utils/ms_context.h"
 #include "toolchain/prof_callback.h"
 #include "toolchain/prof_acl_api.h"
@@ -64,8 +64,8 @@ class ProfilingManager {
   Status PluginInit() const;
   void PluginUnInit() const;
   Status CallMsprofReport(NotNull<ReporterData *> reporter_data) const;
-  void QueryHashId(const int32_t &device_id, const std::string &src_str, uint64_t &hash_id);
-  const struct MsprofCallback &GetMsprofCallback() { return prof_cb_; }
+  void QueryHashId(const int32_t &device_id, const std::string &src_str, uint64_t *hash_id);
+  const struct MsprofCallback &GetMsprofCallback() const { return prof_cb_; }
   void SetMsprofCtrlCallback(MsprofCtrlCallback func) { prof_cb_.msprofCtrlCallback = func; }
   void SetMsprofReporterCallback(MsprofReporterCallback func) { prof_cb_.msprofReporterCallback = func; }
   void SetMsprofSetDeviceCallback(MsprofSetDeviceCallback func) { prof_cb_.msprofSetDeviceCallback = func; }
@@ -84,7 +84,6 @@ class ProfilingManager {
  private:
   uint32_t device_id_;
   MsprofCallback prof_cb_;
-  aclprofConfig *acl_config_;
   ProfilingState cur_state_;
   std::string profiling_path_;
 };

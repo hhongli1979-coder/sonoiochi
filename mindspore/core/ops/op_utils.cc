@@ -20,8 +20,9 @@
 #include <algorithm>
 #include <memory>
 #include "ops/op_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "utils/check_convert_utils.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -51,14 +52,14 @@ std::vector<int64_t> CalBroadCastShape(std::vector<int64_t> x_shape, std::vector
                (y_shape[y_length + i] == abstract::Shape::SHP_ANY)) {
       (void)broadcast_shape.push_back(abstract::Shape::SHP_ANY);
     } else {
-      MS_EXCEPTION(ValueError) << "For op " << op_name << ", the two input '" << op_x_name << "' and '" << op_y_name
+      MS_EXCEPTION(ValueError) << "For '" << op_name << "', the two input '" << op_x_name << "' and '" << op_y_name
                                << "' can not broadcast";
     }
   }
   return broadcast_shape;
 }
 abstract::ShapePtr BroadCastInferShape(const std::string &op_name, const std::vector<AbstractBasePtr> &input_args) {
-  MS_LOG(INFO) << "Do infer shape for op " << op_name;
+  MS_LOG(INFO) << "For '" << op_name << "', it's now doing infer shape.";
   const int64_t input_num = 2;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, op_name);
   auto x_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack());
@@ -69,13 +70,32 @@ abstract::ShapePtr BroadCastInferShape(const std::string &op_name, const std::ve
   auto x_max_shape = x_shape_map[kMaxShape];
   auto y_min_shape = y_shape_map[kMinShape];
   auto y_max_shape = y_shape_map[kMaxShape];
+  if (x_min_shape.empty()) {
+    x_min_shape = x_shape;
+  }
+  if (x_max_shape.empty()) {
+    x_max_shape = x_shape;
+  }
+  if (y_min_shape.empty()) {
+    y_min_shape = y_shape;
+  }
+  if (y_max_shape.empty()) {
+    y_max_shape = y_shape;
+  }
   if (x_shape == y_shape) {
     return std::make_shared<abstract::Shape>(x_shape, x_min_shape, x_max_shape);
   }
   auto broadcast_shape = CalBroadCastShape(x_shape, y_shape, op_name);
-  auto min_broadcast_shape = CalBroadCastShape(x_min_shape, y_min_shape, op_name);
-  auto max_broadcast_shape = CalBroadCastShape(x_max_shape, y_max_shape, op_name);
-  return std::make_shared<abstract::Shape>(broadcast_shape, min_broadcast_shape, max_broadcast_shape);
+  bool is_x_dyn =
+    std::any_of(x_shape.begin(), x_shape.end(), [](int64_t value) { return value == abstract::Shape::SHP_ANY; });
+  bool is_y_dyn =
+    std::any_of(y_shape.begin(), y_shape.end(), [](int64_t value) { return value == abstract::Shape::SHP_ANY; });
+  if (is_x_dyn || is_y_dyn) {
+    auto min_broadcast_shape = CalBroadCastShape(x_min_shape, y_min_shape, op_name);
+    auto max_broadcast_shape = CalBroadCastShape(x_max_shape, y_max_shape, op_name);
+    return std::make_shared<abstract::Shape>(broadcast_shape, min_broadcast_shape, max_broadcast_shape);
+  }
+  return std::make_shared<abstract::Shape>(broadcast_shape);
 }
 }  // namespace ops
 }  // namespace mindspore

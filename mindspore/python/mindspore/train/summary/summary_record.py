@@ -39,6 +39,8 @@ _summary_tensor_cache = {}
 _DEFAULT_EXPORT_OPTIONS = {
     'tensor_format': {'npy', None},
 }
+# Instance lock for counting SummaryRecord instance
+_instance_lock = threading.Lock()
 
 
 def _cache_summary_tensor_data(summary):
@@ -75,15 +77,15 @@ def process_export_options(export_options):
 
     unexpected_params = set(export_options) - set(_DEFAULT_EXPORT_OPTIONS)
     if unexpected_params:
-        raise ValueError(f'For `export_options` the keys {unexpected_params} are unsupported, '
+        raise ValueError(f'For "SummaryRecord", the keys {unexpected_params} of "export_options" are unsupported, '
                          f'expect the follow keys: {list(_DEFAULT_EXPORT_OPTIONS.keys())}')
 
     for export_option, export_format in export_options.items():
         unexpected_format = {export_format} - _DEFAULT_EXPORT_OPTIONS.get(export_option)
         if unexpected_format:
             raise ValueError(
-                f'For `export_options`, the export_format {unexpected_format} are unsupported for {export_option}, '
-                f'expect the follow values: {list(_DEFAULT_EXPORT_OPTIONS.get(export_option))}')
+                f'For "SummaryRecord", the export_format {unexpected_format} of "export_options" are unsupported '
+                f'for {export_option}, expect the follow values: {list(_DEFAULT_EXPORT_OPTIONS.get(export_option))}')
 
     for item in set(export_options):
         check_value_type(item, export_options.get(item), [str, type(None)])
@@ -101,11 +103,12 @@ class SummaryRecord:
     can be added by calling add_value.
 
     Note:
-        1. Make sure to close the SummaryRecord at the end, otherwise the process will not exit.
+        1. When using SummaryRecord, you need to run the code in `if __name__ == "__main__"` .
+        2. Make sure to close the SummaryRecord at the end, otherwise the process will not exit.
            Please see the Example section below to learn how to close properly in two ways.
-        2. Only one SummaryRecord instance is allowed at a time, otherwise it will cause data writing problems.
-        3. SummaryRecord only supports Linux systems.
-        4. The Summary is not supported when compile source with `-s on` option.
+        3. Only one SummaryRecord instance is allowed at a time, otherwise it will cause data writing problems.
+        4. SummaryRecord only supports Linux systems.
+        5. The Summary is not supported when compile source with `-s on` option.
 
     Args:
         log_dir (str): The log_dir is a directory location to save the summary.
@@ -133,7 +136,7 @@ class SummaryRecord:
         ValueError: The Summary is not supported, please without `-s on` and recompile source.
 
     Examples:
-        >>> from mindspore.train.summary import SummaryRecord
+        >>> from mindspore import SummaryRecord
         >>> if __name__ == '__main__':
         ...     # use in with statement to auto close
         ...     with SummaryRecord(log_dir="./summary_dir") as summary_record:
@@ -146,12 +149,16 @@ class SummaryRecord:
         ...         summary_record.close()
     """
 
+    count = 0
+
     def __init__(self, log_dir, file_prefix="events", file_suffix="_MS",
                  network=None, max_file_size=None, raise_exception=False, export_options=None):
-
+        self._check_count()
+        with _instance_lock:
+            self._check_count()
+            SummaryRecord.count += 1
         if security.enable_security():
             raise ValueError('The Summary is not supported, please without `-s on` and recompile source.')
-
         self._event_writer = None
         self._mode, self._data_pool = 'train', defaultdict(list)
         self._status = {
@@ -162,49 +169,24 @@ class SummaryRecord:
             'file_name': None,
             'file_path': None
         }
-        Validator.check_str_by_regular(file_prefix)
-        Validator.check_str_by_regular(file_suffix)
-
-        log_path = _make_directory(log_dir, "log_dir")
-
-        if not isinstance(max_file_size, (int, type(None))):
-            raise TypeError("The 'max_file_size' should be int type.")
-
-        if not isinstance(file_prefix, str) or not isinstance(file_suffix, str):
-            raise TypeError("`file_prefix` and `file_suffix`  should be str.")
-
-        if max_file_size is not None and max_file_size < 0:
-            logger.warning("The 'max_file_size' should be greater than 0.")
-            max_file_size = None
-
-        Validator.check_value_type(arg_name='raise_exception', arg_value=raise_exception, valid_types=bool)
-
+        self.base_log_dir = log_dir
+        self.file_prefix = file_prefix
+        self.file_suffix = file_suffix
         self.network = network
-
-        time_second = str(int(time.time()))
-        # create the summary writer file
-        self.file_info['file_name'] = get_event_file_name(file_prefix, file_suffix, time_second)
-        self.file_info['file_path'] = os.path.join(log_path, self.file_info.get('file_name'))
-
-        self._export_options = process_export_options(export_options)
-        export_dir = ''
-        if self._export_options is not None:
-            export_dir = "export_{}".format(time_second)
-
-        filename_dict = dict(summary=self.file_info.get('file_name'),
-                             lineage=get_event_file_name(file_prefix, '_lineage', time_second),
-                             exporter=export_dir)
-        self._event_writer = WriterPool(log_dir,
-                                        max_file_size,
-                                        raise_exception,
-                                        **filename_dict)
-        _get_summary_tensor_data()
-        atexit.register(self.close)
+        self.max_file_size = max_file_size
+        self.raise_exception = raise_exception
+        self._export_options = export_options
+        try:
+            self._initialize()
+        except (TypeError, ValueError) as err:
+            SummaryRecord.count -= 1
+            raise err
 
     def __enter__(self):
         """Enter the context manager."""
         if self._status.get('closed'):
-            raise ValueError('SummaryRecord has been closed.')
+            raise ValueError(f'For "{self.__class__.__name__}", SummaryRecord has been closed, '
+                             f'please check if close() method is called')
         return self
 
     def __exit__(self, *err):
@@ -227,14 +209,15 @@ class SummaryRecord:
             ValueError: `mode` is not in the optional value.
 
         Examples:
-            >>> from mindspore.train.summary import SummaryRecord
+            >>> from mindspore import SummaryRecord
             >>> if __name__ == '__main__':
             ...     with SummaryRecord(log_dir="./summary_dir", file_prefix="xx_", file_suffix="_yy") as summary_record:
             ...         summary_record.set_mode('eval')
         """
         mode_spec = 'train', 'eval'
         if mode not in mode_spec:
-            raise ValueError(f'{repr(mode)} is not a recognized mode.')
+            raise ValueError(f'For "{self.__class__.__name__}.set_mode", {repr(mode)} is not a '
+                             f'recognized mode, expect the parameter "mode" is "train" or "eval"')
         self._mode = mode
 
     def add_value(self, plugin, name, value):
@@ -253,10 +236,11 @@ class SummaryRecord:
                 - eval_lineage: the value is a lineage data for the evaluation phase.
                 - dataset_graph: the value is a dataset graph.
                 - custom_lineage_data: the value is a customized lineage data.
+                - LANDSCAPE: the value is a landscape.
 
             name (str): The value of the name.
-            value (Union[Tensor, GraphProto, TrainLineage, EvaluationLineage, DatasetGraph, UserDefinedInfo]): \
-                The value to store.
+            value (Union[Tensor, GraphProto, TrainLineage, EvaluationLineage, DatasetGraph, UserDefinedInfo,
+                LossLandscape]): The value to store.
 
                 - The data type of value should be 'GraphProto' (see `mindspore/ccsrc/anf_ir.proto
                   <https://gitee.com/mindspore/mindspore/blob/master/mindspore/ccsrc/utils/anf_ir.proto>`_) object
@@ -275,28 +259,34 @@ class SummaryRecord:
                 - The data type of value should be a 'UserDefinedInfo' object when the plugin is 'custom_lineage_data',
                   see `mindspore/ccsrc/lineage.proto
                   <https://gitee.com/mindspore/mindspore/blob/master/mindspore/ccsrc/utils/lineage.proto>`_.
+                - The data type of value should be a 'LossLandscape' object when the plugin is 'LANDSCAPE',
+                  see `mindspore/ccsrc/summary.proto
+                  <https://gitee.com/mindspore/mindspore/blob/master/mindspore/ccsrc/utils/summary.proto>`_.
 
         Raises:
-            ValueError: `plugin` is not in the optional value。
-            TypeError: `name` is not non-empty string，or the data type of value is not 'Tensor' object when the plugin
+            ValueError: `plugin` is not in the optional value.
+            TypeError: `name` is not non-empty string, or the data type of value is not 'Tensor' object when the plugin
                 is 'scalar', 'image', 'tensor' or 'histogram'.
 
         Examples:
             >>> from mindspore import Tensor
-            >>> from mindspore.train.summary import SummaryRecord
+            >>> from mindspore import SummaryRecord
             >>> if __name__ == '__main__':
             ...     with SummaryRecord(log_dir="./summary_dir", file_prefix="xx_", file_suffix="_yy") as summary_record:
             ...         summary_record.add_value('scalar', 'loss', Tensor(0.1))
         """
         if plugin in ('tensor', 'scalar', 'image', 'histogram'):
             if not name or not isinstance(name, str):
-                raise ValueError(f'{repr(name)} is not a valid tag name.')
+                raise ValueError(f'For "{self.__class__.__name__}", the parameter "name" type should be str, '
+                                 f'but got {type(name)}.')
             if not isinstance(value, Tensor):
-                raise TypeError(f'Expect the value to be Tensor, but got {type(value).__name__}')
+                raise TypeError(f'For "{self.__class__.__name__}", the parameter "value" expect to be Tensor, '
+                                f'but got {type(value).__name__}')
             np_value = _check_to_numpy(plugin, value)
             if name in {item['tag'] for item in self._data_pool[plugin]}:
                 entry = repr(f'{name}/{plugin}')
-                logger.warning(f'{entry} has duplicate values. Only the newest one will be recorded.')
+                logger.warning(f'For "{self.__class__.__name__}.add_value", {entry} has duplicate values. '
+                               f'Only the newest one will be recorded.')
             data = dict(tag=name, value=np_value)
             export_plugin = '{}_format'.format(plugin)
             if self._export_options is not None and export_plugin in self._export_options:
@@ -312,7 +302,9 @@ class SummaryRecord:
         elif plugin == PluginEnum.LANDSCAPE.value:
             self._data_pool[plugin].append(dict(tag=name, value=value.SerializeToString()))
         else:
-            raise ValueError(f'No such plugin of {repr(plugin)}')
+            raise ValueError(f'For "{self.__class__.__name__}.add_value", no such "plugin" of {repr(plugin)} '
+                             f', expect value is one of [tensor, scalar, image, histogram, train_lineage, '
+                             f'eval_lineage, dataset_graph, custom_lineage_data, graph, landscape]')
 
     def record(self, step, train_network=None, plugin_filter=None):
         """
@@ -322,7 +314,7 @@ class SummaryRecord:
             step (int): Represents training step number.
             train_network (Cell): The spare network for saving graph.
                 Default: None, it means just do not save the graph summary when the original network graph is None.
-            plugin_filter (Optional[Callable[[str], bool]]): The filter function, \
+            plugin_filter (Callable[[str], bool], optional): The filter function, \
                 which is used to filter out which plugin should be written. Default: None.
 
         Returns:
@@ -330,10 +322,10 @@ class SummaryRecord:
 
         Raises:
             TypeError: `step` is not int，or `train_network` is not `mindspore.nn.Cell \
-            <https://www.mindspore.cn/docs/api/en/master/api_python/nn/mindspore.nn.Cell.html#mindspore-nn-cell>`_ 。
+            <https://www.mindspore.cn/docs/en/master/api_python/nn/mindspore.nn.Cell.html#mindspore-nn-cell>`_ 。
 
         Examples:
-            >>> from mindspore.train.summary import SummaryRecord
+            >>> from mindspore import SummaryRecord
             >>> if __name__ == '__main__':
             ...     with SummaryRecord(log_dir="./summary_dir", file_prefix="xx_", file_suffix="_yy") as summary_record:
             ...         result = summary_record.record(step=2)
@@ -346,7 +338,8 @@ class SummaryRecord:
         Validator.check_value_type(arg_name='train_network', arg_value=train_network, valid_types=[Cell, type(None)])
 
         if self._status.get('closed'):
-            logger.error("The record writer is closed.")
+            logger.error(f"For '{self.__class__.__name__}', The record writer is closed, "
+                         f"please check if close() method is called")
             return False
         # Set the current summary of train step
         if self.network is not None and not self._status.get('has_graph'):
@@ -373,6 +366,48 @@ class SummaryRecord:
                     filtered[plugin] = datalist
             self._event_writer.write(filtered)
         return True
+
+    def _initialize(self):
+        """Initialize the SummaryRecord instance."""
+        log_path = _make_directory(self.base_log_dir, "log_dir")
+
+        if not isinstance(self.max_file_size, (int, type(None))):
+            raise TypeError(f"For '{self.__class__.__name__}', the 'max_file_size' should be int type, "
+                            f"but got type {type(self.max_file_size)}")
+
+        if not isinstance(self.file_prefix, str) or not isinstance(self.file_suffix, str):
+            raise TypeError(f"For '{self.__class__.__name__}', `file_prefix` and `file_suffix`  should be str, "
+                            f"but got type {type(self.file_prefix)}")
+
+        Validator.check_str_by_regular(self.file_prefix)
+        Validator.check_str_by_regular(self.file_suffix)
+
+        if self.max_file_size is not None and self.max_file_size < 0:
+            logger.warning(f"For '{self.__class__.__name__}', the 'max_file_size' should be greater than 0. "
+                           f"but got value {self.max_file_size}.")
+            self.max_file_size = None
+
+        Validator.check_value_type(arg_name='raise_exception', arg_value=self.raise_exception, valid_types=bool)
+
+        time_second = str(int(time.time()))
+        # create the summary writer file
+        self.file_info['file_name'] = get_event_file_name(self.file_prefix, self.file_suffix, time_second)
+        self.file_info['file_path'] = os.path.join(log_path, self.file_info.get('file_name'))
+
+        self._export_options = process_export_options(self._export_options)
+        export_dir = ''
+        if self._export_options is not None:
+            export_dir = "export_{}".format(time_second)
+
+        filename_dict = dict(summary=self.file_info.get('file_name'),
+                             lineage=get_event_file_name(self.file_prefix, '_lineage', time_second),
+                             exporter=export_dir)
+        self._event_writer = WriterPool(self.base_log_dir,
+                                        self.max_file_size,
+                                        self.raise_exception,
+                                        **filename_dict)
+        _get_summary_tensor_data()
+        atexit.register(self.close)
 
     def _add_summary_tensor_data(self):
         summary_data = _get_summary_tensor_data()
@@ -403,7 +438,7 @@ class SummaryRecord:
             str, the full path of log file.
 
         Examples:
-            >>> from mindspore.train.summary import SummaryRecord
+            >>> from mindspore import SummaryRecord
             >>> if __name__ == '__main__':
             ...     with SummaryRecord(log_dir="./summary_dir", file_prefix="xx_", file_suffix="_yy") as summary_record:
             ...         log_dir = summary_record.log_dir
@@ -412,18 +447,19 @@ class SummaryRecord:
 
     def flush(self):
         """
-        Flush the buffer and write files to disk.
+        Flush the buffer and write buffer data to disk.
 
         Call it to make sure that all pending events have been written to disk.
 
         Examples:
-            >>> from mindspore.train.summary import SummaryRecord
+            >>> from mindspore import SummaryRecord
             >>> if __name__ == '__main__':
             ...     with SummaryRecord(log_dir="./summary_dir", file_prefix="xx_", file_suffix="_yy") as summary_record:
             ...         summary_record.flush()
         """
         if self._status.get('closed'):
-            logger.error("The record writer is closed and can not flush.")
+            logger.error(f"For '{self.__class__.__name__}', the record writer is closed and can not flush, "
+                         f"please check if close() method is called")
         elif self._event_writer:
             self._event_writer.flush()
 
@@ -432,7 +468,7 @@ class SummaryRecord:
         Flush the buffer and write files to disk and close summary records. Please use the statement to autoclose.
 
         Examples:
-            >>> from mindspore.train.summary import SummaryRecord
+            >>> from mindspore import SummaryRecord
             >>> if __name__ == '__main__':
             ...     try:
             ...         summary_record = SummaryRecord(log_dir="./summary_dir")
@@ -446,6 +482,16 @@ class SummaryRecord:
             self._event_writer.close()
             self._event_writer.join()
             self._status['closed'] = True
+        with _instance_lock:
+            SummaryRecord.count -= 1
+
+    @classmethod
+    def _check_count(cls):
+        if cls.count > 0:
+            raise RuntimeError(
+                f"For '{cls.__name__}', only one instance is supported in a training process, "
+                f"you are trying to create a new one when the existing instance number is {cls.count}. "
+                f"Please check your scripts.")
 
     @staticmethod
     def _parse_from(name: str = None):

@@ -19,7 +19,7 @@
 #include "include/context.h"
 #include "src/tensor.h"
 #include "common/common_test.h"
-#include "src/kernel_registry.h"
+#include "src/runtime/kernel_registry.h"
 #include "nnacl/int8/resize_int8.h"
 
 namespace mindspore {
@@ -39,10 +39,10 @@ class TestResizeBilinearInt8 : public mindspore::CommonTest {
   lite::Tensor in_tensor;
   lite::Tensor out_tensor;
 
-  kernel::KernelKey desc_ = {kernel::KERNEL_ARCH::kCPU, kNumberTypeInt8, schema::PrimitiveType_Resize};
+  kernel::KernelKey desc_ = {kernel::KERNEL_ARCH::kCPU, kNumberTypeInt8, NHWC, schema::PrimitiveType_Resize};
   kernel::KernelCreator creator_ = nullptr;
   lite::InnerContext ctx_ = lite::InnerContext();
-  kernel::InnerKernel *kernel_ = nullptr;
+  kernel::LiteKernel *kernel_ = nullptr;
   float err_percent_ = 0.2f;
 };
 

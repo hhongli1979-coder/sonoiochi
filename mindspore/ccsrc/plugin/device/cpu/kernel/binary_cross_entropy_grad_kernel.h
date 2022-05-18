@@ -21,12 +21,12 @@
 #include <string>
 
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
-#include "plugin/device/cpu/kernel/cpu_kernel_factory.h"
+#include "plugin/factory/ms_factory.h"
 #include "plugin/device/cpu/kernel/binary_cross_entropy_cpu_kernel.h"
 
 namespace mindspore {
 namespace kernel {
-class BinaryCrossEntropyGradCpuKernelMod : public NativeCpuKernelMod {
+class BinaryCrossEntropyGradCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   BinaryCrossEntropyGradCpuKernelMod() = default;
   ~BinaryCrossEntropyGradCpuKernelMod() override = default;
@@ -34,6 +34,9 @@ class BinaryCrossEntropyGradCpuKernelMod : public NativeCpuKernelMod {
   void InitKernel(const CNodePtr &kernel_node) override;
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
+
+ protected:
+  std::vector<KernelAttr> GetOpSupport() override;
 
  private:
   template <typename T>
@@ -44,36 +47,6 @@ class BinaryCrossEntropyGradCpuKernelMod : public NativeCpuKernelMod {
   ReductionType reduction_{kNone};
   bool weight_defined_{false};  // true: there are 4 inputs, false: there are 3 inputs(no [weight])
 };
-MS_REG_CPU_KERNEL(BinaryCrossEntropyGrad,
-                  KernelAttr()
-                    .AddInputAttr(kNumberTypeFloat16)
-                    .AddInputAttr(kNumberTypeFloat16)
-                    .AddInputAttr(kNumberTypeFloat16)
-                    .AddInputAttr(kNumberTypeFloat16)
-                    .AddOutputAttr(kNumberTypeFloat16),
-                  BinaryCrossEntropyGradCpuKernelMod);
-MS_REG_CPU_KERNEL(BinaryCrossEntropyGrad,
-                  KernelAttr()
-                    .AddInputAttr(kNumberTypeFloat32)
-                    .AddInputAttr(kNumberTypeFloat32)
-                    .AddInputAttr(kNumberTypeFloat32)
-                    .AddInputAttr(kNumberTypeFloat32)
-                    .AddOutputAttr(kNumberTypeFloat32),
-                  BinaryCrossEntropyGradCpuKernelMod);
-MS_REG_CPU_KERNEL(BinaryCrossEntropyGrad,
-                  KernelAttr()
-                    .AddInputAttr(kNumberTypeFloat16)
-                    .AddInputAttr(kNumberTypeFloat16)
-                    .AddInputAttr(kNumberTypeFloat16)
-                    .AddOutputAttr(kNumberTypeFloat16),
-                  BinaryCrossEntropyGradCpuKernelMod);
-MS_REG_CPU_KERNEL(BinaryCrossEntropyGrad,
-                  KernelAttr()
-                    .AddInputAttr(kNumberTypeFloat32)
-                    .AddInputAttr(kNumberTypeFloat32)
-                    .AddInputAttr(kNumberTypeFloat32)
-                    .AddOutputAttr(kNumberTypeFloat32),
-                  BinaryCrossEntropyGradCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_NN_BINARY_CROSS_ENTROPY_GRAD_KERNEL_H

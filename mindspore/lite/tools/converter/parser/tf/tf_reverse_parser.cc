@@ -23,13 +23,13 @@
 
 namespace mindspore {
 namespace lite {
-ops::PrimitiveC *TFReverseParser::Parse(const tensorflow::NodeDef &tf_op,
-                                        const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-                                        std::vector<std::string> *inputs, int *output_size) {
+PrimitiveCPtr TFReverseParser::Parse(const tensorflow::NodeDef &tf_op,
+                                     const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                     std::vector<std::string> *inputs, int *output_size) {
   auto prim = std::make_unique<ops::ReverseV2>();
   MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
   tensorflow::AttrValue attr_value;
-  auto value = GetConstInputNode(tf_node_map, tf_op.input(1));
+  auto value = GetConstInputNode(tf_node_map, tf_op.input(SECOND_INPUT));
   if (value == nullptr) {
     MS_LOG(ERROR) << "Find axis failed";
     return nullptr;
@@ -60,7 +60,7 @@ ops::PrimitiveC *TFReverseParser::Parse(const tensorflow::NodeDef &tf_op,
     return nullptr;
   }
 
-  return prim.release();
+  return prim->GetPrim();
 }
 TFNodeRegistrar g_tfReverseV2Parser("ReverseV2", new TFReverseParser());
 }  // namespace lite

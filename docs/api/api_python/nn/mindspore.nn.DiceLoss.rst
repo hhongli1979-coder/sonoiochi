@@ -1,7 +1,7 @@
 mindspore.nn.DiceLoss
 ======================
 
-.. py:class:: mindspore.nn.DiceLoss(smooth=1e-05)
+.. py:class:: mindspore.nn.DiceLoss(smooth=1e-5)
 
     Dice系数是一个集合相似性loss,用于计算两个样本之间的相似性。当分割结果最好时，Dice系数的值为1，当分割结果最差时，Dice系数的值为0。
 
@@ -9,7 +9,9 @@ mindspore.nn.DiceLoss
     函数如下：
 
     .. math::
-        dice = 1 - \frac{2 * (pred \bigcap true)}{pred \bigcup true}
+        dice = 1 - \frac{2 * |pred \bigcap true|}{|pred| + |true| + smooth}
+
+    :math:`pred` 表示 `logits` ， :math:`true` 表示 `labels` 。
 
     **参数：**
 
@@ -22,7 +24,7 @@ mindspore.nn.DiceLoss
 
     **输出：**
 
-    Tensor，shape为每样本采样的Dice loss的Tensor。
+    Tensor，shape为每样本采样的Dice系数的Tensor。
 
     **异常：**
 

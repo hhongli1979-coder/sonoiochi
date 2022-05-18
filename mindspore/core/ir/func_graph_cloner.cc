@@ -20,7 +20,6 @@
 
 #include "ir/manager.h"
 #include "ir/param_info.h"
-#include "base/core_ops.h"
 #include "abstract/abstract_function.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
@@ -28,6 +27,7 @@
 #include "utils/ms_context.h"
 #include "ir/graph_utils.h"
 #include "utils/parallel_node_check.h"
+#include "mindspore/core/ops/core_ops.h"
 
 // namespace to support intermediate representation definition
 namespace mindspore {
@@ -300,7 +300,9 @@ void Cloner::GenParameters(const FuncGraphPtr &func_graph) {
     }
     MS_LOG(DEBUG) << "Gen param: " << free_var_node->ToString() << " for func_graph: " << func_graph->ToString();
     auto &fg_params = repl_func_graph_params_[func_graph];
-    (void)fg_params.emplace_back(AddParameter(func_graph, utils::cast<AnfNodePtr>(free_var)));
+    auto fv_parameter = AddParameter(func_graph, utils::cast<AnfNodePtr>(free_var));
+    fv_parameter->set_user_data<bool>("lifted_from_fv", std::make_shared<bool>(true));
+    (void)fg_params.emplace_back(fv_parameter);
   }
 }
 
@@ -313,6 +315,11 @@ void Cloner::CloneParameter(const ParameterPtr &param, const AnfNodePtr &node) {
       param->set_default_param(old_param->default_param());
     }
     param->set_name(old_param->name());
+    constexpr char lifted_user_data_key[] = "lifted_from_fv";
+    auto lifted = param->user_data<bool>(lifted_user_data_key);
+    if (lifted != nullptr && *lifted) {
+      param->set_user_data<bool>(lifted_user_data_key, std::make_shared<bool>(true));
+    }
   }
 }
 
@@ -429,7 +436,6 @@ void Cloner::AddInputs(const FuncGraphPtr &func_graph_user, const FuncGraphPtr &
     auto value_node = BuildPrimitiveValueNode(prim::kPrimPartial);
     AnfNodePtrList cnode_inputs{value_node, BuildFuncGraphValueNode(func_graph)};
     auto partial_node = func_graph_user->NewCNode(std::move(cnode_inputs));
-    partial_node->set_abstract(value_node->abstract());
     iter->second = partial_node;
   }
   auto cnode = dyn_cast<CNode>(iter->second);
@@ -471,6 +477,13 @@ void Cloner::AddInputs(const FuncGraphPtr &func_graph_user, const FuncGraphPtr &
   }
   cnode->set_inputs(inputs);
   OrderParameters(func_graph, inputs, caller_first_arg_index);
+
+  AbstractBasePtrList args_spec_list;
+  (void)std::for_each(inputs.begin() + caller_first_arg_index, inputs.end(),
+                      [&args_spec_list](const AnfNodePtr &node) { args_spec_list.push_back(node->abstract()); });
+  auto abs = std::make_shared<abstract::PartialAbstractClosure>(
+    func_graph->ToAbstract()->cast<abstract::AbstractFuncAtomPtr>(), args_spec_list, cnode);
+  cnode->set_abstract(abs);
 }
 
 void Cloner::OrderParameters(const FuncGraphPtr &func_graph, const AnfNodePtrList &inputs, size_t arg_start_index) {
@@ -744,7 +757,9 @@ FuncGraphPtr Cloner::operator[](const FuncGraphPtr &func_graph) {
   MsProfile::StatTime("func_graph_cloner_run.FuncGraphClonerGraph", GetTime() - time);
 #endif
   auto iter = repl_func_graph_.find(func_graph);
-  return ((iter == repl_func_graph_.end()) ? func_graph : iter->second);
+  auto ret = ((iter == repl_func_graph_.end()) ? func_graph : iter->second);
+  ret->set_python_obj(func_graph->python_obj());
+  return ret;
 }
 
 FuncGraphPtr BasicClone(const FuncGraphPtr &func_graph, bool clone_value_nodes, const UpdateInfoPtr update_info) {
@@ -815,8 +830,8 @@ FuncGraphPtr TransformableClone(const FuncGraphPtr &func_graph, const TraceInfoP
   for (auto &item : func_graph->parameter_default_value()) {
     new_func_graph->set_param_default_value(item.first, cloner[item.second]);
   }
-  if (func_graph->has_flag(FUNC_GRAPH_FLAG_IGNORE_VALUES)) {
-    new_func_graph->set_flag(FUNC_GRAPH_FLAG_IGNORE_VALUES, true);
+  if (func_graph->has_flag(FUNC_GRAPH_FLAG_IGNORE_VALUE)) {
+    new_func_graph->set_flag(FUNC_GRAPH_FLAG_IGNORE_VALUE, true);
   }
   if (func_graph->has_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL)) {
     new_func_graph->set_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL, func_graph->get_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL));

@@ -15,35 +15,48 @@
  */
 
 #include "plugin/device/cpu/kernel/sgd_cpu_kernel.h"
+#include <algorithm>
 #include <thread>
 #include <vector>
+#include <utility>
 
 namespace mindspore {
 namespace kernel {
 namespace {
 constexpr size_t kSGDInputsNum = 6;
 constexpr size_t kSGDOutputsNum = 1;
+constexpr size_t kIndexParm = 0;
+constexpr size_t kIndexGrad = 1;
+constexpr size_t kIndexLr = 2;
+constexpr size_t kIndexAccum = 3;
+constexpr size_t kIndexMomentum = 4;
+constexpr size_t kIndexStat = 5;
 }  // namespace
-template <typename T>
-void SGDCpuKernelMod<T>::InitKernel(const CNodePtr &kernel_node) {
+void SGDCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
-  dampening_ = AnfAlgo::GetNodeAttr<float>(kernel_node, "dampening");
-  weight_decay_ = AnfAlgo::GetNodeAttr<float>(kernel_node, "weight_decay");
-  nesterov_ = AnfAlgo::GetNodeAttr<bool>(kernel_node, "nesterov");
+  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
+  dampening_ = common::AnfAlgo::GetNodeAttr<float>(kernel_node, "dampening");
+  weight_decay_ = common::AnfAlgo::GetNodeAttr<float>(kernel_node, "weight_decay");
+  nesterov_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, "nesterov");
+
+  auto kernel_attr = GetKernelAttrFromNode(kernel_node);
+  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
+  if (!is_match) {
+    MS_LOG(EXCEPTION) << "SGD does not support this kernel data type: " << kernel_attr;
+  }
+  kernel_func_ = func_list_[index].second;
 }
 
 template <typename T>
-bool SGDCpuKernelMod<T>::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
-                                const std::vector<AddressPtr> &outputs) {
+bool SGDCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kSGDInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kSGDOutputsNum, kernel_name_);
-  auto param = reinterpret_cast<T *>(inputs[PARAM]->addr);
-  auto grad = reinterpret_cast<T *>(inputs[GRAD]->addr);
-  auto lr = reinterpret_cast<T *>(inputs[LR]->addr);
-  auto accum = reinterpret_cast<T *>(inputs[ACCUM]->addr);
-  auto momentum = reinterpret_cast<T *>(inputs[MOMENTUM]->addr);
-  auto stat = reinterpret_cast<T *>(inputs[STAT]->addr);
+  auto param = reinterpret_cast<T *>(inputs[kIndexParm]->addr);
+  auto grad = reinterpret_cast<T *>(inputs[kIndexGrad]->addr);
+  auto lr = reinterpret_cast<T *>(inputs[kIndexLr]->addr);
+  auto accum = reinterpret_cast<T *>(inputs[kIndexAccum]->addr);
+  auto momentum = reinterpret_cast<T *>(inputs[kIndexMomentum]->addr);
+  auto stat = reinterpret_cast<T *>(inputs[kIndexStat]->addr);
   auto output_param = reinterpret_cast<T *>(outputs[0]->addr);
   size_t elem_num = inputs[0]->size / sizeof(T);
 
@@ -75,5 +88,34 @@ bool SGDCpuKernelMod<T>::Launch(const std::vector<AddressPtr> &inputs, const std
   ParallelLaunchAutoSearch(task, elem_num, this, &parallel_search_info_);
   return true;
 }
+
+std::vector<std::pair<KernelAttr, SGDCpuKernelMod::SGDFunc>> SGDCpuKernelMod::func_list_ = {
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddOutputAttr(kNumberTypeFloat32),
+   &SGDCpuKernelMod::LaunchKernel<float>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeFloat16)
+     .AddInputAttr(kNumberTypeFloat16)
+     .AddInputAttr(kNumberTypeFloat16)
+     .AddInputAttr(kNumberTypeFloat16)
+     .AddInputAttr(kNumberTypeFloat16)
+     .AddInputAttr(kNumberTypeFloat16)
+     .AddOutputAttr(kNumberTypeFloat16),
+   &SGDCpuKernelMod::LaunchKernel<float16>}};
+
+std::vector<KernelAttr> SGDCpuKernelMod::GetOpSupport() {
+  std::vector<KernelAttr> support_list;
+  (void)std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
+                       [](const std::pair<KernelAttr, SGDFunc> &pair) { return pair.first; });
+  return support_list;
+}
+
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, SGD, SGDCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

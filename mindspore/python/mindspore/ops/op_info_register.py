@@ -38,7 +38,7 @@ def op_info_register(op_info):
         The 'op_info' will be added into oplib.
 
     Args:
-        op_info (str or dict): operator information in json format.
+        op_info (Union[str, dict]): operator information in json format.
 
     Examples:
         >>> from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
@@ -408,6 +408,13 @@ class AkgAscendRegOp(AkgRegOp):
 
     def __init__(self, op_name):
         super(AkgAscendRegOp, self).__init__(op_name, "AiCore")
+
+
+class AkgCpuRegOp(AkgRegOp):
+    """Class for AkgCpu op info register"""
+
+    def __init__(self, op_name):
+        super(AkgCpuRegOp, self).__init__(op_name, "LLVM")
 
 
 class AiCPURegOp(CpuRegOp):

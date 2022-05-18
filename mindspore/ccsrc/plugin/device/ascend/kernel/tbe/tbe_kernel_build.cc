@@ -17,8 +17,9 @@
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_build.h"
 #include <memory>
 #include <map>
-#include "base/core_ops.h"
+#include "mindspore/core/ops/core_ops.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_convert_utils.h"
 #include "utils/ms_context.h"
 #include "runtime/dev.h"
@@ -41,8 +42,14 @@ void GetRealInputSize(const nlohmann::json &input_json, std::vector<size_t> *inp
         if (j >= input_max_shape.size()) {
           MS_LOG(EXCEPTION) << "Invalid Dynamic Shape Max Shape";
         }
-        MS_LOG(INFO) << "Change -1 Shape to Max Shape:" << input_max_shape[j][1];
-        (*size_i) = SizetMulWithOverflowCheck((*size_i), LongToSize(input_max_shape[j][1]));
+        size_t kMaxShapeIdx = 1;
+        if (input_max_shape[j][kMaxShapeIdx] == -1) {
+          MS_LOG(INFO) << "Change -1 Shape to 1";
+          (*size_i) = SizetMulWithOverflowCheck((*size_i), 1);
+        } else {
+          MS_LOG(INFO) << "Change -1 Shape to input_max_shape[j][kMaxShapeIdx]:" << input_max_shape[j][kMaxShapeIdx];
+          (*size_i) = SizetMulWithOverflowCheck((*size_i), LongToSize(input_max_shape[j][kMaxShapeIdx]));
+        }
         continue;
       }
       (*size_i) = SizetMulWithOverflowCheck((*size_i), static_cast<size_t>(input_json[kJShape][j]));
@@ -88,8 +95,14 @@ void GetRealOutputSize(const nlohmann::json &output_json, std::vector<size_t> *o
         if (j >= output_max_shape.size()) {
           MS_LOG(EXCEPTION) << "Invalid Dynamic Shape Max Shape";
         }
-        MS_LOG(INFO) << "Change -1 Shape to Max Shape:" << output_max_shape[j][1];
-        (*size_i) = SizetMulWithOverflowCheck(*size_i, LongToSize(output_max_shape[j][1]));
+        size_t kMaxShapeIdx = 1;
+        if (output_max_shape[j][kMaxShapeIdx] == -1) {
+          MS_LOG(INFO) << "Change -1 Shape to 1";
+          (*size_i) = SizetMulWithOverflowCheck((*size_i), 1);
+        } else {
+          MS_LOG(INFO) << "Change -1 Shape to output_max_shape[j][kMaxShapeIdx]:" << output_max_shape[j][kMaxShapeIdx];
+          (*size_i) = SizetMulWithOverflowCheck((*size_i), LongToSize(output_max_shape[j][kMaxShapeIdx]));
+        }
         continue;
       }
       (*size_i) = SizetMulWithOverflowCheck(*size_i, static_cast<size_t>(output_json[kJShape][j]));
@@ -177,7 +190,7 @@ bool TbeKernelBuild::CalOutputSize(const nlohmann::json &fusion_op_list,
   MS_EXCEPTION_IF_NULL(output_size_list);
   // cal output size for malloc
   for (const auto &output_node : output_nodes) {
-    auto kernel_idx = AnfAlgo::VisitKernel(output_node, 0);
+    auto kernel_idx = common::AnfAlgo::VisitKernel(output_node, 0);
     auto real_node = kernel_idx.first;
     size_t real_idx = kernel_idx.second;
     auto full_name = real_node->fullname_with_scope();

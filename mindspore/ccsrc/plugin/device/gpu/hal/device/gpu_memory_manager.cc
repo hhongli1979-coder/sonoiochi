@@ -17,7 +17,7 @@
 #include "plugin/device/gpu/hal/device/gpu_memory_manager.h"
 #include "plugin/device/gpu/hal/device/gpu_memory_allocator.h"
 #include "utils/ms_context.h"
-#include "utils/convert_utils.h"
+#include "include/common/utils/convert_utils.h"
 #include "ps/ps_cache/ps_cache_manager.h"
 #include "plugin/device/gpu/hal/device/gpu_device_manager.h"
 #include "plugin/device/gpu/hal/device/gpu_common.h"
@@ -32,13 +32,13 @@ void GPUMemoryManager::FreeMemFromMemPool(void *device_ptr) {
   GPUMemoryAllocator::GetInstance().FreeTensorMem(device_ptr);
 }
 
-std::vector<void *> GPUMemoryManager::MallocContinuousMemFromMemPool(size_t total_size, std::vector<size_t> size_list) {
-  return GPUMemoryAllocator::GetInstance().AllocContinuousTensorMem(total_size, size_list);
+std::vector<void *> GPUMemoryManager::MallocContinuousMemFromMemPool(const std::vector<size_t> &size_list) {
+  return GPUMemoryAllocator::GetInstance().AllocContinuousTensorMem(size_list);
 }
 
 bool GPUMemoryManager::MallocContinuousMemFromMemPool(const DeviceAddressPtrList &addr_list, size_t total_size,
                                                       std::vector<size_t> size_list) {
-  auto device_ptr_list = MallocContinuousMemFromMemPool(total_size, size_list);
+  auto device_ptr_list = MallocContinuousMemFromMemPool(size_list);
   if (device_ptr_list.empty()) {
     return false;
   }

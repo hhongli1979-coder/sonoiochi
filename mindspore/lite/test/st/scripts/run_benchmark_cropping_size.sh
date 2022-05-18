@@ -35,7 +35,7 @@ function Run_cropping() {
     echo "start Run cropping ... "
     cd ${basepath} || exit 1
 
-    cropped_size_config="${basepath}"/../config/cropped_size.cfg
+    cropped_size_config="${basepath}"/../${config_folder}/cropped_size.cfg
 
     cd ${arm64_path} || exit 1
     tar -zxf mindspore-lite-${version}-android-aarch64.tar.gz || exit 1
@@ -99,20 +99,15 @@ function Run_cropping() {
     ls -l libmindspore-lite.so  || exit 1
     ls -l -h libmindspore-lite.so  || exit 1
     so_size=`ls libmindspore-lite.so  -l|awk -F ' ' '{print $5}'`
-    calib_size=`cat ${cropped_size_config}`
+    calib_size=`tail -1 ${cropped_size_config}`
     echo "now size:${so_size}." >> "${run_cropper_result}";
     echo "calib_size size:${calib_size}." >> "${run_cropper_result}";
 
     if [[ ${so_size} -gt ${calib_size} ]];then
-      echo ${so_size}
-      add_size=$(((so_size-calib_size)/2))
-      add_per=`awk 'BEGIN{printf "%.3f\n",'${add_size}'/'${calib_size}'}'`
-      if [[ `echo ${add_per}|awk '{if($1 > 0.05) {printf "1"} else {printf "0"}}'` -eq 1 ]];then
-        echo "calib_size failed." >> "${run_cropper_result}";
-        run_result="Error: The increased basic framework code size has exceeded the threshold since the last review. Please check the code or review again.";
-        echo ${run_result} >> "${run_cropper_result}";
-        return 1
-      fi
+      echo "calib_size failed." >> "${run_cropper_result}";
+      run_result="Error: The increased basic framework code size has exceeded the threshold since the last review. Please check the code or review again.";
+      echo ${run_result} >> "${run_cropper_result}";
+      return 1
     fi
     echo "calib_size success." >> "${run_cropper_result}";
     return 0
@@ -123,7 +118,7 @@ echo ${basepath}
 #set -e
 
 # Example:sh run_benchmark_arm64.sh -r /home/temp_test -m /home/temp_test/models -d "8KE5T19620002408" -e arm_cpu
-while getopts "r:m:d:e:" opt; do
+while getopts "r:m:d:e:l:" opt; do
     case ${opt} in
         r)
             release_path=${OPTARG}
@@ -140,6 +135,10 @@ while getopts "r:m:d:e:" opt; do
         e)
             backend=${OPTARG}
             echo "backend is ${OPTARG}"
+            ;;
+        l)
+            level=${OPTARG}
+            echo "level is ${OPTARG}"
             ;;
         ?)
         echo "unknown para"
@@ -159,7 +158,11 @@ IFS="-" read -r -a file_name_array <<< "$file_name"
 version=${file_name_array[2]}
 
 # Set models config filepath
-models_cropped_config=${basepath}/../config/models_cropping.cfg
+config_folder="config_level0"
+if [[ ${level} == "level1" ]]; then
+    config_folder="config_level1"
+fi
+models_cropped_config=${basepath}/../${config_folder}/models_cropping.cfg
 
 ms_models_path=${basepath}/ms_models
 
@@ -183,6 +186,11 @@ else
     cat ${run_converter_log_file}
     Print_Converter_Result $run_converter_result_file
     exit 1
+fi
+# Empty config file is allowed, but warning message will be shown
+if [[ $(Exist_File_In_Path ${ms_models_path} ".ms") != "true" ]]; then
+  echo "No ms model found in ${ms_models_path}, please check if config file is empty!"
+  exit 0
 fi
 
 model_name=add_extend

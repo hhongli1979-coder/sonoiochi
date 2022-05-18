@@ -20,7 +20,7 @@
 #include <vector>
 #include <algorithm>
 
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 #include "utils/check_convert_utils.h"
 #include "transform/graph_ir/op_adapter_base.h"
 #include "transform/graph_ir/io_format_map.h"
@@ -173,8 +173,6 @@ GeTensor VectorToTensorUtil(const ValuePtr &value) {
   } else {
     MS_LOG(EXCEPTION) << "Unsupported data type of tuple or list elements: " << vec[0]->type_name();
   }
-
-  return GeTensor();
 }
 
 GeTensor ConvertAnyUtil(const ValuePtr &value, const AnyTraits<AnyValue>) {
@@ -220,7 +218,7 @@ GeTensor ConvertAnyUtil(const ValuePtr &value, const AnyTraits<AnyValue>) {
     GeShape shape(ge_shape);
     GeTensorDesc desc(shape, ge::FORMAT_NCHW, ge::DT_STRING);
     GeTensor str_tensor(desc);
-    str_tensor.SetData(v);
+    (void)str_tensor.SetData(v);
     return str_tensor;
   } else {
     MS_LOG(WARNING) << "Unsupported value type: " << value->type_name()
@@ -234,18 +232,10 @@ bool IsCustomPrim(const PrimitivePtr &prim) {
     return false;
   }
 
-  ValuePtr flag = prim->GetAttr("_custom_op_flag");
-  if (flag == nullptr) {
-    return false;
+  if (prim->name() == "Custom") {
+    return true;
   }
-
-  bool is_custom_op = GetValue<bool>(flag);
-  if (!is_custom_op && prim->GetAttr("_custom_op_impl_config_path") != nullptr) {
-    MS_LOG(EXCEPTION) << "The custom op flag is false, but the op information config path is not null, non-custom op "
-                         "can not assign the op information config path.";
-  }
-
-  return is_custom_op;
+  return false;
 }
 
 bool IsCustomCNode(const AnfNodePtr &anf) {

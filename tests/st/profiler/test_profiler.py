@@ -30,7 +30,7 @@ from mindspore.dataset.vision import Inter
 from mindspore.common import dtype as mstype
 from mindspore.common.initializer import TruncatedNormal
 from mindspore.train import Model
-from mindspore.profiler import Profiler
+from mindspore import Profiler
 
 
 def conv(in_channels, out_channels, kernel_size, stride=1, padding=0):
@@ -89,7 +89,7 @@ class LeNet5(nn.Cell):
 def create_dataset(data_path, batch_size=32, repeat_size=1, num_parallel_workers=1):
     """create dataset for train"""
     # define dataset
-    mnist_ds = ds.MnistDataset(data_path, num_samples=batch_size * 100)
+    mnist_ds = ds.MnistDataset(data_path, num_samples=batch_size * 10)
 
     resize_height, resize_width = 32, 32
     rescale = 1.0 / 255.0
@@ -151,7 +151,7 @@ class TestProfiler:
     def test_cpu_profiler(self):
         if sys.platform != 'linux':
             return
-        self._train_with_profiler(device_target="CPU")
+        self._train_with_profiler(device_target="CPU", profile_memory=False)
         self._check_cpu_profiling_file()
 
     @pytest.mark.level1
@@ -159,21 +159,21 @@ class TestProfiler:
     @pytest.mark.env_onecard
     @security_off_wrap
     def test_gpu_profiler(self):
-        self._train_with_profiler(device_target="GPU")
+        self._train_with_profiler(device_target="GPU", profile_memory=False)
         self._check_gpu_profiling_file()
 
-    @pytest.mark.level0
+    @pytest.mark.level1
     @pytest.mark.platform_arm_ascend_training
     @pytest.mark.platform_x86_ascend_training
     @pytest.mark.env_onecard
     @security_off_wrap
     def test_ascend_profiler(self):
-        self._train_with_profiler(device_target="Ascend")
+        self._train_with_profiler(device_target="Ascend", profile_memory=True)
         self._check_d_profiling_file()
 
-    def _train_with_profiler(self, device_target):
+    def _train_with_profiler(self, device_target, profile_memory):
         context.set_context(mode=context.GRAPH_MODE, device_target=device_target)
-        profiler = Profiler(profile_memory=True, output_path='data')
+        profiler = Profiler(profile_memory=profile_memory, output_path='data')
         profiler_name = os.listdir(os.path.join(os.getcwd(), 'data'))[0]
         self.profiler_path = os.path.join(os.getcwd(), f'data/{profiler_name}/')
         ds_train = create_dataset(os.path.join(self.mnist_path, "train"))
@@ -187,6 +187,7 @@ class TestProfiler:
 
         model.train(1, ds_train, dataset_sink_mode=True)
         profiler.analyse()
+        profiler.op_analyse(op_name="Conv2D")
 
     def _check_gpu_profiling_file(self):
         op_detail_file = self.profiler_path + f'gpu_op_detail_info_{self.device_id}.csv'
@@ -195,9 +196,10 @@ class TestProfiler:
         timeline_file = self.profiler_path + f'gpu_timeline_display_{self.device_id}.json'
         getnext_file = self.profiler_path + f'minddata_getnext_profiling_{self.device_id}.txt'
         pipeline_file = self.profiler_path + f'minddata_pipeline_raw_{self.device_id}.csv'
+        framework_file = self.profiler_path + f'gpu_framework_{self.device_id}.txt'
 
         gpu_profiler_files = (op_detail_file, op_type_file, activity_file,
-                              timeline_file, getnext_file, pipeline_file)
+                              timeline_file, getnext_file, pipeline_file, framework_file)
         for file in gpu_profiler_files:
             assert os.path.isfile(file)
 

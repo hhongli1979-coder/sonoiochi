@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,6 +21,7 @@
 
 #include <limits>
 #include <utility>
+#include <tuple>
 #include <vector>
 #include <string>
 #include <map>
@@ -30,7 +31,7 @@
 #include "utils/misc.h"
 #include "ir/anf.h"
 #include "pipeline/jit/parse/parse_base.h"
-#include "pipeline/jit/parse/python_adapter.h"
+#include "include/common/utils/python_adapter.h"
 #include "pipeline/jit/parse/function_block.h"
 
 namespace mindspore {
@@ -80,7 +81,17 @@ class LoopContext {
   LoopContext(std::stack<Loop> *loops, const FunctionBlockPtr &header, const AnfNodePtr &iterator) : loops_(loops) {
     loops_->emplace(header, iterator, nullptr);
   }
-  ~LoopContext() noexcept { loops_->pop(); }
+  ~LoopContext() {
+    try {
+      loops_->pop();
+    } catch (const std::exception &e) {
+      MS_LOG(ERROR) << "Exception when pop. Error info " << e.what();
+    } catch (...) {
+      MS_LOG(ERROR) << "Throw exception when pop.";
+    }
+    loops_ = nullptr;
+  }
+
   const FunctionBlockPtr &EndBlock() const { return loops_->top().end; }
 
  private:
@@ -116,8 +127,8 @@ class Parser {
   FunctionBlockPtr ParseWhile(const FunctionBlockPtr &block, const py::object &node);
   // Process a for statement
   FunctionBlockPtr ParseFor(const FunctionBlockPtr &block, const py::object &node);
-  FunctionBlockPtr ParseForIter(const FunctionBlockPtr &block, const py::object &node);
-  FunctionBlockPtr ParseForLoop(const FunctionBlockPtr &block, const py::object &node);
+  FunctionBlockPtr ParseForUnroll(const FunctionBlockPtr &block, const py::object &node);
+  FunctionBlockPtr ParseForRepeat(const FunctionBlockPtr &block, const py::object &node);
   // Process a function def statement
   FunctionBlockPtr ParseFunctionDef(const FunctionBlockPtr &block, const py::object &node);
   // Process a augment assign
@@ -132,6 +143,10 @@ class Parser {
   FunctionBlockPtr ParseContinue(const FunctionBlockPtr &block, const py::object &node);
   // Process pass statement
   FunctionBlockPtr ParsePass(const FunctionBlockPtr &block, const py::object &node);
+  // Process raise statement
+  FunctionBlockPtr ParseRaise(const FunctionBlockPtr &block, const py::object &node);
+  // Process assert statement
+  FunctionBlockPtr ParseAssert(const FunctionBlockPtr &block, const py::object &node);
 
   // Process the expr and slice node method list
   AnfNodePtr ParseBinOp(const FunctionBlockPtr &block, const py::object &node);
@@ -187,13 +202,24 @@ class Parser {
                                      const py::object &generator_node);
   AnfNodePtr ParseListCompIfs(const FunctionBlockPtr &list_body_block, const ParameterPtr &list_param,
                               const py::object &node, const py::object &generator_node);
+  AnfNodePtr ParseJoinedStr(const FunctionBlockPtr &block, const py::object &node);
+  AnfNodePtr ParseFormattedValue(const FunctionBlockPtr &block, const py::object &node);
+  std::vector<AnfNodePtr> ParseException(const FunctionBlockPtr &block, const py::list &args, const std::string &name);
+  std::vector<AnfNodePtr> ParseRaiseCall(const FunctionBlockPtr &block, const py::object &node);
+  void ParseStrInError(const FunctionBlockPtr &block, const py::list &args, std::vector<AnfNodePtr> *str_nodes);
+  FunctionBlockPtr MakeAssertErrorBlock(const FunctionBlockPtr &block, const py::object &node);
 
   // Transform tail call to parallel call.
   void TransformParallelCall();
+  void LiftRolledBodyGraphFV();
+  void LiftIfBranchGraphFV();
+
+  // If Tensor is present as type, not Tensor(xxx), should not make InterpretNode.
+  bool IsTensorType(const AnfNodePtr &node, const std::string &script_text) const;
 
   // Check if script_text is in global/local params.
   bool IsScriptInParams(const std::string &script_text, const py::dict &global_dict,
-                        const std::vector<AnfNodePtr> &local_keys, const FuncGraphPtr &func_graph);
+                        const std::map<std::string, AnfNodePtr> &local_keys, const FuncGraphPtr &func_graph);
   // Set the interpret flag for the node calling the interpret node.
   void UpdateInterpretForUserNode(const AnfNodePtr &user_node, const AnfNodePtr &node);
   void UpdateInterpretForUserNode(const AnfNodePtr &user_node, const std::vector<AnfNodePtr> &nodes);
@@ -202,6 +228,7 @@ class Parser {
   // Check if the node need interpreting.
   AnfNodePtr HandleInterpret(const FunctionBlockPtr &block, const AnfNodePtr &value_node,
                              const py::object &value_object);
+  bool CheckNeedConvertInterpret(const FunctionBlockPtr &block, const AnfNodePtr &node, const string &script_text);
   // Handle interpret for augassign expression.
   AnfNodePtr HandleInterpretForAugassign(const FunctionBlockPtr &block, const AnfNodePtr &augassign_node,
                                          const py::object &op_object, const py::object &target_object,
@@ -265,6 +292,8 @@ class Parser {
                                     const std::vector<AnfNodePtr> &packed_arguments,
                                     const std::vector<AnfNodePtr> &group_arguments, bool need_unpack) const;
   ScopePtr GetScopeForParseFunction();
+  // Check the value is subscript is reference type
+  bool IsSubscriptReferenceType(const py::object &obj);
   void BuildMethodMap();
   FunctionBlockPtr MakeFunctionBlock(const Parser &parse) {
     FunctionBlockPtr block = std::make_shared<FunctionBlock>(parse);
@@ -283,7 +312,8 @@ class Parser {
   }
   // Return a make tuple for input elements list
   AnfNodePtr GenerateMakeTuple(const FunctionBlockPtr &block, const std::vector<AnfNodePtr> &element_nodes);
-  int64_t GetForTransToWhileLoop();
+
+  void UpdateBlockPyParams(const FunctionBlockPtr &block, const FunctionBlockPtr &pre_block);
 
   // The shared_ptr will be hold by GraphManager, so just hold a weak ref here.
   static FuncGraphWeakPtr top_func_graph_;
@@ -305,11 +335,17 @@ class Parser {
   std::map<std::string, ExprFunc> expr_method_map_;
   // Save current loops to support 'continue', 'break' statement.
   std::stack<Loop> loops_;
-  string max_for_loop_count_str_;
   string support_fallback_;
 
   // The func graphs to transform tail call ir to independent call ir.
-  std::vector<std::pair<FunctionBlockPtr, FunctionBlockPtr>> parallel_call_graphs_;
+  // Contains: {former_graph, middle_graph}, latter_graph is no need.
+  std::vector<std::vector<std::pair<FunctionBlockPtr, FunctionBlockPtr>>> parallel_call_graphs_;
+  // The true branch and false branch call info. of if statement.
+  std::vector<std::tuple<CNodePtr, FunctionBlockPtr, FunctionBlockPtr>> if_branch_calls_;
+  // The rolled_body callers info. for later lifting operation.
+  std::vector<std::pair<CNodePtr, FunctionBlockPtr>> rolled_body_calls_;
+  // Add exception for if parallel transform.
+  std::set<FunctionBlockPtr> ignored_if_latter_call_graphs_;
 };
 
 // AST node type define code to ast

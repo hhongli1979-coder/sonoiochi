@@ -3,21 +3,23 @@ mindspore.nn.L1Regularizer
 
 .. py:class:: mindspore.nn.L1Regularizer(scale)
 
-    对权重计算L1正则化的值。
+    对权重计算L1正则化。
 
     .. math::
         \text{loss}=\lambda * \text{reduce_sum}(\text{abs}(\omega))
+
+    :math:`\lambda` 代表 `scale` 。
 
     .. note::
         正则化因子应为大于0。
 
     **参数：**
 
-    - **scale (int, float)** - L1正则化因子，其值大于0。
+    - **scale** (int, float) - L1正则化因子，其值大于0。
 
     **输入：**
 
-    - **weights** (Tensor)** - L1Regularizer的输入，任意维度的Tensor，数据类型为float16或float32。
+    - **weights** (Tensor) - L1Regularizer的输入，任意维度的Tensor，数据类型为float16或float32。
 
     **输出：**
 

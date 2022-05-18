@@ -19,9 +19,9 @@
 
 #include <vector>
 #include <memory>
+#include <string>
 #include "plugin/device/ascend/hal/device/ge_runtime/task_info.h"
 #include "kernel/kernel.h"
-#include "runtime/device/executor/dynamic_kernel.h"
 #ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
 #endif
@@ -32,11 +32,12 @@ namespace kernel {
 class AscendKernelMod : public KernelMod {
  public:
   AscendKernelMod() = default;
-  explicit AscendKernelMod(const AnfNodePtr &anf_node_ptr) : KernelMod(anf_node_ptr) {}
+  explicit AscendKernelMod(const AnfNodePtr &anf_node_ptr) : KernelMod(), anf_node_(anf_node_ptr) {}
   virtual std::vector<TaskInfoPtr> GenTask(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
                                            const std::vector<AddressPtr> &, uint32_t) = 0;
-  uint32_t block_dim() { return block_dim_; }
-  uint32_t stream_id() { return stream_id_; }
+  uint32_t block_dim() const { return block_dim_; }
+  uint32_t stream_id() const { return stream_id_; }
+  void SetNode(const AnfNodePtr &anf_node_ptr) { anf_node_ = anf_node_ptr; }
   virtual bool NeedDump() {
 #ifndef ENABLE_SECURITY
     const auto &dump_json = DumpJsonParser::GetInstance();
@@ -46,21 +47,18 @@ class AscendKernelMod : public KernelMod {
     return false;
 #endif
   }
-  void UpdateOp() override;
-
-  void InitDynamicKernel(const CNodePtr &cnode_ptr, void *stream) {
-    if (dynamic_kernel_ == nullptr) {
-      stream_ = stream;
-      dynamic_kernel_ = GenDynamicKernel(cnode_ptr, stream);
-      dynamic_kernel_->Initialize();
-    }
-  }
-  device::DynamicKernelPtr DynamicKernel() const { return dynamic_kernel_; }
+  bool IsNeedRetrieveOutputShape() override;
+  void SetAtomicCleanNodes(const std::vector<CNodePtr> &atomic_clean_node);
+  std::string GetAtomicCompileInfo() const { return atomic_compile_info_; }
 
  protected:
+  void UpdateOutputSizeList();
+
+  AnfNodeWeakPtr anf_node_;
+  std::vector<CNodeWeakPtr> atomic_clean_nodes_;
   uint32_t block_dim_{1};
   uint32_t stream_id_{0};
-  device::DynamicKernelPtr dynamic_kernel_{nullptr};
+  std::string atomic_compile_info_{};
 };
 }  // namespace kernel
 }  // namespace mindspore

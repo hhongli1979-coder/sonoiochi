@@ -22,6 +22,7 @@
 #include <string>
 #include <map>
 #include "ps/core/communicator/communicator_base.h"
+#include "ps/core/file_configuration.h"
 #include "fl/server/common.h"
 #include "fl/server/round.h"
 #include "fl/server/local_meta_store.h"
@@ -132,8 +133,13 @@ class Iteration {
   // The round kernels whose Launch method has not returned yet.
   std::atomic_uint32_t running_round_num_;
 
-  // Update count with client visited num in round
-  void UpdateRoundClientNumMap(const std::string &name, const size_t num);
+  void set_instance_state(InstanceState staet);
+
+  // Create a thread to record date rate
+  void StartThreadToRecordDataRate();
+
+  // Set file_configuration
+  void SetFileConfig(const std::shared_ptr<ps::core::FileConfiguration> &file_configuration);
 
  private:
   Iteration()
@@ -141,8 +147,6 @@ class Iteration {
         server_node_(nullptr),
         communicator_(nullptr),
         iteration_state_(IterationState::kCompleted),
-        start_timestamp_(0),
-        complete_timestamp_(0),
         iteration_loop_count_(0),
         iteration_num_(1),
         is_last_iteration_valid_(true),
@@ -165,7 +169,11 @@ class Iteration {
                                {kStartFLJobRejectClientNum, 0},
                                {kUpdateModelRejectClientNum, 0},
                                {kGetModelRejectClientNum, 0}}),
-        iteration_result_(IterationResult::kSuccess) {
+        iteration_result_(IterationResult::kSuccess),
+        iteration_fail_num_(0),
+        is_date_rate_thread_running_(true),
+        file_configuration_(nullptr),
+        instance_name_("") {
     LocalMetaStore::GetInstance().set_curr_iter_num(iteration_num_);
   }
   ~Iteration();
@@ -189,10 +197,10 @@ class Iteration {
   void HandleNotifyLeaderMoveToNextIterRequest(const std::shared_ptr<ps::core::MessageHandler> &message);
 
   // Step 2: leader server broadcasts to all follower servers to prepare for next iteration and switch to safemode..
-  bool BroadcastPrepareForNextIterRequest(bool is_last_iter_valid, const std::string &reason);
+  bool BroadcastPrepareForNextIterRequest(size_t last_iteration, bool is_last_iter_valid, const std::string &reason);
   void HandlePrepareForNextIterRequest(const std::shared_ptr<ps::core::MessageHandler> &message);
   // The server prepare for the next iteration. This method will switch the server to safemode.
-  void PrepareForNextIter();
+  void PrepareForNextIter(size_t last_iteration, bool is_last_iter_valid);
 
   // Step 3: leader server broadcasts to all follower servers to move to next iteration.
   bool BroadcastMoveToNextIterRequest(bool is_last_iter_valid, const std::string &reason);
@@ -220,6 +228,12 @@ class Iteration {
 
   void UpdateRoundClientNumMap(const std::shared_ptr<std::vector<unsigned char>> &client_info_rsp_msg);
 
+  void UpdateRoundClientUploadLoss(const std::shared_ptr<std::vector<unsigned char>> &client_info_rsp_msg);
+
+  void StartNewInstance();
+
+  std::string GetDataRateFilePath();
+
   std::shared_ptr<ps::core::ServerNode> server_node_;
   std::shared_ptr<ps::core::TcpCommunicator> communicator_;
 
@@ -233,8 +247,12 @@ class Iteration {
   std::mutex iteration_state_mtx_;
   std::condition_variable iteration_state_cv_;
   std::atomic<IterationState> iteration_state_;
-  uint64_t start_timestamp_;
-  uint64_t complete_timestamp_;
+
+  // Iteration start time
+  ps::core::Time start_time_;
+
+  // Iteration complete time
+  ps::core::Time complete_time_;
 
   // The count of iteration loops which are completed.
   size_t iteration_loop_count_;
@@ -287,6 +305,26 @@ class Iteration {
 
   // The result for current iteration result.
   std::atomic<IterationResult> iteration_result_;
+
+  nlohmann::json new_instance_json_;
+
+  // mutex for iter move to next, avoid core dump
+  std::mutex iter_move_mtx_;
+
+  // The number of iteration continuous failure
+  uint32_t iteration_fail_num_;
+
+  // The thread to record data rate
+  std::thread data_rate_thread_;
+
+  // The state of data rate thread
+  std::atomic_bool is_date_rate_thread_running_;
+
+  // The ptr of config file
+  std::shared_ptr<ps::core::FileConfiguration> file_configuration_;
+
+  // The instance name
+  std::string instance_name_;
 };
 }  // namespace server
 }  // namespace fl

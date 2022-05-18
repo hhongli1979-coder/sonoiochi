@@ -20,7 +20,7 @@ from ..._checkparam import Validator as validator
 from ..._checkparam import Rel
 from ...common import dtype as mstype
 from ...common.dtype import tensor, dtype_to_pytype
-from ..primitive import prim_attr_register, Primitive, PrimitiveWithInfer
+from ..primitive import prim_attr_register, PrimitiveWithInfer
 from .. import signature as sig
 
 
@@ -28,15 +28,7 @@ class ScalarCast(PrimitiveWithInfer):
     """
     Casts the input scalar to another type.
 
-    Inputs:
-        - **input_x** (scalar) - The input scalar. Only constant value is allowed.
-        - **input_y** (mindspore.dtype) - The type to be cast. Only constant value is allowed.
-
-    Outputs:
-        Scalar. The type is the same as the python type corresponding to `input_y`.
-
-    Raises:
-        TypeError: If neither `input_x` nor `input_y` is a constant value.
+    Refer to :func:`mindspore.ops.scalar_cast` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -336,58 +328,6 @@ class LambApplyWeightAssign(PrimitiveWithInfer):
         return var_dtype
 
 
-class MakeRefKey(Primitive):
-    """
-    Makes a RefKey instance by string. RefKey stores the name of Parameter, can be passed through the functions,
-    and used for Assign target.
-
-    Args:
-        tag (str): Parameter name to make the RefKey.
-
-    Inputs:
-        No inputs.
-
-    Outputs:
-        RefKeyType, made from the Parameter name.
-
-    Raises:
-        TypeError: If `tag` is not a str.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import numpy as np
-        >>> from mindspore import Parameter, Tensor
-        >>> from mindspore import dtype as mstype
-        >>> import mindspore.ops as ops
-        >>> class Net(nn.Cell):
-        ...     def __init__(self):
-        ...         super(Net, self).__init__()
-        ...         self.y = Parameter(Tensor(np.ones([2, 3]), mstype.int32), name="y")
-        ...         self.make_ref_key = ops.MakeRefKey("y")
-        ...
-        ...     def construct(self, x):
-        ...         key = self.make_ref_key()
-        ...         ref = ops.make_ref(key, x, self.y)
-        ...         return ref * x
-        ...
-        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6]]), mindspore.int32)
-        >>> net = Net()
-        >>> output = net(x)
-        >>> print(output)
-        [[ 1  4  9]
-         [16 25 36]]
-    """
-
-    @prim_attr_register
-    def __init__(self, tag):
-        validator.check_value_type('tag', tag, (str,), self.name)
-
-    def __call__(self):
-        pass
-
-
 class FusedWeightScaleApplyMomentum(PrimitiveWithInfer):
     """
     Optimizer that implements the Momentum algorithm with weight decay and loss scale.
@@ -515,7 +455,7 @@ class FusedCastAdamWeightDecay(PrimitiveWithInfer):
 
     Examples:
         >>> import numpy as np
-        >>> import mindspore.context as context
+        >>> from mindspore import set_context, GRAPH_MODE
         >>> import mindspore.nn as nn
         >>> import mindspore.ops as ops
         >>> from mindspore import Tensor, Parameter
@@ -530,11 +470,10 @@ class FusedCastAdamWeightDecay(PrimitiveWithInfer):
         ...     def construct(self, lr, beta1, beta2, epsilon, decay, grad):
         ...         out = self.opt(self.var, self.m, self.v, lr, beta1, beta2, epsilon, decay, grad)
         ...         return out
-        >>> context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+        >>> set_context(mode=GRAPH_MODE, device_target="CPU")
         >>> net = Net()
         >>> gradient = Tensor(np.ones([2, 2]), mstype.float16)
         >>> output = net(0.001, 0.9, 0.999, 1e-8, 0.0, gradient)
-        >>> print(net.var.asnumpy())
     """
 
     @prim_attr_register
@@ -645,7 +584,7 @@ class FusedAdaFactor(PrimitiveWithInfer):
 
     Examples:
         >>> import numpy as np
-        >>> import mindspore.context as context
+        >>> from mindspore import set_context, GRAPH_MODE
         >>> import mindspore.nn as nn
         >>> import mindspore.ops as ops
         >>> from mindspore import Tensor, Parameter
@@ -665,11 +604,10 @@ class FusedAdaFactor(PrimitiveWithInfer):
         ...         out = self.opt(epsilon, clip_threshold, beta1, beta2, weight_decay, lr, grad, self.param,
         ...                        self.exp_avg, self.exp_avg_sq_row, self.exp_avg_sq_col, self.exp_avg_sq)
         ...         return out
-        >>> context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+        >>> set_context(mode=GRAPH_MODE, device_target="CPU")
         >>> net = Net()
         >>> gradient = Tensor(np.ones(param_shape), mstype.float32)
         >>> net((1e-30, 1e-3), 1.0, 0.9, 0.8, 1e-2, 0.03, gradient)
-        >>> print(net.param.asnumpy())
     """
 
     @prim_attr_register

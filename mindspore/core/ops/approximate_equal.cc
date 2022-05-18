@@ -18,6 +18,9 @@
 #include <set>
 #include <map>
 #include <string>
+#include "utils/check_convert_utils.h"
+#include "ops/op_utils.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -38,8 +41,9 @@ abstract::ShapePtr ApproximateEqualInferShape(const PrimitivePtr &primitive,
   MS_EXCEPTION_IF_NULL(shape_ptr_x2);
   if (!shape_ptr_x1->IsDynamic() && !shape_ptr_x2->IsDynamic()) {
     if (shape_ptr_x1->shape() != shape_ptr_x2->shape()) {
-      MS_EXCEPTION(ArgumentError) << "x1 shape and x2 shape should be same, but x1 shape: " << shape_ptr_x1->ToString()
-                                  << ", x2 shape:" << shape_ptr_x2->ToString();
+      MS_EXCEPTION(ArgumentError) << "For '" << prim_name
+                                  << "', arg 'x1' must have the same shape as 'x2'. But got 'x1' shape: "
+                                  << shape_ptr_x1->ToString() << ", 'x2' shape: " << shape_ptr_x2->ToString() << ".";
     }
   }
   return shape_ptr_x1;
@@ -59,6 +63,8 @@ TypePtr ApproximateEqualInferType(const PrimitivePtr &prim, const std::vector<Ab
   return y_dtype;
 }
 }  // namespace
+
+MIND_API_OPERATOR_IMPL(ApproximateEqual, BaseOperator);
 AbstractBasePtr ApproximateEqualInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                       const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);

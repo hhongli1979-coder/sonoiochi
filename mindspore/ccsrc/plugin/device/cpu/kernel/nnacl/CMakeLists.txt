@@ -3,6 +3,10 @@ project(nnacl)
 set(NNACL_DIR ${CMAKE_CURRENT_SOURCE_DIR})
 include_directories(${NNACL_DIR}/..)
 
+if(ENABLE_CPU)
+    set(CMAKE_C_FLAGS "-Wno-attributes ${CMAKE_C_FLAGS}")
+endif()
+
 if(APPLE OR PLATFORM_ARM32 OR PLATFORM_ARM64)
     if("${CMAKE_BUILD_TYPE}" STREQUAL "Release" AND DEFINED ARCHS)
         set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS}  -fstrict-aliasing \
@@ -33,9 +37,13 @@ file(GLOB KERNEL_SRC
     ${NNACL_DIR}/infer/*.c
     ${NNACL_DIR}/base/*.c
     ${NNACL_DIR}/fp32_grad/*.c
-    #${NNACL_DIR}/experiment/HPC-generator/*.c
+    ${NNACL_DIR}/kernel/*.c
+    ${NNACL_DIR}/experimental/*.c
 )
 
+if(NOT MSLITE_ENABLE_RUNTIME_PASS)
+  list(REMOVE_ITEM KERNEL_SRC ${NNACL_DIR}/infer/shape_fusion_infer.c)
+endif()
 if((NOT DEFINED MSLITE_ENABLE_INT8) OR MSLITE_ENABLE_INT8)
     file(GLOB KERNEL_SRC_INT8
             ${NNACL_DIR}/int8/*.c
@@ -98,18 +106,20 @@ endif()
 if("${X86_64_SIMD}" STREQUAL "avx")
     file(GLOB ASSEMBLY_SRC ${NNACL_DIR}/intrinsics/sse/*.c
             ${NNACL_DIR}/intrinsics/avx/*.c
-            ${NNACL_DIR}/assembly/avx/*.S)
+            ${NNACL_DIR}/assembly/avx/*.S
+            ${NNACL_DIR}/intrinsics/ms_simd_cpu_info.c)
     set_property(SOURCE ${ASSEMBLY_SRC} PROPERTY LANGUAGE C)
 endif()
 
 if("${X86_64_SIMD}" STREQUAL "avx512")
     file(GLOB ASSEMBLY_SRC ${NNACL_DIR}/intrinsics/sse/*.c
             ${NNACL_DIR}/intrinsics/avx/*.c
-            ${NNACL_DIR}/assembly/avx/*.S)
+            ${NNACL_DIR}/assembly/avx/*.S
+            ${NNACL_DIR}/intrinsics/ms_simd_cpu_info.c)
     set_property(SOURCE ${ASSEMBLY_SRC} PROPERTY LANGUAGE C)
 
     if("${CMAKE_BUILD_TYPE}" STREQUAL "Release")
-        file(GLOB HPC_SRC ${NNACL_DIR}/experiment/HPC-generator/gemm_avx512/*.c)
+        file(GLOB HPC_SRC ${NNACL_DIR}/experimental/HPC-generator/gemm_avx512/*.c)
         set_property(SOURCE ${HPC_SRC} PROPERTY LANGUAGE C)
     endif()
 endif()
@@ -155,3 +165,6 @@ endif()
 if(PLATFORM_ARM)
     add_subdirectory(${NNACL_DIR}/optimize)
 endif()
+add_library(nnacl_static STATIC $<TARGET_OBJECTS:nnacl_mid>)
+set_target_properties(nnacl_static PROPERTIES OUTPUT_NAME "nnacl")
+set_target_properties(nnacl_static PROPERTIES CLEAN_DIRECT_OUTPUT 1)

@@ -43,8 +43,7 @@ TcpClient::TcpClient(const std::string &address, std::uint16_t port, NodeRole pe
       server_address_(std::move(address)),
       server_port_(port),
       peer_role_(peer_role),
-      is_stop_(true),
-      is_connected_(false) {
+      connection_status_(-1) {
   message_handler_.SetCallback(
     [this](const std::shared_ptr<MessageMeta> &meta, const Protos &protos, const void *data, size_t size) {
       if (message_callback_) {
@@ -86,12 +85,16 @@ std::string TcpClient::PeerRoleName() const {
 bool TcpClient::WaitConnected(const uint32_t &connected_timeout) {
   std::unique_lock<std::mutex> lock(connection_mutex_);
   bool res = connection_cond_.wait_for(lock, std::chrono::seconds(connected_timeout),
-                                       [this] { return this->is_connected_.load(); });
+                                       [this] { return this->connection_status_ == 1; });
   return res;
 }
 
 void TcpClient::Init() {
   std::lock_guard<std::mutex> lock(connection_mutex_);
+  if (connection_status_ != -1) {
+    return;
+  }
+  connection_status_ = 0;
   if (buffer_event_) {
     bufferevent_free(buffer_event_);
     buffer_event_ = nullptr;
@@ -136,7 +139,7 @@ void TcpClient::Init() {
 
   int result_code = bufferevent_socket_connect(buffer_event_, reinterpret_cast<struct sockaddr *>(&sin), sizeof(sin));
   if (result_code < 0) {
-    MS_LOG(EXCEPTION) << "Connect server ip:" << server_address_ << " and port: " << server_port_ << " is failed!";
+    MS_LOG(WARNING) << "Connect server ip:" << server_address_ << " and port: " << server_port_ << " is failed!";
   }
 }
 
@@ -163,6 +166,11 @@ void TcpClient::StartWithDelay(int seconds) {
 void TcpClient::Stop() {
   MS_EXCEPTION_IF_NULL(event_base_);
   std::lock_guard<std::mutex> lock(connection_mutex_);
+  if (event_base_got_break(event_base_)) {
+    MS_LOG(DEBUG) << "The event base has already been stopped!";
+    return;
+  }
+
   MS_LOG(INFO) << "Stop tcp client!";
   int ret = event_base_loopbreak(event_base_);
   if (ret != 0) {
@@ -228,7 +236,7 @@ void TcpClient::TimerCallback(evutil_socket_t, int16_t, void *arg) {
 void TcpClient::NotifyConnected() {
   MS_LOG(INFO) << "Client connected to the server! Peer " << PeerRoleName() << " ip: " << server_address_
                << ", port: " << server_port_;
-  is_connected_ = true;
+  connection_status_ = 1;
   connection_cond_.notify_all();
 }
 
@@ -267,14 +275,26 @@ void TcpClient::EventCallbackInner(struct bufferevent *bev, std::int16_t events)
     MS_LOG(INFO) << "Client connected! Peer " << PeerRoleName() << " ip: " << server_address_
                  << ", port: " << server_port_;
   } else if (events & BEV_EVENT_ERROR) {
-    MS_LOG(WARNING) << "The client will retry to connect to the server! Peer " << PeerRoleName()
-                    << " ip: " << server_address_ << ", port: " << server_port_;
+    if (PSContext::instance()->enable_ssl()) {
+      uint64_t err = bufferevent_get_openssl_error(bev);
+      const uint64_t server_not_start_err = 5;
+      if (err != server_not_start_err) {
+        MS_LOG(WARNING) << "The error number is:" << err << ", error message:" << ERR_reason_error_string(err)
+                        << ", the error lib:" << ERR_lib_error_string(err)
+                        << ", the error func:" << ERR_func_error_string(err);
+        return;
+      }
+    }
+    connection_status_ = -1;
     if (disconnected_callback_) {
+      MS_LOG(WARNING) << "The client will retry to connect to the server! Peer " << PeerRoleName()
+                      << " ip: " << server_address_ << ", port: " << server_port_;
       disconnected_callback_();
     }
   } else if (events & BEV_EVENT_EOF) {
     MS_LOG(WARNING) << "Client connected end of file! Peer " << PeerRoleName() << " ip: " << server_address_
                     << ", port: " << server_port_;
+    connection_status_ = -1;
     if (disconnected_callback_) {
       disconnected_callback_();
     }

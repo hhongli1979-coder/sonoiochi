@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,10 +20,12 @@
 #include <queue>
 #include <vector>
 #include <utility>
+#include <string>
+#include <memory>
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
-#include "utils/utils.h"
-#include "base/core_ops.h"
+#include "include/common/utils/utils.h"
+#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore::pipeline {
 namespace {
@@ -198,6 +200,30 @@ class OrderEnforcer {
     return IsPrimitiveCNode(node, prim::kPrimExpandDims) || IsPrimitiveCNode(node, prim::kPrimBatchNormGrad);
   }
 
+  // Gets primitive if the node is a primitive value node.
+  PrimitivePtr GetPrimitive(const AnfNodePtr &node) {
+    PrimitivePtr prim = GetValueNode<PrimitivePtr>(node);
+    auto do_sig = dyn_cast<mindspore::prim::DoSignaturePrimitive>(prim);
+    if (do_sig) {
+      auto val = do_sig->function();
+      return dyn_cast<Primitive>(val);
+    }
+    return prim;
+  }
+
+  bool IsSpecialParallelPrimitive(const AnfNodePtr &node) {
+    auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    auto prim = GetPrimitive(cnode->input(0));
+    if (prim == nullptr) {
+      return false;
+    }
+    if (prim->HasAttr(GRAPH_FLAG_ORDER_ENFORCE_SKIP)) {
+      return true;
+    }
+    return false;
+  }
+
   void HandleSideEffectNode(const CNodePtr &cnode, const CNodePtr &update_state) {
     MS_EXCEPTION_IF_NULL(cnode);
     // Find refs from the cnode inputs.
@@ -219,6 +245,9 @@ class OrderEnforcer {
           if (IsSpecialPrimitive(load_user)) {
             auto special_real_users = FindNodeUsers(load_user);
             real_users.insert(special_real_users.begin(), special_real_users.end());
+          } else if (IsSpecialParallelPrimitive(load_user)) {
+            auto parallel__users = FindParallelNodeUsers(load_user);
+            real_users.insert(parallel__users.begin(), parallel__users.end());
           } else {
             (void)real_users.insert(load_user);
           }
@@ -282,7 +311,7 @@ class OrderEnforcer {
     if (user_cnode == nullptr) {
       return false;
     }
-    size_t seen = NewSeenGeneration();
+    auto seen = NewSeenGeneration();
     std::queue<CNodePtr> q;
     user_cnode->seen_ = seen;
     q.push(user_cnode);
@@ -335,6 +364,27 @@ class OrderEnforcer {
     return users;
   }
 
+  // Find real user nodes for the given parallel nodes.
+  mindspore::HashSet<AnfNodePtr> FindParallelNodeUsers(const AnfNodePtr &node) {
+    auto &node_users = manager_->node_users();
+    auto iter = node_users.find(node);
+    if (iter == node_users.end()) {
+      return {};
+    }
+    mindspore::HashSet<AnfNodePtr> users;
+    for (auto &user : iter->second) {
+      auto &user_node = user.first;
+      if (!IsSpecialParallelPrimitive(user_node)) {
+        (void)users.emplace(user_node);
+      } else {
+        mindspore::HashSet<AnfNodePtr> real_users;
+        real_users = FindParallelNodeUsers(user_node);
+        users.insert(real_users.begin(), real_users.end());
+      }
+    }
+    return users;
+  }
+
   // Find Load or parameter users as the candidate nodes to enforce order of execution.
   mindspore::HashSet<AnfNodePtr> FindLoadUsers(const AnfNodePtr &load_or_param) {
     return FindNodeUsers(load_or_param, [this](const AnfNodePtr &user_node) {
@@ -363,7 +413,7 @@ class OrderEnforcer {
     if (abs_ref == nullptr) {
       return "";
     }
-    auto ref_key = abs_ref->ref_key_value();
+    auto ref_key = abs_ref->ref_key_value()->cast<RefKeyPtr>();
     if (ref_key == nullptr) {
       return "";
     }
@@ -383,7 +433,8 @@ class OrderEnforcer {
 
   std::vector<CNodePtr> GetSpecialLoads(const std::map<std::string, std::vector<CNodePtr>> &loads_map1,
                                         const std::map<std::string, std::vector<CNodePtr>> &loads_map2,
-                                        const std::map<std::string, std::vector<CNodePtr>> &loads_map3) {
+                                        const std::map<std::string, std::vector<CNodePtr>> &loads_map3,
+                                        const std::set<CNodePtr> &call_lodes) {
     std::vector<CNodePtr> need_insert_loads;
     for (auto &refkey_load : loads_map1) {
       auto &loads = refkey_load.second;
@@ -406,6 +457,12 @@ class OrderEnforcer {
         (void)need_insert_loads.emplace_back(loads[0]);
       }
     }
+    // Add call node will output is a AbstractRef and ref_key is kAnyValue.
+    for (const auto &call_lode : call_lodes) {
+      if (std::find(need_insert_loads.begin(), need_insert_loads.end(), call_lode) == need_insert_loads.end()) {
+        need_insert_loads.push_back(call_lode);
+      }
+    }
     return need_insert_loads;
   }
 
@@ -426,11 +483,15 @@ class OrderEnforcer {
     std::map<std::string, std::vector<CNodePtr>> refkey_loads;
     std::map<std::string, std::vector<CNodePtr>> refkey_loads_in_call_or_partial;
     std::map<std::string, std::vector<CNodePtr>> refkey_loads_input_is_call_or_partial;
+    std::set<CNodePtr> ref_call_lodes;
     for (auto &node : check_nodes) {
       // Record load refkey
       if (IsPrimitiveCNode(node, prim::kPrimLoad)) {
         auto load = node->cast<CNodePtr>();
         auto input = load->input(1);
+        if (CheckLoadInput(input)) {
+          (void)ref_call_lodes.insert(load);
+        }
         auto refkey = GetRefKey(input);
         if (refkey == "") {
           MS_LOG(INFO) << "Load without ref key:" << load->DebugString();
@@ -467,7 +528,8 @@ class OrderEnforcer {
         }
       }
     }
-    return GetSpecialLoads(refkey_loads, refkey_loads_in_call_or_partial, refkey_loads_input_is_call_or_partial);
+    return GetSpecialLoads(refkey_loads, refkey_loads_in_call_or_partial, refkey_loads_input_is_call_or_partial,
+                           ref_call_lodes);
   }
 
   void InsertTensorMoveForLoad(const CNodePtr &node) {

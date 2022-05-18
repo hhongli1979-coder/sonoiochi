@@ -22,8 +22,9 @@
 #include <string>
 #include <memory>
 #include <functional>
+#include <utility>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
-#include "plugin/device/cpu/kernel/cpu_kernel_factory.h"
+#include "plugin/factory/ms_factory.h"
 #include "schema/fl_job_generated.h"
 #include "ps/ps_context.h"
 #include "fl/worker/fl_worker.h"
@@ -32,8 +33,7 @@ namespace mindspore {
 namespace kernel {
 // The duration between two PullWeight requests when return code is ResponseCode_SucNotReady.
 constexpr int kRetryDurationOfPullWeights = 200;
-template <typename T>
-class FusedPullWeightKernelMod : public NativeCpuKernelMod {
+class FusedPullWeightKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   FusedPullWeightKernelMod()
       : server_num_(0), indices_({}), weight_full_names_({}), fl_iteration_(0), total_iteration_(0) {}
@@ -46,13 +46,10 @@ class FusedPullWeightKernelMod : public NativeCpuKernelMod {
                         << weight_full_names_.size() << " weights as inputs.";
     }
 
-    std::shared_ptr<fl::FBBuilder> fbb = std::make_shared<fl::FBBuilder>();
-    MS_EXCEPTION_IF_NULL(fbb);
-
     total_iteration_++;
     uint64_t step_num_per_iteration = fl::worker::FLWorker::GetInstance().worker_step_num_per_iteration();
     if (step_num_per_iteration == 0) {
-      MS_LOG(EXCEPTION) << "step number per iteration should not be 0";
+      MS_LOG(EXCEPTION) << "step number per iteration can not be 0";
     }
     MS_LOG(INFO) << "Try to pull weights. Local step number: " << total_iteration_
                  << ", step number needs to run per iteration: " << step_num_per_iteration;
@@ -64,10 +61,8 @@ class FusedPullWeightKernelMod : public NativeCpuKernelMod {
 
     fl_iteration_++;
     MS_LOG(INFO) << "Launching pulling weight for federated learning iteration " << fl_iteration_;
-    if (!BuildPullWeightReq(fbb)) {
-      MS_LOG(EXCEPTION) << "Building request for FusedPullWeight failed.";
-    }
 
+    std::shared_ptr<fl::FBBuilder> fbb;
     std::shared_ptr<std::vector<unsigned char>> pull_weight_rsp_msg = nullptr;
     const schema::ResponsePullWeight *pull_weight_rsp = nullptr;
     int retcode = schema::ResponseCode_SucNotReady;
@@ -76,6 +71,13 @@ class FusedPullWeightKernelMod : public NativeCpuKernelMod {
         MS_LOG(WARNING) << "Worker has finished.";
         return true;
       }
+      // Recreate fbb to avoid memory leak of FlatBuffers.
+      fbb = std::make_shared<fl::FBBuilder>();
+      if (!BuildPullWeightReq(fbb)) {
+        MS_LOG(ERROR) << "Building request for FusedPullWeight failed.";
+        continue;
+      }
+
       if (!fl::worker::FLWorker::GetInstance().SendToServer(
             0, fbb->GetBufferPointer(), fbb->GetSize(), ps::core::TcpUserCommand::kPullWeight, &pull_weight_rsp_msg)) {
         MS_LOG(WARNING) << "Sending request for FusedPullWeight to server 0 failed. Retry later.";
@@ -83,21 +85,29 @@ class FusedPullWeightKernelMod : public NativeCpuKernelMod {
         std::this_thread::sleep_for(std::chrono::milliseconds(kRetryDurationOfPullWeights));
         continue;
       }
-      MS_EXCEPTION_IF_NULL(pull_weight_rsp_msg);
+
+      if (pull_weight_rsp_msg == nullptr || pull_weight_rsp_msg->data() == nullptr) {
+        continue;
+      }
+      auto pull_weight_rsp_data = reinterpret_cast<const uint8_t *>(pull_weight_rsp_msg->data());
+
+      flatbuffers::Verifier verifier(pull_weight_rsp_data, sizeof(unsigned char) * pull_weight_rsp_msg->size());
+      if (!verifier.VerifyBuffer<schema::ResponsePullWeight>()) {
+        MS_LOG(ERROR) << "The schema of ResponsePullWeight is invalid.";
+        continue;
+      }
 
       pull_weight_rsp = flatbuffers::GetRoot<schema::ResponsePullWeight>(pull_weight_rsp_msg->data());
-      MS_EXCEPTION_IF_NULL(pull_weight_rsp);
+      if (pull_weight_rsp == nullptr) {
+        continue;
+      }
+
       retcode = pull_weight_rsp->retcode();
       if (retcode == schema::ResponseCode_SucNotReady) {
         std::this_thread::sleep_for(std::chrono::milliseconds(kRetryDurationOfPullWeights));
         fl_iteration_ = pull_weight_rsp->iteration();
         MS_LOG(DEBUG) << "Server is not ready for downloading yet. Reason: " << pull_weight_rsp->reason()->str()
                       << ". Retry later.";
-        // Recreate fbb to avoid memory leak of FlatBuffers.
-        fbb = std::make_shared<fl::FBBuilder>();
-        if (!BuildPullWeightReq(fbb)) {
-          MS_LOG(EXCEPTION) << "Building request for FusedPullWeight failed.";
-        }
         continue;
       } else if (retcode != schema::ResponseCode_SUCCEED) {
         MS_LOG(WARNING) << "FusedPullWeight failed. Server return code: " << pull_weight_rsp->retcode()
@@ -124,18 +134,36 @@ class FusedPullWeightKernelMod : public NativeCpuKernelMod {
     return true;
   }
 
-  void Init(const CNodePtr &kernel_node) {
+  void Init(const CNodePtr &kernel_node) override {
+    auto kernel_attr = GetKernelAttrFromNode(kernel_node);
+    auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
+    if (!is_match) {
+      MS_LOG(EXCEPTION) << "FusedPullWeight does not support this kernel data type: " << kernel_attr;
+    }
+    init_func_ = func_list_[index].second;
+    init_func_(this, kernel_node);
+  }
+
+  void InitKernel(const CNodePtr &kernel_node) override { return; }
+
+ protected:
+  void InitSizeLists() { return; }
+  std::vector<KernelAttr> GetOpSupport() override;
+
+ private:
+  template <typename T>
+  void InitFunc(const CNodePtr &kernel_node) {
     MS_EXCEPTION_IF_NULL(kernel_node);
-    size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     for (size_t i = 0; i < input_num; i++) {
-      auto weight_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, i);
+      auto weight_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, i);
       size_t weight_size_ = std::accumulate(weight_shape.begin(), weight_shape.end(), sizeof(T), std::multiplies<T>());
       input_size_list_.push_back(weight_size_);
     }
 
     server_num_ = ps::PSContext::instance()->server_num();
-    indices_ = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, kAttrIndex);
-    weight_full_names_ = AnfAlgo::GetNodeAttr<std::vector<std::string>>(kernel_node, kAttrPsKey);
+    indices_ = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, kAttrIndex);
+    weight_full_names_ = common::AnfAlgo::GetNodeAttr<std::vector<std::string>>(kernel_node, kAttrPsKey);
     MS_LOG(INFO) << "Weight full name as key " << weight_full_names_ << ", key index is " << indices_
                  << ", server number is " << server_num_;
     if (server_num_ == 0 || weight_full_names_.empty() || indices_.empty()) {
@@ -144,19 +172,13 @@ class FusedPullWeightKernelMod : public NativeCpuKernelMod {
            "empty or indices_ is UINT32_MAX.";
     }
 
-    size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
+    size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
     for (size_t i = 0; i < output_num; i++) {
       output_size_list_.push_back(sizeof(size_t));
     }
     return;
   }
 
-  void InitKernel(const CNodePtr &kernel_node) { return; }
-
- protected:
-  void InitSizeLists() { return; }
-
- private:
   bool BuildPullWeightReq(std::shared_ptr<fl::FBBuilder> fbb) {
     MS_EXCEPTION_IF_NULL(fbb);
     std::vector<flatbuffers::Offset<flatbuffers::String>> fbs_weight_names;
@@ -191,6 +213,10 @@ class FusedPullWeightKernelMod : public NativeCpuKernelMod {
     }
     return feature_map;
   }
+
+  using FusedPullWeightInitFunc = std::function<void(FusedPullWeightKernelMod *, const CNodePtr &)>;
+  static std::vector<std::pair<KernelAttr, FusedPullWeightInitFunc>> func_list_;
+  FusedPullWeightInitFunc init_func_;
 
   uint32_t server_num_;
   std::vector<int64_t> indices_;

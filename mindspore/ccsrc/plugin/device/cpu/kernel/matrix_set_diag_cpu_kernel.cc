@@ -18,57 +18,55 @@
 #include <algorithm>
 #include <tuple>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
-#include "common/thread_pool.h"
+#include "include/common/thread_pool.h"
 #include "kernel/common_utils.h"
 
 namespace mindspore {
 namespace kernel {
 void MatrixSetDiagCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
+  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
   constexpr size_t required_input_nums = 3;
   constexpr size_t required_output_nums = 1;
-  if (AnfAlgo::GetInputNum(kernel_node) != required_input_nums ||
-      AnfAlgo::GetOutputTensorNum(kernel_node) != required_output_nums) {
+  if (common::AnfAlgo::GetInputNum(kernel_node) != required_input_nums ||
+      common::AnfAlgo::GetOutputTensorNum(kernel_node) != required_output_nums) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
                       << "', the input nums are required to [input, diagonal, "
                          "k, alignment] for 3 and the output nums is require to 1.";
   }
 
   // invalid alignment will throw an exception.
-  auto alignment = AnfAlgo::GetNodeAttr<std::string>(kernel_node, ALIGNMENT);
+  auto alignment = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, ALIGNMENT);
   alignment_ = GetAlignments(alignment);
-  constexpr int input_index = 0;
-  constexpr int diag_index = 1;
-  constexpr int diag_k_index = 2;
-  constexpr int output_index = 0;
-  auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, input_index);
-  auto diag_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, diag_index);
-  auto diag_k_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, diag_k_index);
-  auto output_shape = AnfAlgo::GetOutputInferShape(kernel_node, output_index);
+  constexpr size_t input_index = 0;
+  constexpr size_t diag_index = 1;
+  constexpr size_t diag_k_index = 2;
+  constexpr size_t output_index = 0;
+  auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, input_index);
+  auto diag_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, diag_index);
+  auto diag_k_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, diag_k_index);
+  auto output_shape = common::AnfAlgo::GetOutputInferShape(kernel_node, output_index);
 
-  constexpr int temporary_2d_dim = 2;
-  constexpr int temporary_1d_dim = 1;
-  if (SizeToInt(input_shape.size()) < temporary_2d_dim || SizeToInt(diag_shape.size()) < temporary_1d_dim ||
-      input_shape != output_shape) {
+  constexpr size_t temporary_2d_dim = 2;
+  constexpr size_t temporary_1d_dim = 1;
+  if (input_shape.size() < temporary_2d_dim || diag_shape.size() < temporary_1d_dim || input_shape != output_shape) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
                       << "', the dimension of input is invalid for input shape greater than 2D, diag shape "
-                         "greater than 1D, input shape should equal to output shape.";
+                         "greater than 1D, input shape must be equal to output shape.";
   }
-  if (SizeToInt(diag_k_shape.size()) != temporary_1d_dim) {
+  if (diag_k_shape.size() != temporary_1d_dim) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the dimension of diag_region's dim should be limited to range (k[0],k[1]).";
+                      << "', the dimension of diag_region's dim must be limited to range (k[0],k[1]).";
   }
-  int input_rank = SizeToInt(input_shape.size());
-  for (int i = 0; i < input_rank - temporary_2d_dim; ++i) {
+  size_t input_rank = input_shape.size();
+  for (size_t i = 0; i < input_rank - temporary_2d_dim; ++i) {
     outer_batch_ *= SizeToInt(input_shape.at(i));
   }
   input_shape_ = input_shape;
   inner_rows_ = SizeToInt(input_shape.at(input_rank - temporary_2d_dim));
   inner_cols_ = SizeToInt(input_shape.at(input_rank - temporary_1d_dim));
 
-  expected_num_diags_ =
-    SizeToInt(diag_shape.size()) == input_rank ? SizeToInt(diag_shape.at(input_rank - temporary_2d_dim)) : 1;
+  expected_num_diags_ = diag_shape.size() == input_rank ? SizeToInt(diag_shape.at(input_rank - temporary_2d_dim)) : 1;
 
   data_type_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
 }
@@ -86,7 +84,7 @@ bool MatrixSetDiagCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &in
     LaunchKernel<int>(inputs, workspaces, outputs);
   } else {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the data_type of input should be float16, float32, float64, int, int32."
+                      << "', the data_type of input must be float16, float32, float64, int, int32."
                          " but got "
                       << TypeIdToType(data_type_)->ToString();
   }
@@ -94,8 +92,7 @@ bool MatrixSetDiagCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &in
 }
 
 template <typename T>
-void MatrixSetDiagCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                             const std::vector<AddressPtr> &workspaces,
+void MatrixSetDiagCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
                                              const std::vector<AddressPtr> &outputs) {
   auto input = inputs.at(kDim0);
   auto diag = inputs.at(kDim1);
@@ -135,7 +132,9 @@ void MatrixSetDiagCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inpu
   max_diag_len_ = std::min(inner_rows_ + std::min(upper_diag_index_, 0), inner_cols_ - std::max(lower_diag_index_, 0));
 
   // Copy input to output first, then set diagonal value to output.
-  (void)memcpy_s(output_addr, output->size, input_addr, input->size);
+  if (memcpy_s(output_addr, output->size, input_addr, input->size) != EOK) {
+    MS_LOG(EXCEPTION) << "MatrixSetDiagCpuKernelMod memcpy failed.";
+  }
   size_t max_index = IntToSize(outer_batch_ * inner_rows_ * inner_cols_);
   auto task = [this, max_index, diag_addr, output_addr](size_t start, size_t end) {
     MatrixInfoPtr matrix_info = std::make_shared<MatrixInfo>(max_index, input_shape_);
@@ -179,5 +178,7 @@ void MatrixSetDiagCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inpu
   };
   CPUKernelUtils::ParallelFor(task, max_index);
 }
+
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, MatrixSetDiag, MatrixSetDiagCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

@@ -19,11 +19,15 @@
 
 #include <memory>
 #include <string>
-#include "ps/core/communicator/communicator_base.h"
+#include <utility>
+#include <vector>
+#include <map>
+
 #include "fl/server/common.h"
-#include "fl/server/iteration_timer.h"
 #include "fl/server/distributed_count_service.h"
+#include "fl/server/iteration_timer.h"
 #include "fl/server/kernel/round/round_kernel.h"
+#include "ps/core/communicator/communicator_base.h"
 
 namespace mindspore {
 namespace fl {
@@ -44,7 +48,7 @@ class Round {
   bool ReInitForScaling(uint32_t server_num);
 
   // After hyper-parameters are updated, some rounds and kernels should be reinitialized.
-  bool ReInitForUpdatingHyperParams(size_t updated_threshold_count, size_t updated_time_window);
+  bool ReInitForUpdatingHyperParams(size_t updated_threshold_count, size_t updated_time_window, uint32_t server_num);
 
   // Bind a round kernel to this Round. This method should be called after Initialize.
   void BindRoundKernel(const std::shared_ptr<kernel::RoundKernel> &kernel);
@@ -73,6 +77,20 @@ class Round {
   size_t kernel_reject_client_num() const;
 
   void InitkernelClientVisitedNum();
+
+  void InitkernelClientUploadLoss();
+
+  float kernel_upload_loss() const;
+
+  std::map<uint64_t, size_t> GetSendData() const;
+
+  std::map<uint64_t, size_t> GetReceiveData() const;
+
+  std::vector<std::pair<uint64_t, uint32_t>> GetUpdateModelCompleteInfo() const;
+
+  void ResetParticipationTimeAndNum();
+
+  void ClearData();
 
  private:
   // The callbacks which will be set to DistributedCounterService.
@@ -110,7 +128,6 @@ class Round {
 
   // The callbacks which will be set to the round kernel.
   StopTimerCb stop_timer_cb_;
-  FinishIterCb finish_iteration_cb_;
 };
 }  // namespace server
 }  // namespace fl

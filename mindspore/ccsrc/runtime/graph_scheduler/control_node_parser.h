@@ -25,7 +25,6 @@
 #include <map>
 #include <stack>
 #include <utility>
-#include <unordered_map>
 #include <algorithm>
 #include "utils/hash_map.h"
 #include "runtime/hardware/device_context.h"
@@ -60,20 +59,19 @@ constexpr size_t kCsrTensorIndPtrIndex = 0;
 constexpr size_t kCsrTensorIndicesIndex = 1;
 constexpr size_t kCsrTensorValuesIndex = 2;
 constexpr size_t kCsrTensorDenseShapeIndex = 3;
+constexpr size_t kCsrParamOutputSize = 3;
 constexpr size_t kCooTensorIndicesIndex = 0;
 constexpr size_t kCooTensorValuesIndex = 1;
 constexpr size_t kCooTensorDenseShapeIndex = 2;
 constexpr size_t kMakeCSRTensorInputStartPos = 1;
 constexpr size_t kMakeTensorInputStartPos = 1;
 constexpr size_t kMakeCSRTensorInputNum = 4;
+constexpr size_t kMakeCOOTensorInputNum = 3;
 
-const char kEntranceActorNameSuffix[] = "_EntranceActor";
-const char kExitActorNameSuffix[] = "_ExitActor";
-const char kStackActorNameSuffix[] = "_StackActor";
 using NodeWithContext = std::pair<AnfNodePtr, DeviceContext *>;
 struct NodeWithContextCmp {
   bool operator()(const NodeWithContext &node1, const NodeWithContext &node2) const {
-    return node1.second->GetDeviceAddressType() < node2.second->GetDeviceAddressType();
+    return node1.second->GetDeviceType() < node2.second->GetDeviceType();
   }
 };
 
@@ -90,7 +88,8 @@ using FrontNodeToKernelGraph = mindspore::HashMap<AnfNodePtr, KernelGraphPtr>;
 using FuncGraphCallRelation = mindspore::HashMap<FuncGraphPtr, std::vector<std::set<FuncGraphPtr>>>;
 using CallNodeToFuncGraph = mindspore::HashMap<AnfNodePtr, std::set<FuncGraphPtr>>;
 using KernelGraphToDeviceContext = mindspore::HashMap<KernelGraphPtr, DeviceContext *>;
-using GroupNameToCommuNodes = std::unordered_map<std::string, std::vector<CNodePtr>>;
+using GroupNameToCommuNodes =
+  mindspore::HashMap<std::string, std::pair<std::vector<CNodePtr>, std::vector<KernelGraphPtr>>>;
 // In the control flow, heterogeneous kernel graphs need to be reconnected in the same group, and the kernel graph
 // group info is used to store the inputs and outputs of the group.
 // Need stack indicates whether a stack actor needs to be created for the group.
@@ -100,6 +99,8 @@ struct KernelGraphGroupInfo {
   size_t level_;
   std::string group_name_;
   std::set<KernelGraphPtr> graphs_;
+  std::set<AnfNodePtr> monad_inputs_;
+  std::set<KernelWithIndex> monad_outputs_;
   std::map<KernelWithIndex, const DeviceContext *> front_input_nodes_;
   FrontToBackendKernelWithContext front_output_nodes_;
 };
@@ -117,6 +118,9 @@ std::vector<KernelWithIndex> FetchInputNodeByCNode(const AnfNodePtr &node);
 abstract::AbstractBasePtr FetchAbstractByIndex(const AbstractBasePtr &abstract, size_t index);
 // Fetch the real input of tuple get item node.
 KernelWithIndex FetchRealNodeByGetItem(const KernelWithIndex &node_with_index);
+// Check if the partial node is valid.
+// Invalid partial nodes are those partial cnodes whose funcgraph is deadnode.
+bool IsInvalidPartial(const AnfNodePtr &node);
 // ControlNodeParser is used to parse control nodes, and get the edges between nodes.
 class ControlNodeParser {
  public:
@@ -127,7 +131,7 @@ class ControlNodeParser {
              const std::vector<DeviceContext *> &device_contexts, const FuncGraphPtr &root_graph,
              const FuncGraphToKernelGraphGroup &func_graph_to_kernel_graphs);
 
-  bool IsInited() { return is_inited_; }
+  bool IsInited() const { return is_inited_; }
   // Check whether there is a call node in the front input nodes of the kernel graph.
   bool IsCallInputKernelGraph(KernelGraph *const graph);
   // Check whether there is a call node in the front input nodes of the kernel graph group.
@@ -149,7 +153,6 @@ class ControlNodeParser {
 
   const std::vector<AnfNodePtr> &control_node_parameters() const { return control_node_parameters_; }
   const FrontToBackendNodeWithContext &front_to_backend_parameters() const { return front_to_backend_parameters_; }
-  const HostParameterToWeight &host_parameter_to_weights() const { return host_parameter_to_weights_; }
   const NodeWithDeviceContext &front_value_nodes() const { return front_value_nodes_; }
 
   // Fetch all funcgraphs that the call node may call.
@@ -220,17 +223,11 @@ class ControlNodeParser {
   void ParseCallNodeToFuncGraph(const std::vector<AnfNodePtr> &control_nodes);
 
   // Get the relationship between the front and backend of the executable kernel in all kernel graphs.
-  void FetchFrontToBackendKernel(const std::vector<KernelGraphPtr> &graphs,
+  void ParseFrontToBackendKernel(const std::vector<KernelGraphPtr> &graphs,
                                  const std::vector<DeviceContext *> &device_contexts);
   void ParseFrontNodeToKernelGraph(const std::vector<KernelGraphPtr> &graphs);
   // nodes and call nodes of the root funcgraph.
   void ParseControlNodeParameter(const std::vector<AnfNodePtr> &control_nodes);
-  // Get all the front weight parameters related to the weight in the host parameter.
-  void FetchHostParameterToWeight();
-  // Get the dependency between kernel and call node in auto monad.
-  void FetchAutoMonadNode(const std::vector<AnfNodePtr> &control_nodes);
-  // Fetch the formal parameter in root graph by parameters in subgraph.
-  AnfNodePtr FetchRootGraphFrontNodeBySubFrontNode(const AnfNodePtr &sub_front_node);
   // Get the control nodes and kernel graphs which need to add a stack actor for them.
   // When a control node or kernel graph has input that is a call node, you need to add a stack actor for it.
   void ParseNeedStackControlNode(const std::vector<AnfNodePtr> &control_nodes);
@@ -275,10 +272,6 @@ class ControlNodeParser {
   // stack to d.
   mindspore::HashMap<AnfNodePtr, size_t> node_to_level_;
   CallNodeToFuncGraph call_node_to_func_graphs_;
-  // host parameter to weights records the weights in the subgraph corresponding to the node in the root funcgraph.
-  // When initializing the weights, all related weights need to be recorded as the same device tensor.
-  HostParameterToWeight host_parameter_to_weights_;
-  mindspore::HashMap<AnfNodePtr, AnfNodePtr> sub_front_node_to_root_front_node_;
   // The front value node saves all value nodes that are not in the kernel graph. These nodes are generally the
   // input of the control node.
   NodeWithDeviceContext front_value_nodes_;
@@ -290,8 +283,6 @@ class ControlNodeParser {
   // is created for kernel graph which has a call input.
   std::set<KernelGraph *> call_input_kernel_graphs_;
   std::set<KernelGraphGroupInfoPtr> kernel_graph_group_infos_;
-  // The dependency between kernel and call node in auto monad.
-  mindspore::HashMap<AnfNodePtr, AnfNodePtr> kernel_to_call_nodes_;
   // Control nodes without a control node input in the topological sorting of funcgraph.
   mindspore::HashMap<FuncGraphPtr, std::set<AnfNodePtr>> func_graph_to_first_control_nodes_;
   // Kernel graphs need to link a control arrow to its entrance actor.

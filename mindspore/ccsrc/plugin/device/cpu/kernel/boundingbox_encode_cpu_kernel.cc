@@ -15,58 +15,81 @@
  */
 
 #include "plugin/device/cpu/kernel/boundingbox_encode_cpu_kernel.h"
+#include <utility>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
-template <typename T>
-void BoundingBoxEncodeCpuKernelMod<T>::InitKernel(const CNodePtr &kernel_node) {
+std::vector<std::pair<KernelAttr, BoundingBoxEncodeCpuKernelMod::BoundingBoxEncodeFunc>>
+  BoundingBoxEncodeCpuKernelMod::func_list_ = {
+    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+     &BoundingBoxEncodeCpuKernelMod::LaunchKernel<float>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+     &BoundingBoxEncodeCpuKernelMod::LaunchKernel<float16>}};
+
+void BoundingBoxEncodeCpuKernelMod::InitTaskFunc(const CNodePtr &kernel_node) {
+  auto kernel_attr = GetKernelAttrFromNode(kernel_node);
+  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
+  if (!is_match) {
+    MS_LOG(EXCEPTION) << "BoundingBoxEncode does not support this kernel data type: " << kernel_attr;
+  }
+  kernel_func_ = func_list_[index].second;
+}
+
+std::vector<KernelAttr> BoundingBoxEncodeCpuKernelMod::GetOpSupport() {
+  std::vector<KernelAttr> support_list;
+  (void)std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
+                       [](const std::pair<KernelAttr, BoundingBoxEncodeFunc> &pair) { return pair.first; });
+  return support_list;
+}
+
+void BoundingBoxEncodeCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
-  size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
   if (input_num != INPUT_NUMS) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the number of inputs should be 2, but got " << input_num;
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the number of inputs must be 2, but got " << input_num;
   }
 
   const size_t coordinate_size = 4;
-  if (AnfAlgo::GetCNodePrimitive(kernel_node)->GetAttr("means")->isa<ValueTuple>() ||
-      AnfAlgo::GetCNodePrimitive(kernel_node)->GetAttr("means")->isa<ValueList>()) {
-    means_ = AnfAlgo::GetNodeAttr<std::vector<float>>(kernel_node, "means");
-  } else if (AnfAlgo::GetCNodePrimitive(kernel_node)->GetAttr("means")->isa<FloatImm>()) {
-    float mean = AnfAlgo::GetNodeAttr<float>(kernel_node, "means");
+  if (common::AnfAlgo::GetCNodePrimitive(kernel_node)->GetAttr("means")->isa<ValueTuple>() ||
+      common::AnfAlgo::GetCNodePrimitive(kernel_node)->GetAttr("means")->isa<ValueList>()) {
+    means_ = common::AnfAlgo::GetNodeAttr<std::vector<float>>(kernel_node, "means");
+  } else if (common::AnfAlgo::GetCNodePrimitive(kernel_node)->GetAttr("means")->isa<FloatImm>()) {
+    float mean = common::AnfAlgo::GetNodeAttr<float>(kernel_node, "means");
     for (size_t i = 0; i < coordinate_size; i++) {
-      means_.emplace_back(mean);
+      (void)means_.emplace_back(mean);
     }
   } else {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the input 'means' should be a tuple or a list, and dtype should be float, but got is not.";
+                      << "', the input 'means' must be a tuple or a list, and dtype must be float, but got is not.";
   }
 
-  if (AnfAlgo::GetCNodePrimitive(kernel_node)->GetAttr("stds")->isa<ValueTuple>() ||
-      AnfAlgo::GetCNodePrimitive(kernel_node)->GetAttr("stds")->isa<ValueList>()) {
-    stds_ = AnfAlgo::GetNodeAttr<std::vector<float>>(kernel_node, "stds");
-  } else if (AnfAlgo::GetCNodePrimitive(kernel_node)->GetAttr("stds")->isa<FloatImm>()) {
-    float std = AnfAlgo::GetNodeAttr<float>(kernel_node, "stds");
+  if (common::AnfAlgo::GetCNodePrimitive(kernel_node)->GetAttr("stds")->isa<ValueTuple>() ||
+      common::AnfAlgo::GetCNodePrimitive(kernel_node)->GetAttr("stds")->isa<ValueList>()) {
+    stds_ = common::AnfAlgo::GetNodeAttr<std::vector<float>>(kernel_node, "stds");
+  } else if (common::AnfAlgo::GetCNodePrimitive(kernel_node)->GetAttr("stds")->isa<FloatImm>()) {
+    float std = common::AnfAlgo::GetNodeAttr<float>(kernel_node, "stds");
     for (size_t i = 0; i < coordinate_size; i++) {
-      stds_.emplace_back(std);
+      (void)stds_.emplace_back(std);
     }
   } else {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the input 'stds' should be a tuple or a list, and dtype should be float, but got is not.";
+                      << "', the input 'stds' must be a tuple or a list, and dtype must be float, but got is not.";
   }
 
   if (means_.size() < coordinate_size || stds_.size() < coordinate_size) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the length of input 'means' and 'stds' should be at least 4, "
+                      << "', the length of input 'means' and 'stds' must be at least 4, "
                          "but got the length of 'means': "
                       << means_.size() << ", and the length of 'stds': " << stds_.size();
   }
+  InitTaskFunc(kernel_node);
 }
 
 template <typename T>
-bool BoundingBoxEncodeCpuKernelMod<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                              const std::vector<kernel::AddressPtr> &,
-                                              const std::vector<kernel::AddressPtr> &outputs) {
+bool BoundingBoxEncodeCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
+                                                 const std::vector<AddressPtr> &outputs) {
   auto anchor_box = reinterpret_cast<T *>(inputs[0]->addr);
   auto groundtruth_box = reinterpret_cast<T *>(inputs[1]->addr);
   auto deltas = reinterpret_cast<T *>(outputs[0]->addr);
@@ -74,7 +97,7 @@ bool BoundingBoxEncodeCpuKernelMod<T>::Launch(const std::vector<kernel::AddressP
   if (inputs[0]->size != inputs[1]->size) {
     MS_LOG(ERROR) << "For '" << kernel_name_
                   << "', the memory size of inputs 'anchor_box' and 'groundtruth_box' "
-                     "should be the same, but got the memory size of 'anchor_box': "
+                     "must be the same, but got the memory size of 'anchor_box': "
                   << inputs[0]->size << " and the memory size of 'groundtruth_box': " << inputs[1]->size;
     return false;
   }
@@ -83,7 +106,7 @@ bool BoundingBoxEncodeCpuKernelMod<T>::Launch(const std::vector<kernel::AddressP
   const size_t block_size = inputs[0]->size / sizeof(T);
   if ((block_size % coordinate) != 0) {
     MS_LOG(ERROR) << "For '" << kernel_name_
-                  << "', the memory size of input 'anchor_box' should be a multiple of 4, "
+                  << "', the memory size of input 'anchor_box' must be a multiple of 4, "
                      "but got the memory size of 'anchor_box': "
                   << inputs[0]->size;
     return false;
@@ -128,5 +151,7 @@ bool BoundingBoxEncodeCpuKernelMod<T>::Launch(const std::vector<kernel::AddressP
 
   return true;
 }
+
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, BoundingBoxEncode, BoundingBoxEncodeCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

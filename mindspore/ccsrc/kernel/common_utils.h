@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,9 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_COMMON_UTILS_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_COMMON_UTILS_H_
+#ifndef MINDSPORE_CCSRC_KERNEL_COMMON_UTILS_H_
+#define MINDSPORE_CCSRC_KERNEL_COMMON_UTILS_H_
 
 #include <dirent.h>
 #include <memory>
@@ -23,14 +22,17 @@
 #include <unordered_set>
 #include <map>
 #include <string>
+#include <sstream>
 #include <algorithm>
 #include <vector>
 #include <utility>
+#include <tuple>
 #include <nlohmann/json.hpp>
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 #include "kernel/kernel.h"
 #include "kernel/oplib/opinfo.h"
 #include "kernel/kernel_build_info.h"
+#include "ops/base_operator.h"
 
 namespace mindspore {
 namespace kernel {
@@ -91,15 +93,19 @@ class MatrixInfo {
   }
   ~MatrixInfo() = default;
   bool SetIndex(size_t start, size_t end) {
-    // check data from start to end whether valid.
+    // Check data from start to end whether valid.
     if (start < min_index || end > max_index_ || start >= end) {
       return false;
     }
-    // initial current indexes.
+    // Initial current indexes.
     int last_rank = SizeToInt(current_indexes_.size()) - 1;
-    for (int i = last_rank; start != 0 && i >= 0; --i) {
-      current_indexes_[i] = start % shapes_.at(i);
-      start = start / shapes_.at(i);
+    for (int i = last_rank; i >= 0; --i) {
+      size_t position = IntToSize(i);
+      current_indexes_[position] = start % shapes_.at(position);
+      start = start / shapes_.at(position);
+      if (start == 0) {
+        break;
+      }
     }
     return true;
   }
@@ -144,7 +150,6 @@ void SaveJsonInfo(const std::string &json_name, const std::string &info, const s
 std::string GetProcessor(const AnfNodePtr &anf_node);
 Processor GetProcessor(const string &processor);
 bool IsSameShape(const std::vector<size_t> &shape_a, const std::vector<size_t> &shape_b);
-int Sign(float x);
 std::vector<std::pair<AnfNodePtr, size_t>> GetOutputIndex(const std::vector<AnfNodePtr> &node_list,
                                                           const std::vector<AnfNodePtr> &input_list,
                                                           const std::vector<AnfNodePtr> &output_list);
@@ -234,6 +239,78 @@ size_t GetCopySize(const std::vector<int64_t> &dim_offset, const std::vector<int
                    const std::vector<int64_t> &stop);
 size_t UnitSizeInBytes(const mindspore::TypeId &t);
 
+class KernelAttr {
+ public:
+  using DataType = std::pair<TypeId, std::string>;
+  KernelAttr() = default;
+  ~KernelAttr() = default;
+
+  KernelAttr &AddInputAttr(const TypeId &ms_type, const std::string &format = kOpFormat_DEFAULT);
+  KernelAttr &AddOutputAttr(const TypeId &ms_type, const std::string &format = kOpFormat_DEFAULT);
+  KernelAttr &AddAllSameAttr(const bool &all_same);
+  KernelAttr &AddSkipCheckAttr(const bool &skip_check);
+  KernelAttr &AddOutInRef(size_t output_index, size_t input_index);
+  KernelAttr &AddAllOutInRef(const bool &all_out_in_ref);
+
+  const DataType &GetInputAttr(const size_t index) const { return input_type_[index]; }
+  const DataType &GetOutputAttr(const size_t index) const { return output_type_[index]; }
+  const bool &GetAllSame() const { return all_same_; }
+  const bool &GetSkipCheck() const { return skip_check_; }
+
+  size_t GetInputSize() const { return input_type_.size(); }
+  size_t GetOutputSize() const { return output_type_.size(); }
+  const OutputInputRefMap &GetOutInRefMap() const { return out_in_ref_map_; }
+  const bool &GetAllOutInRef() const { return all_out_in_ref_; }
+
+  void SetInputAttrList(const std::vector<DataType> &addr_list);
+
+ private:
+  std::vector<DataType> input_type_;
+  std::vector<DataType> output_type_;
+  bool all_same_{false};
+  bool skip_check_{false};
+
+  // The map between kernel's output and input ref relationship.
+  OutputInputRefMap out_in_ref_map_;
+
+  // The reference for all outputs and inputs of the same index.
+  bool all_out_in_ref_{false};
+};
+std::ostream &operator<<(std::ostream &os, KernelAttr kernel_attr);
+
+std::pair<bool, size_t> MatchKernelAttr(const KernelAttr &kernel_attr, const std::vector<KernelAttr> &attr_list);
+KernelAttr GetKernelAttrFromBuildInfo(const KernelBuildInfoPtr &build_info);
+KernelAttr GetKernelAttrFromNode(const AnfNodePtr &kernel_node);
+
+struct KernelArgs {
+  BaseOperatorPtr op;
+  std::vector<KernelTensorPtr> inputs;
+  std::vector<KernelTensorPtr> outputs;
+  std::map<uint32_t, tensor::TensorPtr> depend_tensor_map;  // dynamic shape kernel may need this map
+  // cppcheck-suppress unusedStructMember
+  constexpr static char key[] = "KernelArgs";
+};
+KernelArgs AbstractArgsFromCNode(const CNodePtr &cnode);
+
+KernelAttr GetKernelAttrFromTensors(const std::vector<KernelTensorPtr> &inputs,
+                                    const std::vector<KernelTensorPtr> &outputs);
+
+void SetCpuRefMapToKernelInfo(const CNodePtr &apply_kernel, const std::vector<KernelAttr> &apply_kernel_attrs);
+Format GetFormatFromStrToEnum(const std::string &format_str);
+std::string GetFormatFromEnumToStr(Format format);
+void UpdateNodeShape(const CNodePtr &cnode);
+// Synchronize the output and input reference map between two kernel attrs.
+void SyncOutInRef(const KernelAttr &from_kernel_attr, KernelAttr *to_kernel_attr);
+std::shared_ptr<KernelArgs> GetArgsFromCNode(const CNodePtr &cnode);
+void SetArgsToCNode(const CNodePtr &cnode, const KernelArgs &args);
+inline std::map<uint32_t, tensor::TensorPtr> GetKernelDepends(const CNodePtr &cnode) {
+  auto args = GetArgsFromCNode(cnode);
+  if (args) {
+    return args->depend_tensor_map;
+  }
+  return std::map<uint32_t, tensor::TensorPtr>();
+}
+
 #define CHECK_KERNEL_INPUTS_NUM(actual_inputs_num, expect_inputs_num, kernel_name)                     \
   do {                                                                                                 \
     if ((actual_inputs_num) != (expect_inputs_num)) {                                                  \
@@ -260,4 +337,4 @@ size_t UnitSizeInBytes(const mindspore::TypeId &t);
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_COMMON_UTILS_H_
+#endif  // MINDSPORE_CCSRC_KERNEL_COMMON_UTILS_H_

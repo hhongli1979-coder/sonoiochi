@@ -20,7 +20,8 @@
 #include "kernel/common_utils.h"
 #include "common/graph_kernel/adapter/fake_abstract_shape.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
-#include "debug/anf_ir_dump.h"
+#include "include/common/utils/anfalgo.h"
+#include "include/common/debug/anf_ir_dump.h"
 #include "frontend/operator/ops.h"
 #include "ir/anf.h"
 #include "ir/dtype.h"
@@ -29,11 +30,11 @@
 #include "ir/manager.h"
 #include "ir/meta_tensor.h"
 #include "pipeline/jit/parse/data_converter.h"
-#include "pipeline/jit/parse/python_adapter.h"
+#include "include/common/utils/python_adapter.h"
 #include "runtime/device/kernel_info.h"
-#include "utils/convert_utils.h"
-#include "utils/convert_utils_py.h"
-#include "utils/utils.h"
+#include "include/common/utils/convert_utils.h"
+#include "include/common/utils/convert_utils_py.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -58,18 +59,19 @@ class CNodeDecoder {
   explicit CNodeDecoder(std::map<std::string, AnfNodePtr> *nodes_map) : nodes_map_(*nodes_map) {}
   ~CNodeDecoder() = default;
   CNodePtr DecodeCNode(const nlohmann::json &cnode_json, const FuncGraphPtr &func_graph, kernel::Processor processor) {
-    MS_LOG(DEBUG) << "start decode cnode, " << cnode_json;
+    op_name_ = cnode_json[kJsonKeyName];
+    MS_LOG(DEBUG) << "Start decode cnode " << op_name_ << ", json: " << cnode_json;
     // decode attrs.
     if (!DecodeAttrs(cnode_json)) {
-      MS_LOG(ERROR) << "Decode attrs failed.";
+      MS_LOG(ERROR) << "Decode attrs failed. op: " << op_name_ << ", json: " << cnode_json;
       return nullptr;
     }
     if (!DecodeInputDesc(cnode_json, func_graph) || cnode_ == nullptr) {
-      MS_LOG(ERROR) << "Decode inputs failed.";
+      MS_LOG(ERROR) << "Decode inputs failed. op: " << op_name_ << ", json: " << cnode_json;
       return nullptr;
     }
     if (!DecodeOutputDesc(cnode_json, func_graph)) {
-      MS_LOG(ERROR) << "Decode outputs failed.";
+      MS_LOG(ERROR) << "Decode outputs failed. op: " << op_name_ << ", json: " << cnode_json;
       return nullptr;
     }
     CreateKernelInfo(processor);
@@ -81,6 +83,9 @@ class CNodeDecoder {
   ValuePtr ParseValue(const nlohmann::json &attr_json, const std::string &type) const {
     if (type == "str") {
       std::string value = attr_json[kJsonKeyValue];
+      if (op_name_ == "Cast" && attr_json[kJsonKeyName] == kAttrDstType) {
+        return StringToType(value);
+      }
       return MakeValue(value);
     } else if (type == "int") {
       int64_t value = attr_json[kJsonKeyValue];
@@ -125,8 +130,7 @@ class CNodeDecoder {
   }
 
   bool DecodeInputDesc(const nlohmann::json &cnode_json, const FuncGraphPtr &func_graph) {
-    std::string op_name = cnode_json[kJsonKeyName];
-    auto primitive = CreatePrimitiveWithAttrs(op_name);
+    auto primitive = CreatePrimitiveWithAttrs();
     MS_EXCEPTION_IF_NULL(primitive);
 
     // collect inputs.
@@ -138,9 +142,11 @@ class CNodeDecoder {
       nlohmann::json input_desc = input_descs[i][0];
       std::string name = input_desc[kJsonKeyTensorName];
       if (input_desc.find(kJsonKeyValue) != input_desc.end()) {
-        inputs.push_back(DecodeValueNode(input_desc, func_graph));
+        auto value = DecodeValueNode(input_desc, func_graph);
+        if (value == nullptr) return false;
+        inputs.push_back(value);
       } else if (nodes_map_.count(name) == 0) {
-        MS_LOG(ERROR) << "Input: " << name << " of: " << op_name << " not found.";
+        MS_LOG(ERROR) << "Input: " << name << " of: " << op_name_ << " not found.";
         return false;
       } else {
         inputs.push_back(nodes_map_[name]);
@@ -190,10 +196,10 @@ class CNodeDecoder {
     // then the node's output is a feature map output
     const auto &inputs = cnode_->inputs();
     for (size_t index = 1; index < inputs.size(); ++index) {
-      auto node = AnfAlgo::VisitKernel(inputs[index], 0);
+      auto node = common::AnfAlgo::VisitKernel(inputs[index], 0);
       if ((node.first)->isa<Parameter>()) {
         auto parameter = (node.first)->cast<ParameterPtr>();
-        bool is_weight = AnfAlgo::IsParameterWeight(parameter);
+        bool is_weight = common::AnfAlgo::IsParameterWeight(parameter);
         kernel_info->set_feature_map_flag(!is_weight);
         if (!is_weight) {
           feature_map_input_indexs.push_back(index - 1);
@@ -203,15 +209,15 @@ class CNodeDecoder {
         feature_map_input_indexs.push_back(index - 1);
       }
     }
-    if (AnfAlgo::GetCNodeName(cnode_) == prim::kPrimCast->name()) {
-      AnfAlgo::SetNodeAttr(kIsBackendCast, MakeValue(false), cnode_);
+    if (common::AnfAlgo::GetCNodeName(cnode_) == prim::kPrimCast->name()) {
+      common::AnfAlgo::SetNodeAttr(kIsBackendCast, MakeValue(false), cnode_);
     }
     if (inputs.size() == 1 || !feature_map_input_indexs.empty()) {
       kernel_info->set_feature_map_flag(true);
     }
     if (AnfUtils::IsRealCNodeKernel(cnode_)) {
-      AnfAlgo::SetNodeAttr(kIsFeatureMapOutput, MakeValue(kernel_info->is_feature_map()), cnode_);
-      AnfAlgo::SetNodeAttr(kIsFeatureMapInputList, MakeValue(feature_map_input_indexs), cnode_);
+      common::AnfAlgo::SetNodeAttr(kIsFeatureMapOutput, MakeValue(kernel_info->is_feature_map()), cnode_);
+      common::AnfAlgo::SetNodeAttr(kIsFeatureMapInputList, MakeValue(feature_map_input_indexs), cnode_);
     }
     cnode_->set_kernel_info(kernel_info);
     // create kernel_build_info.
@@ -232,36 +238,33 @@ class CNodeDecoder {
     cnode_->set_abstract(abstract);
   }
 
-  PrimitivePtr CreatePrimitiveWithAttrs(const std::string &op_name) const {
-    auto primitive = std::make_shared<Primitive>(op_name);
+  PrimitivePtr CreatePrimitiveWithAttrs() const {
+    auto primitive = std::make_shared<Primitive>(op_name_);
     for (const auto &attr : cnode_attrs_) {
-      primitive->AddAttr(attr.first, attr.second);
+      (void)primitive->AddAttr(attr.first, attr.second);
     }
     return primitive;
   }
 
   tensor::TensorPtr DecodeScalar(const nlohmann::json &scalar_json) const {
     auto type_id = StringToTypeId(scalar_json[kJsonKeyDataType]);
-    switch (type_id) {
-      case kNumberTypeFloat16:
-        return std::make_shared<tensor::Tensor>(static_cast<float>(scalar_json[kJsonKeyValue]), kFloat16);
-      case kNumberTypeFloat32:
-        return std::make_shared<tensor::Tensor>(static_cast<float>(scalar_json[kJsonKeyValue]), kFloat32);
-      case kNumberTypeInt32:
-        return std::make_shared<tensor::Tensor>(static_cast<int64_t>(scalar_json[kJsonKeyValue]), kInt32);
-      default:
-        MS_LOG(ERROR) << "Fail to parse scalar " << scalar_json[kJsonKeyValue]
-                      << " in json, because its type: " << scalar_json[kJsonKeyDataType]
-                      << " is not in supported list: [float16, float32, int32]. json is: " << scalar_json;
-        break;
+    if (type_id == TypeId::kNumberTypeFloat16) {
+      return std::make_shared<tensor::Tensor>(static_cast<float>(scalar_json[kJsonKeyValue]), kFloat16);
+    } else if (type_id == TypeId::kNumberTypeFloat32) {
+      return std::make_shared<tensor::Tensor>(static_cast<float>(scalar_json[kJsonKeyValue]), kFloat32);
+    } else if (type_id == TypeId::kNumberTypeInt32) {
+      return std::make_shared<tensor::Tensor>(static_cast<int64_t>(scalar_json[kJsonKeyValue]), kInt32);
     }
+    MS_LOG(ERROR) << "Fail to parse scalar " << scalar_json[kJsonKeyValue]
+                  << " in json, because its type: " << scalar_json[kJsonKeyDataType]
+                  << " is not in supported list: [float16, float32, int32]. json is: " << scalar_json;
     return nullptr;
   }
 
   ValueNodePtr DecodeValueNode(const nlohmann::json &value_json, const FuncGraphPtr &func_graph) {
     MS_LOG(DEBUG) << "start decode value node, " << value_json;
     auto tensor = DecodeScalar(value_json);
-    MS_EXCEPTION_IF_NULL(tensor);
+    if (tensor == nullptr) return nullptr;
     auto value_node = std::make_shared<ValueNode>(tensor);
     value_node->set_abstract(tensor->ToAbstract());
     // create kernel_info fo new value node.
@@ -287,6 +290,7 @@ class CNodeDecoder {
   std::vector<ShapeVector> input_shapes_;
   std::vector<ShapeVector> output_shapes_;
   CNodePtr cnode_{nullptr};
+  std::string op_name_;
 };
 }  // namespace
 
@@ -370,7 +374,7 @@ FuncGraphPtr AkgKernelJsonDecoder::DecodeFusedNodes(const nlohmann::json &kernel
   }
   for (const auto &op_desc : op_node_descs) {
     auto op_node = DecodeCNode(op_desc, graph, kernel_json[kJsonKeyProcess]);
-    MS_EXCEPTION_IF_NULL(op_node);
+    if (op_node == nullptr) return nullptr;
   }
   MS_LOG(DEBUG) << "Decode cnodes successfully.";
 
@@ -382,7 +386,7 @@ FuncGraphPtr AkgKernelJsonDecoder::DecodeFusedNodes(const nlohmann::json &kernel
     return nullptr;
   }
   auto output = DecodeOutput(output_descs, graph);
-  MS_EXCEPTION_IF_NULL(output);
+  if (output == nullptr) return nullptr;
   MS_LOG(DEBUG) << "Decode json successfully, json: " << kernel_json;
   return graph;
 }

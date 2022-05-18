@@ -32,7 +32,7 @@
 #include "pipeline/jit/action.h"
 #include "pipeline/jit/parse/resolve.h"
 #include "pipeline/pynative/pynative_execute.h"
-#include "debug/anf_ir_dump.h"
+#include "include/common/debug/anf_ir_dump.h"
 
 namespace mindspore {
 namespace ad {
@@ -368,7 +368,6 @@ AdjointPtr DFunctor::MapMorphism(const AnfNodePtr &morph) {
     auto grad_exec = pynative_exec->grad_executor();
     if (grad_exec->eliminate_forward()) {
       PynativeDFunctor::ReplaceEquivdout(k_app, cnode_morph);
-      cnode_morph->clear_inputs_value();
     }
   }
 
@@ -540,9 +539,10 @@ FuncGraphPtr DFunctor::KUserDefined(const FuncGraphPtr &primal) {
     FuncGraphPtr bprop_graph = bprop->second.func_graph();
     resources_->manager()->AddFuncGraph(bprop_graph);
 
-    if (!bprop_graph->free_variables_nodes().empty() || !primal->free_variables_nodes().empty()) {
-      MS_LOG(EXCEPTION) << "The Cell with user defined 'bprop' function in scope " << primal->output()->scope()->name()
-                        << " does not support Parameter data type.\n"
+    (void)parse::ResolveFuncGraph(bprop_graph, resources_);
+    if (!bprop_graph->free_variables_nodes().empty()) {
+      MS_LOG(EXCEPTION) << "The user defined 'bprop' function in scope " << primal->output()->scope()->name()
+                        << " does not support using Parameter.\n"
                         << trace::GetDebugInfo(bprop_graph->debug_info());
     }
     bprop_graph->set_flag(mindspore::kFuncGraphFlagBackPropEntry, true);

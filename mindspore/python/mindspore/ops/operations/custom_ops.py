@@ -14,18 +14,78 @@
 # ============================================================================
 
 """Custom operator"""
-import os
-import inspect
 import json
+import os
 import re
+import ast
 import hashlib
-from mindspore import ops
-from mindspore import log as logger
-from mindspore.ops import DataType
+import inspect
+import importlib
+import numpy as np
+from mindspore._c_expression import Oplib, typing
+from mindspore import context
+from mindspore.common import Tensor
 from mindspore.common import dtype as mstype
-from mindspore._c_expression import Oplib
-from ._pyfunc_registry import add_pyfunc
+from mindspore.ops import DataType
+from mindspore import log as logger
+from mindspore import ops
+from ._ms_hybrid import determine_variable_usage
 from ._custom_grad import autodiff_bprop
+from ._pyfunc_registry import add_pyfunc
+
+
+def _compile_aot(file):
+    """
+    Automatically compile the source file for custom aot
+
+    Args:
+        file (str): the path to the source file
+
+    Returns:
+        str: the path to the compiled library
+    """
+    cache_path = os.getenv('MS_COMPILER_CACHE_PATH')
+    if cache_path is None:
+        cache_path = "./kernel_meta/"
+    elif cache_path[-1] != "/":
+        cache_path = cache_path + "/"
+
+    if not os.path.exists(cache_path):
+        os.makedirs(cache_path)
+
+    search_res = importlib.util.find_spec("mindspore")
+    if search_res is None:
+        raise RuntimeError("Cannot find mindspore module!")
+
+    res_path = search_res.origin
+    find_pos = res_path.find("__init__.py")
+    if find_pos == -1:
+        raise RuntimeError(
+            "Find module mindspore __init__.py file failed!")
+    include_file = "-I{}include/api/".format(res_path[:find_pos])
+
+    file_name = file.split('/')[-1]
+    func_path = cache_path + file_name + ".so"
+
+    if file.endswith("cpp") or file.endswith("cc"):
+        cmd = "g++ -std=c++17 --shared -fPIC " + \
+            include_file + " -o " + func_path + " " + file
+    elif file.endswith("cu"):
+        cmd = "nvcc --shared -Xcompiler -fPIC " + \
+            include_file + " -o " + func_path + " " + file
+    else:
+        raise ValueError("The source file must be a cc/cpp/cu file, but get: {}".format(file))
+
+    with os.popen(cmd) as f:
+        r = f.read()
+    if os.path.exists(func_path) and not r:
+        pass
+    else:
+        if os.path.exists(func_path):
+            os.remove(func_path)
+        assert False, "Failed to compile " + file + " to so library"
+
+    return func_path
 
 
 class Custom(ops.PrimitiveWithInfer):
@@ -47,107 +107,122 @@ class Custom(ops.PrimitiveWithInfer):
               1. A AKG operator implementation function, which can use ir builder/tvm compute/hybrid grammar.
               2. A TBE operator implementation function.
               3. A pure python function
+              4. An ms_hybrid decorated function written by the Hybrid DSL.
 
             - str: If func is of str type, then str should be a path of file along with a function name.
               This could be used when func_type is "aot" or "julia".
 
               1. for "aot":
-                Currently "aot" supports GPU/CPU(linux only) platform.
-                "aot" means ahead of time, in which case Custom directly launches user defined "xxx.so" file as an
-                operator. Users need to compile a handwriting "xxx.cu"/"xxx.cc" file into "xxx.so" ahead of time,
-                and offer the path of the file along with a function name.
 
-                - "xxx.so" file generation:
+                 Currently "aot" supports GPU/CPU(linux only) platform.
+                 "aot" means ahead of time, in which case Custom directly launches user defined "xxx.so" file as an
+                 operator. Users need to compile a handwriting "xxx.cu"/"xxx.cc" file into "xxx.so" ahead of time,
+                 and offer the path of the file along with a function name.
 
-                  1) GPU Platform: Given user defined "xxx.cu" file (ex. "{path}/add.cu"), use nvcc command to compile
-                  it.(ex. "nvcc --shared -Xcompiler -fPIC -o add.so add.cu")
+                 - "xxx.so" file generation:
 
-                  2) CPU Platform: Given user defined "xxx.cc" file (ex. "{path}/add.cc"), use g++/gcc command to
-                  compile it.(ex. "g++ --shared -fPIC  -o add.so add.cc")
+                   1) GPU Platform: Given user defined "xxx.cu" file (ex. "{path}/add.cu"), use nvcc command to compile
+                   it.(ex. "nvcc --shared -Xcompiler -fPIC -o add.so add.cu")
 
-                - Define a "xxx.cc"/"xxx.cu" file:
+                   2) CPU Platform: Given user defined "xxx.cc" file (ex. "{path}/add.cc"), use g++/gcc command to
+                   compile it.(ex. "g++ --shared -fPIC  -o add.so add.cc")
 
-                  "aot" is a cross-platform identity. The functions defined in "xxx.cc" or "xxx.cu" share the same args.
-                  Typically, the function should be as:
+                 - Define a "xxx.cc"/"xxx.cu" file:
 
-                  .. code-block::
+                   "aot" is a cross-platform identity. The functions defined in "xxx.cc" or "xxx.cu" share
+                   the same args. Typically, the function should be as:
 
-                      int func(int nparam, void **params, int *ndims, int64_t **shapes, const char **dtypes,
+                   .. code-block::
+
+                       int func(int nparam, void **params, int *ndims, int64_t **shapes, const char **dtypes,
                                void *stream, void *extra)
 
-                  Parameters:
+                   Parameters:
 
-                  - nparam(int): total number of inputs plus outputs; suppose the operator has 2 inputs and 3 outputs,
-                    then nparam=5
-                  - params(void \*\*): a pointer to the array of inputs and outputs' pointer; the pointer type of inputs
-                    and outputs is void \* ; suppose the operator has 2 inputs and 3 outputs, then the first input's
-                    pointer is params[0] and the second output's pointer is params[3]
-                  - ndims(int \*): a pointer to the array of inputs and outputs' dimension num; suppose params[i] is a
-                    1024x1024 tensor and params[j] is a 77x83x4 tensor, then ndims[i]=2, ndims[j]=3.
-                  - shapes(int64_t \*\*): a pointer to the array of inputs and outputs' shapes(int64_t \*); the ith
-                    input's jth dimension's size is shapes[i][j](0<=j<ndims[i]); suppose params[i] is a 2x3 tensor and
-                    params[j] is a 3x3x4 tensor, then shapes[i][0]=2, shapes[j][2]=4.
-                  - dtypes(const char \*\*): a pointer to the array of inputs and outputs' types(const char \*);
-                    (ex. "float32", "float16", "float", "float64", "int", "int8", "int16", "int32", "int64", "uint",
-                    "uint8", "uint16", "uint32", "uint64", "bool")
-                  - stream(void \*): stream pointer, only used in cuda file
-                  - extra(void \*): used for further extension
+                   - nparam(int): total number of inputs plus outputs; suppose the operator has 2 inputs and 3 outputs,
+                     then nparam=5
+                   - params(void \*\*): a pointer to the array of inputs and outputs' pointer; the pointer type of
+                     inputs and outputs is void \* ; suppose the operator has 2 inputs and 3 outputs, then the first
+                     input's pointer is params[0] and the second output's pointer is params[3]
+                   - ndims(int \*): a pointer to the array of inputs and outputs' dimension num; suppose params[i] is a
+                     1024x1024 tensor and params[j] is a 77x83x4 tensor, then ndims[i]=2, ndims[j]=3.
+                   - shapes(int64_t \*\*): a pointer to the array of inputs and outputs' shapes(int64_t \*); the ith
+                     input's jth dimension's size is shapes[i][j](0<=j<ndims[i]); suppose params[i] is a 2x3 tensor and
+                     params[j] is a 3x3x4 tensor, then shapes[i][0]=2, shapes[j][2]=4.
+                   - dtypes(const char \*\*): a pointer to the array of inputs and outputs' types(const char \*);
+                     (ex. "float32", "float16", "float", "float64", "int", "int8", "int16", "int32", "int64", "uint",
+                     "uint8", "uint16", "uint32", "uint64", "bool")
+                   - stream(void \*): stream pointer, only used in cuda file
+                   - extra(void \*): used for further extension
 
-                  Return Value(int):
+                   Return Value(int):
 
-                  - 0: MindSpore will continue to run if this aot kernel is successfully executed
-                  - others: MindSpore will raise exception and exit
+                   - 0: MindSpore will continue to run if this aot kernel is successfully executed
+                   - others: MindSpore will raise exception and exit
 
-                  Examples: see details in tests/st/ops/graph_kernel/custom/aot_test_files/
+                   Examples: see details in tests/st/ops/graph_kernel/custom/aot_test_files/
 
-                - Use it in Custom:
+                 - Use it in Custom:
 
-                  .. code-block::
+                   .. code-block::
 
-                      Custom(func="{dir_path}/{file_name}:{func_name}",...)
-                      (ex. Custom(func="./reorganize.so:CustomReorganize", out_shape=[1], out_dtype=mstype.float32,
-                      "aot")
+                       Custom(func="{dir_path}/{file_name}:{func_name}",...)
+                       (ex. Custom(func="./reorganize.so:CustomReorganize", out_shape=[1], out_dtype=mstype.float32,
+                       "aot"))
 
               2. for "julia":
-                Currently "julia" supports CPU(linux only) platform.
-                For julia use JIT compiler, and julia support c api to call julia code.
-                The Custom can directly launches user defined "xxx.jl" file as an operator.
-                Users need to write a "xxx.jl" file which include modules and functions,
-                and offer the path of the file along with a module name and function name.
 
-                Examples: see details in tests/st/ops/graph_kernel/custom/julia_test_files/
+                 Currently "julia" supports CPU(linux only) platform.
+                 For julia use JIT compiler, and julia support c api to call julia code.
+                 The Custom can directly launches user defined "xxx.jl" file as an operator.
+                 Users need to write a "xxx.jl" file which include modules and functions,
+                 and offer the path of the file along with a module name and function name.
 
-                - Use it in Custom:
+                 Examples: see details in tests/st/ops/graph_kernel/custom/julia_test_files/
 
-                  .. code-block::
+                 - Use it in Custom:
 
-                      Custom(func="{dir_path}/{file_name}:{module_name}:{func_name}",...)
-                      (ex. Custom(func="./add.jl:Add:add", out_shape=[1], out_dtype=mstype.float32, "julia")
+                   .. code-block::
+
+                       Custom(func="{dir_path}/{file_name}:{module_name}:{func_name}",...)
+                       (ex. Custom(func="./add.jl:Add:add", out_shape=[1], out_dtype=mstype.float32, "julia"))
 
         out_shape (Union[function, list, tuple]): The output shape infer function or the value of output shape of
-            `func`.
+            `func`. Default: None.
 
             If func has single output, then the value of output shape is a list or tuple of int.
 
             If func has multiple outputs, then the value of output shape is a tuple, each item represents the shape
             of each output.
 
+            The input can be None only when the func_type input is "hybrid". In this case, the automatic infer
+            shape mechanic will be enabled.
+
         out_dtype (Union[function, :class:`mindspore.dtype`, tuple[:class:`mindspore.dtype`]]): The output data type
-            infer function or the value of output data type of `func`.
+            infer function or the value of output data type of `func`. Default: None.
 
             If func has single output, then the value of output shape is a `mindspore.dtype`.
 
             If func has multiple outputs, then the value of output shape is a tuple of `mindspore.dtype`, each item
             represents the data type of each output.
 
-        func_type (str): The implementation type of `func`, should be one of ["akg", "tbe", "aot", "pyfunc"]. Each
-            `func_type` only supports specific platforms(targets). The supported platforms of `func_type`:
+            The input can be None only when the func_type input is "hybrid". In this case, the automatic infer
+            value mechanic will be enabled.
 
-            - "akg": supports ["Ascend", "GPU"].
+        func_type (str): The implementation type of `func`, should be one of
+
+            ["hybrid", "akg", "tbe", "aot", "pyfunc", "julia", "aicpu"].
+
+            Each `func_type` only supports specific platforms(targets). Default: "hybrid".
+            The supported platforms of `func_type`:
+
+            - "hybrid": supports ["Ascend", "GPU", "CPU"].
+            - "akg": supports ["Ascend", "GPU", "CPU"].
             - "tbe": supports ["Ascend"].
             - "aot": supports ["GPU", "CPU"].
             - "pyfunc": supports ["CPU"].
             - "julia": supports ["CPU"].
+            - "aicpu": supports ["Ascend"].
 
         bprop (function): The back propagation function of `func`. Default: None.
         reg_info (Union[str, dict, list, tuple]): Represents the registration information(reg info) of `func` with
@@ -184,12 +259,20 @@ class Custom(ops.PrimitiveWithInfer):
 
     Examples:
         >>> import mindspore.ops as ops
-        >>> from mindspore.ops import CustomRegOp, custom_info_register, DataType
+        >>> import numpy as np
+        >>> from mindspore.ops import CustomRegOp, custom_info_register, DataType, ms_hybrid
         >>> from mindspore.common import dtype as mstype
         >>> from mindspore.nn import Cell
+        >>> input_x = Tensor(np.ones([16, 16]).astype(np.float32))
+        >>> input_y = Tensor(np.ones([16, 16]).astype(np.float32))
         >>>
-        >>> # Example, func_type = "akg"
-        >>> def outer_product(a, b):
+        >>> # Example, func_type = "hybrid"
+        >>> # This is the default func_type in Custom,
+        >>> # and both out_shape and out_dtype can be None(default value).
+        >>> # In this case, the input func must be a function written in the Hybrid DSL
+        >>> # and decorated by @ms_hybrid.
+        >>> @ms_hybrid
+        ... def outer_product_script(a, b):
         ...     c = output_tensor(a.shape, a.dtype)
         ...     for i0 in range(a.shape[0]):
         ...         for i1 in range(b.shape[1]):
@@ -198,15 +281,20 @@ class Custom(ops.PrimitiveWithInfer):
         ...                 c[i0, i1] = c[i0, i1] + (a[i0, i2] * b[i2, i1])
         ...     return c
         >>>
-        >>> class AkgNet(Cell):
-        ...     def __init__(self):
-        ...         super(AkgNet, self).__init__()
-        ...         def infer_func(x, y):
-        ...             return x
-        ...         self.program = ops.Custom(outer_product, out_shape=infer_func, out_dtype=infer_func, \
-        ...                                   func_type="akg")
-        ...     def construct(self, x, y):
-        ...         return self.program(x, y)
+        >>> test_op_hybrid = ops.Custom(outer_product_script)
+        >>> output = test_op_hybrid(input_x, input_y)
+        >>> # the result will be a 16 * 16 tensor with all elements 16
+        >>> print(output.shape)
+        (16, 16)
+        >>> # Example, func_type = "akg"
+        >>> def outer_product(a_1, b_1):
+        ...     d = output_tensor(a_1.shape, a_1.dtype)
+        ...     for i0 in range(a_1.shape[0]):
+        ...         for i1 in range(b_1.shape[1]):
+        ...             d[i0, i1] = 0.0
+        ...             for i2 in range(a.shape[1]):
+        ...                 d[i0, i1] = d[i0, i1] + (a_1[i0, i2] * b_1[i2, i1])
+        ...     return d
         >>>
         >>> # Example, func_type = "tbe"
         >>> square_with_bias_op_info = CustomRegOp() \
@@ -242,14 +330,11 @@ class Custom(ops.PrimitiveWithInfer):
         ...
         ...     te.lang.cce.cce_build_code(sch, config)
         >>>
-        >>> class TbeNet(Cell):
-        ...     def __init__(self):
-        ...         super(TbeNet, self).__init__()
-        ...         self.square_with_bias = ops.Custom(square_with_bias, out_shape=lambda x, _: x, \
-        ...                                            out_dtype=lambda x, _: x, func_type="tbe")
-        ...     def construct(self, x):
-        ...         res = self.square_with_bias(x, 1.0)
-        ...         return res
+        >>> def test_tbe():
+        ...     square_with_bias = ops.Custom(square_with_bias, out_shape=lambda x, _: x, \
+        ...                                   out_dtype=lambda x, _: x, func_type="tbe")
+        ...     res = self.square_with_bias(input_x, 1.0)
+        ...     return res
         >>>
         >>> # Example, func_type = "aicpu"
         >>> resize_bilinear_op_info = CustomRegOp("ResizeBilinear") \
@@ -267,33 +352,24 @@ class Custom(ops.PrimitiveWithInfer):
         ... def resize_bilinear_aicpu():
         ...     return
         >>>
-        >>> class AicpuNet(Cell):
-        ...     def __init__(self):
-        ...         super(AicpuNet, self).__init__()
-        ...         self.resize_bilinear_op = ops.Custom(resize_bilinear_aicpu, out_shape=[1, 1, 9, 9], \
-        ...                                              out_dtype=mstype.float32, func_type="aicpu")
-        ...     def construct(self, x):
-        ...         res = self.resize_bilinear_op(x, True, "aicpu_kernels")
-        ...         return res
+        >>> def test_aicpu(x):
+        ...     resize_bilinear_op = ops.Custom(resize_bilinear_aicpu, out_shape=[1, 1, 9, 9], \
+        ...                                     out_dtype=mstype.float32, func_type="aicpu")
+        ...     res = resize_bilinear_op(x, True, "aicpu_kernels")
+        ...     return res
         >>>
         >>> # Example, func_type = "aot"
-        >>> class AOTSingleOutputNet(Cell):
-        ...     def __init__(self, out_shapes, out_types):
-        ...         super(AOTSingleOutputNet, self).__init__()
-        ...         self.program = ops.Custom("./reorganize.so:CustomReorganize", out_shapes, out_types, "aot")
-        ...     def construct(self, x, y):
-        ...         return self.program(x, y)
+        >>> def test_aot(x, y, out_shapes, out_types):
+        ...     program = ops.Custom("./reorganize.so:CustomReorganize", out_shapes, out_types, "aot")
+        ...     out = program(x, y)
+        ...     return out
         >>>
         >>> # Example, func_type = "pyfunc"
         >>> def func_multi_output(x1, x2):
         ...     return (x1 + x2), (x1 - x2)
         >>>
-        >>> class PyFuncNet(Cell):
-        ...     def __init__(self):
-        ...         super(PyFuncNet, self).__init__()
-        ...         self.func = ops.Custom(func_multi_output, lambda x, _: (x, x), lambda x, _: (x, x), "pyfunc")
-        ...     def construct(self, x1, x2):
-        ...         return self.func(x1, x2)
+        >>> test_pyfunc = ops.Custom(func_multi_output, lambda x, _: (x, x), lambda x, _: (x, x), "pyfunc")
+        >>> output = test_pyfunc(input_x, input_y)
         >>>
         >>> # Example, func_type = "julia"
         >>> # julia code:
@@ -304,32 +380,37 @@ class Custom(ops.PrimitiveWithInfer):
         >>> #   return z
         >>> # end
         >>> # end
-        >>> class JULIASingleOutputNet(Cell):
-        ...     def __init__(self, out_shapes, out_types):
-        ...         super(JULIASingleOutputNet, self).__init__()
-        ...         self.program = ops.Custom("./add.jl:Add:add", out_shapes, out_types, "julia")
-        ...     def construct(self, x, y):
-        ...         return self.program(x, y)
+        >>> def test_julia(x, y, out_shapes, out_types):
+        ...     program = ops.Custom("./add.jl:Add:add", out_shapes, out_types, "julia")
+        ...     out = program(x, y)
+        ...     return out
     """
 
     registered_func = {}
     attr_dict = {}  # Save input_names and attr_names for func.
 
-    def __init__(self, func, out_shape, out_dtype, func_type, bprop=None, reg_info=None):
+    def __init__(self, func, out_shape=None, out_dtype=None, func_type="hybrid", bprop=None, reg_info=None):
         ops.PrimitiveWithInfer.__init__(self, "Custom")
 
         self.supported_targets = ["Ascend", "GPU", "CPU"]
-        self.supported_func_type = ["akg", "tbe", "aicpu", "aot", "pyfunc", "julia"]
+        self.supported_func_type = ["hybrid", "akg", "tbe", "aicpu", "aot", "pyfunc", "julia"]
+        self.log_prefix = "For '{}', 'func_type': {}, 'func': {}".format(self.name, func_type, func)
         self.func = func
         self.func_type = func_type
         self.func_name = ""
         self.uniq_name = ""
         self.imply_path = ""
         self.func_source_str = ""
+        self._func_compile_attrs = {}
+        self._is_ms_hybrid = False
+
         self._check_func()
         self._update_func_info()
         self.add_prim_attr("func_name", self.func_name)
         self.add_prim_attr("uniq_name", self.uniq_name)
+        if self.func_type == "hybrid":
+            self.add_prim_attr("func_compile_attrs", self._func_compile_attrs)
+
         self.add_prim_attr("imply_path", self.imply_path)
         if self.func_type == "pyfunc":
             func_id = id(self.func)
@@ -360,28 +441,12 @@ class Custom(ops.PrimitiveWithInfer):
             else:
                 self.func_type = "hybrid"
                 self._hybrid_func_analyser()
-                if not self.bprop:
-                    self._hybrid_autodiff()
+
+        if not self.bprop and self.func_type == "hybrid":
+            self._hybrid_autodiff(func_type)
+
         self.add_prim_attr("func_type", self.func_type)
         self._update_attr()
-
-    def infer_shape(self, *args):
-        if callable(self.out_shape):
-            return self.out_shape(*args)
-        if self.out_shape:
-            return self.out_shape
-        logger.warning("The function output are empty tuple. Add a placeholder instead. "
-                       "Do not use it as it could be any uninitialized data.")
-        return (1,)
-
-    def infer_dtype(self, *args):
-        if callable(self.out_dtype):
-            return self.out_dtype(*args)
-        if self.out_dtype:
-            return self.out_dtype
-        logger.warning("The function output are empty tuple. Add a placeholder instead. "
-                       "Do not use it as it could be any uninitialized data.")
-        return mstype.int32
 
     def get_bprop(self):
         return self.bprop
@@ -389,37 +454,65 @@ class Custom(ops.PrimitiveWithInfer):
     def _check_julia_func(self):
         """Check the validity of julia func"""
         if not isinstance(self.func, str):
-            raise TypeError("{} func should be of type str, but got {}".format(self.func_type, type(self.func)))
+            raise TypeError("{}, 'func' must be of type str, but got {}".format(self.log_prefix, type(self.func)))
         if self.func.count(':') != 2:
-            raise Exception("func format in julia custom op should be file:module:func.")
-        file, module, func = self.func.split(':')
-        with open(file, 'r') as f:
+            raise ValueError("{}, the format of 'func' must be file:module:func".format(self.log_prefix))
+        source_file, module, func = self.func.split(':')
+        with open(source_file, 'r') as f:
             jl = f.read()
             if 'module ' + module not in jl:
-                raise Exception("module: " + module + " not found!!!")
+                raise Exception("{}, module {} is not found in source file {}!"
+                                .format(self.log_prefix, module, source_file))
             if 'function ' + func not in jl:
-                raise Exception("function: " + func + " not found!!!")
+                raise Exception("{}, function {} is not found in source file {}!"
+                                .format(self.log_prefix, func, source_file))
 
     def _check_func(self):
         """Check the validity of func_type and type of func"""
         if self.func_type not in self.supported_func_type:
-            raise ValueError("func_type should be one of {}, but got {}"
-                             .format(self.supported_func_type, self.func_type))
+            raise ValueError("{}, 'func_type' must be one of {}, but got {}"
+                             .format(self.log_prefix, self.supported_func_type, self.func_type))
         if self.func_type == "aot":
             if not isinstance(self.func, str):
-                raise TypeError("{} func should be of type str, but got {}".format(self.func_type, type(self.func)))
+                raise TypeError("{}, 'func' must be of type str, but got {}".format(
+                    self.log_prefix, type(self.func)))
+            file_name_list = self.func.split(":")
+            if len(file_name_list) != 2:
+                raise TypeError(
+                    "{}, 'func' should be like 'file_name:func_name', but got {}".format(
+                        self.log_prefix, self.func))
+            if not file_name_list[0].endswith("so"):
+                file_path = _compile_aot(file_name_list[0])
+                self.func = file_path + ":" + file_name_list[1]
+
         elif self.func_type == "julia":
             self._check_julia_func()
+        elif self.func_type == "hybrid":
+            if not hasattr(self.func, "ms_hybrid_flag"):
+                raise TypeError("{}, 'func' must be a function decorated by ms_hybrid".format(self.log_prefix))
+            self._is_ms_hybrid = True
+            self._func_compile_attrs = getattr(self.func, "compile_attrs", {})
+        elif self.func_type == "akg":
+            if hasattr(self.func, "ms_hybrid_flag"):
+                logger.warning("{}. To have a better user experience, the mode hybrid is suggested "
+                               "for the input function with decorator @ms_hybrid. "
+                               "To enable this mode, set the 'func_type' to be \"hybrid\"".format(self.log_prefix))
+        elif self.func_type == "pyfunc":
+            if hasattr(self.func, "ms_hybrid_flag"):
+                logger.warning("{}. Now you are using the function with decorator @ms_hybrid in the mode pyfunc. "
+                               "The kernel will be executed as a native python function, which might lead to "
+                               "low efficiency. To accelerate the kernel, set the 'func_type' to be \"ms_hybrid\""
+                               .format(self.log_prefix))
         else:
             if not callable(self.func):
-                raise TypeError("{} func should be of type function, but got {}"
-                                .format(self.func_type, type(self.func)))
+                raise TypeError("{}, 'func' must be of type function, but got {}"
+                                .format(self.log_prefix, type(self.func)))
 
     def _update_func_info(self):
         """Update information of func"""
         if callable(self.func):
-            # Get the original function if func is decorated
-            if "__wrapped__" in self.func.__dict__:
+            # For the func_type other then hybrid, get the original function if func is decorated
+            if "__wrapped__" in self.func.__dict__ and not self.func_type in ["hybrid", "pyfunc"]:
                 self.func = self.func.__dict__["__wrapped__"]
             # func name
             self.func_name = self.func.__name__
@@ -430,6 +523,16 @@ class Custom(ops.PrimitiveWithInfer):
             index = self.func_source_str.find("def ")
             if index != -1:
                 self.func_source_str = self.func_source_str[index:]
+
+            if self._is_ms_hybrid:
+                # static check for the Hybrid DSL in hybrid
+                root = ast.parse(self.func_source_str)
+                inplace_assign_output = determine_variable_usage(root, self.func_name)
+                if inplace_assign_output:
+                    self.add_prim_attr("inplace_assign_output",
+                                       " ".join((str(j) for i in inplace_assign_output for j in i)))
+                self.add_prim_attr('func_source_str', self.func_source_str)
+
             # unique func name
             sha256 = hashlib.sha256()
             sha256.update(self.imply_path.encode("utf-8"))
@@ -442,7 +545,8 @@ class Custom(ops.PrimitiveWithInfer):
             # uniq func name
             self.uniq_name = self.name + "_" + self.func_name
         else:
-            raise TypeError("func should be of type function or str, but got {}".format(type(self.func)))
+            raise TypeError("For '{}', 'func' must be of type function or str, but got {}"
+                            .format(self.name, type(self.func)))
 
     def _register_info(self, info):
         """Register reg_info."""
@@ -450,7 +554,9 @@ class Custom(ops.PrimitiveWithInfer):
         if reg_info is None and hasattr(self.func, "reg_info"):
             reg_info = getattr(self.func, "reg_info")
         if self.func_type == "aicpu" and reg_info is None:
-            raise ValueError("custom aicpu ops must set reg_info, but current reg_info is None.")
+            raise ValueError("{}, the registration information must be set, but current is None. Use 'CustomRegOp' to "
+                             "generate the registration information, then pass it to 'reg_info'"
+                             .format(self.log_prefix))
         reg_info_list = self._get_expanded_list(reg_info)
         for reg_info in reg_info_list:
             if not isinstance(reg_info, (str, dict)):
@@ -463,6 +569,16 @@ class Custom(ops.PrimitiveWithInfer):
                 for i in reg_info["dtype_format"]:
                     new_dtype_format.append(i + (DataType.I32_Default,))
                 reg_info["dtype_format"] = new_dtype_format
+            if isinstance(reg_info["outputs"], list):
+                for i, item in enumerate(reg_info["outputs"]):
+                    output_name_list = []
+                    if isinstance(item, dict) and item.get("name") is not None:
+                        output_name_list.append(reg_info["outputs"][i]["name"])
+                    self.add_prim_attr("output_names", output_name_list)
+
+            if isinstance(reg_info.get("op_name"), str):
+                self.add_prim_attr("reg_op_name", reg_info.get("op_name"))
+
             target = self._get_target(reg_info)
             # Reg info for func is only registered once for a certain target
             if self._has_registered(target):
@@ -472,7 +588,10 @@ class Custom(ops.PrimitiveWithInfer):
             reg_info_str = json.dumps(reg_info)
             op_lib = Oplib()
             if not op_lib.reg_op(reg_info_str, self.imply_path):
-                raise ValueError('Invalid reg info {}: {}\n'.format(self.imply_path, reg_info_str))
+                raise ValueError("{}, the registration information is registered failed. Use 'CustomRegOp' to "
+                                 "generate the registration information, then pass it to 'reg_info' or use "
+                                 "'custom_info_register' to bind it to 'func' if 'func' is a function."
+                                 .format(self.log_prefix))
             self._save_attr(reg_info)
             self._save_register_status(target)
 
@@ -525,7 +644,10 @@ class Custom(ops.PrimitiveWithInfer):
     def _reformat_reg_info(self, reg_info, target):
         """Reformat registration information."""
         if not isinstance(reg_info, dict):
-            raise TypeError("reg_info should be of type dict, but got {}".format(type(reg_info)))
+            raise TypeError("{}, the registration information must be of type dict, but got {} with type {}. Use "
+                            "'CustomRegOp' to generate the registration information, then pass it to 'reg_info' or "
+                            "use 'custom_info_register' to bind it to 'func' if 'func' is a function."
+                            .format(self.log_prefix, reg_info, type(reg_info)))
         reg_info["op_name"] = self._get_op_name(reg_info)
         reg_info["imply_type"] = self._get_imply_type(reg_info, target)
         if not isinstance(reg_info.get("fusion_type"), str) or not reg_info["fusion_type"].strip():
@@ -537,7 +659,7 @@ class Custom(ops.PrimitiveWithInfer):
                     if isinstance(item, dict) and item.get("value") is None:
                         reg_info["attr"][i]["value"] = "all"
             reg_info["async_flag"] = reg_info.get("async_flag", False)
-            reg_info["binfile_name"] = self.func_name + ".so"
+            reg_info["binfile_name"] = "%s.so" % self.func_name
             reg_info["compute_cost"] = reg_info.get("compute_cost", 10)
             reg_info["kernel_name"] = self.func_name
             reg_info["partial_flag"] = reg_info.get("partial_flag", True)
@@ -546,6 +668,12 @@ class Custom(ops.PrimitiveWithInfer):
         if reg_info["imply_type"] == "AKG":
             target_to_processor = {"Ascend": "AiCore", "GPU": "CUDA", "CPU": "CPU"}
             reg_info["processor"] = reg_info.get("processor", target_to_processor.get(target))
+        if self.func_type == "aot":
+            if reg_info.get("attr") is not None and isinstance(reg_info["attr"], list):
+                for i, item in enumerate(reg_info["attr"]):
+                    if isinstance(item, dict) and item.get("value") is not None:
+                        self.add_prim_attr(reg_info["attr"][i]["name"], reg_info["attr"][i]["value"])
+                reg_info["attr"] = []
         return reg_info
 
     def _get_target(self, reg_info):
@@ -568,7 +696,8 @@ class Custom(ops.PrimitiveWithInfer):
             func_type_to_target = {"tbe": "Ascend", "pyfunc": "CPU"}
             target = func_type_to_target.get(self.func_type)
         if target not in self.supported_targets:
-            raise ValueError("target should be one of {}, but got {}".format(self.supported_targets, target))
+            raise ValueError("{}, target set in registration information must be one of {}, but got {}"
+                             .format(self.log_prefix, self.supported_targets, target))
         return target
 
     def _get_imply_type(self, reg_info, target):
@@ -578,8 +707,8 @@ class Custom(ops.PrimitiveWithInfer):
                 reg_info["imply_type"].strip():
             return reg_info["imply_type"]
         # Infer imply_type from func_type
-        func_type_to_imply_type = {"akg": "AKG", "tbe": "TBE", "aicpu": "AiCPU", "aot": target, "pyfunc": target,
-                                   "julia": target}
+        func_type_to_imply_type = {"hybrid": "AKG", "akg": "AKG", "tbe": "TBE", "aicpu": "AiCPU", "aot": target,
+                                   "pyfunc": target, "julia": target}
         return func_type_to_imply_type.get(self.func_type, "AKG")
 
     def _save_attr(self, reg_info):
@@ -622,15 +751,13 @@ class Custom(ops.PrimitiveWithInfer):
             else:
                 prev_input_names = func_attr.get("input_names")
                 prev_attr_names = func_attr.get("attr_names")
-        if not isinstance(prev_input_names, list):
-            raise TypeError("func {}: previous saved input_names should be a list, but got {}"
-                            .format(self.func, type(prev_input_names)))
         if len(input_names) != len(prev_input_names):
-            raise ValueError("func {}: input_names's length {} is different from previous saved one: {}"
-                             .format(self.func, len(input_names), len(prev_input_names)))
+            raise ValueError("{}, length of input names set in registration information must be the same as previous "
+                             "saved one, but got {} vs {}"
+                             .format(self.log_prefix, len(input_names), len(prev_input_names)))
         if attr_names != prev_attr_names:
-            raise ValueError("func {}: attr_names {} is different from previous saved one: {}"
-                             .format(self.func, attr_names, prev_attr_names))
+            raise ValueError("{}, attr names set in registration information must be the same as previous saved one, "
+                             "but got {} vs {}".format(self.log_prefix, attr_names, prev_attr_names))
 
     def _add_prim_target(self):
         """Add primitive_target to primitive's attr."""
@@ -638,26 +765,34 @@ class Custom(ops.PrimitiveWithInfer):
         if self.func_type == "pyfunc":
             self.add_prim_attr("primitive_target", "CPU")
             if registered_targets and registered_targets != ["CPU"]:
-                logger.warning("CustomPyfunc only supports CPU platform, but gets registered target as {}."
-                               "We will run CustomPyfunc on CPU".format(registered_targets))
+                logger.warning("{}, only supports CPU platform, but got registered target {}. "
+                               "We will run it on CPU".format(self.log_prefix, registered_targets))
         elif self.func_type == "aot":
             if len(registered_targets) != 1:
-                logger.info("Target of CustomAOT will be set according to context.")
+                logger.info("{}, target will be set according to context.".format(self.log_prefix))
             elif registered_targets == ["GPU"]:
                 self.add_prim_attr("primitive_target", "GPU")
             elif registered_targets == ["CPU"]:
                 self.add_prim_attr("primitive_target", "CPU")
         elif self.func_type == "julia":
             self.add_prim_attr("primitive_target", "CPU")
-            if registered_targets and registered_targets != ["CPU"]:
-                logger.warning("CustomJulia only supports CPU platform, but gets registered target as {}."
-                               "We will run CustomJulia on CPU".format(registered_targets))
+            device_target = context.get_context('device_target')
+            if device_target == "CPU":
+                pass
+            elif device_target == "GPU" and registered_targets and registered_targets == ["CPU"]:
+                logger.warning("{}, only supports CPU platform, but got registered target {}. "
+                               "We will run it on CPU".format(self.log_prefix, registered_targets))
+            else:
+                raise ValueError("{}, only supports CPU platform, but got target {}."
+                                 .format(self.log_prefix, device_target))
 
     def _update_attr(self):
         """Add input_names, attr_names, primitive_target to primitive's attr."""
         # add input_names, attr_names
         func_attr = {}
         if callable(self.func):
+            inputs_num = len(inspect.signature(self.func).parameters)
+            self.add_prim_attr("inputs_num", inputs_num)
             func_attr = getattr(self.func, "func_attr", None)
         elif isinstance(self.func, str):
             func_attr = Custom.attr_dict.get(self.func)
@@ -675,13 +810,14 @@ class Custom(ops.PrimitiveWithInfer):
         else:
             self.add_prim_attr("autodiff", False)
 
-    def _hybrid_autodiff(self):
+    def _hybrid_autodiff(self, input_func_type):
         """generate backward op for a custom hybrid op"""
         inputs_num = len(inspect.signature(self.func).parameters)
         if inputs_num == 0:
-            logger.warning("Function with no input has no backward op.")
+            logger.warning("{}, 'func' with no input has no backward operator.".format(self.log_prefix))
         elif inputs_num > 10:
-            logger.warning("Currently autodiff for function with more than 10 inputs is not supported.")
+            logger.warning("{}, currently automatic differentiation for 'func' with more than 10 inputs is not "
+                           "supported.".format(self.log_prefix))
         else:
             grad_func = autodiff_bprop(inputs_num)
 
@@ -690,14 +826,16 @@ class Custom(ops.PrimitiveWithInfer):
 
             setattr(infer_func, "type", "autodiff")
             op = Custom(func=self.func, out_shape=infer_func, out_dtype=infer_func,
-                        func_type="akg", bprop=True)
+                        func_type=input_func_type, bprop=True)
             self.bprop = grad_func(op)
 
     def _hybrid_func_analyser(self):
         """analyze hybrid source string and add corresponding attrs."""
         args = {val: idx for idx, val in enumerate(list(inspect.signature(self.func).parameters))}
-        if self.func_source_str.count('return') != 1:
-            logger.warning("Hybrid function code should have only one 'return' syntax.")
+        return_num = self.func_source_str.count('return')
+        if return_num != 1:
+            logger.warning("{}, source code of 'func' should have only one 'return' syntax, but got {}"
+                           .format(self.log_prefix, return_num))
         else:
             sentences = [s for s in self.func_source_str.split('\n') if s.count("return") == 1]
             symbols = re.sub(r"return|\s|\[|\]|\(|\)", "", sentences[-1]).split(',')
@@ -706,4 +844,90 @@ class Custom(ops.PrimitiveWithInfer):
 
             if any(i[1] != -1 for i in inplace_assign_output):
                 self.add_prim_attr("inplace_assign_output", " ".join(
-                    [str(j) for i in inplace_assign_output for j in i]))
+                    (str(j) for i in inplace_assign_output for j in i)))
+
+    def _auto_infer(self, *args):
+        """
+        the automatic infer function for functions with @ms_hybrid decorator
+        """
+        fake_input = []
+        enable_infer_value = True
+        for arg in args:
+            if arg["value"] is not None:
+                fake_input.append(arg["value"].asnumpy())
+            else:
+                arg_dtype = arg["dtype"]
+                # if any value is missing from input, disable infer value
+                enable_infer_value = False
+                if isinstance(arg_dtype, mstype.tensor_type):
+                    arg_dtype = arg_dtype.element_type()
+                fake_arg = np.zeros(arg["shape"]).astype(
+                    mstype.dtype_to_nptype(arg_dtype))
+                fake_input.append(fake_arg)
+
+        fake_output = self.func(*fake_input)
+
+        if hasattr(fake_output, 'shape'):
+            infer_shape = fake_output.shape
+            infer_dtype = mstype.tensor_type(mstype.pytype_to_dtype(fake_output.dtype))
+        else:
+            infer_shape = (1,)
+            infer_dtype = mstype.pytype_to_dtype(fake_output.dtype)
+
+        infer_value = Tensor(fake_output) if enable_infer_value else None
+
+        return infer_shape, infer_dtype, infer_value
+
+    def __infer__(self, *args):
+        if callable(self.out_shape):
+            infer_shape = self.out_shape(*(x["shape"] for x in args))
+        else:
+            infer_shape = self.out_shape
+
+        if callable(self.out_dtype):
+            infer_dtype = self.out_dtype(*(x["dtype"] for x in args))
+        else:
+            infer_dtype = self.out_dtype
+
+        infer_value = None
+
+        # deal with the case of ms script
+        # enable auto infer function if any infer information is missing
+        if self._is_ms_hybrid and (infer_dtype is None or infer_shape is None):
+            logger.warning("{}, 'out_shape' or 'out_dtype' is None, infer the output shape and output dtype "
+                           "automatically. There might be some Python RuntimeWarning but it wouldn't influence the "
+                           "result.".format(self.log_prefix))
+
+            auto_infer_result = self._auto_infer(*args)
+
+            # use automatically inferred shape/dtype if the input infer values are null
+            infer_shape = auto_infer_result[0] if infer_shape is None else infer_shape
+            infer_dtype = auto_infer_result[1] if infer_dtype is None else infer_dtype
+            infer_value = auto_infer_result[2]
+
+        # deal with case that the custom op is of type pyfunc with empty output
+        if self.func_type == "pyfunc":
+            if infer_shape == ():
+                logger.warning("{}, 'out_shape' is an empty tuple. Add a placeholder instead. "
+                               "Not recommend to use it as it could be any uninitialized data.".format(self.log_prefix))
+                infer_shape = (1,)
+            if infer_dtype == ():
+                logger.warning("{}, 'out_dtype' is an empty tuple. Add a placeholder instead. "
+                               "Not recommend to use it as it could be any uninitialized data.".format(self.log_prefix))
+                infer_dtype = mstype.int32
+
+        # after all automatic infer information fulfillment, throw error if infer_shape/infer_dtype is still None
+        if not isinstance(infer_shape, (tuple, list)):
+            raise TypeError("{}, 'out_shape' must be one of [tuple, list, function], but got {}"
+                            .format(self.log_prefix, type(infer_shape)))
+
+        if not isinstance(infer_dtype, (typing.Type, tuple, list)):
+            raise TypeError("{}, 'out_dtype' must be one of [mindspore.dtype, tuple, list, function], but got {}"
+                            .format(self.log_prefix, type(infer_dtype)))
+
+        out = {
+            "shape": infer_shape,
+            "dtype": infer_dtype,
+            "value": infer_value,
+        }
+        return out

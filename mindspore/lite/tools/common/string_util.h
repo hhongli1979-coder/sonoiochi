@@ -33,6 +33,8 @@ int EraseQuotes(std::string *input_string);
 
 std::vector<std::string> SplitStringToVector(const std::string &raw_str, const char &delimiter);
 
+std::vector<std::string> SplitStringToVector(const std::string &raw_str, const std::string &delimiter);
+
 bool ConvertIntNum(const std::string &str, int *value);
 
 bool ConvertDoubleNum(const std::string &str, double *value);
@@ -40,6 +42,8 @@ bool ConvertDoubleNum(const std::string &str, double *value);
 bool ConvertBool(std::string str, bool *value);
 
 bool ConvertDoubleVector(const std::string &str, std::vector<double> *value);
+
+size_t Hex2ByteArray(const std::string &hex_str, unsigned char *byte_array, size_t max_len);
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_TOOLS_STRING_UTIL_H_

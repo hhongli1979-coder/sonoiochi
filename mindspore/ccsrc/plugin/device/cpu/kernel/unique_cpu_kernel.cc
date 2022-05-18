@@ -19,25 +19,32 @@
 
 namespace mindspore {
 namespace kernel {
+namespace {
 constexpr size_t kBucketSortThreshold = 100000;
+constexpr size_t kWorkSpaceNum = 3;
+constexpr size_t kOutputNum = 2;
+constexpr size_t kWorkSpaceIndex = 2;
+}  // namespace
+
 void UniqueCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
+  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
   node_wpt_ = kernel_node;
-  auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+  auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
   if (input_shape.size() != 1) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input should be 1D, but got "
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input must be 1D, but got "
                       << input_shape.size() << "D";
   }
   input_size_ = input_shape[0];
   dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
-  if (AnfAlgo::HasNodeAttr(SORTED, kernel_node)) {
-    sorted_ = AnfAlgo::GetNodeAttr<bool>(kernel_node, SORTED);
+  if (common::AnfAlgo::HasNodeAttr(SORTED, kernel_node)) {
+    sorted_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, SORTED);
   }
+  is_need_retrieve_output_shape_ = true;
 }
 
 void UniqueCpuKernelMod::InitInputOutputSize(const CNodePtr &kernel_node) {
-  NativeCpuKernelMod::InitInputOutputSize(kernel_node);
+  DeprecatedNativeCpuKernelMod::InitInputOutputSize(kernel_node);
   (void)workspace_size_list_.emplace_back(input_size_ * sizeof(int64_t));
   (void)workspace_size_list_.emplace_back(input_size_ * sizeof(int64_t));
   (void)workspace_size_list_.emplace_back(input_size_ * sizeof(int64_t));
@@ -54,9 +61,10 @@ bool UniqueCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
     LaunchKernel<float, int>(inputs, workspace, outputs);
   } else {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the dtype of input should be float16, float32, int32, or int64, but got "
+                      << "', the dtype of input must be float16, float32, int32, or int64, but got "
                       << TypeIdToType(dtype_)->ToString();
   }
+
   if (!node_wpt_.expired()) {
     auto node_ = node_wpt_.lock();
     if (!node_) {
@@ -64,12 +72,13 @@ bool UniqueCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
     }
     std::vector<size_t> out_shape;
     (void)out_shape.emplace_back(output_size_);
-    size_t output_num = AnfAlgo::GetOutputTensorNum(node_);
+    size_t output_num = common::AnfAlgo::GetOutputTensorNum(node_);
     std::vector<TypeId> dtypes(output_num);
     for (size_t i = 0; i < output_num; i++) {
       dtypes[i] = AnfAlgo::GetOutputDeviceDataType(node_, i);
     }
-    AnfAlgo::SetOutputInferTypeAndShape(dtypes, {out_shape, AnfAlgo::GetOutputInferShape(node_, 1)}, node_.get());
+    common::AnfAlgo::SetOutputInferTypeAndShape(dtypes, {out_shape, common::AnfAlgo::GetOutputInferShape(node_, 1)},
+                                                node_.get());
   }
   return true;
 }
@@ -82,24 +91,24 @@ void UniqueCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, con
   }
   if (inputs.size() < 1) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the number of inputs should be greater than 0, but got: " << inputs.size();
+                      << "', the number of inputs must be greater than 0, but got: " << inputs.size();
   }
-  if (workspace.size() < 3) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the number of workspaces should be greater than 2, but got: " << workspace.size();
+  if (workspace.size() < kWorkSpaceNum) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of workspaces can not be less than " << kWorkSpaceNum
+                      << ", but got: " << workspace.size();
   }
-  if (outputs.size() < 2) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the number of outputs should be greater than 1, but got: " << outputs.size();
+  if (outputs.size() < kOutputNum) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs can not be less than " << kOutputNum
+                      << ", but got: " << outputs.size();
   }
   auto params = std::make_shared<UniqueParam<DataType, IndexType>>();
   params->input_ = reinterpret_cast<DataType *>(inputs[0]->addr);
   params->input_idx_ = reinterpret_cast<IndexType *>(workspace[0]->addr);
   params->workspace_ = reinterpret_cast<DataType *>(workspace[1]->addr);
-  params->workspace_idx_ = reinterpret_cast<IndexType *>(workspace[2]->addr);
+  params->workspace_idx_ = reinterpret_cast<IndexType *>(workspace[kWorkSpaceIndex]->addr);
   params->output_ = reinterpret_cast<DataType *>(outputs[0]->addr);
   params->inverse_idx_ = reinterpret_cast<IndexType *>(outputs[1]->addr);
-  params->input_size_ = static_cast<IndexType>(input_size_);
+  params->input_size_ = input_size_;
   params->output_size_ = 0;
 
   params->thread_num_ = common::ThreadPool::GetInstance().GetSyncRunThreadNum();
@@ -116,5 +125,7 @@ void UniqueCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, con
   }
   output_size_ = static_cast<size_t>(params->output_size_);
 }
+
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Unique, UniqueCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

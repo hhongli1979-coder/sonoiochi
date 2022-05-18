@@ -28,7 +28,7 @@
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class BiasAddGpuKernelMod : public NativeGpuKernelMod {
+class BiasAddGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   BiasAddGpuKernelMod() { ResetResource(); }
   ~BiasAddGpuKernelMod() override { DestroyResource(); }
@@ -58,11 +58,11 @@ class BiasAddGpuKernelMod : public NativeGpuKernelMod {
     return true;
   }
   bool Init(const CNodePtr &kernel_node) override {
-    kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
+    kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
     kernel_node_ = kernel_node;
     InitResource();
     cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(AnfAlgo::GetInputDeviceDataType(kernel_node, 0)));
-    auto x_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    auto x_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     auto num_dims = x_shape.size();
     is_null_input_ = CHECK_SHAPE_NULL(x_shape, kernel_name_, "input_x");
     if (is_null_input_) {
@@ -78,7 +78,7 @@ class BiasAddGpuKernelMod : public NativeGpuKernelMod {
     std::string format = GetAttr<std::string>(kernel_node, "format");
     string::size_type pos = format.find("C");
     if (pos == std::string::npos || pos >= num_dims) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', 'C' character should be in 'format', but got " << format;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', 'C' character must be in 'format', but got " << format;
     }
 
     // Expand to 4 dims for cudnnSetTensorNdDescriptorEx.

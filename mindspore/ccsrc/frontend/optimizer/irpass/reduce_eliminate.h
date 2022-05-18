@@ -53,6 +53,14 @@ class ReduceOneEliminater : public AnfVisitor {
         return nullptr;
       }
 
+      // if node has keep_alive attr, it would not be eliminated.
+      if (IsPrimitiveCNode(node, prim::kPrimReduceMean)) {
+        if (prim->HasAttr("keep_alive") && GetValue<bool>(prim->GetAttr("keep_alive"))) {
+          MS_LOG(INFO) << "keep node " << node->fullname_with_scope() << " alive";
+          return nullptr;
+        }
+      }
+
       // consider keep_dims
       auto keep_dims = prim->GetAttr("keep_dims");
       auto is_keep_dims = GetValue<bool>(keep_dims);
@@ -82,7 +90,7 @@ class ReduceOneEliminater : public AnfVisitor {
       }
 
       auto new_shape = std::make_shared<ValueTuple>(elements);
-      auto reshape_op = prim::GetPythonOps("reshape", "mindspore.ops.functional")->cast<PrimitivePtr>();
+      auto reshape_op = prim::GetPythonOps("reshape_", "mindspore.ops.functional")->cast<PrimitivePtr>();
       auto node_abstract = node->abstract();
       // handle auto_parallel get nullptr abstract
       if (node_abstract != nullptr) {

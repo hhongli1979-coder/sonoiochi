@@ -62,7 +62,7 @@ void ConnectionPool::ResetAllConnMetrics() {
 void ConnectionPool::DeleteConnection(const std::string &dst_url) {
   Connection *conn = FindConnection(dst_url);
   if (conn != nullptr) {
-    MS_LOG(INFO) << "unLink fd:" << conn->socket_fd << ",to:" << dst_url;
+    MS_LOG(INFO) << "Delete tcp connection to:" << dst_url;
     CloseConnection(conn);
   }
 }
@@ -195,14 +195,10 @@ bool ConnectionPool::ReverseConnInfo(int fromFd, int toFd) {
   return true;
 }
 
-ConnectionPool::~ConnectionPool() {
-  try {
-    DeleteAllConnections(&local_conns_);
-    DeleteAllConnections(&remote_conns_);
-    DeleteAllConnInfos();
-  } catch (...) {
-    MS_LOG(ERROR) << "Failed to release resource for connection pool.";
-  }
+void ConnectionPool::Finalize() {
+  DeleteAllConnections(&local_conns_);
+  DeleteAllConnections(&remote_conns_);
+  DeleteAllConnInfos();
 }
 }  // namespace rpc
 }  // namespace distributed

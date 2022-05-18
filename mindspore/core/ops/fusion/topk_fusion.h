@@ -19,26 +19,21 @@
 #include <vector>
 
 #include "ops/topk.h"
-#include "ops/op_utils.h"
-#include "utils/check_convert_utils.h"
+#include "mindapi/base/types.h"
 
 namespace mindspore {
 namespace ops {
 constexpr auto kNameTopKFusion = "TopKFusion";
 /// \brief TopKFusion defined TopK operator prototype of lite.
-class MS_CORE_API TopKFusion : public TopK {
+class MIND_API TopKFusion : public TopK {
  public:
+  MIND_API_BASE_MEMBER(TopKFusion);
   /// \brief Constructor.
   TopKFusion() : TopK(kNameTopKFusion) {}
 
-  /// \brief Destructor.
-  ~TopKFusion() = default;
-
-  MS_DECLARE_PARENT(TopKFusion, TopK);
-
   /// \brief Method to init the op's attributes.
   ///
-  /// \param[in] sorted Define a boolean value indicate whether the output should be sorted.
+  /// \param[in] sorted Define a boolean value indicate whether the output must be sorted.
   /// \param[in] axis Define the operation axis, which is no use now, but the default is the last dimension.
   /// \param[in] largest Define the number of largest value along with the axis, which is not attribute now, but the
   ///            second input of this operation.

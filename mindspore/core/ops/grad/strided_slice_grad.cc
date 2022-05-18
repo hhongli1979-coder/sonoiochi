@@ -22,7 +22,8 @@
 #include <vector>
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -36,7 +37,7 @@ void CheckSliceType(const AbstractBasePtr &input_arg, const std::string &arg_nam
     (void)CheckAndConvertUtils::CheckTensorTypeValid(arg_name, input_arg->BuildType(), {kInt64}, prim_name);
     return;
   }
-  MS_EXCEPTION(TypeError) << "For StridedSlice, begin, end and stride must be tuple or Tensor.";
+  MS_EXCEPTION(TypeError) << "For 'StridedSlice',  'begin', 'end' and 'stride' must be a tuple or Tensor.";
 }
 
 abstract::ShapePtr StridedSliceGradInferShape(const PrimitivePtr &primitive,
@@ -57,7 +58,7 @@ abstract::ShapePtr StridedSliceGradInferShape(const PrimitivePtr &primitive,
   }
 
   if (!shapex->isa<abstract::AbstractTensor>()) {
-    MS_EXCEPTION(TypeError) << "For StridedSliceGrad, shapex must be tuple or Tensor.";
+    MS_EXCEPTION(TypeError) << "For 'StridedSliceGrad', 'shapex' must be tuple or Tensor.";
   }
 
   if (shape_value->isa<tensor::Tensor>()) {
@@ -68,21 +69,25 @@ abstract::ShapePtr StridedSliceGradInferShape(const PrimitivePtr &primitive,
   // shape_value is AnyValue
   auto shapex_shape = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, shape_index);
   if (shapex_shape->shape().size() != 1) {
-    MS_EXCEPTION(ValueError) << "For StridedSliceGrad, shapex must be 1-D.";
+    MS_EXCEPTION(ValueError) << "For 'StridedSliceGrad', 'shapex' must be 1-D, but got: "
+                             << shapex_shape->shape().size() << "-D.";
   }
   auto shapex_len = LongToSize(shapex_shape->shape()[0]);
   auto abstract_tensor = shapex->cast<abstract::AbstractTensorPtr>();
   auto shape_min_value = abstract_tensor->get_min_value();
   auto shape_max_value = abstract_tensor->get_max_value();
   if (shape_min_value == nullptr || shape_max_value == nullptr) {
-    MS_LOG(EXCEPTION) << "Max_value or min value of shapex can not be empty when shapex is not a constant.";
+    MS_LOG(EXCEPTION) << "For '" << prim_name
+                      << "', max value or min value of 'shapex' can not be empty when 'shapex' is not a constant.";
   }
 
   auto shape_max = GetValue<std::vector<int64_t>>(shape_max_value);
   auto shape_min = GetValue<std::vector<int64_t>>(shape_min_value);
   if (shape_max.size() != shapex_len || shape_min.size() != shapex_len) {
-    MS_LOG(EXCEPTION) << "For " << prim_name << ", shapex's min value size: " << shape_min.size()
-                      << ", or max value size: " << shape_max.size() << ", not match with shapex size: " << shapex_len;
+    MS_LOG(EXCEPTION)
+      << "For '" << prim_name
+      << "', shapex's min value size and max value size must match with shapex size. But got min value size: "
+      << shape_min.size() << ",  max value size: " << shape_max.size() << ", shapex size: " << shapex_len << ".";
   }
   for (size_t i = 0; i < shapex_len; i++) {
     if (shape_min[i] == shape_max[i]) {
@@ -115,6 +120,7 @@ TypePtr StridedSliceGradInferType(const PrimitivePtr &primitive, const std::vect
 }
 }  // namespace
 
+MIND_API_OPERATOR_IMPL(StridedSliceGrad, BaseOperator);
 AbstractBasePtr StridedSliceGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                       const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -127,7 +133,7 @@ AbstractBasePtr StridedSliceGradInfer(const abstract::AnalysisEnginePtr &, const
 
 void StridedSliceGrad::set_begin_mask(int64_t begin_mask) {
   (void)CheckAndConvertUtils::CheckInteger(kBeginMask, begin_mask, kGreaterEqual, 0, this->name());
-  (void)this->AddAttr(kBeginMask, MakeValue(begin_mask));
+  (void)this->AddAttr(kBeginMask, api::MakeValue(begin_mask));
 }
 int64_t StridedSliceGrad::get_begin_mask() const {
   auto value_ptr = GetAttr(kBeginMask);
@@ -136,7 +142,7 @@ int64_t StridedSliceGrad::get_begin_mask() const {
 }
 void StridedSliceGrad::set_end_mask(int64_t end_mask) {
   (void)CheckAndConvertUtils::CheckInteger(kEndMask, end_mask, kGreaterEqual, 0, this->name());
-  (void)this->AddAttr(kEndMask, MakeValue(end_mask));
+  (void)this->AddAttr(kEndMask, api::MakeValue(end_mask));
 }
 int64_t StridedSliceGrad::get_end_mask() const {
   auto value_ptr = GetAttr(kEndMask);
@@ -147,10 +153,11 @@ void StridedSliceGrad::set_ellipsis_mask(int64_t ellipsis_mask) {
   std::bitset<sizeof(int64_t) * 8> bs(ellipsis_mask);
   std::ostringstream buffer;
   if (bs.count() > 1) {
-    buffer << "For" << this->name() << ", only support one ellipsis in the index, but got " << this->get_end_mask();
+    buffer << "For" << this->name() << ", only support one ellipsis in the index, but got " << this->get_end_mask()
+           << ".";
     MS_EXCEPTION(ValueError) << buffer.str();
   }
-  (void)this->AddAttr(kEllipsisMask, MakeValue(ellipsis_mask));
+  (void)this->AddAttr(kEllipsisMask, api::MakeValue(ellipsis_mask));
 }
 int64_t StridedSliceGrad::get_ellipsis_mask() const {
   auto value_ptr = GetAttr(kEllipsisMask);
@@ -158,7 +165,7 @@ int64_t StridedSliceGrad::get_ellipsis_mask() const {
 }
 void StridedSliceGrad::set_new_axis_mask(int64_t new_axis_mask) {
   (void)CheckAndConvertUtils::CheckInteger(kNewAxisMask, new_axis_mask, kGreaterEqual, 0, this->name());
-  (void)this->AddAttr(kNewAxisMask, MakeValue(new_axis_mask));
+  (void)this->AddAttr(kNewAxisMask, api::MakeValue(new_axis_mask));
 }
 int64_t StridedSliceGrad::get_new_axis_mask() const {
   auto value_ptr = GetAttr(kNewAxisMask);
@@ -166,7 +173,7 @@ int64_t StridedSliceGrad::get_new_axis_mask() const {
 }
 void StridedSliceGrad::set_shrink_axis_mask(int64_t shrink_axis_mask) {
   (void)CheckAndConvertUtils::CheckInteger(kShrinkAxisMask, shrink_axis_mask, kGreaterEqual, 0, this->name());
-  (void)this->AddAttr(kShrinkAxisMask, MakeValue(shrink_axis_mask));
+  (void)this->AddAttr(kShrinkAxisMask, api::MakeValue(shrink_axis_mask));
 }
 int64_t StridedSliceGrad::get_shrink_axis_mask() const {
   auto value_ptr = GetAttr(kShrinkAxisMask);

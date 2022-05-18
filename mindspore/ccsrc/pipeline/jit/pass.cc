@@ -34,13 +34,14 @@
 #include "frontend/optimizer/irpass.h"
 #include "frontend/optimizer/graph_transform.h"
 #include "frontend/optimizer/auto_monad_eliminate.h"
-#include "frontend/parallel/context.h"
+#include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/step_auto_parallel.h"
 #include "frontend/parallel/cache_embedding/cache_embedding.h"
 #include "frontend/parallel/allreduce_fusion/step_allreduce_fusion.h"
 #include "frontend/optimizer/recompute.h"
 #include "frontend/optimizer/slice_activation_in_recompute.h"
+#include "frontend/optimizer/comm_op_attrs.h"
 #include "frontend/optimizer/environ_conversion.h"
 #include "utils/log_adapter.h"
 #include "pipeline/jit/pipeline_split.h"
@@ -49,8 +50,13 @@
 #include "frontend/optimizer/irpass/branch_culling.h"
 #include "frontend/optimizer/irpass/meta_fg_eliminate.h"
 #include "frontend/optimizer/irpass/ge_specialized_prepare.h"
+#include "frontend/optimizer/irpass/gradient_eliminate.h"
+#include "frontend/optimizer/irpass/shard_eliminate.h"
+#include "frontend/optimizer/irpass/taylor_eliminate.h"
 #include "frontend/optimizer/irpass/parameter_eliminate.h"
 #include "frontend/optimizer/irpass/updatestate_eliminate.h"
+#include "frontend/optimizer/irpass/expand_dump_flag.h"
+#include "frontend/optimizer/irpass/ge/batchnorm_transform.h"
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/util.h"
 #include "ps/ps_context.h"
@@ -65,27 +71,38 @@ using abstract::AnalysisResult;
 using mindspore::abstract::AnalysisContextPtr;
 using mindspore::validator::Validate;
 namespace {
-void DoRenormalize(const bool &changed, const FuncGraphPtr &func_graph, const ResourcePtr &res) {
+void UpdateArgsSpec(const FuncGraphPtr &func_graph, const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(res);
   abstract::AbstractBasePtrList args_spec;
-  auto parameters = func_graph->parameters();
+  const auto &parameters = func_graph->parameters();
+  args_spec.reserve(parameters.size());
   (void)std::transform(parameters.begin(), parameters.end(), std::back_inserter(args_spec),
-                       [](const AnfNodePtr &p) -> AbstractBasePtr { return p->abstract(); });
-  if (changed) {
-    FuncGraphPtr new_fg = Renormalize(res, func_graph, args_spec);
-    res->set_func_graph(new_fg);
-  }
+                       [](const AnfNodePtr &p) { return p->abstract(); });
   res->set_args_spec(args_spec);
 }
 }  // namespace
+
+bool BatchNormTransformPass(const ResourcePtr &res) {
+  // Transform only work in train process;
+  auto env_ge = common::GetEnv("MS_GE_TRAIN");
+  if (env_ge != "1") {
+    MS_LOG(INFO) << "no need transfer batch norm in inference process";
+    return true;
+  }
+  MS_EXCEPTION_IF_NULL(res);
+  FuncGraphPtr func_graph = res->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  opt::irpass::BatchNormTransform(func_graph, res->manager());
+  return true;
+}
 
 bool SimplifyDataStructuresPass(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res);
   FuncGraphPtr func_graph = res->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
-  bool changed = opt::SimplifyDataStructures(func_graph, res->manager());
-  DoRenormalize(changed, func_graph, res);
+  (void)opt::SimplifyDataStructures(func_graph, res->manager());
+  UpdateArgsSpec(func_graph, res);
   return true;
 }
 
@@ -112,8 +129,8 @@ bool CleanAfterOptAPass(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res);
   FuncGraphPtr func_graph = res->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
-  bool changed = opt::CleanAfterOptA(func_graph, res->manager());
-  DoRenormalize(changed, func_graph, res);
+  (void)opt::CleanAfterOptA(func_graph, res->manager());
+  UpdateArgsSpec(func_graph, res);
   return true;
 }
 
@@ -178,6 +195,12 @@ FuncGraphPtr BpropGraphFinalOptPass(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res->func_graph());
   (void)TransformTopGraphPass(res);
 
+  auto func_graph = res->func_graph();
+  // Pynative dynamic shape need add those pass, like convert make_list to make_tuple
+  if (func_graph->has_flag(FUNC_GRAPH_FLAG_DYNAMIC_SHAPE)) {
+    (void)OptPassAGroup(res);
+    (void)CleanAfterOptAPass(res);
+  }
   opt::irpass::OptimizeIRPassLib irpass;
   opt::OptPassConfig bg_final_opt = opt::OptPassConfig({
     irpass.inline_,
@@ -188,6 +211,7 @@ FuncGraphPtr BpropGraphFinalOptPass(const ResourcePtr &res) {
     irpass.reshape_eliminate_,
     irpass.switch_simplify_,
     irpass.addn_zero_filter_,
+    irpass.ad_related_special_op_eliminate_,
   });
   opt::OptPassConfig fill_zeros_like = opt::OptPassConfig{irpass.zero_like_fill_zero_};
   OptPassGroupMap map({
@@ -208,10 +232,11 @@ FuncGraphPtr BpropGraphFinalOptPass(const ResourcePtr &res) {
   }
 
   auto bprop_graph_final_opt = opt::Optimizer::MakeOptimizer("bprop_graph_final_opt", res, map);
-  FuncGraphPtr func_graph = res->func_graph();
+  func_graph = res->func_graph();
   WITH(MsProfile::GetProfile()->Step("bprop_graph_final_opt"))[&bprop_graph_final_opt, &func_graph]() {
     func_graph = bprop_graph_final_opt->step(func_graph, true);
   };
+  func_graph = LiftingClone(func_graph);
   Validate(func_graph);
   return func_graph;
 }
@@ -226,7 +251,7 @@ bool parallel_mode() {
   }
 #endif
   std::string parallel_mode = parallel::ParallelContext::GetInstance()->parallel_mode();
-  return (parallel_mode == parallel::AUTO_PARALLEL) || (parallel_mode == parallel::SEMI_AUTO_PARALLEL);
+  return (parallel_mode == parallel::kAutoParallel) || (parallel_mode == parallel::kSemiAutoParallel);
 }
 
 void AddParallelRenormalize(OptPassGroupMap *map_a) {
@@ -277,7 +302,6 @@ opt::OptPassConfig GetOptPassA1(const opt::irpass::OptimizeIRPassLib &irpass) {
     irpass.tile_eliminate_,
     irpass.transpose_eliminate_,
     irpass.minmaximum_grad_,
-    irpass.get_make_ref_eliminate_,
 
     // Arithmetic simplifications
     irpass.arithmetic_simplify_,
@@ -291,7 +315,6 @@ opt::OptPassConfig GetOptPassA1(const opt::irpass::OptimizeIRPassLib &irpass) {
     irpass.updatestate_pure_node_eliminater_,
     irpass.load_eliminater_,
     irpass.stopgrad_eliminater_,
-    irpass.sparse_tensor_eliminate_,
   });
 }
 
@@ -309,6 +332,8 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
       irpass.switch_simplify_,
       irpass.specialize_transform_,
       irpass.merge_addn_,
+      irpass.compare_switch_simplify_,
+      irpass.addn_check_dump_,
       irpass.float_tuple_getitem_switch_,
       irpass.float_environ_get_switch_,
       irpass.inline_,
@@ -325,7 +350,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
     },
     false, true);
 
-  opt::OptPassConfig a_after_grad = opt::OptPassConfig({irpass.inline_without_move_});
+  opt::OptPassConfig a_after_grad = opt::OptPassConfig({irpass.inline_without_move_, irpass.stack_unstack_eliminate_});
 
   opt::OptPassConfig a_3 = opt::OptPassConfig(
     {
@@ -344,15 +369,15 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
     false, true);
   opt::OptPassConfig accelerated_algorithm = opt::OptPassConfig({irpass.less_batch_normalization_});
   opt::OptPassConfig virtual_dataset = opt::OptPassConfig({irpass.virtual_dataset_eliminate_});
-  opt::OptPassConfig after_resolve_pass =
-    opt::OptPassConfig({irpass.get_make_ref_eliminate_, irpass.replace_old_param_});
+  opt::OptPassConfig after_resolve_pass = opt::OptPassConfig({irpass.replace_old_param_});
   opt::OptPassConfig updatestate_depend_eliminate = opt::OptPassConfig(opt::irpass::UpdatestateDependEliminater());
   opt::OptPassConfig updatestate_assign_eliminate = opt::OptPassConfig(opt::irpass::UpdatestateAssignEliminater());
   opt::OptPassConfig updatestate_loads_eliminate = opt::OptPassConfig(opt::irpass::UpdatestateLoadsEliminater());
   opt::OptPassConfig recompute_prepare = opt::OptPassConfig({irpass.set_cell_output_no_recompute_});
 
   // Before adjusting map_a, check GetA1A2() and GetOptPynativeGradEpiloguePhases().
-  OptPassGroupMap map_a({{"switch_simplify", opt::OptPassConfig({irpass.switch_simplify_})},
+  OptPassGroupMap map_a({{"expand_dump_flag", opt::OptPassConfig(opt::irpass::ExpandDumpFlag())},
+                         {"switch_simplify", opt::OptPassConfig({irpass.switch_simplify_})},
                          {"a_1", a_1},
                          {"recompute_prepare", recompute_prepare},
                          {"updatestate_depend_eliminate", updatestate_depend_eliminate},
@@ -366,6 +391,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
                          {"allreduce_fusion", opt::OptPassConfig(parallel::StepAllreduceFusion)},
                          {"virtual_dataset", virtual_dataset},
                          {"virtual_output", opt::OptPassConfig({irpass.virtual_output_eliminate_})},
+                         {"shard", opt::OptPassConfig(opt::irpass::ExpandShardPrim())},
                          {"meta_fg_expand", opt::OptPassConfig(opt::irpass::ExpandMetaFg())},
                          {"after_resolve", after_resolve_pass},
                          {"a_after_grad", a_after_grad},
@@ -381,7 +407,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
 
 OptPassGroupMap GetA1A2(const opt::irpass::OptimizeIRPassLib &irpass) {
   auto opt_a = GetOptPassesA(irpass);
-  constexpr auto a1_a2_len = 7;
+  constexpr auto a1_a2_len = 9;
   OptPassGroupMap a1_a2(opt_a.begin(), opt_a.begin() + a1_a2_len);
   return a1_a2;
 }
@@ -444,7 +470,6 @@ OptPassGroupMap GetOptPassesB(const opt::irpass::OptimizeIRPassLib &irpass) {
                                                irpass.load_eliminater_,
                                                irpass.stopgrad_eliminater_,
                                                irpass.special_op_eliminate_,
-                                               irpass.get_make_ref_eliminate_,
                                                irpass.incorporate_environ_get_,
                                                irpass.incorporate_environ_get_switch_,
                                                irpass.environ_get_eliminate_,
@@ -459,9 +484,6 @@ OptPassGroupMap GetOptPassesB(const opt::irpass::OptimizeIRPassLib &irpass) {
                                                irpass.mirror_micro_step_},
                                               false, true);
   opt::OptPassConfig b_2 = opt::OptPassConfig({
-    irpass.replace_refkey_by_param_,
-    irpass.make_ref_eliminate_,
-    irpass.get_ref_param_eliminate_,
     irpass.row_tensor_eliminate_,
   });
   opt::OptPassConfig updatestate_depend_eliminate = opt::OptPassConfig(opt::irpass::UpdatestateDependEliminater());
@@ -497,6 +519,8 @@ OptPassGroupMap GetOptPassesC(const opt::irpass::OptimizeIRPassLib &) {
 OptPassGroupMap GetControlPhases(const opt::irpass::OptimizeIRPassLib &) {
   opt::OptPassConfig control_group = opt::OptPassConfig(opt::irpass::ConvertSwitchReplacement());
   OptPassGroupMap map({
+    // After CleanAfterOptA, it may need renormalize to eliminate unused elements in Tuple.
+    {"renormalize", opt::OptPassConfig::Renormalize()},
     {"control_group", control_group},
     {"renormalize", opt::OptPassConfig::Renormalize()},
   });
@@ -527,8 +551,8 @@ OptPassGroupMap GetOptPynativeGradEpiloguePhases(const opt::irpass::OptimizeIRPa
 
 OptPassGroupMap GetInferenceOptPreparePhases() {
   opt::irpass::InferenceOptPrepareLib irpass;
-  auto grad_var_prepare = opt::OptPassConfig({irpass.grad_var_prepare_});
-  opt::OptPassGroupMap prepare_map({{"inference_opt_prep", grad_var_prepare}});
+  auto meta_fg_var_prepare = opt::OptPassConfig({irpass.meta_fg_var_prepare_});
+  opt::OptPassGroupMap prepare_map({{"inference_opt_prep", meta_fg_var_prepare}});
   return prepare_map;
 }
 
@@ -540,6 +564,12 @@ OptPassGroupMap GetPreparePhases(const opt::irpass::OptimizeIRPassLib &irpass) {
 
 OptPassGroupMap GetAfterRecomputePass(const opt::irpass::OptimizeIRPassLib &) {
   OptPassGroupMap map({{"cse", opt::OptPassConfig(opt::CSEPass(false))}});
+  return map;
+}
+
+OptPassGroupMap GetSparseSoftmaxCrossEntropyWithLogitsSplitPass(const opt::irpass::OptimizeIRPassLib &irpass) {
+  opt::OptPassConfig sparse_split = opt::OptPassConfig({irpass.sparse_softmax_cross_entropy_with_logits_});
+  OptPassGroupMap map({{"sparse_split", sparse_split}});
   return map;
 }
 
@@ -562,6 +592,8 @@ void InitOpt(const ResourcePtr &res) {
     g_pass_opts["opt_prepare"] = Optimizer::MakeOptimizer("opt_prepare", res, GetPreparePhases(irpass));
     g_pass_opts["opt_after_recompute"] =
       Optimizer::MakeOptimizer("opt_after_recompute", res, GetAfterRecomputePass(irpass));
+    g_pass_opts["sparse_split"] =
+      Optimizer::MakeOptimizer("sparse_spilt", res, GetSparseSoftmaxCrossEntropyWithLogitsSplitPass(irpass));
   }
 }
 }  // namespace
@@ -600,6 +632,7 @@ bool OptPassTransformGraphGroup(const ResourcePtr &res) { return OptPassGroup(re
 bool ControlGroup(const ResourcePtr &res) { return OptPassGroup(res, "opt_control"); }
 bool PrepareGroup(const ResourcePtr &res) { return OptPassGroup(res, "opt_prepare"); }
 bool OptAfterRecomputeGroup(const ResourcePtr &res) { return OptPassGroup(res, "opt_after_recompute"); }
+bool SparseSplitPass(const ResourcePtr &res) { return OptPassGroup(res, "sparse_split"); }
 
 bool OptPassRNGroup(const ResourcePtr &res) { return OptPassGroup(res, "renormal"); }
 
@@ -614,6 +647,12 @@ bool AddRecomputationPass(const ResourcePtr &res) {
 bool SliceRecomputeActivationPass(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res);
   opt::SliceRecomputedActivationNodes(res->func_graph());
+  return true;
+}
+
+bool CommOpAddAttrs(const ResourcePtr &res) {
+  MS_EXCEPTION_IF_NULL(res);
+  opt::CommOpAttrs(res->func_graph());
   return true;
 }
 
@@ -723,6 +762,21 @@ bool PynativeOptPass(const ResourcePtr &res) {
   return true;
 }
 
+bool EliminateAdRelatedSpecialOpOptPass(const ResourcePtr &res) {
+  auto func_graph = res->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  opt::irpass::OptimizeIRPassLib irpass;
+  opt::OptPassConfig ad_related_special_op_eliminate = opt::OptPassConfig({
+    irpass.ad_related_special_op_eliminate_,
+  });
+  OptPassGroupMap map({
+    {"ad_related_special_op_eliminate", ad_related_special_op_eliminate},
+  });
+  auto ad_related_special_op_eliminate_opt = opt::Optimizer::MakeOptimizer("ad_related_special_op_eliminate", res, map);
+  (void)ad_related_special_op_eliminate_opt->step(func_graph, false);
+  return true;
+}
+
 bool AutoMonadElimOptPass(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(func_graph->manager());
@@ -767,26 +821,31 @@ bool EnvironConversionPass(const ResourcePtr &res) {
   return true;
 }
 
-std::vector<PassItem> kVmPasses = {{"simplify_data_structures", SimplifyDataStructuresPass},
-                                   {"opt_a", OptPassAGroup},
-                                   {"clean_after_opta", CleanAfterOptAPass},
-                                   {"opt_b", OptPassBGroup},
-                                   {"cconv", CconvPass},
-                                   {"opt_after_cconv", OptPassAfterCconvGroup},
-                                   {"remove_dup_value", RemoveValueNodeDuplicationsPass},
-                                   {"tuple_transform", OptPassTransformGraphGroup},
-                                   {"add_cache_embedding", AddCacheEmbeddingPass},
-                                   {"add_recomputation", AddRecomputationPass},
-                                   {"cse_after_recomputation", OptAfterRecomputeGroup},
-                                   {"environ_conv", EnvironConversionPass},
-                                   {"slice_recompute_activation", SliceRecomputeActivationPass}};
+std::vector<PassItem> kVmPasses = {
+  {"simplify_data_structures", SimplifyDataStructuresPass},
+  {"opt_a", OptPassAGroup},
+  {"clean_after_opta", CleanAfterOptAPass},
+  {"opt_b", OptPassBGroup},
+  {"cconv", CconvPass},
+  {"opt_after_cconv", OptPassAfterCconvGroup},
+  {"remove_dup_value", RemoveValueNodeDuplicationsPass},
+  {"tuple_transform", OptPassTransformGraphGroup},
+  {"add_cache_embedding", AddCacheEmbeddingPass},
+  {"add_recomputation", AddRecomputationPass},
+  {"cse_after_recomputation", OptAfterRecomputeGroup},
+  {"environ_conv", EnvironConversionPass},
+  {"slice_recompute_activation", SliceRecomputeActivationPass},
+  {"comm_op_add_attrs", CommOpAddAttrs},
+};
 
 std::vector<PassItem> kGePasses = {{"simplify_data_structures", SimplifyDataStructuresPass},
+                                   {"batchnorm_transform", BatchNormTransformPass},
                                    {"opt_a", OptPassAGroup},
                                    {"clean_after_opta", CleanAfterOptAPass},
                                    {"opt_b", OptPassBGroup},
                                    {"opt_control", ControlGroup},
                                    {"opt_prepare", PrepareGroup},
+                                   {"sparse_split", SparseSplitPass},
                                    {"cconv", CconvPass}};
 
 std::vector<PassItem> kPynativePasses = {{"opt_a", OptPassAGroup},

@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,12 +13,19 @@
 # limitations under the License.
 # ============================================================================
 """ test a list of cell, and getattr by its item """
+import pytest
 import numpy as np
-from mindspore import context, nn, dtype, Tensor
+from mindspore import context, nn, dtype, Tensor, ms_function, ms_class
 from mindspore.ops import operations as P
 
 
 class Actor(nn.Cell):
+    def act(self, x, y):
+        return x + y
+
+
+@ms_class
+class Actor2:
     def act(self, x, y):
         return x + y
 
@@ -32,6 +39,20 @@ class Trainer(nn.Cell):
         return self.net_list[0].act(x, y)
 
 
+def verify_list_item_getattr(trainer, expect_res):
+    x = Tensor([3], dtype=dtype.float32)
+    y = Tensor([6], dtype=dtype.float32)
+    res = trainer(x, y)
+    print(f'res: {res}')
+    assert np.array_equal(res.asnumpy(), expect_res.asnumpy())
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
 def test_list_item_getattr():
     """
     Feature: getattr by the item from list of cell.
@@ -41,12 +62,48 @@ def test_list_item_getattr():
     context.set_context(mode=context.GRAPH_MODE)
     actor_list = [Actor()]
     trainer = Trainer(actor_list)
-    x = Tensor([3], dtype=dtype.float32)
-    y = Tensor([6], dtype=dtype.float32)
-    res = trainer(x, y)
-    print(f'res: {res}')
     expect_res = Tensor([9], dtype=dtype.float32)
-    assert np.array_equal(res.asnumpy(), expect_res.asnumpy())
+    verify_list_item_getattr(trainer, expect_res)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_cell_list_getattr():
+    """
+    Feature: getattr by the item from nn.CellList.
+    Description: Support RL use method in graph mode.
+    Expectation: No exception.
+    """
+    context.set_context(mode=context.GRAPH_MODE)
+    actor_list = nn.CellList()
+    for _ in range(3):
+        actor_list.append(Actor())
+    trainer = Trainer(actor_list)
+    expect_res = Tensor([9], dtype=dtype.float32)
+    verify_list_item_getattr(trainer, expect_res)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_msclass_list_getattr():
+    """
+    Feature: getattr by the item from list of ms_class.
+    Description: Support RL use method in graph mode.
+    Expectation: No exception.
+    """
+    context.set_context(mode=context.GRAPH_MODE)
+    actor_list = [Actor2()]
+    trainer = Trainer(actor_list)
+    expect_res = Tensor([9], dtype=dtype.float32)
+    verify_list_item_getattr(trainer, expect_res)
 
 
 class Trainer2(nn.Cell):
@@ -65,6 +122,12 @@ class Trainer2(nn.Cell):
         return sum_value
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
 def test_list_item_getattr2():
     """
     Feature: getattr by the item from list of cell with a Tensor variable.
@@ -74,9 +137,153 @@ def test_list_item_getattr2():
     context.set_context(mode=context.GRAPH_MODE)
     actor_list = [Actor(), Actor(), Actor()]
     trainer = Trainer2(actor_list)
-    x = Tensor([3], dtype=dtype.float32)
-    y = Tensor([6], dtype=dtype.float32)
-    res = trainer(x, y)
-    print(f'res: {res}')
     expect_res = Tensor([27], dtype=dtype.float32)
+    verify_list_item_getattr(trainer, expect_res)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_cell_list_getattr2():
+    """
+    Feature: getattr by the item from nn.CellList.
+    Description: Support RL use method in graph mode.
+    Expectation: No exception.
+    """
+    context.set_context(mode=context.GRAPH_MODE)
+    actor_list = nn.CellList()
+    for _ in range(3):
+        actor_list.append(Actor())
+    trainer = Trainer2(actor_list)
+    expect_res = Tensor([27], dtype=dtype.float32)
+    verify_list_item_getattr(trainer, expect_res)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_msclass_list_getattr2():
+    """
+    Feature: getattr by the item from list of ms_class with a Tensor variable.
+    Description: Support RL use method in graph mode.
+    Expectation: No exception.
+    """
+    context.set_context(mode=context.GRAPH_MODE)
+    actor_list = [Actor2(), Actor2(), Actor2()]
+    trainer = Trainer2(actor_list)
+    expect_res = Tensor([27], dtype=dtype.float32)
+    verify_list_item_getattr(trainer, expect_res)
+
+
+class MSRL(nn.Cell):
+    def __init__(self, agent):
+        super(MSRL, self).__init__()
+        self.agent = agent
+
+
+class Agent(nn.Cell):
+    def __init__(self, actor):
+        super(Agent, self).__init__()
+        self.actor = actor
+
+    def act(self, x, y):
+        out = self.actor.act(x, y)
+        return out
+
+
+class Trainer3(nn.Cell):
+    def __init__(self, msrl):
+        super(Trainer3, self).__init__()
+        self.msrl = msrl
+
+    @ms_function
+    def test(self, x, y):
+        num_actor = 0
+        output = 0
+        while num_actor < 3:
+            output += self.msrl.agent[num_actor].act(x, y)
+            num_actor += 1
+        return output
+
+
+def verify_list_item_getattr2(trainer, expect_res):
+    x = Tensor([2], dtype=dtype.int32)
+    y = Tensor([3], dtype=dtype.int32)
+    res = trainer.test(x, y)
+    print(f'res: {res}')
     assert np.array_equal(res.asnumpy(), expect_res.asnumpy())
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_list_item_getattr3():
+    """
+    Feature: getattr by the item from list of cell.
+    Description: Support RL use method in graph mode.
+    Expectation: No exception.
+    """
+    context.set_context(mode=context.GRAPH_MODE)
+    agent_list = []
+    for _ in range(3):
+        actor = Actor()
+        agent_list.append(Agent(actor))
+    msrl = MSRL(agent_list)
+    trainer = Trainer3(msrl)
+    expect_res = Tensor([15], dtype=dtype.int32)
+    verify_list_item_getattr2(trainer, expect_res)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_cell_list_getattr3():
+    """
+    Feature: getattr by the item from list of cell.
+    Description: Support RL use method in graph mode.
+    Expectation: No exception.
+    """
+    context.set_context(mode=context.GRAPH_MODE)
+    agent_list = nn.CellList()
+    for _ in range(3):
+        actor = Actor()
+        agent_list.append(Agent(actor))
+    msrl = MSRL(agent_list)
+    trainer = Trainer3(msrl)
+    expect_res = Tensor([15], dtype=dtype.int32)
+    verify_list_item_getattr2(trainer, expect_res)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_msclass_list_getattr3():
+    """
+    Feature: getattr by the item from list of ms_class.
+    Description: Support RL use method in graph mode.
+    Expectation: No exception.
+    """
+    context.set_context(mode=context.GRAPH_MODE)
+    agent_list = []
+    for _ in range(3):
+        actor = Actor2()
+        agent_list.append(Agent(actor))
+    msrl = MSRL(agent_list)
+    trainer = Trainer3(msrl)
+    expect_res = Tensor([15], dtype=dtype.int32)
+    verify_list_item_getattr2(trainer, expect_res)

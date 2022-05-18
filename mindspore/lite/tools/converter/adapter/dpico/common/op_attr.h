@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,7 +32,21 @@ constexpr auto kBlockWidth = "block_width";
 constexpr auto kChannelShared = "channel_shared";
 constexpr auto kCoeffs = "coeffs";
 constexpr auto kCustomName = "custom_";
+constexpr auto kDetectionBackgroundLabelId = "detection_background_label_id";
+constexpr auto kDetectionBiasVec = "detection_bias_vec";
+constexpr auto kDetectionCalcMode = "detection_calc_mode";
+constexpr auto kDetectionClipBbox = "detection_clip_bbox";
+constexpr auto kDetectionCodeType = "detection_code_type";
+constexpr auto kDetectionMultiClassSorting = "detection_multi_class_sorting";
 constexpr auto kDetectionOutputParam = "detection_output_param";
+constexpr auto kDetectionOutputParamSize = "detection_output_param_size";
+constexpr auto kDetectionProposalParamType = "detection_proposal_param_type";
+constexpr auto kDetectionReportFlag = "detection_report_flag";
+constexpr auto kDetectionShareLocation = "detection_share_location";
+constexpr auto kDetectionShareVariance = "detection_share_variance";
+constexpr auto kDetectionTop = "detection_top";
+constexpr auto kDetectionTopK = "detection_top_k";
+constexpr auto kDetectionVarianceVec = "detection_variance_vec";
 constexpr auto kDecBBoxParam = "decbbox_param";
 constexpr auto kDim1 = "dim_1";
 constexpr auto kDim2 = "dim_2";
@@ -59,6 +73,7 @@ constexpr auto kLstmWeightOrderIofcFlag = "lstm_weight_order_iofc_flag";
 constexpr auto kMultiples = "multiples";
 constexpr auto kNearest = "nearest";
 constexpr auto kNegativeSlope = "negative_slope";
+constexpr auto kNetType = "net_type";
 constexpr auto kNormalizeVariance = "normalize_variance";
 constexpr auto kNumAnchors = "num_anchors";
 constexpr auto kNumAxes = "num_axes";

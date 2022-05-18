@@ -16,9 +16,12 @@
 
 #include "ops/lin_space.h"
 #include <memory>
+#include "ops/primitive_c.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
+MIND_API_OPERATOR_IMPL(LinSpace, BaseOperator);
 REGISTER_PRIMITIVE_C(kNameLinSpace, LinSpace);
 }  // namespace ops
 }  // namespace mindspore

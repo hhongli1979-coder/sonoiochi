@@ -20,12 +20,12 @@
 #include <vector>
 #include <memory>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
-#include "plugin/device/cpu/kernel/cpu_kernel_factory.h"
+#include "plugin/factory/ms_factory.h"
 #include "nnacl/fp32/strided_slice_fp32.h"
 
 namespace mindspore {
 namespace kernel {
-class TensorCopySlicesCpuKernelMod : public NativeCpuKernelMod {
+class TensorCopySlicesCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   TensorCopySlicesCpuKernelMod() = default;
   ~TensorCopySlicesCpuKernelMod() override = default;
@@ -42,8 +42,6 @@ class TensorCopySlicesCpuKernelMod : public NativeCpuKernelMod {
   std::vector<int64_t> update_shape_;
   std::vector<int64_t> output_shape_;
 };
-
-MS_REG_CPU_KERNEL(TensorCopySlices, KernelAttr(), TensorCopySlicesCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore
 

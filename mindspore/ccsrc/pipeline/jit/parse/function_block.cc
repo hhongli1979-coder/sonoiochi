@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,8 +28,8 @@
 #include "pipeline/jit/parse/data_converter.h"
 #include "frontend/operator/ops.h"
 #include "utils/info.h"
-#include "debug/trace.h"
-#include "utils/utils.h"
+#include "pipeline/jit/debug/trace.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore {
 namespace py = pybind11;
@@ -97,32 +97,40 @@ void FunctionBlock::WriteVariable(const std::string &var_name, const AnfNodePtr 
       AddIsolatedNode(hidden_node);
     }
     iter->second = std::make_pair(node, false);
-    if (use_fallback) {
-      UpdateLocalPyParam(var_name, node);
-    }
-  } else {
-    if (use_fallback) {
-      AddLocalPyParam(var_name, node);
-    }
+  }
+  if (use_fallback) {
+    UpdateLocalPyParam(var_name, node);
   }
 }
 
-// Read variable from predecessors
-AnfNodePtr FunctionBlock::ReadVariable(const std::string &var_name) {
-  MS_LOG(DEBUG) << "Read begin, var: " << var_name << ", block: " << ToString();
-  // Get var node if it is found
+AnfNodePtr FunctionBlock::ReadLocalVariable(const std::string &var_name) {
   auto found = assigned_vars_.find(var_name);
   if (found != assigned_vars_.end()) {
     auto &node = found->second.first;
     MS_EXCEPTION_IF_NULL(node);
     // Mark the variable as used.
     found->second.second = true;
-    auto iter = resolve_to_removable_phis_.find(node);
-    if (iter != resolve_to_removable_phis_.end()) {
-      return iter->second;
+    MS_LOG(DEBUG) << "Found var: " << var_name << ", as: " << node->DebugString();
+    return node;
+  }
+  return nullptr;
+}
+
+// Read variable from predecessors
+AnfNodePtr FunctionBlock::ReadVariable(const std::string &var_name) {
+  MS_LOG(DEBUG) << "Read begin, var: " << var_name << ", block: " << ToString();
+  // The fallback feature is enabled in default.
+  // Not support change the flag during the process is alive.
+  static const auto use_fallback = (parser_.support_fallback() != "0");
+  // Get var node if it is found
+  auto node = ReadLocalVariable(var_name);
+  if (node != nullptr) {
+    if (use_fallback) {
+      UpdateLocalPyParam(var_name, node);
     }
     return node;
   }
+
   // Get var from predecessor block, if can't get then make a resolve node to it
   if (matured_) {
     // If only one predecessor block, read the definition of var from it.
@@ -130,16 +138,13 @@ AnfNodePtr FunctionBlock::ReadVariable(const std::string &var_name) {
       auto block = prev_blocks_[0];
       MS_EXCEPTION_IF_NULL(block);
       auto res = block->ReadVariable(var_name);
-
-      // The fallback feature is enabled in default.
-      // Not support change the flag during the process is alive.
-      static const auto use_fallback = (parser_.support_fallback() != "0");
       if (use_fallback) {
         MS_LOG(DEBUG) << "Update global params of block: " << ToString()
                       << ", with previous block: " << block->ToString()
                       << ",\nCurrent: " << py::str(const_cast<py::dict &>(global_py_params()))
                       << "\nInsert: " << py::str(const_cast<py::dict &>(block->global_py_params()));
         UpdateGlobalPyParam(block->global_py_params());
+        UpdateLocalPyParam(var_name, res);
       }
       return res;
     } else if (prev_blocks_.empty()) {
@@ -161,11 +166,39 @@ AnfNodePtr FunctionBlock::ReadVariable(const std::string &var_name) {
   ParameterPtr phi_param = std::make_shared<Parameter>(func_graph());
   MS_LOG(DEBUG) << (func_graph_ ? func_graph_->ToString() : "FG(Null)") << " generate phi node "
                 << phi_param->ToString() << " for " << var_name;
+  if (use_fallback) {
+    // Check the phi whether need interpret flag.
+    // If has Interpret node which name is var_name in prev_blocks_, means the phi need set interpret true.
+    for (auto &pred : prev_blocks_) {
+      MS_EXCEPTION_IF_NULL(pred);
+      auto iter = pred->local_py_params_values_.find(var_name);
+      if (iter != pred->local_py_params_values_.end()) {
+        auto pred_node = iter->second;
+        if (pred_node->interpret_special_type()) {
+          phi_param->set_interpret_special_type(true);
+        }
+        bool interpret_without_internal =
+          IsPrimitiveCNode(pred_node, prim::kPrimPyInterpret) && !pred_node->interpret_internal_type();
+        if (pred_node->interpret() || interpret_without_internal) {
+          phi_param->set_interpret(true);
+          break;
+        }
+      }
+    }
+  }
+
   func_graph()->add_parameter(phi_param);
   phi_nodes_[phi_param] = var_name;
   WriteVariable(var_name, phi_param);
   if (matured_) {
     SetPhiArgument(phi_param);
+  }
+  // In SetPhiArgument/CollectRemovablePhi, this phi may be set as removable and set it as
+  // real node, so check it again.
+  MS_LOG(DEBUG) << "Read again, var: " << var_name << ", block: " << ToString();
+  node = ReadLocalVariable(var_name);
+  if (node != nullptr) {
+    return node;
   }
   return phi_param;
 }
@@ -325,7 +358,6 @@ AnfNodePtr FunctionBlock::MakeInterpret(const std::string &script_text, const An
   auto script_node = NewValueNode(script);
   auto node = func_graph_->NewCNodeInOrder(
     {NewValueNode(prim::kPrimPyInterpret), script_node, global_dict_node, local_dict_node});
-  node->set_interpreted_node(orig_node);
   node->set_interpret_internal_type(orig_node->interpret_internal_type());
   return node;
 }
@@ -413,7 +445,20 @@ bool FunctionBlock::CollectRemovablePhi(const ParameterPtr &phi) {
     // Replace var with new one. This equal to statement in TR "v0 is immediately replaced by v1."
     WriteVariable(var_name, arg_node);
     removable_phis_[phi] = arg_node;
-    resolve_to_removable_phis_[arg_node] = phi;
+    static const auto use_fallback = (parser_.support_fallback() != "0");
+    if (use_fallback) {
+      bool interpret_without_internal =
+        IsPrimitiveCNode(arg_node, prim::kPrimPyInterpret) && !arg_node->interpret_internal_type();
+      if (arg_node->interpret() || interpret_without_internal) {
+        phi->set_interpret(true);
+        if (arg_node->interpret_internal_type()) {
+          phi->set_interpret_internal_type(true);
+        }
+      }
+      if (arg_node->interpret_special_type()) {
+        phi->set_interpret_special_type(true);
+      }
+    }
     // The following equal to statement "The φ-function defining v1, which now reads φ(v2, v1), is optimized
     // recursively". check if phi1 is assigned with this phi before, then phi1 can be replaced with arg_node.
     for (auto &prev : prev_blocks_) {
@@ -491,8 +536,8 @@ void FunctionBlock::Jump(const FunctionBlockPtr &target_block, const std::vector
 
 // Perform a conditional jump using switch operation.
 // The first CNode select graph with condition, and than execute this graph
-void FunctionBlock::ConditionalJump(const AnfNodePtr &cond_node, const AnfNodePtr &true_block_call,
-                                    const AnfNodePtr &false_block_call) {
+CNodePtr FunctionBlock::ConditionalJump(const AnfNodePtr &cond_node, const AnfNodePtr &true_block_call,
+                                        const AnfNodePtr &false_block_call) {
   MS_EXCEPTION_IF_NULL(true_block_call);
   MS_EXCEPTION_IF_NULL(false_block_call);
   if (func_graph_->get_return() != nullptr) {
@@ -503,13 +548,14 @@ void FunctionBlock::ConditionalJump(const AnfNodePtr &cond_node, const AnfNodePt
     func_graph_->NewCNodeInOrder({NewValueNode(prim::kPrimSwitch), cond_node, true_block_call, false_block_call});
   CNodePtr switch_app_new = func_graph_->NewCNodeInOrder({switch_app});
   func_graph_->set_output(switch_app_new);
+  return switch_app_new;
 }
 
-void FunctionBlock::ConditionalJump(const AnfNodePtr &cond_node, const FunctionBlockPtr &true_block,
-                                    const FunctionBlockPtr &false_block) {
+CNodePtr FunctionBlock::ConditionalJump(const AnfNodePtr &cond_node, const FunctionBlockPtr &true_block,
+                                        const FunctionBlockPtr &false_block) {
   MS_EXCEPTION_IF_NULL(true_block);
   MS_EXCEPTION_IF_NULL(false_block);
-  ConditionalJump(cond_node, NewValueNode(true_block->func_graph()), NewValueNode(false_block->func_graph()));
+  return ConditionalJump(cond_node, NewValueNode(true_block->func_graph()), NewValueNode(false_block->func_graph()));
 }
 
 // Create cnode for the assign statement like 'self.target = source'.

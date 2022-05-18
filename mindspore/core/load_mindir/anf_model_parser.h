@@ -20,16 +20,48 @@
 #include <string>
 #include <map>
 #include <memory>
+#include <vector>
 #include "utils/hash_map.h"
 #include "google/protobuf/io/zero_copy_stream_impl.h"
 #include "ir/func_graph.h"
 #include "proto/mind_ir.pb.h"
 #include "utils/crypto.h"
-#include "load_mindir/load_model.h"
+
 namespace mindspore {
 using int32 = int32_t;
 using int64 = int64_t;
 using uint64 = uint64_t;
+
+class Layout {
+ public:
+  Layout() = default;
+
+  const std::vector<int64_t> &get_device_arrangement() const { return device_arrangement_; }
+  void set_device_arrangement(const std::vector<int64_t> &device_arrangement) {
+    device_arrangement_ = device_arrangement;
+  }
+  const std::vector<int64_t> &get_tensor_map() const { return tensor_map_; }
+  void set_tensor_map(const std::vector<int64_t> &tensor_map) { tensor_map_ = tensor_map; }
+  const std::vector<int64_t> &get_slice_shape() const { return slice_shape_; }
+  void set_slice_shape(const std::vector<int64_t> &slice_shape) { slice_shape_ = slice_shape; }
+  int64_t get_field_size() const { return field_size_; }
+  void set_field_size(int64_t field_size) { field_size_ = field_size; }
+  bool get_uniform_split() const { return uniform_split_; }
+  void set_uniform_split(bool uniform_split) { uniform_split_ = uniform_split; }
+  const std::string &get_opt_shard_group() const { return opt_shard_group_; }
+  void set_opt_shard_group(const std::string &opt_shard_group) { opt_shard_group_ = opt_shard_group; }
+
+ private:
+  std::vector<int64_t> device_arrangement_{};
+  std::vector<int64_t> tensor_map_{};
+  std::vector<int64_t> slice_shape_{};
+  int64_t field_size_ = 0;
+  bool uniform_split_ = false;
+  std::string opt_shard_group_ = "";
+};
+using LayoutPtr = std::shared_ptr<Layout>;
+using LayoutMap = std::map<string, LayoutPtr>;
+
 class MSANFModelParser {
  public:
   MSANFModelParser() : producer_name_(""), model_version_(""), ir_version_("") {}
@@ -47,14 +79,15 @@ class MSANFModelParser {
   bool IsLite() const { return is_lite_; }
   void SetIncLoad() { inc_load_ = true; }
   bool IsIncLoad() const { return inc_load_; }
-  void set_need_renormalize(bool need_renormalize) { need_renormalize_ = need_renormalize; }
-  bool need_renormalize() const { return need_renormalize_; }
   void SetMindIRPath(const std::string &file_path) { mindir_path_ = file_path; }
   void SetMindIRDecKey(const unsigned char *dec_key) { mindir_dec_key_ = dec_key; }
   void SetMindIRKeySize(size_t size) { mindir_key_size_ = size; }
   void SetMindIRDecMode(const std::string &dec_mode) { mindir_dec_mode_ = dec_mode; }
 
  private:
+  bool BuildPrimitiveNode(const mind_ir::PrimitiveProto &primitive_proto);
+  abstract::AbstractBasePtr BuildAbstractFunction(const mind_ir::AttributeProto &attr_proto);
+  void CorrectFuncGraph(const FuncGraphPtr &root);
   bool BuildFuncGraph(const FuncGraphPtr &outputFuncGraph, const mind_ir::GraphProto &importProto);
   bool BuildAttrForFuncGraph(const FuncGraphPtr &outputFuncGraph, const mind_ir::GraphProto &importProto);
   bool ImportParametersForGraph(const FuncGraphPtr &outputFuncGraph, const mind_ir::GraphProto &importProto);
@@ -67,7 +100,7 @@ class MSANFModelParser {
   CNodePtr BuildCNodeForFuncGraph(const FuncGraphPtr &outputFuncGraph, const mind_ir::NodeProto &node_proto);
   bool BuildReturnForFuncGraph(const FuncGraphPtr &outputFuncGraph, const mind_ir::GraphProto &importProto);
   bool GetAttrValueForCNode(const PrimitivePtr &prim, const mind_ir::AttributeProto &attr_proto);
-  bool GetAttrValueForCNodeWithType(const PrimitivePtr &prim, const mind_ir::AttributeProto &attr_proto);
+  bool SetPrimitiveAttrWithType(const PrimitivePtr &prim, const mind_ir::AttributeProto &attr_proto);
   bool ObtainCNodeAttrInTypeForm(const PrimitivePtr &prim, const mind_ir::AttributeProto &attr_proto);
   void ObtainCNodeAttrInScalarForm(const mind_ir::AttributeProto &attr_proto,
                                    mindspore::HashMap<std::string, ValuePtr> *multi_value_map);
@@ -76,9 +109,8 @@ class MSANFModelParser {
   bool ObtainCNodeAttrInTensorForm(const PrimitivePtr &prim, const mind_ir::AttributeProto &attr_proto);
   bool BuildValueNodeForFuncGraph(const mind_ir::NodeProto &node_proto);
   AnfNodePtr BuildOperatorNode(const mind_ir::NodeProto &node_proto);
-  bool CheckCNodePrim(const CNodePtr &cnode_ptr);
   bool SetEmptyTensorProtoCNodeAbstract(const AnfNodePtr &node_ptr);
-  bool SetCNodeAbstract(const mind_ir::AttributeProto &attr_proto, const CNodePtr &cnode_ptr);
+  void SetCNodeAbstract(const mind_ir::AttributeProto &attr_proto, const CNodePtr &cnode_ptr);
   bool SetNodeAbstractFromAttrProto(const mind_ir::AttributeProto &attr_proto, const AnfNodePtr &node_ptr);
   abstract::AbstractBasePtr GetNodeAbstractFromAttrProtoWithType(const mind_ir::AttributeProto &attr_proto);
   void SetCNodePrimAttrAndAbstract(const mind_ir::NodeProto &node_proto, const CNodePtr &cnode_ptr);
@@ -103,7 +135,7 @@ class MSANFModelParser {
   std::string ir_version_;
   bool is_lite_ = false;
   bool inc_load_ = false;
-  bool need_renormalize_ = true;
+  bool abstract_valid_ = false;
   mindspore::HashMap<std::string, AnfNodePtr> anfnode_build_map_;
   std::string mindir_path_;
   const unsigned char *mindir_dec_key_{nullptr};

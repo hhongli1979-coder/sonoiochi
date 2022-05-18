@@ -34,6 +34,7 @@
 #include "backend/graph_compiler/segment_runner.h"
 #include "backend/graph_compiler/transform.h"
 #include "pipeline/jit/base.h"
+#include "frontend/parallel/strategy.h"
 
 namespace mindspore {
 extern const char kMsConvert[];
@@ -104,6 +105,8 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   void PyExePath(const py::object &py_exe_path);
   void KernelBuildServerDir(const py::object &kernel_build_server_dir);
   py::dict GetParameterLayout(const std::string &phase);
+  // Get CNode name, input node name and attribute from each graph
+  py::dict GetParallelGraphInfo(const std::string &phase);
   py::dict GetCNodeStrategy(const std::string &phase);
   py::list GetParallelParameterNameList(const std::string &phase);
   void SetCNodeStrategy(const std::string &name, const parallel::Strategys &strategy);
@@ -120,11 +123,6 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   }
   void set_weights_values(const py::dict &weights) { weights_ = weights; }
 #ifdef ENABLE_DEBUGGER
-  static bool GetDebugTerminate() { return debugger_terminate_; }
-  static void DebugTerminate(bool val, bool exit_success) {
-    debugger_terminate_ = val;
-    exit_success_ = exit_success;
-  }
   void TerminateDebugger();
 #endif
 
@@ -135,7 +133,7 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   py::object GenerateArgumentsKey(const py::tuple &args, bool enable_tuple_broaden = false);
 
  private:
-  GraphExecutorPy();
+  GraphExecutorPy() = default;
   void GetWeightInfo(const CNodePtr &root_node, const AnfNodePtr &weight_node,
                      std::map<std::string, std::pair<PrimitivePyAdapterPtr, std::string>> *fake_quant_table);
   void GetGeBackendPolicy() const;
@@ -150,10 +148,6 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   std::map<std::string, ExecutorInfoPtr> info_;
   static std::shared_ptr<GraphExecutorPy> executor_;
   static std::mutex instance_lock_;
-#ifdef ENABLE_DEBUGGER
-  static bool debugger_terminate_;
-  static bool exit_success_;
-#endif
   std::map<std::string, py::dict> stra_dict_;
   std::string phase_ = "";
   std::map<std::string, std::string> jit_config_;
@@ -161,6 +155,7 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   std::string queue_name_;
   bool enable_tuple_broaden_{false};
   py::list compile_cache_dep_files_;
+  bool compile_cache_consistent_{true};
   py::dict weights_;
   std::map<PyObject *, AbstractBasePtr> cur_convert_input_;
 };

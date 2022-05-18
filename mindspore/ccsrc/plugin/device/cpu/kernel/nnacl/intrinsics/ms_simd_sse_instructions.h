@@ -66,15 +66,15 @@
 #define MS_FLOOR128_F32 _mm_floor_ps
 #define MS_CEIL128_F32 _mm_ceil_ps
 #define MS_MULQ_F32(src1, src2) _mm_mul_ps(src1, src2)
-#define MS_MULQ_EPI32(src1, src2) _mm_mul_epi32(src1, src2)
+#define MS_MULQ_EPI32(src1, src2) _mm_mullo_epi32(src1, src2)
 #define MS_MIN128_F32 _mm_min_ps
 #define MS_MIN128_EPI32 _mm_min_epi32
 #define MS_MUL128_F32(src1, src2) _mm_mul_ps(src1, src2)
-#define MS_MUL128_EPI32(src1, src2) _mm_mul_epi32(src1, src2)
+#define MS_MUL128_EPI32(src1, src2) _mm_mullo_epi32(src1, src2)
 #define MS_DIVQ_F32(src1, src2) _mm_div_ps(src1, src2)
 #define MS_DIV128_F32(src1, src2) _mm_div_ps(src1, src2)
 #define MS_MULQ_N_F32(src1, src2) _mm_mul_ps(src1, _mm_set1_ps(src2))
-#define MS_MULQ_N_EPI32(src1, src2) _mm_mul_epi32(src1, _mm_set1_epi32(src2))
+#define MS_MULQ_N_EPI32(src1, src2) _mm_mullo_epi32(src1, _mm_set1_epi32(src2))
 #define MS_DIVQ_N_F32(src1, src2) _mm_div_ps(src1, _mm_set1_ps(src2))
 #define MS_SLLIQ_EPI32(src1, src2) _mm_slli_epi32(src1, src2)
 #define MS_CVTQPS_EPI32(src) _mm_cvttps_epi32(src)  // truncate float to int
@@ -91,6 +91,42 @@
 #define MS_BLEND128_EPI32(src1, src2, src3) _mm_blendv_epi8(src1, src2, src3)
 #define MS_CAST_F32_S32(src) _mm_castsi128_ps(src)
 #define MS_DIV128_EPI32(src1, src2) _mm_cvttps_epi32(MS_DIV128_F32(_mm_cvtepi32_ps(src1), _mm_cvtepi32_ps(src2)))
+
+#ifdef ENABLE_AVX  // only enable sse, dont support fma instruction.
+#define MS_FMADD128_F32(src1, src2, src3) _mm_fmadd_ps(src1, src2, src3)
+#define MS_FMSUB128_F32(src1, src2, src3) _mm_fmsub_ps(src1, src2, src3)
+#else
+#define MS_FMADD128_F32(src1, src2, src3) _mm_add_ps(_mm_mul_ps(src1, src2), src3)
+#define MS_FMSUB128_F32(src1, src2, src3) _mm_sub_ps(_mm_mul_ps(src1, src2), src3)
+#endif
+
+#define MS128_INT16_TO_FLOAT16(src) _mm_cvtepi16_ph(src)
+#define MS128_FLOAT16_TO_INT16(src) _mm_cvttph_epi16(src)
+
+#define MS128_INT32_TO_FLOAT16(src) _mm_cvtepi32_ph(src)
+#define MS128_FLOAT16_TO_INT32(src) _mm_cvttph_epi32(src)
+
+#define MS128_INT32_TO_FLOAT32(src) _mm_cvtepi32_ps(src)
+#define MS128_FLOAT32_TO_INT32(src) _mm_cvttps_epi32(src)
+
+#define MS128_INT64_TO_FLOAT32(src) _mm_cvtepi64_ps(src)
+#define MS128_FLOAT32_TO_INT64(src) _mm_cvttps_epi64(src)
+
+#define MS128_INT64_TO_FLOAT16(src) _mm_cvtepi64_ph(src)
+#define MS128_FLOAT16_TO_INT64(src) _mm_cvttph_epi64(src)
+
+#define MS128_INT32_TO_FLOAT64(src) _mm_cvtepi32_pd(src)
+#define MS128_FLOAT64_TO_INT32(src) _mm_cvttpd_epi32(src)
+
+#define MS128_INT64_TO_FLOAT64(src) _mm_cvtepi64_pd(src)
+#define MS128_FLOAT64_TO_INT64(src) _mm_cvttpd_epi64(src)
+
+#define MS128_INT16_TO_INT32(src) _mm128_cvtepi16_epi32(src)
+#define MS128_INT16_TO_INT64(src) _mm128_cvtepi16_epi64(src)
+#define MS128_INT32_TO_INT16(src) _mm128_cvtepi32_epi16(src)
+#define MS128_INT32_TO_INT64(src) _mm128_cvtepi32_epi64(src)
+#define MS128_INT64_TO_INT16(src) _mm128_cvtepi64_epi16(src)
+#define MS128_INT64_TO_INT32(src) _mm128_cvtepi64_epi32(src)
 
 static inline MS_FLOAT32X4 MS_SQRTFX4_F32(MS_FLOAT32X4 src) {
   MS_FLOAT32X4 dst;
@@ -109,6 +145,14 @@ static inline float MS_GET_MAX128_F32(__m128 src) {
   return result;
 }
 
+static inline float MS_GET_SUM128_F32(__m128 src) {
+  float result = MS_F32X4_GETI(src, 0);
+  for (int i = 1; i < 4; i++) {  // sse block num : 4
+    result = result + MS_F32X4_GETI(src, i);
+  }
+  return result;
+}
+
 #define STORE128X8_F32(output_ptr, num, dst) \
   MS_STQ_F32(output_ptr + 0 * num, dst##1);  \
   MS_STQ_F32(output_ptr + 1 * num, dst##2);  \
@@ -118,6 +162,36 @@ static inline float MS_GET_MAX128_F32(__m128 src) {
   MS_STQ_F32(output_ptr + 5 * num, dst##6);  \
   MS_STQ_F32(output_ptr + 6 * num, dst##7);  \
   MS_STQ_F32(output_ptr + 7 * num, dst##8);
+
+static inline MS_FLOAT32X4 VexpFp32(MS_FLOAT32X4 input) {
+  static MS_FLOAT32X4 param[] = {{0.693147f, 0.693147f, 0.693147f, 0.693147f},
+                                 {1.0f / 120, 1.0f / 120, 1.0f / 120, 1.0f / 120},
+                                 {1.0f / 24, 1.0f / 24, 1.0f / 24, 1.0f / 24},
+                                 {1.0f / 6, 1.0f / 6, 1.0f / 6, 1.0f / 6},
+                                 {0.5f, 0.5f, 0.5f, 0.5f},
+                                 {1.0f, 1.0f, 1.0f, 1.0f}};
+  MS_INT32X4 integer = MS_CVTQPS_EPI32(MS_DIVQ_F32(input, param[0]));
+  MS_FLOAT32X4 decimal = MS_SUBQ_F32(input, MS_MULQ_F32(MS_CVTQEPI32_PS(integer), param[0]));
+  MS_INT32X4 int_exp = MS_SLLIQ_EPI32(MS_ADDQ_EPI32(integer, MS_MOVQ_EPI32(127)), 23);
+  MS_FLOAT32X4 tmp = MS_MULQ_F32(decimal, (MS_ADDQ_F32(param[2], MS_MULQ_F32(decimal, param[1]))));
+  tmp = MS_MULQ_F32(decimal, MS_ADDQ_F32(param[4], MS_MULQ_F32(decimal, MS_ADDQ_F32(param[3], tmp))));
+  MS_FLOAT32X4 decimal_exp = MS_ADDQ_F32(param[5], MS_MULQ_F32(decimal, MS_ADDQ_F32(param[5], tmp)));
+  return MS_MULQ_F32(decimal_exp, MS_CAST_F32_S32(int_exp));
+}
+
+static inline void simd_exp128(MS_FLOAT32X4 input, float *dst) {
+  static MS_FLOAT32X4 maxv = {88.0f, 88.0f, 88.0f, 88.0f};
+  static MS_FLOAT32X4 minv = {-88.0f, -88.0f, -88.0f, -88.0f};
+  input = MS_MAXQ_F32(minv, MS_MINQ_F32(input, maxv));
+  MS_STQ_F32(dst, VexpFp32(input));
+}
+
+static inline MS_FLOAT32X4 simd_exp128_f32(MS_FLOAT32X4 input) {
+  static MS_FLOAT32X4 maxv = {88.0f, 88.0f, 88.0f, 88.0f};
+  static MS_FLOAT32X4 minv = {-88.0f, -88.0f, -88.0f, -88.0f};
+  input = MS_MAXQ_F32(minv, MS_MINQ_F32(input, maxv));
+  return VexpFp32(input);
+}
 
 static inline MS_FLOAT32X4 MS_TANHX4_F32(MS_FLOAT32X4 src) {
   static const MS_FLOAT32X4 data0 = {378.0f, 378.0f, 378.0f, 378.0f};

@@ -25,8 +25,9 @@ from mindspore import nn
 from mindspore._checkparam import Validator
 from mindspore.train._utils import _make_directory
 from mindspore.train.serialization import save_checkpoint, _save_graph
-from mindspore.parallel._ps_context import _is_role_pserver, _get_ps_mode_rank
+from mindspore.parallel._ps_context import _is_role_pserver, _get_ps_mode_rank, _enable_distributed_mindrt
 from mindspore.parallel._cell_wrapper import destroy_allgather_cell
+from mindspore.parallel._recovery_context import _set_recovery_context, _get_recovery_context
 from ._callback import Callback, set_cur_net
 from ...common.tensor import Tensor
 
@@ -103,7 +104,7 @@ class CheckpointConfig:
 
     Examples:
         >>> from mindspore import Model, nn
-        >>> from mindspore.train.callback import ModelCheckpoint, CheckpointConfig
+        >>> from mindspore import ModelCheckpoint, CheckpointConfig
         >>> from mindspore.common.initializer import Normal
         >>>
         >>> class LeNet5(nn.Cell):
@@ -166,12 +167,10 @@ class CheckpointConfig:
 
         if not save_checkpoint_steps and not save_checkpoint_seconds and \
                 not keep_checkpoint_max and not keep_checkpoint_per_n_minutes:
-            raise ValueError("The input arguments 'save_checkpoint_steps', 'save_checkpoint_seconds', "
+            raise ValueError("For 'CheckpointConfig', the input arguments 'save_checkpoint_steps', "
+                             "'save_checkpoint_seconds', "
                              "'keep_checkpoint_max' and 'keep_checkpoint_per_n_minutes' can't be all None or 0.")
-
-        if not isinstance(exception_save, bool):
-            raise TypeError(f"For 'CheckpointConfig', the argument 'exception_save' should be bool, "
-                            f"but got {str(type(exception_save))}.")
+        Validator.check_bool(exception_save)
         self.exception_save = exception_save
 
         self._save_checkpoint_steps = save_checkpoint_steps
@@ -310,7 +309,8 @@ class CheckpointConfig:
         if append_info is None or append_info == []:
             return None
         if not isinstance(append_info, list):
-            raise TypeError(f"The type of 'append_info' must be list, but got {str(type(append_info))}.")
+            raise TypeError(f"For 'CheckpointConfig', the type of 'append_info' must be list,"
+                            f"but got {str(type(append_info))}.")
         handle_append_info = {}
         if "epoch_num" in append_info:
             handle_append_info["epoch_num"] = 0
@@ -319,21 +319,24 @@ class CheckpointConfig:
         dict_num = 0
         for element in append_info:
             if not isinstance(element, str) and not isinstance(element, dict):
-                raise TypeError(f"The type of 'append_info' element must be str or dict, "
+                raise TypeError(f"For 'CheckpointConfig', the type of 'append_info' element must be str or dict,"
                                 f"but got {str(type(element))}.")
             if isinstance(element, str) and element not in _info_list:
-                raise ValueError(f"The value of element in the argument 'append_info' must be in {_info_list}, "
+                raise ValueError(f"For 'CheckpointConfig', the value of element in the argument 'append_info' "
+                                 f"must be in {_info_list}, "
                                  f"but got {element}.")
             if isinstance(element, dict):
                 dict_num += 1
                 if dict_num > 1:
-                    raise TypeError(f"The element of 'append_info' must has only one dict.")
+                    raise TypeError(f"For 'CheckpointConfig', the element of 'append_info' must has only one dict, "
+                                    "but got {dict_num}")
                 for key, value in element.items():
                     if isinstance(key, str) and isinstance(value, (int, float, bool)):
                         handle_append_info[key] = value
                     else:
-                        raise TypeError(f"The type of dict in 'append_info' must be key: string, value: int or float, "
-                                        f"but got key: {type(key)}, value: {type(value)}")
+                        raise TypeError(f"For 'CheckpointConfig', the key type of the dict 'append_info' "
+                                        f"must be string, the value type must be int or float or bool, "
+                                        f"but got key type {type(key)}, value type {type(value)}")
 
         return handle_append_info
 
@@ -347,6 +350,8 @@ class ModelCheckpoint(Callback):
     Note:
         In the distributed training scenario, please specify different directories for each training process
         to save the checkpoint file. Otherwise, the training may fail.
+        If this callback is used in the `model` function, the checkpoint file will saved
+        parameters of the optimizer by default.
 
     Args:
         prefix (str): The prefix name of checkpoint files. Default: "CKP".
@@ -369,7 +374,8 @@ class ModelCheckpoint(Callback):
         self._last_triggered_step = 0
 
         if not isinstance(prefix, str) or prefix.find('/') >= 0:
-            raise ValueError("The argument 'prefix' for checkpoint file name is invalid, 'prefix' must be "
+            raise ValueError("For 'ModelCheckpoint', the argument 'prefix' "
+                             "for checkpoint file name is invalid, it must be "
                              "string and does not contain '/', but got {}.".format(prefix))
         self._prefix = prefix
         self._exception_prefix = prefix
@@ -379,11 +385,15 @@ class ModelCheckpoint(Callback):
         else:
             self._directory = _cur_dir
 
+        if _get_recovery_context("enable_recovery"):
+            _set_recovery_context(ckpt_path=self._directory)
+
         if config is None:
             self._config = CheckpointConfig()
         else:
             if not isinstance(config, CheckpointConfig):
-                raise TypeError("The argument 'config' should be 'CheckpointConfig' type, "
+                raise TypeError("For 'ModelCheckpoint', the type of argument 'config' should be "
+                                "'CheckpointConfig', "
                                 "but got {}.".format(type(config)))
             self._config = config
 
@@ -391,8 +401,8 @@ class ModelCheckpoint(Callback):
         self._manager = CheckpointManager()
         self._prefix = _chg_ckpt_file_name_if_same_exist(self._directory, self._prefix)
         self._append_dict = self._config.append_dict or {}
-        self._append_epoch_num = self._append_dict["epoch_num"] if "epoch_num" in self._append_dict else 0
-        self._append_step_num = self._append_dict["step_num"] if "step_num" in self._append_dict else 0
+        self._append_epoch_num = self._append_dict.get("epoch_num") if "epoch_num" in self._append_dict else 0
+        self._append_step_num = self._append_dict.get("step_num") if "step_num" in self._append_dict else 0
         self._graph_saved = False
         self._need_flush_from_cache = True
 
@@ -403,9 +413,16 @@ class ModelCheckpoint(Callback):
         Args:
             run_context (RunContext): Context of the train running.
         """
-        if _is_role_pserver():
+        if _is_role_pserver() and not _enable_distributed_mindrt():
             self._prefix = "PServer_" + str(_get_ps_mode_rank()) + "_" + self._prefix
         cb_params = run_context.original_args()
+
+        # In disaster recovery scenario, the training process may be rolled back to the last step where
+        # the ckpt was successfully saved, so the _last_triggered_step should be updated.
+        if _get_recovery_context("enable_recovery") and cb_params.last_save_ckpt_step is not None:
+            self._last_triggered_step = cb_params.last_save_ckpt_step
+            cb_params.last_save_ckpt_step = None
+
         _make_directory(self._directory)
         # save graph (only once)
         if not self._graph_saved:

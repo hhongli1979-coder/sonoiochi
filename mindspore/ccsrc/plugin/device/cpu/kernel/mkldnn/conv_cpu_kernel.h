@@ -19,11 +19,12 @@
 
 #include <vector>
 #include <memory>
+
 #include "plugin/device/cpu/kernel/mkldnn/mkl_cpu_kernel.h"
 
 namespace mindspore {
 namespace kernel {
-class ConvCpuKernelMod : public MKLCpuKernelMod {
+class ConvCpuKernelMod : public DeprecatedMKLCpuKernelMod {
  public:
   ConvCpuKernelMod() = default;
   ~ConvCpuKernelMod() override = default;
@@ -33,9 +34,6 @@ class ConvCpuKernelMod : public MKLCpuKernelMod {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
 };
-
-MS_REG_CPU_KERNEL(Conv2D, KernelAttr(), ConvCpuKernelMod);
-MS_REG_CPU_KERNEL(Conv3D, KernelAttr(), ConvCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore
 

@@ -22,14 +22,23 @@ import numpy as np
 
 import mindspore.dataset as ds
 import mindspore.dataset.engine.iterators as it
-import mindspore.dataset.transforms.py_transforms
-import mindspore.dataset.vision.c_transforms as c_vision
-import mindspore.dataset.vision.py_transforms as py_vision
+import mindspore.dataset.transforms.transforms
+import mindspore.dataset.vision.transforms as vision
 from mindspore import log as logger
 from util import dataset_equal
 
 DATA_DIR = ["../data/dataset/test_tf_file_3_images/train-0000-of-0001.data"]
 SCHEMA_DIR = "../data/dataset/test_tf_file_3_images/datasetSchema.json"
+
+
+def config_error_func(config_interface, input_args, err_type, except_err_msg):
+    err_msg = ""
+    try:
+        config_interface(input_args)
+    except err_type as e:
+        err_msg = str(e)
+
+    assert except_err_msg in err_msg
 
 
 def test_basic():
@@ -84,12 +93,12 @@ def test_pipeline():
     num_parallel_workers_original = ds.config.get_num_parallel_workers()
 
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, shuffle=False)
-    data1 = data1.map(operations=[c_vision.Decode(True)], input_columns=["image"])
+    data1 = data1.map(operations=[vision.Decode()], input_columns=["image"])
     ds.serialize(data1, "testpipeline.json")
 
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, num_parallel_workers=num_parallel_workers_original,
                                shuffle=False)
-    data2 = data2.map(operations=[c_vision.Decode(True)], input_columns=["image"])
+    data2 = data2.map(operations=[vision.Decode()], input_columns=["image"])
     ds.serialize(data2, "testpipeline2.json")
 
     # check that the generated output is different
@@ -127,8 +136,8 @@ def test_deterministic_run_fail():
     # Assuming we get the same seed on calling constructor, if this op is re-used then result won't be
     # the same in between the two datasets. For example, RandomCrop constructor takes seed (0)
     # outputs a deterministic series of numbers, e,g "a" = [1, 2, 3, 4, 5, 6] <- pretend these are random
-    random_crop_op = c_vision.RandomCrop([512, 512], [200, 200, 200, 200])
-    decode_op = c_vision.Decode()
+    random_crop_op = vision.RandomCrop([512, 512], [200, 200, 200, 200])
+    decode_op = vision.Decode()
     data1 = data1.map(operations=decode_op, input_columns=["image"])
     data1 = data1.map(operations=random_crop_op, input_columns=["image"])
 
@@ -167,8 +176,8 @@ def test_seed_undeterministic():
     # First dataset
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
     # We get the seed when constructor is called
-    random_crop_op = c_vision.RandomCrop([512, 512], [200, 200, 200, 200])
-    decode_op = c_vision.Decode()
+    random_crop_op = vision.RandomCrop([512, 512], [200, 200, 200, 200])
+    decode_op = vision.Decode()
     data1 = data1.map(operations=decode_op, input_columns=["image"])
     data1 = data1.map(operations=random_crop_op, input_columns=["image"])
 
@@ -177,7 +186,7 @@ def test_seed_undeterministic():
     data2 = data2.map(operations=decode_op, input_columns=["image"])
     # Since seed is set up on constructor, so the two ops output deterministic sequence.
     # Assume the generated random sequence "a" = [1, 2, 3, 4, 5, 6] <- pretend these are random
-    random_crop_op2 = c_vision.RandomCrop([512, 512], [200, 200, 200, 200])
+    random_crop_op2 = vision.RandomCrop([512, 512], [200, 200, 200, 200])
     data2 = data2.map(operations=random_crop_op2, input_columns=["image"])
     try:
         dataset_equal(data1, data2, 0)
@@ -207,8 +216,8 @@ def test_seed_deterministic():
     # First dataset
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
     # seed will be read in during constructor call
-    random_crop_op = c_vision.RandomCrop([512, 512], [200, 200, 200, 200])
-    decode_op = c_vision.Decode()
+    random_crop_op = vision.RandomCrop([512, 512], [200, 200, 200, 200])
+    decode_op = vision.Decode()
     data1 = data1.map(operations=decode_op, input_columns=["image"])
     data1 = data1.map(operations=random_crop_op, input_columns=["image"])
 
@@ -216,7 +225,7 @@ def test_seed_deterministic():
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
     data2 = data2.map(operations=decode_op, input_columns=["image"])
     # If seed is set up on constructor, so the two ops output deterministic sequence
-    random_crop_op2 = c_vision.RandomCrop([512, 512], [200, 200, 200, 200])
+    random_crop_op2 = vision.RandomCrop([512, 512], [200, 200, 200, 200])
     data2 = data2.map(operations=random_crop_op2, input_columns=["image"])
 
     dataset_equal(data1, data2, 0)
@@ -242,8 +251,8 @@ def test_deterministic_run_distribution():
 
     # First dataset
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    random_horizontal_flip_op = c_vision.RandomHorizontalFlip(0.1)
-    decode_op = c_vision.Decode()
+    random_horizontal_flip_op = vision.RandomHorizontalFlip(0.1)
+    decode_op = vision.Decode()
     data1 = data1.map(operations=decode_op, input_columns=["image"])
     data1 = data1.map(operations=random_horizontal_flip_op, input_columns=["image"])
 
@@ -251,7 +260,7 @@ def test_deterministic_run_distribution():
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
     data2 = data2.map(operations=decode_op, input_columns=["image"])
     # If seed is set up on constructor, so the two ops output deterministic sequence
-    random_horizontal_flip_op2 = c_vision.RandomHorizontalFlip(0.1)
+    random_horizontal_flip_op2 = vision.RandomHorizontalFlip(0.1)
     data2 = data2.map(operations=random_horizontal_flip_op2, input_columns=["image"])
 
     dataset_equal(data1, data2, 0)
@@ -278,11 +287,11 @@ def test_deterministic_python_seed():
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
 
     transforms = [
-        py_vision.Decode(),
-        py_vision.RandomCrop([512, 512], [200, 200, 200, 200]),
-        py_vision.ToTensor(),
+        vision.Decode(True),
+        vision.RandomCrop([512, 512], [200, 200, 200, 200]),
+        vision.ToTensor(),
     ]
-    transform = mindspore.dataset.transforms.py_transforms.Compose(transforms)
+    transform = mindspore.dataset.transforms.transforms.Compose(transforms)
     data1 = data1.map(operations=transform, input_columns=["image"])
     data1_output = []
     # config.set_seed() calls random.seed()
@@ -330,11 +339,11 @@ def test_deterministic_python_seed_multi_thread():
     # First dataset
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
     transforms = [
-        py_vision.Decode(),
-        py_vision.RandomCrop([512, 512], [200, 200, 200, 200]),
-        py_vision.ToTensor(),
+        vision.Decode(True),
+        vision.RandomCrop([512, 512], [200, 200, 200, 200]),
+        vision.ToTensor()
     ]
-    transform = mindspore.dataset.transforms.py_transforms.Compose(transforms)
+    transform = mindspore.dataset.transforms.transforms.Compose(transforms)
     data1 = data1.map(operations=transform, input_columns=["image"], python_multiprocessing=True)
     data1_output = []
     # config.set_seed() calls random.seed()
@@ -394,6 +403,72 @@ def test_auto_num_workers():
     assert saved_config == ds.config.get_auto_num_workers()
 
 
+def test_enable_watchdog():
+    """
+    Feature: Test the function of get_enable_watchdog and set_enable_watchdog.
+    Description: We add this new interface so we can close the watchdog thread
+    Expectation: The default state is True, when execute set_enable_watchdog, the state will update.
+    """
+    saved_config = ds.config.get_enable_watchdog()
+    assert isinstance(saved_config, bool)
+    assert saved_config is True
+    # change to a different config
+    flipped_config = not saved_config
+    ds.config.set_enable_watchdog(flipped_config)
+    assert flipped_config == ds.config.get_enable_watchdog()
+    # now flip this back
+    ds.config.set_enable_watchdog(saved_config)
+    assert saved_config == ds.config.get_enable_watchdog()
+
+
+def test_multiprocessing_timeout_interval():
+    """
+    Feature: Test the function of get_multiprocessing_timeout_interval and set_multiprocessing_timeout_interval.
+    Description: We add this new interface so we can adjust the timeout of multiprocessing get function.
+    Expectation: The default state is 300s, when execute set_multiprocessing_timeout_interval, the state will update.
+    """
+    saved_config = ds.config.get_multiprocessing_timeout_interval()
+    assert saved_config == 300
+    # change to a different config
+    flipped_config = 1000
+    ds.config.set_multiprocessing_timeout_interval(flipped_config)
+    assert flipped_config == ds.config.get_multiprocessing_timeout_interval()
+    # now flip this back
+    ds.config.set_multiprocessing_timeout_interval(saved_config)
+    assert saved_config == ds.config.get_multiprocessing_timeout_interval()
+
+
+def test_config_bool_type_error():
+    """
+    Feature: Now many interfaces of config support bool input even its valid input is int.
+    Description: We will raise a type error when input is a bool when it should be int.
+    Expectation: TypeError will be raised when input is a bool.
+    """
+    # set_seed will raise TypeError if input is a boolean
+    config_error_func(ds.config.set_seed, True, TypeError, "seed isn't of type int")
+
+    # set_prefetch_size will raise TypeError if input is a boolean
+    config_error_func(ds.config.set_prefetch_size, True, TypeError, "size isn't of type int")
+
+    # set_num_parallel_workers will raise TypeError if input is a boolean
+    config_error_func(ds.config.set_num_parallel_workers, True, TypeError, "num isn't of type int")
+
+    # set_monitor_sampling_interval will raise TypeError if input is a boolean
+    config_error_func(ds.config.set_monitor_sampling_interval, True, TypeError, "interval isn't of type int")
+
+    # set_callback_timeout will raise TypeError if input is a boolean
+    config_error_func(ds.config.set_callback_timeout, True, TypeError, "timeout isn't of type int")
+
+    # set_autotune_interval will raise TypeError if input is a boolean
+    config_error_func(ds.config.set_autotune_interval, True, TypeError, "interval must be of type int")
+
+    # set_sending_batches will raise TypeError if input is a boolean
+    config_error_func(ds.config.set_sending_batches, True, TypeError, "batch_num must be an int dtype")
+
+    # set_multiprocessing_timeout_interval will raise TypeError if input is a boolean
+    config_error_func(ds.config.set_multiprocessing_timeout_interval, True, TypeError, "interval isn't of type int")
+
+
 if __name__ == '__main__':
     test_basic()
     test_get_seed()
@@ -406,3 +481,6 @@ if __name__ == '__main__':
     test_deterministic_python_seed_multi_thread()
     test_auto_num_workers_error()
     test_auto_num_workers()
+    test_enable_watchdog()
+    test_multiprocessing_timeout_interval()
+    test_config_bool_type_error()

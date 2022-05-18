@@ -23,13 +23,29 @@ void var2Invar(float *save_var, int size, float eps) {
   }
 }
 
+static void backwardComputeDx(const float *in, const float *yt, const float *mean, const float *invar,
+                              const float *scale, int size, int ch, const float *dbias, const float *dscale, float *dx,
+                              float N, bool is_train) {
+  for (int i = 0; i < size; i++) {
+    for (int c = 0; c < ch; c++) {
+      // dx_2
+      int ix = i * ch + c;
+      dx[ix] = yt[ix];
+      if (is_train) {
+        dx[ix] -= dbias[c] / N + (in[ix] - mean[c]) * dscale[c] * invar[c] / N;
+      }
+      dx[ix] *= scale[c] * invar[c];
+    }
+  }
+}
+
 #ifdef _MSC_VER
 void backwardAll(const float *in, const float *yt, const float *mean, const float *invar, const float *scale, int size,
-                 int ch, float *dbias, float *dscale, float *dx) {
+                 int ch, float *dbias, float *dscale, float *dx, bool is_train) {
 #else
 void backwardAll(const float *restrict in, const float *restrict yt, const float *restrict mean,
                  const float *restrict invar, const float *restrict scale, int size, int ch, float *restrict dbias,
-                 float *restrict dscale, float *restrict dx) {
+                 float *restrict dscale, float *restrict dx, bool is_train) {
 #endif
   NNACL_CHECK_ZERO_RETURN(size);
   float N = (float)size;
@@ -37,20 +53,15 @@ void backwardAll(const float *restrict in, const float *restrict yt, const float
     for (int c = 0; c < ch; c++) {
       int ix = i * ch + c;
       dbias[c] += yt[ix];
-      // dscale
-      float x_hat = (in[ix] - mean[c]) * invar[c];
+      // in fact, x_hat should also mul invar[c]. now put this step to the end.
+      float x_hat = in[ix] - mean[c];
       dscale[c] += (yt[ix] * x_hat);
     }
   }
-  for (int i = 0; i < size; i++) {
-    for (int c = 0; c < ch; c++) {
-      // dx_2
-      int ix = i * ch + c;
-      dx[ix] = yt[ix];
-      dx[ix] -= dbias[c] / N + (in[ix] - mean[c]) * dscale[c] * invar[c] / N;
-      dx[ix] *= scale[c] * invar[c];
-    }
+  for (int c = 0; c < ch; c++) {
+    dscale[c] *= invar[c];
   }
+  backwardComputeDx(in, yt, mean, invar, scale, size, ch, dbias, dscale, dx, N, is_train);
 }
 
 #ifdef _MSC_VER
@@ -65,30 +76,25 @@ void backwardP1(const float *restrict in, const float *restrict yt, const float 
     for (int c = 0; c < ch; c++) {
       int ix = i * ch + c;
       dbias[c] += yt[ix];
-      // dscale
-      float x_hat = (in[ix] - mean[c]) * invar[c];
+      // in fact, x_hat should also mul invar[c]. now put this step to the end.
+      float x_hat = in[ix] - mean[c];
       dscale[c] += (yt[ix] * x_hat);
     }
+  }
+  for (int c = 0; c < ch; c++) {
+    dscale[c] *= invar[c];
   }
 }
 
 #ifdef _MSC_VER
 void backwardP2(const float *in, const float *yt, const float *mean, const float *invar, const float *dscale,
-                const float *dbias, const float *scale, int size, int total_size, int ch, float *dx) {
+                const float *dbias, const float *scale, int size, int total_size, int ch, float *dx, bool is_train) {
 #else
 void backwardP2(const float *restrict in, const float *restrict yt, const float *restrict mean,
                 const float *restrict invar, const float *restrict dscale, const float *restrict dbias,
-                const float *restrict scale, int size, int total_size, int ch, float *restrict dx) {
+                const float *restrict scale, int size, int total_size, int ch, float *restrict dx, bool is_train) {
 #endif
   NNACL_CHECK_ZERO_RETURN(total_size);
   const float N = (float)total_size;
-  for (int i = 0; i < size; i++) {
-    for (int c = 0; c < ch; c++) {
-      // dx_2
-      int ix = i * ch + c;
-      dx[ix] = yt[ix];
-      dx[ix] -= dbias[c] / N + (in[ix] - mean[c]) * dscale[c] * invar[c] / N;
-      dx[ix] *= scale[c] * invar[c];
-    }
-  }
+  backwardComputeDx(in, yt, mean, invar, scale, size, ch, dbias, dscale, dx, N, is_train);
 }

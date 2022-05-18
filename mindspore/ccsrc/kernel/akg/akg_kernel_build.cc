@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include "kernel/akg/akg_kernel_build.h"
 
 #include <sys/shm.h>
@@ -34,10 +33,11 @@
 #include "nlohmann/json.hpp"
 #include "ir/dtype.h"
 #include "ir/func_graph.h"
-#include "utils/context/graph_kernel_flags.h"
+#include "common/graph_kernel/graph_kernel_flags.h"
 #include "kernel/common_utils.h"
 #include "kernel/akg/akg_kernel_json_generator.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 
 namespace mindspore {
 namespace kernel {
@@ -66,7 +66,7 @@ bool AkgKernelPool::LockMng::TryLock() const {
   uint32_t trial = 2000;
   const uint32_t sleep_time_us = 5000;
 
-  int32_t ret = -1;
+  int32_t ret;
   while (trial > 0) {
     ret = lockf(fd_, F_TLOCK, 0);
     if (ret == 0 || (errno != EACCES && errno != EAGAIN)) {
@@ -86,7 +86,7 @@ bool AkgKernelPool::LockMng::TryLock() const {
   return true;
 }
 
-void AkgKernelPool::LockMng::Unlock() const {
+void AkgKernelPool::LockMng::Unlock() const noexcept {
   auto ret = lockf(fd_, F_ULOCK, 0);
   if (ret == -1) {
     MS_LOG(ERROR) << "Failed to release the lock, error msg:" << GetErrorInfo();
@@ -117,7 +117,8 @@ void *AkgKernelPool::CreateSharedMem(const std::string &path) {
 
   auto hash_id = std::hash<std::string>()(path);
   auto key_id = static_cast<key_t>(hash_id);
-  auto mem_size = sizeof(size_t) * kListNum_ * (kMaxKernelNum_ + 1) + 512;
+  const size_t min_mem_size = 512;
+  auto mem_size = sizeof(size_t) * kListNum_ * (kMaxKernelNum_ + 1) + min_mem_size;
 
   {
     ACQUIRE_LOCK;
@@ -417,7 +418,7 @@ std::vector<JsonNodePair> AkgKernelBuilder::GetNotCachedKernels(const std::vecto
       (void)repeat_nodes_.emplace_back(json_generator, anf_node);
       continue;
     }
-    kernel_name_set.insert(kernel_name);
+    (void)kernel_name_set.insert(kernel_name);
     (void)new_build_args.emplace_back(json_generator, anf_node);
   }
   return new_build_args;
@@ -471,15 +472,13 @@ std::vector<std::string> AkgKernelBuilder::GetKernelJsonsByHashId(const std::vec
   return jsons;
 }
 
-bool AkgKernelBuilder::AkgOpParallelBuild(const std::vector<JsonNodePair> &build_args) {
-  repeat_nodes_.clear();
-  auto new_build_args = GetNotCachedKernels(build_args);
-  if (new_build_args.empty()) {
-    return true;
-  }
+bool AkgKernelBuilder::ParallelBuild(const std::vector<JsonNodePair> &build_args) {
+  struct timeval start_time, end_time;
+  (void)gettimeofday(&start_time, nullptr);
+  MS_LOG(INFO) << "Akg start parallel build. kernel count: " << build_args.size();
 
   AkgKernelPool kp;
-  auto ret = kp.Init(new_build_args);
+  auto ret = kp.Init(build_args);
   if (ret != 0) {
     MS_LOG(ERROR) << "AkgKernelPool init failed.";
     return false;
@@ -493,7 +492,7 @@ bool AkgKernelBuilder::AkgOpParallelBuild(const std::vector<JsonNodePair> &build
   }
 
   if (!fetched_ids.empty()) {
-    auto jsons = GetKernelJsonsByHashId(new_build_args, fetched_ids);
+    auto jsons = GetKernelJsonsByHashId(build_args, fetched_ids);
 
     auto client = GetClient();
     MS_EXCEPTION_IF_NULL(client);
@@ -524,6 +523,26 @@ bool AkgKernelBuilder::AkgOpParallelBuild(const std::vector<JsonNodePair> &build
 
   if (kp.Release() != 0) {
     MS_LOG(ERROR) << "AkgKernelPool release failed.";
+    return false;
+  }
+
+  (void)gettimeofday(&end_time, nullptr);
+  const uint64_t kUSecondInSecond = 1000000;
+  uint64_t cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);
+  cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);
+  MS_LOG(INFO) << "Akg kernel build time: " << cost << " us.";
+
+  return true;
+}
+
+bool AkgKernelBuilder::AkgOpParallelBuild(const std::vector<JsonNodePair> &build_args) {
+  repeat_nodes_.clear();
+  auto new_build_args = GetNotCachedKernels(build_args);
+  if (new_build_args.empty()) {
+    return true;
+  }
+
+  if (!ParallelBuild(new_build_args)) {
     return false;
   }
 
@@ -580,15 +599,17 @@ bool AkgKernelBuilder::AkgKernelParallelBuild(const std::vector<AnfNodePtr> &anf
   std::vector<JsonNodePair> json_and_node;
   for (const auto &anf_node : anf_nodes) {
     MS_EXCEPTION_IF_NULL(anf_node);
+    // Node already has kernel mod, no need to process it.
+    if (AnfAlgo::GetKernelMod(anf_node) != nullptr) continue;
     graphkernel::DumpOption option;
     option.get_compute_capability = true;
     AkgKernelJsonGenerator akg_kernel_json_generator(option);
     auto cnode = anf_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
-    bool is_custom_node = IsPrimitiveCNode(cnode, prim::kPrimCustom) || IsCustomCSROP(cnode);
+    bool is_custom_node = IsPrimitiveCNode(cnode, prim::kPrimCustom) || IsAKGSparseOP(cnode);
     // Graph kernel node and Custom node need to generate composite json
-    if (AnfAlgo::IsGraphKernel(cnode) || is_custom_node) {
-      FuncGraphPtr func_graph = is_custom_node ? cnode->func_graph() : AnfAlgo::GetCNodeFuncGraphPtr(cnode);
+    if (common::AnfAlgo::IsGraphKernel(cnode) || is_custom_node) {
+      FuncGraphPtr func_graph = is_custom_node ? cnode->func_graph() : common::AnfAlgo::GetCNodeFuncGraphPtr(cnode);
       MS_EXCEPTION_IF_NULL(func_graph);
       auto mng = func_graph->manager();
       if (mng == nullptr) {
@@ -615,7 +636,7 @@ bool AkgKernelBuilder::AkgKernelParallelBuild(const std::vector<AnfNodePtr> &anf
         MS_EXCEPTION(UnknownError) << "Collect op info failed. op[" << anf_node->fullname_with_scope() << "].";
       }
     }
-    json_and_node.push_back({akg_kernel_json_generator, anf_node});
+    (void)json_and_node.emplace_back(std::move(akg_kernel_json_generator), anf_node);
   }
 
   if (json_and_node.empty()) {
@@ -623,20 +644,10 @@ bool AkgKernelBuilder::AkgKernelParallelBuild(const std::vector<AnfNodePtr> &anf
     return true;
   }
 
-  struct timeval start_time, end_time;
-  (void)gettimeofday(&start_time, nullptr);
-
-  MS_LOG(INFO) << "Akg start parallel build. kernel count: " << json_and_node.size();
   bool res = AkgOpParallelBuild(json_and_node);
   if (!res) {
     MS_LOG(ERROR) << "Akg build kernel failed.";
   }
-
-  (void)gettimeofday(&end_time, nullptr);
-  const uint64_t kUSecondInSecond = 1000000;
-  uint64_t cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);
-  cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);
-  MS_LOG(INFO) << "Akg kernel build time: " << cost << " us.";
   return true;
 }
 

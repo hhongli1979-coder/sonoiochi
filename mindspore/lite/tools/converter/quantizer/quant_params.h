@@ -22,8 +22,6 @@
 #include <set>
 #include "schema/inner/model_generated.h"
 namespace mindspore::lite::quant {
-constexpr int kMinIterations = 40;
-
 enum ActivationQuantizedMethod {
   MAX_MIN = 0,
   KL = 1,
@@ -36,6 +34,11 @@ enum TargetDevice {
   NVGPU,
 };
 
+enum DebugMode {
+  FAST,
+  DETAIL,
+};
+
 struct CommonQuantParam {
   schema::QuantType quant_type = schema::QuantType_QUANT_NONE;
   int bit_num = 8;
@@ -43,6 +46,7 @@ struct CommonQuantParam {
   int min_quant_weight_channel = 16;
   bool is_debug = false;
   std::string debug_info_save_path;
+  DebugMode debug_mode = DETAIL;
   std::set<std::string> skip_quant_node;
   int thread_num = 4;
 };
@@ -50,13 +54,12 @@ struct CommonQuantParam {
 struct MixedBitWeightQuantParam {
   double init_scale = 0.02;
   bool auto_tune = false;
-  bool use_cv_data = false;
-  int max_iterations = kMinIterations;
 };
 
 struct FullQuantParam {
   ActivationQuantizedMethod activation_quant_method = MAX_MIN;
   bool bias_correction = true;
+  bool per_channel = true;
   TargetDevice target_device = CPU;
 };
 }  // namespace mindspore::lite::quant

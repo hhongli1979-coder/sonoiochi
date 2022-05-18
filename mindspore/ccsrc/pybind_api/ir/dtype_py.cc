@@ -17,7 +17,7 @@
 #include "ir/dtype.h"
 #include "utils/log_adapter.h"
 #include "abstract/abstract_value.h"
-#include "pybind_api/api_register.h"
+#include "include/common/pybind_api/api_register.h"
 
 namespace mindspore {
 // Define python wrapper to handle data types.
@@ -30,6 +30,7 @@ REGISTER_PYBIND_DEFINE(
     (void)m_sub.def(
       "dump_type", [](const TypePtr &t) { return t->type_id(); }, "dump type");
     (void)m_sub.def("str_to_type", &StringToType, "string to typeptr");
+    (void)m_sub.def("type_size_in_bytes", &GetTypeByte, "type size in bytes");
     (void)py::class_<Type, std::shared_ptr<Type>>(m_sub, "Type")
       .def("__eq__",
            [](const TypePtr &t1, const py::object &other) {
@@ -165,7 +166,6 @@ REGISTER_PYBIND_DEFINE(
     (void)py::class_<Function, Type, std::shared_ptr<Function>>(m_sub, "Function")
       .def(py::init())
       .def(py::init<std::vector<TypePtr>, TypePtr>(), py::arg("args"), py::arg("retval"));
-    (void)py::class_<Class, Type, std::shared_ptr<Class>>(m_sub, "Class").def(py::init());
     (void)py::class_<SymbolicKeyType, Type, std::shared_ptr<SymbolicKeyType>>(m_sub, "SymbolicKeyType").def(py::init());
     (void)py::class_<EnvType, Type, std::shared_ptr<EnvType>>(m_sub, "EnvType").def(py::init());
     (void)py::class_<TypeNone, Type, std::shared_ptr<TypeNone>>(m_sub, "TypeNone").def(py::init());
@@ -176,5 +176,6 @@ REGISTER_PYBIND_DEFINE(
     (void)py::class_<TypeAnything, Type, std::shared_ptr<TypeAnything>>(m_sub, "TypeAnything").def(py::init());
     (void)py::class_<Slice, Type, std::shared_ptr<Slice>>(m_sub, "Slice").def(py::init());
     (void)py::class_<TypeEllipsis, Type, std::shared_ptr<TypeEllipsis>>(m_sub, "TypeEllipsis").def(py::init());
+    (void)py::class_<MsClassType, Type, std::shared_ptr<MsClassType>>(m_sub, "TypeMsClassType").def(py::init());
   }));
 }  // namespace mindspore

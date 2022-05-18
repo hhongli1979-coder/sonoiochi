@@ -90,7 +90,7 @@ install(
 )
 
 install(
-    TARGETS mindspore_core
+    TARGETS mindspore_core mindspore_common mindspore_backend
     DESTINATION ${INSTALL_LIB_DIR}
     COMPONENT mindspore
 )
@@ -99,17 +99,6 @@ if(USE_GLOG)
     install(FILES ${glog_LIBPATH}/libmindspore_glog.so.0.4.0
       DESTINATION ${INSTALL_LIB_DIR} RENAME libmindspore_glog.so.0 COMPONENT mindspore)
 endif()
-
-install(FILES ${libevent_LIBPATH}/libevent-2.1.so.7.0.1
-  DESTINATION ${INSTALL_LIB_DIR} RENAME libevent-2.1.so.7 COMPONENT mindspore)
-install(FILES ${libevent_LIBPATH}/libevent_core-2.1.so.7.0.1
-  DESTINATION ${INSTALL_LIB_DIR} RENAME libevent_core-2.1.so.7 COMPONENT mindspore)
-install(FILES ${libevent_LIBPATH}/libevent_extra-2.1.so.7.0.1
-  DESTINATION ${INSTALL_LIB_DIR} RENAME libevent_extra-2.1.so.7 COMPONENT mindspore)
-install(FILES ${libevent_LIBPATH}/libevent_openssl-2.1.so.7.0.1
-  DESTINATION ${INSTALL_LIB_DIR} RENAME libevent_openssl-2.1.so.7 COMPONENT mindspore)
-install(FILES ${libevent_LIBPATH}/libevent_pthreads-2.1.so.7.0.1
-  DESTINATION ${INSTALL_LIB_DIR} RENAME libevent_pthreads-2.1.so.7 COMPONENT mindspore)
 
 if(ENABLE_MINDDATA)
     install(
@@ -134,12 +123,12 @@ if(ENABLE_MINDDATA)
     install(FILES ${tinyxml2_LIBPATH}/libtinyxml2.so.8.0.0
       DESTINATION ${INSTALL_LIB_DIR} RENAME libtinyxml2.so.8 COMPONENT mindspore)
 
-    install(FILES ${icu4c_LIBPATH}/libicuuc.so.67.1
-      DESTINATION ${INSTALL_LIB_DIR} RENAME libicuuc.so.67 COMPONENT mindspore)
-    install(FILES ${icu4c_LIBPATH}/libicudata.so.67.1
-      DESTINATION ${INSTALL_LIB_DIR} RENAME libicudata.so.67 COMPONENT mindspore)
-    install(FILES ${icu4c_LIBPATH}/libicui18n.so.67.1
-      DESTINATION ${INSTALL_LIB_DIR} RENAME libicui18n.so.67 COMPONENT mindspore)
+    install(FILES ${icu4c_LIBPATH}/libicuuc.so.69.1
+      DESTINATION ${INSTALL_LIB_DIR} RENAME libicuuc.so.69 COMPONENT mindspore)
+    install(FILES ${icu4c_LIBPATH}/libicudata.so.69.1
+      DESTINATION ${INSTALL_LIB_DIR} RENAME libicudata.so.69 COMPONENT mindspore)
+    install(FILES ${icu4c_LIBPATH}/libicui18n.so.69.1
+      DESTINATION ${INSTALL_LIB_DIR} RENAME libicui18n.so.69 COMPONENT mindspore)
 endif()
 
 if(ENABLE_CPU)
@@ -212,6 +201,11 @@ if(ENABLE_GPU)
         DESTINATION ${INSTALL_LIB_DIR}
         COMPONENT mindspore
     )
+    install(
+            TARGETS cuda_ops
+            DESTINATION ${INSTALL_LIB_DIR}
+            COMPONENT mindspore
+    )
 endif()
 
 if(ENABLE_D)
@@ -247,14 +241,6 @@ if(ENABLE_D OR ENABLE_ACL)
           COMPONENT mindspore
         )
     endif()
-elseif(ENABLE_TESTCASES)
-    install(
-        FILES
-            ${CMAKE_BINARY_DIR}/graphengine/metadef/graph/libgraph.so
-            ${BUILD_PATH}/graphengine/c_sec/lib/libc_sec.so
-        DESTINATION ${INSTALL_LIB_DIR}
-        COMPONENT mindspore
-    )
 endif()
 
 if(MS_BUILD_GRPC)
@@ -286,6 +272,14 @@ if(CMAKE_SYSTEM_NAME MATCHES "Windows")
     )
 endif()
 
+if(ENABLE_CLOUD_AND_LITE)
+    install(
+        TARGETS mindspore-lite mslite_converter_plugin
+        DESTINATION ${INSTALL_LIB_DIR}
+        COMPONENT mindspore
+    )
+endif()
+
 # set python files
 file(GLOB MS_PY_LIST ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/*.py)
 install(
@@ -309,6 +303,7 @@ install(
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/communication
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/profiler
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/compression
+        ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/rewrite
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/run_check
     DESTINATION ${INSTALL_PY_DIR}
     COMPONENT mindspore

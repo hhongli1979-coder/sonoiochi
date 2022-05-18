@@ -18,7 +18,7 @@
 #include "src/common/log_adapter.h"
 #include "common/common_test.h"
 #include "src/tensor.h"
-#include "mindspore/lite/src/kernel_registry.h"
+#include "mindspore/lite/src/runtime/kernel_registry.h"
 #include "nnacl/fp32/reduce_fp32.h"
 
 namespace mindspore {
@@ -47,10 +47,10 @@ class TestReduceInt8 : public mindspore::CommonTest {
   Tensor out_tensor_;
   std::vector<Tensor *> inputs{&in_tensor_};
   std::vector<Tensor *> outputs{&out_tensor_};
-  kernel::KernelKey desc_ = {kernel::KERNEL_ARCH::kCPU, kNumberTypeInt8, schema::PrimitiveType_ReduceFusion};
+  kernel::KernelKey desc_ = {kernel::KERNEL_ARCH::kCPU, kNumberTypeInt8, NHWC, schema::PrimitiveType_ReduceFusion};
   kernel::KernelCreator creator_ = nullptr;
   lite::InnerContext ctx_ = lite::InnerContext();
-  kernel::InnerKernel *kernel_ = nullptr;
+  kernel::LiteKernel *kernel_ = nullptr;
   const LiteQuantParam quant_in_ = {0.005f, 5};
   const LiteQuantParam quant_out_ = {0.01f, 1};
   float err_tol_ = 0.05;

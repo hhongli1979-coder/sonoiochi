@@ -20,7 +20,7 @@
 #include <fstream>
 #include <string>
 
-#include "utils/json_operation_utils.h"
+#include "include/common/utils/json_operation_utils.h"
 #include "nlohmann/json.hpp"
 
 namespace mindspore {
@@ -43,6 +43,9 @@ class JsonUtils {
   // Insert a key-value pair into json or change the value corresponding to the key in json.
   template <typename T>
   void Insert(const std::string &key, const T &value);
+
+  // Check whether key exists in json or not.
+  bool Exists(const std::string &key) const;
 
  private:
   // Json object.

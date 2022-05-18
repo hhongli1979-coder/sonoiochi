@@ -25,7 +25,7 @@
 #include "nlohmann/json.hpp"
 #include "kernel/oplib/opinfo.h"
 #include "common/graph_kernel/core/graph_kernel_callback.h"
-#include "utils/convert_utils.h"
+#include "include/common/utils/convert_utils.h"
 
 namespace mindspore::graphkernel {
 using kernel::OpAttrPtr;
@@ -64,6 +64,10 @@ constexpr auto kJsonKeyBufferStitch = "buffer_stitch";
 constexpr auto kJsonKeyStitchOp = "stitch_op";
 constexpr auto kJsonKeyStitchAtomicOp = "stitch_atomic_op";
 constexpr auto kJsonKeyComputeCapability = "compute_capability";
+constexpr auto kJsonKeyTargetOption = "target_option";
+
+// target related compile options
+constexpr auto kCPUTargetOption = "-mcpu=core-avx2 -mattr=avx2";
 
 // dump option
 struct DumpOption {
@@ -93,6 +97,8 @@ class AkgKernelJsonGenerator {
  public:
   explicit AkgKernelJsonGenerator(DumpOption dump_option)
       : dump_option_(std::move(dump_option)), cb_(Callback::Instance()) {}
+  AkgKernelJsonGenerator(DumpOption dump_option, const CallbackPtr &cb)
+      : dump_option_(std::move(dump_option)), cb_(cb) {}
   ~AkgKernelJsonGenerator() = default;
 
   bool CollectJson(const AnfNodePtr &anf_node, nlohmann::json *kernel_json);
@@ -119,7 +125,7 @@ class AkgKernelJsonGenerator {
   bool CreateAttrDescJson(const AnfNodePtr &anf_node, const OpInfoPtr &op_info, nlohmann::json *attrs_json);
   void GenStitchJson(const std::vector<AnfNodePtr> &anf_nodes, std::map<AnfNodePtr, nlohmann::json> *node_json_map,
                      nlohmann::json *kernel_json);
-  bool GetIOSize(const nlohmann::json &node_json, std::vector<size_t> *input_size,
+  void GetIOSize(const nlohmann::json &node_json, std::vector<size_t> *input_size,
                  std::vector<size_t> *output_size) const;
   bool GenSingleJsons(const std::vector<AnfNodePtr> &anf_nodes, std::map<AnfNodePtr, nlohmann::json> *node_json_map);
   void UpdateTensorName(const std::vector<AnfNodePtr> &anf_nodes, std::map<AnfNodePtr, nlohmann::json> *node_json_map);
@@ -154,7 +160,7 @@ class AkgKernelJsonGenerator {
   std::vector<size_t> output_size_list_;
   std::map<std::string, AnfNodePtr> address_node_map_;
   bool is_basic_op_{false};
-  Callback *cb_{nullptr};
+  CallbackPtr cb_;
 };
 }  // namespace mindspore::graphkernel
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_AKG_AKG_KERNEL_JSON_GENERATOR_H_

@@ -29,7 +29,7 @@ constexpr size_t kDynamicAssignOutputsNum = 1;
 
 void DynamicAssignCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
+  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
   node_wpt_ = kernel_node;
   input_x_dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
   input_x_dtype_size_ = GetTypeByte(TypeIdToType(input_x_dtype_));
@@ -50,7 +50,7 @@ bool DynamicAssignCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &in
     LaunchKernel<double>(inputs, outputs);
   } else {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << ", the dtype of 'input_x' should be in (int32, int64, float32, float64) on CPU, but got "
+                      << ", the dtype of 'input_x' must be in (int32, int64, float32, float64) on CPU, but got "
                       << TypeIdToType(input_x_dtype_)->ToString();
   }
   return true;
@@ -63,8 +63,8 @@ void DynamicAssignCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inpu
   if (!node) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', node_wpt_(kernel_node) is expired. Error no: " << node;
   }
-  auto input_x_shape = AnfAlgo::GetPrevNodeOutputInferShape(node, 0);
-  auto input_y_shape = AnfAlgo::GetPrevNodeOutputInferShape(node, 1);
+  auto input_x_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(node, 0);
+  auto input_y_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(node, 1);
   batch_size_ = 1;
   for (size_t i = 0; i < input_x_shape.size(); ++i) {
     batch_size_ *= input_x_shape[i];
@@ -72,14 +72,14 @@ void DynamicAssignCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inpu
 
   if (input_x_shape.size() != input_y_shape.size()) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the dimension of 'input_x' and 'input_y' should be the same, "
+                      << "', the dimension of 'input_x' and 'input_y' must be the same, "
                          "but got the dimension of 'input_x': "
                       << input_x_shape.size() << ", and the dimension of 'input_y': " << input_y_shape.size();
   }
   for (size_t i = 0; i < input_x_shape.size(); ++i) {
     if (input_x_shape[i] != input_y_shape[i]) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                        << "', the shape of 'input_x' and 'input_y' should be the same, "
+                        << "', the shape of 'input_x' and 'input_y' must be the same, "
                            "but got the shape of 'input_x': "
                         << Vector2Str(input_x_shape) << ", and the shape of 'input_y': " << Vector2Str(input_y_shape);
     }
@@ -90,7 +90,7 @@ void DynamicAssignCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inpu
   size_t total_size = input_x_dtype_size_ * batch_size_;
   if (total_size > max_size) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', memcpy size should be less than or equal to max size, but got memcpy size: " << total_size
+                      << "', memcpy size must be less than or equal to max size, but got memcpy size: " << total_size
                       << " and max size: " << max_size;
   }
   int ret = memcpy_s(input_x, total_size, input_y, total_size);
@@ -98,7 +98,7 @@ void DynamicAssignCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inpu
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', memcpy_s error.  Error no: " << ret;
   }
 
-  auto node_with_idx = AnfAlgo::GetPrevNodeOutput(node, 0);
+  auto node_with_idx = common::AnfAlgo::GetPrevNodeOutput(node, 0);
   auto out_node = node_with_idx.first;
   if (out_node->isa<Parameter>()) {
     auto node_ptr = out_node->cast<ParameterPtr>();
@@ -108,8 +108,20 @@ void DynamicAssignCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inpu
     (void)std::transform(input_x_shape.begin(), input_x_shape.end(), std::back_inserter(shape_tmp), SizeToLong);
     tensor->set_shape(shape_tmp);
   } else {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', output should be a Parameter.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', output must be a Parameter.";
   }
 }
+
+std::vector<KernelAttr> DynamicAssignCpuKernelMod::GetOpSupport() {
+  static std::vector<KernelAttr> support_list = {
+    KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
+    KernelAttr().AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
+    KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+    KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64)};
+
+  return support_list;
+}
+
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, DynamicAssign, DynamicAssignCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

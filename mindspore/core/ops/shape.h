@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,21 +20,21 @@
 #include <vector>
 #include <string>
 #include <memory>
-#include "ops/primitive_c.h"
-#include "abstract/abstract_value.h"
-#include "utils/check_convert_utils.h"
+
+#include "ops/base_operator.h"
+#include "mindapi/base/types.h"
 
 namespace mindspore {
 namespace ops {
+constexpr auto kNameShape = "Shape";
+
 /// \brief Returns the shape of the input tensor.
 /// Refer to Python API @ref mindspore.ops.Shape for more details.
-class MS_CORE_API Shape : public PrimitiveC {
+class MIND_API Shape : public BaseOperator {
  public:
+  MIND_API_BASE_MEMBER(Shape);
   /// \brief Constructor.
-  Shape() : PrimitiveC(prim::kPrimShape->name()) {}
-  /// \brief Destructor.
-  ~Shape() = default;
-  MS_DECLARE_PARENT(Shape, PrimitiveC);
+  Shape() : BaseOperator(kNameShape) {}
   /// \brief Init.
   void Init() const {}
 };

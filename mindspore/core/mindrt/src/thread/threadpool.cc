@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,6 +30,7 @@ Worker::~Worker() {
   if (thread_.joinable()) {
     thread_.join();
   }
+  pool_ = nullptr;
 }
 
 void Worker::CreateThread() { thread_ = std::thread(&Worker::Run, this); }
@@ -56,7 +57,7 @@ void Worker::SetAffinity() {
 #endif
 }
 
-void Worker::InitWorkerMask(const std::vector<int> &core_list, size_t workers_size) {
+void Worker::InitWorkerMask(const std::vector<int> &core_list, const size_t workers_size) {
 #ifdef _WIN32
   static uint32_t windows_core_index = 0;
   core_id_ = windows_core_index++;
@@ -95,7 +96,7 @@ void Worker::Run() {
     }
     if (spin_count_ > max_spin_count_) {
       WaitUntilActive();
-      spin_count_ = 0;
+      spin_count_ = 1;
     }
   }
 }
@@ -105,16 +106,20 @@ bool Worker::RunLocalKernelTask() {
   if (task == nullptr) {
     return false;
   }
-  int task_id = task_id_.load(std::memory_order_consume);
-  task->status |= task->func(task->content, task_id, lhs_scale_, rhs_scale_);
+  int task_id_start = task_id_start_.load(std::memory_order_consume);
+  int task_id_end = task_id_end_.load(std::memory_order_consume);
+  for (int i = task_id_start; i < task_id_end; ++i) {
+    task->status |= task->func(task->content, i, lhs_scale_, rhs_scale_);
+  }
   task_.store(nullptr, std::memory_order_relaxed);
-  (void)++task->finished;
+  task->finished += task_id_end - task_id_start;
   return true;
 }
 
 void Worker::YieldAndDeactive() {
   // deactivate this worker only on the first entry
   if (spin_count_ == 0) {
+    THREAD_TEST_TRUE(task_ == nullptr);
     status_.store(kThreadIdle);
   }
   spin_count_++;
@@ -132,11 +137,13 @@ void Worker::set_scale(float lhs_scale, float rhs_scale) {
   rhs_scale_ = rhs_scale;
 }
 
-void Worker::Active(Task *task, int task_id) {
+void Worker::Active(Task *task, int task_id_start, int task_id_end) {
   {
     std::lock_guard<std::mutex> _l(mutex_);
-    task_id_.store(task_id, std::memory_order_relaxed);
-    task_.store(task, std::memory_order_relaxed);
+    THREAD_TEST_TRUE(task_ == nullptr);
+    task_id_start_.store(task_id_start, std::memory_order_relaxed);
+    task_id_end_.store(task_id_end, std::memory_order_relaxed);
+    task_.store(task, std::memory_order_release);
     status_ = kThreadBusy;
   }
   cond_var_.notify_one();
@@ -156,6 +163,14 @@ bool Worker::available() {
   return status_.compare_exchange_strong(expected, kThreadHeld);
 }
 
+bool Worker::check_task_nullptr() {
+  std::lock_guard<std::mutex> _l(mutex_);
+  if (status_ == kThreadBusy && task_ == nullptr) {
+    return true;
+  }
+  return false;
+}
+
 ThreadPool::~ThreadPool() {
   for (auto &worker : workers_) {
     delete worker;
@@ -170,46 +185,25 @@ ThreadPool::~ThreadPool() {
   THREAD_INFO("destruct success");
 }
 
-int ThreadPool::CreateThreads(size_t thread_num, const std::vector<int> &core_list) {
-  size_t core_num = std::thread::hardware_concurrency();
-  thread_num = thread_num < core_num ? thread_num : core_num;
-  THREAD_INFO("ThreadInfo, Num: [%zu], CoreNum: [%zu]", thread_num, core_num);
-  if (thread_num == 0) {
-    THREAD_INFO("Current thread as working thread.");
-    return THREAD_OK;
-  }
-  std::lock_guard<std::mutex> _l(pool_mutex_);
-  for (size_t i = 0; i < thread_num; ++i) {
-    auto worker = new (std::nothrow) Worker();
-    THREAD_ERROR_IF_NULL(worker);
-    worker->InitWorkerMask(core_list, workers_.size());
-    worker->CreateThread();
-    workers_.push_back(worker);
-    THREAD_INFO("create kernel thread[%zu]", i);
-  }
-  return THREAD_OK;
-}
-
-int ThreadPool::ParallelLaunch(const Func &func, Content content, int task_num) const {
+int ThreadPool::ParallelLaunch(const Func &func, Content content, int task_num) {
   // if single thread, run master thread
-  if (thread_num() <= 1 || task_num <= 1) {
-    for (int i = 0; i < task_num; ++i) {
-      int ret = func(content, i, 0, 1);
-      if (ret != 0) {
-        return ret;
-      }
-    }
-    return THREAD_OK;
+  if (task_num <= 1) {
+    return SyncRunFunc(func, content, 0, task_num);
   }
 
   // distribute task to the KernelThread and the idle ActorThread,
   // if the task num is greater than the KernelThread num
   THREAD_DEBUG("launch: %d", task_num);
   Task task = {func, content};
-
-  DistributeTask(&task, task_num);
+  Worker *curr = CurrentWorker();
+  DistributeTask(&task, task_num, curr);
   // synchronization
   // wait until the finished is equal to task_num
+  if (curr != nullptr) {
+    if (curr->RunLocalKernelTask()) {
+      curr->set_task_free(true);
+    }
+  }
   while (task.finished != task_num) {
     std::this_thread::yield();
   }
@@ -233,39 +227,50 @@ void ThreadPool::SyncRunTask(Task *task, int start_num, int task_num) const {
   }
 }
 
-void ThreadPool::DistributeTask(Task *task, int task_num) const {
-  Worker *curr = CurrentWorker();
-  // if the current thread isn't nullptr, that is the curr is a ActorThread,
-  // then assign (task_num - 1) tasks to workers, and run the last one by itself
-  int count = 0;
-  int num_assigned = curr != nullptr ? task_num - 1 : task_num;
+int ThreadPool::SyncRunFunc(const Func &func, Content content, int start, int end) const {
+  for (int i = start; i < end; ++i) {
+    int ret = func(content, i, 0, 1);
+    if (ret != 0) {
+      return ret;
+    }
+  }
+  return THREAD_OK;
+}
+
+void ThreadPool::DistributeTask(Task *task, int task_num, Worker *curr) const {
   int sum_frequency = 0;
   std::vector<Worker *> assigned;
+  assigned.reserve(task_num);
   int num = static_cast<int>(workers_.size()) - 1;
   int offset = 0;
+  bool use_curr = (curr != nullptr) ? curr->get_task_free() : false;
+  // if the current thread isn't nullptr, that is the curr is a ActorThread,
+  // then assign (task_num - 1) tasks to workers, and run the last one by itself
+  int num_assigned = use_curr ? task_num - 1 : task_num;
+  int count = 0;
+
   if (!occupied_actor_thread_) {
     offset = static_cast<int>(actor_thread_num_);
   }
+
   for (int i = num; i >= offset && count < num_assigned; --i) {
     if (workers_[i]->available()) {
       assigned.push_back(workers_[i]);
       sum_frequency += workers_[i]->frequency();
-      count++;
+      (void)++count;
     }
   }
-  // when there are not enough free threads,
-  // distribute other tasks to the master thread
-  if (curr != nullptr) {
-    for (; count < task_num; ++count) {
-      assigned.push_back(curr);
-      sum_frequency += curr->frequency();
-    }
+
+  if (use_curr) {
+    assigned.push_back(curr);
+    sum_frequency += curr->frequency();
   } else if (assigned.size() != static_cast<size_t>(task_num)) {
     CalculateScales(assigned, sum_frequency);
     ActiveWorkers(assigned, task, assigned.size(), curr);
     SyncRunTask(task, assigned.size(), task_num);
     return;
   }
+
   CalculateScales(assigned, sum_frequency);
   ActiveWorkers(assigned, task, task_num, curr);
 }
@@ -288,20 +293,43 @@ void ThreadPool::CalculateScales(const std::vector<Worker *> &assigned, int sum_
 
 void ThreadPool::ActiveWorkers(const std::vector<Worker *> &workers, Task *task, int task_num,
                                const Worker *curr) const {
-  for (int i = 0; i < task_num; ++i) {
-    Worker *worker = workers[i];
-    THREAD_RETURN_IF_NULL(worker);
-    worker->Active(task, i);
-    if (worker == curr) {
-      (void)worker->RunLocalKernelTask();
+  // recalculate task num for each worker.
+  int worker_num = static_cast<int>(workers.size());
+  if (worker_num > 0) {
+    int each_worker_task_num = task_num / worker_num;
+    int rest_task_num = task_num % worker_num;
+    int start = 0;
+    int end;
+    for (int i = 0; i < worker_num; ++i) {
+      Worker *worker = workers[i];
+      THREAD_RETURN_IF_NULL(worker);
+      if (i < rest_task_num) {
+        end = start + each_worker_task_num + 1;
+      } else {
+        end = start + each_worker_task_num;
+      }
+      worker->Active(task, start, end);
+      if (worker == curr) {
+        (void)worker->RunLocalKernelTask();
+      }
+      start = end;
     }
   }
 }
 
-void ThreadPool::ActiveWorkers() const {
+void ThreadPool::ActiveWorkers() {
   for (auto &worker : workers_) {
     worker->Active();
   }
+}
+
+Worker *ThreadPool::CurrentWorker(size_t *index) const {
+  for (*index = 0; *index < workers_.size(); (*index)++) {
+    if (workers_[*index]->thread_id() == std::this_thread::get_id()) {
+      return workers_[*index];
+    }
+  }
+  return nullptr;
 }
 
 Worker *ThreadPool::CurrentWorker() const {
@@ -324,6 +352,11 @@ int ThreadPool::InitAffinityInfo() {
     return THREAD_ERROR;
   }
 #endif
+
+#ifdef SERVER_INFERENCE
+  server_cpu_frequence = CoreAffinity::GetServerFrequency() / 1000.0f;  // 1GHz = 1000MHz
+#endif
+
   return THREAD_OK;
 }
 
@@ -397,7 +430,7 @@ ThreadPool *ThreadPool::CreateThreadPool(size_t thread_num, const std::vector<in
   if (pool == nullptr) {
     return nullptr;
   }
-  int ret = pool->CreateThreads(thread_num, core_list);
+  int ret = pool->CreateThreads<Worker>(thread_num, core_list);
   if (ret != THREAD_OK) {
     delete pool;
     return nullptr;

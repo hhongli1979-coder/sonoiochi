@@ -16,17 +16,16 @@
 
 #include "common/common_test.h"
 #include "schema/inner/model_generated.h"
-#include "src/lite_session.h"
+#include "src/runtime/lite_session.h"
 #include "ir/dtype/type_id.h"
 #include "include/version.h"
 
+using mindspore::kernel::KernelExec;
 using mindspore::kernel::KernelKey;
-using mindspore::kernel::LiteKernel;
 using mindspore::lite::InnerContext;
 using mindspore::lite::LiteSession;
 using mindspore::lite::Tensor;
 using mindspore::schema::PrimitiveType_Abs;
-using mindspore::TypeId::kNumberTypeFloat32;
 
 class SchedulerTest : public mindspore::CommonTest {
  public:

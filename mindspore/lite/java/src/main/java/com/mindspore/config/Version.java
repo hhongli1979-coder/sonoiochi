@@ -1,5 +1,5 @@
 /*
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,14 +16,31 @@
 
 package com.mindspore.config;
 
+import java.util.logging.Logger;
+
 /**
  * Define mindspore version info.
  *
  * @since v1.0
  */
 public class Version {
+    private static final Logger LOGGER = Logger.getLogger(Version.class.toString());
     static {
-        System.loadLibrary("mindspore-lite-jni");
+        LOGGER.info("Version init ...");
+        init();
+    }
+
+    /**
+     * Init function.
+     */
+    public static void init() {
+        LOGGER.info("Version init load ...");
+        try {
+            NativeLibrary.load();
+        } catch (Exception e) {
+            LOGGER.severe("Failed to load MindSporLite native library.");
+            throw e;
+        }
     }
 
     /**

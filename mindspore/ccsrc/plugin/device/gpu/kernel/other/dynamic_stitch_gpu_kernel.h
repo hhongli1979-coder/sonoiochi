@@ -25,7 +25,7 @@
 
 namespace mindspore {
 namespace kernel {
-class DynamicStitchKernelMod : public NativeGpuKernelMod {
+class DynamicStitchKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   DynamicStitchKernelMod();
   ~DynamicStitchKernelMod();
@@ -34,18 +34,19 @@ class DynamicStitchKernelMod : public NativeGpuKernelMod {
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
   bool Init(const CNodePtr &kernel_node) override;
   void ResetResource() noexcept override;
-  void PostExecute() override;
   constexpr static size_t kDivNum2 = 2;
 
  protected:
+  void SyncData() override;
   void InitSizeLists() override;
 
  private:
   size_t n_;
   size_t real_ele_num_;
-  size_t max_index_;
+  int max_index_;
   size_t one_data_ele_num_;
   size_t data_type_size_;
+  void *stream_ptr_;
 };
 
 MS_REG_GPU_KERNEL(DynamicStitch, DynamicStitchKernelMod)

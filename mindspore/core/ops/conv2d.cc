@@ -22,18 +22,30 @@
 #include <vector>
 #include "ir/dtype/tensor_type.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
+#include "ops/op_utils.h"
+#include "mindapi/src/helper.h"
 
 using mindspore::abstract::Shape;
 namespace mindspore {
 namespace ops {
 namespace {
 // check functions
+constexpr size_t kernel_size_num = 2;
+constexpr size_t stride_num = 2;
+constexpr size_t dilation_num = 2;
+constexpr size_t padding_num = 4;
+constexpr size_t start_index = 2;
+constexpr size_t top_padding = 0;
+constexpr size_t bottom_padding = 1;
+constexpr size_t left_padding = 2;
+constexpr size_t right_padding = 3;
+
 void CheckShapeAnyAndPositive(const std::string &op, const ShapeVector &shape) {
   for (size_t i = 0; i < shape.size(); ++i) {
     if ((shape[i] < 0) && (shape[i] != Shape::SHP_ANY)) {
-      MS_EXCEPTION(ValueError) << op << " shape element [" << i << "] must be positive integer or SHP_ANY, but got "
-                               << shape[i];
+      MS_EXCEPTION(ValueError) << "For '" << op << "',  shape element [" << i
+                               << "] must be positive integer or SHP_ANY, but got: " << shape[i] << ".";
     }
   }
 }
@@ -41,15 +53,18 @@ void CheckShapeAnyAndPositive(const std::string &op, const ShapeVector &shape) {
 void CheckShapeAllPositive(const std::string &op, const ShapeVector &shape) {
   for (size_t i = 0; i < shape.size(); ++i) {
     if (shape[i] < 0) {
-      MS_LOG(EXCEPTION) << op << " shape element [" << i << "] must be positive integer, but got " << shape[i];
+      MS_LOG(EXCEPTION) << "For '" << op << "',  shape element [" << i
+                        << "] must be positive integer, but got: " << shape[i] << ".";
     }
   }
 }
 
 int64_t CheckAttrPositiveInt64(const std::string &op, const ValuePtr &attr, const std::string &attr_name) {
+  MS_EXCEPTION_IF_NULL(attr);
   int64_t attr_val = attr->cast<Int64ImmPtr>()->value();
   if (attr_val <= 0) {
-    MS_LOG(EXCEPTION) << op << " invalid " << attr_name << " value: " << attr_val << ", should be greater then 0";
+    MS_LOG(EXCEPTION) << "For '" << op << "', '" << attr_name << "' should be greater than 0, but got: " << attr_val
+                      << ".";
   }
   return attr_val;
 }
@@ -73,6 +88,7 @@ void Conv2DPadFunction(std::vector<int64_t> *output_hw, std::vector<int64_t> *pa
                        const int64_t x_w, const std::vector<int64_t> &kernel, const std::vector<int64_t> &stride,
                        const std::vector<int64_t> &dilation, const int64_t &pad_mode,
                        const std::vector<int64_t> &padding, const bool is_min_shape = false) {
+  MS_EXCEPTION_IF_NULL(pad_list);
   if (pad_mode == PadMode::VALID) {
     int64_t out_h = -1;
     int64_t out_w = -1;
@@ -144,12 +160,30 @@ void Conv2DPadFunction(std::vector<int64_t> *output_hw, std::vector<int64_t> *pa
   }
 }
 
-abstract::ShapePtr Conv2dInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto prim_name = primitive->name();
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
+bool CheckConv2dShape(const std::string &prim_name, const std::vector<AbstractBasePtr> &input_args,
+                      const std::vector<int64_t> &x_shape, const std::vector<int64_t> &w_shape,
+                      const std::vector<int64_t> &padding, int64_t pad_mode, uint64_t w_axis, uint64_t h_axis) {
+  auto x_shape_ptr = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, 0);
+  auto w_shape_ptr = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, 1);
+  if (x_shape_ptr->IsDynamic() || w_shape_ptr->IsDynamic()) {
+    return true;
   }
+  if (w_shape[w_axis] != Shape::SHP_ANY && pad_mode != PadMode::SAME) {
+    int64_t input_height = x_shape[h_axis];
+    int64_t input_width = x_shape[w_axis];
+    if (pad_mode == PadMode::PAD) {
+      input_height += padding[left_padding] + padding[right_padding];
+      input_width += padding[top_padding] + padding[bottom_padding];
+    }
+    if (input_height < w_shape[h_axis] || input_width < w_shape[w_axis]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+abstract::ShapePtr Conv2dInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  auto prim_name = primitive->name();
   auto x_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
   auto w_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape());
   auto x_shape = x_shape_map[kShape];
@@ -190,28 +224,31 @@ abstract::ShapePtr Conv2dInferShape(const PrimitivePtr &primitive, const std::ve
   }
   int64_t out_channel = CheckAttrPositiveInt64(prim_name, primitive->GetAttr("out_channel"), "out_channel");
   if ((w_shape[n_axis] != Shape::SHP_ANY) && (w_shape[n_axis] != out_channel)) {
-    MS_LOG(EXCEPTION) << "w_shape[" << n_axis << "] = " << w_shape[n_axis]
-                      << " must be equal to out_channel: " << out_channel;
+    MS_LOG(EXCEPTION) << "For '" << prim_name << "', 'w_shape[" << n_axis
+                      << "]' must be equal to 'out_channel', but got 'w_shape[" << n_axis << "]': " << w_shape[n_axis]
+                      << ", 'out_channel': " << out_channel << ".";
   }
-  constexpr size_t kernel_size_num = 2;
-  constexpr size_t stride_num = 2;
-  constexpr size_t dilation_num = 2;
-  constexpr size_t padding_num = 4;
-  constexpr size_t start_index = 2;
   std::vector<int64_t> kernel_size = CheckAttrIntOrTuple(primitive->GetAttr("kernel_size"), 0, kernel_size_num);
   if ((w_shape[h_axis] != Shape::SHP_ANY) && (w_shape[h_axis] != kernel_size[0])) {
-    MS_LOG(EXCEPTION) << "weight height = " << w_shape[h_axis]
-                      << ", must be equal to kernel_size[0]: " << kernel_size[0];
+    MS_LOG(EXCEPTION) << "For '" << prim_name << "', 'w_shape[" << h_axis
+                      << "]' must be equal to 'kernel_size[0]', but got 'w_shape[" << h_axis
+                      << "]': " << w_shape[h_axis] << ", 'kernel_size[0]': " << kernel_size[0] << ".";
   }
   if ((w_shape[w_axis] != Shape::SHP_ANY) && (w_shape[w_axis] != kernel_size[1])) {
-    MS_LOG(EXCEPTION) << "weight width = " << w_shape[w_axis]
-                      << ", must be equal to kernel_size[1]: " << kernel_size[1];
+    MS_LOG(EXCEPTION) << "For '" << prim_name << "', 'w_shape[" << w_axis
+                      << "]' must be equal to 'kernel_size[1]', but got 'w_shape[" << w_axis
+                      << "]': " << w_shape[w_axis] << ", 'kernel_size[1]': " << kernel_size[1] << ".";
   }
   std::vector<int64_t> stride = CheckAttrIntOrTuple(primitive->GetAttr("stride"), start_index, stride_num);
   std::vector<int64_t> dilation = CheckAttrIntOrTuple(primitive->GetAttr("dilation"), start_index, dilation_num);
   std::vector<int64_t> padding = CheckAttrIntOrTuple(primitive->GetAttr("pad"), 0, padding_num);
   int64_t pad_mode;
   CheckAndConvertUtils::GetPadModEnumValue(primitive->GetAttr("pad_mode"), &pad_mode);
+  if (!CheckConv2dShape(prim_name, input_args, x_shape, w_shape, padding, pad_mode, w_axis, h_axis)) {
+    MS_LOG(EXCEPTION)
+      << "Shape error for Conv2d, input shape's h and w after padding is less than kernel_size's h and w dims.";
+  }
+
   std::vector<int64_t> output_hw;
   std::vector<int64_t> pad_list;
   std::vector<int64_t> output_hw_min;
@@ -224,6 +261,7 @@ abstract::ShapePtr Conv2dInferShape(const PrimitivePtr &primitive, const std::ve
                     dilation, pad_mode, padding, true);
   Conv2DPadFunction(&output_hw_max, &pad_list_max, x_max_shape[h_axis], x_max_shape[w_axis], kernel_size, stride,
                     dilation, pad_mode, padding);
+
   std::vector<ValuePtr> pad_list_val = {MakeValue(pad_list[0]), MakeValue(pad_list[1]), MakeValue(pad_list[2]),
                                         MakeValue(pad_list[3])};
   primitive->set_attr("pad_list", MakeValue(pad_list_val));
@@ -254,6 +292,8 @@ TypePtr Conv2dInferType(const PrimitivePtr &prim, const std::vector<AbstractBase
   return out_type;
 }
 }  // namespace
+
+MIND_API_OPERATOR_IMPL(Conv2D, BaseOperator);
 void Conv2D::Init(int64_t out_channel, const std::vector<int64_t> &kernel_size, int64_t mode, const PadMode &pad_mode,
                   const std::vector<int64_t> &pad, const std::vector<int64_t> &stride,
                   const std::vector<int64_t> &dilation, int64_t group, const Format &format) {
@@ -270,19 +310,20 @@ void Conv2D::Init(int64_t out_channel, const std::vector<int64_t> &kernel_size, 
 
 void Conv2D::set_out_channel(int64_t out_channel) {
   (void)AddAttr(kOutChannel,
-                MakeValue(CheckAndConvertUtils::CheckInteger(kOutChannel, out_channel, kGreaterThan, 0, name())));
+                api::MakeValue(CheckAndConvertUtils::CheckInteger(kOutChannel, out_channel, kGreaterThan, 0, name())));
 }
 
 void Conv2D::set_kernel_size(const std::vector<int64_t> &kernel_size) {
-  (void)AddAttr(kKernelSize, MakeValue(CheckAndConvertUtils::CheckPositiveVector(kKernelSize, kernel_size, name())));
+  (void)AddAttr(kKernelSize,
+                api::MakeValue(CheckAndConvertUtils::CheckPositiveVector(kKernelSize, kernel_size, name())));
 }
 
 void Conv2D::set_stride(const std::vector<int64_t> &stride) {
-  (void)AddAttr(kStride, MakeValue(CheckAndConvertUtils::CheckPositiveVector(kStride, stride, name())));
+  (void)AddAttr(kStride, api::MakeValue(CheckAndConvertUtils::CheckPositiveVector(kStride, stride, name())));
 }
 
 void Conv2D::set_dilation(const std::vector<int64_t> &dilation) {
-  (void)AddAttr(kDilation, MakeValue(CheckAndConvertUtils::CheckPositiveVector(kDilation, dilation, name())));
+  (void)AddAttr(kDilation, api::MakeValue(CheckAndConvertUtils::CheckPositiveVector(kDilation, dilation, name())));
 }
 
 void Conv2D::set_pad_mode(const PadMode &pad_mode) {
@@ -295,26 +336,26 @@ void Conv2D::set_pad_mode(const PadMode &pad_mode) {
     CheckAndConvertUtils::Check(kPad, pad, kEqual, {0, 0, 0, 0}, name());
   }
   int64_t swi = pad_mode;
-  (void)AddAttr(kPadMode, MakeValue(swi));
+  (void)AddAttr(kPadMode, api::MakeValue(swi));
 }
 
 void Conv2D::set_pad(const std::vector<int64_t> &pad) {
   const int64_t pad_size = 4;
   (void)CheckAndConvertUtils::CheckInteger("pad_size", SizeToLong(pad.size()), kEqual, pad_size, name());
-  (void)AddAttr(kPad, MakeValue(CheckAndConvertUtils::CheckPositiveVector(kPad, pad, name())));
+  (void)AddAttr(kPad, api::MakeValue(CheckAndConvertUtils::CheckPositiveVector(kPad, pad, name())));
 }
 
 void Conv2D::set_mode(int64_t mode) {
-  (void)AddAttr(kMode, MakeValue(CheckAndConvertUtils::CheckInteger(kMode, mode, kEqual, 1, name())));
+  (void)AddAttr(kMode, api::MakeValue(CheckAndConvertUtils::CheckInteger(kMode, mode, kEqual, 1, name())));
 }
 
 void Conv2D::set_group(int64_t group) {
-  (void)AddAttr(kGroup, MakeValue(CheckAndConvertUtils::CheckInteger(kGroup, group, kGreaterThan, 0, name())));
+  (void)AddAttr(kGroup, api::MakeValue(CheckAndConvertUtils::CheckInteger(kGroup, group, kGreaterThan, 0, name())));
 }
 
 void Conv2D::set_format(const Format &format) {
   int64_t f = format;
-  (void)AddAttr(kFormat, MakeValue(f));
+  (void)AddAttr(kFormat, api::MakeValue(f));
 }
 
 int64_t Conv2D::get_out_channel() const {
@@ -364,6 +405,11 @@ Format Conv2D::get_format() const {
 
 AbstractBasePtr Conv2dInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                             const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  for (auto item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+
   const int64_t input_num = 2;
   (void)CheckAndConvertUtils::CheckInteger("Conv2d infer", SizeToLong(input_args.size()), kGreaterEqual, input_num,
                                            primitive->name());

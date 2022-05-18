@@ -53,7 +53,7 @@ def get_bprop_conv2d(self):
         dilation=self.dilation, stride=self.stride, group=self.group, data_format=self.format
     )
     get_shape = P.Shape()
-    get_dyn_shape = P.DynamicShape()
+    get_dyn_shape = P.TensorShape()
 
     def bprop(x, w, out, dout):
         x_shape = get_shape(x)
@@ -369,7 +369,8 @@ def get_bprop_avg_pool_3d_grad(self):
                                      ceil_mode=self.ceil_mode,
                                      count_include_pad=count_include_pad,
                                      divisor_override=self.divisor_override,
-                                     data_format=self.data_format)
+                                     data_format=self.data_format,
+                                     pad_mode=self.pad_mode)
 
     def bprop(x, out, dout):
         x_shape = F.shape(x)
@@ -829,7 +830,7 @@ def get_bprop_sparse_softmax_cross_entropy_with_logits(self):
 @bprop_getters.register(P.ResizeBilinear)
 def get_bprop_resize_bilinear(self):
     """Grad definition for `ResizeBilinear` operation."""
-    resize_grad = G.ResizeBilinearGrad(self.align_corners)
+    resize_grad = G.ResizeBilinearGrad(self.align_corners, self.half_pixel_centers)
 
     def bprop(x, out, dout):
         dx = resize_grad(dout, x)
@@ -1139,7 +1140,7 @@ def get_bprop_conv2d_backprop_input(self):
         dilation=self.dilation, stride=self.stride, group=self.group, data_format=self.format
     )
     get_shape = P.Shape()
-    get_dyn_shape = P.DynamicShape()
+    get_dyn_shape = P.TensorShape()
 
     def bprop(x, w, f_sizes, out, dout):
         w_shape = get_shape(w)

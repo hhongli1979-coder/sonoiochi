@@ -29,7 +29,7 @@ constexpr size_t kBiasAddOutputsNum = 1;
 
 void BiasAddCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
+  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
   input_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
   bias_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
   data_shape_ = input_shape_.size();
@@ -44,7 +44,7 @@ void BiasAddCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   }
   if (input_shape_[1] != bias_shape_[0]) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the first dimension length of 'bias' should be equal to "
+                      << "', the first dimension length of 'bias' must be equal to "
                          "the second dimension length of 'input_x', the first dimension length of 'bias': "
                       << bias_shape_[0] << ", and the second dimension length of 'input_x': " << input_shape_[1];
   }
@@ -103,5 +103,7 @@ bool BiasAddCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const st
 
   return true;
 }
+
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, BiasAdd, BiasAddCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

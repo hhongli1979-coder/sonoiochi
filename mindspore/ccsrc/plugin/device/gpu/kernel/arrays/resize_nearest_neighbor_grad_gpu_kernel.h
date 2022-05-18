@@ -20,12 +20,12 @@
 #include <vector>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/kernel/cuda_impl/resize_nearest_neighbor_grad_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/resize_nearest_neighbor_grad_impl.cuh"
 
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class ResizeNearestNeighborGradGpuKernelMod : public NativeGpuKernelMod {
+class ResizeNearestNeighborGradGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   ResizeNearestNeighborGradGpuKernelMod()
       : align_corners_(false),
@@ -53,18 +53,19 @@ class ResizeNearestNeighborGradGpuKernelMod : public NativeGpuKernelMod {
   }
 
   bool Init(const CNodePtr &kernel_node) override {
-    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
-    size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
+    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
+    kernel_node_ = kernel_node;
     if (input_num != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be 1, but got " << input_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be 1, but got " << input_num;
     }
-    size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
+    size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs should be 1, but got " << output_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs must be 1, but got " << output_num;
     }
-    auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     shape_size_ = input_shape.size();
-    auto output_shape = AnfAlgo::GetOutputInferShape(kernel_node, 0);
+    auto output_shape = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
     is_null_input_ =
       CHECK_SHAPE_NULL(input_shape, kernel_name, "input") || CHECK_SHAPE_NULL(output_shape, kernel_name, "output");
     if (is_null_input_) {
@@ -72,12 +73,12 @@ class ResizeNearestNeighborGradGpuKernelMod : public NativeGpuKernelMod {
       return true;
     }
     if (shape_size_ != RESIZENEARESTNEIGHBORGRAD_DIMENSION) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of input should be "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of input must be "
                         << RESIZENEARESTNEIGHBORGRAD_DIMENSION << ", but got " << shape_size_;
     }
     if (shape_size_ != output_shape.size()) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name
-                        << "', the dimension of input and output should be the same, but got the dimension of input: "
+                        << "', the dimension of input and output must be the same, but got the dimension of input: "
                         << shape_size_ << ", the dimension of output: " << output_shape.size();
     }
     input_size_ = 1;

@@ -20,7 +20,7 @@
 #include <vector>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/kernel/cuda_impl/resize_bilinear_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/resize_bilinear_impl.cuh"
 
 namespace mindspore {
 namespace kernel {
@@ -36,7 +36,7 @@ constexpr size_t kDxIndexForH = 2;
 constexpr size_t kDxIndexForW = 3;
 
 template <typename T>
-class ResizeBilinearGradGpuKernelMod : public NativeGpuKernelMod {
+class ResizeBilinearGradGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   ResizeBilinearGradGpuKernelMod() { ResetResource(); }
   ~ResizeBilinearGradGpuKernelMod() override = default;
@@ -63,19 +63,19 @@ class ResizeBilinearGradGpuKernelMod : public NativeGpuKernelMod {
   }
 
   bool Init(const CNodePtr &kernel_node) override {
-    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
+    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
     kernel_node_ = kernel_node;
-    size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != kInputsNum) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be 2, but got " << input_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be 2, but got " << input_num;
     }
-    size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
+    size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs should be 1, but got " << output_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs must be 1, but got " << output_num;
     }
-    std::vector<size_t> dy_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    std::vector<size_t> x_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
-    std::vector<size_t> dx_shape = AnfAlgo::GetOutputInferShape(kernel_node, 0);
+    std::vector<size_t> dy_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    std::vector<size_t> x_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
+    std::vector<size_t> dx_shape = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
     is_null_input_ = CHECK_SHAPE_NULL(dy_shape, kernel_name, "dy") || CHECK_SHAPE_NULL(x_shape, kernel_name, "x") ||
                      CHECK_SHAPE_NULL(dx_shape, kernel_name, "dx");
     if (is_null_input_) {
@@ -83,15 +83,15 @@ class ResizeBilinearGradGpuKernelMod : public NativeGpuKernelMod {
       return true;
     }
     if (dy_shape.size() != kDyShapeSize) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of dy should be equal to 4, but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of dy must be equal to 4, but got "
                         << dy_shape.size();
     }
     if (x_shape.size() != kxShapeSize) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of x should be equal to 4, but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of x must be equal to 4, but got "
                         << x_shape.size();
     }
     if (dx_shape.size() != kDxShapeSize) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of dx should be equal to 4, but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of dx must be equal to 4, but got "
                         << dx_shape.size();
     }
     n_ = SizeToInt(dy_shape[kDyIndexForN]);

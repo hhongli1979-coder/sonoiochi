@@ -41,7 +41,8 @@ void SwitchActor::Init() {
     auto data = std::make_unique<OpData<DeviceTensor>>(data_arrow->to_op_id_, nullptr, data_arrow->to_input_index_);
     MS_EXCEPTION_IF_NULL(data);
     (void)output_data_by_output_index_[IntToSize(data_arrow->from_output_index_)].emplace_back(data.get());
-    (void)output_data_.emplace_back(std::move(data));
+    bool is_to_stack = (data_arrow->to_op_id_.Name().find(kStackActorNameSuffix) != std::string::npos);
+    (void)output_data_.emplace_back(std::make_pair(std::move(data), is_to_stack));
   }
 }
 
@@ -87,8 +88,8 @@ size_t SwitchActor::GetIndex(const OpContext<DeviceTensor> *const context) const
   char buf[kMaxSwitchCondSize] = {0};
   ShapeVector host_shape;
   if (!device_tensor->SyncDeviceToHost(host_shape, size, type_id, static_cast<void *>(buf))) {
-    MS_LOG(ERROR) << GetAID().Name() << " get index from device address failed, type id:" << std::to_string(type_id)
-                  << ", device type:" << std::to_string(static_cast<int>(device_contexts_[0]->GetDeviceAddressType()));
+    MS_LOG(ERROR) << GetAID().Name() << " get index from device address failed, type id:" << type_id
+                  << ", device type:" << std::to_string(static_cast<int>(device_contexts_[0]->GetDeviceType()));
     return 0;
   }
 

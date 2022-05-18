@@ -17,17 +17,14 @@
 #include "ops/neighborexchange.h"
 #include <string>
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
 namespace {
-constexpr auto kRecvShapes = "recv_shapes";
-constexpr auto kRecvRankIds = "recv_rank_ids";
-constexpr auto kRecvType = "recv_type";
-constexpr auto kSendShapes = "send_shapes";
-constexpr auto kSendRankIds = "send_rank_ids";
-constexpr auto kGroup = "group";
+constexpr auto kNeighborExchangeRecvShapes = "recv_shapes";
+constexpr auto kNeighborExchangeRecvType = "recv_type";
 
 inline std::string GetShapeStr(const std::vector<int64_t> &shape) {
   std::string shape_str = "[";
@@ -44,50 +41,62 @@ inline std::string GetShapeStr(const std::vector<int64_t> &shape) {
 void CheckAttr(const PrimitivePtr &primitive, const std::string &shape_attr_name,
                const std::string &rank_ids_attr_name) {
   MS_EXCEPTION_IF_NULL(primitive);
+  auto prim_name = primitive->name();
   // size of send/recv_rank_ids equal to size of send/recv_shapes
   ValuePtrList attr_shapes;
   try {
     auto attr = primitive->GetAttr(shape_attr_name);
     if (attr->cast<ValueTuplePtr>() == nullptr) {
-      MS_EXCEPTION(TypeError);
+      MS_EXCEPTION(TypeError) << "For '" << prim_name << "', attr '" << shape_attr_name
+                              << "' is necessary, but missing it.";
     }
     attr_shapes = GetValue<ValuePtrList>(attr);
   } catch (const std::exception &) {
-    MS_EXCEPTION(TypeError) << "Attr " << shape_attr_name << " must be a tuple(list, list, ...).";
+    MS_EXCEPTION(TypeError) << "For '" << prim_name << "', attr '" << shape_attr_name
+                            << "' must be a tuple(list, list, ...).";
   }
   if (!attr_shapes.empty()) {
     auto ele = attr_shapes[0]->cast<ValueSequencePtr>();
     if (ele == nullptr) {
-      MS_EXCEPTION(TypeError) << "Attr " << shape_attr_name << " must be a tuple(list, list, ...).";
+      MS_EXCEPTION(TypeError) << "For '" << prim_name << "',  first element of attr " << shape_attr_name
+                              << " can not be an empty pointer.";
     }
   }
   std::vector<int64_t> attr_rank_ids;
   try {
     auto attr = primitive->GetAttr(rank_ids_attr_name);
     if (attr->cast<ValueTuplePtr>() != nullptr) {
-      MS_EXCEPTION(TypeError);
+      MS_EXCEPTION(TypeError) << "For '" << prim_name << "', attr '" << shape_attr_name
+                              << "' is necessary, but missing it";
     }
     attr_rank_ids = GetValue<std::vector<int64_t>>(attr);
   } catch (const std::exception &) {
-    MS_EXCEPTION(TypeError) << "Attr " << rank_ids_attr_name << " must be a list[int, int, ...].";
+    MS_EXCEPTION(TypeError) << "For '" << prim_name << "', attr '" << rank_ids_attr_name
+                            << "' must be a list[int, int, ...].";
   }
   if (attr_shapes.size() != attr_rank_ids.size()) {
-    MS_EXCEPTION(ValueError) << "Invalid " << primitive->name() << " attr " << shape_attr_name << " size "
-                             << attr_shapes.size() << " must be equal to attr " << rank_ids_attr_name << " size "
-                             << attr_rank_ids.size();
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', attr '" << shape_attr_name
+                             << "' size must be equal to attr  '" << rank_ids_attr_name << "' size, but got attr '"
+                             << shape_attr_name << "' size: " << attr_shapes.size() << ", attr '" << rank_ids_attr_name
+                             << "' size: " << attr_rank_ids.size();
   }
 }
 
-void Check(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+void NeighborExchangeCheck(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  CheckAttr(primitive, kRecvShapes, kRecvRankIds);
+  constexpr auto kSendShapes = "send_shapes";
+  constexpr auto kRecvRankIds = "recv_rank_ids";
+  constexpr auto kSendRankIds = "send_rank_ids";
+  constexpr auto kGroup = "group";
+  CheckAttr(primitive, kNeighborExchangeRecvShapes, kRecvRankIds);
   CheckAttr(primitive, kSendShapes, kSendRankIds);
   // check recv type
-  auto recv_type_attr = primitive->GetAttr(kRecvType);
+  auto recv_type_attr = primitive->GetAttr(kNeighborExchangeRecvType);
   MS_EXCEPTION_IF_NULL(recv_type_attr);
   if (!recv_type_attr->isa<Type>()) {
-    MS_EXCEPTION(TypeError) << "Attr " << kRecvType << " should be a mindspore data type.";
+    MS_EXCEPTION(TypeError) << "For '" << prim_name << "', attr '" << kNeighborExchangeRecvType
+                            << "' must be a mindspore data type.";
   }
   // check group
   auto group_attr = primitive->GetAttr(kGroup);
@@ -95,7 +104,7 @@ void Check(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &in
     MS_EXCEPTION_IF_NULL(group_attr);
     (void)GetValue<std::string>(group_attr);
   } catch (const std::exception &) {
-    MS_EXCEPTION(TypeError) << "Attr " << kGroup << " should be a str.";
+    MS_EXCEPTION(TypeError) << "For '" << prim_name << "', attr '" << kGroup << "' must be a str.";
   }
   // check empty input
   auto send_rank_ids = GetValue<std::vector<int64_t>>(primitive->GetAttr(kSendRankIds));
@@ -115,8 +124,9 @@ void Check(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &in
   auto abstract_element = abstract_tuple->elements();
   auto send_shapes = GetValue<ValuePtrList>(primitive->GetAttr(kSendShapes));
   if (abstract_element.size() != send_shapes.size()) {
-    MS_EXCEPTION(ArgumentError) << "Input tuple size " << abstract_element.size() << " must be equal to attr "
-                                << kSendShapes << " size " << send_shapes.size();
+    MS_EXCEPTION(ArgumentError) << "For '" << prim_name << "', input tuple size must be equal to attr '" << kSendShapes
+                                << "' size, but got input tuple size: " << abstract_element.size() << ", attr '"
+                                << kSendShapes << "' size: " << send_shapes.size() << ".";
   }
   for (size_t i = 0; i < abstract_element.size(); ++i) {
     // get attr shape
@@ -130,20 +140,22 @@ void Check(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &in
     MS_EXCEPTION_IF_NULL(arg_base_shape);
     auto shape = arg_base_shape->cast<abstract::ShapePtr>();
     if (shape == nullptr) {
-      MS_EXCEPTION(ArgumentError) << "Input " << i << " should be a tensor.";
+      MS_EXCEPTION(ArgumentError) << "For '" << prim_name << "', input[" << i << "] must be a tensor.";
     }
     // comp two shape
     auto shape_vec = shape->shape();
     if (shape_vec != send_shape) {
-      MS_EXCEPTION(ArgumentError) << "Input " << i << " shape: " << GetShapeStr(shape_vec)
-                                  << " but attr shape : " << GetShapeStr(send_shape);
+      MS_EXCEPTION(ArgumentError) << "For '" << prim_name << "', input[" << i
+                                  << "] shape must be equal to attr shape, but got input[" << i
+                                  << "] shape: " << GetShapeStr(shape_vec)
+                                  << ", attr shape : " << GetShapeStr(send_shape) << ".";
     }
   }
 }
 
-abstract::BaseShapePtr InferShape(const PrimitivePtr &primitive) {
+abstract::BaseShapePtr NeighborExchangeInferShape(const PrimitivePtr &primitive) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto recv_shapes = primitive->GetAttr(kRecvShapes);
+  auto recv_shapes = primitive->GetAttr(kNeighborExchangeRecvShapes);
   MS_EXCEPTION_IF_NULL(recv_shapes);
   auto shapes_seq = recv_shapes->cast<ValueSequencePtr>();
   MS_EXCEPTION_IF_NULL(shapes_seq);
@@ -163,15 +175,15 @@ abstract::BaseShapePtr InferShape(const PrimitivePtr &primitive) {
   return std::make_shared<abstract::TupleShape>(base_shape_list);
 }
 
-TypePtr InferType(const PrimitivePtr &primitive) {
+TypePtr NeighborExchangeInferType(const PrimitivePtr &primitive) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto recv_shapes = primitive->GetAttr(kRecvShapes);
+  auto recv_shapes = primitive->GetAttr(kNeighborExchangeRecvShapes);
   MS_EXCEPTION_IF_NULL(recv_shapes);
   auto shapes_seq = recv_shapes->cast<ValueSequencePtr>();
   MS_EXCEPTION_IF_NULL(shapes_seq);
   auto shapes_value = shapes_seq->value();
   auto out_num = shapes_value.size();
-  auto recv_type = primitive->GetAttr(kRecvType)->cast<TypePtr>();
+  auto recv_type = primitive->GetAttr(kNeighborExchangeRecvType)->cast<TypePtr>();
   MS_EXCEPTION_IF_NULL(recv_type);
   std::vector<TypePtr> type_vec(out_num, recv_type);
   if (type_vec.empty()) {
@@ -180,11 +192,13 @@ TypePtr InferType(const PrimitivePtr &primitive) {
   return std::make_shared<Tuple>(type_vec);
 }
 }  // namespace
+
+MIND_API_OPERATOR_IMPL(NeighborExchange, BaseOperator);
 AbstractBasePtr NeighborExchangeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                       const std::vector<AbstractBasePtr> &input_args) {
-  Check(primitive, input_args);
-  auto type = InferType(primitive);
-  auto shape = InferShape(primitive);
+  NeighborExchangeCheck(primitive, input_args);
+  auto type = NeighborExchangeInferType(primitive);
+  auto shape = NeighborExchangeInferShape(primitive);
   return abstract::MakeAbstract(shape, type);
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(NeighborExchange, prim::kPrimNeighborExchange, NeighborExchangeInfer, nullptr, true);

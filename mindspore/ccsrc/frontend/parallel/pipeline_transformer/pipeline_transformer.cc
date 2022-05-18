@@ -25,7 +25,8 @@
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/group_manager.h"
-#include "frontend/parallel/context.h"
+#include "frontend/parallel/parameter_manager.h"
+#include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/node_check.h"
 #include "frontend/parallel/graph_util/node_info.h"
@@ -33,8 +34,8 @@
 #include "frontend/parallel/step_parallel_utils.h"
 #include "ir/anf.h"
 #include "ir/graph_utils.h"
-#include "base/core_ops.h"
-#include "utils/comm_manager.h"
+#include "mindspore/core/ops/core_ops.h"
+#include "include/common/utils/comm_manager.h"
 #include "utils/ms_context.h"
 #include "mindspore/core/utils/parallel_node_check.h"
 
@@ -56,7 +57,7 @@ static bool IsInWhiteList(const CNodePtr &cnode) {
 }
 
 void PipelineTransformer::MainGraph() {
-  if (!root_->has_flag(TRAINING)) {
+  if (!root_->has_flag(kTraining)) {
     main_graph_ = root_;
     return;
   }
@@ -146,7 +147,7 @@ bool PipelineTransformer::LabelParameterStart(const FuncGraphPtr &graph, const C
 }
 
 void PipelineTransformer::LabelMicroBatch() {
-  if (!root_->has_flag(TRAINING)) {
+  if (!root_->has_flag(kTraining)) {
     return;
   }
   MS_EXCEPTION_IF_NULL(main_graph_);
@@ -180,9 +181,17 @@ void PipelineTransformer::LabelMicroBatch() {
 void PipelineTransformer::CreateForwardGroup() {
   std::vector<int64_t> rank_list = g_device_manager->GetDeviceListBetweenStage();
   auto dev_list = g_device_manager->CreateDeviceListByRankList(rank_list);
-  auto g = g_device_manager->CreateGroup(rank_list);
+  Group g;
+  if (g_device_manager->CreateGroup(rank_list, &g) != SUCCESS) {
+    MS_LOG(EXCEPTION) << "Create forward communication group between all pipeline stages failed, the rank_list is: "
+                      << rank_list;
+  }
   auto g_back_name = g.name() + BACKWARD;
-  auto g_back = g_device_manager->CreateGroup(g_back_name, dev_list);
+  Group g_back;
+  if (g_device_manager->CreateGroup(g_back_name, dev_list, &g_back) != SUCCESS) {
+    MS_LOG(EXCEPTION) << "Create backward communication group between all pipeline stages failed, the rank_list is: "
+                      << rank_list;
+  }
   group_.push_back(g.name());
   group_.push_back(g_back.name());
 }
@@ -193,7 +202,7 @@ void PipelineTransformer::Coloring() {
   while (need_coloring) {
     need_coloring = false;
     for (auto &fg : manager_->func_graphs()) {
-      if (fg == root_ && root_->has_flag(TRAINING)) {
+      if (fg == root_ && root_->has_flag(kTraining)) {
         continue;
       }
       auto value_nodes = fg->value_nodes();
@@ -782,6 +791,7 @@ AnfNodePtr PipelineTransformer::HandleParameterGraph(const AnfNodePtr &node, con
       manager_->SetEdge(use_node, SizeToInt(pos), recv);
       return nullptr;
     }
+    parameter_color_map[argument].insert(user_stage);
     return InsertReceive(main_graph_, argument, use_node, SizeToInt(pos), user_stage, stage, micro, parameter);
   }
   // insert send
@@ -867,7 +877,7 @@ std::pair<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>> PipelineTransformer:
   std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
   std::reverse(all_nodes.begin(), all_nodes.end());
   auto stage_num = g_device_manager->stage_num();
-  if (root_->has_flag(TRAINING) && (stage_num > micro_size_)) {
+  if (root_->has_flag(kTraining) && (stage_num > micro_size_)) {
     MS_LOG(EXCEPTION) << "MicroBatch size: " << micro_size_ << " can't less than stage num: " << stage_num;
   }
   for (auto &node : all_nodes) {
@@ -894,7 +904,7 @@ void PipelineTransformer::CutGraph() {
   if (IsLastStage()) {
     return;
   }
-  if (send_ops.empty() && !root_->has_flag(TRAINING)) {
+  if (send_ops.empty() && !root_->has_flag(kTraining)) {
     return;
   }
   (void)make_tuple_inputs.insert(make_tuple_inputs.end(), send_ops.begin(), send_ops.end());
@@ -974,7 +984,97 @@ void PipelineTransformer::CoverSensShape() {
   manager_->Replace(sens_cnode, new_sens_node);
 }
 
+void PipelineTransformer::RedundancyNode(const AnfNodePtr &node,
+                                         mindspore::HashMap<CNodePtr, std::vector<AnfNodePtr>> *make_tuple_map) {
+  auto node_users = manager_->node_users()[node];
+  for (auto &node_user_pair : node_users) {
+    auto cnode = node_user_pair.first->cast<CNodePtr>();
+    // node->UpdateState, replaced node wiht U.
+    auto fg = cnode->func_graph();
+    MS_EXCEPTION_IF_NULL(fg);
+    if (fg->stage() != -1) {
+      continue;
+    }
+    if (IsPrimitiveCNode(cnode, prim::kPrimUpdateState)) {
+      auto u_node = NewValueNode(kUMonad);
+      manager_->SetEdge(cnode, node_user_pair.second, u_node);
+      continue;
+    }
+    // node->make_tuple, record with a map, Unified deleted later.
+    if (IsPrimitiveCNode(cnode, prim::kPrimMakeTuple)) {
+      if (make_tuple_map->find(cnode) == (*make_tuple_map).end()) {
+        (*make_tuple_map)[cnode] = {node};
+      } else {
+        (*make_tuple_map)[cnode].push_back(node);
+      }
+    } else {
+      RedundancyNode(node_user_pair.first, make_tuple_map);
+    }
+  }
+}
+
+bool PipelineTransformer::IsRedundancyParameter(const AnfNodePtr &parameter) {
+  // RedundancyParameter: other stage's parameters included corresponding cloned parameters.
+  auto param_ptr = parameter->cast<ParameterPtr>();
+  MS_EXCEPTION_IF_NULL(param_ptr);
+  if (!param_ptr->has_default()) {
+    return false;
+  }
+  std::set<int64_t> stage_set;
+  if (!ParameterIsCloned(parameter)) {
+    stage_set = parameter_color_map.at(parameter);
+  } else {
+    auto parameters = root_->parameters();
+    auto param_name = param_ptr->name();
+    for (auto &param : parameters) {
+      if (ParameterIsCloned(param)) {
+        continue;
+      }
+      auto non_cloned_param = param->cast<ParameterPtr>();
+      if (param_name.find(non_cloned_param->name()) == std::string::npos) {
+        continue;
+      }
+      stage_set = parameter_color_map.at(param);
+    }
+  }
+  if (stage_set.empty()) {
+    return false;
+  }
+  return !stage_set.count(stage_);
+}
+
 void PipelineTransformer::ElimParameter() {
+  auto parameters = root_->parameters();
+  mindspore::HashMap<CNodePtr, std::vector<AnfNodePtr>> make_tuple_map;
+  for (auto &parameter : parameters) {
+    if (!IsRedundancyParameter(parameter)) {
+      continue;
+    }
+    MS_LOG(DEBUG) << "Parameter:" << parameter->DebugString() << " is Redundancy.";
+    RedundancyNode(parameter, &make_tuple_map);
+  }
+  for (auto &temp : make_tuple_map) {
+    auto make_tuple = temp.first;
+    auto fg = make_tuple->func_graph();
+    MS_EXCEPTION_IF_NULL(fg);
+    auto remove_vector = temp.second;
+    if (remove_vector.empty()) {
+      continue;
+    }
+    auto make_tuple_inputs = make_tuple->inputs();
+    std::vector<AnfNodePtr> new_inputs;
+    for (auto &input : make_tuple_inputs) {
+      if (std::find(remove_vector.begin(), remove_vector.end(), input) == remove_vector.end()) {
+        new_inputs.push_back(input);
+      }
+    }
+    auto new_make_tuple = fg->NewCNode(new_inputs);
+    manager_->Replace(make_tuple, new_make_tuple);
+  }
+}
+
+void PipelineTransformer::ModifyParameterList() {
+  ElimParameter();
   auto parameters = root_->parameters();
   std::vector<AnfNodePtr> parameter_list;
   for (auto &parameter : parameters) {

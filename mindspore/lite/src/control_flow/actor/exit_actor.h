@@ -14,18 +14,18 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_CONTROLFLOW_EXIT_ACTOR_H_
-#define MINDSPORE_LITE_SRC_CONTROLFLOW_EXIT_ACTOR_H_
+#ifndef MINDSPORE_LITE_SRC_CONTROLFLOW_ACTOR_EXIT_ACTOR_H_
+#define MINDSPORE_LITE_SRC_CONTROLFLOW_ACTOR_EXIT_ACTOR_H_
 #include <vector>
 #include <memory>
 #include <string>
 #include <unordered_map>
-#include "src/lite_mindrt.h"
+#include "src/runtime/lite_mindrt.h"
 
 namespace mindspore::lite {
 class LiteExitOpActor : public LiteOpActor {
  public:
-  explicit LiteExitOpActor(kernel::LiteKernel *kernel, lite::InnerContext *ctx) : LiteOpActor(kernel, ctx) {}
+  explicit LiteExitOpActor(kernel::KernelExec *kernel, lite::InnerContext *ctx) : LiteOpActor(kernel, ctx) {}
   ~LiteExitOpActor() override = default;
   void RunOpData(OpData<Tensor> *inputs, OpContext<Tensor> *context = nullptr) override;
   int PreInit(std::vector<std::shared_ptr<LiteOpActor>> *actors,
@@ -40,9 +40,9 @@ class LiteExitOpActor : public LiteOpActor {
 
  private:
   struct MappingInfo {
-    MappingInfo(kernel::LiteKernel *partial, kernel::LiteKernel *call) : partial_node(partial), call_node(call) {}
-    kernel::LiteKernel *partial_node = nullptr;
-    kernel::LiteKernel *call_node = nullptr;
+    MappingInfo(kernel::KernelExec *partial, kernel::KernelExec *call) : partial_node(partial), call_node(call) {}
+    kernel::KernelExec *partial_node = nullptr;
+    kernel::KernelExec *call_node = nullptr;
     AID partial_input_aid;
     AID call_output_aid;
   };
@@ -50,10 +50,11 @@ class LiteExitOpActor : public LiteOpActor {
   int RecordCallNodeOutputActor(std::vector<std::shared_ptr<LiteOpActor>> *actors);
   void RecordPartialNodeInputActor();
   void SetEntranceInputAID(OpData<Tensor> *inputs);
+  bool IsSubSet(const std::vector<lite::Tensor *> &all_set, const std::vector<lite::Tensor *> &sub_set);
 
   std::vector<std::shared_ptr<LiteOpActor>> *actors_{};
   std::vector<MappingInfo> all_mapping_info_{};
   AID entrance_input_aid_;
 };
 }  // namespace mindspore::lite
-#endif  // MINDSPORE_LITE_SRC_CONTROLFLOW_EXIT_ACTOR_H_
+#endif  // MINDSPORE_LITE_SRC_CONTROLFLOW_ACTOR_EXIT_ACTOR_H_

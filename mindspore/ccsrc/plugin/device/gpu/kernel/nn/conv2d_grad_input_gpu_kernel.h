@@ -22,7 +22,7 @@
 #include <vector>
 #include <map>
 
-#include "plugin/device/gpu/kernel/cuda_impl/pad_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/pad_impl.cuh"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/kernel_constants.h"
@@ -47,9 +47,11 @@ constexpr size_t kWidth2DStrideIndex = 1;
 constexpr size_t k2DDilationSize = 4;
 constexpr size_t kHeight2DDilationIndex = 2;
 constexpr size_t kWidth2DDilationIndex = 3;
+constexpr auto StaticInput = 2;
+constexpr auto DynamicInput = 3;
 
-template <typename T>
-class ConvGradInputBkwGpuKernelMod : public NativeGpuKernelMod {
+template <typename T, typename S = int64_t>
+class ConvGradInputBkwGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   ConvGradInputBkwGpuKernelMod()
       : cudnn_handle_(nullptr),
@@ -128,22 +130,22 @@ class ConvGradInputBkwGpuKernelMod : public NativeGpuKernelMod {
   }
 
   bool Init(const CNodePtr &kernel_node) override {
-    kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
-    kernel_node_ = kernel_node;
+    kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
     InitResource();
     (void)CheckParam(kernel_node);
-    cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(AnfAlgo::GetInputDeviceDataType(kernel_node, 0)));
-    data_format_ = AnfAlgo::GetInputFormat(kernel_node, 0);
-    auto format_attr = GetAttr<std::string>(kernel_node, "format");
-    if (format_attr == kOpFormat_NHWC) {
-      data_format_ = kOpFormat_NHWC;
+    if (is_dynamic_attr_ && !get_dynamic_attr_value_) {
+      return true;
     }
+
     auto dy_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
     auto filter_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
     if (CheckNull(dy_shape, filter_shape)) {
       return true;
     }
-
+    auto format_attr = GetAttr<std::string>(kernel_node, "format");
+    if (format_attr == kOpFormat_NHWC) {
+      data_format_ = kOpFormat_NHWC;
+    }
     std::vector<size_t> input_shape;
     GetInputShape(kernel_node, &input_shape);
     if (data_format_ == kOpFormat_NHWC) {
@@ -155,7 +157,6 @@ class ConvGradInputBkwGpuKernelMod : public NativeGpuKernelMod {
     CheckTensorSize({input_shape, dy_shape, filter_shape});
     SetNCHW(input_shape, &n_, &c_, &old_height_, &old_width_, data_format_);
     Set4DDesc(dy_shape, input_shape, filter_shape);
-
     group_ = static_cast<int>(GetAttr<int64_t>(kernel_node, "group"));
     CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_, cudnnSetConvolutionGroupCount(conv_desc_, group_),
                                 "cudnnSetConvGroupCount failed");
@@ -165,7 +166,7 @@ class ConvGradInputBkwGpuKernelMod : public NativeGpuKernelMod {
     (void)std::transform(pad_list_me.begin(), pad_list_me.end(), std::back_inserter(pad_list),
                          [](const int64_t &value) { return static_cast<int>(value); });
     if (pad_list.size() != k2DPadSize) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the length of 'pad' should be 4, but got " << pad_list.size();
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the length of 'pad' must be 4, but got " << pad_list.size();
     }
     pad_height_ = pad_list[kTop2DPadIndex];
     pad_width_ = pad_list[kLeft2DPadIndex];
@@ -243,6 +244,43 @@ class ConvGradInputBkwGpuKernelMod : public NativeGpuKernelMod {
                                "cudnnDestroyTensorDescriptor failed");
   }
 
+  void ResetResource() noexcept override {
+    cudnn_handle_ = nullptr;
+    w_desc_ = nullptr;
+    conv_desc_ = nullptr;
+    dy_desc_ = nullptr;
+    dx_desc_ = nullptr;
+    padded_descriptor_ = nullptr;
+    algo_ = CUDNN_CONVOLUTION_BWD_DATA_ALGO_0;
+    pad_mode_ = "";
+    data_format_ = kOpFormat_NCHW;
+    cudnn_data_type_ = CUDNN_DATA_FLOAT;
+    compute_format_ = CUDNN_TENSOR_NCHW;
+    old_height_ = 0;
+    old_width_ = 0;
+    pad_height_ = 0;
+    pad_width_ = 0;
+    pad_top_ = 0;
+    pad_left_ = 0;
+    n_ = 0;
+    c_ = 0;
+    stride_.clear();
+    dilation_.clear();
+    group_ = 1;
+    is_null_input_ = false;
+    kernel_name_ = "Conv2dGradInput";
+    dy_size_ = 0;
+    w_size_ = 0;
+    output_size_ = 0;
+    padded_size_ = 0;
+    workspace_size_ = 0;
+    use_pad_ = 0;
+    beta_ = 0;
+    input_size_list_.clear();
+    output_size_list_.clear();
+    workspace_size_list_.clear();
+  }
+
  protected:
   void InitResource() override {
     cudnn_handle_ = device::gpu::GPUDeviceManager::GetInstance().GetCudnnHandle();
@@ -293,14 +331,28 @@ class ConvGradInputBkwGpuKernelMod : public NativeGpuKernelMod {
 
  private:
   void CheckParam(const CNodePtr &kernel_node) {
-    size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
-    if (input_num != 2) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 2, but got " << input_num;
+    kernel_node_ = kernel_node;
+    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
+    if (input_num != StaticInput && input_num != DynamicInput) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be 2 or 3, but got " << input_num;
     }
-    size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
+    if (input_num == DynamicInput) {
+      is_dynamic_attr_ = true;
+    }
+    if (GetDynamicAttrIntValue(kernel_node, kShapeIndex_, &input_shape_, kernel::GetKernelDepends(kernel_node))) {
+      get_dynamic_attr_value_ = true;
+    }
+    if (is_dynamic_attr_ && !get_dynamic_attr_value_) {
+      input_size_list_.push_back(0);
+      input_size_list_.push_back(0);
+      output_size_list_.push_back(0);
+    }
+    size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs should be 1, but got " << output_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs must be 1, but got " << output_num;
     }
+    cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(AnfAlgo::GetInputDeviceDataType(kernel_node, 0)));
+    data_format_ = AnfAlgo::GetInputFormat(kernel_node, 0);
   }
   void SelectAlgorithm(cudnnTensorDescriptor_t dx_desc_real) {
     constexpr int requested_algo_count = 1;
@@ -326,11 +378,18 @@ class ConvGradInputBkwGpuKernelMod : public NativeGpuKernelMod {
     }
   }
   void GetInputShape(const CNodePtr &kernel_node, std::vector<size_t> *input_shape) {
-    auto prim = AnfAlgo::GetCNodePrimitive(kernel_node);
-    MS_EXCEPTION_IF_NULL(prim);
-    auto shp_tuple_x = prim->GetAttr("input_sizes")->cast<ValueTuplePtr>()->value();
-    (void)std::transform(std::begin(shp_tuple_x), std::end(shp_tuple_x), std::back_inserter(*input_shape),
-                         [](const ValuePtr &e) -> size_t { return static_cast<int>(e->cast<Int64ImmPtr>()->value()); });
+    if (is_dynamic_attr_ && get_dynamic_attr_value_) {
+      (void)std::transform(std::begin(input_shape_), std::end(input_shape_), std::back_inserter(*input_shape),
+                           [](const int64_t &e) -> size_t { return (LongToSize(e)); });
+    } else {
+      auto shp_tuple_x = GetAttrAndConvertValueTuple(kernel_node, "input_sizes");
+      (void)std::transform(std::begin(shp_tuple_x), std::end(shp_tuple_x), std::back_inserter(*input_shape),
+                           [](const ValuePtr &e) -> size_t {
+                             auto cast_value = e->cast<Int64ImmPtr>();
+                             MS_EXCEPTION_IF_NULL(cast_value);
+                             return static_cast<int>(cast_value->value());
+                           });
+    }
   }
   void Set4DDesc(const std::vector<size_t> &dy_shape, const std::vector<size_t> &input_shape,
                  const std::vector<size_t> &filter_shape) {
@@ -357,9 +416,9 @@ class ConvGradInputBkwGpuKernelMod : public NativeGpuKernelMod {
                                 "cudnnSetTensorNdDescriptor failed");
   }
   void SetStrideAndDilation(const CNodePtr &kernel_node) {
-    std::vector<int64_t> stride_me = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, "stride");
-    std::vector<int64_t> dilation_me = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, "dilation");
-    std::string format_me = AnfAlgo::GetNodeAttr<std::string>(kernel_node, "format");
+    std::vector<int64_t> stride_me = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, "stride");
+    std::vector<int64_t> dilation_me = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, "dilation");
+    std::string format_me = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, "format");
     auto iter = kFormatIndexMap.find(format_me);
     if (iter == kFormatIndexMap.end()) {
       MS_LOG(EXCEPTION) << "OriFormat is " << format_me << ", Please confirm that in {NCHW, HWCN, NHWC}.";
@@ -367,22 +426,21 @@ class ConvGradInputBkwGpuKernelMod : public NativeGpuKernelMod {
     size_t h_index = iter->second;
     const size_t h_index_offset = 2;
     if (stride_me.size() < h_index + h_index_offset) {
-      MS_LOG(EXCEPTION) << "Strides should be greater than " << h_index + 1 << ", but got " << stride_me.size();
+      MS_LOG(EXCEPTION) << "Strides must be greater than " << h_index + 1 << ", but got " << stride_me.size();
     }
     (void)std::transform(stride_me.begin() + h_index, stride_me.begin() + h_index + h_index_offset,
                          std::back_inserter(stride_), [](const int64_t &value) { return static_cast<int>(value); });
     (void)std::transform(dilation_me.begin(), dilation_me.end(), std::back_inserter(dilation_),
                          [](const int64_t &value) { return static_cast<int>(value); });
     if (stride_.size() != k2DStrideSize) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the length of 'stride' should be 2, but got "
-                        << stride_.size();
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the length of 'stride' must be 2, but got " << stride_.size();
     }
     if (dilation_.size() != k2DDilationSize) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the length of 'dilation' should be 4, but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the length of 'dilation' must be 4, but got "
                         << dilation_.size();
     }
     if (dilation_[0] != 1 || dilation_[1] != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the value of 'dilation' at 0 and 1 axis should be 1, but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the value of 'dilation' at 0 and 1 axis must be 1, but got "
                         << "dilation[0]: " << dilation_[0] << ", dilation[1]: " << dilation_[1];
     }
   }
@@ -418,6 +476,10 @@ class ConvGradInputBkwGpuKernelMod : public NativeGpuKernelMod {
   size_t workspace_size_;
   bool use_pad_;
   float beta_;
+  bool is_dynamic_attr_{false};
+  bool get_dynamic_attr_value_{false};
+  std::vector<int64_t> input_shape_;
+  static constexpr size_t kShapeIndex_{2};
 };
 }  // namespace kernel
 }  // namespace mindspore

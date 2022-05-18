@@ -27,7 +27,7 @@
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class LstmGpuKernelMod : public NativeGpuKernelMod {
+class LstmGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   LstmGpuKernelMod()
       : batch_size_(0),
@@ -89,11 +89,11 @@ class LstmGpuKernelMod : public NativeGpuKernelMod {
     return true;
   }
   bool Init(const CNodePtr &kernel_node) override {
-    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
+    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
     kernel_node_ = kernel_node;
     InitResource();
     cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(AnfAlgo::GetInputDeviceDataType(kernel_node, 0)));
-    auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name, "input");
     if (is_null_input_) {
       InitSizeLists();
@@ -150,7 +150,7 @@ class LstmGpuKernelMod : public NativeGpuKernelMod {
                                                          hidden_size_, hidden_size_, num_layers_, dropout_desc_, 0),
                                 "set rnn_desc failed");
 #endif
-    auto weight_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 3);
+    auto weight_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 3);
     is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name, "weight");
     if (is_null_input_) {
       InitSizeLists();
@@ -165,7 +165,7 @@ class LstmGpuKernelMod : public NativeGpuKernelMod {
                                 cudnnGetRNNParamsSize(handle_, rnn_desc_, x_desc_[0], &weight_size_, cudnn_data_type_),
                                 "get weight_size_ failed");
     if (weight_size != weight_size_) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the size of weight should be equal to " << weight_size_
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the size of weight must be equal to " << weight_size_
                         << " but got " << weight_size;
     }
     int w_dims[3] = {SizeToInt(weight_size_ / sizeof(T)), 1, 1};

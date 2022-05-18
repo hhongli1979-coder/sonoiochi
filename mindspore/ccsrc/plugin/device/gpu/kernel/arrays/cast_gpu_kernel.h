@@ -21,12 +21,12 @@
 #include <string>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cast_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cast_impl.cuh"
 
 namespace mindspore {
 namespace kernel {
 template <typename S, typename T>
-class CastGpuKernelMod : public NativeGpuKernelMod {
+class CastGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   CastGpuKernelMod() { ResetResource(); }
   ~CastGpuKernelMod() = default;
@@ -45,16 +45,17 @@ class CastGpuKernelMod : public NativeGpuKernelMod {
       Cast(input_size_, input_addr, output_addr, reinterpret_cast<cudaStream_t>(stream_ptr));
     } else {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                        << "', the input and output device addresses should be both null or both not null";
+                        << "', the input and output device addresses must be both null or both not null";
     }
 
     return true;
   }
 
   bool Init(const CNodePtr &kernel_node) override {
-    kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
-    auto input_shapes = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    auto output_shapes = AnfAlgo::GetOutputInferShape(kernel_node, 0);
+    kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
+    auto input_shapes = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    auto output_shapes = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
+    kernel_node_ = kernel_node;
     is_null_input_ =
       CHECK_SHAPE_NULL(input_shapes, kernel_name_, "input") || CHECK_SHAPE_NULL(output_shapes, kernel_name_, "output");
     if (is_null_input_) {
@@ -73,7 +74,7 @@ class CastGpuKernelMod : public NativeGpuKernelMod {
 
     if (input_size_ != output_size_) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                        << "', the size of input and output should be the same, but got the size of input: "
+                        << "', the size of input and output must be the same, but got the size of input: "
                         << input_size_ << ", the size of output: " << output_size_;
     }
     InitSizeLists();

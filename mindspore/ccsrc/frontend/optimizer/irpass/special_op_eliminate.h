@@ -30,8 +30,8 @@
 #include "frontend/optimizer/irpass.h"
 #include "frontend/optimizer/irpass/prim_eliminate.h"
 #include "frontend/optimizer/optimizer.h"
-#include "utils/comm_manager.h"
-#include "frontend/parallel/context.h"
+#include "include/common/utils/comm_manager.h"
+#include "include/common/utils/parallel_context.h"
 #include "pipeline/jit/parse/resolve.h"
 #include "frontend/parallel/step_parallel.h"
 #include "utils/tensor_construct_utils.h"
@@ -47,7 +47,6 @@ class SpecialOpEliminater : public OptimizerCaller {
         hook_backward_(std::make_shared<PrimEliminater>(prim::kPrimHookBackward)),
         cell_backward_hook_(std::make_shared<PrimEliminater>(prim::kPrimCellBackwardHook)),
         print_shape_type_(std::make_shared<PrimEliminater>(prim::kPrimPrintShapeType)),
-        get_ref_value_(std::make_shared<PrimEliminater>(prim::kPrimGetRefValue)),
         mirror_(std::make_shared<PrimEliminater>(prim::kPrimMirror)),
         virtual_div_(std::make_shared<PrimEliminater>(prim::kPrimVirtualDiv)) {
     eliminaters_.emplace_back(insert_gradient_of_);
@@ -55,7 +54,6 @@ class SpecialOpEliminater : public OptimizerCaller {
     eliminaters_.emplace_back(hook_backward_);
     eliminaters_.emplace_back(cell_backward_hook_);
     eliminaters_.emplace_back(print_shape_type_);
-    eliminaters_.emplace_back(get_ref_value_);
     eliminaters_.emplace_back(mirror_);
     eliminaters_.emplace_back(virtual_div_);
   }
@@ -78,7 +76,7 @@ class SpecialOpEliminater : public OptimizerCaller {
 
  private:
   OptimizerCallerPtr insert_gradient_of_, stop_gradient_, hook_backward_, cell_backward_hook_, print_shape_type_,
-    get_ref_value_, mirror_, virtual_div_;
+    mirror_, virtual_div_;
   std::vector<OptimizerCallerPtr> eliminaters_{};
 };
 
@@ -369,8 +367,8 @@ class ResetDeferInline : public AnfVisitor {
 class ZeroLikeFillZero : public AnfVisitor {
  public:
   ZeroLikeFillZero()
-      : PrimFill_(prim::GetPythonOps("fill", "mindspore.ops.functional")->cast<PrimitivePtr>()),
-        PrimShape_(prim::GetPythonOps("shape", "mindspore.ops.functional")->cast<PrimitivePtr>()),
+      : PrimFill_(prim::GetPythonOps("fill_", "mindspore.ops.functional")->cast<PrimitivePtr>()),
+        PrimShape_(prim::GetPythonOps("shape_", "mindspore.ops.functional")->cast<PrimitivePtr>()),
         PrimDType_(prim::GetPythonOps("dtype", "mindspore.ops.functional")->cast<PrimitivePtr>()) {}
   ~ZeroLikeFillZero() override = default;
 
@@ -655,8 +653,8 @@ class AllReduceConstElim : public OptimizerCaller {
     auto pattern = PPrimitive(prim::kPrimAllReduce, x);
     // If AllReduce takes constant value as input and values across devices are all the same(ensured by parallel mode)
     if (pattern.TryCapture(node) && IsVNode(x.GetNode(node)) &&
-        (pattern.GetFuncGraph()->has_flag(parallel::AUTO_PARALLEL) ||
-         pattern.GetFuncGraph()->has_flag(parallel::SEMI_AUTO_PARALLEL))) {
+        (pattern.GetFuncGraph()->has_flag(parallel::kAutoParallel) ||
+         pattern.GetFuncGraph()->has_flag(parallel::kSemiAutoParallel))) {
       auto cur_func_graph = pattern.GetFuncGraph();
       // If reduce operation is sum, then multiply constant by number of devices, otherwise just return the constant
       auto prim_cnode = pattern.GetOriginalNode();

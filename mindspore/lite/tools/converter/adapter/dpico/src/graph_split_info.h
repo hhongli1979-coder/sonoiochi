@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,6 +20,7 @@
 #include <utility>
 #include <vector>
 #include <map>
+#include "mindapi/ir/common.h"
 
 using ShapeVector = std::vector<int64_t>;
 namespace mindspore {
@@ -30,11 +31,11 @@ struct Subgraph {
   int32_t graph_id;
   bool is_supported;
   OmNetType om_net_type;
-  CNodePtrList cnodes;
+  api::CNodePtrList cnodes;
   std::vector<ShapeVector> inputs_dims;
   std::vector<ShapeVector> outputs_dims;
   std::vector<int> outputs_format;
-  Subgraph(size_t input_id, bool input_flag, OmNetType input_type, CNodePtrList input_cnodes)
+  Subgraph(size_t input_id, bool input_flag, OmNetType input_type, api::CNodePtrList input_cnodes)
       : graph_id(input_id), is_supported(input_flag), om_net_type(input_type), cnodes(std::move(input_cnodes)) {}
 };
 

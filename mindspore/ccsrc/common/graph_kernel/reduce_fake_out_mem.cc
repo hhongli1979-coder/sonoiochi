@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,7 +31,8 @@ void ReduceFakeOutMem::ModifyAbstract(const AnfNodePtr &composite_node, const st
   }
 
   if (output_list.empty()) {
-    MS_LOG(EXCEPTION) << "Output size should not be zero while there is at least one fake output!";
+    MS_LOG(EXCEPTION) << "Output size should not be zero while there is at least one fake output in node "
+                      << composite_node->fullname_with_scope();
   }
 
   std::vector<AbstractBasePtr> out_specs;
@@ -59,10 +60,10 @@ bool ReduceFakeOutMem::Run(const FuncGraphPtr &func_graph) {
 
   auto todos = TopoSort(func_graph->get_return());
   for (auto node : todos) {
-    if (!AnfAlgo::IsGraphKernel(node)) {
+    if (!common::AnfAlgo::IsGraphKernel(node)) {
       continue;
     }
-    auto sub_graph = AnfAlgo::GetCNodeFuncGraphPtr(node);
+    auto sub_graph = common::AnfAlgo::GetCNodeFuncGraphPtr(node);
     MS_EXCEPTION_IF_NULL(sub_graph);
 
     AnfNodePtrList output_list;
@@ -72,7 +73,8 @@ bool ReduceFakeOutMem::Run(const FuncGraphPtr &func_graph) {
       auto &out = output_list[i];
       auto out_cnode = out->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(out_cnode);
-      if (AnfAlgo::HasNodeAttr(kFakeOut, out_cnode) && AnfAlgo::GetNodeAttr<bool>(out_cnode, kFakeOut)) {
+      if (common::AnfAlgo::HasNodeAttr(kFakeOut, out_cnode) &&
+          common::AnfAlgo::GetNodeAttr<bool>(out_cnode, kFakeOut)) {
         (void)fake_real_indices.insert(i);
       }
     }

@@ -1,5 +1,5 @@
 /*
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,13 +18,19 @@ package com.mindspore.config;
 
 public class TrainCfg {
     static {
-        System.loadLibrary("mindspore-lite-train-jni");
+        try {
+            System.loadLibrary("mindspore-lite-train-jni");
+        } catch (Exception e) {
+            System.err.println("Failed to load MindSporLite native library.");
+            e.printStackTrace();
+            throw e;
+        }
     }
 
     private long trainCfgPtr;
 
     /**
-     *  Construct function.
+     * Construct function.
      */
     public TrainCfg() {
         this.trainCfgPtr = 0;
@@ -63,7 +69,7 @@ public class TrainCfg {
      * Add mix precision config to train config.
      *
      * @param dynamicLossScale if dynamic or fix loss scale factor.
-     * @param lossScale loss scale factor.
+     * @param lossScale        loss scale factor.
      * @param thresholdIterNum a threshold for modifying loss scale when dynamic loss scale is enabled.
      * @return add status.
      */

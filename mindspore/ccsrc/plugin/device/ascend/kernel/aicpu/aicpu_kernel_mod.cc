@@ -23,16 +23,12 @@
 
 #include "runtime/mem.h"
 #include "runtime/rt.h"
-#include "utils/convert_utils.h"
+#include "include/common/utils/convert_utils.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_util.h"
 #include "utils/ms_context.h"
-#include "plugin/device/ascend/hal/device/executor/ai_cpu_dynamic_kernel.h"
 #include "runtime/device/kernel_runtime.h"
-#include "plugin/device/ascend/hal/device/executor/host_dynamic_kernel.h"
 
 using AicpuTaskInfoPtr = std::shared_ptr<mindspore::ge::model_runner::AicpuTaskInfo>;
-using AicpuDynamicKernel = mindspore::device::ascend::AiCpuDynamicKernel;
-using HostDynamicKernel = mindspore::device::ascend::HostDynamicKernel;
 
 namespace mindspore {
 namespace kernel {
@@ -165,11 +161,13 @@ bool AicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::
   MS_LOG(INFO) << "Aicpu launch, node_so_:" << node_so_ << ", node name:" << node_name_
                << ", args_size:" << args_.length();
   // cppcheck-suppress unreadVariable
-  auto lock = device::KernelRuntime::LockRuntime();
-  if (rtCpuKernelLaunchWithFlag(reinterpret_cast<const void *>(node_so_.c_str()),
-                                reinterpret_cast<const void *>(node_name_.c_str()), 1,
-                                reinterpret_cast<const void *>(args_.data()), static_cast<uint32_t>(args_.length()),
-                                nullptr, stream_, flag) != RT_ERROR_NONE) {
+  auto lock = device::KernelRuntime::LockRuntime(stream_);
+  rtArgsEx_t argsInfo = {};
+  argsInfo.args = args_.data();
+  argsInfo.argsSize = static_cast<uint32_t>(args_.length());
+  if (rtCpuKernelLaunchWithFlagV2(reinterpret_cast<const void *>(node_so_.c_str()),
+                                  reinterpret_cast<const void *>(node_name_.c_str()), 1, &argsInfo, nullptr, stream_,
+                                  flag) != RT_ERROR_NONE) {
     MS_LOG(ERROR) << "Aicpu op launch failed!";
 
     return false;
@@ -222,15 +220,6 @@ std::vector<TaskInfoPtr> AicpuOpKernelMod::GenTask(const std::vector<AddressPtr>
 
   MS_LOG(INFO) << "AicpuOpKernelMod GenTask end";
   return {task_info_ptr};
-}
-
-device::DynamicKernelPtr AicpuOpKernelMod::GenDynamicKernel(const CNodePtr &cnode_ptr, void *stream_ptr) {
-  KernelLaunchInfo kernel_launch_info;
-  device::KernelRuntime::GenLaunchArgs(*this, cnode_ptr, &kernel_launch_info);
-
-  CreateCpuKernelInfo(kernel_launch_info.inputs_, kernel_launch_info.outputs_);
-  return std::make_shared<AicpuDynamicKernel>(stream_ptr, cnode_ptr, args_, ext_info_, node_so_, node_name_,
-                                              cust_kernel_);
 }
 }  // namespace kernel
 }  // namespace mindspore

@@ -18,14 +18,14 @@ import os
 import pytest
 import numpy as np
 
-from mindspore import Tensor, CSRTensor, ms_function, nn, context
+from mindspore import Tensor, CSRTensor, ms_function, nn, ops
 from mindspore.ops.operations import _csr_ops
 from mindspore.common import dtype as mstype
 from mindspore.train.serialization import export, load
 from mindspore.ops import functional as F
 
+from .sparse_utils import get_platform, compare_res
 
-context.set_context(mode=context.GRAPH_MODE)
 
 def compare_csr(csr1, csr2):
     assert isinstance(csr1, CSRTensor)
@@ -48,6 +48,8 @@ def test_make_csr():
     Description: Test CSRTensor(indptr, indices, values, shape) and CSRTensor(CSRTensor)
     Expectation: Success.
     """
+    if get_platform() != "linux":
+        return
     indptr = Tensor([0, 1, 2])
     indices = Tensor([0, 1])
     values = Tensor([1, 2], dtype=mstype.float32)
@@ -75,21 +77,54 @@ def test_csr_attr():
     Description: Test CSRTensor.indptr, CSRTensor.indices, CSRTensor.values, CSRTensor.shape.
     Expectation: Success.
     """
+    if get_platform() != "linux":
+        return
     indptr = Tensor([0, 1, 2])
     indices = Tensor([0, 1])
     values = Tensor([1, 2], dtype=mstype.float32)
     shape = (2, 6)
-    def test_pynative():
-        csr = CSRTensor(indptr, indices, values, shape)
-        return csr.indptr, csr.indices, csr.values, csr.shape
-    test_graph = ms_function(test_pynative)
+    csr = CSRTensor(indptr, indices, values, shape)
 
-    csr1_tuple = test_pynative()
-    csr2_tuple = test_graph()
+    def test_pynative_1():
+        return csr.indptr, csr.indices
 
-    csr1 = CSRTensor(*csr1_tuple)
-    csr2 = CSRTensor(*csr2_tuple)
+    def test_pynative_2():
+        return csr.values, csr.shape
+
+    def test_pynative_3():
+        return csr.astype(mstype.int32)
+
+    def test_pynative_4():
+        return csr.to_tuple()
+
+    test_graph_1 = ms_function(test_pynative_1)
+    test_graph_2 = ms_function(test_pynative_2)
+    test_graph_3 = ms_function(test_pynative_3)
+    test_graph_4 = ms_function(test_pynative_4)
+
+    py_indptr, py_indices = test_pynative_1()
+    py_values, py_shape = test_pynative_2()
+    py_csr = test_pynative_3()
+    py_tuple = test_pynative_4()
+
+    g_indptr, g_indices = test_graph_1()
+    g_values, g_shape = test_graph_2()
+    g_csr = test_graph_3()
+    g_tuple = test_graph_4()
+
+    csr1 = CSRTensor(py_indptr, py_indices, py_values, py_shape)
+    csr2 = CSRTensor(g_indptr, g_indices, g_values, g_shape)
+    # check csr attr
     compare_csr(csr1, csr2)
+    # check astype
+    compare_csr(py_csr, g_csr)
+    # check to_tuple
+    assert len(py_tuple) == len(g_tuple)
+    for i, _ in enumerate(py_tuple):
+        if isinstance(py_tuple[i], Tensor):
+            assert (py_tuple[i].asnumpy() == g_tuple[i].asnumpy()).all()
+        else:
+            assert py_tuple[i] == g_tuple[i]
 
 
 @pytest.mark.level0
@@ -123,7 +158,7 @@ def test_csr_tensor_in_while():
 
     class CSRTensorWithControlWhile(nn.Cell):
         def __init__(self, shape):
-            super().__init__()
+            super(CSRTensorWithControlWhile, self).__init__()
             self.op1 = CSRTensorValuesDouble()
             self.op2 = CSRTensorValuesAdd2()
             self.shape = shape
@@ -193,7 +228,7 @@ def test_csr_tensor_in_while_cpu():
 
     class CSRTensorWithControlWhile(nn.Cell):
         def __init__(self, shape):
-            super().__init__()
+            super(CSRTensorWithControlWhile, self).__init__()
             self.op1 = CSRTensorValuesDouble()
             self.op2 = CSRTensorValuesAdd2()
             self.shape = shape
@@ -222,6 +257,72 @@ def test_csr_tensor_in_while_cpu():
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_batch_csr_ops():
+    """
+    Feature: Test Batch CSR-related Ops.
+    Description: Test CSRReduceSum, CSRMul, CSRGather.
+    Expectation: Success.
+    """
+    if get_platform() != "linux":
+        return
+    csr_reducesum = _csr_ops.CSRReduceSum()
+    csr_gather = _csr_ops.CSRGather()
+
+    indptr = Tensor([0, 1, 1, 2, 2], dtype=mstype.int32)
+    indices = Tensor([0, 1], dtype=mstype.int32)
+    values = Tensor([[2, 1, 3], [2, 1, 3]], dtype=mstype.float32)
+    dense_shape = (4, 2, 3)
+    dense_tensor = Tensor(
+        [[[1, 1, 1], [2, 2, 2]], [[1, 1, 1], [2, 2, 2]], [[1, 1, 1], [2, 2, 2]], [[1, 1, 1], [2, 2, 2]]],
+        dtype=mstype.float32)
+    csr_tensor = CSRTensor(indptr, indices, values, dense_shape)
+
+    def test_ops_pynative_gather():
+        dense = csr_gather(indptr, indices, dense_tensor, dense_shape)
+        return dense
+
+    def test_ops_pynative_reducesum():
+        dense = csr_reducesum(csr_tensor, 1)
+        return dense
+
+    def test_ops_pynative_sparse_elemwise():
+        sparse1 = csr_tensor * dense_tensor
+        sparse2 = csr_tensor / dense_tensor
+        return sparse1, sparse2
+
+    res_reducesum = test_ops_pynative_reducesum()
+    test_ops_graph_reducesum = ms_function(test_ops_pynative_reducesum)
+    graph_res_reducesum = test_ops_graph_reducesum()
+    expect1 = np.array([[2., 1., 3.]], dtype=np.float32)
+    expect2 = np.array([[2., 1., 3.]], dtype=np.float32)
+    assert np.allclose(res_reducesum[0].asnumpy(), expect1)
+    assert np.allclose(res_reducesum[2].asnumpy(), expect2)
+    assert np.allclose(graph_res_reducesum[0].asnumpy(), expect1)
+    assert np.allclose(graph_res_reducesum[2].asnumpy(), expect2)
+
+    res_elemwise = test_ops_pynative_sparse_elemwise()
+    test_ops_graph_elemwise = ms_function(test_ops_pynative_sparse_elemwise)
+    graph_res_elemwise = test_ops_graph_elemwise()
+    expect3 = np.array([[2., 1., 3.], [4., 2., 6.]], dtype=np.float32)
+    expect4 = np.array([[2., 1., 3.], [1., 0.5, 1.5]], dtype=np.float32)
+    assert np.allclose(res_elemwise[0].values.asnumpy(), expect3)
+    assert np.allclose(res_elemwise[1].values.asnumpy(), expect4)
+    assert np.allclose(graph_res_elemwise[0].values.asnumpy(), expect3)
+    assert np.allclose(graph_res_elemwise[1].values.asnumpy(), expect4)
+
+    expect5 = np.array([1., 1.], dtype=np.float32)
+    res_gather = test_ops_pynative_gather()
+    test_ops_graph_gather = ms_function(test_ops_pynative_gather)
+    graph_res_gather = test_ops_graph_gather()
+    assert np.allclose(res_gather.asnumpy(), expect5)
+    assert np.allclose(graph_res_gather.asnumpy(), expect5)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_csr_ops():
     """
@@ -229,11 +330,13 @@ def test_csr_ops():
     Description: Test CSRReduceSum, CSRMul, CSRMV.
     Expectation: Success.
     """
+    if get_platform() != "linux":
+        return
     csr_reducesum = _csr_ops.CSRReduceSum()
     csrmv = _csr_ops.CSRMV()
 
-    indptr = Tensor([0, 1, 2])
-    indices = Tensor([0, 1])
+    indptr = Tensor([0, 1, 2], dtype=mstype.int32)
+    indices = Tensor([0, 1], dtype=mstype.int32)
     values = Tensor([2, 1], dtype=mstype.float32)
     dense_shape = (2, 4)
 
@@ -241,28 +344,38 @@ def test_csr_ops():
     dense_vector = Tensor([[1.], [1], [1], [1]], dtype=mstype.float32)
     csr_tensor = CSRTensor(indptr, indices, values, dense_shape)
 
-    def test_ops_pynative():
+    def test_ops_pynative_dense():
         dense1 = csr_reducesum(csr_tensor, 1)
         dense2 = csrmv(csr_tensor, dense_vector)
+        return dense1, dense2
+
+    def test_ops_pynative_sparse():
         sparse1 = csr_tensor * dense_tensor
         sparse2 = dense_tensor * csr_tensor
-        return dense1, dense2, sparse1, sparse2
+        sparse3 = csr_tensor / dense_tensor
+        return sparse1, sparse2, sparse3
 
-    test_ops_graph = ms_function(test_ops_pynative)
+    test_ops_graph_dense = ms_function(test_ops_pynative_dense)
+    test_ops_graph_sparse = ms_function(test_ops_pynative_sparse)
 
-    pynative_res = test_ops_pynative()
-    graph_res = test_ops_graph()
+    pynative_res_dense = test_ops_pynative_dense()
+    graph_res_dense = test_ops_graph_dense()
     expect1 = np.array([[2.], [1.]], dtype=np.float32)
     expect2 = np.array([[2.], [1.]], dtype=np.float32)
+    assert np.allclose(pynative_res_dense[0].asnumpy(), expect1)
+    assert np.allclose(pynative_res_dense[1].asnumpy(), expect2)
+    assert np.allclose(graph_res_dense[0].asnumpy(), expect1)
+    assert np.allclose(graph_res_dense[1].asnumpy(), expect2)
+
+    pynative_res_sparse = test_ops_pynative_sparse()
+    graph_res_sparse = test_ops_graph_sparse()
     expect3 = np.array([2., 1.], dtype=np.float32)
-    assert np.allclose(pynative_res[0].asnumpy(), expect1)
-    assert np.allclose(pynative_res[1].asnumpy(), expect2)
-    assert np.allclose(pynative_res[2].values.asnumpy(), expect3)
-    assert np.allclose(pynative_res[3].values.asnumpy(), expect3)
-    assert np.allclose(graph_res[0].asnumpy(), expect1)
-    assert np.allclose(graph_res[1].asnumpy(), expect2)
-    assert np.allclose(graph_res[2].values.asnumpy(), expect3)
-    assert np.allclose(graph_res[3].values.asnumpy(), expect3)
+    assert np.allclose(pynative_res_sparse[0].values.asnumpy(), expect3)
+    assert np.allclose(pynative_res_sparse[1].values.asnumpy(), expect3)
+    assert np.allclose(pynative_res_sparse[2].values.asnumpy(), expect3)
+    assert np.allclose(graph_res_sparse[0].values.asnumpy(), expect3)
+    assert np.allclose(graph_res_sparse[1].values.asnumpy(), expect3)
+    assert np.allclose(graph_res_sparse[2].values.asnumpy(), expect3)
 
 
 @pytest.mark.level0
@@ -277,9 +390,11 @@ def test_csrtensor_export_and_import_mindir():
     Description: Test export and load.
     Expectation: Success.
     """
+    if get_platform() != "linux":
+        return
     class TestCSRTensor(nn.Cell):
         def __init__(self, shape):
-            super().__init__()
+            super(TestCSRTensor, self).__init__()
             self.shape = shape
 
         def construct(self, indptr, indices, values):
@@ -317,7 +432,7 @@ def test_csrops_export_and_import_mindir():
     """
     class TestCSRNet(nn.Cell):
         def __init__(self, shape):
-            super().__init__()
+            super(TestCSRNet, self).__init__()
             self.shape = shape
             self.csr_reducesum = _csr_ops.CSRReduceSum()
             self.csr_mv = _csr_ops.CSRMV()
@@ -331,8 +446,8 @@ def test_csrops_export_and_import_mindir():
             sparse2 = dence_tensor * csr_tensor
             return dense1, dense2, dense3, sparse1, sparse2
 
-    indptr = Tensor([0, 1, 2])
-    indices = Tensor([0, 1])
+    indptr = Tensor([0, 1, 2], dtype=mstype.int32)
+    indices = Tensor([0, 1], dtype=mstype.int32)
     values = Tensor([2, 1], dtype=mstype.float32)
     shape = (2, 4)
     dense_tensor = Tensor([[1., 1, 1, 1], [1, 1, 1, 1]], dtype=mstype.float32)
@@ -379,6 +494,8 @@ def test_isinstance_csr_tensor():
     Description: Test: isinstance(x, CSRTensor).
     Expectation: Success.
     """
+    if get_platform() != "linux":
+        return
     indptr = Tensor([0, 1, 2])
     indices = Tensor([0, 1])
     values = Tensor([2, 1], dtype=mstype.float32)
@@ -407,6 +524,7 @@ def test_isinstance_csr_tensor():
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dtype_csr_tensor():
     """
@@ -414,6 +532,8 @@ def test_dtype_csr_tensor():
     Description: Test: F.dtype(x).
     Expectation: Success.
     """
+    if get_platform() != "linux":
+        return
     indptr = Tensor([0, 1, 2])
     indices = Tensor([0, 1])
     values = Tensor([2, 1], dtype=mstype.float32)
@@ -421,10 +541,232 @@ def test_dtype_csr_tensor():
 
     def pynative_test():
         x = CSRTensor(indptr, indices, values, shape)
-        return F.dtype(x)
+        return F.dtype(x), x.dtype
     graph_test = ms_function(pynative_test)
 
-    out1 = pynative_test()
-    out2 = graph_test()
+    out1, out2 = pynative_test()
+    out3, out4 = graph_test()
     assert out1 in [mstype.float32]
     assert out2 in [mstype.float32]
+    assert out3 in [mstype.float32]
+    assert out4 in [mstype.float32]
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_bprop():
+    """
+    Feature: Test back-propagation with CSR-related Ops.
+    Description: Test CSRReduceSum, CSRMul, CSRDiv, CSRMV, CSRTensor.to_coo(), CSRTensor.to_dense().
+    Expectation: Success.
+    """
+    if get_platform() != "linux":
+        return
+    csr_reduce_sum = _csr_ops.CSRReduceSum()
+    csrmv = _csr_ops.CSRMV()
+    grad_op = ops.GradOperation(get_all=True)
+
+    @grad_op
+    @ms_function
+    def test_csr_mul(csr_tensor, dense):
+        return csr_tensor * dense
+
+    @grad_op
+    @ms_function
+    def test_csr_div(csr_tensor, dense):
+        return csr_tensor / dense
+
+    @grad_op
+    @ms_function
+    def test_csr_reduce_sum(csr_tensor, axis):
+        return csr_reduce_sum(csr_tensor, axis)
+
+    @grad_op
+    @ms_function
+    def test_csrmv(csr_tensor, dense):
+        return csrmv(csr_tensor, dense)
+
+    indptr = Tensor([0, 1, 4, 6], dtype=mstype.int32)
+    indices = Tensor([3, 0, 1, 2, 1, 3], dtype=mstype.int32)
+    values = Tensor(np.arange(6), dtype=mstype.float32)
+    dense_shape = (3, 4)
+    csr_tensor = CSRTensor(indptr, indices, values, dense_shape)
+
+    csr_mv_arg = Tensor([[1], [2], [3], [4]], dtype=mstype.float32)
+    csr_mv_expect_1 = np.array([4, 1, 2, 3, 2, 4], dtype=np.float32)
+    csr_mv_expect_2 = np.array([[1], [6], [3], [5]], dtype=np.float32)
+    csr_mv_output_1, csr_mv_output_2 = test_csrmv(csr_tensor, csr_mv_arg)
+    assert np.allclose(csr_mv_output_1.values.asnumpy(), csr_mv_expect_1)
+    assert np.allclose(csr_mv_output_2.asnumpy(), csr_mv_expect_2)
+
+    csr_reduce_sum_expect_1 = np.ones(6, dtype=np.float32)
+    csr_reduce_sum_output_1 = test_csr_reduce_sum(csr_tensor, 1)
+    assert np.allclose(csr_reduce_sum_output_1[0].values.asnumpy(), csr_reduce_sum_expect_1)
+
+    csr_mul_arg_1 = Tensor([[1], [2], [3]], dtype=mstype.float32)
+    csr_mul_expect_1_1 = np.array([1, 2, 2, 2, 3, 3], dtype=np.float32)
+    csr_mul_expect_1_2 = np.array([[0], [6], [9]], dtype=np.float32)
+    csr_mul_output_1_1, csr_mul_output_1_2 = test_csr_mul(csr_tensor, csr_mul_arg_1)
+    assert np.allclose(csr_mul_output_1_1.values.asnumpy(), csr_mul_expect_1_1)
+    assert np.allclose(csr_mul_output_1_2.asnumpy(), csr_mul_expect_1_2)
+
+    csr_mul_arg_2 = Tensor(np.arange(12).reshape(3, 4), dtype=mstype.float32)
+    csr_mul_expect_2_1 = np.array([3, 4, 5, 6, 9, 11], dtype=np.float32)
+    csr_mul_expect_2_2 = np.array([[0, 0, 0, 0], [1, 2, 3, 0], [0, 4, 0, 5]], np.float32)
+    csr_mul_output_2_1, csr_mul_output_2_2 = test_csr_mul(csr_tensor, csr_mul_arg_2)
+    assert np.allclose(csr_mul_output_2_1.values.asnumpy(), csr_mul_expect_2_1)
+    assert np.allclose(csr_mul_output_2_2.asnumpy(), csr_mul_expect_2_2)
+
+    csr_div_expect_1_1 = np.array([1, 0.5, 0.5, 0.5, 0.3333333, 0.3333333], dtype=np.float32)
+    csr_div_expect_1_2 = np.array([[0], [-1.5], [-1]], dtype=np.float32)
+    csr_div_arg_1 = Tensor([[1], [2], [3]], dtype=mstype.float32)
+    csr_div_output_1_1, csr_div_output_1_2 = test_csr_div(csr_tensor, csr_div_arg_1)
+    assert np.allclose(csr_div_output_1_1.values.asnumpy(), csr_div_expect_1_1)
+    assert np.allclose(csr_div_output_1_2.asnumpy(), csr_div_expect_1_2)
+
+    csr_div_arg_2 = Tensor(np.arange(1, 13).reshape(3, 4), dtype=mstype.float32)
+    csr_div_expect_2_1 = np.array([0.25, 0.2, 0.16666667, 0.14285715, 0.1, 0.0833333], dtype=np.float32)
+    csr_div_expect_2_2 = np.array(
+        [[0, 0, 0, 0], [-0.04, -0.05555556, -0.06122449, 0], [0, -0.04, 0, -0.03472222]], dtype=np.float32)
+    csr_div_output_2_1, csr_div_output_2_2 = test_csr_div(csr_tensor, csr_div_arg_2)
+    assert np.allclose(csr_div_output_2_1.values.asnumpy(), csr_div_expect_2_1)
+    assert np.allclose(csr_div_output_2_2.asnumpy(), csr_div_expect_2_2)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_csr_method():
+    """
+    Feature: Test csr tensor methods.
+    Description: Test csr_tensor.to_coo(), csr_tensor.to_dense().
+    Expectation: Success.
+    """
+    if get_platform() != "linux":
+        return
+    class CSRToCOONet(nn.Cell):
+        def construct(self, csr_tensor):
+            return csr_tensor.to_coo()
+
+    class CSRToDenseNet(nn.Cell):
+        def construct(self, csr_tensor):
+            return csr_tensor.to_dense()
+
+    indptr = Tensor([0, 1, 4, 6], dtype=mstype.int32)
+    indices = Tensor([3, 0, 1, 2, 1, 3], dtype=mstype.int32)
+    values = Tensor(np.arange(6), dtype=mstype.float32)
+    dense_shape = (3, 4)
+    csr_tensor = CSRTensor(indptr, indices, values, dense_shape)
+
+    to_coo_output = CSRToCOONet()(csr_tensor)
+    to_coo_expect_1 = np.array([[0, 3], [1, 0], [1, 1], [1, 2], [2, 1], [2, 3]], dtype=np.int32)
+    to_coo_expect_2 = np.arange(6).astype(np.float32)
+    assert np.allclose(to_coo_output.indices.asnumpy(), to_coo_expect_1)
+    assert np.allclose(to_coo_output.values.asnumpy(), to_coo_expect_2)
+
+    to_dense_output = CSRToDenseNet()(csr_tensor)
+    to_dense_expect = np.array([[0, 0, 0, 0], [1, 2, 3, 0], [0, 4, 0, 5]], np.float32)
+    assert np.allclose(to_dense_output.asnumpy(), to_dense_expect)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_bprop2():
+    """
+    Feature: Test back-propagation with CSR-related Ops.
+    Description: Test back-propagation of make_csr, csr.attributes, csr.methods().
+    Expectation: Success.
+    """
+    if get_platform() != "linux":
+        return
+    grad_op = ops.GradOperation(get_all=True)
+    indptr = Tensor([0, 1, 4, 6], dtype=mstype.int32)
+    indices = Tensor([3, 0, 1, 2, 1, 3], dtype=mstype.int32)
+    values = Tensor(np.arange(6) - 3.5, dtype=mstype.float32)
+    dense_shape = (3, 4)
+
+    @grad_op
+    @ms_function
+    def test_csr_tensor(indptr, indices, values, dense_shape):
+        csr_tensor = CSRTensor(indptr, indices, values, dense_shape)
+        return csr_tensor
+
+    @grad_op
+    @ms_function
+    def test_csr_indptr(indptr, indices, values, dense_shape):
+        csr_tensor = CSRTensor(indptr, indices, values, dense_shape)
+        return csr_tensor.indptr
+
+    @grad_op
+    @ms_function
+    def test_csr_indices(indptr, indices, values, dense_shape):
+        csr_tensor = CSRTensor(indptr, indices, values, dense_shape)
+        return csr_tensor.indices
+
+    @grad_op
+    @ms_function
+    def test_csr_values(indptr, indices, values, dense_shape):
+        csr_tensor = CSRTensor(indptr, indices, values, dense_shape)
+        return csr_tensor.values
+
+    @grad_op
+    @ms_function
+    def test_csr_shape(indptr, indices, values, dense_shape):
+        csr_tensor = CSRTensor(indptr, indices, values, dense_shape)
+        return csr_tensor.shape
+
+    @grad_op
+    @ms_function
+    def test_csr_cast(indptr, indices, values, dense_shape):
+        csr_tensor = CSRTensor(indptr, indices, values, dense_shape)
+        return csr_tensor.astype(mstype.int32)
+
+    @grad_op
+    @ms_function
+    def test_csr_dtype(indptr, indices, values, dense_shape):
+        csr_tensor = CSRTensor(indptr, indices, values, dense_shape)
+        return csr_tensor.dtype
+
+    @grad_op
+    @ms_function
+    def test_csr_to_tuple(indptr, indices, values, dense_shape):
+        csr_tensor = CSRTensor(indptr, indices, values, dense_shape)
+        return csr_tensor.to_tuple()
+
+    @grad_op
+    @ms_function
+    def test_csr_to_abs(indptr, indices, values, dense_shape):
+        csr_tensor = CSRTensor(indptr, indices, values, dense_shape)
+        return csr_tensor.abs()
+
+    @grad_op
+    @ms_function
+    def test_csr_to_coo(indptr, indices, values, dense_shape):
+        csr_tensor = CSRTensor(indptr, indices, values, dense_shape)
+        return csr_tensor.to_coo()
+
+    @grad_op
+    @ms_function
+    def test_csr_to_dense(indptr, indices, values, dense_shape):
+        csr_tensor = CSRTensor(indptr, indices, values, dense_shape)
+        return csr_tensor.to_dense()
+
+    all_zero = (np.zeros(indptr.shape, np.int32), np.zeros(indices.shape, np.int32), np.zeros(values.shape, np.float32))
+    values_on = (np.zeros(indptr.shape, np.int32), np.zeros(indices.shape, np.int32), np.ones(values.shape, np.float32))
+    values_absgrad = (np.zeros(indptr.shape, np.int32), np.zeros(indices.shape, np.int32), np.sign(values.asnumpy()))
+    compare_res(test_csr_tensor(indptr, indices, values, dense_shape), values_on)
+    compare_res(test_csr_indptr(indptr, indices, values, dense_shape), all_zero)
+    compare_res(test_csr_indices(indptr, indices, values, dense_shape), all_zero)
+    compare_res(test_csr_values(indptr, indices, values, dense_shape), values_on)
+    compare_res(test_csr_cast(indptr, indices, values, dense_shape), values_on)
+    compare_res(test_csr_shape(indptr, indices, values, dense_shape), all_zero)
+    compare_res(test_csr_dtype(indptr, indices, values, dense_shape), all_zero)
+    compare_res(test_csr_to_tuple(indptr, indices, values, dense_shape), values_on)
+    compare_res(test_csr_to_abs(indptr, indices, values, dense_shape), values_absgrad)
+    compare_res(test_csr_to_coo(indptr, indices, values, dense_shape), values_on)
+    compare_res(test_csr_to_dense(indptr, indices, values, dense_shape), values_on)

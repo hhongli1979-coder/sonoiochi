@@ -40,7 +40,7 @@ bool CheckResize(const CNodePtr &cnode) {
   if (!opt::CheckPrimitiveType(cnode, prim::kPrimResize)) {
     return false;
   }
-  auto prim_resize = GetValueNode<std::shared_ptr<ops::Resize>>(cnode->input(0));
+  auto prim_resize = ops::GetOperator<ops::Resize>(cnode->input(0));
   if (prim_resize == nullptr || prim_resize->GetAttr(ops::kNewHeight) == nullptr ||
       prim_resize->GetAttr(ops::kNewWidth) == nullptr) {
     return false;
@@ -121,7 +121,7 @@ STATUS TfliteInputsAdjust::ReplaceInt64ParameterNode(const FuncGraphPtr &func_gr
       MS_LOG(ERROR) << "default data is not tensor::Tensor.";
       return lite::RET_NULL_PTR;
     }
-    auto param_node_new = opt::BuildParameterNode(func_graph, param_node, tensor_info);
+    auto param_node_new = opt::BuildParameterNode(func_graph, tensor_info, param_node->fullname_with_scope());
     if (!manager->Replace(param_node, param_node_new)) {
       MS_LOG(ERROR) << "Replace param node failed.";
       return RET_ERROR;

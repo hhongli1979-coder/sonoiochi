@@ -1,6 +1,6 @@
 # This is the Python adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
 #
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,9 +16,7 @@
 # ============================================================================
 """standard_method"""
 
-from dataclasses import dataclass
-
-from mindspore import Tensor, Parameter
+from mindspore import Tensor, CSRTensor, COOTensor, ms_class
 from mindspore import dtype as mstype
 
 from ..._checkparam import Validator as validator
@@ -30,8 +28,8 @@ from ...ops.composite import tail, core, MultitypeFuncGraph, env_get, hyper_add,
 from ...ops.composite.base import _append, _insert
 from ...ops.composite.multitype_ops import _constexpr_utils as const_utils
 from ...ops.composite.multitype_ops import _compile_utils as compile_utils
+from ...ops.operations._inner_ops import Format
 from ...ops.primitive import constexpr
-
 
 __all__ = ['MultitypeFuncGraph', 'env_get', 'hyper_add', 'zeros_like', 'ones_like']
 
@@ -41,6 +39,7 @@ abs_ = P.Abs()
 ndim_ = P.Rank()
 cumsum_ = P.CumSum()
 size_op_ = P.Size()
+_format = Format()
 _reduce_sum_default = P.ReduceSum()
 _reduce_sum_keepdims = P.ReduceSum(True)
 _mean_keepdims = P.ReduceMean(True)
@@ -184,7 +183,7 @@ def strides_(x):
     return strides
 
 
-def astype(x, dtype, copy=True): # pylint: disable=redefined-outer-name
+def astype(x, dtype, copy=True):  # pylint: disable=redefined-outer-name
     """
     Return a copy of the tensor, casted to a specified type.
 
@@ -391,10 +390,10 @@ def swapaxes(x, axis1, axis2):
     new_perm = None
     if axis2 + 1 < x.ndim:
         new_perm = perm[0:axis1] + perm[axis2:axis2 + 1] + \
-            perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1] + perm[axis2 + 1:]
+                   perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1] + perm[axis2 + 1:]
     else:
         new_perm = perm[0:axis1] + perm[axis2:axis2 + 1] + \
-            perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1]
+                   perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1]
 
     return F.transpose(x, new_perm)
 
@@ -590,7 +589,7 @@ def copy(x):
     return x
 
 
-def max(x, axis=None, keepdims=False, initial=None, where=True): # pylint: disable=redefined-builtin
+def max(x, axis=None, keepdims=False, initial=None, where=True):  # pylint: disable=redefined-builtin
     """
     Returns the maximum of a tensor or maximum along an axis.
 
@@ -635,7 +634,7 @@ def max(x, axis=None, keepdims=False, initial=None, where=True): # pylint: disab
                                  axis=axis, keepdims=keepdims, initial=initial, where=where)
 
 
-def min(x, axis=None, keepdims=False, initial=None, where=True): # pylint: disable=redefined-builtin
+def min(x, axis=None, keepdims=False, initial=None, where=True):  # pylint: disable=redefined-builtin
     """
     Returns the minimum of a tensor or minimum along an axis.
 
@@ -678,6 +677,20 @@ def min(x, axis=None, keepdims=False, initial=None, where=True): # pylint: disab
     """
     return compile_utils.reduce_(x, P.ReduceMin(keepdims), cmp_fn=F.minimum,
                                  axis=axis, keepdims=keepdims, initial=initial, where=where)
+
+
+def pow(x, y):  # pylint: disable=redefined-builtin
+    """
+    Calculate the power of Tensor.
+    """
+    return F.pow(x, y)
+
+
+def round(x):  # pylint: disable=redefined-builtin
+    """
+    Returns half to even of a tensor element-wise.
+    """
+    return F.round(x)
 
 
 def resize(x, *new_shape):
@@ -779,11 +792,11 @@ def diagonal(x, offset=0, axis1=0, axis2=1):
         e = e.astype(mstype.float32)
         if offset > 0:
             e_left = F.fill(dtype, (n, offset), 0)
-            e_right = e[..., 0:m-offset:1]
+            e_right = e[..., 0:m - offset:1]
             e = P.Concat(1)((e_left, e_right)).astype(dtype)
         elif offset < 0:
             e_upper = F.fill(dtype, (-offset, m), 0)
-            e_lower = e[0:n+offset:1, ...]
+            e_lower = e[0:n + offset:1, ...]
             e = P.Concat(0)((e_upper, e_lower)).astype(dtype)
     e = P.BroadcastTo(shape)(e)
 
@@ -791,7 +804,7 @@ def diagonal(x, offset=0, axis1=0, axis2=1):
     res = F.reduce_sum(prod.astype(mstype.float32), -1)
 
     begin = ()
-    for i in range(ndim-2):
+    for i in range(ndim - 2):
         begin += (0,)
     last_dim_begin = max_(0, -offset)
     begin += (last_dim_begin,)
@@ -1031,7 +1044,7 @@ def searchsorted(x, v, side='left', sorter=None):
 
     sort_range = F.make_range(get_log2_size(F.shape_mul(a.shape) + 1))
     for _ in sort_range:
-        mid = (i - F.neg_tensor(j))//2
+        mid = (i - F.neg_tensor(j)) // 2
         mask = less_op(v, F.gather_nd(a, mid.reshape(mid.shape + (1,))))
         i = F.select(mask, i, mid)
         j = F.select(mask, mid, j)
@@ -1271,7 +1284,7 @@ def std(x, axis=None, ddof=0, keepdims=False):
     return F.tensor_pow(x_var, 0.5)
 
 
-def sum(x, axis=None, dtype=None, keepdims=False, initial=None): # pylint: disable=redefined-builtin
+def sum(x, axis=None, dtype=None, keepdims=False, initial=None):  # pylint: disable=redefined-builtin
     """
     Return sum of array elements over a given axis.
 
@@ -1406,6 +1419,44 @@ def repeat(x, repeats, axis=None):
     return P.Concat(axis)(repeated_subs)
 
 
+def hardshrink(x, lambd=0.5):
+    r"""
+    Apply the Hard Shrink function for a tensor. Calculates the output according to the input elements.
+
+    The formula is defined as follows:
+
+    .. math::
+        \text{HardShrink}(x) =
+        \begin{cases}
+        x, & \text{ if } x > \lambda \\
+        x, & \text{ if } x < -\lambda \\
+        0, & \text{ otherwise }
+        \end{cases}
+
+    Args:
+        x (Tensor): Input tensor.
+        lambd (float): The threshold :math:`\lambda` defined by the Hard Shrink formula. Default: 0.5.
+
+    Returns:
+        Tensor, has the same shape and data type as input tensor.
+
+    Raises:
+        TypeError: If `lambd` is not a float.
+        TypeError: If dtype of the input tensor is neither float16 nor float32.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.numpy as np
+        >>> x = np.array([[0.5,  1,  2.0], [0.0533, 0.0776, -2.1233]])
+        >>> print(x.hardshrink())
+        [[ 0.      1.      2.    ]
+        [ 0.      0.     -2.1233]]
+    """
+    return P.HShrink(lambd)(x)
+
+
 def getitem(data, index):
     """Implementation of `getitem`."""
     return data.__getitem__(index)
@@ -1530,38 +1581,72 @@ def narrow(x, axis, start, length):
     """
     return F.narrow(x, axis, start, length)
 
+
+@constexpr
+def check_select_condition(cond_type):
+    """
+    Check select input condition.
+    """
+    if isinstance(cond_type, mstype.tensor_type):
+        return
+    raise TypeError(f"For select, the argument condition should be Tensor, but got {cond_type}.")
+
+
+@constexpr
+def check_select_input(y, x_dtype):
+    """
+    Check select input x and y.
+    """
+    if not isinstance(y, (int, float)):
+        raise TypeError(f"For 'Tensor.select', the argument 'y' should be Tensor, int or float,"
+                        f" but got {type(y)}.")
+    if isinstance(y, int) and x_dtype != mstype.int32:
+        raise TypeError(f"For 'Tensor.select', if the argument 'y' is int,"
+                        f" then the tensor type should be int32 but got {x_dtype}")
+    if isinstance(y, float) and x_dtype != mstype.float32:
+        raise TypeError(f"For 'Tensor.select', if the argument 'y' is float,"
+                        f" then the tensor type should be float32 but got {x_dtype}")
+
+
+def select(x, condition, y):
+    """Returns the selected elements for tensor 'x' and input 'y' according to input 'condition'"""
+    check_select_condition(F.typeof(condition))
+    if not isinstance(y, Tensor):
+        check_select_input(y, x.dtype)
+    input_y = y
+    if isinstance(y, (int, float)):
+        input_y = F.zeros_like(x) + y
+        if isinstance(y, int):
+            input_y = F.cast(input_y, mstype.int32)
+        else:
+            input_y = F.cast(input_y, mstype.float32)
+    return F.select(condition, x, y)
+
+
 def view(x, *shape):
     """Reshape tensor, if shape is -1, reshape tensor into one dimension"""
     shape = check_view_shape(shape)
     return F.reshape(x, shape)
 
 
-@constexpr
-def check_is_tuple(x):
-    """check whether x is tuple."""
-    return isinstance(x, mstype.Tuple)
+def bitwise_and(x, y):
+    """Returns bitwise `and` of two tensors element-wise."""
+    return F.bitwise_and(x, y)
 
 
-@constexpr
-def check_is_func(x):
-    """check whether x is function."""
-    return isinstance(x, mstype.function_type)
+def bitwise_or(x, y):
+    """Returns bitwise `or` of two tensors element-wise."""
+    return F.bitwise_or(x, y)
 
 
-def isinstance_(x, base_type):
-    """Determine whether x is an instance of base."""
-    x_type = F.typeof(x)
-    cmp_type = base_type
-    if check_is_tuple(F.typeof(base_type)):
-        cmp_type = ()
-        for i in base_type:
-            if check_is_func(F.typeof(i)) and i.__is_csr_func__():
-                cmp_type += (mstype.csr_tensor_type,)
-            else:
-                cmp_type += (i,)
-    if check_is_func(F.typeof(base_type)) and base_type.__is_csr_func__():
-        cmp_type = mstype.csr_tensor_type
-    return check_type_same(x_type, cmp_type)
+def bitwise_xor(x, y):
+    """Returns bitwise `xor` of two tensors element-wise."""
+    return F.bitwise_xor(x, y)
+
+
+def ger(x, y):
+    """Ger product of `x1` and `x2`.."""
+    return F.ger(x, y)
 
 
 def while_cond(x):
@@ -1573,58 +1658,85 @@ def while_cond(x):
     return x
 
 
+def scatter_nd_add(input_x, indices, updates, use_locking=False):
+    """
+    Applies sparse addition to individual values or slices in a tensor.
+    Using given values to update tensor value through the add operation, along with the input indices.
+    This operation outputs the `input_x` after the update is done, which makes it convenient to use the updated value.
+    """
+    return F.scatter_nd_add(input_x, indices, updates, use_locking)
+
+
+def scatter_nd_sub(input_x, indices, updates, use_locking=False):
+    """
+    Applies sparse subtraction to individual values or slices in a tensor.
+    Using given values to update tensor value through the subtraction operation, along with the input indices.
+    This operation outputs the `input_x` after the update is done, which makes it convenient to use the updated value.
+    """
+    return F.scatter_nd_sub(input_x, indices, updates, use_locking)
+
+
+def tensor_scatter_add(x, indices, updates):
+    """
+    Creates a new tensor by adding the values from the positions in `x` indicated by
+    `indices`, with values from `updates`. When multiple values are given for the same
+    index, the updated result will be the sum of all values.
+    """
+    return F.tensor_scatter_add(x, indices, updates)
+
+
+def tensor_sactter_div(input_x, indices, updates):
+    """
+    Create a new tensor by division the values from the positions in `input_x` indicated by
+    `indices`, with values from `updates`. When multiple value are given for the same index,
+    the output result will be the division of values.
+    """
+    return F.tensor_scatter_div(input_x, indices, updates)
+
+
+def nonzero(x):
+    """
+    Return a tensor of the positions of all non-zero values.
+    """
+    return F.nonzero(x)
+
+
+def coo_to_csr(x):
+    """convert coo to csr."""
+    row_indices = x.indices[:, 0]
+    col_indices = x.indices[:, 1]
+    idx_dtype = x.indices.dtype
+    row_indices, sort_idx = F.sort(row_indices.astype(mstype.float32))
+    row_indices = row_indices.astype(idx_dtype)
+    col_indices = col_indices[sort_idx]
+    values = x.values[sort_idx]
+    indptr = F.coo2csr(row_indices, x.shape[0])
+    return CSRTensor(indptr, col_indices, values, x.shape)
+
+
+def coo_to_dense(x):
+    """convert coo to dense."""
+    zeros_tensor = F.zeros(x.shape, x.values.dtype)
+    return F.tensor_scatter_update(zeros_tensor, x.indices, x.values)
+
+
+def csr_to_coo(x):
+    """convert csr to coo."""
+    row_indices = F.csr2coo(x.indptr, x.values.shape[0])
+    coo_indices = P.Stack(1)((row_indices, x.indices))
+    return COOTensor(coo_indices, x.values, x.shape)
+
+
+def csr_to_dense(x):
+    """convert csr to dense."""
+    coo_tensor = x.to_coo()
+    return coo_tensor.to_dense()
+
+
 @constexpr
 def empty_tensor(dtype):
+    """Return empty tensor"""
     return Tensor([], dtype)
-
-
-@constexpr
-def check_type_same(x_type, base_type):
-    """Check x_type is same as base_type."""
-    pytype_to_mstype = {
-        bool: mstype.Bool,
-        int: mstype.Int,
-        float: mstype.Float,
-        str: mstype.String,
-        list: mstype.List,
-        tuple: mstype.Tuple,
-        dict: mstype.Dict,
-        Tensor: mstype.tensor_type,
-        Parameter: mstype.ref_type,
-        slice: mstype.Slice,
-    }
-    sparse_mstype_set = (mstype.csr_tensor_type,)
-
-    has_int = False
-    has_tensor = False
-
-    def to_target_type(origin_type):
-        try:
-            if isinstance(origin_type, type):
-                ret_type = None
-                if origin_type in pytype_to_mstype:
-                    ret_type = pytype_to_mstype[origin_type]
-                elif origin_type in sparse_mstype_set:
-                    ret_type = origin_type
-
-                if ret_type == mstype.Int:
-                    nonlocal has_int
-                    has_int = True
-                if ret_type == mstype.tensor_type:
-                    nonlocal has_tensor
-                    has_tensor = True
-                return (ret_type,)
-            if isinstance(origin_type, tuple):
-                return tuple(to_target_type(i) for i in origin_type)
-            raise TypeError(f"The second arg of 'isinstance' must be a type or a tuple of types, "
-                            f"but got a {type(origin_type).__name__}")
-        except KeyError:
-            raise TypeError(f"The second arg of 'isinstance' should be bool, int, float, str, list, tuple, "
-                            f"Tensor, Parameter, or a tuple containing only these types, but got {origin_type}")
-    target_type = to_target_type(base_type)
-    if (isinstance(x_type, mstype.Bool) and has_int) or (isinstance(x_type, mstype.ref_type) and has_tensor):
-        return True
-    return isinstance(x_type, target_type)
 
 
 @constexpr
@@ -1757,6 +1869,26 @@ def str_bool(x):
     return True
 
 
+def matrix_determinant(x):
+    """Computes the determinant of one or more square matrices."""
+    return F.matrix_determinant(x)
+
+
+def log_matrix_determinant(x):
+    """Computes the sign and the log of the absolute value of the determinant of one or more square matrices."""
+    return F.log_matrix_determinant(x)
+
+
+def lerp(start, end, weight):
+    """Does a linear interpolation of two tensors start and end based on a float or tensor weight."""
+    return F.lerp(start, end, weight)
+
+
+def lp_norm(input_x, axis, p=2, keep_dims=False, epsilon=1e-12):
+    """Returns the matrix norm or vector norm of a given tensor."""
+    return F.lp_norm(input_x, axis, p, keep_dims, epsilon)
+
+
 def list_bool(x):
     """Implementation of `tuple_bool`."""
     return len(x) != 0
@@ -1787,21 +1919,29 @@ def float_floordiv(x, y):
     return floor(x / y)
 
 
+def cdist(x, y, p=2.0):
+    """
+    Computes batched the p-norm distance between each pair of the two collections of row vectors.
+    """
+    return F.cdist(x, y, p)
+
+
 #############
 # Iteration #
 #############
 
 
-@dataclass(frozen=True)
+@ms_class
 class SequenceIterator:
     """
-    SequenceIterator is a util dataclass for iterating sequence object.
+    SequenceIterator is a util class for iterating sequence object.
 
     Iterator to use for sequences like List, Array.
     """
 
-    idx: int
-    seq: list
+    def __init__(self, idx, seq):
+        self.idx = idx
+        self.seq = seq
 
     @core(ignore_values=True)
     def __ms_hasnext__(self):
@@ -1850,7 +1990,9 @@ def list_append(self_, item):
 
 
 def list_insert(self_, index, obj):
+    """Insert into list"""
     return _insert(self_, index, obj)
+
 
 #################
 # Array methods #
@@ -1861,6 +2003,7 @@ def to_array(x):
     """Implementation of `to_array`."""
     return x.__ms_to_array__()
 
+
 def filter_(fun, iter_):
     """Support the use of built-in function filter."""
     result = []
@@ -1868,3 +2011,72 @@ def filter_(fun, iter_):
         if fun(elem):
             result.append(elem)
     return result
+
+
+##################
+# Sparse methods #
+##################
+
+
+def csr_astype(x, dtype):
+    """Implementation of `astype` for CSRTensor."""
+    data = x.values.astype(dtype)
+    return F.make_csr_tensor(x.indptr, x.indices, data, x.shape)
+
+
+def csr_sum(x, axis):
+    """Implementation of `sum` for CSRTensor."""
+    return F.csr_reduce_sum(x, axis)
+
+
+def csr_abs(x):
+    """Implementation of `abs` for CSRTensor."""
+    data = F.absolute(x.values)
+    return F.make_csr_tensor(x.indptr, x.indices, data, x.shape)
+
+
+def csr_mv(x, dense_vector):
+    """Implementation of `mv` for CSRTensor."""
+    return F.csr_mv(x, dense_vector)
+
+
+def csr_to_tuple(x):
+    """Implementation of `to_tuple` for CSRTensor."""
+    res = (x.indptr, x.indices, x.values, x.shape)
+    return res
+
+
+def coo_astype(x, dtype):
+    """Implementation of `astype` for COOTensor."""
+    data = x.values.astype(dtype)
+    return F.make_coo_tensor(x.indices, data, x.shape)
+
+
+def coo_to_tuple(x):
+    """Implementation of `to_tuple` for COOTensor."""
+    return x.indices, x.values, x.shape
+
+
+def coo_abs(x):
+    """Implementation of `abs` for COOTensor."""
+    data = F.absolute(x.values)
+    return F.make_coo_tensor(x.indices, data, x.shape)
+
+
+################
+# Sparse Attrs #
+################
+
+
+def sparse_size_(x):
+    """
+    Return the size of SparseTensor.values. That is the number of non-zero values in SparseTensor.
+    """
+    return size_(x.values)
+
+
+def sparse_ndim_(x):
+    """
+    Return the ndim of SparseTensor, according to its dense shape.
+    """
+    return F.tuple_len(x.shape)

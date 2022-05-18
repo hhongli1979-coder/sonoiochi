@@ -15,6 +15,7 @@
  */
 
 #include "ps/core/node_manager.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace ps {
@@ -34,35 +35,70 @@ uint32_t NodeManager::checkIfRankIdExist(const RegisterMessage &register_message
   if (registered_nodes_info_.find(node_id) != registered_nodes_info_.end()) {
     const std::string &new_ip = register_message.ip();
     uint32_t new_port = register_message.port();
+    uint32_t new_fl_iteration_num = register_message.fl_iteration_num();
+
     rank_id = registered_nodes_info_[node_id].rank_id_;
     registered_nodes_info_[node_id].is_alive = true;
     registered_nodes_info_[node_id].ip_ = new_ip;
     registered_nodes_info_[node_id].port_ = static_cast<uint16_t>(new_port);
-    MS_LOG(INFO) << "The node id: " << node_id << " is already assigned!"
-                 << ", ip: " << register_message.ip() << ", port: " << register_message.port()
-                 << ", rank id: " << rank_id << ", alive: " << registered_nodes_info_[node_id].is_alive
-                 << ", the node_role:" << CommUtil::NodeRoleToString(registered_nodes_info_[node_id].node_role_);
+    registered_nodes_info_[node_id].fl_iteration_num_ = new_fl_iteration_num;
+    MS_LOG(WARNING) << "The node id: " << node_id << " is already assigned!"
+                    << ", ip: " << register_message.ip() << ", port: " << register_message.port()
+                    << ", rank id: " << rank_id << ", alive: " << registered_nodes_info_[node_id].is_alive
+                    << ", fl iteration num: " << new_fl_iteration_num
+                    << ", the node_role:" << CommUtil::NodeRoleToString(registered_nodes_info_[node_id].node_role_);
     return rank_id;
   }
-  // This is for scheduler recovery
+
   core::ClusterConfig &clusterConfig = PSContext::instance()->cluster_config();
   std::unordered_map<std::string, NodeInfo> recovery_node_infos = clusterConfig.initial_registered_nodes_infos;
 
-  if (recovery_node_infos.find(node_id) != recovery_node_infos.end()) {
-    const std::string &new_ip = register_message.ip();
-    uint32_t new_port = register_message.port();
-    rank_id = recovery_node_infos[node_id].rank_id_;
-    recovery_node_infos[node_id].is_alive = true;
-    recovery_node_infos[node_id].ip_ = new_ip;
-    recovery_node_infos[node_id].port_ = static_cast<uint16_t>(new_port);
-    registered_nodes_info_[node_id] = recovery_node_infos[node_id];
-    MS_LOG(INFO) << "The node id: " << node_id << " is recovery successful!"
-                 << ", ip: " << recovery_node_infos[node_id].ip_ << ", port: " << recovery_node_infos[node_id].port_
-                 << ", rank id: " << rank_id << ", alive: " << recovery_node_infos[node_id].is_alive
-                 << ", the node_role:" << CommUtil::NodeRoleToString(recovery_node_infos[node_id].node_role_);
-    return rank_id;
+  // This is for scheduler recovery
+  if (PSContext::instance()->server_mode() == kServerModeFL ||
+      PSContext::instance()->server_mode() == kServerModeHybrid) {
+    if (recovery_node_infos.find(node_id) != recovery_node_infos.end()) {
+      const std::string &new_ip = register_message.ip();
+      uint32_t new_port = register_message.port();
+      uint32_t new_fl_iteration_num = register_message.fl_iteration_num();
+
+      rank_id = recovery_node_infos[node_id].rank_id_;
+      recovery_node_infos[node_id].is_alive = true;
+      recovery_node_infos[node_id].ip_ = new_ip;
+      recovery_node_infos[node_id].port_ = static_cast<uint16_t>(new_port);
+      recovery_node_infos[node_id].fl_iteration_num_ = new_fl_iteration_num;
+
+      registered_nodes_info_[node_id] = recovery_node_infos[node_id];
+      MS_LOG(INFO) << "The node id: " << node_id << " is recovery successful!"
+                   << ", ip: " << recovery_node_infos[node_id].ip_ << ", port: " << recovery_node_infos[node_id].port_
+                   << ", rank id: " << rank_id << ", fl iteration num: " << new_fl_iteration_num
+                   << ", the node_role:" << CommUtil::NodeRoleToString(recovery_node_infos[node_id].node_role_);
+      return rank_id;
+    }
+  } else {
+    (void)ReAddNodeIfNotExists(node_id, register_message.ip(), register_message.port(), &rank_id);
   }
   return rank_id;
+}
+
+bool NodeManager::ReAddNodeIfNotExists(const std::string &node_id, const std::string &ip, uint32_t port,
+                                       uint32_t *rank_id) {
+  core::ClusterConfig &clusterConfig = PSContext::instance()->cluster_config();
+  std::unordered_map<std::string, NodeInfo> recovery_node_infos = clusterConfig.initial_registered_nodes_infos;
+
+  if (registered_nodes_info_.find(node_id) == registered_nodes_info_.end() &&
+      recovery_node_infos.find(node_id) != recovery_node_infos.end()) {
+    if (rank_id != nullptr) {
+      *rank_id = recovery_node_infos[node_id].rank_id_;
+    }
+    recovery_node_infos[node_id].is_alive = true;
+    recovery_node_infos[node_id].ip_ = ip;
+    recovery_node_infos[node_id].port_ = static_cast<uint16_t>(port);
+    registered_nodes_info_[node_id] = recovery_node_infos[node_id];
+    MS_LOG(INFO) << "The node id: " << node_id << " is recovery successful!"
+                 << ", ip: " << ip << ", port: " << port;
+    return true;
+  }
+  return false;
 }
 
 uint32_t NodeManager::NextRankId(const RegisterMessage &register_message, const std::shared_ptr<MessageMeta> &meta) {
@@ -79,29 +115,18 @@ uint32_t NodeManager::NextRankId(const RegisterMessage &register_message, const 
   }
 
   const std::string &node_id = register_message.node_id();
+  const size_t fl_iteration_num = register_message.fl_iteration_num();
   // create new rank id
   if (register_message.role() == NodeRole::SERVER) {
     const std::string &ip = register_message.ip();
     uint32_t port = register_message.port();
 
-    auto rank_it = std::find_if(registered_nodes_info_.begin(), registered_nodes_info_.end(), [&rank_id](auto item) {
-      bool res = item.second.is_alive == false && item.second.node_role_ == NodeRole::SERVER;
-      if (res) {
-        MS_LOG(INFO) << "The server node id:" << item.first << " rank id:" << item.second.rank_id_ << " is not alive.";
-        rank_id = item.second.rank_id_;
-      }
-      return res;
-    });
-    if (rank_it == registered_nodes_info_.end()) {
-      if (meta->rank_id() != UINT32_MAX && meta->rank_id() < next_server_rank_id_) {
-        rank_id = meta->rank_id();
-        MS_LOG(INFO) << "Use the old rank id:" << rank_id;
-      } else {
-        rank_id = next_server_rank_id_;
-        next_server_rank_id_ += 1;
-      }
+    if (meta->rank_id() != UINT32_MAX && meta->rank_id() < next_server_rank_id_) {
+      rank_id = meta->rank_id();
+      MS_LOG(INFO) << "Use the old rank id:" << rank_id;
     } else {
-      registered_nodes_info_.erase((*rank_it).first);
+      rank_id = next_server_rank_id_;
+      next_server_rank_id_ += 1;
     }
 
     if (rank_id >= meta_data_->server_num) {
@@ -117,32 +142,21 @@ uint32_t NodeManager::NextRankId(const RegisterMessage &register_message, const 
     node_info.ip_ = ip;
     node_info.port_ = port;
     node_info.is_alive = true;
+    node_info.fl_iteration_num_ = fl_iteration_num;
     registered_nodes_info_[node_id] = node_info;
-    MS_LOG(INFO) << "The server node id:" << node_id << ",node ip: " << node_info.ip_ << ",node port:" << port
-                 << " assign rank id:" << rank_id;
+    MS_LOG(INFO) << "The server node id:" << node_id << ", node ip: " << node_info.ip_ << ", node port:" << port
+                 << ", fl iteration num:" << fl_iteration_num << " assign rank id:" << rank_id << ", "
+                 << (meta_data_->server_num - next_server_rank_id_) << " servers still need to be registered.";
   } else if (register_message.role() == NodeRole::WORKER) {
     const std::string &ip = register_message.ip();
     uint32_t port = register_message.port();
 
-    auto worker_rank_it =
-      std::find_if(registered_nodes_info_.begin(), registered_nodes_info_.end(), [&rank_id](auto item) {
-        bool res = item.second.is_alive == false && item.second.node_role_ == NodeRole::WORKER;
-        if (res) {
-          MS_LOG(INFO) << "The worker node id:" << item.first << " rank id:" << rank_id << " is not alive.";
-          rank_id = item.second.rank_id_;
-        }
-        return res;
-      });
-    if (worker_rank_it == registered_nodes_info_.end()) {
-      if (meta->rank_id() != UINT32_MAX && meta->rank_id() < next_worker_rank_id_) {
-        rank_id = meta->rank_id();
-        MS_LOG(INFO) << "Use the old rank id:" << rank_id;
-      } else {
-        rank_id = next_worker_rank_id_;
-        next_worker_rank_id_ += 1;
-      }
+    if (meta->rank_id() != UINT32_MAX && meta->rank_id() < next_worker_rank_id_) {
+      rank_id = meta->rank_id();
+      MS_LOG(INFO) << "Use the old rank id:" << rank_id;
     } else {
-      registered_nodes_info_.erase((*worker_rank_it).first);
+      rank_id = next_worker_rank_id_;
+      next_worker_rank_id_ += 1;
     }
 
     if (rank_id >= meta_data_->worker_num) {
@@ -158,9 +172,11 @@ uint32_t NodeManager::NextRankId(const RegisterMessage &register_message, const 
     node_info.ip_ = ip;
     node_info.port_ = port;
     node_info.is_alive = true;
+    node_info.fl_iteration_num_ = fl_iteration_num;
     registered_nodes_info_[node_id] = node_info;
     MS_LOG(INFO) << "The worker node id:" << node_id << ", node ip: " << node_info.ip_ << ", node port:" << port
-                 << " assign rank id:" << rank_id;
+                 << ", fl iteration num:" << fl_iteration_num << " assign rank id:" << rank_id << ", "
+                 << (meta_data_->worker_num - next_worker_rank_id_) << " workers still need to be registered.";
   }
   return rank_id;
 }
@@ -201,11 +217,16 @@ std::vector<ServersMeta> NodeManager::FetchAllNodesMeta() {
   return servers_meta_list;
 }
 
-void NodeManager::UpdateCluster() {
+const std::unordered_map<std::string, NodeInfo> &NodeManager::QueryTimeOutNodesInfo() const {
+  return timeout_nodes_info_;
+}
+
+void NodeManager::UpdateCluster(bool is_cluster_ready) {
   // 1. update cluster timeout state
   struct timeval current_time {};
   (void)gettimeofday(&current_time, nullptr);
   timeout_nodes_info_.clear();
+  std::lock_guard<std::mutex> lock(heartbeat_mutex_);
   for (auto it = heartbeats_.begin(); it != heartbeats_.end(); ++it) {
     if (it->second.tv_sec + PSContext::instance()->cluster_config().heartbeat_timeout < current_time.tv_sec) {
       if (registered_nodes_info_.count(it->first)) {
@@ -213,35 +234,38 @@ void NodeManager::UpdateCluster() {
         timeout_nodes_info_[it->first] = registered_nodes_info_[it->first];
         registered_nodes_info_[it->first].is_alive = false;
       }
+    } else {
+      if (registered_nodes_info_.count(it->first) && !registered_nodes_info_[it->first].is_alive) {
+        MS_LOG(WARNING) << registered_nodes_info_[it->first].node_id_ << " is alive.";
+        registered_nodes_info_[it->first].is_alive = true;
+      }
     }
   }
 
   if (!timeout_nodes_info_.empty()) {
-    UpdateClusterState(ClusterState::NODE_TIMEOUT);
-    for (auto iter = timeout_nodes_info_.begin(); iter != timeout_nodes_info_.end(); ++iter) {
-      (void)heartbeats_.erase(iter->first);
-      finish_nodes_id_.insert(iter->first);
-    }
-    if (onPersist_) {
-      onPersist_();
-    }
-  } else if (SizeToUint(heartbeats_.size()) == total_node_num_) {
-    if (cluster_state_ == ClusterState::NODE_TIMEOUT) {
-      for (auto it = registered_nodes_info_.begin(); it != registered_nodes_info_.end(); ++it) {
-        if (registered_nodes_info_.count(it->first)) {
-          registered_nodes_info_[it->first].is_alive = true;
-        }
+    auto context_ptr = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context_ptr);
+    if (!context_ptr->get_param<bool>(MS_CTX_ENABLE_RECOVERY)) {
+      for (auto iter = timeout_nodes_info_.begin(); iter != timeout_nodes_info_.end(); ++iter) {
+        (void)heartbeats_.erase(iter->first);
+        finish_nodes_id_.insert(iter->first);
       }
-      if (onPersist_) {
-        onPersist_();
-      }
+    }
+    if (cluster_state_ != ClusterState::CLUSTER_DISABLE_FLS && cluster_state_ != ClusterState::CLUSTER_SCALE_OUT) {
+      UpdateClusterState(ClusterState::NODE_TIMEOUT);
+    }
+  } else if (SizeToUint(heartbeats_.size()) == total_node_num_ && cluster_state_ == ClusterState::NODE_TIMEOUT) {
+    if (is_cluster_ready) {
       UpdateClusterState(ClusterState::CLUSTER_READY);
+    } else {
+      UpdateClusterState(ClusterState::CLUSTER_STARTING);
     }
   }
 
   // 2. update cluster finish state
   if (SizeToUint(finish_nodes_id_.size()) == total_node_num_ &&
-      PSContext::instance()->server_mode() != kServerModeHybrid) {
+      PSContext::instance()->server_mode() != kServerModeHybrid &&
+      PSContext::instance()->server_mode() != kServerModeFL) {
     UpdateClusterState(ClusterState::CLUSTER_EXIT);
   }
 }
@@ -252,11 +276,18 @@ void NodeManager::AddScaleOutDoneNode(const std::string &node_id) { scale_out_do
 
 void NodeManager::AddScaleInDoneNode(const std::string &node_id) { scale_in_done_nodes_id_.insert(node_id); }
 
-bool NodeManager::IsAllNodesRegistered() const {
-  uint32_t num = std::count_if(registered_nodes_info_.begin(), registered_nodes_info_.end(),
-                               [](auto item) { return item.second.is_alive == true; });
+bool NodeManager::IsAllNodesAlive() const {
+  uint32_t num = std::count_if(registered_nodes_info_.begin(), registered_nodes_info_.end(), [](auto item) {
+    if (!item.second.is_alive) {
+      MS_LOG(ERROR) << item.second.node_id_ << " is not alive.";
+      return false;
+    }
+    return true;
+  });
   return num == total_node_num_;
 }
+
+bool NodeManager::IsAllNodesRegistered() const { return SizeToUint(registered_nodes_info_.size()) == total_node_num_; }
 
 bool NodeManager::IsAllNodesFinished() const { return SizeToUint(finish_nodes_id_.size()) == total_node_num_; }
 
@@ -284,21 +315,15 @@ void NodeManager::UpdateNodesInfo() {
   nodes_info_ = registered_nodes_info_;
 }
 
-void NodeManager::UpdateNodeState(const NodeState &state) {
-  std::lock_guard<std::mutex> lk(node_mutex_);
-  node_state_ = state;
-}
-
 void NodeManager::UpdateClusterState(const ClusterState &state) {
   std::lock_guard<std::mutex> lk(cluster_mutex_);
-  MS_LOG(INFO) << "[state]: Scheduler change state from:" << CommUtil::ClusterStateToString(cluster_state_) << " to "
-               << CommUtil::ClusterStateToString(state);
+  std::string state_str = CommUtil::ClusterStateToString(state);
+  if (state_str.empty() || state == cluster_state_) {
+    return;
+  }
+  MS_LOG(INFO) << "[state]: Cluster state change from:" << CommUtil::ClusterStateToString(cluster_state_) << " to "
+               << state_str;
   cluster_state_ = state;
-}
-
-NodeState NodeManager::GetNodeState() {
-  std::lock_guard<std::mutex> lk(node_mutex_);
-  return node_state_;
 }
 
 ClusterState NodeManager::GetClusterState() {
@@ -346,6 +371,7 @@ bool NodeManager::IsWorker() const {
 
 bool NodeManager::IsNodeRegistered(const std::string &node_id) {
   if (registered_nodes_info_.find(node_id) != registered_nodes_info_.end()) {
+    MS_LOG(WARNING) << "The node id " << node_id << " has been registered.";
     return true;
   }
   return false;
@@ -397,6 +423,18 @@ void NodeManager::set_next_server_rank_id(const uint32_t &next_server_rank_id) {
   this->next_server_rank_id_ = next_server_rank_id;
 }
 void NodeManager::setPersistCallback(const OnPersist &onPersist) { this->onPersist_ = onPersist; }
+
+bool NodeManager::VerifyClusterNodesParam() {
+  std::unordered_set<size_t> fl_iteration_num_set;
+  for (auto it = registered_nodes_info_.begin(); it != registered_nodes_info_.end(); ++it) {
+    fl_iteration_num_set.insert(it->second.fl_iteration_num_);
+  }
+  if (fl_iteration_num_set.size() != 1) {
+    MS_LOG(ERROR) << "The server node fl iteration num is not inconsistent.";
+    return false;
+  }
+  return true;
+}
 }  // namespace core
 }  // namespace ps
 }  // namespace mindspore

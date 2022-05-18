@@ -26,7 +26,7 @@
 #include "ir/tensor.h"
 #include "utils/hash_map.h"
 #include "utils/shape_utils.h"
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore::graphkernel::inner {
 enum class NType {
@@ -46,6 +46,7 @@ struct NodeBase {
   TypeId type;
   DFormat format;
 };
+using NodeBaseList = std::vector<NodeBase>;
 
 class Node;
 using NodePtr = std::shared_ptr<Node>;
@@ -58,11 +59,11 @@ class Node : public NodeBase, public std::enable_shared_from_this<Node> {
   virtual NType NodeType() { return NType::Base; }
   virtual std::string ToString() const;
 
-  void SetBaseInfo(NodeBase baseinfo);
+  void SetBaseInfo(const NodeBaseList &baseinfo);
   void AddInput(const NodePtr &new_input);
   void SetInput(size_t i, const NodePtr &new_input);
   void SetInputs(const NodePtrList &inputs);
-  void ClearInputs();
+  void ClearInputs() noexcept;
   void ReplaceWith(const NodePtr &other_node);
   void SetAttrs(const DAttrs &attrs) { attrs_ = attrs; }
   void SetAttr(const std::string &key, const ValuePtr &value) { attrs_[key] = value; }
@@ -87,7 +88,7 @@ class Node : public NodeBase, public std::enable_shared_from_this<Node> {
 
  private:
   // the nodes' users are only maintained by AddInput/SetInput.
-  void AddUser(Node *user, size_t index) { users_[user].insert(index); }
+  void AddUser(Node *user, size_t index) { (void)users_[user].insert(index); }
   void RemoveUser(Node *const user, size_t index);
 };
 

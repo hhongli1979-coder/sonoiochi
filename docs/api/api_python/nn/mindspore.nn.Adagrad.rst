@@ -7,23 +7,34 @@ mindspore.nn.Adagrad
 
     Adagrad用于在线学习和随机优化。
     请参阅论文 `Efficient Learning using Forward-Backward Splitting <https://proceedings.neurips.cc/paper/2009/file/621bf66ddb7c962aa0d22ac97d69b793-Paper.pdf>`_。
-    伪代码如下：
 
-    ..math::
-        \begin{aligned}
-            \hline
-            &\text{\textbf{Input:}}\ \eta\text{（学习率）,}\ w_0\text{（参数初值）,}\ f(w)\text{（目标函数）,} \\
-            &\qquad\quad\ \lambda\text{（权重衰减）,}\ h_0\text{（初始$h$值）} \\
-            &\text{\textbf{Output:}}\ w_t\text{（输出参数）} \\
-            \hline
-            &\text{For}\ t\leftarrow 1\ \text{to}\ \dots \\
-            &\qquad g\leftarrow\nabla_w f(w_{t-1}) \\
-            &\qquad \text{If}\ \lambda\neq 0\ \text{then}\ g\leftarrow g+\lambda w_{t-1} \\
-            &\qquad h_{t} \leftarrow h_{t-1} + g\odot g \\
-            &\qquad w_{t} \leftarrow w_{t_1} - \dfrac{\eta g}{\sqrt{h_{t}}} \\
-            &\qquad \text{If converges then break} \\
-            \hline
-        \end{aligned}
+    公式如下：
+
+    .. math::
+        \begin{array}{ll} \\
+            &\newline
+            &\hline \\
+            &\textbf{Parameters}: \text{learning rate } \gamma, \:  \text{ params } w_0, \:
+                \: \text{ weight decay } \lambda, \\
+            &\hspace{12mm} \text{ initial accumulator value } state\_sum\\
+            &\textbf{Init}: state\_sum_0 \leftarrow 0 \\[-1.ex]
+            &\newline
+            &\hline \\
+            &\textbf{for} \: t=1 \: \textbf{to} \: \ldots \: \textbf{do} \\
+            &\hspace{5mm}g_t  \leftarrow  \nabla_{w} f_t (w_{t-1}) \\
+            &\hspace{5mm} \textbf{if} \: \lambda \neq 0 \\
+            &\hspace{10mm} g_t \leftarrow g_t + \lambda w_{t-1} \\
+            &\hspace{5mm}state\_sum_t  \leftarrow  state\_sum_{t-1} + g^2_t \\
+            &\hspace{5mm}w_t \leftarrow w_{t-1}- \gamma*\frac{g_t}{\sqrt{state\_sum_t} + \epsilon} \\
+            &\newline
+            &\hline \\
+            &\bf{return} \:  w_t \\[-1.ex]
+            &\newline
+            &\hline \\
+       \end{array}
+
+    :math:`state\_sum` 表示梯度平方的累积和 :math:`accum` ，:math:`g` 表示 `grads` ，:math:`\lambda` 代表 `weight_decay`  。
+    :math:`\gamma` 代表 `learning_rate`，:math:`w` 代表 `params` 。
 
     .. note::
         .. include:: mindspore.nn.optim_note_weight_decay.rst

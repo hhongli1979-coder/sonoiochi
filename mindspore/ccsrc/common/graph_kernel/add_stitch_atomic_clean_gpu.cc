@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,25 +13,23 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include "common/graph_kernel/add_stitch_atomic_clean_gpu.h"
 
 #include <algorithm>
 #include <string>
-#include "base/core_ops.h"
+#include "mindspore/core/ops/core_ops.h"
 #include "ir/tensor.h"
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 #include "utils/log_adapter.h"
 #include "kernel/kernel.h"
 #include "kernel/common_utils.h"
 #include "common/graph_kernel/graph_kernel_helper.h"
 #include "common/graph_kernel/core/graph_kernel_utils.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
 #include "backend/common/session/kernel_graph.h"
 
 namespace mindspore::graphkernel {
-void StitchAtomicCleanInsertter::CorrectKernelBuildInfo(
-  const AnfNodePtr &composite_node, const std::vector<std::pair<AtomicAddInfo, AnfNodePtr>> &clean_infos) {
+void StitchAtomicCleanInserter::CorrectKernelBuildInfo(
+  const AnfNodePtr &composite_node, const std::vector<std::pair<CleanZeroUserInfo, AnfNodePtr>> &clean_infos) {
   // Change kernel build info.
   auto kernel_info = dynamic_cast<device::KernelInfo *>(composite_node->kernel_info());
   MS_EXCEPTION_IF_NULL(kernel_info);
@@ -49,25 +47,18 @@ void StitchAtomicCleanInsertter::CorrectKernelBuildInfo(
     new_outputs_type.push_back(origin_outputs_type[i]);
   }
 
-  auto kernel_with_index = AnfAlgo::VisitKernel(clean_infos[0].second, 0);
+  auto kernel_with_index = common::AnfAlgo::VisitKernel(clean_infos[0].second, 0);
   new_inputs_format.push_back(AnfAlgo::GetOutputFormat(kernel_with_index.first, kernel_with_index.second));
   new_inputs_type.push_back(AnfAlgo::GetOutputDeviceDataType(kernel_with_index.first, kernel_with_index.second));
 
-  kernel::KernelBuildInfo::KernelBuildInfoBuilder new_info_builder;
-  new_info_builder.SetInputsFormat(new_inputs_format);
-  new_info_builder.SetInputsDeviceType(new_inputs_type);
-  new_info_builder.SetOutputsFormat(new_outputs_format);
-  new_info_builder.SetOutputsDeviceType(new_outputs_type);
-  new_info_builder.SetProcessor(origin_processor);
-  new_info_builder.SetKernelType(KernelType::AKG_KERNEL);
-  new_info_builder.SetFusionType(kernel::FusionType::OPAQUE);
-  auto new_selected_info = new_info_builder.Build();
+  auto new_selected_info = BuildSelectKernelBuildInfo(new_inputs_format, new_inputs_type, new_outputs_format,
+                                                      new_outputs_type, origin_processor);
   AnfAlgo::SetSelectKernelBuildInfo(new_selected_info, composite_node.get());
 }
 
-void StitchAtomicCleanInsertter::AddDepend(const FuncGraphPtr &main_graph, const AnfNodePtr &clean_node,
-                                           const AnfNodePtr &composite_node, const AnfNodePtr &user_node,
-                                           int index) const {
+void StitchAtomicCleanInserter::AddDepend(const FuncGraphPtr &main_graph, const AnfNodePtr &clean_node,
+                                          const AnfNodePtr &composite_node, const AnfNodePtr &user_node,
+                                          int index) const {
   // Create depend node to hold execution order.
   AnfNodePtrList d_inputs = {NewValueNode(prim::kPrimDepend), clean_node, composite_node};
   auto depend_cnode = main_graph->NewCNode(d_inputs);
@@ -79,24 +70,23 @@ void StitchAtomicCleanInsertter::AddDepend(const FuncGraphPtr &main_graph, const
   user_cnode->set_input(IntToSize(index), depend_cnode);
 }
 
-CNodePtr StitchAtomicCleanInsertter::CreateInplaceAssignNode(const FuncGraphPtr &sub_graph,
-                                                             const AnfNodePtr &new_parameter,
-                                                             const AtomicAddInfo &info) const {
-  // add inplaceassign
-  AnfNodePtr out_node = info.atomic_add_node;  // Use result data itself, and set attr "fake_out" true.
-  auto inplace_assign_node =
-    CreateCNode({NewValueNode(prim::kPrimInplaceAssign), new_parameter, out_node, out_node}, sub_graph,
+CNodePtr StitchAtomicCleanInserter::CreateAssignNode(const FuncGraphPtr &sub_graph, const AnfNodePtr &new_parameter,
+                                                     const CleanZeroUserInfo &info) const {
+  // add assign
+  AnfNodePtr out_node = info.op_node;  // Use result data itself
+
+  auto assign_node =
+    CreateCNode({NewValueNode(prim::kPrimAssign), new_parameter, out_node}, sub_graph,
                 {.format = GetFormat(out_node), .shape = GetShape(out_node), .type = GetType(out_node)});
-  SetNodeAttrSafely("fake_output", MakeValue(true), inplace_assign_node);
-  AnfAlgo::EraseNodeAttr(kAttrStitch, out_node);
-  SetNodeAttrSafely(kAttrStitch, MakeValue("common"), inplace_assign_node);
-  return inplace_assign_node;
+  common::AnfAlgo::EraseNodeAttr(kAttrStitch, out_node);
+  SetNodeAttrSafely(kAttrStitch, MakeValue("common"), assign_node);
+  return assign_node;
 }
 
-void StitchAtomicCleanInsertter::ProcessOriginCNode(
+void StitchAtomicCleanInserter::ProcessOriginCNode(
   const AnfNodePtr &composite_node,
-  const std::vector<std::pair<AtomicAddInfo, AnfNodePtr>> &info_and_broadcast_to_nodes) {
-  auto sub_graph = AnfAlgo::GetCNodeFuncGraphPtr(composite_node);
+  const std::vector<std::pair<CleanZeroUserInfo, AnfNodePtr>> &info_and_broadcast_to_nodes) {
+  auto sub_graph = common::AnfAlgo::GetCNodeFuncGraphPtr(composite_node);
   auto mng_sub = sub_graph->manager();
   if (mng_sub == nullptr) {
     mng_sub = Manage(sub_graph, false);
@@ -115,22 +105,22 @@ void StitchAtomicCleanInsertter::ProcessOriginCNode(
   parameter->set_abstract(new_input->abstract());
   parameter->set_kernel_info(new_input->kernel_info_ptr());
 
-  auto inplace_assign = CreateInplaceAssignNode(sub_graph, parameter, atomic_add_info);
+  auto assign = CreateAssignNode(sub_graph, parameter, atomic_add_info);
 
-  // Replace atomic ReduceSum's user with atomic clean output, and add depend op after inplaceassign to avoid
+  // Replace atomic ReduceSum's user with atomic clean output, and add depend op after assign to avoid
   // elimination.
   std::vector<std::pair<AnfNodePtr, int>> reduce_user_nodes =
-    FindInnerCNodeUsers(stitch_node_, atomic_add_info.atomic_add_node);
+    FindInnerCNodeUsers(stitch_node_, atomic_add_info.op_node);
   bool connected = false;
   for (const auto &[user_node, index] : reduce_user_nodes) {
     auto user_cnode = user_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(user_cnode);
-    user_cnode->set_input(static_cast<size_t>(index), parameter);
+    user_cnode->set_input(IntToSize(index), parameter);
     if (!connected) {
       std::vector<std::pair<AnfNodePtr, int>> user_user = FindInnerCNodeUsers(stitch_node_, user_cnode);
       if (!user_user.empty()) {
         auto pair = user_user[0];
-        AddDepend(sub_graph, user_cnode, inplace_assign, pair.first, pair.second);
+        AddDepend(sub_graph, user_cnode, assign, pair.first, pair.second);
       }
       connected = true;
     }
@@ -143,11 +133,11 @@ void StitchAtomicCleanInsertter::ProcessOriginCNode(
   MS_LOG(INFO) << "Convert " << old_graph_name << " to atomic add graph " << new_graph_name;
 }
 
-std::vector<std::pair<AnfNodePtr, int>> StitchAtomicCleanInsertter::FindInnerCNodeUsers(const AnfNodePtr &inner_node,
-                                                                                        const CNodePtr &target) const {
+std::vector<std::pair<AnfNodePtr, int>> StitchAtomicCleanInserter::FindInnerCNodeUsers(const AnfNodePtr &inner_node,
+                                                                                       const CNodePtr &target) const {
   auto node = inner_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(node);
-  auto sub_graph = AnfAlgo::GetCNodeFuncGraphPtr(node);
+  auto sub_graph = common::AnfAlgo::GetCNodeFuncGraphPtr(node);
   auto mng_sub = sub_graph->manager();
   if (mng_sub == nullptr) {
     mng_sub = Manage(sub_graph, false);
@@ -155,32 +145,33 @@ std::vector<std::pair<AnfNodePtr, int>> StitchAtomicCleanInsertter::FindInnerCNo
   }
   std::vector<std::pair<AnfNodePtr, int>> inner_user_nodes;
   auto users = mng_sub->node_users()[target];
-  std::transform(users.cbegin(), users.cend(), std::back_inserter(inner_user_nodes),
-                 [](const std::pair<AnfNodePtr, int> &pair) { return pair; });
+  (void)std::transform(users.cbegin(), users.cend(), std::back_inserter(inner_user_nodes),
+                       [](const std::pair<AnfNodePtr, int> &pair) { return pair; });
   return inner_user_nodes;
 }
 
-std::pair<bool, AtomicAddInfo> StitchAtomicCleanInsertter::IsStitchWithAtomic(const AnfNodePtr &anf_node) {
-  if (!AnfAlgo::IsGraphKernel(anf_node)) return {false, AtomicAddInfo()};
+std::pair<bool, CleanZeroUserInfo> StitchAtomicCleanInserter::IsStitchWithAtomic(const AnfNodePtr &anf_node) {
+  if (!common::AnfAlgo::IsGraphKernel(anf_node)) return {false, CleanZeroUserInfo()};
   auto node = anf_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(node);
-  auto sub_graph = AnfAlgo::GetCNodeFuncGraphPtr(node);
+  auto sub_graph = common::AnfAlgo::GetCNodeFuncGraphPtr(node);
   AnfNodePtrList kernel_nodes;
   kernel::GetValidKernelNodes(sub_graph, &kernel_nodes);
   for (auto &n : kernel_nodes) {
-    if (AnfAlgo::HasNodeAttr(kAttrStitch, n->cast<CNodePtr>()) &&
-        AnfAlgo::GetNodeAttr<std::string>(n, kAttrStitch) == "atomic" && IsPrimitiveCNode(n, prim::kPrimReduceSum)) {
+    if (common::AnfAlgo::HasNodeAttr(kAttrStitch, n->cast<CNodePtr>()) &&
+        common::AnfAlgo::GetNodeAttr<std::string>(n, kAttrStitch) == "atomic" &&
+        IsPrimitiveCNode(n, prim::kPrimReduceSum)) {
       MS_LOG(INFO) << "GOT STITCH WITH ATOMIC!!!";
-      AtomicAddInfo info;
-      info.atomic_add_node = n->cast<CNodePtr>();
+      CleanZeroUserInfo info;
+      info.op_node = n->cast<CNodePtr>();
       stitch_node_ = anf_node;
       return {true, info};
     }
   }
-  return {false, AtomicAddInfo()};
+  return {false, CleanZeroUserInfo()};
 }
 
-bool StitchAtomicCleanInsertter::Run(const FuncGraphPtr &func_graph) {
+bool StitchAtomicCleanInserter::Run(const FuncGraphPtr &func_graph) {
   auto kernel_graph = std::dynamic_pointer_cast<session::KernelGraph>(func_graph);
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto mng = kernel_graph->manager();

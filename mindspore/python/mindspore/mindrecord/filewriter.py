@@ -42,9 +42,9 @@ class FileWriter:
 
     Args:
         file_name (str): File name of MindRecord file.
-        shard_num (int, optional): The Number of MindRecord files. Default: 1.
-            It should be between [1, 1000].
-        overwrite (bool, optional): Overwrite MindRecord files if true. Default: False.
+        shard_num (int, optional): The Number of MindRecord files.
+            It should be between [1, 1000]. Default: 1.
+        overwrite (bool, optional): Whether to overwrite if the file already exists. Default: False.
 
     Raises:
         ParamValueError: If `file_name` or `shard_num` or `overwrite` is invalid.
@@ -102,6 +102,7 @@ class FileWriter:
 
         self._overwrite = overwrite
         self._append = False
+        self._flush = False
         self._header = ShardHeader()
         self._writer = ShardWriter()
         self._generator = None
@@ -128,7 +129,7 @@ class FileWriter:
             >>> schema_json = {"file_name": {"type": "string"}, "label": {"type": "int32"}, "data": {"type": "bytes"}}
             >>> data = [{"file_name": "1.jpg", "label": 0,
             ...          "data": b"\x10c\xb3w\xa8\xee$o&<q\x8c\x8e(\xa2\x90\x90\x96\xbc\xb1\x1e\xd4QER\x13?\xff"}]
-            >>> writer = FileWriter(file_name="test.mindrecord", shard_num=1)
+            >>> writer = FileWriter(file_name="test.mindrecord", shard_num=1, overwrite=True)
             >>> writer.add_schema(schema_json, "test_schema")
             0
             >>> writer.write_raw_data(data)
@@ -272,7 +273,7 @@ class FileWriter:
 
     def open_and_set_header(self):
         """
-        Open writer and set header. The function is only used for parallel \
+        Open writer and set header which stores meta information. The function is only used for parallel \
         writing and is called before the `write_raw_data`.
 
         Returns:
@@ -316,6 +317,11 @@ class FileWriter:
             self._writer.set_shard_header(self._header)
         if not isinstance(raw_data, list):
             raise ParamTypeError('raw_data', 'list')
+        if self._flush and not self._append:
+            raise RuntimeError("Unexpected error. Not allow to call `write_raw_data` on flushed MindRecord files." \
+                               "When creating new Mindrecord files, please remove `commit` before `write_raw_data`." \
+                               "In other cases, when appending to existing MindRecord files, " \
+                               "please call `open_for_append` first and then `write_raw_data`.")
         for each_raw in raw_data:
             if not isinstance(each_raw, dict):
                 raise ParamTypeError('raw_data item', 'dict')
@@ -392,6 +398,7 @@ class FileWriter:
             MRMGenerateIndexError: If failed to write to database.
             MRMCommitError: If failed to flush data to disk.
         """
+        self._flush = True
         if not self._writer.is_open:
             self._writer.open(self._paths, self._overwrite)
         # permit commit without data

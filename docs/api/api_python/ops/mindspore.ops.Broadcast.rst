@@ -3,14 +3,14 @@
 
 .. py:class:: mindspore.ops.Broadcast(root_rank, group=GlobalComm.WORLD_COMM_GROUP)
 
-    对输入数据整租广播。
+    对输入数据整组广播。
 
     .. note::
         集合中的所有进程的Tensor的shape和数据格式相同。
 
     **参数：**
 
-    - **root_rank** (int) - 表示源秩。除发送数据的进程外，存在于所有进程中。
+    - **root_rank** (int) - 表示发送源的进程编号。除发送数据的进程外，存在于所有进程中。
     - **group** (str) - 表示通信域。默认值："hccl_world_group"。
 
     **输入：**
@@ -23,4 +23,4 @@
 
     **异常：**
 
-    - **TypeError** - root_rank不是整数或group不是字符串。
+    - **TypeError** - root_rank不是int或group不是str。

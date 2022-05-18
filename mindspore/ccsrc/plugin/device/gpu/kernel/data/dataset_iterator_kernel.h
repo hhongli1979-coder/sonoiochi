@@ -28,7 +28,7 @@ namespace mindspore {
 namespace kernel {
 using mindspore::device::DataItemGpu;
 
-class DatasetIteratorKernelMod : public NativeGpuKernelMod {
+class DatasetIteratorKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   DatasetIteratorKernelMod();
   ~DatasetIteratorKernelMod();
@@ -36,15 +36,15 @@ class DatasetIteratorKernelMod : public NativeGpuKernelMod {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
   bool Init(const CNodePtr &kernel_node) override;
-  void PostExecute() override;
 
  protected:
   void InitSizeLists() override;
+  void SyncData() override;
 
  private:
   bool ReadDevice(std::vector<DataItemGpu> *data);
   std::string queue_name_;
-  unsigned int handle_;
+  bool is_opened_;
   bool profiling_enable_;
   std::shared_ptr<GetNextProfiling> profiling_op_;
   std::vector<TypeId> types_;

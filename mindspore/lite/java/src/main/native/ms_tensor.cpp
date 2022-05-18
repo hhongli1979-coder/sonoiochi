@@ -268,8 +268,6 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_mindspore_MSTensor_createTensorByNat
     MS_LOGE("GetDirectBufferAddress return null");
     return false;
   }
-  char *tensor_data = new char[data_len];
-  memcpy(tensor_data, p_data, data_len);
 
   auto size = static_cast<int>(env->GetArrayLength(tensor_shape));
   std::vector<int64_t> c_shape(size);
@@ -278,8 +276,10 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_mindspore_MSTensor_createTensorByNat
     c_shape[i] = static_cast<int64_t>(shape_pointer[i]);
   }
   env->ReleaseIntArrayElements(tensor_shape, shape_pointer, JNI_ABORT);
-  auto tensor =
-    mindspore::MSTensor::CreateTensor(env->GetStringUTFChars(tensor_name, JNI_FALSE),
-                                      static_cast<mindspore::DataType>(data_type), c_shape, tensor_data, data_len);
+  const char *c_tensor_name = env->GetStringUTFChars(tensor_name, nullptr);
+  std::string str_tensor_name(c_tensor_name, env->GetStringLength(tensor_name));
+  auto tensor = mindspore::MSTensor::CreateTensor(str_tensor_name, static_cast<mindspore::DataType>(data_type), c_shape,
+                                                  p_data, data_len);
+  env->ReleaseStringUTFChars(tensor_name, c_tensor_name);
   return jlong(tensor);
 }

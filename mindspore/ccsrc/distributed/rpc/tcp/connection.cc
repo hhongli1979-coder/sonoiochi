@@ -25,6 +25,11 @@
 namespace mindspore {
 namespace distributed {
 namespace rpc {
+// Print error message every 1000 times and sleep for 5ms in case the log file is too large.
+static size_t kPrintCount = 0;
+size_t kPrintCountInterval = 1000;
+size_t kPrintTimeInterval = 50000;
+
 // Handle socket events like read/write.
 void SocketEventHandler(int fd, uint32_t events, void *context) {
   Connection *conn = reinterpret_cast<Connection *>(context);
@@ -32,7 +37,9 @@ void SocketEventHandler(int fd, uint32_t events, void *context) {
   if (fd != conn->socket_fd) {
     MS_LOG(ERROR) << "Failed to reuse connection, delete and close fd: " << fd << ", connfd: " << conn->socket_fd
                   << ", event: " << events;
-    conn->recv_event_loop->DeleteEpollEvent(fd);
+    if (conn->recv_event_loop->DeleteEpollEvent(fd) != RPC_OK) {
+      MS_LOG(ERROR) << "Failed to delete epoll event for fd: " << fd;
+    }
     conn->state = ConnectionState::kDisconnecting;
     if (conn->event_callback != nullptr) {
       conn->event_callback(conn);
@@ -55,13 +62,12 @@ void SocketEventHandler(int fd, uint32_t events, void *context) {
     }
   }
   // Handle disconnect event.
-  if (conn->state == ConnectionState::kDisconnecting ||
-      (conn->recv_message_type != ParseType::kHttpReq && conn->recv_message_type != ParseType::kHttpRsp &&
-       (events & (uint32_t)(EPOLLHUP | EPOLLRDHUP | EPOLLERR)))) {
-    if (conn->recv_message_type == ParseType::kTcpMsg) {
+  if (conn->state == ConnectionState::kDisconnecting || (events & (uint32_t)(EPOLLHUP | EPOLLRDHUP | EPOLLERR))) {
+    if (kPrintCount++ % kPrintCountInterval == 0) {
       MS_LOG(INFO) << "Event value fd: " << fd << ", events: " << events << ", state: " << conn->state
                    << ", errcode: " << conn->error_code << ", errno: " << errno << ", to: " << conn->destination.c_str()
                    << ", type:" << conn->recv_message_type << ", remote: " << conn->is_remote;
+      usleep(kPrintTimeInterval);
     }
     conn->state = ConnectionState::kDisconnecting;
     if (conn->event_callback != nullptr) {
@@ -76,7 +82,7 @@ void SocketEventHandler(int fd, uint32_t events, void *context) {
 void NewConnectEventHandler(int fd, uint32_t events, void *context) {
   int retval = 0;
   Connection *conn = reinterpret_cast<Connection *>(context);
-  conn->socket_operation->NewConnEventHandler(fd, events, context);
+  conn->socket_operation->NewConnEventHandler(context);
 
   if (conn->state == ConnectionState::kDisconnecting) {
     conn->Disconnect(fd);
@@ -170,10 +176,9 @@ void Connection::InitSocketOperation() {
 }
 
 bool Connection::ReconnectSourceSocket(int fd, uint32_t events, int *soError, uint32_t error) {
-  int retval = 0;
   socklen_t len = sizeof(*soError);
 
-  retval = recv_event_loop->DeleteEpollEvent(fd);
+  int retval = recv_event_loop->DeleteEpollEvent(fd);
   if (retval) {
     MS_LOG(ERROR) << "Failed to delete event for fd: " << fd << ", event: " << events;
     return false;
@@ -211,12 +216,8 @@ void Connection::Close() {
       MS_LOG(ERROR) << "Failed to delete epoll event " << socket_fd;
     }
   }
-  if (!destination.empty()) {
-    if (recv_message != nullptr) {
-      delete recv_message;
-      recv_message = nullptr;
-    }
-  }
+
+  // There's no need to release the recv_message because the lifecycle of this data is passed to the caller.
 
   if (total_send_len != 0 && send_message != nullptr) {
     delete send_message;
@@ -253,12 +254,14 @@ int Connection::ReceiveMessage() {
     return 0;
   }
 
-  std::unique_ptr<MessageBase> msg(recv_message);
-  recv_message = nullptr;
-
   // Call msg handler if set
-  if (message_handler != nullptr) {
-    message_handler(std::move(msg));
+  if (message_handler) {
+    auto result = message_handler(recv_message);
+    if (result != rpc::NULL_MSG) {
+      // Send the result message back to the tcp client if any.
+      FillSendMessage(result, "", false);
+      (void)Flush();
+    }
   } else {
     MS_LOG(INFO) << "Message handler was not found";
   }
@@ -274,7 +277,7 @@ void Connection::CheckMessageType() {
   magic_id.resize(sizeof(RPC_MAGICID) - 1);
   char *buf = const_cast<char *>(magic_id.data());
 
-  int size = socket_operation->ReceivePeek(this, buf, sizeof(RPC_MAGICID) - 1);
+  ssize_t size = socket_operation->ReceivePeek(this, buf, sizeof(RPC_MAGICID) - 1);
   if (size < static_cast<int>(sizeof(RPC_MAGICID) - 1)) {
     if (size == 0) {
       MS_LOG(INFO) << "Set connection disconnecting for fd: " << socket_fd << ", size: " << size
@@ -321,17 +324,13 @@ std::string Connection::GenerateHttpMessage(MessageBase *msg) {
   return postLine + userAgentLine + fromLine + connectLine + hostLine + commonEndLine;
 }
 
-void Connection::FillSendMessage(MessageBase *msg, const std::string &advertiseUrl, bool isHttpKmsg, int index) {
-  index = 0;
+void Connection::FillSendMessage(MessageBase *msg, const std::string &advertiseUrl, bool isHttpKmsg) {
   if (msg->type == MessageBase::Type::KMSG) {
+    int index = 0;
     if (!isHttpKmsg) {
       send_to = msg->to;
-      send_from = msg->from.Name() + "@" + advertiseUrl;
-
-      send_msg_header.name_len = htonl(static_cast<uint32_t>(msg->name.size()));
-      send_msg_header.to_len = htonl(static_cast<uint32_t>(send_to.size()));
-      send_msg_header.from_len = htonl(static_cast<uint32_t>(send_from.size()));
-      send_msg_header.body_len = htonl(static_cast<uint32_t>(msg->body.size()));
+      send_from = msg->from;
+      FillMessageHeader(*msg, &send_msg_header);
 
       send_io_vec[index].iov_base = &send_msg_header;
       send_io_vec[index].iov_len = sizeof(send_msg_header);
@@ -349,7 +348,7 @@ void Connection::FillSendMessage(MessageBase *msg, const std::string &advertiseU
       send_io_vec[index].iov_len = msg->body.size();
       ++index;
       send_kernel_msg.msg_iov = send_io_vec;
-      send_kernel_msg.msg_iovlen = IntToSize(index);
+      send_kernel_msg.msg_iovlen = index;
       total_send_len =
         UlongToUint(sizeof(send_msg_header)) + msg->name.size() + send_to.size() + send_from.size() + msg->body.size();
       send_message = msg;
@@ -357,15 +356,14 @@ void Connection::FillSendMessage(MessageBase *msg, const std::string &advertiseU
       // update metrics
       send_metrics->UpdateMax(msg->body.size());
       send_metrics->last_send_msg_name = msg->name;
-
       return;
     } else {
       if (advertise_addr_.empty()) {
-        size_t index = advertiseUrl.find(URL_PROTOCOL_IP_SEPARATOR);
-        if (index == std::string::npos) {
+        size_t idx = advertiseUrl.find(URL_PROTOCOL_IP_SEPARATOR);
+        if (idx == std::string::npos) {
           advertise_addr_ = advertiseUrl;
         } else {
-          advertise_addr_ = advertiseUrl.substr(index + sizeof(URL_PROTOCOL_IP_SEPARATOR) - 1);
+          advertise_addr_ = advertiseUrl.substr(idx + sizeof(URL_PROTOCOL_IP_SEPARATOR) - 1);
         }
       }
       msg->body = GenerateHttpMessage(msg);
@@ -375,7 +373,7 @@ void Connection::FillSendMessage(MessageBase *msg, const std::string &advertiseU
     send_io_vec[index].iov_len = msg->body.size();
     ++index;
     send_kernel_msg.msg_iov = send_io_vec;
-    send_kernel_msg.msg_iovlen = IntToSize(index);
+    send_kernel_msg.msg_iovlen = index;
     total_send_len = UlongToUint(msg->body.size());
     send_message = msg;
 
@@ -421,8 +419,47 @@ void Connection::FillRecvMessage() {
 
   recv_kernel_msg.msg_iov = recv_io_vec;
   recv_kernel_msg.msg_iovlen = IntToSize(i);
-  total_recv_len = UlongToUint(msg->name.size()) + recv_to.size() + recv_from.size() + msg->body.size();
+  total_recv_len = msg->name.size() + recv_to.size() + recv_from.size() + msg->body.size();
+
+  // There is no need to delete recv_message first because the recv_message has already been returned to the caller and
+  // it's the caller's responsibility to release the received message after using it.
   recv_message = msg;
+}
+
+int Connection::Flush() {
+  int total_send_bytes = 0;
+  while (!send_message_queue.empty() || total_send_len != 0) {
+    if (total_send_len == 0) {
+      FillSendMessage(send_message_queue.front(), source, false);
+      send_message_queue.pop();
+    }
+    size_t sendLen = 0;
+    int retval = socket_operation->SendMessage(this, &send_kernel_msg, total_send_len, &sendLen);
+    if (retval == IO_RW_OK && sendLen > 0) {
+      total_send_len -= sendLen;
+      if (total_send_len == 0) {
+        // update metrics
+        send_metrics->UpdateError(false);
+
+        output_buffer_size -= send_message->body.size();
+        total_send_bytes += send_message->body.size();
+        delete send_message;
+        send_message = nullptr;
+        break;
+      }
+    } else if (retval == IO_RW_OK && sendLen == 0) {
+      // EAGAIN
+      MS_LOG(ERROR) << "Failed to send message and update the epoll event";
+      (void)recv_event_loop->UpdateEpollEvent(socket_fd, EPOLLOUT | EPOLLIN | EPOLLHUP | EPOLLERR);
+      continue;
+    } else {
+      // update metrics
+      send_metrics->UpdateError(true, error_code);
+      state = ConnectionState::kDisconnecting;
+      break;
+    }
+  }
+  return total_send_bytes;
 }
 
 int Connection::AddConnnectEventHandler() {
@@ -431,9 +468,8 @@ int Connection::AddConnnectEventHandler() {
 }
 
 bool Connection::ParseMessage() {
-  std::string magic_id = "";
   int retval = 0;
-  uint32_t recvLen = 0;
+  size_t recvLen = 0;
   char *recvBuf = nullptr;
 
   switch (recv_state) {
@@ -441,7 +477,7 @@ bool Connection::ParseMessage() {
     case State::kMsgHeader:
       recvBuf = reinterpret_cast<char *>(&recv_msg_header) + recv_len;
       retval = socket_operation->Receive(this, recvBuf, sizeof(MessageHeader) - recv_len, &recvLen);
-      if (retval < 0) {
+      if (retval != IO_RW_OK) {
         state = ConnectionState::kDisconnecting;
         recv_len += recvLen;
         return false;
@@ -454,7 +490,7 @@ bool Connection::ParseMessage() {
 
       if (strncmp(recv_msg_header.magic, RPC_MAGICID, sizeof(RPC_MAGICID) - 1) != 0) {
         MS_LOG(ERROR) << "Failed to check magicid, RPC_MAGICID: " << RPC_MAGICID
-                      << ", recv magic_id: " << magic_id.c_str();
+                      << ", recv magic_id: " << recv_msg_header.magic;
         state = ConnectionState::kDisconnecting;
         return false;
       }
@@ -467,13 +503,14 @@ bool Connection::ParseMessage() {
 
     // Parse message body.
     case State::kBody:
-      retval = socket_operation->ReceiveMessage(this, &recv_kernel_msg, total_recv_len);
-      if (retval != static_cast<int>(total_recv_len)) {
-        if (retval < 0) {
+      recvLen = 0;
+      retval = socket_operation->ReceiveMessage(this, &recv_kernel_msg, total_recv_len, &recvLen);
+      if (recvLen != total_recv_len) {
+        if (retval != IO_RW_OK) {
           state = ConnectionState::kDisconnecting;
           return false;
         }
-        total_recv_len -= IntToSize(retval);
+        total_recv_len -= recvLen;
         return false;
       }
       recv_state = State::kMsgHeader;

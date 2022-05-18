@@ -20,9 +20,10 @@
 #include <memory>
 #include <string>
 
-#include "pipeline/jit/parse/python_adapter.h"
-#include "utils/convert_utils_py.h"
+#include "include/common/utils/python_adapter.h"
+#include "include/common/utils/convert_utils_py.h"
 #include "frontend/parallel/graph_util/node_info.h"
+#include "mindspore/ccsrc/pipeline/jit/parse/parse_base.h"
 
 using mindspore::tensor::Tensor;
 
@@ -61,7 +62,7 @@ ValuePtr CreateOpInstance(const OperatorAttrs &attrs, const OperatorName &op_nam
   (void)std::transform(attrs.begin(), attrs.end(), std::back_inserter(arg_list),
                        [](const Attr &attr) { return ValueToPyData(attr.second); });
   py::object obj =
-    parse::python_adapter::CallPyFn(GET_OP_FUNCTION_PATH, GET_OP_FUNCTION, op_name, op_path, instance_name, arg_list);
+    python_adapter::CallPyFn(GET_OP_FUNCTION_PATH, GET_OP_FUNCTION, op_name, op_path, instance_name, arg_list);
   ValuePtr op_instance = nullptr;
   bool succ = parse::ConvertData(obj, &op_instance);
   if (!succ) {
@@ -90,8 +91,26 @@ AnfNodePtr CreateInt32Tensor(int64_t value) {
   return anf_node_ptr;
 }
 
-AnfNodePtr CreatTypeInt(int64_t value) {
-  ValuePtr value_ptr = MakeValue(std::make_shared<Int>(value));
+static mindspore::HashMap<float, AnfNodePtr> float_tensor_map = {};
+AnfNodePtr CreateFP32Tensor(float value) {
+  auto it = float_tensor_map.find(value);
+  if (it != float_tensor_map.end()) {
+    return it->second;
+  }
+  mindspore::tensor::TensorPtr tensor_ptr = std::make_shared<tensor::Tensor>(value, kFloat32);
+  ValuePtr value_ptr = MakeValue(tensor_ptr);
+  auto anf_node_ptr = ValuePtrToAnfNodePtr(value_ptr);
+  float_tensor_map[value] = anf_node_ptr;
+  return anf_node_ptr;
+}
+
+AnfNodePtr CreateTypeInt(int64_t nbits) {
+  ValuePtr value_ptr = MakeValue(std::make_shared<Int>(nbits));
+  return ValuePtrToAnfNodePtr(value_ptr);
+}
+
+AnfNodePtr CreateTypeFloat(int64_t nbits) {
+  ValuePtr value_ptr = MakeValue(std::make_shared<Float>(nbits));
   return ValuePtrToAnfNodePtr(value_ptr);
 }
 

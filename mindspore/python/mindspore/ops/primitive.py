@@ -21,6 +21,7 @@ from mindspore.common.api import _wrap_func
 from mindspore.log import _LogActionOnce
 from mindspore import context, log as logger
 from mindspore.parallel._utils import _is_in_auto_parallel_mode
+from mindspore.common.parameter import Parameter
 from .._c_expression import Primitive_, real_run_op, prim_type
 from .._checkparam import Validator
 from . import signature as sig
@@ -154,7 +155,7 @@ class Primitive(Primitive_):
         self.add_prim_attr("stage", stage)
         return self
 
-    @_LogActionOnce(logger=logger)
+    @_LogActionOnce(logger=logger, key='Primitive')
     def shard(self, in_strategy=None, out_strategy=None):
         """
         Add strategies to primitive attribute.
@@ -167,6 +168,7 @@ class Primitive(Primitive_):
             in_strategy (tuple): Describe the split strategy of operator input. Default: None.
             out_strategy (tuple): Describe the split strategy of operator output, it is only for certain operators,
                                   such as MatMul. Default: None.
+
         Examples:
             >>> from mindspore import ops
             >>> add = ops.Add()
@@ -245,7 +247,8 @@ class Primitive(Primitive_):
             return super().get_attr_dict()[item]
         if item in self.attrs:
             return self.attrs[item]
-        raise AttributeError(item)
+        err_msg = "'{prim}' object has no attribute '{attr}'".format(prim=self.name, attr=item)
+        raise AttributeError(err_msg)
 
     def check_elim(self, *args):
         """
@@ -283,6 +286,9 @@ class Primitive(Primitive_):
 
     def __call__(self, *args):
         should_elim, output = self.check_elim(*args)
+        for arg in args:
+            if isinstance(arg, Parameter) and arg.has_init:
+                arg.init_data()
         if should_elim:
             return output
         return _run_op(self, self.name, args)
@@ -568,11 +574,8 @@ class PrimitiveWithInfer(Primitive):
             # fn may return None
             out[track] = fn(*(x[track] for x in args))
 
-        # in non-graph_mode, it is not necessary to infer min/max shape
-        if not is_graph_mode:
-            return out
-
         # output does not contain dynamic shape, no need to calculate min/max shape
+
         def has_dynamic_shape(shp):
             if isinstance(shp, int):
                 return shp < 0
@@ -580,6 +583,27 @@ class PrimitiveWithInfer(Primitive):
                 return any(has_dynamic_shape(e) for e in shp)
             return False
 
+        # calculate min/max value for output
+        def get_specified_value(elems, attr):
+            has_specified_value = False
+            ret_vals = []
+            for elem in elems:
+                if attr in elem:
+                    has_specified_value = True
+                    ret_vals.append(elem[attr])
+                else:
+                    ret_vals.append(elem['value'])
+            return has_specified_value, tuple(ret_vals)
+
+        has_min_value, min_values = get_specified_value(args, 'min_value')
+        has_max_value, max_values = get_specified_value(args, 'max_value')
+        if has_min_value and has_max_value:
+            if hasattr(self, '_infer_min_value'):
+                fn_infer_min_value = getattr(self, '_infer_min_value')
+                out['min_value'] = fn_infer_min_value(*min_values)
+            if hasattr(self, '_infer_max_value'):
+                fn_infer_max_value = getattr(self, '_infer_max_value')
+                out['max_value'] = fn_infer_max_value(*max_values)
         if not has_dynamic_shape(out['shape']):
             return out
 
@@ -663,7 +687,7 @@ def prim_attr_register(fn):
     return deco
 
 
-def constexpr(fn=None, get_instance=True, name=None):
+def constexpr(fn=None, get_instance=True, name=None, reuse_result=True):
     """
     Creates a PrimitiveWithInfer operator that can infer the value at compile time. We can use it to define a function
     to compute constant value using the constants in the constructor.
@@ -673,6 +697,8 @@ def constexpr(fn=None, get_instance=True, name=None):
         get_instance (bool): If true, return the instance of operator,
                              otherwise return the operator class. Default: True.
         name (str): Defines the operator name. If `name` is None, use the function name as op name. Default: None.
+        reuse_result (bool): If true, the operator will be executed once and reuse the result next time,
+                             otherwise the operator will always be executed. Default: True.
 
     Examples:
         >>> from mindspore.ops import constexpr
@@ -705,6 +731,8 @@ def constexpr(fn=None, get_instance=True, name=None):
                 op_name = name if name else fn.__name__
                 PrimitiveWithInfer.__init__(self, op_name)
                 self.set_const_prim(True)
+                if not reuse_result:
+                    self.add_prim_attr('forbid_reuse_result', True)
 
             def infer_value(self, *args):
                 return fn(*args)

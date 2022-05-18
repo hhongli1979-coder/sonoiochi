@@ -25,9 +25,9 @@
 #include <string>
 #include <utility>
 #include <algorithm>
-#include "utils/complex.h"
-#include "plugin/device/gpu/kernel/cuda_impl/matrix_diag_part_impl.cuh"
-#include "plugin/device/gpu/hal/device/cuda_common.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/matrix_diag_part_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
 #include "kernel/common_utils.h"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
@@ -39,23 +39,23 @@ template <typename T>
 using Complex = mindspore::utils::Complex<T>;
 
 template <typename T>
-class MatrixDiagPartGpuKernelMod : public NativeGpuKernelMod {
+class MatrixDiagPartGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   MatrixDiagPartGpuKernelMod() : is_null_input_(false) { ResetResource(); }
 
   ~MatrixDiagPartGpuKernelMod() = default;
 
   bool Init(const CNodePtr &kernel_node) override {
-    kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
+    kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
     dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
-    shapes_ = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    shapes_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     if (is_null_input_) {
       InitSizeLists();
       return true;
     }
     dim_size_ = shapes_.size();
     if (shapes_.size() < kDim2) {
-      MS_LOG(EXCEPTION) << "Wrong array shape, matrix shape should not less than 2.";
+      MS_LOG(EXCEPTION) << "Wrong array shape, matrix shape can not less than 2.";
     }
     m_ = shapes_[dim_size_ - kDim2];
     n_ = shapes_[dim_size_ - kDim1];
@@ -64,21 +64,10 @@ class MatrixDiagPartGpuKernelMod : public NativeGpuKernelMod {
     }
     matrix_size_ = out_range_size_ * m_ * n_;
     InitSizeLists();
-    alignment_ = GetAlignments(AnfAlgo::GetNodeAttr<std::string>(kernel_node, kAlignment));
+    alignment_ = GetAlignments(common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, kAlignment));
     kernel_node_ = kernel_node;
+    is_need_retrieve_output_shape_ = true;
     return true;
-  }
-
-  void PostExecute() override {
-    auto output_shape = AnfAlgo::GetOutputRealDeviceShapeIfExist(kernel_node_.lock(), 0);
-    output_shape[shapes_.size() - kDim1] = max_diag_len_;
-    // If the out shape m' * n', the m' dimension is 1, then remove this dimension
-    output_shape[shapes_.size() - kDim2] = num_diags_;
-    if (num_diags_ == 1) {
-      output_shape.erase(output_shape.begin() + shapes_.size() - kDim2);
-    }
-    auto data_type = AnfAlgo::GetInputDeviceDataType(kernel_node_.lock(), 0);
-    AnfAlgo::SetOutputInferTypeAndShape({data_type}, {output_shape}, kernel_node_.lock().get());
   }
 
   void ResetResource() noexcept override {
@@ -125,6 +114,17 @@ class MatrixDiagPartGpuKernelMod : public NativeGpuKernelMod {
     input_size_list_.push_back(kDim2 * sizeof(int64_t));    // k_range
     input_size_list_.push_back(sizeof(T));                  // padding_value
     output_size_list_.push_back(matrix_size_ * sizeof(T));  // Output
+  }
+  void SyncData() override {
+    auto output_shape = AnfAlgo::GetOutputDeviceShapeAdaptively(kernel_node_.lock(), 0);
+    output_shape[shapes_.size() - kDim1] = max_diag_len_;
+    // If the out shape m' * n', the m' dimension is 1, then remove this dimension
+    output_shape[shapes_.size() - kDim2] = num_diags_;
+    if (num_diags_ == 1) {
+      output_shape.erase(output_shape.begin() + shapes_.size() - kDim2);
+    }
+    auto data_type = AnfAlgo::GetInputDeviceDataType(kernel_node_.lock(), 0);
+    common::AnfAlgo::SetOutputInferTypeAndShape({data_type}, {output_shape}, kernel_node_.lock().get());
   }
 
  private:

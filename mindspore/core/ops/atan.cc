@@ -23,7 +23,8 @@
 #include "ops/atan.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -52,9 +53,14 @@ TypePtr AtanInferType(const PrimitivePtr &primitive, const std::vector<AbstractB
   return x_type;
 }
 }  // namespace
+
+MIND_API_OPERATOR_IMPL(Atan, BaseOperator);
 AbstractBasePtr AtanInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
+  for (auto item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
   const int64_t input_num = 1;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
   auto type = AtanInferType(primitive, input_args);

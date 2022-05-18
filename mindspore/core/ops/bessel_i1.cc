@@ -20,7 +20,8 @@
 
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -31,12 +32,13 @@ abstract::ShapePtr BesselI1InferShape(const PrimitivePtr &primitive, const std::
 }
 TypePtr BesselI1InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto x_type = input_args[kInputIndex0]->BuildType();
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, valid_types, prim->name());
   return x_type;
 }
 }  // namespace
 
+MIND_API_OPERATOR_IMPL(BesselI1, BaseOperator);
 AbstractBasePtr BesselI1Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                               const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);

@@ -15,6 +15,9 @@
  */
 
 #include "plugin/device/cpu/kernel/maximum_cpu_kernel.h"
+#include <algorithm>
+#include <utility>
+#include "mindspore/core/ops/maximum.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 
 namespace mindspore {
@@ -31,19 +34,50 @@ constexpr size_t kMaximumInputsNum = 2;
 constexpr size_t kMaximumOutputsNum = 1;
 }  // namespace
 
-template <typename T>
-void MaximumCpuKernelMod<T>::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
-  input_x_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  input_y_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
-  output_shape_ = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
-  TypeId input_x_dtype = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
-  TypeId input_y_dtype = AnfAlgo::GetInputDeviceDataType(kernel_node, 1);
+bool MaximumCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                               const std::vector<KernelTensorPtr> &outputs) {
+  auto kernel_ptr = std::dynamic_pointer_cast<ops::Maximum>(base_operator);
+  if (!kernel_ptr) {
+    MS_LOG(ERROR) << "cast Maximum ops failed!";
+    return false;
+  }
+  kernel_name_ = kernel_ptr->name();
+  if (inputs.size() != kMaximumInputsNum || outputs.size() != kMaximumOutputsNum) {
+    MS_LOG(ERROR) << kernel_name_ << ": input and output size must be " << kMaximumInputsNum << " and "
+                  << kMaximumOutputsNum << ", but get " << inputs.size() << " and " << outputs.size();
+    return false;
+  }
+
+  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
+  std::vector<KernelAttr> support_list;
+  (void)std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
+                       [](const std::pair<KernelAttr, MaximumLaunchFunc> &pair) { return pair.first; });
+  auto [is_match, index] = MatchKernelAttr(kernel_attr, support_list);
+  if (!is_match) {
+    MS_LOG(ERROR) << "Maximum does not support this kernel data type: " << kernel_attr;
+    return false;
+  }
+  kernel_func_ = func_list_[index].second;
+
+  return true;
+}
+
+int MaximumCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                const std::vector<KernelTensorPtr> &outputs,
+                                const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+  int ret = 0;
+  if ((ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost)) != 0) {
+    return ret;
+  }
+  input_x_shape_ = inputs[0]->GetShapeVector();
+  input_y_shape_ = inputs[1]->GetShapeVector();
+  output_shape_ = outputs[0]->GetShapeVector();
+  TypeId input_x_dtype = inputs[0]->GetDtype();
+  TypeId input_y_dtype = inputs[1]->GetDtype();
   size_t max_input_shape_size =
     input_x_shape_.size() > input_y_shape_.size() ? input_x_shape_.size() : input_y_shape_.size();
   for (size_t i = 0; i < output_shape_.size(); i++) {
-    output_num_ *= output_shape_[i];
+    output_num_ *= static_cast<size_t>(output_shape_[i]);
   }
   if ((input_x_shape_.size() == 0 && input_y_shape_.size() != 0) ||
       (input_x_shape_.size() != 0 && input_y_shape_.size() == 0)) {
@@ -51,27 +85,26 @@ void MaximumCpuKernelMod<T>::InitKernel(const CNodePtr &kernel_node) {
   } else if (max_input_shape_size == output_shape_.size() && output_shape_.size() != 0) {
     InitInputTensors(input_x_dtype, input_y_dtype);
   } else {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', inputs should be two tensors or one tensor and one scalar, but got " << input_x_dtype
-                      << " and " << input_y_dtype;
+    MS_LOG(WARNING) << "For '" << kernel_name_ << "', inputs must be two tensors or one tensor and one scalar, but got "
+                    << input_x_dtype << " and " << input_y_dtype;
+    return KRET_RESIZE_FAILED;
   }
+  return 0;
 }
 
-template <typename T>
-void MaximumCpuKernelMod<T>::InitInputTensorAndScalar(size_t max_input_shape_size) {
+void MaximumCpuKernelMod::InitInputTensorAndScalar(size_t max_input_shape_size) {
   if (max_input_shape_size != output_shape_.size()) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the dimension of output tensor should be equal to the max "
+                      << "', the dimension of output tensor must be equal to the max "
                          "dimension of inputs, but got the dimension of output tensor: "
                       << output_shape_.size() << " and the max dimension of inputs: " << max_input_shape_size;
   }
   need_broadcast_ = false;
 }
 
-template <typename T>
-void MaximumCpuKernelMod<T>::InitInputTensors(TypeId input_x_dtype, TypeId input_y_dtype) {
+void MaximumCpuKernelMod::InitInputTensors(TypeId input_x_dtype, TypeId input_y_dtype) {
   if (input_x_dtype == kNumberTypeBool && input_y_dtype == kNumberTypeBool) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', input tensor types should not be both bool.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', input tensor types can not be both bool.";
   }
   // Check if the shape needs to be broadcast
   need_broadcast_ = IsBroadcast();
@@ -81,9 +114,8 @@ void MaximumCpuKernelMod<T>::InitInputTensors(TypeId input_x_dtype, TypeId input
 }
 
 template <typename T>
-bool MaximumCpuKernelMod<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                    const std::vector<kernel::AddressPtr> &,
-                                    const std::vector<kernel::AddressPtr> &outputs) {
+bool MaximumCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
+                                       const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kMaximumInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kMaximumOutputsNum, kernel_name_);
   T *input_x_ = reinterpret_cast<T *>(inputs[0]->addr);
@@ -94,7 +126,7 @@ bool MaximumCpuKernelMod<T>::Launch(const std::vector<kernel::AddressPtr> &input
 }
 
 template <typename T>
-void MaximumCpuKernelMod<T>::BroadcastArith(const T *input_x, const T *input_y, T *output) const {
+void MaximumCpuKernelMod::BroadcastArith(const T *input_x, const T *input_y, T *output) const {
   MS_EXCEPTION_IF_NULL(input_x);
   MS_EXCEPTION_IF_NULL(input_y);
   MS_EXCEPTION_IF_NULL(output);
@@ -119,8 +151,7 @@ void MaximumCpuKernelMod<T>::BroadcastArith(const T *input_x, const T *input_y, 
   }
 }
 
-template <typename T>
-bool MaximumCpuKernelMod<T>::IsBroadcast() const {
+bool MaximumCpuKernelMod::IsBroadcast() const {
   if (input_x_shape_.size() != input_y_shape_.size()) {
     return true;
   }
@@ -132,48 +163,43 @@ bool MaximumCpuKernelMod<T>::IsBroadcast() const {
   return false;
 }
 
-template <typename T>
-void MaximumCpuKernelMod<T>::InitTensorBroadcastShape() {
+void MaximumCpuKernelMod::InitTensorBroadcastShape() {
   if (output_shape_.size() > max_dims_) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the dimension of output should be less than or equal to 7, but got "
-                      << output_shape_.size() << ".";
+                      << "', the dimension of output must be less than or equal to 7, but got " << output_shape_.size()
+                      << ".";
   }
   broadcast_input_x_shape_.resize(max_dims_, 1);
   broadcast_input_y_shape_.resize(max_dims_, 1);
   broadcast_output_shape_.resize(max_dims_, 1);
   for (size_t i = 0; i < output_shape_.size(); i++) {
-    broadcast_output_shape_[i] = output_shape_[i];
+    broadcast_output_shape_[i] = static_cast<size_t>(output_shape_[i]);
   }
   int input_x_dim_offset = output_shape_.size() - input_x_shape_.size();
   for (size_t j = 0; j < input_x_shape_.size(); j++) {
-    broadcast_input_x_shape_[j + IntToSize(input_x_dim_offset)] = input_x_shape_[j];
-    input_x_num_ *= input_x_shape_[j];
+    broadcast_input_x_shape_[j + IntToSize(input_x_dim_offset)] = static_cast<size_t>(input_x_shape_[j]);
+    input_x_num_ *= static_cast<size_t>(input_x_shape_[j]);
   }
   int input_y_dim_offset = output_shape_.size() - input_y_shape_.size();
   for (size_t k = 0; k < input_y_shape_.size(); k++) {
     if (need_broadcast_) {
-      broadcast_input_y_shape_[k + IntToSize(input_y_dim_offset)] = input_y_shape_[k];
-      input_y_num_ *= input_y_shape_[k];
+      broadcast_input_y_shape_[k + IntToSize(input_y_dim_offset)] = static_cast<size_t>(input_y_shape_[k]);
+      input_y_num_ *= static_cast<size_t>(input_y_shape_[k]);
     }
   }
 }
 
 // Broadcast comparison
-template <typename T>
-size_t MaximumCpuKernelMod<T>::Index(const size_t &index, const size_t &dim) const {
-  return dim == 1 ? 0 : index;
-}
+size_t MaximumCpuKernelMod::Index(const size_t &index, const size_t &dim) const { return dim == 1 ? 0 : index; }
 
 // Broadcast Arithmetic
 template <typename T>
-void MaximumCpuKernelMod<T>::BroadcastArithKernel(const size_t l0, const size_t l1, const size_t l2, const size_t l3,
-                                                  const size_t l4, const size_t l5, const size_t l6, const size_t r0,
-                                                  const size_t r1, const size_t r2, const size_t r3, const size_t r4,
-                                                  const size_t r5, const size_t r6, const size_t d0, const size_t d1,
-                                                  const size_t d2, const size_t d3, const size_t d4, const size_t d5,
-                                                  const size_t d6, const T *input_x, const T *input_y,
-                                                  T *output) const {
+void MaximumCpuKernelMod::BroadcastArithKernel(const size_t l0, const size_t l1, const size_t l2, const size_t l3,
+                                               const size_t l4, const size_t l5, const size_t l6, const size_t r0,
+                                               const size_t r1, const size_t r2, const size_t r3, const size_t r4,
+                                               const size_t r5, const size_t r6, const size_t d0, const size_t d1,
+                                               const size_t d2, const size_t d3, const size_t d4, const size_t d5,
+                                               const size_t d6, const T *input_x, const T *input_y, T *output) const {
   for (size_t pos = 0; pos < output_num_; pos++) {
     size_t i = pos / (d1 * d2 * d3 * d4 * d5 * d6) % d0;
     size_t j = pos / (d2 * d3 * d4 * d5 * d6) % d1;
@@ -202,7 +228,7 @@ void MaximumCpuKernelMod<T>::BroadcastArithKernel(const size_t l0, const size_t 
 }
 
 template <typename T>
-void MaximumCpuKernelMod<T>::BroadcastArithOneScalarOneTensor(const T *input_x, const T *input_y, T *output) const {
+void MaximumCpuKernelMod::BroadcastArithOneScalarOneTensor(const T *input_x, const T *input_y, T *output) const {
   if (input_x_shape_.size() == 0) {
     for (size_t i = 0; i < output_num_; ++i) {
       output[i] = MaximumFunc(input_x[0], input_y[i]);
@@ -215,10 +241,26 @@ void MaximumCpuKernelMod<T>::BroadcastArithOneScalarOneTensor(const T *input_x, 
 }
 
 template <typename T>
-void MaximumCpuKernelMod<T>::BroadcastArithTensors(const T *input_x, const T *input_y, T *output) const {
+void MaximumCpuKernelMod::BroadcastArithTensors(const T *input_x, const T *input_y, T *output) const {
   for (size_t i = 0; i < output_num_; ++i) {
     output[i] = MaximumFunc(input_x[i], input_y[i]);
   }
 }
+
+std::vector<std::pair<KernelAttr, MaximumCpuKernelMod::MaximumLaunchFunc>> MaximumCpuKernelMod::func_list_ = {
+  {KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
+   &MaximumCpuKernelMod::LaunchKernel<int32_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
+   &MaximumCpuKernelMod::LaunchKernel<int64_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32),
+   &MaximumCpuKernelMod::LaunchKernel<uint32_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64),
+   &MaximumCpuKernelMod::LaunchKernel<uint64_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+   &MaximumCpuKernelMod::LaunchKernel<float>},
+  {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+   &MaximumCpuKernelMod::LaunchKernel<double>}};
+
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Maximum, MaximumCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

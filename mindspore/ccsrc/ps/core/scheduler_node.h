@@ -43,12 +43,13 @@
 #include "ps/core/recovery_base.h"
 #include "ps/core/instance_manager.h"
 #include "distributed/cluster/actor_route_table_service.h"
+#include "include/backend/visible.h"
 
 namespace mindspore {
 namespace ps {
 namespace core {
 using distributed::cluster::ActorRouteTableService;
-class SchedulerNode : public Node {
+class BACKEND_EXPORT SchedulerNode : public Node {
  public:
   SchedulerNode()
       : server_(nullptr),
@@ -75,7 +76,7 @@ class SchedulerNode : public Node {
   bool Stop() override;
   bool Finish(const uint32_t &timeout = kTimeoutInSeconds) override;
 
- private:
+ protected:
   void Initialize();
 
   void InitCommandHandler();
@@ -87,6 +88,22 @@ class SchedulerNode : public Node {
   // Register and initialize the actor route table service.
   void RegisterActorRouteTableServiceHandler();
   void InitializeActorRouteTableService();
+  virtual void InitEventTxtFile();
+
+  // Register collective communication initialization service.
+  virtual void RegisterInitCollectCommServiceHandler() {}
+
+  // Register recovery service.
+  virtual void RegisterRecoveryServiceHandler() {}
+
+  // Handle node timeout info and update nodes which finish transform graph.
+  virtual void HandleNodeTimeoutForRecovery(const std::unordered_map<std::string, NodeInfo> &timeout_nodes_infos) {}
+
+  // Recover finish transform nodes info when nodes recover heartbeat.
+  virtual void HandleNodeRecoverByHeartBeat(uint32_t rank_id) {}
+
+  // Disaster recovery for operation aspects in PS mode.
+  virtual void RecoverFromPersistence() {}
 
   const std::shared_ptr<TcpClient> &GetOrCreateClient(const NodeInfo &node_info);
 
@@ -121,6 +138,10 @@ class SchedulerNode : public Node {
   // Process lookup actor route messages from other nodes.
   void ProcessLookupActorRoute(const std::shared_ptr<TcpServer> &server, const std::shared_ptr<TcpConnection> &conn,
                                const std::shared_ptr<MessageMeta> &meta, const void *data, size_t size);
+
+  // Process failure event message from other nodes.
+  void ProcessFailureEvent(const std::shared_ptr<TcpServer> &server, const std::shared_ptr<TcpConnection> &conn,
+                           const std::shared_ptr<MessageMeta> &meta, const void *data, size_t size);
 
   // Determine whether the registration request of the node should be rejected, the registration of the
   // alive node should be rejected.
@@ -167,7 +188,9 @@ class SchedulerNode : public Node {
 
   // Handle the scale out rollback http request, then delegate to the leader scaler to
   // process scale out rollback asynchronously.
-  void ProcessScaleoutRollback(const std::shared_ptr<HttpMessageHandler> &resp);
+  void ProcessScaleOutRollback(const std::shared_ptr<HttpMessageHandler> &resp);
+
+  bool QueryNodeScaleState(const std::shared_ptr<HttpMessageHandler> &resp);
 
   // check whether the cluster is in the ready state.
   RequestProcessResult CheckIfClusterReady();
@@ -183,21 +206,26 @@ class SchedulerNode : public Node {
 
   bool RecoverScheduler();
 
+  // Write scheduler restart error message
+  virtual void RecordSchedulerRestartInfo();
+
   void PersistMetaData();
 
   bool CheckIfNodeDisconnected() const;
 
-  void RunRecovery();
+  virtual void RunRecovery();
 
   void BroadcastTimeoutEvent();
 
   void SetRegisterConnectionFd(const std::shared_ptr<TcpConnection> &conn, const std::string &node_id);
 
-  bool SendPrepareBuildingNetwork(const std::unordered_map<std::string, NodeInfo> &node_infos);
+  virtual bool SendPrepareBuildingNetwork(const std::unordered_map<std::string, NodeInfo> &node_infos);
 
   // Responding peer with the general response message.
   void GeneralResponse(const std::shared_ptr<TcpServer> &server, const std::shared_ptr<TcpConnection> &conn,
                        const std::shared_ptr<MessageMeta> &meta, bool is_success, const std::string &error);
+
+  bool BuildingNetwork();
 
   std::shared_ptr<TcpServer> server_;
   std::unique_ptr<std::thread> scheduler_thread_;
@@ -225,7 +253,7 @@ class SchedulerNode : public Node {
   std::unordered_map<std::string, OnRequestReceive> callbacks_;
 
   // Used to persist and obtain metadata information for scheduler.
-  std::unique_ptr<RecoveryBase> scheduler_recovery_;
+  std::shared_ptr<RecoveryBase> scheduler_recovery_;
   // persistent command need to be sent.
   std::atomic<PersistentCommand> persistent_cmd_;
 
@@ -239,6 +267,15 @@ class SchedulerNode : public Node {
   std::unordered_map<int, std::string> register_connection_fd_;
 
   std::unique_ptr<ActorRouteTableService> actor_route_table_service_;
+
+  // The event txt file path
+  std::string event_file_path_;
+
+  // The mutex for event txt event_file_path_
+  std::mutex event_txt_file_mtx_;
+
+  // The fstream for event_file_path_
+  std::fstream event_txt_file_;
 };
 }  // namespace core
 }  // namespace ps

@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,16 +18,17 @@
 
 #include "ir/graph_utils.h"
 
+#include "ir/anf.h"
+#include "ir/func_graph.h"
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
-#include "ir/func_graph.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
-#include "mindspore/ccsrc/utils/utils.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore {
 // Dump the circle from the strike node `next`.
-static size_t DumpSortingCircleList(const std::deque<AnfNodePtr> &todo, const AnfNodePtr &next, size_t seen) {
+static size_t DumpSortingCircleList(const std::deque<AnfNodePtr> &todo, const AnfNodePtr &next, SeenNum seen) {
   size_t pos = 0;
   auto circle_node_it = std::find(todo.begin(), todo.end(), next);
   for (; circle_node_it != todo.end(); circle_node_it++) {
@@ -47,7 +48,7 @@ std::vector<AnfNodePtr> TopoSort(const AnfNodePtr &root, const SuccFunc &succ, c
     return res;
   }
   res.reserve(kVecReserve);
-  size_t seen = NewSeenGeneration();
+  auto seen = NewSeenGeneration();
   std::deque<AnfNodePtr> todo;
   (void)todo.emplace_back(root);
   while (!todo.empty()) {
@@ -236,8 +237,8 @@ std::vector<AnfNodePtr> SuccIncludeFV(const FuncGraphPtr &fg, const AnfNodePtr &
   if (node == nullptr) {
     return vecs;
   }
-  if (node->isa<CNode>()) {
-    auto cnode = node->cast<CNodePtr>();
+  auto cnode = dyn_cast<CNode>(node);
+  if (cnode != nullptr) {
     auto &inputs = cnode->inputs();
     // Check if free variables used.
     for (const auto &input : inputs) {
@@ -253,6 +254,31 @@ std::vector<AnfNodePtr> SuccIncludeFV(const FuncGraphPtr &fg, const AnfNodePtr &
     PushSuccessors(cnode, &vecs);
   }
   return vecs;
+}
+
+std::vector<AnfNodePtr> SuccWithFilter(const GraphFilterFunc &graph_filter, const AnfNodePtr &node) {
+  std::vector<AnfNodePtr> vecs;
+  if (node == nullptr) {
+    return vecs;
+  }
+
+  if (IsValueNode<FuncGraph>(node)) {
+    auto graph = GetValueNode<FuncGraphPtr>(node);
+    if (graph_filter != nullptr && graph_filter(graph)) {
+      return vecs;
+    }
+
+    auto &ret = graph->return_node();
+    if (ret != nullptr) {
+      vecs.push_back(ret);
+    }
+    return vecs;
+  } else {
+    if (node->isa<CNode>()) {
+      PushSuccessors(node->cast<CNodePtr>(), &vecs);
+    }
+    return vecs;
+  }
 }
 
 const std::vector<AnfNodePtr> &GetInputs(const AnfNodePtr &node) {

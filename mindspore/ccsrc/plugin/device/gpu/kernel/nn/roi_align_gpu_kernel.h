@@ -20,12 +20,12 @@
 #include <vector>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/kernel/cuda_impl/roi_align_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/roi_align_impl.cuh"
 
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class ROIAlignFwdGpuKernelMod : public NativeGpuKernelMod {
+class ROIAlignFwdGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   ROIAlignFwdGpuKernelMod()
       : pooled_height_(0),
@@ -61,22 +61,23 @@ class ROIAlignFwdGpuKernelMod : public NativeGpuKernelMod {
   }
 
   bool Init(const CNodePtr &kernel_node) override {
-    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
+    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
+    kernel_node_ = kernel_node;
     // Get the number of input args
-    size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 2) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be 2, but got " << input_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be 2, but got " << input_num;
     }
 
     // Get the number of output args
-    size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
+    size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs should be 1, but got " << output_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs must be 1, but got " << output_num;
     }
 
     // Get the input shapes
-    auto x_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    auto rois_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
+    auto x_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    auto rois_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
     is_null_input_ =
       CHECK_SHAPE_NULL(x_shape, kernel_name, "features") || CHECK_SHAPE_NULL(rois_shape, kernel_name, "rois");
     if (is_null_input_) {
@@ -86,7 +87,7 @@ class ROIAlignFwdGpuKernelMod : public NativeGpuKernelMod {
 
     auto x_shape_size = x_shape.size();
     if (x_shape_size != 4) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of features should be equal to 4, but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of features must be equal to 4, but got "
                         << x_shape_size;
     }
 

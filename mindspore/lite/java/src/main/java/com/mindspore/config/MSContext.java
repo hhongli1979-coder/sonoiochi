@@ -1,5 +1,5 @@
 /*
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,7 +18,7 @@ package com.mindspore.config;
 
 public class MSContext {
     static {
-        System.loadLibrary("mindspore-lite-jni");
+        MindsporeLite.init();
     }
 
     private long msContextPtr;
@@ -59,7 +59,7 @@ public class MSContext {
      * @return init status.
      */
     public boolean init() {
-        this.msContextPtr = createMSContext(2, 0, false);
+        this.msContextPtr = createDefaultMSContext();
         return this.msContextPtr != 0;
     }
 
@@ -106,6 +106,8 @@ public class MSContext {
     }
 
     private native long createMSContext(int threadNum, int cpuBindMode, boolean enableParallel);
+
+    private native long createDefaultMSContext();
 
     private native boolean addDeviceInfo(long msContextPtr, int deviceType, boolean isEnableFloat16, int npuFrequency);
 

@@ -18,7 +18,7 @@
 #include <string>
 #include <set>
 #include "nnacl/fp32/common_func_fp32.h"
-#include "src/kernel_registry.h"
+#include "src/runtime/kernel_registry.h"
 #include "src/runtime/kernel/opencl/cl/conv2d_transpose.cl.inc"
 #include "src/runtime/kernel/opencl/utils.h"
 
@@ -329,9 +329,9 @@ int Conv2dTransposeOpenCLKernel::StoreConstData() {
   return RET_OK;
 }
 
-kernel::InnerKernel *OpenCLConv2dTransposeCreator(const std::vector<lite::Tensor *> &inputs,
-                                                  const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
-                                                  const lite::Context *ctx, const kernel::KernelKey &desc) {
+kernel::LiteKernel *OpenCLConv2dTransposeCreator(const std::vector<lite::Tensor *> &inputs,
+                                                 const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
+                                                 const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_CHECK_TRUE_RET(opParameter != nullptr, nullptr);
   MS_CHECK_TRUE_RET(inputs.size() >= 1, nullptr);
   MS_CHECK_TRUE_RET(outputs.size() >= 1, nullptr);

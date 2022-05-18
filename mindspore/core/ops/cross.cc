@@ -22,7 +22,8 @@
 #include <vector>
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -32,15 +33,20 @@ abstract::ShapePtr CrossInferShape(const PrimitivePtr &primitive, const std::vec
   auto x2_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   auto dim = GetValue<int64_t>(primitive->GetAttr("dim"));
   if (x1_shape.size() != x2_shape.size()) {
-    MS_EXCEPTION(ValueError) << "The shape of two inputs must have the same size.";
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name()
+                             << "', the shape of two inputs must have the same size, but got 'x1' shape size: "
+                             << x1_shape.size() << ", 'x2' shape size: " << x2_shape.size() << ".";
   }
   for (size_t i = 0; i < x1_shape.size(); ++i) {
     if (x1_shape[i] != x2_shape[i]) {
-      MS_EXCEPTION(ValueError) << "x1 and x2 must have the same shape.";
+      MS_EXCEPTION(ValueError) << "For '" << primitive->name()
+                               << "', 'x1' and 'x2' must have the same shape. but got 'x1' shape: " << x1_shape
+                               << ", 'x2' shape: " << x2_shape << ".";
     }
   }
   if (x1_shape.size() <= 0 || x2_shape.size() <= 0) {
-    MS_EXCEPTION(ValueError) << "Inputs should not be a " << x1_shape.size() << " dimensional tensor.";
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', inputs data dim must be greater than 0, but got "
+                             << x1_shape.size() << ".";
   }
   int64_t default_dim = -65530;
   if (dim == default_dim) {
@@ -51,21 +57,24 @@ abstract::ShapePtr CrossInferShape(const PrimitivePtr &primitive, const std::vec
         break;
       }
       if (i == x1_shape.size() - 1 && x1_shape[i] != dim_size_value) {
-        MS_EXCEPTION(ValueError) << "The size of inputs dim should be 3,but got " << x1_shape[i];
+        MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', the size of inputs dim must be 3, but got "
+                                 << x1_shape[i] << ".";
       }
     }
   }
   if ((dim < -static_cast<int64_t>(x1_shape.size()) || dim > static_cast<int64_t>(x1_shape.size()) - 1) &&
       dim != default_dim) {
-    MS_EXCEPTION(ValueError) << "dim should be between " << -static_cast<int64_t>(x1_shape.size()) << " and "
-                             << static_cast<int64_t>(x1_shape.size()) - 1 << " ,but got " << dim;
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', dim must be between "
+                             << -static_cast<int64_t>(x1_shape.size()) << " and "
+                             << static_cast<int64_t>(x1_shape.size()) - 1 << " , but got " << dim << ".";
   }
   if (dim < 0 && dim != default_dim) {
     dim = static_cast<int64_t>(x1_shape.size()) + dim;
   }
   int64_t dim_size = 3;
   if (x1_shape[dim] != dim_size && x2_shape[dim] != dim_size && dim != default_dim) {
-    MS_EXCEPTION(ValueError) << "The size of inputs dim should be 3,but got " << x1_shape[dim];
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', the size of inputs dim must be 3, but got "
+                             << x1_shape[dim] << ".";
   }
   return std::make_shared<abstract::Shape>(x1_shape);
 }
@@ -98,5 +107,7 @@ AbstractBasePtr CrossInfer(const abstract::AnalysisEnginePtr &, const PrimitiveP
 
 REGISTER_PRIMITIVE_EVAL_IMPL(Cross, prim::kPrimCross, CrossInfer, nullptr, true);
 }  // namespace
+
+MIND_API_OPERATOR_IMPL(Cross, BaseOperator);
 }  // namespace ops
 }  // namespace mindspore

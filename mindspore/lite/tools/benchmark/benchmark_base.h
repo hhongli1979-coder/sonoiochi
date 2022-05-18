@@ -29,6 +29,7 @@
 #include <memory>
 #include <cfloat>
 #include <utility>
+#include <mutex>
 #ifndef BENCHMARK_CLIP_JSON
 #include <nlohmann/json.hpp>
 #endif
@@ -69,6 +70,7 @@ constexpr int kNumPrintMin = 5;
 constexpr const char *DELIM_COLON = ":";
 constexpr const char *DELIM_COMMA = ",";
 constexpr const char *DELIM_SLASH = "/";
+constexpr size_t kEncMaxLen = 16;
 
 extern const std::unordered_map<int, std::string> kTypeIdMap;
 extern const std::unordered_map<mindspore::Format, std::string> kTensorFormatMap;
@@ -139,15 +141,19 @@ class MS_API BenchmarkFlags : public virtual FlagParser {
     AddFlag(&BenchmarkFlags::cosine_distance_threshold_, "cosineDistanceThreshold", "cosine distance threshold", -1.1);
     AddFlag(&BenchmarkFlags::resize_dims_in_, "inputShapes",
             "Shape of input data, the format should be NHWC. e.g. 1,32,32,32:1,1,32,32,1", "");
-#ifdef SERVER_INFERENCE
-    AddFlag(&BenchmarkFlags::model_pool_, "modelPool", "use model pool", false);
-    AddFlag(&BenchmarkFlags::num_require_, "numRequire", "require num", 1);
-    AddFlag(&BenchmarkFlags::num_model_, "numModel", "build model num", 1);
-    AddFlag(&BenchmarkFlags::num_split_, "numSplit", "split for batch", 1);
-#endif
-#ifdef ENABLE_OPENGL_TEXTURE
+    AddFlag(&BenchmarkFlags::decrypt_key_str_, "decryptKey",
+            "The key used to decrypt the file, expressed in hexadecimal characters. Only support AES-GCM and the key "
+            "length is 16.",
+            "");
+    AddFlag(&BenchmarkFlags::crypto_lib_path_, "cryptoLibPath", "Pass the crypto library path.", "");
+    AddFlag(&BenchmarkFlags::enable_parallel_predict_, "enableParallelPredict", "Enable model parallel : true | false",
+            false);
+    AddFlag(&BenchmarkFlags::parallel_num_, "parallelNum", "parallel num of parallel predict", 2);
+    AddFlag(&BenchmarkFlags::parallel_task_num_, "parallelTaskNum", "parallel task num of parallel predict", 2);
+    AddFlag(&BenchmarkFlags::workers_num_, "workersNum", "works num of parallel predict", 2);
+    AddFlag(&BenchmarkFlags::inter_op_parallel_num_, "interOpParallelNum", "parallel number of operators in predict",
+            1);
     AddFlag(&BenchmarkFlags::enable_gl_texture_, "enableGLTexture", "Enable GlTexture2D", false);
-#endif
   }
 
   ~BenchmarkFlags() override = default;
@@ -158,12 +164,11 @@ class MS_API BenchmarkFlags : public virtual FlagParser {
 
  public:
   // common
-#ifdef SERVER_INFERENCE
-  bool model_pool_ = false;
-  int num_require_ = 1;
-  int num_model_ = 1;
-  int num_split_ = 1;
-#endif
+  bool enable_parallel_predict_ = false;
+  int parallel_num_ = 2;
+  int parallel_task_num_ = 2;
+  int inter_op_parallel_num_ = 1;
+  int workers_num_ = 2;
   std::string model_file_;
   std::string in_data_file_;
   std::string config_file_;
@@ -176,9 +181,7 @@ class MS_API BenchmarkFlags : public virtual FlagParser {
   int loop_count_ = 10;
   int num_threads_ = 2;
   bool enable_fp16_ = false;
-#ifdef ENABLE_OPENGL_TEXTURE
   bool enable_gl_texture_ = false;
-#endif
   bool enable_parallel_ = false;
   int warm_up_loop_count_ = 3;
   // MarkAccuracy
@@ -196,6 +199,9 @@ class MS_API BenchmarkFlags : public virtual FlagParser {
   std::string perf_event_ = "CYCLE";
   bool dump_tensor_data_ = false;
   bool print_tensor_data_ = false;
+  std::string decrypt_key_str_;
+  std::string dec_mode_ = "AES-GCM";
+  std::string crypto_lib_path_;
 };
 
 class MS_API BenchmarkBase {
@@ -255,8 +261,12 @@ class MS_API BenchmarkBase {
       std::vector<size_t> castedMSShape;
       size_t shapeSize = 1;
       for (ST dim : msShape) {
+        if (dim <= 0) {
+          MS_LOG(ERROR) << "Invalid shape.";
+          return RET_ERROR;
+        }
         castedMSShape.push_back(dim);
-        shapeSize *= dim;
+        shapeSize *= static_cast<size_t>(dim);
       }
 
       CheckTensor *calibTensor = iter->second;
@@ -355,8 +365,12 @@ class MS_API BenchmarkBase {
       std::vector<size_t> castedMSShape;
       size_t shapeSize = 1;
       for (int64_t dim : msShape) {
+        if (dim <= 0) {
+          MS_LOG(ERROR) << "Invalid shape.";
+          return RET_ERROR;
+        }
         castedMSShape.push_back(size_t(dim));
-        shapeSize *= dim;
+        shapeSize *= static_cast<size_t>(dim);
       }
 
       CheckTensor *calibTensor = iter->second;
@@ -433,6 +447,8 @@ class MS_API BenchmarkBase {
   float op_cost_total_ = 0.0f;
   std::map<std::string, std::pair<int, float>> op_times_by_type_;
   std::map<std::string, std::pair<int, float>> op_times_by_name_;
+  std::map<std::string, float> op_start_times_by_name_;
+  std::mutex op_times_mutex_;
 #ifndef BENCHMARK_CLIP_JSON
   // dump data
   nlohmann::json dump_cfg_json_;

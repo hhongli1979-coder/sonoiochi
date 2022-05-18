@@ -23,8 +23,9 @@
 #include "abstract/abstract_value.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "ops/primitive_c.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -57,7 +58,7 @@ TypePtr FloorDivInferType(const PrimitivePtr &primitive, const std::vector<Abstr
   if (!input_type01->isa<TensorType>() && !input_type02->isa<TensorType>()) {
     MS_EXCEPTION(TypeError) << "For " << prim_name << ","
                             << " one of the inputs must be tensor type but got " << input_type01->ToString() << " and "
-                            << input_type02->ToString();
+                            << input_type02->ToString() << ".";
   }
   const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64, kInt8,   kInt16,
                                          kInt32,   kInt64,   kUInt8,   kUInt16, kBool};
@@ -67,6 +68,7 @@ TypePtr FloorDivInferType(const PrimitivePtr &primitive, const std::vector<Abstr
 }
 }  // namespace
 
+MIND_API_OPERATOR_IMPL(FloorDiv, BaseOperator);
 AbstractBasePtr FloorDivInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                               const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);

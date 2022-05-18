@@ -640,7 +640,7 @@ Status Norm(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *outpu
 }
 
 Status ComplexNorm(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float power) {
-  if (input->type().value() >= DataType::DE_INT8 && input->type().value() <= DataType::DE_FLOAT16) {
+  if (input->type().value() >= DataType::DE_BOOL && input->type().value() <= DataType::DE_FLOAT16) {
     // convert the data type to float
     std::shared_ptr<Tensor> input_tensor;
     RETURN_IF_NOT_OK(TypeCast(input, &input_tensor, DataType(DataType::DE_FLOAT32)));
@@ -682,21 +682,15 @@ Status Decoding(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *o
 
 Status MuLawDecoding(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output,
                      int32_t quantization_channels) {
-  if (input->type().IsInt() || input->type() == DataType(DataType::DE_FLOAT16) ||
-      input->type() == DataType(DataType::DE_FLOAT32)) {
+  if (input->type() != DataType::DE_FLOAT64) {
     float f_mu = static_cast<float>(quantization_channels) - 1;
-
     // convert the data type to float
     std::shared_ptr<Tensor> input_tensor;
     RETURN_IF_NOT_OK(TypeCast(input, &input_tensor, DataType(DataType::DE_FLOAT32)));
-
     RETURN_IF_NOT_OK(Decoding<float>(input_tensor, output, f_mu));
-  } else if (input->type() == DataType(DataType::DE_FLOAT64)) {
-    double f_mu = static_cast<double>(quantization_channels) - 1;
-
-    RETURN_IF_NOT_OK(Decoding<double>(input, output, f_mu));
   } else {
-    RETURN_IF_NOT_OK(ValidateTensorNumeric("MuLawDecoding", input));
+    double f_mu = static_cast<double>(quantization_channels) - 1;
+    RETURN_IF_NOT_OK(Decoding<double>(input, output, f_mu));
   }
   return Status::OK();
 }
@@ -721,24 +715,15 @@ Status Encoding(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *o
 
 Status MuLawEncoding(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output,
                      int32_t quantization_channels) {
-  if (input->type().IsInt() || input->type() == DataType(DataType::DE_FLOAT16)) {
+  if (input->type() != DataType::DE_FLOAT64) {
     float f_mu = static_cast<float>(quantization_channels) - 1;
-
     // convert the data type to float
     std::shared_ptr<Tensor> input_tensor;
     RETURN_IF_NOT_OK(TypeCast(input, &input_tensor, DataType(DataType::DE_FLOAT32)));
-
     RETURN_IF_NOT_OK(Encoding<float>(input_tensor, output, f_mu));
-  } else if (input->type() == DataType(DataType::DE_FLOAT32)) {
-    float f_mu = static_cast<float>(quantization_channels) - 1;
-
-    RETURN_IF_NOT_OK(Encoding<float>(input, output, f_mu));
-  } else if (input->type() == DataType(DataType::DE_FLOAT64)) {
-    double f_mu = static_cast<double>(quantization_channels) - 1;
-
-    RETURN_IF_NOT_OK(Encoding<double>(input, output, f_mu));
   } else {
-    RETURN_IF_NOT_OK(ValidateTensorNumeric("MuLawEncoding", input));
+    double f_mu = static_cast<double>(quantization_channels) - 1;
+    RETURN_IF_NOT_OK(Encoding<double>(input, output, f_mu));
   }
   return Status::OK();
 }
@@ -851,7 +836,7 @@ Status Fade(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *outpu
 
 Status Fade(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t fade_in_len,
             int32_t fade_out_len, FadeShape fade_shape) {
-  if (DataType::DE_INT8 <= input->type().value() && input->type().value() <= DataType::DE_FLOAT32) {
+  if (DataType::DE_BOOL <= input->type().value() && input->type().value() <= DataType::DE_FLOAT32) {
     std::shared_ptr<Tensor> waveform;
     RETURN_IF_NOT_OK(TypeCast(input, &waveform, DataType(DataType::DE_FLOAT32)));
     RETURN_IF_NOT_OK(Fade<float>(waveform, output, fade_in_len, fade_out_len, fade_shape));
@@ -1615,6 +1600,7 @@ Status SpectrogramImpl(const std::shared_ptr<Tensor> &input, std::shared_ptr<Ten
                                  ", but got n_fft: " + std::to_string(n_fft) + ".");
 
   // calculate the sliding times of the window function
+  CHECK_FAIL_RETURN_UNEXPECTED(hop_length != 0, "Spectrogram: hop_length can not be zero.");
   int n_columns = 0;
   while ((1 + n_columns++) * hop_length + n_fft <= input_data_tensor->shape()[-1]) {
   }
@@ -1782,6 +1768,388 @@ Status ComputeDeltas(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tenso
   }
   RETURN_IF_NOT_OK((*output)->Reshape(raw_shape));
   return Status::OK();
+}
+
+/// \brief IRFFT.
+Status IRFFT(const Eigen::MatrixXcd &stft_matrix, Eigen::MatrixXd *inverse) {
+  int32_t n = 2 * (stft_matrix.rows() - 1);
+  int32_t s = stft_matrix.rows() - 1;
+  Eigen::FFT<double> fft;
+  for (int k = 0; k < stft_matrix.cols(); ++k) {
+    Eigen::VectorXcd output_complex(n);
+    // pad input
+    Eigen::VectorXcd input(n);
+    input.head(s + 1) = stft_matrix.col(k);
+    auto reverse_pad = stft_matrix.col(k).segment(1, s - 1).colwise().reverse().conjugate();
+    input.segment(s + 1, s - 1) = reverse_pad;
+    fft.inv(output_complex, input);
+    Eigen::VectorXd output_real = output_complex.real().eval();
+    inverse->col(k) = Eigen::Map<Eigen::MatrixXd>(output_real.data(), n, 1);
+  }
+  return Status::OK();
+}
+
+/// \brief Overlap Add
+Status OverlapAdd(Eigen::VectorXd *out_buf, const Eigen::MatrixXd &win_inverse_stft, int32_t hop_lengh) {
+  int32_t n_fft = win_inverse_stft.rows();
+  for (int frame = 0; frame < win_inverse_stft.cols(); frame++) {
+    int32_t sample = frame * hop_lengh;
+    out_buf->middleRows(sample, n_fft) += win_inverse_stft.col(frame);
+  }
+  return Status::OK();
+}
+
+/// \brief Window Sum Square
+Status WindowSumSquare(const Eigen::MatrixXf &window_matrix, Eigen::VectorXf *win_sum_square, const int32_t n_frames,
+                       int32_t n_fft, int32_t hop_length) {
+  Eigen::MatrixXf win_norm = window_matrix.array().pow(2);
+  // window sum square fill
+  int32_t n = n_fft + hop_length * (n_frames - 1);
+  // check n_fft
+  CHECK_FAIL_RETURN_UNEXPECTED(
+    n_fft == win_norm.rows(),
+    "GriffinLim: n_fft must be equal to the length of the window during window sum square calculation.");
+  for (int ind = 0; ind < n_frames; ind++) {
+    int sample = ind * hop_length;
+    int end_ss = std::min(n, sample + n_fft);
+    int end_win = std::max(0, std::min(n_fft, n - sample));
+    win_sum_square->segment(sample, end_ss - sample) += win_norm.col(0).head(end_win);
+  }
+  return Status::OK();
+}
+
+/// \brief ISTFT.
+/// \param input: Complex matrix of eigen, shape of <freq, time>.
+/// \param output: Tensor of shape <time>.
+/// \param n_fft: Size of Fourier transform.
+/// \param hop_length: The distance between neighboring sliding window frames.
+/// \param win_length: The size of window frame and STFT filter.
+/// \param window_type: The type of window function.
+/// \param center:  Whether input was padded on both sides so that the `t`-th frame is centered at time
+///     `t * hop_length`.
+/// \param normalized: Whether the STFT was normalized.
+/// \param onesided: Whether the STFT was onesided.
+/// \param length: The amount to trim the signal by (i.e. the original signal length).
+/// \return Status code.
+template <typename T>
+Status ISTFT(const Eigen::MatrixXcd &stft_matrix, std::shared_ptr<Tensor> *output, int32_t n_fft, int32_t hop_length,
+             int32_t win_length, WindowType window_type, bool center, bool normalized, bool onesided, int32_t length) {
+  // check input
+  CHECK_FAIL_RETURN_UNEXPECTED(n_fft == ((stft_matrix.rows() - 1) * 2),
+                               "GriffinLim: the frequency of the input should equal to n_fft / 2 + 1");
+
+  // window
+  std::shared_ptr<Tensor> ifft_window_tensor;
+  RETURN_IF_NOT_OK(Window(&ifft_window_tensor, window_type, win_length));
+  if (win_length == 1) {
+    RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({1}), DataType(DataType::DE_FLOAT32), &ifft_window_tensor));
+    auto win = ifft_window_tensor->begin<float>();
+    *(win) = 1;
+  }
+  // pad window to match n_fft, and add a broadcasting axis
+  std::shared_ptr<Tensor> ifft_window_pad;
+  ifft_window_pad = ifft_window_tensor;
+  if (win_length < n_fft) {
+    RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({n_fft}), DataType(DataType::DE_FLOAT32), &ifft_window_pad));
+    int pad_left = (n_fft - win_length) / 2;
+    int pad_right = n_fft - win_length - pad_left;
+    RETURN_IF_NOT_OK(Pad<float>(ifft_window_tensor, &ifft_window_pad, pad_left, pad_right, BorderType::kConstant));
+  }
+
+  int32_t n_frames = 0;
+  if ((length != 0) && (hop_length != 0)) {
+    int32_t padded_length = center ? (length + n_fft) : length;
+    n_frames = std::min(static_cast<int32_t>(stft_matrix.cols()),
+                        static_cast<int32_t>(std::ceil(static_cast<float>(padded_length) / hop_length)));
+  } else {
+    n_frames = stft_matrix.cols();
+  }
+  int32_t expected_signal_len = n_fft + hop_length * (n_frames - 1);
+  Eigen::VectorXd y(expected_signal_len);
+  y.setZero();
+
+  // constrain STFT block sizes to 256 KB
+  int32_t max_mem_block = std::pow(2, 8) * std::pow(2, 10);
+  int32_t n_columns = max_mem_block / (stft_matrix.rows() * sizeof(T) * TWO);
+  n_columns = std::max(n_columns, 1);
+
+  // turn window to eigen matrix
+  auto data_ptr = &*ifft_window_pad->begin<float>();
+  Eigen::Map<Eigen::Matrix<float, Eigen::Dynamic, Eigen::Dynamic>> ifft_window_matrix(data_ptr,
+                                                                                      ifft_window_pad->shape()[0], 1);
+  for (int bl_s = 0, frame = 0; bl_s < n_frames;) {
+    int bl_t = std::min(bl_s + n_columns, n_frames);
+    // calculate ifft
+    Eigen::MatrixXcd stft_temp = stft_matrix.middleCols(bl_s, bl_t - bl_s).eval();
+    Eigen::MatrixXd inverse(TWO * (stft_temp.rows() - 1), stft_temp.cols());
+    inverse.setZero();
+    RETURN_IF_NOT_OK(IRFFT(stft_temp, &inverse));
+    auto ytmp = ifft_window_matrix.template cast<double>().replicate(1, inverse.cols()).cwiseProduct(inverse);
+    RETURN_IF_NOT_OK(OverlapAdd(&y, ytmp, hop_length));
+    frame += bl_t - bl_s;
+    bl_s += n_columns;
+  }
+  // normalize by sum of squared window
+  int32_t n = n_fft + hop_length * (n_frames - 1);
+  Eigen::VectorXf ifft_win_sum(n);
+  ifft_win_sum.setZero();
+  RETURN_IF_NOT_OK(WindowSumSquare(ifft_window_matrix, &ifft_win_sum, n_frames, n_fft, hop_length));
+
+  for (int32_t ind = 0; ind < y.rows(); ind++) {
+    if (ifft_win_sum[ind] > std::numeric_limits<float>::min()) {
+      y[ind] /= ifft_win_sum[ind];
+    }
+  }
+
+  std::shared_ptr<Tensor> res_tensor;
+  if (length == 0 && center) {
+    int32_t y_start = n_fft / 2;
+    int32_t y_end = y.rows() - y_start;
+    auto tmp = y.middleRows(y_start, y_end - y_start);
+    std::vector<T> y_res(tmp.data(), tmp.data() + tmp.rows() * tmp.cols());
+    RETURN_IF_NOT_OK(Tensor::CreateFromVector(y_res, TensorShape({tmp.size()}), &res_tensor));
+  } else {
+    int32_t start = center ? n_fft / 2 : 0;
+    auto tmp = y.tail(y.rows() - start);
+    // fix length
+    std::vector<T> y_res(tmp.data(), tmp.data() + tmp.rows() * tmp.cols());
+    if (length > y_res.size()) {
+      while (y_res.size() != length) {
+        y_res.push_back(0);
+      }
+    } else if (length < tmp.rows()) {
+      while (y_res.size() != length) {
+        y_res.pop_back();
+      }
+    }
+    RETURN_IF_NOT_OK(Tensor::CreateFromVector(y_res, TensorShape({length}), &res_tensor));
+  }
+  *output = res_tensor;
+  return Status::OK();
+}
+
+template <typename T>
+Status GriffinLimImpl(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t n_fft,
+                      int32_t n_iter, int32_t win_length, int32_t hop_length, WindowType window_type, float power,
+                      float momentum, int32_t length, bool rand_init, std::mt19937 rnd) {
+  // pack
+  TensorShape shape = input->shape();
+  TensorShape new_shape({input->Size() / shape[-1] / shape[-2], shape[-2], shape[-1]});
+  RETURN_IF_NOT_OK(input->Reshape(new_shape));
+  // power
+  CHECK_FAIL_RETURN_UNEXPECTED(power != 0, "GriffinLim: power can not be zero.");
+  for (auto itr = input->begin<T>(); itr != input->end<T>(); itr++) {
+    *itr = pow(*itr, 1 / power);
+  }
+  // window
+  std::shared_ptr<Tensor> fft_window_tensor;
+  RETURN_IF_NOT_OK(Window(&fft_window_tensor, window_type, win_length));
+  if (win_length == 1) {
+    RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({1}), DataType(DataType::DE_FLOAT32), &fft_window_tensor));
+    auto win = fft_window_tensor->begin<float>();
+    *(win) = 1;
+  }
+  std::shared_ptr<Tensor> final_results;
+  for (int dim = 0; dim < new_shape[0]; dim++) {
+    // init complex phase
+    Eigen::MatrixXcd angles(shape[(-1) * TWO], shape[-1]);
+    if (rand_init) {
+      // static std::default_random_engine e;
+      std::uniform_real_distribution<double> dist(0, 1);
+      angles = angles.unaryExpr(
+        [&dist, &rnd](std::complex<double> value) { return std::complex<double>(dist(rnd), dist(rnd)); });
+    } else {
+      angles = angles.unaryExpr([](std::complex<double> value) { return std::complex<double>(1, 0); });
+    }
+    // slice and squeeze the first dim
+    std::shared_ptr<Tensor> spec_tensor_slice;
+    RETURN_IF_NOT_OK(input->Slice(
+      &spec_tensor_slice,
+      std::vector<SliceOption>({SliceOption(std::vector<dsize_t>{dim}), SliceOption(true), SliceOption(true)})));
+    TensorShape new_slice_shape({shape[-2], shape[-1]});
+    RETURN_IF_NOT_OK(spec_tensor_slice->Reshape(new_slice_shape));
+    // turn tensor into eigen MatrixXd
+    auto data_ptr = &*spec_tensor_slice->begin<T>();
+    Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>> spec_matrix_transpose(data_ptr, shape[-1],
+                                                                                       shape[(-1) * TWO]);
+    Eigen::MatrixXd spec_matrix = spec_matrix_transpose.transpose().template cast<double>();
+    auto stft_complex = angles.cwiseProduct(spec_matrix);
+
+    // init tprev zero mat
+    Eigen::MatrixXcd tprev(shape[(-1) * TWO], shape[-1]);
+    Eigen::MatrixXcd rebuilt(shape[(-1) * TWO], shape[-1]);
+    tprev.setZero();
+    rebuilt.setZero();
+    for (int iter = 0; iter < n_iter; iter++) {
+      // istft
+      std::shared_ptr<Tensor> inverse;
+      RETURN_IF_NOT_OK(
+        ISTFT<T>(stft_complex, &inverse, n_fft, hop_length, win_length, window_type, true, false, true, length));
+      // stft
+      std::shared_ptr<Tensor> stft_out;
+      RETURN_IF_NOT_OK(SpectrogramImpl<T>(inverse, &stft_out, 0, window_type, n_fft, hop_length, win_length, 0, false,
+                                          true, BorderType::kReflect, true));
+
+      rebuilt.transposeInPlace();
+      Tensor::TensorIterator<T> itr = stft_out->begin<T>();
+      rebuilt = rebuilt.unaryExpr([&itr](std::complex<double> value) {
+        T real = *(itr++);
+        T img = *(itr++);
+        return std::complex<double>(real, img);
+      });
+      rebuilt.transposeInPlace();
+      angles = rebuilt.array();
+
+      if (momentum != 0) {
+        tprev = tprev * ((momentum) / (1 + momentum));
+        angles = angles.array() - tprev.array();
+      }
+
+      float eps = 1e-16;
+      auto angles_abs = angles.cwiseAbs().eval();
+      angles_abs.array() += eps;
+      angles = angles.array() / angles_abs.array();
+      tprev = rebuilt.array();
+    }
+
+    // istft calculate final phase
+    auto stft_complex_fin = angles.cwiseProduct(spec_matrix);
+    std::shared_ptr<Tensor> waveform;
+    RETURN_IF_NOT_OK(
+      ISTFT<T>(stft_complex_fin, &waveform, n_fft, hop_length, win_length, window_type, true, false, true, length));
+
+    if (shape.Rank() == TWO) {
+      // do not expand dim
+      final_results = waveform;
+      continue;
+    }
+
+    if (final_results != nullptr) {
+      RETURN_IF_NOT_OK(final_results->InsertTensor({dim}, waveform));
+    } else {
+      RETURN_IF_NOT_OK(
+        Tensor::CreateEmpty(TensorShape({new_shape[0], waveform->shape()[0]}), waveform->type(), &final_results));
+      RETURN_IF_NOT_OK(final_results->InsertTensor({dim}, waveform));
+    }
+  }
+  *output = final_results;
+  return Status::OK();
+}
+
+Status GriffinLim(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t n_fft, int32_t n_iter,
+                  int32_t win_length, int32_t hop_length, WindowType window_type, float power, float momentum,
+                  int32_t length, bool rand_init, std::mt19937 rnd) {
+  std::shared_ptr<Tensor> input_tensor;
+  if (input->type() != DataType::DE_FLOAT64) {
+    RETURN_IF_NOT_OK(TypeCast(input, &input_tensor, DataType(DataType::DE_FLOAT32)));
+    return GriffinLimImpl<float>(input_tensor, output, n_fft, n_iter, win_length, hop_length, window_type, power,
+                                 momentum, length, rand_init, rnd);
+  } else {
+    input_tensor = input;
+    return GriffinLimImpl<double>(input_tensor, output, n_fft, n_iter, win_length, hop_length, window_type, power,
+                                  momentum, length, rand_init, rnd);
+  }
+}
+
+template <typename T>
+Status InverseMelScaleImpl(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t n_stft,
+                           int32_t n_mels, int32_t sample_rate, float f_min, float f_max, int32_t max_iter,
+                           float tolerance_loss, float tolerance_change, float sgd_lr, float sgd_momentum,
+                           NormType norm, MelType mel_type, std::mt19937 rnd) {
+  f_max = f_max == 0 ? static_cast<T>(std::floor(sample_rate / 2)) : f_max;
+  // create fb mat <freq, n_mels>
+  std::shared_ptr<Tensor> freq_bin_mat;
+  RETURN_IF_NOT_OK(CreateFbanks(&freq_bin_mat, n_stft, f_min, f_max, n_mels, sample_rate, norm, mel_type));
+
+  auto fb_ptr = &*freq_bin_mat->begin<float>();
+  Eigen::Map<Eigen::Matrix<float, Eigen::Dynamic, Eigen::Dynamic>> matrix_fb(fb_ptr, n_mels, n_stft);
+  // pack melspec <n, n_mels, time>
+  TensorShape input_shape = input->shape();
+  TensorShape input_reshape({input->Size() / input_shape[-1] / input_shape[-2], input_shape[-2], input_shape[-1]});
+  RETURN_IF_NOT_OK(input->Reshape(input_reshape));
+  CHECK_FAIL_RETURN_UNEXPECTED(n_mels == input_shape[-1 * TWO],
+                               "InverseMelScale: n_mels must be equal to the penultimate dimension of input.");
+
+  int time = input_shape[-1];
+  int freq = matrix_fb.cols();
+  // input matrix 3d
+  std::vector<T> specgram;
+  // engine for random matrix
+  std::uniform_real_distribution<T> dist(0, 1);
+  for (int channel = 0; channel < input_reshape[0]; channel++) {
+    // slice by first dimension
+    auto data_ptr = &*input->begin<T>();
+    Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>> input_channel(data_ptr + time * n_mels * channel, time,
+                                                                               n_mels);
+    // init specgram at n=channel
+    Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> mat_channel =
+      Eigen::MatrixXd::Zero(time, freq).unaryExpr([&rnd, &dist](double dummy) { return dist(rnd); });
+    std::vector<T> vec_channel(mat_channel.data(), mat_channel.data() + mat_channel.size());
+    std::shared_ptr<Tensor> param_channel;
+    TensorShape output_shape = TensorShape({freq, time});
+    RETURN_IF_NOT_OK(Tensor::CreateFromVector(vec_channel, TensorShape({freq * time}), &param_channel));
+    // sgd
+    T loss = std::numeric_limits<T>::max();
+    for (int epoch = 0; epoch < max_iter; epoch++) {
+      auto pred = mat_channel * (matrix_fb.transpose().template cast<T>());
+      // cal loss with pred and gt
+      auto diff = input_channel - pred;
+      T new_loss = diff.array().square().mean();
+      // cal grad
+      auto grad = diff * (matrix_fb.template cast<T>()) * (-1) / time;
+      Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> mat_grad = grad;
+      std::vector<T> vec_grad(mat_grad.data(), mat_grad.data() + mat_grad.size());
+      std::shared_ptr<Tensor> tensor_grad;
+      RETURN_IF_NOT_OK(Tensor::CreateFromVector(vec_grad, TensorShape({grad.size()}), &tensor_grad));
+
+      std::shared_ptr<Tensor> nspec;
+      RETURN_IF_NOT_OK(SGD<T>(param_channel, &nspec, tensor_grad, sgd_lr, sgd_momentum));
+
+      T diff_loss = std::abs(loss - new_loss);
+      if ((new_loss < tolerance_loss) || (diff_loss < tolerance_change)) {
+        break;
+      }
+      loss = new_loss;
+      data_ptr = &*nspec->begin<T>();
+      mat_channel = Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>>(data_ptr, time, freq);
+      // use new mat_channel to update param_channel
+      RETURN_IF_NOT_OK(Tensor::CreateFromTensor(nspec, &param_channel));
+    }
+    // clamp and transpose
+    auto res = mat_channel.cwiseMax(0);
+    Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> mat_res = res;
+    std::vector<T> spec_channel(mat_res.data(), mat_res.data() + mat_res.size());
+    specgram.insert(specgram.end(), spec_channel.begin(), spec_channel.end());
+  }
+  std::shared_ptr<Tensor> final_out;
+  if (input_shape.Size() > TWO) {
+    std::vector<int64_t> out_shape_vec = input_shape.AsVector();
+    out_shape_vec[input_shape.Size() - 1] = time;
+    out_shape_vec[input_shape.Size() - TWO] = freq;
+    TensorShape output_shape(out_shape_vec);
+    RETURN_IF_NOT_OK(Tensor::CreateFromVector(specgram, output_shape, &final_out));
+  } else {
+    TensorShape output_shape = TensorShape({input_reshape[0], freq, time});
+    RETURN_IF_NOT_OK(Tensor::CreateFromVector(specgram, output_shape, &final_out));
+  }
+  *output = final_out;
+  return Status::OK();
+}
+
+Status InverseMelScale(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t n_stft,
+                       int32_t n_mels, int32_t sample_rate, float f_min, float f_max, int32_t max_iter,
+                       float tolerance_loss, float tolerance_change, float sgd_lr, float sgd_momentum, NormType norm,
+                       MelType mel_type, std::mt19937 rnd) {
+  std::shared_ptr<Tensor> input_tensor;
+  if (input->type() != DataType::DE_FLOAT64) {
+    RETURN_IF_NOT_OK(TypeCast(input, &input_tensor, DataType(DataType::DE_FLOAT32)));
+    return InverseMelScaleImpl<float>(input_tensor, output, n_stft, n_mels, sample_rate, f_min, f_max, max_iter,
+                                      tolerance_loss, tolerance_change, sgd_lr, sgd_momentum, norm, mel_type, rnd);
+  } else {
+    input_tensor = input;
+    return InverseMelScaleImpl<double>(input_tensor, output, n_stft, n_mels, sample_rate, f_min, f_max, max_iter,
+                                       tolerance_loss, tolerance_change, sgd_lr, sgd_momentum, norm, mel_type, rnd);
+  }
 }
 }  // namespace dataset
 }  // namespace mindspore

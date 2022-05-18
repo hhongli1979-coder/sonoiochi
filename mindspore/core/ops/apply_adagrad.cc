@@ -20,8 +20,10 @@
 #include <set>
 
 #include "ops/op_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "utils/tensor_construct_utils.h"
+#include "utils/check_convert_utils.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -36,7 +38,7 @@ abstract::TupleShapePtr ApplyAdagradInferShape(const PrimitivePtr &primitive,
   auto var_shape_ptr = input_args[kInputIndex0]->BuildShape();
   auto accum_shape_ptr = input_args[kInputIndex1]->BuildShape();
   auto grad_shape_ptr = input_args[kInputIndex3]->BuildShape();
-  // lr should be scalar or size equal with 1
+  // lr must be scalar or size equal with 1
   (void)CheckAndConvertUtils::CheckInteger("lr_shape size", lr_shape.size(), kLessEqual, 1, prim_name);
   if (lr_shape.size() == 1) {
     (void)CheckAndConvertUtils::CheckInteger("lr_shape's first rank must be 1", lr_shape[0], kEqual, 1, prim_name);
@@ -50,8 +52,10 @@ abstract::TupleShapePtr ApplyAdagradInferShape(const PrimitivePtr &primitive,
   same_shape_args_map.insert({"grad", grad_shape_ptr});
   for (auto &elem : same_shape_args_map) {
     if (*elem.second != *var_shape_ptr) {
-      MS_EXCEPTION(ValueError) << prim_name << " evaluator arg " << elem.first << " shape " << elem.second->ToString()
-                               << " are not consistent with var shape " << var_shape_ptr->ToString();
+      MS_EXCEPTION(ValueError) << "For '" << prim_name << "', evaluator arg '" << elem.first
+                               << "' and 'var' must have the same shape. But got '" << elem.first
+                               << "' shape: " << elem.second->ToString()
+                               << ", 'var' shape: " << var_shape_ptr->ToString() << ".";
     }
   }
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{var_shape_ptr, accum_shape_ptr});
@@ -81,6 +85,7 @@ TuplePtr ApplyAdagradInferType(const PrimitivePtr &primitive, const std::vector<
 }
 }  // namespace
 
+MIND_API_OPERATOR_IMPL(ApplyAdagrad, BaseOperator);
 AbstractBasePtr ApplyAdagradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                   const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);

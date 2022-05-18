@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,9 +22,11 @@
 #include <stdbool.h>
 #include <string.h>
 #include <limits.h>
+#ifdef ENABLE_ARM
+#include <arm_neon.h>
+#endif
 
-#include "nnacl/intrinsics/ms_simd_instructions.h"
-
+#define C0NUM 0
 #define C1NUM 1
 #define C2NUM 2
 #define C3NUM 3
@@ -33,6 +35,8 @@
 #define C6NUM 6
 #define C7NUM 7
 #define C8NUM 8
+#define C9NUM 9
+#define C10NUM 10
 #define C12NUM 12
 #define C13NUM 13
 #define C16NUM 16
@@ -57,7 +61,6 @@
 
 #define UP_DIV(x, y) (((x) + (y) - (1)) / (y))
 #define UP_ROUND(x, y) (((x) + (y) - (1)) / (y) * (y))
-#define UP_ROUND_DIV(x, y) (x % y == 0 ? (x / y) : (x / y) + 1)
 #define DOWN_DIV(x, y) ((x) / (y))
 #define DOWN_ROUND(x, y) ((x) / (y) * (y))
 
@@ -107,6 +110,13 @@
 #define kNHWC_H 1
 #define kNHWC_W 2
 #define kNHWC_C 3
+#define kNCHW_N 0
+#define kNCHW_C 1
+#define kNCHW_H 2
+#define kNCHW_W 3
+#define kHWCN_C 2
+#define kHWNC_N 2
+#define kHWCN_N 3
 #define kNDHWC_N 0
 #define kNDHWC_D 1
 #define kNDHWC_H 2
@@ -117,7 +127,6 @@
 #define MAX_AXIS_SIZE 6
 #define MAX_LEN 256
 #define FLT16_MAX 65504
-#define NNACL_NC4HW4 13
 #define kDefaulLiteMaxSpinCount 300000
 #define kDefaulLiteMinSpinCount 1
 #define kDefaulLiteIosSpinCount 1
@@ -138,6 +147,9 @@
 #define CLIDX_X 0
 #define CLIDX_Y 1
 #define CLIDX_Z 2
+
+#define RELU6_MIN_VAL 0
+#define RELU6_MAX_VAL 6
 
 #if ENABLE_HIGH_PERFORMANCE
 #define MS_CHECK_TRUE_RET(value, errcode)
@@ -482,27 +494,110 @@ enum PrimType {
   PrimType_DynamicQuant = 203,
   PrimType_LSTMGradData = 204,
   PrimType_LSTMGradWeight = 205,
+  PrimType_RandomNormal = 206,
+  PrimType_NLLLoss = 207,
+  PrimType_NLLLossGrad = 208,
+  PrimType_FormatTranspose = 209,
+  PrimType_GatherD = 210,
+  PrimType_GroupNormFusion = 211,
   PrimType_MIN = PrimType_NONE,
-  PrimType_MAX = PrimType_LSTMGradWeight + 1,
+  PrimType_MAX = PrimType_GroupNormFusion + 1,
 
   // inner operators.
   PrimType_Inner_ToFormat = 10000,
   PrimType_Inner_GltextureToOpencl = 10001,
   PrimType_Inner_Identity = 10002,
   PrimType_Inner_ShapeFusion = 10003,
+  PrimType_Inner_GraphKernel = 10004,
   PrimType_InnerOpMin = PrimType_Inner_ToFormat,
-  PrimType_InnerOpMax = PrimType_Inner_ShapeFusion + 1
+  PrimType_InnerOpMax = PrimType_Inner_GraphKernel + 1
 };
 
-typedef enum LiteDataType {
-  kDataTypeFloat,
-  kDataTypeFloat16,
-  kDataTypeInt,
-  kDataTypeInt8,
-  kDataTypeBool,
-  kDataTypeFloat64,
-  kDataTypeMax
-} LiteDataType;
+typedef enum FormatC {
+  DEFAULT_FORMAT = -1,
+  Format_NCHW = 0,
+  Format_NHWC = 1,
+  Format_NHWC4 = 2,
+  Format_HWKC = 3,
+  Format_HWCK = 4,
+  Format_KCHW = 5,
+  Format_CKHW = 6,
+  Format_KHWC = 7,
+  Format_CHWK = 8,
+  Format_HW = 9,
+  Format_HW4 = 10,
+  Format_NC = 11,
+  Format_NC4 = 12,
+  Format_NC4HW4 = 13,
+  Format_NONE = 14,  // The origin Format_NUM_OF_FORMAT can't be used.
+  Format_NCDHW = 15,
+  Format_NWC = 16,
+  Format_NCW = 17,
+  Format_NDHWC = 18,
+  Format_NC8HW8 = 19,
+  Format_NC16HW16 = 20,
+  Format_MAX,
+  Format_MIN = Format_NCHW
+} FormatC;
+
+typedef enum TypeIdC {
+  kTypeUnknown = 0,
+  kMetaTypeBegin = kTypeUnknown,
+  kMetaTypeType,  // Type
+  kMetaTypeAnything,
+  kMetaTypeObject,
+  kMetaTypeTypeType,  // TypeType
+  kMetaTypeProblem,
+  kMetaTypeExternal,
+  kMetaTypeNone,
+  kMetaTypeNull,
+  kMetaTypeEllipsis,
+  kMetaTypeEnd,
+  //
+  // Object types
+  //
+  kObjectTypeBegin = kMetaTypeEnd,
+  kObjectTypeNumber,
+  kObjectTypeString,
+  kObjectTypeList,
+  kObjectTypeTuple,
+  kObjectTypeSlice,
+  kObjectTypeKeyword,
+  kObjectTypeTensorType,
+  kObjectTypeRowTensorType,
+  kObjectTypeCOOTensorType,
+  kObjectTypeUndeterminedType,
+  kObjectTypeClass,
+  kObjectTypeDictionary,
+  kObjectTypeFunction,
+  kObjectTypeJTagged,
+  kObjectTypeSymbolicKeyType,
+  kObjectTypeEnvType,
+  kObjectTypeRefKey,
+  kObjectTypeRef,
+  kObjectTypeEnd,
+  //
+  // Number Types
+  //
+  kNumberTypeBegin = kObjectTypeEnd,
+  kNumberTypeBool,
+  kNumberTypeInt,
+  kNumberTypeInt8,
+  kNumberTypeInt16,
+  kNumberTypeInt32,
+  kNumberTypeInt64,
+  kNumberTypeUInt,
+  kNumberTypeUInt8,
+  kNumberTypeUInt16,
+  kNumberTypeUInt32,
+  kNumberTypeUInt64,
+  kNumberTypeFloat,
+  kNumberTypeFloat16,
+  kNumberTypeFloat32,
+  kNumberTypeFloat64,
+  kNumberTypeComplex64,
+  kNumberTypeEnd
+} TypeIdC;
 
 typedef enum DataOrder {
   RowMajor,
@@ -530,6 +625,7 @@ typedef struct QuantMulArg {
   int right_shift_;
 } QuantMulArg;
 
+typedef enum ReductionType { Reduction_Sum, Reduction_Mean, Reduction_None } ReductionType;
 typedef enum ActType { ActType_No, ActType_Relu, ActType_Sigmod, ActType_Relu6, ActType_Prelu } ActType;
 typedef enum PadMode { Pad_pad, Pad_same, Pad_valid } PadMode;
 typedef enum RoundingMode { Rounding_No, Rounding_Away_from_zero, Rounding_Up } RoundingMode;

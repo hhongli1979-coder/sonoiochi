@@ -32,6 +32,8 @@ namespace fl {
 namespace server {
 // The timeout for server collective communication in case of network jitter.
 constexpr uint32_t kCollectiveCommTimeout = 30;
+// The max timeout for server collective communication, used in disaster recovery to prevent networking flapping.
+constexpr uint32_t kCollectiveCommMaxTimeout = 300;
 
 // The collective communication groups which are composed of multiple processes. Refer to MPI_Group.
 struct CommunicationGroupInfo {
@@ -62,17 +64,16 @@ class CollectiveOpsImpl {
   void Initialize(const std::shared_ptr<ps::core::ServerNode> &server_node);
 
   template <typename T>
-  bool AllReduce(const void *sendbuff, void *recvbuff, size_t count);
+  bool AllReduce(const std::string &data_name, void *sendbuff, void *recvbuff, size_t count);
 
   template <typename T>
-  bool AllGather(const void *sendbuff, void *recvbuff, size_t send_count,
-                 const std::shared_ptr<ps::core::AbstractNode> &node);
+  bool AllGather(const void *sendbuff, void *recvbuff, size_t send_count, const ps::core::AbstractNodePtr &node);
 
   // Collective broadcast within the specified group. The parameter "root" is the group rank of the root process.
   // Normally 0.
   template <typename T>
   bool Broadcast(const void *sendbuff, void *recvbuff, size_t count, uint32_t root,
-                 const std::shared_ptr<ps::core::AbstractNode> &node, const CommunicationGroupInfo &group_info);
+                 const ps::core::AbstractNodePtr &node, const CommunicationGroupInfo &group_info);
 
   // Reinitialize the ring for collective communication after scaling operations are done.
   bool ReInitForScaling();
@@ -91,11 +92,17 @@ class CollectiveOpsImpl {
 
   // Implementation of RingAllReduce.
   template <typename T>
-  bool RingAllReduce(const void *sendbuff, void *recvbuff, size_t count);
+  bool RunRingAllReduce(const std::string &data_name, uint32_t send_to_rank, uint32_t recv_from_rank,
+                        const std::vector<size_t> &chunk_sizes, const std::vector<size_t> &chunk_offset,
+                        T *output_buff);
+
+  // Implementation of RingAllReduce.
+  template <typename T>
+  bool RingAllReduce(const std::string &data_name, const void *sendbuff, void *recvbuff, size_t count);
 
   // Implementation of BroadcastAllReduce.
   template <typename T>
-  bool ReduceBroadcastAllReduce(const void *sendbuff, void *recvbuff, size_t count);
+  bool ReduceBroadcastAllReduce(const std::string &data_name, const void *sendbuff, void *recvbuff, size_t count);
 
   // Implementation of RingAllGather.
   template <typename T>
@@ -115,7 +122,7 @@ class CollectiveOpsImpl {
 
   // The abstract node could be worker or server. Only nodes which have the same role could use collective
   // communication.
-  std::shared_ptr<ps::core::AbstractNode> node_;
+  ps::core::AbstractNodePtr node_;
   ps::core::NodeRole node_role_;
   uint32_t rank_size_;
 };

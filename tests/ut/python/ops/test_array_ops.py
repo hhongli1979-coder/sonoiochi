@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -21,6 +21,7 @@ import mindspore.context as context
 from mindspore import Tensor
 from mindspore.common import dtype as mstype
 from mindspore.nn import Cell
+from mindspore import ops
 from mindspore.ops import operations as P
 from mindspore.ops import prim_attr_register
 from mindspore.ops.operations import _inner_ops as inner
@@ -329,6 +330,26 @@ class TensorShapeNet(Cell):
         return self.shape(x)
 
 
+class UniqueFunc1(Cell):
+    def __init__(self):
+        super(UniqueFunc1, self).__init__()
+        self.unique = ops.unique
+
+    def construct(self, x):
+        y, idx = self.unique(x)
+        return y, idx
+
+
+class UniqueFunc2(Cell):
+    def __init__(self):
+        super(UniqueFunc2, self).__init__()
+        self.unique = ops.unique
+
+    def construct(self, x):
+        y, idx = self.unique(x)
+        return y, idx
+
+
 class RangeNet(Cell):
     def __init__(self):
         super(RangeNet, self).__init__()
@@ -336,6 +357,15 @@ class RangeNet(Cell):
 
     def construct(self, x):
         return self.range_ops(x)
+
+
+class NetForFlattenConcat(Cell):
+    def __init__(self):
+        super(NetForFlattenConcat, self).__init__()
+        self.flatten_concat = inner.FlattenConcat()
+
+    def construct(self, x1, x2, x3):
+        return self.flatten_concat([x1, x2, x3])
 
 
 test_case_array_ops = [
@@ -348,6 +378,12 @@ test_case_array_ops = [
     ('CustNet3', {
         'block': CustNet3(),
         'desc_inputs': []}),
+    ('Unique', {
+        'block': UniqueFunc1(),
+        'desc_inputs': [Tensor(np.array([2, 2, 1]), dtype=ms.int32)]}),
+    ('Unique', {
+        'block': UniqueFunc2(),
+        'desc_inputs': [Tensor(np.array([[2, 2], [1, 3]]), dtype=ms.int32)]}),
     ('MathBinaryNet1', {
         'block': MathBinaryNet1(),
         'desc_inputs': [Tensor(np.ones([2, 2]), dtype=ms.int32)]}),
@@ -381,6 +417,11 @@ test_case_array_ops = [
     ('RangeNet', {
         'block': RangeNet(),
         'desc_inputs': [Tensor(np.array([1, 2, 3, 2]), ms.int32)]}),
+    ('FlattenConcat', {
+        'block': NetForFlattenConcat(),
+        'desc_inputs': [Tensor(np.array([1], np.float32)),
+                        Tensor(np.array([2], np.float32)),
+                        Tensor(np.array([3], np.float64))]}),
     ('TensorShapeNet', {'block': TensorShapeNet(), 'desc_inputs': [Tensor(np.array([1, 2, 3, 2]), ms.int32)]})
 ]
 

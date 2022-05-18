@@ -146,6 +146,10 @@ def get_single_io_arg(info):
         check_arg_info(info)
         del info['valid']
         del info['name']
+        if 'range' in info:
+            for i in range(len(info['range'])):
+                if info['range'][i][1] == -1:
+                    info['range'][i][1] = None
         res = info
     else:
         res = None
@@ -254,7 +258,8 @@ def get_module_name(compute_op_info):
     unknown_shape = compute_op_info["unknown_shape"]
     op_module_name = compute_op_info["module_name"]
     if dynamic_compile_static or unknown_shape:
-        op_module_name = op_module_name.split(".")[0] + ".dynamic." + op_module_name.split(".")[-1]
+        d = ".dynamic."
+        op_module_name = d.join((op_module_name.split(".")[0], op_module_name.split(".")[-1]))
     return op_module_name
 
 

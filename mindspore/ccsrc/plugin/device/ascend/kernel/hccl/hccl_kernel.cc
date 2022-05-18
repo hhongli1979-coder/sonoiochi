@@ -18,14 +18,16 @@
 
 #include <map>
 #include "backend/common/session/anf_runtime_algorithm.h"
-#include "utils/utils.h"
+#include "include/common/utils/anfalgo.h"
+#include "include/common/utils/utils.h"
 #include "utils/ms_context.h"
 #include "runtime/device/kernel_runtime.h"
-#include "plugin/device/ascend/hal/device/executor/hccl_dynamic_kernel.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
+#include "plugin/device/ascend/hal/device/distribute/ascend_collective.h"
 
 using HcclTaskInfoPtr = std::shared_ptr<mindspore::ge::model_runner::HcclTaskInfo>;
 using mindspore::ge::model_runner::HcclTaskInfo;
+using HcclCollectiveGroup = mindspore::device::ascend::collective::HcclCollectiveGroup;
 
 namespace {
 static std::map<std::string, std::string> kMsOpNameToHcomHcclType = {
@@ -87,7 +89,7 @@ HcclKernel::~HcclKernel() {
 
 bool HcclKernel::Init(const AnfNodePtr &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
-  op_name_ = AnfAlgo::GetCNodeName(anf_node);
+  op_name_ = common::AnfAlgo::GetCNodeName(anf_node);
   if (op_name_ == kHcomSend) {
     if (!HcomUtil::GetHcomDestRank(anf_node, &dest_rank_)) {
       MS_LOG(ERROR) << "GetHcomDestRank fail!";
@@ -136,6 +138,11 @@ bool HcclKernel::Init(const AnfNodePtr &anf_node) {
     }
   }
   HcomUtil::GetHcomGroup(NOT_NULL(anf_node), NOT_NULL(&group_));
+  if (common::UseMPI()) {
+    auto comm = HcclCollectiveGroup::instance().GetGroupComm(group_);
+    MS_EXCEPTION_IF_NULL(comm);
+    common::AnfAlgo::SetNodeAttr(kAttrComm, MakeValue<int64_t>((int64_t)comm), anf_node);
+  }
   anf_node_ = anf_node;
   return true;
 }
@@ -175,25 +182,25 @@ const std::vector<size_t> &HcclKernel::GetOutputSizeList() const {
   }
   auto cnode = anf_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
-  auto op_name = AnfAlgo::GetCNodeName(cnode);
+  auto op_name = common::AnfAlgo::GetCNodeName(cnode);
   int64_t rank_size = 1;
-  if (AnfAlgo::HasNodeAttr(kAttrRankSize, cnode)) {
-    rank_size = AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrRankSize);
+  if (common::AnfAlgo::HasNodeAttr(kAttrRankSize, cnode)) {
+    rank_size = common::AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrRankSize);
   }
   int64_t fusion = 0;
-  if (AnfAlgo::HasNodeAttr(kAttrFusion, cnode)) {
-    fusion = AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrFusion);
+  if (common::AnfAlgo::HasNodeAttr(kAttrFusion, cnode)) {
+    fusion = common::AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrFusion);
   }
   if (hccl_data_type_list_.size() != hccl_kernel_input_shape_list_.size()) {
     MS_LOG(EXCEPTION) << "Invalid data type size " << hccl_data_type_list_.size() << " diff shape size "
                       << hccl_kernel_input_shape_list_.size();
   }
   ulong loop_size = hccl_data_type_list_.size();
-  if (AnfAlgo::GetInputTensorNum(anf_node) > 1 && op_name == kAllGatherOpName && fusion >= 1) {
+  if (common::AnfAlgo::GetInputTensorNum(anf_node) > 1 && op_name == kAllGatherOpName && fusion >= 1) {
     loop_size *= static_cast<ulong>(rank_size);
   }
   if (op_name == kReduceScatterOpName && fusion >= 1) {
-    loop_size = AnfAlgo::GetOutputTensorNum(anf_node);
+    loop_size = common::AnfAlgo::GetOutputTensorNum(anf_node);
   }
   for (ulong i = 0; i < loop_size; ++i) {
     if (!HcomUtil::GetHcclOpSize(hccl_data_type_list_[0], hccl_kernel_output_shape_list_[i], &size)) {
@@ -225,7 +232,7 @@ std::vector<TaskInfoPtr> HcclKernel::GenTask(const std::vector<AddressPtr> &inpu
   if (!anf_node) {
     MS_LOG(EXCEPTION) << "anf_node pointer is expired.";
   }
-  std::string hccl_type = AnfAlgo::GetCNodeName(anf_node);
+  std::string hccl_type = common::AnfAlgo::GetCNodeName(anf_node);
   if (hccl_type == kReceive) {
     if (outputs.empty()) {
       MS_LOG(EXCEPTION) << "Outputs is empty";
@@ -284,35 +291,6 @@ std::vector<TaskInfoPtr> HcclKernel::GenTask(const std::vector<AddressPtr> &inpu
   return results;
 }
 
-device::DynamicKernelPtr HcclKernel::GenDynamicKernel(const CNodePtr &cnode_ptr, void *stream_ptr) {
-  KernelLaunchInfo kernel_launch_info;
-  device::KernelRuntime::GenLaunchArgs(*this, cnode_ptr, &kernel_launch_info);
-
-  std::string hccl_type = MsOpNameToHcomOpType(AnfAlgo::GetCNodeName(anf_node_.lock()));
-
-  if (kernel_launch_info.inputs_.empty()) {
-    MS_LOG(EXCEPTION) << "Hccl kernel input is empty";
-  }
-  if (hccl_data_type_list_.empty()) {
-    MS_LOG(EXCEPTION) << "Hccl data type list is empty";
-  }
-  MS_EXCEPTION_IF_NULL(kernel_launch_info.inputs_.at(0));
-  auto input_data_addr = kernel_launch_info.inputs_.at(0)->addr;
-  MS_EXCEPTION_IF_NULL(kernel_launch_info.outputs_.at(0));
-  auto output_data_addr = kernel_launch_info.outputs_.at(0)->addr;
-  HcclDataType data_type = hccl_data_type_list_[0];
-
-  auto executor = std::make_shared<device::ascend::HcclDynamicKernel>(
-    hccl_type, input_data_addr, output_data_addr, hccl_count_, data_type, op_type_, root_id_, stream_ptr, cnode_ptr);
-  return executor;
-}
-
-void HcclKernel::InferOp() {
-  if (AnfAlgo::IsDynamicShape(anf_node_.lock())) {
-    KernelMod::InferShape();
-  }
-}
-
 bool HcclKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
                         const std::vector<AddressPtr> &outputs, void *stream_ptr) {
   auto node = anf_node_.lock();
@@ -335,7 +313,7 @@ bool HcclKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector
   MS_EXCEPTION_IF_NULL(stream_ptr);
 
   MS_LOG(INFO) << "Start Execute: " << cnode->DebugString();
-  std::string hccl_type = MsOpNameToHcomOpType(AnfAlgo::GetCNodeName(anf_node_.lock()));
+  std::string hccl_type = MsOpNameToHcomOpType(common::AnfAlgo::GetCNodeName(anf_node_.lock()));
   HcclDataType data_type = hccl_data_type_list_[0];
 
   ::HcomOperation op_info;
@@ -368,15 +346,17 @@ bool HcclKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector
   return true;
 }
 
-void HcclKernel::InitOp() {
+int HcclKernel::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                       const std::vector<KernelTensorPtr> &outputs,
+                       const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
   auto node = anf_node_.lock();
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
 
-  if (!AnfAlgo::IsDynamicShape(cnode)) {
+  if (!common::AnfAlgo::IsDynamicShape(cnode)) {
     MS_LOG(DEBUG) << "The node is not dynamic shape: " << cnode->fullname_with_scope();
-    return;
+    return 0;
   }
 
   MS_LOG(INFO) << "Start to InitOp. Node info: " << cnode->DebugString();
@@ -396,6 +376,7 @@ void HcclKernel::InitOp() {
     MS_LOG(EXCEPTION) << "GetHcomCount fail! Node info: " << cnode->DebugString();
   }
   MS_LOG(INFO) << "Update Hccl count:" << hccl_count_;
+  return 0;
 }
 }  // namespace kernel
 }  // namespace mindspore

@@ -122,12 +122,18 @@ Status Tensor::CreateFromMemory(const TensorShape &shape, const DataType &type, 
     if (byte_size == 0) {
       return Status::OK();
     }
+    std::string err_msg =
+      "Failed to copy data into tensor. If GeneratorDataset(source=Pyfunc, ...) or map(operations=Pyfunc, ...) is "
+      "used, please check whether the memory of the "
+      "Numpy object returned by Pyfunc has been unexpectedly freed. Adding copy.deepcopy(numpy_object) before "
+      "numpy_object returned by Pyfunc maybe solve the issue. For more details, please refer to the FAQ at "
+      "https://www.mindspore.cn/docs/en/master/faq/data_processing.html.";
     if (byte_size < SECUREC_MEM_MAX_LEN) {
       int ret_code = memcpy_s((*out)->data_, byte_size, src, byte_size);
-      CHECK_FAIL_RETURN_UNEXPECTED(ret_code == 0, "Failed to copy data into tensor.");
+      CHECK_FAIL_RETURN_UNEXPECTED(ret_code == 0, err_msg);
     } else {
       auto ret_code = std::memcpy((*out)->data_, src, byte_size);
-      CHECK_FAIL_RETURN_UNEXPECTED(ret_code == (*out)->data_, "Failed to copy data into tensor.");
+      CHECK_FAIL_RETURN_UNEXPECTED(ret_code == (*out)->data_, err_msg);
     }
   }
   return Status::OK();
@@ -513,7 +519,7 @@ Status Tensor::GetItemPtr(T **ptr, const std::vector<dsize_t> &index) const {
     dsize_t flat_idx;
     RETURN_IF_NOT_OK(shape_.ToFlatIndex(index, &flat_idx));
     *ptr = reinterpret_cast<T *>(data_ + flat_idx * type_.SizeInBytes());
-    RETURN_UNEXPECTED_IF_NULL(ptr);
+    RETURN_UNEXPECTED_IF_NULL(*ptr);
 
     return Status::OK();
   } else {
@@ -650,7 +656,6 @@ Status Tensor::GetBufferInfo(Tensor *t, py::buffer_info *out) {
                          t->Rank(),               /* Number of dimensions */
                          t->shape().AsVector(),   /* Buffer dimensions */
                          t->Strides());
-  RETURN_UNEXPECTED_IF_NULL(out);
   return Status::OK();
 }
 #endif
@@ -857,7 +862,6 @@ Status Tensor::GetDataAsNumpyStrings(py::array *data) {
   (void)std::transform(strides.begin(), strides.end(), strides.begin(),
                        [&max_value](const auto &s) { return s * max_value; });
   *data = py::array(py::dtype("S" + std::to_string(max_value)), shape_.AsVector(), strides, tmp_data);
-  RETURN_UNEXPECTED_IF_NULL(data);
   data_allocator_->deallocate(reinterpret_cast<uchar *>(tmp_data));
   return Status::OK();
 }

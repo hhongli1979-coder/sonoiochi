@@ -23,6 +23,7 @@
 #include <sstream>
 #include <memory>
 #include <map>
+#include <vector>
 #include <thread>
 #include <functional>
 #include "utils/visible.h"
@@ -33,6 +34,7 @@
 #define google mindspore_private
 #include "glog/logging.h"
 #undef google
+#elif defined(BUILD_CORE_RUNTIME)
 #else
 #include "toolchain/slog.h"
 #endif
@@ -68,8 +70,61 @@ enum ExceptionType {
   TypeError,
   KeyError,
   AttributeError,
-  NameError
+  NameError,
+  AssertionError,
+  BaseException,
+  KeyboardInterrupt,
+  Exception,
+  StopIteration,
+  OverflowError,
+  ZeroDivisionError,
+  EnvironmentError,
+  IOError,
+  OSError,
+  ImportError,
+  MemoryError,
+  UnboundLocalError,
+  RuntimeError,
+  NotImplementedError,
+  IndentationError,
+  RuntimeWarning,
 };
+
+static inline std::map<std::string, ExceptionType> exception_types_map = {{"NoExceptionType", NoExceptionType},
+                                                                          {"UnknownError", UnknownError},
+                                                                          {"ArgumentError", ArgumentError},
+                                                                          {"NotSupportError", NotSupportError},
+                                                                          {"NotExistsError", NotExistsError},
+                                                                          {"AlreadyExistsError", AlreadyExistsError},
+                                                                          {"UnavailableError", UnavailableError},
+                                                                          {"DeviceProcessError", DeviceProcessError},
+                                                                          {"AbortedError", AbortedError},
+                                                                          {"TimeOutError", TimeOutError},
+                                                                          {"ResourceUnavailable", ResourceUnavailable},
+                                                                          {"NoPermissionError", NoPermissionError},
+                                                                          {"IndexError", IndexError},
+                                                                          {"ValueError", ValueError},
+                                                                          {"TypeError", TypeError},
+                                                                          {"KeyError", KeyError},
+                                                                          {"AttributeError", AttributeError},
+                                                                          {"NameError", NameError},
+                                                                          {"AssertionError", AssertionError},
+                                                                          {"BaseException", BaseException},
+                                                                          {"KeyboardInterrupt", KeyboardInterrupt},
+                                                                          {"Exception", Exception},
+                                                                          {"StopIteration", StopIteration},
+                                                                          {"OverflowError", OverflowError},
+                                                                          {"ZeroDivisionError", ZeroDivisionError},
+                                                                          {"EnvironmentError", EnvironmentError},
+                                                                          {"IOError", IOError},
+                                                                          {"OSError", OSError},
+                                                                          {"ImportError", ImportError},
+                                                                          {"MemoryError", MemoryError},
+                                                                          {"UnboundLocalError", UnboundLocalError},
+                                                                          {"RuntimeError", RuntimeError},
+                                                                          {"NotImplementedError", NotImplementedError},
+                                                                          {"IndentationError", IndentationError},
+                                                                          {"RuntimeWarning", RuntimeWarning}};
 
 struct LocationInfo {
   LocationInfo(const char *file, int line, const char *func) : file_(file), line_(line), func_(func) {}
@@ -146,7 +201,11 @@ enum SubModuleId : int {
 };
 
 #ifndef SUBMODULE_ID
+#ifndef BUILD_LITE_INFERENCE
 #define SUBMODULE_ID mindspore::SubModuleId::SM_ME
+#else
+#define SUBMODULE_ID mindspore::SubModuleId::SM_LITE
+#endif
 #endif
 
 /// \brief Get sub-module name by the module id.
@@ -191,7 +250,7 @@ class TryCatchGuard {
 /// \brief LogWriter defines interface to write log.
 class MS_CORE_API LogWriter {
  public:
-  using ExceptionHandler = std::function<void(ExceptionType, const std::string &msg)>;
+  using ExceptionHandler = void (*)(ExceptionType, const std::string &);
   using TraceProvider = std::function<void(std::ostringstream &oss)>;
 
   LogWriter(const LocationInfo &location, MsLogLevel log_level, SubModuleId submodule,
@@ -204,10 +263,12 @@ class MS_CORE_API LogWriter {
   /// \param[in] stream The input log stream.
   void operator<(const LogStream &stream) const noexcept;
 
+#if !defined(BUILD_LITE_INFERENCE) || defined(BUILD_CORE_RUNTIME)
   /// \brief Output log message from the input log stream and then throw exception.
   ///
   /// \param[in] stream The input log stream.
   void operator^(const LogStream &stream) const __attribute__((noreturn));
+#endif
 
   static void set_exception_handler(const ExceptionHandler &exception_handler);
   static void set_trace_provider(const TraceProvider &trace_provider);
@@ -230,12 +291,18 @@ class MS_CORE_API LogWriter {
                : mindspore::LogWriter(mindspore::LocationInfo(FILE_NAME, __LINE__, __FUNCTION__), level, SUBMODULE_ID, \
                                       excp_type) < mindspore::LogStream()
 
+#if !defined(BUILD_LITE_INFERENCE) || defined(BUILD_CORE_RUNTIME)
 #define MSLOG_THROW(excp_type)                                                                                         \
   mindspore::LogWriter(mindspore::LocationInfo(FILE_NAME, __LINE__, __FUNCTION__), mindspore::EXCEPTION, SUBMODULE_ID, \
                        excp_type) ^                                                                                    \
     mindspore::LogStream()
+#else
+#define MSLOG_THROW(excp_type)                                                                                     \
+  mindspore::LogWriter(mindspore::LocationInfo(FILE_NAME, __LINE__, __FUNCTION__), mindspore::ERROR, SUBMODULE_ID, \
+                       excp_type) < mindspore::LogStream()
+#endif
 
-inline bool IS_OUTPUT_ON(enum MsLogLevel level) {
+inline bool IS_OUTPUT_ON(enum MsLogLevel level) noexcept(true) {
   return (static_cast<int>(level) >= mindspore::g_ms_submodule_log_levels[SUBMODULE_ID] &&
           static_cast<int>(level) <= static_cast<int>(mindspore::this_thread_max_log_level));
 }

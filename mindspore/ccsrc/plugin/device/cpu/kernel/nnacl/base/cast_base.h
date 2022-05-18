@@ -35,11 +35,7 @@ inline void Uint8ToFloat32(const uint8_t *input, float *output, int number) {
   }
 }
 
-inline void Int32ToFloat32(const int32_t *input, float *output, int number) {
-  for (int i = 0; i < number; ++i) {
-    output[i] = (float)input[i];
-  }
-}
+void Int32ToFloat32(const int32_t *input, float *output, int number);
 
 inline void Int64ToFloat32(const int64_t *input, float *output, int number) {
   for (int i = 0; i < number; ++i) {
@@ -97,11 +93,7 @@ inline void Float32ToFp16(const float *input, uint16_t *output, int number) {
 }
 #endif
 
-inline void Float32ToInt32(const float *input, int32_t *output, int number) {
-  for (int i = 0; i < number; ++i) {
-    output[i] = (int32_t)input[i];
-  }
-}
+void Float32ToInt32(const float *input, int32_t *output, int number);
 
 inline void Float32ToInt64(const float *input, int64_t *output, int number) {
   for (int i = 0; i < number; ++i) {

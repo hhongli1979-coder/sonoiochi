@@ -18,6 +18,7 @@
 #include "runtime/stream.h"
 #include "plugin/device/ascend/hal/device/ge_runtime/task_info.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 
 using mindspore::ge::model_runner::LabelSetTaskInfo;
 using LabelSetTaskInfoPtr = std::shared_ptr<LabelSetTaskInfo>;
@@ -32,18 +33,18 @@ bool LabelSetKernel::Init(const AnfNodePtr &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_LOG(INFO) << "LabelSetKernel init";
   auto cnode = anf_node->cast<CNodePtr>();
-  if (!AnfAlgo::HasNodeAttr(kAttrLabelIndex, cnode)) {
+  if (!common::AnfAlgo::HasNodeAttr(kAttrLabelIndex, cnode)) {
     MS_LOG(EXCEPTION) << "LabelSetKernel has no attr label_index";
   }
-  auto primitive = AnfAlgo::GetCNodePrimitive(anf_node);
+  auto primitive = common::AnfAlgo::GetCNodePrimitive(anf_node);
   MS_EXCEPTION_IF_NULL(primitive);
   label_ = GetValue<uint32_t>(primitive->GetAttr(kAttrLabelIndex));
   MS_LOG(INFO) << "LabelSetKernel get attr label:" << label_;
   return true;
 }
 
-bool LabelSetKernel::Launch(const std::vector<AddressPtr> & /*inputs*/, const std::vector<AddressPtr> & /*workspace*/,
-                            const std::vector<AddressPtr> & /*outputs*/, void * /*stream_ptr*/) {
+bool LabelSetKernel::Launch(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
+                            const std::vector<AddressPtr> &, void *) {
   MS_LOG(INFO) << "LabelSetKernel launch";
   return true;
 }
@@ -54,7 +55,7 @@ std::vector<TaskInfoPtr> LabelSetKernel::GenTask(const std::vector<AddressPtr> &
   std::vector<TaskInfoPtr> task_info_list;
   std::shared_ptr<LabelSetTaskInfo> task_info_ptr = std::make_shared<LabelSetTaskInfo>(unique_name_, stream_id, label_);
   MS_EXCEPTION_IF_NULL(task_info_ptr);
-  task_info_list.emplace_back(task_info_ptr);
+  (void)task_info_list.emplace_back(task_info_ptr);
   return task_info_list;
 }
 }  // namespace kernel

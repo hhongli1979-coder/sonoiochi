@@ -21,97 +21,12 @@
 #include "nnacl/errorcode.h"
 #include "nnacl/op_base.h"
 #include "nnacl/tensor_c.h"
+#include "nnacl/tensor_c_utils.h"
+#include "nnacl/tensorlist_c_utils.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-#define kNCHW_N 0
-#define kNCHW_C 1
-#define kNCHW_H 2
-#define kNCHW_W 3
-
-typedef enum FormatC {
-  Format_NCHW = 0,
-  Format_NHWC = 1,
-  Format_NHWC4 = 2,
-  Format_HWKC = 3,
-  Format_HWCK = 4,
-  Format_KCHW = 5,
-  Format_CKHW = 6,
-  Format_KHWC = 7,
-  Format_CHWK = 8,
-  Format_HW = 9,
-  Format_HW4 = 10,
-  Format_NC = 11,
-  Format_NC4 = 12,
-  Format_NC4HW4 = 13,
-  Format_NUM_OF_FORMAT = 14,
-  Format_NCDHW = 15,
-  Format_NWC = 16,
-  Format_NCW = 17,
-  Format_MIN = Format_NCHW,
-  Format_MAX = Format_NCW
-} FormatC;
-
-typedef enum TypeIdC {
-  kTypeUnknown = 0,
-  kMetaTypeBegin = kTypeUnknown,
-  kMetaTypeType,  // Type
-  kMetaTypeAnything,
-  kMetaTypeObject,
-  kMetaTypeTypeType,  // TypeType
-  kMetaTypeProblem,
-  kMetaTypeExternal,
-  kMetaTypeNone,
-  kMetaTypeNull,
-  kMetaTypeEllipsis,
-  kMetaTypeEnd,
-  //
-  // Object types
-  //
-  kObjectTypeBegin = kMetaTypeEnd,
-  kObjectTypeNumber,
-  kObjectTypeString,
-  kObjectTypeList,
-  kObjectTypeTuple,
-  kObjectTypeSlice,
-  kObjectTypeKeyword,
-  kObjectTypeTensorType,
-  kObjectTypeRowTensorType,
-  kObjectTypeCOOTensorType,
-  kObjectTypeUndeterminedType,
-  kObjectTypeClass,
-  kObjectTypeDictionary,
-  kObjectTypeFunction,
-  kObjectTypeJTagged,
-  kObjectTypeSymbolicKeyType,
-  kObjectTypeEnvType,
-  kObjectTypeRefKey,
-  kObjectTypeRef,
-  kObjectTypeEnd,
-  //
-  // Number Types
-  //
-  kNumberTypeBegin = kObjectTypeEnd,
-  kNumberTypeBool,
-  kNumberTypeInt,
-  kNumberTypeInt8,
-  kNumberTypeInt16,
-  kNumberTypeInt32,
-  kNumberTypeInt64,
-  kNumberTypeUInt,
-  kNumberTypeUInt8,
-  kNumberTypeUInt16,
-  kNumberTypeUInt32,
-  kNumberTypeUInt64,
-  kNumberTypeFloat,
-  kNumberTypeFloat16,
-  kNumberTypeFloat32,
-  kNumberTypeFloat64,
-  kNumberTypeComplex64,
-  kNumberTypeEnd
-} TypeIdC;
 
 enum NNACLLshProjectionType {
   LshProjectionType_UNKNOWN = 0,
@@ -133,46 +48,12 @@ enum NNACLQuantType {
   QuantType_MAX = QuantType_QUANT_DYNAMIC
 };
 
-typedef struct vvector {
-  int **shape_;      // value of shapes
-  int *shape_size_;  // size of shape
-  size_t size_;      // number of shapes
-} vvector;
-
-#ifndef CONTROLFLOW_TENSORLIST_CLIP
-typedef struct TensorListC {
-  bool is_ready_;
-  int data_type_;
-  int format_;
-  int shape_value_;
-  int tensors_data_type_;  // element_data_type_, keep same as c++
-  int max_elements_num_;
-  int element_shape_[8];
-  size_t element_num_;
-  size_t element_shape_size_;
-  TensorC *tensors_;
-} TensorListC;
-#endif
-
 typedef struct VectorC {
   int *data_;
   size_t size_;
   size_t max_size_;
   size_t per_malloc_size_;
 } VectorC;
-
-#ifndef CONTROLFLOW_TENSORLIST_CLIP
-int MallocTensorListData(TensorListC *tensor_list, TypeIdC dtype, const vvector *tensor_shape);
-int TensorListMergeShape(int *element_shape, size_t *element_shape_size, const int *tmp, size_t tmp_size);
-bool TensorListIsFullyDefined(const int *shape, size_t shape_size);
-#endif
-
-int GetBatch(const TensorC *tensor);
-int GetHeight(const TensorC *tensor);
-int GetWidth(const TensorC *tensor);
-int GetChannel(const TensorC *tensor);
-int GetElementNum(const TensorC *tensor);
-int GetDimensionSize(const TensorC *tensor, const size_t index);
 
 int CheckAugmentNull(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                      const OpParameter *parameter);
@@ -206,11 +87,13 @@ int CommonInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
                      OpParameter *parameter);
 int CommonGradInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                          OpParameter *parameter);
+int CommonInferShapeWithOneInput(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs,
+                                 size_t outputs_size, OpParameter *parameter);
+int CommonInferShapeWithNHWC(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
+                             OpParameter *parameter);
 int FftInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                   const OpParameter *parameter);
-
 bool InferFlag(const TensorC *const *inputs, size_t inputs_size);
-
 #ifdef __cplusplus
 }
 #endif

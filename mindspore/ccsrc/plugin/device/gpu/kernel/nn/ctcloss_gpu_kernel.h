@@ -24,7 +24,7 @@
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/hal/device/gpu_memory_allocator.h"
-#include "plugin/device/gpu/kernel/cuda_impl/ctcloss_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/ctcloss_impl.cuh"
 namespace mindspore {
 namespace kernel {
 constexpr size_t kPrevOutput0th = 0;
@@ -50,7 +50,7 @@ constexpr size_t kProbDimsIdxForBatch = 1;
 constexpr size_t kProbDimsIdxForNumClass = 2;
 
 template <typename T>
-class CtcLossGpuKernelMod : public NativeGpuKernelMod {
+class CtcLossGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   CtcLossGpuKernelMod()
       : label_indice_size_(0),
@@ -83,9 +83,7 @@ class CtcLossGpuKernelMod : public NativeGpuKernelMod {
         batch_label(0),
         label_value_with_blank(nullptr),
         log_alpha_b(nullptr),
-        log_beta_b(nullptr) {
-    ResetResource();
-  }
+        log_beta_b(nullptr) {}
   ~CtcLossGpuKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
@@ -99,13 +97,13 @@ class CtcLossGpuKernelMod : public NativeGpuKernelMod {
     return true;
   }
   bool Init(const CNodePtr &kernel_node) override {
-    kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
+    kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
     kernel_node_ = kernel_node;
     InitResource();
-    auto probs_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kPrevOutput0th);
-    auto indice_dims = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kPrevOutput1st);
-    auto labels_dims = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kPrevOutput2nd);
-    auto sequence_length_dims = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kPrevOutput3rd);
+    auto probs_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kPrevOutput0th);
+    auto indice_dims = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kPrevOutput1st);
+    auto labels_dims = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kPrevOutput2nd);
+    auto sequence_length_dims = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kPrevOutput3rd);
     is_null_input_ = CHECK_SHAPE_NULL(probs_shape, kernel_name_, "x") ||
                      CHECK_SHAPE_NULL(indice_dims, kernel_name_, "labels_indices") ||
                      CHECK_SHAPE_NULL(labels_dims, kernel_name_, "labels_values") ||
@@ -115,19 +113,18 @@ class CtcLossGpuKernelMod : public NativeGpuKernelMod {
       return true;
     }
     if (probs_shape.size() != kProbDimSize) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of x should be 3, but got "
-                        << probs_shape.size();
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of x must be 3, but got " << probs_shape.size();
     }
     probs_dims_[kProbDimsIdxForMaxTime] = probs_shape[kProbDimsIdxForMaxTime];
     probs_dims_[kProbDimsIdxForBatch] = probs_shape[kProbDimsIdxForBatch];
     probs_dims_[kProbDimsIdxForNumClass] = probs_shape[kProbDimsIdxForNumClass];
 
     if (labels_dims.size() != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of labels_values should be 1, but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of labels_values must be 1, but got "
                         << labels_dims.size();
     }
     if (indice_dims.size() != kIndicesDimSize) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of labels_indices should be 2, but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of labels_indices must be 2, but got "
                         << indice_dims.size();
     }
     label_size_ = sizeof(int);
@@ -222,7 +219,7 @@ class CtcLossGpuKernelMod : public NativeGpuKernelMod {
       "cudaMemcpyAsync failed.");
     CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_, cudaStreamSynchronize(stream), "cudaStreamSynchronize failed.");
     if (max_time < max_sequence) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the x[0] should be equal to or greater than max_sequence, "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the x[0] must be equal to or greater than max_sequence, "
                         << "but got x[0]: " << max_time << ", max_sequence: " << max_sequence;
     }
     InnerSoftMax(probs, softmax_probs, sequence_length, max_time, batch, numclass, stream);
@@ -235,7 +232,7 @@ class CtcLossGpuKernelMod : public NativeGpuKernelMod {
       "cudaMemcpyAsync failed.");
     CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_, cudaStreamSynchronize(stream), "cudaStreamSynchronize failed.");
     if (batch != batch_label + 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the batch size of input should be equal to "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the batch size of input must be equal to "
                         << (batch_label + 1) << ", but got " << batch;
     }
     GenLabelValue(label_value_sp, label_indices, label_values, label_squence_length, cum_labels_length,

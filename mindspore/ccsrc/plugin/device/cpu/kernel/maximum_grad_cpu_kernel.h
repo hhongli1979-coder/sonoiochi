@@ -21,11 +21,11 @@
 #include <unordered_map>
 #include <vector>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
-#include "plugin/device/cpu/kernel/cpu_kernel_factory.h"
+#include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
-class MaximumGradCpuKernelMod : public NativeCpuKernelMod {
+class MaximumGradCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   MaximumGradCpuKernelMod() = default;
   ~MaximumGradCpuKernelMod() override = default;
@@ -46,8 +46,6 @@ class MaximumGradCpuKernelMod : public NativeCpuKernelMod {
   std::vector<size_t> dy_shape;
   TypeId dtype_{kTypeUnknown};
 };
-
-MS_REG_CPU_KERNEL(MaximumGrad, KernelAttr(), MaximumGradCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore
 

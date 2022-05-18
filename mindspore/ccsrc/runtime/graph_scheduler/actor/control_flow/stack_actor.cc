@@ -138,6 +138,15 @@ bool StackActor::CheckRunningCondition(const OpContext<DeviceTensor> *context) c
     return false;
   }
 
+  if (CheckStackDataRunningCondition(context) && CheckStackPartialRunningCondition(context) &&
+      CheckStackControlRunningCondition(context)) {
+    return true;
+  }
+  return false;
+}
+
+bool StackActor::CheckStackDataRunningCondition(const OpContext<DeviceTensor> *context) const {
+  MS_EXCEPTION_IF_NULL(context);
   auto iter = input_branch_ids_.find(context->sequential_num_);
   bool is_branch_id_available = (iter == input_branch_ids_.end() || iter->second.empty());
 
@@ -146,7 +155,11 @@ bool StackActor::CheckRunningCondition(const OpContext<DeviceTensor> *context) c
     if (data_iter == input_stack_data_.end()) {
       return false;
     }
-    if (data_iter->second.size() != input_stack_data_num_) {
+    if (data_iter->second.size() < input_stack_data_num_) {
+      return false;
+    } else if (data_iter->second.size() > input_stack_data_num_) {
+      MS_LOG(ERROR) << "Invalid input stack data num:" << data_iter->second.size() << " need:" << input_stack_data_num_
+                    << " for actor:" << GetAID();
       return false;
     }
 
@@ -155,18 +168,35 @@ bool StackActor::CheckRunningCondition(const OpContext<DeviceTensor> *context) c
       return false;
     }
     size_t branch_id_size = iter->second.size();
-    if (std::any_of(data_iter->second.begin(), data_iter->second.end(),
-                    [branch_id_size](const auto &one_stack) { return one_stack.second.size() != branch_id_size; })) {
-      return false;
+    for (const auto &one_stack : data_iter->second) {
+      if (one_stack.second.size() < branch_id_size) {
+        return false;
+      } else if (one_stack.second.size() > branch_id_size) {
+        MS_LOG(ERROR) << "Invalid input stack data num:" << one_stack.second.size()
+                      << " for input index:" << one_stack.first << " need:" << branch_id_size
+                      << " for actor:" << GetAID();
+        return false;
+      }
     }
   }
+  return true;
+}
+
+bool StackActor::CheckStackPartialRunningCondition(const OpContext<DeviceTensor> *context) const {
+  MS_EXCEPTION_IF_NULL(context);
+  auto iter = input_branch_ids_.find(context->sequential_num_);
+  bool is_branch_id_available = (iter == input_branch_ids_.end() || iter->second.empty());
 
   if (input_stack_partials_num_ != 0) {
     const auto &partial_iter = input_stack_partials_.find(context->sequential_num_);
     if (partial_iter == input_stack_partials_.end()) {
       return false;
     }
-    if (partial_iter->second.size() != input_stack_partials_num_) {
+    if (partial_iter->second.size() < input_stack_partials_num_) {
+      return false;
+    } else if (partial_iter->second.size() > input_stack_partials_num_) {
+      MS_LOG(ERROR) << "Invalid input stack partial num:" << partial_iter->second.size()
+                    << " need:" << input_stack_partials_num_ << " for actor:" << GetAID();
       return false;
     }
 
@@ -175,18 +205,35 @@ bool StackActor::CheckRunningCondition(const OpContext<DeviceTensor> *context) c
       return false;
     }
     size_t branch_id_size = iter->second.size();
-    if (std::any_of(partial_iter->second.begin(), partial_iter->second.end(),
-                    [branch_id_size](const auto &one_stack) { return one_stack.second.size() != branch_id_size; })) {
-      return false;
+    for (const auto &one_stack : partial_iter->second) {
+      if (one_stack.second.size() < branch_id_size) {
+        return false;
+      } else if (one_stack.second.size() > branch_id_size) {
+        MS_LOG(ERROR) << "Invalid input stack partial num:" << one_stack.second.size()
+                      << " for input index:" << one_stack.first << " need:" << branch_id_size
+                      << " for actor:" << GetAID();
+        return false;
+      }
     }
   }
+  return true;
+}
+
+bool StackActor::CheckStackControlRunningCondition(const OpContext<DeviceTensor> *context) const {
+  MS_EXCEPTION_IF_NULL(context);
+  auto iter = input_branch_ids_.find(context->sequential_num_);
+  bool is_branch_id_available = (iter == input_branch_ids_.end() || iter->second.empty());
 
   if (input_stack_controls_num_ != 0) {
     const auto &control_iter = input_stack_controls_.find(context->sequential_num_);
     if (control_iter == input_stack_controls_.end()) {
       return false;
     }
-    if (control_iter->second.size() != input_stack_controls_num_) {
+    if (control_iter->second.size() < input_stack_controls_num_) {
+      return false;
+    } else if (control_iter->second.size() > input_stack_controls_num_) {
+      MS_LOG(ERROR) << "Invalid input stack control num:" << control_iter->second.size()
+                    << " need:" << input_stack_controls_num_ << " for actor:" << GetAID();
       return false;
     }
 
@@ -195,9 +242,15 @@ bool StackActor::CheckRunningCondition(const OpContext<DeviceTensor> *context) c
       return false;
     }
     size_t branch_id_size = iter->second.size();
-    if (std::any_of(control_iter->second.begin(), control_iter->second.end(),
-                    [branch_id_size](const auto &one_stack) { return one_stack.second != branch_id_size; })) {
-      return false;
+    for (const auto &one_stack : control_iter->second) {
+      if (one_stack.second < branch_id_size) {
+        return false;
+      } else if (one_stack.second > branch_id_size) {
+        MS_LOG(ERROR) << "Invalid input stack control num:" << one_stack.second
+                      << " for input actor:" << one_stack.first->Name() << " need:" << branch_id_size
+                      << " for actor:" << GetAID();
+        return false;
+      }
     }
   }
   return true;
@@ -285,19 +338,21 @@ void StackActor::EraseInput(const OpContext<DeviceTensor> *const context) {
       return;
     }
 
-    for (auto stack_iter = control_iter->second.begin(); stack_iter != control_iter->second.end();) {
+    mindspore::HashMap<AID *, size_t> tmp_stack_controls;
+    for (auto stack_iter = control_iter->second.begin(); stack_iter != control_iter->second.end(); stack_iter++) {
       if (stack_iter->second == 0) {
         MS_LOG(ERROR) << "Input stack control aid:" << stack_iter->first << " is null in actor:" << GetAID();
         return;
       } else if (stack_iter->second == 1) {
-        control_iter->second.erase(stack_iter++);
+        continue;
       } else {
-        stack_iter->second--;
-        stack_iter++;
+        tmp_stack_controls[stack_iter->first] = stack_iter->second - 1;
       }
     }
-    if (control_iter->second.empty()) {
-      input_stack_controls_.erase(control_iter);
+    if (tmp_stack_controls.empty()) {
+      (void)input_stack_controls_.erase(control_iter);
+    } else {
+      control_iter->second.swap(tmp_stack_controls);
     }
   }
 }
@@ -308,7 +363,7 @@ void StackActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
 
   // Collect the input device tensors.
   std::vector<DeviceTensor *> memory_free_list;
-  if (input_op_datas_.count(sequential_num) > 0) {
+  if (input_op_datas_.find(sequential_num) != input_op_datas_.end()) {
     for (auto &input_data : input_op_datas_[sequential_num]) {
       MS_EXCEPTION_IF_NULL(input_data);
       MS_EXCEPTION_IF_NULL(input_data->data_);
@@ -316,11 +371,9 @@ void StackActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
     }
   }
 
-  if (input_op_partials_.count(sequential_num) > 0) {
+  if (input_op_partials_.find(sequential_num) != input_op_partials_.end()) {
     for (auto &input_partial_pair : input_op_partials_[sequential_num]) {
-      const auto &partial_device_tensors = GetAllDeviceTensors(input_partial_pair.second);
-      (void)std::copy(partial_device_tensors.begin(), partial_device_tensors.end(),
-                      std::back_inserter(memory_free_list));
+      GetAllDeviceTensors(input_partial_pair.second, &memory_free_list);
     }
   }
 
@@ -335,9 +388,7 @@ void StackActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
   if ((input_stack_partials_num_ != 0) && (input_stack_partials_.count(sequential_num) > 0)) {
     for (auto &stack_partial_pair : input_stack_partials_[sequential_num]) {
       if (!stack_partial_pair.second.empty()) {
-        const auto &partial_device_tensors = GetAllDeviceTensors(stack_partial_pair.second.top());
-        (void)std::copy(partial_device_tensors.begin(), partial_device_tensors.end(),
-                        std::back_inserter(memory_free_list));
+        GetAllDeviceTensors(stack_partial_pair.second.top(), &memory_free_list);
       }
     }
   }

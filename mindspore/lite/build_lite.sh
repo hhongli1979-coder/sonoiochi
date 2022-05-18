@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -35,10 +35,7 @@ check_Hi35xx() {
 }
 
 get_version() {
-    VERSION_MAJOR=$(grep "const int ms_version_major =" ${BASEPATH}/mindspore/lite/include/version.h | tr -dc "[0-9]")
-    VERSION_MINOR=$(grep "const int ms_version_minor =" ${BASEPATH}/mindspore/lite/include/version.h | tr -dc "[0-9]")
-    VERSION_REVISION=$(grep "const int ms_version_revision =" ${BASEPATH}/mindspore/lite/include/version.h | tr -dc "[0-9]")
-    VERSION_STR=${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_REVISION}
+    VERSION_STR=$(cat ${BASEPATH}/version.txt)
 }
 
 write_commit_file() {
@@ -46,52 +43,87 @@ write_commit_file() {
     echo ${COMMIT_STR} > "${BASEPATH}/mindspore/lite/build/.commit_id"
 }
 
-build_lite_x86_64_jni_and_jar() {
-    X86_JNI_CMAKE_ARGS=$1
+build_lite_jni_and_jar() {
+    local JNI_CMAKE_ARGS=$1
+    local local_lite_platform=$2
+    echo "============ mindspore lite: start building jni and jar ${VERSION_STR} ${local_lite_platform} ============"
     export MSLITE_ENABLE_RUNTIME_CONVERT=off
-    # copy x86 so
+
+    local PKG_NAME
+    local NATIVE_PATH_ARCH
+    local RESOURCE_PATH_ARCH
+    if [[ "${local_lite_platform}" == "x86_64" ]]; then
+      PKG_NAME=mindspore-lite-${VERSION_STR}-linux-x64
+      NATIVE_PATH_ARCH=linux_x86
+      RESOURCE_PATH_ARCH=linux_x86_64
+    elif [[ "${local_lite_platform}" == "aarch64" ]]; then
+      PKG_NAME=mindspore-lite-${VERSION_STR}-linux-aarch64
+      NATIVE_PATH_ARCH=linux_aarch64
+      RESOURCE_PATH_ARCH=linux_aarch64
+      JNI_CMAKE_ARGS="${JNI_CMAKE_ARGS} -DMACHINE_LINUX_ARM64=on"
+    else
+      echo "platform: ${local_lite_platform} not support building jni."
+      exit 0
+    fi
+
+    # copy so
     local is_train=on
     cd ${INSTALL_PREFIX}/
-    local pkg_name=mindspore-lite-${VERSION_STR}-linux-x64
 
-    cd ${INSTALL_PREFIX}/
-    rm -rf ${pkg_name}
-    tar -zxf ${INSTALL_PREFIX}/${pkg_name}.tar.gz
-    rm -rf ${LITE_JAVA_PATH}/java/linux_x86/libs/   && mkdir -pv ${LITE_JAVA_PATH}/java/linux_x86/libs/
-    rm -rf ${LITE_JAVA_PATH}/native/libs/linux_x86/ && mkdir -pv ${LITE_JAVA_PATH}/native/libs/linux_x86/
-    cp ./${pkg_name}/runtime/lib/*.so* ${LITE_JAVA_PATH}/java/linux_x86/libs/
-    cp ./${pkg_name}/runtime/lib/*.so* ${LITE_JAVA_PATH}/native/libs/linux_x86/
-    local train_so=$pkg_name/runtime/lib/libmindspore-lite-train.so
+    rm -rf ${PKG_NAME}
+    tar -zxf ${INSTALL_PREFIX}/${PKG_NAME}.tar.gz
+    rm -rf ${LITE_JAVA_PATH}/java/${NATIVE_PATH_ARCH}/libs/   && mkdir -pv ${LITE_JAVA_PATH}/java/${NATIVE_PATH_ARCH}/libs/
+    rm -rf ${LITE_JAVA_PATH}/native/libs/${NATIVE_PATH_ARCH}/ && mkdir -pv ${LITE_JAVA_PATH}/native/libs/${NATIVE_PATH_ARCH}/
+    cp ./${PKG_NAME}/runtime/lib/*.so* ${LITE_JAVA_PATH}/java/${NATIVE_PATH_ARCH}/libs/
+    cp ./${PKG_NAME}/runtime/lib/*.so* ${LITE_JAVA_PATH}/native/libs/${NATIVE_PATH_ARCH}/
+    local train_so=${PKG_NAME}/runtime/lib/libmindspore-lite-train.so
     if [ ! -f "$train_so" ]; then
-        echo "not exist"
+        echo "libmindspore-lite-train.so so not exist"
         is_train=off
     fi
     if [[ "X$is_train" = "Xon" ]]; then
-        cp ./${pkg_name}/runtime/third_party/libjpeg-turbo/lib/*.so* ${LITE_JAVA_PATH}/java/linux_x86/libs/
-        cp ./${pkg_name}/runtime/third_party/libjpeg-turbo/lib/*.so* ${LITE_JAVA_PATH}/native/libs/linux_x86/
+        cp ./${PKG_NAME}/runtime/third_party/libjpeg-turbo/lib/*.so* ${LITE_JAVA_PATH}/java/${NATIVE_PATH_ARCH}/libs/
+        cp ./${PKG_NAME}/runtime/third_party/libjpeg-turbo/lib/*.so* ${LITE_JAVA_PATH}/native/libs/${NATIVE_PATH_ARCH}/
     fi
     # build jni so
     cd ${BASEPATH}/mindspore/lite/build
     rm -rf java/jni && mkdir -pv java/jni
     cd java/jni
-    cmake ${X86_JNI_CMAKE_ARGS} -DSUPPORT_TRAIN=${is_train} "${LITE_JAVA_PATH}/native/"
+    echo "cmake ${JNI_CMAKE_ARGS} -DSUPPORT_TRAIN=${is_train} ${LITE_JAVA_PATH}/native/"
+    cmake ${JNI_CMAKE_ARGS} -DSUPPORT_TRAIN=${is_train} "${LITE_JAVA_PATH}/native/"
     make -j$THREAD_NUM
     if [[ $? -ne 0 ]]; then
-        echo "---------------- mindspore lite: build jni x86_64 failed----------------"
+        echo "---------------- mindspore lite: build jni ${local_lite_platform} failed----------------"
         exit 1
     fi
-    cp ./libmindspore-lite-jni.so ${LITE_JAVA_PATH}/java/linux_x86/libs/
-    cp ./libmindspore-lite-jni.so ${LITE_JAVA_PATH}/native/libs/linux_x86/
-    cp ./libmindspore-lite-jni.so ${INSTALL_PREFIX}/${pkg_name}/runtime/lib/
+    rm -f ${LITE_JAVA_PATH}/src/main/resources/com/mindspore/lite/${RESOURCE_PATH_ARCH}/*.so*
+    cp ./libmindspore-lite-jni.so ${LITE_JAVA_PATH}/java/${NATIVE_PATH_ARCH}/libs/
+    cp ./libmindspore-lite-jni.so ${LITE_JAVA_PATH}/native/libs/${NATIVE_PATH_ARCH}/
+    cp ./libmindspore-lite-jni.so ${INSTALL_PREFIX}/${PKG_NAME}/runtime/lib/
+    cp ${BASEPATH}/output/tmp/${PKG_NAME}/runtime/lib/*.so ${LITE_JAVA_PATH}/src/main/resources/com/mindspore/lite/${RESOURCE_PATH_ARCH}/
+    LIB_GLOG="libglog.so*"
+    if [ -f "`echo ${BASEPATH}/output/tmp/${PKG_NAME}/runtime/third_party/glog/${LIB_GLOG}`" ]; then
+      cp ${BASEPATH}/output/tmp/${PKG_NAME}/runtime/third_party/glog/libglog.so* ${LITE_JAVA_PATH}/src/main/resources/com/mindspore/lite/${RESOURCE_PATH_ARCH}/libglog.so
+    fi
+    LIB_JPEG="libjpeg.so*"
+    if [ -f "`echo ${BASEPATH}/output/tmp/${PKG_NAME}/runtime/third_party/libjpeg-turbo/lib/${LIB_JPEG}`" ]; then
+      cp ${BASEPATH}/output/tmp/${PKG_NAME}/runtime/third_party/libjpeg-turbo/lib/${LIB_JPEG} ${LITE_JAVA_PATH}/src/main/resources/com/mindspore/lite/${RESOURCE_PATH_ARCH}/libjpeg.so
+    fi
+    LIB_TURBOJPEG="libturbojpeg.so*"
+    if [ -f "`echo ${BASEPATH}/output/tmp/${PKG_NAME}/runtime/third_party/libjpeg-turbo/lib/${LIB_TURBOJPEG}`" ]; then
+      cp ${BASEPATH}/output/tmp/${PKG_NAME}/runtime/third_party/libjpeg-turbo/lib/${LIB_TURBOJPEG} ${LITE_JAVA_PATH}/src/main/resources/com/mindspore/lite/${RESOURCE_PATH_ARCH}/libturbojpeg.so
+    fi
     if [[ "X$is_train" = "Xon" ]]; then
-        cp ./libmindspore-lite-train-jni.so ${LITE_JAVA_PATH}/java/linux_x86/libs/
-        cp ./libmindspore-lite-train-jni.so ${LITE_JAVA_PATH}/native/libs/linux_x86/
-        cp ./libmindspore-lite-train-jni.so ${INSTALL_PREFIX}/${pkg_name}/runtime/lib/
+      cp ./libmindspore-lite-train-jni.so ${LITE_JAVA_PATH}/java/${NATIVE_PATH_ARCH}/libs/
+      cp ./libmindspore-lite-train-jni.so ${LITE_JAVA_PATH}/native/libs/${NATIVE_PATH_ARCH}/
+      cp ./libmindspore-lite-train-jni.so ${INSTALL_PREFIX}/${PKG_NAME}/runtime/lib/
+      cp ./libmindspore-lite-train-jni.so ${LITE_JAVA_PATH}/src/main/resources/com/mindspore/lite/${RESOURCE_PATH_ARCH}/
     fi
 
     cd ${LITE_JAVA_PATH}/java
     rm -rf gradle .gradle gradlew gradlew.bat
-    local gradle_version=`gradle --version | grep Gradle | awk '{print$2}'`
+    local gradle_version=""
+    gradle_version=`gradle --version | grep Gradle | awk '{print$2}'`
     if [[ ${gradle_version} == '6.6.1' ]]; then
       gradle_command=gradle
     else
@@ -101,40 +133,83 @@ build_lite_x86_64_jni_and_jar() {
     # build java common
     ${gradle_command} clean -p ${LITE_JAVA_PATH}/java/common
     ${gradle_command} build -p ${LITE_JAVA_PATH}/java/common
-    cp ${LITE_JAVA_PATH}/java/common/build/libs/mindspore-lite-java-common.jar ${LITE_JAVA_PATH}/java/linux_x86/libs/
+    cp ${LITE_JAVA_PATH}/java/common/build/libs/mindspore-lite-java-common.jar ${LITE_JAVA_PATH}/java/${NATIVE_PATH_ARCH}/libs/
 
     # build java fl_client
     if [[ "X$is_train" = "Xon" ]]; then
         ${gradle_command} clean -p ${LITE_JAVA_PATH}/java/fl_client
         ${gradle_command} createFlatBuffers -p ${LITE_JAVA_PATH}/java/fl_client
-        ${gradle_command} build -p ${LITE_JAVA_PATH}/java/fl_client
+        ${gradle_command} build -p ${LITE_JAVA_PATH}/java/fl_client -x test
         ${gradle_command} clearJar -p ${LITE_JAVA_PATH}/java/fl_client
         ${gradle_command} flReleaseJarX86 --rerun-tasks -p ${LITE_JAVA_PATH}/java/fl_client
-        cp ${LITE_JAVA_PATH}/java/fl_client/build/libs/jarX86/mindspore-lite-java-flclient.jar ${INSTALL_PREFIX}/${pkg_name}/runtime/lib/
+        cp ${LITE_JAVA_PATH}/java/fl_client/build/libs/jarX86/mindspore-lite-java-flclient.jar ${INSTALL_PREFIX}/${PKG_NAME}/runtime/lib/
         rm -rf ${LITE_JAVA_PATH}/java/fl_client/.gradle ${LITE_JAVA_PATH}/java/fl_client/src/main/java/mindspore
     fi
 
     # build jar
     ${gradle_command} clean -p ${LITE_JAVA_PATH}/
     if [[ "${ENABLE_ASAN}" == "ON" || "${ENABLE_ASAN}" == "on" ]] ; then
-      ${gradle_command} releaseJar -p ${LITE_JAVA_PATH}/ -x test
+      ${gradle_command} releaseJar -p ${LITE_JAVA_PATH}/ -x test --info
     else
       if [[ "${MSLITE_ENABLE_TESTCASES}" == "ON" || "${MSLITE_ENABLE_TESTCASES}" == "on" ]] ; then
-          export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${LITE_JAVA_PATH}/native/libs/linux_x86/
-          ${gradle_command} releaseJar -p ${LITE_JAVA_PATH}/
+          export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${LITE_JAVA_PATH}/native/libs/${NATIVE_PATH_ARCH}/
+          ${gradle_command} releaseJar -p ${LITE_JAVA_PATH}/ --info
       else
-           ${gradle_command} releaseJar -p ${LITE_JAVA_PATH}/ -x test
+           ${gradle_command} releaseJar -p ${LITE_JAVA_PATH}/ -x test --info
       fi
     fi
-    cp ${LITE_JAVA_PATH}/build/lib/jar/*.jar ${INSTALL_PREFIX}/${pkg_name}/runtime/lib/
+    cp ${LITE_JAVA_PATH}/build/lib/jar/*.jar ${INSTALL_PREFIX}/${PKG_NAME}/runtime/lib/
 
     # package
     cd ${INSTALL_PREFIX}
-    rm -rf ${pkg_name}.tar.gz ${pkg_name}.tar.gz.sha256
-    tar czf ${pkg_name}.tar.gz ${pkg_name}
-    sha256sum ${pkg_name}.tar.gz > ${pkg_name}.tar.gz.sha256
-    rm -rf ${LITE_JAVA_PATH}/java/linux_x86/libs/
-    rm -rf ${LITE_JAVA_PATH}/native/libs/linux_x86/
+    rm -rf ${PKG_NAME}.tar.gz ${PKG_NAME}.tar.gz.sha256
+    tar czf ${PKG_NAME}.tar.gz ${PKG_NAME}
+    sha256sum ${PKG_NAME}.tar.gz > ${PKG_NAME}.tar.gz.sha256
+    rm -rf ${LITE_JAVA_PATH}/java/${NATIVE_PATH_ARCH}/libs/
+    rm -rf ${LITE_JAVA_PATH}/native/libs/${NATIVE_PATH_ARCH}/
+    echo "---------------- mindspore lite jni and jar: build success ----------------"
+}
+
+build_python_wheel_package() {
+  local python_version=`python -V 2>&1 | awk '{print $2}' | awk -F '.' '{print $1}'`
+  if [[ "${python_version}" == "3" ]]; then
+    cd ${BASEPATH}/mindspore/lite/build/
+    local lite_wrapper_so=`ls python/*.so`
+    if [ ! -f "${lite_wrapper_so}" ]; then
+      return 0
+    fi
+    mkdir -pv package/mindspore_lite/lib/
+    cp ../python/api/* package/mindspore_lite/
+    cp src/*.so package/mindspore_lite/lib/
+    local pkg_name=mindspore-lite-${VERSION_STR}-linux-$1
+    if [[ "$1" == "x86_64" ]]; then
+      local pkg_name=mindspore-lite-${VERSION_STR}-linux-x64
+    fi
+    if [ -d "${INSTALL_PREFIX}/${pkg_name}/runtime/third_party/glog" ]; then
+      cp ${INSTALL_PREFIX}/${pkg_name}/runtime/third_party/glog/*.so* package/mindspore_lite/lib/
+    fi
+    if [ -d "${INSTALL_PREFIX}/${pkg_name}/tools/converter/lib" ]; then
+      cp ${INSTALL_PREFIX}/${pkg_name}/tools/converter/lib/*.so* package/mindspore_lite/lib/
+    fi
+    cp python/*.so package/mindspore_lite/lib/
+    cp .commit_id package/mindspore_lite/
+    echo "__version__ = '${VERSION_STR}'" > package/mindspore_lite/version.py
+    cp ../python/setup.py  package/
+    export TOP_DIR=${BASEPATH}
+    cd package
+    python setup.py bdist_wheel
+    local minor_version=`python -V 2>&1 | awk '{print $2}' | awk -F '.' '{print $2}'`
+    local py_tags="cp${python_version}${minor_version}-cp${python_version}${minor_version}"
+    if [[ "${minor_version}" == "7" ]]; then
+      py_tags="cp37-cp37m"
+    fi
+    local whl_name=mindspore-lite-${VERSION_STR}-${py_tags}-linux_$1.whl
+    cp dist/mindspore_lite-*.whl ${BASEPATH}/output/${whl_name}
+    cd ${BASEPATH}/output/
+    sha256sum ${whl_name} > ${whl_name}.sha256
+  else
+    echo -e "\e[31mPython3 not found, so Python API will not be compiled. \e[0m"
+  fi
 }
 
 build_lite() {
@@ -166,7 +241,7 @@ build_lite() {
       CMAKE_TOOLCHAIN_FILE=${BASEPATH}/cmake/lite_ios.cmake
     fi
 
-    BRANCH_NAME=nnie_3516_master_dev
+    BRANCH_NAME=nnie_3516_master_dev5
     if [[ ("${MSLITE_REGISTRY_DEVICE}" == "Hi3516D" || "${TOOLCHAIN_NAME}" == "himix200") && "${local_lite_platform}" == "arm32" ]]; then
       TOOLCHAIN_NAME="himix200"
       MSLITE_REGISTRY_DEVICE=Hi3516D
@@ -206,6 +281,7 @@ build_lite() {
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_FP16=off -DMSLITE_ENABLE_TRAIN=off -DMSLITE_GPU_BACKEND=off"
       else
         checkndk
+        export PATH=${ANDROID_NDK}/toolchains/llvm/prebuilt/linux-x86_64/bin:${ANDROID_NDK}/toolchains/arm-linux-androideabi-4.9/prebuilt/linux-x86_64/bin:${PATH}
         CMAKE_TOOLCHAIN_FILE=${ANDROID_NDK}/build/cmake/android.toolchain.cmake
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=lite_cv"
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_FP16=on"
@@ -233,10 +309,9 @@ build_lite() {
           LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
           LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_TRAIN=off"
           LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_GPU_BACKEND=off"
-          LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_CONVERTER=off"
-          ARM64_COMPILE_CONVERTER=ON
         else
           checkndk
+          export PATH=${ANDROID_NDK}/toolchains/llvm/prebuilt/linux-x86_64/bin:${ANDROID_NDK}/toolchains/arm-linux-androideabi-4.9/prebuilt/linux-x86_64/bin:${PATH}
           CMAKE_TOOLCHAIN_FILE=${ANDROID_NDK}/build/cmake/android.toolchain.cmake
           LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DANDROID_NATIVE_API_LEVEL=19 -DANDROID_NDK=${ANDROID_NDK} -DANDROID_ABI=arm64-v8a -DANDROID_TOOLCHAIN_NAME=aarch64-linux-android-clang -DANDROID_STL=${MSLITE_ANDROID_STL}"
           LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=lite_cv"
@@ -248,13 +323,17 @@ build_lite() {
          pkg_name=mindspore-lite-${VERSION_STR}-ios-simulator
          CMAKE_TOOLCHAIN_FILE=${BASEPATH}/cmake/lite_ios.cmake
          LITE_CMAKE_ARGS=`echo $LITE_CMAKE_ARGS | sed 's/-DCMAKE_BUILD_TYPE=Debug/-DCMAKE_BUILD_TYPE=Release/g'`
-         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DPLATFORM=SIMULATOR64 -DPLATFORM_ARM64=off -DENABLE_NEON=off -DMSLITE_ENABLE_TRAIN=off -DMSLITE_GPU_BACKEND=off -DMSLITE_ENABLE_NPU=off -DMSLITE_MINDDATA_IMPLEMENT=off -DMSLITE_ENABLE_V0=on"
+         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DPLATFORM=SIMULATOR64 -DPLATFORM_ARM64=off -DENABLE_NEON=off -DMSLITE_ENABLE_TRAIN=off -DMSLITE_GPU_BACKEND=off -DMSLITE_ENABLE_NPU=off -DMSLITE_MINDDATA_IMPLEMENT=off"
          LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_TOOLS=off -DMSLITE_ENABLE_CONVERTER=off"
          LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -G Xcode .."
       else
         if [[ "${machine}" == "aarch64" ]]; then
           echo "Use the '-I arm64' command when compiling MindSpore Lite on an aarch64 architecture system."
           exit 1
+        fi
+        if [[ "${MSLITE_MICRO_PLATFORM}" == cortex-m* ]]; then
+          CMAKE_TOOLCHAIN_FILE=${BASEPATH}/mindspore/lite/cmake/cortex-m7.toolchain.cmake
+          LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DTOOLCHAIN_NAME=cortex-m7"
         fi
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=lite_cv"
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DPLATFORM_X86_64=on"
@@ -296,19 +375,21 @@ build_lite() {
           make install
         fi
       fi
-      if [[ "X$ARM64_COMPILE_CONVERTER" == "XON" ]]; then
-        LITE_CMAKE_ARGS=`echo $LITE_CMAKE_ARGS | sed 's/-DMSLITE_ENABLE_FP16=on/-DMSLITE_ENABLE_FP16=off/g'`
-        LITE_CMAKE_ARGS=`echo $LITE_CMAKE_ARGS | sed 's/-DMSLITE_ENABLE_CONVERTER=off/-DMSLITE_ENABLE_CONVERTER=on/g'`
-        echo "cmake ${LITE_CMAKE_ARGS} ${BASEPATH}/mindspore/lite"
-        cmake ${LITE_CMAKE_ARGS} "${BASEPATH}/mindspore/lite"
-        cmake --build "${BASEPATH}/mindspore/lite/build" --target converter_lite -j$THREAD_NUM
-        make install
-      fi
       make package
-      if [[ "${local_lite_platform}" == "x86_64" ]]; then
+      if [[ "${local_lite_platform}" == "x86_64" && "X$CMAKE_TOOLCHAIN_FILE" == "X" ]]; then
+        build_python_wheel_package "x86_64"
         if [ "${JAVA_HOME}" ]; then
-            echo -e "\e[31mJAVA_HOME=$JAVA_HOME  \e[0m"
-            build_lite_x86_64_jni_and_jar $1
+          echo -e "\e[31mJAVA_HOME=$JAVA_HOME  \e[0m"
+          build_lite_jni_and_jar "${CMAKE_ARGS}" "x86_64"
+        else
+            echo -e "\e[31mJAVA_HOME is not set, so jni and jar packages will not be compiled \e[0m"
+            echo -e "\e[31mIf you want to compile the JAR package, please set $JAVA_HOME. For example: export JAVA_HOME=/usr/lib/jvm/java-1.8.0-openjdk-amd64 \e[0m"
+        fi
+      elif [[ "${local_lite_platform}" == "arm64" ]] && [[ "${machine}" == "aarch64" ]]; then
+        build_python_wheel_package "aarch64"
+        if [ "${JAVA_HOME}" ]; then
+          echo -e "\e[31mJAVA_HOME=$JAVA_HOME  \e[0m"
+          build_lite_jni_and_jar "${CMAKE_ARGS}" "aarch64"
         else
             echo -e "\e[31mJAVA_HOME is not set, so jni and jar packages will not be compiled \e[0m"
             echo -e "\e[31mIf you want to compile the JAR package, please set $JAVA_HOME. For example: export JAVA_HOME=/usr/lib/jvm/java-1.8.0-openjdk-amd64 \e[0m"
@@ -481,7 +562,8 @@ build_aar() {
     fi
     cd ${LITE_JAVA_PATH}/java
     rm -rf gradle .gradle gradlew gradlew.bat
-    local gradle_version=`gradle --version | grep Gradle | awk '{print$2}'`
+    local gradle_version=""
+    gradle_version=`gradle --version | grep Gradle | awk '{print$2}'`
     if [[ ${gradle_version} == '6.6.1' ]]; then
       gradle_command=gradle
     else
@@ -509,7 +591,7 @@ build_aar() {
     if [[ "X$is_train" = "Xon" ]]; then
         ${gradle_command} clean -p ${LITE_JAVA_PATH}/java/fl_client
         ${gradle_command} createFlatBuffers -p ${LITE_JAVA_PATH}/java/fl_client
-        ${gradle_command} build -p ${LITE_JAVA_PATH}/java/fl_client
+        ${gradle_command} build -p ${LITE_JAVA_PATH}/java/fl_client -x test
         ${gradle_command} clearJar -p ${LITE_JAVA_PATH}/java/fl_client
         ${gradle_command} flReleaseJarAAR --rerun-tasks -p ${LITE_JAVA_PATH}/java/fl_client
         cp ${LITE_JAVA_PATH}/java/fl_client/build/libs/jarAAR/mindspore-lite-java-flclient.jar ${LITE_JAVA_PATH}/java/app/libs
@@ -538,7 +620,107 @@ update_submodule()
   git submodule update --init graphengine
   cd "${BASEPATH}/graphengine"
   git submodule update --init metadef
+  cd "${BASEPATH}"
 }
+
+build_lite_x86_64_aarch64_jar()
+{
+  echo "build_lite_x86_64_aarch64_jar start."
+  if [[ ! -f ${SERVER_X86_64_PACKAGE_FILE} ]] || [[ ! -f ${SERVER_AARCH64_PACKAGE_FILE} ]]; then
+    echo "x86_64_package aarch64_package file not exist."
+    exit 1
+  fi
+
+  local x86_64_base_path=""
+  x86_64_base_path=${SERVER_X86_64_PACKAGE_FILE%/*}
+  local aarch64_base_path=""
+  aarch64_base_path=${SERVER_AARCH64_PACKAGE_FILE%/*}
+  echo "x86_64_base_path: "${x86_64_base_path}
+  echo "aarch64_base_path: "${aarch64_base_path}
+
+  local x86_64_package_name=""
+  local aarch64_package_name=""
+  x86_64_package_name=`basename ${SERVER_X86_64_PACKAGE_FILE} '.tar.gz'`
+  aarch64_package_name=`basename ${SERVER_AARCH64_PACKAGE_FILE} '.tar.gz'`
+  echo "x86_64_package_name: "${x86_64_package_name}
+  echo "aarch64_package_name: "${aarch64_package_name}
+
+  # unzip tar.gz, extract native libs(libmindspore-lite.so,libmindspore-lite-jni.so)
+  rm -rf ${x86_64_base_path}/tmp ${aarch64_base_path}/tmp
+  mkdir ${x86_64_base_path}/tmp ${aarch64_base_path}/tmp
+  tar -zxvf ${SERVER_X86_64_PACKAGE_FILE} -C ${x86_64_base_path}/tmp
+  tar -zxvf ${SERVER_AARCH64_PACKAGE_FILE} -C ${aarch64_base_path}/tmp
+
+  LITE_JAVA_PATH=${LITE_BASEPATH}/java
+  local LITE_JAVA_NATIVE_RESOURCE_PATH=${LITE_JAVA_PATH}/src/main/resources/com/mindspore/lite
+  rm -f ${LITE_JAVA_NATIVE_RESOURCE_PATH}/linux_x86_64/*.so*
+  rm -f ${LITE_JAVA_NATIVE_RESOURCE_PATH}/linux_aarch64/*.so*
+  cp ${x86_64_base_path}/tmp/${x86_64_package_name}/runtime/lib/libmindspore-lite.so ${LITE_JAVA_NATIVE_RESOURCE_PATH}/linux_x86_64/
+  cp ${x86_64_base_path}/tmp/${x86_64_package_name}/runtime/lib/libmindspore-lite-jni.so ${LITE_JAVA_NATIVE_RESOURCE_PATH}/linux_x86_64/
+  cp ${aarch64_base_path}/tmp/${aarch64_package_name}/runtime/lib/libmindspore-lite.so ${LITE_JAVA_NATIVE_RESOURCE_PATH}/linux_aarch64/
+  cp ${aarch64_base_path}/tmp/${aarch64_package_name}/runtime/lib/libmindspore-lite-jni.so ${LITE_JAVA_NATIVE_RESOURCE_PATH}/linux_aarch64/
+
+  if [ -f "${x86_64_base_path}/tmp/${x86_64_package_name}/runtime/third_party/glog/libglog.so.0" ]; then
+    cp ${x86_64_base_path}/tmp/${x86_64_package_name}/runtime/third_party/glog/libglog.so* ${LITE_JAVA_NATIVE_RESOURCE_PATH}/linux_x86_64/libglog.so
+  fi
+
+  if [ -f "${aarch64_base_path}/tmp/${aarch64_package_name}/runtime/third_party/glog/libglog.so.0" ]; then
+    cp ${aarch64_base_path}/tmp/${aarch64_package_name}/runtime/third_party/glog/libglog.so* ${LITE_JAVA_NATIVE_RESOURCE_PATH}/linux_aarch64/libglog.so
+  fi
+  # compile jar package
+  rm -rf ${LITE_JAVA_PATH}/build
+  # build jar
+  local gradle_version=""
+  gradle_version=`gradle --version | grep Gradle | awk '{print$2}'`
+  if [[ ${gradle_version} == '6.6.1' ]]; then
+    gradle_command=gradle
+  else
+    gradle wrapper --gradle-version 6.6.1 --distribution-type all
+    gradle_command=${LITE_JAVA_PATH}/java/gradlew
+  fi
+
+  ${gradle_command} clean -p ${LITE_JAVA_PATH}/
+  if [[ "${ENABLE_ASAN}" == "ON" || "${ENABLE_ASAN}" == "on" ]] ; then
+    ${gradle_command} releaseJar -p ${LITE_JAVA_PATH}/ -x test --info
+  else
+    if [[ "${MSLITE_ENABLE_TESTCASES}" == "ON" || "${MSLITE_ENABLE_TESTCASES}" == "on" ]] ; then
+        export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${LITE_JAVA_PATH}/native/libs/linux_x86/
+        ${gradle_command} releaseJar -p ${LITE_JAVA_PATH}/ --info
+    else
+         ${gradle_command} releaseJar -p ${LITE_JAVA_PATH}/ -x test --info
+    fi
+  fi
+  echo "compile jar success."
+
+  # update jar package, compress tar.gz, update tar.gz
+  cp ${LITE_JAVA_PATH}/build/lib/jar/mindspore-lite-java.jar ${x86_64_base_path}/tmp/${x86_64_package_name}/runtime/lib/ -f
+  cp ${LITE_JAVA_PATH}/build/lib/jar/mindspore-lite-java.jar ${aarch64_base_path}/tmp/${aarch64_package_name}/runtime/lib/ -f
+
+  cd ${x86_64_base_path}/tmp
+  tar -zcvf ${x86_64_package_name}.tar.gz ${x86_64_package_name}/
+  sha256sum ${x86_64_package_name}.tar.gz > ${x86_64_package_name}.tar.gz.sha256
+  rm -f ../${x86_64_package_name}.tar.gz ../${x86_64_package_name}.tar.gz.sha256
+  mv ${x86_64_package_name}.tar.gz ../
+  mv ${x86_64_package_name}.tar.gz.sha256 ../
+
+  cd ${aarch64_base_path}/tmp
+  tar -zcvf ${aarch64_package_name}.tar.gz ${aarch64_package_name}/
+  sha256sum ${aarch64_package_name}.tar.gz > ${aarch64_package_name}.tar.gz.sha256
+  rm -f ../${aarch64_package_name}.tar.gz ../${aarch64_package_name}.tar.gz.sha256
+  mv ${aarch64_package_name}.tar.gz ../
+  mv ${aarch64_package_name}.tar.gz.sha256 ../
+
+  cd ${LITE_BASEPATH}
+  rm -rf ${x86_64_base_path}/tmp
+  rm -rf ${aarch64_base_path}/tmp
+  java -version
+}
+
+LITE_BASEPATH=$(cd "$(dirname $0)"; pwd)
+echo "LITE_BASEPATH="${LITE_BASEPATH}
+if [[ -z "${BASEPATH}" ]]; then
+  BASEPATH=${LITE_BASEPATH}/../..
+fi
 
 INSTALL_PREFIX=${BASEPATH}/output/tmp
 LITE_JAVA_PATH=${BASEPATH}/mindspore/lite/java
@@ -548,16 +730,19 @@ fi
 
 CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_VERBOSE=${ENABLE_VERBOSE}"
 if [[ "${DEBUG_MODE}" == "on" ]]; then
-    CMAKE_ARGS="-DCMAKE_BUILD_TYPE=Debug "
+    CMAKE_ARGS="${CMAKE_ARGS} -DCMAKE_BUILD_TYPE=Debug "
 else
-    CMAKE_ARGS="-DCMAKE_BUILD_TYPE=Release "
+    CMAKE_ARGS="${CMAKE_ARGS} -DCMAKE_BUILD_TYPE=Release "
 fi
-if [[ "X$ENABLE_GITEE" = "Xon" ]]; then
-    CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_GITEE=ON"
+
+if [[ "X$ENABLE_FAST_HASH_TABLE" == "Xon" ]]; then
+    CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_FAST_HASH_TABLE=ON"
+else
+    CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_FAST_HASH_TABLE=OFF"
 fi
 
 get_version
-CMAKE_ARGS="${CMAKE_ARGS} -DMS_VERSION_MAJOR=${VERSION_MAJOR} -DMS_VERSION_MINOR=${VERSION_MINOR} -DMS_VERSION_REVISION=${VERSION_REVISION}"
+CMAKE_ARGS="${CMAKE_ARGS} -DVERSION_STR=${VERSION_STR}"
 
 if [[ "X$LITE_ENABLE_AAR" = "Xon" ]]; then
     build_aar
@@ -565,4 +750,8 @@ elif [[ "X$LITE_PLATFORM" != "X" ]]; then
     build_lite
 else
     echo "Invalid parameter"
+fi
+
+if [[ -n "${SERVER_X86_64_PACKAGE_FILE}" ]] && [[ -n "${SERVER_AARCH64_PACKAGE_FILE}" ]]; then
+    build_lite_x86_64_aarch64_jar
 fi

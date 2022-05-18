@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -20,19 +20,24 @@ from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
 from .optimizer import Optimizer, _apply_decay, _grad_scale
 from .optimizer import opt_init_args_register
+from ._dist_optimizer_registry import _register_dist_optimizer
 
 _ftrl_opt = C.MultitypeFuncGraph("ftrl_opt")
 
 
 @_ftrl_opt.register("Function", "Function", "Function", "Function", "Number", "Number", "Number", "Tensor", "Tensor",
-                    "RowTensor", "Tensor", "Tensor", "Bool", "Bool")
+                    "RowTensor", "Tensor", "Tensor", "Bool", "Bool",
+                    "Function", "Bool", "Function", "Bool")
 def _tensor_run_opt_with_sparse(opt, spars_opt, push, pull, l1, l2, lr_power, learning_rate, linear,
-                                gradient, weight, moment, ps_parameter, cache_enable):
+                                gradient, weight, moment, ps_parameter, cache_enable,
+                                distributed_opt, use_flag, distributed_sparse_opt, use_sparse_flag):
     """Apply sparse ftrl optimizer to the weight parameter when the gradient is sparse."""
     success = True
     indices = gradient.indices
     values = gradient.values
-    if ps_parameter and not cache_enable:
+    if use_sparse_flag:
+        success = F.depend(success, distributed_sparse_opt(weight, moment, linear, values, indices))
+    elif ps_parameter and not cache_enable:
         op_shape = P.Shape()
         shapes = (op_shape(weight), op_shape(moment), op_shape(linear), op_shape(values), op_shape(indices))
         success = F.depend(success, pull(push((values, indices), shapes), weight))
@@ -42,12 +47,16 @@ def _tensor_run_opt_with_sparse(opt, spars_opt, push, pull, l1, l2, lr_power, le
 
 
 @_ftrl_opt.register("Function", "Function", "Function", "Function", "Number", "Number", "Number", "Tensor", "Tensor",
-                    "Tensor", "Tensor", "Tensor", "Bool", "Bool")
+                    "Tensor", "Tensor", "Tensor", "Bool", "Bool",
+                    "Function", "Bool", "Function", "Bool")
 def _tensor_run_opt(opt, spars_opt, push, pull, l1, l2, lr_power, learning_rate, linear,
-                    gradient, weight, moment, ps_parameter, cache_enable):
+                    gradient, weight, moment, ps_parameter, cache_enable,
+                    distributed_opt, use_flag, distributed_sparse_opt, use_sparse_flag):
     """Apply ftrl optimizer to the weight parameter."""
     success = True
-    if ps_parameter and not cache_enable:
+    if use_flag:
+        success = F.depend(success, distributed_opt(weight, moment, linear, gradient, learning_rate, l1, l2, lr_power))
+    elif ps_parameter and not cache_enable:
         op_shape = P.Shape()
         success = F.depend(success, pull(push((gradient, learning_rate, l1, l2, lr_power),
                                               (op_shape(weight), op_shape(moment), op_shape(linear))), weight))
@@ -122,7 +131,11 @@ class FTRL(Optimizer):
             - lr: Using different learning rate by grouping parameters is currently not supported.
 
             - weight_decay: Optional. If "weight_decay" in the keys, the value of corresponding weight decay
-              will be used. If not, the `weight_decay` in the optimizer will be used.
+              will be used. If not, the `weight_decay` in the optimizer will be used. It should be noted that weight
+              decay can be a constant value or a Cell. It is a Cell only when dynamic weight decay is applied. Dynamic
+              weight decay is similar to dynamic learning rate, users need to customize a weight decay schedule only
+              with global step as input, and during training, the optimizer calls the instance of WeightDecaySchedule
+              to get the weight decay value of current step.
 
             - grad_centralization: Optional. Must be Boolean. If "grad_centralization" is in the keys, the set value
               will be used. If not, the `grad_centralization` is False by default. This configuration only works on the
@@ -147,8 +160,14 @@ class FTRL(Optimizer):
             `FixedLossScaleManager` is set to False, then this value needs to be the same as the `loss_scale` in
             `FixedLossScaleManager`. Refer to class :class:`mindspore.FixedLossScaleManager` for more details.
             Default: 1.0.
-        weight_decay (Union[float, int]): Weight decay value to multiply weight, must be zero or positive value.
-            Default: 0.0.
+        weight_decay (Union[float, int, Cell]): Weight decay (L2 penalty). Default: 0.0.
+
+            - float: The fixed weight decay value. Must be equal to or greater than 0.
+
+            - int: The fixed weight decay value. Must be equal to or greater than 0. It will be converted to float.
+
+            - Cell: Weight decay is dynamic. During training, the optimizer calls the instance of
+              the Cell with step as the input to get the weight decay value of current step.
 
     Inputs:
         - **grads** (tuple[Tensor]) - The gradients of `params` in the optimizer, the shape is the same as the `params`
@@ -202,14 +221,14 @@ class FTRL(Optimizer):
                              f"in FTRL, they should all be false, but got dynamic learning rate {self.dynamic_lr} and"
                              f" group learning rate {self.is_group_lr}.")
         _check_param(initial_accum, lr_power, l1, l2, use_locking, self.cls_name)
-        self.moments = self.parameters.clone(prefix="moments", init=initial_accum)
-        self.linear = self.parameters.clone(prefix="linear", init='zeros')
+        self.moments = self._parameters.clone(prefix="moments", init=initial_accum)
+        self.linear = self._parameters.clone(prefix="linear", init='zeros')
         self.l1 = l1
         self.l2 = l2
         self.lr = learning_rate
         self.lr_power = lr_power
         if not self.is_group:
-            self.decay_flags = tuple((lambda: True)() for x in self.parameters)
+            self.decay_flags = tuple((lambda: True)() for x in self._parameters)
         self.opt = P.ApplyFtrl(use_locking=use_locking)
         self.use_locking = use_locking
         self.sparse_opt = P.SparseApplyFtrl(learning_rate, l1, l2, lr_power, use_locking=use_locking)
@@ -221,10 +240,13 @@ class FTRL(Optimizer):
         self._ps_push.add_prim_attr("l2", l2)
         self._ps_push.add_prim_attr("lr_power", lr_power)
 
+        self._init_distributed_opts(use_locking, learning_rate, l1, l2, lr_power)
+
     def construct(self, grads):
-        params = self.parameters
+        params = self._parameters
         moments = self.moments
         linear = self.linear
+        grads = self.flatten_gradients(grads)
         grads = self.decay_weight(grads)
         grads = self.gradients_centralization(grads)
         grads = self.scale_grad(grads)
@@ -233,7 +255,9 @@ class FTRL(Optimizer):
 
         success = self.map_(F.partial(_ftrl_opt, self.opt, self.sparse_opt, self._ps_push, self._ps_pull,
                                       self.l1, self.l2, self.lr_power, lr),
-                            linear, grads, params, moments, self.ps_parameters, self.cache_enable)
+                            linear, grads, params, moments, self.ps_parameters, self.cache_enable,
+                            self.distributed_opts, self.use_distributed_opt_flags,
+                            self.distributed_sparse_opts, self.use_distributed_sparse_opt_flags)
         return success
 
     @Optimizer.target.setter
@@ -257,3 +281,31 @@ class FTRL(Optimizer):
             self.sparse_opt = P.SparseApplyFtrl(self.lr, self.l1, self.l2, self.lr_power, self.use_locking)
 
         self._target = value
+
+    def _init_distributed_opts(self, use_locking, learning_rate, l1, l2, lr_power):
+        self.distributed_opts, self.use_distributed_opt_flags =\
+        self.get_distributed_optimizer_list("ftrl", use_locking=use_locking)
+        self.distributed_sparse_opts, self.use_distributed_sparse_opt_flags =\
+        self.get_distributed_optimizer_list("fused_sparse_ftrl", learning_rate,
+                                            l1, l2, lr_power, use_locking=use_locking)
+
+
+def create_distributed_ftrl(*args, **kwargs):
+    ftrl = P.ApplyFtrl(*args, **kwargs)
+    ftrl.add_prim_attr("gradient_type", "dense_gradient")
+    ftrl.add_prim_attr("parameter_input_index", 0)
+    ftrl.add_prim_attr("gradient_input_index", 3)
+    return ftrl
+
+
+def create_distributed_fused_sparse_ftrl(*args, **kwargs):
+    sparse_ftrl = P.FusedSparseFtrl(*args, **kwargs)
+    sparse_ftrl.add_prim_attr("gradient_type", "sparse_gradient")
+    sparse_ftrl.add_prim_attr("parameter_input_index", 0)
+    sparse_ftrl.add_prim_attr("gradient_input_index", 3)
+    sparse_ftrl.add_prim_attr("indices_input_index", 4)
+    return sparse_ftrl
+
+
+_register_dist_optimizer("ftrl", create_distributed_ftrl)
+_register_dist_optimizer("fused_sparse_ftrl", create_distributed_fused_sparse_ftrl)

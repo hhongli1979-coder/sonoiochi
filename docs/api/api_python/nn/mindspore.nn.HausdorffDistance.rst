@@ -19,7 +19,7 @@ mindspore.nn.HausdorffDistance
     - **distance_metric** (string)：支持如下三种距离计算方法："euclidean"、"chessboard" 或 "taxicab"。默认值："euclidean"。
     - **percentile** (float)：0到100之间的浮点数。指定最终返回的Hausdorff距离的百分位数。默认值：None。
     - **directed** (bool)：如果为True，为单向Hausdorff距离，只计算h(y_pred, y)距离；如果为False，为双向Hausdorff距离，计算max(h(y_pred, y), h(y, y_pred))。默认值：False。
-    - **crop** (bool)：是否裁剪输入图像，仅保留foregrounds。为了保证y_pred和y的shape匹配，使用(y_pred | y)，即两图像的并集来确定bounding box。默认值：True。
+    - **crop** (bool)：是否裁剪输入图像，仅保留目标区域。为了保证y_pred和y的shape匹配，使用(y_pred | y)，即两图像的并集来确定bounding box。默认值：True。
 
     .. py:method:: clear()
 
@@ -44,8 +44,11 @@ mindspore.nn.HausdorffDistance
 
         **参数：**
 
-        - inputs：`y_pred`、`y`  和 `label_idx`。`y_pred` 和 `y` 为Tensor， list或numpy.ndarray，`y_pred` 是预测的二值图像，`y` 是实际的二值图像。`label_idx` 的数据类型为int或float，表示像素点的类别值。
+        - **inputs** - `y_pred`、`y`  和 `label_idx`。`y_pred` 和 `y` 为Tensor， list或numpy.ndarray，`y_pred` 是预测的二值图像，`y` 是实际的二值图像。`label_idx` 的数据类型为int或float，表示像素点的类别值。
 
         **异常：**
 
         - **ValueError** - 输入的数量不等于3。
+        - **TypeError** - label_idx 的数据类型不是int或float。
+        - **ValueError** - label_idx 的值不在y_pred或y中。
+        - **ValueError** - y_pred 和 y 的shape不同。

@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-#include "transform/graph_ir/util.h"
+#include "include/transform/graph_ir/util.h"
 
 #include <utility>
 #include <map>
 
 #include "securec/include/securec.h"
-#include "utils/convert_utils.h"
-#include "utils/utils.h"
+#include "include/common/utils/convert_utils.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore {
 namespace transform {
@@ -365,7 +365,7 @@ MeTensorPtr TransformUtil::GenerateMeTensor(const GeTensorPtr &ge_tensor, const 
 
   // Use memcpy here, not memcpy_s, just because the size of ge_tensor may be bigger than 2GB
   // which is the size limit of memcpy_s
-  memcpy(me_data_ptr, ge_tensor->GetData(), ge_tensor->GetSize());
+  (void)memcpy(me_data_ptr, ge_tensor->GetData(), ge_tensor->GetSize());
 
   return make_shared<MeTensor>(me_tensor);
 }
@@ -382,6 +382,18 @@ MeTensorPtr TransformUtil::ConvertGeTensor(const GeTensorPtr &ge_tensor) {
     return nullptr;
   }
   return GenerateMeTensor(ge_tensor, me_dims, type_id);
+}
+
+MeTensorPtr TransformUtil::ConvertGeTensor(const GeTensorPtr &ge_tensor, const TypeId &me_type) {
+  MS_EXCEPTION_IF_NULL(ge_tensor);
+  GeShape ge_shape = ge_tensor->GetTensorDesc().GetShape();
+  vector<int64_t> me_dims = ConvertGeShape(ge_shape);
+
+  if (me_type == MeDataType::kTypeUnknown) {
+    MS_LOG(ERROR) << "Unsupported data type: " << static_cast<int>(me_type);
+    return nullptr;
+  }
+  return GenerateMeTensor(ge_tensor, me_dims, me_type);
 }
 
 // if request_dims is empty, use ge tensor's shape,otherwise convert to request shape
@@ -408,7 +420,7 @@ std::string TransformUtil::PrintGeTensor(const GeTensorPtr ge_tensor) {
   }
 
   MS_LOG(INFO) << "Ge Tensor data type is : " << static_cast<int>(ge_tensor->GetTensorDesc().GetDataType());
-  switch (ge_tensor->GetTensorDesc().GetDataType()) {
+  switch (static_cast<int>(ge_tensor->GetTensorDesc().GetDataType())) {
     case GeDataType::DT_UINT32:
       ret = PrintVector(MakeVector<uint32_t>(ge_tensor->GetData(), ge_tensor->GetSize()));
       break;
@@ -449,6 +461,17 @@ std::string TransformUtil::PrintGeTensor(const GeTensorPtr ge_tensor) {
       MS_LOG(ERROR) << "Unsupported to print type:" << static_cast<int>(ge_tensor->GetTensorDesc().GetDataType())
                     << " ge tensor";
       break;
+  }
+  return ret;
+}
+
+std::string TransformUtil::NormOpName(const std::string &anf_name) {
+  std::string str = anf_name.substr(anf_name.rfind("/") + 1);
+  std::string ret;
+  for (const auto &c : str) {
+    if (std::isalnum(c) || c == '_' || c == '-') {
+      ret += c;
+    }
   }
   return ret;
 }

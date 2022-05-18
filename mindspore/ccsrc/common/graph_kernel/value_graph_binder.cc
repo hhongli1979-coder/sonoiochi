@@ -14,10 +14,8 @@
  * limitations under the License.
  */
 #include "common/graph_kernel/value_graph_binder.h"
-
-#include "frontend/optimizer/irpass.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
-#include "kernel/common_utils.h"
+#include "include/common/utils/anfalgo.h"
 #include "common/graph_kernel/graph_kernel_helper.h"
 
 namespace mindspore::graphkernel {
@@ -39,7 +37,10 @@ bool BindValueToGraph::Run(const FuncGraphPtr &func_graph) {
     }
     if (auto vptr = node->cast<ValueNodePtr>(); value_nodes.count(vptr) == 0) {
       auto new_node = kernel_graph->NewValueNode(vptr);
-      mng->Replace(vptr, new_node);
+      if (vptr->kernel_info_ptr()->has_build_info()) {
+        new_node->set_kernel_info(vptr->kernel_info_ptr());
+      }
+      (void)mng->Replace(vptr, new_node);
       kernel_graph->AddValueNodeToGraph(new_node);
       changed = true;
     }

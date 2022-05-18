@@ -88,7 +88,7 @@ def test_isinstance_not_supported():
     net = Net()
     with pytest.raises(TypeError) as err:
         net()
-    assert "The second arg of 'isinstance' must be a type or a tuple of types, but got a NoneType" in str(err.value)
+    assert "isinstance() arg 2 must be a type or tuple of types" in str(err.value)
 
 
 def test_isinstance_second_arg_is_list():
@@ -103,4 +103,4 @@ def test_isinstance_second_arg_is_list():
     net = Net()
     with pytest.raises(TypeError) as err:
         net()
-    assert "The second arg of 'isinstance' must be a type or a tuple of types, but got a list" in str(err.value)
+    assert "isinstance() arg 2 must be a type or tuple of types" in str(err.value)

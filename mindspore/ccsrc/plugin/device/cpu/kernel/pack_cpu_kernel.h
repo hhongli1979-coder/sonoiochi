@@ -19,42 +19,42 @@
 
 #include <vector>
 #include <memory>
+#include <complex>
+#include <utility>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
-#include "plugin/device/cpu/kernel/cpu_kernel_factory.h"
+#include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
-template <typename T>
-class PackFwdCpuKernelMod : public NativeCpuKernelMod {
+using complex64 = std::complex<float>;
+using complex128 = std::complex<double>;
+
+class PackFwdCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   PackFwdCpuKernelMod() = default;
   ~PackFwdCpuKernelMod() override = default;
 
   void InitKernel(const CNodePtr &kernel_node) override;
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs) override;
+              const std::vector<AddressPtr> &outputs) override {
+    return kernel_func_(this, inputs, outputs);
+  }
+
+ protected:
+  std::vector<KernelAttr> GetOpSupport() override;
 
  private:
-  void PackTensor(T *output, size_t start, size_t end) const;
-
+  template <typename T>
+  bool LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs);
+  using PackFunc = std::function<bool(PackFwdCpuKernelMod *, const std::vector<kernel::AddressPtr> &,
+                                      const std::vector<kernel::AddressPtr> &)>;
+  static std::vector<std::pair<KernelAttr, PackFunc>> func_list_;
+  PackFunc kernel_func_;
   int axis_{0};
   size_t input_num_{1};
   size_t output_size_{0};
   size_t dims_behind_axis_{1};
-  std::unique_ptr<T *[]> inputs_host_ { nullptr };
 };
-
-MS_REG_CPU_KERNEL_T(Stack, KernelAttr(), PackFwdCpuKernelMod, int8_t)
-MS_REG_CPU_KERNEL_T(Stack, KernelAttr(), PackFwdCpuKernelMod, int16_t)
-MS_REG_CPU_KERNEL_T(Stack, KernelAttr(), PackFwdCpuKernelMod, int32_t)
-MS_REG_CPU_KERNEL_T(Stack, KernelAttr(), PackFwdCpuKernelMod, int64_t)
-MS_REG_CPU_KERNEL_T(Stack, KernelAttr(), PackFwdCpuKernelMod, uint8_t)
-MS_REG_CPU_KERNEL_T(Stack, KernelAttr(), PackFwdCpuKernelMod, uint16_t)
-MS_REG_CPU_KERNEL_T(Stack, KernelAttr(), PackFwdCpuKernelMod, uint32_t)
-MS_REG_CPU_KERNEL_T(Stack, KernelAttr(), PackFwdCpuKernelMod, uint64_t)
-MS_REG_CPU_KERNEL_T(Stack, KernelAttr(), PackFwdCpuKernelMod, float16)
-MS_REG_CPU_KERNEL_T(Stack, KernelAttr(), PackFwdCpuKernelMod, float)
-MS_REG_CPU_KERNEL_T(Stack, KernelAttr(), PackFwdCpuKernelMod, bool)
 }  // namespace kernel
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_PACK_CPU_KERNEL_H_

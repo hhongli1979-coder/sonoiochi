@@ -18,11 +18,11 @@
 #include <utility>
 #include <algorithm>
 #include "mindrt/include/mindrt.hpp"
-#include "src/lite_kernel_util.h"
+#include "src/runtime/kernel_exec_util.h"
 #include "src/common/tensor_util.h"
 #include "src/runtime/inner_allocator.h"
 #ifdef ENABLE_FP16
-#include "src/runtime/kernel/arm/fp16/fp16_op_handler.h"
+#include "src/runtime/kernel/cpu/fp16/fp16_op_handler.h"
 #endif
 namespace {
 const constexpr int kSwitchMaxInputKernelSize = 3;
@@ -66,8 +66,8 @@ int LiteSwitchOpActor::GetSwitchAndCallNode(kernel::SubGraphKernel *subgraph_ker
       continue;
     }
     call_node_ = node;
-    auto switch_node = kernel::LiteKernelUtil::GetInputsSpecificNode(node, schema::PrimitiveType_Switch);
-    auto switch_layer_node = kernel::LiteKernelUtil::GetInputsSpecificNode(node, schema::PrimitiveType_SwitchLayer);
+    auto switch_node = kernel::KernelExecUtil::GetInputsSpecificNode(node, schema::PrimitiveType_Switch);
+    auto switch_layer_node = kernel::KernelExecUtil::GetInputsSpecificNode(node, schema::PrimitiveType_SwitchLayer);
     if (switch_node != nullptr) {
       switch_type_node_ = switch_node;
       return SetSwitchPartialNodes();

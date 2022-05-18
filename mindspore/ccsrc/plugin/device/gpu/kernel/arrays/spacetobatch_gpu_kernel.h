@@ -21,7 +21,7 @@
 #include <string>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/kernel/cuda_impl/spacetobatch_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/spacetobatch_impl.cuh"
 
 namespace mindspore {
 namespace kernel {
@@ -30,7 +30,7 @@ constexpr size_t PADDING_SHAPE_0 = 2;
 constexpr size_t PADDING_SHAPE_1 = 2;
 
 template <typename T>
-class SpaceToBatchGpuKernelMod : public NativeGpuKernelMod {
+class SpaceToBatchGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   SpaceToBatchGpuKernelMod() { ResetResource(); }
   ~SpaceToBatchGpuKernelMod() = default;
@@ -49,7 +49,8 @@ class SpaceToBatchGpuKernelMod : public NativeGpuKernelMod {
   }
 
   bool Init(const CNodePtr &kernel_node) override {
-    kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
+    kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
+    kernel_node_ = kernel_node;
     (void)CheckParam(kernel_node);
     input_size_ = sizeof(T);
     for (size_t idx = 0; idx < input_shape_.size(); ++idx) {
@@ -97,17 +98,17 @@ class SpaceToBatchGpuKernelMod : public NativeGpuKernelMod {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'block_size' cannot be less than 1, but got "
                         << block_size_;
     }
-    size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 1, but got " << input_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be 1, but got " << input_num;
     }
-    size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
+    size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs should be 1, but got " << output_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs must be 1, but got " << output_num;
     }
 
     // check input_shape
-    auto input_shape = AnfAlgo::GetInputRealDeviceShapeIfExist(kernel_node, 0);
+    auto input_shape = AnfAlgo::GetInputDeviceShapeAdaptively(kernel_node, 0);
     if (input_shape.size() != SHAPE_SIZE) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input cannot be equal to " << SHAPE_SIZE
                         << ", but got " << input_shape.size();
@@ -133,8 +134,8 @@ class SpaceToBatchGpuKernelMod : public NativeGpuKernelMod {
         auto tmp_shape = input_shape[idx_i + PADDING_SHAPE_1] + paddings_[idx_i][0] + paddings_[idx_i][1];
         if ((tmp_shape % block_size_) != 0) {
           MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                            << "', padded shape should be divisible by block_size, , but got padded shape: "
-                            << tmp_shape << ", block_size: " << block_size_;
+                            << "', padded shape must be divisible by block_size, , but got padded shape: " << tmp_shape
+                            << ", block_size: " << block_size_;
         }
         if ((tmp_shape / block_size_) == 0) {
           MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', padded shape cannot be less than block_size"

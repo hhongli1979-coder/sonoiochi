@@ -167,7 +167,7 @@ void AllreduceGraph::PrintArnodeSet() const {
 void AllreduceGraph::SortArnode() {
   arnode_vec_.clear();
   for (auto &node : arnode_set_) {
-    arnode_vec_.emplace_back(*node);
+    (void)arnode_vec_.emplace_back(*node);
   }
   std::sort(arnode_vec_.begin(), arnode_vec_.end(), std::greater<>());
 }
@@ -198,11 +198,11 @@ Status AllreduceGraph::set_head_cnode(const CNodePtr &node) {
   cnode_arnode_map_[node] = arnode;
   auto arnode_emplace_return = arnode_set_.insert(arnode);
   if (!arnode_emplace_return.second) {
-    MS_LOG(WARNING) << "node: " << node->DebugString() << "'s arnode has already been added!";
+    MS_LOG(DEBUG) << "node: " << node->DebugString() << "'s arnode has already been added!";
   }
   auto cnode_emplace_return = cnode_set_.emplace(node);
   if (!cnode_emplace_return.second) {
-    MS_LOG(WARNING) << "node: " << node->DebugString() << " has already been added!";
+    MS_LOG(DEBUG) << "node: " << node->DebugString() << " has already been added!";
   }
   return SUCCESS;
 }

@@ -20,14 +20,14 @@
 #include <vector>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/kernel/cuda_impl/layer_norm_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/layer_norm_impl.cuh"
 
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class LayerNormGpuKernelMod : public NativeGpuKernelMod {
+class LayerNormGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
-  LayerNormGpuKernelMod() : input_row_(1), input_col_(1), param_dim_(1), is_null_input_(false) { ResetResource(); }
+  LayerNormGpuKernelMod() : input_row_(1), input_col_(1), param_dim_(1), is_null_input_(false) {}
   ~LayerNormGpuKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
@@ -42,17 +42,17 @@ class LayerNormGpuKernelMod : public NativeGpuKernelMod {
     auto mean = GetDeviceAddress<T>(outputs, 1);
     auto variance = GetDeviceAddress<T>(outputs, 2);
 
-    const T epsilon = 10e-12;
-    LayerNorm(input_row_, input_col_, param_dim_, epsilon, x, gamma, beta, y, mean, variance,
+    LayerNorm(input_row_, input_col_, param_dim_, epsilon_, x, gamma, beta, y, mean, variance,
               reinterpret_cast<cudaStream_t>(stream_ptr));
     return true;
   }
   bool Init(const CNodePtr &kernel_node) override {
-    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
+    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
+    kernel_node_ = kernel_node;
     int begin_norm_axis = static_cast<int>(GetAttr<int64_t>(kernel_node, "begin_norm_axis"));
     int begin_params_axis = static_cast<int>(GetAttr<int64_t>(kernel_node, "begin_params_axis"));
-
-    auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    epsilon_ = static_cast<T>(GetAttr<float>(kernel_node, "epsilon"));
+    auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name, "input_x");
     if (is_null_input_) {
       InitSizeLists();
@@ -67,7 +67,7 @@ class LayerNormGpuKernelMod : public NativeGpuKernelMod {
     }
 
     if (IntToSize(begin_norm_axis) > input_shape.size()) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the value of 'begin_norm_axis' should be less than or equal "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the value of 'begin_norm_axis' must be less than or equal "
                         << "to the dimension of input_x, but got begin_norm_axis: " << IntToSize(begin_norm_axis)
                         << ", the dimension of input_x: " << input_shape.size();
     }
@@ -91,6 +91,7 @@ class LayerNormGpuKernelMod : public NativeGpuKernelMod {
     input_row_ = 1;
     input_col_ = 1;
     param_dim_ = 1;
+    epsilon_ = 1e-7;
     is_null_input_ = false;
     input_size_list_.clear();
     output_size_list_.clear();
@@ -113,6 +114,7 @@ class LayerNormGpuKernelMod : public NativeGpuKernelMod {
   int input_col_;
   int param_dim_;
   bool is_null_input_;
+  T epsilon_;
 };
 }  // namespace kernel
 }  // namespace mindspore

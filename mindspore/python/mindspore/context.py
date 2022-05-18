@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -156,7 +156,7 @@ class _Context:
     def __getattribute__(self, attr):
         value = object.__getattribute__(self, attr)
         if attr == "_context_handle" and value is None:
-            raise ValueError("Context handle is none in context!!!")
+            raise ValueError("Get {} failed, please check whether 'env_config_path' is correct.".format(attr))
         return value
 
     def get_param(self, param):
@@ -181,8 +181,10 @@ class _Context:
                 self.set_backend_policy("vm")
             parallel_mode = _get_auto_parallel_context("parallel_mode")
             if parallel_mode not in (ParallelMode.DATA_PARALLEL, ParallelMode.STAND_ALONE):
-                raise ValueError(f"Pynative Only support STAND_ALONE and DATA_PARALLEL for ParallelMode,"
-                                 f"but got {parallel_mode.upper()}.")
+                raise ValueError(f"Got {parallel_mode}, when the user enabled SEMI_AUTO_PARALELL or AUTO_PARALLEL, "
+                                 f"pynative mode dose not support, you should set "
+                                 f"context.set_auto_parallel_context(parallel_mode='data_parallel') "
+                                 f"or context.set_auto_parallel_context(parallel_mode='stand_alone').")
             self._context_switches.push(True, None)
         elif mode == GRAPH_MODE:
             if self.enable_debug_runtime:
@@ -251,7 +253,8 @@ class _Context:
 
     def set_variable_memory_max_size(self, variable_memory_max_size):
         """set values of variable_memory_max_size and graph_memory_max_size"""
-        logger.warning("The parameter 'variable_memory_max_size' is deprecated, and will be removed in a future "
+        logger.warning("For 'context.set_context', the parameter 'variable_memory_max_size' is deprecated, "
+                       "and will be removed in a future "
                        "version. Please use parameter 'max_device_memory' instead.")
         if not Validator.check_str_by_regular(variable_memory_max_size, _re_pattern):
             raise ValueError("For 'context.set_context', the argument 'variable_memory_max_size' should be in correct"
@@ -279,14 +282,20 @@ class _Context:
         self.set_param(ms_ctx_param.max_device_memory, max_device_memory_value)
 
     def set_mempool_block_size(self, mempool_block_size):
+        """Set the block size of memory pool."""
         if _get_mode() == GRAPH_MODE:
-            logger.warning("Graph mode not support mempool_block_size context currently")
+            logger.warning("Graph mode doesn't support to set parameter 'mempool_block_size' of context currently, "
+                           "you can use context.set_context to set pynative mode.")
             return
         if not Validator.check_str_by_regular(mempool_block_size, _re_pattern):
-            raise ValueError("Context param mempool_block_size should be in correct format! Such as \"10GB\"")
+            raise ValueError("For 'context.set_context', the argument 'mempool_block_size' should be in "
+                             "correct format! Such as \"10GB\", "
+                             "but got {}".format(mempool_block_size))
         mempool_block_size_value = float(mempool_block_size[:-2])
         if mempool_block_size_value < 1.0:
-            raise ValueError("Context param mempool_block_size should be greater or equal to \"1GB\"")
+            raise ValueError("For 'context.set_context',  the argument 'mempool_block_size' should be "
+                             "greater or equal to \"1GB\", "
+                             "but got {}GB".format(float(mempool_block_size[:-2])))
         self.set_param(ms_ctx_param.mempool_block_size, mempool_block_size_value)
 
     def set_print_file_path(self, file_path):
@@ -398,7 +407,7 @@ def _context():
 
 @args_type_check(device_num=int, global_rank=int, gradients_mean=bool, gradient_fp32_sync=bool, parallel_mode=str,
                  auto_parallel_search_mode=str, search_mode=str, parameter_broadcast=bool, strategy_ckpt_load_file=str,
-                 strategy_ckpt_save_file=str, full_batch=bool, enable_parallel_optimizer=bool,
+                 strategy_ckpt_save_file=str, full_batch=bool, enable_parallel_optimizer=bool, enable_alltoall=bool,
                  all_reduce_fusion_config=list, pipeline_stages=int, grad_accumulation_step=int,
                  parallel_optimizer_config=dict, comm_fusion=dict)
 def set_auto_parallel_context(**kwargs):
@@ -427,7 +436,7 @@ def set_auto_parallel_context(**kwargs):
     all_reduce_fusion_config     strategy_ckpt_save_file
     enable_parallel_optimizer    dataset_strategy
     parallel_optimizer_config    pipeline_stages
-               \                 grad_accumulation_step
+    enable_alltoall              grad_accumulation_step
                \                 auto_parallel_search_mode
                \                 comm_fusion
     ===========================  ===========================
@@ -481,6 +490,9 @@ def set_auto_parallel_context(**kwargs):
                        data parallel training in the benefit of time and memory saving. Currently, auto and semi auto
                        parallel mode support all optimizers in both Ascend and GPU. Data parallel mode only supports
                        `Lamb` and `AdamWeightDecay` in Ascend . Default: False.
+        enable_alltoall (bool): A switch that allows AllToAll operators to be generated during communication. If its
+                        value is False, there will be a combination of operators such as AllGather, Split and Concat
+                        instead of AllToAll. Default: False.
         all_reduce_fusion_config (list): Set allreduce fusion strategy by parameters indices. Only support ReduceOp.SUM
                        and HCCL_WORLD_GROUP/NCCL_WORLD_GROUP. No Default, if it is not set, the fusion is closed.
         pipeline_stages (int): Set the stage information for pipeline parallel. This indicates how the devices are
@@ -496,7 +508,7 @@ def set_auto_parallel_context(**kwargs):
                         context.set_auto_parallel_context(enable_parallel_optimizer=True).
                         It supports the following keys.
 
-                        - gradient_accumulation_shard: If true, the accumulation gradient parameters will be
+                        - gradient_accumulation_shard(bool): If true, the accumulation gradient parameters will be
                           sharded across the data parallel devices. This will
                           introduce additional communication(ReduceScatter) at
                           each step when accumulate the gradients, but saves a
@@ -504,39 +516,54 @@ def set_auto_parallel_context(**kwargs):
                           with larger batch size. This configure is effective only
                           when the model runs on pipeline training or gradient
                           accumulation with data parallel. Default True.
+
+                        - parallel_optimizer_threshold(int): Set the threshold of parallel optimizer. When parallel
+                          optimizer is enabled, parameters with size smaller than this threshold will not be sharded
+                          across the devices. Parameter size = shape[0] \* ... \* shape[n] \* size(dtype). Non-negative.
+                          Unit: KB. Default: 64.
+
         comm_fusion (dict): A dict contains the types and configurations for setting the communication fusion. each
                         communication fusion config has two keys: "mode" and "config".
                         It supports following communication fusion types and configurations:
 
                         - allreduce: If communication fusion type is `allreduce`. The `mode` contains: `auto`, `size`
-                          and `index`. In `auto` mode, allreduce fusion is configured by gradients size, and the default
-                          fusion threshold is `64` MB. In 'size' mode, allreduce fusion is configured by gradients size
+                          and `index`. In `auto` mode, AllReduce fusion is configured by gradients size and the default
+                          fusion threshold is `64` MB. In 'size' mode, AllReduce fusion is configured by gradients size
                           manually, and the fusion threshold must be larger than `0` MB. In `index` mode, it is same as
                           `all_reduce_fusion_config`.
+
+                        - allgather: If communication fusion type is `allgather`. The `mode` contains: `auto`, `size`.
+                          In `auto` mode, AllGather fusion is configured by gradients size, and the default fusion
+                          threshold is `64` MB. In 'size' mode, AllGather fusion is configured by gradients size
+                          manually, and the fusion threshold must be larger than `0` MB.
+
+                        - reducescatter: If communication fusion type is `reducescatter`. The `mode` contains: `auto`
+                          and `size`. Config is same as `allgather`.
 
     Raises:
         ValueError: If input key is not attribute in auto parallel context.
 
     Examples:
-        >>> from mindspore import context
-        >>> context.set_auto_parallel_context(device_num=8)
-        >>> context.set_auto_parallel_context(global_rank=0)
-        >>> context.set_auto_parallel_context(gradients_mean=True)
-        >>> context.set_auto_parallel_context(gradient_fp32_sync=False)
-        >>> context.set_auto_parallel_context(parallel_mode="auto_parallel")
-        >>> context.set_auto_parallel_context(search_mode="dynamic_programming")
-        >>> context.set_auto_parallel_context(auto_parallel_search_mode="dynamic_programming")
-        >>> context.set_auto_parallel_context(parameter_broadcast=False)
-        >>> context.set_auto_parallel_context(strategy_ckpt_load_file="./strategy_stage1.ckpt")
-        >>> context.set_auto_parallel_context(strategy_ckpt_save_file="./strategy_stage1.ckpt")
-        >>> context.set_auto_parallel_context(dataset_strategy=((1, 8), (1, 8)))
-        >>> context.set_auto_parallel_context(enable_parallel_optimizer=False)
-        >>> context.set_auto_parallel_context(all_reduce_fusion_config=[8, 160])
-        >>> context.set_auto_parallel_context(pipeline_stages=2)
-        >>> parallel_config = {"gradient_accumulation_shard": True}
-        >>> context.set_auto_parallel_context(parallel_optimizer_config=parallel_config, enable_parallel_optimizer=True)
-        >>> comm_fusion_config = {"allreduce": {"mode": "size", "config": 32}}
-        >>> context.set_auto_parallel_context(comm_fusion=comm_fusion_config)
+        >>> from mindspore import set_auto_parallel_context
+        >>> set_auto_parallel_context(device_num=8)
+        >>> set_auto_parallel_context(global_rank=0)
+        >>> set_auto_parallel_context(gradients_mean=True)
+        >>> set_auto_parallel_context(gradient_fp32_sync=False)
+        >>> set_auto_parallel_context(parallel_mode="auto_parallel")
+        >>> set_auto_parallel_context(search_mode="dynamic_programming")
+        >>> set_auto_parallel_context(auto_parallel_search_mode="dynamic_programming")
+        >>> set_auto_parallel_context(parameter_broadcast=False)
+        >>> set_auto_parallel_context(strategy_ckpt_load_file="./strategy_stage1.ckpt")
+        >>> set_auto_parallel_context(strategy_ckpt_save_file="./strategy_stage1.ckpt")
+        >>> set_auto_parallel_context(dataset_strategy=((1, 8), (1, 8)))
+        >>> set_auto_parallel_context(enable_parallel_optimizer=False)
+        >>> set_auto_parallel_context(enable_alltoall=False)
+        >>> set_auto_parallel_context(all_reduce_fusion_config=[8, 160])
+        >>> set_auto_parallel_context(pipeline_stages=2)
+        >>> parallel_config = {"gradient_accumulation_shard": True, "parallel_optimizer_threshold": 24}
+        >>> set_auto_parallel_context(parallel_optimizer_config=parallel_config, enable_parallel_optimizer=True)
+        >>> config = {"allreduce": {"mode": "size", "config": 32}, "allgather": {"mode": "size", "config": 32}}
+        >>> set_auto_parallel_context(comm_fusion=config)
     """
     _set_auto_parallel_context(**kwargs)
 
@@ -555,9 +582,9 @@ def get_auto_parallel_context(attr_key):
         ValueError: If input key is not attribute in auto parallel context.
 
     Examples:
-        >>> from mindspore import context
-        >>> parallel_mode = context.get_auto_parallel_context("parallel_mode")
-        >>> dataset_strategy = context.get_auto_parallel_context("dataset_strategy")
+        >>> from mindspore import get_auto_parallel_context
+        >>> parallel_mode = get_auto_parallel_context("parallel_mode")
+        >>> dataset_strategy = get_auto_parallel_context("dataset_strategy")
     """
     return _get_auto_parallel_context(attr_key)
 
@@ -578,6 +605,7 @@ def reset_auto_parallel_context():
     - strategy_ckpt_save_file: ''.
     - full_batch: False.
     - enable_parallel_optimizer: False.
+    - enable_alltoall: False.
     - pipeline_stages: 1.
     - fusion_threshold: 64.
     """
@@ -587,13 +615,9 @@ def reset_auto_parallel_context():
 def _check_target_specific_cfgs(device, arg_key):
     """Checking whether a config is suitable for a specified device"""
     device_cfgs = {
-        'enable_dump': ['Ascend'],
-        'save_dump_path': ['Ascend'],
         'enable_graph_kernel': ['Ascend', 'GPU', 'CPU'],
         'graph_kernel_flags': ['Ascend', 'GPU', 'CPU'],
         'enable_reduce_precision': ['Ascend'],
-        'enable_profiling': ['Ascend'],
-        'profiling_options': ['Ascend'],
         'print_file_path': ['Ascend'],
         'variable_memory_max_size': ['Ascend'],
         'auto_tune_mode': ['Ascend'],
@@ -606,16 +630,17 @@ def _check_target_specific_cfgs(device, arg_key):
     supported_devices = device_cfgs[arg_key]
     if device in supported_devices:
         return True
-    logger.warning(f"Config '{arg_key}' only supports devices in {supported_devices}, current device is '{device}'"
-                   ", ignore it.")
+    logger.warning(f"For 'context.set_context', when set the argument '{arg_key}', "
+                   f"the argument 'device_target' only supports devices in '{supported_devices}', "
+                   f"but got '{device}', ignore it.")
     return False
 
 
 @args_unreset_check(device_id=int, variable_memory_max_size=str, max_device_memory=str, mempool_block_size=str)
 @args_type_check(mode=int, precompile_only=bool, device_target=str, device_id=int, save_graphs=bool,
-                 save_graphs_path=str, enable_dump=bool, auto_tune_mode=str,
-                 save_dump_path=str, enable_reduce_precision=bool, variable_memory_max_size=str,
-                 enable_profiling=bool, profiling_options=str, enable_auto_mixed_precision=bool,
+                 save_graphs_path=str, auto_tune_mode=str,
+                 enable_reduce_precision=bool, variable_memory_max_size=str,
+                 enable_auto_mixed_precision=bool,
                  enable_graph_kernel=bool, reserve_class_name_in_scope=bool, check_bprop=bool,
                  max_device_memory=str, print_file_path=str, enable_sparse=bool, max_call_depth=int,
                  env_config_path=str, graph_kernel_flags=str, save_compile_cache=bool, runtime_num_threads=int,
@@ -650,14 +675,6 @@ def set_context(**kwargs):
     | Debug Configuration     |  save_graphs                 |  CPU/GPU/Ascend            |
     |                         +------------------------------+----------------------------+
     |                         |  save_graphs_path            |  CPU/GPU/Ascend            |
-    |                         +------------------------------+----------------------------+
-    |                         |  enable_dump                 |  Ascend                    |
-    |                         +------------------------------+----------------------------+
-    |                         |  save_dump_path              |  Ascend                    |
-    |                         +------------------------------+----------------------------+
-    |                         |  enable_profiling            |  Ascend                    |
-    |                         +------------------------------+----------------------------+
-    |                         |  profiling_options           |  Ascend                    |
     |                         +------------------------------+----------------------------+
     |                         |  print_file_path             |  Ascend                    |
     |                         +------------------------------+----------------------------+
@@ -713,12 +730,6 @@ def set_context(**kwargs):
             If the specified directory does not exist, the system will automatically create the directory.
             During distributed training, graphs will be saved to the directory of
             `save_graphs_path/rank_${rank_id}/`. `rank_id` is the ID of the current device in the cluster.
-        enable_dump (bool): This parameters is deprecated, and will be deleted in the next version.
-        save_dump_path (str): This parameters is deprecated, and will be deleted in the next version.
-        enable_profiling (bool): This parameters is deprecated, and will be deleted in the next version.
-            Please use mindspore.profiler.Profiler api instead.
-        profiling_options (str): This parameters is deprecated, and will be deleted in the next version.
-            Please use mindspore.profiler.Profiler api instead.
         print_file_path (str): The path of saving print data. If this parameter is set, print data is saved to
             a file by default, and print_file_path is not set, the screen will be displayed.
             If the saved file already exists, the timestamp suffix will be added to the file. Saving data to a file
@@ -767,8 +778,8 @@ def set_context(**kwargs):
             Indicates whether to enable image-computing convergence to optimize network execution performance.
             If enable_graph_kernel is set to True, acceleration can be enabled.
             For details of graph kernel fusion, please check
-            `Enabling Graph Kernel Fusion <https://www.mindspore.cn/docs/programming_guide
-            /en/master/enable_graph_kernel_fusion.html>`_.
+            `Enabling Graph Kernel Fusion
+            <https://www.mindspore.cn/docs/en/master/design/graph_fusion_engine.html>`_.
         graph_kernel_flags (str) –
             Optimization options of graph kernel fusion, and the priority is higher when it conflicts
             with enable_graph_kernel. Only for experienced users.
@@ -802,8 +813,8 @@ def set_context(**kwargs):
               (Automatic selection).
 
             For more information about the enable operator tuning tool settings, please check
-            `Enable the operator optimization tool <https://www.mindspore.cn/docs/programming_guide/en
-            /master/enable_auto_tune.html>`_.
+            `Enable the operator optimization tool
+            <https://www.mindspore.cn/tutorials/experts/en/master/debug/auto_tune.html>`_.
         check_bprop (bool): Whether to check back propagation nodes. The checking ensures that the shape and dtype
             of back propagation node outputs is the same as input parameters. Default: False.
         max_call_depth (int): Specify the maximum depth of function call. Must be positive integer. Default: 1000.
@@ -812,7 +823,7 @@ def set_context(**kwargs):
             set larger too, otherwise a `core dumped` exception may be raised because of system stack overflow.
         enable_sparse (bool): Whether to enable sparsity feature. Default: False.
             For details of sparsity and sparse tensor, please check
-            `sparse tensor <https://www.mindspore.cn/docs/programming_guide/en/master/tensor.html#sparse-tensor>`_.
+            `sparse tensor <https://www.mindspore.cn/tutorials/en/master/beginner/tensor.html#sparse-tensor>`_.
         grad_for_scalar (bool):  Whether to get gradient for scalar. Default: False.
             When grad_for_scalar is set to True, the function's scalar input can be derived.
             The default value is False. Because the back-end does not support scaling operations currently,
@@ -823,7 +834,6 @@ def set_context(**kwargs):
             if enable_compile_cache is still set to True and the network scripts are not changed,
             the compile cache is loaded. Note that only limited automatic detection for the changes of
             python scripts is supported by now, which means that there is a correctness risk. Default: False.
-            Note that it isn't yet supported in PS mode.
             This is an experimental prototype that is subject to change and/or deletion.
         compile_cache_path (str): Path to save the cache of the graph compiled by front-end. Default: ".".
             If the specified directory does not exist, the system will automatically create the directory.
@@ -836,32 +846,29 @@ def set_context(**kwargs):
         ValueError: If input key is not an attribute in context.
 
     Examples:
-        >>> from mindspore import context
-        >>> context.set_context(mode=context.PYNATIVE_MODE)
-        >>> context.set_context(precompile_only=True)
-        >>> context.set_context(device_target="Ascend")
-        >>> context.set_context(device_id=0)
-        >>> context.set_context(save_graphs=True, save_graphs_path="./model.ms")
-        >>> context.set_context(enable_reduce_precision=True)
-        >>> context.set_context(enable_dump=True, save_dump_path=".")
-        >>> context.set_context(enable_graph_kernel=True)
-        >>> context.set_context(graph_kernel_flags="--opt_level=2 --dump_as_text")
-        >>> context.set_context(reserve_class_name_in_scope=True)
-        >>> context.set_context(variable_memory_max_size="6GB")
-        >>> context.set_context(enable_profiling=True,
-        ...                     profiling_options='{"output":"/home/data/output","training_trace":"on"}')
-        >>> context.set_context(check_bprop=True)
-        >>> context.set_context(max_device_memory="3.5GB")
-        >>> context.set_context(mempool_block_size="1GB")
-        >>> context.set_context(print_file_path="print.pb")
-        >>> context.set_context(enable_sparse=True)
-        >>> context.set_context(max_call_depth=80)
-        >>> context.set_context(env_config_path="./env_config.json")
-        >>> context.set_context(auto_tune_mode="GA,RL")
-        >>> context.set_context(grad_for_scalar=True)
-        >>> context.set_context(enable_compile_cache=True, compile_cache_path="./cache.ms")
-        >>> context.set_context(pynative_synchronize=True)
-        >>> context.set_context(runtime_num_threads=10)
+        >>> from mindspore import set_context, PYNATIVE_MODE
+        >>> set_context(mode=PYNATIVE_MODE)
+        >>> set_context(precompile_only=True)
+        >>> set_context(device_target="Ascend")
+        >>> set_context(device_id=0)
+        >>> set_context(save_graphs=True, save_graphs_path="./model.ms")
+        >>> set_context(enable_reduce_precision=True)
+        >>> set_context(enable_graph_kernel=True)
+        >>> set_context(graph_kernel_flags="--opt_level=2 --dump_as_text")
+        >>> set_context(reserve_class_name_in_scope=True)
+        >>> set_context(variable_memory_max_size="6GB")
+        >>> set_context(check_bprop=True)
+        >>> set_context(max_device_memory="3.5GB")
+        >>> set_context(mempool_block_size="1GB")
+        >>> set_context(print_file_path="print.pb")
+        >>> set_context(enable_sparse=True)
+        >>> set_context(max_call_depth=80)
+        >>> set_context(env_config_path="./env_config.json")
+        >>> set_context(auto_tune_mode="GA,RL")
+        >>> set_context(grad_for_scalar=True)
+        >>> set_context(enable_compile_cache=True, compile_cache_path="./cache.ms")
+        >>> set_context(pynative_synchronize=True)
+        >>> set_context(runtime_num_threads=10)
     """
     ctx = _context()
     # set device target first
@@ -873,9 +880,8 @@ def set_context(**kwargs):
                              f"type {__device_target__}, but got {device}.")
     device = ctx.get_param(ms_ctx_param.device_target)
     for key, value in kwargs.items():
-        if key in ('enable_profiling', 'profiling_options', 'enable_auto_mixed_precision',
-                   'enable_dump', 'save_dump_path'):
-            logger.warning(f" '{key}' parameters will be deprecated."
+        if key == 'enable_auto_mixed_precision':
+            logger.warning(f"For 'context.set_context', '{key}' parameters will be deprecated."
                            "For details, please see the interface parameter API comments")
             continue
         if not _check_target_specific_cfgs(device, key):
@@ -908,9 +914,9 @@ def get_context(attr_key):
     Raises:
         ValueError: If input key is not an attribute in context.
     Examples:
-        >>> from mindspore import context
-        >>> context.get_context("device_target")
-        >>> context.get_context("device_id")
+        >>> from mindspore import get_context
+        >>> get_context("device_target")
+        >>> get_context("device_id")
     """
     ctx = _context()
     device = ctx.get_param(ms_ctx_param.device_target)
@@ -999,8 +1005,8 @@ def set_ps_context(**kwargs):
         ValueError: If input key is not the attribute in parameter server training mode context.
 
     Examples:
-        >>> from mindspore import context
-        >>> context.set_ps_context(enable_ps=True, enable_ssl=True, client_password='123456', server_password='123456')
+        >>> from mindspore import set_ps_context
+        >>> set_ps_context(enable_ps=True, enable_ssl=True, client_password='123456', server_password='123456')
     """
     _set_ps_context(**kwargs)
 
@@ -1021,8 +1027,8 @@ def get_ps_context(attr_key):
         ValueError: If input key is not attribute in auto parallel context.
 
     Examples:
-        >>> from mindspore import context
-        >>> context.get_ps_context("enable_ps")
+        >>> from mindspore import get_ps_context
+        >>> get_ps_context("enable_ps")
     """
     return _get_ps_context(attr_key)
 
@@ -1109,12 +1115,15 @@ def set_fl_context(**kwargs):
         http_url_prefix (string): The http url prefix for http server.
             Default: "".
         global_iteration_time_window (unsigned long): The global iteration time window for one iteration
-            with rounds(ms). Default: 21600000.
+            with rounds(ms). Default: 3600000.
+        checkpoint_dir (string): The Server model checkpoint directory. If no checkpoint dir is set,
+            the startup script directory is used by default. Default: "".
     Raises:
         ValueError: If input key is not the attribute in federated learning mode context.
 
     Examples:
-        >>> context.set_fl_context(enable_fl=True, server_mode='FEDERATED_LEARNING')
+        >>> from mindspore import set_fl_context
+        >>> set_fl_context(enable_fl=True, server_mode='FEDERATED_LEARNING')
     """
     _set_ps_context(**kwargs)
 
@@ -1134,6 +1143,7 @@ def get_fl_context(attr_key):
         ValueError: If input key is not attribute in federated learning mode context.
 
     Examples:
-        >>> context.get_fl_context("server_mode")
+        >>> from mindspore import get_fl_context
+        >>> get_fl_context("server_mode")
     """
     return _get_ps_context(attr_key)

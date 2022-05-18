@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,10 +14,8 @@
 # ============================================================================
 """rprop"""
 from mindspore import ops
-from mindspore.ops import functional as F, operations as P
+from mindspore.ops import operations as P
 import mindspore.common.dtype as mstype
-from mindspore.common.tensor import Tensor
-from mindspore.common.parameter import Parameter
 from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
 from .optimizer import Optimizer
@@ -63,7 +61,11 @@ class Rprop(Optimizer):
               If not, the `learning_rate` in optimizer will be used. Fixed and dynamic learning rate are supported.
 
             - weight_decay: Optional. If "weight_decay" in the keys, the value of corresponding weight decay
-              will be used. If not, the `weight_decay` in the optimizer will be used.
+              will be used. If not, the `weight_decay` in the optimizer will be used. It should be noted that weight
+              decay can be a constant value or a Cell. It is a Cell only when dynamic weight decay is applied. Dynamic
+              weight decay is similar to dynamic learning rate, users need to customize a weight decay schedule only
+              with global step as input, and during training, the optimizer calls the instance of WeightDecaySchedule
+              to get the weight decay value of current step.
 
             - grad_centralization: Optional. Must be Boolean. If "grad_centralization" is in the keys, the set value
               will be used. If not, the `grad_centralization` is False by default. This configuration only works on the
@@ -92,7 +94,14 @@ class Rprop(Optimizer):
         etas (tuple[float, float]): The factor of multiplicative increasing or
             descreasing(etaminus, etaplus).
         step_sizes(tuple[float, float]): The allowed minimal and maximal step size(min_step_sizes, max_step_size).
-        weight_decay (int, float): Weight decay (L2 penalty). It must be equal to or greater than 0. Default: 0.0.
+        weight_decay (Union[float, int, Cell]): Weight decay (L2 penalty). Default: 0.0.
+
+            - float: The fixed weight decay value. Must be equal to or greater than 0.
+
+            - int: The fixed weight decay value. Must be equal to or greater than 0. It will be converted to float.
+
+            - Cell: Weight decay is dynamic. During training, the optimizer calls the instance of
+              the Cell with step as the input to get the weight decay value of current step.
 
     Inputs:
         - **gradients** (tuple[Tensor]) - The gradients of `params`, the shape is the same as `params`.
@@ -143,14 +152,14 @@ class Rprop(Optimizer):
 
         super(Rprop, self).__init__(learning_rate, params, weight_decay)
         if not isinstance(etas, tuple):
-            raise TypeError("For Rprop, etas should be a tuple, but got {}.".format(type(etas)))
+            raise TypeError("For Rprop, etas must be a tuple, but got {}.".format(type(etas)))
         if len(etas) != 2:
-            raise ValueError("For Rprop, etas should be a tuple with the size of 2, but got {}.".format(len(etas)))
+            raise ValueError("For Rprop, etas must be a tuple with the size of 2, but got {}.".format(len(etas)))
 
         if not isinstance(step_sizes, tuple):
-            raise TypeError("For Rprop, step_sizes should be a tuple, but got {}.".format(type(etas)))
+            raise TypeError("For Rprop, step_sizes must be a tuple, but got {}.".format(type(etas)))
         if len(step_sizes) != 2:
-            raise ValueError("For Rprop, step_sizes should be a tuple with the size of 2, "
+            raise ValueError("For Rprop, step_sizes must be a tuple with the size of 2, "
                              "but got {}.".format(len(step_sizes)))
 
         if step_sizes[0] > step_sizes[1]:
@@ -160,16 +169,15 @@ class Rprop(Optimizer):
         validator.check_float_range(etas[0], 0.0, 1.0, Rel.INC_NEITHER, "etaminus", self.cls_name)
         validator.check_value_type("etaplus", etas[1], [float], self.cls_name)
         if etas[1] <= 1.0:
-            raise ValueError("For Rprop, etaplus should be greater than 1.0, but got etaplus {}.".format(etas[1]))
+            raise ValueError("For Rprop, etaplus must be greater than 1.0, but got etaplus {}.".format(etas[1]))
 
         validator.check_value_type("min_step_sizes", step_sizes[0], [float], self.cls_name)
         validator.check_value_type("max_step_sizes", step_sizes[1], [float], self.cls_name)
 
         self.etaminus, self.etaplus = etas
         self.step_size_min, self.step_size_max = step_sizes
-        self.prev = self.parameters.clone(prefix="prev", init='zeros')
-        self.step_size = self.parameters.clone(prefix="step_size", init='zeros')
-        self.step = Parameter(Tensor(0., dtype=mstype.float32), name='step')
+        self.prev = self._parameters.clone(prefix="prev", init='zeros')
+        self.step_size = self._parameters.clone(prefix="step_size", init='zeros')
 
         self.fill = P.Fill()
         self.sign = P.Sign()
@@ -180,17 +188,20 @@ class Rprop(Optimizer):
         self.ones_like = P.OnesLike()
 
     def construct(self, gradients):
+        gradients = self.flatten_gradients(gradients)
         gradients = self.decay_weight(gradients)
         gradients = self.gradients_centralization(gradients)
         gradients = self.scale_grad(gradients)
         lrs = self.get_lr()
+        if not self.is_dynamic_lr_or_weight_decay():
+            self.assignadd(self.global_step, self.global_step_increase_tensor)
         success = True
 
-        for index, (grad, param, prev, step_size) in enumerate(zip(gradients, self.parameters,
+        for index, (grad, param, prev, step_size) in enumerate(zip(gradients, self._parameters,
                                                                    self.prev, self.step_size)):
             lr = lrs[index] if self.is_group_lr else lrs
 
-            if self.step == 0.:
+            if self.global_step == 1:
                 step_size_fp32 = self.ones_like(step_size) * lr
             else:
                 step_size_fp32 = self.cast(step_size, mstype.float32)
@@ -212,7 +223,5 @@ class Rprop(Optimizer):
             self.assign(param, self.cast(next_param, param.dtype))
             self.assign(prev, self.cast(gradient_update, prev.dtype))
             self.assign(step_size, self.cast(step_size_fp32, step_size.dtype))
-
-        success = F.depend(success, self.assignadd(self.step, 1.))
 
         return success

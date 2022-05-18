@@ -23,12 +23,12 @@
 
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/kernel/cuda_impl/prelu_grad_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/prelu_grad_impl.cuh"
 
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class PReLUGradGpuKernelMod : public NativeGpuKernelMod {
+class PReLUGradGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   PReLUGradGpuKernelMod() = default;
   ~PReLUGradGpuKernelMod() override = default;
@@ -51,15 +51,16 @@ class PReLUGradGpuKernelMod : public NativeGpuKernelMod {
   }
 
   bool Init(const CNodePtr &kernel_node) override {
-    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
+    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
+    kernel_node_ = kernel_node;
     ResetResource();
-    size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 3) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be 3, but got " << input_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be 3, but got " << input_num;
     }
-    size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
+    size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 2) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs should be 2, but got " << output_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs must be 2, but got " << output_num;
     }
 
     auto x_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
@@ -85,8 +86,8 @@ class PReLUGradGpuKernelMod : public NativeGpuKernelMod {
     }
 
     if (weight_shape.size() != 1 || (weight_shape[0] != 1 && weight_shape[0] != channel_num)) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of weight should be equal to 1 and "
-                        << "weight.shape[0] should be equal to 1 or the channel number, but got the dimension of "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of weight must be equal to 1 and "
+                        << "weight.shape[0] must be equal to 1 or the channel number, but got the dimension of "
                         << "weight: " << weight_shape.size() << ", weight.shape[0]: " << weight_shape[0]
                         << ", the channel num: " << channel_num;
     }

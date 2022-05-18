@@ -17,13 +17,15 @@
 #include "ps/core/comm_util.h"
 
 #include <arpa/inet.h>
-#include <unistd.h>
 #include <sys/stat.h>
+#include <unistd.h>
+
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <functional>
-#include <algorithm>
+#include <iomanip>
 #include <regex>
 
 namespace mindspore {
@@ -56,6 +58,16 @@ bool CommUtil::CheckIp(const std::string &ip) {
     return false;
   }
   return true;
+}
+
+bool CommUtil::CheckHttpUrl(const std::string &http_url) {
+  std::regex pattern(
+    "https?:\\/\\/(www\\.)?[-a-zA-Z0-9@:%._\\+~#=]{1,256}\\.[a-zA-Z0-9()]{1,6}\\b([-a-zA-Z0-9()@:%_\\+.~#?&//=]*)");
+  std::smatch res;
+  if (regex_match(http_url, res, pattern)) {
+    return true;
+  }
+  return false;
 }
 
 bool CommUtil::CheckPort(const uint16_t &port) {
@@ -208,15 +220,9 @@ void CommUtil::LogCallback(int severity, const char *msg) {
   }
 }
 
-bool CommUtil::IsFileExists(const std::string &file) {
-  std::ifstream f(file.c_str());
-  if (!f.good()) {
-    return false;
-  } else {
-    f.close();
-    return true;
-  }
-}
+bool CommUtil::IsFileExists(const std::string &file) { return access(file.c_str(), F_OK) != -1; }
+
+bool CommUtil::IsFileReadable(const std::string &file) { return access(file.c_str(), R_OK) != -1; }
 
 bool CommUtil::IsFileEmpty(const std::string &file) {
   if (!IsFileExists(file)) {
@@ -256,7 +262,7 @@ std::string CommUtil::ClusterStateToString(const ClusterState &state) {
   if (state < SizeToInt(kClusterState.size())) {
     return kClusterState.at(state);
   } else {
-    return "";
+    return std::to_string(state);
   }
 }
 
@@ -343,34 +349,28 @@ bool CommUtil::VerifyCertTime(const X509 *cert, int64_t time) {
   return true;
 }
 
-bool CommUtil::VerifyCRL(const X509 *cert, const std::string &crl_path) {
+bool CommUtil::VerifyCRL(const X509 *cert, const std::string &crl_path, X509_CRL **crl) {
   MS_ERROR_IF_NULL_W_RET_VAL(cert, false);
+  MS_ERROR_IF_NULL_W_RET_VAL(crl, false);
+
+  EVP_PKEY *evp_pkey = X509_get_pubkey(const_cast<X509 *>(cert));
+  MS_ERROR_IF_NULL_W_RET_VAL(evp_pkey, false);
   BIO *bio = BIO_new_file(crl_path.c_str(), "r");
   MS_ERROR_IF_NULL_W_RET_VAL(bio, false);
+  *crl = PEM_read_bio_X509_CRL(bio, nullptr, nullptr, nullptr);
+  MS_ERROR_IF_NULL_W_RET_VAL(*crl, false);
 
-  X509_CRL *root_crl = nullptr;
-  EVP_PKEY *evp_pkey = nullptr;
-  bool result = true;
-  do {
-    root_crl = PEM_read_bio_X509_CRL(bio, nullptr, nullptr, nullptr);
-
-    MS_ERROR_IF_NULL_W_RET_VAL(root_crl, false);
-    evp_pkey = X509_get_pubkey(const_cast<X509 *>(cert));
-    MS_ERROR_IF_NULL_W_RET_VAL(evp_pkey, false);
-
-    int ret = X509_CRL_verify(root_crl, evp_pkey);
-    if (ret == 1) {
-      MS_LOG(WARNING) << "Equip cert in root crl, verify failed";
-      result = false;
-      break;
-    }
-  } while (0);
-
+  int ret = X509_CRL_verify(*crl, evp_pkey);
+  if (ret == 1) {
+    MS_LOG(INFO) << "VerifyCRL success.";
+  } else if (ret == 0) {
+    MS_LOG(ERROR) << "Verify CRL failed.";
+  } else {
+    MS_LOG(ERROR) << "CRL cannot be verified.";
+  }
   BIO_free_all(bio);
   EVP_PKEY_free(evp_pkey);
-  X509_CRL_free(root_crl);
-  MS_LOG(INFO) << "VerifyCRL success.";
-  return result;
+  return ret == 1;
 }
 
 bool CommUtil::VerifyCommonName(const X509 *caCert, const X509 *subCert) {
@@ -436,7 +436,7 @@ bool CommUtil::verifyCertKeyID(const X509 *caCert, const X509 *subCert) {
     size_t base = keyidLen;
     (void)sprintf_s(keyid, sizeof(keyid), "%x ", (uint32_t)skid->data[i]);
     int ret = strcat_s(subject_keyid, base, keyid);
-    if (ret == -1) {
+    if (ret != 0) {
       return false;
     }
   }
@@ -451,7 +451,7 @@ bool CommUtil::verifyCertKeyID(const X509 *caCert, const X509 *subCert) {
     size_t base = keyidLen;
     (void)sprintf_s(keyid, sizeof(keyid), "%x ", (uint32_t)(akeyid->keyid->data[i]));
     int ret = strcat_s(issuer_keyid, base, keyid);
-    if (ret == -1) {
+    if (ret != 0) {
       return false;
     }
   }
@@ -473,7 +473,7 @@ bool CommUtil::verifySingature(const X509 *caCert, const X509 *subCert) {
   ret = X509_verify(const_cast<X509 *>(subCert), caCertPubKey);
   if (ret != 1) {
     EVP_PKEY_free(caCertPubKey);
-    MS_LOG(ERROR) << "sub cert verify is failed";
+    MS_LOG(ERROR) << "sub cert verify is failed, error code " << ret;
     return false;
   }
   MS_LOG(INFO) << "verifyCAChain success.";
@@ -495,6 +495,21 @@ bool CommUtil::verifyExtendedAttributes(const X509 *caCert) {
   }
   MS_LOG(INFO) << "Subject Type is CA.";
   return true;
+}
+
+void CommUtil::InitOpensslLib() {
+  if (!SSL_library_init()) {
+    MS_LOG(EXCEPTION) << "SSL_library_init failed.";
+  }
+  if (!ERR_load_crypto_strings()) {
+    MS_LOG(EXCEPTION) << "ERR_load_crypto_strings failed.";
+  }
+  if (!SSL_load_error_strings()) {
+    MS_LOG(EXCEPTION) << "SSL_load_error_strings failed.";
+  }
+  if (!OpenSSL_add_all_algorithms()) {
+    MS_LOG(EXCEPTION) << "OpenSSL_add_all_algorithms failed.";
+  }
 }
 
 void CommUtil::verifyCertPipeline(const X509 *caCert, const X509 *subCert) {
@@ -586,6 +601,54 @@ bool CommUtil::StringToBool(const std::string &alive) {
     return false;
   }
   return false;
+}
+
+Time CommUtil::GetNowTime() {
+  ps::core::Time time;
+  auto time_now = std::chrono::system_clock::now();
+  std::time_t tt = std::chrono::system_clock::to_time_t(time_now);
+  struct tm ptm;
+  (void)localtime_r(&tt, &ptm);
+  std::ostringstream time_mill_oss;
+  time_mill_oss << std::put_time(&ptm, "%Y-%m-%d %H:%M:%S");
+
+  // calculate millisecond, the format of time_str_mill is 2022-01-10 20:22:20.067
+  auto second_time_stamp = std::chrono::duration_cast<std::chrono::seconds>(time_now.time_since_epoch());
+  auto mill_time_stamp = std::chrono::duration_cast<std::chrono::milliseconds>(time_now.time_since_epoch());
+  auto ms_stamp = mill_time_stamp - second_time_stamp;
+  time_mill_oss << "." << std::setfill('0') << std::setw(kMillSecondLength) << ms_stamp.count();
+
+  time.time_stamp = mill_time_stamp.count();
+  time.time_str_mill = time_mill_oss.str();
+  return time;
+}
+
+bool CommUtil::ParseAndCheckConfigJson(Configuration *file_configuration, const std::string &key,
+                                       FileConfig *file_config) {
+  MS_EXCEPTION_IF_NULL(file_configuration);
+  MS_EXCEPTION_IF_NULL(file_config);
+  if (!file_configuration->Exists(key)) {
+    MS_LOG(WARNING) << key << " config is not set. Don't write.";
+    return false;
+  } else {
+    std::string value = file_configuration->Get(key, "");
+    nlohmann::json value_json;
+    try {
+      value_json = nlohmann::json::parse(value);
+    } catch (const std::exception &e) {
+      MS_LOG(EXCEPTION) << "The hyper-parameter data is not in json format.";
+    }
+    // Parse the storage type.
+    uint32_t storage_type = ps::core::CommUtil::JsonGetKeyWithException<uint32_t>(value_json, ps::kStoreType);
+    if (std::to_string(storage_type) != ps::kFileStorage) {
+      MS_LOG(EXCEPTION) << "Storage type " << storage_type << " is not supported.";
+    }
+    // Parse storage file path.
+    std::string file_path = ps::core::CommUtil::JsonGetKeyWithException<std::string>(value_json, ps::kStoreFilePath);
+    file_config->storage_type = storage_type;
+    file_config->storage_file_path = file_path;
+  }
+  return true;
 }
 }  // namespace core
 }  // namespace ps

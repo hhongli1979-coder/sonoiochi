@@ -15,9 +15,12 @@
  */
 
 #include "ops/make_tuple.h"
+#include "ops/primitive_c.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
+MIND_API_OPERATOR_IMPL(MakeTuple, BaseOperator);
 REGISTER_PRIMITIVE_C(kNameMakeTuple, MakeTuple);
 }  // namespace ops
 }  // namespace mindspore

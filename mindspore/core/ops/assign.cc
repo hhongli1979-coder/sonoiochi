@@ -23,9 +23,12 @@
 #include "ops/assign.h"
 #include "ops/op_utils.h"
 #include "ir/dtype/ref.h"
+#include "utils/check_convert_utils.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
+MIND_API_OPERATOR_IMPL(Assign, BaseOperator);
 abstract::ShapePtr AssignInferShape(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
   auto prim_name = prim->name();
@@ -40,14 +43,17 @@ abstract::ShapePtr AssignInferShape(const PrimitivePtr &prim, const std::vector<
     } else if (value_shape.size() == 1 && value_shape[0] == 1 && variable_shape.empty()) {
       return shape_element;
     } else {
-      MS_EXCEPTION(ValueError) << "For " << prim_name << ", the rank of value is " << value_shape.size()
-                               << ". It should be same with variable's rank " << variable_shape.size() << ".";
+      MS_EXCEPTION(ValueError) << "For '" << prim_name
+                               << "','value' must have the same rank as 'variable'. But got 'value' rank: "
+                               << value_shape.size() << ", 'variable' rank: " << variable_shape.size() << ".";
     }
   }
   for (uint64_t i = 0; i < variable_shape.size(); i++) {
     if (variable_shape[i] != value_shape[i]) {
-      MS_EXCEPTION(ValueError) << "For " << prim_name << ", the shape of value is " << value_shape_ptr->ToString()
-                               << ". It should be same with variable's shape " << variable_shape_ptr->ToString() << ".";
+      MS_EXCEPTION(ValueError) << "For '" << prim_name
+                               << "','value' must have the same shape as 'variable'. But got 'value' shape: "
+                               << value_shape_ptr->ToString()
+                               << ", 'variable' shape: " << variable_shape_ptr->ToString() << ".";
     }
   }
   return shape_element;
@@ -69,6 +75,9 @@ TypePtr AssignInferType(const PrimitivePtr &prim, const std::vector<AbstractBase
 AbstractBasePtr AssignInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                             const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
+  for (auto item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
   auto prim_name = primitive->name();
   const int64_t input_num = 2;
   (void)CheckAndConvertUtils::CheckInteger("infer", SizeToLong(CheckAndConvertUtils::GetRemoveMonadAbsNum(input_args)),

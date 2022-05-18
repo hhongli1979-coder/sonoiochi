@@ -17,31 +17,45 @@
 #include "distributed/init.h"
 #include <vector>
 #include <string>
+#include "distributed/recovery/recovery_context.h"
 
 namespace mindspore {
 namespace distributed {
+using distributed::recovery::RecoveryContext;
+
 bool Initialize() {
   if (!InitializeCluster()) {
     MS_LOG(ERROR) << "Failed to initialize cluster.";
     return false;
   }
 
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
-  if (cluster::ClusterContext::instance()->initialized()) {
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
+  if (cluster::ClusterContext::instance()->initialized() && !collective::CollectiveManager::instance()->initialized()) {
     // Server and Scheduler don't use collective communication library.
     auto node = cluster::ClusterContext::instance()->node();
     MS_EXCEPTION_IF_NULL(node);
-    if (node->role() != ps::core::NodeRole::SCHEDULER && node->role() != ps::core::NodeRole::SERVER) {
+    const auto &cluster_ctx = cluster::ClusterContext::instance();
+    MS_EXCEPTION_IF_NULL(cluster_ctx);
+    if (cluster_ctx->node_role() != kEnvRoleOfScheduler) {
       // Global rank id and size should be manually set if cluster is initialized by MindSpore communication framework.
-      auto abstract_node =
-        std::dynamic_pointer_cast<ps::core::AbstractNode>(cluster::ClusterContext::instance()->node());
+      auto abstract_node = std::dynamic_pointer_cast<ps::core::AbstractNode>(cluster_ctx->node());
       MS_EXCEPTION_IF_NULL(abstract_node);
       collective::CollectiveManager::instance()->set_global_rank_id(abstract_node->rank_id());
-      collective::CollectiveManager::instance()->set_global_rank_size(abstract_node->worker_num());
+      auto global_rank_size = cluster_ctx->node_num(cluster_ctx->node_role());
+      collective::CollectiveManager::instance()->set_global_rank_size(global_rank_size);
+
+      if (RecoveryContext::GetInstance()->enable_recovery()) {
+        RecoveryContext::GetInstance()->set_global_rank_id(abstract_node->rank_id());
+        RecoveryContext::GetInstance()->set_global_rank_size(global_rank_size);
+      }
 
       if (!InitializeCollective()) {
         MS_LOG(ERROR) << "Failed to initialize collective communication.";
         return false;
+      }
+
+      if (RecoveryContext::GetInstance()->enable_recovery()) {
+        RecoveryContext::GetInstance()->ObtainGlobalLatestCkptInfo();
       }
     }
   }

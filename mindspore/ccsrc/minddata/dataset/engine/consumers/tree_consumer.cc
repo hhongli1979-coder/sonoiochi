@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -42,7 +42,11 @@ namespace dataset {
 using ProfilingRegistrationState = ProfilingManager::ProfilingRegistrationState;
 #endif
 // TreeConsumer
-TreeConsumer::TreeConsumer() { tree_adapter_ = std::make_unique<TreeAdapter>(); }
+TreeConsumer::TreeConsumer() : TreeConsumer(1) {}
+
+TreeConsumer::TreeConsumer(int32_t num_epochs) : num_epochs_(num_epochs) {
+  tree_adapter_ = std::make_unique<TreeAdapter>();
+}
 
 Status TreeConsumer::Init(std::shared_ptr<DatasetNode> d) {
   RETURN_IF_NOT_OK(tree_adapter_->Compile(std::move(d)));
@@ -54,8 +58,10 @@ Status TreeConsumer::Init(std::shared_ptr<DatasetNode> d) {
 }
 
 Status TreeConsumer::Terminate() {
-  CHECK_FAIL_RETURN_UNEXPECTED(tree_adapter_->AllTasks() != nullptr, " Execution tree has not been built");
-  return tree_adapter_->AllTasks()->ServiceStop();
+  if (tree_adapter_->AllTasks() != nullptr) {
+    return tree_adapter_->AllTasks()->ServiceStop();
+  }
+  return Status::OK();
 }
 
 #ifndef ENABLE_SECURITY
@@ -337,6 +343,39 @@ Status ToDevice::Terminate() {
   return TreeConsumer::Terminate();
 }
 
+Status TreeConsumer::Reset(int64_t step) {
+  MS_LOG(INFO) << "Resetting TreeConsumer";
+
+  MS_LOG(INFO) << "Terminating pipeline with UUID:" << tree_adapter_->tree_->GetUniqueId();
+  std::shared_ptr<DatasetNode> old_root = tree_adapter_->input_ir_;
+  this->Stop();
+  {
+#ifdef ENABLE_PYTHON
+    py::gil_scoped_release gil_release;  // release GIL to allow python threads to terminate.
+#endif
+    this->Terminate();
+  }
+
+#ifdef ENABLE_GPUQUE
+  // clear the device if GPU is used.
+  std::shared_ptr<DatasetOp> root = std::shared_ptr<DatasetOp>(tree_adapter_->GetRoot());
+  CHECK_FAIL_RETURN_UNEXPECTED(root != nullptr, "Root is a nullptr.");
+  DeviceQueueOp *op = dynamic_cast<DeviceQueueOp *>(root.get());
+  if (op != nullptr) {
+    MS_LOG(INFO) << "Clearing the GPU device";
+    op->ClearDevice();
+  }
+#endif
+
+  tree_adapter_ = std::make_unique<TreeAdapter>(TreeAdapter::UsageFlag::kDeReset);
+  RETURN_IF_NOT_OK(tree_adapter_->Compile(old_root, num_epochs_, step));
+  RETURN_IF_NOT_OK(tree_adapter_->Launch());
+  MS_LOG(INFO) << "Launched a new pipeline after reset. UUID: " << tree_adapter_->tree_->GetUniqueId();
+  std::shared_ptr<DatasetOp> root2 = std::shared_ptr<DatasetOp>(tree_adapter_->GetRoot());
+  CHECK_FAIL_RETURN_UNEXPECTED(root2 != nullptr, "Root is a nullptr.");
+  return Status::OK();
+}
+
 #ifndef ENABLE_ANDROID
 // SaveToDisk
 Status SaveToDisk::ValidateParams() {
@@ -350,6 +389,9 @@ Status SaveToDisk::ValidateParams() {
     LOG_AND_RETURN_STATUS_SYNTAX_ERROR(err);
   }
   std::string real_path;
+  if (dir.ParentPath().empty()) {
+    dir = Path(".") / dir;
+  }
   if (Path::RealPath(dir.ParentPath(), real_path).IsError()) {
     std::string err_msg = "SaveToDisk failed, can not get real dataset path: " + dir.ParentPath();
     LOG_AND_RETURN_STATUS_SYNTAX_ERROR(err_msg);
@@ -474,7 +516,9 @@ Status SaveToDisk::CheckTensorRowShapes(const std::unordered_map<std::string, in
   }
   auto res = map_compare(*PreTensorRowShapes_ptr, CurrTensorRowShapes);
   CHECK_FAIL_RETURN_UNEXPECTED(res,
-                               "Error: besides dimension 0, other dimension shape is different from the previous's.");
+                               "Tensor with dynamic shape do not currently support saving. Except for the shape of "
+                               "dimension 0, the other dimension shapes must be fixed. "
+                               "You can reshape the Tensor to a fixed shape before saving.");
   return Status::OK();
 }
 
@@ -742,7 +786,7 @@ Status TreeGetters::GetBatchSize(int64_t *batch_size) {
   std::shared_ptr<DatasetOp> root = std::shared_ptr<DatasetOp>(tree_adapter_->GetRoot());
   RETURN_UNEXPECTED_IF_NULL(root);
   *batch_size = root->GetTreeBatchSize();
-  CHECK_FAIL_RETURN_UNEXPECTED(*batch_size != -1, "GetBatchSize: Failed to find the batch size in Dataset pipeline.");
+  CHECK_FAIL_RETURN_UNEXPECTED(*batch_size != 0, "GetBatchSize: Failed to find the batch size in Dataset pipeline.");
   return Status::OK();
 }
 

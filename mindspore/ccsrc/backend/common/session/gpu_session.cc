@@ -58,9 +58,9 @@
 #include "backend/common/pass/getitem_tuple.h"
 #include "backend/common/pass/optimize_updatestate.h"
 #include "backend/common/pass/adjust_depend_for_parallel_optimizer_recompute_all_gather.h"
-#include "utils/ms_device_shape_transfer.h"
-#include "debug/anf_ir_dump.h"
-#include "debug/dump_proto.h"
+#include "runtime/device/ms_device_shape_transfer.h"
+#include "include/common/debug/anf_ir_dump.h"
+#include "include/common/debug/dump_proto.h"
 #ifdef ENABLE_DEBUGGER
 #include "debug/data_dump/e2e_dump.h"
 #include "debug/data_dump/dump_json_parser.h"
@@ -80,17 +80,14 @@
 #include "plugin/device/gpu/hal/device/gpu_bucket.h"
 #include "plugin/device/gpu/hal/device/gpu_device_address.h"
 #include "utils/ms_utils.h"
-#include "utils/config_manager.h"
+#include "include/common/utils/config_manager.h"
 #include "utils/ms_context.h"
-#include "utils/context/graph_kernel_flags.h"
-#include "utils/utils.h"
+#include "common/graph_kernel/graph_kernel_flags.h"
+#include "include/common/utils/utils.h"
 #include "abstract/utils.h"
 #if ENABLE_CPU && ENABLE_GPU
 #include "ps/util.h"
 #include "ps/ps_cache/ps_cache_manager.h"
-#endif
-#ifdef ENABLE_DUMP_IR
-#include "debug/rdr/running_data_recorder.h"
 #endif
 
 namespace mindspore {
@@ -313,8 +310,8 @@ size_t UpdateGraphInputAbstract(const AnfNodePtr input_node, const tensor::Tenso
     auto tensor_shape = tensor->shape();
     std::vector<size_t> shape_tmp;
     (void)std::transform(tensor_shape.begin(), tensor_shape.end(), std::back_inserter(shape_tmp), LongToSize);
-    AnfAlgo::SetOutputInferTypeAndShape({AnfAlgo::GetOutputInferDataType(input_node, 0)}, {shape_tmp},
-                                        input_node.get());
+    common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetOutputInferDataType(input_node, 0)}, {shape_tmp},
+                                                input_node.get());
     size = abstract::ShapeSize(shape_tmp) * abstract::TypeIdSize(tensor->data_type());
   }
   return size;
@@ -335,7 +332,7 @@ bool CheckIfNeedSync(const tensor::TensorPtr &tensor, const DeviceAddressPtr &de
   } else if (tensor->NeedSyncHostToDevice() || tensor_address == nullptr) {
     need_sync = true;
   } else if (tensor_address != device_address) {
-    if (tensor_address->DeviceType() == device_address->DeviceType()) {
+    if (tensor_address->GetDeviceType() == device_address->GetDeviceType()) {
       AnfAlgo::SetOutputAddr(tensor_address, 0, pk_node.get());
     } else {
       need_sync = true;
@@ -372,7 +369,7 @@ void GPUSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_graph,
       MS_EXCEPTION_IF_NULL(device_address);
       bool need_sync = CheckIfNeedSync(tensor, device_address, pk_node);
       if (need_sync) {
-        if (AnfAlgo::IsParameterWeight(pk_node) || UpdatedByAssign(kernel_graph, input_node) ||
+        if (common::AnfAlgo::IsParameterWeight(pk_node) || UpdatedByAssign(kernel_graph, input_node) ||
             ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
           tensor->set_device_address(device_address);
         }
@@ -392,14 +389,14 @@ void GPUSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_graph,
 
 GraphId GPUSession::CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) {
   // Construct graph, if successfully, graph_sum_ + 1
-  auto graph = ConstructKernelGraph(lst, outputs, DeviceAddressType::kGPU);
+  auto graph = ConstructKernelGraph(lst, outputs, DeviceType::kGPU);
   MS_EXCEPTION_IF_NULL(graph);
   return CompileGraphImpl(graph);
 }
 
 GraphId GPUSession::CompileGraphImpl(NotNull<FuncGraphPtr> func_graph) {
   std::vector<KernelGraphPtr> all_graphs;
-  auto root_graph = ConstructKernelGraph(func_graph, &all_graphs, DeviceAddressType::kGPU);
+  auto root_graph = ConstructKernelGraph(func_graph, &all_graphs, DeviceType::kGPU);
   MS_EXCEPTION_IF_NULL(root_graph);
   if (all_graphs.size() != 1) {
     MS_LOG(EXCEPTION) << "Gpu backend does not support multi-graph schedule, graph num is " << all_graphs.size();
@@ -611,11 +608,11 @@ void GPUSession::UpdateOutputTensors(const VectorRef *outputs,
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
         ps_mode = ps::PSContext::instance()->is_ps_mode();
 #endif
-        if (node->isa<CNode>() && !AnfAlgo::IsCommunicationOp(node) && !ps_mode) {
+        if (node->isa<CNode>() && !common::AnfAlgo::IsCommunicationOp(node) && !ps_mode) {
           auto new_address = std::make_shared<device::gpu::GPUDeviceAddress>(nullptr, address->GetSize());
           // If a nop node is output, its previous node should be set.
-          if (opt::IsNopNode(node)) {
-            auto pre_node = AnfAlgo::GetPrevNodeOutput(node, 0, true);
+          if (common::AnfAlgo::IsNopNode(node)) {
+            auto pre_node = common::AnfAlgo::GetPrevNodeOutput(node, 0, true);
             if (!pre_node.first->isa<Parameter>()) {
               AnfAlgo::SetOutputAddr(new_address, pre_node.second, pre_node.first.get());
             }
@@ -632,8 +629,8 @@ void GPUSession::UpdateOutputTensors(const VectorRef *outputs,
           }
         }
 
-        if (AnfAlgo::IsDynamicShape(node)) {
-          const auto &updated_shape = AnfAlgo::GetOutputInferShape(node, output_index);
+        if (common::AnfAlgo::IsDynamicShape(node)) {
+          const auto &updated_shape = common::AnfAlgo::GetOutputInferShape(node, output_index);
           ShapeVector int_shape;
           std::transform(updated_shape.begin(), updated_shape.end(), std::back_inserter(int_shape), SizeToInt);
           tensor->set_shape(int_shape);
@@ -715,7 +712,7 @@ void GPUSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info,
   std::map<tensor::TensorPtr, session::KernelWithIndex> tensor_to_node;
   UpdateOutputs(kernel_graph, outputs, *input_tensors, &tensor_to_node);
   // update output abstract of dynamic op to op_run_info
-  if (op_run_info->is_dynamic_shape) {
+  if (op_run_info->output_is_dynamic_shape) {
     UpdateOutputAbstract(kernel_graph, op_run_info);
   }
   RunOpClearMemory(kernel_graph.get());

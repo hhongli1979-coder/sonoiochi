@@ -26,12 +26,12 @@
 #include <map>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/hal/device/cuda_common.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
 #include "plugin/device/gpu/kernel/cuda_impl/sponge/pme/pme_reciprocal_force_impl.cuh"
 namespace mindspore {
 namespace kernel {
 template <typename T, typename T1>
-class PMEReciprocalForceGpuKernelMod : public NativeGpuKernelMod {
+class PMEReciprocalForceGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   PMEReciprocalForceGpuKernelMod() : ele_uint_crd(1) {}
   ~PMEReciprocalForceGpuKernelMod() override = default;

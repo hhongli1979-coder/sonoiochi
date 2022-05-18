@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,14 +18,13 @@
 #include <vector>
 #include "sys/stat.h"
 
-#include "debug/dump_proto.h"
-#include "frontend/parallel/context.h"
-#include "frontend/parallel/device_manager.h"
+#include "include/common/debug/dump_proto.h"
+#include "include/common/utils/parallel_context.h"
 #include "profiler/device/ascend/options.h"
 #include "profiler/device/ascend/ascend_profiling.h"
 #include "proto/profiling_parallel.pb.h"
 #include "utils/ms_context.h"
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 
 #include "google/protobuf/util/json_util.h"
 
@@ -39,12 +38,13 @@ namespace profiler {
 namespace ascend {
 bool has_save_parallel_strategy = false;
 bool has_got_parallel_strategy_data = false;
+bool profiling_parallel_strategy_enabled = true;
 irpb::ProfilingParallel cache_profiling_parallel_pb;
 
 bool IsProfilingParallelStrategyEnabled() {
   auto ascend_profiler = AscendProfiler::GetInstance();
   MS_EXCEPTION_IF_NULL(ascend_profiler);
-  if (!ascend_profiler->IsInitialized()) {
+  if (!profiling_parallel_strategy_enabled || !ascend_profiler->IsInitialized()) {
     MS_LOG(INFO) << "Profiling parallel strategy is disabled.";
     return false;
   }
@@ -58,8 +58,8 @@ bool IsProfilingParallelStrategyEnabled() {
 #endif
 
   std::string parallel_mode = parallel::ParallelContext::GetInstance()->parallel_mode();
-  if ((parallel_mode == parallel::AUTO_PARALLEL) || (parallel_mode == parallel::SEMI_AUTO_PARALLEL) ||
-      (parallel_mode == parallel::DATA_PARALLEL)) {
+  if ((parallel_mode == parallel::kAutoParallel) || (parallel_mode == parallel::kSemiAutoParallel) ||
+      (parallel_mode == parallel::kDataParallel)) {
     return true;
   }
 
@@ -84,24 +84,34 @@ irpb::ProfilingParallel GetProfilingParallel(const FuncGraphPtr &func_graph) {
   GetFuncGraphProto(func_graph, graph_proto);
 
   // set parallel model
-  std::string parallel_mode = parallel::ParallelContext::GetInstance()->parallel_mode();
+  auto parallel_context = parallel::ParallelContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(parallel_context);
+  std::string parallel_mode = parallel_context->parallel_mode();
   irpb::Config *config = profiling_parallel.mutable_config();
   MS_EXCEPTION_IF_NULL(config);
   config->set_parallel_type(parallel_mode);
 
-  // Note: Only parallel mode is AUTO_PARALLEL or SEMI_AUTO_PARALLEL, the
-  // g_device_manager is not nullptr;
-  if (parallel::g_device_manager != nullptr) {
-    auto rank_id = parallel::g_device_manager->global_rank();
-    auto stage_id = parallel::g_device_manager->stage_id();
+  if (parallel_context->parallel_mode() == parallel::kAutoParallel ||
+      parallel_context->parallel_mode() == parallel::kSemiAutoParallel) {
+    uint32_t rank_id = CommManager::GetInstance().GetRank();
+    uint32_t rank_size = 0;
+    bool ret = CommManager::GetInstance().GetRankSize(kHcclWorldGroup, &rank_size);
+    if (!ret) {
+      MS_LOG(EXCEPTION) << "Get rank size failed.";
+    }
+    int64_t stage_num = parallel_context->pipeline_stage_split_num();
+    if (static_cast<int64_t>(rank_size) % stage_num != 0) {
+      MS_LOG(EXCEPTION) << "Invalid stage num " << stage_num << " is not divisible by rank size " << rank_size;
+    }
+    int64_t device_per_stage = static_cast<int64_t>(rank_size) / stage_num;
+    int64_t stage_id = static_cast<int64_t>(rank_id) / device_per_stage;
     config->set_rank_id(rank_id);
-    config->set_stage_id(stage_id);
-
-    // set stage_devices
-    for (std::vector<int64_t> devices : parallel::g_device_manager->stage_devices()) {
+    config->set_stage_id(IntToUint(LongToInt(stage_id)));
+    int64_t device = 0;
+    for (int64_t i = 0; i < stage_num; ++i) {
       irpb::TensorShapeProto *stage_devices = config->add_stage_devices();
       MS_EXCEPTION_IF_NULL(stage_devices);
-      for (int64_t device : devices) {
+      for (int64_t j = 0; j < device_per_stage && device < static_cast<int64_t>(rank_size); ++j, ++device) {
         stage_devices->add_dim()->set_size(device);
       }
     }
@@ -127,7 +137,7 @@ irpb::ProfilingParallel GetProfilingParallel(const FuncGraphPtr &func_graph) {
 }
 
 void DumpProfileParallelStrategy(const FuncGraphPtr &func_graph) {
-  if (!IsProfilingParallelStrategyEnabled()) {
+  if (has_save_parallel_strategy || !IsProfilingParallelStrategyEnabled()) {
     return;
   }
 
@@ -158,7 +168,7 @@ void SaveParallelStrategyToFile() {
   if (rank_id.empty()) {
     rank_id = "0";
   }
-  std::string file_path = dir_path + std::string("/parallel_strategy_") + std::string(rank_id) + std::string(".json");
+  std::string file_path = dir_path + std::string("/parallel_strategy_pb_") + std::string(rank_id) + std::string(".bin");
 
   MS_LOG(INFO) << "Start to write parallel strategy string, file path is " << file_path;
   std::ofstream ofs(file_path);
@@ -168,9 +178,7 @@ void SaveParallelStrategyToFile() {
     return;
   }
 
-  std::string profiling_parallel_str;
-  google::protobuf::util::MessageToJsonString(cache_profiling_parallel_pb, &profiling_parallel_str);
-  ofs << profiling_parallel_str;
+  ofs << cache_profiling_parallel_pb.SerializeAsString();
   ofs.close();
 
   ChangeFileMode(file_path, S_IRUSR | S_IWUSR);

@@ -50,12 +50,12 @@ class CPUMemoryManager : public MemoryManager {
     return CPUMemoryPool::GetInstance().AllocTensorMem(size, from_persistent_mem);
   }
   void FreeMemFromMemPool(void *device_ptr) override { CPUMemoryPool::GetInstance().FreeTensorMem(device_ptr); }
-  std::vector<void *> MallocContinuousMemFromMemPool(size_t total_size, std::vector<size_t> size_list) override {
-    return CPUMemoryPool::GetInstance().AllocContinuousTensorMem(total_size, size_list);
+  std::vector<void *> MallocContinuousMemFromMemPool(const std::vector<size_t> &size_list) override {
+    return CPUMemoryPool::GetInstance().AllocContinuousTensorMem(size_list);
   }
 
  protected:
-  uint8_t *MallocStaticMem(size_t size, bool communication_mem, uint32_t graph_id = kInvalidGraphId) override;
+  uint8_t *MallocStaticMem(size_t size, bool communication_mem, uint32_t graph_id) override;
   uint8_t *MallocDynamicMem(size_t size, bool communication_mem) override;
 
  private:

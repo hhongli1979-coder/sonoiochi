@@ -22,14 +22,15 @@
 #include <memory>
 #include <functional>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
-#include "plugin/device/cpu/kernel/cpu_kernel_factory.h"
+#include "plugin/factory/ms_factory.h"
 #include "fl/worker/fl_worker.h"
 #include "fl/armour/secure_protocol/masking.h"
+#include "ps/core/comm_util.h"
 
 namespace mindspore {
 namespace kernel {
 constexpr int SECRET_MAX_LEN = 32;
-class UpdateModelKernelMod : public NativeCpuKernelMod {
+class UpdateModelKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   UpdateModelKernelMod() = default;
   ~UpdateModelKernelMod() override = default;
@@ -37,8 +38,8 @@ class UpdateModelKernelMod : public NativeCpuKernelMod {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &, const std::vector<AddressPtr> &) {
     MS_LOG(INFO) << "Launching client UpdateModelKernelMod";
     if (inputs.size() != weight_full_names_.size()) {
-      MS_LOG(EXCEPTION) << "Input number of UpdateModelKernelMod should be " << weight_full_names_.size()
-                        << ", but got " << inputs.size();
+      MS_LOG(EXCEPTION) << "Input number of UpdateModelKernelMod must be " << weight_full_names_.size() << ", but got "
+                        << inputs.size();
       return false;
     }
 
@@ -98,7 +99,7 @@ class UpdateModelKernelMod : public NativeCpuKernelMod {
     target_server_rank_ = rank_id_ % server_num_;
     fl_name_ = fl::worker::FLWorker::GetInstance().fl_name();
     fl_id_ = fl::worker::FLWorker::GetInstance().fl_id();
-    encrypt_mode = AnfAlgo::GetNodeAttr<string>(kernel_node, "encrypt_mode");
+    encrypt_mode = common::AnfAlgo::GetNodeAttr<string>(kernel_node, "encrypt_mode");
     if (encrypt_mode.compare("") != 0 && encrypt_mode.compare("STABLE_PW_ENCRYPT") != 0) {
       MS_LOG(EXCEPTION) << "Value Error: the parameter 'encrypt_mode' of updateModel kernel can only be '' or "
                            "'STABLE_PW_ENCRYPT' until now, but got: "
@@ -115,9 +116,10 @@ class UpdateModelKernelMod : public NativeCpuKernelMod {
       }
     }
 
-    size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     for (size_t i = 0; i < input_num; i++) {
-      auto input_node = AnfAlgo::VisitKernelWithReturnType(AnfAlgo::GetInputNode(kernel_node, i), 0).first;
+      auto input_node =
+        common::AnfAlgo::VisitKernelWithReturnType(common::AnfAlgo::GetInputNode(kernel_node, i), 0).first;
       MS_EXCEPTION_IF_NULL(input_node);
       auto weight_node = input_node->cast<ParameterPtr>();
       MS_EXCEPTION_IF_NULL(weight_node);
@@ -125,7 +127,7 @@ class UpdateModelKernelMod : public NativeCpuKernelMod {
       MS_LOG(INFO) << "Parameter name is " << weight_name;
       weight_full_names_.push_back(weight_name);
 
-      auto weight_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, i);
+      auto weight_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, i);
       size_t weight_size_ =
         std::accumulate(weight_shape.begin(), weight_shape.end(), sizeof(float), std::multiplies<float>());
       input_size_list_.push_back(weight_size_);
@@ -137,12 +139,20 @@ class UpdateModelKernelMod : public NativeCpuKernelMod {
 
  protected:
   void InitSizeLists() { return; }
+  std::vector<KernelAttr> GetOpSupport() override {
+    static std::vector<KernelAttr> support_list = {
+      KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)};
+    return support_list;
+  }
 
  private:
   bool BuildUpdateModelReq(const std::shared_ptr<fl::FBBuilder> &fbb, const std::vector<AddressPtr> &weights) {
     MS_EXCEPTION_IF_NULL(fbb_);
     auto fbs_fl_name = fbb->CreateString(fl_name_);
     auto fbs_fl_id = fbb->CreateString(fl_id_);
+    auto time = ps::core::CommUtil::GetNowTime();
+    MS_LOG(INFO) << "now time: " << time.time_str_mill;
+    auto fbs_timestamp = fbb->CreateString(std::to_string(time.time_stamp));
     std::vector<flatbuffers::Offset<schema::FeatureMap>> fbs_feature_maps;
     for (size_t i = 0; i < weight_full_names_.size(); i++) {
       const std::string &weight_name = weight_full_names_[i];
@@ -157,6 +167,7 @@ class UpdateModelKernelMod : public NativeCpuKernelMod {
     schema::RequestUpdateModelBuilder req_update_model_builder(*(fbb.get()));
     req_update_model_builder.add_fl_name(fbs_fl_name);
     req_update_model_builder.add_fl_id(fbs_fl_id);
+    req_update_model_builder.add_timestamp(fbs_timestamp);
     iteration_ = fl::worker::FLWorker::GetInstance().fl_iteration_num();
     req_update_model_builder.add_iteration(SizeToInt(iteration_));
     req_update_model_builder.add_feature_map(fbs_feature_maps_vector);

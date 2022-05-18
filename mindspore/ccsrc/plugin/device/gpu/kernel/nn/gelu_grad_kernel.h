@@ -21,12 +21,12 @@
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/kernel_constants.h"
-#include "plugin/device/gpu/kernel/cuda_impl/gelu_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/gelu_impl.cuh"
 
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class GeLUGradGpuKernelMod : public NativeGpuKernelMod {
+class GeLUGradGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   GeLUGradGpuKernelMod() : input_size_(0), is_null_input_(false) {}
   ~GeLUGradGpuKernelMod() override = default;
@@ -45,10 +45,11 @@ class GeLUGradGpuKernelMod : public NativeGpuKernelMod {
   }
 
   bool Init(const CNodePtr &kernel_node) override {
-    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
+    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
+    kernel_node_ = kernel_node;
     InitResource();
     input_size_ = sizeof(T);
-    auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name, "input");
     if (is_null_input_) {
       InitSizeLists();

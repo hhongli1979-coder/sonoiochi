@@ -29,6 +29,7 @@
 #include "backend/common/session/session_basic.h"
 #include "backend/common/session/session_factory.h"
 #include "ir/tensor.h"
+#include "include/backend/visible.h"
 
 namespace mindspore {
 using device::DeviceContext;
@@ -55,7 +56,7 @@ using KernelMapPosition = std::map<KernelWithIndex, std::vector<size_t>, session
 // The origin parameters order is used to correspond to the input args.
 // The origin outputs order is used to correspond to the output args.
 // The need_erase means need erase this GraphCompilerInfo object after run actor set.
-struct GraphCompilerInfo {
+struct BACKEND_EXPORT GraphCompilerInfo {
   GraphCompilerInfo(const std::vector<KernelGraphPtr> &graphs, const std::vector<DeviceContext *> &device_contexts,
                     const std::vector<std::vector<int64_t> *> &tensors_mask,
                     const std::vector<std::vector<TensorPtr> *> &input_tensors,
@@ -87,7 +88,7 @@ struct GraphCompilerInfo {
   size_t outputs_num_;
   std::string name_;
   bool need_erase_;
-  GraphExecutionStrategy strategy_;
+  mutable GraphExecutionStrategy strategy_;
 };
 
 class GraphCompiler {
@@ -98,11 +99,11 @@ class GraphCompiler {
   // Construct kernel graph from anf nodes list and compile kernel graph in Graph mode,
   // the detailed implementation of compiling graph is in 'CompileGraphImpl'.
   GraphId CompileGraph(const GraphSegmentPtr &segment, const AnfNodePtrList &outputs,
-                       const DeviceContext *device_context, bool run_in_pynative = false);
+                       const DeviceContext *device_context, device::RunMode run_mode, bool run_in_pynative = false);
 
   // Construct kernel graph from function graph and compile kernel graph in Graph mode,
   // the detailed implementation of compiling graph is in 'CompileGraphImpl'.
-  GraphId CompileGraph(const FuncGraphPtr &func_graph, const DeviceContext *device_context);
+  GraphId CompileWholeGraphForGraphRunMode(const FuncGraphPtr &func_graph, const DeviceContext *device_context);
 
   // Construct single op kernel graph and compile the kernel graph in PyNative mode.
   GraphId CompileGraph(const session::OpRunInfo &op_run_info, bool *single_op_cache_hit,
@@ -188,6 +189,12 @@ class GraphCompiler {
   // The implementation of compiling graph in Graph Mode, including optimizing graph,
   // setting operator info, creating kernel and transforming kernel graph to ActorSet.
   GraphId CompileGraphImpl(const KernelGraphPtr &graph, const DeviceContext *device_context) const;
+
+  // Add operators' output and input reference map to the graph.
+  void AddOutInRefToGraph(const KernelGraphPtr &graph) const;
+
+  // Update ref info of graph, before create kernel.
+  void UpdateRefInfoBeforeCreateKernel(const session::OpRunInfo &op_run_info, const KernelGraphPtr &graph);
 
   // Create device address for all anf nodes of graph.
   void CreateDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *device_context,

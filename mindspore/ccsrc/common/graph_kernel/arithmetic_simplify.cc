@@ -28,8 +28,11 @@
 #include "common/graph_kernel/core/graph_builder.h"
 #include "common/graph_kernel/core/graph_kernel_utils.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "ir/anf.h"
-#include "utils/context/graph_kernel_flags.h"
+#include "common/graph_kernel/graph_kernel_flags.h"
+#include "common/graph_kernel/model/op_node.h"
+#include "common/graph_kernel/model/graph_builder.h"
 
 namespace mindspore::graphkernel {
 // operator which follows commutative rules
@@ -67,7 +70,7 @@ using ConstMap = mindspore::HashMap<std::string, inner::NodePtr>;
 class PatternTree {
  public:
   // pattern_str->ex."Pow(Exp(A),B)=Exp(Mul(A,B))"
-  explicit PatternTree(const std::string &pattern_str) { BuildTree(pattern_str); }
+  explicit PatternTree(const std::string &pattern_str) { (void)BuildTree(pattern_str); }
   virtual ~PatternTree() = default;
 
   PatternNodePtr lhs_root() { return lhs_root_; }
@@ -134,7 +137,7 @@ PatternNodePtr PatternTree::BuildTree(const std::string &pattern_str) {
     if (p_start != std::string::npos) {
       size_t p_end = pattern_str.rfind(")");
       auto op_name = CutStr(pattern_str, 0, p_start);
-      auto op_inputs = CutStr(pattern_str, p_start + 1, p_end - p_start - 1);
+      auto op_inputs = CutStr(pattern_str, p_start + 1, (p_end - p_start) - 1);
       PatternNodePtr cur_node = std::make_shared<PatternNode>(op_name);
       int tmp = 0;
       size_t comma = 0;
@@ -177,7 +180,7 @@ inner::NType PatternNodeType(const std::string &n) {
 
 std::string CleanStr(const std::string &s) {
   std::string res = "";
-  std::for_each(s.begin(), s.end(), [&res](const char &c) {
+  (void)std::for_each(s.begin(), s.end(), [&res](const char &c) {
     if (c != '[' && c != ']' && c != ' ') {
       res += c;
     }
@@ -319,7 +322,7 @@ inner::NodePtr PatternTree::AlterGraph(const std::shared_ptr<ParaMap> &para_to_r
   auto res = std::make_shared<PatternNodePtrList>();
   DfsTraverse(res, rhs_root_);
   auto all_attrs = SetAttributes(origin_root);
-  inner::LiteGraph::GraphBuilder gb("");
+  inner::GraphBuilder gb("");
   mindspore::HashMap<PatternNodePtr, inner::NodePtr> pattern_to_ref;
   for (auto &n : (*res)) {
     if (PatternNodeType(n->op()) != inner::NType::Primitive) continue;
@@ -376,10 +379,10 @@ class ExtraReduce1PatternTree : public PatternTree {
     bool keep_dims = GetValue<bool>(origin_root->attrs().find("keep_dims")->second);
     if (keep_dims) {
       for (auto &i : GetValue<std::vector<int64_t>>(origin_root->attrs().find("axis")->second)) {
-        axis_set.insert(i);
+        (void)axis_set.insert(i);
       }
       for (auto &i : GetValue<std::vector<int64_t>>(first_reduce->attrs().find("axis")->second)) {
-        axis_set.insert(i);
+        (void)axis_set.insert(i);
       }
     } else {
       auto first_axis = GetValue<std::vector<int64_t>>(first_reduce->attrs().find("axis")->second);
@@ -394,10 +397,11 @@ class ExtraReduce1PatternTree : public PatternTree {
           mp[n - shift] = n;
         }
       }
-      std::for_each(first_axis.begin(), first_axis.end(), [&axis_set](auto &i) { axis_set.insert(i); });
-      std::for_each(second_axis.begin(), second_axis.end(), [&axis_set, &mp](auto &i) { axis_set.insert(mp[i]); });
+      (void)std::for_each(first_axis.begin(), first_axis.end(), [&axis_set](auto &i) { (void)axis_set.insert(i); });
+      (void)std::for_each(second_axis.begin(), second_axis.end(),
+                          [&axis_set, &mp](auto &i) { (void)axis_set.insert(mp[i]); });
     }
-    std::copy(axis_set.begin(), axis_set.end(), std::back_inserter(axis));
+    (void)std::copy(axis_set.begin(), axis_set.end(), std::back_inserter(axis));
     attrs_map[this->rhs_root()] = {{"keep_dims", MakeValue(keep_dims)}, {"axis", MakeValue(axis)}};
     return attrs_map;
   }
@@ -429,7 +433,8 @@ class ExtraReduce2PatternTree : public PatternTree {
  */
 bool OutsideRely(const inner::NodePtrList &nodes, const inner::NodePtr &root) {
   mindspore::HashSet<inner::Node *> nodes_can_simplify;
-  std::for_each(nodes.begin(), nodes.end(), [&nodes_can_simplify](auto n) { nodes_can_simplify.insert(n.get()); });
+  (void)std::for_each(nodes.begin(), nodes.end(),
+                      [&nodes_can_simplify](auto n) { (void)nodes_can_simplify.insert(n.get()); });
   for (auto &n : nodes) {
     if (n == root) {
       continue;
@@ -616,12 +621,12 @@ void ReorganizeEmptyGraph(const inner::LiteGraphPtr &litegraph) {
   auto &outputs = litegraph->GetOutputs();
   for (size_t i = 0; i < outputs.size(); i++) {
     if (outputs[i]->NodeType() == inner::NType::Value) {
-      inner::LiteGraph::GraphBuilder gb;
+      inner::GraphBuilder gb;
       std::vector<int64_t> new_shape = {1};
       auto op_ptr = gb.Emit("BroadcastTo", {outputs[i]}, {{"shape", MakeValue(new_shape)}});
       litegraph->SetOutput(i, op_ptr);
     } else if (outputs[i]->NodeType() == inner::NType::Parameter) {
-      inner::LiteGraph::GraphBuilder gb;
+      inner::GraphBuilder gb;
       auto op_ptr = gb.Emit("Reshape", {outputs[i]}, {{"shape", MakeValue(outputs[i]->shape)}});
       litegraph->SetOutput(i, op_ptr);
     }
@@ -634,8 +639,8 @@ bool ArithmeticSimplify::Run(const FuncGraphPtr &func_graph) {
   bool do_simplify = false;
   expressions_map_ = GetExpressions();
   for (auto node : func_graph->GetOrderedCnodes()) {
-    if (AnfAlgo::IsGraphKernel(node)) {
-      auto sub_graph = AnfAlgo::GetCNodeFuncGraphPtr(node);
+    if (common::AnfAlgo::IsGraphKernel(node)) {
+      auto sub_graph = common::AnfAlgo::GetCNodeFuncGraphPtr(node);
       inner::LiteGraphPtr lg = GkUtils::AnfGraph2LiteGraph(sub_graph);
       bool find_pattern = true;
       bool change_anf_graph = false;
@@ -647,12 +652,13 @@ bool ArithmeticSimplify::Run(const FuncGraphPtr &func_graph) {
       }
       if (!change_anf_graph) continue;
       ReorganizeEmptyGraph(lg);
-      auto new_funcgraph = GkUtils::LiteGraph2AnfGraph(lg);
+      auto new_funcgraph = GkUtils::LiteGraph2AnfGraph(lg, Callback::Instance());
+      if (new_funcgraph == nullptr) continue;
       new_funcgraph->set_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL, sub_graph->get_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL));
       auto cnode = node->cast<CNodePtr>();
       AnfNodePtrList inputs(cnode->inputs().begin() + 1, cnode->inputs().end());
       auto new_node = CreateNewFuseCNode(func_graph, new_funcgraph, inputs);
-      mng->Replace(node, new_node);
+      (void)mng->Replace(node, new_node);
       mng->AddFuncGraph(new_funcgraph);
       do_simplify = true;
     }

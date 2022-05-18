@@ -28,6 +28,7 @@
 #include "ir/func_graph.h"
 #include "ir/primitive.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "backend/common/session/kernel_graph.h"
 #include "kernel/akg/akg_kernel_json_generator.h"
 #include <nlohmann/json.hpp>
@@ -41,6 +42,7 @@ constexpr auto kGraphKernelEstimateOps = "estimate_ops";
 constexpr auto kGraphKernelGetNodeCalAmount = "estimate_calculation_amount";
 constexpr auto kGraphKernelSplitFunc = "split_with_json";
 constexpr auto kGetGraphKernelOpExpander = "get_op_expander";
+constexpr auto kGetGraphKernelExpanderOpList = "get_expander_op_list";
 constexpr auto kJsonKeyMultiGraph = "multi_graph";
 constexpr auto kJsonKeyGraphDesc = "graph_desc";
 constexpr auto kJsonKeyGraphMode = "graph_mode";
@@ -56,11 +58,12 @@ void SetNewKernelInfo(const AnfNodePtr &new_node, const FuncGraphPtr &fg, const 
 kernel::KernelBuildInfoPtr BuildSelectKernelBuildInfo(const std::vector<std::string> &inputs_format,
                                                       const std::vector<TypeId> &inputs_type,
                                                       const std::vector<std::string> &output_formats,
-                                                      const std::vector<TypeId> &output_types, const AnfNodePtr &node);
+                                                      const std::vector<TypeId> &output_types);
 kernel::KernelBuildInfoPtr BuildSelectKernelBuildInfo(const std::vector<std::string> &inputs_format,
                                                       const std::vector<TypeId> &inputs_type,
                                                       const std::vector<std::string> &output_formats,
-                                                      const std::vector<TypeId> &output_types);
+                                                      const std::vector<TypeId> &output_types,
+                                                      const kernel::Processor &processor);
 bool AnfToJsonDesc(const AnfNodePtrList &nodes, const DumpOption &dump_option, nlohmann::json *op_desc);
 bool AnfToJsonDesc(const AnfNodePtrList &nodes, const DumpOption &dump_option, nlohmann::json *op_desc,
                    std::map<std::string, AnfNodePtr> *address_node_map);
@@ -84,7 +87,7 @@ ValueNodePtr CreateScalarTensorValueNode(const DataInfo &info, T value, size_t d
   }
 
   if (info.type == nullptr) {
-    MS_LOG(EXCEPTION) << "Data type is needed!!!";
+    MS_LOG(EXCEPTION) << "Data type can not be nullptr when creating scalar tensor!";
   }
 
   tensor::TensorPtr tensor = std::make_shared<tensor::Tensor>(info.type->type_id(), info.shape);

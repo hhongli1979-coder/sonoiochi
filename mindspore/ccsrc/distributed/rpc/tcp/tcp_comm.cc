@@ -43,7 +43,7 @@ void ConnectedEventHandler(int fd, uint32_t events, void *context) {
   uint32_t error = events & (EPOLLERR | EPOLLHUP | EPOLLRDHUP);
   int soError = 0;
   Connection *conn = reinterpret_cast<Connection *>(context);
-  conn->socket_operation->ConnEstablishedEventHandler(fd, events, context);
+  conn->socket_operation->ConnEstablishedEventHandler(context);
   if (conn->state == ConnectionState::kDisconnecting) {
     DoDisconnect(fd, conn, error, soError);
     return;
@@ -103,7 +103,8 @@ void OnAccept(int server, uint32_t events, void *arg) {
 
   conn->socket_fd = acceptFd;
   conn->source = tcpmgr->url_;
-  conn->peer = SocketOperation::GetPeer(acceptFd);
+  conn->destination = SocketOperation::GetPeer(acceptFd);
+  conn->peer = conn->destination;
 
   conn->is_remote = true;
   conn->recv_event_loop = tcpmgr->recv_event_loop_;
@@ -112,9 +113,9 @@ void OnAccept(int server, uint32_t events, void *arg) {
   conn->conn_mutex = tcpmgr->conn_mutex_;
   conn->message_handler = tcpmgr->message_handler_;
 
-  conn->event_callback = TCPComm::EventCallBack;
-  conn->write_callback = TCPComm::WriteCallBack;
-  conn->read_callback = TCPComm::ReadCallBack;
+  conn->event_callback = std::bind(&TCPComm::EventCallBack, tcpmgr, std::placeholders::_1);
+  conn->write_callback = std::bind(&TCPComm::WriteCallBack, tcpmgr, std::placeholders::_1);
+  conn->read_callback = std::bind(&TCPComm::ReadCallBack, tcpmgr, std::placeholders::_1);
 
   int retval = conn->Initialize();
   if (retval != RPC_OK) {
@@ -128,47 +129,10 @@ void OnAccept(int server, uint32_t events, void *arg) {
     delete conn;
     return;
   }
+  tcpmgr->conn_pool_->AddConnection(conn);
 }
 
-void DoSend(Connection *conn) {
-  while (!conn->send_message_queue.empty() || conn->total_send_len != 0) {
-    if (conn->total_send_len == 0) {
-      conn->FillSendMessage(conn->send_message_queue.front(), conn->source, false);
-      conn->send_message_queue.pop();
-    }
-
-    int sendLen = conn->socket_operation->SendMessage(conn, &conn->send_kernel_msg, &conn->total_send_len);
-    if (sendLen > 0) {
-      if (conn->total_send_len == 0) {
-        // update metrics
-        conn->send_metrics->UpdateError(false);
-
-        conn->output_buffer_size -= conn->send_message->body.size();
-        delete conn->send_message;
-        conn->send_message = nullptr;
-      }
-    } else if (sendLen == 0) {
-      // EAGAIN
-      (void)conn->recv_event_loop->UpdateEpollEvent(conn->socket_fd, EPOLLOUT | EPOLLIN | EPOLLHUP | EPOLLERR);
-      break;
-    } else {
-      // update metrics
-      conn->send_metrics->UpdateError(true, conn->error_code);
-      conn->state = ConnectionState::kDisconnecting;
-      break;
-    }
-  }
-}
-
-TCPComm::~TCPComm() {
-  try {
-    Finalize();
-  } catch (...) {
-    MS_LOG(ERROR) << "Failed to finalize tcp communicator.";
-  }
-}
-
-void TCPComm::SetMessageHandler(MessageHandler handler) { message_handler_ = handler; }
+void TCPComm::SetMessageHandler(const MessageHandler &handler) { message_handler_ = handler; }
 
 bool TCPComm::Initialize() {
   conn_pool_ = std::make_shared<ConnectionPool>();
@@ -234,6 +198,15 @@ bool TCPComm::StartServerSocket(const std::string &url) {
   return true;
 }
 
+bool TCPComm::StartServerSocket() {
+  auto ip = SocketOperation::GetLocalIP();
+  // The port 0 means that the port will be allocated randomly by the os system.
+  auto url = ip + ":0";
+  return StartServerSocket(url);
+}
+
+int TCPComm::GetServerFd() const { return server_fd_; }
+
 void TCPComm::ReadCallBack(void *connection) {
   const int max_recv_count = 3;
   Connection *conn = reinterpret_cast<Connection *>(connection);
@@ -252,10 +225,11 @@ void TCPComm::EventCallBack(void *connection) {
 
   if (conn->state == ConnectionState::kConnected) {
     conn->conn_mutex->lock();
-    DoSend(conn);
+    (void)conn->Flush();
     conn->conn_mutex->unlock();
   } else if (conn->state == ConnectionState::kDisconnecting) {
     conn->conn_mutex->lock();
+    conn_pool_->DeleteConnection(conn->destination);
     conn->conn_mutex->unlock();
   }
 }
@@ -264,7 +238,7 @@ void TCPComm::WriteCallBack(void *connection) {
   Connection *conn = reinterpret_cast<Connection *>(connection);
   if (conn->state == ConnectionState::kConnected) {
     conn->conn_mutex->lock();
-    DoSend(conn);
+    (void)conn->Flush();
     conn->conn_mutex->unlock();
   }
 }
@@ -276,25 +250,6 @@ int TCPComm::ReceiveMessage(Connection *conn) {
   switch (conn->recv_message_type) {
     case ParseType::kTcpMsg:
       return conn->ReceiveMessage();
-
-#ifdef HTTP_ENABLED
-    case ParseType::KHTTP_REQ:
-      if (httpReqCb) {
-        return httpReqCb(conn, message_handler_);
-      } else {
-        conn->state = ConnectionState::kDisconnecting;
-        return -1;
-      }
-
-    case ParseType::KHTTP_RSP:
-      if (httpRspCb) {
-        return httpRspCb(conn, message_handler_);
-      } else {
-        conn->state = ConnectionState::kDisconnecting;
-        return -1;
-      }
-#endif
-
     default:
       return 0;
   }
@@ -345,8 +300,8 @@ void TCPComm::DropMessage(MessageBase *msg) {
   ptr = nullptr;
 }
 
-int TCPComm::Send(MessageBase *msg) {
-  return send_event_loop_->AddTask([msg, this] {
+ssize_t TCPComm::Send(MessageBase *msg, bool sync) {
+  auto task = [msg, this] {
     std::lock_guard<std::mutex> lock(*conn_mutex_);
     // Search connection by the target address
     Connection *conn = conn_pool_->FindConnection(msg->to.Url());
@@ -354,7 +309,8 @@ int TCPComm::Send(MessageBase *msg) {
       MS_LOG(ERROR) << "Can not found remote link and send fail name: " << msg->name.c_str()
                     << ", from: " << msg->from.Url().c_str() << ", to: " << msg->to.Url().c_str();
       DropMessage(msg);
-      return;
+      int error_no = -1;
+      return error_no;
     }
 
     if (conn->send_message_queue.size() >= SENDMSG_QUEUELEN) {
@@ -362,7 +318,8 @@ int TCPComm::Send(MessageBase *msg) {
                       << ") and the name of dropped message is: " << msg->name.c_str() << ", fd: " << conn->socket_fd
                       << ", to: " << conn->destination.c_str();
       DropMessage(msg);
-      return;
+      int error_no = -1;
+      return error_no;
     }
 
     if (conn->state != ConnectionState::kConnected) {
@@ -370,7 +327,8 @@ int TCPComm::Send(MessageBase *msg) {
                       << " and the name of dropped message is: " << msg->name.c_str() << ", fd: " << conn->socket_fd
                       << ", to: " << conn->destination.c_str();
       DropMessage(msg);
-      return;
+      int error_no = -1;
+      return error_no;
     }
 
     if (conn->total_send_len == 0) {
@@ -378,65 +336,90 @@ int TCPComm::Send(MessageBase *msg) {
     } else {
       (void)conn->send_message_queue.emplace(msg);
     }
-    DoSend(conn);
-  });
+    return conn->Flush();
+  };
+  if (sync) {
+    return task();
+  } else {
+    send_event_loop_->AddTask(task);
+    return true;
+  }
 }
 
-void TCPComm::Connect(const std::string &dst_url) {
-  (void)recv_event_loop_->AddTask([dst_url, this] {
-    std::lock_guard<std::mutex> lock(*conn_mutex_);
+bool TCPComm::Flush(const std::string &dst_url) {
+  Connection *conn = conn_pool_->FindConnection(dst_url);
+  if (conn == nullptr) {
+    MS_LOG(ERROR) << "Can not find the connection to url: " << dst_url;
+    return false;
+  } else {
+    std::lock_guard<std::mutex> lock(*(conn->conn_mutex));
+    return conn->Flush();
+  }
+}
 
-    // Search connection by the target address
-    Connection *conn = conn_pool_->FindConnection(dst_url);
+bool TCPComm::Connect(const std::string &dst_url) {
+  std::lock_guard<std::mutex> lock(*conn_mutex_);
 
+  // Search connection by the target address
+  Connection *conn = conn_pool_->FindConnection(dst_url);
+
+  if (conn == nullptr) {
+    MS_LOG(INFO) << "Can not found link destination: " << dst_url;
+    conn = new (std::nothrow) Connection();
     if (conn == nullptr) {
-      MS_LOG(INFO) << "Can not found link destination: " << dst_url;
-      conn = new (std::nothrow) Connection();
-      if (conn == nullptr) {
-        MS_LOG(ERROR) << "Failed to create new connection and link fail destination: " << dst_url;
-        return;
-      }
-      conn->source = url_;
-      conn->destination = dst_url;
-
-      conn->recv_event_loop = this->recv_event_loop_;
-      conn->send_event_loop = this->send_event_loop_;
-      conn->conn_mutex = conn_mutex_;
-      conn->message_handler = message_handler_;
-      conn->InitSocketOperation();
-
-      // Create the client socket.
-      SocketAddress addr;
-      if (!SocketOperation::GetSockAddr(dst_url, &addr)) {
-        MS_LOG(ERROR) << "Failed to get socket address to dest url " << dst_url;
-        return;
-      }
-      int sock_fd = SocketOperation::CreateSocket(addr.sa.sa_family);
-      if (sock_fd < 0) {
-        MS_LOG(ERROR) << "Failed to create client tcp socket to dest url " << dst_url;
-        return;
-      }
-
-      conn->socket_fd = sock_fd;
-      conn->event_callback = TCPComm::EventCallBack;
-      conn->write_callback = TCPComm::WriteCallBack;
-      conn->read_callback = TCPComm::ReadCallBack;
-
-      int ret = TCPComm::DoConnect(conn, (struct sockaddr *)&addr, sizeof(addr));
-      if (ret < 0) {
-        MS_LOG(ERROR) << "Failed to do connect and link fail destination: " << dst_url;
-        if (conn->socket_operation != nullptr) {
-          delete conn->socket_operation;
-          conn->socket_operation = nullptr;
-        }
-        delete conn;
-        return;
-      }
-      conn_pool_->AddConnection(conn);
+      MS_LOG(ERROR) << "Failed to create new connection and link fail destination: " << dst_url;
+      return false;
     }
-    conn_pool_->AddConnInfo(conn->socket_fd, dst_url, nullptr);
-    MS_LOG(INFO) << "Connected to destination: " << dst_url;
-  });
+    conn->recv_event_loop = this->recv_event_loop_;
+    conn->send_event_loop = this->send_event_loop_;
+    conn->conn_mutex = conn_mutex_;
+    conn->message_handler = message_handler_;
+    conn->InitSocketOperation();
+
+    // Create the client socket.
+    SocketAddress addr;
+    if (!SocketOperation::GetSockAddr(dst_url, &addr)) {
+      MS_LOG(ERROR) << "Failed to get socket address to dest url " << dst_url;
+      return false;
+    }
+    int sock_fd = SocketOperation::CreateSocket(addr.sa.sa_family);
+    if (sock_fd < 0) {
+      MS_LOG(ERROR) << "Failed to create client tcp socket to dest url " << dst_url;
+      return false;
+    }
+
+    conn->socket_fd = sock_fd;
+    conn->event_callback = std::bind(&TCPComm::EventCallBack, this, std::placeholders::_1);
+    conn->write_callback = std::bind(&TCPComm::WriteCallBack, this, std::placeholders::_1);
+    conn->read_callback = std::bind(&TCPComm::ReadCallBack, this, std::placeholders::_1);
+
+    int ret = TCPComm::DoConnect(conn, (struct sockaddr *)&addr, sizeof(addr));
+    if (ret < 0) {
+      MS_LOG(ERROR) << "Failed to do connect and link fail destination: " << dst_url;
+      if (conn->socket_operation != nullptr) {
+        delete conn->socket_operation;
+        conn->socket_operation = nullptr;
+      }
+      delete conn;
+      return false;
+    }
+    conn->source = SocketOperation::GetLocalIP() + ":" + std::to_string(SocketOperation::GetPort(sock_fd));
+    conn->destination = dst_url;
+
+    // Check the state of this new created connection.
+    uint32_t interval = 3;
+    while (conn->state < ConnectionState::kConnected) {
+      MS_LOG(WARNING) << "Waiting for the state of the connection to " << dst_url << " to be connected...";
+      sleep(interval);
+    }
+    if (conn->state != ConnectionState::kConnected) {
+      return false;
+    }
+    conn_pool_->AddConnection(conn);
+  }
+  conn_pool_->AddConnInfo(conn->socket_fd, dst_url, nullptr);
+  MS_LOG(INFO) << "Connected to destination: " << dst_url;
+  return true;
 }
 
 bool TCPComm::IsConnected(const std::string &dst_url) {
@@ -447,14 +430,24 @@ bool TCPComm::IsConnected(const std::string &dst_url) {
   return false;
 }
 
-void TCPComm::Disconnect(const std::string &dst_url) {
-  (void)recv_event_loop_->AddTask([dst_url, this] {
-    std::lock_guard<std::mutex> lock(*conn_mutex_);
-    conn_pool_->DeleteConnection(dst_url);
-  });
+bool TCPComm::Disconnect(const std::string &dst_url) {
+  int interval = 100000;
+  size_t retry = 30;
+  while (recv_event_loop_->RemainingTaskNum() != 0 && send_event_loop_->RemainingTaskNum() != 0 && retry > 0) {
+    usleep(interval);
+    retry--;
+  }
+  if (recv_event_loop_->RemainingTaskNum() > 0 || send_event_loop_->RemainingTaskNum() > 0) {
+    MS_LOG(ERROR) << "Failed to disconnect from url " << dst_url
+                  << ", because there are still pending tasks to be executed, please try later.";
+    return false;
+  }
+  std::lock_guard<std::mutex> lock(*conn_mutex_);
+  conn_pool_->DeleteConnection(dst_url);
+  return true;
 }
 
-Connection *TCPComm::CreateDefaultConn(std::string to) {
+Connection *TCPComm::CreateDefaultConn(const std::string &to) {
   Connection *conn = new (std::nothrow) Connection();
   if (conn == nullptr) {
     MS_LOG(ERROR) << "Failed to create new connection and reconnect fail to: " << to.c_str();
@@ -490,6 +483,13 @@ void TCPComm::Finalize() {
       MS_LOG(ERROR) << "Failed to close fd: " << server_fd_;
     }
     server_fd_ = -1;
+  }
+
+  if (conn_pool_ != nullptr) {
+    MS_LOG(INFO) << "Delete connection pool.";
+    conn_pool_->Finalize();
+    conn_pool_.reset();
+    conn_pool_ = nullptr;
   }
 }
 }  // namespace rpc

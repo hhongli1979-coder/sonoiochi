@@ -20,11 +20,11 @@
 #include <vector>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/kernel/cuda_impl/smooth_l1_loss_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/smooth_l1_loss_impl.cuh"
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class SmoothL1LossGpuKernelMod : public NativeGpuKernelMod {
+class SmoothL1LossGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   SmoothL1LossGpuKernelMod() : input_size_(1), beta_(1.0), is_null_input_(false) {}
   ~SmoothL1LossGpuKernelMod() override = default;
@@ -43,8 +43,9 @@ class SmoothL1LossGpuKernelMod : public NativeGpuKernelMod {
   }
 
   bool Init(const CNodePtr &kernel_node) override {
-    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
-    auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
+    auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    kernel_node_ = kernel_node;
     is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name, "logits");
     if (is_null_input_) {
       InitSizeLists();

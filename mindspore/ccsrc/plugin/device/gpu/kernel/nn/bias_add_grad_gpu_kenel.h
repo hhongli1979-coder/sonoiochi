@@ -24,12 +24,12 @@
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/kernel_constants.h"
-#include "plugin/device/gpu/kernel/cuda_impl/bias_add_grad_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/bias_add_grad_impl.cuh"
 
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class BiasAddGradGpuKernelMod : public NativeGpuKernelMod {
+class BiasAddGradGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   BiasAddGradGpuKernelMod()
       : same_dims_(true),
@@ -44,9 +44,7 @@ class BiasAddGradGpuKernelMod : public NativeGpuKernelMod {
         cudnn_compute_format_(CUDNN_TENSOR_NCHW),
         dy_desc_(nullptr),
         db_desc_(nullptr),
-        op_desc_(nullptr) {
-    ResetResource();
-  }
+        op_desc_(nullptr) {}
   ~BiasAddGradGpuKernelMod() override { DestroyResource(); }
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
@@ -84,9 +82,9 @@ class BiasAddGradGpuKernelMod : public NativeGpuKernelMod {
     return true;
   }
   bool Init(const CNodePtr &kernel_node) override {
-    kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
+    kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
     kernel_node_ = kernel_node;
-    auto dy_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    auto dy_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     is_null_input_ = CHECK_SHAPE_NULL(dy_shape, kernel_name_, "input");
     if (is_null_input_) {
       InitSizeLists();
@@ -103,7 +101,7 @@ class BiasAddGradGpuKernelMod : public NativeGpuKernelMod {
     std::string format = GetAttr<std::string>(kernel_node, "format");
     string::size_type pos = format.find("C");
     if (pos == std::string::npos || pos >= num_dims_) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', 'C' character should be in 'format', but got " << format;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', 'C' character must be in 'format', but got " << format;
     }
     bias_size_ = dy_shape[pos];
     auto num_dims_fix = std::max(num_dims_, 4UL);

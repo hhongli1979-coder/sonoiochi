@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,7 +24,8 @@
 #include "ir/func_graph.h"
 #include "utils/convert_utils_base.h"
 #include "utils/counter.h"
-#include "base/core_ops.h"
+#include "utils/trace_base.h"
+#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
 namespace change {
@@ -203,10 +204,6 @@ FuncGraphManagerPtr Manage(FuncGraphPtr func_graph, bool manage) {
   return Manage(func_graphs, manage);
 }
 
-api::FuncGraphManagerPtr api::FuncGraphManager::Manage(const api::FuncGraphPtr &func_graph, bool manage) {
-  return mindspore::Manage(std::dynamic_pointer_cast<mindspore::FuncGraph>(func_graph), manage);
-}
-
 FuncGraphManager::FuncGraphManager(const std::vector<FuncGraphPtr> &roots, bool manage)
     : roots_(roots), is_manage_(manage) {
   Reset();
@@ -224,7 +221,7 @@ void FuncGraphManager::Reset() {
   free_variables_total_ = std::make_shared<FVTotalComputer>(this);
   func_graphs_used_total_ = std::make_shared<FuncGraphsUsedTotalComputer>(this);
   recursive_ = std::make_shared<RecursiveComputer>(this);
-  j_total_ = std::make_shared<FuncGraphJTotalComputer>(this);
+  meta_fg_prim_total_ = std::make_shared<FuncGraphMetaFgPrimTotalComputer>(this);
 }
 
 void FuncGraphManager::Init() {
@@ -237,7 +234,9 @@ void FuncGraphManager::Init() {
 }
 
 FuncGraphSet &FuncGraphManager::func_graph_parents_total(const FuncGraphPtr &fg) const {
-  MS_EXCEPTION_IF_NULL(fg);
+  if (fg == nullptr) {
+    MS_LOG(EXCEPTION) << "The parameter 'fg' should not be null.";
+  }
   MS_LOG(DEBUG) << "Start func_graph_parents_total func graph " << fg->ToString();
   func_graph_parents_total_->Recompute(fg);
   MS_LOG(DEBUG) << "End func_graph_parents func graph " << fg->ToString();
@@ -313,15 +312,16 @@ std::shared_ptr<std::list<FuncGraphPtr>> FuncGraphManager::recursive_graphs(cons
   }
 }
 
-bool FuncGraphManager::func_graph_j_total(const FuncGraphPtr &fg) const {
-  MS_EXCEPTION_IF_NULL(j_total_);
+// Check if the function graph embed with `MetaFGPrim`, which currently covers kPrimJ and kPrimVmap and kPrimTaylor.
+bool FuncGraphManager::func_graph_meta_fg_prim_total(const FuncGraphPtr &fg) const {
+  MS_EXCEPTION_IF_NULL(meta_fg_prim_total_);
   MS_EXCEPTION_IF_NULL(fg);
-  j_total_->Recompute(fg);
-  if (j_total_->j_total_analysis().count(fg) == 0) {
+  meta_fg_prim_total_->Recompute(fg);
+  if (meta_fg_prim_total_->meta_fg_prim_total_analysis().count(fg) == 0) {
     MS_LOG(WARNING) << "This func graph is not in manager: " << fg->ToString();
     return false;
   }
-  return j_total_->j_total_analysis()[fg];
+  return meta_fg_prim_total_->meta_fg_prim_total_analysis()[fg];
 }
 
 // Add a func graph to this manager, optionally as a root func graph.
@@ -501,7 +501,7 @@ void FuncGraphManager::ProcessInputsEdgeRemove(const CNodePtr &cnode) {
   }
 }
 
-static inline void FollowGraph(const FuncGraphPtr &fg, size_t seen, std::vector<AnfNodePtr> *nodes) {
+static inline void FollowGraph(const FuncGraphPtr &fg, SeenNum seen, std::vector<AnfNodePtr> *nodes) {
   if (fg == nullptr) {
     return;
   }
@@ -703,8 +703,9 @@ void FuncGraphManager::OnEdgeAdded(const AnfNodePtr &node, int index, const AnfN
         signals_->InvalidateComputer();
       }
     }
-    if (IsPrimitiveCNode(node, prim::kPrimJ)) {
-      fg->AddJValueNode(input);
+    if (IsPrimitiveCNode(node, prim::kPrimJ) || IsPrimitiveCNode(node, prim::kPrimVmap) ||
+        IsPrimitiveCNode(node, prim::kPrimTaylor)) {
+      fg->AddMetaFgPrimValueNode(input);
     }
   } else if (fg != nullptr && fg != input->func_graph()) {
     if (fg->AddFreeVariable(input)) {
@@ -724,8 +725,9 @@ void FuncGraphManager::OnEdgeRemoved(const AnfNodePtr &node, int index, const An
         signals_->InvalidateComputer();
       }
     }
-    if (IsPrimitiveCNode(node, prim::kPrimJ)) {
-      fg->DropJValueNode(input);
+    if (IsPrimitiveCNode(node, prim::kPrimJ) || IsPrimitiveCNode(node, prim::kPrimVmap) ||
+        IsPrimitiveCNode(node, prim::kPrimTaylor)) {
+      fg->DropMetaFgPrimValueNode(input);
     }
   } else if (fg != nullptr && fg != input->func_graph()) {
     if (fg->DropFreeVariable(input)) {
@@ -740,7 +742,7 @@ void FuncGraphManager::MoveAllNodes(const FuncGraphPtr &source, const FuncGraphP
   target->CopyFuncGraphCNodesIndex(source);
   target->CopyFreeVariables(source);
   target->CopyFuncGraphsUsed(source);
-  target->CopyJValueNodes(source);
+  target->CopyMetaFgPrimValueNodes(source);
   source->ClearAllManagerInfo();
   signals_->InvalidateComputer();
 }
@@ -822,12 +824,10 @@ bool FuncGraphTransaction::Replace(const AnfNodePtr &old_node, const AnfNodePtr 
     return false;
   }
   auto &users = manager_->node_users()[old_node];
-  int counter = 0;
   for (auto &node : users) {
     if (node.first == mask_node) {
       SetEdge(node.first, node.second, new_node);
     }
-    counter++;
   }
   return true;
 }
@@ -886,7 +886,14 @@ FuncGraphSetPtr FuncGraphParentsTotalComputer::SeekParents(
   // Append all the fvs in fg.
   auto &fvs = fg->free_variables();
   for (auto fv : fvs) {
-    parents->add(fv.first->func_graph());
+    auto fv_node = fv.first;
+    auto fv_func_graph = fv_node->func_graph();
+    if (fv_func_graph == nullptr) {
+      MS_LOG(INFO) << "Meet a FV '" << fv_node->DebugString() << "' whose func graph is null, during seeking for "
+                   << fg->ToString() << "\nFV: " << trace::GetDebugInfo(fv_node->debug_info());
+      continue;
+    }
+    parents->add(fv_func_graph);
   }
 
   // Search the fv in fg's child func graph.
@@ -909,7 +916,8 @@ void FuncGraphParentsTotalComputer::RealRecompute(FuncGraphPtr fg) {
   MS_EXCEPTION_IF_NULL(fg);
   mindspore::HashMap<FuncGraphPtr, FuncGraphSetPtr> seen_fgs;
   fg->seen_ = 1;
-  func_graph_parents_total_analysis_[fg].update(SeekParents(fg, &seen_fgs));
+  auto parents = SeekParents(fg, &seen_fgs);
+  func_graph_parents_total_analysis_[fg].update(parents);
   fg->seen_ = 0;
 }
 
@@ -923,7 +931,6 @@ void ParentComputer::RealRecompute(FuncGraphPtr fg) {
   this->parent_analysis_[fg] = nullptr;
   // Note: must be a copy other than reference as it is modified thereafter.
   auto deps = this->manager_->func_graph_parents_total(fg);
-
   if (deps.empty()) {
     this->parent_analysis_[fg] = nullptr;
     return;
@@ -1088,66 +1095,73 @@ void RecursiveComputer::CheckRecursiveGraphs(const FuncGraphPtr &fg, std::list<F
   }
 }
 
-bool FuncGraphJTotalComputer::SeekJ(const FuncGraphPtr &fg, size_t seen_num) {
+bool FuncGraphMetaFgPrimTotalComputer::SeekMetaFgPrim(const FuncGraphPtr &fg, SeenNum seen_num) {
   MS_EXCEPTION_IF_NULL(fg);
   if (fg->seen_ == seen_num) {
     MS_LOG(DEBUG) << fg->ToString() << " had been checked";
     return false;
   }
 
-  // Check J FuncGraph input.
-  const auto &j_values = fg->j_value_nodes();
-  if (!j_values.empty()) {
-    auto contains_j = std::find_if(j_values.begin(), j_values.end(), [seen_num](const auto &iter) {
-      // Check g1->J(fg)->g2->g cycle.
-      if (IsValueNode<FuncGraph>(iter.first)) {
-        auto func_graph = GetValueNode<FuncGraphPtr>(iter.first);
-        return func_graph->seen_ != seen_num;
-      }
-      if (IsValueNode<Primitive>(iter.first)) {
-        // Exclude the primitive of J itself.
-        auto prim = GetValueNode<PrimitivePtr>(iter.first);
-        return prim->name() != prim::kPrimJ->name();
-      }
-      return false;
-    });
-    if (contains_j != j_values.end()) {
-      MS_LOG(DEBUG) << fg->ToString() << " contains J(" << contains_j->first->DebugString() << ")";
+  // Check MetaFgPrim (J/Vmap/Taylor) FuncGraph input.
+  const auto &meta_fg_prim_values = fg->meta_fg_prim_value_nodes();
+  if (!meta_fg_prim_values.empty()) {
+    auto contains_meta_fg_prim =
+      std::find_if(meta_fg_prim_values.begin(), meta_fg_prim_values.end(), [seen_num](const auto &iter) {
+        // Check g1->MetaFgPrim(fg)->g2->g cycle.
+        if (IsValueNode<FuncGraph>(iter.first)) {
+          auto func_graph = GetValueNode<FuncGraphPtr>(iter.first);
+          return func_graph->seen_ != seen_num;
+        }
+        if (IsValueNode<Primitive>(iter.first)) {
+          // Exclude the primitive of MetaFgPrim (J/Vmap/Taylor) itself.
+          auto prim = GetValueNode<PrimitivePtr>(iter.first);
+          return (prim->name() != prim::kPrimJ->name() && prim->name() != prim::kPrimVmap->name() &&
+                  prim->name() != prim::kPrimTaylor->name());
+        }
+        return false;
+      });
+    if (contains_meta_fg_prim != meta_fg_prim_values.end()) {
+      MS_LOG(DEBUG) << fg->ToString() << " contains MetaFgPrim(" << contains_meta_fg_prim->first->DebugString() << ")";
       return true;
     }
   }
 
-  // Check J CNode as FV.
+  // Check MetaFgPrim (J/Vmap/Taylor) CNode as FV.
   const auto &fv_nodes = fg->free_variables();
   if (!fv_nodes.empty()) {
-    auto contains_j_cnode = std::find_if(fv_nodes.begin(), fv_nodes.end(), [seen_num](const auto &iter) {
-      // Check if the FV is a J call CNode.
-      if (IsPrimitiveCNode(iter.first, prim::kPrimJ)) {
+    auto contains_meta_fg_prim_cnode = std::find_if(fv_nodes.begin(), fv_nodes.end(), [seen_num](const auto &iter) {
+      // Check if the FV is a MetaFgPrim (J/Vmap/Taylor) call CNode.
+      if (IsPrimitiveCNode(iter.first, prim::kPrimJ) || IsPrimitiveCNode(iter.first, prim::kPrimVmap) ||
+          IsPrimitiveCNode(iter.first, prim::kPrimTaylor)) {
         return true;
       }
       return false;
     });
-    if (contains_j_cnode != fv_nodes.end()) {
-      MS_LOG(DEBUG) << fg->ToString() << " contains FV J(" << contains_j_cnode->first->DebugString() << ")";
+    if (contains_meta_fg_prim_cnode != fv_nodes.end()) {
+      MS_LOG(DEBUG) << fg->ToString() << " contains FV MetaFgPrim (J/Vmap/Taylor) ("
+                    << contains_meta_fg_prim_cnode->first->DebugString() << ")";
       return true;
     }
   }
 
-  // Check if func graphs used contains J(func_graph) or J(Primitive)
+  // Check if func graphs used contains J(func_graph), J(Primitive), Vmap(func_graph), Vmap(Primitive),
+  // Taylor(func_graph) or Taylor(Primitive).
   fg->seen_ = seen_num;
   for (auto &item : fg->func_graphs_used()) {
     auto used_g = item.first;
-    if (SeekJ(used_g, seen_num)) {
+    if (SeekMetaFgPrim(used_g, seen_num)) {
       MS_LOG(DEBUG) << fg->ToString() << " users func graph " << used_g->ToString()
-                    << " which contains J(func_graph) or J(Primitive)";
+                    << " which contains J(func_graph), J(Primitive), Vmap(func_graph), Vmap(Primitive), "
+                    << "Taylor(func_graph) or Taylor(Primitive)";
       return true;
     }
   }
-  MS_LOG(DEBUG) << fg->ToString() << " doesn't contain J(func_graph) or J(Primitive)";
+  MS_LOG(DEBUG) << fg->ToString() << " doesn't contain J(func_graph), J(Primitive), Vmap(func_graph), Vmap(Primitive), "
+                << "Taylor(func_graph) or Taylor(Primitive)";
   return false;
 }
 
-void FuncGraphJTotalComputer::RealRecompute(FuncGraphPtr fg) {
-  this->j_total_analysis_[fg] = SeekJ(fg, NewFgSeenGeneration());
+void FuncGraphMetaFgPrimTotalComputer::RealRecompute(FuncGraphPtr fg) {
+  this->meta_fg_prim_total_analysis_[fg] = SeekMetaFgPrim(fg, NewFgSeenGeneration());
 }
 }  // namespace mindspore

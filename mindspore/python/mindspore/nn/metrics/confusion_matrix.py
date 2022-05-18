@@ -28,7 +28,7 @@ class ConfusionMatrix(Metric):
 
     Args:
         num_classes (int): Number of classes in the dataset.
-        normalize (str): Normalization mode for confusion matrix. Choose from:
+        normalize (str): Normalization mode for confusion matrix. Default: "no_norm". Choose from:
 
             - **'no_norm'** (None) - No Normalization is used. Default: None.
             - **'target'** (str) - Normalization based on target value.
@@ -54,18 +54,12 @@ class ConfusionMatrix(Metric):
         [[1. 1.]
          [1. 1.]]
     """
-    TARGET = "target"
-    PREDICTION = "prediction"
-    ALL = "all"
-    NO_NORM = "no_norm"
-
-    def __init__(self, num_classes, normalize=NO_NORM, threshold=0.5):
+    def __init__(self, num_classes, normalize="no_norm", threshold=0.5):
         super(ConfusionMatrix, self).__init__()
 
         self.num_classes = validator.check_value_type("num_classes", num_classes, [int])
-        if normalize != ConfusionMatrix.TARGET and normalize != ConfusionMatrix.PREDICTION and \
-                normalize != ConfusionMatrix.ALL and normalize is not ConfusionMatrix.NO_NORM:
-            raise ValueError("For 'ConfusionMatrix', the argument 'normalize' should be in "
+        if normalize not in ["target", "prediction", "all", "no_norm"]:
+            raise ValueError("For 'ConfusionMatrix', the argument 'normalize' must be in "
                              "['all', 'prediction', 'label', 'no_norm'(None)], but got {}.".format(normalize))
 
         self.normalize = normalize
@@ -90,7 +84,7 @@ class ConfusionMatrix(Metric):
 
         Raises:
             ValueError: If the number of inputs is not 2.
-            ValueError: If the lengths of `candidate_corpus` and `reference_corpus` are not equal.
+            ValueError: If the dim of y_pred and y are not equal.
         """
         if len(inputs) != 2:
             raise ValueError("For 'ConfusionMatrix.update', it needs 2 inputs (predicted value, true value), "
@@ -133,11 +127,11 @@ class ConfusionMatrix(Metric):
         matrix_target = confusion_matrix / confusion_matrix.sum(axis=1, keepdims=True)
         matrix_pred = confusion_matrix / confusion_matrix.sum(axis=0, keepdims=True)
         matrix_all = confusion_matrix / confusion_matrix.sum()
-        normalize_dict = {ConfusionMatrix.TARGET: matrix_target,
-                          ConfusionMatrix.PREDICTION: matrix_pred,
-                          ConfusionMatrix.ALL: matrix_all}
+        normalize_dict = {"target": matrix_target,
+                          "prediction": matrix_pred,
+                          "all": matrix_all}
 
-        if self.normalize == ConfusionMatrix.NO_NORM:
+        if self.normalize == "no_norm":
             return confusion_matrix
 
         matrix = normalize_dict.get(self.normalize)
@@ -311,11 +305,11 @@ class _ConfusionMatrix:
             ValueError: when `y_pred` has less than two dimensions.
         """
         if not np.all(y.astype(np.uint8) == y):
-            raise ValueError("For 'ConfusionMatrix.update', the true value (input[1]) should be a binarized ndarray.")
+            raise ValueError("For 'ConfusionMatrix.update', the true value (input[1]) must be a binarized ndarray.")
 
         dims = y_pred.ndim
         if dims < 2:
-            raise ValueError(f"For 'ConfusionMatrix.update', the predicted value (input[0]) should have at least 2 "
+            raise ValueError(f"For 'ConfusionMatrix.update', the predicted value (input[0]) must have at least 2 "
                              f"dimensions, but got {dims}.")
 
         if dims == 2 or (dims == 3 and y_pred.shape[-1] == 1):
@@ -326,8 +320,8 @@ class _ConfusionMatrix:
 
         if self.calculation_method:
             if isinstance(self.metric_name, str):
-                confusion_matrix = _compute_confusion_matrix_metric(self.metric_name, confusion_matrix)
-                chart, not_nans = _decrease_metric(confusion_matrix, self.decrease)
+                sub_confusion_matrix = _compute_confusion_matrix_metric(self.metric_name, confusion_matrix)
+                chart, not_nans = _decrease_metric(sub_confusion_matrix, self.decrease)
                 return chart, not_nans
 
             if not self.metric_name:
@@ -593,7 +587,7 @@ def _compute_confusion_matrix_metric(metric_name, confusion_matrix):
     if input_dim == 1:
         confusion_matrix = np.expand_dims(confusion_matrix, 0)
     if confusion_matrix.shape[-1] != 4:
-        raise ValueError(f"For 'ConfusionMatrix', the size of the last dimension of confusion_matrix should be 4, "
+        raise ValueError(f"For 'ConfusionMatrix', the size of the last dimension of confusion_matrix must be 4, "
                          f"but got {confusion_matrix.shape[-1]}.")
 
     tp = confusion_matrix[..., 0]

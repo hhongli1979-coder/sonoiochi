@@ -61,12 +61,21 @@ ValueNodePtr PynativeDFunctor::GenNewTensor(const CNodePtr &cnode_morph) {
     if (output_values.empty()) {
       MS_LOG(EXCEPTION) << "The output values is empty, cnode morph: " << cnode_morph->DebugString();
     }
-    return NewValueNode(std::make_shared<ValueTuple>(output_values));
+    auto value_tuple = std::make_shared<ValueTuple>(output_values);
+    auto value_node = NewValueNode(value_tuple);
+    value_node->set_abstract(value_tuple->ToAbstract()->Broaden());
+    return value_node;
   } else if (cnode_type->isa<TensorType>()) {
-    return NewValueNode(GenNewTensorInner(cnode_type, cnode_shape));
+    auto tensor_value = GenNewTensorInner(cnode_type, cnode_shape);
+    auto value_node = NewValueNode(tensor_value);
+    value_node->set_abstract(tensor_value->ToAbstract()->Broaden());
+    return value_node;
   } else if (cnode_shape->isa<abstract::NoShape>()) {
     ShapeVector NoShape;
-    return NewValueNode(std::make_shared<tensor::Tensor>(cnode_type->type_id(), NoShape));
+    auto tensor_value = std::make_shared<tensor::Tensor>(cnode_type->type_id(), NoShape);
+    auto value_node = NewValueNode(tensor_value);
+    value_node->set_abstract(tensor_value->ToAbstract()->Broaden());
+    return value_node;
   }
 
   MS_LOG(EXCEPTION) << "Unknown shape: " << cnode_shape->ToString() << ", type: " << cnode_type->ToString();
@@ -126,7 +135,7 @@ std::vector<AnfNodePtr> PynativeDFunctor::RunOutputReplace(const CNodePtr &forwa
                                                            const FuncGraphPtr &fprop_graph,
                                                            const CNodePtr &cnode_morph) {
   MS_EXCEPTION_IF_NULL(cnode_morph);
-  if (IsPrimitiveCNode(cnode_morph, prim::kPrimStopGradient)) {
+  if (IsPrimitiveCNode(cnode_morph, prim::kPrimStopGradient) || IsPrimitiveCNode(cnode_morph, prim::kPrimMirror)) {
     return {};
   }
   // Use manager to get the link relation among nodes.
@@ -146,7 +155,7 @@ std::vector<AnfNodePtr> PynativeDFunctor::RunOutputReplace(const CNodePtr &forwa
 
   // Save forward output node when it used in its bprop graph.
   std::vector<AnfNodePtr> used_forward_nodes;
-  if (ref_size >= 2) {
+  if (ref_size > 1) {
     cnode_morph->set_forward(output_vnode, "");
     used_forward_nodes.push_back(cnode_morph);
     MS_LOG(DEBUG) << "node has been used in grad graph: " << cnode_morph->DebugString()
@@ -176,7 +185,7 @@ std::vector<AnfNodePtr> PynativeDFunctor::RunInputReplace(const FuncGraphPtr &bp
     MS_EXCEPTION_IF_NULL(input_node);
     // Parameter, ValueNode and StopGradient CNode no need to replace.
     if (input_node->isa<Parameter>() || input_node->isa<ValueNode>() ||
-        IsPrimitiveCNode(input_node, prim::kPrimStopGradient)) {
+        IsPrimitiveCNode(input_node, prim::kPrimStopGradient) || IsPrimitiveCNode(input_node, prim::kPrimMirror)) {
       continue;
     }
     // Replace forward input node by its output value.
@@ -187,6 +196,9 @@ std::vector<AnfNodePtr> PynativeDFunctor::RunInputReplace(const FuncGraphPtr &bp
     MS_EXCEPTION_IF_NULL(output_vnode_i);
     output_vnode_i->set_has_new_value(true);
     manager->Replace(paras[i], output_vnode_i);
+    if (IsPrimitiveCNode(cnode_i, prim::kPrimLoad)) {
+      para_ref_size += 1;
+    }
     MS_LOG(DEBUG) << "Replace: " << paras[i]->DebugString() << " with " << output_vnode_i->ToString();
     // Save forward input node when it used in bprop graph.
     if (para_ref_size > 0 && !IsPrimitiveCNode(input_node, prim::kPrimUpdateState)) {

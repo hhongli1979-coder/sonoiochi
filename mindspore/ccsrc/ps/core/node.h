@@ -38,6 +38,7 @@
 #include "ps/core/communicator/tcp_client.h"
 #include "ps/core/communicator/tcp_server.h"
 #include "ps/core/file_configuration.h"
+#include "include/backend/visible.h"
 
 namespace mindspore {
 namespace ps {
@@ -45,7 +46,7 @@ namespace core {
 constexpr int kTimeoutInSeconds = 30;
 constexpr int kCommTimeoutInSeconds = 10;
 constexpr int kCommTimeoutInThreeSeconds = 3;
-class Node {
+class BACKEND_EXPORT Node {
  public:
   Node()
       : is_ready_(false),
@@ -53,8 +54,7 @@ class Node {
         is_already_stopped_(true),
         is_already_finished_(false),
         next_request_id_(0),
-        current_node_state_(NodeState::NODE_STARTING),
-        current_cluster_state_(ClusterState::ClUSTER_STARTING) {}
+        current_cluster_state_(ClusterState::CLUSTER_STARTING) {}
   virtual ~Node() = default;
 
   using MessageCallback = std::function<void()>;
@@ -66,8 +66,6 @@ class Node {
   std::string node_id() const;
   uint32_t rank_id() const;
   NodeRole role() const;
-  uint16_t BoundPort() const;
-  std::string BoundIp() const;
 
   bool Wait(uint64_t request_id, const uint32_t &timeout = kCommTimeoutInSeconds);
 
@@ -84,8 +82,8 @@ class Node {
   bool SendMessageSync(const std::shared_ptr<TcpClient> &client, const CommMessage &message,
                        const uint32_t &timeout = kCommTimeoutInSeconds);
   // Send data asynchronously
-  uint64_t SendMessageAsync(const std::shared_ptr<TcpClient> &client, const std::shared_ptr<MessageMeta> &meta,
-                            const Protos &protos, const void *data, size_t size);
+  bool SendMessageAsync(const std::shared_ptr<TcpClient> &client, const std::shared_ptr<MessageMeta> &meta,
+                        const Protos &protos, const void *data, size_t size);
 
   uint64_t AddMessageTrack(const uint32_t &expected_response);
   bool CheckMessageTrack(const uint64_t &request_id);
@@ -114,8 +112,6 @@ class Node {
   std::mutex message_tracker_mutex_;
   std::condition_variable message_tracker_cond_;
 
-  // Worker and server receive the node state and cluster state from the scheduler.
-  NodeState current_node_state_;
   ClusterState current_cluster_state_;
 
   // Configuration file,The format is as follows
@@ -139,6 +135,9 @@ class Node {
   std::unordered_map<uint64_t, std::unordered_map<uint32_t, VectorPtr>> workder_receive_messages_;
   std::map<std::pair<uint32_t, uint64_t>, bool> receive_messages_done_;
   std::mutex receive_messages_mutex_;
+
+  // Message from the scheduler. The key is: request_id, the value is:RecvMessage.
+  std::unordered_map<uint64_t, VectorPtr> received_scheduler_messages_;
 };
 }  // namespace core
 }  // namespace ps

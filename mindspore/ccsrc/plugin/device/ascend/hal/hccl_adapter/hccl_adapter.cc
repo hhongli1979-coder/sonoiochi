@@ -29,30 +29,19 @@
 #include "utils/ms_context.h"
 #include "plugin/device/ascend/hal/hccl_adapter/converter.h"
 
-static constexpr const char *kHcclPluginFileName = "libhccl_plugin.so";
-static constexpr const char *kHcclDeployModeEnv = "DEPLOY_MODE";
-static constexpr const char *kHcclAlgoEnv = "HCCL_ALGO";
-static constexpr const char *kHcclAlgoOption = "HCCL_algorithm";
+static constexpr const auto kHcclPluginFileName = "libhccl_plugin.so";
+static constexpr const auto kHcclDeployModeEnv = "DEPLOY_MODE";
+static constexpr const auto kHcclAlgoEnv = "HCCL_ALGO";
+static constexpr const auto kHcclAlgoOption = "HCCL_algorithm";
 
 #define CHECK_SYMBOL_NULL(symbol)                                                    \
-  if (symbol == nullptr) {                                                           \
+  if ((symbol) == nullptr) {                                                         \
     MS_LOG(WARNING) << #symbol << " is null, hccl has not been inited, do nothing."; \
     return HcclResult::HCCL_E_RESERVED;                                              \
   }
 
-#define CHECK_EXCUTION_MODE()                                                                     \
-  do {                                                                                            \
-    auto hccl_mode = GetCurrentHcclMode();                                                        \
-    if (hccl_mode != hccl_mode_) {                                                                \
-      MS_LOG(EXCEPTION) << "HCCL is initialized in " << GetHcclModeString(hccl_mode_)             \
-                        << " but current execution mode is " << GetHcclModeString(hccl_mode)      \
-                        << ". Please set the execution mode before HCCL init(), and then do not " \
-                           "change it in the subsequent script";                                  \
-    }                                                                                             \
-  } while (0)
-
 static std::map<std::string, std::string> GenHcclOptions(uint32_t device_id, std::string_view rank_id,
-                                                         std::string_view rank_file) {
+                                                         std::string_view rank_file = "") {
   auto env_deploy_mode = mindspore::common::GetEnv(kHcclDeployModeEnv);
   if (env_deploy_mode.empty()) {
     MS_LOG(WARNING) << "The environment variable " << kHcclDeployModeEnv << " is not set. Now set to default value 0";
@@ -65,7 +54,6 @@ static std::map<std::string, std::string> GenHcclOptions(uint32_t device_id, std
                                                             {ge::OPTION_EXEC_DEVICE_ID, std::to_string(device_id)},
                                                             {ge::OPTION_EXEC_RANK_ID, rank_id.data()},
                                                             {ge::OPTION_EXEC_POD_NAME, rank_id.data()},
-                                                            {ge::OPTION_EXEC_RANK_TABLE_FILE, rank_file.data()},
                                                             {ge::OPTION_GRAPH_RUN_MODE, "1"},
                                                             {ge::OPTION_EXEC_HCCL_FLAG, "1"},
                                                             {ge::OPTION_EXEC_DEPLOY_MODE, env_deploy_mode}};
@@ -74,7 +62,9 @@ static std::map<std::string, std::string> GenHcclOptions(uint32_t device_id, std
   if (!env_hccl_algo.empty()) {
     default_options_map.emplace(kHcclAlgoOption, env_hccl_algo);
   }
-
+  if (!rank_file.empty()) {
+    default_options_map.emplace(ge::OPTION_EXEC_RANK_TABLE_FILE, rank_file.data());
+  }
   return default_options_map;
 }
 
@@ -159,6 +149,16 @@ HcclMode HcclAdapter::GetCurrentHcclMode() const {
   }
 }
 
+void HcclAdapter::CheckExcutionMode() const {
+  auto hccl_mode = GetCurrentHcclMode();
+  if (hccl_mode != hccl_mode_ && !common::UseMPI()) {
+    MS_LOG(EXCEPTION) << "HCCL is initialized in " << GetHcclModeString(hccl_mode_) << " but current execution mode is "
+                      << GetHcclModeString(hccl_mode)
+                      << ". Please set the execution mode before HCCL init(), and then do not change it in the "
+                         "subsequent script";
+  }
+}
+
 std::string HcclAdapter::GetHcclModeString(HcclMode hccl_mode) {
   static std::map<HcclMode, std::string> kHcclModeString = {
     {HcclMode::kGraph, "GRAPH_MODE"},
@@ -167,16 +167,25 @@ std::string HcclAdapter::GetHcclModeString(HcclMode hccl_mode) {
   return kHcclModeString.at(hccl_mode);
 }
 
-bool HcclAdapter::InitHccl() {
+bool HcclAdapter::InitHccl(uint32_t device_id, std::string_view rank_id) {
   MS_LOG(INFO) << "Start init hccl adapter.";
+  common::SetEnv("HCCL_WHITELIST_DISABLE", "1");
   std::lock_guard<std::mutex> lock(init_mutex_);
   if (init_flag_) {
     MS_LOG(INFO) << "Hccl has been inited, skip.";
     return true;
   }
   InitPlugin();
+  auto options = GenHcclOptions(device_id, rank_id);
+  bool ret = InitKernelInfoStore(options);
+  if (!ret) {
+    return false;
+  }
+  ret = InitHcclExec();
+  if (!ret) {
+    return false;
+  }
   init_flag_ = true;
-  hccl_mode_ = HcclMode::kKernelByKernel;
   MS_LOG(INFO) << "Init hccl adapter success.";
   return true;
 }
@@ -193,7 +202,8 @@ bool HcclAdapter::InitHccl(uint32_t device_id, std::string_view rank_id, std::st
   hccl_mode_ = hccl_mode;
   InitPlugin();
   if (hccl_mode_ == HcclMode::kGraph) {
-    bool ret = InitKernelInfoStore(device_id, rank_id, rank_file);
+    auto options = GenHcclOptions(device_id, rank_id, rank_file);
+    bool ret = InitKernelInfoStore(options);
     if (!ret) {
       return false;
     }
@@ -221,8 +231,11 @@ bool HcclAdapter::FinalizeHccl() {
     MS_LOG(INFO) << "Hccl has never been inited, skip.";
     return true;
   }
-
-  if (hccl_mode_ == HcclMode::kGraph) {
+  if (common::UseMPI()) {
+    (void)HcclCollectiveGroup::instance().DestroyCommGroup();
+    (void)FinalizeHcclExec();
+    (void)FinalizeKernelInfoStore();
+  } else if (hccl_mode_ == HcclMode::kGraph) {
     (void)FinalizeHcclExec();
     (void)FinalizeKernelInfoStore();
   } else {
@@ -307,14 +320,14 @@ std::string HcclAdapter::GetHcclType(const AnfNodePtr &node) {
 
 HcclResult HcclAdapter::HcclBroadcast(void *buf, uint64_t count, HcclDataType dataType, uint32_t root,
                                       aclrtStream stream) const {
-  CHECK_EXCUTION_MODE();
+  CheckExcutionMode();
   CHECK_SYMBOL_NULL(launch_hccl_broadcast_);
   return launch_hccl_broadcast_(buf, count, dataType, root, hccl_comm_, stream);
 }
 
 HcclResult HcclAdapter::HcclAllReduce(void *send_buf, void *recv_buf, uint64_t count, HcclDataType dataType,
                                       HcclReduceOp op, aclrtStream stream, const std::string &group) const {
-  CHECK_EXCUTION_MODE();
+  CheckExcutionMode();
   CHECK_SYMBOL_NULL(launch_hccl_all_reduce_);
   auto hccl_comm = GetHcomm(group);
   MS_EXCEPTION_IF_NULL(hccl_comm);
@@ -323,7 +336,7 @@ HcclResult HcclAdapter::HcclAllReduce(void *send_buf, void *recv_buf, uint64_t c
 
 HcclResult HcclAdapter::HcclReduceScatter(void *send_buf, void *recv_buf, uint64_t count, HcclDataType dataType,
                                           HcclReduceOp op, aclrtStream stream, const std::string &group) const {
-  CHECK_EXCUTION_MODE();
+  CheckExcutionMode();
   CHECK_SYMBOL_NULL(launch_hccl_reduce_scatter_);
   auto hccl_comm = GetHcomm(group);
   MS_EXCEPTION_IF_NULL(hccl_comm);
@@ -332,7 +345,7 @@ HcclResult HcclAdapter::HcclReduceScatter(void *send_buf, void *recv_buf, uint64
 
 HcclResult HcclAdapter::HcclAllGather(void *send_buf, void *recv_buf, uint64_t count, HcclDataType dataType,
                                       aclrtStream stream, const std::string &group) const {
-  CHECK_EXCUTION_MODE();
+  CheckExcutionMode();
   CHECK_SYMBOL_NULL(launch_hccl_all_gather_);
   auto hccl_comm = GetHcomm(group);
   MS_EXCEPTION_IF_NULL(hccl_comm);
@@ -341,7 +354,7 @@ HcclResult HcclAdapter::HcclAllGather(void *send_buf, void *recv_buf, uint64_t c
 
 HcclResult HcclAdapter::HcclSend(void *send_buf, uint64_t count, HcclDataType dataType, uint32_t destRank,
                                  aclrtStream stream, const std::string &group) const {
-  CHECK_EXCUTION_MODE();
+  CheckExcutionMode();
   CHECK_SYMBOL_NULL(launch_hccl_send_);
   auto hccl_comm = GetHcomm(group);
   MS_EXCEPTION_IF_NULL(hccl_comm);
@@ -350,14 +363,14 @@ HcclResult HcclAdapter::HcclSend(void *send_buf, uint64_t count, HcclDataType da
 
 HcclResult HcclAdapter::HcclRecv(void *recv_buf, uint64_t count, HcclDataType dataType, uint32_t srcRank,
                                  aclrtStream stream, const std::string &group) const {
-  CHECK_EXCUTION_MODE();
+  CheckExcutionMode();
   CHECK_SYMBOL_NULL(launch_hccl_recv_);
   auto hccl_comm = GetHcomm(group);
   MS_EXCEPTION_IF_NULL(hccl_comm);
   return launch_hccl_recv_(recv_buf, count, dataType, srcRank, hccl_comm, stream);
 }
 
-bool HcclAdapter::InitKernelInfoStore(uint32_t device_id, std::string_view rank_id, std::string_view rank_file) {
+bool HcclAdapter::InitKernelInfoStore(const std::map<std::string, std::string> options) {
   MS_LOG(INFO) << "Start init hccl kernel info store.";
   MS_EXCEPTION_IF_NULL(init_hcom_graph_adapter_);
   MS_EXCEPTION_IF_NULL(get_hccl_kernel_info_store_);
@@ -379,7 +392,6 @@ bool HcclAdapter::InitKernelInfoStore(uint32_t device_id, std::string_view rank_
   ops_kernel_builder_ = iter->second;
   MS_EXCEPTION_IF_NULL(ops_kernel_builder_);
   // init ops_kernel_builder
-  auto options = GenHcclOptions(device_id, rank_id, rank_file);
   auto ret = ops_kernel_builder_->Initialize(options);
   if (ret != ge::SUCCESS) {
     MS_LOG(EXCEPTION) << "Init hccl kernel builder failed.";
@@ -451,12 +463,6 @@ bool HcclAdapter::InitHcclComm(std::string_view rank_id, std::string_view rank_f
 
 bool HcclAdapter::FinalizeHcclComm() {
   MS_LOG(INFO) << "Start finalize hccl comm.";
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  auto task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
-  if (!task_sink) {
-    HcclCollectiveGroup::instance().DestroyCommGroup();
-  }
   if (hccl_comm_ == nullptr) {
     return true;
   }
@@ -473,7 +479,7 @@ bool HcclAdapter::FinalizeHcclComm() {
 }
 
 HcclResult HcclAdapter::HcclCreateGroup(const std::string &group, uint32_t rank_num, uint32_t *rank_ids) const {
-  CHECK_EXCUTION_MODE();
+  CheckExcutionMode();
   CHECK_SYMBOL_NULL(hccl_create_group_);
   return hccl_create_group_(group.c_str(), rank_num, rank_ids);
 }
@@ -484,25 +490,25 @@ HcclResult HcclAdapter::HcclDestroyGroup(const std::string &group) const {
 }
 
 HcclResult HcclAdapter::HcclGetRankId(uint32_t *rank_id) const {
-  CHECK_EXCUTION_MODE();
+  CheckExcutionMode();
   CHECK_SYMBOL_NULL(single_op_hccl_get_rank_id_);
   return single_op_hccl_get_rank_id_(hccl_comm_, rank_id);
 }
 
 HcclResult HcclAdapter::HcclGetRankSize(uint32_t *rank_size) const {
-  CHECK_EXCUTION_MODE();
+  CheckExcutionMode();
   CHECK_SYMBOL_NULL(single_op_hccl_get_rank_size_);
   return single_op_hccl_get_rank_size_(hccl_comm_, rank_size);
 }
 
 HcclResult HcclAdapter::HcclGetRankId(const std::string &group, uint32_t *rank_id) const {
-  CHECK_EXCUTION_MODE();
+  CheckExcutionMode();
   CHECK_SYMBOL_NULL(hccl_get_rank_id_);
   return hccl_get_rank_id_(group.c_str(), rank_id);
 }
 
 HcclResult HcclAdapter::HcclGetRankSize(const std::string &group, uint32_t *rank_size) const {
-  CHECK_EXCUTION_MODE();
+  CheckExcutionMode();
   CHECK_SYMBOL_NULL(hccl_get_rank_size_);
   return hccl_get_rank_size_(group.c_str(), rank_size);
 }
@@ -536,13 +542,13 @@ bool HcclAdapter::FinalizeHcclExec() {
 }
 
 HcclResult HcclAdapter::HcclExecEnqueueOp(const ::HcomOperation &op_info, const HExecCallBack &callback) const {
-  CHECK_EXCUTION_MODE();
+  CheckExcutionMode();
   CHECK_SYMBOL_NULL(hccl_exec_enqueue_op_);
   return hccl_exec_enqueue_op_(op_info, callback);
 }
 
 HcclResult HcclAdapter::HcclExecAllToAllv(const ::HcomAllToAllVParams &params, const HExecCallBack &callback) const {
-  CHECK_EXCUTION_MODE();
+  CheckExcutionMode();
   CHECK_SYMBOL_NULL(hccl_exec_enqueue_all_to_all_v_);
   return hccl_exec_enqueue_all_to_all_v_(params, callback);
 }

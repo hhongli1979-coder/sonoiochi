@@ -30,6 +30,7 @@
 #include "runtime/graph_scheduler/actor/abstract_actor.h"
 #include "runtime/hardware/device_context.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "ir/tensor.h"
 
 namespace mindspore {
@@ -41,7 +42,7 @@ using mindspore::tensor::TensorPtr;
 // The output actor is used to receive the output result of actor which represents the graph output.
 class OutputActor : public AbstractActor {
  public:
-  OutputActor(std::string name, size_t loop_count, size_t outputs_num)
+  OutputActor(const std::string &name, size_t loop_count, size_t outputs_num)
       : AbstractActor(name, KernelTransformType::kOutputActor, nullptr),
         loop_count_(loop_count),
         current_count_(0),
@@ -77,6 +78,14 @@ class OutputActor : public AbstractActor {
   friend class ControlNodeScheduler;
 
   TensorPtr CreateOutputTensor(const AnfNodePtr &output_node, size_t output_index, size_t output_position);
+
+  // The output device memory will be taken over by tensor in the last loop, otherwise needs to free the memory.
+  // 1.Avoid the memory leak when memory used by dynamic ref count in the control flow scene.
+  // 2.Alloc the new memory in the next step using the new shape size in the dynamic shape scene.
+  void FreeOutputNodeMem();
+
+  // Clear output nodes and tensors in cache.
+  void ClearOutputCache();
 
   // The loop count is constant, the current count is increased after each step running finished.
   // Collect the output result in the last loop which is represented by "loop_count_ - current_count_ == 1".

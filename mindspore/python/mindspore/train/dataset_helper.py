@@ -22,7 +22,8 @@ from mindspore.dataset.engine import offload
 from .. import context, nn
 from ._utils import _exec_datagraph, _get_types_and_shapes, _construct_tensor_list
 from ..parallel._utils import _get_device_num, _get_global_rank, _need_to_full, _to_full_shapes, _get_pipeline_stages
-from ..parallel._ps_context import _is_role_worker, _is_role_pserver, _is_role_sched, _is_ps_mode
+from ..parallel._ps_context import _is_role_worker, _is_role_pserver, _is_role_sched, _is_ps_mode, \
+                                   _enable_distributed_mindrt
 from ..ops import operations as P
 
 
@@ -157,12 +158,15 @@ def connect_network_with_dataset(network, dataset_helper):
         ``Ascend`` ``GPU``
 
     Examples:
+        >>> import numpy as np
         >>> from mindspore import DatasetHelper
+        >>> from mindspore import DatasetHelper, nn, connect_network_with_dataset
+        >>> from mindspore import dataset as ds
         >>>
-        >>> # call create_dataset function to create a regular dataset, refer to mindspore.dataset
-        >>> train_dataset = create_custom_dataset()
+        >>> data = {"x": np.float32(np.random.rand(64, 10)), "y": np.random.randint(0, 5, (64,))}
+        >>> train_dataset = ds.NumpySlicesDataset(data=data).batch(32)
         >>> dataset_helper = DatasetHelper(train_dataset, dataset_sink_mode=True)
-        >>> net = Net()
+        >>> net = nn.Dense(10, 5)
         >>> net_with_get_next = connect_network_with_dataset(net, dataset_helper)
     """
     dataset_iter = dataset_helper.iter
@@ -172,7 +176,7 @@ def connect_network_with_dataset(network, dataset_helper):
     if isinstance(dataset_iter, _DatasetIterNormal):
         raise RuntimeError("The API 'connect_network_with_dataset' should be called in dataset sink mode.")
 
-    if _is_role_sched() or _is_role_pserver():
+    if _is_role_sched() or (_is_role_pserver() and not _enable_distributed_mindrt()):
         return network
 
     if not hasattr(aux, '__network__'):
@@ -236,12 +240,15 @@ class DatasetHelper:
         epoch_num (int): The number of passes of the entire dataset to be sent. Default: 1.
 
     Examples:
-        >>> from mindspore import DatasetHelper
+        >>> import numpy as np
+        >>> from mindspore import DatasetHelper, nn
+        >>> from mindspore import dataset as ds
         >>>
-        >>> train_dataset = create_custom_dataset()
+        >>> data = {"x": np.float32(np.random.rand(64, 10)), "y": np.random.randint(0, 5, (64,))}
+        >>> train_dataset = ds.NumpySlicesDataset(data=data).batch(32)
         >>> set_helper = DatasetHelper(train_dataset, dataset_sink_mode=False)
         >>>
-        >>> net = Net()
+        >>> net = nn.Dense(10, 5)
         >>> # Object of DatasetHelper is iterable
         >>> for next_element in set_helper:
         ...     # `next_element` includes data and label, using data to run the net
@@ -262,16 +269,18 @@ class DatasetHelper:
                 iterclass = _DatasetIterGE
             else:
                 if context.get_context("mode") == context.GRAPH_MODE:
-                    if _is_role_sched() or _is_role_pserver():
+                    if _is_role_sched() or (_is_role_pserver() and not _enable_distributed_mindrt()):
                         iterclass = _DatasetIterPSServer
                     elif _is_role_worker() and _is_ps_mode():
                         iterclass = _DatasetIterPSWork
                     elif (context.get_context("device_target") == "Ascend") or \
                          (context.get_context("device_target") == "GPU"):
                         iterclass = _DatasetIterMSLoopSink
-                    elif context.get_context("device_target") == "CPU":
+                    else:
+                        target = context.get_context("device_target")
                         raise RuntimeError("Currently dataset sink mode is not supported when the device "
-                                           "target is CPU, please set dataset sink mode to False.")
+                                           "target is {}, please set dataset_sink_mode to False "
+                                           "in Model.train()".format(target))
                 else:
                     iterclass = _DatasetIterPyNative
             self.iter = iterclass(dataset, sink_size, epoch_num)
@@ -324,6 +333,10 @@ class DatasetHelper:
         """Continue to send data to device at the beginning of epoch."""
         self.iter.continue_send()
 
+    def _reset(self, step):
+        """Reset the dataset to the provided step."""
+        self.iter._reset(step) # pylint: disable=W0212
+
     def get_data_info(self):
         """
         In sink mode, it returns the types and shapes of the current data.
@@ -359,7 +372,7 @@ class _DatasetIter:
         if not hasattr(dataset, '__transfer_dataset__'):
             if hasattr(dataset, '__loop_size__'):
                 # PS mode does not support loop sink and need get the real sink size.
-                if not _is_role_worker():
+                if not (_is_role_worker() and _is_ps_mode()):
                     self.sink_size = dataset.__loop_size__
             create_data_info_queue = (sink_size == 1 and self.sink_count == 1 and dataset.get_dataset_size() != 1
                                       and context.get_context("device_target") == "Ascend")
@@ -380,6 +393,8 @@ class _DatasetIter:
         self.get_data_info = dataset.__transfer_dataset__.get_data_info
         self.dynamic_min_max_shapes = dataset.dynamic_min_max_shapes
         self.dataset_types, self.dataset_shapes = _get_types_and_shapes(dataset)
+        if hasattr(dataset.__transfer_dataset__, "_reset"):
+            self._reset = dataset.__transfer_dataset__._reset  # pylint: disable=W0212
 
     def __iter__(self):
         self.index = 0
@@ -392,8 +407,10 @@ class _DatasetIter:
         return self.op()
 
     def types_shapes(self):
-        """Return the types and shapes of the dataset. The type and shape of each data in the dataset
-        should be consistent."""
+        """
+        Return the types and shapes of the dataset. The type and shape of each data in the dataset
+        should be consistent.
+        """
         return self.dataset_types, self.dataset_shapes
 
     def get_sink_count(self, dataset):

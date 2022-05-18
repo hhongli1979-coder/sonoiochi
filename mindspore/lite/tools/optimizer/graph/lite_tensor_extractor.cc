@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#define USE_DEPRECATED_API
 #include "tools/optimizer/graph/lite_tensor_extractor.h"
 #include <memory>
 #include <vector>
@@ -63,7 +64,7 @@ bool CheckTensorListIsValid(const std::vector<uint8_t> &tensorlist_data) {
     MS_LOG(ERROR) << "tensorlist data length is too big, INT add overflow.";
     return false;
   }
-  size_t real_data_size = shape_info_size + kElementNumOffset;
+  size_t real_data_size = static_cast<size_t>(shape_info_size + kElementNumOffset);
   if (real_data_size != basic_data_size) {
     MS_LOG(ERROR) << "current tensorlist data length should be " << real_data_size << ", but now is "
                   << basic_data_size;
@@ -284,7 +285,7 @@ int LiteTensorExtractor::GetCNodeOutputTensors(const CNodePtr &cnode, std::vecto
         auto type = kNumberTypeFloat32;
         if (utils::isa<abstract::AbstractTensorPtr>(elements[i])) {
           auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(elements[i]);
-          MS_ASSERT(abstract_tensor != nullptr);
+          MS_CHECK_TRUE_MSG(abstract_tensor != nullptr, RET_ERROR, "Cast to abstract tensor failed!");
           MS_CHECK_TRUE_RET(abstract_tensor->element() != nullptr, lite::RET_NULL_PTR);
           auto typePtr = abstract_tensor->element()->GetTypeTrack();
           MS_CHECK_TRUE_RET(typePtr != nullptr, lite::RET_NULL_PTR);
@@ -303,7 +304,7 @@ int LiteTensorExtractor::GetCNodeOutputTensors(const CNodePtr &cnode, std::vecto
     auto type = kNumberTypeFloat32;
     if (utils::isa<abstract::AbstractTensorPtr>(cnode->abstract())) {
       auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(cnode->abstract());
-      MS_ASSERT(abstract_tensor != nullptr);
+      MS_CHECK_TRUE_MSG(abstract_tensor != nullptr, RET_ERROR, "Cast to abstract tensor failed!");
       MS_CHECK_TRUE_RET(abstract_tensor->element() != nullptr, lite::RET_NULL_PTR);
       auto typePtr = abstract_tensor->element()->GetTypeTrack();
       MS_CHECK_TRUE_RET(typePtr != nullptr, lite::RET_NULL_PTR);

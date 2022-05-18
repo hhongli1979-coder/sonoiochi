@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,6 +21,7 @@
 #include <mutex>
 #include <set>
 #include "abstract/abstract_value.h"
+#include "pipeline/jit/parse/resolve.h"
 #include "pipeline/jit/static_analysis/prim.h"
 #include "frontend/operator/ops.h"
 #include "utils/symbolic.h"
@@ -28,8 +29,8 @@
 #include "ir/func_graph_cloner.h"
 #include "pipeline/jit/parse/data_converter.h"
 #include "pipeline/jit/static_analysis/evaluator.h"
-#include "debug/trace.h"
-#include "debug/anf_ir_dump.h"
+#include "pipeline/jit/debug/trace.h"
+#include "include/common/debug/anf_ir_dump.h"
 #include "pipeline/jit/static_analysis/async_eval_result.h"
 
 namespace mindspore {
@@ -198,6 +199,19 @@ EvalResultPtr AnalysisEngine::ObtainEvalResultWithCache(const AnfNodeConfigPtr &
   return result;
 }
 
+EvalResultPtr AnalysisEngine::ObtainEvalResultWithoutCache(const AnfNodeConfigPtr &conf) {
+  MS_EXCEPTION_IF_NULL(conf);
+  EvalResultPtr result = nullptr;
+  result = Eval(conf);
+  if (result == nullptr) {
+    MS_LOG(EXCEPTION) << "Evaluate for NodeConfig " << conf->ToString() << " get nullptr";
+  }
+  MS_LOG(DEBUG) << "Always Evaluate node for NodeConfig: " << conf->ToString()
+                << ", result: " << result->abstract().get() << "/" << result->abstract()->ToString();
+  SaveEvalResultInCache(conf, result);
+  return result;
+}
+
 EvalResultPtr AnalysisEngine::Eval(const AnfNodeConfigPtr &conf) {
   MS_EXCEPTION_IF_NULL(conf);
   AnfNodePtr node = conf->node();
@@ -274,6 +288,20 @@ AbstractBasePtr AnalysisEngine::GetCNodeOperatorAbstract(const CNodePtr &cnode, 
   return possible_func;
 }
 
+void CheckInterpretedObject(const AbstractBasePtr &abs) {
+  static const auto support_fallback = common::GetEnv("MS_DEV_ENABLE_FALLBACK");
+  static const auto use_fallback = (support_fallback != "0");
+  if (!use_fallback) {
+    return;
+  }
+  auto value = abs->BuildValue();
+  if (value->isa<parse::InterpretedObject>()) {
+    MS_LOG(ERROR) << "Do not support " << value->ToString() << ". "
+                  << "\nIf you are using third-party modules, you can try setting: "
+                  << "'export MS_DEV_SUPPORT_MODULES=module1,module2,...'.";
+  }
+}
+
 EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConfigPtr &conf) {
   MS_EXCEPTION_IF_NULL(conf);
   MS_EXCEPTION_IF_NULL(cnode);
@@ -285,6 +313,7 @@ EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConf
 
   AbstractFunctionPtr func = dyn_cast<AbstractFunction>(possible_func);
   if (func == nullptr) {
+    CheckInterpretedObject(possible_func);
     MS_LOG(ERROR) << "Can not cast to a AbstractFunction from " << possible_func->ToString() << ".";
     MS_LOG(ERROR) << "It's called at: " << cnode->DebugString();
     MS_EXCEPTION(ValueError) << "This may be not defined, or it can't be a operator. Please check code.";
@@ -472,17 +501,35 @@ EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<MetaFuncGrap
 
 EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<JTransformedAbstractClosure> &func) {
   MS_EXCEPTION_IF_NULL(func);
-  AbstractFunctionPtr func_orig = func->fn();
-  EvaluatorPtr evaluator_orig = GetEvaluatorFor(func_orig);
-  auto jevaluator = std::make_shared<JEvaluator>(evaluator_orig, func_orig);
+  AbstractFunctionPtr primal_func = func->fn();
+  EvaluatorPtr primal_evaluator = GetEvaluatorFor(primal_func);
+  auto jevaluator = std::make_shared<JEvaluator>(primal_evaluator, primal_func);
   return jevaluator;
+}
+
+EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<VmapTransformedAbstractClosure> &func) {
+  MS_EXCEPTION_IF_NULL(func);
+  AbstractFunctionPtr primal_func = func->fn();
+  ValuePtr in_axes = func->in_axes();
+  ValuePtr out_axes = func->out_axes();
+  EvaluatorPtr primal_evaluator = GetEvaluatorFor(primal_func);
+  auto vmap_evaluator = std::make_shared<VmapEvaluator>(primal_evaluator, primal_func, in_axes, out_axes);
+  return vmap_evaluator;
+}
+
+EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<TaylorTransformedAbstractClosure> &func) {
+  MS_EXCEPTION_IF_NULL(func);
+  AbstractFunctionPtr primal_func = func->fn();
+  EvaluatorPtr primal_evaluator = GetEvaluatorFor(primal_func);
+  auto taylorevaluator = std::make_shared<TaylorEvaluator>(primal_evaluator, primal_func);
+  return taylorevaluator;
 }
 
 EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<ShardTransformedAbstractClosure> &func) {
   MS_EXCEPTION_IF_NULL(func);
-  AbstractFunctionPtr func_orig = func->fn();
-  EvaluatorPtr evaluator_orig = GetEvaluatorFor(func_orig);
-  auto shard_evaluator = std::make_shared<ShardEvaluator>(evaluator_orig, func_orig);
+  AbstractFunctionPtr primal_func = func->fn();
+  EvaluatorPtr primal_evaluator = GetEvaluatorFor(primal_func);
+  auto shard_evaluator = std::make_shared<ShardEvaluator>(primal_evaluator, primal_func);
   return shard_evaluator;
 }
 
@@ -495,15 +542,15 @@ EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<VirtualAbstr
 
 EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<PartialAbstractClosure> &func) {
   MS_EXCEPTION_IF_NULL(func);
-  AbstractFunctionPtr func_orig = func->fn();
-  EvaluatorPtr evaluator_orig = GetEvaluatorFor(func_orig);
-  auto part_pair = std::make_pair(func_orig, func->args());
+  AbstractFunctionPtr primal_func = func->fn();
+  EvaluatorPtr primal_evaluator = GetEvaluatorFor(primal_func);
+  auto part_pair = std::make_pair(primal_func, func->args());
   auto itr = constructors_app_.find(part_pair);
   if (itr != constructors_app_.end()) {
     return itr->second;
   }
   std::shared_ptr<PartialAppEvaluator> partial_evaluator =
-    std::make_shared<PartialAppEvaluator>(evaluator_orig, func->args());
+    std::make_shared<PartialAppEvaluator>(primal_evaluator, func->args());
   constructors_app_[part_pair] = partial_evaluator;
   return partial_evaluator;
 }
@@ -523,6 +570,10 @@ EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const AbstractFunctionPtr &func) {
     return _GetEvaluatorFor(func->cast<std::shared_ptr<MetaFuncGraphAbstractClosure>>());
   } else if (func->isa<JTransformedAbstractClosure>()) {
     return _GetEvaluatorFor(func->cast<std::shared_ptr<JTransformedAbstractClosure>>());
+  } else if (func->isa<VmapTransformedAbstractClosure>()) {
+    return _GetEvaluatorFor(func->cast<std::shared_ptr<VmapTransformedAbstractClosure>>());
+  } else if (func->isa<TaylorTransformedAbstractClosure>()) {
+    return _GetEvaluatorFor(func->cast<std::shared_ptr<TaylorTransformedAbstractClosure>>());
   } else if (func->isa<ShardTransformedAbstractClosure>()) {
     return _GetEvaluatorFor(func->cast<std::shared_ptr<ShardTransformedAbstractClosure>>());
   } else if (func->isa<VirtualAbstractClosure>()) {
@@ -547,8 +598,8 @@ EvaluatorPtr AnalysisEngine::GetEvaluatorFor(const AbstractFunctionPtr &func) {
     MS_LOG(DEBUG) << "The tracking_id: " << func->tracking_id()->DebugString();
   }
 
-  if (func->tracking_id() == nullptr || func->isa<abstract::MetaFuncGraphAbstractClosure>() ||
-      func->isa<abstract::FuncGraphAbstractClosure>()) {
+  if (func->tracking_id() == nullptr || func->isa<MetaFuncGraphAbstractClosure>() ||
+      func->isa<FuncGraphAbstractClosure>()) {
     EvaluatorPtr evaluator = _GetEvaluatorFor(func);
     return evaluator;
   }
@@ -569,8 +620,9 @@ EvaluatorPtr AnalysisEngine::GetEvaluatorFor(const AbstractFunctionPtr &func) {
 EvalResultPtr AnalysisEngine::ForwardConfig(const AnfNodeConfigPtr &orig_conf, const AnfNodeConfigPtr new_conf) {
   MS_EXCEPTION_IF_NULL(orig_conf);
   MS_EXCEPTION_IF_NULL(new_conf);
-  // Use anfnode_config_map_[orig_conf] = new_conf will require AnfNodeConfig provide copy constructor.
-  (void)anfnode_config_map_.emplace(orig_conf, new_conf);
+  // If always_eval_flag is true in BaseFuncGraphEvaluaotr, then the CNode with same orig_conf may be forwarded
+  // again, so update the config_map with new_conf;
+  anfnode_config_map_[orig_conf] = new_conf;
   MS_LOG(DEBUG) << "Forward orig_conf: " << orig_conf->ToString() << ", to new_conf: " << new_conf->ToString();
   auto old_cnode = orig_conf->node()->cast<CNodePtr>();
   auto new_cnode = new_conf->node()->cast<CNodePtr>();
@@ -605,31 +657,12 @@ EvalResultPtr AnalysisEngine::ExecuteEvaluators(const std::vector<EvaluatorPtr> 
   }
 }
 
-void AnalysisEngine::SetUndeterminedFlag(const EvaluatorPtr &evaluator, const FuncGraphPtr &possible_parent_fg) {
-  MS_EXCEPTION_IF_NULL(evaluator);
+void AnalysisEngine::SetUndeterminedFlag(const FuncGraphPtr &possible_parent_fg) {
+  MS_EXCEPTION_IF_NULL(possible_parent_fg);
   static std::mutex fg_lock;
   std::lock_guard<std::mutex> infer_lock(fg_lock);
-  auto fg_eval = evaluator->cast<FuncGraphEvaluatorPtr>();
-  if (fg_eval == nullptr) {
-    return;
-  }
-
-  auto fg = fg_eval->func_graph();
-  MS_EXCEPTION_IF_NULL(fg);
-  auto undetermined_fgs = fg->recursive();
-  if (undetermined_fgs) {
-    auto fg_parent = fg->parent();
-    if (fg_parent != nullptr) {
-      fg_parent->set_flag(kFuncGraphFlagUndetermined, true);
-      MS_LOG(DEBUG) << "Set graph undetermined: " << fg_parent->ToString() << " for fg: " << fg->ToString();
-      return;
-    } else if (possible_parent_fg != nullptr) {
-      possible_parent_fg->set_flag(kFuncGraphFlagUndetermined, true);
-      MS_LOG(DEBUG) << "Set graph undetermined: " << possible_parent_fg->ToString() << " for fg: " << fg->ToString();
-    } else {
-      MS_LOG(EXCEPTION) << "cannot find parent for fg: " << fg->ToString();
-    }
-  }
+  possible_parent_fg->set_flag(kFuncGraphFlagUndetermined, true);
+  MS_LOG(DEBUG) << "Set graph undetermined flag for " << possible_parent_fg->ToString();
 }
 
 EvaluatorPtr AnalysisEngine::HandleNestedRecursion(const std::vector<EvaluatorPtr> &evaluators,
@@ -690,10 +723,9 @@ std::string JoinBranchesFailedInfo(const AbstractBasePtr &spec, const AbstractBa
                                    const AnfNodePtr &node, const std::string &error_info) {
   constexpr int recursive_level = 2;
   std::ostringstream buffer;
-  buffer << "The return values of different branches do not join. \n"
-         << error_info << "\nFor more details, please refer to the FAQ at https://www.mindspore.cn.\n"
-         << "The abstract type of the return value of the current branch is " << spec->ToString()
-         << ", and that of the previous branch is " << last_spec->ToString() << ".\n"
+  buffer << "Cannot join the return values of different branches, perhaps you need to make them equal.\n"
+         << error_info << "\n\nInner Message:\nThe abstract type of the return value of the current branch is "
+         << spec->ToString() << ", and that of the previous branch is " << last_spec->ToString() << ".\n"
          << "The node is " << node->DebugString(recursive_level);
   if (node->isa<CNode>()) {
     auto cnode = node->cast<CNodePtr>()->input(0);
@@ -716,7 +748,7 @@ std::string JoinBranchesFailedInfo(const AbstractBasePtr &spec, const AbstractBa
       }
     }
   }
-  buffer << trace::DumpSourceLines(node);
+  buffer << "\n";
   return buffer.str();
 }
 
@@ -768,7 +800,7 @@ bool NeedWaitForBranches(const AbstractBasePtr &abstract) {
   if (abstract->isa<AbstractSequence>()) {
     auto elements = abstract->cast<AbstractSequencePtr>()->elements();
     if (std::any_of(elements.begin(), elements.end(),
-                    [](const AbstractBasePtr &item) { return item->isa<AbstractFunction>(); })) {
+                    [](const AbstractBasePtr &item) { return NeedWaitForBranches(item); })) {
       return true;
     }
   }
@@ -909,7 +941,6 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::ve
     return std::make_shared<EvalResult>(eval_result, nullptr);
   }
   auto possible_parent_fg = out_conf->node()->func_graph();
-
   // Eval result of the main.
   AsyncAbstractPtr async_result_main = std::make_shared<AsyncAbstract>();
   // Eval result of the branches
@@ -919,7 +950,7 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluatorsMultiThread(const std::ve
     static std::atomic<int> id_count{0};
     std::string thread_id = AnalysisSchedule::thread_id() + "." + std::to_string(id_count.fetch_add(1));
     MS_EXCEPTION_IF_NULL(evaluator);
-    SetUndeterminedFlag(evaluator, possible_parent_fg);
+    SetUndeterminedFlag(possible_parent_fg);
     AsyncAbstractPtr async_result_branch = std::make_shared<AsyncAbstract>();
     // Control the order to run.
     AsyncAbstractPtr control_run_order = std::make_shared<AsyncAbstract>();
@@ -991,7 +1022,7 @@ EvalResultPtr AnalysisEngine::ExecuteMultipleEvaluators(const std::vector<Evalua
   auto possible_parent_fg = out_conf->node()->func_graph();
   for (auto eval : evaluators) {
     MS_EXCEPTION_IF_NULL(eval);
-    (void)SetUndeterminedFlag(eval, possible_parent_fg);
+    SetUndeterminedFlag(possible_parent_fg);
     const auto current_inf = EvaluatorArgs(eval, args_spec_list);
     MS_LOG(DEBUG) << "Check Evaluator " << eval->ToString();
     // If current evaluator is under tracing, then skip current evaluator to avoid recursively evaluating.
@@ -1036,28 +1067,27 @@ EvalResultPtr AnfNodeConfig::ObtainEvalResult() {
   return engine_.lock()->ObtainEvalResultWithCache(self);
 }
 
-abstract::AbstractBasePtr MakeAbstractClosure(const FuncGraphPtr &func_graph,
-                                              const abstract::AnalysisContextPtr &context, const AnfNodePtr &anf_node) {
+AbstractBasePtr MakeAbstractClosure(const FuncGraphPtr &func_graph, const AnalysisContextPtr &context,
+                                    const AnfNodePtr &anf_node) {
   AnalysisContextPtr temp_context = context;
   if (temp_context == nullptr) {
-    temp_context = abstract::AnalysisContext::DummyContext();
+    temp_context = AnalysisContext::DummyContext();
   }
-  return std::make_shared<abstract::FuncGraphAbstractClosure>(func_graph, temp_context, anf_node);
+  return std::make_shared<FuncGraphAbstractClosure>(func_graph, temp_context, anf_node);
 }
 
-abstract::AbstractBasePtr MakeAbstractClosure(const MetaFuncGraphPtr &meta_func_graph, const AnfNodePtr &anf_node) {
-  abstract::MetaFuncGraphAbstractClosurePtr meta_func_graph_fn;
+AbstractBasePtr MakeAbstractClosure(const MetaFuncGraphPtr &meta_func_graph, const AnfNodePtr &anf_node) {
+  MetaFuncGraphAbstractClosurePtr meta_func_graph_fn;
   if (anf_node == nullptr) {
-    meta_func_graph_fn = std::make_shared<abstract::MetaFuncGraphAbstractClosure>(meta_func_graph);
+    meta_func_graph_fn = std::make_shared<MetaFuncGraphAbstractClosure>(meta_func_graph);
   } else {
-    meta_func_graph_fn =
-      std::make_shared<abstract::MetaFuncGraphAbstractClosure>(meta_func_graph, anf_node, anf_node->scope());
+    meta_func_graph_fn = std::make_shared<MetaFuncGraphAbstractClosure>(meta_func_graph, anf_node, anf_node->scope());
   }
   return meta_func_graph_fn;
 }
 
-abstract::AbstractBasePtr MakeAbstractClosure(const PrimitivePtr &primitive, const AnfNodePtr &anf_node) {
-  auto prim_func = std::make_shared<abstract::PrimitiveAbstractClosure>(primitive, anf_node);
+AbstractBasePtr MakeAbstractClosure(const PrimitivePtr &primitive, const AnfNodePtr &anf_node) {
+  auto prim_func = std::make_shared<PrimitiveAbstractClosure>(primitive, anf_node);
   return prim_func;
 }
 

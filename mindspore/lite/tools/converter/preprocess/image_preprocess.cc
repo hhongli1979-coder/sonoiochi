@@ -35,19 +35,6 @@ int ReadImage(const std::string &image_path, cv::Mat *image) {
   return RET_OK;
 }
 
-int DecodeBuffer(const unsigned char *buffer, int length, cv::Mat *image) {
-  if (image == nullptr) {
-    MS_LOG(ERROR) << "image is nullptr.";
-    return RET_ERROR;
-  }
-  *image = cv::imdecode(std::vector<uchar>(buffer, buffer + length), cv::IMREAD_COLOR);
-  if (image->empty() || image->data == nullptr) {
-    MS_LOG(ERROR) << "missing file, improper permissions, unsupported or invalid format.";
-    return RET_ERROR;
-  }
-  return RET_OK;
-}
-
 int ConvertImageFormat(cv::Mat *image, cv::ColorConversionCodes to_format) {
   if (image == nullptr) {
     MS_LOG(ERROR) << "image is nullptr.";
@@ -129,7 +116,7 @@ int CenterCrop(cv::Mat *image, int width, int height) {
 }
 
 int PreProcess(const preprocess::DataPreProcessParam &data_pre_process_param, const std::string &input_name,
-               size_t image_index, mindspore::tensor::MSTensor *tensor) {
+               size_t image_index, mindspore::MSTensor *tensor) {
   if (tensor == nullptr) {
     MS_LOG(ERROR) << "tensor is nullptr.";
     return RET_NULL_PTR;
@@ -140,7 +127,7 @@ int PreProcess(const preprocess::DataPreProcessParam &data_pre_process_param, co
     PreProcess(data_pre_process_param, input_name, image_index, reinterpret_cast<void **>(&data_buffer), &size);
   if (data_buffer == nullptr || size == 0) {
     MS_LOG(ERROR) << "data_buffer is nullptr or size == 0";
-    return RET_OK;
+    return RET_ERROR;
   }
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Preprocess failed.";
@@ -153,13 +140,13 @@ int PreProcess(const preprocess::DataPreProcessParam &data_pre_process_param, co
     delete[] data_buffer;
     return RET_NULL_PTR;
   }
-  if (size != tensor->Size()) {
+  if (size != tensor->DataSize()) {
     MS_LOG(ERROR) << "the input data is not consistent with model input, file_size: " << size
-                  << " input tensor size: " << tensor->Size();
+                  << " input tensor size: " << tensor->DataSize();
     delete[] data_buffer;
     return RET_ERROR;
   }
-  if (memcpy_s(data, tensor->Size(), data_buffer, size) != EOK) {
+  if (memcpy_s(data, tensor->DataSize(), data_buffer, size) != EOK) {
     MS_LOG(ERROR) << "memcpy data failed.";
     delete[] data_buffer;
     return RET_ERROR;

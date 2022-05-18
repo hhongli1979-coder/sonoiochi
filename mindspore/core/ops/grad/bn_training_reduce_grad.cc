@@ -17,6 +17,7 @@
 #include "ops/grad/bn_training_reduce_grad.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -37,16 +38,17 @@ TypePtr BNTrainingReduceGradInferType(const PrimitivePtr &prim, const std::vecto
   auto x_type = input_args[0]->BuildType();
   MS_EXCEPTION_IF_NULL(x_type);
   if (!x_type->isa<TensorType>()) {
-    MS_EXCEPTION(TypeError) << "The " << prim_name << "'s "
-                            << " input must be tensor type but got " << x_type->ToString();
+    MS_EXCEPTION(TypeError) << "For '" << prim_name << "', input must be a tensor, but got: " << x_type->ToString()
+                            << ".";
   }
   return x_type;
 }
 }  // namespace
 
+MIND_API_OPERATOR_IMPL(BNTrainingReduceGrad, BaseOperator);
 void BNTrainingReduceGrad::Init(const float epsilon) { this->set_epsilon(epsilon); }
 
-void BNTrainingReduceGrad::set_epsilon(const float epsilon) { (void)this->AddAttr(kEpsilon, MakeValue(epsilon)); }
+void BNTrainingReduceGrad::set_epsilon(const float epsilon) { (void)this->AddAttr(kEpsilon, api::MakeValue(epsilon)); }
 
 float BNTrainingReduceGrad::get_epsilon() const {
   auto value_ptr = GetAttr(kEpsilon);

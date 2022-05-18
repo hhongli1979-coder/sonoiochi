@@ -23,7 +23,8 @@
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/tensor_construct_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -57,16 +58,19 @@ void CheckCTCLossInputs(const std::vector<AbstractBasePtr> &input_args, const st
                                            op_name);
 
   if (labels_indices_shape[0] != labels_values_shape[0]) {
-    MS_EXCEPTION(ValueError) << "For CTCLoss first dim of label_indices and label_value must be same, but got "
-                             << labels_indices_shape[0] << " and " << labels_values_shape[0];
+    MS_EXCEPTION(ValueError)
+      << "For 'CTCLoss', the first dim of 'label_indices' and 'label_value' must be same, but got 'label_indices':"
+      << labels_indices_shape[0] << ", 'label_value': " << labels_values_shape[0] << ".";
   }
   if (inputs_shape[1] != sequence_length_shape[0]) {
-    MS_EXCEPTION(ValueError) << "For CTCLoss input batch_size must be same with sequence_length batch_size, but got "
-                             << inputs_shape[1] << " and " << sequence_length_shape[0];
+    MS_EXCEPTION(ValueError)
+      << "For 'CTCLoss', input batch_size must be same with 'sequence_length' batch_size, but got input batch_size:"
+      << inputs_shape[1] << ", 'sequence_length' batch_size: " << sequence_length_shape[0] << ".";
   }
 }
 
-abstract::TupleShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::TupleShapePtr CTCLossInferShape(const PrimitivePtr &primitive,
+                                          const std::vector<AbstractBasePtr> &input_args) {
   auto op_name = primitive->name();
   CheckCTCLossInputs(input_args, op_name);
   auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
@@ -90,7 +94,7 @@ abstract::TupleShapePtr InferShape(const PrimitivePtr &primitive, const std::vec
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{loss_shape, gradient_shape});
 }
 
-TuplePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+TuplePtr CTCLossInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto op_name = primitive->name();
   (void)CheckAndConvertUtils::CheckTensorTypeValid("labels_indices", input_args[kInputIndex1]->BuildType(), {kInt64},
                                                    op_name);
@@ -105,11 +109,15 @@ TuplePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBase
 }
 }  // namespace
 
+MIND_API_OPERATOR_IMPL(CTCLoss, BaseOperator);
 AbstractBasePtr CTCLossInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto types = InferType(primitive, input_args);
-  auto shapes = InferShape(primitive, input_args);
+  for (auto item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+  auto types = CTCLossInferType(primitive, input_args);
+  auto shapes = CTCLossInferShape(primitive, input_args);
   return abstract::MakeAbstract(shapes, types);
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(CTCLoss, prim::kPrimCTCLoss, CTCLossInfer, nullptr, true);

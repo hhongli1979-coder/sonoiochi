@@ -19,10 +19,14 @@
 #include <string>
 #include <memory>
 #include "distributed/cluster/cluster_context.h"
+#include "distributed/cluster/topology/common.h"
+#include "distributed/cluster/topology/compute_graph_node.h"
+#include "distributed/cluster/topology/meta_server_node.h"
 #include "distributed/collective/collective_manager.h"
 #include "utils/ms_context.h"
 #include "ps/ps_context.h"
-#include "debug/common.h"
+#include "ps/core/comm_util.h"
+#include "include/common/debug/common.h"
 
 namespace mindspore {
 namespace distributed {
@@ -30,6 +34,7 @@ namespace cluster {
 ClusterContext::ClusterContext()
     : inited_(false),
       finalized_(true),
+      cluster_ready_(false),
       node_num_each_role_({}),
       scheduler_host_(kLocalHost),
       scheduler_port_(kDefaultSchedPort),
@@ -84,6 +89,14 @@ bool ClusterContext::Initialize() {
     return false;
   }
 
+  // Step 3: Initialize some modules for the node, e.g., actor route table proxy.
+  if (!IsScheduler()) {
+    // Only node which is not the scheduler needs route table proxy.
+    actor_route_table_proxy_ =
+      std::make_shared<ActorRouteTableProxy>(std::dynamic_pointer_cast<ps::core::AbstractNode>(node_));
+    MS_EXCEPTION_IF_NULL(actor_route_table_proxy_);
+  }
+
   inited_ = true;
   finalized_ = false;
   return true;
@@ -101,9 +114,18 @@ bool ClusterContext::Finalize(uint32_t timeout) {
     MS_LOG(ERROR) << "Failed to stop node " << node_role_;
     return false;
   }
+
+  MS_EXCEPTION_IF_NULL(node_base_);
+  size_t interval = 5;
+  while (!node_base_->Finalize()) {
+    MS_LOG(WARNING) << "Retry to finalize the node...";
+    sleep(interval);
+  }
   finalized_ = true;
   return true;
 }
+
+bool ClusterContext::IsScheduler() { return node_role_ == kEnvRoleOfScheduler; }
 
 const std::shared_ptr<ps::core::Node> &ClusterContext::node() const { return node_; }
 
@@ -118,7 +140,19 @@ uint32_t ClusterContext::node_num(const std::string &node_role) {
   return node_num_each_role_[node_role];
 }
 
+uint32_t ClusterContext::node_num() const {
+  uint32_t node_num = 0;
+  for (auto iter = node_num_each_role_.begin(); iter != node_num_each_role_.end(); iter++) {
+    if (iter->first != kEnvRoleOfScheduler) {
+      node_num += iter->second;
+    }
+  }
+  return node_num;
+}
+
 bool ClusterContext::initialized() const { return inited_; }
+
+const ActorRouteTableProxyPtr &ClusterContext::actor_route_table_proxy() const { return actor_route_table_proxy_; }
 
 void ClusterContext::InitClusterConfig() {
   InitNodeRole();
@@ -138,11 +172,12 @@ void ClusterContext::InitClusterConfig() {
 bool ClusterContext::BuildCluster() {
   // Create node according to different role.
   if (node_role_ == kEnvRoleOfWorker) {
-    node_ = std::make_shared<ps::core::WorkerNode>();
-  } else if (node_role_ == kEnvRoleOfServer) {
-    node_ = std::make_shared<ps::core::ServerNode>();
+    node_ = std::make_shared<ps::core::PSWorkerNode>();
+  } else if (node_role_ == kEnvRoleOfServer || node_role_ == kEnvRoleOfPServer) {
+    node_ = std::make_shared<ps::core::PSServerNode>();
   } else if (node_role_ == kEnvRoleOfScheduler) {
-    node_ = std::make_shared<ps::core::SchedulerNode>();
+    ps::PSContext::instance()->set_scheduler_manage_port(0);
+    node_ = std::make_shared<ps::core::PSSchedulerNode>();
   } else {
     MS_LOG(EXCEPTION) << "The role " << node_role_ << " is invalid.";
     return false;
@@ -154,6 +189,26 @@ bool ClusterContext::BuildCluster() {
     MS_LOG(ERROR) << "Building network failed.";
     return false;
   }
+
+  // Get node_id from environment configuration or uuid generator.
+  std::string node_id = common::GetEnv(kNodeId);
+  if (node_id.length() == 0) {
+    node_id = ps::core::CommUtil::GenerateUUID();
+  }
+  // Init the node according to the process role.
+  if (node_role_ == kEnvRoleOfScheduler) {
+    auto node_num = node_num_each_role_[kEnvRoleOfWorker] + node_num_each_role_[kEnvRoleOfServer];
+    node_base_ = std::make_shared<topology::MetaServerNode>(node_id, node_num);
+  } else {
+    node_base_ = std::make_shared<topology::ComputeGraphNode>(node_id);
+  }
+  MS_EXCEPTION_IF_NULL(node_base_);
+  RETURN_IF_FALSE_WITH_LOG(node_base_->Initialize(), "Failed to initialize the node.");
+
+  // Check the state of topology construction.
+  auto check_func = [this]() -> bool { return this->node_base_->Initialized(); };
+  EXECUTE_WITH_RETRY(check_func, topology::kExecuteRetryNum, topology::kExecuteInterval, "Topology build timed out.");
+
   MS_LOG(INFO) << "Cluster is successfully initialized.";
   return true;
 }
@@ -173,11 +228,16 @@ void ClusterContext::InitNodeRole() {
       "The environment variable MS_WORKER_NUM is invalid.");
   }
 
+  // MS_PSERVER is supported for now. It should be deprecated after we use cluster for distributed training.
   if (common::GetEnv(kEnvServerNum).empty()) {
     node_num_each_role_[kEnvRoleOfServer] = 0;
+    node_num_each_role_[kEnvRoleOfPServer] = 0;
   } else {
     TRY_AND_CATCH_WITH_EXCEPTION(
       (node_num_each_role_[kEnvRoleOfServer] = IntToUint(std::stoi(common::GetEnv(kEnvServerNum)))),
+      "The environment variable MS_SERVER_NUM is invalid.");
+    TRY_AND_CATCH_WITH_EXCEPTION(
+      (node_num_each_role_[kEnvRoleOfPServer] = IntToUint(std::stoi(common::GetEnv(kEnvServerNum)))),
       "The environment variable MS_SERVER_NUM is invalid.");
   }
 }
@@ -244,7 +304,19 @@ void ClusterContext::RegisterEventCallback() {
         MsException::Instance().SetException();
       }
     });
+
+    abstract_node->RegisterEventCallback(ps::core::ClusterEvent::ON_SEND_META_DATA,
+                                         [this]() { cluster_ready_ = true; });
   }
+}
+
+void ClusterContext::WaitForClusterReady() {
+  while (!cluster_ready_) {
+    const int kWaitDuration = 200;
+    std::this_thread::sleep_for(std::chrono::milliseconds(kWaitDuration));
+  }
+
+  cluster_ready_ = false;
 }
 }  // namespace cluster
 }  // namespace distributed

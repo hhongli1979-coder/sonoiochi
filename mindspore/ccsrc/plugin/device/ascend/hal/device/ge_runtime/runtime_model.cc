@@ -24,7 +24,7 @@
 #include "plugin/device/ascend/hal/device/ge_runtime/task/task_factory.h"
 #include "mindspore/core/utils/log_adapter.h"
 #ifdef ENABLE_DUMP_IR
-#include "debug/rdr/running_data_recorder.h"
+#include "include/common/debug/rdr/recorder_manager.h"
 #endif
 
 namespace mindspore::ge::model_runner {
@@ -80,7 +80,7 @@ void RuntimeModel::InitStream(const std::shared_ptr<DavinciModel> &davinci_model
     }
 
     MS_LOG(INFO) << "rtStreamCreateWithFlags end.";
-    stream_list_.emplace_back(stream);
+    (void)stream_list_.emplace_back(stream);
 
     // Bind rt_model_handle_ to all task related streams
     flag = (wait_active_streams.find(i) != wait_active_streams.end()) ? (static_cast<uint32_t>(RT_INVALID_FLAG))
@@ -122,7 +122,7 @@ void RuntimeModel::InitLabel(const std::shared_ptr<DavinciModel> &davinci_model)
     }
 
     rtLabel_t rt_label = nullptr;
-    rtError_t rt_ret = rtLabelCreateEx(&rt_label, stream_list_[label_set_task_info->stream_id()]);
+    rtError_t rt_ret = rtLabelCreateExV2(&rt_label, rt_model_handle_, stream_list_[label_set_task_info->stream_id()]);
     if (rt_ret != RT_ERROR_NONE) {
       MS_LOG(EXCEPTION) << "Call rt api rtLabelCreate failed, ret: " << rt_ret;
     }

@@ -21,7 +21,7 @@
 #include <string>
 #include <utility>
 #include <vector>
-#include "utils/ms_device_shape_transfer.h"
+#include "runtime/device/ms_device_shape_transfer.h"
 #include "mindspore/core/ir/anf.h"
 #include "kernel/oplib/oplib.h"
 namespace mindspore {
@@ -32,8 +32,6 @@ class TbeDynamicShapeUtil {
  public:
   TbeDynamicShapeUtil() = default;
   ~TbeDynamicShapeUtil() = default;
-  static bool IsDynamicShapeNode(const CNodePtr &cnode);
-  static bool IsDynamicShapeNode(const AnfNodePtr &anf_node);
   static bool GetDynamicShapeAttr(const CNodePtr &cnode);
   static bool GetDynamicShapeAttr(const AnfNodePtr &anf_node);
   static std::shared_ptr<OpInfo> FindOp(const std::string &op_name, const AnfNodePtr &anf_node);

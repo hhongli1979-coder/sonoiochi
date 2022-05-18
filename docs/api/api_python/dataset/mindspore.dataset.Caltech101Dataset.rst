@@ -19,7 +19,7 @@ mindspore.dataset.Caltech101Dataset
       目录Annotations用于存储图像的标注。
     - **target_type** (str, 可选) - 指定数据集的子集，可取值为'category'、'annotation' 或 'all'。
       取值为'category'时将读取图像的类别标注作为label，取值为'annotation'时将读取图像的轮廓标注作为label，
-      取值为'all'时将同时输出图像的类别标注和轮廓标注。默认值：'category'。
+      取值为'all'时将同时输出图像的类别标注和轮廓标注。默认值：None，表示'category'。
     - **num_samples** (int, 可选) - 指定从数据集中读取的样本数，可以小于数据集总数。默认值：None，读取全部样本图片。
     - **num_parallel_workers** (int, 可选) - 指定读取数据的工作线程数。默认值：None，使用mindspore.dataset.config中配置的线程数。
     - **shuffle** (bool, 可选) - 是否混洗数据集。默认值：None，下表中会展示不同参数配置的预期行为。
@@ -34,7 +34,7 @@ mindspore.dataset.Caltech101Dataset
     - **ValueError** - `target_type` 参数取值不为'category'、'annotation'或'all'。
     - **ValueError** - `num_parallel_workers` 参数超过系统最大线程数。
     - **RuntimeError** - 同时指定了 `sampler` 和 `shuffle` 参数。
-    - **RuntimeError** - 同时指定了 `sampler` 和 `num_shards` 参数。
+    - **RuntimeError** - 同时指定了 `sampler` 和 `num_shards` 参数或同时指定了 `sampler` 和 `shard_id` 参数。
     - **RuntimeError** - 指定了 `num_shards` 参数，但是未指定 `shard_id` 参数。
     - **RuntimeError** - 指定了 `shard_id` 参数，但是未指定 `num_shards` 参数。
     - **ValueError** - `shard_id` 参数值错误（小于0或者大于等于 `num_shards` ）。
@@ -115,6 +115,10 @@ mindspore.dataset.Caltech101Dataset
     .. include:: mindspore.dataset.Dataset.add_sampler.rst
 
     .. include:: mindspore.dataset.Dataset.rst
+
+    .. include:: mindspore.dataset.Dataset.b.rst
+
+    .. include:: mindspore.dataset.Dataset.c.rst
 
     .. include:: mindspore.dataset.Dataset.d.rst
 

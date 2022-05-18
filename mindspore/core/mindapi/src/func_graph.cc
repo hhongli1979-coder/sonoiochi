@@ -17,7 +17,6 @@
 #include <algorithm>
 #include "mindapi/ir/func_graph.h"
 #include "mindapi/src/helper.h"
-#define USE_DEPRECATED_API
 #include "ir/anf.h"
 #include "ir/value.h"
 #include "ir/func_graph.h"
@@ -72,6 +71,7 @@ void FuncGraph::set_output(const AnfNodePtr &value, bool force_new_ret) {
 }
 
 void FuncGraph::set_return(const CNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(cnode);
   auto cnode_impl = ToImpl<CNodeImpl>(cnode);
   ToRef<FuncGraphImpl>(impl_).set_return(cnode_impl);
 }

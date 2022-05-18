@@ -67,7 +67,7 @@ install(
 )
 
 install(
-    TARGETS mindspore_core
+    TARGETS mindspore_core mindspore_common mindspore_backend
     DESTINATION ${INSTALL_LIB_DIR}
     COMPONENT mindspore
 )
@@ -76,17 +76,6 @@ if(USE_GLOG)
     install(FILES ${glog_LIBPATH}/libmindspore_glog.0.4.0.dylib
         DESTINATION ${INSTALL_LIB_DIR} RENAME libmindspore_glog.0.dylib COMPONENT mindspore)
 endif()
-
-install(FILES ${libevent_LIBPATH}/libevent-2.1.7.dylib
-  DESTINATION ${INSTALL_LIB_DIR} COMPONENT mindspore)
-install(FILES ${libevent_LIBPATH}/libevent_core-2.1.7.dylib
-  DESTINATION ${INSTALL_LIB_DIR} COMPONENT mindspore)
-install(FILES ${libevent_LIBPATH}/libevent_extra-2.1.7.dylib
-  DESTINATION ${INSTALL_LIB_DIR} COMPONENT mindspore)
-install(FILES ${libevent_LIBPATH}/libevent_openssl-2.1.7.dylib
-  DESTINATION ${INSTALL_LIB_DIR} COMPONENT mindspore)
-install(FILES ${libevent_LIBPATH}/libevent_pthreads-2.1.7.dylib
-  DESTINATION ${INSTALL_LIB_DIR} COMPONENT mindspore)
 
 if(ENABLE_CPU AND NOT WIN32)
     install(
@@ -125,12 +114,12 @@ if(ENABLE_MINDDATA)
     install(FILES ${tinyxml2_LIBPATH}/libtinyxml2.8.0.0.dylib
         DESTINATION ${INSTALL_LIB_DIR} RENAME libtinyxml2.8.dylib COMPONENT mindspore)
 
-    install(FILES ${icu4c_LIBPATH}/libicuuc.67.1.dylib
-        DESTINATION ${INSTALL_LIB_DIR} RENAME libicuuc.67.dylib COMPONENT mindspore)
-    install(FILES ${icu4c_LIBPATH}/libicudata.67.1.dylib
-        DESTINATION ${INSTALL_LIB_DIR} RENAME libicudata.67.dylib COMPONENT mindspore)
-    install(FILES ${icu4c_LIBPATH}/libicui18n.67.1.dylib
-        DESTINATION ${INSTALL_LIB_DIR} RENAME libicui18n.67.dylib COMPONENT mindspore)
+    install(FILES ${icu4c_LIBPATH}/libicuuc.69.1.dylib
+        DESTINATION ${INSTALL_LIB_DIR} RENAME libicuuc.69.dylib COMPONENT mindspore)
+    install(FILES ${icu4c_LIBPATH}/libicudata.69.1.dylib
+        DESTINATION ${INSTALL_LIB_DIR} RENAME libicudata.69.dylib COMPONENT mindspore)
+    install(FILES ${icu4c_LIBPATH}/libicui18n.69.1.dylib
+        DESTINATION ${INSTALL_LIB_DIR} RENAME libicui18n.69.dylib COMPONENT mindspore)
 endif()
 
 if(ENABLE_CPU)
@@ -198,6 +187,7 @@ install(
     ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/communication
     ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/profiler
     ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/compression
+    ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/rewrite
     ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/run_check
     DESTINATION ${INSTALL_PY_DIR}
     COMPONENT mindspore

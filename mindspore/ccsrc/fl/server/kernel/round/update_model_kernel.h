@@ -20,14 +20,21 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
+#include <utility>
+
 #include "fl/server/common.h"
+#include "fl/server/executor.h"
 #include "fl/server/kernel/round/round_kernel.h"
 #include "fl/server/kernel/round/round_kernel_factory.h"
-#include "fl/server/executor.h"
+#include "fl/server/model_store.h"
 #ifdef ENABLE_ARMOUR
 #include "fl/armour/cipher/cipher_meta_storage.h"
 #endif
+#include "fl/compression/decode_executor.h"
+#include "schema/cipher_generated.h"
+#include "schema/fl_job_generated.h"
 
 namespace mindspore {
 namespace fl {
@@ -50,11 +57,30 @@ class UpdateModelKernel : public RoundKernel {
   // In some cases, the last updateModel message means this server iteration is finished.
   void OnLastCountEvent(const std::shared_ptr<ps::core::MessageHandler> &message) override;
 
+  // Get participation_time_and_num_
+  const std::vector<std::pair<uint64_t, uint32_t>> &GetCompletePeriodRecord();
+
+  // Reset participation_time_and_num_
+  void ResetParticipationTimeAndNum();
+
  private:
-  ResultCode ReachThresholdForUpdateModel(const std::shared_ptr<FBBuilder> &fbb);
+  ResultCode ReachThresholdForUpdateModel(const std::shared_ptr<FBBuilder> &fbb,
+                                          const schema::RequestUpdateModel *update_model_req);
   ResultCode UpdateModel(const schema::RequestUpdateModel *update_model_req, const std::shared_ptr<FBBuilder> &fbb,
                          const DeviceMeta &device_meta);
   std::map<std::string, UploadData> ParseFeatureMap(const schema::RequestUpdateModel *update_model_req);
+
+  void RunAggregation();
+  ResultCode CountForAggregation(const std::string &req_fl_id);
+  std::map<std::string, UploadData> ParseSignDSFeatureMap(const schema::RequestUpdateModel *update_model_req,
+                                                          size_t data_size,
+                                                          std::map<std::string, std::vector<float>> *weight_map);
+  std::map<std::string, UploadData> ParseUploadCompressFeatureMap(
+    const schema::RequestUpdateModel *update_model_req, size_t data_size,
+    std::map<std::string, std::vector<float>> *weight_map);
+  bool VerifySignDSFeatureMap(const std::unordered_map<std::string, size_t> &model,
+                              const schema::RequestUpdateModel *update_model_req);
+  bool VerifyUploadCompressFeatureMap(const schema::RequestUpdateModel *update_model_req);
   ResultCode CountForUpdateModel(const std::shared_ptr<FBBuilder> &fbb,
                                  const schema::RequestUpdateModel *update_model_req);
   sigVerifyResult VerifySignature(const schema::RequestUpdateModel *update_model_req);
@@ -62,13 +88,33 @@ class UpdateModelKernel : public RoundKernel {
                            const std::string &reason, const std::string &next_req_time);
   ResultCode VerifyUpdateModel(const schema::RequestUpdateModel *update_model_req,
                                const std::shared_ptr<FBBuilder> &fbb, DeviceMeta *device_meta);
+  bool VerifyUpdateModelRequest(const schema::RequestUpdateModel *update_model_req);
+
+  // Record complete update model number according to participation_time_level
+  void RecordCompletePeriod(const DeviceMeta &device_meta);
+
+  // Check and transform participation time level parament
+  void CheckAndTransPara(const std::string &participation_time_level);
+
   // The executor is for updating the model for updateModel request.
   Executor *executor_{nullptr};
 
   // The time window of one iteration.
   size_t iteration_time_window_{0};
 
-  std::unique_ptr<std::thread> last_count_thread_;
+  // Decode functions of compression.
+  std::map<std::string, UploadData> DecodeFeatureMap(std::map<std::string, std::vector<float>> *weight_map,
+                                                     const schema::RequestUpdateModel *update_model_req,
+                                                     schema::CompressType upload_compress_type, size_t data_size);
+
+  // Check upload mode
+  bool IsCompress(const schema::RequestUpdateModel *update_model_req);
+
+  // From StartFlJob to UpdateModel complete time and number
+  std::vector<std::pair<uint64_t, uint32_t>> participation_time_and_num_{};
+
+  // The mutex for participation_time_and_num_
+  std::mutex participation_time_and_num_mtx_;
 };
 }  // namespace kernel
 }  // namespace server

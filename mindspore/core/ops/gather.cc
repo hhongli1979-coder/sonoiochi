@@ -21,10 +21,13 @@
 #include <algorithm>
 
 #include "ops/op_utils.h"
+#include "mindapi/src/helper.h"
+#include "utils/check_convert_utils.h"
 
 namespace mindspore {
 namespace ops {
 // gather
+MIND_API_OPERATOR_IMPL(Gather, BaseOperator);
 AbstractBasePtr GatherInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                             const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -60,7 +63,9 @@ AbstractBasePtr GatherInfer(const abstract::AnalysisEnginePtr &, const Primitive
     auto axis = input_args[kInputIndex2]->cast<abstract::AbstractScalarPtr>();
     axis_val = GetValue<int64_t>(axis->BuildValue());
   } else {
-    MS_LOG(EXCEPTION) << "Invalid abstract type:" << input_args[kInputIndex2]->type_name();
+    MS_LOG(EXCEPTION) << "For '" << primitive->name()
+                      << "', the third input type must be tensor or scalar, but got invalid abstract type:"
+                      << input_args[kInputIndex2]->type_name() << ".";
   }
   auto params_shp = params->shape()->shape();
   auto indices_shp = indices->shape()->shape();
@@ -73,8 +78,8 @@ AbstractBasePtr GatherInfer(const abstract::AnalysisEnginePtr &, const Primitive
   ShapeVector indices_shp_max = (ind_dyn) ? indices->shape()->max_shape() : indices->shape()->shape();
   // check axis_val within interval: [-params_rank, params_rank)
   if (!(-params_rank <= axis_val) || !(axis_val < params_rank)) {
-    MS_LOG(EXCEPTION) << "For Gather - Axis value must be within [ " << -params_rank << ", " << params_rank << " ) "
-                      << "Got " << axis_val << ".";
+    MS_LOG(EXCEPTION) << "For 'Gather', axis value must be within range [" << -params_rank << ", " << params_rank
+                      << "], but got: " << axis_val << ".";
   }
   if (axis_val < 0) {
     axis_val += params_rank;

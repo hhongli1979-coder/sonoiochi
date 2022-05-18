@@ -25,6 +25,7 @@
 #include "ir/dtype.h"
 #include "ir/device_sync.h"
 #include "utils/shape_utils.h"
+#include "runtime/hardware/device_type.h"
 
 namespace mindspore {
 namespace device {
@@ -58,11 +59,6 @@ namespace mindspore {
 namespace device {
 using KernelWithIndex = std::pair<AnfNodePtr, size_t>;
 enum class DeviceAddressStatus { kInDevice, kInHost, kInDeviceToHost, kInHostToDevice };
-enum class DeviceAddressType { kUnknown, kCPU, kAscend, kGPU };
-static const std::map<DeviceAddressType, std::string> kDeviceTypeToName = {{DeviceAddressType::kUnknown, "Unknown"},
-                                                                           {DeviceAddressType::kAscend, "Ascend"},
-                                                                           {DeviceAddressType::kCPU, "CPU"},
-                                                                           {DeviceAddressType::kGPU, "GPU"}};
 
 class DeviceAddress : public mindspore::DeviceSync {
  public:
@@ -106,7 +102,7 @@ class DeviceAddress : public mindspore::DeviceSync {
   void set_from_persistent_mem(bool from_persistent_mem) { from_persistent_mem_ = from_persistent_mem; }
   virtual void set_status(DeviceAddressStatus status) {}
   virtual DeviceAddressStatus status() const { return DeviceAddressStatus::kInDevice; }
-  virtual DeviceAddressType DeviceType() const { return DeviceAddressType::kUnknown; }
+  virtual DeviceType GetDeviceType() const { return DeviceType::kUnknown; }
   void *GetMutablePtr() const override { return ptr_; }
   std::string device_name() const { return device_name_; }
   uint32_t device_id() const { return device_id_; }
@@ -122,7 +118,7 @@ class DeviceAddress : public mindspore::DeviceSync {
   int32_t dynamic_ref_count() const { return dynamic_ref_count_; }
   void IncreaseDynamicRefCount(const std::string &op_object) {
     if (dynamic_ref_count_ < INT32_MAX) {
-      dynamic_ref_count_++;
+      (void)++dynamic_ref_count_;
       MS_LOG(DEBUG) << op_object << " increases dynamic ref count to:" << dynamic_ref_count_ << " for ptr:" << ptr_;
     }
   }
@@ -130,7 +126,7 @@ class DeviceAddress : public mindspore::DeviceSync {
     if (dynamic_ref_count_ <= 0) {
       MS_LOG(EXCEPTION) << "The dynamic reference count is invalid value:" << dynamic_ref_count_;
     }
-    dynamic_ref_count_--;
+    (void)--dynamic_ref_count_;
     MS_LOG(DEBUG) << op_object << " decreases dynamic ref count to:" << dynamic_ref_count_ << " for ptr:" << ptr_;
   }
 
@@ -141,7 +137,7 @@ class DeviceAddress : public mindspore::DeviceSync {
 #ifdef ENABLE_DEBUGGER
   virtual bool LoadMemToHost(const std::string &tensor_name, int execution_order, const std::string &host_fmt,
                              const ShapeVector &host_shape, TypeId host_type, size_t slot, bool keep_prev,
-                             uint32_t root_graph_id = 0) const {
+                             uint32_t root_graph_id, bool force_update, bool trans_flag) const {
     return true;
   }
 #endif

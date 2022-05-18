@@ -46,24 +46,14 @@ class AscendDeviceContext : public DeviceContext {
   // Get rank id for distributed training.
   uint32_t GetRankID() const override { return rank_id_; }
 
-  // Partition the function graph through the device capability and return the partition segments.
-  // The second parameter is the default partition segments which are provided by the framework.
-  // Device can reprocess the default partition segments to new segments, also can partition the function graph again.
-  // If Device can launch the whole graph and not expect partitioning the function graph, then return the empty
-  // segments. The default behavior is return the default partition segments.
-  std::vector<GraphSegmentPtr> PartitionGraph(const FuncGraphPtr &func_graph,
-                                              const std::vector<GraphSegmentPtr> &default_partition_segments) override;
+  bool PartitionGraph(const FuncGraphPtr &func_graph) const override;
 
+  RunMode GetRunMode(const FuncGraphPtr &func_graph) const override;
   // Optimize the kernel graph for graph mode.
   void OptimizeGraph(const KernelGraphPtr &graph) const override;
 
   // Optimize the single operator graph for PyNative mode.
   void OptimizeSingleOpGraph(const KernelGraphPtr &graph) const override;
-
-  // Select the matching backend kernels according to the data type and format of input and output for all
-  // execution operators, and set final device data type and format information for backend kernels, device
-  // data type and format which replace original data type and format will use for executing kernels.
-  void SetOperatorInfo(const std::vector<CNodePtr> &nodes) const override;
 
   // Generate 'KernelMod' for all kernels and set 'KernelMod' into kernel,
   // 'KernelMod' is real executive object of kernel.
@@ -74,41 +64,25 @@ class AscendDeviceContext : public DeviceContext {
   // Adjust single op kernel graph before run graph, used in PyNative Mode.
   void PreprocessBeforeRunSingleOpGraph(const KernelGraphPtr &graph) const override;
 
-  // Infer kernel shape and update abstract info for dynamic shape kernel.
-  void UpdateDynamicShape(const CNodePtr &kernel) const override;
-
-  // Relevant function to allocate and free device memory.
-  bool AllocateMemory(DeviceAddress *const &address, size_t size) const override;
-  void FreeMemory(DeviceAddress *const &address) const override;
   // Relevant function to allocate and free device memory of raw ptr.
   void *AllocateMemory(size_t size) const override;
-  void FreeMemory(void *const ptr) const override;
+  void FreeMemory(void *ptr) const override;
 
-  // Allocate continuous device memory end to end into 'addr_list'.
+  // Allocate continuous device memory according to size list.
   // Communication operators may need continuous memory for input and output
   // to optimize the communication performance.
-  bool AllocateContinuousMemory(const std::vector<DeviceAddressPtr> &addr_list, size_t total_size,
-                                const std::vector<size_t> &size_list) const override;
+  std::vector<void *> AllocateContinuousMemory(const std::vector<size_t> &size_list) const override;
 
   // Create concrete device address according different device type.
-  DeviceAddressPtr CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format,
-                                       TypeId type_id) const override {
-    return std::make_shared<AscendDeviceAddress>(device_ptr, device_size, format, type_id,
-                                                 device_context_key_.device_name_, device_context_key_.device_id_);
-  }
-
-  // Get device address type according different device type, such GPU, Ascend.
-  DeviceAddressType GetDeviceAddressType() const override { return DeviceAddressType::kAscend; }
+  DeviceAddressPtr CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format, TypeId type_id,
+                                       const ShapeVector &shape = ShapeVector()) const override;
 
   // Launch graph, device such as Ascend support the whole graph sink to the device executing.
   bool LaunchGraph(const KernelGraphPtr &graph) const override;
 
   // Launch a kernel via 'KernelMod' of the kernel.
   bool LaunchKernel(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,
-                    const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs,
-                    bool is_dynamic_shape = false) const override;
-
-  bool LaunchCustomFunc(const AnfNodePtr &kernel) const override;
+                    const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs) const override;
 
   // Synchronize stream, device such as GPU and Ascend need stream to launch kernel asynchronously,
   // using 'SyncStream' to block thread and wait for completing all tasks in stream.
@@ -122,14 +96,11 @@ class AscendDeviceContext : public DeviceContext {
   // Unify the MindIR, the default behavior uses the common unified MindIR.
   void UnifyMindIR(const KernelGraphPtr &graph) const override;
 
-  // Whether the graph sink executing through the device capability, the default behavior is not sink and return false.
-  bool IsExecutingSink(const KernelGraphPtr &graph) const override;
-  // Whether the graph loop sink executing through the device capability, the default behavior is not loop sink and
-  // return false.
-  bool IsLoopCountSink(const KernelGraphPtr &graph) const override;
-
   // set rt_context_ to this thread to control device
-  void BindDeviceToCurrentThread() const;
+  bool BindDeviceToCurrentThread() const override;
+
+  // Launch device aicpu library
+  void LaunchDeviceLibrary() const;
 
  private:
   // Graph loader interface
@@ -140,13 +111,19 @@ class AscendDeviceContext : public DeviceContext {
   static bool IsGraphMode();
   bool PySyncRuning() const;
   bool MemoryCopyAsync(const CNodePtr &node, const vector<AddressPtr> &inputs, const vector<AddressPtr> &outputs) const;
-  void GenKernelEvents(const NotNull<KernelGraphPtr> &root_graph) const;
   void InsertEventBeforeRunTask(const KernelGraphPtr &graph) const;
-  void SetAtomicCleanToNodes(const KernelGraphPtr &graph) const;
+  void SetAtomicCleanToNodes(const KernelGraphPtr &graph,
+                             const std::map<CNodePtr, std::vector<CNodePtr>> &atomics_node) const;
 
   void ReportErrorMessage() const;
   void ReportWarningMessage() const;
   void SetErrorManagerContext() const;
+
+  // Really create an ascend stream.
+  bool CreateStream(void **stream) const override;
+
+  // Really destroy an ascend stream.
+  bool DestroyStream(void *stream) const override;
 
   // Kernel Runtime  --- only for task sink
   AscendKernelRuntime *runtime_instance_{nullptr};
@@ -160,9 +137,6 @@ class AscendDeviceContext : public DeviceContext {
   // The ExecuteGraph is not thread safety specifically, it is not recommended that multiple threads access the same
   // func at the same time, so need the launch mutex when multiple threads launch the graph.
   mutable std::mutex launch_mutex_;
-  // The graphs has been traversed when the graph id traversed recursively.
-  // Note: Please clean the set before each use.
-  mutable std::set<KernelGraphPtr> memo_;
   // Using node to get it's atomics
   mutable std::map<CNodePtr, std::vector<CNodePtr>> node_atomics_;
   // Persistent cache for single op execution.

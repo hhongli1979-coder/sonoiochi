@@ -23,9 +23,20 @@
 #include <map>
 #include <iomanip>
 #include <thread>
+#include <vector>
+#include "utils/convert_utils_base.h"
+#ifdef ENABLE_ARM
+#if defined(__ANDROID__) || defined(ANDROID)
+#include <android/log.h>
+#endif
+#endif
 
 // namespace to support utils module definition
 namespace mindspore {
+constexpr int kNameMaxLength = 18;
+#if defined(__ANDROID__) || defined(ANDROID)
+constexpr const char *ANDROID_LOG_TAG = "MS_LITE";
+#endif
 std::map<void **, std::thread *> acl_handle_map;
 // set default log level to WARNING for all sub modules
 int g_ms_submodule_log_levels[NUM_SUBMODUES] = {WARNING};
@@ -97,6 +108,38 @@ static int GetThresholdLevel(const std::string &threshold) {
   }
 }
 #undef google
+#elif defined(BUILD_CORE_RUNTIME)
+const char *EnumStrForMsLogLevel(MsLogLevel level) {
+  if (level == MsLogLevel::DEBUG) {
+    return "DEBUG";
+  } else if (level == MsLogLevel::INFO) {
+    return "INFO";
+  } else if (level == MsLogLevel::WARNING) {
+    return "WARNING";
+  } else if (level == MsLogLevel::ERROR) {
+    return "ERROR";
+  } else {
+    return "NO_LEVEL";
+  }
+}
+#ifdef ENABLE_ARM
+#if defined(__ANDROID__) || defined(ANDROID)
+static int GetAndroidLogLevel(MsLogLevel level) {
+  switch (level) {
+    case MsLogLevel::DEBUG:
+      return ANDROID_LOG_DEBUG;
+    case MsLogLevel::INFO:
+      return ANDROID_LOG_INFO;
+    case MsLogLevel::WARNING:
+      return ANDROID_LOG_WARN;
+    case MsLogLevel::ERROR:
+    default:
+      return ANDROID_LOG_ERROR;
+  }
+}
+#endif
+#endif
+
 #else
 
 #undef Dlog
@@ -126,7 +169,13 @@ void LogWriter::set_exception_handler(const ExceptionHandler &exception_handler)
   exception_handler_ = exception_handler;
 }
 
-void LogWriter::set_trace_provider(const TraceProvider &trace_provider) { trace_provider_ = trace_provider; }
+void LogWriter::set_trace_provider(const TraceProvider &trace_provider) {
+  if (trace_provider_ == nullptr) {
+    trace_provider_ = trace_provider;
+  } else {
+    MS_LOG(INFO) << "trace provider has been set, skip.";
+  }
+}
 
 LogWriter::TraceProvider LogWriter::trace_provider() { return trace_provider_; }
 
@@ -144,6 +193,14 @@ void LogWriter::OutputLog(const std::ostringstream &msg) const {
     << std::this_thread::get_id() << std::dec << "," << GetProcName() << "):" << GetTimeString() << " "
     << "[" << location_.file_ << ":" << location_.line_ << "] " << location_.func_ << "] " << msg.str() << std::endl;
 #undef google
+#elif defined(BUILD_CORE_RUNTIME)
+#if defined(ENABLE_ARM) && (defined(__ANDROID__) || defined(ANDROID))
+  __android_log_print(GetAndroidLogLevel(log_level_), ANDROID_LOG_TAG, "[%s:%d] %s] %s", location_.file_,
+                      location_.line_, location_.func_, msg.str().c_str());
+#else
+  printf("%s [%s:%d] %s] %s\n", EnumStrForMsLogLevel(log_level_), location_.file_, location_.line_, location_.func_,
+         msg.str().c_str());
+#endif
 #else
   auto str_msg = msg.str();
   auto slog_module_id = (submodule_ == SM_MD ? MD : ME);
@@ -157,7 +214,7 @@ void LogWriter::operator<(const LogStream &stream) const noexcept {
   msg << stream.sstream_->rdbuf();
   OutputLog(msg);
 }
-
+#if !defined(BUILD_LITE_INFERENCE) || defined(BUILD_CORE_RUNTIME)
 void LogWriter::operator^(const LogStream &stream) const {
   std::ostringstream msg;
   msg << stream.sstream_->rdbuf();
@@ -182,9 +239,10 @@ void LogWriter::operator^(const LogStream &stream) const {
   }
   throw std::runtime_error(oss.str());
 }
+#endif
 
-static std::string GetEnv(const std::string &envvar) {
-  const char *value = ::getenv(envvar.c_str());
+static inline std::string GetEnv(const std::string &envvar) {
+  const char *value = std::getenv(envvar.c_str());
 
   if (value == nullptr) {
     return std::string();
@@ -436,7 +494,7 @@ void InitSubModulesLogLevel() {
 }
 
 const std::string GetSubModuleName(SubModuleId module_id) {
-  static const std::vector<std::string> sub_module_names = {
+  static const char sub_module_names[NUM_SUBMODUES][kNameMaxLength] = {
     "UNKNOWN",            // SM_UNKNOWN
     "CORE",               // SM_CORE
     "ANALYZER",           // SM_ANALYZER
@@ -470,13 +528,12 @@ const std::string GetSubModuleName(SubModuleId module_id) {
     "GE",                 // SM_GE
     "API",                // SM_API
   };
-  return sub_module_names[(module_id % NUM_SUBMODUES)];
+  return sub_module_names[IntToSize(module_id % NUM_SUBMODUES)];
 }
 
 std::string GetTimeString() {
   constexpr auto BUFLEN = 80;
-  char buf[BUFLEN];
-  (void)memset(buf, '\0', BUFLEN);
+  char buf[BUFLEN] = {'\0'};
 #if defined(_WIN32) || defined(_WIN64)
   time_t time_seconds = time(0);
   struct tm now_time;
@@ -537,15 +594,20 @@ MS_CORE_API void common_log_init(void) {
   }
   std::string logtostderr = mindspore::GetEnv("GLOG_logtostderr");
   // Default print log to screen
-  if (logtostderr.empty()) {
-    FLAGS_logtostderr = true;
-  } else if (logtostderr == "0") {
+  FLAGS_logtostderr = true;
+  if (logtostderr == "0") {
     if (mindspore::GetEnv("GLOG_log_dir").empty()) {
+#ifndef BUILD_LITE_INFERENCE
       MS_LOG(ERROR) << "`GLOG_log_dir` is empty, it must be set while 'logtostderr' equals to 0.";
       // Here can not throw exception and use python to catch, because the PYBIND11_MODULE is not yet been initialed.
       exit(EXIT_FAILURE);
+#else
+      MS_LOG(WARNING) << "`GLOG_log_dir` is empty, log will be printed to stderr.";
+#endif
     } else {
+      FLAGS_logtostderr = false;
       // Set log dir from GLOG_log_dir with RANK_ID or OMPI_COMM_WORLD_RANK.
+#ifndef BUILD_LITE_INFERENCE
       const std::string rank_id = mindspore::GetEnv("RANK_ID");
       const std::string gpu_rank_id = mindspore::GetEnv("OMPI_COMM_WORLD_RANK");
       std::string rank = "0";
@@ -555,6 +617,9 @@ MS_CORE_API void common_log_init(void) {
         rank = gpu_rank_id;
       }
       FLAGS_log_dir = mindspore::GetEnv("GLOG_log_dir") + "/rank_" + rank + "/logs";
+#else
+      FLAGS_log_dir = mindspore::GetEnv("GLOG_log_dir");
+#endif
     }
   }
 
@@ -574,7 +639,7 @@ void mindspore_log_init(void) {
 __attribute__((constructor)) void mindspore_log_init(void) {
 #endif
 #else
-void mindspore_log_init(void) {
+MS_CORE_API void mindspore_log_init(void) {
 #endif
 #ifdef USE_GLOG
 #define google mindspore_private

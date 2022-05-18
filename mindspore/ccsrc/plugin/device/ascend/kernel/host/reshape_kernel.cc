@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <functional>
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "abstract/utils.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "utils/check_convert_utils.h"
@@ -32,13 +33,13 @@ constexpr size_t kInputNum = 2;
 
 std::vector<int64_t> GetInputValue(const CNodePtr &cnode, size_t index) {
   auto address_x = AnfAlgo::GetPrevNodeMutableOutputAddr(cnode, index);
-  auto shape_x = AnfAlgo::GetPrevNodeOutputInferShape(cnode, index);
+  auto shape_x = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode, index);
   if (shape_x.size() != 1) {
     MS_LOG(EXCEPTION) << "Input" << index << " must be [1-D], but got " << shape_x.size() << "-D."
                       << trace::DumpSourceLines(cnode);
   }
-  session::KernelWithIndex kernel_with_index = AnfAlgo::GetPrevNodeOutput(cnode, index);
-  auto type_x = AnfAlgo::GetOutputInferDataType(kernel_with_index.first, kernel_with_index.second);
+  session::KernelWithIndex kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(cnode, index);
+  auto type_x = common::AnfAlgo::GetOutputInferDataType(kernel_with_index.first, kernel_with_index.second);
   if (type_x != TypeId::kNumberTypeInt64 && type_x != TypeId::kNumberTypeInt32) {
     MS_LOG(EXCEPTION) << "Input x type must be int64 or int32, but got " << TypeIdToType(type_x)
                       << trace::DumpSourceLines(cnode);
@@ -68,20 +69,20 @@ std::vector<int64_t> GetInputValue(const CNodePtr &cnode, size_t index) {
 }
 
 int64_t GetArrProd(const CNodePtr &cnode) {
-  auto shape_x = AnfAlgo::GetPrevNodeOutputInferShape(cnode, 0);
+  auto shape_x = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode, 0);
   auto arr_prod = std::accumulate(shape_x.begin(), shape_x.end(), static_cast<int64_t>(1), std::multiplies<int64_t>());
   return arr_prod;
 }
 
 std::vector<int64_t> GetOutputShapes(const CNodePtr &cnode) {
   std::vector<int64_t> output_shapes;
-  auto input_num = AnfAlgo::GetInputTensorNum(cnode);
+  auto input_num = common::AnfAlgo::GetInputTensorNum(cnode);
   if (input_num != kInputNum) {
     MS_LOG(DEBUG) << "Reshape has one input";
-    auto prim = AnfAlgo::GetCNodePrimitive(cnode);
+    auto prim = common::AnfAlgo::GetCNodePrimitive(cnode);
     ValuePtr sh = prim->GetAttr("shape");
     if (sh == nullptr) {
-      auto un_output_shapes = AnfAlgo::GetOutputInferShape(cnode, 0);
+      auto un_output_shapes = common::AnfAlgo::GetOutputInferShape(cnode, 0);
       (void)std::transform(std::begin(un_output_shapes), std::end(un_output_shapes), std::back_inserter(output_shapes),
                            [](const uint64_t &i) -> int64_t { return static_cast<int64_t>(i); });
     } else if (sh->isa<ValueTuple>()) {
@@ -125,30 +126,30 @@ std::vector<int64_t> GetOutputShapes(const CNodePtr &cnode) {
 }
 }  // namespace
 
-void ReshapeKernel::Execute() {
+void ReshapeKernelMod::Execute() {
   MS_LOG(INFO) << "Execute host ReshapeKernel Start";
-  auto cnode = cnode_ptr_.lock();
+  auto node = anf_node_.lock();
+  MS_EXCEPTION_IF_NULL(node);
+  auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
 
   auto address_x = AnfAlgo::GetPrevNodeMutableOutputAddr(cnode, 0);
   MS_EXCEPTION_IF_NULL(address_x);
 
   std::vector<int64_t> output_shapes = GetOutputShapes(cnode);
-  auto type_x = AnfAlgo::GetOutputInferDataType(cnode, 0);
+  auto type_x = common::AnfAlgo::GetOutputInferDataType(cnode, 0);
 
   size_t input_size_byte = LongToSize(GetArrProd(cnode)) * abstract::TypeIdSize(type_x);
   // At execute reshape is noOpNode as all shapes are known so set skipNoOpNode false
   auto output_addr = AnfAlgo::GetOutputAddr(cnode, 0, false);
   MS_EXCEPTION_IF_NULL(output_addr);
-  if (address_x->DeviceType() == device::DeviceAddressType::kCPU) {
+  if (address_x->GetDeviceType() == device::DeviceType::kCPU) {
     auto ret =
       memcpy_s(const_cast<void *>(output_addr->GetPtr()), output_addr->GetSize(), address_x->GetPtr(), input_size_byte);
     if (ret != EOK) {
       MS_LOG(EXCEPTION) << "Execute ReshapeKernel memcpy_s failed";
     }
   } else {
-    // cppcheck-suppress unreadVariable
-    auto lock = device::KernelRuntime::LockRuntime();
     if (!output_addr->AsyncDeviceToDevice(output_shapes, input_size_byte, address_x->type_id(), address_x->GetPtr(),
                                           address_x->format())) {
       MS_LOG(EXCEPTION) << "Host Reshape sync device to device failed.";
@@ -157,9 +158,11 @@ void ReshapeKernel::Execute() {
   MS_LOG(INFO) << "Execute host ReshapeKernel End";
 }
 
-void ReshapeKernel::Execute(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs) {
+void ReshapeKernelMod::Execute(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs) {
   MS_LOG(INFO) << "Execute host ReshapeKernel Start";
-  auto cnode = cnode_ptr_.lock();
+  auto node = anf_node_.lock();
+  MS_EXCEPTION_IF_NULL(node);
+  auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
 
   if (inputs.empty() || outputs.empty()) {
@@ -170,21 +173,17 @@ void ReshapeKernel::Execute(const std::vector<AddressPtr> &inputs, const std::ve
   auto output_addr = outputs[0]->addr;
   MS_EXCEPTION_IF_NULL(output_addr);
 
-  auto type_x = AnfAlgo::GetOutputInferDataType(cnode, 0);
+  auto type_x = common::AnfAlgo::GetOutputInferDataType(cnode, 0);
 
   size_t input_size_byte = LongToSize(GetArrProd(cnode)) * abstract::TypeIdSize(type_x);
   // cppcheck-suppress unreadVariable
-  auto lock = device::KernelRuntime::LockRuntime();
+  auto lock = device::KernelRuntime::LockRuntime(stream_);
   auto status =
     rtMemcpyAsync(output_addr, outputs[0]->size, address_x, input_size_byte, RT_MEMCPY_DEVICE_TO_DEVICE, stream_);
   if (status != RT_ERROR_NONE) {
     MS_LOG(ERROR) << "Call rtMemcpyAsync failed, ret = 0x" << status;
   }
   MS_LOG(INFO) << "Execute host ReshapeKernel End";
-}
-
-device::DynamicKernelPtr ReshapeKernelMod::GenDynamicKernel(const CNodePtr &cnode_ptr, void *stream_ptr) {
-  return std::make_shared<ReshapeKernel>(stream_ptr, cnode_ptr);
 }
 }  // namespace kernel
 }  // namespace mindspore

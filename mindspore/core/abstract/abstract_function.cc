@@ -18,6 +18,7 @@
 
 #include <vector>
 #include "utils/hashing.h"
+#include "ops/core_ops.h"
 
 namespace mindspore {
 namespace abstract {
@@ -73,6 +74,25 @@ std::string AbstractFuncUnion::ToString() const {
     MS_EXCEPTION_IF_NULL(func);
     buffer << "[" << i << "]: " << func->ToString() << ", ";
     i++;
+  }
+  buffer << "})";
+  return buffer.str();
+}
+
+std::string AbstractFuncUnion::ToString(bool verbose) const {
+  if (verbose) {
+    return ToString();
+  }
+  std::ostringstream buffer;
+  buffer << type_name() << "({";
+  size_t i = 0;
+  for (const auto &func : func_list_) {
+    MS_EXCEPTION_IF_NULL(func);
+    buffer << func->ToString(false);
+    i++;
+    if (i < func_list_.size()) {
+      buffer << ", ";
+    }
   }
   buffer << "})";
   return buffer.str();
@@ -151,6 +171,13 @@ std::size_t PrimitiveAbstractClosure::hash() const {
   return hash_value;
 }
 
+std::string PrimitiveAbstractClosure::ToString(bool verbose) const {
+  if (verbose) {
+    return ToString();
+  }
+  return type_name() + " (" + prim_->name() + ")";
+}
+
 bool FuncGraphAbstractClosure::operator==(const AbstractFunction &other) const {
   if (!other.isa<FuncGraphAbstractClosure>()) {
     return false;
@@ -175,6 +202,16 @@ std::string FuncGraphAbstractClosure::ToString() const {
   MS_EXCEPTION_IF_NULL(context_);
   ss << "FuncGraphAbstractClosure: "
      << "FuncGraph: " << func_graph_->ToString() << "; Context: " << context_->ToString();
+  return ss.str();
+}
+
+std::string FuncGraphAbstractClosure::ToString(bool verbose) const {
+  if (verbose) {
+    return ToString();
+  }
+  std::stringstream ss;
+  MS_EXCEPTION_IF_NULL(func_graph_);
+  ss << type_name() << "(" << func_graph_->ToString() << ")";
   return ss.str();
 }
 
@@ -238,6 +275,15 @@ std::string PartialAbstractClosure::ToString() const {
   return buffer.str();
 }
 
+std::string PartialAbstractClosure::ToString(bool verbose) const {
+  if (verbose) {
+    return ToString();
+  }
+  std::ostringstream buffer;
+  buffer << type_name() << "(" << fn_->ToString(false) << " (argc=" << args_spec_list_.size() << "))";
+  return buffer.str();
+}
+
 bool JTransformedAbstractClosure::operator==(const AbstractFunction &other) const {
   if (!other.isa<JTransformedAbstractClosure>()) {
     return false;
@@ -247,6 +293,20 @@ bool JTransformedAbstractClosure::operator==(const AbstractFunction &other) cons
 }
 
 std::size_t JTransformedAbstractClosure::hash() const {
+  MS_EXCEPTION_IF_NULL(fn_);
+  auto hash_value = hash_combine(tid(), fn_->hash());
+  return hash_value;
+}
+
+bool TaylorTransformedAbstractClosure::operator==(const AbstractFunction &other) const {
+  if (!other.isa<TaylorTransformedAbstractClosure>()) {
+    return false;
+  }
+  auto other_transformed = static_cast<const TaylorTransformedAbstractClosure *>(&other);
+  return fn_ == other_transformed->fn_;
+}
+
+std::size_t TaylorTransformedAbstractClosure::hash() const {
   MS_EXCEPTION_IF_NULL(fn_);
   auto hash_value = hash_combine(tid(), fn_->hash());
   return hash_value;
@@ -262,6 +322,23 @@ bool ShardTransformedAbstractClosure::operator==(const AbstractFunction &other) 
 
 std::size_t ShardTransformedAbstractClosure::hash() const {
   MS_EXCEPTION_IF_NULL(fn_);
+  auto hash_value = hash_combine(tid(), fn_->hash());
+  return hash_value;
+}
+
+bool VmapTransformedAbstractClosure::operator==(const AbstractFunction &other) const {
+  if (!other.isa<VmapTransformedAbstractClosure>()) {
+    return false;
+  }
+  auto other_transformed = static_cast<const VmapTransformedAbstractClosure *>(&other);
+  return fn_ == other_transformed->fn_ && in_axes_ == other_transformed->in_axes_ &&
+         out_axes_ == other_transformed->out_axes_;
+}
+
+std::size_t VmapTransformedAbstractClosure::hash() const {
+  MS_EXCEPTION_IF_NULL(fn_);
+  MS_EXCEPTION_IF_NULL(in_axes_);
+  MS_EXCEPTION_IF_NULL(out_axes_);
   auto hash_value = hash_combine(tid(), fn_->hash());
   return hash_value;
 }
@@ -349,6 +426,5 @@ std::string TypedPrimitiveAbstractClosure::ToString() const {
   buffer << "}, output: " << output_->ToString() << ")";
   return buffer.str();
 }
-
 }  // namespace abstract
 }  // namespace mindspore

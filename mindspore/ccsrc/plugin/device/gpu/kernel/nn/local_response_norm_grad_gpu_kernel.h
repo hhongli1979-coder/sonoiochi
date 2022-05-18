@@ -22,9 +22,9 @@
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/kernel_constants.h"
-#include "plugin/device/gpu/kernel/cuda_impl/local_response_norm_impl.cuh"
-#include "plugin/device/gpu/kernel/cuda_impl/transpose_impl_opt.cuh"
-#include "utils/utils.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/local_response_norm_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/transpose_impl_opt.cuh"
+#include "include/common/utils/utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -39,7 +39,7 @@ constexpr size_t kIdx7 = 7;
 constexpr size_t kIdx8 = 8;
 
 template <typename T>
-class LocalResponseNormGradGpuKernelMod : public NativeGpuKernelMod {
+class LocalResponseNormGradGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   LocalResponseNormGradGpuKernelMod() { ResetResource(); }
   ~LocalResponseNormGradGpuKernelMod() override { DestroyResource(); }
@@ -113,7 +113,7 @@ class LocalResponseNormGradGpuKernelMod : public NativeGpuKernelMod {
   bool Init(const CNodePtr &kernel_node) override {
     kernel_node_ = kernel_node;
     MS_EXCEPTION_IF_NULL(kernel_node);
-    kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
+    kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
     (void)CheckParam(kernel_node);
 
     depth_radius_ = static_cast<int>(GetAttr<int64_t>(kernel_node, "depth_radius"));
@@ -138,7 +138,7 @@ class LocalResponseNormGradGpuKernelMod : public NativeGpuKernelMod {
     }
     const size_t kInputNum = 4;
     if (input_shape.size() != kInputNum) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input should be 4, but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input must be 4, but got "
                         << input_shape.size();
     }
 
@@ -244,13 +244,13 @@ class LocalResponseNormGradGpuKernelMod : public NativeGpuKernelMod {
 
  private:
   void CheckParam(const CNodePtr &kernel_node) {
-    size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 3) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 3, but got " << input_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be 3, but got " << input_num;
     }
-    size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
+    size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs should be 1, but got " << output_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs must be 1, but got " << output_num;
     }
   }
 

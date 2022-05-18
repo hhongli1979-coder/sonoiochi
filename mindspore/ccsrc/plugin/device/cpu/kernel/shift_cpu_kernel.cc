@@ -14,33 +14,34 @@
  * limitations under the License.
  */
 #include "plugin/device/cpu/kernel/shift_cpu_kernel.h"
-#include "common/thread_pool.h"
+#include <algorithm>
+#include <utility>
+#include "include/common/thread_pool.h"
 
 namespace mindspore {
 namespace kernel {
-template <typename T>
-void ShiftCpuKernelMod<T>::InitKernel(const CNodePtr &kernel_node) {
+void ShiftCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
-  size_t input_count = AnfAlgo::GetInputTensorNum(kernel_node);
+  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
+  size_t input_count = common::AnfAlgo::GetInputTensorNum(kernel_node);
   if (input_count != 2) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 2, but got " << input_count
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be 2, but got " << input_count
                       << " input(s).";
   }
 
-  size_t output_count = AnfAlgo::GetOutputTensorNum(kernel_node);
+  size_t output_count = common::AnfAlgo::GetOutputTensorNum(kernel_node);
   if (output_count != 1) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs should be 1, but got " << output_count
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs must be 1, but got " << output_count
                       << " output(s).";
   }
 
-  auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kInputIndex);
+  auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kInputIndex);
 
-  periods_ = AnfAlgo::GetNodeAttr<int64_t>(kernel_node, PERIODS);
-  auto axis = AnfAlgo::GetNodeAttr<int64_t>(kernel_node, AXIS);
+  periods_ = common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, PERIODS);
+  auto axis = common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, AXIS);
   size_t axis_t = axis < 0 ? LongToSize(axis + SizeToLong(input_shape.size())) : LongToSize(axis);
   if (axis_t >= input_shape.size()) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'axis' should be less than the dimension of input tensor "
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'axis' must be less than the dimension of input tensor "
                       << input_shape.size() << "D, but got " << axis_t;
   }
 
@@ -62,18 +63,24 @@ void ShiftCpuKernelMod<T>::InitKernel(const CNodePtr &kernel_node) {
     copy_dst_begin_ = 0;
     copy_size_ = SizeToLong(input_shape[axis]) + periods_;
   }
+
+  auto kernel_attr = GetKernelAttrFromNode(kernel_node);
+  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
+  if (!is_match) {
+    MS_LOG(EXCEPTION) << "Shift does not support this kernel data type: " << kernel_attr;
+  }
+  kernel_func_ = func_list_[index].second;
 }
 
 template <typename T>
-bool ShiftCpuKernelMod<T>::Launch(const std::vector<AddressPtr> &inputs,
-                                  const std::vector<AddressPtr> & /* workspace */,
-                                  const std::vector<AddressPtr> &outputs) {
+bool ShiftCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
+                                     const std::vector<AddressPtr> &outputs) {
   if (inputs.size() != 2) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 2, but got " << inputs.size()
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be 2, but got " << inputs.size()
                       << " input(s).";
   }
   if (outputs.size() != 1) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs should be 1, but got " << outputs.size()
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs must be 1, but got " << outputs.size()
                       << " output(s).";
   }
   auto input = reinterpret_cast<T *>(inputs[0]->addr);
@@ -82,7 +89,7 @@ bool ShiftCpuKernelMod<T>::Launch(const std::vector<AddressPtr> &inputs,
 
   if (outputs[0]->size != inputs[0]->size) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the memory size of output should be equal to the memory size "
+                      << "', the memory size of output must be equal to the memory size "
                          "of the first input, but got the memory size of output: "
                       << outputs[0]->size << " and the memory size of the first input: " << inputs[0]->size;
   }
@@ -119,10 +126,8 @@ bool ShiftCpuKernelMod<T>::Launch(const std::vector<AddressPtr> &inputs,
   }
 
   // normal procedure
-  std::vector<common::Task> tasks;
-  tasks.reserve(LongToSize(outer_size));
-  for (int i = 0; i < outer_size; ++i) {
-    (void)tasks.emplace_back([this, i, fill_value, axis_size, inner_size, input, output, outputs] {
+  auto task = [this, fill_value, axis_size, inner_size, input, output, outputs](size_t start, size_t end) {
+    for (size_t i = start; i < end; i++) {
       size_t offset = LongToSize(i * axis_size * inner_size);
       size_t input_offset = offset + LongToSize(copy_src_begin_ * inner_size);
       size_t output_offset = offset + LongToSize(copy_dst_begin_ * inner_size);
@@ -131,11 +136,31 @@ bool ShiftCpuKernelMod<T>::Launch(const std::vector<AddressPtr> &inputs,
       (void)memcpy_s(output + output_offset, dst_max_size, input + input_offset, copy_size);
       size_t fill_offset = offset + LongToSize(fill_begin_ * inner_size);
       (void)std::fill_n(output + fill_offset, fill_size_ * inner_size, fill_value);
-      return common::SUCCESS;
-    });
-  }
-  ParallelLaunch(tasks);
+    }
+  };
+  ParallelLaunchAutoSearch(task, outer_size, this, &parallel_search_info_);
   return true;
 }
+
+std::vector<std::pair<KernelAttr, ShiftCpuKernelMod::ShiftFunc>> ShiftCpuKernelMod::func_list_ = {
+  {KernelAttr().AddInputAttr(kNumberTypeBool).AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool),
+   &ShiftCpuKernelMod::LaunchKernel<bool>},
+  {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+   &ShiftCpuKernelMod::LaunchKernel<float>},
+  {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+   &ShiftCpuKernelMod::LaunchKernel<double>},
+  {KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
+   &ShiftCpuKernelMod::LaunchKernel<int32_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
+   &ShiftCpuKernelMod::LaunchKernel<int64_t>}};
+
+std::vector<KernelAttr> ShiftCpuKernelMod::GetOpSupport() {
+  std::vector<KernelAttr> support_list;
+  (void)std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
+                       [](const std::pair<KernelAttr, ShiftFunc> &pair) { return pair.first; });
+  return support_list;
+}
+
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Shift, ShiftCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

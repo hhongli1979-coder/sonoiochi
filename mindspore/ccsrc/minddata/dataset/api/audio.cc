@@ -37,7 +37,9 @@
 #include "minddata/dataset/audio/ir/kernels/flanger_ir.h"
 #include "minddata/dataset/audio/ir/kernels/frequency_masking_ir.h"
 #include "minddata/dataset/audio/ir/kernels/gain_ir.h"
+#include "minddata/dataset/audio/ir/kernels/griffin_lim_ir.h"
 #include "minddata/dataset/audio/ir/kernels/highpass_biquad_ir.h"
+#include "minddata/dataset/audio/ir/kernels/inverse_mel_scale_ir.h"
 #include "minddata/dataset/audio/ir/kernels/lfilter_ir.h"
 #include "minddata/dataset/audio/ir/kernels/lowpass_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/magphase_ir.h"
@@ -57,6 +59,7 @@
 #include "minddata/dataset/audio/ir/kernels/time_stretch_ir.h"
 #include "minddata/dataset/audio/ir/kernels/treble_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/vol_ir.h"
+#include "minddata/dataset/audio/ir/validators.h"
 #include "minddata/dataset/audio/kernels/audio_utils.h"
 
 namespace mindspore {
@@ -253,8 +256,8 @@ std::shared_ptr<TensorOperation> DCShift::Parse() {
 
 Status CreateDct(mindspore::MSTensor *output, int32_t n_mfcc, int32_t n_mels, NormMode norm) {
   RETURN_UNEXPECTED_IF_NULL(output);
-  CHECK_FAIL_RETURN_UNEXPECTED(n_mfcc > 0, "CreateDct: n_mfcc must be greater than 0, got: " + std::to_string(n_mfcc));
-  CHECK_FAIL_RETURN_UNEXPECTED(n_mels > 0, "CreateDct: n_mels must be greater than 0, got: " + std::to_string(n_mels));
+  RETURN_IF_NOT_OK(ValidateIntScalarPositive("CreateDct", "n_mfcc", n_mfcc));
+  RETURN_IF_NOT_OK(ValidateIntScalarPositive("CreateDct", "n_mels", n_mels));
 
   std::shared_ptr<dataset::Tensor> dct;
   RETURN_IF_NOT_OK(Dct(&dct, n_mfcc, n_mels, norm));
@@ -412,6 +415,41 @@ Gain::Gain(float gain_db) : data_(std::make_shared<Data>(gain_db)) {}
 
 std::shared_ptr<TensorOperation> Gain::Parse() { return std::make_shared<GainOperation>(data_->gain_db_); }
 
+// GriffinLim Transform Operation.
+struct GriffinLim::Data {
+  Data(int32_t n_fft, int32_t n_iter, int32_t win_length, int32_t hop_length, WindowType window_type, float power,
+       float momentum, int32_t length, bool rand_init)
+      : n_fft_(n_fft),
+        n_iter_(n_iter),
+        win_length_(win_length),
+        hop_length_(hop_length),
+        window_type_(window_type),
+        power_(power),
+        momentum_(momentum),
+        length_(length),
+        rand_init_(rand_init) {}
+  int32_t n_fft_;
+  int32_t n_iter_;
+  int32_t win_length_;
+  int32_t hop_length_;
+  WindowType window_type_;
+  float power_;
+  float momentum_;
+  int32_t length_;
+  bool rand_init_;
+};
+
+GriffinLim::GriffinLim(int32_t n_fft, int32_t n_iter, int32_t win_length, int32_t hop_length, WindowType window_type,
+                       float power, float momentum, int32_t length, bool rand_init)
+    : data_(std::make_shared<Data>(n_fft, n_iter, win_length, hop_length, window_type, power, momentum, length,
+                                   rand_init)) {}
+
+std::shared_ptr<TensorOperation> GriffinLim::Parse() {
+  return std::make_shared<GriffinLimOperation>(data_->n_fft_, data_->n_iter_, data_->win_length_, data_->hop_length_,
+                                               data_->window_type_, data_->power_, data_->momentum_, data_->length_,
+                                               data_->rand_init_);
+}
+
 // HighpassBiquad Transform Operation.
 struct HighpassBiquad::Data {
   Data(int32_t sample_rate, float cutoff_freq, float Q) : sample_rate_(sample_rate), cutoff_freq_(cutoff_freq), Q_(Q) {}
@@ -425,6 +463,47 @@ HighpassBiquad::HighpassBiquad(int32_t sample_rate, float cutoff_freq, float Q)
 
 std::shared_ptr<TensorOperation> HighpassBiquad::Parse() {
   return std::make_shared<HighpassBiquadOperation>(data_->sample_rate_, data_->cutoff_freq_, data_->Q_);
+}
+
+// InverseMelScale Transform Operation.
+struct InverseMelScale::Data {
+  Data(int32_t n_stft, int32_t n_mels, int32_t sample_rate, float f_min, float f_max, int32_t max_iter,
+       float tolerance_loss, float tolerance_change, const std::map<std::string, float> &sgdargs, NormType norm,
+       MelType mel_type)
+      : n_stft_(n_stft),
+        n_mels_(n_mels),
+        sample_rate_(sample_rate),
+        f_min_(f_min),
+        f_max_(f_max),
+        max_iter_(max_iter),
+        tolerance_loss_(tolerance_loss),
+        tolerance_change_(tolerance_change),
+        sgdargs_(sgdargs),
+        norm_(norm),
+        mel_type_(mel_type) {}
+  int32_t n_stft_;
+  int32_t n_mels_;
+  int32_t sample_rate_;
+  float f_min_;
+  float f_max_;
+  int32_t max_iter_;
+  float tolerance_loss_;
+  float tolerance_change_;
+  std::map<std::string, float> sgdargs_;
+  NormType norm_;
+  MelType mel_type_;
+};
+
+InverseMelScale::InverseMelScale(int32_t n_stft, int32_t n_mels, int32_t sample_rate, float f_min, float f_max,
+                                 int32_t max_iter, float tolerance_loss, float tolerance_change,
+                                 const std::map<std::string, float> &sgdargs, NormType norm, MelType mel_type)
+    : data_(std::make_shared<Data>(n_stft, n_mels, sample_rate, f_min, f_max, max_iter, tolerance_loss,
+                                   tolerance_change, sgdargs, norm, mel_type)) {}
+
+std::shared_ptr<TensorOperation> InverseMelScale::Parse() {
+  return std::make_shared<InverseMelScaleOperation>(
+    data_->n_stft_, data_->n_mels_, data_->sample_rate_, data_->f_min_, data_->f_max_, data_->max_iter_,
+    data_->tolerance_loss_, data_->tolerance_change_, data_->sgdargs_, data_->norm_, data_->mel_type_);
 }
 
 // LFilter Transform Operation.

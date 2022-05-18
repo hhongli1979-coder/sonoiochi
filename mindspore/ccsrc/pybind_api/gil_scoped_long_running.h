@@ -21,15 +21,19 @@
 
 #include "pybind11/pybind11.h"
 
-#include "utils/scoped_long_running.h"
+#include "include/common/utils/scoped_long_running.h"
 
 namespace py = pybind11;
 
 namespace mindspore {
 class GilScopedLongRunningHook : public ScopedLongRunningHook {
  public:
-  void Enter() override { release_ = std::make_unique<py::gil_scoped_release>(); }
-  void Leave() override { release_ = nullptr; }
+  void Enter() override {
+    if (PyGILState_Check() != 0) {
+      release_ = std::make_unique<py::gil_scoped_release>();
+    }
+  }
+  void Leave() noexcept override { release_ = nullptr; }
 
  private:
   std::unique_ptr<py::gil_scoped_release> release_;

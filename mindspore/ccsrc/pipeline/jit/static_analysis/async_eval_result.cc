@@ -15,11 +15,11 @@
  */
 
 #include "pipeline/jit/static_analysis/async_eval_result.h"
-#include <debug/trace.h>
+#include "pipeline/jit/debug/trace.h"
 #include "utils/symbolic.h"
-#include "debug/common.h"
+#include "include/common/debug/common.h"
 #include "pipeline/jit/base.h"
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore {
 namespace abstract {
@@ -76,6 +76,12 @@ void AnalysisSchedule::HandleException(const std::exception &ex) {
     item->SetException();
   }
   schedule_list_.clear();
+  // The global primitive evaluate cache should be cleared,
+  // Since it may contains invalid results when exception raised.
+  auto &prim_eval_cache = AnalysisResultCacheMgr::GetInstance().prim_eval_cache();
+  if (prim_eval_cache != nullptr) {
+    prim_eval_cache->Clear();
+  }
 }
 
 void AnalysisSchedule::Stop() {
@@ -279,11 +285,11 @@ void AnalysisResultCacheMgr::SetSwitchValue(const AnfNodeConfigPtr &conf, const 
   SetCacheValue(conf, arg, &switch_cache_);
 }
 
-std::string ArgsToString(const AbstractBasePtrList &args_spec_list) {
+std::string ArgsToString(const AbstractBasePtrList &args_abs_list) {
   std::ostringstream buffer;
-  for (const auto &item : args_spec_list) {
-    buffer << item->BuildType()->ToString() << "," << item->BuildShape()->ToString() << " #"
-           << "\n";
+  for (const auto &item : args_abs_list) {
+    buffer << " # " << item->BuildType()->ToString() << ", " << item->BuildShape()->ToString() << ", "
+           << item->BuildValue()->ToString() << "\n";
   }
   return buffer.str();
 }

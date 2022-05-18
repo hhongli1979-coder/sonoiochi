@@ -16,7 +16,8 @@
 #include "ops/lu_solve_.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
+#include "mindapi/src/helper.h"
 
 #define LuSolve_for(shape)    \
   do {                        \
@@ -47,7 +48,7 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::ShapePtr LuSolveInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   const int64_t kDimNum = 2;
@@ -59,23 +60,29 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto lu_pivots_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[2]->BuildShape());
   auto lu_pivots_shape = lu_pivots_shape_map[kShape];
   if (lu_data_shape.size() < kDimNum) {
-    MS_EXCEPTION(ValueError) << "For " << op_name << " lu_data's dimensions should be greater than or equal to 2.";
+    MS_EXCEPTION(ValueError) << "For '" << op_name
+                             << "', lu_data's dimension must be greater than or equal to 2, but got: "
+                             << lu_data_shape.size() << ".";
   }
   if (x_shape.size() < kDimNum) {
-    MS_EXCEPTION(ValueError) << "For " << op_name << " x's dimensions should be greater than or equal to 2.";
+    MS_EXCEPTION(ValueError) << "For '" << op_name
+                             << "', x's dimension must be greater than or equal to 2, but got: " << x_shape.size()
+                             << ".";
   }
   if (lu_pivots_shape.size() < 1) {
-    MS_EXCEPTION(ValueError) << "For " << op_name << " lu_pivots's dimensions should be greater than or equal to 1.";
+    MS_EXCEPTION(ValueError) << "For '" << op_name
+                             << "', lu_pivots's dimension must be greater than or equal to 1, but got: "
+                             << lu_pivots_shape.size() << ".";
   }
   if (lu_data_shape[lu_data_shape.size() - 1] != lu_data_shape[lu_data_shape.size() - kDimNum]) {
-    MS_EXCEPTION(ValueError) << "For " << op_name << " input lu_data should be square matrix "
-                             << "while row is " << lu_data_shape[lu_data_shape.size() - kDimNum] << ", col is "
-                             << lu_data_shape[lu_data_shape.size() - 1] << ".";
+    MS_EXCEPTION(ValueError) << "For '" << op_name << "', input lu_data must be a square matrix, "
+                             << "but got row: " << lu_data_shape[lu_data_shape.size() - kDimNum]
+                             << ", col: " << lu_data_shape[lu_data_shape.size() - 1] << ".";
   }
   if (x_shape[x_shape.size() - kDimNum] != lu_data_shape[lu_data_shape.size() - kDimNum]) {
-    MS_EXCEPTION(ValueError) << "For " << op_name << " x's col rank is not same as lu_data's col rank. "
-                             << "x is " << x_shape[x_shape.size() - kDimNum] << ", lu_data is "
-                             << lu_data_shape[lu_data_shape.size() - kDimNum] << ".";
+    MS_EXCEPTION(ValueError) << "For '" << op_name << "', x's col rank must be the same as lu_data's col rank, "
+                             << "but got x's: " << x_shape[x_shape.size() - kDimNum]
+                             << ", lu_data's: " << lu_data_shape[lu_data_shape.size() - kDimNum] << ".";
   }
   if (x_shape.size() == lu_data_shape.size()) {
     for (size_t i = 0; i <= x_shape.size() - kDimNum; i++) {
@@ -100,10 +107,10 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
     }
   }
   if (lu_pivots_shape[lu_pivots_shape.size() - 1] != lu_data_shape[lu_data_shape.size() - 1]) {
-    MS_EXCEPTION(ValueError) << "For " << op_name
-                             << " the last dimension of lu_pivots must be equal to the last dimension of lu_data, "
-                             << "lu_data is " << lu_data_shape[lu_data_shape.size() - 1] << ", lu_pivots is "
-                             << lu_pivots_shape[lu_pivots_shape.size() - 1] << ".";
+    MS_EXCEPTION(ValueError) << "For '" << op_name
+                             << "', the last dimension of lu_pivots must be the same as lu_data's, "
+                             << "but got lu_pivots': " << lu_pivots_shape[lu_pivots_shape.size() - 1]
+                             << ", lu_data's: " << lu_data_shape[lu_data_shape.size() - 1] << ".";
   }
   for (size_t i = 0; i < lu_pivots_shape.size(); i++) {
     if (lu_data_shape[i] != lu_pivots_shape[i]) {
@@ -128,7 +135,7 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   }
 }
 
-TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+TypePtr LuSolveInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   const int64_t kDimNum = 2;
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
@@ -147,13 +154,14 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
 }
 }  // namespace
 
+MIND_API_OPERATOR_IMPL(LuSolve, BaseOperator);
 AbstractBasePtr LuSolveInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t input_num = 3;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
-  auto infer_type = InferType(primitive, input_args);
-  auto infer_shape = InferShape(primitive, input_args);
+  auto infer_type = LuSolveInferType(primitive, input_args);
+  auto infer_shape = LuSolveInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
 

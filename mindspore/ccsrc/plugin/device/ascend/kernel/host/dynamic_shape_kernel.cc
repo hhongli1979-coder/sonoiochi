@@ -16,23 +16,26 @@
 
 #include "plugin/device/ascend/kernel/host/dynamic_shape_kernel.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "utils/trace_base.h"
 #include "plugin/device/ascend/hal/device/ascend_kernel_runtime.h"
 #include "runtime/mem.h"
 
 namespace mindspore {
 namespace kernel {
-void TensorShapeKernel::Execute() {
+void TensorShapeKernelMod::Execute() {
   MS_LOG(INFO) << "Execute TensorShapeKernel Start";
-  auto cnode = cnode_ptr_.lock();
+  auto node = anf_node_.lock();
+  MS_EXCEPTION_IF_NULL(node);
+  auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
-  auto input_num = AnfAlgo::GetInputTensorNum(cnode);
+  auto input_num = common::AnfAlgo::GetInputTensorNum(cnode);
   if (input_num != 1) {
     MS_LOG(EXCEPTION) << "Op [" << cnode->DebugString() << "] has invalid input num, should be 1, but got " << input_num
                       << trace::DumpSourceLines(cnode);
   }
 
-  auto prev_output_shape = AnfAlgo::GetPrevNodeOutputInferShape(cnode, 0);
+  auto prev_output_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode, 0);
   std::vector<int64_t> output_shape = {SizeToLong(prev_output_shape.size())};
 
   auto output_type = TypeId::kNumberTypeInt64;
@@ -48,7 +51,7 @@ void TensorShapeKernel::Execute() {
   auto output_addr = AnfAlgo::GetOutputAddr(cnode, 0);
   MS_EXCEPTION_IF_NULL(output_addr);
 
-  if (output_addr->DeviceType() == device::DeviceAddressType::kCPU) {
+  if (output_addr->GetDeviceType() == device::DeviceType::kCPU) {
     auto ret = memcpy_s(const_cast<void *>(output_addr->GetPtr()), output_addr->GetSize(),
                         output_tensor_for_sync->data_c(), LongToSize(output_tensor_for_sync->data().nbytes()));
     if (ret != EOK) {
@@ -57,8 +60,6 @@ void TensorShapeKernel::Execute() {
   } else {
     auto runtime_instance = device::KernelRuntimeManager::Instance().GetCurrentKernelRuntime();
     MS_EXCEPTION_IF_NULL(runtime_instance);
-    // cppcheck-suppress unreadVariable
-    auto lock = device::KernelRuntime::LockRuntime();
     auto ret = runtime_instance->SyncStream();
     if (!ret) {
       MS_LOG(EXCEPTION) << "Sync stream error!";
@@ -71,17 +72,19 @@ void TensorShapeKernel::Execute() {
   MS_LOG(INFO) << "Execute TensorShapeKernel End";
 }
 
-void TensorShapeKernel::Execute(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs) {
+void TensorShapeKernelMod::Execute(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs) {
   MS_LOG(INFO) << "Execute TensorShapeKernel Start";
-  auto cnode = cnode_ptr_.lock();
+  auto node = anf_node_.lock();
+  MS_EXCEPTION_IF_NULL(node);
+  auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
-  auto input_num = AnfAlgo::GetInputTensorNum(cnode);
+  auto input_num = common::AnfAlgo::GetInputTensorNum(cnode);
   if (input_num != 1) {
     MS_LOG(EXCEPTION) << "Op [" << cnode->DebugString() << "] has invalid input num, should be 1, but got " << input_num
                       << trace::DumpSourceLines(cnode);
   }
 
-  auto prev_output_shape = AnfAlgo::GetPrevNodeOutputInferShape(cnode, 0);
+  auto prev_output_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode, 0);
   std::vector<int64_t> output_shape = {SizeToLong(prev_output_shape.size())};
 
   auto output_type = TypeId::kNumberTypeInt64;
@@ -105,20 +108,17 @@ void TensorShapeKernel::Execute(const std::vector<AddressPtr> &inputs, const std
   MS_LOG(INFO) << "Execute TensorShapeKernel End";
 }
 
-device::DynamicKernelPtr TensorShapeKernelMod::GenDynamicKernel(const CNodePtr &cnode_ptr, void *stream_ptr) {
-  return std::make_shared<TensorShapeKernel>(stream_ptr, cnode_ptr);
-}
-
 bool TensorShapeKernelMod::Launch(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
                                   const std::vector<AddressPtr> &, void *stream_ptr) {
   auto node = anf_node_.lock();
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
-  stream_ = stream_ptr;
-  auto shape_kernel = std::make_shared<TensorShapeKernel>(stream_ptr, cnode);
+  if (stream_ == nullptr) {
+    stream_ = stream_ptr;
+  }
   try {
-    shape_kernel->Execute();
+    Execute();
   } catch (const std::exception &e) {
     MS_LOG(ERROR) << "TensorShapeKernelMod Launch failed. node: " << cnode->fullname_with_scope()
                   << ", Error message is " << e.what();

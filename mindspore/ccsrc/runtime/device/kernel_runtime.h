@@ -24,18 +24,19 @@
 #include <unordered_set>
 #include "runtime/device/device_address.h"
 #include "ir/tensor.h"
-#include "utils/convert_utils.h"
+#include "include/common/utils/convert_utils.h"
 #ifdef ENABLE_DEBUGGER
 #include "debug/debugger/debugger.h"
 #endif
 #include "backend/common/session/kernel_graph.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "kernel/kernel.h"
 #include "utils/ms_context.h"
 #include "runtime/device/memory_manager.h"
 #include "runtime/device/memory_scheduler.h"
-#include "runtime/device/executor/dynamic_kernel.h"
 #include "ir/device_event.h"
+#include "include/backend/visible.h"
 
 using mindspore::tensor::Tensor;
 using std::vector;
@@ -63,13 +64,12 @@ class KernelRuntime {
   void RunOpClearMemory(const session::KernelGraph &graph) const;
   void RunOpMallocPre(const session::KernelGraph &graph, const std::vector<tensor::TensorPtr> &input_tensors);
 #ifdef ENABLE_DEBUGGER
-  static bool DumpDataEnabled();
-  static bool DumpDataEnabledIteration();
+  BACKEND_EXPORT static bool DumpDataEnabled();
+  BACKEND_EXPORT static bool DumpDataEnabledIteration();
 #endif
   virtual bool LoadData(const session::KernelGraph &graph);
   virtual bool Load(const session::KernelGraph &graph, bool is_task_sink);
   virtual bool Run(const session::KernelGraph &graph, bool is_task_sink) = 0;
-  virtual bool GenDynamicKernel(const session::KernelGraph &graph) = 0;
   virtual bool RunDynamicKernelAsync(const session::KernelGraph &graph) = 0;
   bool LaunchKernels(const session::KernelGraph &graph);
   virtual void AssignStaticMemoryInput(const session::KernelGraph &graph);
@@ -119,7 +119,7 @@ class KernelRuntime {
   virtual void GenKernelEvents(const session::KernelGraph &graph);
   virtual std::shared_ptr<DeviceEvent> CreateDeviceEvent() { return nullptr; }
   virtual std::shared_ptr<DeviceEvent> CreateDeviceTimeEvent() { return nullptr; }
-  virtual DeviceAddressType GetTargetDeviceAddressType() const = 0;
+  virtual DeviceType GetTargetDeviceType() const = 0;
   virtual void *compute_stream() const { return nullptr; }
   virtual void *communication_stream() const { return nullptr; }
   void UpdateRefNodeOutputMem(const session::KernelGraph &graph);
@@ -139,7 +139,7 @@ class KernelRuntime {
   void AssignDynamicMemory(const session::KernelGraph &graph);
 
   // lock runtime
-  static std::lock_guard<std::mutex> LockRuntime();
+  static std::lock_guard<std::mutex> LockRuntime(const void *stream);
 
  protected:
   virtual DeviceAddressPtr CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
@@ -160,6 +160,7 @@ class KernelRuntime {
                                          const KernelLaunchInfo &kernel_launch_address, void *stream);
 
   virtual void KernelLaunchProfiling(const std::string &kernel_name) {}
+  void InitGraphInputTensors(const std::shared_ptr<MemScheduler> &mem_scheduler, const session::KernelGraph &graph);
 
  private:
   void GetDeviceAddress(const AnfNodePtr &item, const std::map<AnfNodePtr, AnfNodePtr> shadow_backend_node_map,
@@ -172,7 +173,6 @@ class KernelRuntime {
                            KernelLaunchInfo *kernel_launch_address);
   static void GetOrMallocAddress(const std::shared_ptr<MemScheduler> &mem_scheduler,
                                  const DeviceAddress *device_address, const kernel::AddressPtr &kernel_addr);
-  void InitGraphInputTensors(const std::shared_ptr<MemScheduler> &mem_scheduler, const session::KernelGraph &graph);
   void SyncNodeOutputTensors(const std::shared_ptr<MemScheduler> &mem_scheduler, const session::KernelGraph &graph,
                              const AnfNodePtr &kernel);
   void SyncNodeOutputTensor(const std::shared_ptr<MemScheduler> &mem_scheduler, const KernelWithIndex &output,
@@ -215,10 +215,10 @@ class KernelRuntime {
   void *independent_stream_{nullptr};
   void *communication_stream_{nullptr};
   std::shared_ptr<MemoryManager> mem_manager_{nullptr};
-  std::map<uint32_t, std::vector<DynamicKernelPtr>> graph_dynamic_kernel_map_;
   std::map<uint32_t, std::pair<std::map<AnfNodePtr, std::vector<std::function<void()>>>,
                                std::map<AnfNodePtr, std::vector<std::function<void()>>>>>
     graph_kernel_events_map_;
+  mindspore::HashMap<int64_t, std::pair<uint8_t *, uint8_t *>> reuse_communication_address_;
   MemSchedulerManager mem_scheduler_manager_;
 };
 using KernelRuntimePtr = std::shared_ptr<KernelRuntime>;

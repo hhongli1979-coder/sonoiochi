@@ -27,10 +27,10 @@
 #include <utility>
 #include <initializer_list>
 
-#include "debug/draw.h"
-#include "debug/anf_ir_dump.h"
-#include "debug/anf_ir_utils.h"
-#include "debug/trace.h"
+#include "include/common/debug/draw.h"
+#include "include/common/debug/anf_ir_dump.h"
+#include "pipeline/jit/debug/anf_ir_utils.h"
+#include "pipeline/jit/debug/trace.h"
 #include "frontend/optimizer/opt.h"
 #include "pipeline/jit/resource.h"
 #include "pipeline/jit/action.h"
@@ -209,7 +209,7 @@ class Optimizer : public std::enable_shared_from_this<Optimizer> {
             DumpIR(fg_name + ".ir", func_graph);
             if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
               ExportIR(fg_name + ".dat", func_graph);
-              func_graph->DumpFuncGraph(fg_name);
+              draw::Draw(fg_name + ".dot", func_graph);
             }
             MS_LOG(DEBUG) << "Dump " << pass_names_[i] << " func graph.";
           }

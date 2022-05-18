@@ -99,7 +99,7 @@ class OneHotOp(PyTensorOperation):
     Raises:
         TypeError: `num_classes` is not of type int.
         TypeError: `smoothing_rate` is not of type float.
-        ValueError: `prob` is not in range [0.0, 1.0]。
+        ValueError: `smoothing_rate` is not in range [0.0, 1.0].
 
     Supported Platforms:
         ``CPU``
@@ -226,14 +226,19 @@ class Compose(PyTensorOperation):
             if isinstance(item, (nn.Cell, ops.Primitive)):
                 raise ValueError("Input operations should not contain network computing operator like in "
                                  "mindspore.nn or mindspore.ops, got operation:", str(item))
+        ops = []
+        for op in operations:
+            if str(op).find("c_transform") >= 0 or isinstance(op, TensorOperation):
+                ops.append(op)
+            else:
+                ops.append(util.FuncWrapper(op))
+        operations = ops
         if len(operations) == 1:
-            if str(operations).find("c_transform") >= 0 or isinstance(operations[0], TensorOperation):
-                return operations
-            return [util.FuncWrapper(operations[0])]
+            return operations
 
         new_ops, start_ind, end_ind = [], 0, 0
         for i, op in enumerate(operations):
-            if str(op).find("c_transform") >= 0:
+            if str(op).find("c_transform") >= 0 or isinstance(op, TensorOperation):
                 # reset counts
                 if start_ind != end_ind:
                     new_ops.append(Compose(operations[start_ind:end_ind]))
@@ -258,9 +263,9 @@ class RandomApply(PyTensorOperation):
     Raises:
         TypeError: If `transforms` is not of type list.
         ValueError: If `transforms` is empty.
-        TypeError: If elements of `transforms` are neither Python callable objects nor have
-            type :class:`mindspore.dataset.transforms.py_transforms.PyTensorOperation` .
-        TypeError: If `prob` is not of type bool.
+        TypeError: If elements of `transforms` are neither Python callable objects nor data
+            processing operations in py_transforms.
+        TypeError: If `prob` is not of type float.
         ValueError: If `prob` is not in range [0.0, 1.0].
 
     Supported Platforms:
@@ -304,8 +309,8 @@ class RandomChoice(PyTensorOperation):
 
     Raises:
         TypeError: If `transforms` is not of type list.
-        TypeError: If elements of `transforms` are neither Python callable objects nor have
-            type :class:`mindspore.dataset.transforms.py_transforms.PyTensorOperation` .
+        TypeError: If elements of `transforms` are neither Python callable objects nor data
+            processing operations in py_transforms.
         ValueError: If `transforms` is empty.
 
     Supported Platforms:
@@ -348,8 +353,8 @@ class RandomOrder(PyTensorOperation):
 
     Raises:
         TypeError: If `transforms` is not of type list.
-        TypeError: If elements of `transforms` are neither Python callable objects nor have
-            type :class:`mindspore.dataset.transforms.py_transforms.PyTensorOperation` .
+        TypeError: If elements of `transforms` are neither Python callable objects nor data
+            processing operations in py_transforms.
         ValueError: If `transforms` is empty.
 
     Supported Platforms:

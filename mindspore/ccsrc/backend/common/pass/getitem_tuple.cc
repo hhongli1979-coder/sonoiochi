@@ -16,8 +16,8 @@
 #include "backend/common/pass/getitem_tuple.h"
 
 #include <memory>
-#include "base/core_ops.h"
-#include "utils/utils.h"
+#include "mindspore/core/ops/core_ops.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore {
 namespace opt {

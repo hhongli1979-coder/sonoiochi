@@ -21,7 +21,7 @@
 #include <string>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/kernel/cuda_impl/crop_and_resize_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/crop_and_resize_impl.cuh"
 
 namespace mindspore {
 namespace kernel {
@@ -43,7 +43,7 @@ constexpr size_t kMethodNearest = 2;
 constexpr size_t kMethodBilinearV2 = 3;
 
 template <typename T>
-class CropAndResizeGpuKernelMod : public NativeGpuKernelMod {
+class CropAndResizeGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   CropAndResizeGpuKernelMod()
       : method_(0),
@@ -78,21 +78,22 @@ class CropAndResizeGpuKernelMod : public NativeGpuKernelMod {
     return true;
   }
   bool Init(const CNodePtr &kernel_node) override {
-    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
-    size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
+    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
+    kernel_node_ = kernel_node;
     if (input_num != 4) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs should be 4, but got " << input_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs must be 4, but got " << input_num;
     }
-    size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
+    size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs should be 1, but got " << output_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs must be 1, but got " << output_num;
     }
     // input image
-    auto input_image_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    auto input_boxes_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
-    auto input_box_index_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 2);
-    auto input_crop_size_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 3);
-    auto output_shape = AnfAlgo::GetOutputInferShape(kernel_node, 0);
+    auto input_image_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    auto input_boxes_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
+    auto input_box_index_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 2);
+    auto input_crop_size_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 3);
+    auto output_shape = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
     is_null_input_ = CHECK_SHAPE_NULL(input_image_shape, kernel_name, "x") ||
                      CHECK_SHAPE_NULL(input_boxes_shape, kernel_name, "boxes") ||
                      CHECK_SHAPE_NULL(input_box_index_shape, kernel_name, "boxes_index") ||
@@ -104,7 +105,7 @@ class CropAndResizeGpuKernelMod : public NativeGpuKernelMod {
     }
     size_t input_image_shape_len = input_image_shape.size();
     if (input_image_shape_len != kImgDimSize) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of x should be 4, but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of x must be 4, but got "
                         << input_image_shape_len;
     }
     input_image_size_ = 1;
@@ -117,7 +118,7 @@ class CropAndResizeGpuKernelMod : public NativeGpuKernelMod {
     // input boxes
     size_t input_boxes_shape_len = input_boxes_shape.size();
     if (input_boxes_shape_len != kBoxDimSize) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of boxes should be 2, but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of boxes must be 2, but got "
                         << input_boxes_shape_len;
     }
     input_boxes_size_ = 1;
@@ -128,7 +129,7 @@ class CropAndResizeGpuKernelMod : public NativeGpuKernelMod {
     // input box_index
     size_t input_box_index_shape_len = input_box_index_shape.size();
     if (input_box_index_shape_len != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of box_index should be 1, but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of box_index must be 1, but got "
                         << input_box_index_shape_len;
     }
     input_box_ind_size_ = 1;
@@ -137,11 +138,11 @@ class CropAndResizeGpuKernelMod : public NativeGpuKernelMod {
     // input crop_size
     size_t input_crop_size_shape_len = input_crop_size_shape.size();
     if (input_crop_size_shape_len != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of crop_size should be 1, but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of crop_size must be 1, but got "
                         << input_crop_size_shape_len;
     }
     if (input_crop_size_shape[0] != kCropLengthSize) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the length of crop_size should be 2, but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the length of crop_size must be 2, but got "
                         << input_crop_size_shape[0];
     }
     input_crop_size_ = 1;
@@ -150,7 +151,7 @@ class CropAndResizeGpuKernelMod : public NativeGpuKernelMod {
     // output
     auto output_shape_len = output_shape.size();
     if (output_shape_len != kOutputDimSize) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of output should be 4, but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of output must be 4, but got "
                         << output_shape_len;
     }
     output_size_ = 1;

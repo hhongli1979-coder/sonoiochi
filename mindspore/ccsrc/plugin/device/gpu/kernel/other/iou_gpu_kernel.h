@@ -19,14 +19,14 @@
 
 #include <vector>
 #include <string>
-#include "plugin/device/gpu/kernel/cuda_impl/iou_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/iou_impl.cuh"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class IOUGpuKernelMod : public NativeGpuKernelMod {
+class IOUGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   IOUGpuKernelMod() : gt_boxes_size_(0), anchor_boxes_size_(0), iou_size_(0), mode_(0), is_null_input_(false) {}
   ~IOUGpuKernelMod() override = default;
@@ -58,7 +58,8 @@ class IOUGpuKernelMod : public NativeGpuKernelMod {
 
   bool Init(const CNodePtr &kernel_node) override {
     MS_EXCEPTION_IF_NULL(kernel_node);
-    size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
+    kernel_node_ = kernel_node;
     if (input_num != 2) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 2, but got " << input_num;
     }
@@ -66,9 +67,9 @@ class IOUGpuKernelMod : public NativeGpuKernelMod {
     anchor_boxes_size_ = sizeof(T);
     iou_size_ = sizeof(T);
 
-    auto gt_boxes_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    auto anchor_boxes_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
-    auto iou_shape = AnfAlgo::GetOutputInferShape(kernel_node, 0);
+    auto gt_boxes_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    auto anchor_boxes_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
+    auto iou_shape = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
     is_null_input_ = CHECK_SHAPE_NULL(gt_boxes_shape, kernel_name_, "anchor_boxes") ||
                      CHECK_SHAPE_NULL(anchor_boxes_shape, kernel_name_, "gt_boxes") ||
                      CHECK_SHAPE_NULL(iou_shape, kernel_name_, "output");

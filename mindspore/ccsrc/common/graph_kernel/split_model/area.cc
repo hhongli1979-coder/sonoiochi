@@ -13,9 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "common/graph_kernel/split_model/area.h"
 #include <algorithm>
 #include <sstream>
+#include "abstract/utils.h"
+#include "common/graph_kernel/split_model/area.h"
 
 namespace mindspore::graphkernel::inner {
 namespace {
@@ -40,8 +41,12 @@ Area::Area(size_t id, const PrimOpPtr &prim_op, bool is_output, const HashMap<No
     : hd_(new NodeHandle(this, prim_op)), unique_id_(id), is_output_(is_output), ops_(1, prim_op) {
   // link inputs of the handle node
   for (auto &inp : prim_op->inputs()) {
+    auto input_relation = GetRelation(prim_op, inp);
+    if (pattern() == NodePattern::ELEMWISE && input_relation == EdgeRelation::BROADCAST) {
+      hd_->compute_type_ = NodePattern::BROADCAST;
+    }
     if (auto inp_area_iter = node_area_map.find(inp); inp_area_iter != node_area_map.end()) {
-      (void)inputs_with_relation_.emplace_back(std::make_pair(inp_area_iter->second, GetRelation(prim_op, inp)));
+      (void)inputs_with_relation_.emplace_back(std::make_pair(inp_area_iter->second, input_relation));
     }
   }
   MakeUniqueAndSyncInputs();
@@ -73,6 +78,12 @@ std::vector<AreaWithRelation> Area::users_with_relation() const {
     return std::make_pair(area, relation);
   });
   return result;
+}
+
+int64_t Area::compute_size() const {
+  auto op = dom();
+  MS_EXCEPTION_IF_NULL(op);
+  return abstract::ShapeSize(op->shape);
 }
 
 std::string Area::ToString() const {
@@ -124,7 +135,7 @@ void Area::FuseInput(const AreaPtr &input_area) {
   if (iter == inputs_with_relation_.end()) {
     MS_LOG(EXCEPTION) << "The area " << input_area->ToString() << " should be the input of area " << this->ToString();
   }
-  auto input_idx = iter - inputs_with_relation_.begin();
+  auto input_idx = LongToSize(iter - inputs_with_relation_.begin());
 
   if (input_area->is_output_) {
     is_output_ = true;

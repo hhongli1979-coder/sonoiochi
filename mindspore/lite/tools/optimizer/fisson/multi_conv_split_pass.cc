@@ -14,15 +14,17 @@
  * limitations under the License.
  */
 
+#define USE_DEPRECATED_API
 #include "tools/optimizer/fisson/multi_conv_split_pass.h"
 #include <string>
 #include <memory>
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 #include "base/base.h"
 #include "ops/fusion/conv2d_fusion.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/optimizer/parallel/split_strategy.h"
 #include "nnacl/op_base.h"
+#include "ops/op_utils.h"
 
 using mindspore::converter::FmkType;
 using mindspore::schema::PrimitiveType_Conv2dTransposeFusion;

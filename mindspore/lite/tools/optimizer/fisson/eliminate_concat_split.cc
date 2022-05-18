@@ -18,16 +18,18 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include "tools/common/node_util.h"
 #include "tools/optimizer/fisson/eliminate_concat_split.h"
 #include "schema/inner/model_generated.h"
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "ops/split_with_overlap.h"
 #include "ops/concat.h"
-#include "base/core_ops.h"
+#include "mindspore/core/ops/core_ops.h"
 #include "tools/optimizer/parallel/spliter.h"
 #include "src/common/log_util.h"
 #include "nnacl/op_base.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace opt {
@@ -70,11 +72,16 @@ int ConcatSplitEliminate(const FuncGraphPtr &func_graph, const CNodePtr &cnode) 
     return RET_OK;
   }
 
-  size_t pre_inputs_size = pre_cnode->inputs().size();
-  auto pre_inputs_node_size = static_cast<int64_t>(pre_inputs_size - 1);
-  auto pre_prim = GetValueNode<std::shared_ptr<ops::Concat>>(pre_cnode->input(kAnfPrimitiveIndex));
+  size_t pre_inputs_size_unsigned = pre_cnode->inputs().size();
+  if (pre_inputs_size_unsigned > static_cast<size_t>(INT64_MAX)) {
+    MS_LOG(ERROR) << "Size of inputs of pre_cnode out of range of int64:" << pre_inputs_size_unsigned;
+    return RET_ERROR;
+  }
+  int64_t pre_inputs_size = static_cast<int64_t>(pre_inputs_size_unsigned);
+  int64_t pre_inputs_node_size = pre_inputs_size - 1;
+  auto pre_prim = ops::GetOperator<mindspore::ops::Concat>(pre_cnode->input(kAnfPrimitiveIndex));
   MS_CHECK_TRUE_MSG(pre_prim != nullptr, lite::RET_ERROR, "pre_cnode is not a ops::Concat");
-  auto prim = GetValueNode<std::shared_ptr<ops::SplitWithOverlap>>(cnode->input(kAnfPrimitiveIndex));
+  auto prim = ops::GetOperator<mindspore::ops::SplitWithOverlap>(cnode->input(kAnfPrimitiveIndex));
   MS_CHECK_TRUE_MSG(prim != nullptr, lite::RET_ERROR, "cnode is not a ops::SplitWithOverlap");
   if (prim->get_number_split() != pre_inputs_node_size) {
     return RET_OK;
@@ -97,7 +104,7 @@ int ConcatSplitEliminate(const FuncGraphPtr &func_graph, const CNodePtr &cnode) 
   }
 
   std::vector<CNodePtr> inputs_node;
-  for (size_t i = 0; i < static_cast<size_t>(out_num); i++) {
+  for (int64_t i = 0; i < out_num; i++) {
     auto tmp = it->second[i];
     auto tmp_cnode = tmp->cast<CNodePtr>();
     if (tmp_cnode == nullptr) {
@@ -125,7 +132,7 @@ int ConcatSplitEliminate(const FuncGraphPtr &func_graph, const CNodePtr &cnode) 
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
     return RET_OK;
   }
-  for (size_t i = 1; i < pre_inputs_size; i++) {
+  for (int64_t i = 1; i < pre_inputs_size; i++) {
     if (!manager->Replace((inputs_node[i - 1])->input(1), pre_cnode->input(i))) {
       MS_LOG(DEBUG) << "Replace failed";
       return RET_ERROR;
@@ -138,7 +145,8 @@ int ConcatSplitEliminate(const FuncGraphPtr &func_graph, const CNodePtr &cnode) 
 const BaseRef EliminateConcatSplit::DefinePattern() const {
   auto concat_var = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimConcat>);
   CHECK_NULL_RETURN(concat_var);
-  auto split_prim = std::make_shared<ops::SplitWithOverlap>();
+  ops::SplitWithOverlap split_node;
+  auto split_prim = split_node.GetPrim();
   CHECK_NULL_RETURN(split_prim);
   return VectorRef({split_prim, concat_var});
 }

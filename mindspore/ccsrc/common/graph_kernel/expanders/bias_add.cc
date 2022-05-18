@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,7 +18,7 @@
 #include <vector>
 #include <memory>
 
-#include "common/graph_kernel/expanders/expander_factory.h"
+#include "common/graph_kernel/expanders/op_desc_registry.h"
 #include "common/graph_kernel/expanders/utils.h"
 
 namespace mindspore::graphkernel::expanders {
@@ -36,22 +36,35 @@ class BiasAdd : public OpDesc {
   ~BiasAdd() = default;
 
  protected:
-  NodePtrList Expand() override {
-    const auto &inputs = gb.Get()->inputs();
+  bool CheckInputs() override {
+    auto it = std::find_if(std::begin(inputs_info_), std::end(inputs_info_), [](const inner::NodeBase &input) {
+      return input.type != kNumberTypeFloat32 && input.type != kNumberTypeFloat16;
+    });
+    if (it != std::end(inputs_info_)) {
+      MS_LOG(INFO) << "In BiasAdd, input's dtype must be float16 or float32, But input's type is " << it->type;
+      return false;
+    }
+    return true;
+  }
+
+  NodePtrList Expand(const NodePtrList &inputs) override {
     auto input_x = inputs[0];
     auto input_y = inputs[1];
     if (input_x->format == kOpFormat_NCHW) {
-      input_y = gb.Emit("Reshape", {input_y}, {{"shape", MakeValue(ExpandDimsInferShape(input_y->shape, {1, 2}))}});
+      auto target_shape = ExpandDimsInferShape(input_y->shape, {1, 2});
+      input_y = gb.Reshape(input_y, target_shape);
     } else if (input_x->format == kOpFormat_DEFAULT) {
       auto data_format = GetValue<std::string>(attrs_["format"]);
       size_t channel_idx = (data_format == kOpFormat_NHWC) ? input_x->shape.size() - 1 : 1;
-      std::vector<int64_t> axis(input_x->shape.size() - channel_idx - 1, -1);
+      std::vector<int64_t> axis((input_x->shape.size() - channel_idx) - 1, -1);
       if (!axis.empty()) {
-        input_y = gb.Emit("Reshape", {input_y}, {{"shape", MakeValue(ExpandDimsInferShape(input_y->shape, axis))}});
+        auto target_shape = ExpandDimsInferShape(input_y->shape, axis);
+        input_y = gb.Reshape(input_y, target_shape);
       }
     }
-    return {gb.Emit("Add", {input_x, input_y})};
+    auto result = gb.Add(input_x, input_y);
+    return {result};
   }
 };
-OP_EXPANDER_REGISTER("BiasAdd", BiasAdd);
+EXPANDER_OP_DESC_REGISTER("BiasAdd", BiasAdd);
 }  // namespace mindspore::graphkernel::expanders

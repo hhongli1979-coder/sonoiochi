@@ -23,8 +23,8 @@
 #include <string>
 #include "include/errorcode.h"
 #include "nnacl/fp32/resize_fp32.h"
-#include "src/lite_kernel.h"
-#include "src/runtime/kernel/arm/fp32/resize_fp32.h"
+#include "src/runtime/kernel_exec.h"
+#include "src/runtime/kernel/cpu/fp32/resize_fp32.h"
 
 namespace mindspore::lite::micro::nnacl {
 class ResizeFP32Coder final : public ResizeBaseCoder {

@@ -19,13 +19,13 @@
 
 #include <memory>
 #include <vector>
-#include "include/ms_tensor.h"
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
 #include "schema/model_generated.h"
 #include "src/tensor.h"
 
 namespace mindspore::lite {
+#ifndef CONTROLFLOW_TENSORLIST_CLIP
 /**
  * Tensorlist is a container of vector, in which each element is a tensor object.
  * Member objects:
@@ -83,7 +83,7 @@ class TensorList : public Tensor {
 
   int FreeTensorListData();
 
-  void FreeData() override;
+  void FreeData(bool is_force = true) override;
 
   int SetTensor(int index, const Tensor *src_tensor);
 
@@ -183,5 +183,11 @@ class TensorList : public Tensor {
   std::vector<int> element_shape_{};
   int max_elements_num_ = -1;
 };
+
+#else
+
+using TensorList = void;
+
+#endif
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_TENSORLIST_H_

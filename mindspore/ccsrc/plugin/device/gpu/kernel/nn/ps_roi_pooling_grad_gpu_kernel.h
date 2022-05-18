@@ -21,7 +21,7 @@
 #include <functional>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/kernel/cuda_impl/psroi_pooling_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/psroi_pooling_impl.cuh"
 
 namespace mindspore {
 namespace kernel {
@@ -38,7 +38,7 @@ constexpr int ROI_SHAPE_INDEX0 = 0;
 constexpr int ROI_SHAPE_INDEX1 = 1;
 
 template <typename T>
-class PsROIPoolingBackGpuKernelMod : public NativeGpuKernelMod {
+class PsROIPoolingBackGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   PsROIPoolingBackGpuKernelMod()
       : batch_size_(0),
@@ -75,25 +75,26 @@ class PsROIPoolingBackGpuKernelMod : public NativeGpuKernelMod {
   }
 
   bool Init(const CNodePtr &kernel_node) override {
-    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
+    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
+    kernel_node_ = kernel_node;
     // Get the number of input args
-    size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != INPUT_NUM) {
       MS_LOG(ERROR) << "Input number is " << input_num << ", but PsROIPoolingBackGpuKernelMod needs 3 input.";
       return false;
     }
 
     // Get the number of output args
-    size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
+    size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != OUTPUT_NUM) {
       MS_LOG(ERROR) << "Output number is " << output_num << ", but PsROIPoolingBackGpuKernelMod needs 1 output.";
       return false;
     }
 
     // Get the input shapes
-    auto dx_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    auto rois_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
-    auto mapping_channel_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 2);
+    auto dx_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    auto rois_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
+    auto mapping_channel_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 2);
 
     is_null_input_ = CHECK_SHAPE_NULL(dx_shape, kernel_name, "input") ||
                      CHECK_SHAPE_NULL(rois_shape, kernel_name, "rois") ||
@@ -111,7 +112,7 @@ class PsROIPoolingBackGpuKernelMod : public NativeGpuKernelMod {
     }
 
     if (rois_shape.size() != ROI_SHAPE_SIZE) {
-      MS_LOG(EXCEPTION) << "For 'PsROIPoolingFwdGpuKernelMod', the rank of rois_shape should be 2 "
+      MS_LOG(EXCEPTION) << "For 'PsROIPoolingFwdGpuKernelMod', the rank of rois_shape must be 2 "
                         << "(number_rois, (bs, xmin, ymin, xmax, ymax)), "
                         << "but got the rank of rois_shape: " << rois_shape.size();
     }
@@ -119,7 +120,7 @@ class PsROIPoolingBackGpuKernelMod : public NativeGpuKernelMod {
     rois_size_ = rois_shape[ROI_SHAPE_INDEX0] * rois_shape[ROI_SHAPE_INDEX1] * sizeof(T);
 
     if (mapping_channel_shape.size() != MAPPING_CHANNEL_SHAPE) {
-      MS_LOG(EXCEPTION) << "For 'PsROIPoolingFwdGpuKernelMod', the rank of mapping_channel_shape should be"
+      MS_LOG(EXCEPTION) << "For 'PsROIPoolingFwdGpuKernelMod', the rank of mapping_channel_shape must be"
                         << "(number_rois, out_dim, height_ width), "
                         << "but got the rank of rois_shape: " << rois_shape.size();
     }

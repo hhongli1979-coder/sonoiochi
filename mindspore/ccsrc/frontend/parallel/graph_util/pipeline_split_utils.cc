@@ -21,11 +21,11 @@
 #include <algorithm>
 #include "frontend/parallel/graph_util/pipeline_split_utils.h"
 #include "frontend/parallel/graph_util/generate_graph.h"
-#include "base/core_ops.h"
+#include "mindspore/core/ops/core_ops.h"
 #include "ir/value.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/device_manager.h"
-#include "frontend/parallel/context.h"
+#include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/graph_util/node_info.h"
 #include "utils/parallel_node_check.h"
@@ -129,6 +129,18 @@ CNodePtr FindNodeWithMircoSize(const AnfNodePtr &node_user, const NodeUsersMap &
   return nullptr;
 }
 
+bool IsSourceUsedByMirror(const CNodePtr &node, const NodeUsersMap &node_user_map) {
+  if (node->inputs().size() < 2) return false;
+  auto parameter_node = node->input(1);
+  if (parameter_node->cast<ParameterPtr>()) {
+    for (auto &item : node_user_map.at(parameter_node)) {
+      if (IsPrimitiveCNode(item.first, prim::kPrimMirrorMicroStep)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
 void InsertVirtualAssignAdd(const std::pair<AnfNodePtr, int> &node_user, const FuncGraphManagerPtr &manager,
                             const AnfNodePtr &accu_parameter, const NodeUsersMap &node_user_map) {
   auto cnode = node_user.first->cast<CNodePtr>();
@@ -138,7 +150,8 @@ void InsertVirtualAssignAdd(const std::pair<AnfNodePtr, int> &node_user, const F
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
   bool enable_parallel_optimizer = ParallelContext::GetInstance()->enable_parallel_optimizer();
   bool grad_accumulation_shard = ParallelContext::GetInstance()->grad_accumulation_shard();
-  if (IsPrimitiveCNode(cnode, prim::kPrimDepend) && enable_parallel_optimizer) {
+  if (IsPrimitiveCNode(cnode, prim::kPrimDepend) && enable_parallel_optimizer &&
+      IsSourceUsedByMirror(cnode, node_user_map)) {
     return;
   }
   auto prim = GetCNodePrimitive(cnode);
@@ -454,7 +467,7 @@ PipelinePair Deduplicate(const std::vector<AnfNodePtr> &node_vector, const FuncG
   auto manager = root->manager();
   for (int64_t i = 0; i <= micro_max; ++i) {
     temp_vec.clear();
-    if (!root->has_flag(TRAINING)) {
+    if (!root->has_flag(kTraining)) {
       temp_vec = node_vector;
     } else {
       for (auto &node : node_vector) {
@@ -744,11 +757,15 @@ void Reorder(const FuncGraphPtr &root) {
   GetBorderNode(&forward_start, &forward_end, &backward_start, &backward_end, &forward_params, &backward_params,
                 &allreduce_params, root);
   int64_t micro_max = 0;
-  if (root->has_flag(TRAINING)) {
-    auto forward_end_cnode = forward_end.back()->cast<CNodePtr>();
-    auto micro_size = forward_end_cnode->GetPrimalAttr(MICRO);
-    MS_EXCEPTION_IF_NULL(micro_size);
-    micro_max = GetValue<int64_t>(micro_size);
+  if (root->has_flag(kTraining)) {
+    if (forward_end.empty()) {
+      MS_LOG(EXCEPTION) << "can not find the end node of pipeline, you are advised to use 'PipelineCell' to fix it.";
+    } else {
+      auto forward_end_cnode = forward_end.back()->cast<CNodePtr>();
+      auto micro_size = forward_end_cnode->GetPrimalAttr(MICRO);
+      MS_EXCEPTION_IF_NULL(micro_size);
+      micro_max = GetValue<int64_t>(micro_size);
+    }
   }
   auto backward_start_pair = Deduplicate(backward_start, root, micro_max);
   auto backward_end_pair = Deduplicate(backward_end, root, micro_max);

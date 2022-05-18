@@ -46,15 +46,25 @@ class StackActor : public ControlActor {
   void RunOpPartial(const OpPartialPtr &partial, size_t position, OpContext<DeviceTensor> *const context) override;
   void RunOpControl(AID *const input_control, OpContext<DeviceTensor> *const context) override;
 
+  void SendMemoryFreeReq(OpContext<DeviceTensor> *const context) override;
+
+  size_t input_stack_data_num() const { return input_stack_data_num_; }
+  size_t input_stack_partials_num() const { return input_stack_partials_num_; }
+  size_t input_stack_controls_num() const { return input_stack_controls_num_; }
+
  protected:
   void Init() override;
   void FetchInput(OpContext<DeviceTensor> *const context) override;
   bool CheckRunningCondition(const OpContext<DeviceTensor> *context) const override;
   void EraseInput(const OpContext<DeviceTensor> *const context) override;
-  void SendMemoryFreeReq(OpContext<DeviceTensor> *const context) override;
 
  private:
   friend class ControlNodeScheduler;
+
+  // Check running condition functions.
+  bool CheckStackDataRunningCondition(const OpContext<DeviceTensor> *context) const;
+  bool CheckStackPartialRunningCondition(const OpContext<DeviceTensor> *context) const;
+  bool CheckStackControlRunningCondition(const OpContext<DeviceTensor> *context) const;
 
   // The input data and partials records that the stack actor is copied from the input nodes and needs to be
   // stored in the device tensor in the stack.
@@ -68,10 +78,6 @@ class StackActor : public ControlActor {
   size_t input_stack_data_num_{0};
   size_t input_stack_partials_num_{0};
   size_t input_stack_controls_num_{0};
-  // The backend parameter is used to save the backend node corresponding to the device tensor in the stack.
-  // When these device tensors are used as output, they need to be placed in the node of the result arrow,
-  // so these nodes need to be saved.
-  std::vector<KernelWithIndex> backend_parameters_;
 };
 
 using StackActorPtr = std::shared_ptr<StackActor>;

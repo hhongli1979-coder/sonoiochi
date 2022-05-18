@@ -30,13 +30,14 @@ namespace opt {
 class MatmulDropoutDoMaskV3AddFusionPass : public FusionBasePass {
  public:
   explicit MatmulDropoutDoMaskV3AddFusionPass(FusionIdAllocatorPtr idAllocator)
-      : FusionBasePass("MatmulDropoutDoMaskV3AddFusionPass", idAllocator) {}
+      : FusionBasePass("MatmulDropoutDoMaskV3AddFusionPass", idAllocator) {
+    PassSwitchManager::GetInstance().RegistLicPass(name(), OptPassEnum::MatMulDropOutDoMaskV3DFusionPass);
+  }
   ~MatmulDropoutDoMaskV3AddFusionPass() override = default;
   void MatchSingleFusionPattern(const session::KernelGraph &kernel_graph, FusedNodeRecord *candidate_fusion) override;
 
  private:
-  void MatchMatmulDropoutDoMaskV3Add(const CNodePtr &cnode, const session::KernelGraph &kernel_graph,
-                                     FusedNodeRecord *candidate_fusion);
+  void MatchMatmulDropoutDoMaskV3Add(const CNodePtr &cnode, FusedNodeRecord *candidate_fusion);
 };
 }  // namespace opt
 }  // namespace mindspore

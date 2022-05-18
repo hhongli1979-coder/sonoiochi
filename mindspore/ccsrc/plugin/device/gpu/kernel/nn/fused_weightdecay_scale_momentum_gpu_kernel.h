@@ -20,12 +20,12 @@
 #include <vector>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/kernel/cuda_impl/momentum_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/momentum_impl.cuh"
 namespace mindspore {
 namespace kernel {
 constexpr size_t INPUT_NUM = 7;
 template <typename T, typename S>
-class FusedWeightDecayScaleMomentumGpuKernelMod : public NativeGpuKernelMod {
+class FusedWeightDecayScaleMomentumGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   FusedWeightDecayScaleMomentumGpuKernelMod() : element_num_(1), is_null_input_(false) {}
   ~FusedWeightDecayScaleMomentumGpuKernelMod() override = default;
@@ -48,14 +48,15 @@ class FusedWeightDecayScaleMomentumGpuKernelMod : public NativeGpuKernelMod {
     return true;
   }
   bool Init(const CNodePtr &kernel_node) override {
-    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
-    size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
+    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
+    kernel_node_ = kernel_node;
     if (input_num != INPUT_NUM) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be " << INPUT_NUM << ", but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be " << INPUT_NUM << ", but got "
                         << input_num;
     }
 
-    auto variable_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 2);
+    auto variable_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 2);
     is_null_input_ = CHECK_SHAPE_NULL(variable_shape, kernel_name, "variable");
     if (is_null_input_) {
       InitSizeLists();

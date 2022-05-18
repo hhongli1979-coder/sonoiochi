@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,11 +19,12 @@
 #include "ops/one_hot.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
 void OneHot::Init(const int64_t axis) { this->set_axis(axis); }
-void OneHot::set_axis(const int64_t axis) { (void)this->AddAttr(kAxis, MakeValue(axis)); }
+void OneHot::set_axis(const int64_t axis) { (void)this->AddAttr(kAxis, api::MakeValue(axis)); }
 
 int64_t OneHot::get_axis() const { return GetValue<int64_t>(GetAttr(kAxis)); }
 namespace {
@@ -48,7 +49,8 @@ abstract::ShapePtr OneHotInferShape(const PrimitivePtr &primitive, const std::ve
   } else if (depth->isa<Int64Imm>()) {
     depth_value = GetValue<int64_t>(depth);
   } else {
-    MS_EXCEPTION(TypeError) << "OneHot depth must be a tensor or number of int64.";
+    MS_EXCEPTION(TypeError) << "For '" << op_name
+                            << "', 'depth' must be a tensor or number of int64, but got an invalid type.";
   }
 
   (void)CheckAndConvertUtils::CheckInteger("depth value", depth_value, kGreaterEqual, 0, op_name);
@@ -74,15 +76,21 @@ abstract::ShapePtr OneHotInferShape(const PrimitivePtr &primitive, const std::ve
 
 TypePtr OneHotInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto op_name = prim->name();
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("indices", input_args[kInputIndex0]->BuildType(), {kInt32, kInt64},
-                                                   op_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("indices", input_args[kInputIndex0]->BuildType(),
+                                                   {kUInt8, kInt32, kInt64}, op_name);
   (void)CheckAndConvertUtils::CheckTypeValid("depth", input_args[kInputIndex1]->BuildType(),
                                              {kInt8, kInt16, kInt32, kInt64}, op_name);
   std::map<std::string, TypePtr> args = {{"on_value", input_args[kInputIndex2]->BuildType()},
                                          {"off_dtype", input_args[kInputIndex3]->BuildType()}};
-  return CheckAndConvertUtils::CheckTensorTypeSame(args, {kFloat16, kFloat32}, op_name);
+  return CheckAndConvertUtils::CheckTensorTypeSame(
+    args,
+    {kBool, kInt, kInt8, kInt16, kInt32, kInt64, kUInt, kUInt8, kUInt16, kUInt32, kUInt64, kFloat, kFloat16, kFloat32,
+     kFloat64, kComplex64, kComplex128},
+    op_name);
 }
 }  // namespace
+
+MIND_API_OPERATOR_IMPL(OneHot, BaseOperator);
 AbstractBasePtr OneHotInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                             const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);

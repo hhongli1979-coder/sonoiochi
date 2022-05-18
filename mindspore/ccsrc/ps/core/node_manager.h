@@ -49,8 +49,7 @@ class NodeManager {
         next_worker_rank_id_(0),
         next_server_rank_id_(0),
         meta_data_(nullptr),
-        node_state_(NodeState::NODE_STARTING),
-        cluster_state_(ClusterState::ClUSTER_STARTING) {}
+        cluster_state_(ClusterState::CLUSTER_STARTING) {}
   virtual ~NodeManager() = default;
   using OnPersist = std::function<void()>;
   // When initializing nodes, the initial number of nodes will be assigned to the total number of nodes.
@@ -58,12 +57,16 @@ class NodeManager {
   uint32_t NextRankId(const RegisterMessage &register_message, const std::shared_ptr<MessageMeta> &meta);
   uint32_t checkIfRankIdExist(const RegisterMessage &register_message);
 
+  // Re-Add the server or worker node into the registered node list if the node do not existed in the scheduler.
+  bool ReAddNodeIfNotExists(const std::string &node_id, const std::string &ip, uint32_t port,
+                            uint32_t *rank_id = nullptr);
+
   void UpdateHeartbeat(const std::string &node_id);
   std::vector<ServersMeta> FetchServersMeta();
   // Fetch metadata information of all nodes.
   std::vector<ServersMeta> FetchAllNodesMeta();
 
-  void UpdateCluster();
+  void UpdateCluster(bool is_cluster_ready);
   void AddFinishNode(const std::string &finish_message);
 
   // After the scheduler receives the scale_out_done node, it will save this node.
@@ -100,9 +103,7 @@ class NodeManager {
   uint32_t next_worker_rank_id() const;
   uint32_t next_server_rank_id() const;
 
-  void UpdateNodeState(const NodeState &state);
   void UpdateClusterState(const ClusterState &state);
-  NodeState GetNodeState();
   ClusterState GetClusterState();
 
   // When the scheduler receives the scale out or scale in message, the metadata needs to be reset, because all nodes
@@ -132,6 +133,12 @@ class NodeManager {
 
   // Determine whether all nodes that need to be persisted are in persistence.
   bool IsAllNodeInPersisting();
+
+  bool IsAllNodesAlive() const;
+
+  const std::unordered_map<std::string, NodeInfo> &QueryTimeOutNodesInfo() const;
+
+  bool VerifyClusterNodesParam();
 
  private:
   std::mutex node_mutex_;
@@ -169,7 +176,6 @@ class NodeManager {
   // Cluster metadata information can be dynamically changed
   std::unique_ptr<ClusterMetadata> meta_data_;
 
-  NodeState node_state_;
   ClusterState cluster_state_;
 
   std::deque<uint32_t> recovery_worker_rank_id_;

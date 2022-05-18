@@ -25,12 +25,12 @@
 #include <limits>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/kernel/cuda_impl/uniform_candidate_sampler_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/uniform_candidate_sampler_impl.cuh"
 
 namespace mindspore {
 namespace kernel {
 template <typename T, typename S>
-class UniformCandidateSamplerGpuKernelMod : public NativeGpuKernelMod {
+class UniformCandidateSamplerGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   UniformCandidateSamplerGpuKernelMod()
       : num_true_(0),
@@ -82,14 +82,14 @@ class UniformCandidateSamplerGpuKernelMod : public NativeGpuKernelMod {
   }
 
   bool Init(const CNodePtr &kernel_node) override {
-    kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
+    kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
     MS_EXCEPTION_IF_NULL(kernel_node);
     kernel_node_ = kernel_node;
-    size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 1) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 1, but got " << input_num;
     }
-    size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
+    size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 3) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs should be 3, but got " << output_num;
     }
@@ -127,6 +127,7 @@ class UniformCandidateSamplerGpuKernelMod : public NativeGpuKernelMod {
 
   void ReleaseResource() override {
     // Reset current seed.
+    set_input_.clear();
     if (init_seed_ == 0 && cur_seed_ != 0) {
       cur_seed_ = 0;
     }

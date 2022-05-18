@@ -41,7 +41,8 @@ void CopyActor::Init() {
       MS_LOG(EXCEPTION) << "The output index is out of range: " << GetAID().Name();
     }
     auto data = std::make_unique<OpData<DeviceTensor>>(data_arrow->to_op_id_, nullptr, data_arrow->to_input_index_);
-    (void)output_data_.emplace_back(std::move(data));
+    bool is_to_stack = (data_arrow->to_op_id_.Name().find(kStackActorNameSuffix) != std::string::npos);
+    (void)output_data_.emplace_back(std::make_pair(std::move(data), is_to_stack));
   }
 }
 
@@ -91,21 +92,21 @@ void CopyActor::FetchDeviceTensor(OpContext<DeviceTensor> *const context) {
   if (device_tensor_store_keys_.size() > 0) {
     const auto &device_tensor_store_node = device_tensor_store_keys_[0].second;
     MS_EXCEPTION_IF_NULL(device_tensor_store_node);
-    input_device_tensor_[0] = DeviceTensorStore::GetInstance().Fetch(device_tensor_store_node.get(),
-                                                                     input_device_context->GetDeviceAddressType());
+    input_device_tensor_[0] =
+      DeviceTensorStore::GetInstance().Fetch(device_tensor_store_node.get(), input_device_context->GetDeviceType());
     if (input_device_tensor_[0] == nullptr) {
       std::string error_info =
         GetAID().Name() + " get device tensor store failed: " + device_tensor_store_node->fullname_with_scope() +
-        ", device type:" + std::to_string(static_cast<int>(input_device_context->GetDeviceAddressType()));
+        ", device type:" + std::to_string(static_cast<int>(input_device_context->GetDeviceType()));
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
 
-    output_device_tensor_[0] = DeviceTensorStore::GetInstance().Fetch(device_tensor_store_node.get(),
-                                                                      output_device_context->GetDeviceAddressType());
+    output_device_tensor_[0] =
+      DeviceTensorStore::GetInstance().Fetch(device_tensor_store_node.get(), output_device_context->GetDeviceType());
     if (output_device_tensor_[0] == nullptr) {
       std::string error_info =
         GetAID().Name() + " get device tensor store failed: " + device_tensor_store_node->fullname_with_scope() +
-        ", device type:" + std::to_string(static_cast<int>(output_device_context->GetDeviceAddressType()));
+        ", device type:" + std::to_string(static_cast<int>(output_device_context->GetDeviceType()));
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
   } else {
@@ -118,7 +119,13 @@ void CopyActor::FetchDeviceTensor(OpContext<DeviceTensor> *const context) {
     input_device_tensor_[0] = input_data->data_;
 
     MS_EXCEPTION_IF_NULL(output_);
-    output_device_tensor_[0] = output_.get();
+    output_device_tensor_[0] = output_;
+  }
+
+  if (is_need_update_output_size_ && (input_device_tensor_[0]->GetSize() != output_device_tensor_[0]->GetSize())) {
+    MS_LOG(INFO) << GetAID().Name() << " update output size from " << output_device_tensor_[0]->GetSize() << " to "
+                 << input_device_tensor_[0]->GetSize();
+    output_device_tensor_[0]->SetSize(input_device_tensor_[0]->GetSize());
   }
 }
 

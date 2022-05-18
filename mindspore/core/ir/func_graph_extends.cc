@@ -19,11 +19,11 @@
 #include "ir/func_graph.h"
 
 #include "ir/manager.h"
-#include "base/core_ops.h"
 #include "utils/ordered_set.h"
 #include "abstract/abstract_value.h"
 #include "abstract/abstract_function.h"
 #include "utils/flags.h"
+#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
 using mindspore::abstract::AbstractFunction;
@@ -71,12 +71,6 @@ void FuncGraph::set_output(const AnfNodePtr &value, bool force_new_ret) {
   AnfNodePtr input0 = return_->input(0);
   auto f = std::make_shared<PrimitiveAbstractClosure>(prim::kPrimReturn, input0);
   input0->set_abstract(f);
-}
-
-void FuncGraph::DumpFuncGraph(const std::string &path) {
-  if (drawer_) {
-    drawer_(path + ".dot", shared_from_base<FuncGraph>());
-  }
 }
 
 void FuncGraph::GenerateVarParams(const FuncGraphPtr &specialized_graph, int variable_args_count,
@@ -188,13 +182,13 @@ void FuncGraph::GenerateKwargReplNode(const FuncGraphPtr &specialized_graph,
 }
 
 bool FuncGraph::NeedGenerate(const std::vector<abstract::AbstractKeywordArgPtr> &kwarg_list) {
-  // if the function does not have any vararg/kwarg/kwonly/default value/kw args input
+  // If the function does not have any vararg/kwarg/kwonly/default value/kw args input
   // return the original graph
   if (!has_vararg() && kwonlyargs_count() == 0 && !has_kwarg() && GetDefaultValueCount() == 0 && kwarg_list.empty()) {
     return false;
   }
 
-  // if the graph is generated for specific input, do not need to generate again
+  // If the graph is generated for specific input, do not need to generate again
   return !is_generated();
 }
 

@@ -18,7 +18,7 @@
 #include <memory>
 #include "common/common_test.h"
 #include "nnacl/fp32/unique_fp32.h"
-#include "mindspore/lite/src/kernel_registry.h"
+#include "mindspore/lite/src/runtime/kernel_registry.h"
 
 namespace mindspore {
 class TestUniqueFp32 : public mindspore::CommonTest {
@@ -40,7 +40,7 @@ TEST_F(TestUniqueFp32, Unique) {
   std::vector<lite::Tensor *> outputs = {&out_tensor0, &out_tensor1};
 
   OpParameter parameter = {0};
-  kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, schema::PrimitiveType_Unique};
+  kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, NHWC, schema::PrimitiveType_Unique};
 
   auto creator = lite::KernelRegistry::GetInstance()->GetCreator(desc);
   EXPECT_NE(creator, nullptr);

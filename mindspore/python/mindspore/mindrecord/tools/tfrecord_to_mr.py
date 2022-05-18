@@ -69,14 +69,15 @@ class TFRecordToMR:
 
     Note:
         For details about Examples, please refer to `Converting TFRecord Dataset <https://
-        www.mindspore.cn/docs/programming_guide/en/master/dataset_conversion.html#converting-tfrecord-dataset>`_.
+        www.mindspore.cn/tutorials/zh-CN/master/advanced/dataset/record.html#converting-tfrecord-dataset>`_.
 
     Args:
-        source (str): the TFRecord file to be transformed.
-        destination (str): the MindRecord file path to transform into.
-        feature_dict (dict): a dictionary that states the feature type, and
-            `VarLenFeature` is not supported.
-        bytes_fields (list, optional): the bytes fields which are in `feature_dict` and can be images bytes.
+        source (str): TFRecord file to be transformed.
+        destination (str): MindRecord file path to transform into, ensure that no file with the same name
+            exists in the directory.
+        feature_dict (dict[str, FixedLenFeature]): Dictionary that states the feature type, and
+            `FixedLenFeature <https://www.tensorflow.org/api_docs/python/tf/io/FixedLenFeature>`_ is supported.
+        bytes_fields (list[str], optional): The bytes fields which are in `feature_dict` and can be images bytes.
             Default: None.
 
     Raises:
@@ -282,7 +283,7 @@ class TFRecordToMR:
         Execute transformation from TFRecord to MindRecord.
 
         Returns:
-            MSRStatus, whether TFRecord is successfully transformed to MindRecord.
+            MSRStatus, SUCCESS or FAILED.
         """
         writer = FileWriter(self.destination)
         logger.info("Transformed MindRecord schema is: {}, TFRecord feature dict is: {}"
@@ -313,7 +314,10 @@ class TFRecordToMR:
 
     def transform(self):
         """
-        Encapsulate the run function to exit normally
+        Encapsulate the run function to exit normally.
+
+        Returns:
+            MSRStatus, SUCCESS or FAILED.
         """
 
         t = ExceptionThread(target=self.run)

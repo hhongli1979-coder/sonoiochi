@@ -26,10 +26,10 @@
 #include "schema/inner/model_generated.h"
 #include "src/train/train_utils.h"
 #include "src/common/quant_utils.h"
-#include "tools/common/meta_graph_serializer.h"
+#include "src/common/storage.h"
 #include "src/train/graph_fusion.h"
 #include "src/train/graph_dropout.h"
-#include "src/weight_decoder.h"
+#include "src/runtime/weight_decoder.h"
 
 namespace mindspore {
 namespace lite {
@@ -77,18 +77,14 @@ std::vector<uint8_t> TrainExport::CreateData(const lite::Tensor *tensor) {
   return data;
 }
 
-bool TrainExport::NeedQuantization(const lite::Tensor *t) {
+bool TrainExport::NeedQuantization(const lite::Tensor *t, const int tensor_quant_type) {
   return ((quant_type_ == QT_WEIGHT && t->shape().size() > 1) ||
-          ((quant_type_ == QT_DEFAULT) && (t->quant_params().size() > 0) && (t->quant_params().at(0).inited)));
+          ((quant_type_ == QT_DEFAULT) && (t->quant_params().size() > 0) &&
+           (tensor_quant_type == schema::QuantType_QUANT_WEIGHT)));
 }
 
-schema::QuantType TrainExport::GetNodeQuantType(const kernel::LiteKernel *kernel) {
-  if (std::any_of(kernel->in_tensors().cbegin(), kernel->in_tensors().cend(), [](const lite::Tensor *t) {
-        return (t->IsConst() && (t->quant_params().size() > 0) && (t->quant_params().at(0).inited));
-      })) {
-    return schema::QuantType_QUANT_WEIGHT;
-  }
-  return schema::QuantType_QUANT_NONE;
+schema::QuantType TrainExport::GetNodeQuantType(const mindspore::kernel::KernelExec *kernel) {
+  return static_cast<schema::QuantType>(kernel->op_parameter()->quant_type_);
 }
 
 void TrainExport::TagQuantizedNodes() {
@@ -155,7 +151,8 @@ int TrainExport::QuantTensorData(schema::TensorT *dest_tensor, const lite::Tenso
 }
 
 std::unique_ptr<schema::TensorT> TrainExport::CreateTensor(const mindspore::lite::Tensor *tensor,
-                                                           schema::Tensor *scTensor, int preferred_dim) {
+                                                           schema::Tensor *scTensor, int preferred_dim,
+                                                           const int tensor_quant_type) {
   auto tensorT = std::make_unique<schema::TensorT>();
   tensorT->nodeType = scTensor->nodeType();
   tensorT->dims = tensor->shape();
@@ -166,7 +163,7 @@ std::unique_ptr<schema::TensorT> TrainExport::CreateTensor(const mindspore::lite
   tensorT->dataType = tensor->data_type();
   tensorT->enableHuffmanCode = false;
   if ((tensorT->nodeType == NodeType_ValueNode) && (scTensor->data() != nullptr) && (scTensor->data()->size() > 0)) {
-    if (NeedQuantization(tensor)) {
+    if (NeedQuantization(tensor, tensor_quant_type)) {
       auto ret = QuantTensorData(tensorT.get(), tensor, preferred_dim);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "QuantTensorData failed.";
@@ -180,7 +177,7 @@ std::unique_ptr<schema::TensorT> TrainExport::CreateTensor(const mindspore::lite
   return tensorT;
 }
 
-Model::Node *TrainExport::FindNode(const mindspore::kernel::LiteKernel *kernel, const Model *model) {
+Model::Node *TrainExport::FindNode(const mindspore::kernel::KernelExec *kernel, const Model *model) {
   auto nodes = model->all_nodes_;
   auto it = std::find_if(nodes.begin(), nodes.end(),
                          [&kernel](mindspore::lite::Model::Node *n) { return (kernel->name() == n->name_); });
@@ -190,7 +187,7 @@ Model::Node *TrainExport::FindNode(const mindspore::kernel::LiteKernel *kernel, 
   return *it;
 }
 
-int TrainExport::CreateAndAddCNode(const mindspore::kernel::LiteKernel *kernel, std::vector<uint32_t> inputIndex,
+int TrainExport::CreateAndAddCNode(const mindspore::kernel::KernelExec *kernel, std::vector<uint32_t> inputIndex,
                                    std::vector<uint32_t> outputIndex, const Model *model) {
   auto cnode = CreateCNode(kernel, inputIndex, outputIndex, model);
   if (cnode == nullptr) {
@@ -204,7 +201,7 @@ int TrainExport::CreateAndAddCNode(const mindspore::kernel::LiteKernel *kernel, 
   return RET_OK;
 }
 
-std::unique_ptr<schema::CNodeT> TrainExport::CreateCNode(const mindspore::kernel::LiteKernel *kernel,
+std::unique_ptr<schema::CNodeT> TrainExport::CreateCNode(const mindspore::kernel::KernelExec *kernel,
                                                          std::vector<uint32_t> inputIndex,
                                                          std::vector<uint32_t> outputIndex, const Model *model) {
   auto cnodeT = std::make_unique<schema::CNodeT>();
@@ -367,7 +364,7 @@ int TrainExport::ExportTensor(const Model *model, const std::vector<mindspore::l
     schema::Tensor *scTensor = model->all_tensors_.at(pid);
     auto preferred_dim = WeightDecoder::GetPreferredDim(in_tensors, index.second.op_parameter, index.second.input_index,
                                                         tensor->shape(), model->version_);
-    auto tensorT = CreateTensor(tensor, scTensor, preferred_dim);
+    auto tensorT = CreateTensor(tensor, scTensor, preferred_dim, index.second.op_parameter->quant_type_);
     if (tensorT == nullptr) {
       MS_LOG(ERROR) << "error in tensor creation";
       return RET_ERROR;
@@ -395,7 +392,7 @@ int TrainExport::ExportTensor(const Model *model, const std::vector<mindspore::l
   return RET_OK;
 }
 
-int TrainExport::ExportNet(const std::vector<mindspore::kernel::LiteKernel *> &kernels,
+int TrainExport::ExportNet(const std::vector<mindspore::kernel::KernelExec *> &kernels,
                            const std::vector<mindspore::lite::Tensor *> &tensors,
                            const std::vector<std::string> &output_names, const Model *model,
                            QuantizationType quant_type) {
@@ -553,7 +550,7 @@ int TrainExport::ExportInit(const std::string model_name, std::string version) {
   return RET_OK;
 }
 
-int TrainExport::SaveToFile() { return MetaGraphSerializer::Save(*meta_graph_, file_name_); }
+int TrainExport::SaveToFile() { return Storage::Save(*meta_graph_, file_name_); }
 
 bool TrainExport::IsInputTensor(const schema::TensorT &t) {
   int total_dims = std::accumulate(t.dims.begin(), t.dims.end(), 1, std::multiplies<int>());

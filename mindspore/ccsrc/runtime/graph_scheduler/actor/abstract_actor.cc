@@ -55,7 +55,11 @@ bool AbstractActor::CheckRunningCondition(const OpContext<DeviceTensor> *context
     if (data_iter == input_op_datas_.end()) {
       return false;
     }
-    if (data_iter->second.size() != input_datas_num_) {
+    if (data_iter->second.size() < input_datas_num_) {
+      return false;
+    } else if (data_iter->second.size() > input_datas_num_) {
+      MS_LOG(ERROR) << "Invalid input data num:" << data_iter->second.size() << " need:" << input_datas_num_
+                    << " for actor:" << GetAID();
       return false;
     }
   }
@@ -65,7 +69,11 @@ bool AbstractActor::CheckRunningCondition(const OpContext<DeviceTensor> *context
     if (control_iter == input_op_controls_.end()) {
       return false;
     }
-    if (control_iter->second.size() != input_controls_num_) {
+    if (control_iter->second.size() < input_controls_num_) {
+      return false;
+    } else if (control_iter->second.size() > input_controls_num_) {
+      MS_LOG(ERROR) << "Invalid input control num:" << control_iter->second.size() << " need:" << input_controls_num_
+                    << " for actor:" << GetAID();
       return false;
     }
   }
@@ -74,7 +82,7 @@ bool AbstractActor::CheckRunningCondition(const OpContext<DeviceTensor> *context
 
 void AbstractActor::EraseInput(const OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
-  if (input_datas_num_ != 0) {
+  if ((input_datas_num_ != 0) && (!input_op_datas_.empty())) {
     auto ret = input_op_datas_.erase(context->sequential_num_);
     if (ret == 0) {
       std::string error_info = "Erase input data failed: " + GetAID().Name();
@@ -84,7 +92,7 @@ void AbstractActor::EraseInput(const OpContext<DeviceTensor> *context) {
     }
   }
 
-  if (input_controls_num_ != 0) {
+  if ((input_controls_num_ != 0) && (!input_op_controls_.empty())) {
     auto ret = input_op_controls_.erase(context->sequential_num_);
     if (ret == 0) {
       std::string error_info = "Erase input controls failed: " + GetAID().Name();
@@ -106,17 +114,17 @@ void AbstractActor::SendOutput(OpContext<DeviceTensor> *const context) {
   }
   size_t output_data_arrow_index = 0;
   for (auto &output_data : output_data_) {
-    MS_EXCEPTION_IF_NULL(output_data);
-    UpdateOutputData(output_data.get(), output_data_arrows_[output_data_arrow_index],
+    MS_EXCEPTION_IF_NULL(output_data.first);
+    UpdateOutputData(output_data.first.get(), output_data_arrows_[output_data_arrow_index],
                      output_data_nodes_[output_data_arrow_index], context);
-    if (output_data->op_id_.Name().find(kStackActorNameSuffix) != std::string::npos) {
+    if (output_data.second) {
       // Create a new op data for stack actor.
-      auto to_stack_data =
-        std::make_unique<OpData<DeviceTensor>>(output_data->op_id_, output_data->data_, output_data->index_);
-      to_stack_data_.emplace_back(std::move(to_stack_data));
-      ActorDispatcher::Send(output_data->op_id_, &OpActor::RunOpData, to_stack_data_.back().get(), context);
+      auto to_stack_data = std::make_unique<OpData<DeviceTensor>>(output_data.first->op_id_, output_data.first->data_,
+                                                                  output_data.first->index_);
+      (void)to_stack_data_.emplace_back(std::move(to_stack_data));
+      ActorDispatcher::Send(output_data.first->op_id_, &OpActor::RunOpData, to_stack_data_.back().get(), context);
     } else {
-      ActorDispatcher::Send(output_data->op_id_, &OpActor::RunOpData, output_data.get(), context);
+      ActorDispatcher::Send(output_data.first->op_id_, &OpActor::RunOpData, output_data.first.get(), context);
     }
     ++output_data_arrow_index;
   }

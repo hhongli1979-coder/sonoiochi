@@ -25,40 +25,40 @@ namespace mindspore {
 namespace kernel {
 void StridedSliceGradCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
+  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
   param_ = (struct StridedSliceParameter *)malloc(sizeof(struct StridedSliceParameter));
   if (param_ == nullptr) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', malloc StridedSliceGradParameter failed.";
   }
-  output_shape_ = AnfAlgo::GetOutputInferShape(kernel_node, 0);
+  output_shape_ = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
   dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
   switch (dtype_) {
     case kNumberTypeFloat32:
-      param_->data_type = kDataTypeFloat;
+      param_->data_type = ::kNumberTypeFloat32;
       break;
     default:
-      MS_LOG(ERROR) << "For '" << kernel_name_ << "', the dtype of input should be float32, but got " << dtype_;
+      MS_LOG(ERROR) << "For '" << kernel_name_ << "', the dtype of input must be float32, but got " << dtype_;
   }
   std::vector<size_t> input_shape_me = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
   (void)std::transform(input_shape_me.begin(), input_shape_me.end(), std::back_inserter(input_shape_),
                        [](const int64_t &value) { return static_cast<int>(value); });
   param_->num_axes_ = input_shape_me.size();
   param_->in_shape_length_ = input_shape_me.size();
-  std::vector<int64_t> begin_me = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, BEGIN);
+  std::vector<int64_t> begin_me = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, BEGIN);
   (void)std::transform(begin_me.begin(), begin_me.end(), std::back_inserter(begin_),
                        [](const int64_t &value) { return static_cast<int>(value); });
-  auto prim = AnfAlgo::GetCNodePrimitive(kernel_node);
+  auto prim = common::AnfAlgo::GetCNodePrimitive(kernel_node);
   MS_EXCEPTION_IF_NULL(prim);
   auto strides = prim->GetAttr(STRIDES);
-  std::vector<int64_t> strides_me = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, STRIDES);
-  std::vector<int64_t> end_me = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, END);
+  std::vector<int64_t> strides_me = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, STRIDES);
+  std::vector<int64_t> end_me = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, END);
   (void)std::transform(strides_me.begin(), strides_me.end(), std::back_inserter(strides_),
                        [](const int64_t &value) { return static_cast<int>(value); });
   (void)std::transform(end_me.begin(), end_me.end(), std::back_inserter(end_),
                        [](const int64_t &value) { return static_cast<int>(value); });
   if (strides_.size() != end_.size() || strides_.size() != output_shape_.size()) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the length of 'stride' and 'end' should be equal "
+                      << "', the length of 'stride' and 'end' must be equal "
                          "to the dimension of output, but got the length of 'stride': "
                       << strides_.size() << ", the length of 'end': " << end_.size()
                       << ", the dimension of output: " << output_shape_.size();
@@ -106,7 +106,7 @@ bool StridedSliceGradCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> 
   if (dtype_ == kNumberTypeFloat32) {
     ret = LaunchKernel<float>(inputs, outputs);
   } else {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the dtype of input should be float32, but got " << dtype_;
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the dtype of input must be float32, but got " << dtype_;
     return false;
   }
   return ret;

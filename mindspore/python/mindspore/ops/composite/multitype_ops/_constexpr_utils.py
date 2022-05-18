@@ -533,10 +533,10 @@ def _judge_order_continuous(order_sequence):
 def scalar_in_sequence(x, y):
     """Determine whether the scalar in the sequence."""
     if x is None:
-        raise ValueError("Judge scalar in tuple or list require scalar and sequence should be constant, "
+        raise ValueError("Judge scalar in tuple or list require scalar and sequence must be constant, "
                          "but the scalar is not.")
     if y is None:
-        raise ValueError("Judge scalar in tuple or list require scalar and sequence should be constant, "
+        raise ValueError("Judge scalar in tuple or list require scalar and sequence must be constant, "
                          "but the sequence is not.")
     return x in y
 
@@ -585,6 +585,7 @@ def get_stride_info_from_integer(data_shape, number):
         end_strides.append(end)
         step_strides.append(1)
     return tuple(begin_strides), tuple(end_strides), tuple(step_strides)
+
 
 @constexpr
 def get_slice_stride(index_slice, dim_size):

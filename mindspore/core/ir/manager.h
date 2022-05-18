@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -33,13 +33,13 @@
 #include "utils/signal.h"
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
+#include "utils/compact_set.h"
 #include "utils/ordered_set.h"
 #include "utils/ordered_map.h"
 #include "ir/anf.h"
 #include "ir/graph_utils.h"
 #include "utils/hashing.h"
 #include "base/base_ref.h"
-#include "api/ir/func_graph_manager.h"
 
 namespace mindspore {
 namespace change {
@@ -55,9 +55,9 @@ class FuncGraphTransaction;
 class FuncGraphManager;
 using FuncGraphManagerPtr = std::shared_ptr<FuncGraphManager>;
 
-using AnfNodeIndexSet = deprecated::api::AnfNodeIndexSet;
-// NodeUsersMap, for node B input i use node A, it will be one item in map with key: A, and value: (B, i)
-using NodeUsersMap = deprecated::api::NodeUsersMap;
+using AnfNodeIndexSet = CompactSet<std::pair<AnfNodePtr, int>>;
+using NodeUsersMap = mindspore::HashMap<AnfNodePtr, AnfNodeIndexSet, PointerHash<AnfNodePtr>>;
+
 using FuncGraphSetPair = std::pair<FuncGraphPtr, FuncGraphSet>;
 using FuncGraphSetPtr = std::shared_ptr<FuncGraphSet>;
 
@@ -259,29 +259,29 @@ class RecursiveComputer final : public DepComputer {
   void RealRecompute(FuncGraphPtr fg) override;
 };
 
-class FuncGraphJTotalComputer final : public DepComputer {
+class FuncGraphMetaFgPrimTotalComputer final : public DepComputer {
  public:
-  explicit FuncGraphJTotalComputer(const FuncGraphManager *m) : DepComputer(m) {}
-  ~FuncGraphJTotalComputer() override = default;
+  explicit FuncGraphMetaFgPrimTotalComputer(const FuncGraphManager *m) : DepComputer(m) {}
+  ~FuncGraphMetaFgPrimTotalComputer() override = default;
 
-  FuncGraphToBoolMap &j_total_analysis() { return j_total_analysis_; }
+  FuncGraphToBoolMap &meta_fg_prim_total_analysis() { return meta_fg_prim_total_analysis_; }
 
-  size_t size() const override { return j_total_analysis_.size(); }
+  size_t size() const override { return meta_fg_prim_total_analysis_.size(); }
 
-  FuncGraphToBoolMap j_total_analysis_;
+  FuncGraphToBoolMap meta_fg_prim_total_analysis_;
 
  protected:
-  void ExtraReset() override { j_total_analysis_.clear(); }
+  void ExtraReset() override { meta_fg_prim_total_analysis_.clear(); }
 
   void RealRecompute(FuncGraphPtr fg) override;
-  bool SeekJ(const FuncGraphPtr &fg, size_t seen_num);
+
+  bool SeekMetaFgPrim(const FuncGraphPtr &fg, SeenNum seen_num);
 };
 
-class MS_CORE_API FuncGraphManager : public std::enable_shared_from_this<FuncGraphManager>,
-                                     public deprecated::api::FuncGraphManager {
+class MS_CORE_API FuncGraphManager : public std::enable_shared_from_this<FuncGraphManager> {
  public:
   explicit FuncGraphManager(const std::vector<FuncGraphPtr> &roots, bool manage = true);
-  ~FuncGraphManager() {
+  virtual ~FuncGraphManager() {
     if (is_manage_) {
       RemoveRoots();
     }
@@ -298,10 +298,10 @@ class MS_CORE_API FuncGraphManager : public std::enable_shared_from_this<FuncGra
   void AddParameter(const FuncGraphPtr &fg, const AnfNodePtr &parameter);
   void InsertFrontParameter(const FuncGraphPtr &fg, const AnfNodePtr &parameter);
   void MaybeDropFuncGraphs(const FuncGraphSet &func_graphs, bool ignore_users = false);
-  bool Replace(const AnfNodePtr &old_node, const AnfNodePtr &new_node) final;
+  bool Replace(const AnfNodePtr &old_node, const AnfNodePtr &new_node);
   bool Replace(const AnfNodePtr &old_node, const AnfNodePtr &new_node, const AnfNodePtr &mask_node);
-  void SetEdge(const AnfNodePtr &node, int index, const AnfNodePtr &value) final;
-  void AddEdge(const AnfNodePtr &node, const AnfNodePtr &value) final;
+  void SetEdge(const AnfNodePtr &node, int index, const AnfNodePtr &value);
+  void AddEdge(const AnfNodePtr &node, const AnfNodePtr &value);
   void MoveAllCNodeDropGraph(const FuncGraphPtr &source, const FuncGraphPtr &target, const ScopePtr &scope);
 
   FuncGraphTransaction Transact();
@@ -317,7 +317,7 @@ class MS_CORE_API FuncGraphManager : public std::enable_shared_from_this<FuncGra
 
   NodeUsersMap &node_users() { return node_users_; }
 
-  const NodeUsersMap &node_users() const final { return node_users_; }
+  const NodeUsersMap &node_users() const { return node_users_; }
 
   FVTotalMap &free_variables_total() const;
 
@@ -334,7 +334,7 @@ class MS_CORE_API FuncGraphManager : public std::enable_shared_from_this<FuncGra
   bool recursive(const FuncGraphPtr &fg) const;
   std::shared_ptr<std::list<FuncGraphPtr>> recursive_graphs(const FuncGraphPtr &fg) const;
 
-  bool func_graph_j_total(const FuncGraphPtr &fg) const;
+  bool func_graph_meta_fg_prim_total(const FuncGraphPtr &fg) const;
 
   std::shared_ptr<Signals> signals() const { return signals_; }
 
@@ -371,7 +371,7 @@ class MS_CORE_API FuncGraphManager : public std::enable_shared_from_this<FuncGra
   std::shared_ptr<FVTotalComputer> free_variables_total_;
   std::shared_ptr<FuncGraphsUsedTotalComputer> func_graphs_used_total_;
   std::shared_ptr<RecursiveComputer> recursive_;
-  std::shared_ptr<FuncGraphJTotalComputer> j_total_;
+  std::shared_ptr<FuncGraphMetaFgPrimTotalComputer> meta_fg_prim_total_;
 
   bool is_manage_;
 };

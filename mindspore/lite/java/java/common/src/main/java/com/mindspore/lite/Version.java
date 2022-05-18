@@ -25,7 +25,6 @@ public class Version {
     static {
         System.loadLibrary("mindspore-lite-jni");
     }
-
     /**
      * Get MindSpore Lite version info.
      *

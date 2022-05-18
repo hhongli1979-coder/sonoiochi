@@ -92,13 +92,13 @@ static bool ResizeBilinear3C(const unsigned char *src, int src_width, int src_he
   if (dst_height >= (INT_MAX / 3 / dst_width)) {
     return false;
   }
-  int *data_buf = new int[2 * dst_width + 2 * dst_height];
+  int *data_buf = new int[2 * sizeof(int) * (2 * dst_width + dst_height)];
 
   int *x_offset = data_buf;
-  int *y_offset = data_buf + dst_width;
+  int *y_offset = data_buf + dst_width + dst_width;
 
-  int16_t *x_weight = reinterpret_cast<int16_t *>(data_buf + dst_width + dst_height);
-  int16_t *y_weight = reinterpret_cast<int16_t *>(x_weight + dst_width);
+  int16_t *x_weight = reinterpret_cast<int16_t *>(data_buf + dst_width);
+  int16_t *y_weight = reinterpret_cast<int16_t *>(x_weight + dst_width + dst_width + dst_height);
 
   if (!InitBilinearWeight(x_offset, x_weight, scale_width, dst_width, src_width, 3)) {
     delete[] data_buf;
@@ -185,13 +185,13 @@ static bool ResizeBilinear1C(const unsigned char *src, int src_width, int src_he
     return false;
   }
 
-  int *data_buf = new int[2 * dst_width + 2 * dst_height];
+  int *data_buf = new int[2 * sizeof(int) * (2 * dst_width + dst_height)];
 
   int *x_offset = data_buf;
-  int *y_offset = data_buf + dst_width;
+  int *y_offset = data_buf + dst_width + dst_width;
 
-  int16_t *x_weight = reinterpret_cast<int16_t *>(data_buf + dst_width + dst_height);
-  int16_t *y_weight = reinterpret_cast<int16_t *>(x_weight + dst_width);
+  int16_t *x_weight = reinterpret_cast<int16_t *>(data_buf + dst_width);
+  int16_t *y_weight = reinterpret_cast<int16_t *>(x_weight + dst_width + dst_width + dst_height);
 
   if (!InitBilinearWeight(x_offset, x_weight, scale_width, dst_width, src_width, 1)) {
     delete[] data_buf;
@@ -593,7 +593,6 @@ bool InitFromPixel(const unsigned char *data, LPixelType pixel_type, LDataType d
   } else {
     return false;
   }
-  return true;
 }
 
 bool ConvertTo(const LiteMat &src, LiteMat &dst, double scale) {
@@ -694,7 +693,6 @@ bool Crop(const LiteMat &src, LiteMat &dst, int x, int y, int w, int h) {
   } else {
     return false;
   }
-  return true;
 }
 
 static bool CheckZero(const std::vector<float> &vs) {
@@ -710,7 +708,7 @@ static bool CheckMeanAndStd(const LiteMat &src, LiteMat &dst, int channel, const
   if (mean.empty() && std.empty()) {
     return false;
   }
-  if (src.data_type_ != LDataType::FLOAT32) {
+  if (src.data_type_ != LDataType::FLOAT32 && src.data_type_ != LDataType::UINT8) {
     return false;
   }
   if (mean.size() > 0) {
@@ -741,36 +739,42 @@ bool SubStractMeanNormalize(const LiteMat &src, LiteMat &dst, const std::vector<
   if (!CheckMeanAndStd(src, dst, src.channel_, mean, std)) {
     return false;
   }
+  LiteMat src_f;
+  if (src.data_type_ == LDataType::UINT8) {
+    ConvertTo(src, src_f, 1.0);
+  } else {
+    src_f = src;
+  }
 
-  const float *src_start_p = src;
+  const float *src_start_p = src_f;
   float *dst_start_p = dst;
   if ((!mean.empty()) && std.empty()) {
-    for (int h = 0; h < src.height_; h++) {
-      for (int w = 0; w < src.width_; w++) {
-        uint32_t src_start = (h * src.width_ + w) * src.channel_;
-        for (int c = 0; c < src.channel_; c++) {
+    for (int h = 0; h < src_f.height_; h++) {
+      for (int w = 0; w < src_f.width_; w++) {
+        uint32_t src_start = (h * src_f.width_ + w) * src_f.channel_;
+        for (int c = 0; c < src_f.channel_; c++) {
           uint32_t index = src_start + c;
           dst_start_p[index] = src_start_p[index] - mean[c];
         }
       }
     }
   } else if (mean.empty() && (!std.empty())) {
-    for (int h = 0; h < src.height_; h++) {
-      for (int w = 0; w < src.width_; w++) {
-        uint32_t src_start = (h * src.width_ + w) * src.channel_;
-        for (int c = 0; c < src.channel_; c++) {
+    for (int h = 0; h < src_f.height_; h++) {
+      for (int w = 0; w < src_f.width_; w++) {
+        uint32_t src_start = (h * src_f.width_ + w) * src_f.channel_;
+        for (int c = 0; c < src_f.channel_; c++) {
           uint32_t index = src_start + c;
           dst_start_p[index] = src_start_p[index] / std[c];
         }
       }
     }
   } else if ((!mean.empty()) && (!std.empty())) {
-    for (int h = 0; h < src.height_; h++) {
-      for (int w = 0; w < src.width_; w++) {
-        uint32_t src_start = (h * src.width_ + w) * src.channel_;
-        for (int c = 0; c < src.channel_; c++) {
+    for (int h = 0; h < src_f.height_; h++) {
+      for (int w = 0; w < src_f.width_; w++) {
+        uint32_t src_start = (h * src_f.width_ + w) * src_f.channel_;
+        for (int c = 0; c < src_f.channel_; c++) {
           uint32_t index = src_start + c;
-          dst_start_p[index] = (src_start_p[index] / std[c]) - mean[c];
+          dst_start_p[index] = (src_start_p[index] - mean[c]) / std[c];
         }
       }
     }
@@ -936,7 +940,6 @@ bool Split(const LiteMat &src, std::vector<LiteMat> &mv) {
   } else {
     return false;
   }
-  return false;
 }
 
 template <typename T>
@@ -1285,7 +1288,6 @@ bool Transpose(const LiteMat &src, LiteMat &dst) {
   } else {
     return false;
   }
-  return true;
 }
 
 template <typename T>
@@ -1483,7 +1485,7 @@ void JacobiSVD(LiteMat &A, LiteMat &_W, LiteMat &V) {
 }
 
 template <typename T>
-void SVBkSb(int m, int n, int nb, LiteMat w, LiteMat u, LiteMat v, const LiteMat src2, LiteMat dst) {
+void SVBkSb(int m, int n, LiteMat w, LiteMat u, LiteMat v, const LiteMat src2, LiteMat dst) {
   T eps = DBL_EPSILON * 2;
   double thresgold = 0;
   int nm = std::min(m, n);
@@ -1522,7 +1524,6 @@ bool GetPerspectiveTransformImpl(const LiteMat &src1, const LiteMat &src2, LiteM
   int m = src1.height_;
   int m_ = m;
   int n = src1.width_;
-  int nb = src2.width_;
 
   if (m < n) {
     return false;
@@ -1540,7 +1541,7 @@ bool GetPerspectiveTransformImpl(const LiteMat &src1, const LiteMat &src2, LiteM
   JacobiSVD<double>(a, w, v);
   u = a;
 
-  SVBkSb<double>(m_, n, nb, w, u, v, src2, dst);
+  SVBkSb<double>(m_, n, w, u, v, src2, dst);
   return true;
 }
 
@@ -2032,6 +2033,48 @@ bool ResizePreserveARWithFiller(LiteMat &src, LiteMat &dst, int h, int w, float 
   (*ratioShiftWShiftH)[1] = shiftW;
   (*ratioShiftWShiftH)[2] = shiftH;
 
+  return true;
+}
+
+template <typename T>
+void HWC2CHWImpl(const T *src_ptr, T *dst_ptr, int height, int width, int channel) {
+  int stride = width * height;
+  for (int i = 0; i != stride; ++i) {
+    for (int c = 0; c != channel; ++c) {
+      dst_ptr[c * stride + i] = src_ptr[i * channel + c];
+    }
+  }
+}
+
+bool HWC2CHW(LiteMat &src, LiteMat &dst) {
+  if (src.IsEmpty()) {
+    return false;
+  }
+  if (dst.IsEmpty() || dst.width_ != src.height_ || dst.height_ != src.channel_ || dst.channel_ != src.width_ ||
+      dst.data_type_ != src.data_type_) {
+    dst.Init(src.height_, src.channel_, src.width_, src.data_type_);
+  }
+  if (src.data_type_ == LDataType::FLOAT32) {
+    HWC2CHWImpl<float>(src, dst, src.height_, src.width_, src.channel_);
+  } else if (src.data_type_ == LDataType::UINT8) {
+    HWC2CHWImpl<uint8_t>(src, dst, src.height_, src.width_, src.channel_);
+  } else if (src.data_type_ == LDataType::INT16) {
+    HWC2CHWImpl<int16_t>(src, dst, src.height_, src.width_, src.channel_);
+  } else if (src.data_type_ == LDataType::INT32) {
+    HWC2CHWImpl<int32_t>(src, dst, src.height_, src.width_, src.channel_);
+  } else if (src.data_type_ == LDataType::INT64) {
+    HWC2CHWImpl<int64_t>(src, dst, src.height_, src.width_, src.channel_);
+  } else if (src.data_type_ == LDataType::UINT16) {
+    HWC2CHWImpl<uint16_t>(src, dst, src.height_, src.width_, src.channel_);
+  } else if (src.data_type_ == LDataType::UINT32) {
+    HWC2CHWImpl<uint32_t>(src, dst, src.height_, src.width_, src.channel_);
+  } else if (src.data_type_ == LDataType::UINT64) {
+    HWC2CHWImpl<uint64_t>(src, dst, src.height_, src.width_, src.channel_);
+  } else if (src.data_type_ == LDataType::DOUBLE) {
+    HWC2CHWImpl<double>(src, dst, src.height_, src.width_, src.channel_);
+  } else {
+    return false;
+  }
   return true;
 }
 

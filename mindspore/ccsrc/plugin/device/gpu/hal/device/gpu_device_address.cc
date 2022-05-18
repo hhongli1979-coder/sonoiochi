@@ -29,7 +29,7 @@
 #include "debug/debugger/debugger.h"
 #endif
 #ifdef ENABLE_DUMP_IR
-#include "debug/rdr/running_data_recorder.h"
+#include "include/common/debug/rdr/recorder_manager.h"
 #endif
 
 namespace mindspore {
@@ -185,14 +185,14 @@ GPUDeviceAddress::~GPUDeviceAddress() { ClearDeviceMemory(); }
 #ifdef ENABLE_DEBUGGER
 bool GPUDeviceAddress::LoadMemToHost(const std::string &tensor_name, int execution_order, const std::string &host_fmt,
                                      const ShapeVector &host_shape, TypeId host_type, size_t slot, bool keep_prev,
-                                     uint32_t root_graph_id) const {
+                                     uint32_t root_graph_id, bool force_update, bool) const {
   bool ret = false;
   if (size_ == 0) {
     return true;
   }
 
   MS_EXCEPTION_IF_NULL(Debugger::GetInstance());
-  if (Debugger::GetInstance()->TensorExistsInCurrent(tensor_name)) {
+  if (Debugger::GetInstance()->TensorExistsInCurrent(tensor_name) && !force_update) {
     MS_LOG(INFO) << tensor_name << " already loaded for this step so not loading it again.";
     return true;
   }
@@ -219,6 +219,7 @@ bool GPUDeviceAddress::LoadMemToHost(const std::string &tensor_name, int executi
   tensor_data->SetType((unsigned int)host_type);
   tensor_data->SetShape(out_tensor->shape());
   tensor_data->SetRootGraphId(root_graph_id);
+  tensor_data->SetFormat(host_fmt);
   ret = Debugger::GetInstance()->LoadNewTensor(tensor_data, keep_prev);
   MS_LOG(INFO) << "E2E tensor name is " << tensor_name;
   return ret;

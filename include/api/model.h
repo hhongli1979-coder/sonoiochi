@@ -33,6 +33,9 @@
 namespace mindspore {
 class ModelImpl;
 class Metrics;
+class Net;
+class Node;
+class Expr;
 
 namespace dataset {
 class Dataset;
@@ -45,6 +48,59 @@ class MS_API Model {
   Model(const Model &) = delete;
   void operator=(const Model &) = delete;
 
+  /// \brief Build a model from model buffer so that it can run on a device. Only valid for Lite.
+  ///
+  /// \param[in] model_data Define the buffer read from a model file.
+  /// \param[in] data_size Define bytes number of model buffer.
+  /// \param[in] model_type Define The type of model file. Options: ModelType::kMindIR, ModelType::kOM. Only
+  /// ModelType::kMindIR is valid for Lite.
+  /// \param[in] model_context Define the context used to store options during execution.
+  ///
+  /// \return Status.
+  Status Build(const void *model_data, size_t data_size, ModelType model_type,
+               const std::shared_ptr<Context> &model_context = nullptr);
+
+  /// \brief Load and build a model from model buffer so that it can run on a device. Only valid for Lite.
+  ///
+  /// \param[in] model_path Define the model path.
+  /// \param[in] model_type Define The type of model file. Options: ModelType::kMindIR, ModelType::kOM. Only
+  /// ModelType::kMindIR is valid for Lite.
+  /// \param[in] model_context Define the context used to store options during execution.
+  ///
+  /// \return Status.
+  Status Build(const std::string &model_path, ModelType model_type,
+               const std::shared_ptr<Context> &model_context = nullptr);
+
+  /// \brief Build a model from model buffer so that it can run on a device. Only valid for Lite.
+  ///
+  /// \param[in] model_data Define the buffer read from a model file.
+  /// \param[in] data_size Define bytes number of model buffer.
+  /// \param[in] model_type Define The type of model file. Options: ModelType::kMindIR, ModelType::kOM. Only
+  /// ModelType::kMindIR is valid for Lite.
+  /// \param[in] model_context Define the context used to store options during execution.
+  /// \param[in] dec_key Define the key used to decrypt the ciphertext model. The key length is 16.
+  /// \param[in] dec_mode Define the decryption mode. Options: AES-GCM.
+  /// \param[in] cropto_lib_path Define the openssl library path.
+  ///
+  /// \return Status.
+  Status Build(const void *model_data, size_t data_size, ModelType model_type,
+               const std::shared_ptr<Context> &model_context, const Key &dec_key, const std::string &dec_mode,
+               const std::string &cropto_lib_path);
+
+  /// \brief Load and build a model from model buffer so that it can run on a device. Only valid for Lite.
+  ///
+  /// \param[in] model_path Define the model path.
+  /// \param[in] model_type Define The type of model file. Options: ModelType::kMindIR, ModelType::kOM. Only
+  /// ModelType::kMindIR is valid for Lite.
+  /// \param[in] model_context Define the context used to store options during execution.
+  /// \param[in] dec_key Define the key used to decrypt the ciphertext model. The key length is 16.
+  /// \param[in] dec_mode Define the decryption mode. Options: AES-GCM.
+  /// \param[in] cropto_lib_path Define the openssl library path.
+  ///
+  /// \return Status.
+  Status Build(const std::string &model_path, ModelType model_type, const std::shared_ptr<Context> &model_context,
+               const Key &dec_key, const std::string &dec_mode, const std::string &cropto_lib_path);
+
   /// \brief Builds a model
   ///
   /// \param[in] graph GraphCell is a derivative of Cell. Cell is not available currently. GraphCell can be constructed
@@ -56,12 +112,23 @@ class MS_API Model {
   Status Build(GraphCell graph, const std::shared_ptr<Context> &model_context = nullptr,
                const std::shared_ptr<TrainCfg> &train_cfg = nullptr);
 
+  /// \brief Build train model
+  ///
+  /// \param[in] graph A forward network
+  /// \param[in] optimizer An optimizer node
+  /// \param[in] inputs Inputs expression for the trained network (ex: input, label )
+  /// \param[in] model_contex A context used to store options during execution.
+  /// \param[in] train_cfg A config used by training
+  /// \return Status
+
+  Status Build(GraphCell graph, Node *optimizer, std::vector<Expr *> inputs,
+               const std::shared_ptr<Context> &model_context, const std::shared_ptr<TrainCfg> &train_cfg);
   /// \brief Builds a Transfer Learning model where the backbone weights are fixed and the head weights are trainable
   ///
   /// \param[in] backbone The static, non-learnable part of the graph
   /// \param[in] head The trainable part of the graph
   /// \param[in] context A context used to store options during execution
-  /// \param[in] cfg A config used by training
+  /// \param[in] train_cfg A config used by training
   ///
   /// \return Status
   Status BuildTransferLearning(GraphCell backbone, GraphCell head, const std::shared_ptr<Context> &context,
@@ -94,6 +161,14 @@ class MS_API Model {
   Status Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs,
                  const MSKernelCallBack &before = nullptr, const MSKernelCallBack &after = nullptr);
 
+  /// \brief Inference model.
+  ///
+  /// \param[in] before CallBack before predict.
+  /// \param[in] after CallBack after predict.
+  ///
+  /// \return Status.
+  Status Predict(const MSKernelCallBack &before = nullptr, const MSKernelCallBack &after = nullptr);
+
   /// \brief Train model by step.
   ///
   /// \param[in] before CallBack before predict.
@@ -106,7 +181,6 @@ class MS_API Model {
   ///
   /// \param[in] inputs A vector where model inputs are arranged in sequence.
   /// \param[out] outputs Which is a pointer to a vector. The model outputs are filled in the container in sequence.
-  /// \param[in] whether to use data preprocess in model.
   /// \param[in] before CallBack before predict.
   /// \param[in] after CallBack after predict.
   ///
@@ -158,7 +232,7 @@ class MS_API Model {
 
   /// \brief update gradient tensors of the model.
   ///
-  /// \param[in] inputs A vector new gradients.
+  /// \param[in] gradients A vector new gradients.
   /// \return Status of operation
   Status ApplyGradients(const std::vector<MSTensor> &gradients);
 
@@ -169,18 +243,18 @@ class MS_API Model {
 
   /// \brief update weights tensors of the model.
   ///
-  /// \param[in] inputs A vector new weights.
+  /// \param[in] new_weights A vector new weights.
   /// \return Status of operation
   Status UpdateFeatureMaps(const std::vector<MSTensor> &new_weights);
 
-    /// \brief Obtains optimizer params tensors of the model.
+  /// \brief Obtains optimizer params tensors of the model.
   ///
   /// \return The vector that includes all params tensors.
   std::vector<MSTensor> GetOptimizerParams() const;
 
   /// \brief update the optimizer parameters
   ///
-  /// \param[in] inputs A vector new optimizer params.
+  /// \param[in] params A vector new optimizer params.
   /// \return Status of operation
   Status SetOptimizerParams(const std::vector<MSTensor> &params);
 
@@ -232,7 +306,7 @@ class MS_API Model {
 
   /// \brief Bind GLTexture2D object to cl Memory.
   ///
-  /// \param[in] inputGlTexture The input GLTexture id for Model.
+  /// \param[in] inputGLTexture The input GLTexture id for Model.
   /// \param[in] outputGLTexture The output GLTexture id for Model.
   ///
   /// \return Status of operation.
@@ -253,35 +327,6 @@ class MS_API Model {
   Status Train(int epochs, std::shared_ptr<dataset::Dataset> ds, std::vector<TrainCallBack *> cbs);
   Status Evaluate(std::shared_ptr<dataset::Dataset> ds, std::vector<TrainCallBack *> cbs);
 
-  /// \brief Build a model from model buffer so that it can run on a device. Only valid for Lite.
-  ///
-  /// \param[in] model_data Define the buffer read from a model file.
-  /// \param[in] size Define bytes number of model buffer.
-  /// \param[in] model_type Define The type of model file. Options: ModelType::kMindIR, ModelType::kOM. Only
-  /// ModelType::kMindIR is valid for Lite.
-  /// \param[in] model_context Define the context used to store options during execution.
-  /// \param[in] dec_key Define the key used to decrypt the ciphertext model. The key length is 16, 24, or 32.
-  /// \param[in] dec_mode Define the decryption mode. Options: AES-GCM, AES-CBC.
-  ///
-  /// \return Status.
-  inline Status Build(const void *model_data, size_t data_size, ModelType model_type,
-                      const std::shared_ptr<Context> &model_context = nullptr, const Key &dec_key = {},
-                      const std::string &dec_mode = kDecModeAesGcm);
-
-  /// \brief Load and build a model from model buffer so that it can run on a device. Only valid for Lite.
-  ///
-  /// \param[in] model_path Define the model path.
-  /// \param[in] model_type Define The type of model file. Options: ModelType::kMindIR, ModelType::kOM. Only
-  /// ModelType::kMindIR is valid for Lite.
-  /// \param[in] model_context Define the context used to store options during execution.
-  /// \param[in] dec_key Define the key used to decrypt the ciphertext model. The key length is 16, 24, or 32.
-  /// \param[in] dec_mode Define the decryption mode. Options: AES-GCM, AES-CBC.
-  ///
-  /// \return Status.
-  inline Status Build(const std::string &model_path, ModelType model_type,
-                      const std::shared_ptr<Context> &model_context = nullptr, const Key &dec_key = {},
-                      const std::string &dec_mode = kDecModeAesGcm);
-
  private:
   friend class Serialization;
   // api without std::string
@@ -291,11 +336,10 @@ class MS_API Model {
   std::vector<MSTensor> GetOutputsByNodeName(const std::vector<char> &node_name);
   Status LoadConfig(const std::vector<char> &config_path);
   Status UpdateConfig(const std::vector<char> &section, const std::pair<std::vector<char>, std::vector<char>> &config);
-  Status Build(const void *model_data, size_t data_size, ModelType model_type,
-               const std::shared_ptr<Context> &model_context, const Key &dec_key, const std::vector<char> &dec_mode);
+  Status Build(const std::vector<char> &model_path, ModelType model_type,
+               const std::shared_ptr<Context> &model_context);
   Status Build(const std::vector<char> &model_path, ModelType model_type, const std::shared_ptr<Context> &model_context,
-               const Key &dec_key, const std::vector<char> &dec_mode);
-
+               const Key &dec_key, const std::string &dec_mode, const std::vector<char> &cropto_lib_path);
   std::shared_ptr<ModelImpl> impl_;
 };
 
@@ -321,14 +365,15 @@ Status Model::UpdateConfig(const std::string &section, const std::pair<std::stri
   return UpdateConfig(StringToChar(section), config_pair);
 }
 
-Status Model::Build(const void *model_data, size_t data_size, ModelType model_type,
-                    const std::shared_ptr<Context> &model_context, const Key &dec_key, const std::string &dec_mode) {
-  return Build(model_data, data_size, model_type, model_context, dec_key, StringToChar(dec_mode));
+inline Status Model::Build(const std::string &model_path, ModelType model_type,
+                           const std::shared_ptr<Context> &model_context, const Key &dec_key,
+                           const std::string &dec_mode, const std::string &cropto_lib_path) {
+  return Build(StringToChar(model_path), model_type, model_context, dec_key, dec_mode, StringToChar(cropto_lib_path));
 }
 
-Status Model::Build(const std::string &model_path, ModelType model_type, const std::shared_ptr<Context> &model_context,
-                    const Key &dec_key, const std::string &dec_mode) {
-  return Build(StringToChar(model_path), model_type, model_context, dec_key, StringToChar(dec_mode));
+inline Status Model::Build(const std::string &model_path, ModelType model_type,
+                           const std::shared_ptr<Context> &model_context) {
+  return Build(StringToChar(model_path), model_type, model_context);
 }
 }  // namespace mindspore
 #endif  // MINDSPORE_INCLUDE_API_MODEL_H

@@ -8,7 +8,7 @@ mindspore.dataset
 
 大多数数据集可以通过指定参数 `cache` 启用缓存服务，以提升整体数据处理效率。
 请注意Windows平台上还不支持缓存服务，因此在Windows上加载和处理数据时，请勿使用。更多介绍和限制，
-请参考 `Single-Node Tensor Cache <https://www.mindspore.cn/docs/programming_guide/zh-CN/master/cache.html>`_。
+请参考 `Single-Node Tensor Cache <https://www.mindspore.cn/tutorials/experts/zh-CN/master/dataset/cache.html>`_。
 
 在API示例中，常用的模块导入方法如下：
 
@@ -73,7 +73,6 @@ mindspore.dataset
     mindspore.dataset.AmazonReviewDataset
     mindspore.dataset.CLUEDataset
     mindspore.dataset.CoNLL2000Dataset
-    mindspore.dataset.CSVDataset
     mindspore.dataset.DBpediaDataset
     mindspore.dataset.EnWik9Dataset
     mindspore.dataset.IMDBDataset
@@ -110,6 +109,7 @@ mindspore.dataset
 
     mindspore.dataset.CSVDataset
     mindspore.dataset.MindDataset
+    mindspore.dataset.OBSMindDataset
     mindspore.dataset.TFRecordDataset
 
 用户自定义
@@ -130,7 +130,7 @@ mindspore.dataset
 
 .. mscnautosummary::
     :toctree: dataset
-    
+
     mindspore.dataset.GraphData
 
 
@@ -169,5 +169,6 @@ mindspore.dataset
     mindspore.dataset.deserialize
     mindspore.dataset.serialize
     mindspore.dataset.show
+    mindspore.dataset.sync_wait_for_dataset
     mindspore.dataset.utils.imshow_det_bbox
     mindspore.dataset.zip

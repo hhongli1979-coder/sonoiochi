@@ -21,8 +21,9 @@
 
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "utils/tensor_construct_utils.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -45,22 +46,28 @@ abstract::TupleShapePtr ApplyAdadeltaInferShape(const PrimitivePtr &primitive,
   // var and accum must have the same shape when is not dynamic
   if (!var_shape_ptr->IsDynamic() && !accum_shape_ptr->IsDynamic()) {
     if (*var_shape != *accum_shape) {
-      MS_EXCEPTION(ValueError) << prim_name << " evaluator arg accum shape " << accum_shape->ToString()
-                               << " are not consistent with var shape " << var_shape->ToString();
+      MS_EXCEPTION(ValueError)
+        << "For '" << prim_name
+        << "', 'var' and 'accum' must have the same shape when is not dynamic. But got 'var' shape: "
+        << var_shape->ToString() << ", 'accum' shape: " << accum_shape->ToString() << ".";
     }
   }
   // var and accum update must have the same shape when is not dynamic
   if (!var_shape_ptr->IsDynamic() && !accum_update_shape_ptr->IsDynamic()) {
     if (*var_shape != *accum_update_shape) {
-      MS_EXCEPTION(ValueError) << prim_name << " evaluator arg accum update shape " << accum_update_shape->ToString()
-                               << " are not consistent with var shape " << var_shape->ToString();
+      MS_EXCEPTION(ValueError)
+        << "For '" << prim_name
+        << "', 'var' and 'accum_update' must have the same shape when is not dynamic. But got 'var' shape: "
+        << var_shape->ToString() << ", 'accum_update' shape: " << accum_update_shape->ToString() << ".";
     }
   }
   // var and grad must have the same shape when is not dynamic
   if (!var_shape_ptr->IsDynamic() && !grad_shape_ptr->IsDynamic()) {
     if (*var_shape != *grad_shape) {
-      MS_EXCEPTION(ValueError) << prim_name << " evaluator arg grad shape " << grad_shape->ToString()
-                               << " are not consistent with var shape " << var_shape->ToString();
+      MS_EXCEPTION(ValueError)
+        << "For '" << prim_name
+        << "', 'var' and 'grad' must have the same shape when is not dynamic. But got 'var' shape: "
+        << var_shape->ToString() << ", 'grad' shape: " << grad_shape->ToString() << ".";
     }
   }
   const int64_t kShapeSize = 1;
@@ -121,6 +128,8 @@ TuplePtr ApplyAdadeltaInferType(const PrimitivePtr &primitive, const std::vector
   return std::make_shared<Tuple>(std::vector<TypePtr>{var_type, accum_type, accum_update_type});
 }
 }  // namespace
+
+MIND_API_OPERATOR_IMPL(ApplyAdadelta, BaseOperator);
 AbstractBasePtr ApplyAdadeltaInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                    const std::vector<AbstractBasePtr> &input_args) {
   auto infer_type = ApplyAdadeltaInferType(primitive, input_args);

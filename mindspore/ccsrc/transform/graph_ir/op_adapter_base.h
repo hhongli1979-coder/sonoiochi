@@ -24,23 +24,13 @@
 #include <sstream>
 
 #include "utils/hash_map.h"
-#include "transform/graph_ir/util.h"
+#include "include/transform/graph_ir/util.h"
 #include "ir/anf.h"
 #include "ir/primitive.h"
 #include "ir/value.h"
-#include "transform/graph_ir/types.h"
-#ifdef ENABLE_D
-#ifdef OPEN_SOURCE
-#include "graph/types.h"
-#endif
-#endif
-
+#include "include/transform/graph_ir/types.h"
 #include "graph/operator_reg.h"
-#ifdef OPEN_SOURCE
-#include "ge/client/ge_api.h"
-#else
 #include "external/ge/ge_api.h"
-#endif
 #include "graph/tensor.h"
 
 namespace ge {
@@ -64,21 +54,6 @@ namespace mindspore {
 namespace transform {
 using CusOperatorPtr = std::shared_ptr<ge::CustomOperator>;
 using CustomOperator = ge::CustomOperator;
-
-struct OutHandler {
-  OperatorPtr op;
-  std::string out;
-  AnfNodePtr node;
-  OutHandler() : op(nullptr), out(""), node(nullptr) {}
-  OutHandler(const OperatorPtr &op, const std::string out, const AnfNodePtr &node = nullptr)
-      : op(op), out(out), node(node) {}
-};
-
-struct ControlEdge {
-  OperatorPtr src_op;
-  OperatorPtr dest_op;
-};
-
 using AttrFunc = std::function<void(OperatorPtr, ValuePtr)>;
 using OutputFunc = std::function<OutHandler(OperatorPtr)>;
 using InputOpFunc = std::function<void(OperatorPtr, OperatorPtr)>;
@@ -88,7 +63,10 @@ using DynInputOpFunc = std::function<void(OperatorPtr, unsigned int, OperatorPtr
 using DynInputHandleFunc = std::function<void(OperatorPtr, unsigned int, OutHandler)>;
 using UpdateOutputDescFunc = std::function<void(OperatorPtr, GeTensorDesc)>;
 using CreateDynOutputOpFunc = std::function<void(OperatorPtr, unsigned int)>;
+using UpdateDynOutputDescFunc = std::function<void(OperatorPtr, unsigned int, GeTensorDesc)>;
+using SubGraphFunc = std::function<void(OperatorPtr, DfGraphPtr)>;
 using CreateDynSubGraphFunc = std::function<void(OperatorPtr, unsigned int)>;
+
 using DynSubGraphFunc = std::function<void(OperatorPtr, unsigned int, DfGraphPtr)>;
 
 struct AttrDesc {
@@ -110,6 +88,11 @@ struct DynInputDesc {
   DynInputHandleFunc set_handle;
 };
 
+struct SubGraphDesc {
+  std::string name;
+  SubGraphFunc set_subgraph;
+};
+
 struct DynSubGraphDesc {
   std::string name;
   CreateDynSubGraphFunc create_dyn_subgraph;
@@ -124,6 +107,7 @@ struct OutputDesc {
 struct DynOutputDesc {
   std::string name;
   CreateDynOutputOpFunc create_dyn_output;
+  UpdateDynOutputDescFunc update_dyn_output_desc;
 };
 
 class BaseOpAdapter {
@@ -131,7 +115,10 @@ class BaseOpAdapter {
   virtual ~BaseOpAdapter() {}
   virtual OperatorPtr generate(const AnfNodePtr &anf) = 0;
   virtual OperatorPtr generate(const std::string &type) { return std::make_shared<ge::Operator>(type); }
-  virtual int setSubgraph(const OperatorPtr &op, int index, std::shared_ptr<std::vector<DfGraph>> branches) = 0;
+  virtual OperatorPtr generateDynOutputOp(const AnfNodePtr &anf) { return nullptr; }
+  virtual void setDynamicOutputNum(const OperatorPtr &op, size_t dyn_output_size) { return; }
+  virtual int setSubgraph(const OperatorPtr &op, std::shared_ptr<std::vector<DfGraph>> subgraphs) = 0;
+  virtual int setSubgraph(const OperatorPtr &op, int index, const std::shared_ptr<std::vector<DfGraph>> &branches) = 0;
   virtual int setInput(const OperatorPtr &op, int index, const OperatorPtr &input) = 0;
   virtual int setInput(const OperatorPtr &op, int index, const OutHandler &handle) = 0;
   virtual int setInput(const OperatorPtr &op, int index,
@@ -155,6 +142,7 @@ class BaseOpAdapter {
   virtual const mindspore::HashMap<unsigned int, AttrDesc> &getInputAttrMap() = 0;
   virtual const mindspore::HashMap<int, DynInputDesc> &getDynInputMap() = 0;
   virtual const mindspore::HashMap<int, OutputDesc> &getOutputMap() = 0;
+  virtual const mindspore::HashMap<int, SubGraphDesc> &getSubgraphMap() = 0;
   virtual const mindspore::HashMap<int, DynSubGraphDesc> &getDynSubgraphMap() = 0;
   void AddAttrToDrawGraph(const std::string &attr_str) { attrs_vec_.push_back(attr_str); }
   const std::vector<std::string> &GetAttrsFromDrawGraph() const { return attrs_vec_; }

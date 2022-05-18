@@ -17,6 +17,8 @@
 from copy import copy
 import numbers
 import numpy as np
+from mindspore import log as logger
+from mindspore.log import _LogActionOnce
 from .._c_expression import ParamInfo
 from . import dtype as mstype
 from .. import context
@@ -27,7 +29,8 @@ from .._checkparam import Validator
 from .._c_expression import Tensor as Tensor_
 from ..parallel._tensor import _get_slice_index
 from ..parallel._auto_parallel_context import auto_parallel_context
-from ..parallel._ps_context import _is_role_worker, _is_role_pserver, _is_role_sched, _clone_hash_table, _is_fl_mode
+from ..parallel._ps_context import _is_role_worker, _is_role_pserver, _is_role_sched, _clone_hash_table,\
+                                   _is_fl_mode, _enable_distributed_mindrt
 from ..parallel._ps_context import _reinsert_hash_table_size
 from ..parallel._ps_context import _insert_weight_init_info, _insert_accumu_init_info
 from .seed import _get_global_and_op_seed
@@ -76,8 +79,9 @@ class Parameter(Tensor_):
         compiling for auto-parallel. Call `init_data` will return a Tensor Parameter with initialized data.
         If there is an operator in the network that requires part of the inputs to be Parameter,
         then the Parameters as this part of the inputs are not allowed to be cast.
-        It is recommended to use the default value of `name` when initialize a parameter as one attribute of a cell,
-        otherwise, the parameter name may be different from expected.
+        Give each `Parameter` a unique name to facilitate subsequent operations and updates.
+        If there are two or more `Parameter` objects with the same name in a network,
+        will be prompted to set a unique name when defining.
 
     Args:
         default_input (Union[Tensor, int, float, numpy.ndarray, list]): Parameter data,
@@ -206,16 +210,17 @@ class Parameter(Tensor_):
         else:
             raise TypeError(f"The type of the argument 'default_input' must be in ['Tensor', 'int', 'float',"
                             f" 'numpy.ndarray', 'list']. But got type {type(default_input)}.")
+        self.param_info.parameter_shape = self.shape
 
     def __deepcopy__(self, memodict):
         new_obj = Parameter(self)
         new_obj.name = self.name
-        new_obj._inited_param = self._inited_param  # pylint: disable=W0212
+        new_obj._inited_param = self._inited_param
         return new_obj
 
     @staticmethod
     def _get_base_class(input_class):
-        input_class_name = f'Parameter{input_class.__name__}'
+        input_class_name = Parameter.__name__
         if input_class_name in Parameter.__base_type__:
             new_type = Parameter.__base_type__[input_class_name]
         else:
@@ -224,19 +229,28 @@ class Parameter(Tensor_):
         return new_type
 
     @staticmethod
+    def _not_init_data():
+        is_worker_or_server = (_is_role_worker() or _is_role_pserver()) and not _enable_distributed_mindrt()
+        if not _is_fl_mode() and (is_worker_or_server or _is_role_sched() or _is_in_parallel_mode()):
+            return true
+        return false
+
+    @staticmethod
     def _get_parameter_new_args(data):
         """Set `set_data` of current `Parameter`."""
         if isinstance(data, bool):
             raise ValueError('Parameter data can not be `bool`')
-        if isinstance(data, Tensor) and data.has_init:
-            if not _is_fl_mode():
-                if _is_in_parallel_mode() or _is_role_worker() or _is_role_sched() or _is_role_pserver():
-                    # do not init data while in auto parallel.
-                    return (Tensor, None, data.dtype, data.shape, data.init)
-            data = data.init_data().asnumpy()
-        elif isinstance(data, Tensor):
-            # make a copy of Tensor to init the parameter
-            return (Tensor, data.asnumpy(),)
+        if isinstance(data, Tensor):
+            if not data.has_init:
+                # make a copy of Tensor to init the parameter.
+                return (Tensor, data.asnumpy())
+
+            is_worker_or_server = (_is_role_worker() or _is_role_pserver()) and not _enable_distributed_mindrt()
+            not_init_data = not _is_fl_mode() and (is_worker_or_server or _is_role_sched() or _is_in_parallel_mode())
+            if not_init_data:
+                # do not init data while in auto parallel.
+                return (Tensor, None, data.dtype, data.shape, data.init)
+            return (Tensor, data.init_data())
         if isinstance(data, int):
             return (Tensor, data, mstype.int32)
         if isinstance(data, float):
@@ -511,10 +525,42 @@ class Parameter(Tensor_):
         new_param.param_info = self.param_info
         return new_param
 
+    @_LogActionOnce(logger=logger, key='add_pipeline_stage')
     def add_pipeline_stage(self, stage):
+        logger.warning(f"This interface may be deleted in the future.")
         if not isinstance(stage, int) or stage < 0:
             raise TypeError("`stage` must be a positive number of int type")
         self._pipeline_stage_list.append(stage)
+
+    def _raise_type_error(self, incoming):
+        raise TypeError(f"Incoming Parameter dtype can not be converted to current dtype implicitly. "
+                        f"Current dtype is {self.dtype}, and incoming is {incoming}. "
+                        f"Use .set_dtype(xxx) to change the dtype.")
+
+    @staticmethod
+    def _set_data_check_input_valid(current_shape, data_shape, current_tensor_is_init,
+                                    incoming_tensor_is_init, slice_shape=False):
+        if incoming_tensor_is_init and not current_tensor_is_init:
+            raise TypeError("The original tensor data is initialized, but the argument 'data' is not initialized."
+                            "Please initialize 'data' before call this method.")
+        if tuple(current_shape) != tuple(data_shape):
+            # If Slice create Parameter shape can be change.
+            if not slice_shape:
+                raise ValueError(f"Can not change the shape of Parameter which has been initialized."
+                                 f" Current shape is {current_shape}, and incoming is {data_shape}.")
+
+    @staticmethod
+    def _from_tensor(tensor, *args, **kwargs):
+        """Create a `Parameter` that data is shared from a `Tensor`."""
+        if not isinstance(tensor, Tensor_):
+            raise TypeError(f"The type of input must be Tensor, but got {type(tensor)}.")
+        param = Tensor_.__new__(Parameter)
+        Tensor_.__init__(param, tensor)
+        param.init = None
+        param.init_mode = None
+        param.is_default_input_init = False
+        Parameter.__init__(param, tensor, *args, **kwargs)
+        return param
 
     def set_data(self, data, slice_shape=False):
         """
@@ -528,35 +574,25 @@ class Parameter(Tensor_):
         Returns:
             Parameter, the parameter after set data.
         """
-        def raise_type_error(incoming):
-            raise TypeError(f"Incoming Parameter dtype can not be converted to current dtype implicitly. "
-                            f"Current dtype is {self.dtype}, and incoming is {incoming}. "
-                            f"Use .set_dtype(xxx) to change the dtype.")
-
         if not isinstance(data, (Tensor, int, float)):
             raise TypeError(f"Parameter data must be [`Tensor`, `int`, `float`] or a kind of `Tensor` "
                             f"(like `Tensor`). But with type {type(data)}.")
         if isinstance(data, (int, float)):
             if self.dtype in mstype.int_type and isinstance(data, float):
-                raise_type_error(mstype.float_)
+                self._raise_type_error(mstype.float_)
             data = Tensor(data, self.dtype)
         # both not init.
         incoming_tensor_is_init = isinstance(data, Tensor) and not data.has_init
         current_tensor_is_init = isinstance(self, Tensor) and not self.has_init
-
-        if incoming_tensor_is_init and not current_tensor_is_init:
-            raise TypeError("The original tensor data is initialized, but the argument 'data' is not initialized."
-                            "Please initialize 'data' before call this method.")
-        if tuple(self.shape) != tuple(data.shape):
-            # If Slice create Parameter shape can be change.
-            if not slice_shape:
-                raise ValueError(f"Can not change the shape of Parameter which has been initialized."
-                                 f" Current shape is {self.shape}, and incoming is {data.shape}.")
+        Parameter._set_data_check_input_valid(self.shape, data.shape, current_tensor_is_init, incoming_tensor_is_init,
+                                              slice_shape)
         if self.dtype != data.dtype:
             if mstype.implicit_conversion_seq[self.dtype] < mstype.implicit_conversion_seq[data.dtype]:
-                raise_type_error(data.dtype)
+                self._raise_type_error(data.dtype)
             else:
                 from mindspore.ops import functional as F
+                if isinstance(data, Tensor) and data.init is not None:
+                    data.init_data()
                 data = F.cast(data, self.dtype)
         if isinstance(data, Tensor) and data.has_init:
             # The parameter has been initialized, directly update by the data
@@ -572,7 +608,9 @@ class Parameter(Tensor_):
         self.sliced = slice_shape
         return self
 
-    def _get_init_data_args(self, layout=None):
+    @staticmethod
+    def _get_init_data_args(layout=None):
+        """Get the data layout args."""
         init_data_args = ()
         if layout:
             if not isinstance(layout, tuple):
@@ -623,7 +661,7 @@ class Parameter(Tensor_):
 
         init_data_args = self._get_init_data_args(layout)
 
-        if _is_role_pserver():
+        if _is_role_pserver() and not _enable_distributed_mindrt():
             return self
 
         if self.init_in_server and self.is_param_ps and isinstance(self.init_mode, Tensor) and \
@@ -657,8 +695,9 @@ class ParameterTuple(tuple):
         names = set()
         for x in data:
             if not isinstance(x, Parameter):
-                raise TypeError(f"ParameterTuple input should be `Parameter` collection."
-                                f"But got a {type(iterable)}, {iterable}")
+                raise TypeError(f"For ParameterTuple initialization, "
+                                f"ParameterTuple input should be 'Parameter' collection, "
+                                f"but got a {type(iterable)}. ")
             if id(x) not in ids:
                 if x.name in names:
                     raise ValueError("The value {} , its name '{}' already exists. "

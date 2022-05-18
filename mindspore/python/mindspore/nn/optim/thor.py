@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -31,7 +31,6 @@ from mindspore.nn.wrap import DistributedGradReducer
 from mindspore.train.train_thor.convert_utils import ConvertNetUtils
 from mindspore.parallel._auto_parallel_context import auto_parallel_context
 
-
 # Enumerates types of Layer
 Other = -1
 Conv = 1
@@ -59,6 +58,7 @@ def _tensor_run_opt_ext(opt, momentum, learning_rate, gradient, weight, moment):
     success = True
     success = F.depend(success, opt(weight, moment, learning_rate, gradient, momentum))
     return success
+
 
 IS_ENABLE_GLOBAL_NORM = False
 GRADIENT_CLIP_TYPE = 1
@@ -100,6 +100,7 @@ def clip_gradient(enable_clip_grad, gradients):
             gradients = hyper_map_op(F.partial(clip_grad, GRADIENT_CLIP_TYPE, GRADIENT_CLIP_VALUE), gradients)
     return gradients
 
+
 C0 = 16
 
 
@@ -107,11 +108,11 @@ def _check_param(momentum, frequency, lr, cls_name):
     """Check param."""
     Validator.check_value_type("momentum", momentum, [float], cls_name)
     if isinstance(momentum, float) and momentum < 0.0:
-        raise ValueError("For 'thor', the argument 'momentum' should be at least 0.0, "
+        raise ValueError("For 'thor', the argument 'momentum' must be at least 0.0, "
                          "but got 'momentum' {}.".format(momentum))
     Validator.check_value_type("frequency", frequency, [int], cls_name)
     if isinstance(frequency, int) and frequency < 2:
-        raise ValueError("For 'thor', the argument 'frequency' should be at least 2, "
+        raise ValueError("For 'thor', the argument 'frequency' must be at least 2, "
                          "but got 'frequency' {}.".format(frequency))
     Validator.check_value_type("learning rate", lr, [Tensor], cls_name)
 
@@ -257,19 +258,29 @@ def thor(net, learning_rate, damping, momentum, weight_decay=0.0, loss_scale=1.0
     The updating formulas are as follows,
 
     .. math::
-        \begin{array}{ll} \\
-            A_i = a_i{a_i}^T \\
-            G_i = D_{s_i}{ D_{s_i}}^T \\
-            m_i = \beta * m_i + ({G_i^{(k)}}+\lambda I)^{-1}) g_i ({\overline A_{i-1}^{(k)}}+\lambda I)^{-1} \\
-            w_i = w_i - \alpha * m_i \\
+        \begin{array}{ll}
+          & \textbf{Parameter:} \: \text{the learning rate } \gamma\text{, the damping parameter }\lambda \\
+          & \textbf{Init:} \: \lambda \leftarrow 0 \\
+          & A_{i-1}=\mathbb{E}\left[a_{i-1} a_{i-1}^{T}\right] \\
+          & G_{i}=\mathbb{E}\left[D_{s_i} D_{s_i}^{T}\right] \\
+          & w_{i}^{(k+1)} \leftarrow w_{i}^{(k)}-\gamma\left(\left(A_{i-1}^{(k)}+\lambda I\right)^{-1}
+            \otimes\left(G_{i}^{(k)}+\lambda I\right)^{-1}\right) \nabla_{w_{i}} J^{(k)}
         \end{array}
 
-    :math:`D_{s_i}` represents the derivative of the loss function of the output of the i-th layer,
     :math:`a_{i-1}` represents the input of i-th layer,and which is the activations of previous layer,
-    :math:`\beta` represents momentum, :math:`I` represents the identity matrix,
-    :math:`\overline A` represents the transpose of matrix A,
-    :math:`\lambda` represents 'damping', :math:`g_i` represents gradients of the i-th layer,
-    :math:`\otimes` represents Kronecker product, :math:`\alpha` represents 'learning rate'
+    :math:`D_{s_i}` represents the derivative of the loss function of the output of the i-th layer,
+    :math:`I` represents the identity matrix,
+    :math:`\lambda` represents :math:`damping`, :math:`g_i` represents gradients of the i-th layer,
+    :math:`\otimes` represents Kronecker product, :math:`\gamma` represents 'learning rate'
+
+    Note:
+        When a parameter group is separated, 'weight_decay' of each group is applied to the corresponding parameter.
+        'weight_decay' in the optimizer is applied to arguments that do not have 'beta' or 'gamma' in their name
+        when the argument group is not separated.
+        When separating parameter groups, set grad_centralization to True if you want to concentrate gradients,
+        but concentration gradients can only be applied to parameters of the convolution layer.
+        If the parameter for the unconvolutional layer is set to True, an error will be reported.
+        To improve the performance of parameter groups, you can customize the order of parameters.
 
     Args:
         net (Cell): The training network.
@@ -314,9 +325,9 @@ def thor(net, learning_rate, damping, momentum, weight_decay=0.0, loss_scale=1.0
         TypeError: If `loss_scale`, `momentum` or `frequency` is not a float.
         TypeError: If `weight_decay` is neither float nor int.
         TypeError: If `use_nesterov` is not a bool.
+        TypeError: If `frequency` is not int.
         ValueError: If `loss_scale` is less than or equal to 0.
         ValueError: If `weight_decay` or `momentum` is less than 0.
-        ValueError: If `frequency` is not int.
         ValueError: If `frequency` is less than 2.
 
     Supported Platforms:
@@ -326,8 +337,8 @@ def thor(net, learning_rate, damping, momentum, weight_decay=0.0, loss_scale=1.0
         >>> from mindspore.nn import thor
         >>> from mindspore import Model
         >>> from mindspore import FixedLossScaleManager
-        >>> from mindspore.train.callback import LossMonitor
-        >>> from mindspore.train.train_thor import ConvertModelUtils
+        >>> from mindspore import LossMonitor
+        >>> from mindspore import ConvertModelUtils
         >>> from mindspore import nn
         >>> from mindspore import Tensor
         >>>
@@ -360,6 +371,7 @@ class ThorGpu(Optimizer):
     """
     ThorGpu
     """
+
     def __init__(self, net, learning_rate, damping, momentum, weight_decay=0.0, loss_scale=1.0, batch_size=32,
                  use_nesterov=False, decay_filter=lambda x: x.name not in [], split_indices=None,
                  enable_clip_grad=False, frequency=100):
@@ -367,7 +379,7 @@ class ThorGpu(Optimizer):
         super(ThorGpu, self).__init__(learning_rate, params, weight_decay, loss_scale)
         _check_param(momentum, frequency, learning_rate, self.__class__.__name__)
         self.momentum = Parameter(Tensor(momentum, mstype.float32), name="momentum")
-        self.params = self.parameters
+        self.params = self._parameters
         self.use_nesterov = Validator.check_bool(use_nesterov)
         self.moments = self.params.clone(prefix="moments", init='zeros')
         self.hyper_map = C.HyperMap()
@@ -396,7 +408,7 @@ class ThorGpu(Optimizer):
         self.matrix_a = ParameterTuple(self.matrix_a)
         self.matrix_g = ParameterTuple(self.matrix_g)
         self.weight_decay = weight_decay
-        self.decay_flags = tuple(decay_filter(x) for x in self.parameters)
+        self.decay_flags = tuple(decay_filter(x) for x in self._parameters)
         self.update_gradient = P.UpdateThorGradient(split_dim=self.split_dim)
         self.enable_clip_grad = enable_clip_grad
         self.frequency = frequency
@@ -431,7 +443,6 @@ class ThorGpu(Optimizer):
         self.square = P.Square()
         self.expand = P.ExpandDims()
 
-
     def _define_gpu_reducer(self, split_indices):
         """define gpu reducer"""
         self.parallel_mode = context.get_auto_parallel_context("parallel_mode")
@@ -447,7 +458,6 @@ class ThorGpu(Optimizer):
             auto_parallel_context().set_all_reduce_fusion_split_indices(self.split_indices, "hccl_world_groupsum8")
             self.grad_reducer_a = DistributedGradReducer(self.matrix_a_cov, mean, degree, fusion_type=6)
             self.grad_reducer_g = DistributedGradReducer(self.matrix_a_cov, mean, degree, fusion_type=8)
-
 
     def _process_matrix_init_and_weight_idx_map(self, net):
         """for GPU, process matrix init shape, and get weight idx map"""
@@ -576,6 +586,7 @@ class ThorGpu(Optimizer):
     def construct(self, gradients):
         params = self.params
         moments = self.moments
+        gradients = self.flatten_gradients(gradients)
         gradients = self.scale_grad(gradients)
         damping_step = self.gather(self.damping, self.cov_step, self.axis)
         damping_step = self.cast(damping_step, mstype.float32)
@@ -657,7 +668,7 @@ class ThorAscend(Optimizer):
         super(ThorAscend, self).__init__(learning_rate, params, weight_decay, loss_scale)
         _check_param(momentum, frequency, learning_rate, self.__class__.__name__)
         self.momentum = Parameter(Tensor(momentum, mstype.float32), name="momentum")
-        self.params = self.parameters
+        self.params = self._parameters
         self.moments = self.params.clone(prefix="moments", init='zeros')
         self.hyper_map = C.HyperMap()
         self.opt = P.ApplyMomentum()
@@ -689,11 +700,12 @@ class ThorAscend(Optimizer):
         self.matrix_max_inv = ()
         for i in range(len(self.matrix_a)):
             self.matrix_max_inv = self.matrix_max_inv + (
-                Parameter(initializer(1, [1], mstype.float32), name="matrix_max" + str(i), requires_grad=False),)
+                Parameter(initializer(1, [1], mstype.float32), name='%s%s' % ("matrix_max", str(i)),
+                          requires_grad=False),)
         self.matrix_max_inv = ParameterTuple(self.matrix_max_inv)
         self.thor = True
         self.weight_decay = weight_decay
-        self.decay_flags = tuple(decay_filter(x) for x in self.parameters)
+        self.decay_flags = tuple(decay_filter(x) for x in self._parameters)
         self.damping = damping
         self.batch_size = Tensor(batch_size, mstype.float32)
         self.loss_scale = Tensor(1 / (loss_scale * loss_scale), mstype.float32)
@@ -701,7 +713,6 @@ class ThorAscend(Optimizer):
         self.enable_clip_grad = enable_clip_grad
         self.frequency = frequency
         self._define_ascend_reducer(split_indices)
-
 
     def get_frequency(self):
         """get thor frequency"""
@@ -889,7 +900,6 @@ class ThorAscend(Optimizer):
             input_matrix = self.concat((input_matrix, matrix_sup))
         return input_matrix
 
-
     def _get_abs_max(self, matrix_inv, origin_dim):
         """get matrix abs max"""
         cholesky_shape = self.shape(matrix_inv)
@@ -902,7 +912,6 @@ class ThorAscend(Optimizer):
             matrix_abs = P.Abs()(matrix_inv)
             matrix_max = P.ReduceMax(keep_dims=False)(matrix_abs)
         return matrix_max, matrix_inv
-
 
     def _get_fc_ainv_ginv(self, index, damping_step, gradients, matrix_a_allreduce, matrix_g_allreduce,
                           matrix_a_max_allreduce, matrix_g_max_allreduce):
@@ -981,7 +990,6 @@ class ThorAscend(Optimizer):
             matrix_a_inv = P.Pad(((0, 0), (0, self.C0 - in_channels), (0, 0),
                                   (0, self.C0 - in_channels)))(matrix_a_inv)
         return matrix_a_inv
-
 
     def _get_ainv_ginv_amax_gmax_list(self, gradients, damping_step, matrix_a_allreduce, matrix_g_allreduce,
                                       matrix_a_max_allreduce, matrix_g_max_allreduce):
@@ -1239,6 +1247,7 @@ class ThorAscend(Optimizer):
     def construct(self, gradients):
         params = self.params
         moments = self.moments
+        gradients = self.flatten_gradients(gradients)
         gradients = self.scale_grad(gradients)
         damping_step = self.gather(self.damping, self.cov_step, self.axis)
         damping_step = self.cast(damping_step, mstype.float32)

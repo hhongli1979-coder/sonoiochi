@@ -13,15 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include "backend/common/pass/eliminate_redundant_op.h"
 #include <memory>
 #include <utility>
 #include "utils/hash_map.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
-#include "utils/utils.h"
+#include "include/common/utils/anfalgo.h"
+#include "include/common/utils/utils.h"
 #include "backend/common/optimizer/helper.h"
-#include "base/core_ops.h"
+#include "mindspore/core/ops/core_ops.h"
 #include "kernel/common_utils.h"
 
 namespace mindspore {
@@ -55,7 +55,7 @@ CNodePtr GetRealPrevCNode(const AnfNodePtr &node, size_t index, std::vector<Kern
     auto item_idx = GetValue<int64_t>(value_node->value());
     pass_vector->push_back(make_pair(cnode, IntToSize(1)));
     return GetRealPrevCNode(cnode->input(1), LongToSize(item_idx), pass_vector);
-  } else if (IsPrimitive(input0, prim::kPrimDepend)) {
+  } else if (IsPrimitive(input0, prim::kPrimDepend) || IsPrimitive(input0, prim::kPrimDynamicLossScale)) {
     pass_vector->push_back(make_pair(cnode, IntToSize(1)));
     return GetRealPrevCNode(cnode->input(1), 0, pass_vector);
   } else if (IsPrimitive(input0, prim::kPrimUpdateState)) {
@@ -94,7 +94,7 @@ const AnfNodePtr EliminateRedundantOp::ProcessMatchedNodes(const FuncGraphPtr &f
   auto pass_size = pass_vector->size();
   for (size_t idx = 1; idx <= pass_size - 1; ++idx) {
     auto nd = (*pass_vector)[idx].first;
-    if (AnfAlgo::CheckPrimitiveType(nd, prim::kPrimDepend)) {
+    if (common::AnfAlgo::CheckPrimitiveType(nd, prim::kPrimDepend)) {
       has_depend_node = true;
     }
     if (users[nd].size() > 1) {
@@ -136,11 +136,13 @@ void EliminateRedundantOp::Init() {
     prim::kPrimCast->name(), std::pair<std::string, ConditionFunc>(prim::kPrimCast->name(), CastEliminateCondition)));
   (void)redundant_process_map_.emplace(std::pair<std::string, RedundantOpPair>(
     kTransDataOpName, std::pair<std::string, ConditionFunc>(kTransDataOpName, TransDataOpEliminateCondition)));
+  (void)redundant_process_map_.emplace(std::pair<std::string, RedundantOpPair>(
+    kTransDataRNNOpName, std::pair<std::string, ConditionFunc>(kTransDataRNNOpName, TransDataOpEliminateCondition)));
 }
 
 const AnfNodePtr EliminateRedundantOp::DoEliminate(const FuncGraphPtr &func_graph, const CNodePtr &cnode) const {
   // match the first name
-  auto name1 = AnfAlgo::GetCNodeName(cnode);
+  auto name1 = common::AnfAlgo::GetCNodeName(cnode);
   auto it = redundant_process_map_.find(name1);
   if (it == redundant_process_map_.end()) {
     return nullptr;
@@ -152,7 +154,7 @@ const AnfNodePtr EliminateRedundantOp::DoEliminate(const FuncGraphPtr &func_grap
     return nullptr;
   }
   // match the second name
-  auto name2 = AnfAlgo::GetCNodeName(prev_cnode);
+  auto name2 = common::AnfAlgo::GetCNodeName(prev_cnode);
   if (name2 != it->second.first) {
     return nullptr;
   }

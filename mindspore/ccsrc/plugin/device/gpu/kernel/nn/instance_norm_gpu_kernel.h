@@ -22,14 +22,14 @@
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/kernel_constants.h"
-#include "utils/utils.h"
-#include "plugin/device/gpu/kernel/cuda_impl/instance_norm_impl.cuh"
+#include "include/common/utils/utils.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/instance_norm_impl.cuh"
 
 namespace mindspore {
 namespace kernel {
 constexpr size_t kInputXDimSize = 4;
 template <typename T>
-class InstanceNormGpuKernelMod : public NativeGpuKernelMod {
+class InstanceNormGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   InstanceNormGpuKernelMod()
       : input_x_size_(0),
@@ -95,7 +95,7 @@ class InstanceNormGpuKernelMod : public NativeGpuKernelMod {
   bool Init(const CNodePtr &kernel_node) override {
     kernel_node_ = kernel_node;
     MS_EXCEPTION_IF_NULL(kernel_node);
-    std::string kernel_name = AnfAlgo::GetCNodeName(kernel_node);
+    std::string kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
     bn_ops_ = CUDNN_BATCHNORM_OPS_BN;
 
     InitResource();
@@ -104,13 +104,13 @@ class InstanceNormGpuKernelMod : public NativeGpuKernelMod {
     exp_avg_factor_ = GetAttr<float>(kernel_node, "momentum");
 
     cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(AnfAlgo::GetInputDeviceDataType(kernel_node, 0)));
-    size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 5) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be 5, but got " << input_num;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs must be 5, but got " << input_num;
     }
     input_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
     if (input_shape_.size() != kInputXDimSize) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of input_x should be 4, but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of input_x must be 4, but got "
                         << input_shape_.size();
     }
     is_null_input_ = CHECK_SHAPE_NULL(input_shape_, kernel_name, "input_x");

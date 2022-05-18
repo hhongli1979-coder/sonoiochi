@@ -25,7 +25,7 @@ if(TARGET_HIMIX)
 elseif(TARGET_MIX210)
     set(CMAKE_SKIP_BUILD_RPATH on)
     set(BENCHMARK_LINK_LIB ${BENCHMARK_LINK_LIB} mindspore::json pthread
-        dpico_acl_adapter svp_acl dl securec protobuf-c stdc++)
+        dpico_acl_adapter stdc++)
     if(${MSLITE_REGISTRY_DEVICE}  STREQUAL "SD3403")
         add_subdirectory(${PROVIDERS_DIR}/dpico dpico)
         message("SD3403_SDK_PATH:${SD3403_SDK_PATH}.")
@@ -48,21 +48,20 @@ include_directories(${CCSRC_DIR}/plugin/device/cpu/kernel)
 set(COMMON_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/flag_parser.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/string_util.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../common/opengl_util.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/common/file_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/common/utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../../ccsrc/plugin/device/cpu/kernel/nnacl/nnacl_common.c
         )
 
-if(MSLITE_ENABLE_SHARING_MEM_WITH_OPENGL)
-    set(COMMON_SRC ${COMMON_SRC} ../common/opengl_util.cc)
-endif()
-
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../../../lite)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../../../core)
 
-if(MSLITE_ENABLE_SHARING_MEM_WITH_OPENGL)
-    list(APPEND opengl_lib EGL GLESv3)
-    set(BENCHMARK_LINK_LIB  ${BENCHMARK_LINK_LIB} ${opengl_lib})
+if(MSLITE_GPU_BACKEND STREQUAL opencl)
+    if(ANDROID_NDK_TOOLCHAIN_INCLUDED)
+        list(APPEND opengl_lib EGL GLESv3)
+        set(BENCHMARK_LINK_LIB  ${BENCHMARK_LINK_LIB} ${opengl_lib})
+    endif()
 endif()
 
 add_executable(benchmark

@@ -17,6 +17,7 @@
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include "runtime/graph_scheduler/device_tensor_store.h"
 #include "utils/ms_context.h"
+#include "include/common/utils/anfalgo.h"
 
 namespace mindspore {
 namespace runtime {
@@ -54,7 +55,7 @@ bool IsDeviceQueueDSActor(const AnfNodePtr &node, GraphExecutionStrategy strateg
     return false;
   }
 
-  if (node->isa<CNode>() && (AnfAlgo::GetCNodeName(node) == kGetNextOpName)) {
+  if (node->isa<CNode>() && (common::AnfAlgo::GetCNodeName(node) == kGetNextOpName)) {
     return true;
   }
   return false;
@@ -64,7 +65,7 @@ bool IsHostQueueDSActor(const AnfNodePtr &node, const KernelGraphPtr &graph,
                         const std::vector<AnfNodePtr> &host_parameters, GraphExecutionStrategy strategy) {
   MS_EXCEPTION_IF_NULL(node);
 
-  bool is_parameter_data = node->isa<Parameter>() && (!AnfAlgo::IsParameterWeight(node->cast<ParameterPtr>()));
+  bool is_parameter_data = node->isa<Parameter>() && (!common::AnfAlgo::IsParameterWeight(node->cast<ParameterPtr>()));
   if (!is_parameter_data) {
     return false;
   }
@@ -92,12 +93,12 @@ bool IsHostQueueDSActor(const AnfNodePtr &node, const KernelGraphPtr &graph,
   return false;
 }
 
-bool IsSwitchActor(const AnfNodePtr &node) { return AnfAlgo::CheckPrimitiveType(node, prim::kPrimSwitch); }
+bool IsSwitchActor(const AnfNodePtr &node) { return common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimSwitch); }
 
 bool IsInternalParameter(const AnfNodePtr &node, const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(graph);
-  if (node->isa<Parameter>() && (!AnfAlgo::IsParameterWeight(node->cast<ParameterPtr>()))) {
+  if (node->isa<Parameter>() && (!common::AnfAlgo::IsParameterWeight(node->cast<ParameterPtr>()))) {
     //  Judge whether node is internal parameter.
     const auto &front_node = graph->GetFrontNodeByInternalParameter(node);
     if (front_node.first != nullptr) {
@@ -107,8 +108,17 @@ bool IsInternalParameter(const AnfNodePtr &node, const KernelGraphPtr &graph) {
   return false;
 }
 
+bool IsCustomActor(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  return AnfUtils::IsCustomActorNode(node);
+}
+
 bool IsKernelActor(const AnfNodePtr &node, GraphExecutionStrategy strategy) {
   MS_EXCEPTION_IF_NULL(node);
+  if (IsCustomActor(node)) {
+    return false;
+  }
+
   if (!AnfUtils::IsRealCNodeKernel(node)) {
     return false;
   }
@@ -117,12 +127,12 @@ bool IsKernelActor(const AnfNodePtr &node, GraphExecutionStrategy strategy) {
     return true;
   }
 
-  return (AnfAlgo::GetCNodeName(node) != kGetNextOpName);
+  return (common::AnfAlgo::GetCNodeName(node) != kGetNextOpName);
 }
 
 bool IsSkippedKernelActor(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-  if (IsKernelActor(node) && AnfAlgo::IsInplaceNode(node, "skip")) {
+  if (IsKernelActor(node) && common::AnfAlgo::IsInplaceNode(node, "skip")) {
     return true;
   }
   return false;
@@ -130,8 +140,8 @@ bool IsSkippedKernelActor(const AnfNodePtr &node) {
 
 bool IsRpcActor(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-  if (IsKernelActor(node) &&
-      (AnfAlgo::GetCNodeName(node) == kRpcSendOpName || AnfAlgo::GetCNodeName(node) == kRpcRecvOpName)) {
+  if (IsKernelActor(node) && (common::AnfAlgo::GetCNodeName(node) == kRpcSendOpName ||
+                              common::AnfAlgo::GetCNodeName(node) == kRpcRecvOpName)) {
     return true;
   }
   return false;
@@ -142,10 +152,14 @@ bool IsPersistentDeviceTensor(const AnfNodePtr &node) {
   if (node->isa<ValueNode>()) {
     return true;
   }
-  if (node->isa<Parameter>() && AnfAlgo::IsParameterWeight(node->cast<ParameterPtr>())) {
+  if (node->isa<Parameter>() && common::AnfAlgo::IsParameterWeight(node->cast<ParameterPtr>())) {
     return true;
   }
   return false;
+}
+
+bool IsControlFlowActor(KernelTransformType actor_type) {
+  return ((actor_type >= KernelTransformType::kSwitchActor) && (actor_type <= KernelTransformType::kStackActor));
 }
 
 bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor) {
@@ -159,17 +173,17 @@ bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_
   // Exist the size alignment in some device, so get the min device size.
   size_t copy_size = std::min(src_device_tensor->GetSize(), dst_device_tensor->GetSize());
 
-  if (src_device_tensor->DeviceType() == device::DeviceAddressType::kCPU) {
+  if (dst_device_tensor->GetDeviceType() == src_device_tensor->GetDeviceType()) {
+    return dst_device_tensor->SyncDeviceToDevice(src_device_tensor);
+  } else if (src_device_tensor->GetDeviceType() == device::DeviceType::kCPU) {
     // CPU device tensor copy to other device tensor.
     return dst_device_tensor->SyncHostToDevice(copy_size, src_device_tensor->GetPtr());
-  } else if (dst_device_tensor->DeviceType() == device::DeviceAddressType::kCPU) {
+  } else if (dst_device_tensor->GetDeviceType() == device::DeviceType::kCPU) {
     // Other device tensor copy to CPU device tensor.
     return src_device_tensor->SyncDeviceToHost(copy_size, dst_device_tensor->GetMutablePtr());
-  } else if (dst_device_tensor->DeviceType() == src_device_tensor->DeviceType()) {
-    return dst_device_tensor->SyncDeviceToDevice(src_device_tensor);
   } else {
-    MS_LOG(ERROR) << "Invalid device type, src device type: " << src_device_tensor->DeviceType()
-                  << ", dst device type: " << dst_device_tensor->DeviceType();
+    MS_LOG(ERROR) << "Invalid device type, src device type: " << src_device_tensor->GetDeviceType()
+                  << ", dst device type: " << dst_device_tensor->GetDeviceType();
     return false;
   }
 }
@@ -190,31 +204,39 @@ void UpdateRefCount(const AnfNodePtr &node, size_t output_idx, bool is_max_ref_c
   UpdateRefCount(device_tensor.get(), is_max_ref_count);
 }
 
-AnfNodePtr FetchFrontNodeByBackendNode(const AnfNodePtr &backend_node, const KernelGraphPtr &graph) {
-  MS_EXCEPTION_IF_NULL(backend_node);
-  MS_EXCEPTION_IF_NULL(graph);
-  auto front_node = AnfAlgo::FetchFrontNodeByBackendNode(backend_node, *graph);
-  return front_node;
-}
-
-KernelWithIndex FetchFrontNodeWithIndexByGraphOutput(const KernelWithIndex &output_with_index,
-                                                     const KernelGraphPtr &graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  auto front_node_with_index = graph->GetFrontNodeWithIndexByGraphOutput(output_with_index);
-  // PyNative forward graph does not has front node, using backend node instead.
-  if (front_node_with_index.first == nullptr) {
-    front_node_with_index = output_with_index;
-  }
-  return front_node_with_index;
-}
-
-KernelGraphPtr FetchKernelGraph(const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  const auto &func_graph = node->func_graph();
-  if (func_graph == nullptr) {
-    return nullptr;
+void FreeMemory(DeviceTensor *const device_tensor, const DeviceContext *device_context) {
+  MS_EXCEPTION_IF_NULL(device_tensor);
+  // The device context may be not accurate in the control flow scene, so need fetch by device name and device id.
+  if ((device_context == nullptr) || (device_context->GetDeviceType() != device_tensor->GetDeviceType())) {
+    const auto &new_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+      {device_tensor->device_name(), device_tensor->device_id()});
+    MS_EXCEPTION_IF_NULL(new_device_context);
+    new_device_context->FreeMemory(device_tensor);
   } else {
-    return func_graph->cast<KernelGraphPtr>();
+    device_context->FreeMemory(device_tensor);
+  }
+}
+
+// Only one of the static and dynamic reference counts will take effect.
+void FreeMemoryByRefCount(DeviceTensor *const device_tensor, const DeviceContext *device_context,
+                          const std::string &op_name) {
+  MS_EXCEPTION_IF_NULL(device_tensor);
+  if (device_tensor->original_ref_count() != SIZE_MAX) {
+    // The static reference count is decremented to zero to free memory, and reset to the original count.
+    device_tensor->DecreaseRefCount();
+    if (device_tensor->ref_count() == 0) {
+      if (device_tensor->GetPtr() != nullptr) {
+        FreeMemory(device_tensor, device_context);
+      }
+      device_tensor->ResetRefCount();
+    }
+  } else if (device_tensor->dynamic_ref_count() != INT32_MAX) {
+    // The dynamic reference count is decremented to zero to free memory.
+    device_tensor->DecreaseDynamicRefCount(op_name);
+    if ((device_tensor->dynamic_ref_count() == 0) && (device_tensor->GetPtr() != nullptr)) {
+      MS_LOG(DEBUG) << "Free memory by the dynamic reference count, device address" << device_tensor->GetPtr();
+      FreeMemory(device_tensor, device_context);
+    }
   }
 }
 
@@ -224,7 +246,7 @@ KernelTransformType FetchKernelTransformType(const AnfNodePtr &node, const Kerne
   // Fetch kernel graph.
   KernelGraphPtr kernel_graph = nullptr;
   if (graph == nullptr) {
-    kernel_graph = FetchKernelGraph(node);
+    kernel_graph = AnfAlgo::FetchKernelGraph(node);
   } else {
     kernel_graph = graph;
   }
@@ -245,6 +267,8 @@ KernelTransformType FetchKernelTransformType(const AnfNodePtr &node, const Kerne
     type = KernelTransformType::kDeviceDataSourceActor;
   } else if (IsHostQueueDSActor(node, kernel_graph, host_parameters, strategy)) {
     type = KernelTransformType::kHostDataSourceActor;
+  } else if (IsCustomActor(node)) {
+    type = KernelTransformType::kCustomActor;
   } else if (IsKernelActor(node, strategy)) {
     type = KernelTransformType::kKernelActor;
   } else if (IsInternalParameter(node, kernel_graph)) {
@@ -264,7 +288,7 @@ std::string FetchActorName(KernelTransformType kernel_type, const std::string &a
   // Fetch kernel graph.
   KernelGraphPtr kernel_graph = nullptr;
   if (graph == nullptr) {
-    kernel_graph = FetchKernelGraph(node);
+    kernel_graph = AnfAlgo::FetchKernelGraph(node);
   } else {
     kernel_graph = graph;
   }
@@ -275,13 +299,17 @@ std::string FetchActorName(KernelTransformType kernel_type, const std::string &a
   std::string actor_name = "";
   switch (kernel_type) {
     case KernelTransformType::kSuperKernelActor:
-      actor_name = kernel_graph->ToString() + "_SuperKernelActor";
+      actor_name = kernel_graph->ToString() + kSuperKernelActorNameSuffix;
       break;
     case KernelTransformType::kDeviceDataSourceActor:
-      actor_name = actor_set_name + "_DeviceDSActor" + "_" + std::to_string(kernel_graph->graph_id());
+      actor_name = actor_set_name + kDeviceDSActorNameSuffix + "_" + std::to_string(kernel_graph->graph_id());
       break;
     case KernelTransformType::kHostDataSourceActor:
-      actor_name = actor_set_name + "_HostDSActor";
+      actor_name = actor_set_name + kHostDSActorNameSuffix;
+      break;
+    case KernelTransformType::kCustomActor:
+      MS_EXCEPTION_IF_NULL(node);
+      actor_name = AnfUtils::GetCustomActorName(node);
       break;
     case KernelTransformType::kKernelActor:
       MS_EXCEPTION_IF_NULL(node);
@@ -291,14 +319,6 @@ std::string FetchActorName(KernelTransformType kernel_type, const std::string &a
       break;
   }
   return actor_name;
-}
-
-bool HasAbstractRef(const AnfNodePtr &node) {
-  if (node == nullptr) {
-    return false;
-  }
-  auto &abs = node->abstract();
-  return (abs != nullptr) && abs->isa<abstract::AbstractRef>();
 }
 
 std::set<size_t> FetchModifiableRefInputIndex(const CNodePtr &cnode) {
@@ -311,7 +331,7 @@ std::set<size_t> FetchModifiableRefInputIndex(const CNodePtr &cnode) {
     if (HasAbstractMonad(input)) {
       has_monad = true;
     }
-    if (HasAbstractRef(input)) {
+    if (common::AnfAlgo::HasAbstractRef(input)) {
       (void)ref_input_indexes.insert(i - 1);
     }
   }
@@ -329,7 +349,7 @@ std::set<size_t> FetchModifiableRefOutputIndex(const CNodePtr &cnode, const Kern
   MS_EXCEPTION_IF_NULL(graph);
   std::set<size_t> ref_output_indexes;
 
-  auto output_num = AnfAlgo::GetOutputTensorNum(cnode);
+  auto output_num = common::AnfAlgo::GetOutputTensorNum(cnode);
   for (size_t i = 0; i < output_num; ++i) {
     session::AnfWithOutIndex output_pair(cnode, i);
     // Only the ref node will modify the ref input corresponding to the output.
@@ -338,7 +358,7 @@ std::set<size_t> FetchModifiableRefOutputIndex(const CNodePtr &cnode, const Kern
     }
     auto input_pair = graph->GetRefCorrespondOutput(output_pair);
     MS_EXCEPTION_IF_NULL(input_pair.first);
-    if (HasAbstractRef(input_pair.first)) {
+    if (common::AnfAlgo::HasAbstractRef(input_pair.first)) {
       (void)ref_output_indexes.insert(i);
     }
   }

@@ -40,7 +40,7 @@ FuncGraph::FuncGraph(GraphDebugInfoPtr &&debug_info)
       has_vararg_(false),
       has_kwarg_(false),
       exist_multi_target_(false),
-      kwonlyargs_count_(0),
+      kw_only_args_count_(0),
       hyper_param_count_(0),
       is_generated_(false),
       is_bprop_(false),
@@ -252,7 +252,7 @@ void FuncGraph::DropNode(const AnfNodePtr &node) {
     (void)parameters_.erase(std::remove(parameters_.begin(), parameters_.end(), node), parameters_.end());
   }
   // Remove the node from order list.
-  if (graph) {
+  if (graph != nullptr) {
     graph->EraseUnusedNodeInOrder(node);
   }
 }
@@ -446,34 +446,36 @@ void FuncGraph::DropFuncGraphCNodeIndex(const CNodeIndexPairPtr &pair) {
   }
 }
 
-const mindspore::HashMap<AnfNodePtr, int> &FuncGraph::j_value_nodes() const { return j_value_nodes_; }
+const mindspore::HashMap<AnfNodePtr, int> &FuncGraph::meta_fg_prim_value_nodes() const {
+  return meta_fg_prim_value_nodes_;
+}
 
-void FuncGraph::CopyJValueNodes(const FuncGraphPtr &source) {
+void FuncGraph::CopyMetaFgPrimValueNodes(const FuncGraphPtr &source) {
   MS_EXCEPTION_IF_NULL(source);
-  auto &others = source->j_value_nodes();
+  auto &others = source->meta_fg_prim_value_nodes();
   for (const auto &other : others) {
-    AddJValueNode(other.first, other.second);
+    AddMetaFgPrimValueNode(other.first, other.second);
   }
 }
 
-void FuncGraph::ClearJValueNodes() { j_value_nodes_.clear(); }
+void FuncGraph::ClearMetaFgPrimValueNodes() { meta_fg_prim_value_nodes_.clear(); }
 
-void FuncGraph::AddJValueNode(const AnfNodePtr &value_node, int count) {
-  if (j_value_nodes_.count(value_node) == 0) {
-    j_value_nodes_[value_node] = count;
+void FuncGraph::AddMetaFgPrimValueNode(const AnfNodePtr &value_node, int count) {
+  if (meta_fg_prim_value_nodes_.count(value_node) == 0) {
+    meta_fg_prim_value_nodes_[value_node] = count;
   } else {
-    j_value_nodes_[value_node] += count;
+    meta_fg_prim_value_nodes_[value_node] += count;
   }
 }
 
-void FuncGraph::DropJValueNode(const AnfNodePtr &value_node) {
-  if (j_value_nodes_.count(value_node) != 0) {
-    if (j_value_nodes_[value_node] == 1) {
-      (void)j_value_nodes_.erase(value_node);
+void FuncGraph::DropMetaFgPrimValueNode(const AnfNodePtr &value_node) {
+  if (meta_fg_prim_value_nodes_.count(value_node) != 0) {
+    if (meta_fg_prim_value_nodes_[value_node] == 1) {
+      (void)meta_fg_prim_value_nodes_.erase(value_node);
     } else {
-      j_value_nodes_[value_node]--;
-      if (j_value_nodes_[value_node] < 0) {
-        MS_LOG(EXCEPTION) << "Count of J ValueNode '" << value_node->DebugString()
+      meta_fg_prim_value_nodes_[value_node]--;
+      if (meta_fg_prim_value_nodes_[value_node] < 0) {
+        MS_LOG(EXCEPTION) << "Count of MetaFgPrim ValueNode '" << value_node->DebugString()
                           << "' dec from 0. NodeInfo: " << trace::GetDebugInfo(debug_info());
       }
     }
@@ -521,7 +523,7 @@ void FuncGraph::ClearAllManagerInfo() {
   ClearFuncGraphCNodesIndex();
   ClearFreeVariables();
   ClearFuncGraphsUsed();
-  ClearJValueNodes();
+  ClearMetaFgPrimValueNodes();
 }
 
 AnfNodePtr FuncGraph::GetDefaultValueByName(const std::string &name) {
@@ -567,21 +569,20 @@ AnfNodePtr FuncGraph::GetVariableArgParameter() {
     return nullptr;
   }
 
-  // one vararg + kwarg so the min param num is 2;
-  constexpr size_t min_param_num = 2;
+  size_t min_param_num = 1;
   if (has_kwarg_) {
-    if (parameters_.size() < hyper_param_count_ + min_param_num) {
-      MS_LOG(EXCEPTION) << "Length of parameters is " << parameters_.size() << ", hyper_param_count is "
-                        << hyper_param_count_ << ", parameters is less than 2 + hyper_param_count";
-    }
-    return parameters_[(parameters_.size() - hyper_param_count_) - min_param_num];
+    min_param_num += 1;
   }
+  min_param_num += kw_only_args_count_;
+  min_param_num += hyper_param_count_;
 
-  if (parameters_.size() < hyper_param_count_ + 1) {
-    MS_LOG(EXCEPTION) << "Length of parameters is " << parameters_.size() << ", hyper_param_count is "
-                      << hyper_param_count_ << ", parameters is less than 1 + hyper_param_count";
+  if (parameters_.size() < min_param_num) {
+    MS_LOG(EXCEPTION) << "Length of parameters is " << parameters_.size()
+                      << " which less than the sum of following: hyper_param_count: " << hyper_param_count_
+                      << ", has_vararg: " << has_vararg_ << ", has_kwarg: " << has_kwarg_
+                      << ", kw_only_args_count_: " << kw_only_args_count_;
   }
-  return parameters_[(parameters_.size() - hyper_param_count_) - 1];
+  return parameters_[parameters_.size() - min_param_num + kw_only_args_count_];
 }
 
 std::string FuncGraph::GetVariableArgName() {
@@ -589,24 +590,9 @@ std::string FuncGraph::GetVariableArgName() {
     return "";
   }
 
-  // one vararg + kwarg so the min param num is 2;
-  constexpr size_t min_param_num = 2;
-  if (has_kwarg_) {
-    if (parameters_.size() < hyper_param_count_ + min_param_num) {
-      MS_LOG(EXCEPTION) << "Length of parameters is " << parameters_.size() << ", hyper_param_count is "
-                        << hyper_param_count_ << ", parameters is less than 2 + hyper_param_count";
-    }
-    const auto &parameter =
-      parameters_[(parameters_.size() - hyper_param_count_) - min_param_num]->cast<ParameterPtr>();
-    MS_EXCEPTION_IF_NULL(parameter);
-    return parameter->name();
-  }
-
-  if (parameters_.size() < hyper_param_count_ + 1) {
-    MS_LOG(EXCEPTION) << "Length of parameters is " << parameters_.size() << ", hyper_param_count is "
-                      << hyper_param_count_ << ", parameters is less than 1 + hyper_param_count";
-  }
-  const auto &parameter = parameters_[(parameters_.size() - hyper_param_count_) - 1]->cast<ParameterPtr>();
+  const auto &param_node = GetVariableArgParameter();
+  MS_EXCEPTION_IF_NULL(param_node);
+  const auto &parameter = param_node->cast<ParameterPtr>();
   MS_EXCEPTION_IF_NULL(parameter);
   return parameter->name();
 }
@@ -635,6 +621,37 @@ std::string FuncGraph::GetVariableKwargName() {
   return "";
 }
 
+AnfNodePtrList FuncGraph::GetKwOnlyArgsParameters() {
+  AnfNodePtrList kw_only_args;
+  if (kw_only_args_count_ == 0) {
+    return kw_only_args;
+  }
+
+  size_t min_param_num = 0;
+  size_t varargs_kwargs_num = 0;
+  if (has_vararg_) {
+    min_param_num += 1;
+    varargs_kwargs_num += 1;
+  }
+  if (has_kwarg_) {
+    min_param_num += 1;
+    varargs_kwargs_num += 1;
+  }
+  min_param_num += kw_only_args_count_;
+  min_param_num += hyper_param_count_;
+
+  if (parameters_.size() < min_param_num) {
+    MS_LOG(EXCEPTION) << "Length of parameters is " << parameters_.size()
+                      << " which less than the sum of following: hyper_param_count: " << hyper_param_count_
+                      << ", has_vararg: " << has_vararg_ << ", has_kwarg: " << has_kwarg_
+                      << ", kw_only_args_count: " << kw_only_args_count_;
+  }
+  size_t kw_only_args_start_offset = parameters_.size() - min_param_num;
+  std::copy(parameters_.cbegin() + kw_only_args_start_offset,
+            parameters_.cend() - hyper_param_count_ - varargs_kwargs_num, std::back_inserter(kw_only_args));
+  return kw_only_args;
+}
+
 int FuncGraph::GetPositionalArgsCount() const {
   int count = SizeToInt(parameters_.size());
   if (has_kwarg_) {
@@ -643,7 +660,7 @@ int FuncGraph::GetPositionalArgsCount() const {
   if (has_vararg_) {
     count--;
   }
-  return (count - kwonlyargs_count_) - SizeToInt(hyper_param_count_);
+  return (count - kw_only_args_count_) - SizeToInt(hyper_param_count_);
 }
 
 AnfNodePtr FuncGraph::GetParameterByName(const std::string &name) {
@@ -782,26 +799,10 @@ void FuncGraph::set_used_forward_nodes(const std::vector<AnfNodePtr> &used_forwa
   });
 }
 
-size_t NewFgSeenGeneration() {
-  static size_t fg_seen_generation = 0;
+std::vector<AnfNodePtr> FuncGraph::TopoSort(const AnfNodePtr &node) { return mindspore::TopoSort(node); }
+
+SeenNum NewFgSeenGeneration() {
+  static SeenNum fg_seen_generation = 0;
   return ++fg_seen_generation;
 }
-
-// Implement TopoSort api.
-std::vector<AnfNodePtr> api::FuncGraph::TopoSort(const AnfNodePtr &node) { return mindspore::TopoSort(node); }
-
-// Create an api::FuncGraph instance.
-api::FuncGraphPtr api::FuncGraph::Create() { return std::make_shared<mindspore::FuncGraph>(); }
-
-AnfNodePtr api::FuncGraph::MakeValueNode(const api::FuncGraphPtr &func_graph) {
-  auto fg = std::dynamic_pointer_cast<mindspore::FuncGraph>(func_graph);
-  return NewValueNode(fg);
-}
-
-api::FuncGraphPtr api::FuncGraph::GetFuncGraphFromAnfNode(const AnfNodePtr &input) {
-  auto fg = GetValueNode<mindspore::FuncGraphPtr>(input);
-  return fg;
-}
-
-FuncGraph::Drawer FuncGraph::drawer_ = nullptr;
 }  // namespace mindspore

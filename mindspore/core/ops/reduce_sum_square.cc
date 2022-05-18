@@ -18,9 +18,11 @@
 
 #include "ops/reduce_sum_square.h"
 #include "ops/op_utils.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
+MIND_API_OPERATOR_IMPL(ReduceSumSquare, Reduce);
 REGISTER_PRIMITIVE_C(kNameReduceSumSquare, ReduceSumSquare);
 }  // namespace ops
 }  // namespace mindspore

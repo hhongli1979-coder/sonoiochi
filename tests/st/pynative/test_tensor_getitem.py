@@ -254,7 +254,7 @@ class TensorItemByNone(Cell):
 @pytest.mark.env_onecard
 def test_item_by_none():
     net = TensorItemByNone()
-    input_1d_np = np.ndarray([1]).astype(np.float32)
+    input_1d_np = np.array([1]).astype(np.float32)
     input_1d_ms = Tensor(input_1d_np, mstype.float32)
     input_3d_np = np.random.randint(3, size=(3, 4, 5)).astype(np.int32)
     input_3d_ms = Tensor(input_3d_np, mstype.float32)
@@ -279,7 +279,7 @@ class TensorItemByItem(Cell):
 @pytest.mark.env_onecard
 def test_item_by_int():
     net = TensorItemByItem()
-    input_1d_np = np.ndarray([1]).astype(np.float32)
+    input_1d_np = np.array([1]).astype(np.float32)
     input_1d_ms = Tensor(input_1d_np, mstype.float32)
 
     input_3d_np = np.random.randint(3, size=(3, 4, 5)).astype(np.int32)
@@ -315,7 +315,7 @@ def test_item_by_int():
 @pytest.mark.env_onecard
 def test_item_by_tuple():
     net = TensorItemByItem()
-    input_1d_np = np.ndarray([1]).astype(np.float32)
+    input_1d_np = np.array([1]).astype(np.float32)
     input_1d_ms = Tensor(input_1d_np, mstype.float32)
     input_3d_np = np.random.randint(3, size=(3, 4, 5)).astype(np.int32)
     input_3d_ms = Tensor(input_3d_np, mstype.float32)
@@ -1204,7 +1204,7 @@ def test_tensor_slice_reduce_out_of_bounds_neg():
     net = NetWork()
     with pytest.raises(IndexError) as ex:
         net(input_tensor)
-    assert "'begin[0]' should be in [-6, 6) when 'shrink_axis_mask' is greater than 0, " \
+    assert "'begin[0]' must be in [-6, 6) when 'shrink_axis_mask' is greater than 0, " \
            "but got 'shrink_axis_mask': 7, 'strides[0]': 1, 'begin[0]': -7." in str(ex.value)
 
 
@@ -1227,7 +1227,7 @@ def test_tensor_slice_reduce_out_of_bounds_positive():
     net = NetWork()
     with pytest.raises(IndexError) as ex:
         net(input_tensor)
-    assert "'begin[0]' should be in [-6, 6) when 'shrink_axis_mask' is greater than 0, " \
+    assert "'begin[0]' must be in [-6, 6) when 'shrink_axis_mask' is greater than 0, " \
            "but got 'shrink_axis_mask': 7, 'strides[0]': 1, 'begin[0]': 6." in str(ex.value)
 
 

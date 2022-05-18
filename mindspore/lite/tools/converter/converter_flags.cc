@@ -83,6 +83,25 @@ Flags::Flags() {
           "");
   AddFlag(&Flags::graphInputFormatStr, "inputDataFormat",
           "Assign the input format of exported model. Only Valid for 4-dimensional input. NHWC | NCHW", "NHWC");
+#ifdef ENABLE_OPENSSL
+  AddFlag(&Flags::encryptionStr, "encryption",
+          "Whether to export the encryption model."
+          "true | false",
+          "true");
+  AddFlag(&Flags::encKeyStr, "encryptKey",
+          "The key used to encrypt the file, expressed in hexadecimal characters. Only support AES-GCM and the key "
+          "length is 16.",
+          "");
+#endif
+  AddFlag(&Flags::inferStr, "infer",
+          "Whether to do pre-inference after convert. "
+          "true | false",
+          "false");
+  AddFlag(&Flags::exportMindIR, "exportMindIR",
+          "Whether to export MindIR pb. "
+          "true | false",
+          "false");
+  AddFlag(&Flags::noFusionStr, "NoFusion", "Avoid fusion optimization true|false", "false");
 }
 
 int Flags::InitInputOutputDataType() {
@@ -129,6 +148,8 @@ int Flags::InitFmk() {
     this->fmk = kFmkTypeOnnx;
   } else if (this->fmkIn == "TF") {
     this->fmk = kFmkTypeTf;
+  } else if (this->fmkIn == "PYTORCH") {
+    this->fmk = kFmkTypePytorch;
   } else {
     std::cerr << "INPUT ILLEGAL: fmk must be TF|TFLITE|CAFFE|MINDIR|ONNX" << std::endl;
     return RET_INPUT_PARAM_INVALID;
@@ -235,8 +256,8 @@ int Flags::InitGraphInputFormat() {
 int Flags::InitExtendedIntegrationInfo(const lite::ConfigFileParser &config_file_parser) {
   auto extended_info = config_file_parser.GetRegistryInfoString();
   if (!extended_info.plugin_path.empty()) {
-    const char *delimiter = ";";
-    auto relative_path = lite::SplitStringToVector(extended_info.plugin_path, *delimiter);
+    const char delimiter = ';';
+    auto relative_path = lite::SplitStringToVector(extended_info.plugin_path, delimiter);
     if (relative_path.size() > kPluginPathMaxNum) {
       MS_LOG(ERROR) << "extended plugin library's num is too big, which shouldn't be larger than " << kPluginPathMaxNum;
       return RET_INPUT_PARAM_INVALID;
@@ -257,6 +278,11 @@ int Flags::InitExtendedIntegrationInfo(const lite::ConfigFileParser &config_file
     }
   }
   return RET_OK;
+}
+
+void Flags::InitAclDefaultOption() {
+  this->aclModelOptionCfgParam.om_file_path = this->outputFile;
+  this->aclModelOptionCfgParam.offline = true;
 }
 
 int Flags::InitConfigFile() {
@@ -310,8 +336,80 @@ int Flags::InitConfigFile() {
   return RET_OK;
 }
 
-int Flags::Init(int argc, const char **argv) {
-  int ret;
+int Flags::InitSaveFP16() {
+  if (saveFP16Str == "on") {
+    saveFP16 = true;
+  } else if (saveFP16Str == "off") {
+    saveFP16 = false;
+  } else {
+    std::cerr << "Init save_fp16 failed." << std::endl;
+    return RET_INPUT_PARAM_INVALID;
+  }
+  return RET_OK;
+}
+
+int Flags::InitPreInference() {
+  if (this->inferStr == "true") {
+    this->infer = true;
+  } else if (this->inferStr == "false") {
+    this->infer = false;
+  } else {
+    std::cerr << "INPUT ILLEGAL: infer must be true|false " << std::endl;
+    return RET_INPUT_PARAM_INVALID;
+  }
+  return RET_OK;
+}
+
+int Flags::InitNoFusion() {
+  if (this->noFusionStr == "true") {
+    this->disableFusion = true;
+  } else if (this->noFusionStr == "false") {
+    this->disableFusion = false;
+  } else {
+    std::cerr << "INPUT ILLEGAL: NoFusion must be true|false " << std::endl;
+    return RET_INPUT_PARAM_INVALID;
+  }
+  return RET_OK;
+}
+
+int Flags::InitExportMindIR() {
+  if (this->exportMindIR == "true") {
+    this->export_mindir = true;
+  } else if (this->exportMindIR == "false") {
+    this->export_mindir = false;
+  } else {
+    std::cerr << "INPUT ILLEGAL: exportMindIR must be true|false " << std::endl;
+    return RET_INPUT_PARAM_INVALID;
+  }
+  return RET_OK;
+}
+
+int Flags::InitEncrypt() {
+  if (this->encryptionStr == "true") {
+    this->encryption = true;
+  } else if (this->encryptionStr == "false") {
+    this->encryption = false;
+  } else {
+    std::cerr << "INPUT ILLEGAL: encryption must be true|false " << std::endl;
+    return RET_INPUT_PARAM_INVALID;
+  }
+  if (this->encryption) {
+    if (encKeyStr.empty()) {
+      MS_LOG(ERROR) << "If you don't need to use model encryption, please set --encryption=false.";
+      return RET_INPUT_PARAM_INVALID;
+    }
+    keyLen = lite::Hex2ByteArray(encKeyStr, encKey, kEncMaxLen);
+    if (keyLen != kEncMaxLen) {
+      MS_LOG(ERROR) << "enc_key " << encKeyStr << " must expressed in hexadecimal characters "
+                    << " and only support AES-GCM method and the key length is 16.";
+      return RET_INPUT_PARAM_INVALID;
+    }
+    encKeyStr.clear();
+  }
+  return RET_OK;
+}
+
+int Flags::PreInit(int argc, const char **argv) {
   if (argc == 1) {
     std::cout << this->Usage() << std::endl;
     return lite::RET_SUCCESS_EXIT;
@@ -353,19 +451,25 @@ int Flags::Init(int argc, const char **argv) {
   }
 
   if (!this->configFile.empty()) {
-    ret = InitConfigFile();
+    auto ret = InitConfigFile();
     if (ret != RET_OK) {
       std::cerr << "Init config file failed." << std::endl;
       return RET_INPUT_PARAM_INVALID;
     }
   }
 
-  if (saveFP16Str == "on") {
-    saveFP16 = true;
-  } else if (saveFP16Str == "off") {
-    saveFP16 = false;
-  } else {
-    std::cerr << "Init save_fp16 failed." << std::endl;
+  InitAclDefaultOption();
+  return RET_OK;
+}
+
+int Flags::Init(int argc, const char **argv) {
+  auto ret = PreInit(argc, argv);
+  if (ret != RET_OK) {
+    return ret;
+  }
+  ret = InitSaveFP16();
+  if (ret != RET_OK) {
+    std::cerr << "Init save fp16 failed." << std::endl;
     return RET_INPUT_PARAM_INVALID;
   }
 
@@ -396,6 +500,28 @@ int Flags::Init(int argc, const char **argv) {
   ret = InitGraphInputFormat();
   if (ret != RET_OK) {
     std::cerr << "Init graph input format failed." << std::endl;
+    return RET_INPUT_PARAM_INVALID;
+  }
+
+  ret = InitEncrypt();
+  if (ret != RET_OK) {
+    std::cerr << "Init encrypt failed." << std::endl;
+    return RET_INPUT_PARAM_INVALID;
+  }
+  ret = InitPreInference();
+  if (ret != RET_OK) {
+    std::cerr << "Init pre inference failed." << std::endl;
+    return RET_INPUT_PARAM_INVALID;
+  }
+  ret = InitNoFusion();
+  if (ret != RET_OK) {
+    std::cerr << "Init no fusion failed." << std::endl;
+    return RET_INPUT_PARAM_INVALID;
+  }
+
+  ret = InitExportMindIR();
+  if (ret != RET_OK) {
+    std::cerr << "Init export mindir failed." << std::endl;
     return RET_INPUT_PARAM_INVALID;
   }
   return RET_OK;
@@ -431,11 +557,11 @@ bool CheckOfflineParallelConfig(const std::string &file, ParallelSplitConfig *pa
   if (!device0_flag || !device1_flag) {
     return false;
   }
-  const char *delimiter = ";";
-  std::vector<std::string> device_rates = lite::SplitStringToVector(compute_rate_result, *delimiter);
-  const char *colon = ":";
+  const char delimiter = ';';
+  std::vector<std::string> device_rates = lite::SplitStringToVector(compute_rate_result, delimiter);
+  const char colon = ':';
   for (const auto &device : device_rates) {
-    std::vector<std::string> rate = lite::SplitStringToVector(device, *colon);
+    std::vector<std::string> rate = lite::SplitStringToVector(device, colon);
     int64_t compute_rate = 0;
     try {
       compute_rate = std::stoi(rate.back());
@@ -477,7 +603,7 @@ std::string GetStrFromConfigFile(const std::string &file, const std::string &tar
   }
 
 #ifdef _WIN32
-  char *real_path = _fullpath(resolved_path.get(), file.c_str(), kPathLengthUpperLimit);
+  auto *real_path = _fullpath(resolved_path.get(), file.c_str(), kPathLengthUpperLimit);
 #else
   char *real_path = realpath(file.c_str(), resolved_path.get());
 #endif

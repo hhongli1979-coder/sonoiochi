@@ -16,6 +16,7 @@
 
 import time
 
+from mindspore._checkparam import Validator
 from ._callback import Callback
 
 
@@ -54,7 +55,8 @@ class TimeMonitor(Callback):
         Record time at the beginning of epoch.
 
         Args:
-            run_context (RunContext): Context of the process running.
+            run_context (RunContext): Context of the process running.  For more details,
+                    please refer to :class:`mindspore.RunContext`.
         """
         self.epoch_time = time.time()
 
@@ -63,7 +65,8 @@ class TimeMonitor(Callback):
         Print process cost time at the end of epoch.
 
         Args:
-           run_context (RunContext): Context of the process running.
+           run_context (RunContext): Context of the process running.  For more details,
+                   please refer to :class:`mindspore.RunContext`.
         """
         epoch_seconds = (time.time() - self.epoch_time) * 1000
         step_size = self.data_size
@@ -72,10 +75,7 @@ class TimeMonitor(Callback):
             batch_num = cb_params.batch_num
             if isinstance(batch_num, int) and batch_num > 0:
                 step_size = cb_params.batch_num
-
-        if not isinstance(step_size, int) or step_size < 1:
-            raise ValueError("For 'TimeMonitor', the argument 'data_size' must be positive integer, "
-                             "but got {}.".format(step_size))
+        Validator.check_positive_int(step_size)
 
         step_seconds = epoch_seconds / step_size
         print("epoch time: {:5.3f} ms, per step time: {:5.3f} ms".format(epoch_seconds, step_seconds), flush=True)

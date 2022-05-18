@@ -1,5 +1,5 @@
 /*
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,9 +16,11 @@
 
 package com.mindspore;
 
+import com.mindspore.config.MindsporeLite;
+
 public class Graph {
     static {
-        System.loadLibrary("mindspore-lite-jni");
+        MindsporeLite.init();
     }
 
     private long graphPtr;
@@ -37,7 +39,7 @@ public class Graph {
      * @return load status.
      */
     public boolean load(String file) {
-        if(file == null) {
+        if (file == null) {
             return false;
         }
         this.graphPtr = loadModel(file);

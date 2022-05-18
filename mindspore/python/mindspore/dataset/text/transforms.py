@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -47,7 +47,7 @@ import numpy as np
 import mindspore._c_dataengine as cde
 from mindspore.common import dtype as mstype
 
-from .utils import JiebaMode, NormalizeForm, to_str, SPieceTokenizerOutType, SPieceTokenizerLoadType
+from .utils import JiebaMode, NormalizeForm, to_str, SPieceTokenizerOutType, SPieceTokenizerLoadType, SentencePieceVocab
 from .validators import check_lookup, check_jieba_add_dict, check_to_vectors, \
     check_jieba_add_word, check_jieba_init, check_with_offsets, check_unicode_script_tokenizer, \
     check_wordpiece_tokenizer, check_regex_replace, check_regex_tokenizer, check_basic_tokenizer, check_ngram, \
@@ -55,7 +55,8 @@ from .validators import check_lookup, check_jieba_add_dict, check_to_vectors, \
     check_sentence_piece_tokenizer
 from ..core.datatypes import mstype_to_detype
 from ..core.validator_helpers import replace_none
-from ..transforms.c_transforms import TensorOperation
+from ..transforms.transforms import TensorOperation
+from ..transforms.validators import invalidate_callable
 
 
 class TextTensorOperation(TensorOperation):
@@ -130,6 +131,7 @@ class JiebaTokenizer(TextTensorOperation):
 
     @check_jieba_init
     def __init__(self, hmm_path, mp_path, mode=JiebaMode.MIX, with_offsets=False):
+        super().__init__()
         if not isinstance(mode, JiebaMode):
             raise TypeError("Wrong input type for mode, should be JiebaMode.")
 
@@ -141,14 +143,21 @@ class JiebaTokenizer(TextTensorOperation):
         self.with_offsets = with_offsets
         self.words = []
 
+    def __check_path__(self, model_path):
+        """check model path"""
+        if not os.path.exists(os.path.realpath(model_path)):
+            raise ValueError(
+                " jieba mode file {} is not exist.".format(model_path))
+
     def parse(self):
         jieba_tokenizer = cde.JiebaTokenizerOperation(self.hmm_path, self.mp_path,
-                                                      DE_C_INTER_JIEBA_MODE[self.mode],
+                                                      DE_C_INTER_JIEBA_MODE.get(self.mode),
                                                       self.with_offsets)
         for word in self.words:
             jieba_tokenizer.add_word(word[0], word[1])
         return jieba_tokenizer
 
+    @invalidate_callable
     @check_jieba_add_word
     def add_word(self, word, freq=None):
         """
@@ -178,6 +187,7 @@ class JiebaTokenizer(TextTensorOperation):
         else:
             self.words.append((word, freq))
 
+    @invalidate_callable
     @check_jieba_add_dict
     def add_dict(self, user_dict):
         """
@@ -226,6 +236,14 @@ class JiebaTokenizer(TextTensorOperation):
                 freq = int(data[1])
             self.add_word(data[0], freq)
 
+    def __decode(self, data):
+        """decode the dict file to utf8"""
+        try:
+            data = data.decode('utf-8')
+        except UnicodeDecodeError:
+            raise ValueError("user dict file must be utf8 format.")
+        return data.lstrip('\ufeff')
+
     def __parser_file(self, file_path):
         """parser user defined word by file"""
         if not os.path.exists(file_path):
@@ -246,20 +264,6 @@ class JiebaTokenizer(TextTensorOperation):
             words_list.append(words)
         file_dict.close()
         return words_list
-
-    def __decode(self, data):
-        """decode the dict file to utf8"""
-        try:
-            data = data.decode('utf-8')
-        except UnicodeDecodeError:
-            raise ValueError("user dict file must be utf8 format.")
-        return data.lstrip('\ufeff')
-
-    def __check_path__(self, model_path):
-        """check model path"""
-        if not os.path.exists(os.path.realpath(model_path)):
-            raise ValueError(
-                " jieba mode file {} is not exist.".format(model_path))
 
 
 class Lookup(TextTensorOperation):
@@ -292,6 +296,7 @@ class Lookup(TextTensorOperation):
 
     @check_lookup
     def __init__(self, vocab, unknown_token=None, data_type=mstype.int32):
+        super().__init__()
         self.vocab = vocab
         self.unknown_token = unknown_token
         self.data_type = data_type
@@ -302,7 +307,7 @@ class Lookup(TextTensorOperation):
 
 class Ngram(TextTensorOperation):
     """
-    TensorOp to generate n-gram from a 1-D string Tensor.
+    Generate n-gram from a 1-D string Tensor.
 
     Refer to https://en.wikipedia.org/wiki/N-gram#Examples for an overview of what n-gram is and how it works.
 
@@ -342,6 +347,7 @@ class Ngram(TextTensorOperation):
 
     @check_ngram
     def __init__(self, n, left_pad=("", 0), right_pad=("", 0), separator=" "):
+        super().__init__()
         self.ngrams = n
         self.left_pad = left_pad
         self.right_pad = right_pad
@@ -356,8 +362,9 @@ class SentencePieceTokenizer(TextTensorOperation):
     Tokenize scalar token or 1-D tokens to tokens by sentencepiece.
 
     Args:
-        mode (Union[str, SentencePieceVocab]): If the input parameter is a file, then its type should be string.
-            If the input parameter is a SentencePieceVocab object, then its type should be SentencePieceVocab.
+        mode (Union[str, SentencePieceVocab]): SentencePiece model.
+            If the input parameter is a file, it represents the path of SentencePiece mode to be loaded.
+            If the input parameter is a SentencePieceVocab object, it should be constructed in advanced.
         out_type (SPieceTokenizerOutType): The type of output, it can be any of [SPieceTokenizerOutType.STRING,
             SPieceTokenizerOutType.INT].
 
@@ -366,7 +373,7 @@ class SentencePieceTokenizer(TextTensorOperation):
 
     Raises:
         TypeError: If `mode` is not of type string or SentencePieceVocab.
-        TypError: If `out_type` is not of type SPieceTokenizerOutType.
+        TypeError: If `out_type` is not of type SPieceTokenizerOutType.
 
     Supported Platforms:
         ``CPU``
@@ -382,11 +389,13 @@ class SentencePieceTokenizer(TextTensorOperation):
 
     @check_sentence_piece_tokenizer
     def __init__(self, mode, out_type):
+        super().__init__()
         self.mode = mode
         self.out_type = out_type
 
     def parse(self):
-        return cde.SentencePieceTokenizerOperation(self.mode, DE_C_INTER_SENTENCEPIECE_OUTTYPE[self.out_type])
+        self.mode = self.mode.c_sentence_piece_vocab if isinstance(self.mode, SentencePieceVocab) else self.mode
+        return cde.SentencePieceTokenizerOperation(self.mode, DE_C_INTER_SENTENCEPIECE_OUTTYPE.get(self.out_type))
 
 
 class SlidingWindow(TextTensorOperation):
@@ -401,7 +410,7 @@ class SlidingWindow(TextTensorOperation):
     Raises:
         TypeError: If `width` is not of type int.
         ValueError: If value of `width` is not positive.
-        TypError: If `axis` is not of type int.
+        TypeError: If `axis` is not of type int.
 
     Supported Platforms:
         ``CPU``
@@ -425,6 +434,7 @@ class SlidingWindow(TextTensorOperation):
 
     @check_slidingwindow
     def __init__(self, width, axis=0):
+        super().__init__()
         self.width = width
         self.axis = axis
 
@@ -461,6 +471,7 @@ class ToNumber(TextTensorOperation):
 
     @check_to_number
     def __init__(self, data_type):
+        super().__init__()
         data_type = mstype_to_detype(data_type)
         self.data_type = str(data_type)
 
@@ -498,6 +509,7 @@ class ToVectors(TextTensorOperation):
 
     @check_to_vectors
     def __init__(self, vectors, unk_init=None, lower_case_backup=False):
+        super().__init__()
         self.vectors = vectors
         self.unk_init = unk_init if unk_init is not None else []
         self.lower_case_backup = lower_case_backup
@@ -539,6 +551,7 @@ class TruncateSequencePair(TextTensorOperation):
 
     @check_pair_truncate
     def __init__(self, max_length):
+        super().__init__()
         self.max_length = max_length
 
     def parse(self):
@@ -572,6 +585,7 @@ class UnicodeCharTokenizer(TextTensorOperation):
 
     @check_with_offsets
     def __init__(self, with_offsets=False):
+        super().__init__()
         self.with_offsets = with_offsets
 
     def parse(self):
@@ -580,23 +594,25 @@ class UnicodeCharTokenizer(TextTensorOperation):
 
 class WordpieceTokenizer(TextTensorOperation):
     """
-    Tokenize scalar token or 1-D tokens to 1-D subword tokens.
+    Tokenize the input text to subword tokens.
 
     Args:
-        vocab (Vocab): A  vocabulary object.
-        suffix_indicator (str, optional): Used to show that the subword is the last part of a word (default='##').
-        max_bytes_per_token (int, optional): Tokens exceeding this length will not be further split (default=100).
-        unknown_token (str, optional): When a token cannot be found: if 'unknown_token' is empty string,
-            return the token directly, else return 'unknown_token' (default='[UNK]').
-        with_offsets (bool, optional): Whether or not output offsets of tokens (default=False).
+        vocab (Vocab): Vocabulary used to look up words.
+        suffix_indicator (str, optional): Prefix flags used to indicate subword suffixes. Default: '##'.
+        max_bytes_per_token (int, optional): The maximum length of tokenization, words exceeding this length will
+                not be split. Default: 100.
+        unknown_token (str, optional): The output for unknown words. When set to an empty string, the corresponding
+                unknown word will be directly returned as the output. Otherwise, the set string will be returned as the
+                output. Default: '[UNK]'.
+        with_offsets (bool, optional): Whether to return the offsets of tokens. Default: False.
 
     Raises:
-        TypeError: If `vocab` is not of type text.Vocab.
-        TypeError: If `suffix_indicator` is not of type string.
+        TypeError: If `vocab` is not of type :class:`mindspore.dataset.text.Vocab`.
+        TypeError: If `suffix_indicator` is not of type str.
         TypeError: If `max_bytes_per_token` is not of type int.
-        TypeError: If `unknown_token` is not of type string.
+        TypeError: If `unknown_token` is not of type str.
         TypeError: If `with_offsets` is not of type bool.
-        ValueError: If value of `max_bytes_per_token` is negative.
+        ValueError: If `max_bytes_per_token` is negative.
 
     Supported Platforms:
         ``CPU``
@@ -618,8 +634,9 @@ class WordpieceTokenizer(TextTensorOperation):
     """
 
     @check_wordpiece_tokenizer
-    def __init__(self, vocab, suffix_indicator='##', max_bytes_per_token=100,
-                 unknown_token='[UNK]', with_offsets=False):
+    def __init__(self, vocab, suffix_indicator='##', max_bytes_per_token=100, unknown_token='[UNK]',
+                 with_offsets=False):
+        super().__init__()
         self.vocab = vocab
         self.suffix_indicator = suffix_indicator
         self.max_bytes_per_token = max_bytes_per_token
@@ -680,29 +697,41 @@ if platform.system().lower() != 'windows':
 
     class BasicTokenizer(TextTensorOperation):
         """
-        Tokenize a scalar tensor of UTF-8 string by specific rules.
+        Tokenize the input UTF-8 encoded string by specific rules.
 
         Note:
-            BasicTokenizer is not supported on Windows platform yet.
+            `BasicTokenizer` is not supported on Windows platform yet.
 
         Args:
-            lower_case (bool, optional): If True, apply CaseFold, NormalizeUTF8 with `NFD` mode, RegexReplace operation
-                on input text to fold the text to lower case and strip accents characters. If False, only apply
-                NormalizeUTF8 operation with the specified mode on input text (default=False).
-            keep_whitespace (bool, optional): If True, the whitespace will be kept in output tokens (default=False).
-            normalization_form (NormalizeForm, optional): Used to specify a specific normalize mode
-                (default=NormalizeForm.NONE). This is only effective when `lower_case` is False. It can be any of
-                [NormalizeForm.NONE, NormalizeForm.NFC, NormalizeForm.NFKC, NormalizeForm.NFD, NormalizeForm.NFKD].
+            lower_case (bool, optional): Whether to perform lowercase processing on the text. If True, will fold the
+                text to lower case and strip accented characters. If False, will only perform normalization on the
+                text, with mode specified by `normalization_form`. Default: False.
+            keep_whitespace (bool, optional): If True, the whitespace will be kept in the output. Default: False.
+            normalization_form (NormalizeForm, optional):
+                `Unicode normalization forms <http://unicode.org/reports/tr15/>`_, only valid when `lower_case`
+                is False, can be NormalizeForm.NONE, NormalizeForm.NFC, NormalizeForm.NFKC, NormalizeForm.NFD or
+                NormalizeForm.NFKD. Default: NormalizeForm.NONE.
 
-                - NormalizeForm.NONE, do nothing for input string tensor.
-                - NormalizeForm.NFC, normalize with Normalization Form C.
-                - NormalizeForm.NFKC, normalize with Normalization Form KC.
-                - NormalizeForm.NFD, normalize with Normalization Form D.
-                - NormalizeForm.NFKD, normalize with Normalization Form KD.
+                - NormalizeForm.NONE, no normalization.
+                - NormalizeForm.NFC, Canonical Decomposition, followed by Canonical Composition.
+                - NormalizeForm.NFKC, Compatibility Decomposition, followed by Canonical Composition.
+                - NormalizeForm.NFD, Canonical Decomposition.
+                - NormalizeForm.NFKD, Compatibility Decomposition.
 
-            preserve_unused_token (bool, optional): If True, do not split special tokens like
-                '[CLS]', '[SEP]', '[UNK]', '[PAD]', '[MASK]' (default=True).
-            with_offsets (bool, optional): Whether or not output offsets of tokens (default=False).
+            preserve_unused_token (bool, optional): Whether to preserve special tokens. If True, will not split special
+                tokens like '[CLS]', '[SEP]', '[UNK]', '[PAD]', '[MASK]'. Default: True.
+            with_offsets (bool, optional): Whether to return the offsets of tokens. Default: False.
+
+        Raises:
+            TypeError: If `lower_case` is not of type bool.
+            TypeError: If `keep_whitespace` is not of type bool.
+            TypeError: If `normalization_form` is not of type :class:`mindspore.dataset.text.NormalizeForm`.
+            TypeError: If `preserve_unused_token` is not of type bool.
+            TypeError: If `with_offsets` is not of type bool.
+            RuntimeError: If dtype of input Tensor is not str.
+
+        Supported Platforms:
+            ``CPU``
 
         Examples:
             >>> from mindspore.dataset.text import NormalizeForm
@@ -727,18 +756,18 @@ if platform.system().lower() != 'windows':
             ...                                                               "offsets_limit"],
             ...                                               column_order=["token", "offsets_start",
             ...                                                             "offsets_limit"])
-
         """
 
         @check_basic_tokenizer
         def __init__(self, lower_case=False, keep_whitespace=False, normalization_form=NormalizeForm.NONE,
                      preserve_unused_token=True, with_offsets=False):
+            super().__init__()
             if not isinstance(normalization_form, NormalizeForm):
                 raise TypeError("Wrong input type for normalization_form, should be enum of 'NormalizeForm'.")
 
             self.lower_case = lower_case
             self.keep_whitespace = keep_whitespace
-            self.normalization_form = DE_C_INTER_NORMALIZE_FORM[normalization_form]
+            self.normalization_form = DE_C_INTER_NORMALIZE_FORM.get(normalization_form)
             self.preserve_unused_token = preserve_unused_token
             self.with_offsets = with_offsets
 
@@ -752,34 +781,44 @@ if platform.system().lower() != 'windows':
         Tokenizer used for Bert text process.
 
         Note:
-            BertTokenizer is not supported on Windows platform yet.
+            `BertTokenizer` is not supported on Windows platform yet.
 
         Args:
-            vocab (Vocab): A vocabulary object.
-            suffix_indicator (str, optional): Used to show that the subword is the last part of a word (default='##').
-            max_bytes_per_token (int, optional): If Tokens exceeding this length, it will not be further
-                split (default=100).
-            unknown_token (str, optional): When an unknown token is found, return the token directly if `unknown_token`
-                is an empty string, else return `unknown_token` instead (default='[UNK]').
-            lower_case (bool, optional): If True, apply CaseFold, NormalizeUTF8 with `NFD` mode, RegexReplace operation
-                on input text to fold the text to lower case and strip accented characters. If False, only apply
-                NormalizeUTF8 operation with the specified mode on input text (default=False).
-            keep_whitespace (bool, optional): If True, the whitespace will be kept in out tokens (default=False).
-            normalization_form (NormalizeForm, optional): This parameter is used to specify a specific normalize mode,
-                only effective when `lower_case` is False. See NormalizeUTF8 for details (default=NormalizeForm.NONE).
-            preserve_unused_token (bool, optional): If True, do not split special tokens like
-                '[CLS]', '[SEP]', '[UNK]', '[PAD]', '[MASK]' (default=True).
-            with_offsets (bool, optional): Whether or not output offsets of tokens (default=False).
+            vocab (Vocab): Vocabulary used to look up words.
+            suffix_indicator (str, optional): Prefix flags used to indicate subword suffixes. Default: '##'.
+            max_bytes_per_token (int, optional): The maximum length of tokenization, words exceeding this length will
+                not be split. Default: 100.
+            unknown_token (str, optional): The output for unknown words. When set to an empty string, the corresponding
+                unknown word will be directly returned as the output. Otherwise, the set string will be returned as the
+                output. Default: '[UNK]'.
+            lower_case (bool, optional): Whether to perform lowercase processing on the text. If True, will fold the
+                text to lower case and strip accented characters. If False, will only perform normalization on the
+                text, with mode specified by `normalization_form`. Default: False.
+            keep_whitespace (bool, optional): If True, the whitespace will be kept in the output. Default: False.
+            normalization_form (NormalizeForm, optional):
+                `Unicode normalization forms <http://unicode.org/reports/tr15/>`_, only valid when `lower_case`
+                is False, can be NormalizeForm.NONE, NormalizeForm.NFC, NormalizeForm.NFKC, NormalizeForm.NFD or
+                NormalizeForm.NFKD. Default: NormalizeForm.NONE.
+
+                - NormalizeForm.NONE, no normalization.
+                - NormalizeForm.NFC, Canonical Decomposition, followed by Canonical Composition.
+                - NormalizeForm.NFKC, Compatibility Decomposition, followed by Canonical Composition.
+                - NormalizeForm.NFD, Canonical Decomposition.
+                - NormalizeForm.NFKD, Compatibility Decomposition.
+
+            preserve_unused_token (bool, optional): Whether to preserve special tokens. If True, will not split special
+                tokens like '[CLS]', '[SEP]', '[UNK]', '[PAD]', '[MASK]'. Default: True.
+            with_offsets (bool, optional): Whether to return the offsets of tokens. Default: False.
 
         Raises:
-            TypeError: If `vocab` is not of type text.Vocab.
-            TypeError: If `suffix_indicator` is not of type string.
+            TypeError: If `vocab` is not of type :class:`mindspore.dataset.text.Vocab`.
+            TypeError: If `suffix_indicator` is not of type str.
             TypeError: If `max_bytes_per_token` is not of type int.
-            ValueError: If `max_bytes_per_token` is a negative number.
-            TypeError: If `unknown_token` is not of type string.
+            ValueError: If `max_bytes_per_token` is negative.
+            TypeError: If `unknown_token` is not of type str.
             TypeError: If `lower_case` is not of type bool.
             TypeError: If `keep_whitespace` is not of type bool.
-            TypeError: If `normalization_form` is not of type NormalizeForm.
+            TypeError: If `normalization_form` is not of type :class:`mindspore.dataset.text.NormalizeForm`.
             TypeError: If `preserve_unused_token` is not of type bool.
             TypeError: If `with_offsets` is not of type bool.
 
@@ -813,13 +852,13 @@ if platform.system().lower() != 'windows':
             ...                                                               "offsets_limit"],
             ...                                               column_order=["token", "offsets_start",
             ...                                                             "offsets_limit"])
-
         """
 
         @check_bert_tokenizer
         def __init__(self, vocab, suffix_indicator='##', max_bytes_per_token=100, unknown_token='[UNK]',
                      lower_case=False, keep_whitespace=False, normalization_form=NormalizeForm.NONE,
                      preserve_unused_token=True, with_offsets=False):
+            super().__init__()
             if not isinstance(normalization_form, NormalizeForm):
                 raise TypeError("Wrong input type for normalization_form, should be enum of 'NormalizeForm'.")
 
@@ -829,7 +868,7 @@ if platform.system().lower() != 'windows':
             self.unknown_token = unknown_token
             self.lower_case = lower_case
             self.keep_whitespace = keep_whitespace
-            self.normalization_form = DE_C_INTER_NORMALIZE_FORM[normalization_form]
+            self.normalization_form = DE_C_INTER_NORMALIZE_FORM.get(normalization_form)
             self.preserve_unused_token = preserve_unused_token
             self.with_offsets = with_offsets
 
@@ -842,7 +881,8 @@ if platform.system().lower() != 'windows':
     class CaseFold(TextTensorOperation):
         """
         Apply case fold operation on UTF-8 string tensor, which is aggressive that can convert more characters into
-        lower case.
+        lower case. Supported normalization forms please refer to
+        `ICU_Normalizer2 <https://unicode-org.github.io/icu-docs/apidoc/released/icu4c/classicu_1_1Normalizer2.html>`_ .
 
         Note:
             CaseFold is not supported on Windows platform yet.
@@ -871,9 +911,12 @@ if platform.system().lower() != 'windows':
             ``CPU``
 
         Examples:
+            >>> import mindspore.dataset.text.transforms as text
+            >>>
             >>> replace_op = text.FilterWikipediaXML()
             >>> text_file_dataset = text_file_dataset.map(operations=replace_op)
         """
+
         def parse(self):
             return cde.FilterWikipediaXMLOperation()
 
@@ -910,11 +953,12 @@ if platform.system().lower() != 'windows':
         """
 
         def __init__(self, normalize_form=NormalizeForm.NFKC):
+            super().__init__()
             if not isinstance(normalize_form, NormalizeForm):
                 raise TypeError("Wrong input type for normalization_form, should be enum of 'NormalizeForm'.")
 
             normalize_form = replace_none(normalize_form, NormalizeForm.NFKC)
-            self.normalize_form = DE_C_INTER_NORMALIZE_FORM[normalize_form]
+            self.normalize_form = DE_C_INTER_NORMALIZE_FORM.get(normalize_form)
 
         def parse(self):
             return cde.NormalizeUTF8Operation(self.normalize_form)
@@ -938,7 +982,7 @@ if platform.system().lower() != 'windows':
         Raises:
             TypeError: If `pattern` is not of type string.
             TypeError: If `replace` is not of type string.
-            TypeError: If `replace_all` not of type bool.
+            TypeError: If `replace_all` is not of type bool.
 
         Supported Platforms:
             ``CPU``
@@ -952,6 +996,7 @@ if platform.system().lower() != 'windows':
 
         @check_regex_replace
         def __init__(self, pattern, replace, replace_all=True):
+            super().__init__()
             self.pattern = pattern
             self.replace = replace
             self.replace_all = replace_all
@@ -980,7 +1025,7 @@ if platform.system().lower() != 'windows':
         Raises:
             TypeError: If `delim_pattern` is not of type string.
             TypeError: If `keep_delim_pattern` is not of type string.
-            TypeError: If `with_offsets` not of type bool.
+            TypeError: If `with_offsets` is not of type bool.
 
         Supported Platforms:
             ``CPU``
@@ -1003,6 +1048,7 @@ if platform.system().lower() != 'windows':
 
         @check_regex_tokenizer
         def __init__(self, delim_pattern, keep_delim_pattern='', with_offsets=False):
+            super().__init__()
             self.delim_pattern = delim_pattern
             self.keep_delim_pattern = keep_delim_pattern
             self.with_offsets = with_offsets
@@ -1045,6 +1091,7 @@ if platform.system().lower() != 'windows':
 
         @check_unicode_script_tokenizer
         def __init__(self, keep_whitespace=False, with_offsets=False):
+            super().__init__()
             keep_whitespace = replace_none(keep_whitespace, False)
             with_offsets = replace_none(with_offsets, False)
             self.keep_whitespace = keep_whitespace
@@ -1085,6 +1132,7 @@ if platform.system().lower() != 'windows':
 
         @check_with_offsets
         def __init__(self, with_offsets=False):
+            super().__init__()
             self.with_offsets = with_offsets
 
         def parse(self):

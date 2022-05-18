@@ -24,6 +24,7 @@
 #include "kernel/oplib/oplib.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_convert_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_dynaminc_shape_util.h"
+#include "plugin/device/ascend/kernel/tbe/tbe_json/single_tbe_json_creator.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_build.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_compile.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/common_utils.h"
@@ -32,10 +33,11 @@
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/tbe_property_checker.h"
 #include "backend/common/optimizer/helper.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "backend/common/session/kernel_build_client.h"
 #include "nlohmann/json.hpp"
 #include "utils/convert_utils_base.h"
-#include "utils/json_operation_utils.h"
+#include "include/common/utils/json_operation_utils.h"
 
 namespace mindspore::kernel {
 constexpr auto kName = "name";
@@ -46,26 +48,116 @@ constexpr auto kPrefixOutput = "output";
 constexpr char kParamTypeDynamic[] = "dynamic";
 constexpr char kParamTypeRequre[] = "required";
 constexpr char kParamTypeOptional[] = "optional";
+mindspore::HashMap<std::string, std::vector<std::shared_ptr<KernelBuildInfo>>> TbeKernelSelect::select_cache_ = {};
+
 void TbeMetadataInfo(const CNodePtr &kernel_node, std::vector<std::shared_ptr<KernelBuildInfo>> *kernel_info_list) {
   auto tbe_selecter = TbeKernelSelect(kernel_node, kernel_info_list);
   tbe_selecter.TbeMetadataInfoEx();
 }
 
+bool TbeCheckIsSupported(const CNodePtr &kernel_node, const KernelBuildInfoPtr &select_kernel_build_info) {
+  std::vector<std::shared_ptr<kernel::KernelBuildInfo>> kernel_info_list;
+  auto tbe_selecter = TbeKernelSelect(kernel_node, &kernel_info_list);
+  return tbe_selecter.FindKernelInfo(select_kernel_build_info);
+}
+
+bool TbeCheckIsKernelInfoEmpty(const CNodePtr &kernel_node) {
+  std::vector<std::shared_ptr<kernel::KernelBuildInfo>> kernel_info_list;
+  auto tbe_selecter = TbeKernelSelect(kernel_node, &kernel_info_list);
+  return tbe_selecter.CheckIsKernelInfoEmpty();
+}
+
 TbeKernelSelect::TbeKernelSelect(CNodePtr kernel_node, std::vector<std::shared_ptr<KernelBuildInfo>> *kernel_info_list)
     : cnode_ptr_(std::move(kernel_node)), kernel_info_list_(kernel_info_list) {}
 
-void TbeKernelSelect::TbeMetadataInfoEx() {
+bool TbeKernelSelect::CheckCNode() {
   MS_EXCEPTION_IF_NULL(cnode_ptr_);
   MS_EXCEPTION_IF_NULL(kernel_info_list_);
-  node_name_ = AnfAlgo::GetCNodeName(cnode_ptr_);
-  full_name_ = cnode_ptr_->fullname_with_scope();
-
+  node_name_ = common::AnfAlgo::GetCNodeName(cnode_ptr_);
   auto op_info_ptr = tbe::TbeDynamicShapeUtil::FindOp(node_name_, cnode_ptr_);
   if (!op_info_ptr) {
-    return;
+    return false;
   }
   if (!TbePropertyChecker::CheckTbeProperties(cnode_ptr_)) {
     MS_LOG(INFO) << "Warning: node(" << full_name_ << ") is not supported by tbe ai_core.";
+    return false;
+  }
+  return true;
+}
+
+bool TbeKernelSelect::CheckIsKernelInfoEmpty() {
+  if (!CheckCNode()) {
+    return true;
+  }
+
+  auto kernel_hash_name = GetKernelHashName();
+  auto iter = select_cache_.find(kernel_hash_name);
+  if (iter == select_cache_.end()) {
+    TbeMetadataInfoEx();
+    return kernel_info_list_->empty();
+  }
+
+  return iter->second.empty();
+}
+
+bool TbeKernelSelect::FindKernelInfo(const KernelBuildInfoPtr &select_kernel_build_info) {
+  if (!CheckCNode()) {
+    return false;
+  }
+
+  auto kernel_hash_name = GetKernelHashName();
+  auto iter = select_cache_.find(kernel_hash_name);
+  if (iter == select_cache_.end()) {
+    TbeMetadataInfoEx();
+    return std::any_of(kernel_info_list_->begin(), kernel_info_list_->end(),
+                       [&select_kernel_build_info](const kernel::KernelBuildInfoPtr item) {
+                         MS_EXCEPTION_IF_NULL(item);
+                         return *item == *select_kernel_build_info;
+                       });
+  }
+
+  for (auto &cache_info : iter->second) {
+    auto builder = KernelBuildInfo::KernelBuildInfoBuilder(cache_info);
+    auto item = builder.Build();
+    if (*item == *select_kernel_build_info) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+std::string TbeKernelSelect::GetKernelHashName() {
+  nlohmann::json kernel_json;
+  std::string kernel_hash_name;
+  auto json_creator = std::make_shared<SelectTbeJsonCreator>();
+  MS_EXCEPTION_IF_NULL(json_creator);
+  bool ret = json_creator->GenNodeHash(cnode_ptr_, &kernel_json);
+  if (!ret) {
+    MS_LOG(EXCEPTION) << "Gen node hash failed. [" << cnode_ptr_->fullname_with_scope() << "]";
+  }
+  kernel_hash_name = json_creator->GetJsonName();
+  return kernel_hash_name;
+}
+
+void TbeKernelSelect::TbeMetadataInfoEx() {
+  if (!CheckCNode()) {
+    return;
+  }
+
+  node_name_ = common::AnfAlgo::GetCNodeName(cnode_ptr_);
+  full_name_ = cnode_ptr_->fullname_with_scope();
+  auto op_info_ptr = tbe::TbeDynamicShapeUtil::FindOp(node_name_, cnode_ptr_);
+
+  auto kernel_hash_name = GetKernelHashName();
+  auto iter = select_cache_.find(kernel_hash_name);
+  if (iter != select_cache_.end()) {
+    for (auto &cache_info : iter->second) {
+      auto builder = KernelBuildInfo::KernelBuildInfoBuilder(cache_info);
+      kernel_info_list_->emplace_back(builder.Build());
+    }
+    MS_LOG(DEBUG) << "Select kernel cache hit " << kernel_hash_name << " for node "
+                  << cnode_ptr_->fullname_with_scope();
     return;
   }
 
@@ -87,17 +179,25 @@ void TbeKernelSelect::TbeMetadataInfoEx() {
   }
   // check support
   FilterInVaildKernelInfo(*op_info_ptr);
+
+  for (auto &kernel_info : *kernel_info_list_) {
+    auto builder = KernelBuildInfo::KernelBuildInfoBuilder(kernel_info);
+    select_cache_[kernel_hash_name].emplace_back(builder.Build());
+  }
+  MS_LOG(INFO) << "Add select kernel cache " << kernel_hash_name << " from node " << cnode_ptr_->fullname_with_scope()
+               << ", cache size: " << select_cache_.size();
 }
 
 void TbeKernelSelect::GetCommonPatternKernelInfo(const OpInfo &op_info) {
   auto dyn_input_sizes = GetNodeDynamicInputs();
   // get real input/output num
-  size_t real_input_tensor_num = AnfAlgo::GetInputTensorNum(cnode_ptr_);
+  size_t real_input_tensor_num = common::AnfAlgo::GetInputTensorNum(cnode_ptr_);
   const auto inputs_info = op_info.inputs_ptr();
-  size_t real_output_tensor_num = AnfAlgo::GetOutputTensorNum(cnode_ptr_);
+  size_t real_output_tensor_num = common::AnfAlgo::GetOutputTensorNum(cnode_ptr_);
   const auto outputs_info = op_info.outputs_ptr();
   if (inputs_info.empty() && outputs_info.empty()) {
-    MS_LOG(EXCEPTION) << AnfAlgo::GetCNodeName(cnode_ptr_) << "'s op info input & output is null, please check.";
+    MS_LOG(EXCEPTION) << common::AnfAlgo::GetCNodeName(cnode_ptr_)
+                      << "'s op info input & output is null, please check.";
   }
   // create kernel build info from opinfo
   size_t kernel_build_info_num =
@@ -164,7 +264,7 @@ void TbeKernelSelect::GetAgnosticPatternKernelInfo(const OpInfo &op_info) {
 void TbeKernelSelect::GetBroadcastPatternKernelInfo(const OpInfo &op_info) {
   auto broadcast_selecter = TbeKernelBroadCastSelecter(cnode_ptr_);
   SupportFormat support_format;
-  broadcast_selecter.GetShapeInfo(&support_format);
+  (void)broadcast_selecter.GetShapeInfo(&support_format);
   (void)broadcast_selecter.IsBroadCastSupport5HD(&support_format);
   (void)broadcast_selecter.IsBroadCastSupportFracZ(&support_format);
   (void)broadcast_selecter.IsBroadCastSupportC1HWNCoC0(&support_format);
@@ -178,7 +278,7 @@ void TbeKernelSelect::GetBroadcastPatternKernelInfo(const OpInfo &op_info) {
 void TbeKernelSelect::GetReducePatternKernelInfo(const OpInfo &op_info) {
   auto reduce_selecter = TbeKernelReduceSelecter(cnode_ptr_);
   SupportFormat support_format;
-  reduce_selecter.GetShapeInfo(&support_format);
+  (void)reduce_selecter.GetShapeInfo(&support_format);
   (void)reduce_selecter.IsReduceSupport5HD(&support_format);
   (void)reduce_selecter.IsReduceSupportFracZ(&support_format);
   (void)reduce_selecter.IsReduceSupportC1HWNCoC0(&support_format);
@@ -218,7 +318,7 @@ bool TbeKernelSelect::FilterInVaildShape(const KernelBuildInfoIter &kernel_build
   auto iter_num =
     is_dynamic_input && !kernel_build_info_inputs_format.empty() ? 1 : kernel_build_info_inputs_format.size();
   for (size_t i = 0; i < iter_num; ++i) {
-    auto shape = AnfAlgo::GetPrevNodeOutputInferShape(cnode_ptr_, i);
+    auto shape = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode_ptr_, i);
     const auto &format = kernel_build_info_inputs_format.at(i);
     if (!IsShapeMatchFormat(shape, format)) {
       return false;
@@ -226,7 +326,7 @@ bool TbeKernelSelect::FilterInVaildShape(const KernelBuildInfoIter &kernel_build
   }
   const auto &kernel_build_info_outputs_format = (*kernel_build_info_iter)->GetAllOutputFormats();
   for (size_t j = 0; j < kernel_build_info_outputs_format.size(); ++j) {
-    auto shape = AnfAlgo::GetOutputInferShape(cnode_ptr_, j);
+    auto shape = common::AnfAlgo::GetOutputInferShape(cnode_ptr_, j);
     const auto &format = kernel_build_info_outputs_format[j];
     if (!IsShapeMatchFormat(shape, format)) {
       return false;
@@ -287,7 +387,7 @@ void TbeKernelSelect::SetTbeBuildCommonInfo(const mindspore::kernel::OpInfo &op_
 
 std::vector<int64_t> TbeKernelSelect::GetNodeDynamicInputs() {
   // get dynamic inputs
-  auto primitive = AnfAlgo::GetCNodePrimitive(cnode_ptr_);
+  auto primitive = common::AnfAlgo::GetCNodePrimitive(cnode_ptr_);
   MS_EXCEPTION_IF_NULL(primitive);
   std::vector<int64_t> dyn_input_sizes;
   if (primitive->HasAttr(kAttrDynInputSizes)) {
@@ -384,7 +484,7 @@ void TbeKernelSelect::CreateNewOpIOInfo(const mindspore::kernel::OpIOInfo &op_io
   std::vector<std::string> dtype_new;
   auto dtype = op_io_info.dtypes();
   for (size_t i = 0; i < support_format_item.size(); ++i) {
-    dtype_new.insert(dtype_new.end(), dtype.begin(), dtype.end());
+    (void)dtype_new.insert(dtype_new.end(), dtype.begin(), dtype.end());
   }
   op_io_info_new->set_dtypes(dtype_new);
   // format
@@ -452,13 +552,15 @@ void TbeKernelSelect::CreateNewOpInfo(const mindspore::kernel::OpInfo &op_info, 
   op_info_new->ClearInputs();
   op_info_new->ClearOutputs();
   for (size_t i = 0; i < op_info.inputs_ptr().size(); ++i) {
-    auto input = op_info.inputs_ptr().at(i);
+    auto inputs_ptr = op_info.inputs_ptr();
+    auto input = inputs_ptr.at(i);
     auto input_new = std::make_shared<OpIOInfo>();
     CreateNewOpIOInfo(*input, support_format.input_format, i, input_new.get());
     op_info_new->add_inputs_ptr(input_new);
   }
   for (size_t j = 0; j < op_info.outputs_ptr().size(); ++j) {
-    auto output = op_info.outputs_ptr().at(j);
+    auto outputs_ptr = op_info.outputs_ptr();
+    auto output = outputs_ptr.at(j);
     auto output_new = std::make_shared<OpIOInfo>();
     CreateNewOpIOInfo(*output, support_format.output_format, j, output_new.get());
     op_info_new->add_outputs_ptr(output_new);
@@ -520,12 +622,14 @@ void TbeKernelSelect::CreateNewOpInfo(const mindspore::kernel::OpInfo &op_info,
     op_info_new->ClearOutputs();
     for (size_t i = 0; i < op_info.inputs_ptr().size(); ++i) {
       auto input_new = std::make_shared<OpIOInfo>();
-      CreateNewOpIOInfo(*op_info.inputs_ptr().at(i), inputs.at(i).dtypes, inputs.at(i).formats, input_new.get());
+      const auto &inputs_ptr = op_info.inputs_ptr();
+      CreateNewOpIOInfo(*(inputs_ptr.at(i)), inputs.at(i).dtypes, inputs.at(i).formats, input_new.get());
       op_info_new->add_inputs_ptr(input_new);
     }
     for (size_t i = 0; i < op_info.outputs_ptr().size(); ++i) {
       auto output_new = std::make_shared<OpIOInfo>();
-      CreateNewOpIOInfo(*op_info.outputs_ptr().at(i), outputs.at(i).dtypes, outputs.at(i).formats, output_new.get());
+      const auto &outputs_ptr = op_info.outputs_ptr();
+      CreateNewOpIOInfo(*(outputs_ptr.at(i)), outputs.at(i).dtypes, outputs.at(i).formats, output_new.get());
       op_info_new->add_outputs_ptr(output_new);
     }
   }
@@ -558,13 +662,13 @@ void TbeKernelSelect::PrintSupportedFormat(const SupportFormat &support_format) 
     auto output_items = support_format.output_format.at(i);
     std::string print_str = "[";
     for (const auto &input : input_items) {
-      print_str.append(input);
-      print_str.append(", ");
+      (void)print_str.append(input);
+      (void)print_str.append(", ");
     }
-    print_str.append("] -->");
+    (void)print_str.append("] -->");
     for (const auto &output : output_items) {
-      print_str.append(output);
-      print_str.append(", ");
+      (void)print_str.append(output);
+      (void)print_str.append(", ");
     }
     MS_LOG(INFO) << "Support format: " << print_str;
   }

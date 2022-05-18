@@ -48,6 +48,8 @@ class EntranceActor : public ControlActor {
   void RunOpRealParameterWithBranchID(const OpRealParameterWithBranchID &real_parameter_with_branch_id,
                                       OpContext<DeviceTensor> *const context);
 
+  void SendMemoryFreeReq(OpContext<DeviceTensor> *const context) override;
+
   // Clear the data which are generated in the loop body execution.
   void ClearDataOnStepEnd(AID *const input_control, OpContext<DeviceTensor> *const context);
 
@@ -58,10 +60,10 @@ class EntranceActor : public ControlActor {
   void FetchInput(OpContext<DeviceTensor> *const context) override;
   bool CheckRunningCondition(const OpContext<DeviceTensor> *context) const override;
   void EraseInput(const OpContext<DeviceTensor> *const context) override;
-  void SendMemoryFreeReq(OpContext<DeviceTensor> *const context) override;
 
  private:
   friend class ControlNodeScheduler;
+  friend class SchedulerHelper;
 
   // Indicate whether the entrance actor is the execution of loop body. In the control flow, the subgraph can be
   // triggered to execute in two ways: one is the begin execution of step, another is the execution of loop body.

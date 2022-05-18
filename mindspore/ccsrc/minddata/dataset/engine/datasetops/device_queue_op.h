@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,7 +28,6 @@
 #include "minddata/dataset/engine/perf/device_queue_tracing.h"
 #include "minddata/dataset/util/status.h"
 #ifdef ENABLE_DUMP_IR
-#include "debug/rdr/running_data_recorder.h"
 #include "minddata/dataset/util/rdr.h"
 #endif
 
@@ -87,6 +86,10 @@ class DeviceQueueOp : public PipelineOp {
   void StopWaiting() { ascend_keep_waiting_ = false; }
 #endif
 
+#ifdef ENABLE_GPUQUE
+  Status ClearDevice();
+#endif
+
   Status GetDataInfo(DATA_INFO *data_info);
 
   // Name: Print()
@@ -129,7 +132,6 @@ class DeviceQueueOp : public PipelineOp {
   // Description: Print info when first batch send successful in sink_mode
   void PrintEndInfoWhenFirstBatch(bool *first_push_flag);
 
- private:
 #ifdef ENABLE_TDTQUE
   void WaitContinueSignal() const;
   Status SendDataToAscend();
@@ -143,7 +145,7 @@ class DeviceQueueOp : public PipelineOp {
 #ifdef ENABLE_GPUQUE
   Status SendDataToGPU();
   Status MallocForGPUData(std::vector<device::DataItemGpu> *items, const TensorRow &curr_row, const int32_t &worker_id);
-  Status RetryPushData(unsigned int handle, const std::vector<DataItemGpu> &data, bool profiling, uint64_t *push_time);
+  Status RetryPushData(const std::vector<DataItemGpu> &data, bool profiling, uint64_t *push_time);
   void ReleaseData(void *addr, int32_t worker_id);
   Status LaunchParallelCopyThread();
   Status PushDataToGPU();

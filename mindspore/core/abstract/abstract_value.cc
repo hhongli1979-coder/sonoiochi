@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,6 +20,7 @@
 
 #include <regex>
 #include <algorithm>
+#include <utility>
 
 #include "utils/hash_map.h"
 #include "utils/ms_utils.h"
@@ -30,56 +31,50 @@
 namespace mindspore {
 namespace abstract {
 using mindspore::common::IsEqual;
+AbstractBase::TraceNodeProvider AbstractBase::trace_node_provider_ = nullptr;
 
-AnfNodePtr GetTraceNode(const AbstractBasePtr &abs) {
+std::string JoinSupplementaryInfo(const AbstractBasePtr &abstract1, const AbstractBasePtr &abstract2) {
+  std::ostringstream oss;
+  oss << "\nFor more details, please refer to https://www.mindspore.cn/search?inputValue=Type%20Join%20Failed\n"
+      << "This: " << abstract1->ToString() << ", other: " << abstract2->ToString();
+  // Get trace info of node.
   AnfNodePtr node = nullptr;
-  if (mindspore::abstract::AbstractBase::trace_node_provider_ != nullptr) {
-    mindspore::abstract::AbstractBase::trace_node_provider_(&node);
+  if (AbstractBase::trace_node_provider_ != nullptr) {
+    AbstractBase::trace_node_provider_(&node);
   }
-  return node;
+  if (node != nullptr) {
+    oss << ". Please check the node: " << node->DebugString() << trace::DumpSourceLines(node);
+  }
+  return oss.str();
 }
 
 inline void AbstractTypeJoinLogging(const AbstractBasePtr &abstract1, const AbstractBasePtr &abstract2) {
   std::ostringstream oss;
-  oss << "Type Join Failed: abstract type " << abstract1->type_name() << " cannot join with " << abstract2->type_name()
-      << ". For more details, please refer to the FAQ at https://www.mindspore.cn. "
-      << "this: " << abstract1->ToString() << ", other: " << abstract2->ToString();
-  auto node = GetTraceNode(abstract1);
-  if (node != nullptr) {
-    oss << ". Please check the node " << node->DebugString() << trace::DumpSourceLines(node);
-  }
+  oss << "Type Join Failed: Abstract type " << abstract1->type_name() << " cannot join with " << abstract2->type_name()
+      << ".";
+  oss << JoinSupplementaryInfo(abstract1, abstract2);
   MS_EXCEPTION(TypeError) << oss.str();
 }
 
 inline void TypeJoinLogging(const TypePtr &type1, const TypePtr &type2, const AbstractBasePtr &abstract1,
                             const AbstractBasePtr &abstract2) {
   std::ostringstream oss;
-  oss << "Type Join Failed: dtype1 = " << type1->ToString() << ", dtype2 = " << type2->ToString()
-      << ". For more details, please refer to the FAQ at https://www.mindspore.cn. "
-      << "this: " << abstract1->ToString() << ", other: " << abstract2->ToString();
-  auto node = GetTraceNode(abstract1);
-  if (node != nullptr) {
-    oss << ". Please check the node " << node->DebugString() << trace::DumpSourceLines(node);
-  }
+  oss << "Type Join Failed: dtype1 = " << type1->ToString() << ", dtype2 = " << type2->ToString() << ".";
+  oss << JoinSupplementaryInfo(abstract1, abstract2);
   MS_EXCEPTION(TypeError) << oss.str();
 }
 
 inline void ShapeJoinLogging(const BaseShapePtr &shape1, const BaseShapePtr &shape2, const AbstractBasePtr &abstract1,
                              const AbstractBasePtr &abstract2) {
   std::ostringstream oss;
-  oss << "Shape Join Failed: shape1 = " << shape1->ToString() << ", shape2 = " << shape2->ToString()
-      << ". For more details, please refer to the FAQ at https://www.mindspore.cn. "
-      << "this: " << abstract1->ToString() << ", other: " << abstract2->ToString();
-  auto node = GetTraceNode(abstract1);
-  if (node != nullptr) {
-    oss << ". Please check the node " << node->DebugString() << trace::DumpSourceLines(node);
-  }
+  oss << "Shape Join Failed: shape1 = " << shape1->ToString() << ", shape2 = " << shape2->ToString() << ".";
+  oss << JoinSupplementaryInfo(abstract1, abstract2);
   MS_EXCEPTION(ValueError) << oss.str();
 }
 
 std::string ExtractLoggingInfo(const std::string &info) {
   // Extract log information based on the keyword "Type Join Failed" or "Shape Join Failed"
-  std::regex e("(Type Join Failed|Shape Join Failed).*?\\.");
+  std::regex e("(Type Join Failed|Shape Join Failed).*?\n.*?(Type%20Join%20Failed)");
   std::smatch result;
   bool found = std::regex_search(info, result, e);
   if (found) {
@@ -91,8 +86,6 @@ std::string ExtractLoggingInfo(const std::string &info) {
 static inline bool IsUndeterminedType(const TypePtr &type) {
   return (type != nullptr) && (type->type_id() == kObjectTypeUndeterminedType);
 }
-
-AbstractBase::TraceNodeProvider AbstractBase::trace_node_provider_ = nullptr;
 
 bool AbstractBase::operator==(const AbstractBase &other) const {
   if (this == &other) {
@@ -140,10 +133,32 @@ std::string AbstractBase::ToString() const {
   return buffer.str();
 }
 
+std::string AbstractBase::ToString(bool verbose) const {
+  if (verbose) {
+    return ToString();
+  }
+  std::ostringstream buffer;
+  auto tensor_value = BuildValue();
+  auto shape = BuildShape();
+  auto type = BuildType();
+  if (shape != nullptr && type != nullptr) {
+    buffer << type << ", " << shape->ToString();
+    if (tensor_value != nullptr && tensor_value != kAnyValue) {
+      buffer << ", value=...";
+    }
+  } else if (type != nullptr) {
+    buffer << type;
+    if (tensor_value != nullptr && tensor_value != kAnyValue) {
+      buffer << ", value=...";
+    }
+  }
+  return buffer.str();
+}
+
 AbstractBasePtr AbstractScalar::Broaden() const {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  if (context->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR)) {
+  if (context->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) || value_mutable()) {
     return AbstractBase::Broaden();
   }
   auto type_id = GetTypeTrack()->type_id();
@@ -388,6 +403,14 @@ AnfNodeWeakPtrList SynchronizeSequenceNodesElementsUseFlags(const AnfNodeWeakPtr
 }
 }  // namespace
 
+AbstractSequence::AbstractSequence(AbstractBasePtrList &&elements,
+                                   const std::shared_ptr<AnfNodeWeakPtrList> &sequence_nodes)
+    : elements_(std::move(elements)), sequence_nodes_(sequence_nodes) {
+  if (sequence_nodes != nullptr) {
+    CheckSequenceNodesValid(*sequence_nodes);
+  }
+}
+
 AbstractSequence::AbstractSequence(const AbstractBasePtrList &elements,
                                    const std::shared_ptr<AnfNodeWeakPtrList> &sequence_nodes)
     : elements_(elements), sequence_nodes_(sequence_nodes) {
@@ -445,6 +468,26 @@ std::string AbstractSequence::ToString() const {
   }
   ss << "}";
   return ss.str();
+}
+
+std::string AbstractSequence::ToString(bool verbose) const {
+  if (verbose) {
+    return ToString();
+  }
+  std::ostringstream buffer;
+  size_t i = 0;
+  size_t size = elements_.size();
+  buffer << type_name() << " {";
+  for (const auto &element : elements_) {
+    MS_EXCEPTION_IF_NULL(element);
+    buffer << element->ToString(false);
+    if (i < size - 1) {
+      buffer << ", ";
+    }
+    i++;
+  }
+  buffer << "}";
+  return buffer.str();
 }
 
 AnfNodeWeakPtrList AbstractSequence::SequenceNodesJoin(const AbstractBasePtr &other) {
@@ -585,10 +628,10 @@ bool AbstractSequence::PurifyElements() {
 
   // Purify the elements.
   auto &elements_use_flags = *elements_use_flags_ptr;
-  if (elements_use_flags.size() != elements_.size()) {
-    MS_LOG(EXCEPTION) << "Elements size should be equal to elements use flags size. " << ToString();
+  if (elements_use_flags.size() < elements_.size()) {
+    MS_LOG(EXCEPTION) << "Elements size should not be greater to elements use flags size. " << ToString();
   }
-  for (size_t i = 0; i < elements_use_flags.size(); ++i) {
+  for (size_t i = 0; i < elements_.size(); ++i) {
     MS_EXCEPTION_IF_NULL(elements_[i]);
     if (!elements_use_flags[i]) {
       const auto unuse_node_none = std::make_shared<AbstractScalar>(std::make_shared<Int32Imm>(0));
@@ -665,8 +708,8 @@ ValuePtr AbstractSequence::ElementsBuildValue() const {
   }
   return std::make_shared<T>(element_value_list);
 }
-template ValuePtr AbstractSequence::ElementsBuildValue<ValueTuple>() const;
-template ValuePtr AbstractSequence::ElementsBuildValue<ValueList>() const;
+template MS_CORE_API ValuePtr AbstractSequence::ElementsBuildValue<ValueTuple>() const;
+template MS_CORE_API ValuePtr AbstractSequence::ElementsBuildValue<ValueList>() const;
 
 template <typename T>
 AbstractBasePtr AbstractSequence::ElementsJoin(const AbstractBasePtr &other) {
@@ -865,20 +908,20 @@ BaseShapePtr AbstractTensor::BuildShape() const {
 
 AbstractBasePtr AbstractTensor::Join(const AbstractBasePtr &other) {
   MS_EXCEPTION_IF_NULL(other);
-  auto type = other->BuildType();
-  MS_EXCEPTION_IF_NULL(type);
+  auto other_type = other->BuildType();
+  MS_EXCEPTION_IF_NULL(other_type);
   MS_EXCEPTION_IF_NULL(element_);
 
   // AbstractTensor join with AbstractUndetermined
-  if (type->type_id() == kObjectTypeUndeterminedType) {
+  if (other_type->type_id() == kObjectTypeUndeterminedType) {
     auto other_undetermined_tensor = dyn_cast<AbstractUndetermined>(other);
     MS_EXCEPTION_IF_NULL(other_undetermined_tensor);
-    // check shape
+    // Check shape
     auto res_shape = ShapeJoin(shape(), other_undetermined_tensor->shape());
     if (res_shape == nullptr) {
       ShapeJoinLogging(shape(), other_undetermined_tensor->shape(), shared_from_base<AbstractBase>(), other);
     }
-    // check element
+    // Check element
     auto element = element_->Join(other_undetermined_tensor->element());
     MS_EXCEPTION_IF_NULL(element);
     return std::make_shared<AbstractUndetermined>(element, res_shape);
@@ -892,12 +935,12 @@ AbstractBasePtr AbstractTensor::Join(const AbstractBasePtr &other) {
   if (*this == *other) {
     return shared_from_base<AbstractBase>();
   }
-  // check shape
+  // Check shape
   auto res_shape = ShapeJoin(this->shape(), other_tensor->shape());
   if (res_shape == nullptr) {
     ShapeJoinLogging(shape(), other_tensor->shape(), shared_from_base<AbstractBase>(), other);
   }
-  // check element
+  // Check element
   auto element = element_->Join(other_tensor->element_);
   MS_EXCEPTION_IF_NULL(element);
   return std::make_shared<AbstractTensor>(element, res_shape);
@@ -1073,133 +1116,6 @@ ValuePtr AbstractDictionary::RealBuildValue() const {
   return std::make_shared<ValueDictionary>(key_values);
 }
 
-TypePtr AbstractClass::BuildType() const {
-  ClassAttrVector attributes_type;
-  for (const auto &attr : attributes_) {
-    MS_EXCEPTION_IF_NULL(attr.second);
-    TypePtr type = attr.second->BuildType();
-    std::pair<std::string, TypePtr> elem(attr.first, type);
-    attributes_type.push_back(elem);
-  }
-
-  return std::make_shared<Class>(tag_, attributes_type, methods_);
-}
-
-bool AbstractClass::operator==(const AbstractClass &other) const {
-  if (!(tag_ == other.tag_)) {
-    return false;
-  }
-  if (!common::IsAttrsEqual(attributes_, other.attributes_)) {
-    return false;
-  }
-  return common::IsAttrsEqual(methods_, other.methods_);
-}
-
-bool AbstractClass::operator==(const AbstractBase &other) const {
-  if (this == &other) {
-    return true;
-  }
-  if (!other.isa<AbstractClass>()) {
-    return false;
-  }
-  return *this == static_cast<const AbstractClass &>(other);
-}
-
-AbstractBasePtr AbstractClass::GetAttribute(const std::string &name) {
-  auto it = std::find_if(attributes_.begin(), attributes_.end(),
-                         [name](const AbstractAttribute &pair) -> bool { return pair.first == name; });
-  if (it != attributes_.end()) {
-    return it->second;
-  }
-  return nullptr;
-}
-
-ValuePtr AbstractClass::GetMethod(const std::string &name) {
-  auto method_pair = methods_.find(name);
-  if (method_pair != methods_.end()) {
-    return method_pair->second;
-  }
-  return kAnyValue;
-}
-
-AbstractBasePtr AbstractClass::Clone() const {
-  std::vector<AbstractAttribute> attributes_clone;
-  for (const auto &attr : attributes_) {
-    MS_EXCEPTION_IF_NULL(attr.second);
-    AbstractBasePtr clone = attr.second->Clone();
-    AbstractAttribute elem(attr.first, clone);
-    attributes_clone.push_back(elem);
-  }
-  return std::make_shared<AbstractClass>(tag_, attributes_clone, methods_);
-}
-
-AbstractBasePtr AbstractClass::Broaden() const {
-  std::vector<AbstractAttribute> attributes_clone;
-  for (const auto &attr : attributes_) {
-    MS_EXCEPTION_IF_NULL(attr.second);
-    AbstractBasePtr clone = attr.second->Broaden();
-    AbstractAttribute elem(attr.first, clone);
-    attributes_clone.push_back(elem);
-  }
-  return std::make_shared<AbstractClass>(tag_, attributes_clone, methods_);
-}
-
-std::string AbstractClass::ToString() const {
-  std::ostringstream buffer;
-  buffer << type_name() << "(tag: " << tag_ << ") attrs:(";
-  bool append_comma = false;
-  for (const auto &attr : attributes_) {
-    if (append_comma) {
-      buffer << ", ";
-    } else {
-      append_comma = true;
-    }
-    MS_EXCEPTION_IF_NULL(attr.second);
-    buffer << attr.first << ":" << attr.second->ToString();
-  }
-  buffer << ") method:(";
-  append_comma = false;
-  for (const auto &iter : methods_) {
-    if (append_comma) {
-      buffer << ", ";
-    } else {
-      append_comma = true;
-    }
-    MS_EXCEPTION_IF_NULL(iter.second);
-    buffer << iter.first << ":" << iter.second->ToString();
-  }
-  buffer << ")";
-  return buffer.str();
-}
-
-std::size_t AbstractClass::hash() const {
-  std::size_t hash_sum = std::accumulate(attributes_.begin(), attributes_.end(), hash_combine(tid(), tag_.hash()),
-                                         [](std::size_t hash_sum, const AbstractAttribute &item) {
-                                           MS_EXCEPTION_IF_NULL(item.second);
-                                           return hash_combine(hash_sum, item.second->hash());
-                                         });
-
-  return hash_sum;
-}
-
-ValuePtr AbstractClass::RealBuildValue() const {
-  auto type = BuildType();
-  MS_EXCEPTION_IF_NULL(type);
-  auto cls = type->cast<ClassPtr>();
-  mindspore::HashMap<std::string, ValuePtr> attributes_value_map;
-  for (const auto &attr : attributes_) {
-    MS_EXCEPTION_IF_NULL(attr.second);
-    ValuePtr value = attr.second->BuildValue();
-    MS_EXCEPTION_IF_NULL(value);
-    if (value->isa<AnyValue>()) {
-      return kAnyValue;
-    }
-    attributes_value_map[attr.first] = value;
-  }
-  cls->set_value(attributes_value_map);
-  return cls;
-}
-
 TypePtr AbstractJTagged::BuildType() const {
   MS_EXCEPTION_IF_NULL(element_);
   TypePtr subtype = element_->BuildType();
@@ -1237,11 +1153,12 @@ std::string AbstractJTagged::ToString() const {
   return buffer.str();
 }
 
-AbstractRef::AbstractRef(const AbstractBasePtr &ref_key, const AbstractTensorPtr &ref_value)
-    : AbstractTensor(*ref_value), ref_key_(ref_key), ref_key_value_(nullptr) {
+AbstractRef::AbstractRef(const AbstractTensorPtr &ref_value, const ValuePtr &ref_key_value)
+    : AbstractTensor(*ref_value), ref_key_value_(ref_key_value) {
   set_type(std::make_shared<RefType>());
-  if (ref_key && ref_key->isa<AbstractRefKey>()) {
-    ref_key_value_ = ref_key->cast<AbstractRefKeyPtr>()->ref_key_value();
+  MS_EXCEPTION_IF_NULL(ref_key_value);
+  if (ref_key_value != kAnyValue && !ref_key_value->isa<RefKey>()) {
+    MS_LOG(EXCEPTION) << "ref_key_value must be kAnyValue or RefKey, but got:" << ref_key_value->ToString();
   }
 }
 
@@ -1256,65 +1173,67 @@ bool AbstractRef::operator==(const AbstractRef &other) const {
   if (this == &other) {
     return true;
   }
-  return IsEqual(ref_key_, other.ref_key_) && AbstractTensor::equal_to(other);
+  // Check whether the ref_key_value is equal.
+  if (ref_key_value_ != kAnyValue && other.ref_key_value_ != kAnyValue &&
+      !IsEqual(ref_key_value_, other.ref_key_value_)) {
+    return false;
+  }
+  // Check whether Tensor value is equal.
+  return AbstractTensor::equal_to(other);
 }
 
 bool AbstractRef::operator==(const AbstractBase &other) const {
-  if (this == &other) {
-    return true;
-  }
   if (!other.isa<AbstractRef>()) {
     return false;
   }
   return *this == static_cast<const AbstractRef &>(other);
 }
 
-AbstractBasePtr AbstractRefKey::Join(const AbstractBasePtr &other) {
-  MS_EXCEPTION_IF_NULL(other);
+AbstractBasePtr AbstractRef::Join(const std::shared_ptr<AbstractRef> &other) {
   if (*this == *other) {
-    auto ret = shared_from_base<AbstractBase>();
-    return ret;
+    return shared_from_base<AbstractRef>();
   }
-  auto value_self = GetValueTrack();
-  MS_EXCEPTION_IF_NULL(value_self);
-  ValuePtr res_value = ValueJoin(value_self, other->GetValueTrack());
-  if (res_value == value_self) {
-    auto ret = shared_from_base<AbstractBase>();
-    return ret;
-  }
-  auto ret = std::make_shared<AbstractRefKey>();
-  ret->set_value(res_value);
-  return ret;
+  // Firstly, join the ref_key_value.
+  auto joined_ref_key = ValueJoin(ref_key_value_, other->ref_key_value_);
+  // Secondly , join the tensor value.
+  auto joined_tensor = AbstractTensor::Join(other)->cast<AbstractTensorPtr>();
+  MS_EXCEPTION_IF_NULL(joined_tensor);
+  return std::make_shared<AbstractRef>(joined_tensor, joined_ref_key);
 }
 
 AbstractBasePtr AbstractRef::Join(const AbstractBasePtr &other) {
   MS_EXCEPTION_IF_NULL(other);
-  auto other_ref = other->cast<AbstractRefPtr>();
-  if (other_ref == nullptr) {
-    auto join_abs = AbstractTensor::Join(other);
-    MS_EXCEPTION_IF_NULL(join_abs);
-    return join_abs->cast<AbstractTensorPtr>();
+  // Abstract ref join abstract ref
+  if (other->isa<AbstractRef>()) {
+    return AbstractRef::Join(other->cast<AbstractRefPtr>());
   }
-  MS_EXCEPTION_IF_NULL(ref_key_);
-  MS_EXCEPTION_IF_NULL(other_ref->ref_key_);
-  if ((*this == *other) && (*ref_key_ == *other_ref->ref_key_)) {
-    return shared_from_base<AbstractBase>();
+  // Abstract ref join other abstract are same to AbstractTensor::Join.
+  auto joined_tensor = AbstractTensor::Join(other);
+  if (!joined_tensor->isa<AbstractTensor>()) {
+    MS_LOG(EXCEPTION) << "Expect an AbstractTensor, but got:" << joined_tensor->ToString()
+                      << ", other:" << other->ToString();
   }
-  auto ref_key = ref_key_->Join(other_ref->ref_key_);
-  auto joined_abs_tensor = other_ref->ref();
-  MS_EXCEPTION_IF_NULL(joined_abs_tensor);
-  auto ref = AbstractTensor::Join(joined_abs_tensor);
-  MS_EXCEPTION_IF_NULL(ref);
-  auto ref_tensor = ref->cast<AbstractTensorPtr>();
-  MS_EXCEPTION_IF_NULL(ref_tensor);
-  return std::make_shared<AbstractRef>(ref_key, ref_tensor);
+  return joined_tensor;
+}
+
+AbstractBasePtr AbstractRef::Clone() const {
+  auto abs_tensor = AbstractTensor::Clone()->cast<AbstractTensorPtr>();
+  return std::make_shared<AbstractRef>(abs_tensor, ref_key_value_);
+}
+
+AbstractBasePtr AbstractRef::Broaden() const {
+  // always broaden for ref
+  auto abs_tensor = AbstractTensor::Broaden()->cast<AbstractTensorPtr>();
+  // Broaden the tensor value and keep the ref_key_value.
+  auto ret = std::make_shared<AbstractRef>(abs_tensor, kAnyValue);
+  return ret;
 }
 
 std::string AbstractRef::ToString() const {
   std::ostringstream buffer;
-  MS_EXCEPTION_IF_NULL(ref_key_);
+  MS_EXCEPTION_IF_NULL(ref_key_value_);
   buffer << type_name() << "("
-         << "key: " << ref_key_->ToString() << " ref_value: " << AbstractTensor::ToString();
+         << "key: " << ref_key_value_->ToString() << " ref_value: " << AbstractTensor::ToString();
   auto value = GetValueTrack();
   if (value != nullptr) {
     buffer << ", value: " << value->ToString();
@@ -1341,41 +1260,6 @@ std::string AbstractNone::ToString() const {
 }
 
 ValuePtr AbstractNone::RealBuildValue() const { return kNone; }
-
-bool AbstractRefKey::operator==(const AbstractRefKey &other) const {
-  ValuePtr v1 = GetValueTrack();
-  ValuePtr v2 = other.GetValueTrack();
-  if (v1 == v2) {
-    return true;
-  }
-  if (v1 == nullptr || v2 == nullptr) {
-    return false;
-  }
-  if (v1->isa<AnyValue>() && v2->isa<AnyValue>()) {
-    return true;
-  }
-  return IsEqual(dyn_cast<RefKey>(v1), dyn_cast<RefKey>(v2));
-}
-
-bool AbstractRefKey::operator==(const AbstractBase &other) const {
-  if (this == &other) {
-    return true;
-  }
-  if (!other.isa<AbstractRefKey>()) {
-    return false;
-  }
-  return *this == static_cast<const AbstractRefKey &>(other);
-}
-
-std::string AbstractRefKey::ToString() const {
-  std::ostringstream buffer;
-  buffer << type_name();
-  auto value = GetValueTrack();
-  if (value != nullptr) {
-    buffer << "(value: " << value->ToString() << ")";
-  }
-  return buffer.str();
-}
 
 bool AbstractNull::operator==(const AbstractNull &) const { return true; }
 
@@ -1598,9 +1482,9 @@ std::string AbstractRowTensor::ToString() const {
   MS_EXCEPTION_IF_NULL(dense_shape_);
   buffer << type_name() << "("
          << "shape: " << shape_track->ToString() << ", element: " << element()->ToString()
-         << ", value_ptr: " << value_track << ", value: " << value_track->ToString() << ")"
-         << ", indices: " << indices_->ToString() << ", values" << values_->ToString()
-         << ", dense_shape: " << dense_shape_->ToString();
+         << ", value_ptr: " << value_track << ", value: " << value_track->ToString()
+         << ", indices: " << indices_->ToString() << ", values: " << values_->ToString()
+         << ", dense_shape: " << dense_shape_->ToString() << ")";
   return buffer.str();
 }
 
@@ -1681,15 +1565,15 @@ AbstractBasePtr AbstractCOOTensor::BroadenWithShape() const {
 }
 
 std::string AbstractCOOTensor::ToString() const {
-  std::ostringstream buffer;
   BaseShapePtr shape_track = GetShapeTrack();
   MS_EXCEPTION_IF_NULL(shape_track);
-  MS_EXCEPTION_IF_NULL(element());
   auto value_track = GetValueTrack();
   MS_EXCEPTION_IF_NULL(value_track);
   MS_EXCEPTION_IF_NULL(indices_);
   MS_EXCEPTION_IF_NULL(values_);
   MS_EXCEPTION_IF_NULL(dense_shape_);
+  MS_EXCEPTION_IF_NULL(element());
+  std::ostringstream buffer;
   buffer << type_name() << "("
          << "shape: " << shape_track->ToString() << ", element: " << element()->ToString()
          << ", value_ptr: " << value_track << ", value: " << value_track->ToString() << ")"
@@ -1803,6 +1687,36 @@ std::string AbstractCSRTensor::ToString() const {
          << ", indptr: " << indptr_->ToString() << ", indices: " << indices_->ToString() << ", values"
          << values_->ToString() << ", dense_shape: " << dense_shape_->ToString();
   return buffer.str();
+}
+
+const AbstractTensorPtr AbstractCSRTensor::GetAbsTensorAt(size_t index) const {
+  if (index == kIndptrIdx) {
+    return indptr_;
+  } else if (index == kIndicesIdx) {
+    return indices_;
+  } else if (index == kValuesIdx) {
+    return values_;
+  }
+  MS_LOG(EXCEPTION) << "Invalid index: " << index << " for abstract: " << ToString();
+  return nullptr;
+}
+
+const TypeId AbstractCSRTensor::GetTypeIdAt(size_t index) const {
+  if (index == kIndptrIdx) {
+    MS_EXCEPTION_IF_NULL(indptr_);
+    return indptr_->element()->BuildType()->type_id();
+  } else if (index == kIndicesIdx) {
+    MS_EXCEPTION_IF_NULL(indices_);
+    return indices_->element()->BuildType()->type_id();
+  } else if (index == kValuesIdx) {
+    MS_EXCEPTION_IF_NULL(values_);
+    return values_->element()->BuildType()->type_id();
+  } else if (index >= kShapeIdx && index < kShapeIdx + dense_shape_->elements().size()) {
+    MS_EXCEPTION_IF_NULL(dense_shape_);
+    return dense_shape_->elements()[index - kShapeIdx]->BuildType()->type_id();
+  }
+  MS_LOG(EXCEPTION) << "Invalid index: " << index << " for abstract: " << ToString();
+  return kTypeUnknown;
 }
 
 AbstractBasePtr AbstractUMonad::Join(const AbstractBasePtr &other) {

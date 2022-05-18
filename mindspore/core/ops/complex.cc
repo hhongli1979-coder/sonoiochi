@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,8 +19,10 @@
 #include <map>
 #include <string>
 #include <set>
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "ops/op_utils.h"
+#include "utils/check_convert_utils.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -80,7 +82,6 @@ ValuePtr ComplexInferValue(const PrimitivePtr &prim, const std::vector<AbstractB
     return nullptr;
   }
   auto real_tensor = real->cast<tensor::TensorPtr>();
-
   if (real_tensor == nullptr) {
     return nullptr;
   }
@@ -90,14 +91,14 @@ ValuePtr ComplexInferValue(const PrimitivePtr &prim, const std::vector<AbstractB
     return nullptr;
   }
   auto imag_tensor = imag->cast<tensor::TensorPtr>();
-
   if (imag_tensor == nullptr) {
     return nullptr;
   }
 
   if (real_tensor->data_type() != imag_tensor->data_type()) {
-    MS_EXCEPTION(TypeError) << "Inputs of Complex should be same, but got " << real_tensor->data_type() << "and "
-                            << imag_tensor->data_type();
+    MS_EXCEPTION(TypeError) << "For 'ComplexInfer', the real part and imaginary part of input must have the same "
+                               "data type. But got real type: "
+                            << real_tensor->data_type() << ", imaginary type: " << imag_tensor->data_type() << ".";
   }
 
   auto data_size = real_tensor->DataSize();
@@ -118,12 +119,17 @@ ValuePtr ComplexInferValue(const PrimitivePtr &prim, const std::vector<AbstractB
       break;
     }
     default: {
-      MS_EXCEPTION(TypeError) << "Complex unsupported data type: " << real_tensor->ToString();
+      MS_EXCEPTION(TypeError)
+        << "For '" << prim->name()
+        << "', the supported data type is in the list: ['kNumberTypeFloat32', 'kNumberTypeFloat64'], but got "
+        << real_tensor->ToString() << ".";
     }
   }
   return result_tensor;
 }
 }  // namespace
+
+MIND_API_OPERATOR_IMPL(Complex, BaseOperator);
 REGISTER_PRIMITIVE_EVAL_IMPL(Complex, prim::kPrimComplex, ComplexInfer, ComplexInferValue, true);
 }  // namespace ops
 }  // namespace mindspore

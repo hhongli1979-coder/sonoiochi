@@ -23,15 +23,13 @@
 #include <bitset>
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
+#include "ops/primitive_c.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
 namespace {
-const size_t begin_index = 1;
-const size_t end_index = 2;
-const size_t stride_index = 3;
-
 std::vector<int64_t> TenToTwo(int64_t num) {
   std::vector<int64_t> output;
   if (num == 0) {
@@ -115,7 +113,7 @@ int64_t GetSlicingLengthForNegativeStrides(int64_t start_pos, int64_t end_pos, i
 int64_t ComputeSlicingLength(int64_t start_pos, int64_t end_pos, int64_t strides, int64_t x_dim) {
   int64_t slicing_length = 0;
   if (strides == 0) {
-    MS_EXCEPTION(ValueError) << "StridedSlice's input strides cannot contain 0.";
+    MS_EXCEPTION(ValueError) << "For 'StridedSlice', input 'strides' can not contain 0.";
   }
   if (strides > 0) {
     slicing_length = GetSlicingLengthForPositiveStrides(start_pos, end_pos, strides, x_dim);
@@ -152,6 +150,7 @@ void EllipsisInferShape(const PrimitivePtr &primitive, const std::vector<int64_t
   }
 
   size_t ellipsis_occupied_dims = x_rank - i - (slice_len - (j + 1)) + num;
+  MS_EXCEPTION_IF_NULL(infer_shape);
   (void)infer_shape->insert(infer_shape->end(), x_shape.begin() + LongToSize(i),
                             x_shape.begin() + SizeToLong(i + ellipsis_occupied_dims));
   j += 1;
@@ -175,7 +174,9 @@ void EllipsisInferShape(const PrimitivePtr &primitive, const std::vector<int64_t
     }
     if (j < shrink_axis_pos.size() && shrink_axis_pos[j] == 1) {
       if ((-x_shape[i] <= start && start < x_shape[i]) || strides < 0) {
-        MS_EXCEPTION(ValueError) << "when shrink axis, the stride cannot be negative number";
+        MS_EXCEPTION(ValueError) << "For '" << primitive->name()
+                                 << "', when shrink axis, the 'strides' must be greater than or equal to one, but got "
+                                 << strides << ".";
       }
       j += 1;
       i += 1;
@@ -232,7 +233,9 @@ std::vector<int64_t> ComputeInferShape(const PrimitivePtr &primitive, const std:
       }
       if (j < shrink_axis_pos.size() && shrink_axis_pos[j] == 1) {
         if (!(-x_shape[i] <= start && start < x_shape[i]) || strides < 0) {
-          MS_EXCEPTION(ValueError) << "when shrink axis, the stride cannot be negative number";
+          MS_EXCEPTION(ValueError)
+            << "For '" << primitive->name()
+            << "', when shrink axis, the 'strides' must be greater than or equal to one, but got " << strides << ".";
         }
         j += 1;
         i += 1;
@@ -273,6 +276,9 @@ std::vector<int64_t> DynamicComputeInferShape(const PrimitivePtr &primitive, con
   while (i < x_rank || j < slice_len) {
     int64_t slicing_length = -1;
     int64_t x_dim_size = x_shape[i];
+    if (x_dim_size == 1) {
+      slicing_length = 1;
+    }
     if (j >= slice_len && x_dim_size > 0) {
       start = 0;
       finish = x_shape[i];
@@ -291,6 +297,7 @@ std::vector<int64_t> DynamicComputeInferShape(const PrimitivePtr &primitive, con
 bool CheckAndGetDynamicSlice(const AbstractBasePtr &input_arg, const std::string &arg_name, ShapeVector *slice_value,
                              size_t *slice_len) {
   bool is_dynamic = false;
+  MS_EXCEPTION_IF_NULL(input_arg);
   auto input_value = input_arg->BuildValue();
   MS_EXCEPTION_IF_NULL(input_value);
   if (input_arg->isa<abstract::AbstractTuple>()) {
@@ -306,18 +313,19 @@ bool CheckAndGetDynamicSlice(const AbstractBasePtr &input_arg, const std::string
       is_dynamic = true;
       auto slice_shape = CheckAndConvertUtils::GetTensorInputShape("StridedSlice", {input_arg}, 0);
       if (slice_shape->shape().size() != 1) {
-        MS_EXCEPTION(ValueError) << "For StridedSliceGrad, " << arg_name << " must be 1-D.";
+        MS_EXCEPTION(ValueError) << "For 'StridedSlice', " << arg_name << " must be 1-D, but got"
+                                 << slice_shape->shape().size() << "-D.";
       }
       *slice_len = LongToSize(slice_shape->shape()[0]);
     }
   } else {
-    MS_EXCEPTION(TypeError) << "For StridedSlice, " << arg_name << " must be tuple or Tensor.";
+    MS_EXCEPTION(TypeError) << "For 'StridedSlice', '" << arg_name << "' must be tuple or Tensor.";
   }
 
   if (arg_name == "strides") {
     if (std::any_of((*slice_value).begin(), (*slice_value).end(),
                     [](int64_t stride_value) { return stride_value == 0; })) {
-      MS_EXCEPTION(ValueError) << "StridedSlice's input strides cannot contain 0.";
+      MS_EXCEPTION(ValueError) << "For 'StridedSlice', input 'strides' can not contain 0.";
     }
   }
   return is_dynamic;
@@ -328,10 +336,12 @@ abstract::ShapePtr StridedSliceInferShape(const PrimitivePtr &primitive,
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   const size_t x_index = 0;
-  auto x_shape = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, x_index);
-  if (x_shape->IsDynamic()) {
-    MS_EXCEPTION(ValueError) << "input x dynamic shape is currently not supported.";
-  }
+  auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[x_index]->BuildShape());
+  auto x_shape = shape_map[kShape];
+  auto min_shape = shape_map[kMinShape];
+  auto max_shape = shape_map[kMaxShape];
+  bool x_is_dyn =
+    std::any_of(x_shape.begin(), x_shape.end(), [](int64_t value) { return value == abstract::Shape::SHP_ANY; });
 
   ShapeVector begin_v;
   ShapeVector end_v;
@@ -340,47 +350,60 @@ abstract::ShapePtr StridedSliceInferShape(const PrimitivePtr &primitive,
   size_t begin_len = 0;
   size_t end_len = 0;
   size_t stride_len = 0;
+  const size_t begin_index = 1;
+  const size_t end_index = 2;
+  const size_t stride_index = 3;
   bool begin_dynamic = CheckAndGetDynamicSlice(input_args[begin_index], "begin", &begin_v, &begin_len);
   bool end_dynamic = CheckAndGetDynamicSlice(input_args[end_index], "end", &end_v, &end_len);
   bool stride_dynamic = CheckAndGetDynamicSlice(input_args[stride_index], "strides", &strides_v, &stride_len);
   if (begin_len != stride_len || end_len != stride_len) {
-    MS_EXCEPTION(ValueError) << "For " << prim_name << ", 'begin', 'end' and 'strides' must be the same length, "
+    MS_EXCEPTION(ValueError) << "For '" << prim_name << "', 'begin', 'end' and 'strides' must have the same length, "
                              << "but got length of 'begin': " << begin_len << ", 'end': " << end_len
-                             << ", 'strides': " << stride_len;
+                             << ", 'strides': " << stride_len << ".";
   }
   bool slice_dynamic = false;
-  if (begin_dynamic || end_dynamic || stride_dynamic) {
+  if (begin_dynamic || end_dynamic || stride_dynamic || x_is_dyn) {
     slice_dynamic = true;
   }
   if (!slice_dynamic) {
-    ret_in_shape = ComputeInferShape(primitive, begin_v, end_v, strides_v, x_shape->shape());
+    ret_in_shape = ComputeInferShape(primitive, begin_v, end_v, strides_v, x_shape);
     bool has_zero_shape = std::any_of(ret_in_shape.begin(), ret_in_shape.end(), [](int64_t i) { return i == 0; });
     if (has_zero_shape) {
-      MS_LOG(EXCEPTION) << "StridedSlice haven't support zero shape yet, now the out shape is " << ret_in_shape;
+      MS_LOG(EXCEPTION) << "'StridedSlice' doesn't support zero shape, but got out shape: " << ret_in_shape << ".";
     }
     return std::make_shared<abstract::Shape>(ret_in_shape);
   }
-  ret_in_shape = DynamicComputeInferShape(primitive, begin_v, end_v, strides_v, x_shape->shape(), begin_len);
-  ShapeVector ret_min_shape(x_shape->shape().size(), 1);
-  ShapeVector ret_max_shape = x_shape->shape();
+  ret_in_shape = DynamicComputeInferShape(primitive, begin_v, end_v, strides_v, x_shape, begin_len);
+
+  if (x_is_dyn && (max_shape.empty() || min_shape.empty())) {
+    return std::make_shared<abstract::Shape>(ret_in_shape);
+  }
+
+  ShapeVector ret_min_shape(x_shape.size(), 1);
+  ShapeVector ret_max_shape = x_shape;
   for (size_t i = 0; i < ret_in_shape.size(); i++) {
     if (ret_in_shape[i] > 0) {
       ret_min_shape[i] = ret_in_shape[i];
       ret_max_shape[i] = ret_in_shape[i];
+    } else {
+      ret_min_shape[i] = min_shape[i];
+      ret_max_shape[i] = max_shape[i];
     }
   }
   return std::make_shared<abstract::Shape>(ret_in_shape, ret_min_shape, ret_max_shape);
 }
 
 TypePtr StridedSliceInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
   const size_t x_index = 0;
   return CheckAndConvertUtils::GetTensorInputType(primitive->name(), input_args, x_index);
 }
 }  // namespace
 
+MIND_API_OPERATOR_IMPL(StridedSlice, BaseOperator);
 void StridedSlice::set_begin_mask(int64_t begin_mask) {
   (void)CheckAndConvertUtils::CheckInteger(kBeginMask, begin_mask, kGreaterEqual, 0, this->name());
-  (void)this->AddAttr(kBeginMask, MakeValue(begin_mask));
+  (void)this->AddAttr(kBeginMask, api::MakeValue(begin_mask));
 }
 int64_t StridedSlice::get_begin_mask() const {
   auto value_ptr = GetAttr(kBeginMask);
@@ -388,7 +411,7 @@ int64_t StridedSlice::get_begin_mask() const {
 }
 void StridedSlice::set_end_mask(int64_t end_mask) {
   (void)CheckAndConvertUtils::CheckInteger(kEndMask, end_mask, kGreaterEqual, 0, this->name());
-  (void)this->AddAttr(kEndMask, MakeValue(end_mask));
+  (void)this->AddAttr(kEndMask, api::MakeValue(end_mask));
 }
 int64_t StridedSlice::get_end_mask() const {
   auto value_ptr = GetAttr(kEndMask);
@@ -399,10 +422,11 @@ void StridedSlice::set_ellipsis_mask(int64_t ellipsis_mask) {
   std::bitset<sizeof(int64_t) * 8> bs(ellipsis_mask);
   std::ostringstream buffer;
   if (bs.count() > 1) {
-    buffer << "For" << this->name() << ", only support one ellipsis in the index, but got " << this->get_end_mask();
+    buffer << "For" << this->name() << ", only support one ellipsis in the index, but got " << this->get_end_mask()
+           << ".";
     MS_EXCEPTION(ValueError) << buffer.str();
   }
-  (void)this->AddAttr(kEllipsisMask, MakeValue(ellipsis_mask));
+  (void)this->AddAttr(kEllipsisMask, api::MakeValue(ellipsis_mask));
 }
 int64_t StridedSlice::get_ellipsis_mask() const {
   auto value_ptr = GetAttr(kEllipsisMask);
@@ -410,7 +434,7 @@ int64_t StridedSlice::get_ellipsis_mask() const {
 }
 void StridedSlice::set_new_axis_mask(int64_t new_axis_mask) {
   (void)CheckAndConvertUtils::CheckInteger(kNewAxisMask, new_axis_mask, kGreaterEqual, 0, this->name());
-  (void)this->AddAttr(kNewAxisMask, MakeValue(new_axis_mask));
+  (void)this->AddAttr(kNewAxisMask, api::MakeValue(new_axis_mask));
 }
 int64_t StridedSlice::get_new_axis_mask() const {
   auto value_ptr = GetAttr(kNewAxisMask);
@@ -418,7 +442,7 @@ int64_t StridedSlice::get_new_axis_mask() const {
 }
 void StridedSlice::set_shrink_axis_mask(int64_t shrink_axis_mask) {
   (void)CheckAndConvertUtils::CheckInteger(kShrinkAxisMask, shrink_axis_mask, kGreaterEqual, 0, this->name());
-  (void)this->AddAttr(kShrinkAxisMask, MakeValue(shrink_axis_mask));
+  (void)this->AddAttr(kShrinkAxisMask, api::MakeValue(shrink_axis_mask));
 }
 int64_t StridedSlice::get_shrink_axis_mask() const {
   auto value_ptr = GetAttr(kShrinkAxisMask);

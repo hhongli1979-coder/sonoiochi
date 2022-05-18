@@ -69,11 +69,6 @@ enum ReduceType : int64_t {
   REDUCE_UNKNOW = 7,
 };
 
-enum PoolMode : int64_t {
-  MAX_POOLING = 0,
-  MEAN_POOLING = 1,
-};
-
 enum GateOrderMode : int64_t { RZH = 0, ZRH = 1 };
 
 template <typename T>
@@ -144,11 +139,13 @@ class MS_CORE_API CheckAndConvertUtils {
                            const std::pair<T, T> &range, const std::string &prim_name) {
     auto iter = kCompareRangeMap<T>.find(compare_operator);
     if (iter == kCompareRangeMap<T>.end()) {
-      MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator << " cannot find in the compare map";
+      MS_EXCEPTION(NotExistsError) << "For " << prim_name << ", compare_operator " << compare_operator
+                                   << " cannot find in the compare map";
     }
     if (range.first >= range.second) {
-      MS_EXCEPTION(ArgumentError) << "the check range left must be smaller than right number bug got [ " << range.first
-                                  << "," << range.second;
+      MS_EXCEPTION(ValueError) << "For " << prim_name
+                               << ", the check range left must be smaller than right number but got left: "
+                               << range.first << " and right: " << range.second << ".";
     }
     if (iter->second(arg_value, range)) {
       return;
@@ -161,7 +158,7 @@ class MS_CORE_API CheckAndConvertUtils {
     }
     auto iter_to_string = kCompareRangeToString.find(compare_operator);
     if (iter_to_string == kCompareRangeToString.end()) {
-      MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator
+      MS_EXCEPTION(NotExistsError) << "For " << prim_name << ", compare_operator " << compare_operator
                                    << " cannot find in the compare string map";
     }
     auto range_strng = iter_to_string->second;
@@ -239,8 +236,8 @@ class MS_CORE_API CheckAndConvertUtils {
                                          const std::string &prim_name);
   static TypePtr CheckTensorTypeValid(const std::string &type_name, const TypePtr &type,
                                       const std::set<TypePtr> &check_list, const std::string &prim_name);
-  static TypePtr CheckCSRTensorTypeValid(const std::string &type_name, const TypePtr &type,
-                                         const std::set<TypePtr> &check_list, const std::string &prim_name);
+  static TypePtr CheckSparseTensorTypeValid(const std::string &type_name, const TypePtr &type,
+                                            const std::set<TypePtr> &check_list, const std::string &prim_name);
   static TypePtr CheckSubClass(const std::string &type_name, const TypePtr &type,
                                const std::set<TypePtr> &template_types, const std::string &prim_name);
   static TypePtr CheckScalarOrTensorTypesSame(const std::map<std::string, TypePtr> &args,

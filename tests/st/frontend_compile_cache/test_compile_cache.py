@@ -109,6 +109,27 @@ def run_twice_with_different_networks(file_name_first, file_name_second, cache_p
     shutil.rmtree(cache_path)
 
 
+def run_two_cells_networks_once(file_name, cache_path, log_file_name):
+    # Clear compile cache folder
+    if os.path.exists(cache_path):
+        shutil.rmtree(cache_path)
+    assert not os.path.exists(cache_path)
+
+    # First run without compile cache
+    cmd = f"GLOG_v=2 python " + file_name + " '" + cache_path + "' > " + log_file_name + " 2>&1"
+    subprocess.check_output(cmd, shell=True)
+    assert os.path.exists(log_file_name)
+    assert os.path.exists(cache_path)
+    with open(log_file_name, "r") as f:
+        data = f.read()
+    assert data.count(
+        "Check the consistency of dependency files hash failed. Execute all the compilation actions.") == 2
+
+    # Clean log files
+    os.remove(log_file_name)
+    shutil.rmtree(cache_path)
+
+
 def check_log(role, log_name, str_to_check):
     assert os.path.exists(role + "/" + log_name)
     with open(role + "/" + log_name, "r") as f:
@@ -121,13 +142,13 @@ def start_ps_subprocess(script_path, cache_path, str_to_check, log_name):
     # start sched first time.
     os.environ['MS_ROLE'] = 'MS_SCHED'
     cmd_first = f"cd " + cwd + "/sched && GLOG_v=2 python ../" + script_path + " ../" + cache_path + " > " \
-                + log_name + " 2>&1 &"
-    subprocess.run(cmd_first, shell=True)
+                + log_name + " 2>&1"
+    sched_process = subprocess.Popen(cmd_first, shell=True)
     # start server first time.
     os.environ['MS_ROLE'] = 'MS_PSERVER'
     cmd_first = f"cd " + cwd + "/server && GLOG_v=2 python ../" + script_path + " ../" + cache_path + " > " \
-                + log_name + " 2>&1 &"
-    subprocess.run(cmd_first, shell=True)
+                + log_name + " 2>&1"
+    server_process = subprocess.Popen(cmd_first, shell=True)
     # start worker first time.
     os.environ['MS_ROLE'] = 'MS_WORKER'
     cmd_first = f"cd " + cwd + "/worker && GLOG_v=2 python ../" + script_path + " ../" + cache_path + " > " \
@@ -137,6 +158,8 @@ def start_ps_subprocess(script_path, cache_path, str_to_check, log_name):
     check_log("sched", log_name, str_to_check)
     check_log("server", log_name, str_to_check)
     check_log("worker", log_name, str_to_check)
+    sched_process.wait()
+    server_process.wait()
 
 
 def clear_and_make_run_dir(dir_path):
@@ -291,3 +314,16 @@ def test_compile_cache_ms_function():
     """
     run_twice_with_same_network("run_lenet_ms_function.py", "./lenet_ms_function", "lenet_ms_function_first.txt",
                                 "lenet_ms_function_second.txt")
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.env_onecard
+def test_compile_cache_run_two_cells_once():
+    """
+    Feature: Compile cache.
+    Description: Test whether all the cells don't read the cached graph when run multiple cells once.
+    Expectation: success.
+    """
+    run_two_cells_networks_once("run_lenet_two_cells.py", "./lenet_two_cells", "lenet_two_cells.txt")

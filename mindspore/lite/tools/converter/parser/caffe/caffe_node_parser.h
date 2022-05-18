@@ -21,12 +21,17 @@
 #include <vector>
 #include "google/protobuf/message.h"
 #include "schema/inner/model_generated.h"
+#ifdef ENABLE_CLOUD_AND_LITE
+#include "proto/lite/caffe.pb.h"
+#else
 #include "proto/caffe.pb.h"
+#endif
 #include "tools/converter/parser/caffe/caffe_node_parser.h"
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
 #include "ops/primitive_c.h"
 #include "mindspore/core/utils/check_convert_utils.h"
+#include "tools/converter/parser/parser_utils.h"
 
 namespace mindspore {
 namespace lite {
@@ -36,7 +41,7 @@ class CaffeNodeParser {
 
   virtual ~CaffeNodeParser() {}
 
-  virtual ops::PrimitiveC *Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
+  virtual PrimitiveCPtr Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight) {
     return nullptr;
   }
 

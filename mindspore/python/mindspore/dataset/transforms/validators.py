@@ -1,4 +1,4 @@
-# Copyright 2019-2021 Huawei Technologies Co., Ltd
+# Copyright 2019-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-"""Validators for TensorOps.
+"""Validators for data processing operations.
 """
 from functools import wraps
 import inspect
@@ -107,7 +107,7 @@ def check_slice_option(method):
     @wraps(method)
     def new_method(self, *args, **kwargs):
         [slice_option], _ = parse_user_args(method, *args, **kwargs)
-        from .c_transforms import _SliceOption
+        from .transforms import _SliceOption
         if slice_option is not None:
             type_check(slice_option, (int, list, slice, bool, type(Ellipsis), _SliceOption), "slice_option")
 
@@ -127,7 +127,7 @@ def check_slice_op(method):
         [slice_op], _ = parse_user_args(method, *args, **kwargs)
 
         for s in slice_op:
-            from .c_transforms import _SliceOption
+            from .transforms import _SliceOption
             if s is not None:
                 type_check(s, (int, list, slice, bool, type(Ellipsis), _SliceOption), "slice")
                 if isinstance(s, list) and s:
@@ -147,6 +147,23 @@ def check_mask_op(method):
         [operator, constant, dtype], _ = parse_user_args(method, *args, **kwargs)
 
         from .c_transforms import Relational
+        type_check(operator, (Relational,), "operator")
+        type_check(constant, (str, float, bool, int, bytes), "constant")
+        type_check(dtype, (typing.Type,), "dtype")
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_mask_op_new(method):
+    """Wrapper method to check the parameters of mask."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        [operator, constant, dtype], _ = parse_user_args(method, *args, **kwargs)
+
+        from .transforms import Relational
         type_check(operator, (Relational,), "operator")
         type_check(constant, (str, float, bool, int, bytes), "constant")
         type_check(dtype, (typing.Type,), "dtype")
@@ -219,12 +236,22 @@ def check_random_transform_ops(method):
             raise ValueError("op_list can not be empty.")
         for ind, op in enumerate(arg_list[0]):
             check_tensor_op(op, "op_list[{0}]".format(ind))
+            check_transform_op_type(ind, op)
         if len(arg_list) == 2:  # random apply takes an additional arg
             type_check(arg_list[1], (float, int), "prob")
             check_value(arg_list[1], (0, 1), "prob")
         return method(self, *args, **kwargs)
 
     return new_method
+
+
+def check_transform_op_type(ind, op):
+    """Check the operator."""
+    # c_vision.HWC2CHW error
+    # py_vision.HWC2CHW error
+    if type(op) == type:  # pylint: disable=unidiomatic-typecheck
+        raise ValueError("op_list[{}] should be a dataset processing operation instance, "
+                         "but got: {}. It may be missing parentheses for instantiation.".format(ind, op))
 
 
 def check_compose_list(method):
@@ -240,6 +267,7 @@ def check_compose_list(method):
         for i, transform in enumerate(transforms):
             if not callable(transform):
                 raise ValueError("transforms[{}] is not callable.".format(i))
+            check_transform_op_type(i, transform)
         return method(self, *args, **kwargs)
 
     return new_method
@@ -274,6 +302,7 @@ def check_random_apply(method):
                 raise ValueError(
                     "transforms[{}] is not a py transforms. Should not use a c transform in py transform" \
                         .format(i))
+            check_transform_op_type(i, transform)
 
         if prob is not None:
             type_check(prob, (float, int,), "prob")
@@ -297,6 +326,7 @@ def check_transforms_list(method):
                 raise ValueError(
                     "transforms[{}] is not a py transforms. Should not use a c transform in py transform" \
                         .format(i))
+            check_transform_op_type(i, transform)
         return method(self, *args, **kwargs)
 
     return new_method
@@ -314,6 +344,18 @@ def check_plugin(method):
         if user_args is not None:
             type_check(user_args, (str,), "user_args")
 
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def invalidate_callable(method):
+    """Wrapper method to invalidate cached callable_op_ used in eager mode. \
+    This decorator must be added to any method which modifies the state of transform."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        self.callable_op_ = None
         return method(self, *args, **kwargs)
 
     return new_method

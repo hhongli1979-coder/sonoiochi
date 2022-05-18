@@ -14,12 +14,13 @@
  * limitations under the License.
  */
 
+#define USE_DEPRECATED_API
 #include "tools/optimizer/fusion/tensor_dot_fusion.h"
 #include <memory>
 #include <vector>
 #include "ops/op_utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
-#include "tools/anf_exporter/fetch_content.h"
+#include "tools/lite_exporter/fetch_content.h"
 #include "nnacl/op_base.h"
 
 namespace mindspore::opt {

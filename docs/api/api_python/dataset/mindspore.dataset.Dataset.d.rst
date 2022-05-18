@@ -32,7 +32,7 @@
 
 .. py:method:: create_tuple_iterator(columns=None, num_epochs=-1, output_numpy=False, do_copy=True)
 
-    基于数据集对象创建迭代器，输出数据为ndarray组成的列表。
+    基于数据集对象创建迭代器，输出数据为 `numpy.ndarray` 组成的列表。
 
     可以通过参数 `columns` 指定输出的所有列名及列的顺序。如果columns未指定，列的顺序将保持不变。
 
@@ -95,7 +95,7 @@
 
     **参数：**
 
-    - **func** (function) - 数据处理函数，要求输入必须为一个'ndarray'，返回值是一个'Dataset'对象。
+    - **func** (function) - 数据处理函数，要求输入必须为一个 `numpy.ndarray` ，返回值是一个 `Dataset` 对象。
 
     **返回：**
 
@@ -104,7 +104,7 @@
     **异常：**
 
     - **TypeError** - `func` 不是函数。
-    - **TypeError** - `func` 的返回值不是数据集对象。
+    - **TypeError** - `func` 的返回值不是 `Dataset` 对象。
 
 .. py:method:: get_batch_size()
 
@@ -120,7 +120,7 @@
 
     **返回：**
 
-    dict，描述类别名称到索引的键值对映射关系，通常为str-to-int格式。针对COCO数据集，类别名称到索引映射关系描述形式为str-to-list<int>格式，列表中的第二个数字表示超级类别。
+    dict，描述类别名称到索引的键值对映射关系，通常为str-to-int格式。针对COCO数据集，类别名称到索引映射关系描述形式为str-to-list<int>格式，列表中的第二个数字表示超类别。
 
 
 .. py:method:: get_col_names()
@@ -150,11 +150,11 @@
 .. py:method:: input_indexs
     :property:
 
-    获取input index信息。
+    数据集的input index信息。
 
     **返回：**
 
-    input index信息的元组。
+    int，数据集的input index信息。
 
 .. py:method:: map(operations, input_columns=None, output_columns=None, column_order=None, num_parallel_workers=None, python_multiprocessing=False, cache=None, callbacks=None, max_rowsize=16, offload=None)
 
@@ -168,16 +168,16 @@
 
     **参数：**
 
-    - **operations** (Union[list[TensorOp], list[functions]]) - 一组数据增强操作，支持数据集增强算子或者用户自定义的Python Callable对象。map操作将按顺序将一组数据增强作用在数据集对象上。
+    - **operations** (Union[list[TensorOperation], list[functions]]) - 一组数据增强操作，支持数据集增强算子或者用户自定义的Python Callable对象。map操作将按顺序将一组数据增强作用在数据集对象上。
     - **input_columns** (Union[str, list[str]], 可选) - 第一个数据增强操作的输入数据列。此列表的长度必须与 `operations` 列表中第一个数据增强的预期输入列数相匹配。默认值：None。表示所有数据列都将传递给第一个数据增强操作。
     - **output_columns** (Union[str, list[str]], 可选) - 最后一个数据增强操作的输出数据列。如果 `input_columns` 长度不等于 `output_columns` 长度，则必须指定此参数。列表的长度必须必须与最后一个数据增强的输出列数相匹配。默认值：None，输出列将与输入列具有相同的名称。
     - **column_order** (Union[str, list[str]], 可选) - 指定传递到下一个数据集操作的数据列的顺序。如果 `input_columns` 长度不等于 `output_columns` 长度，则必须指定此参数。 注意：参数的列名不限定在 `input_columns` 和 `output_columns` 中指定的列，也可以是上一个操作输出的未被处理的数据列。默认值：None，按照原输入顺序排列。
     - **num_parallel_workers** (int, 可选) - 指定map操作的多进程/多线程并发数，加快处理速度。默认值：None，将使用 `set_num_parallel_workers` 设置的并发数。
     - **python_multiprocessing** (bool, 可选) - 启用Python多进程模式加速map操作。当传入的 `operations` 计算量很大时，开启此选项可能会有较好效果。默认值：False。
-    - **cache** (DatasetCache, 可选) - 单节点数据缓存服务，用于加快数据集处理，详情请阅读 `单节点数据缓存 <https://www.mindspore.cn/docs/programming_guide/zh-CN/master/cache.html>`_ 。默认值：None，不使用缓存。
+    - **cache** (DatasetCache, 可选) - 单节点数据缓存服务，用于加快数据集处理，详情请阅读 `单节点数据缓存 <https://www.mindspore.cn/tutorials/experts/zh-CN/master/dataset/cache.html>`_ 。默认值：None，不使用缓存。
     - **callbacks** (DSCallback, list[DSCallback], 可选) - 要调用的Dataset回调函数列表。默认值：None。
     - **max_rowsize** (int, 可选) - 指定在多进程之间复制数据时，共享内存分配的最大空间，仅当 `python_multiprocessing` 为True时，该选项有效。默认值：16，单位为MB。
-    - **offload** (bool, 可选) - 是否进行异构硬件加速，详情请阅读 `数据准备异构加速 <https://www.mindspore.cn/docs/programming_guide/zh-CN/master/enable_dataset_offload.html>`_ 。默认值：None。
+    - **offload** (bool, 可选) - 是否进行异构硬件加速，详情请阅读 `数据准备异构加速 <https://www.mindspore.cn/docs/zh-CN/master/design/dataset_offload.html>`_ 。默认值：None。
 
     .. note::
         - `operations` 参数主要接收 `mindspore.dataset` 模块中c_transforms、py_transforms算子，以及用户定义的Python函数(PyFuncs)。
@@ -186,6 +186,10 @@
     **返回：**
 
     MapDataset，map操作后的数据集。
+
+.. py:method:: notify_watchdog()
+
+    关闭数据集对象中的watchdog线程。当前GeneratorDataset/map/batch开启多进程时会各自拉起一个watchdog线程来监控多进程的状态，对于get_dataset_size/output_shapes/output_types/get_col_names/num_classes这些接口，其内部默认调用了notify_watchdog。
 
 .. py:method:: num_classes()
 
@@ -239,7 +243,7 @@
 
 .. py:method:: repeat(count=None)
 
-    重复此数据集 `count` 次。如果 `count` 为None或-1，则无限重复。
+    重复此数据集 `count` 次。如果 `count` 为None或-1，则无限重复迭代。
 
     .. note::
         repeat和batch的顺序反映了batch的数量。建议：repeat操作在batch操作之后使用。
@@ -391,10 +395,10 @@
     **异常：**
 
     - **RuntimeError** - 数据集对象不支持 `get_dataset_size` 或者 `get_dataset_size` 返回None。
-    - **RuntimeError** - sizes是整数列表，并且size中所有元素的总和不等于数据集大小。
-    - **RuntimeError** - sizes是float列表，并且计算后存在大小为0的拆分子数据集。
+    - **RuntimeError** - `sizes` 是list[int]，并且 `sizes` 中所有元素的总和不等于数据集大小。
+    - **RuntimeError** - `sizes` 是list[float]，并且计算后存在大小为0的拆分子数据集。
     - **RuntimeError** - 数据集对象在调用拆分之前已进行分片。
-    - **ValueError** - sizes是float列表，且并非所有float数都在0和1之间，或者float数的总和不等于1。
+    - **ValueError** - `sizes` 是list[float]，且并非所有float数值都在0和1之间，或者float数值的总和不等于1。
 
     **返回：**
 

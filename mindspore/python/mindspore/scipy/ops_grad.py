@@ -14,16 +14,17 @@
 # ============================================================================
 """Grad implementation of operators for scipy submodule"""
 from .. import numpy as mnp
-from .ops import Eigh, Eig, Cholesky, MatrixBandPart, SolveTriangular
+from .ops import Eigh, Eig, Cholesky, SolveTriangular
+from .utils_const import _raise_type_error
 from .ops_wrapper import matrix_set_diag
 from ..ops import operations as P
 from ..ops import functional as F
 from ..ops._grad.grad_base import bprop_getters
+from ..common import dtype as mstype
 
 _matmul = P.MatMul(False, False)
 _real = P.Real()
 _conj = P.Conj()
-_matrix_band_part = MatrixBandPart()
 
 
 def _compute_f(w, epsilon=1E-20):
@@ -64,17 +65,15 @@ def get_bprop_cholesky(self):
     def bprop(a, out, dout):
         l = out
         if not clean:
-            l = _matrix_band_part(out, -1, 0)
+            l = F.matrix_band_part(out, -1, 0)
         eyes = _batch_eyes(l)
         l_inverse = solve_triangular(l, eyes)
         dout_middle = matmul(_adjoint(l), dout)
         middle_diag = 0.5 * dout_middle.diagonal(0, -2, -1)
         dout_middle = matrix_set_diag(dout_middle, middle_diag)
-        dout_middle = _matrix_band_part(dout_middle, -1, 0)
+        dout_middle = F.matrix_band_part(dout_middle, -1, 0)
         grad_a = matmul(matmul(_adjoint(l_inverse), dout_middle), l_inverse)
-        grad_a = _matrix_band_part(grad_a + _adjoint(grad_a), -1, 0)
-        middle_diag = 0.5 * grad_a.diagonal(0, -2, -1)
-        grad_a = matrix_set_diag(grad_a, middle_diag)
+        grad_a = 0.5 * (grad_a + _adjoint(grad_a))
         return (grad_a,)
 
     return bprop
@@ -88,13 +87,9 @@ def get_bprpo_eig(self):
     def bprop(a, out, dout):
         w, v, grad_w, grad_v = out[0], out[1], dout[0], dout[1]
         if not is_compute_v:
-            # w, _ = Eig(compute_eigenvectors=False)(a) -> a * _ = w * _
-            # where a is a general matrix
             gw_vh = F.expand_dims(grad_w, -1) * _adjoint(v)
             grad_a = _matrix_solve(_adjoint(v), gw_vh)  # not support
         else:
-            # w, v = Eig(compute_eigenvectors=True)(a)  -> a * v = w * v
-            # where a is a general matrix
             vh = _adjoint(v)
             vh_gv = _matmul(vh, grad_v)
             vh_gv_diag = vh_gv.diagonal(0, -2, -1)
@@ -119,23 +114,23 @@ def get_bprpo_eigh(self):
     eigh = Eigh(compute_eigenvectors=True)
 
     def bprop(a, out, dout):
+        if a.dtype in [mstype.complex64, mstype.complex128]:
+            _raise_type_error(
+                "For 'Eigh' operation, the data type of input 'a' don't support the complex64 or complex128.")
         if not is_compute_v:
-            w, grad_w = out, dout
-            # w, _ = Eigh(compute_eigenvectors=False)(a) -> a * _ = w * _
             _, v = eigh(a)
-            grad_a = _matmul(v * F.expand_dims(grad_w, -2), _adjoint(v))
+            grad_a = _matmul(v * F.expand_dims(dout, -2), _adjoint(v))
         else:
-            w, v, grad_w, grad_v = out[0], out[1], dout[0], dout[1]
-            # w, v = Eigh(compute_eigenvectors=True)(a)  -> a * v = w * v
-            vh_gv = _matmul(_adjoint(v), grad_v)
-            f = _compute_f(w)
-            mid_part = _diag(grad_w) + f * vh_gv
-            grad_a = _matmul(v, _matmul(mid_part, _adjoint(v)))
+            vh = _adjoint(out[1])
+            vh_gv = _matmul(vh, dout[1])
+            f = _compute_f(out[0])
+            mid_part = _diag(dout[0]) + f * vh_gv
+            grad_a = _matmul(out[1], _matmul(mid_part, vh))
 
         # The forward implementation only focus on lower part or upper part,
         # so we only retain the corresponding part.
         grad_a = grad_a + _adjoint(grad_a)
-        grad_a = _matrix_band_part(grad_a, 0 - lower, lower - 1)
+        grad_a = F.matrix_band_part(grad_a, 0 - lower, lower - 1)
         middle_diag = 0.5 * grad_a.diagonal(0, -2, -1)
         grad_a = matrix_set_diag(grad_a, middle_diag)
         return (grad_a,)
@@ -151,21 +146,20 @@ def get_bprpo_trsm(self):
     is_lower = self.lower
     is_unit_diagonal = self.unit_diagonal
     lower = int(is_lower)
-    bp_trans = ("N" if self.trans == "T" else "T")
+    bp_trans = ("N" if self.trans in ["T", "C"] else "T")
     solve_triangular = SolveTriangular(is_lower, is_unit_diagonal, bp_trans)
 
     def bprop(a, b, out, dout):
-        x, grad_x = out, dout
         row_size = F.shape(a)[-2]
-        grad_b = solve_triangular(a, grad_x)
+        grad_b = solve_triangular(a, dout)
         grad_b_align = F.reshape(grad_b, (row_size, -1))
-        x_align = F.reshape(x, (row_size, -1))
-        if bp_trans == "T":
+        x_align = F.reshape(out, (row_size, -1))
+        if bp_trans in ["T", "C"]:
             grad_a = _matmul(grad_b_align, _adjoint(x_align))
         else:
             grad_a = _matmul(x_align, _adjoint(grad_b_align))
 
-        grad_a = -1 * _matrix_band_part(grad_a, 0 - lower, lower - 1)
+        grad_a = -1 * F.matrix_band_part(grad_a, 0 - lower, lower - 1)
         if is_unit_diagonal:
             grad_a = matrix_set_diag(grad_a, F.fill(grad_a.dtype, (row_size,), 0))
         return grad_a, grad_b

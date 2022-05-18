@@ -17,7 +17,7 @@
 #include <memory>
 #include <vector>
 
-#include "common/graph_kernel/expanders/expander_factory.h"
+#include "common/graph_kernel/expanders/op_desc_registry.h"
 #include "ir/dtype.h"
 
 namespace mindspore::graphkernel::expanders {
@@ -27,14 +27,13 @@ class AssignAdd : public OpDesc {
   ~AssignAdd() = default;
 
  protected:
-  NodePtrList Expand() override {
-    const auto &inputs = gb.Get()->inputs();
+  NodePtrList Expand(const NodePtrList &inputs) override {
     const auto &input_param = inputs[0];
     const auto &input_x = inputs[1];
-    auto next_para = gb.Emit("Add", {input_param, input_x});
-    auto result = gb.Emit("Assign", {input_param, next_para});
+    auto next_para = gb.Add(input_param, input_x);
+    auto result = gb.Assign(input_param, next_para);
     return {result};
   }
 };
-OP_EXPANDER_REGISTER("AssignAdd", AssignAdd);
+EXPANDER_OP_DESC_REGISTER("AssignAdd", AssignAdd);
 }  // namespace mindspore::graphkernel::expanders

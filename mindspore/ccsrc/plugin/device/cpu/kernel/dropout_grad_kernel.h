@@ -23,11 +23,11 @@
 #include <unordered_map>
 
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
-#include "plugin/device/cpu/kernel/cpu_kernel_factory.h"
+#include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
-class DropoutGradBwdCpuKernelMod : public NativeCpuKernelMod {
+class DropoutGradBwdCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   DropoutGradBwdCpuKernelMod() = default;
   ~DropoutGradBwdCpuKernelMod() override = default;
@@ -44,8 +44,6 @@ class DropoutGradBwdCpuKernelMod : public NativeCpuKernelMod {
   size_t num_count_{1};
   TypeId dtype_{kTypeUnknown};
 };
-
-MS_REG_CPU_KERNEL(DropoutGrad, KernelAttr(), DropoutGradBwdCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore
 

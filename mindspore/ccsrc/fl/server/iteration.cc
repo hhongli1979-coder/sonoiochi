@@ -15,26 +15,40 @@
  */
 
 #include "fl/server/iteration.h"
+
 #include <memory>
-#include <vector>
-#include <string>
 #include <numeric>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
 #include "fl/server/model_store.h"
 #include "fl/server/server.h"
+#include "ps/core/comm_util.h"
 
 namespace mindspore {
 namespace fl {
 namespace server {
+namespace {
+const size_t kParticipationTimeLevelNum = 3;
+const size_t kIndexZero = 0;
+const size_t kIndexOne = 1;
+const size_t kIndexTwo = 2;
+const size_t kLastSecond = 59;
+}  // namespace
 class Server;
 
 Iteration::~Iteration() {
   move_to_next_thread_running_ = false;
+  is_date_rate_thread_running_ = false;
   next_iteration_cv_.notify_all();
   if (move_to_next_thread_.joinable()) {
     move_to_next_thread_.join();
   }
+  if (data_rate_thread_.joinable()) {
+    data_rate_thread_.join();
+  }
 }
-
 void Iteration::RegisterMessageCallback(const std::shared_ptr<ps::core::TcpCommunicator> &communicator) {
   MS_EXCEPTION_IF_NULL(communicator);
   communicator_ = communicator;
@@ -121,7 +135,8 @@ void Iteration::MoveToNextIteration(bool is_last_iter_valid, const std::string &
 
   MS_ERROR_IF_NULL_WO_RET_VAL(server_node_);
   if (server_node_->rank_id() == kLeaderServerRank) {
-    if (!BroadcastPrepareForNextIterRequest(is_last_iter_valid, reason)) {
+    std::unique_lock<std::mutex> lock(iter_move_mtx_);
+    if (!BroadcastPrepareForNextIterRequest(iteration_num_, is_last_iter_valid, reason)) {
       MS_LOG(ERROR) << "Broadcast prepare for next iteration request failed.";
       return;
     }
@@ -150,7 +165,7 @@ void Iteration::SetIterationRunning() {
     server_node_->BroadcastEvent(static_cast<uint32_t>(ps::UserDefineEvent::kIterationRunning));
     if (server_recovery_ != nullptr) {
       // Save data to the persistent storage in case the recovery happens at the beginning.
-      if (!server_recovery_->Save(iteration_num_)) {
+      if (!server_recovery_->Save(iteration_num_, instance_state_)) {
         MS_LOG(WARNING) << "Save recovery data failed.";
       }
     }
@@ -158,8 +173,13 @@ void Iteration::SetIterationRunning() {
 
   std::unique_lock<std::mutex> lock(iteration_state_mtx_);
   iteration_state_ = IterationState::kRunning;
-  start_timestamp_ = LongToUlong(CURRENT_TIME_MILLI.count());
+  start_time_ = ps::core::CommUtil::GetNowTime();
   MS_LOG(INFO) << "Iteratoin " << iteration_num_ << " start global timer.";
+  instance_name_ = ps::PSContext::instance()->instance_name();
+  if (instance_name_.empty()) {
+    MS_LOG(WARNING) << "instance name is empty";
+    instance_name_ = "instance_" + start_time_.time_str_mill;
+  }
   global_iter_timer_->Start(std::chrono::milliseconds(global_iteration_time_window_));
 }
 
@@ -173,7 +193,7 @@ void Iteration::SetIterationEnd() {
 
   std::unique_lock<std::mutex> lock(iteration_state_mtx_);
   iteration_state_ = IterationState::kCompleted;
-  complete_timestamp_ = LongToUlong(CURRENT_TIME_MILLI.count());
+  complete_time_ = ps::core::CommUtil::GetNowTime();
 }
 
 void Iteration::ScalingBarrier() {
@@ -206,7 +226,8 @@ bool Iteration::ReInitForUpdatingHyperParams(const std::vector<RoundConfig> &upd
     for (const auto &round : rounds_) {
       if (updated_round.name == round->name()) {
         MS_LOG(INFO) << "Reinitialize for round " << round->name();
-        if (!round->ReInitForUpdatingHyperParams(updated_round.threshold_count, updated_round.time_window)) {
+        if (!round->ReInitForUpdatingHyperParams(updated_round.threshold_count, updated_round.time_window,
+                                                 server_node_->server_num())) {
           MS_LOG(ERROR) << "Reinitializing for round " << round->name() << " failed.";
           return false;
         }
@@ -293,6 +314,22 @@ bool Iteration::DisableServerInstance(std::string *result) {
   return true;
 }
 
+void Iteration::StartNewInstance() {
+  iteration_num_ = 1;
+  LocalMetaStore::GetInstance().set_curr_iter_num(iteration_num_);
+  is_instance_being_updated_ = false;
+  ModelStore::GetInstance().Reset();
+
+  // Update the hyper-parameters on server and reinitialize rounds.
+  UpdateHyperParams(new_instance_json_);
+  if (!ReInitRounds()) {
+    MS_LOG(ERROR) << "Reinitializing rounds failed.";
+  }
+
+  instance_state_ = InstanceState::kRunning;
+  MS_LOG(INFO) << "Process iteration new instance successful.";
+}
+
 bool Iteration::NewInstance(const nlohmann::json &new_instance_json, std::string *result) {
   MS_ERROR_IF_NULL_W_RET_VAL(result, false);
   // Before new instance, we should judge whether this request should be handled.
@@ -304,46 +341,22 @@ bool Iteration::NewInstance(const nlohmann::json &new_instance_json, std::string
   }
 
   if (iteration_num_ == 1) {
-    MS_LOG(INFO) << "This is just the first iteration.";
-    return true;
+    *result = "This is just the first iteration, do not need to new instance.";
+    MS_LOG(WARNING) << *result;
+    return false;
   }
 
   // Start new server instance.
   is_instance_being_updated_ = true;
 
-  // Reset current instance.
-  instance_state_ = InstanceState::kFinish;
-  Server::GetInstance().WaitExitSafeMode();
-  WaitAllRoundsFinish();
-  MS_LOG(INFO) << "Proceed to a new instance.";
-  for (auto &round : rounds_) {
-    MS_ERROR_IF_NULL_W_RET_VAL(round, false);
-    round->Reset();
-  }
-  iteration_num_ = 1;
-  LocalMetaStore::GetInstance().set_curr_iter_num(iteration_num_);
-  ModelStore::GetInstance().Reset();
-  if (metrics_ != nullptr) {
-    if (!metrics_->Clear()) {
-      MS_LOG(WARNING) << "Clear metrics file failed.";
-    }
-  }
-
-  // Update the hyper-parameters on server and reinitialize rounds.
-  if (!UpdateHyperParams(new_instance_json)) {
-    *result = "Updating hyper-parameters failed.";
-    return false;
-  }
-  if (!ReInitRounds()) {
-    *result = "Reinitializing rounds failed.";
-    return false;
-  }
-
-  instance_state_ = InstanceState::kRunning;
+  new_instance_json_ = new_instance_json;
   *result = "New FL-Server instance succeeded.";
 
-  // End new server instance.
-  is_instance_being_updated_ = false;
+  if (instance_state_.load() == InstanceState::kFinish || instance_state_.load() == InstanceState::kDisable) {
+    StartNewInstance();
+  } else {
+    MS_LOG(INFO) << "Process new instance success, cluster will start new job after this iteration end.";
+  }
   return true;
 }
 
@@ -452,7 +465,8 @@ void Iteration::HandleNotifyLeaderMoveToNextIterRequest(const std::shared_ptr<ps
     return;
   }
 
-  if (!BroadcastPrepareForNextIterRequest(is_last_iter_valid, reason)) {
+  std::unique_lock<std::mutex> lock(iter_move_mtx_);
+  if (!BroadcastPrepareForNextIterRequest(iter_num, is_last_iter_valid, reason)) {
     MS_LOG(ERROR) << "Broadcast prepare for next iteration request failed.";
     return;
   }
@@ -466,13 +480,15 @@ void Iteration::HandleNotifyLeaderMoveToNextIterRequest(const std::shared_ptr<ps
   }
 }
 
-bool Iteration::BroadcastPrepareForNextIterRequest(bool is_last_iter_valid, const std::string &reason) {
+bool Iteration::BroadcastPrepareForNextIterRequest(size_t last_iteration, bool is_last_iter_valid,
+                                                   const std::string &reason) {
   MS_ERROR_IF_NULL_W_RET_VAL(communicator_, false);
-  PrepareForNextIter();
+  PrepareForNextIter(last_iteration, is_last_iter_valid);
   MS_LOG(INFO) << "Notify all follower servers to prepare for next iteration.";
   PrepareForNextIterRequest prepare_next_iter_req;
   prepare_next_iter_req.set_is_last_iter_valid(is_last_iter_valid);
   prepare_next_iter_req.set_reason(reason);
+  prepare_next_iter_req.set_last_iteration(last_iteration);
 
   std::vector<uint32_t> offline_servers = {};
   for (uint32_t i = 1; i < server_node_->server_num(); i++) {
@@ -504,8 +520,12 @@ void Iteration::HandlePrepareForNextIterRequest(const std::shared_ptr<ps::core::
   PrepareForNextIterRequest prepare_next_iter_req;
   (void)prepare_next_iter_req.ParseFromArray(message->data(), SizeToInt(message->len()));
   const auto &reason = prepare_next_iter_req.reason();
-  MS_LOG(INFO) << "Prepare next iteration for this rank " << server_node_->rank_id() << ", reason: " << reason;
-  PrepareForNextIter();
+  auto is_last_iter_valid = prepare_next_iter_req.is_last_iter_valid();
+  auto last_iteration = prepare_next_iter_req.last_iteration();
+  MS_LOG(INFO) << "Prepare next iteration for this rank " << server_node_->rank_id()
+               << ", last iteration: " << last_iteration << ", last iteration valid: " << is_last_iter_valid
+               << ", reason: " << reason;
+  PrepareForNextIter(last_iteration, is_last_iter_valid);
 
   PrepareForNextIterResponse prepare_next_iter_rsp;
   prepare_next_iter_rsp.set_result("success");
@@ -516,9 +536,12 @@ void Iteration::HandlePrepareForNextIterRequest(const std::shared_ptr<ps::core::
   }
 }
 
-void Iteration::PrepareForNextIter() {
+void Iteration::PrepareForNextIter(size_t last_iteration, bool is_last_iter_valid) {
   MS_LOG(INFO) << "Prepare for next iteration. Switch the server to safemode.";
   Server::GetInstance().SwitchToSafeMode();
+  if (server_node_) {
+    server_node_->SetIterationResult(last_iteration, is_last_iter_valid);
+  }
   MS_LOG(INFO) << "Start waiting for rounds to finish.";
   WaitAllRoundsFinish();
   MS_LOG(INFO) << "End waiting for rounds to finish.";
@@ -575,15 +598,31 @@ void Iteration::Next(bool is_iteration_valid, const std::string &reason) {
   if (is_iteration_valid) {
     // Store the model which is successfully aggregated for this iteration.
     const auto &model = Executor::GetInstance().GetModel();
-    ModelStore::GetInstance().StoreModelByIterNum(iteration_num_, model);
-    iteration_result_ = IterationResult::kSuccess;
-    MS_LOG(INFO) << "Iteration " << iteration_num_ << " is successfully finished.";
+    std::unordered_map<std::string, size_t> feature_map;
+    for (auto weight : model) {
+      std::string weight_fullname = weight.first;
+      if (weight.second == nullptr) {
+        continue;
+      }
+      size_t weight_size = weight.second->size;
+      feature_map[weight_fullname] = weight_size;
+    }
+
+    if (LocalMetaStore::GetInstance().verifyAggregationFeatureMap(feature_map)) {
+      ModelStore::GetInstance().StoreModelByIterNum(iteration_num_, model);
+      ModelStore::GetInstance().StoreCompressModelByIterNum(iteration_num_, model);
+      iteration_result_ = IterationResult::kSuccess;
+      MS_LOG(INFO) << "Iteration " << iteration_num_ << " is successfully finished.";
+    } else {
+      MS_LOG(WARNING) << "Verify feature maps failed, iteration " << iteration_num_ << " will not be stored.";
+    }
   } else {
     // Store last iteration's model because this iteration is considered as invalid.
     const auto &iter_to_model = ModelStore::GetInstance().iteration_to_model();
     size_t latest_iter_num = iter_to_model.rbegin()->first;
     const auto &model = ModelStore::GetInstance().GetModelByIterNum(latest_iter_num);
     ModelStore::GetInstance().StoreModelByIterNum(iteration_num_, model);
+    ModelStore::GetInstance().StoreCompressModelByIterNum(iteration_num_, model);
     iteration_result_ = IterationResult::kFail;
     MS_LOG(WARNING) << "Iteration " << iteration_num_ << " is invalid. Reason: " << reason;
   }
@@ -609,6 +648,14 @@ void Iteration::Next(bool is_iteration_valid, const std::string &reason) {
       round_client_num_map_[kUpdateModelTotalClientNum] += round->kernel_total_client_num();
       round_client_num_map_[kUpdateModelAcceptClientNum] += round->kernel_accept_client_num();
       round_client_num_map_[kUpdateModelRejectClientNum] += round->kernel_reject_client_num();
+      set_loss(loss_ + round->kernel_upload_loss());
+      auto update_model_complete_info = round->GetUpdateModelCompleteInfo();
+      if (update_model_complete_info.size() != kParticipationTimeLevelNum) {
+        continue;
+      }
+      round_client_num_map_[kParticipationTimeLevel1] += update_model_complete_info[kIndexZero].second;
+      round_client_num_map_[kParticipationTimeLevel2] += update_model_complete_info[kIndexOne].second;
+      round_client_num_map_[kParticipationTimeLevel3] += update_model_complete_info[kIndexTwo].second;
     } else if (round->name() == "getModel") {
       round_client_num_map_[kGetModelTotalClientNum] += round->kernel_total_client_num();
       round_client_num_map_[kGetModelAcceptClientNum] += round->kernel_accept_client_num();
@@ -622,17 +669,25 @@ bool Iteration::BroadcastEndLastIterRequest(uint64_t last_iter_num) {
   MS_LOG(INFO) << "Notify all follower servers to end last iteration.";
   EndLastIterRequest end_last_iter_req;
   end_last_iter_req.set_last_iter_num(last_iter_num);
-  std::shared_ptr<std::vector<unsigned char>> client_info_rsp_msg = nullptr;
   for (uint32_t i = 1; i < server_node_->server_num(); i++) {
+    std::shared_ptr<std::vector<unsigned char>> client_info_rsp_msg = nullptr;
     if (!communicator_->SendPbRequest(end_last_iter_req, i, ps::core::TcpUserCommand::kEndLastIter,
                                       &client_info_rsp_msg)) {
       MS_LOG(WARNING) << "Sending ending last iteration request to server " << i << " failed.";
       continue;
     }
     UpdateRoundClientNumMap(client_info_rsp_msg);
+    UpdateRoundClientUploadLoss(client_info_rsp_msg);
   }
 
   EndLastIter();
+  if (iteration_fail_num_ == ps::PSContext::instance()->continuous_failure_times()) {
+    std::string node_role = "SERVER";
+    std::string event = "Iteration failed " + std::to_string(iteration_fail_num_) + " times continuously";
+    server_node_->SendFailMessageToScheduler(node_role, event);
+    // Finish sending one message, reset cout num to 0
+    iteration_fail_num_ = 0;
+  }
   return true;
 }
 
@@ -671,6 +726,14 @@ void Iteration::HandleEndLastIterRequest(const std::shared_ptr<ps::core::Message
       end_last_iter_rsp.set_updatemodel_total_client_num(round->kernel_total_client_num());
       end_last_iter_rsp.set_updatemodel_accept_client_num(round->kernel_accept_client_num());
       end_last_iter_rsp.set_updatemodel_reject_client_num(round->kernel_reject_client_num());
+      end_last_iter_rsp.set_upload_loss(round->kernel_upload_loss());
+      auto update_model_complete_info = round->GetUpdateModelCompleteInfo();
+      if (update_model_complete_info.size() != kParticipationTimeLevelNum) {
+        MS_LOG(EXCEPTION) << "update_model_complete_info size is not equal 3";
+      }
+      end_last_iter_rsp.set_participation_time_level1_num(update_model_complete_info[kIndexZero].second);
+      end_last_iter_rsp.set_participation_time_level2_num(update_model_complete_info[kIndexOne].second);
+      end_last_iter_rsp.set_participation_time_level3_num(update_model_complete_info[kIndexTwo].second);
     } else if (round->name() == "getModel") {
       end_last_iter_rsp.set_getmodel_total_client_num(round->kernel_total_client_num());
       end_last_iter_rsp.set_getmodel_accept_client_num(round->kernel_accept_client_num());
@@ -695,33 +758,47 @@ void Iteration::EndLastIter() {
     instance_state_ = InstanceState::kFinish;
   }
 
-  std::unique_lock<std::mutex> lock(pinned_mtx_);
-  pinned_iter_num_ = 0;
-  lock.unlock();
-
   SetIterationEnd();
   if (!SummarizeIteration()) {
     MS_LOG(WARNING) << "Summarizing iteration data failed.";
   }
-  iteration_num_++;
+
+  if (is_instance_being_updated_) {
+    StartNewInstance();
+  } else {
+    iteration_num_++;
+  }
+
   LocalMetaStore::GetInstance().set_curr_iter_num(iteration_num_);
 
   MS_ERROR_IF_NULL_WO_RET_VAL(server_node_);
   if (server_node_->rank_id() == kLeaderServerRank) {
     // Save current iteration number for recovery.
     MS_ERROR_IF_NULL_WO_RET_VAL(server_recovery_);
-    if (!server_recovery_->Save(iteration_num_)) {
+    if (!server_recovery_->Save(iteration_num_, instance_state_)) {
       MS_LOG(WARNING) << "Can't save current iteration number into persistent storage.";
     }
   }
   for (const auto &round : rounds_) {
     MS_ERROR_IF_NULL_WO_RET_VAL(round);
     round->InitkernelClientVisitedNum();
+    round->InitkernelClientUploadLoss();
+    round->ResetParticipationTimeAndNum();
   }
   round_client_num_map_.clear();
+  set_loss(0.0f);
   Server::GetInstance().CancelSafeMode();
   iteration_state_cv_.notify_all();
-  MS_LOG(INFO) << "Move to next iteration:" << iteration_num_ << "\n";
+  if (iteration_num_ > ps::PSContext::instance()->fl_iteration_num()) {
+    MS_LOG(WARNING) << "The server's training job is finished.";
+  } else {
+    MS_LOG(INFO) << "Move to next iteration:" << iteration_num_ << "\n";
+  }
+  if (iteration_result_.load() == IterationResult::kFail) {
+    iteration_fail_num_++;
+  } else {
+    iteration_fail_num_ = 0;
+  }
 }
 
 bool Iteration::ForciblyMoveToNextIteration() {
@@ -736,21 +813,28 @@ bool Iteration::SummarizeIteration() {
     return true;
   }
 
+  metrics_->set_instance_name(instance_name_);
+  metrics_->set_start_time(start_time_);
+  metrics_->set_end_time(complete_time_);
   metrics_->set_fl_name(ps::PSContext::instance()->fl_name());
   metrics_->set_fl_iteration_num(ps::PSContext::instance()->fl_iteration_num());
   metrics_->set_cur_iteration_num(iteration_num_);
   metrics_->set_instance_state(instance_state_.load());
-  metrics_->set_loss(loss_);
+  uint64_t update_model_threshold =
+    ps::PSContext::instance()->start_fl_job_threshold() * ps::PSContext::instance()->update_model_ratio();
+  if (update_model_threshold > 0) {
+    metrics_->set_loss(loss_ / update_model_threshold);
+  }
   metrics_->set_accuracy(accuracy_);
   metrics_->set_round_client_num_map(round_client_num_map_);
   metrics_->set_iteration_result(iteration_result_.load());
 
-  if (complete_timestamp_ < start_timestamp_) {
-    MS_LOG(ERROR) << "The complete_timestamp_: " << complete_timestamp_ << ", start_timestamp_: " << start_timestamp_
-                  << ". One of them is invalid.";
+  if (complete_time_.time_stamp < start_time_.time_stamp) {
+    MS_LOG(ERROR) << "The complete_timestamp_: " << complete_time_.time_stamp
+                  << ", start_timestamp_: " << start_time_.time_stamp << ". One of them is invalid.";
     metrics_->set_iteration_time_cost(UINT64_MAX);
   } else {
-    metrics_->set_iteration_time_cost(complete_timestamp_ - start_timestamp_);
+    metrics_->set_iteration_time_cost(complete_time_.time_stamp - start_time_.time_stamp);
   }
 
   if (!metrics_->Summarize()) {
@@ -849,6 +933,7 @@ void Iteration::InitGlobalIterTimer(const TimeOutCb &timeout_cb) {
   global_iteration_time_window_ = ps::PSContext::instance()->global_iteration_time_window();
   global_iter_timer_ = std::make_shared<IterationTimer>();
 
+  MS_LOG(INFO) << "Global iteration time window is: " << global_iteration_time_window_;
   // Set the timeout callback for the timer.
   global_iter_timer_->SetTimeOutCallBack([this, timeout_cb](bool, const std::string &) -> void {
     std::string reason = "Global Iteration " + std::to_string(iteration_num_) +
@@ -873,6 +958,120 @@ void Iteration::UpdateRoundClientNumMap(const std::shared_ptr<std::vector<unsign
   round_client_num_map_[kGetModelTotalClientNum] += end_last_iter_rsp.getmodel_total_client_num();
   round_client_num_map_[kGetModelAcceptClientNum] += end_last_iter_rsp.getmodel_accept_client_num();
   round_client_num_map_[kGetModelRejectClientNum] += end_last_iter_rsp.getmodel_reject_client_num();
+
+  round_client_num_map_[kParticipationTimeLevel1] += end_last_iter_rsp.participation_time_level1_num();
+  round_client_num_map_[kParticipationTimeLevel2] += end_last_iter_rsp.participation_time_level2_num();
+  round_client_num_map_[kParticipationTimeLevel3] += end_last_iter_rsp.participation_time_level3_num();
+}
+
+void Iteration::UpdateRoundClientUploadLoss(const std::shared_ptr<std::vector<unsigned char>> &client_info_rsp_msg) {
+  MS_ERROR_IF_NULL_WO_RET_VAL(client_info_rsp_msg);
+  EndLastIterResponse end_last_iter_rsp;
+  (void)end_last_iter_rsp.ParseFromArray(client_info_rsp_msg->data(), SizeToInt(client_info_rsp_msg->size()));
+
+  set_loss(loss_ + end_last_iter_rsp.upload_loss());
+}
+
+void Iteration::set_instance_state(InstanceState state) {
+  instance_state_ = state;
+  MS_LOG(INFO) << "Server instance state is " << GetInstanceStateStr(instance_state_);
+}
+
+void Iteration::SetFileConfig(const std::shared_ptr<ps::core::FileConfiguration> &file_configuration) {
+  file_configuration_ = file_configuration;
+}
+
+string Iteration::GetDataRateFilePath() {
+  ps::core::FileConfig data_rate_config;
+  if (!ps::core::CommUtil::ParseAndCheckConfigJson(file_configuration_.get(), kDataRate, &data_rate_config)) {
+    MS_LOG(EXCEPTION) << "Data rate parament in config is not correct";
+  }
+  return data_rate_config.storage_file_path;
+}
+
+void Iteration::StartThreadToRecordDataRate() {
+  MS_LOG(INFO) << "Start to create a thread to record data rate";
+  std::string data_rate_path = GetDataRateFilePath();
+  MS_LOG(INFO) << "The data rate file path is " << data_rate_path;
+  data_rate_thread_ = std::thread([=]() {
+    std::fstream file_stream;
+    uint32_t rank_id = server_node_->rank_id();
+    while (is_date_rate_thread_running_) {
+      // record data every 60 seconds
+      std::this_thread::sleep_for(std::chrono::seconds(60));
+      auto time_now = std::chrono::system_clock::now();
+      std::time_t tt = std::chrono::system_clock::to_time_t(time_now);
+      struct tm ptm;
+      (void)localtime_r(&tt, &ptm);
+      std::ostringstream time_day_oss;
+      time_day_oss << std::put_time(&ptm, "%Y-%m-%d");
+      std::string time_day = time_day_oss.str();
+      std::string data_rate_file = data_rate_path + "/" + time_day + "_flow_server" + std::to_string(rank_id) + ".json";
+      file_stream.open(data_rate_file, std::ios::out | std::ios::app);
+      if (!file_stream.is_open()) {
+        MS_LOG(WARNING) << data_rate_file << "is not open! Please check config file!";
+        return;
+      }
+      std::map<uint64_t, size_t> send_datas;
+      std::map<uint64_t, size_t> receive_datas;
+      for (const auto &round : rounds_) {
+        if (round == nullptr) {
+          MS_LOG(WARNING) << "round is nullptr";
+          continue;
+        }
+        auto send_data = round->GetSendData();
+        for (const auto &it : send_data) {
+          if (send_datas.find(it.first) != send_datas.end()) {
+            send_datas[it.first] = send_datas[it.first] + it.second;
+          } else {
+            send_datas.emplace(it);
+          }
+        }
+        auto receive_data = round->GetReceiveData();
+        for (const auto &it : receive_data) {
+          if (receive_datas.find(it.first) != receive_datas.end()) {
+            receive_datas[it.first] = receive_datas[it.first] + it.second;
+          } else {
+            receive_datas.emplace(it);
+          }
+        }
+        round->ClearData();
+      }
+
+      std::map<uint64_t, std::vector<size_t>> all_datas;
+      for (auto &it : send_datas) {
+        std::vector<size_t> send_and_receive_data;
+        send_and_receive_data.emplace_back(it.second);
+        send_and_receive_data.emplace_back(0);
+        all_datas.emplace(it.first, send_and_receive_data);
+      }
+      for (auto &it : receive_datas) {
+        if (all_datas.find(it.first) != all_datas.end()) {
+          std::vector<size_t> &temp = all_datas.at(it.first);
+          temp[1] = it.second;
+        } else {
+          std::vector<size_t> send_and_receive_data;
+          send_and_receive_data.emplace_back(0);
+          send_and_receive_data.emplace_back(it.second);
+          all_datas.emplace(it.first, send_and_receive_data);
+        }
+      }
+      for (auto &it : all_datas) {
+        nlohmann::json js;
+        auto data_time = static_cast<time_t>(it.first);
+        struct tm data_tm;
+        (void)localtime_r(&data_time, &data_tm);
+        std::ostringstream oss_second;
+        oss_second << std::put_time(&data_tm, "%Y-%m-%d %H:%M:%S");
+        js["time"] = oss_second.str();
+        js["send"] = it.second[0];
+        js["receive"] = it.second[1];
+        file_stream << js << "\n";
+      }
+      (void)file_stream.close();
+    }
+  });
+  return;
 }
 }  // namespace server
 }  // namespace fl

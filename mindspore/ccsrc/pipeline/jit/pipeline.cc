@@ -29,6 +29,7 @@
 #include "utils/hash_map.h"
 #include "pybind_api/pybind_patch.h"
 #include "ir/param_info.h"
+#include "ir/variable.h"
 #include "pipeline/jit/pass.h"
 #include "pipeline/jit/parse/data_converter.h"
 #include "pipeline/jit/static_analysis/async_eval_result.h"
@@ -36,29 +37,32 @@
 #include "frontend/optimizer/py_pass_manager.h"
 #include "frontend/optimizer/ad/dfunctor.h"
 #include "frontend/optimizer/ad/prim_bprop_optimizer.h"
-#include "frontend/parallel/context.h"
+#include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/graph_util/get_parallel_info.h"
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
-#include "utils/config_manager.h"
-#include "utils/convert_utils.h"
-#include "utils/convert_utils_py.h"
-#include "utils/context/context_extends.h"
+#include "include/common/utils/config_manager.h"
+#include "include/common/utils/convert_utils.h"
+#include "include/common/utils/convert_utils_py.h"
+#include "runtime/device/context_extends.h"
 #include "utils/shape_utils.h"
 #include "utils/info.h"
 #include "utils/crypto.h"
-#include "utils/comm_manager.h"
+#include "include/common/utils/comm_manager.h"
 #include "utils/interpret_node_recorder.h"
-#include "debug/anf_ir_dump.h"
-#include "debug/dump_proto.h"
-#include "debug/anf_ir_utils.h"
-#include "debug/trace.h"
-#include "debug/draw.h"
-#include "debug/common.h"
+#include "include/common/debug/anf_ir_dump.h"
+#include "include/common/debug/dump_proto.h"
+#include "pipeline/jit/debug/anf_ir_utils.h"
+#include "pipeline/jit/debug/trace.h"
+#include "include/common/debug/draw.h"
+#include "include/common/debug/common.h"
 #include "load_mindir/load_model.h"
 #include "backend/graph_compiler/segment_runner.h"
 #include "backend/common/session/executor_manager.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/device/kernel_runtime_manager.h"
+#include "runtime/pynative/op_executor.h"
+#include "runtime/device/stream_synchronizer.h"
+#include "distributed/collective/collective_manager.h"
 
 #ifndef ENABLE_SECURITY
 #ifdef ENABLE_D
@@ -66,7 +70,7 @@
 #endif
 #endif
 
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
 #include "ps/constants.h"
 #include "ps/util.h"
 #include "ps/worker.h"
@@ -79,16 +83,16 @@
 
 #ifdef ENABLE_D
 #include "pipeline/jit/pipeline_ge.h"
-#include "transform/graph_ir/convert.h"
-#include "transform/graph_ir/df_graph_manager.h"
-#include "transform/graph_ir/op_adapter_map.h"
+#include "include/transform/graph_ir/convert.h"
+#include "include/transform/graph_ir/df_graph_manager.h"
+#include "include/transform/graph_ir/op_adapter_map.h"
 #include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
 #include "plugin/device/ascend/hal/device/distribute/ascend_collective.h"
 #endif
 
 #ifdef ENABLE_DUMP_IR
-#include "debug/rdr/running_data_recorder.h"
-#include "debug/rdr/recorder_manager.h"
+#include "debug/rdr/graph_recorder.h"
+#include "include/common/debug/rdr/recorder_manager.h"
 #include "ir/cell.h"
 #endif
 
@@ -98,6 +102,7 @@ namespace pipeline {
 using Tensor = mindspore::tensor::Tensor;
 using MetaTensor = mindspore::tensor::MetaTensor;
 using CSRTensor = mindspore::tensor::CSRTensor;
+using COOTensor = mindspore::tensor::COOTensor;
 using TensorOrderMap = std::map<std::string, std::shared_ptr<Tensor>>;
 using mindspore::abstract::AbstractTensor;
 using mindspore::abstract::AbstractTensorPtr;
@@ -117,10 +122,6 @@ const char IR_TYPE_MINDIR[] = "mind_ir";
 
 GraphExecutorPyPtr GraphExecutorPy::executor_ = nullptr;
 std::mutex GraphExecutorPy::instance_lock_;
-#ifdef ENABLE_DEBUGGER
-bool GraphExecutorPy::debugger_terminate_ = false;
-bool GraphExecutorPy::exit_success_ = false;
-#endif
 
 std::unordered_map<abstract::AbstractBasePtrList, uint64_t, abstract::AbstractBasePtrListHasher,
                    abstract::AbstractBasePtrListEqual>
@@ -149,7 +150,7 @@ bool CheckAllTensor(const ValueTuplePtr &value_tuple) {
 
 AbstractBasePtr ArgsToAbstract(const ValuePtr &value, bool enable_tuple_broaden = false) {
   MS_EXCEPTION_IF_NULL(value);
-  bool broaden = value->isa<MetaTensor>() ||
+  bool broaden = value->isa<MetaTensor>() || value->isa<Variable>() ||
                  (enable_tuple_broaden && value->isa<ValueTuple>() && CheckAllTensor(value->cast<ValueTuplePtr>())) ||
                  (MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) && value->isa<Scalar>());
 
@@ -167,6 +168,14 @@ bool CheckArgValid(const py::handle &arg) {
     return std::all_of(dict_arg.begin(), dict_arg.end(), [](const auto &pair) { return CheckArgValid(pair.second); });
   }
 
+  if (py::isinstance<Variable>(arg)) {
+    if (py::hasattr(arg, "value")) {
+      return CheckArgValid(arg.attr("value"));
+    }
+    MS_LOG(ERROR) << "There should be a python object value stored in the Variable " << py::str(arg);
+    return false;
+  }
+
   if (py::isinstance<Tensor>(arg)) {
     auto tensor = py::cast<TensorPtr>(arg);
     if (tensor->data_type() == kNumberTypeBool) {
@@ -178,7 +187,8 @@ bool CheckArgValid(const py::handle &arg) {
 
   return py::isinstance<py::int_>(arg) || py::isinstance<py::float_>(arg) || py::isinstance<py::none>(arg) ||
          py::isinstance<Number>(arg) ||
-         ((py::isinstance<Tensor>(arg) || py::isinstance<CSRTensor>(arg)) && !py::hasattr(arg, "__parameter__"));
+         ((py::isinstance<Tensor>(arg) || py::isinstance<CSRTensor>(arg) || py::isinstance<COOTensor>(arg)) &&
+          !py::hasattr(arg, "__parameter__"));
 }
 
 std::string GetCompileExceptionInfo() {
@@ -316,8 +326,6 @@ py::bool_ VerifyInputSignature(const py::list &input_signature, const py::tuple 
   return true;
 }
 
-GraphExecutorPy::GraphExecutorPy() {}
-
 ResourcePtr GraphExecutorPy::GetResource(const std::string &phase) {
   MS_LOG(DEBUG) << "Phase size:" << info_.size();
   if (info_.count(phase) == 0) {
@@ -437,6 +445,17 @@ py::bytes GraphExecutorPy::GetOptimizeGraphProto(const std::string &phase) {
 
 void GraphExecutorPy::SetJitConfig(const py::dict &jit_config) { jit_config_ = GenerateJitConfigMap(jit_config); }
 
+py::dict GraphExecutorPy::GetParallelGraphInfo(const std::string &phase) {
+  MS_LOG(DEBUG) << "GetParallelGraphInfo!";
+  std::string parallel_phase = phase + kStepParallelGraph;
+  auto graph = GetFuncGraph(parallel_phase);
+  if (graph == nullptr) {
+    MS_LOG(EXCEPTION) << "Can not access FuncGraph according to phase: " << parallel_phase;
+  }
+
+  return mindspore::parallel::GetParallelCNodeInfoFromGraph(graph);
+}
+
 py::dict GraphExecutorPy::GetParameterLayout(const std::string &phase) {
   MS_LOG(DEBUG) << "GetParameterLayout!";
   std::string layout_graph = phase + kStepParallelGraph;
@@ -518,18 +537,15 @@ void GraphExecutorPy::DelOneNetRes(const py::handle &py_phase) {
   }
   auto phase = pybind11::cast<std::string>(py_phase);
   auto iter = info_.find(phase);
-  if (iter == info_.end()) {
-    MS_LOG(ERROR) << "ExecutorInfo for phase:" << phase << " not exist.";
-    return;
+  if (iter != info_.end()) {
+    auto res = iter->second->resource;
+    if (res->HasResult(kStepParallelGraph)) {
+      std::string layout_graph = phase + kStepParallelGraph;
+      (void)info_.erase(layout_graph);
+    }
+    (void)info_.erase(phase);
+    MS_LOG(DEBUG) << "Delete phase: " << phase << ", info size: " << info_.size();
   }
-
-  auto res = iter->second->resource;
-  if (res->HasResult(kStepParallelGraph)) {
-    std::string layout_graph = phase + kStepParallelGraph;
-    (void)info_.erase(layout_graph);
-  }
-  (void)info_.erase(phase);
-  MS_LOG(DEBUG) << "Delete phase: " << phase << ", info size: " << info_.size();
 }
 
 void GraphExecutorPy::ClearRes() {
@@ -670,8 +686,8 @@ void GraphExecutorPy::SaveCompiledGraph(const std::string &phase) {
   MS_LOG(INFO) << "Save compiled func graph(" << func_graph->ToString() << ") phase(" << phase << ")!";
   info_[phase]->func_graph = func_graph;
 
-  if ((func_graph != nullptr) && func_graph->has_flag(parallel::AUTO_PARALLEL) &&
-      ((parallel_mode == parallel::AUTO_PARALLEL) || (parallel_mode == parallel::SEMI_AUTO_PARALLEL))) {
+  if ((func_graph != nullptr) && func_graph->has_flag(parallel::kAutoParallel) &&
+      ((parallel_mode == parallel::kAutoParallel) || (parallel_mode == parallel::kSemiAutoParallel))) {
     MS_LOG(DEBUG) << "Save model parallel parameter layout graph!";
     auto res = info_[phase]->resource;
     // When using frontend compile cache, model parallel parameter layout graph is not saved.
@@ -718,30 +734,29 @@ std::vector<ActionItem> GetPipeline(const ResourcePtr &resource, const std::stri
 
   std::string backend = MsContext::GetInstance()->backend_policy();
 
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
-  const std::string &server_mode = ps::PSContext::instance()->server_mode();
-  if ((server_mode == ps::kServerModeFL || server_mode == ps::kServerModeHybrid) &&
-      ps::PSContext::instance()->is_server()) {
-    return ServerPipeline(resource);
-  }
-  if (ps::PSContext::instance()->is_server()) {
-    resource->SetResult(kBackend, compile::CreateBackend());
-    return PServerPipeline(resource);
-  }
-  if (ps::PSContext::instance()->is_scheduler()) {
-    return PSchedulerPipeline(resource);
-  }
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
   if (distributed::cluster::ClusterContext::instance()->initialized()) {
     auto node = distributed::cluster::ClusterContext::instance()->node();
     MS_EXCEPTION_IF_NULL(node);
-    MS_LOG(INFO) << "Cluster is initialized. This node role is " << node->role();
-    switch (node->role()) {
-      case ps::core::NodeRole::SERVER:
-        return PServerPipeline(resource);
-      case ps::core::NodeRole::SCHEDULER:
-        return PSchedulerPipeline(resource);
-      default:
-        break;
+    const auto &cluster_ctx = distributed::cluster::ClusterContext::instance();
+    MS_EXCEPTION_IF_NULL(cluster_ctx);
+    MS_LOG(INFO) << "Cluster is initialized. This node role is " << cluster_ctx->node_role();
+    // If this process is not scheduler, it should be a computing graph node so common pipeline is returned.
+    if (cluster_ctx->node_role() == distributed::kEnvRoleOfScheduler) {
+      return PSchedulerPipeline(resource);
+    }
+  } else {
+    const std::string &server_mode = ps::PSContext::instance()->server_mode();
+    if ((server_mode == ps::kServerModeFL || server_mode == ps::kServerModeHybrid) &&
+        ps::PSContext::instance()->is_server()) {
+      return ServerPipeline(resource);
+    }
+    if (ps::PSContext::instance()->is_server()) {
+      resource->SetResult(kBackend, compile::CreateBackend());
+      return PServerPipeline(resource);
+    }
+    if (ps::PSContext::instance()->is_scheduler()) {
+      return PSchedulerPipeline(resource);
     }
   }
 #endif
@@ -766,7 +781,7 @@ void GraphExecutorPy::InitCompileCacheInfo(const ResourcePtr &resource, const st
   double t1 = GetTime();
 #endif
   static size_t idx = 0;
-  resource->GetCompileCacheResource(compile_cache_dep_files_, weights_, queue_name_, idx++);
+  resource->GetCompileCacheResource(compile_cache_dep_files_, weights_, queue_name_, idx++, &compile_cache_consistent_);
 #ifdef ENABLE_PROFILE
   double t2 = GetTime();
   MsProfile::StatTime("LoadCachedFuncGraph", t2 - t1);
@@ -880,7 +895,6 @@ void GraphExecutorPy::ReleaseResource(const py::object &phase) {
   // Python threads is released.
   parse::data_converter::ClearObjectCache();
   parse::Parser::CleanParserResource();
-  parse::CleanDataClassToClassMap();
   trace::ClearTraceStack();
   // Reclaim all resource used by optimizer;
   ReclaimOptimizer();
@@ -921,6 +935,9 @@ bool GraphExecutorPy::Compile(const py::object &source_obj, const py::tuple &arg
   } catch (const py::name_error &ex) {
     ReleaseResource(phase);
     throw py::name_error(ex);
+  } catch (const py::assertion_error &ex) {
+    ReleaseResource(phase);
+    throw py::assertion_error(ex);
   } catch (const std::exception &ex) {
     ReleaseResource(phase);
     // re-throw this exception to Python interpreter to handle it
@@ -953,15 +970,16 @@ void CheckInterpretNodeLineInfos() {
     return;
   }
   std::stringstream ss;
-  ss << "Found unsupported syntax in Graph mode, those codes would be fallen back to Python interpreter:\n";
+  ss << "Found unsupported syntax in graph mode, those codes would be fallen back to Python interpreter:\n";
+  ss << "-----\n";
   size_t num = 1;
   for (auto &line : line_infos) {
-    ss << "\t#" << num << ": " << line << "\n";
+    ss << "# No. " << num << ":\n" << line << "\n";
     ++num;
   }
-  ss << "\n";
+  ss << "-----\n";
   // Print the codes run in JIT Fallback.
-  MS_LOG(WARNING) << ss.str();
+  MS_LOG(INFO) << ss.str();
   InterpretNodeRecorder::GetInstance().Clear();
 }
 
@@ -1140,14 +1158,10 @@ void GraphExecutorPy::ProcessVmArg(const py::tuple &args, const std::string &pha
 
 #ifdef ENABLE_DEBUGGER
 void GraphExecutorPy::TerminateDebugger() {
-  if (debugger_terminate_) {
+  if (Common::GetDebugTerminate()) {
     MS_LOG(INFO) << "Terminate debugger and clear resources!";
     ClearResAtexit();
-    if (exit_success_) {
-      exit(0);
-    } else {
-      exit(1);
-    }
+    exit(static_cast<int>(!Common::GetDebugExitSuccess()));
   }
 }
 #endif
@@ -1305,13 +1319,13 @@ bool InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t ba
 bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batch_size,
                        const std::vector<TypePtr> &types, const std::vector<std::vector<int64_t>> &shapes,
                        const std::vector<int64_t> &input_indexes, bool need_run) {
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
   if ((ps::PSContext::instance()->is_ps_mode()) && (!ps::PSContext::instance()->is_worker())) {
     return true;
   }
 #endif
   MS_LOG(INFO) << "Start InitDataSet Entry";
-  mindspore::parse::python_adapter::set_python_env_flag(true);
+  mindspore::python_adapter::set_python_env_flag(true);
   ShapeVector int_input_indexes;
   (void)std::transform(input_indexes.begin(), input_indexes.end(), std::back_inserter(int_input_indexes),
                        [](int64_t item) { return static_cast<int64_t>(item); });
@@ -1418,16 +1432,12 @@ void InitHccl() {
   }
 #endif
 
-  mindspore::parse::python_adapter::set_python_env_flag(true);
+  mindspore::python_adapter::set_python_env_flag(true);
   uint32_t device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
 #if ENABLE_D
-  bool task_sink = true;
-  auto single_op = common::GetEnv(kGraphOpRun);
-  if (single_op == "1") {
-    task_sink = false;
-  }
-  auto mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
-  if (!task_sink && mode == kGraphMode) {
+  if (common::UseMPI()) {
+    MS_LOG(INFO) << "The process are launched with OpenMPI, the environment variable for rank table will be ignored "
+                    "even if set by users.";
     MS_LOG(INFO) << "mpi collective init.";
     if (!HcclCollectiveGroup::instance().InitCollective()) {
       MS_LOG(EXCEPTION) << "Mpi init failed, please check if mpirun is used correctly.";
@@ -1435,8 +1445,8 @@ void InitHccl() {
     auto rank_id = HcclCollectiveGroup::instance().GetRankId(kHcclWorldGroup);
     common::SetEnv(kRankID, std::to_string(rank_id).c_str());
     device_id = IntToUint(HcclCollectiveGroup::instance().GetDeviceId());
+    common::SetEnv("DEVICE_ID", std::to_string(device_id).c_str());
     ms_context->set_param<uint32_t>(MS_CTX_DEVICE_ID, device_id);
-    ms_context->set_param<bool>(MS_CTX_ENABLE_TASK_SINK, false);
   }
 #endif
   std::string device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
@@ -1524,14 +1534,14 @@ void ReleaseGeTsd() {
 void InitPipeline() {
   // set python env flag
   RecordInitStatus();
-  mindspore::parse::python_adapter::set_python_env_flag(true);
+  mindspore::python_adapter::set_python_env_flag(true);
   // open tsd before ge initialize
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+  (void)context::InitGe(ms_context);
   if (!context::OpenTsd(ms_context)) {
     MS_LOG(EXCEPTION) << "Open tsd failed";
   }
-  (void)context::InitGe(ms_context);
 }
 
 void FinalizeBackend() {
@@ -1557,20 +1567,22 @@ void MemoryRecycle() {
   // Python threads is released.
   parse::data_converter::ClearObjectCache();
   parse::Parser::CleanParserResource();
-  parse::CleanDataClassToClassMap();
   trace::ClearTraceStack();
   FuncGraphLoopBreaker::Inst().BreakLoop();
 }
 
 void ClearResAtexit() {
   MS_LOG(INFO) << "Pipeline clear all resource";
+  runtime::OpExecutor::GetInstance().WorkerJoin();
   // When the python process exits, the kernels on the device may not have finished executing.
   device::KernelRuntimeManager::Instance().WaitTaskFinishOnDevice();
   device::DeviceContextManager::GetInstance().WaitTaskFinishOnDevice();
 
   RecordExitStatus();
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
-  if (ps::PSContext::instance()->is_ps_mode() && ps::PSContext::instance()->is_worker()) {
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
+  if (distributed::cluster::ClusterContext::instance()->initialized()) {
+    (void)distributed::cluster::ClusterContext::instance()->Finalize();
+  } else if (ps::PSContext::instance()->is_ps_mode() && ps::PSContext::instance()->is_worker()) {
     if (ps::PsDataPrefetch::GetInstance().cache_enable()) {
       ps::ps_cache_instance.Finalize();
     }
@@ -1582,9 +1594,7 @@ void ClearResAtexit() {
       ps::Worker::GetInstance().Finalize();
     }
   }
-  if (distributed::cluster::ClusterContext::instance()->initialized()) {
-    (void)distributed::cluster::ClusterContext::instance()->Finalize();
-  }
+
 #endif
 #ifdef ENABLE_DUMP_IR
   mindspore::RDR::Snapshot();
@@ -1600,6 +1610,12 @@ void ClearResAtexit() {
   MS_LOG(INFO) << "Start clear kernel runtime...";
   device::KernelRuntimeManager::Instance().ClearRuntimeResource();
   MS_LOG(INFO) << "End clear kernel runtime.";
+
+  MS_LOG(INFO) << "Start Finalize StreamSynchronizer...";
+  device::StreamSynchronizer::GetInstance()->Finalize();
+  MS_LOG(INFO) << "End Finalize StreamSynchronizer...";
+
+  (void)distributed::collective::CollectiveManager::instance()->Finalize();
 
   PrimitivePy::ClearHookRes();
   ad::g_k_prims.clear();
@@ -1638,9 +1654,6 @@ void ClearResAtexit() {
 #endif
 
   ReleaseGeTsd();
-  MS_LOG(INFO) << "Start clear python_adapter...";
-  parse::python_adapter::ResetPythonScope();
-  MS_LOG(INFO) << "End clear python_adapter.";
 
   MS_LOG(INFO) << "Start clear AnalysisResultCacheMgr...";
   abstract::AnalysisResultCacheMgr::GetInstance().Clear();
@@ -1653,6 +1666,11 @@ void ClearResAtexit() {
   MS_LOG(INFO) << "Start clear AnalysisSchedule...";
   abstract::AnalysisSchedule::GetInstance().Stop();
   MS_LOG(INFO) << "End clear AnalysisSchedule...";
+
+  // Python object needs to be freed after AnalysisResultCacheMgr and AnalysisContext.
+  MS_LOG(INFO) << "Start clear python_adapter...";
+  python_adapter::ResetPythonScope();
+  MS_LOG(INFO) << "End clear python_adapter.";
 #ifdef ENABLE_DEBUGGER
   Debugger::GetInstance()->Reset();
 #endif
@@ -1666,10 +1684,6 @@ void ClearResAtexit() {
   MS_LOG(INFO) << "Start clear Parser...";
   parse::Parser::CleanParserResource();
   MS_LOG(INFO) << "End clear Parser...";
-
-  MS_LOG(INFO) << "Start CleanDataClassToClassMap...";
-  parse::CleanDataClassToClassMap();
-  MS_LOG(INFO) << "End CleanDataClassToClassMap...";
 
   MS_LOG(INFO) << "Start ClearTraceStack...";
   trace::ClearTraceStack();

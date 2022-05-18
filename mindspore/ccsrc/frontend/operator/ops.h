@@ -22,7 +22,7 @@
 #include <memory>
 #include "ir/anf.h"
 #include "ir/primitive.h"
-#include "base/core_ops.h"
+#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
 // namespace to support primitive operators
@@ -32,15 +32,14 @@ ValuePtr GetPythonOps(const std::string &op_name,
                       bool use_signature = false);
 class UnpackGraphPrimitive : public Primitive {
  public:
-  explicit UnpackGraphPrimitive(const std::string &name, const bool &with_sens, const bool &need_unpack_args)
-      : Primitive("UnpackGraph"), name_(name), with_sens_in_args_(with_sens), need_unpack_args_(need_unpack_args) {}
+  explicit UnpackGraphPrimitive(const bool &with_sens, const bool &need_unpack_args)
+      : Primitive("UnpackGraph"), with_sens_in_args_(with_sens), need_unpack_args_(need_unpack_args) {}
   ~UnpackGraphPrimitive() override = default;
   MS_DECLARE_PARENT(UnpackGraphPrimitive, Primitive)
   bool with_sens_in_args() const { return with_sens_in_args_; }
   bool need_unpack_args() const { return need_unpack_args_; }
 
  private:
-  std::string name_;
   bool with_sens_in_args_;
   bool need_unpack_args_;
 };

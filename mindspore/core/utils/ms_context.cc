@@ -100,9 +100,12 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
   set_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE, false);
   set_param<bool>(MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE, true);
   set_param<bool>(MS_CTX_ENABLE_MEM_SCHEDULER, false);
+  set_param<bool>(MS_CTX_ENABLE_RECOVERY, false);
 
   uint32_t kDefaultRuntimeNumThreads = 30;
-  set_param<uint32_t>(MS_CTX_RUNTIME_NUM_THREADS, kDefaultRuntimeNumThreads);
+  uint32_t cpu_core_num = std::thread::hardware_concurrency() - 1;
+  uint32_t runtime_num_threads_default = std::min(cpu_core_num, kDefaultRuntimeNumThreads);
+  set_param<uint32_t>(MS_CTX_RUNTIME_NUM_THREADS, runtime_num_threads_default);
 
   backend_policy_ = policy_map_[policy];
 }
@@ -119,9 +122,9 @@ std::shared_ptr<MsContext> MsContext::GetInstance() {
 
 bool MsContext::set_backend_policy(const std::string &policy) {
   auto policy_new = policy;
-#if defined(ENABLE_D)
-  auto enable_ge = std::getenv("MS_ENABLE_GE");
-  if (enable_ge != nullptr && std::string(enable_ge) == "1") {
+#ifdef ENABLE_D
+  auto enable_ge = mindspore::common::GetEnv("MS_ENABLE_GE");
+  if (enable_ge == "1") {
     policy_new = "ge";
   }
 #endif

@@ -22,13 +22,15 @@
 #include <algorithm>
 #include "runtime/mem.h"
 #include "acl/acl_rt.h"
-#include "utils/convert_utils.h"
+#include "include/common/utils/convert_utils.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_util.h"
+#include "plugin/device/ascend/hal/device/ascend_memory_manager.h"
 #include "utils/ms_context.h"
 #include "runtime/device/kernel_runtime.h"
 #include "runtime/kernel.h"
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 
 namespace mindspore {
 namespace kernel {
@@ -36,37 +38,41 @@ DynamicAicpuOpKernelMod::DynamicAicpuOpKernelMod(const AnfNodePtr &anf_node_ptr)
   unknow_type_ = device::ascend::UnknowShapeOpType::DEPEND_IN_SHAPE;
   auto cnode = anf_node_ptr->cast<CNodePtr>();
   if (cnode != nullptr) {
-    auto op_name = AnfAlgo::GetCNodeName(cnode);
+    auto op_name = common::AnfAlgo::GetCNodeName(cnode);
     if (kComputeDepend.find(op_name) != kComputeDepend.end()) {
       unknow_type_ = device::ascend::UnknowShapeOpType::DEPEND_COMPUTE;
     }
   }
 }
-
-void DynamicAicpuOpKernelMod::InferOp() {
-  auto node = anf_node_.lock();
-  MS_EXCEPTION_IF_NULL(node);
-  if (!AnfAlgo::IsDynamicShape(node)) {
-    MS_LOG(EXCEPTION) << "The node is not dynamic shape.";
+DynamicAicpuOpKernelMod::~DynamicAicpuOpKernelMod() {
+  // free dev ptr
+  if (ext_info_addr_dev_ != nullptr) {
+    auto mem_manager = std::make_shared<device::ascend::AscendMemoryManager>();
+    mem_manager->FreeMemFromMemPool(ext_info_addr_dev_);
   }
-  KernelMod::InferShape();
 }
 
-void DynamicAicpuOpKernelMod::InitOp() {
+int DynamicAicpuOpKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                                    const std::vector<KernelTensorPtr> &outputs,
+                                    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
   auto node = anf_node_.lock();
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
-  if (!AnfAlgo::IsDynamicShape(cnode)) {
+  if (!common::AnfAlgo::IsDynamicShape(cnode)) {
     MS_LOG(EXCEPTION) << "The node is not dynamic shape: " << cnode->fullname_with_scope();
+  }
+  // update output size after InferShape.
+  if (unknow_type_ != device::ascend::UnknowShapeOpType::DEPEND_COMPUTE) {
+    AscendKernelMod::UpdateOutputSizeList();
   }
 
   MS_LOG(INFO) << "UpdateExtInfo of " << cnode->fullname_with_scope() << " start";
-  auto input_num = AnfAlgo::GetInputTensorNum(cnode);
-  auto output_num = AnfAlgo::GetOutputTensorNum(cnode);
+  auto input_num = common::AnfAlgo::GetInputTensorNum(cnode);
+  auto output_num = common::AnfAlgo::GetOutputTensorNum(cnode);
   if (input_num == 0 && output_num == 0) {
     MS_LOG(INFO) << "Node:" << cnode->fullname_with_scope() << " no need to update output shape";
-    return;
+    return 0;
   }
 
   // Parse aicpu ext info
@@ -79,7 +85,7 @@ void DynamicAicpuOpKernelMod::InitOp() {
 
   if (ext_info_.empty()) {
     MS_LOG(INFO) << "No need to copy to device, ext_info_ is empty. ";
-    return;
+    return 0;
   }
 
   for (size_t i = 0; i < input_num; ++i) {
@@ -95,6 +101,8 @@ void DynamicAicpuOpKernelMod::InitOp() {
       }
     }
   }
+
+  return 0;
 }
 
 void DynamicAicpuOpKernelMod::AllocateExtInfoDeviceAddr(const CNodePtr &cnode) {
@@ -104,9 +112,11 @@ void DynamicAicpuOpKernelMod::AllocateExtInfoDeviceAddr(const CNodePtr &cnode) {
   }
   // Allocate ext info addr in device
   if (!ext_info_.empty()) {
-    auto ret = rtMalloc(&ext_info_addr_dev_, ext_info_.size(), RT_MEMORY_HBM);
-    if (ret != RT_ERROR_NONE) {
-      MS_LOG(EXCEPTION) << "Call rtMalloc ext_info_addr_dev_ failed. Op name: " << cnode->fullname_with_scope();
+    auto mem_manager = std::make_shared<device::ascend::AscendMemoryManager>();
+    ext_info_addr_dev_ = mem_manager->MallocMemFromMemPool(ext_info_.size(), false);
+    if (ext_info_addr_dev_ == nullptr) {
+      MS_LOG(EXCEPTION) << "Call MemoryPool to allocate ext_info_addr_dev_ failed. Op name: "
+                        << cnode->fullname_with_scope();
     }
   }
   ext_info_size_ = ext_info_.size();
@@ -128,15 +138,15 @@ bool DynamicAicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, cons
   MS_LOG(INFO) << "Start launch of node: " << cnode->fullname_with_scope();
 
   // is dynamic shape
-  if (!AnfAlgo::IsDynamicShape(cnode)) {
+  if (!common::AnfAlgo::IsDynamicShape(cnode)) {
     MS_LOG(EXCEPTION) << "The cnode is not dynamic shape:" << cnode->fullname_with_scope();
   }
 
   // copy extinfo to device
   AllocateExtInfoDeviceAddr(cnode);
   MS_EXCEPTION_IF_NULL(ext_info_handler_);
-  auto ret = aclrtMemcpy(ext_info_addr_dev_, ext_info_size_, ext_info_handler_->GetExtInfo(),
-                         ext_info_handler_->GetExtInfoLen(), ACL_MEMCPY_HOST_TO_DEVICE);
+  auto ret = aclrtMemcpyAsync(ext_info_addr_dev_, ext_info_size_, ext_info_handler_->GetExtInfo(),
+                              ext_info_handler_->GetExtInfoLen(), ACL_MEMCPY_HOST_TO_DEVICE, stream_);
   if (ret != RT_ERROR_NONE) {
     MS_LOG(ERROR) << "UpdateExtInfo aclrtMemcpy failed. Node info: " << cnode->fullname_with_scope();
     return false;
@@ -150,10 +160,13 @@ bool DynamicAicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, cons
     flag = RT_KERNEL_CUSTOM_AICPU;
   }
   // cppcheck-suppress unreadVariable
-  auto lock = device::KernelRuntime::LockRuntime();
-  ret = rtCpuKernelLaunchWithFlag(
-    reinterpret_cast<const void *>(node_so_.c_str()), reinterpret_cast<const void *>(node_name_.c_str()), 1,
-    reinterpret_cast<const void *>(args_.data()), static_cast<uint32_t>(args_.length()), nullptr, stream_, flag);
+  auto lock = device::KernelRuntime::LockRuntime(stream_);
+  rtArgsEx_t argsInfo = {};
+  argsInfo.args = args_.data();
+  argsInfo.argsSize = static_cast<uint32_t>(args_.length());
+  ret = rtCpuKernelLaunchWithFlagV2(reinterpret_cast<const void *>(node_so_.c_str()),
+                                    reinterpret_cast<const void *>(node_name_.c_str()), 1, &argsInfo, nullptr, stream_,
+                                    flag);
   if (ret != RT_ERROR_NONE) {
     MS_LOG(ERROR) << "Aicpu op launch failed!";
     return false;
@@ -171,14 +184,14 @@ bool DynamicAicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, cons
   return true;
 }
 
-void DynamicAicpuOpKernelMod::UpdateOp() {
+void DynamicAicpuOpKernelMod::SyncData() {
   auto node = anf_node_.lock();
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   MS_LOG(INFO) << "Aicpu " << cnode->fullname_with_scope() << " PostExecute";
   // is dynamic shape
-  if (!AnfAlgo::IsDynamicShape(cnode)) {
+  if (!common::AnfAlgo::IsDynamicShape(cnode)) {
     MS_LOG(EXCEPTION) << "The cnode is not dynamic shape:" << cnode->fullname_with_scope();
   }
 
@@ -187,7 +200,7 @@ void DynamicAicpuOpKernelMod::UpdateOp() {
     return;
   }
   // cppcheck-suppress unreadVariable
-  auto lock = device::KernelRuntime::LockRuntime();
+  auto lock = device::KernelRuntime::LockRuntime(stream_);
   auto ret = rtStreamSynchronize(stream_);
   if (ret != RT_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "Call runtime rtStreamSynchronize failed. Op name: " << cnode->fullname_with_scope();
@@ -204,7 +217,7 @@ bool DynamicAicpuOpKernelMod::UpdateOutputShapeFromExtInfo(const CNodePtr &cnode
 
   std::vector<TypeId> type_ids;
   std::vector<std::vector<size_t>> shapes;
-  auto output_num = AnfAlgo::GetOutputTensorNum(cnode);
+  auto output_num = common::AnfAlgo::GetOutputTensorNum(cnode);
   for (size_t i = 0; i < output_num; ++i) {
     std::vector<int64_t> shape;
     TypeId type_id;
@@ -215,7 +228,7 @@ bool DynamicAicpuOpKernelMod::UpdateOutputShapeFromExtInfo(const CNodePtr &cnode
     shapes.emplace_back(size_t_shape);
   }
 
-  AnfAlgo::SetOutputInferTypeAndShape(type_ids, shapes, cnode.get());
+  common::AnfAlgo::SetOutputInferTypeAndShape(type_ids, shapes, cnode.get());
   return true;
 }
 }  // namespace kernel

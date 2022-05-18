@@ -1,5 +1,5 @@
 
-.. py:class:: mindspore.mindrecord.FileWriter(file_name, shard_num=1)
+.. py:class:: mindspore.mindrecord.FileWriter(file_name, shard_num=1, overwrite=False)
 
     将用户自定义的数据转为MindRecord格式数据集的类。
 
@@ -9,7 +9,8 @@
     **参数：**
 
     - **file_name** (str) - 转换生成的MindRecord文件路径。
-    - **shard_num** (int，可选) - 生成MindRecord的文件个数。默认值：1。取值范围为[1, 1000]。
+    - **shard_num** (int，可选) - 生成MindRecord的文件个数。取值范围为[1, 1000]。默认值：1。
+    - **overwrite** (bool，可选) - 当指定目录存在同名文件时是否覆盖写。默认值：False。
 
     **异常：**
 
@@ -18,12 +19,12 @@
 
     .. py:method:: add_index(index_fields)
 
-        指定schema中的字段作为索引来加速MindRecord文件的读取。schema可以通过 `add_schema` 通过来添加。
+        指定schema中的字段作为索引来加速MindRecord文件的读取。schema可以通过 `add_schema` 来添加。
 
         .. note::
             - 索引字段应为Primitive类型，例如 `int` 、`float` 、`str` 。
             - 如果不调用该函数，则默认将schema中所有的Primitive类型的字段设置为索引。
-              请参考类的示例：`mindspore.mindrecord.FileWriter`。
+              请参考类的示例 :class:`mindspore.mindrecord.FileWriter` 。
 
         **参数：**
 
@@ -46,12 +47,12 @@
         增加描述用户自定义数据的schema。
 
         .. note::
-            请参考类的示例：`mindspore.mindrecord.FileWriter`。
+            请参考类的示例 :class:`mindspore.mindrecord.FileWriter` 。
 
         **参数：**
 
         - **content** (dict) - schema内容的字典。
-        - **desc** (str，可选)) - schema的描述字符。默认值：None。
+        - **desc** (str，可选) - schema的描述。默认值：None。
 
         **返回：**
 
@@ -69,7 +70,7 @@
         将内存中的数据同步到磁盘，并生成相应的数据库文件。
 
         .. note::
-            请参考类的示例：`mindspore.mindrecord.FileWriter`。
+            请参考类的示例 :class:`mindspore.mindrecord.FileWriter` 。
 
         **返回：**
 
@@ -86,7 +87,7 @@
 
     .. py:method:: open_and_set_header()
 
-        打开MindRecord文件准备写入并且设置header。该函数仅用于并行写入，并在 `write_raw_data` 函数之前调用。
+        打开MindRecord文件准备写入并且设置描述其meta信息的头部，该函数仅用于并行写入，并在 `write_raw_data` 函数之前调用。
 
         **返回：**
 
@@ -125,7 +126,7 @@
 
         **参数：**
 
-        - **header_size** (int) - header大小，可设置范围为16*1024(16KB)和128*1024*1024(128MB)。
+        - **header_size** (int) - header大小，可设置范围为16*1024(16KB)到128*1024*1024(128MB)。
 
         **返回：**
 
@@ -143,7 +144,7 @@
 
         **参数：**
 
-        - **page_size** (int) - page大小，可设置范围为32*1024(32KB)和256*1024*1024(256MB)。
+        - **page_size** (int) - page大小，可设置范围为32*1024(32KB)到256*1024*1024(256MB)。
 
         **返回：**
 
@@ -160,12 +161,12 @@
         根据schema校验用户自定义数据后，将数据转换为一系列连续的MindRecord格式的数据集文件。
 
         .. note::
-            请参考类的示例：`mindspore.mindrecord.FileWriter`。
+            请参考类的示例 :class:`mindspore.mindrecord.FileWriter` 。
 
         **参数：**
 
         - **raw_data** (list[dict]) - 用户自定义数据的列表。
-        - **parallel_writer** (bool，可选) - 如果为True，则并行写入用户自定义数据。默认值：False。。
+        - **parallel_writer** (bool，可选) - 如果为True，则并行写入用户自定义数据。默认值：False。
 
         **返回：**
 

@@ -215,6 +215,44 @@ REGISTER(IOUInfo);
 REGISTER(RandomChoiceWithMaskInfo);
 REGISTER(CropAndResizeInfo);
 REGISTER(ROIAlignInfo);
+REGISTER(ReduceProdInfo);
+REGISTER(ReduceAllInfo);
+REGISTER(ArgmaxInfo);
+REGISTER(ArgminInfo);
+REGISTER(UnsortedSegmentProdInfo);
+REGISTER(SquareSumAllInfo);
+REGISTER(AddNInfo);
+REGISTER(BitwiseAndInfo);
+REGISTER(BitwiseOrInfo);
+REGISTER(BitwiseXorInfo);
+REGISTER(CumProdInfo);
+REGISTER(HShrinkInfo);
+REGISTER(HSigmoidInfo);
+REGISTER(IsFiniteInfo);
+REGISTER(MishInfo);
+REGISTER(MulNoNanInfo);
+REGISTER(RintInfo);
+REGISTER(SeLUInfo);
+REGISTER(SoftShrinkInfo);
+REGISTER(TruncateDivInfo);
+REGISTER(TruncateModInfo);
+REGISTER(XdivyInfo);
+REGISTER(XlogyInfo);
+REGISTER(InplaceAddInfo);
+REGISTER(InplaceSubInfo);
+REGISTER(CheckValidInfo);       // has not bprop
+REGISTER(InvertInfo);           // has not bprop
+REGISTER(PopulationCountInfo);  // has not bprop
+REGISTER(CdistInfo);
+REGISTER(L2LossInfo);
+REGISTER(LerpInfo);
+REGISTER(SquaredDifferenceInfo);
+REGISTER(ErfinvInfo);
+REGISTER(MaskedFillInfo);
+REGISTER(SplitVInfo);
+REGISTER(GammaInfo);
+REGISTER(KLDivLossInfo);
+REGISTER(LinSpaceInfo);
 }  // namespace parallel
 }  // namespace mindspore
 

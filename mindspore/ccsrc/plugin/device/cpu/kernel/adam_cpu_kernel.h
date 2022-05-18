@@ -21,11 +21,11 @@
 #include <memory>
 
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
-#include "plugin/device/cpu/kernel/cpu_kernel_factory.h"
+#include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
-class AdamCpuKernelMod : public NativeCpuKernelMod {
+class AdamCpuKernelMod : public DeprecatedNativeCpuKernelMod {
  public:
   AdamCpuKernelMod() = default;
   ~AdamCpuKernelMod() override = default;
@@ -34,18 +34,19 @@ class AdamCpuKernelMod : public NativeCpuKernelMod {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
 
+ protected:
+  std::vector<KernelAttr> GetOpSupport() override {
+    static std::vector<KernelAttr> support_list = {KernelAttr().AddSkipCheckAttr(true).AddOutInRef(0, 0)};
+    return support_list;
+  }
+
  private:
   template <typename T>
   void LaunchAdam(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
-
   void LaunchAdamNnacl(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
-
   bool use_nesterov_{false};
   TypeId dtype_{kTypeUnknown};
-  enum input_list_ { VAR, M, V, BETA1_POWER, BETA2_POWER, LR, BETA1, BETA2, EPSILON, GRAD };
 };
-
-MS_REG_CPU_KERNEL(Adam, KernelAttr(), AdamCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore
 

@@ -21,12 +21,7 @@
 #include "thread/core_affinity.h"
 
 namespace mindspore {
-constexpr size_t MAX_READY_ACTOR_NR = 4096;
-void ActorWorker::CreateThread(ActorThreadPool *pool) {
-  THREAD_RETURN_IF_NULL(pool);
-  pool_ = pool;
-  thread_ = std::thread(&ActorWorker::RunWithSpin, this);
-}
+void ActorWorker::CreateThread() { thread_ = std::thread(&ActorWorker::RunWithSpin, this); }
 
 void ActorWorker::RunWithSpin() {
   SetAffinity();
@@ -48,19 +43,30 @@ void ActorWorker::RunWithSpin() {
     }
     if (spin_count_ > max_spin_count_) {
       WaitUntilActive();
-      spin_count_ = 0;
+      spin_count_ = 1;
     }
   }
 }
 
 bool ActorWorker::RunQueueActorTask() {
-  THREAD_ERROR_IF_NULL(pool_);
-  auto actor = pool_->PopActorFromQueue();
+  if (pool_ == nullptr) {
+    return false;
+  }
+  auto actor = reinterpret_cast<ActorThreadPool *>(pool_)->PopActorFromQueue();
   if (actor == nullptr) {
     return false;
   }
+  bool ret = false;
+  if (available() || check_task_nullptr()) {
+    status_ = kThreadBusy;
+    set_task_free(true);
+    ret = true;
+  } else {
+    set_task_free(false);
+  }
+
   actor->Run();
-  return true;
+  return ret;
 }
 
 bool ActorWorker::ActorActive() {
@@ -143,63 +149,45 @@ void ActorThreadPool::PushActorToQueue(ActorBase *actor) {
   }
 }
 
-int ActorThreadPool::CreateThreads(size_t actor_thread_num, size_t all_thread_num, const std::vector<int> &core_list) {
+int ActorThreadPool::ActorQueueInit() {
 #ifdef USE_HQUEUE
   if (actor_queue_.Init(MAX_READY_ACTOR_NR) != true) {
     THREAD_ERROR("init actor queue failed.");
     return THREAD_ERROR;
   }
 #endif
+  return THREAD_OK;
+}
+
+int ActorThreadPool::CreateThreads(size_t actor_thread_num, size_t all_thread_num, const std::vector<int> &core_list) {
+  if (actor_thread_num > all_thread_num) {
+    THREAD_ERROR("thread num is invalid");
+    return THREAD_ERROR;
+  }
+  if (ActorQueueInit() != THREAD_OK) {
+    return THREAD_ERROR;
+  }
   if (affinity_ != nullptr) {
     affinity_->SetCoreId(core_list);
   }
   size_t core_num = std::thread::hardware_concurrency();
   THREAD_INFO("ThreadInfo, Actor: [%zu], All: [%zu], CoreNum: [%zu]", actor_thread_num, all_thread_num, core_num);
   actor_thread_num_ = actor_thread_num < core_num ? actor_thread_num : core_num;
-  if (actor_thread_num > all_thread_num) {
-    THREAD_ERROR("thread num is invalid");
+  core_num -= actor_thread_num_;
+  if (ThreadPool::CreateThreads<ActorWorker>(actor_thread_num_, core_list) != THREAD_OK) {
     return THREAD_ERROR;
   }
-  for (size_t i = 0; i < actor_thread_num_; ++i) {
-    std::lock_guard<std::mutex> _l(pool_mutex_);
-    auto worker = new (std::nothrow) ActorWorker();
-    THREAD_ERROR_IF_NULL(worker);
-    worker->InitWorkerMask(core_list, workers_.size());
-    worker->CreateThread(this);
-    workers_.push_back(worker);
-    THREAD_INFO("create actor thread[%zu]", i);
-  }
-  size_t kernel_thread_num = all_thread_num - actor_thread_num_;
+
+  size_t kernel_thread_num =
+    (all_thread_num - actor_thread_num_) < core_num ? (all_thread_num - actor_thread_num_) : core_num;
   if (kernel_thread_num > 0) {
-    return ThreadPool::CreateThreads(kernel_thread_num, core_list);
+    return ThreadPool::CreateThreads<Worker>(kernel_thread_num, core_list);
   }
   return THREAD_OK;
 }
 
-ActorThreadPool *ActorThreadPool::CreateThreadPool(size_t actor_thread_num, size_t all_thread_num, BindMode bind_mode) {
-  ActorThreadPool *pool = new (std::nothrow) ActorThreadPool();
-  if (pool == nullptr) {
-    return nullptr;
-  }
-
-  auto ret = pool->InitAffinityInfo();
-  if (ret != THREAD_OK) {
-    delete pool;
-    return nullptr;
-  }
-  auto core_list = pool->affinity_->GetCoreId(all_thread_num, bind_mode);
-
-  ret = pool->CreateThreads(actor_thread_num, all_thread_num, core_list);
-  if (ret != THREAD_OK) {
-    delete pool;
-    return nullptr;
-  }
-
-  return pool;
-}
-
 ActorThreadPool *ActorThreadPool::CreateThreadPool(size_t actor_thread_num, size_t all_thread_num,
-                                                   const std::vector<int> &core_list) {
+                                                   const std::vector<int> &core_list, BindMode bind_mode) {
   ActorThreadPool *pool = new (std::nothrow) ActorThreadPool();
   if (pool == nullptr) {
     return nullptr;
@@ -209,7 +197,12 @@ ActorThreadPool *ActorThreadPool::CreateThreadPool(size_t actor_thread_num, size
     delete pool;
     return nullptr;
   }
-  ret = pool->CreateThreads(actor_thread_num, all_thread_num, core_list);
+  if (core_list.empty()) {
+    ret = pool->CreateThreads(actor_thread_num, all_thread_num, pool->affinity_->GetCoreId(all_thread_num, bind_mode));
+  } else {
+    ret = pool->CreateThreads(actor_thread_num, all_thread_num, core_list);
+  }
+
   if (ret != THREAD_OK) {
     delete pool;
     return nullptr;

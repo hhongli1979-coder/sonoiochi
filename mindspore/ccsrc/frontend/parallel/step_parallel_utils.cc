@@ -28,10 +28,10 @@
 #include <memory>
 
 #include "utils/hash_map.h"
-#include "base/core_ops.h"
+#include "mindspore/core/ops/core_ops.h"
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/optimizer.h"
-#include "frontend/parallel/context.h"
+#include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/device_manager.h"
 #include "frontend/parallel/graph_util/generate_graph.h"
 #include "frontend/parallel/graph_util/graph_info.h"
@@ -42,7 +42,7 @@
 #include "ir/param_info.h"
 #include "ir/tensor.h"
 #include "utils/trace_base.h"
-#include "utils/comm_manager.h"
+#include "include/common/utils/comm_manager.h"
 #include "utils/ms_context.h"
 #include "utils/symbolic.h"
 #include "mindspore/core/utils/parallel_node_check.h"
@@ -175,17 +175,6 @@ Shapes GetNodeShape(const AnfNodePtr &node) {
   BaseShapePtr base_shape_ptr = node->Shape();
   if (node->isa<CNode>()) {
     auto cnode = node->cast<CNodePtr>();
-    if (IsValueNode<Primitive>(cnode->input(0))) {
-      PrimitivePtr prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-      MS_EXCEPTION_IF_NULL(prim);
-      if (prim->name() == MAKEREF) {
-        AnfNodePtr ref_node = cnode->input(1);
-        auto func_graph = cnode->func_graph();
-        MS_EXCEPTION_IF_NULL(ref_node);
-        MS_EXCEPTION_IF_NULL(func_graph);
-        return GetRefKeyNodeShape(ref_node, func_graph);
-      }
-    }
     if (cnode->input(0)->isa<CNode>()) {
       if (cnode->inputs().size() < 2) {
         MS_LOG(EXCEPTION) << "GetNodeShape: " << node->ToString() << " size is smaller than 2";
@@ -466,7 +455,7 @@ TypePtr FindChildCastWithFP32ToFP16(const CNodePtr &cnode_ptr, const NodeUsersMa
 // Return the new cast node with pre_node as the inputs.
 AnfNodePtr CreateFP16Cast(const CNodePtr &node, const AnfNodePtr &pre_node, const TypePtr &compute_node_type) {
   const char kOpsFunctionModelName[] = "mindspore.ops.functional";
-  static py::object cast_prim = parse::python_adapter::GetPyFn(kOpsFunctionModelName, "cast");
+  static py::object cast_prim = python_adapter::GetPyFn(kOpsFunctionModelName, "cast");
   const auto &adapter = py::cast<PrimitivePyAdapterPtr>(cast_prim);
   MS_EXCEPTION_IF_NULL(adapter);
   MS_EXCEPTION_IF_NULL(compute_node_type);
@@ -520,35 +509,6 @@ std::shared_ptr<Value> GetAttrsFromAnfNode(const std::shared_ptr<AnfNode> &node,
     return prim->GetAttr(key);
   }
   return nullptr;
-}
-
-AnfNodePtr MatchPattern(const AnfNodePtr &node, const NodeUsersMap &user_map,
-                        const std::vector<std::pair<const std::string, int64_t>> &match_pattern) {
-  AnfNodePtr start_node = node;
-  bool find = false;
-  for (uint32_t i = 0; i < match_pattern.size(); ++i) {
-    find = false;
-    if (!IsSomePrimitive(start_node->cast<CNodePtr>(), {match_pattern[i].first})) {
-      break;
-    } else if (i == match_pattern.size() - 1) {
-      find = true;
-      break;
-    }
-
-    auto next_node_users = user_map.at(start_node);
-    for (auto &next_node : next_node_users) {
-      if (i + 1 < match_pattern.size() &&
-          IsSomePrimitive(next_node.first->cast<CNodePtr>(), {match_pattern[i + 1].first}) &&
-          next_node.second == match_pattern[i + 1].second) {
-        start_node = next_node.first;
-        break;
-      }
-    }
-  }
-  if (!find) {
-    start_node = nullptr;
-  }
-  return start_node;
 }
 }  // namespace parallel
 }  // namespace mindspore

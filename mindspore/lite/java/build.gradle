@@ -19,12 +19,15 @@ allprojects {
 }
 
 apply plugin: 'java'
+test {
+    testLogging.showStandardStreams = true
+    testLogging.exceptionFormat = 'full'
+}
 
 dependencies {
     testImplementation 'junit:junit:4.13'
 
     implementation fileTree(dir: "libs", include: ["*.jar"])
-    implementation project(':linux_x86')
 }
 
 archivesBaseName = 'mindspore-lite-java'
@@ -38,6 +41,7 @@ task releaseJar(type: Jar) {
     from('java/common/build/classes/java/main')
     from('java/linux_x86/build/classes/java/main')
     from('build/classes/java/main')
+    from('src/main/resources')
     destinationDirectory = file('build/lib/jar')
 }
 releaseJar.dependsOn(build)

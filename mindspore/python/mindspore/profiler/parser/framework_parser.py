@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -27,13 +27,14 @@ from mindspore import log as logger
 from mindspore.profiler.parser.framework_struct import TASK_DESC_STRUCT
 from mindspore.profiler.parser.framework_struct import TENSOR_DATA_STRUCT
 from mindspore.profiler.parser.framework_struct import STEP_INFO_STRUCT
-from mindspore.profiler.parser.framework_enum import VmDataType, VmFormat, FileDataType
+from mindspore.profiler.parser.framework_enum import VmDataType, VmFormat, FileDataType, MSPROF_DIFFERENCE
+from mindspore.profiler.parser.framework_enum import MSPROF_MIX_DATA_STRING
 from mindspore.profiler.common.struct_type import StructType
 from mindspore.profiler.common.util import combine_stream_task_id
 from mindspore.profiler.common.exceptions.exceptions import ProfilerDirNotFoundException
 from mindspore.profiler.common.exceptions.exceptions import ProfilerFileNotFoundException
 from mindspore.profiler.common.exceptions.exceptions import ProfilerParamValueErrorException
-
+from mindspore.profiler.common.validator.validate_path import validate_and_normalize_path
 
 FILE_DATA_STRUCT_DICT = {
     FileDataType.STEP_INFO.value: STEP_INFO_STRUCT,
@@ -253,7 +254,7 @@ class FrameworkParser:
         # skip rsv data, rsv has 7 bytes
         skip_size = 8
         remain_size = data_size - skip_size
-        if flag == 0:
+        if flag == MSPROF_MIX_DATA_STRING:
             unpack_data = struct.unpack(StructType.CHAR.value * remain_size,
                                         item_binary_data[cursor + skip_size:cursor + data_size])
             unpack_data = ''.join(list(map(lambda c: c.decode(), filter(lambda c: c != b'\x00', unpack_data))))
@@ -295,7 +296,8 @@ class FrameworkParser:
         unpack_data = struct.unpack(tensor_num_struct.value, item_binary_data[cursor:cursor + size])[0]
         return unpack_data
 
-    def _construct_task_id_full_op_name_dict(self, task_desc_info):
+    @staticmethod
+    def _construct_task_id_full_op_name_dict(task_desc_info):
         """The task desc info is a list[task_desc], task_desc is a dict, key is same as TASK_DESC_STRUCT."""
         task_id_full_op_name = {}
         for task_desc in task_desc_info:
@@ -303,7 +305,8 @@ class FrameworkParser:
             task_id_full_op_name[task_id] = task_desc['opName']
         return task_id_full_op_name
 
-    def _construct_point_info(self, task_id_full_op_name_dict, step_point_data):
+    @staticmethod
+    def _construct_point_info(task_id_full_op_name_dict, step_point_data):
         """step_point_data is a list[step_data], step data is a dict, key is same as STEP_INFO_STRUCT."""
         point_info = {}
         for step_point in step_point_data:
@@ -313,18 +316,33 @@ class FrameworkParser:
             point_info[tag] = full_op_name
         return point_info
 
-    def _construct_task_id_op_attr_dict(self, prof_tensor_data):
+    @staticmethod
+    def _get_vm_data_type(msprof_data_type):
+        """Get the mapped vm data type of msprof."""
+        if msprof_data_type >= MSPROF_DIFFERENCE:
+            return msprof_data_type - MSPROF_DIFFERENCE
+        return msprof_data_type
+
+    @staticmethod
+    def _get_vm_op_format(msprof_op_format):
+        """Get the mapped op format type of msprof."""
+        if msprof_op_format >= MSPROF_DIFFERENCE:
+            return msprof_op_format - MSPROF_DIFFERENCE
+        return msprof_op_format
+
+    @staticmethod
+    def _construct_task_id_op_attr_dict(prof_tensor_data):
         """prof_tensor_data is a list[tensor_data], tensor_data is a dict, key is same as TENSOR_DATA_STRUCT."""
         task_id_op_attr_dict = defaultdict(list)
         for tensor_data in prof_tensor_data:
             task_id = combine_stream_task_id(tensor_data['streamId'], tensor_data['taskId'])
             for tensor_attr in tensor_data['tensorData']:
                 tensor_type = 'input' if tensor_attr['tensorType'] == 0 else 'output'
-                tensor_format = VmFormat.get_format_name(tensor_attr['format'])
+                tensor_format = VmFormat.get_format_name(FrameworkParser._get_vm_data_type(tensor_attr['format']))
                 op_attr = dict(
                     tensor_type=tensor_type,
                     format=tensor_format,
-                    data_type=VmDataType.get_data_type_name(tensor_attr['dataType']),
+                    data_type=VmDataType.get_data_type_name(FrameworkParser._get_vm_op_format(tensor_attr['dataType'])),
                     shape=tensor_attr['shape']
                 )
                 task_id_op_attr_dict[task_id].append(op_attr)
@@ -387,3 +405,133 @@ class FrameworkParser:
         if subgraph_name in ['Default', 'Gradients']:
             return subgraph_name
         return None
+
+
+class GpuFrameWorkParser:
+    """
+    Thr parser for parsing framework files.
+
+    Args:
+        output_path (str): The profiling path which should contain GPU profiling data.
+        dev_id (str): The device ID.
+    """
+    def __init__(self, output_path, dev_id, op_names):
+        """Thr parser for parsing framework files."""
+        self._dev_id = dev_id
+        self._output_path = output_path
+        self.op_names = op_names
+        self.op_name = ''
+        self.framework_list = []
+        self.op_detail = {}
+        self.operation_info = {}
+        self.detail_info_dir = []
+        self.framework_info_dir = []
+
+    def parse(self):
+        """Parse op performance data."""
+        self.get_device_target_filename()
+        self.get_framework_summary()
+        self.get_op_detail_info()
+        if isinstance(self.op_names, str):
+            self.combine_performance_data(self.op_names)
+        elif isinstance(self.op_names, list):
+            for op_name in self.op_names:
+                self.combine_performance_data(op_name)
+        return json.dumps(self.operation_info)
+
+    def get_framework_summary(self):
+        """Get framework data."""
+        for filename in self.framework_info_dir:
+            op_side = filename.split('_')[0]
+            framework_file_path = os.path.join(self._output_path, filename)
+            framework_file_path = validate_and_normalize_path(framework_file_path)
+            with open(framework_file_path, 'r') as f_obj:
+                framework_info = f_obj.readlines()
+                for line_info in framework_info:
+                    line_info = line_info.strip(' ').strip('\n').split(';')
+                    input_shape = ':'.join(line_info[2:]).split(':')[1::2]
+                    # line_info[0]: op_type, line_info[1]: op_name, line_info[2]: input_shape;
+                    item = [line_info[0], line_info[1], input_shape, op_side]
+                    if item not in self.framework_list:
+                        self.framework_list.append(item)
+
+    def get_op_detail_info(self):
+        """Get op detail data."""
+        for filename in self.detail_info_dir:
+            op_side = filename.split('_')[0]
+            op_detail_file_path = os.path.join(self._output_path, filename)
+            op_detail_file_path = validate_and_normalize_path(op_detail_file_path)
+            with open(op_detail_file_path, 'r') as f_obj:
+                op_detail_info = f_obj.readlines()
+                for line_info in op_detail_info[1:]:
+                    line_info = line_info.strip(' ').strip('\n').split(',')
+                    if not self.op_detail.get(line_info[2]):
+                        # line_info[4]: op_occurrences, line_info[5]: op_detail_time(us), line_info[6]: op_avg_time(us);
+                        self.op_detail[line_info[2]] = [line_info[4], line_info[5], line_info[6], op_side]
+
+    def combine_performance_data(self, op_name):
+        """Combine operator detail info with framework info."""
+        unique_op_info = []
+        op_shape_dict = {}
+        operation_info = {}
+        factor = 1000  # convert time unit from ms to us.
+        for line_info in self.framework_list:
+            op_detail = self.op_detail.get(line_info[1])
+            if op_name in line_info and line_info[3] == op_detail[3]:
+                op_side = line_info[3]
+                op_shape = '{}:{}'.format(op_side, ','.join(line_info[2]))
+                op_occurrences = int(op_detail[0])
+                op_total_time = float(op_detail[1])
+                op_avg_time = float(op_detail[2])
+                if op_shape in op_shape_dict.keys():
+                    # Classify according to the operator information of the same shape.
+                    op_shape_dict.get(op_shape)[0] += op_occurrences
+                    op_shape_dict.get(op_shape)[1] += op_total_time
+                    op_shape_dict.get(op_shape)[2] += op_shape_dict.get(op_shape)[1] / op_shape_dict.get(op_shape)[0]
+                    op_shape_dict[op_shape] = [op_shape_dict.get(op_shape)[0], round(op_shape_dict.get(op_shape)[1], 4),
+                                               round(op_shape_dict.get(op_shape)[2], 4), op_side]
+                else:
+                    op_shape_dict[op_shape] = [op_occurrences, op_total_time, op_avg_time, op_side]
+
+        for input_shape in op_shape_dict:
+            # 0: op_occurrences, 1: op_total_time, 2: op_avg_time, 3: op_side
+            operation_info['op_side'] = op_shape_dict.get(input_shape)[3]
+            operation_info['input_shape'] = input_shape.split(':')[-1]
+            operation_info['op_occurrences'] = op_shape_dict.get(input_shape)[0]
+            if operation_info.get('op_side') == 'cpu':
+                operation_info['op_total_time(us)'] = round(op_shape_dict.get(input_shape)[1] * factor, 4)
+                operation_info['op_avg_time(us)'] = round(op_shape_dict.get(input_shape)[2] * factor, 4)
+            else:
+                operation_info['op_total_time(us)'] = op_shape_dict.get(input_shape)[1]
+                operation_info['op_avg_time(us)'] = op_shape_dict.get(input_shape)[2]
+            unique_op_info.append(operation_info)
+            operation_info = dict()
+
+        if unique_op_info:
+            self.operation_info[op_name] = unique_op_info
+        else:
+            logger.warning(f'The information of {op_name} is not found. Please verify that the operator name is correct'
+                           f' or the operator is used in the network.')
+
+    def get_device_target_filename(self):
+        """Get device target filename."""
+        gpu_framework_file = f'gpu_framework_{self._dev_id}.txt'
+        cpu_framework_file = f'cpu_framework_{self._dev_id}.txt'
+        gpu_op_detail_file = f'gpu_op_detail_info_{self._dev_id}.csv'
+        cpu_op_detail_file = f'cpu_op_detail_info_{self._dev_id}.csv'
+        all_file = os.listdir(self._output_path)
+        if not all_file:
+            logger.error(f'No profiler file is found in the path <%s>. '
+                         f'Check whether the profiler path is correct.' % self._output_path)
+        if gpu_op_detail_file in all_file and gpu_framework_file not in all_file:
+            logger.error(f'The output file <%s> is not found.' % gpu_framework_file)
+        if cpu_op_detail_file in all_file and cpu_framework_file not in all_file:
+            logger.error(f'The output file <%s> is not found.' % cpu_framework_file)
+        if gpu_op_detail_file not in all_file and cpu_op_detail_file not in all_file:
+            logger.error(f'The profiling data of this card which device_id is equal to {self._dev_id} does not exist.'
+                         f' Check whether device_id is correct.')
+        for file_name in all_file:
+            if file_name.endswith(f'detail_info_{self._dev_id}.csv'):
+                self.detail_info_dir.append(file_name)
+            if file_name.endswith(f'framework_{self._dev_id}.txt'):
+                self.framework_info_dir.append(file_name)

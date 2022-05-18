@@ -22,7 +22,8 @@
 #include "abstract/param_validator.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "abstract/ops/primitive_infer_map.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -44,8 +45,9 @@ abstract::ShapePtr SoftplusGradInfershape(const PrimitivePtr &primitive,
   auto output_shape_ptr = output_shape->cast<abstract::ShapePtr>();
   if (!x_shape_ptr->IsDynamic() && !output_shape_ptr->IsDynamic()) {
     if (*x_shape != *output_shape) {
-      MS_EXCEPTION(ValueError) << prim_name << " evaluator arg x shape " << x_shape->ToString()
-                               << " are not consistent with output shape " << output_shape->ToString();
+      MS_EXCEPTION(ValueError) << "For '" << prim_name
+                               << "', evaluator arg x and output must have the same shape, but got x shape: "
+                               << x_shape->ToString() << ", output shape: " << output_shape->ToString() << ".";
     }
   }
   auto shape_element = x_shape_ptr;
@@ -71,6 +73,8 @@ TypePtr SoftplusGradInfertype(const PrimitivePtr &prim, const std::vector<Abstra
   return x_type;
 }
 }  // namespace
+
+MIND_API_OPERATOR_IMPL(SoftplusGrad, BaseOperator);
 AbstractBasePtr SoftplusGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                   const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);

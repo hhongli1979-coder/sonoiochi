@@ -1,8 +1,7 @@
 ﻿mindspore.ops.AvgPool3D
 ========================
 
-.. py:class:: mindspore.ops.AvgPool3D(kernel_size=1, strides=1, pad_mode="valid", pad=0, ceil_mode=False,
-                 count_include_pad=True, divisor_override=0, data_format="NCDHW")
+.. py:class:: mindspore.ops.AvgPool3D(kernel_size=1, strides=1, pad_mode="valid", pad=0, ceil_mode=False, count_include_pad=True, divisor_override=0, data_format="NCDHW")
 
     对输入的多维数据进行三维的平均池化运算。
 
@@ -18,9 +17,9 @@
 
     **参数：**
 
-    - **kernel_size** (Union[int, tuple[int]]) - 指定池化核尺寸大小，是一个整数，表示深度、高度和宽度，或者是含3个分别表示深度、高度和宽度整数的tuple。默认值：1。
-    - **strides** (Union[int, tuple[int]]) - 池化操作的移动步长，是一个整数，表示移动深度、高度和宽度，或者是含3个分别表示移动深度、高度和宽度整数的tuple。默认值：1。
-    - **pad_mode** (str) - 指定池化填充模式，可选值有："SAME"、"VALID"或"PAD"。默认值："VALID"。
+    - **kernel_size** (Union[int, tuple[int]]) - 指定池化核尺寸大小，是一个整数，对应深度、高度和宽度，或者是含3个分别对应深度、高度和宽度整数的tuple。默认值：1。
+    - **strides** (Union[int, tuple[int]]) - 池化操作的移动步长，是一个整数，对应移动深度、高度和宽度，或者是含3个分别表对应移动深度、高度和宽度整数的tuple。默认值：1。
+    - **pad_mode** (str) - 指定池化填充模式，可选值有："same"、"valid"或"pad"。默认值："valid"。
 
       - **same** - 输出的深度、高度和宽度分别与输入整除 `stride` 后的值相同。
       - **valid** - 在不填充的前提下返回有效计算所得的输出。不满足计算的多余像素会被丢弃。
@@ -44,12 +43,12 @@
 
     - **TypeError** - `kernel_size` 、 `strides` 或 `pad` 既不是int也不是tuple。
     - **TypeError** - `ceil_mode` 或 `count_include_pad` 不是bool。
-    - **TypeError** - `pad_mode` 或`data_format` 不是string。
+    - **TypeError** - `pad_mode` 或 `data_format` 不是string。
     - **TypeError** - `divisor_override` 不是int。
     - **ValueError** - `kernel_size` 或 `strides` 中的数字不是正数。
     - **ValueError** - `kernel_size` 或 `strides` 是长度不等于3的tuple。
     - **ValueError** - `pad_mode` 不是'same'，'valid'，或'pad'。
     - **ValueError** - `pad` 是长度不等于6的tuple。
     - **ValueError** - `pad` 的元素小于0。
-    - **ValueError** - `pad_mode` 不等于'pad'且`pad`不等于0或(0, 0, 0, 0, 0, 0)。
+    - **ValueError** - `pad_mode` 不等于'pad'且 `pad` 不等于0或(0, 0, 0, 0, 0, 0)。
     - **ValueError** - `data_format` 不是'NCDHW'。

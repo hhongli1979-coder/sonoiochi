@@ -29,21 +29,19 @@
 #include <memory>
 #include <cfloat>
 #include <utility>
+#include <atomic>
 #ifndef BENCHMARK_CLIP_JSON
 #include <nlohmann/json.hpp>
 #endif
 #include "tools/benchmark/benchmark_base.h"
-#include "include/model.h"
 #include "tools/common/flag_parser.h"
 #include "src/common/file_utils.h"
 #include "src/common/utils.h"
 #include "include/api/types.h"
 #include "include/api/model.h"
-#ifdef ENABLE_OPENGL_TEXTURE
 #include "tools/common/opengl_util.h"
-#endif
-#ifdef SERVER_INFERENCE
-#include "src/cxx_api/model_pool/model_parallel_runner.h"
+#ifdef PARALLEL_INFERENCE
+#include "include/api/model_parallel_runner.h"
 #endif
 
 namespace mindspore::lite {
@@ -62,7 +60,8 @@ class MS_API BenchmarkUnifiedApi : public BenchmarkBase {
                                                float *total_cosine_distance, int *total_size);
   void InitContext(const std::shared_ptr<mindspore::Context> &context);
 
-#ifdef ENABLE_OPENGL_TEXTURE
+  int CompileGraph(ModelType model_type, const std::shared_ptr<Context> &context, const std::string &model_name);
+
   int GenerateGLTexture(std::map<std::string, GLuint> *inputGlTexture);
 
   int LoadAndBindGLTexture();
@@ -71,7 +70,6 @@ class MS_API BenchmarkUnifiedApi : public BenchmarkBase {
 
   int FillGLTextureToTensor(std::map<std::string, GLuint> *gl_texture, mindspore::MSTensor *tensor, std::string name,
                             void *data = nullptr);
-#endif
 
   // call GenerateRandomData to fill inputTensors
   int LoadInput() override;
@@ -84,9 +82,7 @@ class MS_API BenchmarkUnifiedApi : public BenchmarkBase {
   int GetDataTypeByTensorName(const std::string &tensor_name) override;
 
   int CompareOutput() override;
-#ifdef SERVER_INFERENCE
-  int CompareOutputForModelPool(std::vector<mindspore::MSTensor> *outputs);
-#endif
+
   int CompareOutputByCosineDistance(float cosine_distance_threshold);
 
   int InitTimeProfilingCallbackParameter() override;
@@ -98,8 +94,11 @@ class MS_API BenchmarkUnifiedApi : public BenchmarkBase {
   int InitPrintTensorDataCallbackParameter() override;
 
   int PrintInputData();
-#ifdef SERVER_INFERENCE
-  int RunModelPool(std::shared_ptr<mindspore::Context> context);
+#ifdef PARALLEL_INFERENCE
+  int CompareOutputForModelPool(std::vector<mindspore::MSTensor> *outputs);
+  void ModelParallelRunnerWarmUp(int index);
+  void ModelParallelRunnerRun(int task_num, int parallel_idx);
+  int ParallelInference(std::shared_ptr<mindspore::Context> context);
 #endif
 
   template <typename T>
@@ -121,17 +120,21 @@ class MS_API BenchmarkUnifiedApi : public BenchmarkBase {
   void UpdateConfigInfo();
 
  private:
-#ifdef ENABLE_OPENGL_TEXTURE
   mindspore::OpenGL::OpenGLRuntime gl_runtime_;
-#endif
   mindspore::Model ms_model_;
   std::vector<mindspore::MSTensor> ms_inputs_for_api_;
   std::vector<mindspore::MSTensor> ms_outputs_for_api_;
 
   MSKernelCallBack ms_before_call_back_ = nullptr;
   MSKernelCallBack ms_after_call_back_ = nullptr;
-  std::vector<std::vector<mindspore::MSTensor>> all_inputs_;
+#ifdef PARALLEL_INFERENCE
+  std::vector<std::vector<int64_t>> resize_dims_;
+  std::vector<std::vector<void *>> all_inputs_data_;
   std::vector<std::vector<mindspore::MSTensor>> all_outputs_;
+  std::atomic<bool> model_parallel_runner_ret_failed_{false};
+  std::atomic<bool> runner_run_start_ = false;
+  mindspore::ModelParallelRunner model_runner_;
+#endif
 };
 
 }  // namespace mindspore::lite

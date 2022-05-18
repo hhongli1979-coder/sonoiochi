@@ -23,29 +23,50 @@
 #include <utility>
 #include <thread>
 #include <algorithm>
+#include <map>
 #include "utils/hash_map.h"
 #include "mindrt/include/actor/op_actor.h"
 #include "runtime/device/device_address.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "backend/common/session/kernel_graph.h"
 #include "utils/log_adapter.h"
 #include "ir/tensor.h"
-#include "utils/ms_device_shape_transfer.h"
+#include "runtime/device/ms_device_shape_transfer.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace runtime {
 using mindspore::session::KernelWithIndex;
 using tensor::TensorPtr;
 using DeviceTensor = mindspore::device::DeviceAddress;
+using mindspore::device::DeviceContext;
+using mindspore::device::KernelInfo;
 
 // The execution result of actor.
 constexpr int kSuccess = 0;
 constexpr int kFailure = 1;
 
 enum class GraphExecutionStrategy {
-  kPipeline,  // The actor running is triggered only by data.
-  kStep       // The actor running need be triggered by control in addition.
+  kPipeline,                   // The actor running is triggered only by data.
+  kStep,                       // The actor running need be triggered by control in addition.
+  kPipelineWithExecutionOrder  // The actor running is triggered by data with the persistent execution order.
 };
+static const std::map<GraphExecutionStrategy, std::string> kGraphExecutionStrategyStr = {
+  {GraphExecutionStrategy::kPipeline, "pipeline"},
+  {GraphExecutionStrategy::kStep, "step"},
+  {GraphExecutionStrategy::kPipelineWithExecutionOrder, "pipeline_with_execution_order"},
+};
+
+const char kDataPrepareActorNameSuffix[] = "_DataPrepareActor";
+const char kHostDSActorNameSuffix[] = "_HostDSActor";
+const char kDeviceDSActorNameSuffix[] = "_DeviceDSActor";
+const char kSuperKernelActorNameSuffix[] = "_SuperKernelActor";
+const char kLoopCountActorNameSuffix[] = "_LoopCountActor";
+const char kOutputActorNameSuffix[] = "_OutputActor";
+const char kEntranceActorNameSuffix[] = "_EntranceActor";
+const char kExitActorNameSuffix[] = "_ExitActor";
+const char kStackActorNameSuffix[] = "_StackActor";
 
 enum class KernelTransformType {
   kUnknown,
@@ -184,6 +205,8 @@ bool IsHostQueueDSActor(const AnfNodePtr &node, const KernelGraphPtr &graph = nu
                         const std::vector<AnfNodePtr> &host_parameters = {},
                         GraphExecutionStrategy strategy = GraphExecutionStrategy::kPipeline);
 
+bool IsCustomActor(const AnfNodePtr &node);
+
 bool IsKernelActor(const AnfNodePtr &node, GraphExecutionStrategy strategy = GraphExecutionStrategy::kPipeline);
 
 bool IsSwitchActor(const AnfNodePtr &node);
@@ -200,27 +223,23 @@ bool IsInternalParameter(const AnfNodePtr &node, const KernelGraphPtr &graph);
 // Judge whether the device tensor of the node is persistent or not.
 bool IsPersistentDeviceTensor(const AnfNodePtr &node);
 
+bool IsControlFlowActor(KernelTransformType actor_type);
+
 // Copy data from src_device_tensor to dst_device_tensor.
 bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor);
 
 void UpdateRefCount(DeviceTensor *const device_tensor, bool is_max_ref_count = false);
 // Update the reference count of device tensor by the output index of node.
 void UpdateRefCount(const AnfNodePtr &node, size_t output_idx, bool is_max_ref_count = false);
+void FreeMemoryByRefCount(DeviceTensor *const device_tensor, const DeviceContext *device_context,
+                          const std::string &op_name);
+void FreeMemory(DeviceTensor *const device_tensor, const DeviceContext *device_context);
 
-// Get front node by backend node.
-AnfNodePtr FetchFrontNodeByBackendNode(const AnfNodePtr &backend_node, const KernelGraphPtr &graph);
-KernelWithIndex FetchFrontNodeWithIndexByGraphOutput(const KernelWithIndex &output_with_index,
-                                                     const KernelGraphPtr &graph);
-
-KernelGraphPtr FetchKernelGraph(const AnfNodePtr &node);
 KernelTransformType FetchKernelTransformType(const AnfNodePtr &node, const KernelGraphPtr &graph,
                                              const std::vector<AnfNodePtr> &host_parameters = {},
                                              GraphExecutionStrategy strategy = GraphExecutionStrategy::kPipeline);
 std::string FetchActorName(KernelTransformType kernel_type, const std::string &actor_set_name,
                            const AnfNodePtr &node = nullptr, const KernelGraphPtr &graph = nullptr);
-
-// Check whether the parameter is a ref parameter.
-bool HasAbstractRef(const AnfNodePtr &node);
 
 // Fetch the input indexes which may be modified that exist in the input ref parameter.
 std::set<size_t> FetchModifiableRefInputIndex(const CNodePtr &node);

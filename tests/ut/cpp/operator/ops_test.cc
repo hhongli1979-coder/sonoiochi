@@ -20,9 +20,10 @@
 #include "common/common_test.h"
 #include "ir/value.h"
 #include "pybind_api/ir/primitive_py.h"
-#include "pipeline/jit/parse/python_adapter.h"
+#include "pipeline/jit/parse/parse_base.h"
+#include "include/common/utils/python_adapter.h"
 #include "frontend/operator/ops.h"
-#include "base/core_ops.h"
+#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
 namespace prim {
@@ -182,11 +183,6 @@ TEST_F(TestOps, MakeListTest) {
   ASSERT_EQ(prim->name(), kPrimMakeList->name());
 }
 
-TEST_F(TestOps, MakeRecordTest) {
-  auto prim = std::make_shared<Primitive>("make_record");
-  ASSERT_EQ(prim->name(), kPrimMakeRecord->name());
-}
-
 TEST_F(TestOps, TupleGetItemTest) {
   auto prim = std::make_shared<Primitive>(kTupleGetItem);
   ASSERT_EQ(prim->name(), kPrimTupleGetItem->name());
@@ -240,11 +236,6 @@ TEST_F(TestOps, ListLenTest) {
 TEST_F(TestOps, ArrayLenTest) {
   auto prim = std::make_shared<Primitive>("array_len");
   ASSERT_EQ(prim->name(), kPrimArrayLen->name());
-}
-
-TEST_F(TestOps, ListMapTest) {
-  auto prim = std::make_shared<Primitive>("list_map");
-  ASSERT_EQ(prim->name(), kPrimListMap->name());
 }
 
 TEST_F(TestOps, ListReduceTest) {
@@ -439,7 +430,7 @@ TEST_F(TestOps, GetConv2DPrimPyTest) {
       MS_LOG(EXCEPTION) << "" << conv2d_ptr->name() << "'s compute function is not implemented";
     }
 
-    py::object conv2d_pyobj = parse::python_adapter::GetPyFn("gtest_input.pynative", "conv2d_prim");
+    py::object conv2d_pyobj = python_adapter::GetPyFn("gtest_input.pynative", "conv2d_prim");
     py::dict opAttrs = py::getattr(conv2d_pyobj, "attrs");
     mindspore::HashMap<std::string, ValuePtr> attrs{};
     for (auto item : opAttrs) {

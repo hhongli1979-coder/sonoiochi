@@ -27,6 +27,7 @@
 #include "src/tensor.h"
 #include "include/errorcode.h"
 #include "securec/include/securec.h"
+#include "ops/primitive_c.h"
 #include "tools/optimizer/common/gllo_utils.h"
 
 namespace mindspore {
@@ -79,8 +80,6 @@ std::unordered_map<schema::PrimitiveType, std::vector<int>> GetExtNhwcIndexes();
 std::vector<schema::PrimitiveType> Getfp32FullOpList();
 
 std::vector<schema::PrimitiveType> GetUint8NhwcOpList();
-
-const schema::Primitive *ConvertToPrimitive(schema::PrimitiveT *primitive_t, flatbuffers::FlatBufferBuilder *fbb);
 
 size_t GetTensorInputIndexInCNode(const uint32_t &tensor_index, const schema::CNodeT &cnode);
 
@@ -418,6 +417,8 @@ bool IsCall(const AnfNodePtr &node);
 bool IsSwitch(const AnfNodePtr &node);
 
 bool IsSwitchLayer(const AnfNodePtr &node);
+
+bool IsControlFlowOp(const AnfNodePtr &node);
 
 bool IsMakeTuple(const AnfNodePtr &node);
 

@@ -30,7 +30,11 @@
 #include "include/registry/model_parser.h"
 #include "include/registry/model_parser_registry.h"
 #include "tools/converter/parser/onnx/onnx_node_parser_registry.h"
+#ifdef ENABLE_CLOUD_AND_LITE
+#include "proto/lite/onnx.pb.h"
+#else
 #include "proto/onnx.pb.h"
+#endif
 #include "schema/inner/model_generated.h"
 
 namespace mindspore {
@@ -54,8 +58,8 @@ class OnnxModelParser : public converter::ModelParser {
   STATUS BuildParameterNodeForQuantParam(const void *data, const std::string &name, TypeId type);
   STATUS BuildCNode(const onnx::NodeProto &onnx_node, const FuncGraphPtr &func_graph_ptr,
                     std::unordered_map<std::string, AnfNodePtr> *anf_nodes_map, std::vector<AnfNodePtr> *graph_inputs,
-                    ops::PrimitiveC *primitive_c, std::string loop_name);
-  STATUS ConvertOpQuantParams(const onnx::NodeProto &onnx_node, ops::PrimitiveC *primitive_c);
+                    ops::PrimitiveCPtr primitive_c, std::string loop_name);
+  STATUS ConvertOpQuantParams(const onnx::NodeProto &onnx_node, ops::PrimitiveCPtr primitive_c);
   STATUS ParseQuantParam(const onnx::NodeProto &onnx_node);
   STATUS SetTensorQuantParam(const std::string &tensor_name, std::vector<schema::QuantParamT> *quant_params);
   STATUS SetTensorQuantParamFromNode(const std::string &tensor_name, std::vector<schema::QuantParamT> *quant_params);
@@ -82,6 +86,7 @@ class OnnxModelParser : public converter::ModelParser {
   std::unordered_map<std::string, AnfNodePtr> anf_nodes_map_{};
   std::unordered_map<std::string, std::unordered_map<std::string, AnfNodePtr> *> control_nodes_map_{};
   std::unordered_map<std::string, std::string> child_root_map_{};  // for nest control flow node
+  std::string model_file_{};
 };
 }  // namespace lite
 }  // namespace mindspore

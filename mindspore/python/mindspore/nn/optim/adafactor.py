@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -44,6 +44,7 @@ def _approx_sq_grad(exp_avg_sq_row, exp_avg_sq_col):
     return P.Mul()(r_factor, c_factor)
 
 
+reduce_mean_keep_alive = P.ReduceMean().add_prim_attr("keep_alive", True)
 _adafactor_opt = C.MultitypeFuncGraph("adafactor_opt")
 
 
@@ -69,7 +70,6 @@ def _run_opt_with_one_number(eps, clip_threshold, beta1, beta2t, weight_decay, s
         rms = _rms(p_data_fp32)
         param_scale = P.Maximum()(eps[1], rms)
         learning_rate_update = learning_rate * param_scale * F.ones_like(rms)
-        learning_rate_update = F.assign(learning_rate, F.cast(learning_rate_update, F.dtype(learning_rate)))
     else:
         learning_rate_update = learning_rate
 
@@ -78,13 +78,13 @@ def _run_opt_with_one_number(eps, clip_threshold, beta1, beta2t, weight_decay, s
     if factored:
         exp_avg_sq_row_update = F.cast(exp_avg_sq_row, grad_dtype)
         exp_avg_sq_row_update = P.Mul()(exp_avg_sq_row_update, beta2t)
-        update_mean = P.ReduceMean()(update, -1) * (1.0 - beta2t)
+        update_mean = reduce_mean_keep_alive(update, -1) * (1.0 - beta2t)
         exp_avg_sq_row_update = P.Add()(exp_avg_sq_row_update, update_mean)
         exp_avg_sq_row_update = F.assign(exp_avg_sq_row, F.cast(exp_avg_sq_row_update, F.dtype(exp_avg_sq_row)))
 
         exp_avg_sq_col_update = F.cast(exp_avg_sq_col, grad_dtype)
         exp_avg_sq_col_update = P.Mul()(exp_avg_sq_col_update, beta2t)
-        update_mean = P.ReduceMean()(update, -2) * (1.0 - beta2t)
+        update_mean = reduce_mean_keep_alive(update, -2) * (1.0 - beta2t)
         exp_avg_sq_col_update = P.Add()(exp_avg_sq_col_update, update_mean)
         exp_avg_sq_col_update = F.assign(exp_avg_sq_col, F.cast(exp_avg_sq_col_update, F.dtype(exp_avg_sq_col)))
 
@@ -127,6 +127,9 @@ def _run_fused_ada_factor(fused_ada_factor, eps, clip_threshold, beta1, beta2t, 
 
 
 def trans_to_tensor(param, is_tuple=False, fp32=True):
+    """
+    Transform params to tensor.
+    """
     if param is None or isinstance(param, bool):
         return param
     data_type = mstype.float32 if fp32 else mstype.float16
@@ -263,6 +266,7 @@ class AdaFactor(Optimizer):
         >>> loss = nn.SoftmaxCrossEntropyWithLogits()
         >>> model = Model(net, loss_fn=loss, optimizer=optim)
     """
+    _support_parallel_optimizer = True
 
     @opt_init_args_register
     def __init__(self,
@@ -341,15 +345,15 @@ class AdaFactor(Optimizer):
         """init adafactor variables"""
         if beta1 > 0:
             self.use_first_moment = True
-            self.exp_avg = self.parameters.clone(prefix="exp_avg", init='zeros')
+            self.exp_avg = self._parameters.clone(prefix="exp_avg", init='zeros')
         else:
             self.use_first_moment = False
-            self.exp_avg = ParameterTuple([Parameter(Tensor(0.0))] * len(self.parameters))
+            self.exp_avg = ParameterTuple([Parameter(Tensor(0.0))] * len(self._parameters))
 
         self.exp_avg_sq = []
         self.exp_avg_sq_col = []
         self.exp_avg_sq_row = []
-        for param in self.parameters:
+        for param in self._parameters:
             param_dtype = param.dtype
             param_shape = param.shape
             param_name = param.name
@@ -381,13 +385,20 @@ class AdaFactor(Optimizer):
 
     @property
     def supports_memory_efficient_fp16(self):
+        """
+        Support memory efficient for fp16
+        """
         return True
 
     @property
     def supports_flat_params(self):
+        """
+        Support flatten params
+        """
         return False
 
     def construct(self, gradients):
+        gradients = self.flatten_gradients(gradients)
         lr = self.get_lr()
         step = F.assign_add(self.step, 1)
         if self.scale_lr and self.relative_step:
@@ -401,13 +412,13 @@ class AdaFactor(Optimizer):
         if self.use_fused_ada_factor:
             success = self.hyper_map(F.partial(_adafactor_opt, self.fused_ada_factor, self.eps, self.clip_threshold,
                                                self.beta1, beta2t, self.weight_decay, lr),
-                                     gradients, self.parameters, self.exp_avg, self.exp_avg_sq_row,
+                                     gradients, self._parameters, self.exp_avg, self.exp_avg_sq_row,
                                      self.exp_avg_sq_col, self.exp_avg_sq)
         else:
             success = self.hyper_map(F.partial(_adafactor_opt, self.eps, self.clip_threshold, self.beta1, beta2t,
                                                self.weight_decay, self.scale_parameter, self.compression,
                                                self.use_first_moment, self.weight_decay_flag, lr),
-                                     gradients, self.parameters, self.exp_avg, self.exp_avg_sq_row,
+                                     gradients, self._parameters, self.exp_avg, self.exp_avg_sq_row,
                                      self.exp_avg_sq_col, self.exp_avg_sq)
 
         return success

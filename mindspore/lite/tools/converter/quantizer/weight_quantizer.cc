@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#define USE_DEPRECATED_API
 #include "tools/converter/quantizer/weight_quantizer.h"
 #include <list>
 #include <string>
@@ -22,16 +23,8 @@
 #include "tools/optimizer/common/gllo_utils.h"
 #include "src/common/log_util.h"
 
-static const float kEpsilon = 0.01;
-
 namespace mindspore::lite::quant {
-WeightQuantizer::~WeightQuantizer() {
-  for (const auto &fp32_output_tensor : fp32_output_tensors_) {
-    for (const auto &kv : fp32_output_tensor) {
-      delete kv.second;
-    }
-  }
-}
+WeightQuantizer::~WeightQuantizer() {}
 
 int WeightQuantizer::WeightQuant(const FuncGraphPtr &func_graph,
                                  const std::set<PrimitivePtr> &support_weight_quant_types,
@@ -91,7 +84,7 @@ int WeightQuantizer::DoCNodeWeightQuant(const FuncGraphPtr &func_graph, const CN
   CHECK_NULL_RETURN(cnode);
   auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
   CHECK_NULL_RETURN(primitive);
-  auto manager = api::FuncGraphManager::Manage(func_graph, true);
+  auto manager = mindspore::Manage(func_graph, true);
   CHECK_NULL_RETURN(manager);
   for (auto idx : weight_indices) {
     auto input = cnode->input(idx);
@@ -106,7 +99,7 @@ int WeightQuantizer::DoCNodeWeightQuant(const FuncGraphPtr &func_graph, const CN
                                                           flags_.commonQuantParam.min_quant_weight_channel,
                                                           flags_.commonQuantParam.skip_quant_node);
     CHECK_NULL_RETURN(quant_strategy);
-    int preferred_dim = GetPreferredDim(cnode, primitive, idx - 1, ConvertShapeVectorToInt32(tensor_info->shape()));
+    int preferred_dim = GetPreferredDim(cnode, idx - 1, ConvertShapeVectorToInt32(tensor_info->shape()));
     if (!quant_strategy->CanTensorQuantized(cnode, input, preferred_dim)) {
       MS_LOG(INFO) << input->fullname_with_scope() << " is not quantizable";
       continue;
@@ -121,12 +114,8 @@ int WeightQuantizer::DoCNodeWeightQuant(const FuncGraphPtr &func_graph, const CN
     }
     auto status = RET_ERROR;
     if (is_mixed_bit_) {
-      auto mixed_bit_init_scale = mixed_bit_init_scale_;
-      if (is_auto_tune_) {
-        mixed_bit_init_scale = kEpsilon + std::sqrt(tensor_info->DataSize()) * mixed_bit_init_scale_;
-      }
       status = MixedBitQuantFilter(parameter, tensor_info, primitive, flags_.commonQuantParam.quant_type,
-                                   WeightQuantType::MIXED_BIT_PER_LAYER, type_id_, mixed_bit_init_scale, idx - 1,
+                                   WeightQuantType::MIXED_BIT_PER_LAYER, type_id_, mixed_bit_init_scale_, idx - 1,
                                    preferred_dim, symmetric);
     } else if (type_id_ == kNumberTypeInt8) {
       status =

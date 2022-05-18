@@ -95,7 +95,7 @@ bool GetListSignKernel::Launch(const uint8_t *req_data, size_t len,
     BuildGetListSignKernelRsp(fbb, schema::ResponseCode_RequestError, reason,
                               std::to_string(CURRENT_TIME_MILLI.count()), iter_num, list_signs);
     MS_LOG(ERROR) << reason;
-    GenerateOutput(message, fbb->GetBufferPointer(), fbb->GetSize());
+    SendResponseMsg(message, fbb->GetBufferPointer(), fbb->GetSize());
     return true;
   }
   const schema::RequestAllClientListSign *get_list_sign_req =
@@ -105,7 +105,7 @@ bool GetListSignKernel::Launch(const uint8_t *req_data, size_t len,
     BuildGetListSignKernelRsp(fbb, schema::ResponseCode_RequestError, reason,
                               std::to_string(CURRENT_TIME_MILLI.count()), iter_num, list_signs);
     MS_LOG(ERROR) << reason;
-    GenerateOutput(message, fbb->GetBufferPointer(), fbb->GetSize());
+    SendResponseMsg(message, fbb->GetBufferPointer(), fbb->GetSize());
     return true;
   }
 
@@ -117,7 +117,7 @@ bool GetListSignKernel::Launch(const uint8_t *req_data, size_t len,
       BuildGetListSignKernelRsp(fbb, schema::ResponseCode_RequestError, reason,
                                 std::to_string(CURRENT_TIME_MILLI.count()), iter_num, list_signs);
       MS_LOG(ERROR) << reason;
-      GenerateOutput(message, fbb->GetBufferPointer(), fbb->GetSize());
+      SendResponseMsg(message, fbb->GetBufferPointer(), fbb->GetSize());
       return true;
     }
 
@@ -126,7 +126,7 @@ bool GetListSignKernel::Launch(const uint8_t *req_data, size_t len,
       BuildGetListSignKernelRsp(fbb, schema::ResponseCode_OutOfTime, reason, std::to_string(CURRENT_TIME_MILLI.count()),
                                 iter_num, list_signs);
       MS_LOG(ERROR) << reason;
-      GenerateOutput(message, fbb->GetBufferPointer(), fbb->GetSize());
+      SendResponseMsg(message, fbb->GetBufferPointer(), fbb->GetSize());
       return true;
     }
 
@@ -141,7 +141,7 @@ bool GetListSignKernel::Launch(const uint8_t *req_data, size_t len,
                   << ". client request iteration is " << iter_client;
     BuildGetListSignKernelRsp(fbb, schema::ResponseCode_OutOfTime, "iter num is error.",
                               std::to_string(CURRENT_TIME_MILLI.count()), iter_num, list_signs);
-    GenerateOutput(message, fbb->GetBufferPointer(), fbb->GetSize());
+    SendResponseMsg(message, fbb->GetBufferPointer(), fbb->GetSize());
     return true;
   }
   std::string fl_id = get_list_sign_req->fl_id()->str();
@@ -150,18 +150,17 @@ bool GetListSignKernel::Launch(const uint8_t *req_data, size_t len,
   }
   if (!GetListSign(iter_num, std::to_string(CURRENT_TIME_MILLI.count()), get_list_sign_req, fbb)) {
     MS_LOG(WARNING) << "get list signs not ready.";
-    GenerateOutput(message, fbb->GetBufferPointer(), fbb->GetSize());
+    SendResponseMsg(message, fbb->GetBufferPointer(), fbb->GetSize());
     return true;
   }
-  std::string count_reason = "";
-  if (!DistributedCountService::GetInstance().Count(name_, fl_id, &count_reason)) {
-    std::string reason = "Counting for get list sign request failed. Please retry later. " + count_reason;
+  if (!DistributedCountService::GetInstance().Count(name_, fl_id)) {
+    std::string reason = "Counting for get list sign request failed for fl id " + fl_id + ". Please retry later. ";
     BuildGetListSignKernelRsp(fbb, schema::ResponseCode_OutOfTime, reason, std::to_string(CURRENT_TIME_MILLI.count()),
                               iter_num, list_signs);
     MS_LOG(ERROR) << reason;
     return true;
   }
-  GenerateOutput(message, fbb->GetBufferPointer(), fbb->GetSize());
+  SendResponseMsg(message, fbb->GetBufferPointer(), fbb->GetSize());
   return true;
 }
 

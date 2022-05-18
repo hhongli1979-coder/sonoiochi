@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,8 +17,8 @@ Testing RandomOrder op in DE
 """
 import numpy as np
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.py_transforms as py_transforms
-import mindspore.dataset.vision.py_transforms as py_vision
+import mindspore.dataset.transforms.transforms as data_trans
+import mindspore.dataset.vision.transforms as vision
 from mindspore import log as logger
 from util import visualize_list, config_get_set_seed, \
     config_get_set_num_parallel_workers, save_and_check_md5
@@ -31,23 +31,25 @@ SCHEMA_DIR = "../data/dataset/test_tf_file_3_images/datasetSchema.json"
 
 def test_random_order_op(plot=False):
     """
-    Test RandomOrder in python transformations
+    Feature: RandomOrder op
+    Description: Test RandomOrder in python transformations
+    Expectation: Pipelines execute successfully
     """
     logger.info("test_random_order_op")
     # define map operations
-    transforms_list = [py_vision.CenterCrop(64), py_vision.RandomRotation(30)]
+    transforms_list = [vision.CenterCrop(64), vision.RandomRotation(30)]
     transforms1 = [
-        py_vision.Decode(),
-        py_transforms.RandomOrder(transforms_list),
-        py_vision.ToTensor()
+        vision.Decode(True),
+        data_trans.RandomOrder(transforms_list),
+        vision.ToTensor()
     ]
-    transform1 = py_transforms.Compose(transforms1)
+    transform1 = data_trans.Compose(transforms1)
 
     transforms2 = [
-        py_vision.Decode(),
-        py_vision.ToTensor()
+        vision.Decode(True),
+        vision.ToTensor()
     ]
-    transform2 = py_transforms.Compose(transforms2)
+    transform2 = data_trans.Compose(transforms2)
 
     #  First dataset
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
@@ -70,19 +72,21 @@ def test_random_order_op(plot=False):
 
 def test_random_order_md5():
     """
-    Test RandomOrder op with md5 check
+    Feature: RandomOrder op
+    Description: Test RandomOrder op with md5 check
+    Expectation: Pipeline results match in md5 comparison
     """
     logger.info("test_random_order_md5")
     original_seed = config_get_set_seed(8)
     original_num_parallel_workers = config_get_set_num_parallel_workers(1)
     # define map operations
-    transforms_list = [py_vision.RandomCrop(64), py_vision.RandomRotation(30)]
+    transforms_list = [vision.RandomCrop(64), vision.RandomRotation(30)]
     transforms = [
-        py_vision.Decode(),
-        py_transforms.RandomOrder(transforms_list),
-        py_vision.ToTensor()
+        vision.Decode(True),
+        data_trans.RandomOrder(transforms_list),
+        vision.ToTensor()
     ]
-    transform = py_transforms.Compose(transforms)
+    transform = data_trans.Compose(transforms)
 
     #  Generate dataset
     data = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
