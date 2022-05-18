@@ -356,11 +356,13 @@ def get_gather_vmap_rule(prim, axis_size):
         elif indices_dim is None:
             raise ValueError("indices has batch dimension while input did not.")
 
+        """
+        Firstly, we don't need to check if parameter [axis] is larger than [x] dimension, because Gather primitive will check it.
+        Secondly, we don't need to check [indices] and [x] batchsize are not equal, because vmap framwork will check it.
+        """
+
 	x = _bdim_at_front(x, x_dim, axis_size)
 	indices = _bdim_at_front(indices, indices_dim, axis_size)
-
-	if x.shape[0] != indices.shape[0]:
-		raise ValueError(f"batchsize of data and indices are not the same, data's size is {x.shape[0]}, while indices is {indices.shape[0]}")
 
         axis = axis + 1
         x = mnp.moveaxis(x, axis, 1)
