@@ -3044,6 +3044,48 @@ class Tensor(Tensor_):
                 repeated_subs.append(tensor_operator_registry.get('repeat_elements')(sub, rep, axis))
         return tensor_operator_registry.get('concatenate')(axis)(repeated_subs)
 
+    def bernoulli(self, p=None, seed=-1):
+        """
+        Randomly set the elements of output to 0 or 1 which follows the Bernoulli distribution.
+
+        .. math::
+
+            out_{i} ~ Bernoulli(p = Tensor_{i}) if p is None else Bernoulli(p = p_{i})
+
+        Args:
+            p (Tensor, optional): Tensor of shape :math:`(N,*)`, same shape as the x. If the p is not None, use the p
+                                  as the probability else, use Tensor as the probability. Default: None.
+            seed (int, optional): The seed value for random generating. Default: -1.
+
+        Returns:
+            Tensor, with the same shape and type as x.
+
+        Raises:
+            TypeError: If dtype of Tensor is not one of: int8, uint8, int16, int32，int64，bool, float32, float64.
+            TypeError: If dtype of `p` is not one of: float32, float64.
+            TypeError: If dtype of `seed` is not an int.
+
+        Supported Platforms:
+            ``GPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> input_x = Tensor(np.array([1, 0, 1], dtype=np.float32))
+            >>> output = input_x.bernoulli()
+            >>> print(output)
+            [1.0, 0.0, 1.0]
+            >>> input_p = Tensor(np.array([0, 1, 1], dtype=np.float32))
+            >>> output = input_x.bernoulli(input_p)
+            >>> print(output)
+            [0.0, 1.0, 1.0]
+        """
+        self._init_check()
+        validator.check_is_int(seed, 'seed')
+        if p is None:
+            return tensor_operator_registry.get('bernoulli')(seed)(self, self)
+        return tensor_operator_registry.get('bernoulli')(seed)(self, p)
+
     def nonzero(self):
         """
         Return a tensor of the positions of all non-zero values.

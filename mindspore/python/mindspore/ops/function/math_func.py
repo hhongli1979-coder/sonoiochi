@@ -2233,9 +2233,53 @@ def lerp(start, end, weight):
     return lerp_(start, end, weight)
 
 
+def bernoulli(x, p=None, seed=-1):
+    """
+    Randomly set the elements of output to 0 or 1 which follows the Bernoulli distribution.
+
+    .. math::
+
+        out_{i} ~ Bernoulli(p = x_{i}) if p is None else Bernoulli(p = p_{i})
+
+    Args:
+        x (Tensor): Tensor of shape :math:`(N,*)` where :math:`*` means, any number of additional dimensions. Data
+                    type must be int8, uint8, int16, int32，int64，bool, float32 or float64。When p is None，the
+                    elements in x present the probability。
+        p (Tensor, optional): Tensor of shape :math:`(N,*)`, same shape as the x. If the p is not None, use the p as
+                              the probability. Default: None.
+        seed (int, optional): The seed value for random generating. Default: -1.
+
+    Returns:
+        Tensor, with the same shape and type as x.
+
+    Raises:
+        TypeError: If `seed` is not an int.
+        TypeError: If dtype of `input` is not one of: int8, uint8, int16, int32，int64，bool, float32, float64.
+        TypeError: If dtype of `input` is not one of: float32, float64.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> input_x = Tensor(np.array([1, 0, 1], dtype=np.float32))
+        >>> output = ops.bernoulli(input_x)
+        >>> print(output)
+        [1.0, 0.0, 1.0]
+        >>> input_p = Tensor(np.array([0, 1, 1], dtype=np.float32))
+        >>> output = ops.bernoulli(input_x, input_p)
+        >>> print(output)
+        [0.0, 1.0, 1.0]
+    """
+    bernoulli_ = P.Bernoulli(seed)
+    if p is None:
+        return bernoulli_(x, x)
+    return bernoulli_(x, p)
+
+
 #####################################
 # Reduction Operation Functions.
 #####################################
+
 
 def lp_norm(input_x, axis, p=2, keep_dims=False, epsilon=1e-12):
     r"""
@@ -2351,6 +2395,7 @@ __all__ = [
     'erf',
     'erfc',
     'cdist',
+    'bernoulli',
     'bessel_j0',
     'bessel_j1',
     'bessel_i0',

@@ -2161,3 +2161,14 @@ def sparse_ndim_(x):
     Return the ndim of SparseTensor, according to its dense shape.
     """
     return F.tuple_len(x.shape)
+
+
+def bernoulli(x, p=None, seed=-1):
+    """
+    Randomly draws binary numbers from a Bernoulli distribution.
+    """
+    check_is_int(seed, 'bernoulli', 'seed')
+    bernoulli_ = P.Bernoulli(seed)
+    if p is None:
+        return bernoulli_(x, x)
+    return bernoulli_(x, p)
