@@ -273,6 +273,28 @@ device::DeviceAddressPtr CloneEmptyDeviceAddress(const device::DeviceAddressPtr 
   return new_device_address;
 }
 
+void ClearGraphInputAddress(const GraphCompilerInfo &graph_compile_info) {
+  auto graph_num = graph_compile_info.graphs_.size();
+  if (graph_num != graph_compile_info.device_contexts_.size()) {
+    MS_LOG(EXCEPTION) << "graph num is " << graph_num << " but device_context num is " << graph_compile_info.device_contexts_.size();
+  }
+  for (size_t i = 0; i < graph_num; ++i) {
+    auto graph = graph_compile_info.graphs_[i];
+    auto device_context = graph_compile_info.device_contexts_[i];
+    for (auto &input : graph->input_nodes()) {
+      if (!AnfAlgo::OutputAddrExist(input, 0)) {
+        continue;
+      }
+      auto old_address = AnfAlgo::GetMutableOutputAddr(input, 0);
+      if (old_address->is_ptr_persisted()) {
+        continue;
+      }
+      auto new_address = CloneEmptyDeviceAddress(old_address, device_context);
+      AnfAlgo::SetOutputAddr(new_address, 0, input.get());
+    }
+  }
+}
+
 void ClearGraphDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *device_context, bool is_gradient_out) {
   MS_EXCEPTION_IF_NULL(graph);
   for (const auto &node : graph->execution_order()) {
@@ -1046,6 +1068,7 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const GraphCompilerInf
     if (graph->is_bprop()) {
       graph_compiler_->ClearAllBucket(graph->graph_id());
     }
+    ClearGraphInputAddress(graph_compiler_info);
   }
 }
 
@@ -1215,6 +1238,7 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args,
   runtime::GraphScheduler::GetInstance().ClearActorData(actor_set);
   // Close abstract_lock for dynamic_shape
   AnfUtils::CloseAbstractLock();
+  ClearGraphInputAddress(graph_compiler_info);
   MS_LOG(INFO) << "Status record: end run actor: " << actor_info;
 }
 
