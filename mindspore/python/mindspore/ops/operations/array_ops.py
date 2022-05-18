@@ -772,26 +772,26 @@ class ConjugateTranspose(Primitive):
     Inputs:
         - x (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
         - perm (tuple[int]) - The permutation to be converted. The elements in `perm` are composed of
-          the indexes of each dimension of `input_x`. The length of `perm` and the shape of `input_x` must be
-          the same. Only constant value is allowed. Must be in the range [0, rank(input_x)).
+          the indexes of each dimension of `x`. The length of `perm` and the shape of `x` must be
+          the same. Only constant value is allowed. Must be in the range [0, rank(x)).
 
     Outputs:
-        Tensor, the type of output tensor is the same as `input_x` and the shape of output tensor is decided by the
-        shape of `input_x` and the value of `Conj(perm)`.
+        Tensor, the type of output tensor is the same as `x` and the shape of output tensor is decided by the
+        shape of `x` and the value of `Conj(perm)`.
 
     Raises:
         TypeError: If `perm` is not a tuple.
-        ValueError: If length of shape of `input_x` is not equal to length of shape of `perm`.
+        ValueError: If length of shape of `x` is not equal to length of shape of `perm`.
         ValueError: If the same element exists in `perm`.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
 
     Examples:
-        >>> input_x = Tensor(np.array([[[1+1j, 2+2j, 3+3j], [4+4j, 5+5j, 6+6j]], [[7+7j, 8+8j, 9+9j], [10+10j, 11+11j, 12+12j]]]), mindspore.complex64)
-        >>> input_perm = (0, 2, 1)
+        >>> x = Tensor(np.array([[[1+1j, 2+2j, 3+3j], [4+4j, 5+5j, 6+6j]], [[7+7j, 8+8j, 9+9j], [10+10j, 11+11j, 12+12j]]]), mindspore.complex64)
+        >>> perm = (0, 2, 1)
         >>> conjugate_transpose = ops.ConjugateTranspose()
-        >>> output = conjugate_transpose(input_x, input_perm)
+        >>> output = conjugate_transpose(x, perm)
         >>> print(output)
         [[[ 1-1j.  4-4j.]
           [ 2-2j.  5-5j.]
