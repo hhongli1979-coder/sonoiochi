@@ -145,11 +145,11 @@ class Ger(Primitive):
     :math:`(m, n)`. If `x1` is a Tensor of shape :math:`(*B, m)` and `x2` is a Tensor of shape :math:`(*B, n)`, then
     `output` must be a Tensor of shape :math:`(*B, m, n)`.
 
-    Notes:
+    Note:
         In Ascend, batch dimension input is not supported. Specifically, `x1` and `x2` are both required to be 1D input
         Tensors.
 
-    Refer to :func:`mindspore.ops.ger` for more detail
+    Refer to :func:`mindspore.ops.ger` for more detail.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
@@ -4128,7 +4128,8 @@ class NMSWithMask(PrimitiveWithInfer):
     def infer_shape(self, bboxes_shape):
         cls_name = self.name
         validator.check_equal_int(len(bboxes_shape), 2, "bboxes rank", cls_name)
-        validator.check_positive_int(bboxes_shape[0], "bboxes.shape[0]", cls_name)
+        if bboxes_shape[0] != -1:
+            validator.check_positive_int(bboxes_shape[0], "bboxes.shape[0]", cls_name)
         validator.check_equal_int(bboxes_shape[1], 5, "bboxes.shape[1]", cls_name)
         num = bboxes_shape[0]
         return bboxes_shape, (num,), (num,)
