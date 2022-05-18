@@ -179,8 +179,8 @@ set(MSLITE_EXTEND_RUNTIME_SRC ${MSLITE_EXTEND_RUNTIME_SRC}
         ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/mindir_loader/mindir_model/less_test_kernel_mod.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/mindir_loader/mindir_model/kernel_mod_mock.cc)
 
-endif()
 add_subdirectory(extendrt)
+endif()
 
 set(LITE_SRC
         ${LITE_SRC}
@@ -481,21 +481,25 @@ if(MSLITE_ENABLE_MINDRT)
 endif()
 
 if(SUPPORT_TENSORRT)
-    # add_compile_definitions(GPU_TENSORRT)
-    # set(TENSORRT_PATH $ENV{TENSORRT_PATH})
-    # set(CUDA_PATH $ENV{CUDA_HOME})
-    # set(TENSORRT_LIB_PATH ${TENSORRT_PATH}/lib)
-    # set(CUDA_LIB_PATH ${CUDA_PATH}/lib64)
-    # include_directories(${TENSORRT_PATH}/include)
-    # include_directories(${CUDA_PATH}/include)
-    # add_subdirectory(extendrt/delegate/tensorrt)
+    if(NOT MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
+    	add_compile_definitions(GPU_TENSORRT)
+    	set(TENSORRT_PATH $ENV{TENSORRT_PATH})
+    	set(CUDA_PATH $ENV{CUDA_HOME})
+    	set(TENSORRT_LIB_PATH ${TENSORRT_PATH}/lib)
+    	set(CUDA_LIB_PATH ${CUDA_PATH}/lib64)
+    	include_directories(${TENSORRT_PATH}/include)
+    	include_directories(${CUDA_PATH}/include)
+    	add_subdirectory(extendrt/delegate/tensorrt)
+    endif()
     target_link_libraries(mindspore-lite tensorrt_kernel_mid cuda_kernel_mid gpu_distribution_collective)
     target_link_libraries(mindspore-lite_static tensorrt_kernel_mid cuda_kernel_mid gpu_distribution_collective)
 else()
-    # set(TENSORRT_STUB
-    #     ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/delegate/tensorrt/distribution/distribution_base.cc
-    # )
-    # add_library(tensorrt_stub OBJECT ${TENSORRT_STUB})
+    if(NOT MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
+    	set(TENSORRT_STUB
+            ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/delegate/tensorrt/distribution/distribution_base.cc
+    	)
+    	add_library(tensorrt_stub OBJECT ${TENSORRT_STUB})
+    endif()
     target_link_libraries(mindspore-lite tensorrt_stub)
     target_link_libraries(mindspore-lite_static tensorrt_stub)
 endif()
