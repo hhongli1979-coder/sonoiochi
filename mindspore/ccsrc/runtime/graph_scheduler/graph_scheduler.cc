@@ -2020,8 +2020,9 @@ void UpdateRefCountForValueNode(const KernelGraphPtr &graph) {
     MS_EXCEPTION_IF_NULL(value_node);
     auto value = value_node->value();
     MS_EXCEPTION_IF_NULL(value);
+    // ValueTuple has been expanded. So the value can only be a tensor or a constant.
     if (!value->isa<tensor::Tensor>()) {
-      MS_LOG(WARNING) << "value is not a tensor, value node:" << value_node->DebugString();
+      MS_LOG(DEBUG) << "value is not a tensor, value node:" << value_node->DebugString();
       continue;
     }
 
@@ -2029,6 +2030,7 @@ void UpdateRefCountForValueNode(const KernelGraphPtr &graph) {
     MS_EXCEPTION_IF_NULL(tensor);
     if (tensor->is_forward_output()) {
       if (!AnfAlgo::OutputAddrExist(value_node, 0)) {
+        MS_LOG(WARNING) << "The forward output tensor address not exist, value_node " << value_node->DebugString();
         continue;
       }
       auto device_address = AnfAlgo::GetMutableOutputAddr(value_node, 0);
@@ -2036,6 +2038,7 @@ void UpdateRefCountForValueNode(const KernelGraphPtr &graph) {
         MS_LOG(WARNING) << "The device address of value node:" << value_node->DebugString() << " is null";
         continue;
       }
+      // Init ref_count to 0 and generate real ref_count later.
       device_address->set_original_ref_count(0);
       device_address->ResetRefCount();
     }
@@ -2053,10 +2056,12 @@ void UpdateRefCountForValueNode(const KernelGraphPtr &graph) {
         auto value = value_node->value();
         MS_EXCEPTION_IF_NULL(value);
         if (!value->isa<tensor::Tensor>()) {
-          MS_LOG(EXCEPTION) << "Only support tensor type for ValueNode in backend. value:" << value->ToString();
+          MS_LOG(DEBUG) << "Only need to process forward output tensor. value:" << value->ToString();
+          continue;
         }
 
         auto tensor = value->cast<tensor::TensorPtr>();
+        MS_EXCEPTION_IF_NULL(tensor);
         if (tensor->is_forward_output()) {
           auto device_sync = tensor->device_address();
           if (device_sync != nullptr) {
@@ -2067,7 +2072,7 @@ void UpdateRefCountForValueNode(const KernelGraphPtr &graph) {
               MS_LOG(WARNING) << "The value node tensor is forward output, but the address ref_cout is SIZE_MAX";
             }
           } else {
-            MS_LOG(WARNING) << "Value node " << value_node->DebugString() << " tensor device_address is null";
+            MS_LOG(WARNING) << "The device_address of forward output value node " << value_node->DebugString() << " is null";
           }
         }
       }
