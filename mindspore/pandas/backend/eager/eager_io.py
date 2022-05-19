@@ -78,6 +78,7 @@ def read_csv(filepath, **kwargs):
 
         try:
             output_frame = fast_read_csv(filepath, header=kwargs.get('header', "infer"))
+            output_frame.set_index(None)
             return output_frame
         except Exception as e:
              print("Warning, issue with parallel read csv, defaulting back to pandas read_csv", e)
@@ -88,6 +89,11 @@ def read_csv(filepath, **kwargs):
 
     #TODO: add code to figureout repartition shape
     output_frame = output_frame.repartition(mpd.config.partition_shape)
+
+    if kwargs.get('index_col', None):
+        output_frame.set_index(df.index)
+    else:
+        output_frame.set_index(None)
 
     return output_frame
 
