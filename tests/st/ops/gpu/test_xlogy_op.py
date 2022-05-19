@@ -47,7 +47,7 @@ def test_xlogy():
     Description: Test complex128 of input
     Expectation: The results are as expected
     """
-    expect_output_np = x_np *np.log(y_np)
+    expect_output_np = x_np * np.log(y_np)
     net = Net()
     out = net()
     out_mindspore = out.asnumpy()

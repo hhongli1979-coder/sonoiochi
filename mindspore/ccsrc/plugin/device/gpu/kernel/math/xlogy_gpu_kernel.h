@@ -51,8 +51,7 @@ class XlogyGpuKernelMod : public NativeGpuKernelMod {
             const std::vector<KernelTensorPtr> &outputs) override;
 
   int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-              const std::vector<KernelTensorPtr> &outputs,
-              const std::map<uint32_t, tensor::TensorPtr> &) override;
+             const std::vector<KernelTensorPtr> &outputs,const std::map<uint32_t, tensor::TensorPtr> &) override;
 
   std::vector<KernelTensorPtr> GetOutputs() override { return outputs_; }
   std::vector<KernelAttr> GetOpSupport() override;
@@ -83,7 +82,7 @@ class XlogyGpuKernelMod : public NativeGpuKernelMod {
   bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                     const std::vector<AddressPtr> &outputs);
   using XlogyFunc = std::function<bool(XlogyGpuKernelMod *, const std::vector<AddressPtr> &,
-                                         const std::vector<AddressPtr> &, const std::vector<AddressPtr> &)>;
+                                       const std::vector<AddressPtr> &, const std::vector<AddressPtr> &)>;
 
  private:
   int64_t x_size_{4};
