@@ -1028,16 +1028,16 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const GraphCompilerInf
       }
     }
 
-    runtime::GraphScheduler::GetInstance().ClearActorData(actor_set);
-    // Close abstract_lock for dynamic_shape
-    AnfUtils::CloseAbstractLock();
-    MS_LOG(INFO) << "Status record: end run actor: " << actor_info;
-
     // Clear bucket resources every step
     if (graph->is_bprop()) {
       graph_compiler_->AddGradAddrToBucket(graph->graph_id(), actor_set->output_actor_->outputs());
       graph_compiler_->ClearAllBucket(graph->graph_id());
     }
+
+    runtime::GraphScheduler::GetInstance().ClearActorData(actor_set);
+    // Close abstract_lock for dynamic_shape
+    AnfUtils::CloseAbstractLock();
+    MS_LOG(INFO) << "Status record: end run actor: " << actor_info;
   }
 }
 
