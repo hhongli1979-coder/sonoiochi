@@ -27,7 +27,7 @@
 
 namespace mindspore::pynative {
 namespace {
-tensor::TensorPtr GetForwardOutputTensor(const AnfNodePtr &node) {
+tensor::TensorPtr GetTensorFromValueNode(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<ValueNode>()) {
     return nullptr;
@@ -36,16 +36,13 @@ tensor::TensorPtr GetForwardOutputTensor(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(value_node);
   auto value = value_node->value();
   MS_EXCEPTION_IF_NULL(value);
+  // ValueTuple is already expanded into tensors in backend.
   if (!value->isa<tensor::Tensor>()) {
     MS_LOG(DEBUG) << "Only need to process forward output tensor. value:" << value->ToString();
     return nullptr;
   }
 
   auto tensor = value->cast<tensor::TensorPtr>();
-  MS_EXCEPTION_IF_NULL(tensor);
-  if (!tensor->is_forward_output()) {
-    return nullptr;
-  }
   return tensor;
 }
 
@@ -85,12 +82,12 @@ void GraphAdapter::UpdateForwardOutputInBpropGraph(const KernelGraphPtr &graph) 
   for (auto &value_node : graph->graph_value_nodes()) {
     MS_EXCEPTION_IF_NULL(value_node);
 
-    auto forward_output = GetForwardOutputTensor(value_node);
-    if (forward_output == nullptr) {
+    auto tensor = GetTensorFromValueNode(value_node);
+    if (tensor == nullptr) {
       continue;
     }
 
-    auto device_sync = forward_output->device_address();
+    auto device_sync = tensor->device_address();
     if (device_sync == nullptr) {
       MS_LOG(WARNING) << "tensor device address is null";
       continue;
@@ -162,8 +159,8 @@ void GraphAdapter::GenerateRefCountForBpropValueNode(const KernelGraphPtr &graph
     std::vector<session::KernelWithIndex> real_inputs;
     common::AnfAlgo::GetRealInputs(node, &real_inputs);
     for (auto &real_input : real_inputs) {
-      auto forward_output_tensor = GetForwardOutputTensor(real_input.first);
-      if (forward_output_tensor == nullptr) {
+      auto forward_output_tensor = GetTensorFromValueNode(real_input.first);
+      if (forward_output_tensor == nullptr || !forward_output_tensor->is_forward_output()) {
         continue;
       }
 
