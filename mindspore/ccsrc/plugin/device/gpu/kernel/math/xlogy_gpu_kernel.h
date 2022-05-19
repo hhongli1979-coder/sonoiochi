@@ -39,7 +39,7 @@ class XlogyGpuKernelMod : public NativeGpuKernelMod {
   ~XlogyGpuKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs, void *stream_ptr) override{
+              const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
     if (is_null_input_) {
       return true;
     }
@@ -51,13 +51,13 @@ class XlogyGpuKernelMod : public NativeGpuKernelMod {
             const std::vector<KernelTensorPtr> &outputs) override;
 
   int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-              const std::vector<KernelTensorPtr> &outputs, 
+              const std::vector<KernelTensorPtr> &outputs,
               const std::map<uint32_t, tensor::TensorPtr> &) override;
 
   std::vector<KernelTensorPtr> GetOutputs() override { return outputs_; }
   std::vector<KernelAttr> GetOpSupport() override;
 
-  void ResetResource() noexcept{
+  void ResetResource() noexcept {
     is_null_input_ = false;
     constexpr int t_size_ = 4;
     input_size_list_.clear();
