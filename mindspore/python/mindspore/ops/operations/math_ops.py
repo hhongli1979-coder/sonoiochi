@@ -5209,7 +5209,7 @@ class Conj(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['input'], outputs=['output'])
 
 
-class Real(PrimitiveWithInfer):
+class Real(Primitive):
     """
     Returns a Tensor that is the real part of the input.
     If input is real, it is returned unchanged.
@@ -5235,9 +5235,11 @@ class Real(PrimitiveWithInfer):
     """
 
     @prim_attr_register
-    def __init__(self):
+    def __init__(self,Tout):
         """Initialize Real"""
         self.init_prim_io_names(inputs=['input'], outputs=['output'])
+        self.add_prim_attr('Tout', Tout)
+        self.add_prim_attr("cust_aicpu", self.name)
 
 
 class Complex(Primitive):
@@ -5268,12 +5270,14 @@ class Complex(Primitive):
     """
 
     @prim_attr_register
-    def __init__(self):
+    def __init__(self,Tout):
         """Initialize Complex"""
-        self.init_prim_io_names(inputs=['input_real', 'input_imag'], outputs=['output'])
+        self.init_prim_io_names(inputs=['real', 'imag'], outputs=['output'])
+        self.add_prim_attr('Tout', Tout)
+        self.add_prim_attr("cust_aicpu", self.name)
 
 
-class Imag(PrimitiveWithInfer):
+class Imag(Primitive):
     """
     Returns a new tensor containing imaginary value of the input.
     If input is real, it is returned zeros.
@@ -5299,9 +5303,11 @@ class Imag(PrimitiveWithInfer):
     """
 
     @prim_attr_register
-    def __init__(self):
+    def __init__(self,Tout):
         """Initialize Imag"""
         self.init_prim_io_names(inputs=['input'], outputs=['output'])
+        self.add_prim_attr('Tout', Tout)
+        self.add_prim_attr("cust_aicpu", self.name)
 
 
 class Trunc(Primitive):
@@ -5641,6 +5647,40 @@ class Cross(Primitive):
     def __init__(self, dim=-65530):
         validator.check_value_type('dim', dim, [int], self.name)
         self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['y'])
+
+
+class Angle(Primitive):
+    """
+    Returns the element-wise argument of a complex tensor.
+    The elements in input are considered to be complex numbers of the form a+bj, where a is the real part and b 
+    is the imaginary part. The argument returned by this function is of the form atan2(b,a). 
+
+    Inputs:
+        - **input** (Tensor) - The input tensor. types: complex64, complex128.
+
+    Outputs:
+        Tensor, has the float32 or double type and the same shape as input.
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+        If the dtype of input is not one of: complex64, complex128.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> input = Tensor([-1.5 + 7.8j, 3 + 5.75j], mindspore.complex64)
+        >>> angle = ops.Angle()
+        >>> output = angle(input)
+        >>> print(output)
+        [1.7607846 1.0899091]
+    """	
+
+    @prim_attr_register
+    def __init__(self, Tout):
+        """Initialize Angle"""
+        self.init_prim_io_names(inputs=['input'], outputs=['output'])
+        self.add_prim_attr("cust_aicpu", self.name)
 
 
 class RaggedRange(Primitive):

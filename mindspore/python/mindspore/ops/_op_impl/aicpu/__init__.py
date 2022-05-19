@@ -167,6 +167,10 @@ from .tril import _tril_aicpu
 from .bucketize import _bucketize_aicpu
 from .eye import _eye_aicpu
 from .triu import _triu_aicpu
+from .real import _real_aicpu
+from .imag import _imag_aicpu
+from .complex import _complex_aicpu
+from .angle import _angle_aicpu
 from .fractional_max_pool3d_with_fixed_ksize import _fractional_max_pool3d_with_fixed_ksize_aicpu
 from .fractional_max_pool3d_grad_with_fixed_ksize import _fractional_max_pool3d_grad_with_fixed_ksize_aicpu
 from .nth_element import _nth_element_aicpu

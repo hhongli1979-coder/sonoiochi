@@ -1297,7 +1297,7 @@ def get_bprop_conj(self):
 
     return bprop
 
-
+'''
 @bprop_getters.register(P.Real)
 def get_bprop_real(self):
     """Grad definition for `Real` operation."""
@@ -1320,7 +1320,7 @@ def get_bprop_imag(self):
         return (complex_op(zeros, zeros - 1) * dout,)
 
     return bprop
-
+'''
 
 @bprop_getters.register(P.ScalarCast)
 def get_bprop_scalar_cast(self):
