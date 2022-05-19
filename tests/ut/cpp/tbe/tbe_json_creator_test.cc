@@ -79,9 +79,9 @@ TEST_F(TestHWTBEJsonCreator, test_tbe_single_common) {
   EXPECT_TRUE(tbe_json_creator_select->GenJson(relu1, &kernel_json));
   EXPECT_EQ(tbe_json_creator_select->GetJsonHash(), 13146561810461380838U);
   EXPECT_TRUE(tbe_json_creator_check->GenJson(relu1, &kernel_json));
-  EXPECT_EQ(tbe_json_creator_check->GetJsonHash(), 17413190217831512531U);
+  EXPECT_EQ(tbe_json_creator_check->GetJsonHash(), 1522493804922254492U);
   EXPECT_TRUE(tbe_json_creator_build->GenJson(relu1, &kernel_json));
-  EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 17413190217831512531U);
+  EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 1522493804922254492U);
 }
 
 TEST_F(TestHWTBEJsonCreator, test_tbe_single_conv2d_backprop_filter) {
@@ -122,9 +122,9 @@ TEST_F(TestHWTBEJsonCreator, test_tbe_single_conv2d_backprop_filter) {
   EXPECT_TRUE(tbe_json_creator_select->GenJson(conv2d_backprop_filter, &kernel_json));
   EXPECT_EQ(tbe_json_creator_select->GetJsonHash(), 3927968868169541779U);
   EXPECT_TRUE(tbe_json_creator_check->GenJson(conv2d_backprop_filter, &kernel_json));
-  EXPECT_EQ(tbe_json_creator_check->GetJsonHash(), 5438793620486689761U);
+  EXPECT_EQ(tbe_json_creator_check->GetJsonHash(), 16873921001051800639U);
   EXPECT_TRUE(tbe_json_creator_build->GenJson(conv2d_backprop_filter, &kernel_json));
-  EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 5438793620486689761U);
+  EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 16873921001051800639U);
 }
 
 TEST_F(TestHWTBEJsonCreator, test_tbe_single_dynamic_rnn) {
@@ -180,9 +180,9 @@ TEST_F(TestHWTBEJsonCreator, test_tbe_single_dynamic_rnn) {
   EXPECT_TRUE(tbe_json_creator_select->GenJson(dynamic_rnn, &kernel_json));
   EXPECT_EQ(tbe_json_creator_select->GetJsonHash(), 13288675099420394285U);
   EXPECT_TRUE(tbe_json_creator_check->GenJson(dynamic_rnn, &kernel_json));
-  EXPECT_EQ(tbe_json_creator_check->GetJsonHash(), 17084598473306810717U);
+  EXPECT_EQ(tbe_json_creator_check->GetJsonHash(), 771673619232811892U);
   EXPECT_TRUE(tbe_json_creator_build->GenJson(dynamic_rnn, &kernel_json));
-  EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 17084598473306810717U);
+  EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 771673619232811892U);
 }
 
 TEST_F(TestHWTBEJsonCreator, test_tbe_single_layer_norm) {
@@ -234,9 +234,9 @@ TEST_F(TestHWTBEJsonCreator, test_tbe_single_layer_norm) {
   EXPECT_TRUE(tbe_json_creator_select->GenJson(layer_norm, &kernel_json));
   EXPECT_EQ(tbe_json_creator_select->GetJsonHash(), 6545088373747371515U);
   EXPECT_TRUE(tbe_json_creator_check->GenJson(layer_norm, &kernel_json));
-  EXPECT_EQ(tbe_json_creator_check->GetJsonHash(), 10583210293426000299U);
+  EXPECT_EQ(tbe_json_creator_check->GetJsonHash(), 16761445960482391577U);
   EXPECT_TRUE(tbe_json_creator_build->GenJson(layer_norm, &kernel_json));
-  EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 10583210293426000299U);
+  EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 16761445960482391577U);
 }
 
 TEST_F(TestHWTBEJsonCreator, test_tbe_fusion_common) {
