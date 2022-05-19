@@ -53,24 +53,63 @@ __global__ void DropoutNDForwardKernel(const half *input, bool *mask, half *outp
 }
 
 template <typename T>
-void DropoutNDForward(const T *input, bool *mask, T *output, float *rand_f, const size_t num_count,
-                      const float keep_prob, const size_t num_per_chan, const uint32_t &device_id,
-                      cudaStream_t cuda_stream) {
+__global__ void UniformRealKernel(int seed, curandState *globalState, T *output, size_t count) {
+  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
+    curand_init(seed, i, 0, &globalState[i]);
+    output[i] = (T)curand_uniform(&globalState[i]);
+  }
+  return;
+}
+
+template <typename T>
+void UniformReal(int seed, int seed2, curandState *globalState, T *output, size_t count, cudaStream_t cuda_stream) {
+  int RNG_seed = 0;
+  std::random_device rd;
+  if (seed2 != 0) {
+    RNG_seed = seed2;
+  } else if (seed != 0) {
+    RNG_seed = seed;
+  } else {
+    RNG_seed = static_cast<int>(rd());
+  }
+  UniformRealKernel<<<GET_BLOCKS(count), GET_THREADS, 0, cuda_stream>>>(RNG_seed, globalState, output, count);
+  return;
+}
+
+template <typename T>
+__global__ void GumbelSoftmaxRealKernel(int seed, T* logits, float tau, curandState *globalState, T *output, size_t count) {
+  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
+    curand_init(seed, i, 0, &globalState[i]);
+    output[i] = (T)curand_uniform(&globalState[i]);
+    output[i] = -logf(-logf(output[i]));
+    output[i] = (logits[i] + output[i]) /tau;
+    
+  }
+  return;
+}
+
+template <typename T>
+void GumbelSoftmaxForward(int seed, const T *logits, T *gumbels, float tau, bool hard, int dim, size_t count, T *output,
+                          cudaStream_t cuda_stream) {
+  int RNG_seed = 0;
+  std::random_device rd;
+  if (seed != 0) {
+    RNG_seed = seed;
+  } else {
+    RNG_seed = static_cast<int>(rd());
+  }
   // To used to scale output, maintains expected value during training
   const float scale = 1.f / keep_prob;
-  DropoutNDForwardKernel<<<CUDA_BLOCKS(device_id, num_count), CUDA_THREADS(device_id), 0, cuda_stream>>>(
+  GumbelSoftmaxForwardKernel<<<CUDA_BLOCKS(device_id, num_count), CUDA_THREADS(device_id), 0, cuda_stream>>>(
     input, mask, output, rand_f, num_count, keep_prob, scale, num_per_chan);
 }
 
-template CUDA_LIB_EXPORT void GumbelSoftmaxForward<float>(const float *input, bool *mask, float *output, float *rand_f,
-                                                          const size_t num_count, const float keep_prob,
-                                                          const size_t num_per_chan, const uint32_t &device_id,
+template CUDA_LIB_EXPORT void GumbelSoftmaxForward<float>(const float *logits, float *gumbels, const float tau,
+                                                          const bool hard, const int dim, float *output,
                                                           cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void GumbelSoftmaxForward<double>(const double *input, bool *mask, double *output,
-                                                           float *rand_f, const size_t num_count, const float keep_prob,
-                                                           const size_t num_per_chan, const uint32_t &device_id,
+template CUDA_LIB_EXPORT void GumbelSoftmaxForward<double>(const double *logits, double *gumbels, const float tau,
+                                                           const bool hard, const int dim, double *output,
                                                            cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void GumbelSoftmaxForward<half>(const half *input, bool *mask, half *output, float *rand_f,
-                                                         const size_t num_count, const float keep_prob,
-                                                         const size_t num_per_chan, const uint32_t &device_id,
+template CUDA_LIB_EXPORT void GumbelSoftmaxForward<half>(const half *logits, half *gumbels, const float tau,
+                                                         const bool hard, const int dim, half *output,
                                                          cudaStream_t cuda_stream);

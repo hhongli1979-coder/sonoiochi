@@ -17,9 +17,10 @@
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_GUMBEL_SOFTMAX_IMPL_CUH_
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_GUMBEL_SOFTMAX_IMPL_CUH_
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_device_info.h"
+#include <curand_kernel.h>
 template <typename T>
-CUDA_LIB_EXPORT void GumbelSoftmaxForward(const T *input, T *mask, T *output, float *mask_f, size_t num_count,
-                                          float keep_prob, cudaStream_t cuda_stream);
+CUDA_LIB_EXPORT void GumbelSoftmaxForward(const T *logits, T *gumbels, float tau, bool hard, int dim, size_t count,
+                                          T *output, cudaStream_t cuda_stream);
 template <typename T>
 CUDA_LIB_EXPORT void DropoutBackward(const T *dy, const T *mask, T *dx, size_t num_count, float keep_prob,
                                      cudaStream_t cuda_stream);
