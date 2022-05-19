@@ -36,12 +36,14 @@ using OptionMap = std::map<std::string, std::string>;
 
 struct DfGraphWrapper {
  public:
-  DfGraphWrapper(const std::string &name, const int &id, const DfGraphPtr &graph_ptr, const OptionMap &options);
+  DfGraphWrapper(const std::string &name, const int &id, const DfGraphPtr &graph_ptr,
+                 const std::vector<transform::GeTensorPtr> &inputs, const OptionMap &options);
   ~DfGraphWrapper() {}
 
   std::string name_;
   int id_;
   DfGraphPtr graph_ptr_;
+  std::vector<transform::GeTensorPtr> inputs_ = {};
   OptionMap options_ = {};
 };
 
@@ -53,7 +55,8 @@ class COMMON_EXPORT DfGraphManager {
   void ClearGraph() noexcept;
 
   static DfGraphManager &GetInstance();
-  Status AddGraph(const std::string &name, const DfGraphPtr &graph, const OptionMap &options = {});
+  Status AddGraph(const std::string &name, const DfGraphPtr &graph,
+                  const std::vector<transform::GeTensorPtr> &inputs = {}, const OptionMap &options = {});
   std::vector<DfGraphWrapperPtr> GetAllGraphs();
   std::set<string> GetSavedGraphs();
   void AddSavedGraphs(const std::string &id);
@@ -64,8 +67,8 @@ class COMMON_EXPORT DfGraphManager {
   std::shared_ptr<transform::GraphRunner> GetGraphRunner();
   void SetGraphRunner(const std::shared_ptr<transform::GraphRunner> &graph_runner_ptr) noexcept;
   void DeleteGraphRunner() noexcept;
-  void SetGeSession(const std::shared_ptr<ge::Session> &sess_ptr);
-  std::shared_ptr<ge::Session> GetGeSession();
+  void SetGeSession(const std::shared_ptr<::ge::Session> &sess_ptr);
+  std::shared_ptr<::ge::Session> GetGeSession();
   void DeleteGeSession() noexcept;
   void EraseAnfGraph();
 
@@ -79,7 +82,7 @@ class COMMON_EXPORT DfGraphManager {
   int graph_id_;
   std::map<uint32_t, AnfGraphPtr> anf_graphs_;
   std::shared_ptr<transform::GraphRunner> graph_runner_ptr_;
-  std::shared_ptr<ge::Session> sess_ptr_;
+  std::shared_ptr<::ge::Session> sess_ptr_;
 };
 }  // namespace transform
 }  // namespace mindspore

@@ -1013,14 +1013,13 @@ bool TaskEmitAction(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(bc_ptr);
   std::string backend = context_ptr->backend_policy();
   // The graph compiling of mindRT.
-  if ((backend == kMsConvert) && context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
+  if ((backend == kMsConvert || backend == kGeVm) && context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
     TaskEmitActionForMindRT(res);
     if (pynative_switch_to_graph_mode) {
       context_ptr->set_param<int>(MS_CTX_EXECUTION_MODE, kPynativeMode);
     }
     return true;
   }
-
   // The graph compiling of control sink.
   if (IsCtrlSink() && backend == kMsConvert) {
     auto graph_id = bc_ptr->CompileGraph(NOT_NULL(func_graph));
@@ -1048,7 +1047,7 @@ bool ExecuteAction(const ResourcePtr &res) {
   }
   std::string backend = MsContext::GetInstance()->backend_policy();
   // The graph running of mindRT.
-  if ((backend == kMsConvert) && MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
+  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
     ExecuteActionForMindRT(res);
     return true;
   }
@@ -1441,6 +1440,12 @@ std::vector<ActionItem> GePipeline() {
   (void)actions.emplace_back(std::make_pair("ge_specialized_prepare", GeSpecializedAction));
   (void)actions.emplace_back(std::make_pair("eliminate_ad_related_special_op_node", EliminateAdRelatedSpecialOpNode));
   (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
+
+  // Compile the ANF graph
+  (void)actions.emplace_back(std::make_pair("task_emit", TaskEmitAction));
+
+  // Execute the graph
+  (void)actions.emplace_back(std::make_pair("execute", ExecuteAction));
   return actions;
 }
 

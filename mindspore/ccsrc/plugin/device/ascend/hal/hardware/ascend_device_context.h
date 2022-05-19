@@ -97,6 +97,9 @@ class AscendDeviceContext : public DeviceContext {
   // Launch device aicpu library
   void LaunchDeviceLibrary() const;
 
+  void CompileGraph(const FuncGraphPtr &graph) const override;
+  void RunGraph(const FuncGraphPtr &graph) const override;
+
  private:
   // Graph loader interface
   void AllocateGraphMemory(const NotNull<KernelGraphPtr> &root_graph) const;

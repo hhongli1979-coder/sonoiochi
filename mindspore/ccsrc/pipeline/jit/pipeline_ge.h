@@ -33,6 +33,8 @@ namespace mindspore {
 namespace pipeline {
 namespace py = pybind11;
 
+void DoExecNonInputGraph(const std::string &phase);
+
 void SetGeOption(const std::map<std::string, std::string> &options);
 
 void RunGEInitGraph(const py::dict &init_params, const std::string &phase);

@@ -148,6 +148,8 @@ class DeviceContext {
   // Relevant function to allocate and free device memory of DeviceAddress.
   bool AllocateMemory(DeviceAddress *const &address, size_t size) const;
   void FreeMemory(DeviceAddress *const &address) const;
+  virtual void CompileGraph(const FuncGraphPtr &graph) const {}
+  virtual void RunGraph(const FuncGraphPtr &graph) const {}
 
  protected:
   // Create a stream on the device of this device context.

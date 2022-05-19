@@ -326,8 +326,6 @@ class _MindsporeFunctionExecutor:
 
         if not is_compile:
             raise RuntimeError("Executor compile failed.")
-        if context.get_context("enable_ge"):
-            self.build_data_init_graph(phase)
         ms_compile_cache.add(phase)
         return phase
 
@@ -1091,10 +1089,7 @@ class _CellGraphExecutor:
 
         # the following GE init process is not needed when use vm or ms backend
         if enable_ge:
-            self._build_data_graph(obj, phase)
-            if "export" not in phase:
-                init_phase = "init_subgraph." + str(obj.create_time) + "." + str(id(obj)) + '.' + obj.arguments_key
-                _exec_init_graph(obj, init_phase)
+            pass
         elif "export" in phase:
             self._build_data_graph(obj, phase)
         elif BROADCAST_PHASE not in phase and _get_parameter_broadcast():
