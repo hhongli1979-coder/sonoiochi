@@ -329,6 +329,7 @@ def get_space_to_batch_nd_vmap_rule(prim, axis_size):
         x_trans = mnp.moveaxis(x, x_dim, 1)
         out = prim(x_trans)
         return (out, 1)
+
     return vmap_rule
 
 @vmap_rules_getters.register(P.Gather)
@@ -384,4 +385,5 @@ def get_gather_vmap_rule(prim, axis_size):
             out = mnp.moveaxis(out, 1, axis)
 
         return (out, 0)
+
     return vmap_rule
