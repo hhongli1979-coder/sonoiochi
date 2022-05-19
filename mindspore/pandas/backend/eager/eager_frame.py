@@ -559,8 +559,8 @@ class EagerFrame(BaseFrame):
     def fold(self, fold_func, axis=0):
         output_partitions = self.ops.reduce(self.partitions, fold_func, axis)
         #if output_partitions only contain one scalar, return the scalar directly
-        if output_partitions.size==1 and np.isscalar(output_partitions[0][0]):
-            return output_partitions[0][0]    
+        if output_partitions.size==1 and np.isscalar(output_partitions[0][0].get()):
+            return output_partitions[0][0].get()
         else:
             return EagerFrame(output_partitions)   
 
@@ -774,7 +774,7 @@ class EagerFrame(BaseFrame):
 
     @property
     def series_like(self):
-        if len(self.columns) <= 1:
+        if len(self.shape) > 1 and self.shape[1] <= 1:
             return True
         if self.partition_shape[1] != 1:
             return False

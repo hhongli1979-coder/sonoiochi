@@ -18,7 +18,8 @@ from mindspore.pandas.util import *
 
 from .partition import Partition
 ## These operators do not have parallel implementation, fall back to single thread
-from .partition_operators import to_pandas, to_numpy, mask, get_axis_repart_range, values, get_axis_split_points, remove_empty_rows
+from .partition_operators import to_pandas, to_numpy, mask, get_axis_repart_range, values, get_axis_split_points, remove_empty_rows, reset_coord
+
 
 def map(partitions, map_func, pass_coord = False, **kwargs):
     output_partitions = np.ndarray(partitions.shape, dtype=object)
@@ -95,10 +96,8 @@ def reduce(partitions, reduce_func, axis=0):
         data = reduce_func(data)
         #if result is scalar, return directly
         if np.isscalar(data):
-            return data
-        if isinstance(data, pandas.Series):
-            data = data.to_frame()
-        if is_series:
+            return Partition.put(data=data, coord=coord)
+        if is_series or isinstance(data, pandas.Series):
             return Partition.put(data=data, coord=coord, num_rows=data_r)
         return Partition.put(data=data, coord=coord, num_rows=data_r, num_cols=data_c)
 
