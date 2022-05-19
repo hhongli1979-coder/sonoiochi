@@ -107,7 +107,6 @@ int XlogyGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::v
 template <typename T, typename S, typename G>
 bool XlogyGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                                      const std::vector<AddressPtr> &outputs) {
-
   T *x = GetDeviceAddress<T>(inputs, kIndex0);
   S *y = GetDeviceAddress<S>(inputs, kIndex1);
   G *output = GetDeviceAddress<G>(outputs, kIndex0);
