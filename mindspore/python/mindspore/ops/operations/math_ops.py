@@ -5273,6 +5273,38 @@ class Complex(Primitive):
         self.init_prim_io_names(inputs=['input_real', 'input_imag'], outputs=['output'])
 
 
+class ComplexAbs(Primitive):
+    """
+    Returns a Tensor that is the absolute value part of the input.
+
+
+    Inputs:
+        -**input** (Tensor) - The input tensor to compute to.
+
+    Outputs:
+        Tensor, the shape is the same as the input.
+
+    Raises:
+       TypeError: If the input is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.asarray(np.complex(3+4j)), mindspore.complex64)
+        >>> complex_abs = ops.ComplexAbs()
+        >>> output = complex_abs(x)
+        >>> print(output)
+        5.0
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize ComplexAbs"""
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
+        self.add_prim_attr("cust_aicpu", self.name)
+
+
 class Imag(PrimitiveWithInfer):
     """
     Returns a new tensor containing imaginary value of the input.
