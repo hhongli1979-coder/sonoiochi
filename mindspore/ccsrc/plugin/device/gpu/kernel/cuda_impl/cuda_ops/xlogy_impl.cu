@@ -18,7 +18,7 @@
 #include "include/cuda_fp16.h"
 #include "math.h"
 
-template <typename T,typename S,typename G>
+template <typename T, typename S, typename G>
 __global__ void XlogyKernel(const int64_t size,
                             const T *x,
                             const S *y,
@@ -59,7 +59,7 @@ __global__ void XlogyKernel(const int64_t size,
 }
 
 
-template <typename T,typename S,typename G>
+template <typename T, typename S, typename G>
 void Xlogy(const int64_t size,
            const T *x,
            const S *y,
@@ -67,28 +67,28 @@ void Xlogy(const int64_t size,
                   const uint32_t &device_id,
                   cudaStream_t cuda_stream) {
   XlogyKernel<<< CUDA_BLOCKS(device_id, size), CUDA_THREADS(device_id), 0, cuda_stream>>>(
-          size,x,y,output);
+          size, x, y, output);
 }
 
 
 
 template CUDA_LIB_EXPORT void Xlogy<half, half, half>(const int64_t size,
-								const half *x,
-								const half *y,
+                const half *x,
+                const half *y,
                 half *output,
-                                                                const uint32_t &device_id,
-                                                                cudaStream_t cuda_stream);
+                const uint32_t &device_id,
+                cudaStream_t cuda_stream);
 
 template CUDA_LIB_EXPORT void Xlogy<float, float, float>(const int64_t size,
-								const float *x,
-								const float *y,
+                const float *x,
+                const float *y,
                 float *output,
-                                                                const uint32_t &device_id,
-                                                                cudaStream_t cuda_stream);
+                const uint32_t &device_id,
+                cudaStream_t cuda_stream);
 
 template CUDA_LIB_EXPORT void Xlogy<double, double, double>(const int64_t size,
-								const double *x,
-								const double *y,
+                const double *x,
+                const double *y,
                 double *output,
-                                                                const uint32_t &device_id,
-                                                                cudaStream_t cuda_stream);
+                const uint32_t &device_id,
+                cudaStream_t cuda_stream);

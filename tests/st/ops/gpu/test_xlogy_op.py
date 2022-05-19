@@ -43,16 +43,15 @@ class Net(nn.Cell):
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_xlogy():
-    # numpy op
+    """
+    Feature: xlogy
+    Description: Test complex128 of input
+    Expectation: The results are as expected
+    """
     expect_output_np = x_np *np.log(y_np)
     net = Net()
     out = net()
     out_mindspore = out.asnumpy()
-    print(x_np)
-    print(y_np)
-    print(out_mindspore)
-    print(expect_output_np)
     eps = np.array([1e-6 for i in range(9)]).reshape(3, 3)
-    print(np.all(abs(expect_output_np - out_mindspore) < eps))
     assert np.all(abs(expect_output_np - out_mindspore) < eps)
-test_xdivy()
+

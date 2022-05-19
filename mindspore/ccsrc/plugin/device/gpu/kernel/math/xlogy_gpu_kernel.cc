@@ -13,26 +13,26 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include "plugin/device/gpu/kernel/math/xlogy_gpu_kernel.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/xlogy_impl.cuh"
-#include "abstract/utils.h"
-#include "kernel/common_utils.h"
-#include "include/curand.h"
 #include <algorithm>
 #include <memory>
 #include <vector>
 #include <functional>
 #include <iostream>
+#include "include/curand.h"
+#include "abstract/utils.h"
+#include "kernel/common_utils.h"
 #include "mindspore/core/ops/xlogy.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/xlogy_impl.cuh"
 
 namespace mindspore {
 namespace kernel {
 bool XlogyGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                               const std::vector<KernelTensorPtr> &outputs){
+                             const std::vector<KernelTensorPtr> &outputs) {
   kernel_name_ = base_operator->name();
   kernel_ptr_ = std::make_shared<ops::Xlogy>(base_operator->GetPrim()); 
-  if (inputs.size() != 2 ) {
+  constexpr int INPUT_NUM = 2;
+  if (inputs.size() != INPUT_NUM) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 2, but got " << inputs.size();
     
   }
@@ -55,7 +55,6 @@ bool XlogyGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::ve
   std::vector<int64_t> output_shape_ = std::vector<int64_t>(outputs.at(kIndex0)->GetDeviceShapeAdaptively().begin(),
                                                                 outputs.at(kIndex0)->GetDeviceShapeAdaptively().end());                                                          
   input_elements_ = std::accumulate(x_shape_.begin(), x_shape_.end(), 1, std::multiplies<int64_t>());
-
   int64_t dimx = static_cast<int64_t>(x_shape_.size());
   int64_t dimy = static_cast<int64_t>(y_shape_.size());
   int64_t dimo = static_cast<int64_t>(output_shape_.size());
@@ -69,7 +68,6 @@ bool XlogyGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::ve
     output_size_ *= output_shape_[i];
   }
 
-
   is_null_input_ = (input_elements_ == 0);
   if (is_null_input_){
     InitSizeLists();
@@ -81,7 +79,7 @@ bool XlogyGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::ve
     bool is_input_dynamic_shape = false;
     for (const auto &input : inputs) {
       auto input_shape = input->GetShapeVector();
-      if (std::any_of(input_shape.begin(), input_shape.end(), [](int64_t dim){return dim<0;})){
+      if (std::any_of(input_shape.begin(), input_shape.end(), [](int64_t dim){ return dim<0; })) {
         is_input_dynamic_shape = true;
         break;
       }
@@ -110,7 +108,7 @@ int XlogyGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::v
   }
 }
 
-template <typename T,typename S, typename G>
+template <typename T, typename S, typename G>
 bool XlogyGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
                                      const std::vector<AddressPtr> &workspace, 
                                      const std::vector<AddressPtr> &outputs) {
@@ -118,8 +116,6 @@ bool XlogyGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
   T *x = GetDeviceAddress<T>(inputs, kIndex0);
   S *y = GetDeviceAddress<S>(inputs, kIndex1);
   G *output = GetDeviceAddress<G>(outputs, kIndex0);
-
-
   Xlogy(inputs[0]->size / sizeof(T), x, y, output, device_id_, reinterpret_cast<cudaStream_t>(stream_ptr_));
   return true;
 }
