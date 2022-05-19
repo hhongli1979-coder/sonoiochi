@@ -505,7 +505,7 @@ void Somas::AddControlTensorFromExecOrder(const session::KernelGraph *graph) {
       auto node = GetSomasNode(node_id);
       MS_EXCEPTION_IF_NULL(node);
       if (node_id > stream_max_destination_node[node->GetStreamId()]) {
-        stream_max_destination_node[node_id] = node_id;
+        stream_max_destination_node[node->GetStreamId()] = node_id;
       }
     }
 
