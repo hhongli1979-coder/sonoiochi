@@ -384,7 +384,7 @@ def get_gather_vmap_rule(prim, axis_size):
         counts = F.mul(counts, target_axis_size)
         counts = P.BroadcastTo(counts_shape[1:] + (batch_size,))(counts)
         counts = mnp.moveaxis(counts, -1, 0)
-        counts = F.reshape(counts, counts.shape)
+        """Now, counts shape is the same as indices"""
         indices = F.add(indices, counts)
 
         out = prim(x, indices, 0)
