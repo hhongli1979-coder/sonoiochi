@@ -54,6 +54,7 @@
 #include "distributed/cluster/dummy_cluster_context.h"
 #endif
 #include "abstract/ops/primitive_infer_map.h"
+#include "runtime/pynative/graph_adapter.h"
 
 namespace mindspore {
 namespace runtime {
@@ -2013,71 +2014,6 @@ void GraphScheduler::LinkDeviceTensorStoreForAutoMonadActor(const std::vector<Ab
   }
 }
 
-// The device address of graph value node need to release
-// if the value node is output of forward_graph in PyNative mode.
-void UpdateRefCountForValueNode(const KernelGraphPtr &graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  // Initialize device address ref_count
-  for (auto &value_node : graph->graph_value_nodes()) {
-    MS_EXCEPTION_IF_NULL(value_node);
-    auto value = value_node->value();
-    MS_EXCEPTION_IF_NULL(value);
-    // ValueTuple has been expanded. So the value can only be a tensor or a constant.
-    if (!value->isa<tensor::Tensor>()) {
-      MS_LOG(DEBUG) << "value is not a tensor, value node:" << value_node->DebugString();
-      continue;
-    }
-
-    auto tensor = value->cast<tensor::TensorPtr>();
-    MS_EXCEPTION_IF_NULL(tensor);
-    if (tensor->is_forward_output()) {
-      if (!AnfAlgo::OutputAddrExist(value_node, 0)) {
-        MS_LOG(WARNING) << "The forward output tensor address not exist, value_node " << value_node->DebugString();
-        continue;
-      }
-      auto device_address = AnfAlgo::GetMutableOutputAddr(value_node, 0);
-      if (device_address == nullptr) {
-        MS_LOG(WARNING) << "The device address of value node:" << value_node->DebugString() << " is null";
-        continue;
-      }
-      // Init ref_count to 0 and generate real ref_count later.
-      device_address->set_original_ref_count(0);
-      device_address->ResetRefCount();
-    }
-  }
-
-  auto execution_nodes = graph->execution_order();
-  for (auto &node : execution_nodes) {
-    std::vector<KernelWithIndex> real_inputs;
-    common::AnfAlgo::GetRealInputs(node, &real_inputs);
-    for (auto &real_input : real_inputs) {
-      MS_EXCEPTION_IF_NULL(real_input.first);
-      if (real_input.first->isa<ValueNode>()) {
-        auto value_node = real_input.first->cast<ValueNodePtr>();
-        MS_EXCEPTION_IF_NULL(value_node);
-        auto value = value_node->value();
-        MS_EXCEPTION_IF_NULL(value);
-        if (!value->isa<tensor::Tensor>()) {
-          MS_LOG(DEBUG) << "Only need to process forward output tensor. value:" << value->ToString();
-          continue;
-        }
-
-        auto tensor = value->cast<tensor::TensorPtr>();
-        MS_EXCEPTION_IF_NULL(tensor);
-        if (tensor->is_forward_output()) {
-          auto device_sync = tensor->device_address();
-          if (device_sync != nullptr) {
-            device_sync->IncreaseOriginalRefCount();
-            device_sync->ResetRefCount();
-          } else {
-            MS_LOG(WARNING) << "The device_address of forward output value node " << value_node->DebugString() << " is null";
-          }
-        }
-      }
-    }
-  }
-}
-
 void GraphScheduler::PersistDeviceTensor(const GraphCompilerInfo &graph_compiler_info) {
   const auto &parser = graph_compiler_info.control_node_parser_;
   MS_EXCEPTION_IF_NULL(parser);
@@ -2098,8 +2034,6 @@ void GraphScheduler::PersistDeviceTensor(const GraphCompilerInfo &graph_compiler
       device_tensor->SetNodeIndex(value_node, 0);
       SchedulerHelper::AddDeviceTensorStore(front_node.get(), device_tensor);
     }
-
-    UpdateRefCountForValueNode(graph);
 
     for (auto &input_node : graph->input_nodes()) {
       MS_EXCEPTION_IF_NULL(input_node);

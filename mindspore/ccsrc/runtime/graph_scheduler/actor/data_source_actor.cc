@@ -305,8 +305,8 @@ void HostQueueDataSourceActor::ReleaseDataNodeAddress() {
         return;
       }
       MS_EXCEPTION_IF_NULL(device_contexts_[0]);
-      auto new_address = device_contexts_[0]->CreateDeviceAddress(nullptr, old_address->GetSize(), old_address->format(),
-                                                                  old_address->type_id(), old_address->host_shape());
+      auto new_address = device_contexts_[0]->CreateDeviceAddress(
+        nullptr, old_address->GetSize(), old_address->format(), old_address->type_id(), old_address->host_shape());
       MS_EXCEPTION_IF_NULL(new_address);
       new_address->set_original_ref_count(old_address->original_ref_count());
       new_address->ResetRefCount();

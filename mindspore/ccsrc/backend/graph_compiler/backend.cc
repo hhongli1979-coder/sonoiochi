@@ -37,6 +37,7 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/graph_scheduler/graph_compiler.h"
 #include "runtime/pynative/run_op_helper.h"
+#include "runtime/pynative/graph_adapter.h"
 #include "distributed/recovery/recovery_context.h"
 #include "include/common/utils/scoped_long_running.h"
 #ifdef ENABLE_D
@@ -51,10 +52,6 @@
 #if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
 #include "ps/ps_context.h"
 #endif
-
-#include "runtime/graph_scheduler/actor/actor_common.h"
-
-#include "include/common/debug/anf_ir_dump.h"
 
 namespace mindspore {
 namespace compile {
@@ -242,7 +239,7 @@ TensorPtr CreateOutputTensor(const AnfNodePtr &output_node, size_t output_index)
   const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(output_node, output_index, false);
   MS_EXCEPTION_IF_NULL(device_tensor);
   device_tensor->SetNodeIndex(output_node, output_index);
-  tensor->set_device_address(device_tensor, false);
+  tensor->set_device_address(device_tensor);
   tensor->set_sync_status(kNeedSyncDeviceToHost);
 
   // MindRT is disabled in the multi graphs scenario
@@ -444,13 +441,7 @@ MindRTBackend::MindRTBackend(const std::string &backend_name, const std::string 
   SetDebuggerInit();
 #endif
   runtime::GraphScheduler::GetInstance().Initialize();
-  auto run_in_graph = std::getenv("PYNATIVE_RUN_IN_GRAPH");
-  if (run_in_graph != nullptr) {
-    if (std::string(run_in_graph) == "1") {
-      pynative_run_in_graph_ = true;
-    }
-  }
-  pynative_run_in_graph_ = true;
+  pynative_run_in_graph_ = device_context->GetDeviceType() != device::DeviceType::kAscend;
 }
 
 void MindRTBackend::ProcessNotSupportCnode(const FuncGraphPtr &func_graph,
@@ -900,46 +891,26 @@ void PushTupleTensor(const VectorRef &args, const std::vector<AnfNodePtr> &param
   input_tensor->push_back(tensor_input);
 }
 
-bool UpdateParameterInfo(const KernelGraphPtr &graph, const std::vector<tensor::TensorPtr> &input_tensors) {
-  size_t index = 0;
-  bool changed = false;
-  for (const auto &input_node : graph->input_nodes()) {
-    auto params = common::AnfAlgo::GetAllOutput(input_node);
-    for (const auto &param : params) {
-      if (index >= input_tensors.size()) {
-        MS_LOG(EXCEPTION) << "Parameter size out of range. Parameter index: " << index
-                          << ", input size: " << input_tensors.size();
-      }
-      const auto &input_tensor = input_tensors[index++];
-      const auto &tensor_address = input_tensor->device_address();
-      auto address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor_address);
-      if (address != nullptr) {
-        auto tensor_format = address->format();
-        auto param_format = AnfAlgo::GetOutputFormat(param, 0);
-        if (tensor_format != param_format) {
-          // Update parameter format
-          auto kernel_build_info_builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
-          kernel_build_info_builder->SetOutputsFormat(std::vector<std::string>{address->format()});
-          kernel_build_info_builder->SetOutputsDeviceType(std::vector<TypeId>{address->type_id()});
-          kernel_build_info_builder->SetOutputsReshapeType({input_tensor->padding_type()});
-          AnfAlgo::SetOutputAddr(address, 0, param.get());
-          AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info_builder->Build(), param.get());
+void MindRTBackend::ConstructOutputs(runtime::ActorSet *actor_set, VectorRef *outputs, FuncGraph *root_graph) {
+  bool need_contruct_output = !(distributed::recovery::RecoveryContext::GetInstance()->enable_recovery() &&
+                                distributed::recovery::RecoveryContext::GetInstance()->need_reset());
+  if (need_contruct_output) {
+    // Update device address for output node of graph.
+    // Summary processing will use the output device address, so must be after the summary processing.
+    actor_set->output_actor_->UpdateOutputDeviceAddress();
 
-          // Update abstract
-          auto type_of_tensor = input_tensor->Dtype();
-          auto shape_of_tensor = input_tensor->shape();
-          auto abstract = std::make_shared<abstract::AbstractTensor>(type_of_tensor, shape_of_tensor);
-          param->set_abstract(abstract);
-          changed = true;
-        }
-      }
+    // Fetch outputs.
+    MS_EXCEPTION_IF_NULL(actor_set->output_actor_);
+    auto &output_tensors = actor_set->output_actor_->outputs();
+    if (!output_tensors.empty()) {
+      size_t output_position = 0;
+      ConstructOutputs(root_graph->output(), output_tensors, &output_position, outputs);
     }
   }
-  return changed;
 }
 
-void MindRTBackend::RunGraph(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
-                             const std::vector<std::vector<tensor::TensorPtr>> &inputs, VectorRef *outputs) {
+void MindRTBackend::RunGraphIntergated(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
+                                       const std::vector<std::vector<tensor::TensorPtr>> &inputs, VectorRef *outputs) {
   WaitTaskFinish();
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   auto graphs = graph_compiler_info.graphs_;
@@ -948,97 +919,42 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const GraphCompilerInf
   for (size_t graph_index = 0; graph_index < graphs.size(); ++graph_index) {
     const auto &graph = graphs[graph_index];
     MS_EXCEPTION_IF_NULL(graph);
-
-    // TODO(jojo): run graph by op if there are control nodes in graph.
-
-    // Update parameter format
-    UpdateParameterInfo(graph, inputs[graph_index]);
-    // CompileGraph
-    if (graph->need_compile()) {
+    // TODO(caifubi): Update parameter format for Ascend
+    if (graph->first_step()) {
       graph_compiler_->CompileGraphImpl(graph, graph_compiler_info.device_contexts_.front());
-
       graph->CacheGraphOutputToFrontNodeWithIndex({graph->output()}, graph->front_outputs());
-
       // Transform graph to actor DAG, and schedule the actor DAG.
       const auto &actor_set = runtime::GraphScheduler::GetInstance().Transform(graph_compiler_info);
       runtime::GraphScheduler::GetInstance().Schedule(actor_set);
-
-      graph->set_need_compile(false);
+      pynative::GraphAdapter::GenerateRefCountForBpropValueNode(graph);
+      graph->set_first_step(false);
     }
 
-    // Update ValueNode device address
-    for (auto &value_node : graph->graph_value_nodes()) {
-      MS_EXCEPTION_IF_NULL(value_node);
-      ValuePtr value = value_node->value();
-      std::vector<TensorPtr> tensors;
-      TensorValueToTensor(value, &tensors);
-      for (size_t i = 0; i < tensors.size(); ++i) {
-        auto tensor = tensors[i];
-        if (tensor == nullptr) {
-          MS_LOG(WARNING) << "Replace ValueNode device address Tensor is null";
-          continue;
-        }
-        auto device_sync = tensor->device_address();
-        if (device_sync == nullptr) {
-          MS_LOG(WARNING) << "tensor device address is null";
-          continue;
-        }
+    pynative::GraphAdapter::UpdateForwardOutputInBpropGraph(graph);
+  }
 
-        auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
-        auto front_node = AnfAlgo::FetchFrontNodeByBackendNode(value_node, *graph);
+  // Run actor DAG.
+  mindspore::ScopedLongRunning long_running;
+  const auto &actor_set = runtime::GraphScheduler::GetInstance().Fetch(actor_info);
+  MS_EXCEPTION_IF_NULL(actor_set);
+  runtime::GraphScheduler::GetInstance().Run(actor_set, graph_compiler_info.device_contexts_, inputs);
 
-        auto old_address = runtime::DeviceTensorStore::GetInstance().Fetch(front_node.get());
-        if (old_address.empty()) {
-          MS_LOG(EXCEPTION) << "Get value node old device address empty";
-        }
-        MS_EXCEPTION_IF_NULL(old_address[0]);
-        device_address->set_original_ref_count(old_address[0]->original_ref_count());
-        device_address->ResetRefCount();
+  MS_EXCEPTION_IF_NULL(graph_compiler_);
+  graph_compiler_->Summary(graph_compiler_info.graphs_);
 
-        device_address->SetNodeIndex(value_node, i);
-        runtime::DeviceTensorStore::GetInstance().Insert(front_node.get(), device_address);
-        if (!tensor->is_forward_output()) {
-          runtime::UpdateRefCount(device_address.get(), true);
-        }
-      }
-    }
-
-    // Run actor DAG.
-    mindspore::ScopedLongRunning long_running;
-    const auto &actor_set = runtime::GraphScheduler::GetInstance().Fetch(actor_info);
-    MS_EXCEPTION_IF_NULL(actor_set);
-    runtime::GraphScheduler::GetInstance().Run(actor_set, graph_compiler_info.device_contexts_, inputs);
-
-    MS_EXCEPTION_IF_NULL(graph_compiler_);
-    graph_compiler_->Summary(graph_compiler_info.graphs_);
-
-    bool need_contruct_output = !(distributed::recovery::RecoveryContext::GetInstance()->enable_recovery() &&
-                                  distributed::recovery::RecoveryContext::GetInstance()->need_reset());
-    if (need_contruct_output) {
-      // Update device address for output node of graph.
-      // Summary processing will use the output device address, so must be after the summary processing.
-      actor_set->output_actor_->UpdateOutputDeviceAddress();
-
-      // Fetch outputs.
-      MS_EXCEPTION_IF_NULL(actor_set->output_actor_);
-      auto &output_tensors = actor_set->output_actor_->outputs();
-      if (!output_tensors.empty()) {
-        size_t output_position = 0;
-        ConstructOutputs(root_graph_->output(), output_tensors, &output_position, outputs);
-      }
-    }
-
-    // Clear bucket resources every step
+  ConstructOutputs(actor_set, outputs, root_graph_);
+  // Clear bucket resources every step
+  for (auto &graph : graphs) {
     if (graph->is_bprop()) {
       graph_compiler_->AddGradAddrToBucket(graph->graph_id(), actor_set->output_actor_->outputs());
       graph_compiler_->ClearAllBucket(graph->graph_id());
     }
-
-    runtime::GraphScheduler::GetInstance().ClearActorData(actor_set);
-    // Close abstract_lock for dynamic_shape
-    AnfUtils::CloseAbstractLock();
-    MS_LOG(INFO) << "Status record: end run actor: " << actor_info;
   }
+
+  runtime::GraphScheduler::GetInstance().ClearActorData(actor_set);
+  // Close abstract_lock for dynamic_shape
+  AnfUtils::CloseAbstractLock();
+  MS_LOG(INFO) << "Status record: end run actor: " << actor_info;
 }
 
 void MindRTBackend::RunGraphBySingleOp(const std::vector<KernelGraphPtr> &graphs,
@@ -1188,21 +1104,7 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args,
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   graph_compiler_->Summary(graph_compiler_info.graphs_);
 
-  bool need_contruct_output = !(distributed::recovery::RecoveryContext::GetInstance()->enable_recovery() &&
-                                distributed::recovery::RecoveryContext::GetInstance()->need_reset());
-  if (need_contruct_output) {
-    // Update device address for output node of graph.
-    // Summary processing will use the output device address, so must be after the summary processing.
-    actor_set->output_actor_->UpdateOutputDeviceAddress();
-
-    // Fetch outputs.
-    MS_EXCEPTION_IF_NULL(actor_set->output_actor_);
-    auto &output_tensors = actor_set->output_actor_->outputs();
-    if (output_tensors.size() > 0) {
-      size_t output_position = 0;
-      ConstructOutputs(root_graph_->output(), output_tensors, &output_position, outputs);
-    }
-  }
+  ConstructOutputs(actor_set, outputs, root_graph_);
 
   runtime::GraphScheduler::GetInstance().ClearActorData(actor_set);
   // Close abstract_lock for dynamic_shape

@@ -84,7 +84,6 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
     summary_nodes_ = graph.summary_nodes_;
     updated_parameters_ = graph.updated_parameters_;
     is_cut_graph_ = graph.is_cut_graph_;
-    need_compile_ = graph.need_compile_;
     executable_ = graph.executable_;
     summary_node_exist_ = graph.summary_node_exist_;
     valid_inputs_ = graph.valid_inputs_;
@@ -193,10 +192,10 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   void set_ref_out_in_map(const std::map<AnfWithOutIndex, AnfWithOutIndex> &ref_out_in_map) {
     ref_out_in_map_ = ref_out_in_map;
   }
+  bool first_step() const { return first_step_; }
+  void set_first_step(bool first_step) { first_step_ = first_step; }
   bool is_cut_graph() const { return is_cut_graph_; }
   void set_is_cut_graph(bool is_cut_graph) { is_cut_graph_ = is_cut_graph; }
-  bool need_compile() const { return need_compile_; }
-  void set_need_compile(bool need_compile) { need_compile_ = need_compile; }
   // check whether graph is executable
   bool executable() const { return executable_; }
   // set executable of graph
@@ -506,7 +505,6 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   mindspore::HashSet<ParameterPtr> updated_parameters_;
 
   bool is_cut_graph_{false};
-  bool need_compile_{true};
   // graph needn't execute
   bool executable_{false};
   // exist summary node in graph
@@ -528,6 +526,7 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   CNodePtr start_label_;
   CNodePtr end_goto_;
 
+  AnfNodePtrList front_outputs_;
   // Internal parameter is not the origin parameter of func graph, it is the output of previous kernel graph which is
   // related to the input of this kernel graph. The first of unordered map is the input of this kernel graph, the second
   // of unordered map is front node corresponding to the output of previous kernel graph.
@@ -585,8 +584,6 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
 
   // Indicate whether the kernel graph loop sink to the device executing.
   bool is_loop_count_sink_{false};
-
-  AnfNodePtrList front_outputs_;
 };
 }  // namespace session
 using KernelGraphPtr = std::shared_ptr<session::KernelGraph>;
