@@ -329,7 +329,7 @@ def get_space_to_batch_nd_vmap_rule(prim, axis_size):
         x_trans = mnp.moveaxis(x, x_dim, 1)
         out = prim(x_trans)
         return (out, 1)
-
+    return vmap_rule
 
 @vmap_rules_getters.register(P.Gather)
 def get_gather_vmap_rule(prim, axis_size):
@@ -346,7 +346,7 @@ def get_gather_vmap_rule(prim, axis_size):
         axis, axis_dim = axis_bdim
 
         if axis_dim is not None:
-            raise ValueError(f"In Vmap of {prim.name}, The third parameter:axis does not support batch dimension expansion.")
+            raise ValueError("axis does not support batch dimension expansion.")
 
         if x_dim is None and indices_dim is None:
             out = prim(x, indices, axis)
@@ -356,18 +356,12 @@ def get_gather_vmap_rule(prim, axis_size):
         elif indices_dim is None:
             raise ValueError("indices has batch dimension while input did not.")
 
-        """
-        Firstly, we don't need to check if parameter [axis] is larger than [x] dimension, because Gather primitive will check it.
-        Secondly, we don't need to check [indices] and [x] batchsize are not equal, because vmap framework will check it.
-        """
-
         x = _bdim_at_front(x, x_dim, axis_size)
         indices = _bdim_at_front(indices, indices_dim, axis_size)
 
         if axis >= 0:
             axis = axis + 1
 
-        """Here, we have guarantee the x dimensions will not less then 2 above"""
         x = mnp.moveaxis(x, axis, 1)
 
         x_dst_shape = x.shape[2:]
@@ -376,7 +370,6 @@ def get_gather_vmap_rule(prim, axis_size):
         target_axis_size = x.shape[1]
         batch_size = x.shape[0]
 
-        """flatten the batch axis"""
         x = x.reshape(x_dst_shape)
 
         counts_shape = indices.shape
@@ -384,12 +377,11 @@ def get_gather_vmap_rule(prim, axis_size):
         counts = F.mul(counts, target_axis_size)
         counts = P.BroadcastTo(counts_shape[1:] + (batch_size,))(counts)
         counts = mnp.moveaxis(counts, -1, 0)
-        """Now, counts shape is the same as indices"""
         indices = F.add(indices, counts)
 
         out = prim(x, indices, 0)
-        if (len(out.shape) >= 2):
+        if len(out.shape) >= 2:
             out = mnp.moveaxis(out, 1, axis)
 
-        return (out, 0);
+        return (out, 0)
     return vmap_rule
