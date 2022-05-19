@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include <math.h>
+#include <memory.h>
 #include "nnacl/int8/resize_int8.h"
 #include "nnacl/common_func.h"
 #include "nnacl/int8/fixed_point.h"

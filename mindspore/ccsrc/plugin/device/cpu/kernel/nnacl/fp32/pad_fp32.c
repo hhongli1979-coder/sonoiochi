@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <memory.h>
 #include "nnacl/fp32/pad_fp32.h"
 #include "nnacl/common_func.h"
 #include "nnacl/errorcode.h"

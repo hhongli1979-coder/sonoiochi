@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <memory.h>
 #include <math.h>
 #include "nnacl/fp32/resize_fp32.h"
 #include "nnacl/common_func.h"

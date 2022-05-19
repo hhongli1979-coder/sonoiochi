@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_NNACL_FP32_PRIOR_BOX_FP32_H_
 #define MINDSPORE_NNACL_FP32_PRIOR_BOX_FP32_H_
 
-#include <memory.h>
+#include <string.h>
 #include "nnacl/op_base.h"
 #include "nnacl/errorcode.h"
 #include "nnacl/prior_box_parameter.h"

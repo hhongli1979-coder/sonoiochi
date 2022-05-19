@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <memory.h>
 #include "nnacl/fp16/pad_fp16.h"
 #include "nnacl/common_func.h"
 
