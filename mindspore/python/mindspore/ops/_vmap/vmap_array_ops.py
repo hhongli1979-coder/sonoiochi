@@ -348,7 +348,7 @@ def get_gather_vmap_rule(prim, axis_size):
         if axis_dim is not None:
             raise ValueError(f"In Vmap of {prim.name}, The third parameter:axis does not support batch dimension expansion.")
 
-	if x_dim is None and indices_dim is None:
+        if x_dim is None and indices_dim is None:
             out = prim(x, indices, axis)
             return (out, 0)
         elif x_dim is None:
@@ -358,23 +358,23 @@ def get_gather_vmap_rule(prim, axis_size):
 
         """
         Firstly, we don't need to check if parameter [axis] is larger than [x] dimension, because Gather primitive will check it.
-        Secondly, we don't need to check [indices] and [x] batchsize are not equal, because vmap framwork will check it.
+        Secondly, we don't need to check [indices] and [x] batchsize are not equal, because vmap framework will check it.
         """
 
-	x = _bdim_at_front(x, x_dim, axis_size)
-	indices = _bdim_at_front(indices, indices_dim, axis_size)
+        x = _bdim_at_front(x, x_dim, axis_size)
+        indices = _bdim_at_front(indices, indices_dim, axis_size)
 
         if axis >= 0:
             axis = axis + 1
 
-        """Here, we have guarantee the x dimentions will not less then 2 above"""
+        """Here, we have guarantee the x dimensions will not less then 2 above"""
         x = mnp.moveaxis(x, axis, 1)
 
         x_dst_shape = x.shape[2:]
         x_dst_shape = (x.shape[0] * x.shape[1],) + x_dst_shape
 
         target_axis_size = x.shape[1]
-	batch_size = x.shape[0]
+        batch_size = x.shape[0]
 
         """flatten the batch axis"""
         x = x.reshape(x_dst_shape)
