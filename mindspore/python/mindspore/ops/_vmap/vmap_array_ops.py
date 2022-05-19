@@ -367,6 +367,7 @@ def get_gather_vmap_rule(prim, axis_size):
         if axis >= 0:
             axis = axis + 1
 
+        """Here, we have guarantee the x dimentions will not less then 2 above"""
         x = mnp.moveaxis(x, axis, 1)
 
         x_dst_shape = x.shape[2:]
@@ -375,6 +376,7 @@ def get_gather_vmap_rule(prim, axis_size):
         target_axis_size = x.shape[1]
 	batch_size = x.shape[0]
 
+        """flatten the batch axis"""
         x = x.reshape(x_dst_shape)
 
         counts_shape = indices.shape
