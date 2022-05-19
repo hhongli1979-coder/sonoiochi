@@ -412,7 +412,7 @@ class QueryCompiler:
         return mpd.DataFrame(backend_frame=frame)
 
     @classmethod
-    def drop(cls, input_dataframe, index=None, columns=None):
+    def drop(cls, input_dataframe, index=None, columns=None, ignore_index=False):
         if index is not None:
             index_numeric_indices = np.sort(input_dataframe.index.get_indexer_for(
                 input_dataframe.index[~input_dataframe.index.isin(index)].unique()
@@ -429,7 +429,11 @@ class QueryCompiler:
             ))
         frame = input_dataframe.backend_frame.mask(rows_index=index_numeric_indices,
                                                    columns_index=columns_numeric_indices)
-        return mpd.DataFrame(frame)
+
+        result = mpd.DataFrame(frame)
+        if ignore_index:
+            result = result.reset_index(drop=True)
+        return result
 
     @classmethod
     def getitem_array(cls, input_dataframe, key):

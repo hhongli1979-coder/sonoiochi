@@ -587,9 +587,20 @@ class DataFrame(PlanOpMixin):
             duplicates = self.duplicated(keep=keep, subset=subset)
         else:
             duplicates = self.duplicated(keep=keep)
+
+        if not isinstance(ignore_index, bool):
+            raise ValueError(f'For argument "ignore_index" expected type bool, received type {type(ignore_index).__name__}.')
+
+        if not isinstance(inplace, bool):
+            raise ValueError(f'For argument "inplace" expected type bool, received type {type(inplace).__name__}.')
+
         indices = duplicates.values.nonzero()[0]
-        masked_dataframe = self._qc.drop(self, index=self.index[indices])
-        return masked_dataframe
+        masked_dataframe = self._qc.drop(self, index=self.index[indices], ignore_index=ignore_index)
+
+        if inplace:
+            self._set_backend_frame(masked_dataframe.backend_frame)
+        else:
+            return masked_dataframe
 
     def combine(self, other, func, fill_value=None, overwrite=True):
         '''

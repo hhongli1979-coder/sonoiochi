@@ -846,9 +846,21 @@ def test_drop_duplicates():
         df = df.drop_duplicates(subset=['B'])
         return df
 
+    def test_drop_duplicates_with_ignore_index(df):
+        """See https://e.gitee.com/mind_spore/projects/67813/issues/list?issue=I4RDWF"""
+        df = df.drop_duplicates(keep=False, ignore_index=True)
+        return df
+
+    def test_drop_duplicates_in_place(df):
+        """See https://e.gitee.com/mind_spore/projects/67813/issues/list?issue=I4RDWF"""
+        df.drop_duplicates(inplace=True)
+        return df
+
     TESTUTIL.compare(test_drop_duplicates_all, create_fn=TESTUTIL.create_df_duplicates)
     TESTUTIL.compare(test_drop_duplicates_one_column_A, create_fn=TESTUTIL.create_df_duplicates)
     TESTUTIL.compare(test_drop_duplicates_one_column_B, create_fn=TESTUTIL.create_df_duplicates)
+    TESTUTIL.compare(test_drop_duplicates_with_ignore_index, create_fn=TESTUTIL.create_df_duplicates)
+    TESTUTIL.compare(test_drop_duplicates_in_place, create_fn=TESTUTIL.create_df_duplicates)
 
 def test_squeeze():
 
