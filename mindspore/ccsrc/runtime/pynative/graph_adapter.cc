@@ -84,39 +84,31 @@ void GraphAdapter::UpdateForwardOutputInBpropGraph(const KernelGraphPtr &graph) 
   // Update ValueNode device address
   for (auto &value_node : graph->graph_value_nodes()) {
     MS_EXCEPTION_IF_NULL(value_node);
-    ValuePtr value = value_node->value();
-    std::vector<tensor::TensorPtr> tensors;
-    TensorValueToTensor(value, &tensors);
-    for (size_t i = 0; i < tensors.size(); ++i) {
-      auto tensor = tensors[i];
-      if (tensor == nullptr) {
-        MS_LOG(WARNING) << "Replace ValueNode device address Tensor is null";
-        continue;
-      }
-      auto device_sync = tensor->device_address();
-      if (device_sync == nullptr) {
-        MS_LOG(WARNING) << "tensor device address is null";
-        continue;
-      }
 
-      auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
-      auto front_node = AnfAlgo::FetchFrontNodeByBackendNode(value_node, *graph);
-
-      auto old_address = runtime::DeviceTensorStore::GetInstance().Fetch(front_node.get());
-      if (old_address.empty()) {
-        MS_LOG(EXCEPTION) << "Get value node old device address empty";
-      }
-      MS_EXCEPTION_IF_NULL(old_address[0]);
-      device_address->set_original_ref_count(old_address[0]->original_ref_count());
-      device_address->ResetRefCount();
-
-      device_address->SetNodeIndex(value_node, i);
-      runtime::DeviceTensorStore::GetInstance().Insert(front_node.get(), device_address);
-      if (!tensor->is_forward_output()) {
-        device_address->set_original_ref_count(SIZE_MAX);
-        device_address->ResetRefCount();
-      }
+    auto forward_output = GetForwardOutputTensor(value_node);
+    if (forward_output == nullptr) {
+      continue;
     }
+
+    auto device_sync = forward_output->device_address();
+    if (device_sync == nullptr) {
+      MS_LOG(WARNING) << "tensor device address is null";
+      continue;
+    }
+
+    auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
+    auto front_node = AnfAlgo::FetchFrontNodeByBackendNode(value_node, *graph);
+
+    auto old_address = runtime::DeviceTensorStore::GetInstance().Fetch(front_node.get());
+    if (old_address.empty()) {
+      MS_LOG(EXCEPTION) << "Get value node old device address empty";
+    }
+    MS_EXCEPTION_IF_NULL(old_address[0]);
+    device_address->set_original_ref_count(old_address[0]->original_ref_count());
+    device_address->ResetRefCount();
+
+    device_address->SetNodeIndex(value_node, 0);
+    runtime::DeviceTensorStore::GetInstance().Insert(front_node.get(), device_address);
   }
 }
 
