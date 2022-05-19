@@ -504,6 +504,27 @@ class DataFrame(PlanOpMixin):
         return output_dataframe
 
     def dropna(self, axis=0, how='any', thresh=None, subset=None, inplace=False):
+        inplace = validate_bool_kwarg(inplace, "inplace")
+
+        if is_list_like(axis):
+            raise TypeError("supplying multiple axes to axis is no longer supported.")
+        
+        axis = self._get_axis_number(axis)
+        if how is None and thresh is None:
+            raise TypeError("must specify how or thresh")
+        if how is not None and how not in ["any", "all"]:
+            raise ValueError("invalid how option: %s" % how)
+        if subset is not None:
+            if axis == 1:
+                indices = self.index.get_indexer_for(subset)
+                check = indices == -1
+                if check.any():
+                    raise KeyError(list(np.compress(check, subset)))
+            else:
+                indices = self.columns.get_indexer_for(subset)
+                check = indices == -1
+                if check.any():
+                    raise KeyError(list(np.compress(check, subset)))
         output_dataframe = self._qc.dropna(self, axis, how, thresh, subset, inplace)
         return output_dataframe
 
@@ -912,6 +933,7 @@ class DataFrame(PlanOpMixin):
             inplace=False,
             verify_integrity=False
     ):
+        inplace = validate_bool_kwarg(inplace, "inplace")
         if not isinstance(keys, list):
             keys = [keys]
 
