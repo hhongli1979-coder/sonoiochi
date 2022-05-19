@@ -58,7 +58,6 @@ class XlogyGpuKernelMod : public NativeGpuKernelMod {
 
   void ResetResource() noexcept {
     is_null_input_ = false;
-    constexpr int t_size_ = 4;
     input_size_list_.clear();
     output_size_list_.clear();
   }
