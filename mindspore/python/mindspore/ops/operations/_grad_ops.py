@@ -1786,6 +1786,46 @@ class ResizeBilinearGrad(PrimitiveWithInfer):
         return orig_type
 
 
+class ResizeBicubicGrad(Primitive):
+    """
+    Computes gradients for ResizeBicubic operation.
+
+    Args:
+        align_corners (bool):If true, the centers of the 4 corner pixels of the input
+    and output tensors are aligned, preserving the values at the corner pixels.Default: False.
+        half_pixel_centers (bool): An optional bool. Default: False.
+
+    Inputs:
+        - **grads** (Tensor) - A Tensor of type float. 4-D with shape
+          [batch, height, width,channels]. The format must be NHWC.
+        - **original_image** (Tensor) - A Tensor. Must be one of the following types: float,double.
+          4-D with shape [batch, orig_height, orig_width, channels], The image tensor that was resized.
+          The format must be NHWC.
+
+    Outputs:
+        Tensor, which shape is 4 D. With the same shape and data type as `original_image`.
+
+    Rasise:
+        TypeError: If `grads` is not allowed.
+        TypeError: If `original_image` is not allowed.
+        ValueError: If `images` dim is not 4.
+        ValueError: If `size` dim is not 4.
+
+    Supported Platforms:
+        ``CPU``
+    """
+    @prim_attr_register
+    def __init__(self, align_corners=False, half_pixel_centers=False):
+        """init"""
+        self.align_corners = validator.check_value_type(
+            "align_corners", align_corners, [bool], self.name)
+        self.half_pixel_centers = validator.check_value_type("half_pixel_centers",
+                                                             half_pixel_centers, [bool], self.name)
+        self.init_prim_io_names(
+            inputs=['grads', 'original_image'], outputs=['y'])
+        self.set_const_input_indexes([1])
+
+
 class ResizeNearestNeighborGrad(Primitive):
     """
     Compute gradient of `ResizeNearestNeighbor` operator.
