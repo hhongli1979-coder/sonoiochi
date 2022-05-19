@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
+#include <math.h>
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/xlogy_impl.cuh"
 #include "include/cuda_fp16.h"
-#include "math.h"
 
 template <typename T, typename S, typename G>
 __global__ void XlogyKernel(const int64_t size,

@@ -47,15 +47,14 @@ class XlogyGpuKernelMod : public NativeGpuKernelMod {
     return kernel_func_(this, inputs, workspace, outputs);
   }
 
-  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs, 
+  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs) override;
 
-  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs, 
+  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
               const std::vector<KernelTensorPtr> &outputs, 
               const std::map<uint32_t, tensor::TensorPtr> &) override;
 
   std::vector<KernelTensorPtr> GetOutputs() override { return outputs_; }
-
   std::vector<KernelAttr> GetOpSupport() override;
 
   void ResetResource() noexcept{
@@ -81,7 +80,7 @@ class XlogyGpuKernelMod : public NativeGpuKernelMod {
 
  private:
   template <typename T, typename S, typename G>
-  bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace, 
+  bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                     const std::vector<AddressPtr> &outputs);
   using XlogyFunc = std::function<bool(XlogyGpuKernelMod *, const std::vector<AddressPtr> &,
                                          const std::vector<AddressPtr> &, const std::vector<AddressPtr> &)>;
@@ -102,7 +101,6 @@ class XlogyGpuKernelMod : public NativeGpuKernelMod {
   XlogyFunc kernel_func_{};
   std::optional<bool> is_input_dynamic_shape_{};
   static std::vector<std::pair<KernelAttr, XlogyFunc>> func_list_;
-  
 };
 }  // namespace kernel
 }  // namespace mindspore
