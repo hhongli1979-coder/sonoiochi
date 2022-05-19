@@ -13,13 +13,12 @@
 # limitations under the License.
 # ============================================================================
 
-import mindspore.common.dtype as mstype
 import mindspore.context as context
 import mindspore.nn as nn
-import numpy as np
-import pytest
 from mindspore import Parameter, Tensor
 from mindspore.ops import operations as P
+import numpy as np
+import pytest
 
 context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
 
@@ -54,4 +53,3 @@ def test_xlogy():
     out_mindspore = out.asnumpy()
     eps = np.array([1e-6 for i in range(9)]).reshape(3, 3)
     assert np.all(abs(expect_output_np - out_mindspore) < eps)
-

@@ -34,7 +34,7 @@ __global__ void XlogyKernel(const int64_t size,
                             const half *y,
                                   half *output) {
   for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < size; i += gridDim.x * blockDim.x) {
-    output[i] = 	__float2half(__half2float(x[i]) * log(__half2float(y[i])));
+    output[i] = __float2half(__half2float(x[i]) * log(__half2float(y[i])));
   }
 }
 

@@ -38,14 +38,13 @@ bool XlogyGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::ve
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "' dose not support this kernel type: " <<kernel_attr;
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "' dose not support this kernel type: " << kernel_attr;
     return false;
   }
   kernel_func_ = func_list_[index].second;
   t_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(kIndex0).first);
   s_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(kIndex1).first);
   g_size_ = abstract::TypeIdSize(kernel_attr.GetOutputAttr(kIndex0).first);
-  
   std::vector<int64_t> x_shape_ = std::vector<int64_t>(inputs.at(kIndex0)->GetDeviceShapeAdaptively().begin(),
                                                        inputs.at(kIndex0)->GetDeviceShapeAdaptively().end());
   std::vector<int64_t> y_shape_ = std::vector<int64_t>(inputs.at(kIndex1)->GetDeviceShapeAdaptively().begin(),
@@ -77,7 +76,7 @@ bool XlogyGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::ve
     bool is_input_dynamic_shape = false;
     for (const auto &input : inputs) {
       auto input_shape = input->GetShapeVector();
-      if (std::any_of(input_shape.begin(), input_shape.end(), [](int64_t dim) { return dim<0; })) {
+      if (std::any_of(input_shape.begin(), input_shape.end(), [](int64_t dim) { return dim < 0; })) {
         is_input_dynamic_shape = true;
         break;
       }
@@ -90,10 +89,10 @@ bool XlogyGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::ve
 int XlogyGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                               const std::vector<KernelTensorPtr> &outputs,
                               const std::map<uint32_t, tensor::TensorPtr> &) {
-  if (is_input_dynamic_shape_.has_value() && is_input_dynamic_shape_.value()){
+  if (is_input_dynamic_shape_.has_value() && is_input_dynamic_shape_.value()) {
     DestroyResource();
     ResetResource();
-    if(Init(base_operator, inputs, outputs)) {
+    if (Init(base_operator, inputs, outputs)) {
       return KRET_OK;
     } else {
       return KRET_RESIZE_FAILED;
@@ -116,8 +115,7 @@ bool XlogyGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
   return true;
 }
 
-std::vector<std::pair<KernelAttr, XlogyGpuKernelMod::XlogyFunc>>
- XlogyGpuKernelMod::func_list_ = {
+std::vector<std::pair<KernelAttr, XlogyGpuKernelMod::XlogyFunc>> XlogyGpuKernelMod::func_list_ = {
   {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
    &XlogyGpuKernelMod::LaunchKernel<half, half, half>},
   {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
