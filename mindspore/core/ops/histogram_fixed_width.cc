@@ -28,16 +28,16 @@
 
 namespace mindspore {
 namespace ops {
-void HistogramFixedWidth::set_nbins(const int32_t nbins) { (void)this->AddAttr("nbins", api::MakeValue(nbins)); }
-void HistogramFixedWidth::set_dtype(const TypeId dtype) { (void)this->AddAttr("dtype", api::Type::GetType(dtype)); }
+void HistogramFixedWidth::set_nbins(const int32_t nbins) { (void)this->AddAttr(kNbins, api::MakeValue(nbins)); }
+void HistogramFixedWidth::set_dtype(const TypeId dtype) { (void)this->AddAttr(kDType, api::Type::GetType(dtype)); }
 
 int32_t HistogramFixedWidth::get_nbins() const {
-  auto value_ptr = GetAttr("nbins");
+  auto value_ptr = GetAttr(kNbins);
   return GetValue<int32_t>(value_ptr);
 }
 
 TypeId HistogramFixedWidth::get_dtype() const {
-  auto type_ptr = GetAttr("dtype")->cast<api::TensorTypePtr>()->element();
+  auto type_ptr = GetAttr(kDType)->cast<api::TensorTypePtr>()->element();
   return type_ptr->type_id();
 }
 
