@@ -920,16 +920,15 @@ void MindRTBackend::RunGraphIntergated(const ActorInfo &actor_info, const GraphC
     const auto &graph = graphs[graph_index];
     MS_EXCEPTION_IF_NULL(graph);
     // TODO(caifubi): Update parameter format for Ascend
-    if (graph->first_step()) {
+    if (!graph->has_flag(kFlagGraphCompiled)) {
       graph_compiler_->CompileGraphImpl(graph, graph_compiler_info.device_contexts_.front());
       graph->CacheGraphOutputToFrontNodeWithIndex({graph->output()}, graph->front_outputs());
       // Transform graph to actor DAG, and schedule the actor DAG.
       const auto &actor_set = runtime::GraphScheduler::GetInstance().Transform(graph_compiler_info);
       runtime::GraphScheduler::GetInstance().Schedule(actor_set);
       pynative::GraphAdapter::GenerateRefCountForBpropValueNode(graph);
-      graph->set_first_step(false);
+      graph->set_flag(kFlagGraphCompiled, true);
     }
-
     pynative::GraphAdapter::UpdateForwardOutputInBpropGraph(graph);
   }
 

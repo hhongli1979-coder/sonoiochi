@@ -444,7 +444,7 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
   auto execute_nodes = graph->execution_order();
   for (auto &node : execute_nodes) {
     if (common::AnfAlgo::IsControlOpExecInBackend(node)) {
-      graph->set_is_cut_graph(true);
+      graph->set_flag(kFlagCutGraph, true);
       break;
     }
   }

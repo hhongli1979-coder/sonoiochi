@@ -572,6 +572,10 @@ constexpr auto kActualAbstract = "actual_abstract";
 constexpr auto kAttrZeroInfinity = "zero_infinity";
 constexpr auto kAttrBlank = "blank";
 
+// KernelGraph flags
+constexpr auto kFlagCutGraph = "is_cut_graph";
+constexpr auto kFlagGraphCompiled = "graph_compiled";
+
 // TODO(dsj): for ms_function running in graph_mode. should be delete later
 constexpr auto kAttrMSFunction = "ms_function_graph";
 
