@@ -21,7 +21,7 @@
 #include <algorithm>
 #include <memory>
 #include "include/curand.h"
-#include "mindspore/core/ops/dropout_nd.h"
+#include "mindspore/core/ops/gumbel_softmax.h"
 #include "abstract/utils.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/dropout_nd_impl.cuh"
 
@@ -66,74 +66,50 @@ bool GumbelSoftmaxGpuKernelMod::CheckDropOutNdShape() {
 
 bool GumbelSoftmaxGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                      const std::vector<KernelTensorPtr> &outputs) {
+  ResetResource();
   kernel_name_ = base_operator->name();
-  if (inputs.empty() || outputs.empty()) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', it got empty inputs or outputs, which is invalid.";
+  if (inputs.size() != 1) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the number of inputs must be 1, but got " << inputs.size();
     return false;
   }
-  if (kernel_name_ == prim::kPrimDropout2D->name()) {
-    auto kernel_ptr = std::make_shared<ops::Dropout2D>(base_operator->GetPrim());
-    keep_prob_ = kernel_ptr->get_keep_prob();
-  } else if (kernel_name_ == prim::kPrimDropout3D->name()) {
-    auto kernel_ptr = std::make_shared<ops::Dropout3D>(base_operator->GetPrim());
-    keep_prob_ = kernel_ptr->get_keep_prob();
-  } else {
-    MS_LOG(ERROR)
-      << "For 'GumbelSoftmaxGpuKernelMod', it's must be Dropout2D or Dropout3D but get invalid kernel name : "
-      << kernel_name_;
+  if (outputs.size() != 1) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the number of outputs must be 1, but got " << outputs.size();
     return false;
   }
-  if ((keep_prob_ < 0.0) || (keep_prob_ > 1.0)) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the value of 'keep_prob' must be in range [0.0, 1.0], "
-                  << "but got " << keep_prob_;
+
+  float tau_ = get_tau();
+  bool hard_ = get_hard();
+  int dim_ = get_dim();
+  if (tau < 1e-6) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the value of 'tau' must be positive, but got " << tau;
     return false;
   }
-  auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
-  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
-  if (!is_match) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel type: " << kernel_attr;
-    return false;
-  }
-  kernel_func_ = func_list_[index].second;
-  if (!states_init_) {
-    CHECK_CURAND_RET_WITH_EXCEPT(curandCreateGenerator(&cu_rand_generator_, CURAND_RNG_PSEUDO_DEFAULT),
-                                 "Failed to create generator");
-    MS_EXCEPTION_IF_NULL(cu_rand_generator_);
-    CHECK_CURAND_RET_WITH_EXCEPT(curandSetPseudoRandomGeneratorSeed(cu_rand_generator_, time(NULL)),
-                                 "Failed to SetPseudoRandomGeneratorSeed");
-    states_init_ = true;
-  }
-  cudnn_handle_ = device::gpu::GPUDeviceManager::GetInstance().GetCudnnHandle();
-  return true;
+
+  return Resize(base_operator, inputs, outputs, {});
 }
 
 int GumbelSoftmaxGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                       const std::vector<KernelTensorPtr> &outputs,
                                       const std::map<uint32_t, tensor::TensorPtr> &) {
   ResetResource();
-  if (int ret = KernelMod::Resize(base_operator, inputs, outputs) != KRET_OK) {
-    return ret;
+  auto input_shape = inputs[0]->GetShapeVector();
+  if (input_shape.size() < 1) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the shape of input must be larger than 1, but got "
+                  << input_shape.size();
+    return false;
   }
-  auto input_shape = inputs.at(kIndex0)->GetShapeVector();
   (void)std::transform(input_shape.begin(), input_shape.end(), std::back_inserter(input_shape_), LongToSize);
-  input_elements_ = std::accumulate(input_shape_.begin(), input_shape_.end(), 1, std::multiplies<size_t>());
-  if (!CheckDropOutNdShape() || channels_ == 0) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', it's input dims is invalid, must be 4D or 5D "
-                  << " but got " << input_shape_.size() << "D";
-    return KRET_RESIZE_FAILED;
-  }
-  // The number of elements per channel
-  num_per_channel_ = input_elements_ / channels_ / batches_;
-  size_t workspace_size = channels_ * sizeof(float);
-  workspace_size_list_.emplace_back(workspace_size);
+  input_size_ = std::accumulate(input_shape_.begin(), input_shape_.end(), 1, std::multiplies<size_t>());
+  input_size_ *= sizeof(T);
+
+  // InitSizeLists(); ???
+  input_size_list_.emplace_back(input_size_);
+  output_size_list_.emplace_back(input_size_);
+  workspace_size_list_.emplace_back(input_size_);
   return KRET_OK;
 }
 
 void GumbelSoftmaxGpuKernelMod::ResetResource() noexcept {
-  is_null_input_ = false;
-  input_elements_ = 0;
-  channels_ = 0;
-  num_per_channel_ = 0;
   input_size_list_.clear();
   output_size_list_.clear();
   workspace_size_list_.clear();

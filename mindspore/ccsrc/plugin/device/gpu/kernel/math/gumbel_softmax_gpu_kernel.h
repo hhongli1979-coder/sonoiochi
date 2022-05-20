@@ -73,6 +73,12 @@ class GumbelSoftmaxGpuKernelMod : public NativeGpuKernelMod {
   curandGenerator_t cu_rand_generator_{nullptr};
   GumbelSoftmaxFunc kernel_func_{};
   static std::vector<std::pair<KernelAttr, GumbelSoftmaxFunc>> func_list_;
+
+  float tau_ = 1;
+  bool hard_ = false;
+  int dim_ = -1;
+  size_t input_size_ = 0;
+  std::vector<size_t> input_shape_;
 };
 }  // namespace kernel
 }  // namespace mindspore
