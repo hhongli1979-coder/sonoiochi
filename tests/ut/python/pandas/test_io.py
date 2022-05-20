@@ -103,11 +103,18 @@ def test_to_csv_compression():
         df = module.read_csv('to_csv.zip')
         return df
 
+    def to_csv_zip_archive_name(df_mod):
+        module, df = df_mod
+        df.to_csv('to_csv.zip', compression=dict(method='zip', archive_name='csv'))
+        df = module.read_csv('to_csv.zip')
+        return df
+
     TESTUTIL.compare(to_csv_no_compression, create_fn=create_module_df)
     TESTUTIL.compare(to_csv_gzip, create_fn=create_module_df)
     TESTUTIL.compare(to_csv_bz2, create_fn=create_module_df)
     TESTUTIL.compare(to_csv_xz, create_fn=create_module_df)
     TESTUTIL.compare(to_csv_zip, create_fn=create_module_df)
+    TESTUTIL.compare(to_csv_zip_archive_name, create_fn=create_module_df)
     # Todo: remove files after compltes.  Also ensure they are unique in case tests run in parallel
 
 if __name__ == "__main__":
