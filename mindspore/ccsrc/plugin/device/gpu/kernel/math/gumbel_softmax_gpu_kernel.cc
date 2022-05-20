@@ -21,9 +21,12 @@
 #include <algorithm>
 #include <memory>
 #include "include/curand.h"
+#include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "mindspore/core/ops/gumbel_softmax.h"
 #include "abstract/utils.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/gumbel_softmax_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/transpose_impl.cuh"
+
 
 namespace mindspore {
 namespace kernel {
