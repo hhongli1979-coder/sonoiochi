@@ -64,11 +64,13 @@ void ResourceManager::Release() {
       return;
     }
   }
+  /*
   ret = aclFinalize();
   if (ret != APP_ERR_OK) {
     MS_LOG(ERROR) << "Failed to finalize acl, ret = " << ret << ".";
     return;
   }
+  */
   MS_LOG(INFO) << "Finalized acl successfully.";
 }
 
