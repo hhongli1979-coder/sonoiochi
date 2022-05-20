@@ -77,32 +77,44 @@ def read_csv(
     float_precision=None,
     storage_options: StorageOptions = None,
 ):
+    kwargs = dict(sep=sep, delimiter=delimiter, header=header, names=names,
+                  index_col=index_col, usecols=usecols, squeeze=squeeze,
+                  prefix=prefix, mangle_dupe_cols=mangle_dupe_cols,
+                  dtype=dtype, engine=engine, converters=converters,
+                  true_values=true_values, false_values=false_values,
+                  skipinitialspace=skipinitialspace, skiprows=skiprows,
+                  nrows=nrows, na_values=na_values,
+                  keep_default_na=keep_default_na, na_filter=na_filter,
+                  verbose=verbose, skip_blank_lines=skip_blank_lines,
+                  parse_dates=parse_dates,
+                  infer_datetime_format=infer_datetime_format,
+                  keep_date_col=keep_date_col, date_parser=date_parser,
+                  dayfirst=dayfirst, cache_dates=cache_dates,
+                  iterator=iterator, chunksize=chunksize,
+                  compression=compression, thousands=thousands,
+                  decimal=decimal, lineterminator=lineterminator,
+                  quotechar=quotechar, quoting=quoting, escapechar=escapechar,
+                  comment=comment, encoding=encoding,
+                  encoding_errors=encoding_errors, dialect=dialect,
+                  error_bad_lines=error_bad_lines,
+                  warn_bad_lines=warn_bad_lines, on_bad_lines=on_bad_lines,
+                  skipfooter=skipfooter, doublequote=doublequote,
+                  delim_whitespace=delim_whitespace, low_memory=low_memory,
+                  memory_map=memory_map, float_precision=float_precision,
+                  storage_options=storage_options)
+
     if config.mode == 'lazy':
         from .compiler.logicalplan_builder import LogicalPlanBuilder as qc
         qc_ = qc
     else:
         from .compiler.query_compiler import QueryCompiler as qc
         qc_ = qc
-    return qc_.read_csv(filepath_or_buffer, sep=sep, delimiter=delimiter, header=header,
-                        names=names, index_col=index_col, usecols=usecols, squeeze=squeeze,
-                        prefix=prefix, mangle_dupe_cols=mangle_dupe_cols, dtype=dtype,
-                        engine=engine, converters=converters, true_values=true_values,
-                        false_values=false_values, skipinitialspace=skipinitialspace,
-                        skiprows=skiprows, nrows=nrows, na_values=na_values,
-                        keep_default_na=keep_default_na, na_filter=na_filter, verbose=verbose,
-                        skip_blank_lines=skip_blank_lines, parse_dates=parse_dates,
-                        infer_datetime_format=infer_datetime_format,
-                        keep_date_col=keep_date_col, date_parser=date_parser, dayfirst=dayfirst,
-                        cache_dates=cache_dates, iterator=iterator, chunksize=chunksize,
-                        compression=compression, thousands=thousands, decimal=decimal,
-                        lineterminator=lineterminator, quotechar=quotechar, quoting=quoting,
-                        escapechar=escapechar, comment=comment, encoding=encoding,
-                        encoding_errors=encoding_errors, dialect=dialect,
-                        error_bad_lines=error_bad_lines, warn_bad_lines=warn_bad_lines,
-                        on_bad_lines=on_bad_lines, skipfooter=skipfooter, doublequote=doublequote,
-                        delim_whitespace=delim_whitespace, low_memory=low_memory,
-                        memory_map=memory_map, float_precision=float_precision,
-                        storage_options=storage_options)
+
+    if chunksize or iterator:
+        return qc_.default_to_pandas_general(pandas.read_csv, filepath_or_buffer, **kwargs)
+    else:
+        return qc_.read_csv(filepath_or_buffer, **kwargs)
+
 
 def read_feather(path, columns=None, use_threads=True, storage_options=None):
     if config.mode == 'lazy':
