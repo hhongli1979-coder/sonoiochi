@@ -35,17 +35,17 @@ class MIND_API GumbelSoftmax : public BaseOperator {
   /// \brief Constructor.
   GumbelSoftmax() : BaseOperator(kNameGumbelSoftmax) { InitIOName({"logits"}, {"y"}); }
   /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.Softmax for the inputs.
-  void Init(const float tau = 1, const bool hard = false, const int dim = -1);
+  void Init(const float tau = 1, const bool hard = false, const int64_t dim = -1);
   /// \brief Set axis.
   void set_tau(const float &tau);
   void set_hard(const bool &hard);
-  void set_dim(const int &dim);
+  void set_dim(const int64_t &dim);
   /// \brief Get axis.
   ///
   /// \return axis.
   float get_tau() const;
   bool get_hard() const;
-  int get_dim() const;
+  int64_t get_dim() const;
 };
 
 abstract::AbstractBasePtr GumbelSoftmaxInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

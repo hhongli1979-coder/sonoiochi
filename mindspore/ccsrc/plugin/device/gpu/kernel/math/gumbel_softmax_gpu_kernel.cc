@@ -45,15 +45,15 @@ bool GumbelSoftmaxGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const
 
   auto kernel_ptr = std::make_shared<ops::GumbelSoftmax>(base_operator->GetPrim());
 
-  float tau_ = kernel_ptr->get_tau();
-  bool hard_ = kernel_ptr->get_hard();
+  tau_ = kernel_ptr->get_tau();
+  hard_ = kernel_ptr->get_hard();
   int64_t dim = kernel_ptr->get_dim();
   if (dim < 0) {
     dim_ = dim + input_shape_.size();
   } else {
     dim_ = dim;
   }
-  if (tau < 1e-6) {
+  if (tau_ < 1e-6) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', the value of 'tau' must be positive, but got " << tau;
     return false;
   }
@@ -152,18 +152,21 @@ bool GumbelSoftmaxGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inpu
       size_t *transpose_axis_device = GetDeviceAddress<size_t>(workspace, 4);
       T *transpose_input_addr = GetDeviceAddress<T>(workspace, 5);
       T *transpose_output_addr = GetDeviceAddress<T>(workspace, 6);
-      CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
-                                 cudaMemcpyAsync(input_shape_device, &input_shape_[0], shape_size_,
-                                                 cudaMemcpyHostToDevice, reinterpret_cast<cudaStream_t>(cuda_stream_)),
-                                 "cudaMemcpyAsync input_shape failed");
-      CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
-                                 cudaMemcpyAsync(transpose_shape_device, &transpose_shape[0], shape_size_,
-                                                 cudaMemcpyHostToDevice, reinterpret_cast<cudaStream_t>(cuda_stream_)),
-                                 "cudaMemcpyAsync input_shape failed");
-      CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
-                                 cudaMemcpyAsync(transpose_axis_device, &transpose_axis[0], shape_size_,
-                                                 cudaMemcpyHostToDevice, reinterpret_cast<cudaStream_t>(cuda_stream_)),
-                                 "cudaMemcpyAsync input_axis failed");
+      CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+        kernel_node_,
+        cudaMemcpyAsync(input_shape_device, &input_shape_[0], shape_size_, cudaMemcpyHostToDevice,
+                        reinterpret_cast<cudaStream_t>(cuda_stream_)),
+        "cudaMemcpyAsync input_shape failed");
+      CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+        kernel_node_,
+        cudaMemcpyAsync(transpose_shape_device, &transpose_shape[0], shape_size_, cudaMemcpyHostToDevice,
+                        reinterpret_cast<cudaStream_t>(cuda_stream_)),
+        "cudaMemcpyAsync input_shape failed");
+      CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
+        kernel_node_,
+        cudaMemcpyAsync(transpose_axis_device, &transpose_axis[0], shape_size_, cudaMemcpyHostToDevice,
+                        reinterpret_cast<cudaStream_t>(cuda_stream_)),
+        "cudaMemcpyAsync input_axis failed");
       CalTranspose(count_, gumbels, input_shape_device, transpose_axis_device, shape_size_, transpose_input_addr,
                    reinterpret_cast<cudaStream_t>(cuda_stream_));
       CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
