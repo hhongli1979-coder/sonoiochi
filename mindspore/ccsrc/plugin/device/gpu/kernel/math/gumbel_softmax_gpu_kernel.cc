@@ -26,6 +26,7 @@
 #include "abstract/utils.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/gumbel_softmax_impl.cuh"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/transpose_impl.cuh"
+#include "plugin/device/gpu/hal/device/gpu_common.h"
 
 namespace mindspore {
 namespace kernel {
@@ -54,7 +55,7 @@ bool GumbelSoftmaxGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const
     dim_ = dim;
   }
   if (tau_ < 1e-6) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the value of 'tau' must be positive, but got " << tau;
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the value of 'tau' must be positive, but got " << tau_;
     return false;
   }
 
@@ -191,7 +192,7 @@ std::vector<std::pair<KernelAttr, GumbelSoftmaxGpuKernelMod::GumbelSoftmaxFunc>>
 std::vector<KernelAttr> GumbelSoftmaxGpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;
   (void)std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
-                       [](const std::pair<KernelAttr, DropoutNdFunc> &pair) { return pair.first; });
+                       [](const std::pair<KernelAttr, GumbelSoftmaxFunc> &pair) { return pair.first; });
   return support_list;
 }
 MS_KERNEL_FACTORY_REG(NativeGpuKernelMod, GumbelSoftmax, GumbelSoftmaxGpuKernelMod);
