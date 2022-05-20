@@ -48,6 +48,7 @@
 #include "ops/stack.h"
 #include "ops/ragged_range.h"
 
+using namespace std;
 namespace mindspore {
 namespace abstract {
 std::set<int64_t> GetDependsFormMap(const std::string &prim_name, size_t input_num) {
@@ -84,6 +85,7 @@ std::set<int64_t> GetDependsFormMap(const std::string &prim_name, size_t input_n
   static const auto &kFillV2 = prim::kPrimFillV2->name();
   static const auto &kFractionalAvgPoolGrad = prim::kPrimFractionalAvgPoolGrad->name();
   static const auto &kTransposeNOD = prim::kPrimTransposeNOD->name();
+  static const auto &kSparseFillEmptyRows = prim::kPrimSparseFillEmptyRows->name();
   // Common dynamic shape depends.
   static const PrimShapeDependMap dynamic_shape_depends{{kUnsortedSegmentSum, ShapeSet{2}},
                                                         {kFractionalAvgPoolGrad, ShapeSet{0}},
@@ -114,7 +116,8 @@ std::set<int64_t> GetDependsFormMap(const std::string &prim_name, size_t input_n
                                                         {kReduceSum, ShapeSet{1}},
                                                         {kTruncatedNormal, ShapeSet{0}},
                                                         {kRaggedRange, ShapeSet{0, 1, 2}},
-                                                        {kTransposeNOD, ShapeSet{1}}};
+                                                        {kTransposeNOD, ShapeSet{1}},
+                                                        {kSparseFillEmptyRows, ShapeSet{2}}};
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
