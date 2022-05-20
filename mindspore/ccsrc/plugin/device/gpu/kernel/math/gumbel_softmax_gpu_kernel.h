@@ -50,8 +50,6 @@ class GumbelSoftmaxGpuKernelMod : public NativeGpuKernelMod {
  private:
   void ResetResource() noexcept;
 
-  bool CheckDropOutNdShape();
-
   template <typename T>
   bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                     const std::vector<AddressPtr> &outputs);
@@ -60,25 +58,19 @@ class GumbelSoftmaxGpuKernelMod : public NativeGpuKernelMod {
                        const std::vector<kernel::AddressPtr> &, const std::vector<kernel::AddressPtr> &)>;
 
  private:
-  bool is_null_input_{false};
-  bool states_init_{false};
-  std::vector<size_t> input_shape_;
-  size_t input_elements_{};
-  size_t batches_{1};
-  size_t channels_{1};
-  size_t num_per_channel_{1};
-  float keep_prob_{0.5};
   void *cuda_stream_{nullptr};
-  cudnnHandle_t cudnn_handle_{};
-  curandGenerator_t cu_rand_generator_{nullptr};
-  GumbelSoftmaxFunc kernel_func_{};
-  static std::vector<std::pair<KernelAttr, GumbelSoftmaxFunc>> func_list_;
-
   float tau_ = 1;
   bool hard_ = false;
   int dim_ = -1;
   size_t input_size_ = 0;
+  size_t count_ = 0;
   std::vector<size_t> input_shape_;
+  size_t shape_size_ = 0;
+  cudnnHandle_t cudnn_handle_{};
+  cudnnTensorDescriptor_t input_descriptor_;
+  cudnnTensorDescriptor_t output_descriptor_;
+  GumbelSoftmaxFunc kernel_func_{};
+  static std::vector<std::pair<KernelAttr, GumbelSoftmaxFunc>> func_list_;
 };
 }  // namespace kernel
 }  // namespace mindspore

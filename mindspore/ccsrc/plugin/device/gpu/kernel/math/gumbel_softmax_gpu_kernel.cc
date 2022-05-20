@@ -23,7 +23,7 @@
 #include "include/curand.h"
 #include "mindspore/core/ops/gumbel_softmax.h"
 #include "abstract/utils.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/dropout_nd_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/gumbel_softmax_impl.cuh"
 
 namespace mindspore {
 namespace kernel {
@@ -77,17 +77,24 @@ bool GumbelSoftmaxGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const
     return false;
   }
 
-  float tau_ = get_tau();
-  bool hard_ = get_hard();
-  int dim_ = get_dim();
+  auto kernel_ptr = std::make_shared<ops::GumbelSoftmax>(base_operator->GetPrim());
+
+  float tau_ = kernel_ptr->get_tau();
+  bool hard_ = kernel_ptr->get_hard();
+  int dim_ = kernel_ptr->get_dim();
   if (tau < 1e-6) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', the value of 'tau' must be positive, but got " << tau;
     return false;
   }
 
+  cudnn_handle_ = device::gpu::GPUDeviceManager::GetInstance().GetCudnnHandle();
+  CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnCreateTensorDescriptor(&input_descriptor_),
+                                      "create input_descriptor failed");
+  CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnCreateTensorDescriptor(&output_descriptor_),
+                                      "create output_descriptor failed");
   return Resize(base_operator, inputs, outputs, {});
 }
-
+template <typename T>
 int GumbelSoftmaxGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                       const std::vector<KernelTensorPtr> &outputs,
                                       const std::map<uint32_t, tensor::TensorPtr> &) {
@@ -99,13 +106,23 @@ int GumbelSoftmaxGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, cons
     return false;
   }
   (void)std::transform(input_shape.begin(), input_shape.end(), std::back_inserter(input_shape_), LongToSize);
-  input_size_ = std::accumulate(input_shape_.begin(), input_shape_.end(), 1, std::multiplies<size_t>());
-  input_size_ *= sizeof(T);
+  count_ = std::accumulate(input_shape_.begin(), input_shape_.end(), 1, std::multiplies<size_t>());
+  input_size_ = count_ * sizeof(T);
+
+  shape_size_ = input_shape_.size() * sizeof(size_t);
 
   // InitSizeLists(); ???
   input_size_list_.emplace_back(input_size_);
   output_size_list_.emplace_back(input_size_);
   workspace_size_list_.emplace_back(input_size_);
+  workspace_size_list_.emplace_back(sizeof(curandState));
+  if (!hard_ && dim_ != input_shape_.size() - 1) {
+    workspace_size_list_.emplace_back(shape_size_);
+    workspace_size_list_.emplace_back(shape_size_);
+    workspace_size_list_.emplace_back(shape_size_);
+    workspace_size_list_.emplace_back(input_size_);
+    workspace_size_list_.emplace_back(input_size_);
+  }
   return KRET_OK;
 }
 
@@ -121,25 +138,74 @@ bool GumbelSoftmaxGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inpu
                                              const std::vector<AddressPtr> &outputs) {
   T *input = GetDeviceAddress<T>(inputs, kIndex0);
   T *output = GetDeviceAddress<T>(outputs, kIndex0);
-  bool *mask = GetDeviceAddress<bool>(outputs, kIndex1);
-  auto *rand_f = GetDeviceAddress<float>(workspace, kIndex0);
-  // When keep_prob equal to 0.0, output default to zero, mask default to false.
-  if (keep_prob_ == 0.0) {
-    CHECK_CUDA_RET_WITH_ERROR_NOTRACE(cudaMemset(output, 0, outputs.at(kIndex0)->size),
-                                      "For GumbelSoftmaxGpuKernelMod failed to cudaMemset");
-    // Default zero to be false.
-    CHECK_CUDA_RET_WITH_ERROR_NOTRACE(cudaMemset(mask, 0, outputs.at(kIndex1)->size),
-                                      "For GumbelSoftmaxGpuKernelMod failed to cudaMemset");
-    return true;
+  T *gumbels = GetDeviceAddress<T>(workspace, kIndex0);
+  curandState *devStates = reinterpret_cast<curandState *>(GetDeviceAddress<void *>(workspace, kIndex1));
+
+  // set output to zero
+  CHECK_CUDA_RET_WITH_ERROR_NOTRACE(cudaMemset(output, 0, outputs.at(kIndex0)->size),
+                                    "For GumbelSoftmaxGpuKernelMod failed to cudaMemset");
+  // calculate gumbels, todo::add seed
+  int seed = 0;
+  GumbelForward(seed, input, gumbels, tau_, devStates, count_, output, device_id_,
+                reinterpret_cast<cudaStream_t>(cuda_stream_));
+  if (dim_ < 0) {
+    dim_ += input_shape_.size();
   }
-  CHECK_CURAND_RET_WITH_EXCEPT(curandSetStream(cu_rand_generator_, reinterpret_cast<cudaStream_t>(cuda_stream_)),
-                               "For GumbelSoftmaxGpuKernelMod failed to set stream for generator");
-  // For cu_rand_generator only supports float or double.
-  // To generate random float data for every channel.
-  CHECK_CURAND_RET_WITH_EXCEPT(curandGenerateUniform(cu_rand_generator_, rand_f, channels_),
-                               "For GumbelSoftmaxGpuKernelMod failed to generate uniform");
-  DropoutNDForward(input, mask, output, rand_f, input_elements_, keep_prob_, num_per_channel_, device_id_,
+  if (hard_) {
+    // onehot
+    size_t bound = input_shape_[dim_];
+    size_t outer_size =
+      std::accumulate(input_shape_.begin(), input_shape_.begin() + dim_, 1, std::multiplies<size_t>());
+    size_t inner_size =
+      std::accumulate(input_shape_.begin() + dim_ + 1, input_shape_.end(), 1, std::multiplies<size_t>());
+    TransToOnehotForward(gumbels, bound, outer_size, inner_size, output, device_id_,
+                         reinterpret_cast<cudaStream_t>(cuda_stream_));
+  } else {
+    // softmax
+    const float alpha = 1;
+    const float beta = 0;
+    cudnnSoftmaxAlgorithm_t algo = CUDNN_SOFTMAX_ACCURATE;
+    cudnnSoftmaxMode_t mode = CUDNN_SOFTMAX_MODE_INSTANCE;
+    if (dim_ == input_shape_.size() - 1) {
+      CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnSoftmaxForward(cudnn_handle_, algo, mode, &alpha, input_descriptor_,
+                                                              gumbels, &beta, output_descriptor_, output),
+                                          "cudnnSoftmaxForward failed");
+    } else {
+      std::vector<size_t> transpose_shape = input_shape_;
+      std::vector<size_t> transpose_axis(input_shape_.size());
+      transpose_shape[dim_] = input_shape_[input_shape_.size() - 1];
+      transpose_shape[input_shape_.size() - 1] = input_shape_[dim_];
+      std::iota(transpose_axis.begin(), transpose_axis.end(), 0);
+      transpose_axis[dim_] = input_shape_.size() - 1;
+      transpose_axis[input_shape_.size() - 1] = dim_;
+
+      size_t *input_shape_device = GetDeviceAddress<size_t>(workspace, 2);
+      size_t *transpose_shape_device = GetDeviceAddress<size_t>(workspace, 3);
+      size_t *transpose_axis_device = GetDeviceAddress<size_t>(workspace, 4);
+      T *transpose_input_addr = GetDeviceAddress<T>(workspace, 5);
+      T *transpose_output_addr = GetDeviceAddress<T>(workspace, 6);
+      CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
+                                 cudaMemcpyAsync(input_shape_device, &input_shape_[0], shape_size_,
+                                                 cudaMemcpyHostToDevice, reinterpret_cast<cudaStream_t>(cuda_stream_)),
+                                 "cudaMemcpyAsync input_shape failed");
+      CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
+                                 cudaMemcpyAsync(transpose_shape_device, &transpose_shape[0], shape_size_,
+                                                 cudaMemcpyHostToDevice, reinterpret_cast<cudaStream_t>(cuda_stream_)),
+                                 "cudaMemcpyAsync input_shape failed");
+      CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
+                                 cudaMemcpyAsync(transpose_axis_device, &transpose_axis[0], shape_size_,
+                                                 cudaMemcpyHostToDevice, reinterpret_cast<cudaStream_t>(cuda_stream_)),
+                                 "cudaMemcpyAsync input_axis failed");
+      CalTranspose(count_, gumbels, input_shape_device, transpose_axis_device, shape_size_, transpose_input_addr,
                    reinterpret_cast<cudaStream_t>(cuda_stream_));
+      CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
+        cudnnSoftmaxForward(cudnn_handle_, algo, mode, &alpha, input_descriptor_, transpose_input_addr, &beta,
+                            output_descriptor_, transpose_output_addr),
+        "cudnnSoftmaxForward failed");
+      CalTranspose(count_, transpose_output_addr, transpose_shape_device, transpose_axis_device, shape_size_, output,
+                   reinterpret_cast<cudaStream_t>(cuda_stream_));
+    }
+  }
   return true;
 }
 
