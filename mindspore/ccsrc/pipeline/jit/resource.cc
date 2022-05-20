@@ -231,6 +231,9 @@ BuiltInTypeMap &GetMethodMap() {
        {"hardshrink", std::string("hardshrink")},                          // P.hshrink
        {"one_hot", std::string("one_hot")},                                // P.OneHot
        {"gather_nd", std::string("gather_nd")},                            // P.GatherNd()
+       {"inplace_update", std::string("inplace_update")},                  // P.InplaceUpdate
+       {"inplace_add", std::string("inplace_add")},                        // P.InplaceAdd
+       {"inplace_sub", std::string("inplace_sub")},                        // P.InplaceSub
      }},
     {kObjectTypeRowTensorType,
      {

@@ -38,6 +38,13 @@ struct Sub {
     return lhs - rhs;
   }
 };
+
+struct Update {
+  template <typename T>
+  inline T operator()(const T &lhs, const T &rhs) {
+    return rhs;
+  }
+};
 template <typename T>
 class InplaceOpCpuTypeFunc : public DeprecatedCpuKernelFunc {
  public:
@@ -107,6 +114,7 @@ class InplaceOpCpuTypeFunc : public DeprecatedCpuKernelFunc {
     static std::unordered_map<std::string, TypeComputeFunc> inplaceOpFuncMap = {
       {prim::kPrimInplaceAdd->name(), &InplaceOpCpuTypeFunc<T>::InplaceOp<Add>},
       {prim::kPrimInplaceSub->name(), &InplaceOpCpuTypeFunc<T>::InplaceOp<Sub>},
+      {prim::kPrimInplaceUpdate->name(), &InplaceOpCpuTypeFunc<T>::InplaceOp<Update>},
     };
     if (inplaceOpFuncMap.find(kernel_name_) == inplaceOpFuncMap.end()) {
       MS_LOG(EXCEPTION) << "For 'InplaceOp', only supports operators in " << Unorderedmap2Str(inplaceOpFuncMap)
@@ -152,6 +160,15 @@ static std::map<std::string, std::vector<std::pair<KernelAttr, InplaceOpCpuFuncC
      {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
       InplaceOpCpuFunc<float16>},
    }},
+  {prim::kPrimInplaceUpdate->name(),
+   {
+     {KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
+      InplaceOpCpuFunc<int32_t>},
+     {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+      InplaceOpCpuFunc<float>},
+     {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+      InplaceOpCpuFunc<float16>},
+   }},
 };
 }  // namespace
 
@@ -187,5 +204,6 @@ std::vector<KernelAttr> InPlaceOpCpuKernelMod::GetOpSupport() {
 
 MS_KERNEL_FACTORY_REG_WITH_NAME_PARAM(NativeCpuKernelMod, InplaceAdd, InPlaceOpCpuKernelMod);
 MS_KERNEL_FACTORY_REG_WITH_NAME_PARAM(NativeCpuKernelMod, InplaceSub, InPlaceOpCpuKernelMod);
+MS_KERNEL_FACTORY_REG_WITH_NAME_PARAM(NativeCpuKernelMod, InplaceUpdate, InPlaceOpCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore
