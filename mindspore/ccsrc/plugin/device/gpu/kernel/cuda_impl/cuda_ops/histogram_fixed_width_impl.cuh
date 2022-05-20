@@ -19,7 +19,7 @@
 
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_device_info.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
-#include <cub/device/device_histogram.cuh>
+
 
 template <typename T>
 void CalHistogramFixedWidth(int inputx_num,const T* inputx,const T* inputrange,int32_t* outputs,

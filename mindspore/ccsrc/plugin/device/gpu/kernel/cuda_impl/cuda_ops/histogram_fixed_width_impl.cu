@@ -16,7 +16,7 @@
 
 #include <limits>
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/histogram_fixed_width_impl.cuh"
-
+#include <cub/device/device_histogram.cuh>
 
 template <typename T>
 void CalHistogramFixedWidth(int inputx_num,const T* inputx,const T* inputrange,int32_t* outputs,
