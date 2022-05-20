@@ -20,77 +20,31 @@
 #include "include/cuda_fp16.h"
 
 template <typename T>
-__global__ void GumbelSoftmaxForward(const T *input, bool *mask, T *output, float *rand_f, const size_t num_count,
-                                     const float keep_prob, const float scale, const size_t num_per_chan) {
-  size_t chan_idx;
-  float drop_f;  // used in output calculations. Either 0.0 or 1.0.
-  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < num_count; i += blockDim.x * gridDim.x) {
-    chan_idx = i / num_per_chan;  // get channel index over all samples
-
-    drop_f = rand_f[chan_idx] <= keep_prob;
-    output[i] = static_cast<T>(scale * input[i] * drop_f);
-    mask[i] = static_cast<bool>(drop_f);
-  }
-}
-
-template <>
-__global__ void DropoutNDForwardKernel(const half *input, bool *mask, half *output, float *rand_f,
-                                       const size_t num_count, const float keep_prob, const float scale,
-                                       const size_t num_per_chan) {
-  size_t chan_idx;
-  // To use in output calculations. Acts as a single float mask (either 0.0 or 1.0).
-  float drop_f;
-  // To use to temporarily convert input to float for calculations
-  float input_f;
-  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < num_count; i += blockDim.x * gridDim.x) {
-    // Get channel index over all samples
-    chan_idx = i / num_per_chan;
-    input_f = __half2float(input[i]);
-    drop_f = rand_f[chan_idx] <= keep_prob;
-    output[i] = __float2half(scale * input_f * drop_f);  // convert to half
-    mask[i] = static_cast<bool>(drop_f);
-  }
-}
-
-template <typename T>
-__global__ void UniformRealKernel(int seed, curandState *globalState, T *output, size_t count) {
-  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
-    curand_init(seed, i, 0, &globalState[i]);
-    output[i] = (T)curand_uniform(&globalState[i]);
-  }
-  return;
-}
-
-template <typename T>
-void UniformReal(int seed, int seed2, curandState *globalState, T *output, size_t count, cudaStream_t cuda_stream) {
-  int RNG_seed = 0;
-  std::random_device rd;
-  if (seed2 != 0) {
-    RNG_seed = seed2;
-  } else if (seed != 0) {
-    RNG_seed = seed;
-  } else {
-    RNG_seed = static_cast<int>(rd());
-  }
-  UniformRealKernel<<<GET_BLOCKS(count), GET_THREADS, 0, cuda_stream>>>(RNG_seed, globalState, output, count);
-  return;
-}
-
-template <typename T>
-__global__ void GumbelSoftmaxRealKernel(int seed, T* logits, float tau, curandState *globalState, T *output, size_t count) {
+__global__ void GumbelKernel(int seed, T *logits, float tau, curandState *globalState, T *output, size_t count) {
   for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
     curand_init(seed, i, 0, &globalState[i]);
     output[i] = (T)curand_uniform(&globalState[i]);
     output[i] = -logf(-logf(output[i]));
-    output[i] = (logits[i] + output[i]) /tau;
-    
+    output[i] = (logits[i] + output[i]) / tau;
   }
   return;
 }
+/**
+template <>
+__global__ void GumbelKernel(int seed, double *logits, float tau, curandState *globalState, double *output,
+                             size_t count) {
+  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
+    curand_init(seed, i, 0, &globalState[i]);
+    output[i] = (T)curand_uniform_double(&globalState[i]);
+    output[i] = -log(-log(output[i]));
+    output[i] = (logits[i] + output[i]) / tau;
+  }
+  return;
+}*/
 
 template <typename T>
-void GumbelSoftmaxForward(int seed, const T *logits, T *gumbels, float tau, bool hard, int dim, size_t count, T *output,
-                          cudaStream_t cuda_stream) {
+void GumbelForward(int seed, const T *logits, T *gumbels, float tau, curandState *globalState, size_t count, T *output,
+                   uint32_t device_id, cudaStream_t cuda_stream) {
   int RNG_seed = 0;
   std::random_device rd;
   if (seed != 0) {
@@ -98,18 +52,49 @@ void GumbelSoftmaxForward(int seed, const T *logits, T *gumbels, float tau, bool
   } else {
     RNG_seed = static_cast<int>(rd());
   }
-  // To used to scale output, maintains expected value during training
-  const float scale = 1.f / keep_prob;
-  GumbelSoftmaxForwardKernel<<<CUDA_BLOCKS(device_id, num_count), CUDA_THREADS(device_id), 0, cuda_stream>>>(
-    input, mask, output, rand_f, num_count, keep_prob, scale, num_per_chan);
+
+  GumbelKernel<<<CUDA_BLOCKS(device_id, count), CUDA_THREADS(device_id), 0, cuda_stream>>>(RNG_seed, logits, tau,
+                                                                                           globalState, output, count);
 }
 
-template CUDA_LIB_EXPORT void GumbelSoftmaxForward<float>(const float *logits, float *gumbels, const float tau,
-                                                          const bool hard, const int dim, float *output,
-                                                          cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void GumbelSoftmaxForward<double>(const double *logits, double *gumbels, const float tau,
-                                                           const bool hard, const int dim, double *output,
+template <typename T>
+__global__ void TransToOnehotKernel(const T *input, const size_t bound, const size_t outer_size,
+                                    const size_t inner_size, T *output) {
+  for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < outer_size * inner_size;
+       pos += gridDim.x * blockDim.x) {
+    size_t x = pos / inner_size % outer_size;
+    size_t y = pos % inner_size;
+    S idx = 0;
+    size_t input_offset = x * bound * inner_size + 0 * inner_size + y;
+    T max_data = input[input_offset];
+    for (S i = 1; i < bound; i++) {
+      input_offset = x * bound * inner_size + i * inner_size + y;
+      auto input_data = input[input_offset];
+      idx = input_data > max_data ? i : idx;
+      max_data = input_data > max_data ? input_data : max_data;
+    }
+    output[x * bound * inner_size + idx * inner_size + y] = 1;
+  }
+  return;
+}
+
+template <typename T>
+void TransToOnehotForward(const T *input, const size_t bound, const size_t outer_size, const size_t inner_size,
+                          const T *output, int32_t device_id, cudaStream_t cuda_stream) {
+  TransToOnehotKernel<<<CUDA_BLOCKS(device_id, outer_size), CUDA_THREADS(device_id), 0, cuda_stream>>>(
+    input, bound, outer_size, inner_size, output);
+}
+
+template CUDA_LIB_EXPORT void GumbelForward<float>(int seed, const float *logits, float *gumbels, float tau,
+                                                   curandState *globalState, size_t count, float *output,
+                                                   uint32_t device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void GumbelForward<double>(int seed, const double *logits, double *gumbels, float tau,
+                                                    curandState *globalState, size_t count, double *output,
+                                                    uint32_t device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void GumbelForward<half>(int seed, const half *logits, half *gumbels, float tau,
+                                                  curandState *globalState, size_t count, half *output,
+                                                  uint32_t device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void TransToOnehotForward<double>(const double *x, int32_t device_id,
                                                            cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void GumbelSoftmaxForward<half>(const half *logits, half *gumbels, const float tau,
-                                                         const bool hard, const int dim, half *output,
-                                                         cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void TransToOnehotForward<float>(const float *x, int32_t device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void TransToOnehotForward<half>(const half *x, int32_t device_id, cudaStream_t cuda_stream);

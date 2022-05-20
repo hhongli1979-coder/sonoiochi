@@ -19,10 +19,12 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_device_info.h"
 #include <curand_kernel.h>
 template <typename T>
-CUDA_LIB_EXPORT void GumbelSoftmaxForward(const T *logits, T *gumbels, float tau, bool hard, int dim, size_t count,
-                                          T *output, cudaStream_t cuda_stream);
+CUDA_LIB_EXPORT void GumbelForward(int seed, const T *logits, T *gumbels, float tau, curandState *globalState,
+                                   size_t count, T *output, uint32_t device_id, cudaStream_t cuda_stream);
+// output should set to zero before the opearation
 template <typename T>
-CUDA_LIB_EXPORT void DropoutBackward(const T *dy, const T *mask, T *dx, size_t num_count, float keep_prob,
-                                     cudaStream_t cuda_stream);
+CUDA_LIB_EXPORT void TransToOnehotForward(const T *input, const size_t bound, const size_t outer_size,
+                                          const size_t inner_size, const T *output, int32_t device_id,
+                                          cudaStream_t cuda_stream);
 
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_GUMBEL_SOFTMAX_IMPL_CUH_
