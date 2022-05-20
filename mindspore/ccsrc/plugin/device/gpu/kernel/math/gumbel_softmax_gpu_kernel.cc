@@ -66,7 +66,7 @@ bool GumbelSoftmaxGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const
                                       "create output_descriptor failed");
   return Resize(base_operator, inputs, outputs, {});
 }
-
+template <typename T>
 void GumbelSoftmaxGpuKernelMod::CalInputSize() {
   count_ = std::accumulate(input_shape_.begin(), input_shape_.end(), 1, std::multiplies<size_t>());
   input_size_ = count_ * sizeof(T);
