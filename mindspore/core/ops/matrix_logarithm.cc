@@ -32,13 +32,13 @@ abstract::ShapePtr MatrixLogarithmInferShape(const PrimitivePtr &primitive,
                                              const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
-  auto x_rank = SizeToLong(x_shape.size()); 
+  auto x_rank = SizeToLong(x_shape.size());
   const constexpr int64_t kNumber1 = 1;
   const constexpr int64_t kNumber2 = 2;
   CheckAndConvertUtils::CheckInteger("x rank", x_rank, kGreaterEqual, kNumber2, prim_name);
   CheckAndConvertUtils::Check("row size", x_shape[x_rank - kNumber1], kEqual, x_shape[x_rank -  kNumber2], prim_name);
   CheckAndConvertUtils::CheckInteger("row size", x_shape[x_rank - kNumber1], kGreaterEqual, kNumber2, prim_name);
-  CheckAndConvertUtils::CheckInteger("colum size", x_shape[x_rank - kNumber2], kGreaterEqual, kNumber2, prim_name);
+  CheckAndConvertUtils::CheckInteger("column size", x_shape[x_rank - kNumber2], kGreaterEqual, kNumber2, prim_name);
   std::vector<int64_t> out_shape(x_shape.begin(), x_shape.end());         // 输入与输出shape相同
   return std::make_shared<abstract::Shape>(out_shape);
 }
@@ -56,7 +56,7 @@ TypePtr MatrixLogarithmInferType(const PrimitivePtr &primitive, const std::vecto
 AbstractBasePtr MatrixLogarithmInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                      const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  //定义输入个数的常量值
+  // 定义输入个数的常量值
   const int64_t input_num = 1;
   // 校验输入个数
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
@@ -68,5 +68,5 @@ AbstractBasePtr MatrixLogarithmInfer(const abstract::AnalysisEnginePtr &, const 
 // 宏定义MIND_API_BASE_IMPL 用于注册算子继承关系，REGISTER_PRIMITIVE_EVAL_IMPL  用于注册算子推理函数
 MIND_API_OPERATOR_IMPL(MatrixLogarithm, BaseOperator);
 REGISTER_PRIMITIVE_EVAL_IMPL(MatrixLogarithm, prim::kPrimMatrixLogarithm, MatrixLogarithmInfer, nullptr, true);
-}  // namespace ops;
+}  // namespace ops
 }  // namespace mindspore

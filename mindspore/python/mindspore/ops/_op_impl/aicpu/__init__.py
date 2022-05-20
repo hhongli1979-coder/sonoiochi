@@ -198,4 +198,3 @@ from .segment_sum import _segment_sum_aicpu
 from .scatter_nd_max import _scatter_nd_max_aicpu
 from .conj import _conj_aicpu
 from .matrix_logarithm import _matrix_logarithm_aicpu
-

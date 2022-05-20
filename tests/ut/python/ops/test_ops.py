@@ -2008,7 +2008,7 @@ test_case_math_ops = [
         'desc_bprop': [Tensor([15.0], dtype=mstype.float32)]}),
     ('MatrixLogarithm', {
         'block': MatrixLogarithm(),
-        'desc_inputs': [Tensor(np.array([1 + 2j, 2 + 1j],[4 + 1j, 5 + 2j]).astype(np.complex64))],
+        'desc_inputs': [Tensor(np.array([1 + 2j, 2 + 1j], [4 + 1j, 5 + 2j]).astype(np.complex64))],
         'skip': ['backward']}),
 ]
 

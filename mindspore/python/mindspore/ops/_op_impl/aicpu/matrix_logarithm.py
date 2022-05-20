@@ -28,4 +28,3 @@ matrix_logarithm_op_info = AiCPURegOp("MatrixLogarithm") \
 def _matrix_logarithm_aicpu():
     """"MatrixLogarithm aicpu register"""
     return
-
