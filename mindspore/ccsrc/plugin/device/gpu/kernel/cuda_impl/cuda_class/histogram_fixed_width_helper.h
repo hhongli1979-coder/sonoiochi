@@ -16,6 +16,7 @@
 
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_CLASS_HISTOGRAM_FIXED_WIDTH_HELPER_H_
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_CLASS_HISTOGRAM_FIXED_WIDTH_HELPER_H_
+
 #include <memory>
 #include <string>
 #include <vector>
@@ -132,6 +133,6 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
   std::vector<int64_t> input_range_shape_;
 };
 
-}
-
-}
+}// namespace cukernel
+}// namespace mindspore
+#endif //MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_CLASS_HISTOGRAM_FIXED_WIDTH_HELPER_H_

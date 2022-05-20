@@ -32,7 +32,7 @@ void HistogramFixedWidth::set_nbins(const int32_t nbins) { (void)this->AddAttr(k
 void HistogramFixedWidth::set_dtype(const TypeId dtype) { (void)this->AddAttr(kDType, api::Type::GetType(dtype)); }
 
 int32_t HistogramFixedWidth::get_nbins() const {
-  return GetValue<int32_t>(GetAttr(kNbins));
+  return GetValue<int64_t>(GetAttr(kNbins));
 }
 
 TypeId HistogramFixedWidth::get_dtype() const {
