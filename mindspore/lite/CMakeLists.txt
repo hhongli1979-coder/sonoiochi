@@ -586,7 +586,6 @@ if(ENABLE_NEON)
     add_compile_definitions(ENABLE_NEON)
 endif()
 
-
 if(MSLITE_GPU_BACKEND STREQUAL cuda)
     # add_definitions(-DGPU_CUDA)
     add_compile_definitions(SUPPORT_GPU)
