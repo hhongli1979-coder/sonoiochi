@@ -62,7 +62,6 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
   static std::vector<TypeId> GetAllOutputDeviceTypes(const AnfNodePtr &node);
   // get origin data format select of anf node
   static std::string GetOriginDataFormat(const AnfNodePtr &node);
-  static size_t GetValidOutputNum(const AnfNodePtr &node);
   // get output format select of anf node
   static std::string GetOutputFormat(const AnfNodePtr &node, size_t output_idx);
   // get input format select of anf node

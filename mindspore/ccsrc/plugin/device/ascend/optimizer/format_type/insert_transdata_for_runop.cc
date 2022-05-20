@@ -44,18 +44,6 @@ bool IsDepthwiseCase(const CNodePtr &node, size_t index, const std::string &form
 bool NeedInsertTransDataForOutput(const CNodePtr &node, size_t index, bool is_tuple) {
   const std::set<std::string> formats_need_transdata = {kOpFormat_ND_RNN_BIAS, kOpFormat_FRACTAL_ZN_RNN,
                                                         kOpFormat_C1HWNCoC0, kOpFormat_FRACTAL_ZN_LSTM};
-  size_t valid_output_num;
-  if (is_tuple) {
-    session::KernelWithIndex kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, index);
-    valid_output_num = AnfAlgo::GetValidOutputNum(kernel_with_index.first);
-  } else {
-    valid_output_num = AnfAlgo::GetValidOutputNum(node);
-  }
-
-  if (index >= valid_output_num) {
-    return false;
-  }
-
   auto format = is_tuple ? AnfAlgo::GetPrevNodeOutputFormat(node, index) : AnfAlgo::GetOutputFormat(node, index);
   return formats_need_transdata.count(format) != 0 || IsDepthwiseCase(node, index, format, is_tuple);
 }
