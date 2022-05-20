@@ -118,8 +118,8 @@ bool GumbelSoftmaxGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inpu
                                     "For GumbelSoftmaxGpuKernelMod failed to cudaMemset");
   // calculate gumbels, todo::add seed
   int seed = 0;
-  GumbelForward(seed, input, static_cast<T>(tau_), devStates, count_, gumbels, device_id_,
-                reinterpret_cast<cudaStream_t>(cuda_stream_));
+  T tau = static_cast<T>(tau_);
+  GumbelForward(seed, input, tau, devStates, count_, gumbels, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
   if (hard_) {
     // onehot
     size_t bound = input_shape_[dim_];
