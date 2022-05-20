@@ -22,6 +22,10 @@
 #include "nnacl/int8/fixed_point.h"
 #include "nnacl/int8/quantize.h"
 
+#ifdef ENABLE_NEON
+#include <arm_neon.h>
+#endif
+
 typedef struct ReluXQuantArg {
   QuantArg input_arg;
   QuantArg output_arg;
