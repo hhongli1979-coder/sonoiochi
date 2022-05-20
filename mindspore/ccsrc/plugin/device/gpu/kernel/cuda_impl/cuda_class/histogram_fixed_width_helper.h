@@ -19,9 +19,7 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include <cub/device/device_histogram.cuh>  
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_class/hel per_base.h"
- 
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_class/helper_base.h"
 
 namespace mindspore {
 namespace cukernel {
