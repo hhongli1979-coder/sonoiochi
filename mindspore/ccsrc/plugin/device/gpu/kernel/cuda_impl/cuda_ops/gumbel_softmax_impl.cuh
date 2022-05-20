@@ -25,7 +25,7 @@ CUDA_LIB_EXPORT void GumbelForward(int seed, const T *logits, float tau, curandS
 // output should set to zero before the opearation
 template <typename T>
 CUDA_LIB_EXPORT void TransToOnehotForward(const T *input, const size_t bound, const size_t outer_size,
-                                          const size_t inner_size, const T *output, int32_t device_id,
+                                          const size_t inner_size, T *output, int32_t device_id,
                                           cudaStream_t cuda_stream);
 
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_GUMBEL_SOFTMAX_IMPL_CUH_

@@ -68,7 +68,7 @@ void GumbelForward(int seed, const T *logits,  T tau, curandState *globalState, 
 
 template <typename T>
 void TransToOnehotForward(const T *input, const size_t bound, const size_t outer_size, const size_t inner_size,
-                          const T *output, int32_t device_id, cudaStream_t cuda_stream) {
+                          T *output, int32_t device_id, cudaStream_t cuda_stream) {
   TransToOnehotKernel<<<CUDA_BLOCKS(device_id, outer_size), CUDA_THREADS(device_id), 0, cuda_stream>>>(
     input, bound, outer_size, inner_size, output);
 }
@@ -84,12 +84,12 @@ template CUDA_LIB_EXPORT void GumbelForward<half>(int seed, const half *logits, 
                                                   uint32_t device_id, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void TransToOnehotForward<double>(const double *input, const size_t bound,
                                                            const size_t outer_size, const size_t inner_size,
-                                                           const double *output, int32_t device_id,
+                                                           double *output, int32_t device_id,
                                                            cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void TransToOnehotForward<float>(const float *input, const size_t bound,
                                                           const size_t outer_size, const size_t inner_size,
-                                                          const float *output, int32_t device_id,
+                                                          float *output, int32_t device_id,
                                                           cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void TransToOnehotForward<half>(const half *input, const size_t bound, const size_t outer_size,
-                                                         const size_t inner_size, const half *output, int32_t device_id,
+                                                         const size_t inner_size, half *output, int32_t device_id,
                                                          cudaStream_t cuda_stream);
