@@ -44,7 +44,7 @@ int64_t GumbelSoftmax::get_dim() const {
   return GetValue<int64_t>(value_ptr);
 }
 
-void GumbelSoftmax::Init(const float tau = 1, const bool hard = false, const int64_t dim = -1) {
+void GumbelSoftmax::Init(const float tau, const bool hard, const int64_t dim) {
   auto op_name = this->name();
   this->set_tau(tau);
   this->set_hard(hard);

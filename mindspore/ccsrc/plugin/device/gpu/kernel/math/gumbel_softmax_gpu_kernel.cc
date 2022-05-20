@@ -154,17 +154,14 @@ bool GumbelSoftmaxGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inpu
       T *transpose_input_addr = GetDeviceAddress<T>(workspace, 5);
       T *transpose_output_addr = GetDeviceAddress<T>(workspace, 6);
       CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-        kernel_node_,
         cudaMemcpyAsync(input_shape_device, &input_shape_[0], shape_size_, cudaMemcpyHostToDevice,
                         reinterpret_cast<cudaStream_t>(cuda_stream_)),
         "cudaMemcpyAsync input_shape failed");
       CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-        kernel_node_,
         cudaMemcpyAsync(transpose_shape_device, &transpose_shape[0], shape_size_, cudaMemcpyHostToDevice,
                         reinterpret_cast<cudaStream_t>(cuda_stream_)),
         "cudaMemcpyAsync input_shape failed");
       CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-        kernel_node_,
         cudaMemcpyAsync(transpose_axis_device, &transpose_axis[0], shape_size_, cudaMemcpyHostToDevice,
                         reinterpret_cast<cudaStream_t>(cuda_stream_)),
         "cudaMemcpyAsync input_axis failed");
