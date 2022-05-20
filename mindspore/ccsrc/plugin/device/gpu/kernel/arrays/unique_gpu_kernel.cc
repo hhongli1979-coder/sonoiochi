@@ -75,28 +75,29 @@ bool UniqueGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::v
   return true;
 }
 
-template <typename T, typename S>
 int UniqueGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                const std::vector<KernelTensorPtr> &outputs,
                                const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
   auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost);
   if (ret == KRET_UNKNOWN_OUT_SHAPE) {
     if (input_size_list_.size() != 1) {
-      MS_LOG(EXCEPTION) << "Input size list should be 1, but got " << input_size_list_.size();
+      MS_LOG(ERROR) << "Input size list should be 1, but got " << input_size_list_.size();
+      return KRET_RESIZE_FAILED;
     }
-    auto num_elements = input_size_list_[0] / sizeof(T);
-    size_t workspace_size = num_elements * sizeof(S);
+    size_t in_type_size = GetTypeByte(TypeIdToType(inputs[0]->GetDtype()));
+    size_t out_type_size = GetTypeByte(TypeIdToType(outputs[1]->GetDtype()));
+    auto num_elements = input_size_list_[0] / in_type_size;
+    size_t workspace_size = num_elements * out_type_size;
     work_size_list_.emplace_back(workspace_size);
     work_size_list_.emplace_back(workspace_size);
     output_size_list_.emplace_back(input_size_list_[0]);
-    output_size_list_.emplace_back(num_elements * sizeof(S));
+    output_size_list_.emplace_back(num_elements * out_type_size);
   }
   base_operator_ = base_operator;
   inputs_ = inputs;
   outputs_ = outputs;
   return ret;
 }
-}  // namespace kernel
 
 void UniqueGpuKernelMod::SyncData() {
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream_ptr_)),
@@ -122,5 +123,5 @@ std::vector<KernelAttr> UniqueGpuKernelMod::GetOpSupport() {
 }
 
 MS_KERNEL_FACTORY_REG(NativeGpuKernelMod, Unique, UniqueGpuKernelMod);
-}  // namespace mindspore
+}  // namespace kernel
 }  // namespace mindspore
