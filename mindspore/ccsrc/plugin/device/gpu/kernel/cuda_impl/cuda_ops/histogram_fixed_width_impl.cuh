@@ -21,6 +21,6 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
 
 template <typename T>
-void CalHistogramFixedWidth(size_t size,size_t inputx_num,const T* inputx,const T* inputrange,int32_t* outputs,
-                            const int32_t nbins, const uint32_t &device_id, cudaStream_t cuda_stream);
+void CalHistogramFixedWidth(int inputx_num,const T* inputx,const T* inputrange,int32_t* outputs,
+                            const int32_t nbins, cudaStream_t cuda_stream);
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_HISTOGTAMFIXEDWIDTH_IMPL_CUH_

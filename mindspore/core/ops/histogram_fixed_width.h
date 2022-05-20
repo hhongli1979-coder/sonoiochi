@@ -40,7 +40,7 @@ class MIND_API HistogramFixedWidth : public BaseOperator {
 
   int32_t get_nbins() const;
 
-  TypeId get_output_type() const;
+  TypeId get_dtype() const;
 
 };
 abstract::AbstractBasePtr HistogramFixedWidthInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
