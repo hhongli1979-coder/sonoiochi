@@ -32,6 +32,7 @@ set(MSLITE_EXTEND_RUNTIME_SRC ${MSLITE_EXTEND_RUNTIME_SRC}
 endif()
 
 add_library(mindspore-extendrt SHARED ${MSLITE_EXTEND_RUNTIME_SRC})
+add_dependencies(mindspore-extendrt fbs_inner_src)
 
 add_subdirectory(${CCSRC_DIR}/transform/graph_ir graph_ir)
 add_subdirectory(${CCSRC_DIR}/backend/common/session common_session)
