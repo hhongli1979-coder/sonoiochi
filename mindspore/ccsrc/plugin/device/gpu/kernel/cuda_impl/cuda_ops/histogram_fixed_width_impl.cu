@@ -15,7 +15,6 @@
  */
 
 #include <limits>
-#include <cub/device/device_histogram.cuh>
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/histogram_fixed_width_impl.cuh"
 
 
@@ -33,6 +32,5 @@ void CalHistogramFixedWidth(int inputx_num,const T* inputx,const T* inputrange,i
   cub::DeviceHistogram::HistogramRange(d_temp_storage, temp_storage_bytes,inputx, outputs, num_levels, d_levels, inputx_num,cuda_stream);
   cudaMalloc(&d_temp_storage, temp_storage_bytes);
   cub::DeviceHistogram::HistogramRange(d_temp_storage, temp_storage_bytes,inputx, outputs, num_levels, d_levels, inputx_num,cuda_stream);
-
   return;
 }
