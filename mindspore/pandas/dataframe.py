@@ -292,7 +292,9 @@ class DataFrame(PlanOpMixin):
         if storage_options is not None:
             raise NotImplementedError("mindspore.EagerFrame.to_csv() does not implement storage_options yet")
 
-        if compression == 'zip':
+        compression_type = compression['method'] if isinstance(compression, dict) else compression
+
+        if compression_type == 'zip':
             return self._qc.default_to_pandas(df=self, df_method="to_csv",
                                         path_or_buf=path_or_buf, sep=sep,na_rep=na_rep, float_format=float_format,
                                         columns=columns, header=header, index=index, index_label=index_label,
