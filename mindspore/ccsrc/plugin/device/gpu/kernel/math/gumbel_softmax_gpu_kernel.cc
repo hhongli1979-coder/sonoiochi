@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "plugin/device/gpu/kernel/nn/gumbel_softmax_gpu_kernel.h"
+#include "plugin/device/gpu/kernel/math/gumbel_softmax_gpu_kernel.h"
 #include <functional>
 #include <utility>
 #include <string>
