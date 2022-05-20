@@ -20,7 +20,7 @@
 #include "include/cuda_fp16.h"
 
 template <typename T>
-__global__ void GumbelKernel(int seed, const T *logits, float tau, curandState *globalState, T *output, size_t count) {
+__global__ void GumbelKernel(int seed, const T *logits, T tau, curandState *globalState, T *output, size_t count) {
   for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
     curand_init(seed, i, 0, &globalState[i]);
     output[i] = (T)curand_uniform(&globalState[i]);
@@ -43,7 +43,7 @@ __global__ void GumbelKernel(int seed, double *logits, float tau, curandState *g
 }*/
 
 template <typename T>
-void GumbelForward(int seed, const T *logits,  float tau, curandState *globalState, size_t count, T *output,
+void GumbelForward(int seed, const T *logits,  T tau, curandState *globalState, size_t count, T *output,
                    uint32_t device_id, cudaStream_t cuda_stream) {
   int RNG_seed = 0;
   std::random_device rd;
@@ -88,10 +88,10 @@ void TransToOnehotForward(const T *input, const size_t bound, const size_t outer
 template CUDA_LIB_EXPORT void GumbelForward<float>(int seed, const float *logits, float tau,
                                                    curandState *globalState, size_t count, float *output,
                                                    uint32_t device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void GumbelForward<double>(int seed, const double *logits, float tau,
+template CUDA_LIB_EXPORT void GumbelForward<double>(int seed, const double *logits, double tau,
                                                     curandState *globalState, size_t count, double *output,
                                                     uint32_t device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void GumbelForward<half>(int seed, const half *logits, float tau,
+template CUDA_LIB_EXPORT void GumbelForward<half>(int seed, const half *logits, half tau,
                                                   curandState *globalState, size_t count, half *output,
                                                   uint32_t device_id, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void TransToOnehotForward<double>(const double *input, const size_t bound,
