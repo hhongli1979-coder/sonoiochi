@@ -51,7 +51,9 @@ namespace {
 abstract::ShapePtr HistogramFixedWidthInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
-  auto nbins = GetValue<int64_t>(GetAttr(kNbins));
+  int32_t nbins = GetValue<int64_t>(primitive->GetAttr(kNbins));
+  if (nbins<1) {
+    MS_LOG(ERROR) << "nbins cannot be less than 1 ";}
   return std::make_shared<abstract::Shape>(std::vector<int32_t>(1,nbins));
 }
 
