@@ -32,7 +32,7 @@ void HistogramFixedWidth::set_nbins(const int32_t nbins) { (void)this->AddAttr(k
 void HistogramFixedWidth::set_dtype(const TypeId dtype) { (void)this->AddAttr(kDType, api::Type::GetType(dtype)); }
 
 int32_t HistogramFixedWidth::get_nbins() const {
-  return GetValue<int64_t>(GetAttr(kNbins));
+  return GetValue<int64_t>(GetAttr(kNbins));  
 }
 
 TypeId HistogramFixedWidth::get_dtype() const {
@@ -54,7 +54,8 @@ abstract::ShapePtr HistogramFixedWidthInferShape(const PrimitivePtr &primitive, 
   int32_t nbins = GetValue<int64_t>(primitive->GetAttr(kNbins));
   if (nbins<1) {
     MS_LOG(ERROR) << "nbins cannot be less than 1 ";}
-  return std::make_shared<abstract::Shape>(std::vector<int32_t>(1,nbins));
+  ShapeVector out_shape = std::vector<int64_t>(1,nbins);
+  return std::make_shared<abstract::Shape>(out_shape);
 }
 
 TypePtr HistogramFixedWidthInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
