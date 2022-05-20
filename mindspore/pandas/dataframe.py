@@ -461,6 +461,12 @@ class DataFrame(PlanOpMixin):
         # return final output
         return output_dataframe
 
+    def sub(self, other, axis='columns', level=None, fill_value=None):
+        if level is None:
+            return self._qc.sub(self, other, axis=axis, level=level, fill_value=fill_value)
+        return self._qc.default_to_pandas(df=self, df_method='sub', other=other, axis=axis, level=level,
+                                          fill_value=fill_value)
+
     def rename(self, mapper=None, *, index=None, columns=None, axis=None, copy=True, inplace=False, level=None, errors='ignore'):
         if (mapper != None and (columns != None or index != None)):
             raise TypeError("Cannot specify both 'mapper' and any of 'index' or 'columns'")

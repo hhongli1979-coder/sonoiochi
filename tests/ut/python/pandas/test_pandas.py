@@ -391,6 +391,48 @@ def test_hierarchical_series_min():
         return s
     TESTUTIL.compare(test_hierarchical_series_min_fn, TESTUTIL.create_hierarchical_series)
 
+def test_sub():
+    def test_sub_default(dfs):
+        df1, df2 = dfs
+        return df1.sub(df2)
+
+    def test_sub_axis0(dfs):
+        df1, df2 = dfs
+        return df1.sub(df2, axis=0)
+
+    def test_sub_level0(dfs):
+        df1, df2 = dfs
+        return df1.sub(df2, level=0)
+
+    def test_sub_level1(dfs):
+        df1, df2 = dfs
+        return df1.sub(df2, level=1)
+
+    def test_sub_fill_value1(dfs):
+        df1, df2 = dfs
+        return df1.sub(df2, fill_value=1)
+
+    TESTUTIL.compare(test_sub_default, TESTUTIL.create_two_dfs)
+    TESTUTIL.compare(test_sub_default, TESTUTIL.create_two_dfs_large)
+
+    TESTUTIL.compare(test_sub_default, TESTUTIL.create_two_dfs_with_different_shape)
+    TESTUTIL.compare(test_sub_default, TESTUTIL.create_two_dfs_with_different_index)
+    TESTUTIL.compare(test_sub_default, TESTUTIL.create_df_and_row_series)
+    TESTUTIL.compare(test_sub_default, TESTUTIL.create_df_and_col_series)
+    TESTUTIL.compare(test_sub_default, TESTUTIL.create_df_and_list)
+
+    TESTUTIL.compare(test_sub_fill_value1, TESTUTIL.create_two_dfs_with_different_shape)
+    TESTUTIL.compare(test_sub_fill_value1, TESTUTIL.create_two_dfs_with_different_index)
+
+    TESTUTIL.compare(test_sub_axis0, TESTUTIL.create_two_dfs_with_different_shape)
+    TESTUTIL.compare(test_sub_axis0, TESTUTIL.create_two_dfs_with_different_index)
+    TESTUTIL.compare(test_sub_axis0, TESTUTIL.create_df_and_row_series)
+    TESTUTIL.compare(test_sub_axis0, TESTUTIL.create_df_and_col_series)
+    TESTUTIL.compare(test_sub_axis0, TESTUTIL.create_df_and_list)
+
+    TESTUTIL.compare(test_sub_level0, TESTUTIL.create_df_and_hierarchical_df)
+    TESTUTIL.compare(test_sub_level1, TESTUTIL.create_df_and_hierarchical_df)
+
 def test_align():
     """
     Test align(df1, df2, combine_func)

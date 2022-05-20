@@ -251,6 +251,56 @@ class TestUtil:
                                'C': [2, 2, 1, 3, 3]*100,
                                'D': [1, 1, 1, 3, 3]*100})
         return df
+    def create_two_dfs(self, module):
+        df1 = module.DataFrame({'A': [1, 2, 3, 4],
+                                'B': [5, 6, 7, 8],
+                                'C': [9, 10, 11, 12],
+                                'D': [13, 14, 15, 16]})
+        df2 = module.DataFrame({'A': [1, 2, 3, 4],
+                                'B': [5, 6, 7, 8],
+                                'C': [9, 10, 11, 12],
+                                'D': [13, 14, 15, 16]})
+        return df1, df2
+
+    def create_two_dfs_with_different_shape(self,module):
+        df1 = module.DataFrame({'A': [1, 2, 3, 4],
+                                'B': [5, 6, 7, 8],
+                                'C': [9, 10, 11, 12]})
+        df2 = module.DataFrame({'A': [1, 2, 3],
+                                'B': [4, 5, 6],
+                                'C': [7, 8, 9],
+                                'D': [10, 11, 12]})
+        return df1, df2
+
+    def create_two_dfs_with_different_index(self, module):
+        df1 = module.DataFrame({'A': [1, 2, 3, 4],
+                                'B': [5, 6, 7, 8],
+                                'C': [9, 10, 11, 12],
+                                'D': [13, 14, 15, 16]}, index=[0, 1, 2, 3])
+        df2 = module.DataFrame('A': [1, 2, 3, 4],
+                               'B': [5, 6, 7, 8],
+                               'C': [9, 10, 11, 12],
+                               'D': [13, 14, 15, 16]}, index=[0, 1, 2, 3])
+        return df1, df2
+
+    def create_two_dfs_large(self, module):
+        np.random.seed(100)
+        df1 = module.DataFrame(np.random.randint(1000, size=(1000, 1000)))
+        np.random.seed(200)
+        df2 = moduel.DataDrame(np.random.randint(1000, size=(1000, 1000)))
+        return df1, df2
+
+    def create_df_and_row_series(self, module):
+        df = module.DataDrame({'A': [_ for _ in range(100)],
+                               'B': [_ for _ in range(100, 200, 1)]})
+        series = module.series([_ for _ in range(100)])
+        return df, series
+    
+    def create_df_and_col_series(self, module):
+        df = module.DataDrame({'A': [_ for _ in range(100)],
+                               'B': [_ for _ in range(100, 200, 1)]})
+        series = module.series([1, 2])
+        return df, series
 
     def create_series_range(self, module):
         ser = module.Series(range(1000))

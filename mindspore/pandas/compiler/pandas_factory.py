@@ -210,6 +210,16 @@ class Std:
                                     ddof=self.ddof, numeric_only=self.numeric_only, **self.kwargs)
 
 
+def Sub:
+    def __init__(self, axis='Columns', level=None, fill_value=None):
+        self.axis = axis
+        self.level = level
+        self.fill_value = fill_value
+
+    def __call__(self, df, other):
+        return pandas.DataFrame.sub(df, other, axis=self.axis, level=self.level, fill_value=self.fill_value)
+
+
 class Rename:
     def __init__(self, mapper=None, *, index=None, columns=None, axis=None, copy=True, inplace=False, level=None,
                  errors='ignore'):
