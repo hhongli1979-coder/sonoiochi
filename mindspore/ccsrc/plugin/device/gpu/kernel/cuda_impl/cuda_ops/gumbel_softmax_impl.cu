@@ -37,10 +37,10 @@ __global__ void TransToOnehotKernel(const T *input, const size_t bound, const si
        pos += gridDim.x * blockDim.x) {
     size_t x = pos / inner_size % outer_size;
     size_t y = pos % inner_size;
-    S idx = 0;
+    size_t idx = 0;
     size_t input_offset = x * bound * inner_size + 0 * inner_size + y;
     T max_data = input[input_offset];
-    for (S i = 1; i < bound; i++) {
+    for (size_t i = 1; i < bound; i++) {
       input_offset = x * bound * inner_size + i * inner_size + y;
       auto input_data = input[input_offset];
       idx = input_data > max_data ? i : idx;
