@@ -72,37 +72,31 @@ bool UniqueGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::v
   helper_ptr_->CalMemSize(input_shapes, output_shapes);
   InitSizeLists();
   is_need_retrieve_output_shape_ = true;
-  if (!is_input_dynamic_shape_.has_value()) {
-    bool is_input_dynamic_shape = false;
-    for (const auto &input : inputs) {
-      auto input_shape = input->GetShapeVector();
-      if (std::any_of(input_shape.begin(), input_shape.end(), [](int64_t dim) { return dim < 0; })) {
-        is_input_dynamic_shape = true;
-        break;
-      }
-    }
-    is_input_dynamic_shape_ = is_input_dynamic_shape;
-  }
   return true;
 }
 
+template <typename T, typename S>
 int UniqueGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                const std::vector<KernelTensorPtr> &outputs,
                                const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
-  if (is_input_dynamic_shape_.has_value() && is_input_dynamic_shape_.value()) {
-    DestroyResource();
-    ResetResource();
-    if (!Init(base_operator, inputs, outputs)) {
-      return KRET_RESIZE_FAILED;
+  auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost);
+  if (ret == KRET_UNKNOWN_OUT_SHAPE) {
+    if (input_size_list_.size() != 1) {
+      MS_LOG(EXCEPTION) << "Input size list should be 1, but got " << input_size_list_.size();
     }
-    return 0;
-  } else {
-    base_operator_ = base_operator;
-    inputs_ = inputs;
-    outputs_ = outputs;
-    return 0;
+    auto num_elements = input_size_list_[0] / sizeof(T);
+    size_t workspace_size = num_elements * sizeof(S);
+    work_size_list_.emplace_back(workspace_size);
+    work_size_list_.emplace_back(workspace_size);
+    output_size_list_.emplace_back(input_size_list_[0]);
+    output_size_list_.emplace_back(num_elements * sizeof(S));
   }
+  base_operator_ = base_operator;
+  inputs_ = inputs;
+  outputs_ = outputs;
+  return ret;
 }
+}  // namespace kernel
 
 void UniqueGpuKernelMod::SyncData() {
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream_ptr_)),
@@ -128,5 +122,5 @@ std::vector<KernelAttr> UniqueGpuKernelMod::GetOpSupport() {
 }
 
 MS_KERNEL_FACTORY_REG(NativeGpuKernelMod, Unique, UniqueGpuKernelMod);
-}  // namespace kernel
+}  // namespace mindspore
 }  // namespace mindspore
