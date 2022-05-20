@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ops/softmax.h"
+#include "ops/gumbel_softmax.h"
 #include <string>
 #include <algorithm>
 #include <memory>
