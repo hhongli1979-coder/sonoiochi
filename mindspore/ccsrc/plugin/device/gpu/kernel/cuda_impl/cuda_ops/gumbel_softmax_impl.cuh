@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_GUMBEL_SOFTMAX_IMPL_CUH_
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_device_info.h"
 #include <curand_kernel.h>
+#include <random>
 template <typename T>
 CUDA_LIB_EXPORT void GumbelForward(int seed, const T *logits, T *gumbels, float tau, curandState *globalState,
                                    size_t count, T *output, uint32_t device_id, cudaStream_t cuda_stream);
