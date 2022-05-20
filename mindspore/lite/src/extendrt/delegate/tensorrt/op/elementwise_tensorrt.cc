@@ -220,7 +220,8 @@ nvinfer1::ITensor *ElementWiseTensorRT::AddActivation(nvinfer1::INetworkDefiniti
   }
   nvinfer1::ITensor *activation_out_tensor = nullptr;
   if (activation != schema::ActivationType::ActivationType_NO_ACTIVATION) {
-    auto activation_layer = ActivationTensorRT::AddActivation(network, activation, 0, 0, 0, in_tensor);
+    auto activation_layer =
+      ActivationTensorRT::AddActivation(network, activation, 0, 0, 0, in_tensor, device_id_);
     if (activation_layer == nullptr) {
       MS_LOG(ERROR) << "addActivation for element wise failed";
       return nullptr;

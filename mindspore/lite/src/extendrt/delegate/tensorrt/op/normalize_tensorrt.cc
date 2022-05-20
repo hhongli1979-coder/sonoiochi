@@ -77,7 +77,7 @@ int NormalizeTensorRT::PreprocessInputs(nvinfer1::INetworkDefinition *network) {
 }
 
 int NormalizeTensorRT::RunAsOptPlugin(nvinfer1::INetworkDefinition *network) {
-  auto plugin = std::make_shared<NormalizeOptPlugin>(op_name_, axis_, epsilon_);
+  auto plugin = std::make_shared<NormalizeOptPlugin>(op_name_, axis_, epsilon_, device_id_);
   if (plugin == nullptr) {
     MS_LOG(ERROR) << "create NormalizeOptPlugin failed for " << op_name_;
     return RET_ERROR;

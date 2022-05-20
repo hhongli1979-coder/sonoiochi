@@ -635,6 +635,29 @@ void DeserializeValue(void const **buffer, size_t *buffer_size, void *value, siz
   *buffer_size -= cpy_size;
 }
 
+int ParseData2Vector(const mindspore::MSTensor &ms_tensor, std::vector<float> &dst) {
+  if (ms_tensor.Data() == nullptr) {
+    MS_LOG(ERROR) << "ignore tensor: " << ms_tensor.Name();
+    return RET_ERROR;
+  }
+  dst.resize(ms_tensor.ElementNum());
+  switch (ms_tensor.DataType()) {
+    case DataType::kNumberTypeInt64: {
+      Data2Vector<int64_t>(dst, ms_tensor.Data().get());
+      break;
+    }
+    case DataType::kNumberTypeInt32: {
+      Data2Vector<int>(dst, ms_tensor.Data().get());
+      break;
+    }
+    default: {
+      MS_LOG(ERROR) << ms_tensor.Name() << " has more datatype to parse";
+      return RET_ERROR;
+    }
+  }
+  return RET_OK;
+}
+
 nvinfer1::ITensor *Reshape(nvinfer1::INetworkDefinition *network, nvinfer1::ITensor *input,
                            const std::vector<int64_t> &shape) {
   return Reshape(network, input, ConvertCudaDims(shape));

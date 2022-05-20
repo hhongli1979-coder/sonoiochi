@@ -91,7 +91,7 @@ int ActivationOptPlugin::RunCudaActivation(const nvinfer1::PluginTensorDesc *inp
     }
     case (schema::ActivationType::ActivationType_SWISH): {
       CalSwish(GetDimsVolume(inputDesc[0].dims), static_cast<const float *>(inputs[0]),
-               static_cast<float *>(outputs[0]), stream);
+               static_cast<float *>(outputs[0]), stream, device_id_);
       break;
     }
     default: {

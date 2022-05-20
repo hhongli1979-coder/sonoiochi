@@ -76,7 +76,8 @@ int FullyConnectedTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   }
   // add activation
   if (activation_ != schema::ActivationType::ActivationType_NO_ACTIVATION) {
-    nvinfer1::ILayer *activation_layer = ActivationTensorRT::AddActivation(network, activation_, 0, 0, 0, out_tensor);
+    nvinfer1::ILayer *activation_layer =
+      ActivationTensorRT::AddActivation(network, activation_, 0, 0, 0, out_tensor, device_id_);
     if (activation_layer == nullptr) {
       MS_LOG(ERROR) << "addActivation for matmul failed";
       return RET_ERROR;
