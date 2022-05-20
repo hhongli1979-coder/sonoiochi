@@ -240,14 +240,12 @@ size_t DataQueueMgr::Capacity(const std::string &channel_name) {
 
 bool PopDataFromDataQueue(const AnfNodePtr &data_kernel) {
   auto queue_name = common::AnfAlgo::GetNodeAttr<std::string>(data_kernel, "shared_name");
-
   device::DataQueueMgr &buf_mgr = device::DataQueueMgr::GetInstance();
   auto ret = buf_mgr.OpenDynamicBufQueue(queue_name);
   MS_EXCEPTION_IF_CHECK_FAIL(ret == device::BlockQueueStatus_T::SUCCESS, "Open dynamic data queue failed");
   std::vector<device::DataQueueItem> data;
   auto kernel_info = dynamic_cast<device::KernelInfo *>(data_kernel->kernel_info());
   buf_mgr.Front(queue_name, &data);
-
   buf_mgr.Pop(queue_name);
   std::vector<std::shared_ptr<device::DeviceAddress>> device_tensors;
   for (auto &device_tensor : kernel_info->output_address_list()) {
@@ -266,7 +264,7 @@ bool PopDataFromDataQueue(const AnfNodePtr &data_kernel) {
     output_size_list.push_back(data[i].data_len_);
     std::vector<size_t> shape;
     std::transform(data[i].shapes_.begin(), data[i].shapes_.end(), std::back_inserter(shape), LongToSize);
-    MS_LOG_WARNING << "updated shape:" << shape;
+    kernel_info->SetOutputAddr(device_tensors[i], i);
     shapes.push_back(shape);
     types.push_back(common::AnfAlgo::GetOutputInferDataType(data_kernel, i));
   }

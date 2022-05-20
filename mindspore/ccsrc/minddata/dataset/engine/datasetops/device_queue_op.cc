@@ -837,6 +837,7 @@ Status DeviceQueueOp::SendDataToAscendDynamic() {
         data_item.data_len_ = static_cast<size_t>(i->SizeInBytes());
         data_item.shapes_ = i->shape().AsVector();
         data_item.data_ptr_ = const_cast<void *>((const void *)(i->GetBuffer()));
+        data_item.data_type_ = i->type().ToString();
         items.push_back(data_item);
       }
 

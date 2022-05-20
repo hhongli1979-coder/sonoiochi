@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/ascend/hal/device/ascend_data_queue.h"
+#include "plugin/device/ascend/hal/device/ascend_kernel_runtime.h"
 #include "utils/log_adapter.h"
 namespace mindspore {
 namespace device {
@@ -25,8 +26,10 @@ void CheckRtRetWithError(rtError_t error, const std::string &msg){
 }
 
 AscendDataQueueDynamic::AscendDataQueueDynamic(const size_t capacity) : DataQueue(capacity), stream_(0), node_info_(nullptr) {
-  CheckRtRetWithError(rtStreamCreate(&stream_, 0), "Cuda Create Stream Failed");
+  auto context_key = device_context_->device_context_key();
+  auto runtime_instance = dynamic_cast<ascend::AscendKernelRuntime *>(device::KernelRuntimeManager::Instance().GetKernelRuntime(context_key.device_name_, context_key.device_id_));
   node_info_ = std::make_unique<NodeInfo[]>(capacity);
+  stream_ = runtime_instance->compute_stream();
 }
 
 BlockQueueStatus_T AscendDataQueueDynamic::Push(std::vector<DataQueueItem> data) {
@@ -37,15 +40,16 @@ BlockQueueStatus_T AscendDataQueueDynamic::Push(std::vector<DataQueueItem> data)
       return ERROR_INPUT;
     }
     void *addr = device_context_->AllocateMemory(item.data_len_);
+    if (addr == nullptr){
+      MS_LOG(ERROR) << "Allocate device memory of data queue failed";
+    }
     CheckRtRetWithError(rtMemcpyAsync(addr, item.data_len_, item.data_ptr_, item.data_len_, RT_MEMCPY_HOST_TO_DEVICE, stream_), "Rt Memcpy Error");
     item.device_addr_ = addr;
   }
-  CheckRtRetWithError(rtStreamSynchronize(stream_), "Call rtStreamSynchronize error.");
-
+  CheckRtRetWithError(rtStreamSynchronize(stream_), "Call runtime rtStreamSynchronize failed");
   node_info_[tail_].data_ = data;
   tail_ = (tail_ + 1) % (capacity_);
   ++size_;
-  MS_LOG_WARNING << "wyann push data to dynamic queue: " << data[0].data_len_;
   return SUCCESS;
 }
 
@@ -64,19 +68,7 @@ BlockQueueStatus_T AscendDataQueueDynamic::Pop() {
 }
 
 bool AscendDataQueueDynamic::Destroy() {
-  if (stream_ != nullptr) {
-    auto ret = rtStreamDestroy(stream_);
-    if (ret == RT_ERROR_NONE) {
-      MS_LOG_WARNING << "data queue stream destoryed";
-      stream_ = nullptr; 
-      return true;
-    } else {
-      MS_LOG(EXCEPTION) << "Call rtStreamDestroy, ret[" << ret << "]";
-      return false;
-    }
-  }
   return true;
-  
 }
 
 

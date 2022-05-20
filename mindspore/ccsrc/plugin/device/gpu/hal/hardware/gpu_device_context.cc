@@ -185,6 +185,7 @@ void GPUDeviceContext::Destroy() {
 }
 
 void *GPUDeviceContext::AllocateMemory(size_t size) const {
+  std::lock_guard<std::mutex> locker(alloc_mem_mutex_);
   MS_EXCEPTION_IF_NULL(mem_manager_);
   if (!BindDeviceToCurrentThread()) {
     return nullptr;

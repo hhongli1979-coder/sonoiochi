@@ -75,11 +75,9 @@ std::vector<std::shared_ptr<kernel::KernelBuildInfo>> GetNextDynamicDesc::GetKer
   std::vector<string> output_format;
   std::vector<TypeId> output_type;
   for (size_t idx = 0; idx < output_num; ++idx) {
-      
     auto data_type = common::AnfAlgo::GetOutputInferDataType(kernel_node, idx);
     output_type.push_back(data_type);
     output_format.push_back(kOpFormat_DEFAULT);
-
   }
   auto builder = KernelBuildInfo::KernelBuildInfoBuilder();
   builder.SetOutputsFormat(output_format);
