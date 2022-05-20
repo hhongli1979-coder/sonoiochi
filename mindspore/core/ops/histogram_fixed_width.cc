@@ -41,7 +41,7 @@ TypeId HistogramFixedWidth::get_dtype() const {
   return type_ptr->type_id();
 }
 
-void HistogramFixedWidth::Init(const int32_t nbins,const TypeId dtype=kNumberTypeInt32) {
+void HistogramFixedWidth::Init(const int32_t nbins,const TypeId dtype) {
   auto op_name = this->name();
   if (nbins<1) {
     MS_LOG(ERROR) << "nbins cannot be less than 1 ";}
@@ -53,7 +53,7 @@ namespace {
 abstract::ShapePtr HistogramFixedWidthInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
-  auto nbins = GetValue<int32_t>(GetAttr("nbins"));
+  auto nbins = GetValue<int32_t>(GetAttr(kNbins));
   return std::make_shared<abstract::Shape>(std::vector<int32_t>(1,nbins));
 }
 
@@ -66,7 +66,7 @@ TypePtr HistogramFixedWidthInferType(const PrimitivePtr &prim, const std::vector
   CheckAndConvertUtils::CheckTensorTypeValid("x", input_args[0]->BuildType(), valid_types, prim->name());
   CheckAndConvertUtils::CheckTensorTypeValid("range", input_args[1]->BuildType(), valid_types, prim->name());
   TypePtr y_dtype = kInt32;
-  return y_dtype
+  return y_dtype;
 }
 }  // namespace
 
