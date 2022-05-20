@@ -20,6 +20,7 @@
 #include <string>
 #include <vector>
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_class/helper_base.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/histogram_fixed_width_impl.cuh"
 
 namespace mindspore {
 namespace cukernel {
