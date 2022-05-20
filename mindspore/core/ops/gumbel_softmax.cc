@@ -29,7 +29,7 @@ namespace mindspore {
 namespace ops {
 void GumbelSoftmax::set_tau(const float &tau) { (void)this->AddAttr(kTau, api::MakeValue(tau)); }
 void GumbelSoftmax::set_hard(const bool &hard) { (void)this->AddAttr(kHard, api::MakeValue(hard)); }
-void GumbelSoftmax::set_dim(const int &dim) { (void)this->AddAttr(kDim, api::MakeValue(dim)); }
+void GumbelSoftmax::set_dim(const int64_t &dim) { (void)this->AddAttr(kDim, api::MakeValue(dim)); }
 
 float GumbelSoftmax::get_tau() const {
   auto value_ptr = GetAttr(kTau);
@@ -39,12 +39,12 @@ bool GumbelSoftmax::get_hard() const {
   auto value_ptr = GetAttr(kHard);
   return GetValue<bool>(value_ptr);
 }
-int GumbelSoftmax::get_dim() const {
+int64_t GumbelSoftmax::get_dim() const {
   auto value_ptr = GetAttr(kDim);
-  return GetValue<int>(value_ptr);
+  return GetValue<int64_t>(value_ptr);
 }
 
-void GumbelSoftmax::Init(const float tau = 1, const bool hard = false, const int dim = -1) {
+void GumbelSoftmax::Init(const float tau = 1, const bool hard = false, const int64_t dim = -1) {
   auto op_name = this->name();
   this->set_tau(tau);
   this->set_hard(hard);

@@ -61,7 +61,7 @@ class GumbelSoftmaxGpuKernelMod : public NativeGpuKernelMod {
   void *cuda_stream_{nullptr};
   float tau_ = 1;
   bool hard_ = false;
-  int dim_ = -1;
+  size_t dim_ = 0;
   size_t input_size_ = 0;
   size_t count_ = 0;
   std::vector<size_t> input_shape_;

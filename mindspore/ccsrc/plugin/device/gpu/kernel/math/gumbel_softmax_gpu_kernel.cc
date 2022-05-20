@@ -47,7 +47,12 @@ bool GumbelSoftmaxGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const
 
   float tau_ = kernel_ptr->get_tau();
   bool hard_ = kernel_ptr->get_hard();
-  int dim_ = kernel_ptr->get_dim();
+  int64_t dim = kernel_ptr->get_dim();
+  if (dim < 0) {
+    dim_ = dim + input_shape_.size();
+  } else {
+    dim_ = dim;
+  }
   if (tau < 1e-6) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', the value of 'tau' must be positive, but got " << tau;
     return false;
@@ -114,9 +119,6 @@ bool GumbelSoftmaxGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inpu
   int seed = 0;
   GumbelForward(seed, input, static_cast<T>(tau_), devStates, count_, gumbels, device_id_,
                 reinterpret_cast<cudaStream_t>(cuda_stream_));
-  if (dim_ < 0) {
-    dim_ += input_shape_.size();
-  }
   if (hard_) {
     // onehot
     size_t bound = input_shape_[dim_];
