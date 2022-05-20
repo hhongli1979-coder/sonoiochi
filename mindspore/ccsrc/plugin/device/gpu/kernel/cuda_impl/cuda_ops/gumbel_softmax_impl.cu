@@ -43,21 +43,6 @@ __global__ void GumbelKernel(int seed, double *logits, float tau, curandState *g
 }*/
 
 template <typename T>
-void GumbelForward(int seed, const T *logits,  T tau, curandState *globalState, size_t count, T *output,
-                   uint32_t device_id, cudaStream_t cuda_stream) {
-  int RNG_seed = 0;
-  std::random_device rd;
-  if (seed != 0) {
-    RNG_seed = seed;
-  } else {
-    RNG_seed = static_cast<int>(rd());
-  }
-
-  GumbelKernel<<<CUDA_BLOCKS(device_id, count), CUDA_THREADS(device_id), 0, cuda_stream>>>(RNG_seed, logits, tau,
-                                                                                           globalState, output, count);
-}
-
-template <typename T>
 __global__ void TransToOnehotKernel(const T *input, const size_t bound, const size_t outer_size,
                                     const size_t inner_size, T *output) {
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < outer_size * inner_size;
@@ -76,6 +61,21 @@ __global__ void TransToOnehotKernel(const T *input, const size_t bound, const si
     output[x * bound * inner_size + idx * inner_size + y] = 1;
   }
   return;
+}
+
+template <typename T>
+void GumbelForward(int seed, const T *logits,  T tau, curandState *globalState, size_t count, T *output,
+                   uint32_t device_id, cudaStream_t cuda_stream) {
+  int RNG_seed = 0;
+  std::random_device rd;
+  if (seed != 0) {
+    RNG_seed = seed;
+  } else {
+    RNG_seed = static_cast<int>(rd());
+  }
+
+  GumbelKernel<<<CUDA_BLOCKS(device_id, count), CUDA_THREADS(device_id), 0, cuda_stream>>>(RNG_seed, logits, tau,
+                                                                                           globalState, output, count);
 }
 
 template <typename T>
