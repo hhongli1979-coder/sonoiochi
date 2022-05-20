@@ -81,7 +81,6 @@ void GraphAdapter::UpdateForwardOutputInBpropGraph(const KernelGraphPtr &graph) 
   // Update ValueNode device address
   for (auto &value_node : graph->graph_value_nodes()) {
     MS_EXCEPTION_IF_NULL(value_node);
-
     auto tensor = GetTensorFromValueNode(value_node);
     if (tensor == nullptr) {
       continue;
@@ -89,7 +88,9 @@ void GraphAdapter::UpdateForwardOutputInBpropGraph(const KernelGraphPtr &graph) 
 
     auto device_sync = tensor->device_address();
     if (device_sync == nullptr) {
-      MS_LOG(WARNING) << "tensor device address is null";
+      if (tensor->is_forward_output()) {
+        MS_LOG(WARNING) << "Forward output " << tensor->ToString() << " device address is null";
+      }
       continue;
     }
 
@@ -103,7 +104,8 @@ void GraphAdapter::UpdateForwardOutputInBpropGraph(const KernelGraphPtr &graph) 
     MS_EXCEPTION_IF_NULL(old_address[0]);
     device_address->set_original_ref_count(old_address[0]->original_ref_count());
     device_address->ResetRefCount();
-
+    MS_LOG(DEBUG) << "Forward output " << value_node->DebugString() << " address " << device_address.get()
+                  << " ref_count " << device_address->ref_count();
     device_address->SetNodeIndex(value_node, 0);
     runtime::DeviceTensorStore::GetInstance().Insert(front_node.get(), device_address);
   }
@@ -168,6 +170,8 @@ void GraphAdapter::GenerateRefCountForBpropValueNode(const KernelGraphPtr &graph
       if (device_sync != nullptr) {
         device_sync->IncreaseOriginalRefCount();
         device_sync->ResetRefCount();
+        MS_LOG(DEBUG) << "Tensor " << forward_output_tensor->ToString() << " device address " << device_sync.get()
+                      << " ref_cout " << device_sync->ref_count() << " after increase";
       } else {
         MS_LOG(WARNING) << "The device_address of forward output value node " << forward_output_tensor->ToString()
                         << " is null";

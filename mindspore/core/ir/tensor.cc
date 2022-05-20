@@ -783,7 +783,7 @@ std::string Tensor::ToStringInternal(size_t limit_size) const {
   if (is_parameter_) {
     buf << ", name=" << param_info_->name();
   }
-  buf << ")";
+  buf << " id=" << id_ << ")";
   return buf.str();
 }
 
