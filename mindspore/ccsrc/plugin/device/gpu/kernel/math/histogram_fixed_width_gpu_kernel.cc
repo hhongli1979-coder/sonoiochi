@@ -28,7 +28,7 @@ std::unique_ptr<cukernel::GpuKernelHelperBase> CreateHistogramFixedWidthKernelPt
 using HistogramFixedWidthPtrCreatorFunc =
   std::function<std::unique_ptr<cukernel::GpuKernelHelperBase>(const std::string &, const uint32_t &)>
 
-const std::vector<std::pair<KernelAttr, HistogramFixedWidthGpuKernelModPtrCreatorFunc>> kernel_attr = {
+const std::vector<std::pair<KernelAttr, HistogramFixedWidthPtrCreatorFunc>> kernel_attr = {
   {KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
    CreateHistogramFixedWidthKernelPtr<int32_t>},
   {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeInt32),
@@ -62,11 +62,11 @@ bool HistogramFixedWidthGpuKernelMod::Init(const BaseOperatorPtr &base_operator,
     return false;
   }
   if (!is_match) {
-  MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel data type: " << kernel_attr;
+  MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel data type: " << kernel_ptr;
   return false;
 }
 
-  attr_ptr_->nbins = kernel_ptr->get_axis();
+  attr_ptr_->nbins = kernel_ptr->get_nbins();
   helper_ptr_ = std::move(kernel_attr[index].second(kernel_name_, device_id_));
   helper_ptr_->SetKernelParam(attr_ptr_);
 
