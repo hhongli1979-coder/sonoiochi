@@ -923,6 +923,8 @@ void MindRTBackend::RunGraphIntergated(const ActorInfo &actor_info, const GraphC
     if (!graph->has_flag(kFlagGraphCompiled)) {
       graph_compiler_->CompileGraphImpl(graph, graph_compiler_info.device_contexts_.front());
       graph->CacheGraphOutputToFrontNodeWithIndex({graph->output()}, graph->front_outputs());
+      // Clear front outputs
+      graph->set_front_outputs({});
       // Transform graph to actor DAG, and schedule the actor DAG.
       const auto &actor_set = runtime::GraphScheduler::GetInstance().Transform(graph_compiler_info);
       runtime::GraphScheduler::GetInstance().Schedule(actor_set);
