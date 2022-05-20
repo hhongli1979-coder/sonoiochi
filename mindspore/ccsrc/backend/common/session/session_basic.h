@@ -127,7 +127,7 @@ class BACKEND_EXPORT SessionBasic : public std::enable_shared_from_this<SessionB
   bool CreateCNodeOfKernelGraph(const AnfNodePtr &node, KernelGraph *graph);
 
   std::shared_ptr<KernelGraph> ConstructKernelGraph(const AnfNodePtrList &lst, const AnfNodePtrList &outputs,
-                                                    DeviceType device_target = DeviceType::kUnknown,
+                                                    DeviceType device_target = DeviceType::Unknown,
                                                     bool common_opt = true);
   std::shared_ptr<KernelGraph> ConstructKernelGraph(const FuncGraphPtr &func_graph,
                                                     std::vector<KernelGraphPtr> *all_out_graph,

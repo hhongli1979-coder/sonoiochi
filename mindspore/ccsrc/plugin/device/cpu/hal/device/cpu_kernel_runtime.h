@@ -46,7 +46,7 @@ class CPUKernelRuntime : public KernelRuntime {
   void IncreaseSummaryRefCount(const session::NamedSummaryOutputs &summary_outputs);
   void DecreaseSummaryRefCount(const session::NamedSummaryOutputs &summary_outputs);
   bool RunDynamicKernelAsync(const session::KernelGraph &graph) override { return true; }
-  DeviceType GetTargetDeviceType() const override { return DeviceType::kCPU; };
+  DeviceType GetTargetDeviceType() const override { return DeviceType::CPU; };
 
  protected:
   bool SyncStream() override { return true; };

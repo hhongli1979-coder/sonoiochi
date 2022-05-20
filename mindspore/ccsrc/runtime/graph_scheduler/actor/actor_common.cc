@@ -175,10 +175,10 @@ bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_
 
   if (dst_device_tensor->GetDeviceType() == src_device_tensor->GetDeviceType()) {
     return dst_device_tensor->SyncDeviceToDevice(src_device_tensor);
-  } else if (src_device_tensor->GetDeviceType() == device::DeviceType::kCPU) {
+  } else if (src_device_tensor->GetDeviceType() == device::DeviceType::CPU) {
     // CPU device tensor copy to other device tensor.
     return dst_device_tensor->SyncHostToDevice(copy_size, src_device_tensor->GetPtr());
-  } else if (dst_device_tensor->GetDeviceType() == device::DeviceType::kCPU) {
+  } else if (dst_device_tensor->GetDeviceType() == device::DeviceType::CPU) {
     // Other device tensor copy to CPU device tensor.
     return src_device_tensor->SyncDeviceToHost(copy_size, dst_device_tensor->GetMutablePtr());
   } else {

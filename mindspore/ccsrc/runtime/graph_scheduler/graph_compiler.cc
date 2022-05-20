@@ -436,7 +436,7 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
   session_->SetInputNodeUsage(graph, manager);
   graph->SetOptimizerFlag();
 
-  if (run_mode == device::RunMode::kUnknown) {
+  if (run_mode == device::RunMode::Unknown) {
     auto run_mode = device_context->GetRunMode(graph);
     graph->set_run_mode(run_mode);
   }
@@ -486,7 +486,7 @@ GraphId GraphCompiler::CompileWholeGraphForGraphRunMode(const FuncGraphPtr &func
   }
 
   // set executing sink true in graph mode
-  root_graph->set_run_mode(device::RunMode::kGraphMode);
+  root_graph->set_run_mode(device::RunMode::GraphMode);
   root_graph->set_is_loop_count_sink(true);
 
   // Unify the MindIR, must be before of the graph optimization.
@@ -593,11 +593,11 @@ GraphId GraphCompiler::CompileGraph(const session::OpRunInfo &op_run_info, bool 
   MS_EXCEPTION_IF_NULL(session_);
   KernelGraphPtr graph =
     session_->ConstructSingleOpGraph(op_run_info, op_run_info.input_tensors, op_run_info.tensor_mask,
-                                     device_context->GetDeviceType() == device::DeviceType::kAscend);
+                                     device_context->GetDeviceType() == device::DeviceType::Ascend);
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(device_context);
 
-  graph->set_run_mode(device::RunMode::kKernelMode);
+  graph->set_run_mode(device::RunMode::KernelMode);
   graph->set_is_from_single_op(true);
   // session_ is SessionBasic, AscendUnifyMindIR has not been executed.
   device_context->UnifyMindIR(graph);
