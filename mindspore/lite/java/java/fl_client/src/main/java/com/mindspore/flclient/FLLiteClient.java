@@ -67,8 +67,8 @@ public class FLLiteClient {
     private int trainDataSize;
     private double dpEps = 100d;
     private double dpDelta = 0.01d;
-    private FLParameter flParameter = FLParameter.getInstance();
-    private LocalFLParameter localFLParameter = LocalFLParameter.getInstance();
+    private FLParameter flParameter;
+    private LocalFLParameter localFLParameter;
     private SecureProtocol secureProtocol = new SecureProtocol();
     private String nextRequestTime;
     private Client client;
@@ -82,9 +82,12 @@ public class FLLiteClient {
     /**
      * Defining a constructor of teh class FLLiteClient.
      */
-    public FLLiteClient() {
-        flCommunication = FLCommunication.getInstance();
-        client = ClientManager.getClient(flParameter.getFlName());
+    public FLLiteClient(FLCommunication flCommunication, Client client,
+                        FLParameter flParameter, LocalFLParameter localFLParameter) {
+        this.flCommunication = flCommunication;
+        this.client = client;
+        this.flParameter = flParameter;
+        this.localFLParameter = localFLParameter;
     }
 
     private int setGlobalParameters(ResponseFLJob flJob) {
@@ -167,6 +170,15 @@ public class FLLiteClient {
         }
         return 0;
     }
+
+    /**
+     * set retCode returned by server.
+     *
+     */
+    public void setRetCode(int retCode) {
+        this.retCode = retCode;
+    }
+
 
     /**
      * Obtain retCode returned by server.
@@ -324,14 +336,9 @@ public class FLLiteClient {
         return status;
     }
 
-    private FLClientStatus trainLoop() {
+    public FLClientStatus trainLoop() {
         retCode = ResponseCode.SUCCEED;
-        status = Common.initSession(flParameter.getTrainModelPath());
-        if (status == FLClientStatus.FAILED) {
-            retCode = ResponseCode.RequestError;
-            return status;
-        }
-        retCode = ResponseCode.SUCCEED;
+        status = FLClientStatus.SUCCESS;
         LOGGER.info("[train] train in " + flParameter.getFlName());
         LOGGER.info("[train] lr for client is: " + localFLParameter.getLr());
         Status tag = client.setLearningRate(localFLParameter.getLr());
@@ -345,19 +352,6 @@ public class FLLiteClient {
             failed("[train] unsolved error code in <client.trainModel>", ResponseCode.RequestError);
         }
         client.saveModel(flParameter.getTrainModelPath());
-        Common.freeSession();
-        return status;
-    }
-
-    /**
-     * Define the training process.
-     *
-     * @return the status code corresponding to the response message.
-     */
-    public FLClientStatus localTrain() {
-        LOGGER.info("[train] ====================================global train epoch " + iteration +
-                "====================================");
-        status = trainLoop();
         return status;
     }
 
@@ -449,16 +443,8 @@ public class FLLiteClient {
     }
 
     public Map<String, float[]> getFeatureMap() {
-        Map<String, float[]> featureMap = new HashMap<>();
-        status = Common.initSession(flParameter.getTrainModelPath());
-        if (status == FLClientStatus.FAILED) {
-            Common.freeSession();
-            retCode = ResponseCode.RequestError;
-            return new HashMap<>();
-        }
         List<MSTensor> features = client.getFeatures();
-        featureMap = CommonUtils.convertTensorToFeatures(features);
-        Common.freeSession();
+        Map<String, float[]> featureMap = CommonUtils.convertTensorToFeatures(features);
         return featureMap;
     }
 
@@ -597,28 +583,13 @@ public class FLLiteClient {
 
 
     private FLClientStatus evaluateLoop() {
-        client.free();
-        status = FLClientStatus.SUCCESS;
-        retCode = ResponseCode.SUCCEED;
-
-        float acc = 0;
-        if (localFLParameter.getServerMod().equals(ServerMod.HYBRID_TRAINING.toString())) {
-            LOGGER.info("[evaluate] evaluateModel by " + localFLParameter.getServerMod());
-            client.initSessionAndInputs(flParameter.getInferModelPath(), flParameter.getInputShape());
-            LOGGER.info("[evaluate] modelPath: " + flParameter.getInferModelPath());
-            acc = client.evalModel();
-        } else {
-            LOGGER.info("[evaluate] evaluateModel by " + localFLParameter.getServerMod());
-            client.initSessionAndInputs(flParameter.getTrainModelPath(), flParameter.getInputShape());
-            LOGGER.info("[evaluate] modelPath: " + flParameter.getTrainModelPath());
-            acc = client.evalModel();
-        }
+        float acc = client.evalModel();
         if (Float.isNaN(acc)) {
             failed("[evaluate] unsolved error code in <evalModel>: the return acc is NAN", ResponseCode.RequestError);
-            return status;
+            return FLClientStatus.FAILED;
         }
         LOGGER.info("[evaluate] evaluate acc: " + acc);
-        return status;
+        return FLClientStatus.SUCCESS;
     }
 
     private void failed(String log, int retCode) {
@@ -650,7 +621,8 @@ public class FLLiteClient {
         LOGGER.info("==========set input===========");
 
         // train
-        dataSize = client.initDataSets(flParameter.getDataMap()).get(RunType.TRAINMODE);
+        Map<RunType, Integer> dataSetInfo = client.initDataSets(flParameter.getDataMap());
+        dataSize = dataSetInfo.get(RunType.TRAINMODE);
         if (dataSize <= 0) {
             retCode = ResponseCode.RequestError;
             return -1;

@@ -78,7 +78,7 @@ class TestMobileTrain(BaseCase):
                            "--ssl_protocol={}  --deploy_env={} --domain_name={} --cert_path={} " \
                            "--server_num={} --client_num={} --use_elb={} --thread_num={} --server_mode={} " \
                            "--batch_size={} --task={}" \
-            .format(self.server_path, self.ld_library_path, self.frame_jar_path, self.case_jar_path,
+            .format(self.server_path, self.lite_lib_path, self.frame_jar_path, self.case_jar_path,
                     self.train_dataset, "null", "null", "null", FLNAME, self.train_model_path,
                     self.infer_model_path, self.ssl_protocol, self.deploy_env, self.domain_name,
                     self.cert_path, self.server_num, self.client_num, self.use_elb, self.thread_num,
@@ -116,7 +116,7 @@ class TestMobileTrain(BaseCase):
         self.start_server()
         self.wait_cluster_ready(out_time=30)
         self.start_client()
-        self.check_client_result(out_time=30)
+        self.check_client_result(out_time=300)
 
 
 @pytest.mark.fl_cluster
@@ -155,7 +155,7 @@ class TestMobileInference(BaseCase):
                            "--ssl_protocol={}  --deploy_env={} --domain_name={} --cert_path={} " \
                            "--server_num={} --client_num={} --use_elb={} --thread_num={} --server_mode={} " \
                            "--batch_size={} --task={}" \
-            .format(self.server_path, self.ld_library_path, self.frame_jar_path, self.case_jar_path,
+            .format(self.server_path, self.lite_lib_path, self.frame_jar_path, self.case_jar_path,
                     self.train_dataset, self.test_dataset, "null", "null",
                     FLNAME, self.train_model_path, self.infer_model_path, self.ssl_protocol, self.deploy_env,
                     self.domain_name, self.cert_path, self.server_num, self.client_num, self.use_elb, self.thread_num,

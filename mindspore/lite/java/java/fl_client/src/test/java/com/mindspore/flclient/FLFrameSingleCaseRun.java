@@ -55,7 +55,7 @@ public class FLFrameSingleCaseRun {
                 return;
             }
         };
-        FLFrameTestCase flTestCase = (FLFrameTestCase) testCases.get(0)[1];
+        FLFrameTestCase flTestCase = (FLFrameTestCase) testCases.get(6)[1];
         if (System.getenv("MS_CATCH_MSG") != null) {
             FLCommunication.setMsgDumpFlg(true);
             FLCommunication.setMsgDumpPath(utBasePath + "/test_data/" + flTestCase.getFlName());

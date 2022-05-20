@@ -29,7 +29,7 @@ class BaseCase:
     start_fl_job_threshold = 1
     client_batch_size = 32
     client_epoch_num = 1
-    fl_iteration_num = 1
+    fl_iteration_num = 3
     start_fl_job_time_window = 30000
     update_model_time_window = 30000
     encrypt_type = "NOT_ENCRYPT"
