@@ -66,7 +66,12 @@ bool GumbelSoftmaxGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const
                                       "create output_descriptor failed");
   return Resize(base_operator, inputs, outputs, {});
 }
-template <typename T>
+
+void GumbelSoftmaxGpuKernelMod::CalInputSize() {
+  count_ = std::accumulate(input_shape_.begin(), input_shape_.end(), 1, std::multiplies<size_t>());
+  input_size_ = count_ * sizeof(T);
+}
+
 int GumbelSoftmaxGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                       const std::vector<KernelTensorPtr> &outputs,
                                       const std::map<uint32_t, tensor::TensorPtr> &) {
@@ -78,8 +83,7 @@ int GumbelSoftmaxGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, cons
     return false;
   }
   (void)std::transform(input_shape.begin(), input_shape.end(), std::back_inserter(input_shape_), LongToSize);
-  count_ = std::accumulate(input_shape_.begin(), input_shape_.end(), 1, std::multiplies<size_t>());
-  input_size_ = count_ * sizeof(T);
+  CalInputSize();
 
   shape_size_ = input_shape_.size() * sizeof(size_t);
 

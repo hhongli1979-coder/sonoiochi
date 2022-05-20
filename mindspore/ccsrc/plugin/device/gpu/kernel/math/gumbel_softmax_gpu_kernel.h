@@ -38,7 +38,7 @@ class GumbelSoftmaxGpuKernelMod : public NativeGpuKernelMod {
 
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs) override;
-  template <typename T>
+
   int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
              const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
 
@@ -46,6 +46,8 @@ class GumbelSoftmaxGpuKernelMod : public NativeGpuKernelMod {
 
  private:
   void ResetResource() noexcept;
+  template <typename T>
+  void CalInputSize();
 
   template <typename T>
   bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
