@@ -74,7 +74,8 @@ int MatMulTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
 
   // add activation
   if (activation_ != schema::ActivationType::ActivationType_NO_ACTIVATION) {
-    nvinfer1::ILayer *activation_layer = ActivationTensorRT::AddActivation(network, activation_, 0, 0, 0, out_tensor);
+    nvinfer1::ILayer *activation_layer =
+      ActivationTensorRT::AddActivation(network, activation_, 0, 0, 0, out_tensor, device_id_);
     if (activation_layer == nullptr) {
       MS_LOG(ERROR) << "addActivation for matmul failed";
       return RET_ERROR;
@@ -239,7 +240,7 @@ nvinfer1::ITensor *MatMulTensorRT::AddAsOptPlugin(nvinfer1::INetworkDefinition *
     weight_tensor = ConvertConstantTensor(network, in_tensors_[1], op_name_);
   }
 
-  auto plugin = std::make_shared<MatmulOptPlugin>(op_name_, transpose_a_, transpose_b_);
+  auto plugin = std::make_shared<MatmulOptPlugin>(op_name_, transpose_a_, transpose_b_, device_id_);
   if (plugin == nullptr) {
     MS_LOG(ERROR) << "create MatmulOptPlugin failed for " << op_name_;
     return nullptr;

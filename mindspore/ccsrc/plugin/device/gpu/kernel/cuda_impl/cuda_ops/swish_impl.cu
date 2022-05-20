@@ -21,16 +21,14 @@
 template <typename T>
 __global__ void SwishKernel(int size, const T *input, T *output) {
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < size; pos += blockDim.x * gridDim.x) {
-    output[pos] = input[pos] * static_cast<T>(1) / (static_cast<T>(1) + exp(-input[pos]));
+    output[pos] = input[pos] / (static_cast<T>(1) + exp(-input[pos]));
   }
 }
 
 template <typename T>
-void CalSwish(const int &size, const T *input, T *output, cudaStream_t cuda_stream) {
-  int device = 0;
-  cudaGetDevice(&device);
-  SwishKernel<<<CUDA_BLOCKS(size, device), CUDA_THREADS(device), 0, cuda_stream>>>(size, input, output);
+void CalSwish(const int &size, const T *input, T *output, cudaStream_t cuda_stream, uint32_t device_id) {
+  SwishKernel<<<CUDA_BLOCKS(size, device_id), CUDA_THREADS(device_id), 0, cuda_stream>>>(size, input, output);
 }
 
 template CUDA_LIB_EXPORT void CalSwish<float>(const int &size, const float *input, float *output,
-                                              cudaStream_t cuda_stream);
+                                              cudaStream_t cuda_stream, uint32_t device_id);

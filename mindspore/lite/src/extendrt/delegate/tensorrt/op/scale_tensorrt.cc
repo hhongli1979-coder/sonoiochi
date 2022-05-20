@@ -74,7 +74,8 @@ int ScaleTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
 
   // add activation
   if (activation_type != schema::ActivationType::ActivationType_NO_ACTIVATION) {
-    auto activation_layer = ActivationTensorRT::AddActivation(network, activation_type, 0, 0, 0, op_out_tensor);
+    auto activation_layer =
+      ActivationTensorRT::AddActivation(network, activation_type, 0, 0, 0, op_out_tensor, device_id_);
     CHECK_NULL_RETURN(activation_layer);
     activation_layer->setName((op_name_ + "_activation").c_str());
     op_out_tensor = activation_layer->getOutput(0);

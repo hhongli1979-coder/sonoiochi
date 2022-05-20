@@ -77,7 +77,7 @@ int NormalizeTensorRT::PreprocessInputs(nvinfer1::INetworkDefinition *network) {
 }
 
 int NormalizeTensorRT::RunAsOptPlugin(nvinfer1::INetworkDefinition *network) {
-  auto plugin = std::make_shared<NormalizeOptPlugin>(op_name_, axis_, epsilon_);
+  auto plugin = std::make_shared<NormalizeOptPlugin>(op_name_, axis_, epsilon_, device_id_);
   if (plugin == nullptr) {
     MS_LOG(ERROR) << "create NormalizeOptPlugin failed for " << op_name_;
     return RET_ERROR;
@@ -89,6 +89,7 @@ int NormalizeTensorRT::RunAsOptPlugin(nvinfer1::INetworkDefinition *network) {
     return RET_ERROR;
   }
   layer_ = norm_layer;
+  layer_->setName(op_name_.c_str());
   AddInnerOutTensors(ITensorHelper{norm_layer->getOutput(0), norm_input_.format_, norm_input_.same_format_});
   return RET_OK;
 }

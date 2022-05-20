@@ -132,6 +132,8 @@ nvinfer1::ITensor *Reshape(nvinfer1::INetworkDefinition *network, nvinfer1::ITen
 nvinfer1::ITensor *Reshape(nvinfer1::INetworkDefinition *network, nvinfer1::ITensor *input,
                            const nvinfer1::Dims &shape);
 
+int ParseData2Vector(const mindspore::MSTensor &ms_tensor, std::vector<float> &dst);
+
 template <typename T1, typename T2>
 bool SameDims(const std::vector<T1> &shape1, const std::vector<T2> &shape2) {
   if (shape1.size() != shape2.size()) {
@@ -158,6 +160,14 @@ nvinfer1::Dims ConvertCudaDims(const std::vector<T> &shape) {
     MS_LOG(WARNING) << "ms shape is invalid or empty.";
   }
   return dims;
+}
+
+template <typename T>
+void Data2Vector(std::vector<float> &dst, const void *src) {
+  auto src_ptr = static_cast<const T *>(src);
+  for (int i = 0; i < dst.size(); i++) {
+    dst[i] = src_ptr[i];
+  }
 }
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_TENSORRT_UTILS_H_
