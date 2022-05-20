@@ -12,6 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+
+
 import numpy as np
 import mindspore.common.dtype as mstype
 import mindspore.context as context
@@ -48,7 +50,7 @@ def test_net_complex64():
     print(output_expect.shape)
     print(output.dtype)
     print(output_expect.dtype)
-    '''assert np.array_equal(output.asnumpy(), output_expect)'''
+    assert np.allclose(output.asnumpy(), output_expect)
 
 
 def test_net_complex128():
@@ -65,5 +67,5 @@ def test_net_complex128():
     print(output_expect.dtype)
     print((output.asnumpy()).shape)
     print(output_expect.shape)
-    '''assert np.array_equal(output.asnumpy(), output_expect)
-    '''
+    assert np.allclose(output.asnumpy(), output_expect)
+    
