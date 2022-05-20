@@ -67,12 +67,11 @@ def test_read_csv_edgecases():
     TESTUTIL.compare(read_csv_type, create_fn = create_module)
     TESTUTIL.compare(read_csv_symbol, create_fn = create_module)
 
+def create_module_df(module):
+    df = TESTUTIL.create_df_range_float(module)
+    return (module, df)
 
 def test_to_csv_compression():
-    def create_module_df(module):
-        df = TESTUTIL.create_df_range_float(module)
-        return (module, df)
-
     def to_csv_no_compression(df_mod):
         module, df = df_mod
         df.to_csv('to_csv.csv')
@@ -110,6 +109,15 @@ def test_to_csv_compression():
     TESTUTIL.compare(to_csv_zip, create_fn=create_module_df)
     # Todo: remove files after compltes.  Also ensure they are unique in case tests run in parallel
 
+def test_read_csv_index_col():
+    def read_csv_index_col(df_mod):
+        module, df = df_mod
+        df.to_csv("tmp.csv")
+        df = module.read_csv("tmp.csv", index_col='A')
+        return df
+
+    TESTUTIL.compare(read_csv_index_col, create_fn=create_module_df)
+
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
@@ -132,3 +140,4 @@ if __name__ == "__main__":
     test_read_csv_edgecases()
     test_read_csv_basic()
     test_to_csv_compression()
+    test_read_csv_index_col()

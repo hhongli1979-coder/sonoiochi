@@ -39,7 +39,6 @@ class QueryCompiler:
     @classmethod
     def read_csv(cls, filepath, **kwargs):
         frame = BaseIO.read_csv(filepath, **kwargs)
-        frame.set_index(None)
         return mpd.DataFrame(backend_frame=frame)
 
     @classmethod
