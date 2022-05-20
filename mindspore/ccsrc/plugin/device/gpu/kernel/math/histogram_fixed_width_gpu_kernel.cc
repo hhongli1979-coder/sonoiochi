@@ -21,22 +21,22 @@ namespace mindspore {
 namespace kernel {
 namespace {
 template <typename T>
-std::unique_ptr<cukernel::GpuKernelHelperBase> CreateHistogramFixedWidthGpuKernelModKernelPtr(const std::string &kernel_name,
+std::unique_ptr<cukernel::GpuKernelHelperBase> CreateHistogramFixedWidthKernelPtr(const std::string &kernel_name,
                                                                          const uint32_t &device_id) {
-  return std::make_unique<cukernel::HistogramFixedWidthGpuKernelModHelperGpuKernel<T>>(kernel_name, device_id);
+  return std::make_unique<cukernel::HistogramFixedWidthHelperGpuKernel<T>>(kernel_name, device_id);
 }
-using HistogramFixedWidthGpuKernelModPtrCreatorFunc =
+using HistogramFixedWidthPtrCreatorFunc =
   std::function<std::unique_ptr<cukernel::GpuKernelHelperBase>(const std::string &, const uint32_t &)>
 
 const std::vector<std::pair<KernelAttr, HistogramFixedWidthGpuKernelModPtrCreatorFunc>> kernel_attr = {
   {KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
-   CreateHistogramFixedWidthGpuKernelModKernelPtr<int32_t>},
+   CreateHistogramFixedWidthKernelPtr<int32_t>},
   {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeInt32),
-   CreateHistogramFixedWidthGpuKernelModKernelPtr<double>},
+   CreateHistogramFixedWidthKernelPtr<double>},
   {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeInt32),
-   CreateHistogramFixedWidthGpuKernelModKernelPtr<float>},   
+   CreateHistogramFixedWidthKernelPtr<float>},   
   {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeInt32),
-   CreateHistogramFixedWidthGpuKernelModKernelPtr<half>}};
+   CreateHistogramFixedWidthKernelPtr<half>}};
 }  // namespace
 
 bool HistogramFixedWidthGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
