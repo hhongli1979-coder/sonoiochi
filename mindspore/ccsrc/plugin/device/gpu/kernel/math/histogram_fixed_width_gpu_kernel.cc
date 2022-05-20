@@ -26,7 +26,7 @@ std::unique_ptr<cukernel::GpuKernelHelperBase> CreateHistogramFixedWidthKernelPt
   return std::make_unique<cukernel::HistogramFixedWidthHelperGpuKernel<T>>(kernel_name, device_id);
 }
 using HistogramFixedWidthPtrCreatorFunc =
-  std::function<std::unique_ptr<cukernel::GpuKernelHelperBase>(const std::string &, const uint32_t &)>
+  std::function<std::unique_ptr<cukernel::GpuKernelHelperBase>(const std::string &, const uint32_t &)>;
 
 const std::vector<std::pair<KernelAttr, HistogramFixedWidthPtrCreatorFunc>> kernel_attr = {
   {KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
