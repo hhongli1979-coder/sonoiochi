@@ -27,45 +27,8 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/gumbel_softmax_impl.cuh"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/transpose_impl.cuh"
 
-
 namespace mindspore {
 namespace kernel {
-bool GumbelSoftmaxGpuKernelMod::CheckDropOutNdShape() {
-  constexpr size_t k4d = 4;
-  constexpr size_t k5d = 5;
-  constexpr size_t k4d_remain_dim = 2;
-  constexpr size_t k5d_remain_dim = 3;
-  size_t nd_dims = input_shape_.size();
-  size_t expected_dims;
-  size_t last_remain_dim;
-  if (kernel_name_ == prim::kPrimDropout2D->name()) {
-    // Dropout2D ---> data format NCHW(4 dims)
-    expected_dims = k4d;
-    last_remain_dim = k4d_remain_dim;
-  } else if (kernel_name_ == prim::kPrimDropout3D->name()) {
-    // Dropout3D ---> data format NCDHW(5 dims)
-    expected_dims = k5d;
-    last_remain_dim = k5d_remain_dim;
-  } else {
-    MS_LOG(ERROR) << "For 'DropoutNd', it only support Dropout2D or Dropout3D, right now, but got " << kernel_name_;
-    return false;
-  }
-  if (nd_dims < expected_dims) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', it's input dims should larger than " << expected_dims
-                  << "D, but got  " << nd_dims << "D.";
-    return false;
-  }
-  // Flatten input shape to [batch, channels, XHW] for VMap.
-  batches_ = 1;
-  for (size_t i = 0; i < nd_dims - expected_dims; ++i) {
-    batches_ *= input_shape_.at(i);
-  }
-  channels_ = 1;
-  for (size_t i = nd_dims - expected_dims; i < nd_dims - last_remain_dim; ++i) {
-    channels_ *= input_shape_.at(i);
-  }
-  return true;
-}
 
 bool GumbelSoftmaxGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                      const std::vector<KernelTensorPtr> &outputs) {
@@ -149,7 +112,7 @@ bool GumbelSoftmaxGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inpu
                                     "For GumbelSoftmaxGpuKernelMod failed to cudaMemset");
   // calculate gumbels, todo::add seed
   int seed = 0;
-  GumbelForward(seed, input, gumbels, tau_, devStates, count_, output, device_id_,
+  GumbelForward(seed, input, tau_, devStates, count_, gumbels, device_id_,
                 reinterpret_cast<cudaStream_t>(cuda_stream_));
   if (dim_ < 0) {
     dim_ += input_shape_.size();
