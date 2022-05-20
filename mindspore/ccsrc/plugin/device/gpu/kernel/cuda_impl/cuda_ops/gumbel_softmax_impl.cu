@@ -29,18 +29,6 @@ __global__ void GumbelKernel(int seed, const T *logits, T tau, curandState *glob
   }
   return;
 }
-/**
-template <>
-__global__ void GumbelKernel(int seed, double *logits, float tau, curandState *globalState, double *output,
-                             size_t count) {
-  for (size_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
-    curand_init(seed, i, 0, &globalState[i]);
-    output[i] = (T)curand_uniform_double(&globalState[i]);
-    output[i] = -log(-log(output[i]));
-    output[i] = (logits[i] + output[i]) / tau;
-  }
-  return;
-}*/
 
 template <typename T>
 __global__ void TransToOnehotKernel(const T *input, const size_t bound, const size_t outer_size,
