@@ -19,8 +19,9 @@
 #include "include/cuda_fp16.h"
 #include <cub/device/device_histogram.cuh>
 
+
 template <typename T>
-void CalHistogramFixedWidth(int inputx_num,const T* inputx,const T* inputrange,int32_t* outputs,
+__global__ void HistogramFixedWidthKernel(int inputx_num,const T* inputx,const T* inputrange,int32_t* outputs,
                             const int32_t nbins, cudaStream_t cuda_stream) {
   void* d_temp_storage = NULL;
   size_t temp_storage_bytes = 0;
@@ -33,6 +34,82 @@ void CalHistogramFixedWidth(int inputx_num,const T* inputx,const T* inputrange,i
   cub::DeviceHistogram::HistogramRange(d_temp_storage, temp_storage_bytes,inputx, outputs, num_levels, d_levels, inputx_num,cuda_stream);
   cudaMalloc(&d_temp_storage, temp_storage_bytes);
   cub::DeviceHistogram::HistogramRange(d_temp_storage, temp_storage_bytes,inputx, outputs, num_levels, d_levels, inputx_num,cuda_stream);
+}
+
+template <>
+__global__ void HistogramFixedWidthKernel(int inputx_num,const int32_t* inputx,const int32_t* inputrange,int32_t* outputs,
+                            const int32_t nbins, cudaStream_t cuda_stream) {
+  void* d_temp_storage = NULL;
+  size_t temp_storage_bytes = 0;
+  int num_levels=nbins+1;
+  T* d_levels = new T[num_levels];
+  const double step = static_cast<double>(inputrange[1]-inputrange[0]) / static_cast<double>(nbins);
+  d_levels[0]=std::numeric_limits<T>::lowest();
+  for (int i = 1; i < nbins; i++) {d_levels[i] =static_cast<T>(static_cast<double>(inputrange[0]) + step * i);}
+  d_levels[nbins] = std::numeric_limits<T>::max();
+  cub::DeviceHistogram::HistogramRange(d_temp_storage, temp_storage_bytes,inputx, outputs, num_levels, d_levels, inputx_num,cuda_stream);
+  cudaMalloc(&d_temp_storage, temp_storage_bytes);
+  cub::DeviceHistogram::HistogramRange(d_temp_storage, temp_storage_bytes,inputx, outputs, num_levels, d_levels, inputx_num,cuda_stream);
+}
+
+template <typename T>
+__global__ void HistogramFixedWidthKernel(int inputx_num,const double* inputx,const double* inputrange,int32_t* outputs,
+                            const int32_t nbins, cudaStream_t cuda_stream) {
+  void* d_temp_storage = NULL;
+  size_t temp_storage_bytes = 0;
+  int num_levels=nbins+1;
+  T* d_levels = new T[num_levels];
+  const double step = static_cast<double>(inputrange[1]-inputrange[0]) / static_cast<double>(nbins);
+  d_levels[0]=std::numeric_limits<T>::lowest();
+  for (int i = 1; i < nbins; i++) {d_levels[i] =static_cast<T>(static_cast<double>(inputrange[0]) + step * i);}
+  d_levels[nbins] = std::numeric_limits<T>::max();
+  cub::DeviceHistogram::HistogramRange(d_temp_storage, temp_storage_bytes,inputx, outputs, num_levels, d_levels, inputx_num,cuda_stream);
+  cudaMalloc(&d_temp_storage, temp_storage_bytes);
+  cub::DeviceHistogram::HistogramRange(d_temp_storage, temp_storage_bytes,inputx, outputs, num_levels, d_levels, inputx_num,cuda_stream);
+}
+
+template <typename T>
+__global__ void HistogramFixedWidthKernel(int inputx_num,const float* inputx,const float* inputrange,int32_t* outputs,
+                            const int32_t nbins, cudaStream_t cuda_stream) {
+  void* d_temp_storage = NULL;
+  size_t temp_storage_bytes = 0;
+  int num_levels=nbins+1;
+  T* d_levels = new T[num_levels];
+  const double step = static_cast<double>(inputrange[1]-inputrange[0]) / static_cast<double>(nbins);
+  d_levels[0]=std::numeric_limits<T>::lowest();
+  for (int i = 1; i < nbins; i++) {d_levels[i] =static_cast<T>(static_cast<double>(inputrange[0]) + step * i);}
+  d_levels[nbins] = std::numeric_limits<T>::max();
+  cub::DeviceHistogram::HistogramRange(d_temp_storage, temp_storage_bytes,inputx, outputs, num_levels, d_levels, inputx_num,cuda_stream);
+  cudaMalloc(&d_temp_storage, temp_storage_bytes);
+  cub::DeviceHistogram::HistogramRange(d_temp_storage, temp_storage_bytes,inputx, outputs, num_levels, d_levels, inputx_num,cuda_stream);
+}
+
+template <typename T>
+__global__ void HistogramFixedWidthKernel(int inputx_num,const half* inputx,const half* inputrange,int32_t* outputs,
+                            const int32_t nbins, cudaStream_t cuda_stream) {
+  void* d_temp_storage = NULL;
+  size_t temp_storage_bytes = 0;
+  int num_levels=nbins+1;
+  T* d_levels = new T[num_levels];
+  const double step = static_cast<double>(inputrange[1]-inputrange[0]) / static_cast<double>(nbins);
+  d_levels[0]=std::numeric_limits<T>::lowest();
+  for (int i = 1; i < nbins; i++) {d_levels[i] =static_cast<T>(static_cast<double>(inputrange[0]) + step * i);}
+  d_levels[nbins] = std::numeric_limits<T>::max();
+  cub::DeviceHistogram::HistogramRange(d_temp_storage, temp_storage_bytes,inputx, outputs, num_levels, d_levels, inputx_num,cuda_stream);
+  cudaMalloc(&d_temp_storage, temp_storage_bytes);
+  cub::DeviceHistogram::HistogramRange(d_temp_storage, temp_storage_bytes,inputx, outputs, num_levels, d_levels, inputx_num,cuda_stream);
+}
+
+
+
+
+
+
+
+template <typename T>
+void CalHistogramFixedWidth(int inputx_num,const T* inputx,const T* inputrange,int32_t* outputs,
+                            const int32_t nbins, cudaStream_t cuda_stream) {
+  HistogramFixedWidthKernel<T>(inputx_num,inputx,inputrange,outputs,nbins,cuda_stream);
   return;
 }
 
