@@ -33,7 +33,7 @@ class MultiMarginLossGpuKernelMod : public NativeGpuKernelMod {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *cuda_stream) override { 
     cuda_stream_ = cuda_stream;
-    return kernel_func_(this, inputs, workspace, outputs);//workspace
+    return kernel_func_(this, inputs, workspace, outputs);
   }
 
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
@@ -46,7 +46,7 @@ class MultiMarginLossGpuKernelMod : public NativeGpuKernelMod {
 
  private:
   template <typename T>
-  bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs);//workspace
+  bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs);
   using MultiMarginLossFunc = std::function<bool(MultiMarginLossGpuKernelMod *, const std::vector<kernel::AddressPtr> &,
                        const std::vector<kernel::AddressPtr> &, const std::vector<kernel::AddressPtr> &)>;
  
@@ -56,8 +56,8 @@ class MultiMarginLossGpuKernelMod : public NativeGpuKernelMod {
   int64_t reduction_;
   size_t unit_size_{1};
   size_t input_elements_{};
-  int nframe_;//样本数
-  int dim_;//类别数
+  int nframe_;
+  int dim_;
   bool has_weight_ = false;
   std::vector<size_t> input_shape_;
   void *cuda_stream_{nullptr};

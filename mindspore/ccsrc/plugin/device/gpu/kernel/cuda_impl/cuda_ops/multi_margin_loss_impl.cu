@@ -27,9 +27,8 @@ __global__ void MultiMarginLossKernel(int64_t p, float margin, int64_t reduction
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < nframe; pos += gridDim.x * blockDim.x) {
        const T *input_pos = input + pos*dim;
        T z = 0;
-       int64_t target_pos = target[pos];//真实类别序号
-      //  printf("%f\n", input[pos]);
-       T input_target_pos = input_pos[target_pos];//真实类别概率
+       int64_t target_pos = target[pos];
+       T input_target_pos = input_pos[target_pos];
        for (int i = 0; i < dim; i += 1) {
          if (i == target_pos){
            continue;
@@ -40,7 +39,6 @@ __global__ void MultiMarginLossKernel(int64_t p, float margin, int64_t reduction
          }
          h = (p==1) ? h : h*h;
          if (weight){
-          //  printf("%f\n", weight[target_pos]);
            h *= (T)weight[target_pos];
          }
          z += h;
@@ -50,7 +48,6 @@ __global__ void MultiMarginLossKernel(int64_t p, float margin, int64_t reduction
         z /= (T)nframe;
       }
       output[pos] = z;
-      // printf("%f %f %f\n", z,output[0],output[pos]);
   }  
   __syncthreads();
   if (threadIdx.x == 0 && reduction != 2){
