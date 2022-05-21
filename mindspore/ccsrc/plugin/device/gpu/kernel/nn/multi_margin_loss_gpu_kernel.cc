@@ -31,7 +31,9 @@ namespace kernel {
 bool MultiMarginLossGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                  const std::vector<KernelTensorPtr> &outputs) {                              
   auto kernel_ptr = std::dynamic_pointer_cast<ops::MultiMarginLoss>(base_operator);
-  //auto kernel_ptr = std::make_shared<ops::MultiMarginLoss>(base_operator->GetPrim());
+<<<<<<< HEAD
+=======
+>>>>>>> zzh-multimarginloss-2
     if (kernel_ptr == nullptr) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "' cast Cdist ops failed!";
     return false;
@@ -92,8 +94,13 @@ int MultiMarginLossGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, co
     MS_LOG(ERROR) << "For '" << kernel_name_ << "' input size must be greater than zero.";
     return KRET_RESIZE_FAILED;
   }
-  nframe_ = input_shape_.at(0);//样本数
-  dim_ = input_shape_.at(1);//类别数
+<<<<<<< HEAD
+  nframe_ = input_shape_.at(0);
+  dim_ = input_shape_.at(1);
+=======
+  nframe_ = input_shape_.at(0);
+  dim_ = input_shape_.at(1);
+>>>>>>> zzh-multimarginloss-2
   if (inputs_size==3){
     has_weight_ = true;
   }else{
@@ -112,9 +119,11 @@ bool MultiMarginLossGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &in
                                                const std::vector<AddressPtr> &outputs) {                                           
   T *input = GetDeviceAddress<T>(inputs, kIndex0);
   int64_t *target = GetDeviceAddress<int64_t>(inputs, kIndex1);
-  // T *weight = nullptr;
+<<<<<<< HEAD
   T *weight = nullptr;
-  //这里判断是否有weight，有才能赋值
+=======
+  T *weight = nullptr;
+>>>>>>> zzh-multimarginloss-2
   if (has_weight_){
     weight = GetDeviceAddress<T>(inputs, kIndex2);
   }
