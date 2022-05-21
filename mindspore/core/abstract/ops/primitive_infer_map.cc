@@ -34,6 +34,7 @@
 #include "ops/mod.h"
 #include "ops/sub.h"
 #include "ops/strided_slice.h"
+#include "ops/grad/strided_slice_v2_grad.h"
 #include "ops/reduce_sum.h"
 #include "abstract/abstract_function.h"
 #include "abstract/ops/infer_functions.h"
@@ -54,6 +55,7 @@ std::set<int64_t> GetDependsFormMap(const std::string &prim_name, size_t input_n
   static const auto &kTranspose = prim::kPrimTranspose->name();
   static const auto &kStridedSlice = prim::kPrimStridedSlice->name();
   static const auto &kStridedSliceGrad = prim::kPrimStridedSliceGrad->name();
+  static const auto &kStridedSliceV2Grad = prim::kPrimStridedSliceV2Grad->name();
   static const auto &kReduceSum = prim::kPrimReduceSum->name();
   static const auto &kRandomPoisson = prim::kPrimRandomPoisson->name();
   static const auto &kMatrixDiagV3 = prim::kPrimMatrixDiagV3->name();
@@ -100,6 +102,7 @@ std::set<int64_t> GetDependsFormMap(const std::string &prim_name, size_t input_n
                                                         {kDropoutGenMask, ShapeSet{0}},
                                                         {kStridedSlice, ShapeSet{1, 2, 3}},
                                                         {kStridedSliceGrad, ShapeSet{1, 2, 3, 4}},
+                                                        {kStridedSliceV2Grad, ShapeSet{1, 2, 3, 4}},
                                                         {kTile, ShapeSet{1}},
                                                         {kReshape, ShapeSet{1}},
                                                         {kSlice, ShapeSet{1, 2}},
