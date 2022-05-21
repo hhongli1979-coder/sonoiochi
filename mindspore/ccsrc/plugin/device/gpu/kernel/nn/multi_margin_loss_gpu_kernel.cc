@@ -82,6 +82,7 @@ int MultiMarginLossGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, co
     inputs_size += 1;
     auto input_shape = input->GetShapeVector();
     if (!IsValidShape(input_shape)) {
+    //   return KRET_INVALID_SHAPE;
       return KRET_UNKNOWN_SHAPE;
     }
   }
