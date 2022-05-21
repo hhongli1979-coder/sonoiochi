@@ -21,6 +21,7 @@
 #include <memory>
 #include <algorithm>
 #include <map>
+#include <iostream>
 #include <climits>
 #include "include/common/utils/utils.h"
 #include "runtime/device/kernel_runtime.h"

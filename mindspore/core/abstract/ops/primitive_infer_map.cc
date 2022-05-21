@@ -81,7 +81,11 @@ std::set<int64_t> GetDependsFormMap(const std::string &prim_name, size_t input_n
   static const auto &kFillV2 = prim::kPrimFillV2->name();
   static const auto &kFractionalAvgPoolGrad = prim::kPrimFractionalAvgPoolGrad->name();
   static const auto &kTransposeNOD = prim::kPrimTransposeNOD->name();
+<<<<<<< HEAD
   static const auto &kSparseSegmentMean = prim::kPrimSparseSegmentMean->name();
+=======
+  static const auto &kMultinomial = prim::kPrimMultinomial->name();
+>>>>>>> 5e9a441af2 ([feat] [assistant] [I48O7N] Add aicpu operator Multinomial)
   // Common dynamic shape depends.
   static const PrimShapeDependMap dynamic_shape_depends{{kUnsortedSegmentSum, ShapeSet{2}},
                                                         {kFractionalAvgPoolGrad, ShapeSet{0}},
@@ -114,8 +118,8 @@ std::set<int64_t> GetDependsFormMap(const std::string &prim_name, size_t input_n
                                                         {kTruncatedNormal, ShapeSet{0}},
                                                         {kRaggedRange, ShapeSet{0, 1, 2}},
                                                         {kTransposeNOD, ShapeSet{1}},
-                                                        {kSparseSegmentMean, ShapeSet{2}}};
-
+                                                        {kSparseSegmentMean, ShapeSet{2}},
+                                                        {kMultinomial, ShapeSet{1}}};
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
