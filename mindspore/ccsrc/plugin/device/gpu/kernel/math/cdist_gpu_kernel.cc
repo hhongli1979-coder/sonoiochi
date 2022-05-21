@@ -47,15 +47,7 @@ bool CdistGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::ve
                   << in_shape1.size() << ", kernel_name_ " << kernel_name_;
     return KRET_RESIZE_FAILED;
   }
-  b_ = 0;
-  for (size_t i = 0; i < in_shape_size - 2; i++) {
-    b_ += x_shape[i];
-  }
-  b_ = (b_ <= 0) ? 1 : b_;
-  r0_ = x_shape[in_shape_size - 2];
-  m_ = x_shape[in_shape_size - 1];
-  r1_ = y_shape[in_shape_size - 2];
-
+  p_ = kernel_ptr_->get_p();
   unit_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(kIndex0).first);
   InitSizeLists();
   if (!is_input_dynamic_shape_.has_value()) {
@@ -97,10 +89,10 @@ bool CdistGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
                                     const std::vector<AddressPtr> &outputs) {
   T *x = GetDeviceAddress<T>(inputs, 0);
   T *y = GetDeviceAddress<T>(inputs, 1);
-  T *p = GetDeviceAddress<T>(inputs, 2);
   T *output = GetDeviceAddress<T>(outputs, 0);
-  CalCdist(x, y, output, m_, p, b_, r0_, r1_, device_id_,
-          reinterpret_cast<cudaStream_t>(cuda_stream_));
+  CalCdist(size, output, x, y, p, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
+// const size_t size, Tensor& result, const Tensor& x1, const Tensor& x2, double p,
+//                                    const uint32_t &device_id, cudaStream_t cuda_stream);
   return true;
 }
 

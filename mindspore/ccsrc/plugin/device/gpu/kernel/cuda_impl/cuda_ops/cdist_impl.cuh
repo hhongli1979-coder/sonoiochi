@@ -20,8 +20,7 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_device_info.h"
 
 template <typename T>
-CUDA_LIB_EXPORT void CalCdist(const void *in_data0, const void *in_data1, void *out_data, int64_t m, float p,
-                              int64_t b,  int64_t r0,  int64_t r1, const uint32_t &device_id,
-                             cudaStream_t cuda_stream);
+CUDA_LIB_EXPORT void CalCdist(const size_t size, Tensor& result, const Tensor& x1, const Tensor& x2, double p,
+                              const uint32_t &device_id, cudaStream_t cuda_stream);
 
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_CDIST_IMPL_CUH_
