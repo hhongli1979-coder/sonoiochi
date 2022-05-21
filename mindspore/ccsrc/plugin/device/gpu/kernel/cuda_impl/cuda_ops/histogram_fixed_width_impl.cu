@@ -44,5 +44,5 @@ template CUDA_LIB_EXPORT void CalHistogramFixedWidth<double>(int inputx_num,cons
 template CUDA_LIB_EXPORT void CalHistogramFixedWidth<float>(int inputx_num,const float* inputx,const float* inputrange,int32_t* outputs,
                             const int32_t nbins, cudaStream_t cuda_stream);
 
-template CUDA_LIB_EXPORT void CalHistogramFixedWidth<half>(int inputx_num,const half* inputx,const half* inputrange,int32_t* outputs,
-                            const int32_t nbins, cudaStream_t cuda_stream);
+// template CUDA_LIB_EXPORT void CalHistogramFixedWidth<half>(int inputx_num,const half* inputx,const half* inputrange,int32_t* outputs,
+//                             const int32_t nbins, cudaStream_t cuda_stream);
