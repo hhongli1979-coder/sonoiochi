@@ -36,7 +36,7 @@ class MIND_API MultiMarginLoss : public BaseOperator {
 
   MultiMarginLoss() : BaseOperator(prim::kMultiMarginLoss) { InitIOName({"x", "target", "weight"}, {"y"}); }
 
-  void Init(int64_t p,float margin,const Reduction &reduction = MEAN);
+  void Init(int64_t p, float margin, const Reduction &reduction = MEAN);
 
   void set_p(int64_t p);
 
@@ -49,7 +49,6 @@ class MIND_API MultiMarginLoss : public BaseOperator {
   float get_margin() const;
 
   string get_reduction() const;
-
 };
 
 AbstractBasePtr MultiMarginLossInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -58,4 +57,3 @@ AbstractBasePtr MultiMarginLossInfer(const abstract::AnalysisEnginePtr &, const 
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_OPS_MULTI_MARGIN_LOSS_H_
-

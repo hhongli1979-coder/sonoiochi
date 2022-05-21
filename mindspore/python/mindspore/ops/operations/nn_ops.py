@@ -358,7 +358,8 @@ class MultiMarginLoss(Primitive):
         self.margin = validator.check_value_type('margin', margin, [float], self.name)
         self.reduction = validator.check_string(reduction, ['none', 'sum', 'mean'], 'reduction', self.name)
         self.init_prim_io_names(inputs=['x', 'target', 'weight'], outputs=['y'])
-        
+
+
 class Softmax(Primitive):
     r"""
     Softmax operation.

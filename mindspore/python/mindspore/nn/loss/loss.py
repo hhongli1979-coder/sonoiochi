@@ -248,6 +248,7 @@ class L1Loss(LossBase):
         x = self.abs(logits - labels)
         return self.get_loss(x)
 
+
 class MultiMarginLoss(LossBase):
     r"""
     Creates a criterion that optimizes a multi-class classification hinge
@@ -325,7 +326,8 @@ class MultiMarginLoss(LossBase):
             weight = self.ones(x.shape[1], x.dtype)
         loss = self.multi_margin_loss(x, target, weight)
         return loss
-        
+
+
 class MSELoss(LossBase):
     r"""
     Calculates the mean squared error between the predicted value and the label value.

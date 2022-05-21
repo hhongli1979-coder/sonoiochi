@@ -24,37 +24,34 @@
 #include "mindspore/core/ops/multi_margin_loss.h"
 #include "abstract/utils.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/multi_margin_loss_impl.cuh"
-using namespace std;
 
 namespace mindspore {
 namespace kernel {
 bool MultiMarginLossGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                                 const std::vector<KernelTensorPtr> &outputs) {                              
+                                       const std::vector<KernelTensorPtr> &outputs) {
   auto kernel_ptr = std::dynamic_pointer_cast<ops::MultiMarginLoss>(base_operator);
-<<<<<<< HEAD
-=======
->>>>>>> zzh-multimarginloss-2
-    if (kernel_ptr == nullptr) {
+  // auto kernel_ptr = std::make_shared<ops::MultiMarginLoss>(base_operator->GetPrim());
+  if (kernel_ptr == nullptr) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "' cast Cdist ops failed!";
     return false;
   }
   kernel_name_ = kernel_ptr->name();
   p_ = kernel_ptr->get_p();
-  if (p_!=1&&p_!=2){
+  if (p_ != p_num_1 && p_ != p_num_2) {
     MS_LOG(WARNING) << "For '" << kernel_name_ << "' p should be 1 or 2, while p is " << p_;
     return false;
   }
   margin_ = kernel_ptr->get_margin();
   string reduction = kernel_ptr->get_reduction();
   reduction_ = 1;
-  if(reduction == "mean"){
-    reduction_ = 1;
+  if (reduction == "mean") {
+    reduction_ = reduction_num_1;
   }
-  if(reduction == "sum"){
-    reduction_ = 0;
+  if (reduction == "sum") {
+    reduction_ = reduction_num_0;
   }
-  if(reduction == "none"){
-    reduction_ = 2;
+  if (reduction == "none") {
+    reduction_ = reduction_num_2;
   }
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
@@ -71,9 +68,10 @@ bool MultiMarginLossGpuKernelMod::Init(const BaseOperatorPtr &base_operator, con
   return true;
 }
 
-int MultiMarginLossGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                                const std::vector<KernelTensorPtr> &outputs,
-                                const std::map<uint32_t, tensor::TensorPtr> &) {
+int MultiMarginLossGpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
+                                        const std::vector<KernelTensorPtr> &inputs,
+                                        const std::vector<KernelTensorPtr> &outputs,
+                                        const std::map<uint32_t, tensor::TensorPtr> &) {
   input_elements_ = 0;
   input_size_list_.clear();
   output_size_list_.clear();
@@ -94,16 +92,11 @@ int MultiMarginLossGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, co
     MS_LOG(ERROR) << "For '" << kernel_name_ << "' input size must be greater than zero.";
     return KRET_RESIZE_FAILED;
   }
-<<<<<<< HEAD
   nframe_ = input_shape_.at(0);
   dim_ = input_shape_.at(1);
-=======
-  nframe_ = input_shape_.at(0);
-  dim_ = input_shape_.at(1);
->>>>>>> zzh-multimarginloss-2
-  if (inputs_size==3){
+  if (inputs_size == has_weight_inputs_size) {
     has_weight_ = true;
-  }else{
+  } else {
     has_weight_ = false;
   }
   size_t input_size = input_elements_ * unit_size_;
@@ -112,40 +105,49 @@ int MultiMarginLossGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, co
   return KRET_OK;
 }
 
-
 template <typename T>
 bool MultiMarginLossGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
                                                const std::vector<AddressPtr> &workspace,
-                                               const std::vector<AddressPtr> &outputs) {                                           
+                                               const std::vector<AddressPtr> &outputs) {
   T *input = GetDeviceAddress<T>(inputs, kIndex0);
   int64_t *target = GetDeviceAddress<int64_t>(inputs, kIndex1);
-<<<<<<< HEAD
+  // T *weight = nullptr;
   T *weight = nullptr;
-=======
-  T *weight = nullptr;
->>>>>>> zzh-multimarginloss-2
-  if (has_weight_){
+  if (has_weight_) {
     weight = GetDeviceAddress<T>(inputs, kIndex2);
   }
   T *output = GetDeviceAddress<T>(outputs, kIndex0);
-  MultiMarginLoss(p_, margin_, reduction_, nframe_, dim_, input,  target, weight, output, device_id_,
-                   reinterpret_cast<cudaStream_t>(cuda_stream_));
+  MultiMarginLoss(p_, margin_, reduction_, nframe_, dim_, input, target, weight, output, device_id_,
+                  reinterpret_cast<cudaStream_t>(cuda_stream_));
   return true;
 }
 
-std::vector<std::pair<KernelAttr, MultiMarginLossGpuKernelMod::MultiMarginLossFunc>> MultiMarginLossGpuKernelMod::func_list_ = {
-  {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
-   &MultiMarginLossGpuKernelMod::LaunchKernel<half>},
-  {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
-   &MultiMarginLossGpuKernelMod::LaunchKernel<double>},
-  {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-   &MultiMarginLossGpuKernelMod::LaunchKernel<float>},
-  {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat16),
-   &MultiMarginLossGpuKernelMod::LaunchKernel<half>},
-  {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat64),
-   &MultiMarginLossGpuKernelMod::LaunchKernel<double>},
-  {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat32),
-   &MultiMarginLossGpuKernelMod::LaunchKernel<float>}};
+std::vector<std::pair<KernelAttr, MultiMarginLossGpuKernelMod::MultiMarginLossFunc>>
+  MultiMarginLossGpuKernelMod::func_list_ = {
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeFloat16)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeFloat16)
+       .AddOutputAttr(kNumberTypeFloat16),
+     &MultiMarginLossGpuKernelMod::LaunchKernel<half>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeFloat64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeFloat64)
+       .AddOutputAttr(kNumberTypeFloat64),
+     &MultiMarginLossGpuKernelMod::LaunchKernel<double>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddOutputAttr(kNumberTypeFloat32),
+     &MultiMarginLossGpuKernelMod::LaunchKernel<float>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat16),
+     &MultiMarginLossGpuKernelMod::LaunchKernel<half>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat64),
+     &MultiMarginLossGpuKernelMod::LaunchKernel<double>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat32),
+     &MultiMarginLossGpuKernelMod::LaunchKernel<float>}};
 
 std::vector<KernelAttr> MultiMarginLossGpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;
