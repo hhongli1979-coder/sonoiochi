@@ -34,9 +34,9 @@ const std::vector<std::pair<KernelAttr, HistogramFixedWidthPtrCreatorFunc>> kern
   {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeInt32),
    CreateHistogramFixedWidthKernelPtr<double>},
   {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeInt32),
-   CreateHistogramFixedWidthKernelPtr<float>}}; 
-  // {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeInt32),
-  //  CreateHistogramFixedWidthKernelPtr<half>}};
+   CreateHistogramFixedWidthKernelPtr<float>},   
+  {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeInt32),
+   CreateHistogramFixedWidthKernelPtr<half>}};
 }  // namespace
 
 bool HistogramFixedWidthGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
