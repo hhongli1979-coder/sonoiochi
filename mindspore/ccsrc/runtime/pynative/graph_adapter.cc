@@ -114,25 +114,27 @@ void GraphAdapter::GenerateRefCountForBpropValueNode(const KernelGraphPtr &graph
 
     value_node_ref_count.emplace_back(iter->second);
   }
-  graph->set_attr(kAttrBpropValueNodeRefCount, MakeValue(std::vector<size_t>{value_node_ref_count}));
+  graph->set_attr(kAttrBpropValueNodeRefCount, MakeValue(value_node_ref_count));
 }
 
 void GraphAdapter::UpdateForwardOutputInBpropGraph(const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
   auto value_node_ref_count_value = graph->get_attr(kAttrBpropValueNodeRefCount);
   MS_EXCEPTION_IF_NULL(value_node_ref_count_value);
-  auto value_node_ref_count = GetValue<std::vector<size_t>>(value_node_ref_count_value);
-  auto ref_count_size = value_node_ref_count.size();
-  auto value_node_size = graph->graph_value_nodes().size();
-  if (ref_count_size != value_node_size) {
-    MS_LOG(EXCEPTION) << "Graph attr value_node_ref_count size is " << ref_count_size
-                      << " not equal to graph_value_node size is " << value_node_size;
+  auto value_node_ref_counts = GetValue<std::vector<size_t>>(value_node_ref_count_value);
+
+  if (value_node_ref_counts.size() != graph->graph_value_nodes().size()) {
+    MS_LOG(EXCEPTION) << "value_node_ref_count.size " << value_node_ref_counts.size() << " not equal to "
+    << graph->graph_value_nodes().size();
   }
 
   size_t value_node_index = 0;
+  HashMap<device::DeviceAddressPtr, size_t> address_ref_count;
+  HashSet<device::DeviceAddressPtr> forward_output_address;
   // Update ValueNode device address
   for (auto &value_node : graph->graph_value_nodes()) {
     MS_EXCEPTION_IF_NULL(value_node);
-    auto ref_count = value_node_ref_count[value_node_index++];
+    auto value_node_ref_count = value_node_ref_counts[value_node_index++];
     auto tensor = GetTensorFromValueNode(value_node);
     if (tensor == nullptr) {
       continue;
@@ -148,15 +150,21 @@ void GraphAdapter::UpdateForwardOutputInBpropGraph(const KernelGraphPtr &graph) 
 
     auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
     if (tensor->is_forward_output()) {
-      device_address->set_original_ref_count(ref_count);
+      address_ref_count[device_address] += value_node_ref_count;
+      forward_output_address.insert(device_address);
+    } else {
+      device_address->set_original_ref_count(SIZE_MAX);
       device_address->ResetRefCount();
-      device_address->SetNodeIndex(value_node, 0);
-      MS_LOG(DEBUG) << "Forward output " << value_node->DebugString() << " address " << device_address.get()
-                    << " ref_count " << device_address->ref_count();
     }
-
     auto front_node = AnfAlgo::FetchFrontNodeByBackendNode(value_node, *graph);
     runtime::DeviceTensorStore::GetInstance().Insert(front_node.get(), device_address);
+  }
+
+  for (auto &device_address : forward_output_address) {
+    auto ref_count = address_ref_count[device_address];
+    device_address->set_original_ref_count(ref_count);
+    device_address->ResetRefCount();
+    MS_LOG(DEBUG) << "device_address " << device_address.get() << " ref_count " << device_address->ref_count();
   }
 }
 
