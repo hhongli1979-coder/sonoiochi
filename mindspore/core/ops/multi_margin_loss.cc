@@ -18,7 +18,6 @@
 #include "mindapi/src/helper.h"
 #include "ops/primitive_c.h"
 #include "ops/op_utils.h"
-using namespace std;
 
 namespace mindspore {
 namespace ops {
@@ -94,24 +93,27 @@ abstract::ShapePtr MultiMarginLossInferShape(const PrimitivePtr &primitive,
 
 MIND_API_OPERATOR_IMPL(MultiMarginLoss, BaseOperator);
 
-void MultiMarginLoss::Init(int64_t p,float margin,const Reduction &reduction) { set_p(p); set_margin(margin); set_reduction(reduction); }
+void MultiMarginLoss::Init(int64_t p, float margin, const Reduction &reduction) {
+  set_p(p);
+  set_margin(margin);
+  set_reduction(reduction);
+}
 
 void MultiMarginLoss::set_p(int64_t p) { (void)AddAttr(kP, api::MakeValue(p)); }
 
 void MultiMarginLoss::set_margin(float margin) { (void)AddAttr(kMargin, api::MakeValue(margin)); }
 
-void MultiMarginLoss::set_reduction(const Reduction &reduction) { 
+void MultiMarginLoss::set_reduction(const Reduction &reduction) {
   int64_t swi = reduction;
-  cout << swi << '\n';
   (void)this->AddAttr(kReduction, api::MakeValue(swi));
 }
 
-int64_t MultiMarginLoss::get_p() const{
+int64_t MultiMarginLoss::get_p() const {
   auto value_ptr = GetAttr(kP);
   return GetValue<int64_t>(value_ptr);
 }
 
-float MultiMarginLoss::get_margin() const{
+float MultiMarginLoss::get_margin() const {
   auto value_ptr = GetAttr(kMargin);
   return GetValue<float>(value_ptr);
 }
@@ -121,9 +123,8 @@ string MultiMarginLoss::get_reduction() const {
   return GetValue<string>(value_ptr);
 }
 
-
 AbstractBasePtr MultiMarginLossInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                     const std::vector<AbstractBasePtr> &input_args) {               
+                                     const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex1]);
@@ -139,4 +140,3 @@ AbstractBasePtr MultiMarginLossInfer(const abstract::AnalysisEnginePtr &, const 
 REGISTER_PRIMITIVE_EVAL_IMPL(MultiMarginLoss, prim::kPrimMultiMarginLoss, MultiMarginLossInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
-

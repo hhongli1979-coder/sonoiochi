@@ -31,7 +31,7 @@ class MultiMarginLossGpuKernelMod : public NativeGpuKernelMod {
   ~MultiMarginLossGpuKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs, void *cuda_stream) override { 
+              const std::vector<AddressPtr> &outputs, void *cuda_stream) override {
     cuda_stream_ = cuda_stream;
     return kernel_func_(this, inputs, workspace, outputs);
   }
@@ -46,14 +46,22 @@ class MultiMarginLossGpuKernelMod : public NativeGpuKernelMod {
 
  private:
   template <typename T>
-  bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs);
-  using MultiMarginLossFunc = std::function<bool(MultiMarginLossGpuKernelMod *, const std::vector<kernel::AddressPtr> &,
+  bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+                    const std::vector<AddressPtr> &outputs);
+  using MultiMarginLossFunc =
+    std::function<bool(MultiMarginLossGpuKernelMod *, const std::vector<kernel::AddressPtr> &,
                        const std::vector<kernel::AddressPtr> &, const std::vector<kernel::AddressPtr> &)>;
- 
+
  private:
+  int has_weight_inputs_size = 3;
+  int64_t p_num_1 = 1;
+  int64_t p_num_2 = 2;
   int64_t p_;
   float margin_;
   int64_t reduction_;
+  int64_t reduction_num_0 = 0;
+  int64_t reduction_num_1 = 1;
+  int64_t reduction_num_2 = 2;
   size_t unit_size_{1};
   size_t input_elements_{};
   int nframe_;
@@ -67,4 +75,3 @@ class MultiMarginLossGpuKernelMod : public NativeGpuKernelMod {
 }  // namespace kernel
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_GPU_NN_MULTI_MARGIN_LOSS_GPU_KERNEL_H_
-
