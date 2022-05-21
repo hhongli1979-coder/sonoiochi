@@ -34,3 +34,15 @@ void CalHistogramFixedWidth(int inputx_num,const T* inputx,const T* inputrange,i
   cub::DeviceHistogram::HistogramRange(d_temp_storage, temp_storage_bytes,inputx, outputs, num_levels, d_levels, inputx_num,cuda_stream);
   return;
 }
+
+template CUDA_LIB_EXPORT void CalHistogramFixedWidth<int32_t>(int inputx_num,const int32_t* inputx,const int32_t* inputrange,int32_t* outputs,
+                            const int32_t nbins, cudaStream_t cuda_stream);
+
+template CUDA_LIB_EXPORT void CalHistogramFixedWidth<double>(int inputx_num,const double* inputx,const double* inputrange,int32_t* outputs,
+                            const int32_t nbins, cudaStream_t cuda_stream);
+
+template CUDA_LIB_EXPORT void CalHistogramFixedWidth<float>(int inputx_num,const float* inputx,const float* inputrange,int32_t* outputs,
+                            const int32_t nbins, cudaStream_t cuda_stream);
+
+template CUDA_LIB_EXPORT void CalHistogramFixedWidth<half>(int inputx_num,const half* inputx,const half* inputrange,int32_t* outputs,
+                            const int32_t nbins, cudaStream_t cuda_stream);
