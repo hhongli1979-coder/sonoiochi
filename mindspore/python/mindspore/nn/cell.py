@@ -1632,6 +1632,10 @@ class Cell(Cell_):
         self.add_flags(auto_parallel=True)
         self._get_construct_inputs_number_and_name()
 
+    def set_auto_parallel(self, jit_config):
+        """Set jit config."""
+        self.fit_config = jit_config
+
     def flatten_weights(self):
         """
         Reset data for weight parameters so that they are using contiguous memory chunks grouped by data type.
@@ -2238,6 +2242,22 @@ class GraphCell(Cell):
         self.phase = "graph_load_from_mindir"
         self._add_attr("graph_load_from_mindir", self.graph)
         return self.compile_and_run(*inputs)
+
+
+class JitConfig:
+    """
+    Jit config.
+
+    jit_level (str): Option for argument `level` for Optimization of lift graph.
+        Supports ["O0", "O1", "O2"]. Default: "O1".
+        - "O0": Basic optimization.
+        - "O1": Manual optimization.
+        - "O2": Manual optimization and graph computation fusion.
+    task_sink (bool): The execution mode of the device. Default: "True".
+    """
+    def __init__(self, jit_level="O1", task_sink=True, **kwargs):
+        self.jit_level = jit_level
+        self.task_sink = task_sink
 
 
 def _check_param_list_tuple(value):

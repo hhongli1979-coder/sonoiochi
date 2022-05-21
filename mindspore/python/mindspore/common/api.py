@@ -429,7 +429,7 @@ def _get_ms_function_hash(hash_input):
     return _get_obj_id(hash_input)
 
 
-def ms_function(fn=None, obj=None, input_signature=None, hash_args=None):
+def ms_function(fn=None, obj=None, input_signature=None, hash_args=None, jit_config=None):
     """
     Create a callable MindSpore graph from a Python function.
 
