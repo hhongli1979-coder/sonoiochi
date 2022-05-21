@@ -563,3 +563,15 @@ def get_bprop_igammac(self):
         return neg_(reshape_(partial_a * dout, sa)), neg_(reshape_(partial_x * dout, sx))
 
     return bprop
+
+
+@bprop_getters.register(P.Median)
+def get_bprop_median(self):
+    """Grad definition for 'Median' operation"""
+    input_grad = G.MedianGrad(global_median=self.global_median, axis=self.axis, keepdim=self.keepdim)
+
+    def bprop(x, out, dout):
+        dx = F.cast(input_grad(dout[0], x, out[0], out[1]), F.dtype(x))
+        return (dx,)
+
+    return bprop
