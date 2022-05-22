@@ -1082,10 +1082,11 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args,
   MS_EXCEPTION_IF_NULL(outputs);
   // There will be more than one kernel graph in heterogeneous scenario in a ms function of PyNative Mode.
   if (real_execution_mode_ == kPynativeMode) {
-    bool is_cut_graph = std::any_of(graph_compiler_info.graphs_.begin(), graph_compiler_info.graphs_.end(),
-                                    [](const KernelGraphPtr &graph) { return graph->has_flag(kFlagsIsCutGraph); });
-    if (is_cut_graph) {
-      RunGraphBySingleOp(graph_compiler_info.graphs_, input_tensors, outputs);
+    bool not_support_scenario = std::any_of(
+      graph_compiler_info.graphs_.begin(), graph_compiler_info.graphs_.end(),
+      [](const KernelGraphPtr &graph) { return graph->has_flag(kFlagCutGraph) || graph->is_dynamic_shape(); });
+    if (pynative_run_in_graph_ && !not_support_scenario) {
+      RunGraphIntergated(actor_info, graph_compiler_info, input_tensors, outputs);
     } else {
       // Release python gil.
       mindspore::ScopedLongRunning long_running;
