@@ -865,8 +865,8 @@ void ReplaceNewTensorsInGradGraph(const TopCellInfoPtr &top_cell, const OpExecIn
   std::vector<tensor::TensorPtr> total_output_tensors;
   TensorValueToTensor(added_out, &total_output_tensors);
   RunReplace(added_make_tuple, total_output_tensors, grad_graph);
-  std::for_each(total_output_tensors.begin(), total_output_tensors.end(),
-                [](tensor::TensorPtr &tensor) { tensor->set_is_forward_output(true); });
+//  std::for_each(total_output_tensors.begin(), total_output_tensors.end(),
+//                [](tensor::TensorPtr &tensor) { tensor->set_is_forward_output(true); });
   top_cell->set_op_info_with_ms_func_forward_tensors(op_exec_info->op_info, total_output_tensors);
 }
 
