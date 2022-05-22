@@ -38,7 +38,7 @@ abstract::ShapePtr MatrixLogarithmInferShape(const PrimitivePtr &primitive,
   int64_t kDimension1 = x_rank - kNumber1;
   int64_t kDimension2 = x_rank - kNumber2;
   CheckAndConvertUtils::CheckInteger("x rank", x_rank, kGreaterEqual, kNumber2, prim_name);
-  CheckAndConvertUtils::Check("the inner two dinmension", x_shape[kDimension1], kEqual, x_shape[kDimension2], 
+  CheckAndConvertUtils::Check("the inner two dinmension", x_shape[kDimension1], kEqual, x_shape[kDimension2],
                               prim_name);
   CheckAndConvertUtils::CheckInteger("row size", x_shape[x_rank - kNumber1], kGreaterEqual, kNumber2, prim_name);
   CheckAndConvertUtils::CheckInteger("column size", x_shape[x_rank - kNumber2], kGreaterEqual, kNumber2, prim_name);
