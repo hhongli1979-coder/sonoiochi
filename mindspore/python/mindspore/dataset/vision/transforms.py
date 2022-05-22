@@ -59,7 +59,7 @@ from . import py_transforms_util as util
 from .py_transforms_util import is_pil
 from .utils import Border, Inter, parse_padding
 from .utils import ImageBatchFormat, ConvertMode, SliceMode, AutoAugmentPolicy
-from .validators import check_adjust_gamma, check_alpha, check_auto_contrast, check_center_crop, check_cutout_new, \
+from .validators import check_adjust_brightness, check_adjust_contrast, check_adjust_gamma, check_alpha, check_auto_contrast, check_center_crop, check_cutout_new, \
     check_five_crop, check_hsv_to_rgb, check_linear_transform, check_mix_up, check_normalize, \
     check_normalizepad, check_num_channels, check_pad, check_positive_degrees, check_prob, check_random_affine, \
     check_random_color_adjust, check_random_crop, check_random_erasing, check_random_perspective, \
@@ -72,6 +72,37 @@ from .validators import check_adjust_gamma, check_alpha, check_auto_contrast, ch
     check_cut_mix_batch_c, check_posterize, check_gaussian_blur, check_rotate, check_slice_patches
 from ..transforms.py_transforms_util import Implementation
 from ..transforms.transforms import TensorOperation, PyTensorOperation, CompoundOperation, TypeCast
+
+
+class AdjustBrightness(TensorOperation, PyTensorOperation):
+
+    @check_adjust_brightness
+    def __init__(self, alpha):
+        super(AdjustBrightness, self).__init__()
+        self.alpha = alpha
+        self.random = False
+
+    def parse(self):
+        return cde.AdjustBrightnessOperation(self.alpha)
+
+    def execute_pil(self, img):
+   
+        return util.adjust_brightness(img, self.alpha)
+
+
+class AdjustContrast(TensorOperation, PyTensorOperation):
+
+    @check_adjust_brightness
+    def __init__(self, alpha):
+        super(AdjustContrast, self).__init__()
+        self.alpha = alpha
+        self.random = False
+
+    def parse(self):
+        return cde.AdjustContrastOperation(self.alpha)
+
+    def execute_pil(self, img):
+        return util.adjust_contrast(img, self.alpha)
 
 
 class AdjustGamma(TensorOperation, PyTensorOperation):
