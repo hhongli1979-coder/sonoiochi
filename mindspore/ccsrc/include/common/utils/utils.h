@@ -373,6 +373,7 @@ constexpr auto kPriorityReplayBufferSample = "PriorityReplayBufferSample";
 constexpr auto kPriorityReplayBufferUpdate = "PriorityReplayBufferUpdate";
 constexpr auto kDenseToDenseSetOperation = "DenseToDenseSetOperation";
 constexpr auto kNonZeroOpName = "NonZero";
+constexpr auto kCropAndResizeGradImageOpName = "CropAndResizeGradImage";
 
 // Communication world group
 constexpr auto kNcclWorldGroup = "nccl_world_group";
@@ -845,7 +846,8 @@ const std::set<std::string> kComputeDepend = {kUniqueOpName,
                                               kSegmentMaxOpName,
                                               kSegmentMinOpName,
                                               kSegmentSumOpName,
-                                              kNonZeroOpName};
+                                              kNonZeroOpName,
+                                              kCropAndResizeGradImageOpName};
 
 const std::set<std::string> k3DFormatSet = {kOpFormat_NCDHW, kOpFormat_NDC1HWC0, kOpFormat_FRACTAL_Z_3D,
                                             kOpFormat_NDHWC, kOpFormat_DHWCN,    kOpFormat_DHWNC};

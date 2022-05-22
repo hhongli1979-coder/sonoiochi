@@ -43,6 +43,7 @@ constexpr auto kCdist = "Cdist";
 constexpr auto kCdistGrad = "CdistGrad";
 // image
 constexpr auto kCropAndResizeGradBoxes = "CropAndResizeGradBoxes";
+constexpr auto kCropAndResizeGradImage = "CropAndResizeGradImage";
 
 // Arithmetic
 constexpr auto kScalarAdd = "ScalarAdd";
@@ -467,6 +468,7 @@ GVAR_DEF(PrimitivePtr, kPrimSegmentSum, std::make_shared<Primitive>(kSegmentSum)
 
 // image
 GVAR_DEF(PrimitivePtr, kPrimCropAndResizeGradBoxes, std::make_shared<Primitive>(kCropAndResizeGradBoxes));
+GVAR_DEF(PrimitivePtr, kPrimCropAndResizeGradImage, std::make_shared<Primitive>(kCropAndResizeGradImage));
 
 // NN
 GVAR_DEF(PrimitivePtr, kPrimCeLU, std::make_shared<Primitive>("CeLU"));
