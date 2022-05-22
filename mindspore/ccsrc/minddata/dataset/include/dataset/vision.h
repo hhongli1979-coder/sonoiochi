@@ -35,6 +35,68 @@ class TensorOperation;
 
 // Transform operations for performing computer vision.
 namespace vision {
+/// \brief AdjustBrightness TensorTransform.
+/// \note Apply brightness correction on input image.
+class MS_API AdjustBrightness final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] alpha Non negative real number, which adjusts image brightness
+  /// \par Example
+  /// \code
+  ///     /* Define operations */
+  ///     auto decode_op = vision::Decode();
+  ///     auto adjust_brightness_op = vision::AdjustBrightness(2.0);
+  ///
+  ///     /* dataset is an instance of Dataset object */
+  ///     dataset = dataset->Map({decode_op, adjust_brightness_op},  // operations
+  ///                            {"image"});                        // input columns
+  /// \endcode
+  explicit AdjustBrightness(float alpha = 1);
+  /// \brief Destructor.
+  ~AdjustBrightness() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
+
+/// \brief AdjustContrast TensorTransform.
+/// \note Apply contrast correction on input image.
+class MS_API AdjustContrast final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] gamma Non negative real number, which adjusts image contrast
+  /// \par Example
+  /// \code
+  ///     /* Define operations */
+  ///     auto decode_op = vision::Decode();
+  ///     auto adjust_contrast_op = vision::AdjustContrast(10.0);
+  ///
+  ///     /* dataset is an instance of Dataset object */
+  ///     dataset = dataset->Map({decode_op, adjust_contrast_op},  // operations
+  ///                            {"image"});                      // input columns
+  /// \endcode
+  explicit AdjustContrast(float alpha = 1);
+  /// \brief Destructor.
+  ~AdjustContrast() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
+
 /// \brief AdjustGamma TensorTransform.
 /// \note Apply gamma correction on input image.
 class MS_API AdjustGamma final : public TensorTransform {

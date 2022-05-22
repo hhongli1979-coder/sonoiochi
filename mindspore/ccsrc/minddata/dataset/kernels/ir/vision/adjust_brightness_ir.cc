@@ -27,7 +27,7 @@ namespace dataset {
 namespace vision {
 #ifndef ENABLE_ANDROID
 
-// AdjustGammaOperation
+// AdjustBrightnessOperation
 AdjustBrightnessOperation::AdjustBrightnessOperation(float alpha) : alpha_(alpha) {}
 
 Status AdjustBrightnessOperation::ValidateParams() {
