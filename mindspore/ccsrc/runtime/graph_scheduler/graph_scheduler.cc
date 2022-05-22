@@ -325,11 +325,11 @@ void GraphScheduler::ClearActorData(const ActorSet *actor_set) {
     actor_set->output_actor_->outputs_.resize(actor_set->output_actor_->outputs_num_);
   }
 
-  for (auto &data_source_actor : actor_set->data_source_actors_) {
-    if (data_source_actor != nullptr) {
-      data_source_actor->ReleaseDataNodeAddress();
-    }
-  }
+//  for (auto &data_source_actor : actor_set->data_source_actors_) {
+//    if (data_source_actor != nullptr) {
+//      data_source_actor->ReleaseDataNodeAddress();
+//    }
+//  }
 
   for (auto &super_kernel_actor : actor_set->super_kernel_actors_) {
     MS_EXCEPTION_IF_NULL(super_kernel_actor);
