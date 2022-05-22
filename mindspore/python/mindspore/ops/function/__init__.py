@@ -185,6 +185,7 @@ from .nn_func import (
     hardshrink,
     softsign,
     pdist,
+    interpolate,
 )
 from .linalg_func import (
     svd,

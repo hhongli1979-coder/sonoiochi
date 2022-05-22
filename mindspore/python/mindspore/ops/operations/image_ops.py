@@ -463,3 +463,28 @@ class CropAndResizeGradBoxes(Primitive):
         validator.check_value_type("method", method, [str], self.name)
         validator.check_string(method, ["bilinear"], "method", self.name)
         self.method = method
+
+
+class Interpolate(Primitive):
+    r"""
+    Refer to :func:`mindspore.ops.interpolate` for more detail.
+
+    Supported Platforms:
+        ``CPU`` ``GPU``
+
+    Examples:
+        >>> input = Tensor([[[1, 2, 3], [4, 5, 6]]], mindspore.float32)
+        >>> size = Tensor([6], mindspore.int32)
+        >>> upsample_linear = ops.Interpolate(coordinate_transformation_mode="align_corners", mode="linear")
+        >>> output = upsample_linear(x=input, size=size)
+        >>> print(output)
+        [[[1. 1.4 1.8 2.2 2.6 3.]
+          [4. 4.4 4.8 5.2 5.6 6.]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, coordinate_transformation_mode="align_corners", cubic_coeff_a=-0.75, exclude_outside=0,
+                 extrapolation_value=0.0, mode="linear", nearest_mode="round_prefer_floor"):
+        """Initialize UpsampleLinear1D."""
+        self.init_prim_io_names(
+            inputs=["x", "roi", "scales", "sizes"], outputs=["output"])
