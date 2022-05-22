@@ -101,11 +101,8 @@ constexpr auto kBernoulli = "Bernoulli";
 // Math
 constexpr auto kCross = "Cross";
 constexpr auto kEditDistance = "EditDistance";
-<<<<<<< HEAD
 constexpr auto kSparseSegmentMean = "SparseSegmentMean";
-=======
 constexpr auto kMatrixLogarithm = "MatrixLogarithm";
->>>>>>> 2022/5/17 11:45 Add 8 files
 
 // Arrays
 constexpr auto kSegmentMax = "SegmentMax";
