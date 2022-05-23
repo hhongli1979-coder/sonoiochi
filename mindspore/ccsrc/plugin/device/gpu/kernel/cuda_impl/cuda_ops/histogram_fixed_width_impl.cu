@@ -21,7 +21,7 @@
 
 
 template <typename T>
-void HistogramFixedWidthKernel(int inputx_num,const T* inputx,const T* inputrange,int32_t* outputs,
+__global__ void HistogramFixedWidthKernel(int inputx_num,const T* inputx,const T* inputrange,int32_t* outputs,
                             const int32_t nbins, cudaStream_t cuda_stream) {
   void* d_temp_storage = NULL;
   size_t temp_storage_bytes = 0;
@@ -109,7 +109,7 @@ void HistogramFixedWidthKernel(int inputx_num,const T* inputx,const T* inputrang
 template <typename T>
 void CalHistogramFixedWidth(int inputx_num,const T* inputx,const T* inputrange,int32_t* outputs,
                             const int32_t nbins, cudaStream_t cuda_stream) {
-  HistogramFixedWidthKernel<T>(inputx_num,inputx,inputrange,outputs,nbins,cuda_stream);
+  HistogramFixedWidthKernel<<<1,1,0,cuda_stream>>>(inputx_num,inputx,inputrange,outputs,nbins,cuda_stream);
   return;
 }
 
