@@ -45,18 +45,17 @@ bool MemReuseUtil::InitDynamicOutputKernelRef() {
     // for every apply_kernel to set new output
     auto iter = kernel_output_refs_.find(key);
     if (iter == kernel_output_refs_.end()) {
-      auto output_sizes = kernel_mod->GetOutputSizeList();
+      auto output_tensor_num = common::AnfAlgo::GetOutputTensorNum(kernel_cnode);
       KernelRefCountPtrList kernel_refs;
       bool is_comm_op = common::AnfAlgo::IsCommunicationOp(kernel_cnode);
       size_t output_index = 0;
-      for (auto size : output_sizes) {
-        total_dy_size_ += size;
+      for (size_t i = 0; i < output_tensor_num; ++i) {
         // do not MallocDynamicMem just record this
         KernelRefCountPtr kernel_ref = std::make_shared<KernelRefCount>();
         index++;
         auto curr_stream_id = AnfAlgo::GetStreamId(kernel_cnode);
         kernel_ref->stream_id_ = curr_stream_id;
-        kernel_ref->SetKernelRefCountInfo(index, size, kDynamicRefCount);
+        kernel_ref->SetKernelRefCountInfo(index, 0, kDynamicRefCount);
         if (is_comm_op) {
           kernel_ref->type_ = kCommReuse;
         } else {

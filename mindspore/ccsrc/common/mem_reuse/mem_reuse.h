@@ -48,7 +48,6 @@ class MemReuseUtil {
     if (graph_ != nullptr) {
       graph_ = nullptr;
     }
-    MS_LOG(INFO) << "Total Dynamic Memory Size:  " << total_dy_size_;
     MS_LOG(INFO) << "Total WorkSpace Memory Size: " << total_workspace_size_;
     MS_LOG(INFO) << "Total Reused WorkSpace Memory Size: " << total_reuseworkspace_size_;
   }
@@ -101,7 +100,6 @@ class MemReuseUtil {
   KernelRefCountPtrList last_ref_list_;
   int max_workspace_size_ = 0;
   std::vector<size_t> max_workspace_list_;
-  size_t total_dy_size_ = 0;
   size_t total_workspace_size_ = 0;
   size_t total_reuseworkspace_size_ = 0;
   uint8_t *mem_base_{nullptr};
