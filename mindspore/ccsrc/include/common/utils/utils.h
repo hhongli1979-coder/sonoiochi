@@ -182,6 +182,7 @@ constexpr auto kRpcRecvOpName = "RpcRecv";
 constexpr auto kReluOpName = "ReLU";
 constexpr auto kReluGradOpName = "ReluGrad";
 constexpr auto kReluV2OpName = "ReLUV2";
+constexpr auto kReluV3OpName = "ReLUV3";
 constexpr auto kReluGradV2OpName = "ReluGradV2";
 constexpr auto kAddOpName = "Add";
 constexpr auto kAddNOpName = "AddN";

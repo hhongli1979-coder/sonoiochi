@@ -465,6 +465,18 @@ def get_bprop_relu(self):
     return bprop
 
 
+@bprop_getters.register(P.ReLUV3)
+def get_bprop_relu_v3(self):
+    """Grad definition for `ReLUV3` operation."""
+    input_grad = G.ReluGrad()
+
+    def bprop(x, out, dout):
+        dx = input_grad(dout, out)
+        return (dx,)
+
+    return bprop
+
+
 @bprop_getters.register(G.ReluGrad)
 def get_bprop_relu_grad(self):
     """Grad definition for `ReLUGrad` operation."""
