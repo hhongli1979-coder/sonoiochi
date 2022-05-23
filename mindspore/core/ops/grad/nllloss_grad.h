@@ -45,6 +45,9 @@ class MIND_API NLLLossGrad : public BaseOperator {
   /// \return reduction.
   Reduction get_reduction() const;
 };
+
+abstract::AbstractBasePtr NLLLossGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                           const std::vector<abstract::AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 
