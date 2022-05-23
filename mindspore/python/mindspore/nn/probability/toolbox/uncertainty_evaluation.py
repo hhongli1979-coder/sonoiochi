@@ -24,7 +24,8 @@ from mindspore.train.callback import LossMonitor, ModelCheckpoint, CheckpointCon
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 
 from ...cell import Cell
-from ...layer.basic import Dense, Flatten, Dropout
+from ...layer.basic import Flatten, Dropout
+from ...layer.dense import Dense
 from ...layer.container import SequentialCell
 from ...layer.conv import Conv2d
 from ...loss import SoftmaxCrossEntropyWithLogits, MSELoss

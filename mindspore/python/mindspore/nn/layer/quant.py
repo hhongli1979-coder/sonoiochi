@@ -33,7 +33,7 @@ from ... import nn
 from ...ops.operations import _quant_ops as Q
 from .combined import Conv2dBnAct
 from .conv import Conv2d
-from .basic import Dense
+from .dense import Dense
 
 __all__ = [
     'FakeQuantWithMinMaxObserver',
