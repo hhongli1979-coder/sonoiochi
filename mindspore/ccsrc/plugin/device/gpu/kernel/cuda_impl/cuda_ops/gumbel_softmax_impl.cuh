@@ -20,7 +20,7 @@
 #include <curand_kernel.h>
 #include <random>
 template <typename T>
-CUDA_LIB_EXPORT void GumbelForward(int seed, const T *logits, float tau, curandState *globalState,
+CUDA_LIB_EXPORT void GumbelForward(int seed, const T *logits, T tau, curandState *globalState,
                                    size_t count, T *output, uint32_t device_id, cudaStream_t cuda_stream);
 // output should set to zero before the opearation
 template <typename T>
