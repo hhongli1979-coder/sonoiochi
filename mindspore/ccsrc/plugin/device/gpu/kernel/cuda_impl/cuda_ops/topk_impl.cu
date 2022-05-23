@@ -183,7 +183,8 @@ __global__ void TopKBlock(int outer_size, int inner_size, const T *input, T *out
   constexpr int kNumWarps = threads_per_block / kWarpSize;
 
   __shared__ T shared_K[kNumWarps * warp_queue];
-  MS_LOG(ERROR) << "share memery:" << kNumWarps * warp_queue << "for type:" << typeid(T).name() << endl;
+  //"for type:" << typeid(T).name() <<
+  MS_LOG(ERROR) << "share memery:" << kNumWarps * warp_queue <<  endl;
   __shared__ S shared_V[kNumWarps * warp_queue];
   __shared__ int watermark[1];
   __shared__ T ceil_K;
