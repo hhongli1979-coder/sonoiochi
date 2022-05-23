@@ -161,8 +161,10 @@ void CreateDeviceAddressForTensorValue(const DeviceContext *device_context, cons
     }
     auto output_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
     if (output_address != nullptr && output_address->GetDeviceType() == device_context->GetDeviceType()) {
-      AnfAlgo::SetOutputAddr(std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address()), output_idx++,
-                             value_node.get());
+      if (!graph->is_bprop()) {
+        AnfAlgo::SetOutputAddr(std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address()), output_idx++,
+                               value_node.get());
+      }
       continue;
     }
 

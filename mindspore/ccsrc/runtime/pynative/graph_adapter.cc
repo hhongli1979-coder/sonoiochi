@@ -45,44 +45,12 @@ tensor::TensorPtr GetTensorFromValueNode(const AnfNodePtr &node) {
   auto tensor = value->cast<tensor::TensorPtr>();
   return tensor;
 }
-
-void InitializeValueNodeRefCount(const KernelGraphPtr &graph) {
-  for (auto &value_node : graph->graph_value_nodes()) {
-    MS_EXCEPTION_IF_NULL(value_node);
-    auto value = value_node->value();
-    MS_EXCEPTION_IF_NULL(value);
-    // ValueTuple has been expanded. So the value can only be a tensor or a constant.
-    if (!value->isa<tensor::Tensor>()) {
-      MS_LOG(DEBUG) << "value is not a tensor, value node:" << value_node->DebugString();
-      continue;
-    }
-
-    auto tensor = value->cast<tensor::TensorPtr>();
-    MS_EXCEPTION_IF_NULL(tensor);
-    if (tensor->is_forward_output()) {
-      if (!AnfAlgo::OutputAddrExist(value_node, 0)) {
-        MS_LOG(WARNING) << "The forward output tensor address not exist, value_node " << value_node->DebugString();
-        continue;
-      }
-      auto device_address = AnfAlgo::GetMutableOutputAddr(value_node, 0);
-      if (device_address == nullptr) {
-        MS_LOG(WARNING) << "The device address of value node:" << value_node->DebugString() << " is null";
-        continue;
-      }
-
-      device_address->set_original_ref_count(0);
-      device_address->ResetRefCount();
-    }
-  }
-}
 }  // namespace
 
 // The device address of graph value node need to release
 // if the value node is output of forward_graph in PyNative mode.
 void GraphAdapter::GenerateRefCountForBpropValueNode(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
-  InitializeValueNodeRefCount(graph);
-
   HashMap<std::string, size_t> tensor_counts;
   auto execution_nodes = graph->execution_order();
   for (auto &node : execution_nodes) {
@@ -125,12 +93,11 @@ void GraphAdapter::UpdateForwardOutputInBpropGraph(const KernelGraphPtr &graph) 
 
   if (value_node_ref_counts.size() != graph->graph_value_nodes().size()) {
     MS_LOG(EXCEPTION) << "value_node_ref_count.size " << value_node_ref_counts.size() << " not equal to "
-    << graph->graph_value_nodes().size();
+                      << graph->graph_value_nodes().size();
   }
 
   size_t value_node_index = 0;
   HashMap<device::DeviceAddressPtr, size_t> address_ref_count;
-  HashSet<device::DeviceAddressPtr> forward_output_address;
   // Update ValueNode device address
   for (auto &value_node : graph->graph_value_nodes()) {
     MS_EXCEPTION_IF_NULL(value_node);
@@ -151,7 +118,7 @@ void GraphAdapter::UpdateForwardOutputInBpropGraph(const KernelGraphPtr &graph) 
     auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
     if (tensor->is_forward_output()) {
       address_ref_count[device_address] += value_node_ref_count;
-      forward_output_address.insert(device_address);
+      device_address->set_from_tensor(tensor);
     } else {
       device_address->set_original_ref_count(SIZE_MAX);
       device_address->ResetRefCount();
@@ -160,11 +127,10 @@ void GraphAdapter::UpdateForwardOutputInBpropGraph(const KernelGraphPtr &graph) 
     runtime::DeviceTensorStore::GetInstance().Insert(front_node.get(), device_address);
   }
 
-  for (auto &device_address : forward_output_address) {
-    auto ref_count = address_ref_count[device_address];
-    device_address->set_original_ref_count(ref_count);
-    device_address->ResetRefCount();
-    MS_LOG(DEBUG) << "device_address " << device_address.get() << " ref_count " << device_address->ref_count();
+  for (auto &[address, ref_count] : address_ref_count) {
+    address->set_original_ref_count(ref_count);
+    address->ResetRefCount();
+    MS_LOG(DEBUG) << "device_address " << address.get() << " ref_count " << address->ref_count();
   }
 }
 
