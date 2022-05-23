@@ -51,8 +51,8 @@ const std::vector<std::pair<KernelAttr, NthElementPtrCreatorFunc>> kernel_attr =
 
 bool NthElementGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                                     const std::vector<AddressPtr> &outputs, void *stream_ptr) {
-  n_ = GetDeviceAddress<int32_t>(inputs, 1);
-  attr_ptr_->n_ = n;
+  n_ = *(GetDeviceAddress<int32_t>(inputs, 1));
+  attr_ptr_->n = n_;
   std::vector<void *> input_ptrs = ConvertPtrs(inputs);
   std::vector<void *> work_ptrs = ConvertPtrs(workspace);
   std::vector<void *> output_ptrs = ConvertPtrs(outputs);
@@ -77,7 +77,7 @@ bool NthElementGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const st
     return false;
   }
 
-  attr_ptr_->reverse = kernel_ptr->get_reverse();
+  //attr_ptr_->reverse = kernel_ptr->get_reverse();
   helper_ptr_ = std::move(kernel_attr[index].second(kernel_name_, device_id_));
   helper_ptr_->SetKernelParam(attr_ptr_);
 
