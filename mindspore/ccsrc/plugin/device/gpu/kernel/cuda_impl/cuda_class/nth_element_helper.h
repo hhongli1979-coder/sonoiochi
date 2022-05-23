@@ -119,21 +119,21 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
       if (flag != 0) {
       return flag;
       }
-      Cast(outer_sort_size * inner_size, input_ptr, casted_float32_input, reinterpret_cast<cudaStream_t>(stream_ptr));
+      Cast(outer_sort_size * inner_size, input_ptr, casted_float32_input, reinterpret_cast<cudaStream_t>(cuda_stream));
 
       // call FastTopK with workspace[n], workspace[n+1] as input, output
       FastTopK(outer_sort_size, inner_size, casted_float32_input, n_, casted_float32_top_k_output, output_sort_indices_ptr, init_k,
-               reinterpret_cast<cudaStream_t>(stream_ptr));
+               reinterpret_cast<cudaStream_t>(cuda_stream));
 
       // cast workspace[n+1] back to float16
-      Cast(outer_sort_size * k_, casted_float32_top_k_output, output_sort_ptr, reinterpret_cast<cudaStream_t>(stream_ptr));
+      Cast(outer_sort_size * n_, casted_float32_top_k_output, output_sort_ptr, reinterpret_cast<cudaStream_t>(cuda_stream));
     } else {
     T init_k = std::numeric_limits<T>::lowest();
     FastTopK<T, int32_t>(outer_sort_size, inner_size, input_ptr, n_, output_sort_ptr, output_sort_indices_ptr, init_k,
                          reinterpret_cast<cudaStream_t>(cuda_stream));
     }
     for(int i=0;i<outer_size;i++){
-      *(output+i)=*(output_sort_ptr+(i*n_+n_-1));
+      *(output_ptr+i)=*(output_ptr+(i*n_+n_-1));
     }
 
     // call cuda kernel
