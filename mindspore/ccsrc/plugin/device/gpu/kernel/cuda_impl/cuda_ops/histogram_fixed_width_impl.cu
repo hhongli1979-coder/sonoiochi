@@ -17,11 +17,11 @@
 #include <limits>
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/histogram_fixed_width_impl.cuh"
 #include "include/cuda_fp16.h"
-#include <cub/device/device_histogram.cuh>
+#include <cub/cub.cuh>  
 
 
 template <typename T>
-__device__ void HistogramFixedWidthKernel(int inputx_num,const T* inputx,const T* inputrange,int32_t* outputs,
+__global__ void HistogramFixedWidthKernel(int inputx_num,const T* inputx,const T* inputrange,int32_t* outputs,
                             const int32_t nbins, cudaStream_t cuda_stream) {
   void* d_temp_storage = NULL;
   size_t temp_storage_bytes = 0;
