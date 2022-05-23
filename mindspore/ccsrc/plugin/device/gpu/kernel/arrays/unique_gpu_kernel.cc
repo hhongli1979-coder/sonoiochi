@@ -72,36 +72,31 @@ bool UniqueGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::v
   helper_ptr_->CalMemSize(input_shapes, output_shapes);
   InitSizeLists();
   is_need_retrieve_output_shape_ = true;
-  if (!is_input_dynamic_shape_.has_value()) {
-    bool is_input_dynamic_shape = false;
-    for (const auto &input : inputs) {
-      auto input_shape = input->GetShapeVector();
-      if (std::any_of(input_shape.begin(), input_shape.end(), [](int64_t dim) { return dim < 0; })) {
-        is_input_dynamic_shape = true;
-        break;
-      }
-    }
-    is_input_dynamic_shape_ = is_input_dynamic_shape;
-  }
   return true;
 }
 
 int UniqueGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                const std::vector<KernelTensorPtr> &outputs,
                                const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
-  if (is_input_dynamic_shape_.has_value() && is_input_dynamic_shape_.value()) {
-    DestroyResource();
-    ResetResource();
-    if (!Init(base_operator, inputs, outputs)) {
+  auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost);
+  if (ret == KRET_UNKNOWN_OUT_SHAPE) {
+    if (input_size_list_.size() != 1) {
+      MS_LOG(ERROR) << "Input size list should be 1, but got " << input_size_list_.size();
       return KRET_RESIZE_FAILED;
     }
-    return 0;
-  } else {
-    base_operator_ = base_operator;
-    inputs_ = inputs;
-    outputs_ = outputs;
-    return 0;
+    size_t in_type_size = GetTypeByte(TypeIdToType(inputs[0]->GetDtype()));
+    size_t out_type_size = GetTypeByte(TypeIdToType(outputs[1]->GetDtype()));
+    auto num_elements = input_size_list_[0] / in_type_size;
+    size_t workspace_size = num_elements * out_type_size;
+    work_size_list_.emplace_back(workspace_size);
+    work_size_list_.emplace_back(workspace_size);
+    output_size_list_.emplace_back(input_size_list_[0]);
+    output_size_list_.emplace_back(num_elements * out_type_size);
   }
+  base_operator_ = base_operator;
+  inputs_ = inputs;
+  outputs_ = outputs;
+  return ret;
 }
 
 void UniqueGpuKernelMod::SyncData() {
