@@ -46,8 +46,6 @@ class GumbelSoftmaxGpuKernelMod : public NativeGpuKernelMod {
 
  private:
   void ResetResource() noexcept;
-  template <typename T>
-  void CalInputSize();
 
   template <typename T>
   bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,

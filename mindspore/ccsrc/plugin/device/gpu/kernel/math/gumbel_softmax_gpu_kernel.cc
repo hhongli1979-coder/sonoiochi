@@ -66,38 +66,39 @@ bool GumbelSoftmaxGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const
                                       "create output_descriptor failed");
   return Resize(base_operator, inputs, outputs, {});
 }
-template <typename T>
-void GumbelSoftmaxGpuKernelMod::CalInputSize() {
-  count_ = std::accumulate(input_shape_.begin(), input_shape_.end(), 1, std::multiplies<size_t>());
-  input_size_ = count_ * sizeof(T);
-}
 
 int GumbelSoftmaxGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                       const std::vector<KernelTensorPtr> &outputs,
                                       const std::map<uint32_t, tensor::TensorPtr> &) {
-  ResetResource();
-  auto input_shape = inputs[0]->GetShapeVector();
-  if (input_shape.size() < 1) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the shape of input must be larger than 1, but got "
-                  << input_shape.size();
-    return false;
+  if (inputs.size() != 1 || outputs.size() != 1) {
+    MS_LOG(ERROR) << "For '" << kernel_name_
+                  << "', the inputs num and outputs num must be 1, but got inputs num: " << inputs.size()
+                  << ", outputs num: " << outputs.size();
+    return KRET_RESIZE_FAILED;
   }
+  auto ret = KernelMod::Resize(base_operator, inputs, outputs);
+  if (ret != KRET_OK) {
+    return ret;
+  }
+  workspace_size_list_.clear();
+  size_t type_size = GetTypeByte(TypeIdToType(inputs[0]->GetDtype()));
+  auto input_shape = input[0]->GetShapeVector();
   (void)std::transform(input_shape.begin(), input_shape.end(), std::back_inserter(input_shape_), LongToSize);
-  CalInputSize();
+  size_t tensor_size =
+    shape.empty() ? type_size
+                  : std::accumulate(input_shape_.begin(), input_shape_.end(), type_size, std::multiplies<size_t>());
+  tensor_size = std::max(tensor_size, type_size);
 
   shape_size_ = input_shape_.size() * sizeof(size_t);
 
-  // InitSizeLists(); ???
-  input_size_list_.emplace_back(input_size_);
-  output_size_list_.emplace_back(input_size_);
-  workspace_size_list_.emplace_back(input_size_);
+  workspace_size_list_.emplace_back(tensor_size);
   workspace_size_list_.emplace_back(sizeof(curandState));
   if (!hard_ && dim_ != input_shape_.size() - 1) {
     workspace_size_list_.emplace_back(shape_size_);
     workspace_size_list_.emplace_back(shape_size_);
     workspace_size_list_.emplace_back(shape_size_);
-    workspace_size_list_.emplace_back(input_size_);
-    workspace_size_list_.emplace_back(input_size_);
+    workspace_size_list_.emplace_back(tensor_size);
+    workspace_size_list_.emplace_back(tensor_size);
   }
   return KRET_OK;
 }
