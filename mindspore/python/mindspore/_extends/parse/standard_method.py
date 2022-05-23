@@ -1569,6 +1569,11 @@ def expand_tensor_as(x, y):
     return broadcast_to(x)
 
 
+def broadcast_to(x, shape):
+    """Broadcasts tensor to a given shape."""
+    return P.BroadcastTo(shape)(x)
+
+
 def expand_dims(x, axis):
     """
     Insert a dimension of shape 1 at the specified axis of Tensor
