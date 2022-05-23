@@ -46,15 +46,16 @@ bool GumbelSoftmaxGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const
     return false;
   }
 
-  auto kernel_ptr = std::make_shared<ops::GumbelSoftmax>(base_operator->GetPrim());
+  auto input_shape = inputs[0]->GetShapeVector();
 
+  auto kernel_ptr = std::make_shared<ops::GumbelSoftmax>(base_operator->GetPrim());
   tau_ = kernel_ptr->get_tau();
   hard_ = kernel_ptr->get_hard();
   int64_t dim = kernel_ptr->get_dim();
   if (dim < 0) {
-    dim_ = dim + input_shape_.size();
+    dim_ = static_cast<size_t>(dim + static_cast<int64_t>(input_shape.size()));
   } else {
-    dim_ = dim;
+    dim_ = static_cast<size_t>(dim);
   }
   if (tau_ < 1e-6) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', the value of 'tau' must be positive, but got " << tau_;
@@ -96,6 +97,7 @@ int GumbelSoftmaxGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, cons
     return ret;
   }
   workspace_size_list_.clear();
+  input_shape_.clear();
   size_t type_size = GetTypeByte(TypeIdToType(inputs[0]->GetDtype()));
   auto input_shape = inputs[0]->GetShapeVector();
   (void)std::transform(input_shape.begin(), input_shape.end(), std::back_inserter(input_shape_), LongToSize);
