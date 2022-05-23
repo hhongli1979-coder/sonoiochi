@@ -2476,7 +2476,7 @@ class FractionalAvgPoolGrad(Primitive):
 
     @prim_attr_register
     def __init__(self, overlapping=False):
-        self.add_prim_attr("max_length", 1000000)
+        self.add_prim_attr("max_length", 1000000000)
         self.init_prim_io_names(inputs=["orig_input_tensor_shape", "out_backprop", "row_pooling_sequence",
                                         "col_pooling_sequence"],
                                 outputs=["y"])

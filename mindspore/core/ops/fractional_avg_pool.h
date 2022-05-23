@@ -33,6 +33,30 @@ class MIND_API FractionalAvgPool : public BaseOperator {
   FractionalAvgPool() : BaseOperator(kNameFractionalAvgPool) {
     InitIOName({"x"}, {"y", "row_pooling_sequence", "col_pooling_sequence"});
   }
+  std::vector<float> get_pooling_ratio() const;
+  /// \brief Method to get pooling ratio attributes.
+  ///
+  /// \return pooling ratio attributes.
+  bool get_pseudo_random() const;
+  /// \brief Method to get pseudo random attributes.
+  ///
+  /// \return pseudo random attributes.
+  bool get_overlapping() const;
+  /// \brief Method to get overlapping attributes.
+  ///
+  /// \return overlapping attributes.
+  bool get_deterministic() const;
+  /// \brief Method to get deterministic attributes.
+  ///
+  /// \return deterministic attributes.
+  int64_t get_seed() const;
+  /// \brief Method to get seed attributes.
+  ///
+  /// \return seed attributes.
+  int64_t get_seed2() const;
+  /// \brief Method to get seed2 attributes.
+  ///
+  /// \return pooling seed2 attributes.
 };
 abstract::AbstractBasePtr FractionalAvgPoolInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                                  const std::vector<abstract::AbstractBasePtr> &input_args);
