@@ -49,33 +49,33 @@ __global__ void Tile(const size_t output_size, const size_t input_size, const si
 
 template <typename T>
 void CalTile(const size_t output_size, const size_t input_size, const size_t shape_size, const size_t *input_shape,
-             const size_t *output_shape, const T *input, T *output, cudaStream_t cuda_stream) {
-  Tile<<<GET_BLOCKS(output_size), GET_THREADS, 0, cuda_stream>>>(output_size, input_size, shape_size, input_shape,
-                                                                 output_shape, input, output);
+             const size_t *output_shape, const T *input, T *output, cudaStream_t cuda_stream, uint32_t device_id) {
+  Tile<<<CUDA_BLOCKS(output_size, device_id), CUDA_THREADS(device_id), 0, cuda_stream>>>(
+    output_size, input_size, shape_size, input_shape, output_shape, input, output);
   return;
 }
 
 template CUDA_LIB_EXPORT void CalTile<double>(const size_t output_size, const size_t input_size,
                                               const size_t shape_size, const size_t *input_shape,
                                               const size_t *output_shape, const double *input, double *output,
-                                              cudaStream_t cuda_stream);
+                                              cudaStream_t cuda_stream, uint32_t device_id);
 template CUDA_LIB_EXPORT void CalTile<float>(const size_t output_size, const size_t input_size, const size_t shape_size,
                                              const size_t *input_shape, const size_t *output_shape, const float *input,
-                                             float *output, cudaStream_t cuda_stream);
+                                             float *output, cudaStream_t cuda_stream, uint32_t device_id);
 template CUDA_LIB_EXPORT void CalTile<half>(const size_t output_size, const size_t input_size, const size_t shape_size,
                                             const size_t *input_shape, const size_t *output_shape, const half *input,
-                                            half *output, cudaStream_t cuda_stream);
+                                            half *output, cudaStream_t cuda_stream, uint32_t device_id);
 template CUDA_LIB_EXPORT void CalTile<int16_t>(const size_t output_size, const size_t input_size,
                                                const size_t shape_size, const size_t *input_shape,
                                                const size_t *output_shape, const int16_t *input, int16_t *output,
-                                               cudaStream_t cuda_stream);
+                                               cudaStream_t cuda_stream, uint32_t device_id);
 template CUDA_LIB_EXPORT void CalTile<int>(const size_t output_size, const size_t input_size, const size_t shape_size,
                                            const size_t *input_shape, const size_t *output_shape, const int *input,
-                                           int *output, cudaStream_t cuda_stream);
+                                           int *output, cudaStream_t cuda_stream, uint32_t device_id);
 template CUDA_LIB_EXPORT void CalTile<int64_t>(const size_t output_size, const size_t input_size,
                                                const size_t shape_size, const size_t *input_shape,
                                                const size_t *output_shape, const int64_t *input, int64_t *output,
-                                               cudaStream_t cuda_stream);
+                                               cudaStream_t cuda_stream, uint32_t device_id);
 template CUDA_LIB_EXPORT void CalTile<bool>(const size_t output_size, const size_t input_size, const size_t shape_size,
                                             const size_t *input_shape, const size_t *output_shape, const bool *input,
-                                            bool *output, cudaStream_t cuda_stream);
+                                            bool *output, cudaStream_t cuda_stream, uint32_t device_id);

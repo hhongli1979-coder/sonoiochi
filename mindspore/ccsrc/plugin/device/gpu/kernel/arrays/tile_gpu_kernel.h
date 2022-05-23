@@ -21,6 +21,7 @@
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/tile_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
 
 namespace mindspore {
 namespace kernel {
@@ -50,7 +51,7 @@ class TileGpuKernelMod : public DeprecatedNativeGpuKernelMod {
                       cudaMemcpyHostToDevice, reinterpret_cast<cudaStream_t>(stream_ptr)),
       "cudaMemcpyAsync output_shape_ failed");
     CalTile(output_size_, input_size_, shape_size_, input_shape_ptr, output_shape_ptr, input, output,
-            reinterpret_cast<cudaStream_t>(stream_ptr));
+            reinterpret_cast<cudaStream_t>(stream_ptr), GET_CTX_DEVICE_ID);
     return true;
   }
 

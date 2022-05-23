@@ -32,6 +32,7 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/einsum_impl.cuh"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/tile_impl.cuh"
 #include "plugin/device/gpu/kernel/kernel_constants.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
 
 namespace mindspore {
 namespace kernel {
@@ -459,7 +460,7 @@ class EinsumHelper {
       out_size *= v;
     }
     CalTile(out_size, inp_size, inp_shape.size(), input_shape_ptr, output_shape_ptr, input_ptr, output_ptr,
-            reinterpret_cast<cudaStream_t>(stream_ptr));
+            reinterpret_cast<cudaStream_t>(stream_ptr), GET_CTX_DEVICE_ID);
   }
 
   void MulGrad(T *dout, T *mid_res, T *drht, T *dlft, const std::vector<size_t> &dlft_shape,
