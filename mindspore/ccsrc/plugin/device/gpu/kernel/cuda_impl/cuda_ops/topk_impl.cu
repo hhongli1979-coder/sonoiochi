@@ -181,6 +181,7 @@ __global__ void TopKBlock(int outer_size, int inner_size, const T *input, T *out
   constexpr int kNumWarps = threads_per_block / kWarpSize;
 
   __shared__ T shared_K[kNumWarps * warp_queue];
+  MS_LOG(ERROR) << "share memery:" << kNumWarps * warp_queue << "for type" << typeid(T).name() << endl;
   __shared__ S shared_V[kNumWarps * warp_queue];
   __shared__ int watermark[1];
   __shared__ T ceil_K;
@@ -226,7 +227,7 @@ template CUDA_LIB_EXPORT void FastTopK(const int outer_size, const int inner_siz
                                        half *output, int *output_index, const half init_K, cudaStream_t stream);
 template CUDA_LIB_EXPORT void FastTopK(const int outer_size, const int inner_size, const float *input, int k_cut,
                                        float *output, int *output_index, const float init_K, cudaStream_t stream);
-                                       template CUDA_LIB_EXPORT void FastTopK(const int outer_size, const int inner_size, const int8_t *input, int k_cut,
+template CUDA_LIB_EXPORT void FastTopK(const int outer_size, const int inner_size, const int8_t *input, int k_cut,
                                        int8_t *output, int *output_index, const int8_t init_K, cudaStream_t stream);
 template CUDA_LIB_EXPORT void FastTopK(const int outer_size, const int inner_size, const uint16_t *input, int k_cut,
                                        uint16_t *output, int *output_index, const uint16_t init_K, cudaStream_t stream);
