@@ -20,7 +20,7 @@
 #include <algorithm>
 #include "include/cuda_fp16.h"
 #include "mindspore/lite/src/common/log.h"
-// E:\postgraduate\deep learning\算子\mine\mindspore\mindspore\
+
 
 const int kMaxQueue = 128;
 
