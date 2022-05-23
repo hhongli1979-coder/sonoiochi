@@ -958,9 +958,9 @@ class GumbelSoftmax(Primitive):
 
     """
 
-    __mindspore_signature__ = (
-        sig.make_sig('logits', dtype=sig.sig_dtype.T)
-    )
+    #__mindspore_signature__ = (
+    #    sig.make_sig('logits', dtype=sig.sig_dtype.T)
+    #)
 
     @prim_attr_register
     def __init__(self, tau=1, hard=False, dim=-1):
@@ -969,4 +969,4 @@ class GumbelSoftmax(Primitive):
         Validator.check_value_type("tau", tau, [float], self.name)
         Validator.check_value_type("hard", hard, [bool], self.name)
         Validator.check_value_type("dim", dim, [int], self.name)
-        Validator.check_positive_int(tau, "tau", self.name)
+        Validator.check_positive_float(tau, "tau", self.name)

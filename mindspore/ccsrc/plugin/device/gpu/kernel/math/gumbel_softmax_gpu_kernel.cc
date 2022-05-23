@@ -64,7 +64,7 @@ bool GumbelSoftmaxGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const
                                       "create input_descriptor failed");
   CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnCreateTensorDescriptor(&output_descriptor_),
                                       "create output_descriptor failed");
-  return Resize(base_operator, inputs, outputs, {});
+  return Resize(base_operator, inputs, outputs);
 }
 
 int GumbelSoftmaxGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
