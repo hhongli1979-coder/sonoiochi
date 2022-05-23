@@ -18,6 +18,7 @@ from ..._checkparam import Validator, Rel
 from ...common import dtype as mstype
 from ..primitive import PrimitiveWithInfer, prim_attr_register, Primitive
 from .._utils import get_broadcast_shape
+from .. import signature as sig
 
 
 class NonDeterministicInts(Primitive):
