@@ -38,11 +38,12 @@ class FftsPlusManualMod : public FftsPlusKernelMod {
 
  protected:
   void DumpFftsGraph(const KernelGraphPtr &ffts_subgraph) const;
-  void GenTstCtxIds(const KernelGraphPtr &ffts_graph, std::vector<CNodePtr> &thread_subtask_nods);
-  void GetPredecessors(const KernelGraphPtr &ffts_subgraph, std::map<AnfNodePtr, std::set<AnfNodePtr>> &preds_map);
-  void GetSuccessors(std::map<AnfNodePtr, std::set<size_t>> &succ_ctxs);
+  void GenTstCtxIds(const KernelGraphPtr &ffts_graph, std::vector<CNodePtr> *thread_subtask_nods);
+  void GetPredecessors(const KernelGraphPtr &ffts_subgraph, const std::vector<CNodePtr> &thread_subtask_nods,
+                       std::map<AnfNodePtr, std::set<AnfNodePtr>> *preds_map);
+  void GetSuccessors(std::map<AnfNodePtr, std::set<size_t>> *succ_ctxs);
   void GenTstCtxs(const std::vector<CNodePtr> &thread_subtask_nods,
-                  std::vector<ge::model_runner::FftsPlusTaskInfo::CtxPtr> &ctxs);
+                  std::vector<ge::model_runner::FftsPlusTaskInfo::CtxPtr> *ctxs);
   void GenDataCtxs(const KernelGraphPtr &ffts_kg, const std::vector<CNodePtr> &thread_subtask_nods,
                    std::vector<ge::model_runner::FftsPlusTaskInfo::CtxPtr> *ctxs);
   void GenDataCtxsForNode(const AnfNodePtr &node, bool is_output, size_t *data_ctx_idx,

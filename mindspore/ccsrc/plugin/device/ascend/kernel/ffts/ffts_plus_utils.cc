@@ -188,7 +188,7 @@ void DumpFftsPlusCtx(const rtFftsPlusComCtx_t &rt_ctx, uint32_t ctx_id) {
       break;
     }
     default: {
-      MS_LOG(EXCEPTION) << " Unkown context type: " << rt_ctx.contextType << ", ctx_id: " << ctx_id << ".";
+      MS_LOG(EXCEPTION) << " Unknown context type: " << rt_ctx.contextType << ", ctx_id: " << ctx_id << ".";
       break;
     }
   }
@@ -203,7 +203,7 @@ void DumpFftsPlusCtx(const FftsPlusTaskInfo::AicAivCtx &ctx) {
   DumpFftsPlusCtx(ctx.rt_comm_ctx, ctx.id);
 }
 
-void DumpFftsPlusCtx(const FftsPlusTaskInfo::DataCtx &ctx) { DumpFftsPlusCtx(ctx.rt_ctx); }
+void DumpFftsPlusCtx(const FftsPlusTaskInfo::DataCtx &ctx) { DumpFftsPlusCtx(ctx.rt_comm_ctx, ctx.id); }
 }  // namespace
 
 void DumpFftsPlusTaskInfo(const rtFftsPlusTaskInfo_t &task) {
@@ -238,7 +238,7 @@ void DumpFftsPlusTaskInfo(const FftsPlusTaskInfo &task_info) {
         break;
       }
       default: {
-        MS_LOG(EXCEPTION) << " Unkown context type: " << ctx->type << ", ctx_id: " << ctx->id << ".";
+        MS_LOG(EXCEPTION) << " Unknown context type: " << ctx->type << ", ctx_id: " << ctx->id << ".";
         break;
       }
     }
