@@ -20,6 +20,7 @@
 #include <algorithm>
 #include "include/cuda_fp16.h"
 #include "mindspore/lite/src/common/log.h"
+#include <stdio.h>  
 
 
 const int kMaxQueue = 128;
@@ -184,7 +185,8 @@ __global__ void TopKBlock(int outer_size, int inner_size, const T *input, T *out
 
   __shared__ T shared_K[kNumWarps * warp_queue];
   //"for type:" << typeid(T).name() <<
-  MS_LOG(ERROR) << "share memery:" << kNumWarps * warp_queue ;
+ // MS_LOG(ERROR) << "share memery:" << kNumWarps * warp_queue ;
+  printf(kNumWarps * warp_queue);
   __shared__ S shared_V[kNumWarps * warp_queue];
   __shared__ int watermark[1];
   __shared__ T ceil_K;
