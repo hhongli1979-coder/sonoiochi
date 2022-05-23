@@ -129,6 +129,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
       Cast(outer_sort_size * n_, casted_float32_top_k_output, output_sort_ptr, reinterpret_cast<cudaStream_t>(cuda_stream));
     } else {
     T init_k = std::numeric_limits<T>::lowest();
+    cudaDeviceSetCacheConfig(cudaFuncCachePreferShared);
     FastTopK<T, int32_t>(outer_sort_size, inner_size, input_ptr, n_, output_sort_ptr, output_sort_indices_ptr, init_k,
                          reinterpret_cast<cudaStream_t>(cuda_stream));
     }
