@@ -82,11 +82,11 @@ int GumbelSoftmaxGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, cons
   }
   workspace_size_list_.clear();
   size_t type_size = GetTypeByte(TypeIdToType(inputs[0]->GetDtype()));
-  auto input_shape = input[0]->GetShapeVector();
+  auto input_shape = inputs[0]->GetShapeVector();
   (void)std::transform(input_shape.begin(), input_shape.end(), std::back_inserter(input_shape_), LongToSize);
-  size_t tensor_size =
-    shape.empty() ? type_size
-                  : std::accumulate(input_shape_.begin(), input_shape_.end(), type_size, std::multiplies<size_t>());
+  size_t tensor_size = input_shape_.empty() ? type_size
+                                            : std::accumulate(input_shape_.begin(), input_shape_.end(), type_size,
+                                                              std::multiplies<size_t>());
   tensor_size = std::max(tensor_size, type_size);
 
   shape_size_ = input_shape_.size() * sizeof(size_t);
