@@ -47,6 +47,7 @@ bool GumbelSoftmaxGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const
   }
 
   auto input_shape = inputs[0]->GetShapeVector();
+  (void)std::transform(input_shape.begin(), input_shape.end(), std::back_inserter(input_shape_), LongToSize);
 
   auto kernel_ptr = std::make_shared<ops::GumbelSoftmax>(base_operator->GetPrim());
   tau_ = kernel_ptr->get_tau();
