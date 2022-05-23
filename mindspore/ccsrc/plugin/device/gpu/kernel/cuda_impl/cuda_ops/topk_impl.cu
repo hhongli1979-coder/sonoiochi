@@ -19,8 +19,8 @@
 #include <limits>
 #include <algorithm>
 #include "include/cuda_fp16.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/topk_impl.cu"
-
+#include "mindspore/lite/src/common/log.h"
+// E:\postgraduate\deep learning\算子\mine\mindspore\mindspore\
 
 const int kMaxQueue = 128;
 
