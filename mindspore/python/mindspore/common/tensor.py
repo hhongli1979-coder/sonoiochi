@@ -2669,7 +2669,7 @@ class Tensor(Tensor_):
             indices (Tensor): The index tensor that gets the collected elements, with int32 or int64 data type.
 
         Returns:
-            Tensor, has the same type as `input_x` and the shape is indices_shape[:-1] + x_shape[indices_shape[-1]:].
+            Tensor, has the same type as `input_x` and the shape is `indices_shape[:-1] + x_shape[indices_shape[-1]:]` .
 
         Raises:
             ValueError: If length of shape of `input_x` is less than the last dimension of `indices`.

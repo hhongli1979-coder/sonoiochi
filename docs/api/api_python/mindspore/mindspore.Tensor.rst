@@ -404,7 +404,7 @@ mindspore.Tensor
 
         **返回：**
 
-        Tensor，具有与入参 `input_x` 相同的数据类型，shape维度为indices_shape[:-1] + input_x_shape[indices_shape[-1]:]。
+        Tensor，具有与入参 `input_x` 相同的数据类型，shape维度为 `indices_shape[:-1] + input_x_shape[indices_shape[-1]:]` 。
 
         **异常：**
 
