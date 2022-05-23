@@ -22,6 +22,8 @@
 #include <memory>
 #include "include/curand.h"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
+#include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
+#include "plugin/device/gpu/kernel/kernel_constants.h"
 #include "mindspore/core/ops/gumbel_softmax.h"
 #include "abstract/utils.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/gumbel_softmax_impl.cuh"
