@@ -186,7 +186,7 @@ __global__ void TopKBlock(int outer_size, int inner_size, const T *input, T *out
   __shared__ T shared_K[kNumWarps * warp_queue];
   //"for type:" << typeid(T).name() <<
  // MS_LOG(ERROR) << "share memery:" << kNumWarps * warp_queue ;
-  printf(kNumWarps * warp_queue);
+  printf("==============================%d================================================",kNumWarps * warp_queue);
   __shared__ S shared_V[kNumWarps * warp_queue];
   __shared__ int watermark[1];
   __shared__ T ceil_K;
