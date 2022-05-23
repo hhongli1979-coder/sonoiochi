@@ -251,8 +251,12 @@ def get_scatter_add_vmap_rule(prim, axis_size):
 
 @vmap_rules_getters.register(P.TensorScatterAdd)
 @vmap_rules_getters.register(P.TensorScatterSub)
+@vmap_rules_getters.register(P.TensorScatterDiv)
 def get_tensor_scatter_vmap_rule(prim, axis_size):
-    """VmapRule for `TensorScatter*` operations, such as `TensorScatterAdd` and `TensorScatterSub`."""
+    """
+    VmapRule for `TensorScatter*` operations, such as `TensorScatterAdd`, `TensorScatterSub`
+    and `TensorScatterDiv`.
+    """
     if isinstance(prim, str):
         prim_name = prim
         prim = Primitive(prim)
@@ -263,6 +267,8 @@ def get_tensor_scatter_vmap_rule(prim, axis_size):
         tensor_scatter_op = P.TensorScatterAdd()
     elif prim_name == "TensorScatterSub":
         tensor_scatter_op = P.TensorScatterSub()
+    elif prim_name == "TensorScatterDiv":
+        tensor_scatter_op = P.TensorScatterDiv()
     else:
         raise TypeError("{} is not supported with vmap now.".format(prim_name))
     concat = P.Concat(-1)

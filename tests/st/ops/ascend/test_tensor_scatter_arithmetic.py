@@ -27,11 +27,13 @@ op_map = {
     "sub": ops.TensorScatterSub,
     "max": ops.TensorScatterMax,
     "min": ops.TensorScatterMin,
+    "div": ops.TensorScatterDiv,
 }
 
 func_map = {
     "add": ops.tensor_scatter_add,
     "sub": ops.tensor_scatter_sub,
+    "div": ops.tensor_scatter_div,
 }
 
 np_func_map = {
@@ -155,7 +157,7 @@ def test_tensor_scatter_arithmetic_multi_dims(func, data_type, index_type):
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('func', ['add', 'sub'])
+@pytest.mark.parametrize('func', ['add', 'sub', 'div'])
 @pytest.mark.parametrize('data_type', [mstype.float32])
 @pytest.mark.parametrize('index_type', [mstype.int32])
 def test_tensor_scatter_arithmetic_function_op(func, data_type, index_type):
@@ -179,7 +181,7 @@ def test_tensor_scatter_arithmetic_function_op(func, data_type, index_type):
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('func', ['add', 'sub'])
+@pytest.mark.parametrize('func', ['add', 'sub', 'div'])
 @pytest.mark.parametrize('data_type', [mstype.float32])
 @pytest.mark.parametrize('index_type', [mstype.int32])
 def test_tensor_scatter_arithmetic_tensor_op(func, data_type, index_type):
@@ -207,7 +209,7 @@ def test_tensor_scatter_arithmetic_tensor_op(func, data_type, index_type):
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('func', ['add', 'sub'])
+@pytest.mark.parametrize('func', ['add', 'sub', 'div'])
 @pytest.mark.parametrize('data_type', [mstype.float32])
 @pytest.mark.parametrize('index_type', [mstype.int32])
 def test_tensor_scatter_arithmetic_vmap(func, data_type, index_type):
