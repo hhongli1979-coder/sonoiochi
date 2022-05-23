@@ -1022,6 +1022,30 @@ void MindRTBackend::RunGraphBySingleOp(const std::vector<KernelGraphPtr> &graphs
   }
 }
 
+void MindRTBackend::RunGraphByCondition(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
+                                        const std::vector<std::vector<tensor::TensorPtr>> &input_tensors,
+                                        VectorRef *outputs) {
+  bool is_dynamic_shape = std::any_of(graph_compiler_info.graphs_.begin(), graph_compiler_info.graphs_.end(),
+                                      [](const KernelGraphPtr &graph) { return graph->is_dynamic_shape(); });
+  bool contain_cut_graph = std::any_of(graph_compiler_info.graphs_.begin(), graph_compiler_info.graphs_.end(),
+                                       [](const KernelGraphPtr &graph) { return graph->has_flag(kFlagCutGraph); });
+
+  if (contain_cut_graph) {
+    // Python API will be called in cut_graph, so we cannot release gil here.
+    RunGraphBySingleOp(graph_compiler_info.graphs_, input_tensors, outputs);
+  } else {
+    // Release python gil.
+    mindspore::ScopedLongRunning long_running;
+    // TODO(caifubi): PyNative dynamic shape not support run in graph now.
+    if (pynative_run_in_graph_ && !is_dynamic_shape) {
+      RunGraphIntergated(actor_info, graph_compiler_info, input_tensors, outputs);
+    } else {
+      RunGraphBySingleOp(graph_compiler_info.graphs_, input_tensors, outputs);
+    }
+  }
+  MS_LOG(INFO) << "Status record: end run actor: " << actor_info;
+}
+
 void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args, VectorRef *outputs) {
   MS_EXCEPTION_IF_NULL(root_graph_);
   if (IsGraphOutputValueNodeOrParameter(root_graph_->output(), args, outputs)) {
@@ -1082,17 +1106,7 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args,
   MS_EXCEPTION_IF_NULL(outputs);
   // There will be more than one kernel graph in heterogeneous scenario in a ms function of PyNative Mode.
   if (real_execution_mode_ == kPynativeMode) {
-    bool not_support_scenario = std::any_of(
-      graph_compiler_info.graphs_.begin(), graph_compiler_info.graphs_.end(),
-      [](const KernelGraphPtr &graph) { return graph->has_flag(kFlagCutGraph) || graph->is_dynamic_shape(); });
-    if (pynative_run_in_graph_ && !not_support_scenario) {
-      RunGraphIntergated(actor_info, graph_compiler_info, input_tensors, outputs);
-    } else {
-      // Release python gil.
-      mindspore::ScopedLongRunning long_running;
-      RunGraphBySingleOp(graph_compiler_info.graphs_, input_tensors, outputs);
-    }
-    MS_LOG(INFO) << "Status record: end run actor: " << actor_info;
+    RunGraphByCondition(actor_info, graph_compiler_info, input_tensors, outputs);
     return;
   }
 
