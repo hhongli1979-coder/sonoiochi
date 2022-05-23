@@ -80,6 +80,12 @@ class BroadcastOpGpuKernelMod : public DeprecatedNativeGpuKernelMod {
       InitSizeLists();
       return true;
     }
+    if (shape1.size() != 0 && shape1[0] == 0) {
+      MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', the input_x must have value.";
+    }
+    if (shape2.size() != 0 && shape2[0] == 0) {
+      MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', the input_y must have value.";
+    }
     need_broadcast_ = common::AnfAlgo::IsTensorBroadcast(shape1, shape2);
     if (need_broadcast_ && shape1.size() > MAX_DIMS) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input cannot be greater than " << MAX_DIMS
@@ -190,6 +196,7 @@ class BroadcastOpGpuKernelMod : public DeprecatedNativeGpuKernelMod {
       {"AbsGrad", BROADCAST_TYPE_ABSGRAD},
       {"Div", BROADCAST_TYPE_DIV},
       {"DivNoNan", BROADCAST_TYPE_DIVNONAN},
+      {"MulNoNan", BROADCAST_TYPE_MULNONAN},
       {"Mod", BROADCAST_TYPE_MOD},
       {"FloorMod", BROADCAST_TYPE_FLOORMOD},
       {"Atan2", BROADCAST_TYPE_ATAN2},
@@ -204,10 +211,9 @@ class BroadcastOpGpuKernelMod : public DeprecatedNativeGpuKernelMod {
       return;
     }
 
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << ", only support these types: Maximum, Minimum, Pow, RealDiv, Mul, Sub, Add, Div, DivNoNan, "
-                         "Mod, FloorDiv, AbsGrad, FloorMod, Atan2, TruncateDiv or TruncateMod currently, but got "
-                      << kernel_name;
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << ", only support these types: "
+                      << "Maximum, Minimum, Pow, RealDiv, Mul, MulnoNan, Sub, Add, Div, DivNoNan, Mod, FloorDiv, Atan2 "
+                      << "AbsGrad, FloorMod, TruncateDiv or TruncateMod currently, but got " << kernel_name << ".";
   }
 
   BroadcastOpType op_type_;
