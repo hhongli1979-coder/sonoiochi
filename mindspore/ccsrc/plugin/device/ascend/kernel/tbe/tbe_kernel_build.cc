@@ -26,39 +26,28 @@
 #include "utils/convert_utils_base.h"
 #include "utils/ms_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_json/tbe_json_utils.h"
+#include "plugin/device/ascend/kernel/tbe/tbe_dynaminc_shape_util.h"
+#include "utils/anf_utils.h"
 namespace mindspore {
 namespace kernel {
 void GetRealInputSize(const nlohmann::json &input_json, std::vector<size_t> *input_size_list, size_t *size_i) {
-  size_t kMaxShapeIdx = 1;
-  int64_t kDynShapeValue = -2;
-  if (input_json[kJShape].size() == 1 && input_json[kJShape][0] == kDynShapeValue) {
-    auto input_max_shape = input_json[kJRange];
-    for (auto &max_shape : input_max_shape) {
-      if (max_shape[kMaxShapeIdx] < 0) {
-        (*size_i) = SizetMulWithOverflowCheck((*size_i), 0);
-      } else {
-        (*size_i) = SizetMulWithOverflowCheck((*size_i), LongToSize(max_shape[kMaxShapeIdx]));
+  if (AnfUtils::IsRangeUnknown(input_json[kJRange].get<tbe::RangePair>())) {
+    *size_i = 0;
+    input_size_list->push_back((*size_i));
+    return;
+  }
+  for (size_t j = 0; j < input_json[kJShape].size(); ++j) {
+    if (input_json[kJShape][j] < 0) {
+      auto input_max_shape = input_json[kJRange];
+      if (j >= input_max_shape.size()) {
+        MS_LOG(EXCEPTION) << "Invalid Dynamic Shape Max Shape";
       }
+      size_t kMaxShapeIdx = 1;
+      MS_LOG(INFO) << "Change -1 Shape to input_max_shape[j][kMaxShapeIdx]:" << input_max_shape[j][kMaxShapeIdx];
+      (*size_i) = SizetMulWithOverflowCheck((*size_i), LongToSize(input_max_shape[j][kMaxShapeIdx]));
+      continue;
     }
-    MS_LOG(INFO) << "Dims is dynamic, change -2 Shape to Max Shape.";
-  } else {
-    for (size_t j = 0; j < input_json[kJShape].size(); ++j) {
-      if (input_json[kJShape][j] == -1) {
-        auto input_max_shape = input_json[kJRange];
-        if (j >= input_max_shape.size()) {
-          MS_LOG(EXCEPTION) << "Invalid Dynamic Shape Max Shape";
-        }
-        if (input_max_shape[j][kMaxShapeIdx] == -1) {
-          MS_LOG(INFO) << "Change -1 Shape to 1";
-          (*size_i) = SizetMulWithOverflowCheck((*size_i), 1);
-        } else {
-          MS_LOG(INFO) << "Change -1 Shape to input_max_shape[j][kMaxShapeIdx]:" << input_max_shape[j][kMaxShapeIdx];
-          (*size_i) = SizetMulWithOverflowCheck((*size_i), LongToSize(input_max_shape[j][kMaxShapeIdx]));
-        }
-        continue;
-      }
-      (*size_i) = SizetMulWithOverflowCheck((*size_i), static_cast<size_t>(input_json[kJShape][j]));
-    }
+    (*size_i) = SizetMulWithOverflowCheck((*size_i), static_cast<size_t>(input_json[kJShape][j]));
   }
   std::string dtype = input_json[kJDtype];
   size_t nbyte = tbe::GetDtypeNbyte(dtype);
@@ -87,36 +76,23 @@ void GetInputSizeList(const nlohmann::json &input_json, std::vector<size_t> *inp
 }
 
 void GetRealOutputSize(const nlohmann::json &output_json, std::vector<size_t> *output_size_list, size_t *size_i) {
-  size_t kMaxShapeIdx = 1;
-  int64_t kDynShapeValue = -2;
-  if (output_json[kJShape].size() == 1 && output_json[kJShape][0] == kDynShapeValue) {
-    auto output_max_shape = output_json[kJRange];
-    for (auto &max_shape : output_max_shape) {
-      if (max_shape[kMaxShapeIdx] < 0) {
-        (*size_i) = SizetMulWithOverflowCheck((*size_i), 0);
-      } else {
-        (*size_i) = SizetMulWithOverflowCheck(*size_i, LongToSize(max_shape[kMaxShapeIdx]));
+  if (AnfUtils::IsRangeUnknown(output_json[kJRange].get<tbe::RangePair>())) {
+    *size_i = 0;
+    output_size_list->push_back((*size_i));
+    return;
+  }
+  for (size_t j = 0; j < output_json[kJShape].size(); ++j) {
+    if (output_json[kJShape][j] < 0) {
+      auto output_max_shape = output_json[kJRange];
+      if (j >= output_max_shape.size()) {
+        MS_LOG(EXCEPTION) << "Invalid Dynamic Shape Max Shape";
       }
+      size_t kMaxShapeIdx = 1;
+      MS_LOG(INFO) << "Change -1 Shape to output_max_shape[j][kMaxShapeIdx]:" << output_max_shape[j][kMaxShapeIdx];
+      (*size_i) = SizetMulWithOverflowCheck((*size_i), LongToSize(output_max_shape[j][kMaxShapeIdx]));
+      continue;
     }
-    MS_LOG(INFO) << "Dims is dynamic, change -2 Shape to Max Shape.";
-  } else {
-    for (size_t j = 0; j < output_json[kJShape].size(); ++j) {
-      if (output_json[kJShape][j] == -1) {
-        auto output_max_shape = output_json[kJRange];
-        if (j >= output_max_shape.size()) {
-          MS_LOG(EXCEPTION) << "Invalid Dynamic Shape Max Shape";
-        }
-        if (output_max_shape[j][kMaxShapeIdx] == -1) {
-          MS_LOG(INFO) << "Change -1 Shape to 1";
-          (*size_i) = SizetMulWithOverflowCheck((*size_i), 1);
-        } else {
-          MS_LOG(INFO) << "Change -1 Shape to output_max_shape[j][kMaxShapeIdx]:" << output_max_shape[j][kMaxShapeIdx];
-          (*size_i) = SizetMulWithOverflowCheck((*size_i), LongToSize(output_max_shape[j][kMaxShapeIdx]));
-        }
-        continue;
-      }
-      (*size_i) = SizetMulWithOverflowCheck(*size_i, static_cast<size_t>(output_json[kJShape][j]));
-    }
+    (*size_i) = SizetMulWithOverflowCheck(*size_i, static_cast<size_t>(output_json[kJShape][j]));
   }
   std::string dtype = output_json[kJDtype];
   size_t nbyte = tbe::GetDtypeNbyte(dtype);

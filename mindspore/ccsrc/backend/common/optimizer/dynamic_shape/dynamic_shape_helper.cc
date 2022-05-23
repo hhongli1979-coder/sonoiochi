@@ -127,6 +127,8 @@ void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *de
     if (depend_list.find(i) != depend_list.end()) {
       auto output_addr = AnfAlgo::GetMutableOutputAddr(real_input, real_input_index, skip_nop_node);
       auto shapes = trans::GetRuntimePaddingShape(real_input, real_input_index);
+      auto output_addr_size = AnfAlgo::GetOutputTensorMemSize(real_input, real_input_index);
+      output_addr->SetSize(output_addr_size);
       auto host_type = common::AnfAlgo::GetOutputInferDataType(real_input, real_input_index);
       auto out_tensor = std::make_shared<tensor::Tensor>(host_type, shapes);
       MS_EXCEPTION_IF_NULL(out_tensor);
