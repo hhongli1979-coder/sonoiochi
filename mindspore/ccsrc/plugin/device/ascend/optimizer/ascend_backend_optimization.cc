@@ -589,10 +589,7 @@ void AscendFFTSPlusOptimization(const std::shared_ptr<session::KernelGraph> &ker
   if (pre_build.empty() || (pre_build != "true" && pre_build != "True")) {
     auto &build_manager = kernel::ascend::TbeKernelCompileManager::GetInstance();
     build_manager.TbePreBuild(kernel_graph);
-    // TODO(xulei): remove this
-    if (common::GetEnv("SLICE_PATTERN") != "") {
-      build_manager.TbeGenSplitInfo(kernel_graph);
-    }
+    build_manager.TbeGenSplitInfo(kernel_graph);
   }
 
   auto disable_ffts = common::GetEnv(kDisableFftsEnv);
