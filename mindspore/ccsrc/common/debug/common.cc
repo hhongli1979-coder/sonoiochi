@@ -20,6 +20,7 @@
 #include <iomanip>
 #include <optional>
 #include <fstream>
+#include <string>
 #include "utils/system/env.h"
 #include "utils/system/file_system.h"
 #include "utils/log_adapter.h"
@@ -38,8 +39,10 @@ std::optional<std::string> Common::CreatePrefixPath(const std::string &input_pat
   auto file_name_str = file_name.value();
 #if defined(SYSTEM_ENV_POSIX)
   if (file_name_str.length() > NAME_MAX) {
-    MS_LOG(ERROR) << "The length of file name: " << file_name_str.length() << " exceeds limit: " << NAME_MAX;
-    return std::nullopt;
+    MS_LOG(WARNING) << "The length of file name: " << file_name_str.length() << " exceeds limit: " << NAME_MAX
+                    << ", change it to a random string.";
+    unsigned int seed = static_cast<unsigned int>(GetTimeStamp());
+    file_name_str = std::to_string(rand_r(&seed));
   }
 #endif
 
@@ -308,6 +311,12 @@ bool Common::GetDebugExitSuccess() { return exit_success_; }
 void Common::DebugTerminate(bool val, bool exit_success) {
   debugger_terminate_ = val;
   exit_success_ = exit_success;
+}
+
+uint64_t Common::GetTimeStamp() {
+  auto cur_sys_time = std::chrono::system_clock::now();
+  uint64_t timestamp = std::chrono::duration_cast<std::chrono::microseconds>(cur_sys_time.time_since_epoch()).count();
+  return timestamp;
 }
 
 struct GlogLogDirRegister {
