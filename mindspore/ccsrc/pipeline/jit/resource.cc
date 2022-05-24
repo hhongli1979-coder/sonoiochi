@@ -233,6 +233,9 @@ BuiltInTypeMap &GetMethodMap() {
        {"one_hot", std::string("one_hot")},                                // P.OneHot
        {"gather_nd", std::string("gather_nd")},                            // P.GatherNd()
        {"diag", std::string("diag")},                                      // P.Diag()
+       {"pdist", std::string("pdist")},                                    // F.pdist()
+       {"adaptive_max_pool2d", std::string("adaptive_max_pool2d")},        // P.AdaptiveMaxPool2D
+       {"standard_laplace", std::string("standard_laplace")},              // P.StandardLaplace()
      }},
     {kObjectTypeRowTensorType,
      {

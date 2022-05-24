@@ -1715,6 +1715,13 @@ def diag(x):
     return F.diag(x)
 
 
+def standard_laplace(x, seed=0, seed2=0):
+    """
+    Constructs a tensor with random numbers according to the Standard Laplace distribution.
+    """
+    return F.standard_laplace(x.shape, seed=0, seed2=0)
+    
+
 def masked_select(x, mask):
     """
     Returns a new 1-D Tensor which indexes the input tensor according to the boolean mask.
