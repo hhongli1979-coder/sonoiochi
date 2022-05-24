@@ -62,10 +62,6 @@ bool GumbelSoftmaxGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', the value of 'tau' must be positive, but got " << tau_;
     return false;
   }
-  auto ret = Resize(base_operator, inputs, outputs, {});
-  if (ret != KRET_OK) {
-    return false;
-  }
 
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
@@ -80,7 +76,10 @@ bool GumbelSoftmaxGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const
                                       "create input_descriptor failed");
   CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnCreateTensorDescriptor(&output_descriptor_),
                                       "create output_descriptor failed");
-
+  auto ret = Resize(base_operator, inputs, outputs, {});
+  if (ret != KRET_OK) {
+    return false;
+  }
   return true;
 }
 
@@ -118,6 +117,23 @@ int GumbelSoftmaxGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, cons
     workspace_size_list_.emplace_back(tensor_size);
     workspace_size_list_.emplace_back(tensor_size);
   }
+
+  auto cudnn_data_type = GetCudnnDataType(TypeIdLabel(inputs[0]->GetDtype()));
+  size_t batch_size = 1;
+  for (size_t i = 0; i < input_shape_.size(); ++i) {
+    if (i != dim_) {
+      batch_size *= input_shape_[i];
+    }
+  }
+  CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
+    cudnnSetTensor4dDescriptor(input_descriptor_, CUDNN_TENSOR_NCHW, cudnn_data_type, SizeToInt(batch_size),
+                               SizeToInt(input_shape_[dim_]), SizeToInt(1), SizeToInt(1)),
+    "set input_descriptor failed");
+  CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
+
+    cudnnSetTensor4dDescriptor(output_descriptor_, CUDNN_TENSOR_NCHW, cudnn_data_type, SizeToInt(batch_size),
+                               SizeToInt(input_shape_[dim_]), SizeToInt(1), SizeToInt(1)),
+    "set output_descriptor failed");
   return KRET_OK;
 }
 
