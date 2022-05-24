@@ -29,7 +29,7 @@ Graph::GraphData::GraphData(const FuncGraphPtr &func_graph, mindspore::ModelType
   model_type_ = model_type;
 }
 
-Graph::GraphData::GraphData(const Buffer &om_data, enum ModelType model_type)
+Graph::GraphData::GraphData(const Buffer &om_data, mindspore::ModelType model_type)
     : func_graph_(nullptr), om_data_(om_data), model_type_(model_type), data_graph_({}) {
   if (model_type_ != ModelType::kOM) {
     MS_LOG(EXCEPTION) << "Invalid ModelType " << model_type_;
