@@ -180,14 +180,19 @@ set(LITE_SRC
 #         ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/mindir_loader/mindir_model/kernel_mod_mock.cc)
 
 add_subdirectory(extendrt)
+# else()
+# set(MODEL_LOADER_FRAMEWORK_SRC
+#         ${MODEL_LOADER_FRAMEWORK_SRC}
+#         ${CMAKE_CURRENT_SOURCE_DIR}/extendrt/mindir_loader/model_loader.cc
+# )
 # endif()
 
-# set(LITE_SRC
-#         ${LITE_SRC}
-#         ${MODEL_LOADER_FRAMEWORK_SRC}
-#         # ${MINDIR_MODEL_SRC}
-#         # ${MINDIR_KERNEL_SRC}
-#         )
+set(LITE_SRC
+        ${LITE_SRC}
+        ${MODEL_LOADER_FRAMEWORK_SRC}
+        # ${MINDIR_MODEL_SRC}
+        # ${MINDIR_KERNEL_SRC}
+        )
 
 if(MSLITE_ENABLE_MODEL_ENCRYPTION)
     set(LITE_SRC
@@ -462,13 +467,13 @@ if(MSVC)
     set_target_properties(mindspore-lite_static PROPERTIES PREFIX lib)
 endif()
 
-if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
-target_link_libraries(mindspore-lite cpu_kernel_mid nnacl_mid cpu_ops_mid mindspore_core mindspore::protobuf)
-target_link_libraries(mindspore-lite_static cpu_kernel_mid nnacl_mid cpu_ops_mid mindspore_core mindspore::protobuf)
-else()
+# if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
+# target_link_libraries(mindspore-lite cpu_kernel_mid nnacl_mid cpu_ops_mid mindspore_core mindspore::protobuf)
+# target_link_libraries(mindspore-lite_static cpu_kernel_mid nnacl_mid cpu_ops_mid mindspore_core mindspore::protobuf)
+# else()
 target_link_libraries(mindspore-lite cpu_kernel_mid nnacl_mid cpu_ops_mid)
 target_link_libraries(mindspore-lite_static cpu_kernel_mid nnacl_mid cpu_ops_mid)
-endif()
+# endif()
 
 target_link_libraries(mindspore-lite mindspore-extendrt)
 target_link_libraries(mindspore-lite_static mindspore-extendrt)

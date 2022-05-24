@@ -71,7 +71,7 @@ if(NOT ENABLE_TESTCASES AND NOT BUILD_LITE)
 endif()
 
 if(BUILD_LITE)
-    list(APPEND MSLIB_SRC "${CCSRC_DIR}/utils/config_manager.cc")
+    # list(APPEND MSLIB_SRC "${CCSRC_DIR}/utils/config_manager.cc")
     file(GLOB_RECURSE ACL_REMOVE_SRC ${CMAKE_CURRENT_SOURCE_DIR}
             "model/acl/acl_vm/*.cc"
             )
