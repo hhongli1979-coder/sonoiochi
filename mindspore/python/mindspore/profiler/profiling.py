@@ -155,6 +155,7 @@ class Profiler:
         self.start_profile = True
         self._profile_memory = False
         self._stop_time = 0
+        self._dynamic_status = False
 
         # Setup and start MindData Profiling
         self._md_profiler = cde.GlobalContext.profiling_manager()
@@ -432,6 +433,8 @@ class Profiler:
         if GlobalComm.INITED:
             self._rank_size = get_group_size()
 
+        self._dynamic_status = self._ascend_profiler.dynamic_status()
+
         if self._has_started:
             self.stop()
         else:
@@ -563,17 +566,22 @@ class Profiler:
         finally:
             pass
 
+        if self._dynamic_status and self._profile_communication:
+            raise RuntimeError("The profiler_communication parameter cannot be set on the dynamic shape network.")
+        if self._dynamic_status and self._profile_memory:
+            raise RuntimeError("The profile_memory parameter cannot be set on the dynamic shape network.")
+
         # analyse step trace info
         points = None
         is_training_mode_flag = False
-
-        try:
-            logger.info("Profiling: analyzing the step trace data.")
-            points, is_training_mode_flag = self._analyse_step_trace(source_path, framework_parser)
-        except ProfilerException as err:
-            logger.warning(err.message)
-        finally:
-            pass
+        if not self._dynamic_status:
+            try:
+                logger.info("Profiling: analyzing the step trace data.")
+                points, is_training_mode_flag = self._analyse_step_trace(source_path, framework_parser)
+            except ProfilerException as err:
+                logger.warning(err.message)
+            finally:
+                pass
 
         # analyse timeline info
         try:
@@ -588,12 +596,13 @@ class Profiler:
         self._ascend_graph_hccl_analyse()
 
         # get op FLOPs from aicore.data.x.slice.0 file, and compute FLOPS, write output_op_flops_x.txt
-        flops_parser = FlopsParser(source_path, self._output_path, op_task_dict,
-                                   self._dev_id, self._rank_id, is_training_mode_flag)
-        logger.info("Profiling: analyzing the operation FLOPs.")
-        flops_parser.execute()
-        logger.info("Profiling: analyzing the parallel strategy.")
-        self._analyse_parallel_strategy()
+        if not self._dynamic_status:
+            flops_parser = FlopsParser(source_path, self._output_path, op_task_dict,
+                                       self._dev_id, self._rank_id, is_training_mode_flag)
+            logger.info("Profiling: analyzing the operation FLOPs.")
+            flops_parser.execute()
+            logger.info("Profiling: analyzing the parallel strategy.")
+            self._analyse_parallel_strategy()
 
     @staticmethod
     def _check_output_path(output_path):
