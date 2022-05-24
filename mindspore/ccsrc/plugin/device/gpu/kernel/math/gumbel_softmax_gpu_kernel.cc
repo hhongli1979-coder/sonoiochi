@@ -118,7 +118,11 @@ int GumbelSoftmaxGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, cons
     workspace_size_list_.emplace_back(tensor_size);
   }
 
-  auto cudnn_data_type = GetCudnnDataType(TypeIdLabel(inputs[0]->GetDtype()));
+  cudnnDataType_t cudnn_data_type;
+  if (!GetCudnnDataType(TypeIdLabel(inputs[0]->GetDtype()), cudnn_data_type)) {
+    MS_LOG(ERROR) << "get cudnn datatype failed.";
+    return KRET_RESIZE_FAILED;
+  }
   size_t batch_size = 1;
   for (size_t i = 0; i < input_shape_.size(); ++i) {
     if (i != dim_) {
