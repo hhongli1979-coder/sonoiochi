@@ -742,6 +742,61 @@ class Tensor(Tensor_):
         self._init_check()
         return tensor_operator_registry.get('bitwise_xor')(self, x)
 
+    def tensor_scatter_mul(self, indices, updates):
+        """
+        Creates a new tensor by multiplying the values from the positions in `input_x` indicated by
+        `indices`, with values from `updates`. When divided values are provided for the same
+        index, the result of the update will be to divided these values respectively. Except that
+        the updates are applied on output `Tensor` instead of input `Parameter`.
+
+        The last axis of `indices` is the depth of each index vectors. For each index vector,
+        there must be a corresponding value in `updates`. The shape of `updates` should be
+        equal to the shape of `input_x[indices]`. For more details, see use cases.
+
+        Note:
+            - The arg `input_x` refers to self tensor.
+            - If some values of the `indices` are out of bound, instead of raising an index error,
+              the corresponding `updates` will not be updated to `input_x`.
+            - The operator can't handle division by 0 exceptions, so the user needs to make sure
+              there is no 0 value in `updates`.
+
+        Args:
+            indices (Tensor): The index of input tensor whose data type is int32 or int64.
+                The rank must be at least 2.
+            updates (Tensor): The tensor to update the input tensor, has the same type as input,
+                and updates.shape should be equal to indices.shape[:-1] + input_x.shape[indices.shape[-1]:].
+
+        Returns:
+            Tensor, has the same shape and type as `input_x`.
+
+        Raises:
+            TypeError: If dtype of `indices` is neither int32 nor int64.
+            ValueError: If length of shape of `input_x` is less than the last dimension of shape of `indices`.
+
+        Supported Platforms:
+            ``GPU`` ``CPU``
+
+        Examples:
+            >>> input_x = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mindspore.float32)
+            >>> indices = Tensor(np.array([[0, 0], [0, 0]]), mindspore.int32)
+            >>> updates = Tensor(np.array([1.0, 2.2]), mindspore.float32)
+            >>> # Next, demonstrate the approximate operation process of this operator:
+            >>> # 1, indices[0] = [0, 0], indices[1] = [0, 0]
+            >>> # 2, And input_x[0, 0] = -0.1
+            >>> # 3, So input_x[indices] = [-0.1, -0.1]
+            >>> # 4, Satisfy the above formula: input_x[indices].shape=(2) == updates.shape=(2)
+            >>> # 5, Perform the subtract operation for the first time:
+            >>> #      first_input_x = input_x[0][0] * updates[0] = [[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]
+            >>> # 6, Perform the subtract operation for the second time:
+            >>> #      second_input_x = input_x[0][0] * updates[1] = [[-0.22, 0.3, 3.6], [0.4, 0.5, -3.2]]
+            >>> output = input_x.tensor_scatter_mul(indices, updates)
+            >>> print(output)
+            [[-0.22  0.3   3.6  ]
+             [ 0.4   0.5   -3.2 ]]
+        """
+        self._init_check()
+        return tensor_operator_registry.get('tensor_scatter_mul')(self, indices, updates)
+
     def tensor_scatter_div(self, indices, updates):
         """
         Creates a new tensor by dividing the values from the positions in self tensor indicated by
@@ -2691,27 +2746,28 @@ class Tensor(Tensor_):
 
     def gather_nd(self, indices):
         r"""
-        Gathers slices from a tensor by indices.
-        Using given indices to gather slices from a tensor with a specified shape.
-        `input_x` is a target tensor of the element to be collected,
-        The shape is :math:`(N,*)` where :math:`*` means any number of additional dimensions.
+        Gathers slices from a input tensor by indices.
+        Using given indices to gather slices from a input tensor with a specified shape.
+        input tensor's shape is :math:`(N,*)` where :math:`*` means any number of additional dimensions. For convenience
+        define it as `input_x`.
         `indices` is an K-dimensional integer tensor. Suppose that it is a (K-1)-dimensional tensor and each element
-        of it defines a slice of `input_x`:
+        of it defines a slice of input tensor:
 
         .. math::
             output[(i_0, ..., i_{K-2})] = input\_x[indices[(i_0, ..., i_{K-2})]]
 
-        The last dimension of `indices` can not more than the rank of `input_x`:
+        The last dimension of `indices` can not more than the rank of input tensor:
         :math:`indices.shape[-1] <= input\_x.rank`.
 
         Args:
             indices (Tensor): The index tensor that gets the collected elements, with int32 or int64 data type.
 
         Returns:
-            Tensor, has the same type as `input_x` and the shape is indices_shape[:-1] + x_shape[indices_shape[-1]:].
+            Tensor, has the same type as input tensor and the shape is:
+            :math:`indices\_shape[:-1] + input\_x\_shape[indices\_shape[-1]:]`.
 
         Raises:
-            ValueError: If length of shape of `input_x` is less than the last dimension of `indices`.
+            ValueError: If length of shape of input tensor is less than the last dimension of `indices`.
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
@@ -2982,6 +3038,11 @@ class Tensor(Tensor_):
     def masked_select(self, mask):
         """
         Returns a new 1-D Tensor which indexes the input tensor according to the boolean mask.
+        The shapes of the mask tensor and the input tensor don't need to match, but they must be broadcastable.
+
+        Args:
+            x (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+            mask (Tensor[bool]): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
 
         Returns:
             A 1-D Tensor, with the same type as x.
@@ -3173,18 +3234,16 @@ class RowTensor(RowTensor_):
 
     Examples:
         >>> import mindspore as ms
-        >>> import mindspore.nn as nn
         >>> from mindspore import Tensor, RowTensor
         >>> indices = Tensor([0])
         >>> values = Tensor([[1, 2]], dtype=ms.float32)
-        >>> out = Net((3, 2))(indices, values)
         >>> shape = (3, 2)
         >>> x = RowTensor(indices, values, shape)
         >>> print(x.values)
         [[1. 2.]]
         >>> print(x.indices)
         [0]
-        >>> print(x.shape)
+        >>> print(x.dense_shape)
         (3, 2)
     """
 
