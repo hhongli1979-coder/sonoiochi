@@ -26,6 +26,7 @@
 #include <memory>
 #include <utility>
 #include <tuple>
+#include <unordered_set>
 
 #include "utils/hash_map.h"
 #include "ir/meta_func_graph.h"
@@ -124,8 +125,11 @@ class FunctionBlock : public std::enable_shared_from_this<FunctionBlock> {
     }
   }
 
+  const std::unordered_set<std::string> &deleted_local_key_names() const { return deleted_local_key_names_; }
+
   // Update local parameters from previous block.
-  void UpdateLocalPyParam(const std::map<std::string, AnfNodePtr> &keys, std::map<std::string, AnfNodePtr> values) {
+  void UpdateLocalPyParam(const std::map<std::string, AnfNodePtr> &keys, std::map<std::string, AnfNodePtr> values,
+                          const std::unordered_set<std::string> &deleted_keys) {
     if (keys.size() != values.size()) {
       MS_LOG(EXCEPTION) << "keys size should be equal to values size.";
     }
@@ -142,7 +146,22 @@ class FunctionBlock : public std::enable_shared_from_this<FunctionBlock> {
         // it from local_py_params.
         (void)local_py_params_keys_.erase(key_iter);
         (void)local_py_params_values_.erase(cur_key_name);
+        (void)deleted_local_key_names_.insert(cur_key_name);
         MS_LOG(DEBUG) << "Erase '" << iter->second->DebugString() << "', " << values[cur_key_name]->DebugString();
+      }
+    }
+
+    // The keys and values from pre-block may be deleted because there exists the same local python parameter from the
+    // pre-block of the pre-block. If these parameters are used in the current block, it will be converted to phi node.
+    // These parameters should not be inherited.
+    for (const auto &deleted_name : deleted_keys) {
+      auto key_iter = local_py_params_keys_.find(deleted_name);
+      if (key_iter != local_py_params_keys_.end()) {
+        MS_LOG(DEBUG) << "Erase '" << key_iter->second->DebugString() << "', "
+                      << local_py_params_values_[deleted_name]->DebugString();
+        (void)local_py_params_keys_.erase(key_iter);
+        (void)local_py_params_values_.erase(deleted_name);
+        (void)deleted_local_key_names_.insert(deleted_name);
       }
     }
     if (local_py_params_keys_.size() != local_py_params_values_.size()) {
@@ -201,6 +220,12 @@ class FunctionBlock : public std::enable_shared_from_this<FunctionBlock> {
   //         break
   //    x = x - 1   #This after block is a dead block
   bool is_dead_block_{false};
+
+  // Store the key names of deleted elements from local_py_params_keys_, the deletion occurs when
+  // the current block has multiple pre-blocks that contains the same local python parameter. When the current
+  // block inherits from these pre-block, these python local parameters will be added to local_py_params_keys when meet
+  // first and then be deleted when meet again. Then these parameter names will be stored in deleted_local_key_names_.
+  std::unordered_set<std::string> deleted_local_key_names_;
 
   AnfNodePtr ReadLocalVariable(const std::string &var_name);
 };
