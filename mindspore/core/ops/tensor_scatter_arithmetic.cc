@@ -107,6 +107,7 @@ MIND_API_OPERATOR_IMPL(TensorScatterMin, BaseOperator);
 MIND_API_OPERATOR_IMPL(TensorScatterDiv, BaseOperator);
 MIND_API_OPERATOR_IMPL(TensorScatterMul, BaseOperator);
 MIND_API_OPERATOR_IMPL(TensorScatterUpdate, BaseOperator);
+REGISTER_PRIMITIVE_C(kNameTensorScatterUpdate, TensorScatterUpdate);
 
 REGISTER_PRIMITIVE_EVAL_IMPL(TensorScatterAdd, prim::kPrimTensorScatterAdd, TensorScatterArithmeticInfer, nullptr,
                              true);
@@ -118,9 +119,7 @@ REGISTER_PRIMITIVE_EVAL_IMPL(TensorScatterMin, prim::kPrimTensorScatterMin, Tens
                              true);
 REGISTER_PRIMITIVE_EVAL_IMPL(TensorScatterDiv, prim::kPrimTensorScatterDiv, TensorScatterArithmeticInfer, nullptr,
                              true);
-REGISTER_PRIMITIVE_EVAL_IMPL(TensorScatterMul, prim::kPrimTensorScatterMul, TensorScatterArithmeticInfer, nullptr,
-                             true);
-REGISTER_PRIMITIVE_EVAL_IMPL(TensorScatterUpdate, prim::kPrimTensorScatterUpdate, TensorScatterArithmeticInfer, nullptr,
+REGISTER_PRIMITIVE_EVAL_(TensorScatterMul, prim::kPrimTensorScatterMul, TensorScatterArithmeticInfer, nullptr,
                              true);
 }  // namespace ops
 }  // namespace mindspore
