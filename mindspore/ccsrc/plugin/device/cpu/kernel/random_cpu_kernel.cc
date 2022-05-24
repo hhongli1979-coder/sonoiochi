@@ -16,6 +16,7 @@
 #include <random>
 #include <thread>
 #include <memory>
+#include <math.h>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "plugin/device/cpu/kernel/random_cpu_kernel.h"
 
@@ -27,6 +28,7 @@ constexpr size_t kUniformRealInputsNum = 1;
 constexpr size_t kUniformIntOutputsNum = 1;
 constexpr size_t kUniformRealOutputsNum = 1;
 constexpr size_t kStandardNormalOutputsNum = 1;
+constexpr size_t kStandardLaplaceOutputsNum = 1;
 constexpr float kRandomBlockSize = 128.0;
 constexpr char kKernelName[] = "Random";
 }  // namespace
@@ -96,6 +98,36 @@ void LaunchUniformReal(unsigned int seed, const std::vector<AddressPtr> &, const
   }
 }
 
+void StandardLaplace(float *output, std::uniform_real_distribution<float> distribution,
+                    std::default_random_engine random_generator, size_t start, size_t end) {
+  for (size_t i = start; i < end; i++) {
+    float uniform_random_num = distribution(random_generator);
+    float uniform_random_num_sign = copysignf(1.0, uniform_random_num);
+    output[i] = -uniform_random_num_sign*log(1.0-abs(uniform_random_num));
+  }
+}
+
+void LaunchStandardLaplace(RandomCpuKernelMod *content, unsigned int seed, const std::vector<AddressPtr> &outputs) {
+  auto output = reinterpret_cast<float *>(outputs[0]->addr);
+  // multithreading
+  size_t lens = outputs[0]->size / sizeof(float);
+  auto thread_pool = GetActorMgrInnerThreadPool();
+  size_t max_thread_num = thread_pool->GetKernelThreadNum();
+  size_t thread_num = lens < kRandomBlockSize * max_thread_num ? std::ceil(lens / kRandomBlockSize) : max_thread_num;
+  size_t once_compute_size = (lens + thread_num - 1) / thread_num;
+
+  // Uniform variates sampled from the open-interval (-1,1) rather than [-1, 1].
+  float lo = std::nextafter(-1.f, 0.f);
+  std::uniform_real_distribution<float> distribution(lo, 1.0);
+  
+  auto task = [&](size_t start, size_t end) {
+    auto task_id = start / once_compute_size;
+    std::default_random_engine random_generator(seed + task_id);
+    StandardLaplace(output, distribution, random_generator, start, end);
+  };
+  ParallelLaunch(task, lens, kRandomBlockSize, content);
+}
+
 void RandomCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
@@ -137,6 +169,9 @@ bool RandomCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs, c
     CHECK_KERNEL_INPUTS_NUM(inputs.size(), kUniformRealInputsNum, kernel_name_);
     CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kUniformRealOutputsNum, kernel_name_);
     LaunchUniformReal(RNG_seed, inputs, outputs);
+  } else if (random_op_type_ == RANDOM_OP_STANDARD_LAPLACE) {
+    CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kStandardLaplaceOutputsNum, kernel_name_);
+    LaunchStandardLaplace(this, RNG_seed, outputs);
   } else {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
                       << ", only support these types: StandardNormal, UniformInt or UniformReal currently, but got "
@@ -154,7 +189,8 @@ std::vector<KernelAttr> RandomCpuKernelMod::GetOpSupport() {
         .AddInputAttr(kNumberTypeInt32)
         .AddInputAttr(kNumberTypeInt32)
         .AddOutputAttr(kNumberTypeInt32)}},
-    {kUniformReal, {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32)}}};
+    {kUniformReal, {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32)}},
+    {kStandardLaplace, {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32)}}};
   auto iter = support_list_map.find(kernel_type_);
   if (iter == support_list_map.end()) {
     MS_LOG(EXCEPTION) << "Does not support " << kernel_type_ << "!";
@@ -162,6 +198,8 @@ std::vector<KernelAttr> RandomCpuKernelMod::GetOpSupport() {
   return iter->second;
 }
 
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, StandardLaplace,
+                                 []() { return std::make_shared<RandomCpuKernelMod>(kStandardLaplace); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, StandardNormal,
                                  []() { return std::make_shared<RandomCpuKernelMod>(kStandardNormal); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, UniformInt,
