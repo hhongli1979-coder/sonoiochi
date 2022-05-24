@@ -34,14 +34,9 @@ void HistogramFixedWidthKernel(int inputx_num,const T* inputx,const T* inputrang
   d_levels[nbins] = std::numeric_limits<T>::max();
   auto err = cub::DeviceHistogram::HistogramRange(d_temp_storage, temp_storage_bytes,inputx, outputs, num_levels, d_levels, inputx_num,cuda_stream);
   printf("%d",err);
-  if(err != 0){
-    return -1;
-  }
-  cub::DeviceHistogram::HistogramRange(d_temp_storage, temp_storage_bytes,inputx, outputs, num_levels, d_levels, inputx_num,cuda_stream);
-  
+  cub::DeviceHistogram::HistogramRange(d_temp_storage, temp_storage_bytes,inputx, outputs, num_levels, d_levels, inputx_num,cuda_stream);  
 	for (int i = 0; i<nbins; i++)
 		printf("%d\n", *(outputs + i));
-
 }
 
 template <typename T>
