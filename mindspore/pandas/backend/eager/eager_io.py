@@ -215,12 +215,22 @@ def create_backend_frame(data, index, columns, container_type=pandas.DataFrame):
             return from_pandas(pandas_df)
 
 
-def read_csv_mapfn(df_meta):
+def read_csv_mapfn(df_meta, **kwargs):
 
     df_meta = df_meta.iloc[0]
     f = open(df_meta.filepath, 'rb')
     f.seek(df_meta.start, 0)
     chunk = f.read(df_meta.end - df_meta.start)
+    df_first_row = kwargs.pop('df_first_row')
+    header_None = isinstance(df_first_row, pandas.DataFrame)
+    if header_None:
+        df_first_row = df_first_row.to_string()
+        list_string = df_first_row.split()
+        #get the column names and add it to each partition
+        df_first_row = ','.join(list_string[:len(list_string)//2])
+        df_first_row = df_first_row + '\n'
+        df_first_row = df_first_row.encode()
+        chunk = df_first_row + chunk
     chunk_b = BytesIO(chunk)
     f.close()
 
@@ -239,7 +249,11 @@ def read_csv_mapfn(df_meta):
     except Exception as e:
         print(f"in fast_read_csv, read_csv gave exception {e}", flush=True)
 
-    return df
+    if header_None:
+        # in header==None case, get rid of the first row (i.e. column names) being attached to each partition previously
+        return df.iloc[1:]
+    else:
+        return df
 
 def find_next_newline(offset,f):
     f.seek(offset)
@@ -274,7 +288,7 @@ def fast_make_splits(file_path):
 
     return split_points
 
-def fast_read_csv(file_path, header):
+def fast_read_csv(file_path, header, **kwargs):
     '''
     optimized version of read_csv()
     Only works for ASCII CSV files
@@ -289,6 +303,12 @@ def fast_read_csv(file_path, header):
     cols = df_head.columns
     dtypes = df_head.dtypes
 
+    #for header==None, get the first row(including column names) first, and attach it to each partiton to get the correct result
+    if header == None:
+        df_first_row = pandas.read_csv(file_path, nrows=1)
+    else:
+        df_first_row = None
+
     df_meta = pandas.DataFrame(None, columns=["start", "end", "column_names", "column_types", "filepath", "header"])
     for i in range(len(split_points)-1):
         local_header = None if (i > 0) else header
@@ -298,13 +318,14 @@ def fast_read_csv(file_path, header):
     meta_frame = EagerFrame(np.array([[meta_partition]])) #single partition
     meta_frame = meta_frame.repartition((len(df_meta),1))
 
-    frame = meta_frame.map(read_csv_mapfn)
+    kwargs["df_first_row"] = df_first_row
+    frame = meta_frame.map(read_csv_mapfn, **kwargs)
 
     # If chunking caused issues with column datatypes revert to pandas
     # This can be commented out for performance testing, need to find a better way
     valid = True
     for row_part in frame.partitions:
-        if row_part[0].valid == False:
+        if not row_part[0].container_type == pandas.DataFrame and not row_part[0].container_type == pandas.Series:
             valid = False
     if valid == False:
         print("Warning, parallel read_csv hit some issues so defaulting to serial pandas read_csv")
