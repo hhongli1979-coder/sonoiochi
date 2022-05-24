@@ -80,10 +80,8 @@ class Registrar {
   ~Registrar() = default;
 };
 
-#define API_FACTORY_CREATOR(DERIVE_CLASS) \
-  []() { return std::make_shared<DERIVE_CLASS>(); }
+#define API_FACTORY_CREATOR(DERIVE_CLASS) []() { return std::make_shared<DERIVE_CLASS>(); }
 
-#define API_FACTORY_REG(BASE, DERIVE)     \
-  static const Registrar<BASE> g_api_##DERIVE##_reg(API_FACTORY_CREATOR(DERIVE));
+#define API_FACTORY_REG(BASE, DERIVE) static const Registrar<BASE> g_api_##DERIVE##_reg(API_FACTORY_CREATOR(DERIVE));
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_CXX_API_FACTORY_H
