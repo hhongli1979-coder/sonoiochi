@@ -20,7 +20,6 @@
 #include "minddata/dataset/include/dataset/transforms.h"
 
 #include "minddata/dataset/kernels/ir/vision/adjust_brightness_ir.h"
-#include "minddata/dataset/kernels/ir/vision/adjust_contrast_ir.h"
 #include "minddata/dataset/kernels/ir/vision/adjust_gamma_ir.h"
 #include "minddata/dataset/kernels/ir/vision/auto_augment_ir.h"
 #include "minddata/dataset/kernels/ir/vision/auto_contrast_ir.h"
@@ -86,17 +85,6 @@ PYBIND_REGISTER(
         auto adjust_brightness = std::make_shared<vision::AdjustBrightnessOperation>(alpha);
         THROW_IF_ERROR(adjust_brightness->ValidateParams());
         return adjust_brightness;
-      }));
-  }));
-
-PYBIND_REGISTER(
-  AdjustContrastOperation, 1, ([](const py::module *m) {
-    (void)py::class_<vision::AdjustContrastOperation, TensorOperation, std::shared_ptr<vision::AdjustContrastOperation>>(
-      *m, "AdjustContrastOperation")
-      .def(py::init([](float alpha) {
-        auto adjust_contrast = std::make_shared<vision::AdjustContrastOperation>(alpha);
-        THROW_IF_ERROR(adjust_contrast->ValidateParams());
-        return adjust_contrast;
       }));
   }));
 

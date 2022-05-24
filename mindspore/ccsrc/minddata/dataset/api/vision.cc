@@ -21,7 +21,6 @@
 #endif
 
 #include "minddata/dataset/kernels/ir/vision/adjust_brightness_ir.h"
-#include "minddata/dataset/kernels/ir/vision/adjust_contrast_ir.h"
 #include "minddata/dataset/kernels/ir/vision/adjust_gamma_ir.h"
 #include "minddata/dataset/kernels/ir/vision/affine_ir.h"
 #include "minddata/dataset/kernels/ir/vision/auto_augment_ir.h"
@@ -106,18 +105,6 @@ AdjustBrightness::AdjustBrightness(float alpha) : data_(std::make_shared<Data>(a
 
 std::shared_ptr<TensorOperation> AdjustBrightness::Parse() {
   return std::make_shared<AdjustBrightnessOperation>(data_->alpha_);
-}
-
-//AdjustContrast Transform Operation.
-struct AdjustContrast::Data {
-  Data(float alpha) : alpha_(alpha) {}
-  float alpha_;
-};
-
-AdjustContrast::AdjustContrast(float alpha) : data_(std::make_shared<Data>(alpha)) {}
-
-std::shared_ptr<TensorOperation> AdjustContrast::Parse() {
-  return std::make_shared<AdjustContrastOperation>(data_->alpha_);
 }
 
 #ifndef ENABLE_ANDROID
