@@ -13,7 +13,6 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
     string(REPLACE "-fno-rtti" "" CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS})
     add_compile_definitions(ENABLE_CLOUD_FUSION_INFERENCE)
     remove_definitions(-DBUILD_LITE_INFERENCE)
-    
     set(MINDIR_MODEL_SRC
             ${MINDIR_MODEL_SRC}
             ${CMAKE_CURRENT_SOURCE_DIR}/mindir_loader/mindir_model/mindir_model.cc
@@ -78,12 +77,13 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE)
     add_subdirectory(${CCSRC_DIR}/pybind_api mindspore_ccsrc_pybind_api)
     add_subdirectory(${CCSRC_DIR}/ps mindspore_ccsrc_ps)
 
-    target_link_libraries(mindspore-extendrt mindspore_shared_lib_obj )
+    target_link_libraries(mindspore-extendrt mindspore_shared_lib_obj)
     # target_link_libraries(mindspore-extendrt _mindspore_backend_common_session_obj _mindspore_transform_graph_ir_obj)
-    # target_link_libraries(mindspore-extendrt _mindspore_backend_common_session_obj 
-    #                     _mindspore_backend_common_optimizer_obj _mindspore_runtime_device_obj 
-    #                     _mindspore_utils_obj _mindspore_kernel_obj _mindspore_backend_common_somas_obj 
-    #                     _mindspore_kernel_obj _mindspore_plugin_device_cpu_hal_device_obj _mindspore_runtime_pynative_obj
+    # target_link_libraries(mindspore-extendrt _mindspore_backend_common_session_obj
+    #                     _mindspore_backend_common_optimizer_obj _mindspore_runtime_device_obj
+    #                     _mindspore_utils_obj _mindspore_kernel_obj _mindspore_backend_common_somas_obj
+    #                     _mindspore_kernel_obj _mindspore_plugin_device_cpu_hal_device_obj
+    #                     _mindspore_runtime_pynative_obj
     #                     _mindspore_common_obj _mindspore_common_mem_reuse_obj
     #                     _mindspore_plugin_device_cpu_kernel_obj
     #                     _mindspore_ps_obj ps_cache)

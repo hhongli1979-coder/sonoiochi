@@ -20,7 +20,7 @@
 #endif
 
 namespace mindspore {
-Graph::GraphData::GraphData(const FuncGraphPtr &func_graph, enum ModelType model_type)
+Graph::GraphData::GraphData(const FuncGraphPtr &func_graph, mindspore::ModelType model_type)
     : func_graph_(nullptr), om_data_(), model_type_(ModelType::kUnknownType), data_graph_({}) {
   if (model_type != ModelType::kMindIR) {
     MS_LOG(EXCEPTION) << "Invalid ModelType " << model_type;

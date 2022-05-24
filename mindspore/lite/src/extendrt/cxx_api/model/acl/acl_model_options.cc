@@ -21,7 +21,7 @@
 #include "acl/acl_base.h"
 
 namespace mindspore {
-static const std::map<enum DataType, std::string> kSupportedDtypeOptionMap = {{DataType::kNumberTypeFloat16, "FP16"},
+static const std::map<DataType, std::string> kSupportedDtypeOptionMap = {{DataType::kNumberTypeFloat16, "FP16"},
                                                                               {DataType::kNumberTypeFloat32, "FP32"},
                                                                               {DataType::kNumberTypeUInt8, "UINT8"}};
 

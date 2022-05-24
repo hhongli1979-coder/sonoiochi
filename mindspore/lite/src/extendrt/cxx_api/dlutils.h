@@ -96,7 +96,6 @@ inline void DLSoClose(void *handle) {
       return __rc;                              \
     }                                           \
   } while (false)
-
 }  // namespace mindspore
 #endif
 #endif  // MINDSPORE_CCSRC_CXX_API_DLUTILS_H_

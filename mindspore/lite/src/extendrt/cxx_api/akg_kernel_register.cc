@@ -27,7 +27,7 @@ static bool Initialized = false;
 namespace mindspore {
 static bool RegAllOpFromFile() {
   Dl_info info;
-  int dl_ret = dladdr(reinterpret_cast<void *>(RegAllOpFromFile), &info);
+  int dl_ret = dladdr(static_cast<void *>(RegAllOpFromFile), &info);
   if (dl_ret == 0) {
     MS_LOG(INFO) << "Get dladdr failed, skip.";
     return false;
