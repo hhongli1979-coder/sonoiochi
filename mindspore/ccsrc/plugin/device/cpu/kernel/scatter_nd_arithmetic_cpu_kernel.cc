@@ -194,18 +194,46 @@ bool ScatterNdArithmeticCpuKernelMod::LaunchKernel(const std::vector<kernel::Add
     target = output;
   }
   bool out_bound = false;
-  auto task = [this, &compute_func, &target, &indices, &updates, &out_bound](size_t start, size_t end) {
-    size_t pre_batch_idx = -1;
-    for (size_t upd_idx = start, out_idx = 0; upd_idx < end; ++upd_idx, ++out_idx) {
-      size_t batch_idx = upd_idx / inner_size_;
-      // If current position in the same batch, we can same some duplicate computation,
-      // otherwise, recompute the out_idx and check if index is valid.
-      if (batch_idx != pre_batch_idx) {
-        pre_batch_idx = batch_idx;
-        out_idx = upd_idx % inner_size_;
-        for (size_t i = 0; i < slice_size_; i++) {
-          auto index = indices[batch_idx * slice_size_ + i];
-          out_idx += batch_strides_[i] * index * inner_size_;
+  auto element_size = 0;
+  CTask task;
+  // If 'use_locking' is true, we can speed up the scatter operation with a larger granularity parallelism,
+  // that is, partitioning the whole 'updates' tensor, but atomic operation is needed to ensure correctness.
+  // Otherwise, we only parallelize the inner block and each process loop over all N-dimension indices sequentially,
+  // and no atomic operation is required.
+  if (use_locking_) {
+    task = [this, &compute_func, &target, &indices, &updates, &out_bound](size_t start, size_t end) {
+      size_t pre_batch_idx = -1;
+      for (size_t upd_idx = start, out_idx = 0; upd_idx < end; ++upd_idx, ++out_idx) {
+        size_t batch_idx = upd_idx / inner_size_;
+        // If current position in the same batch, we can same some duplicate computation,
+        // otherwise, recompute the out_idx and check if index is valid.
+        if (batch_idx != pre_batch_idx) {
+          pre_batch_idx = batch_idx;
+          out_idx = upd_idx % inner_size_;
+          for (size_t i = 0; i < slice_size_; i++) {
+            auto index = indices[batch_idx * slice_size_ + i];
+            out_idx += batch_strides_[i] * index * inner_size_;
+            if (index < 0 && index >= static_cast<S>(input_shape_[i])) {
+              out_bound = true;
+            }
+          }
+          if (out_bound) {
+            break;
+          }
+        }
+        compute_func(target, out_idx, updates, upd_idx);
+      }
+      return common::SUCCESS;
+    };
+    element_size = batch_size_ * inner_size_;
+  } else {
+    task = [this, &compute_func, &target, &indices, &updates, &out_bound](size_t start, size_t end) {
+      for (size_t i = 0; i < batch_size_; i++) {
+        size_t upd_idx = i * inner_size_;
+        size_t out_idx = 0;
+        for (size_t j = 0; j < slice_size_; j++) {
+          auto index = indices[i * slice_size_ + j];
+          out_idx += batch_strides_[j] * index * inner_size_;
           if (index < 0 && index >= static_cast<S>(input_shape_[i])) {
             out_bound = true;
           }
@@ -213,13 +241,15 @@ bool ScatterNdArithmeticCpuKernelMod::LaunchKernel(const std::vector<kernel::Add
         if (out_bound) {
           break;
         }
+        for (size_t j = start; j < end; j++) {
+          compute_func(target, out_idx + j, updates, upd_idx + j);
+        }
       }
-      compute_func(target, out_idx, updates, upd_idx);
-    }
-    return common::SUCCESS;
-  };
+      return common::SUCCESS;
+    };
+    element_size = inner_size_;
+  }
 
-  auto element_size = batch_size_ * inner_size_;
   constexpr size_t min_block_size = 128;
   auto block_size = std::max(min_block_size, element_size / GetActorMgrInnerThreadPool()->GetKernelThreadNum());
   ParallelLaunch(task, element_size, block_size, this);
