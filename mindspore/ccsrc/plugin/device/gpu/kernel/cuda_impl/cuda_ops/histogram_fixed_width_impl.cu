@@ -28,9 +28,9 @@ void HistogramFixedWidthKernel(int num_samples,const T* h_samples,const T* range
   h_levels[0]=std::numeric_limits<T>::lowest();
   for (int i = 1; i < num_bins; i++) {h_levels[i] =static_cast<T>(static_cast<double>(range[0]) + step * i);}
   h_levels[num_bins] = std::numeric_limits<T>::max();
-  printf("\nRange:");
-  for (int i = 0; i < num_levels; i++)
-    printf ("%f ", h_levels[i]);
+  // printf("\nRange:");
+  // for (int i = 0; i < num_levels; i++)
+  //   printf ("%f ", h_levels[i]);
   
   T *d_samples;
   T* d_levels;
