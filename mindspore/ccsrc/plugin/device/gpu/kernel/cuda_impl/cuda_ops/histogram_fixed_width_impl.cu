@@ -22,7 +22,7 @@
 template <typename T>
 void HistogramFixedWidthKernel(int num_samples,const T* h_samples,const T* range,int32_t* h_histogram,
                             const int32_t num_bins, cudaStream_t cuda_stream) {
-                              
+
   int num_levels = num_bins + 1;
   T* h_levels = new T[num_levels];
   const double step = static_cast<double>(range[1]-range[0]) / static_cast<double>(num_bins);
@@ -71,5 +71,5 @@ template CUDA_LIB_EXPORT void CalHistogramFixedWidth<double>(int inputx_num,cons
 template CUDA_LIB_EXPORT void CalHistogramFixedWidth<float>(int inputx_num,const float* inputx,const float* inputrange,int32_t* outputs,
                             const int32_t nbins, cudaStream_t cuda_stream);
 
-template CUDA_LIB_EXPORT void CalHistogramFixedWidth<half>(int inputx_num,const half* inputx,const half* inputrange,int32_t* outputs,
-                            const int32_t nbins, cudaStream_t cuda_stream);
+// template CUDA_LIB_EXPORT void CalHistogramFixedWidth<half>(int inputx_num,const half* inputx,const half* inputrange,int32_t* outputs,
+//                             const int32_t nbins, cudaStream_t cuda_stream);
