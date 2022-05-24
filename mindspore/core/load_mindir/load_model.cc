@@ -81,7 +81,24 @@ int endsWith(const string s, const string sub) { return s.rfind(sub) == (s.lengt
 bool MindIRLoader::ParseModelProto(mind_ir::ModelProto *model, const std::string &path) {
   if (dec_key_ != nullptr) {
     size_t plain_len;
-    auto plain_data = Decrypt(&plain_len, path, dec_key_, key_len_, dec_mode_);
+    // if(dec_mode_ == "Customized"){
+    //   py::string file_name(path);
+    //   py::bytes key_bytes(dec_key_);
+    //   namespace python_adapter = mindspore::python_adapter;
+    //   py::module mod = python_adapter::GetPyModule("decryption");
+    //   if (mod == py::none()){
+    //     MS_LOG(ERROR) << "ERROR Python get module FAILED";
+    //   return;
+    //   }
+    //   //call python decrypt func
+    //   py::object pRet = python_adapter::CallPyModFn(mod, "_decrypt", file_name, key_bytes);
+    //   if(pRet == py::none()){
+    //     MS_LOG(ERROR)<< "Model decrypt FAILED" << std::endl;
+    //   }
+    //   std::unique_ptr<Byte[]> plain_data = std::make_unique<Byte[]>(pRet.data(), pRet.size());
+    // }else{
+      auto plain_data = Decrypt(&plain_len, path, dec_key_, key_len_, dec_mode_);
+    //}
     if (plain_data == nullptr) {
       MS_LOG(ERROR) << "Decrypt MindIR file failed, please check the correctness of the dec_key or dec_mode.";
       return false;

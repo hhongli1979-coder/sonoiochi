@@ -1525,9 +1525,13 @@ uint32_t GetHcclRankSize() {
   return rank_size;
 }
 
-void ExportGraph(const std::string &file_name, const std::string &, const std::string &phase) {
+void ExportGraph(const std::string &file_name, const std::string &model_type, const std::string &phase, char *key) {
 #ifdef ENABLE_D
-  ExportDFGraph(file_name, phase);
+  if (key != nullptr){
+    ExportDFGraph(file_name, phase, key);
+  }else{
+    ExportDFGraph(file_name, phase);
+  }
 #else
   MS_EXCEPTION(ValueError) << "Only support export file in 'AIR' format with Ascend backend.";
 #endif
