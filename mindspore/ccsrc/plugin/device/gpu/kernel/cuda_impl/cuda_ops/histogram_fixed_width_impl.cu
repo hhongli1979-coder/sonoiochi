@@ -32,10 +32,16 @@ void HistogramFixedWidthKernel(int inputx_num,const T* inputx,const T* inputrang
   d_levels[0]=std::numeric_limits<T>::lowest();
   for (int i = 1; i < nbins; i++) {d_levels[i] =static_cast<T>(static_cast<double>(inputrange[0]) + step * i);}
   d_levels[nbins] = std::numeric_limits<T>::max();
-  CubDebugExit(cub::DeviceHistogram::HistogramRange(d_temp_storage, temp_storage_bytes,inputx, outputs, num_levels, d_levels, inputx_num,cuda_stream));
-  cudaMalloc(&d_temp_storage, temp_storage_bytes);
+  auto err = cub::DeviceHistogram::HistogramRange(d_temp_storage, temp_storage_bytes,inputx, outputs, num_levels, d_levels, inputx_num,cuda_stream);
+  printf("%d",err);
+  if(err != 0){
+    return -1;
+  }
+  cub::DeviceHistogram::HistogramRange(d_temp_storage, temp_storage_bytes,inputx, outputs, num_levels, d_levels, inputx_num,cuda_stream);
+  
+	for (int i = 0; i<nbins; i++)
+		printf("%d\n", *(outputs + i));
 
-  CubDebugExit(cub::DeviceHistogram::HistogramRange(d_temp_storage, temp_storage_bytes,inputx, outputs, num_levels, d_levels, inputx_num,cuda_stream));
 }
 
 template <typename T>
