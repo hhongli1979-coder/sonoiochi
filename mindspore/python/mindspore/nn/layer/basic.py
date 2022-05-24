@@ -20,19 +20,15 @@ import mindspore.common.dtype as mstype
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.common.seed import _get_graph_seed
 from mindspore.common.tensor import Tensor
-from mindspore.common.initializer import initializer
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.ops.functional import identity
 from mindspore.ops.operations import _inner_ops as inner
-from mindspore.ops.primitive import constexpr, Primitive
-from mindspore.common.parameter import Parameter
-from mindspore._extends import cell_attr_register
+from mindspore.ops.primitive import constexpr
 from mindspore._checkparam import Rel, Validator
 from ..cell import Cell
-from .activation import get_activation
 
-__all__ = ['Dropout', 'Flatten', 'Dense', 'ClipByNorm', 'Norm', 'OneHot', 'Pad', 'Unfold', 'Tril', 'Triu',
+__all__ = ['Dropout', 'Flatten', 'ClipByNorm', 'Norm', 'OneHot', 'Pad', 'Unfold', 'Tril', 'Triu',
            'ResizeBilinear', 'MatrixDiag', 'MatrixDiagPart', 'MatrixSetDiag', 'L1Regularizer', 'Roll',
            'Identity']
 
@@ -217,13 +213,6 @@ class Flatten(Cell):
         return F.reshape(x, (F.shape(x)[0], -1))
 
 
-@constexpr
-def check_dense_input_shape(x, prim_name=None):
-    msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
-    if len(x) < 2:
-        raise ValueError(f"{msg_prefix} dimension of 'x' should not be less than 2, but got {len(x)}.")
-
-
 class Identity(Cell):
     """
     Returns a Tensor with the same shape and contents as input.
@@ -256,124 +245,6 @@ class Identity(Cell):
     def construct(self, x):
         out = self.identity(x)
         return out
-
-
-class Dense(Cell):
-    r"""
-    The dense connected layer.
-
-    Applies dense connected layer for the input. This layer implements the operation as:
-
-    .. math::
-        \text{outputs} = \text{activation}(\text{X} * \text{kernel} + \text{bias}),
-
-    where :math:`X` is the input tensors, :math:`\text{activation}` is the activation function passed as the activation
-    argument (if passed in), :math:`\text{kernel}` is a weight matrix with the same
-    data type as the :math:`X` created by the layer, and :math:`\text{bias}` is a bias vector
-    with the same data type as the :math:`X` created by the layer (only if has_bias is True).
-
-    Args:
-        in_channels (int): The number of channels in the input space.
-        out_channels (int): The number of channels in the output space.
-        weight_init (Union[Tensor, str, Initializer, numbers.Number]): The trainable weight_init parameter. The dtype
-            is same as `x`. The values of str refer to the function `initializer`. Default: 'normal'.
-        bias_init (Union[Tensor, str, Initializer, numbers.Number]): The trainable bias_init parameter. The dtype is
-            same as `x`. The values of str refer to the function `initializer`. Default: 'zeros'.
-        has_bias (bool): Specifies whether the layer uses a bias vector. Default: True.
-        activation (Union[str, Cell, Primitive, None]): activate function applied to the output of the fully connected
-            layer, eg. 'ReLU'.Default: None.
-
-    Inputs:
-        - **x** (Tensor) - Tensor of shape :math:`(*, in\_channels)`. The `in_channels` in `Args` should be equal
-          to :math:`in\_channels` in `Inputs`.
-
-    Outputs:
-        Tensor of shape :math:`(*, out\_channels)`.
-
-    Raises:
-        TypeError: If `in_channels` or `out_channels` is not an int.
-        TypeError: If `has_bias` is not a bool.
-        TypeError: If `activation` is not one of str, Cell, Primitive, None.
-        ValueError: If length of shape of `weight_init` is not equal to 2 or shape[0] of `weight_init`
-                    is not equal to `out_channels` or shape[1] of `weight_init` is not equal to `in_channels`.
-        ValueError: If length of shape of `bias_init` is not equal to 1
-                    or shape[0] of `bias_init` is not equal to `out_channels`.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> x = Tensor(np.array([[180, 234, 154], [244, 48, 247]]), mindspore.float32)
-        >>> net = nn.Dense(3, 4)
-        >>> output = net(x)
-        >>> print(output.shape)
-        (2, 4)
-    """
-
-    @cell_attr_register(attrs=['has_bias', 'activation'])
-    def __init__(self,
-                 in_channels,
-                 out_channels,
-                 weight_init='normal',
-                 bias_init='zeros',
-                 has_bias=True,
-                 activation=None):
-        """Initialize Dense."""
-        super(Dense, self).__init__()
-        self.in_channels = Validator.check_positive_int(in_channels, "in_channels", self.cls_name)
-        self.out_channels = Validator.check_positive_int(out_channels, "out_channels", self.cls_name)
-        self.has_bias = Validator.check_bool(has_bias, "has_bias", self.cls_name)
-        self.reshape = P.Reshape()
-        self.shape_op = P.Shape()
-
-        if isinstance(weight_init, Tensor):
-            if weight_init.ndim != 2 or weight_init.shape[0] != out_channels or \
-                    weight_init.shape[1] != in_channels:
-                raise ValueError(f"For '{self.cls_name}', weight init shape error. The ndim of 'weight_init' must "
-                                 f"be equal to 2, and the first dim must be equal to 'out_channels', and the "
-                                 f"second dim must be equal to 'in_channels'. But got 'weight_init': {weight_init}, "
-                                 f"'out_channels': {out_channels}, 'in_channels': {in_channels}.")
-        self.weight = Parameter(initializer(weight_init, [out_channels, in_channels]), name="weight")
-
-        self.bias = None
-        if self.has_bias:
-            if isinstance(bias_init, Tensor):
-                if bias_init.ndim != 1 or bias_init.shape[0] != out_channels:
-                    raise ValueError(f"For '{self.cls_name}', bias init shape error. The ndim of 'bias_init' should "
-                                     f"be equal to 1, and the first dim must be equal to 'out_channels'. But got "
-                                     f"'bias_init': {bias_init}, 'out_channels': {out_channels}.")
-            self.bias = Parameter(initializer(bias_init, [out_channels]), name="bias")
-            self.bias_add = P.BiasAdd()
-
-        self.matmul = P.MatMul(transpose_b=True)
-        self.activation = get_activation(activation) if isinstance(activation, str) else activation
-        if activation is not None and not isinstance(self.activation, (Cell, Primitive)):
-            raise TypeError(f"For '{self.cls_name}', the 'activation' must be str or Cell or Primitive, but got "
-                            f"{type(activation).__name__}.")
-        self.activation_flag = self.activation is not None
-
-    def construct(self, x):
-        x_shape = self.shape_op(x)
-        check_dense_input_shape(x_shape, self.cls_name)
-        if len(x_shape) != 2:
-            x = self.reshape(x, (-1, x_shape[-1]))
-        x = self.matmul(x, self.weight)
-        if self.has_bias:
-            x = self.bias_add(x, self.bias)
-        if self.activation_flag:
-            x = self.activation(x)
-        if len(x_shape) != 2:
-            out_shape = x_shape[:-1] + (-1,)
-            x = self.reshape(x, out_shape)
-        return x
-
-    def extend_repr(self):
-        s = 'input_channels={}, output_channels={}'.format(self.in_channels, self.out_channels)
-        if self.has_bias:
-            s += ', has_bias={}'.format(self.has_bias)
-        if self.activation_flag:
-            s += ', activation={}'.format(self.activation)
-        return s
 
 
 @constexpr

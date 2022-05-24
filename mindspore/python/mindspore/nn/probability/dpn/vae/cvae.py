@@ -17,7 +17,8 @@ from mindspore.ops import composite as C
 from mindspore.ops import operations as P
 from mindspore._checkparam import Validator
 from ....cell import Cell
-from ....layer.basic import Dense, OneHot
+from ....layer.basic import OneHot
+from ....layer.dense import Dense
 
 
 class ConditionalVAE(Cell):
