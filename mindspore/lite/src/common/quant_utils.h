@@ -31,6 +31,7 @@
 #include "src/common/log_util.h"
 #include "ir/dtype/type_id.h"
 #include "schema/inner/model_generated.h"
+#include "tools/common/statistic_utils.h"
 
 namespace mindspore {
 namespace schema {
@@ -109,12 +110,9 @@ int DoPerLayerQuant(const float *raw_datas, size_t elem_count, std::vector<schem
     MS_LOG(ERROR) << "Unsupported K-means.";
     return RET_ERROR;
   }
-  float min = FLT_MAX;
-  float max = -FLT_MIN;
-  for (uint32_t i = 0; i < elem_count; i++) {
-    min = std::min(min, raw_datas[i]);
-    max = std::max(max, raw_datas[i]);
-  }
+  auto min_max = GetFloatMinMaxValue(raw_datas, elem_count);
+  float min = min_max.first;
+  float max = min_max.second;
 
   schema::QuantParamT quant_param;
   int status = CalQuantizationParams(&quant_param, min, max, bit_num, quant_min, quant_max, symmetric, narrow_range);
