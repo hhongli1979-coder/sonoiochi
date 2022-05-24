@@ -15,5 +15,12 @@ def test_topk_small_2d():
   x_np = np.random.rand(3, 4).astype(np.float32)
   k = 4
   ms_output = P.TopK(True)(Tensor(x_np), k)
-  print(ms_output)
+  np_output = np.sort(x_np, axis=-1)[..., ::-1][..., 0:k]
+  assert np.allclose(ms_output[0].asnumpy(), np_output)
+
+  x_np = np.random.rand(3, 4).astype(np.float32)
+  k = 4
+  ms_output = P.TopK(False)(Tensor(x_np), k)
+  np_output = np.sort(x_np, axis=-1)[..., ::-1][..., 0:k]
+  assert np.allclose(ms_output[0].asnumpy(), np_output)
     
