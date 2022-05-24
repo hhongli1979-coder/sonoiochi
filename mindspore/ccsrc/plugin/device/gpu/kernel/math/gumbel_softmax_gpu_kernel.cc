@@ -119,7 +119,7 @@ int GumbelSoftmaxGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, cons
   }
 
   cudnnDataType_t cudnn_data_type;
-  if (!GetCudnnDataType(TypeIdLabel(inputs[0]->GetDtype()), cudnn_data_type)) {
+  if (!GetCudnnDataType(TypeIdLabel(inputs[0]->GetDtype()), &cudnn_data_type)) {
     MS_LOG(ERROR) << "get cudnn datatype failed.";
     return KRET_RESIZE_FAILED;
   }
