@@ -18,25 +18,41 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/histogram_fixed_width_impl.cuh"
 #include "include/cuda_fp16.h"
 #include <cub/cub.cuh>  
-#include <cub/util_allocator.cuh>
-
 
 template <typename T>
-void HistogramFixedWidthKernel(int inputx_num,const T* inputx,const T* inputrange,int32_t* outputs,
-                            const int32_t nbins, cudaStream_t cuda_stream) {
-  void* d_temp_storage = NULL;
+void HistogramFixedWidthKernel(int num_samples,const T* h_samples,const T* range,int32_t* h_histogram,
+                            const int32_t num_bins, cudaStream_t cuda_stream) {
+                              
+  int num_levels = num_bins + 1;
+  T* h_levels = new T[num_levels];
+  const double step = static_cast<double>(range[1]-range[0]) / static_cast<double>(num_bins);
+  h_levels[0]=std::numeric_limits<T>::lowest();
+  for (int i = 1; i < num_bins; i++) {h_levels[i] =static_cast<T>(static_cast<double>(range[0]) + step * i);}
+  h_levels[num_bins] = std::numeric_limits<T>::max();
+  printf("\nRange:");
+  for (int i = 0; i < num_levels; i++)
+    printf ("%d ", h_levels[i]);
+  
+  T *d_samples;
+  T *d_histogram;
+  T* d_levels;
+  cudaMalloc (&d_samples, num_samples * sizeof(T));
+  cudaMemcpy (d_samples, h_samples, num_samples * sizeof(T), cudaMemcpyHostToDevice);
+  cudaMalloc (&d_levels, num_levels* sizeof(T));
+  cudaMemcpy (d_levels, h_levels, num_levels * sizeof(T), cudaMemcpyHostToDevice);
+  cudaMalloc (&d_histogram, num_bins * sizeof(T));
+  void *d_temp_storage = NULL;
   size_t temp_storage_bytes = 0;
-  int num_levels=nbins+1;
-  T* d_levels = new T[num_levels];
-  const double step = static_cast<double>(inputrange[1]-inputrange[0]) / static_cast<double>(nbins);
-  d_levels[0]=std::numeric_limits<T>::lowest();
-  for (int i = 1; i < nbins; i++) {d_levels[i] =static_cast<T>(static_cast<double>(inputrange[0]) + step * i);}
-  d_levels[nbins] = std::numeric_limits<T>::max();
-  auto err = cub::DeviceHistogram::HistogramRange(d_temp_storage, temp_storage_bytes,inputx, outputs, num_levels, d_levels, inputx_num,cuda_stream);
-  printf("%d",err);
-  cub::DeviceHistogram::HistogramRange(d_temp_storage, temp_storage_bytes,inputx, outputs, num_levels, d_levels, inputx_num,cuda_stream);  
-	for (int i = 0; i<nbins; i++)
-		printf("%d\n", *(outputs + i));
+
+  cub::DeviceHistogram::HistogramRange(d_temp_storage, temp_storage_bytes,d_samples, d_histogram, num_levels, d_levels, num_samples);
+  cudaMalloc(&d_temp_storage, temp_storage_bytes);
+  cub::DeviceHistogram::HistogramRange(d_temp_storage, temp_storage_bytes,d_samples, d_histogram, num_levels, d_levels, num_samples);  
+   
+  cudaMemcpy (h_histogram, d_histogram, (num_bins) * sizeof(T), cudaMemcpyDeviceToHost);
+  printf("\n结果:");
+  for (int i = 0; i<num_bins; i++)
+  printf("%d,", h_histogram[i]);
+  return;
 }
 
 template <typename T>
