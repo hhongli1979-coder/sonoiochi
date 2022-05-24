@@ -120,9 +120,9 @@ class FunctionFactory:
     def min(cls, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):
         return cls.ff_.Min(axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
 
-	@classmethod
-    def sub(cls, axis='columns', level=None, fill_value=None):
-        return cls.ff_.Sub(axis=axis, level=level, fill_value=fill_value)
+    @classmethod
+    def math_op(cls, op, axis='columns', level=None, fill_value=None):
+        return cls.ff_.MathOp(op=op, axis=axis, level=level, fill_value=fill_value)
 
     @classmethod
     def insert(cls, **kwargs):

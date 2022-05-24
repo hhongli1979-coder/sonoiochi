@@ -277,30 +277,52 @@ class TestUtil:
                                 'B': [5, 6, 7, 8],
                                 'C': [9, 10, 11, 12],
                                 'D': [13, 14, 15, 16]}, index=[0, 1, 2, 3])
-        df2 = module.DataFrame('A': [1, 2, 3, 4],
-                               'B': [5, 6, 7, 8],
-                               'C': [9, 10, 11, 12],
-                               'D': [13, 14, 15, 16]}, index=[0, 1, 2, 3])
+        df2 = module.DataFrame({'E': [1, 2, 3, 4],
+                                'F': [5, 6, 7, 8],
+                                'G': [9, 10, 11, 12],
+                                'H': [13, 14, 15, 16]}, index=[4, 5, 6, 7])
         return df1, df2
 
     def create_two_dfs_large(self, module):
         np.random.seed(100)
         df1 = module.DataFrame(np.random.randint(1000, size=(1000, 1000)))
         np.random.seed(200)
-        df2 = moduel.DataDrame(np.random.randint(1000, size=(1000, 1000)))
+        df2 = module.DataFrame(np.random.randint(1000, size=(1000, 1000)))
         return df1, df2
 
-    def create_df_and_row_series(self, module):
-        df = module.DataDrame({'A': [_ for _ in range(100)],
-                               'B': [_ for _ in range(100, 200, 1)]})
-        series = module.series([_ for _ in range(100)])
+    def create_df_and_series(self, module):
+        df = module.DataFrame({'A': [1, 2, 3, 4],
+                               'B': [5, 6, 7, 8]})
+        series = module.Series([1, 2, 3, 4], name='A')
         return df, series
-    
-    def create_df_and_col_series(self, module):
-        df = module.DataDrame({'A': [_ for _ in range(100)],
-                               'B': [_ for _ in range(100, 200, 1)]})
-        series = module.series([1, 2])
-        return df, series
+
+    def create_df_and_list(self, module):
+        df = module.DataFrame({'A': [1, 2, 3, 4],
+                               'B': [5, 6, 7, 8],
+                               'C': [9, 10, 11, 12],
+                               'D': [13, 14, 15, 16]})
+        l = [1, 2, 3, 4]
+        return df, l
+
+    def create_df_and_scalar(self, module):
+        df = module.DataFrame({'A': [1, 2, 3, 4],
+                               'B': [5, 6, 7, 8],
+                               'C': [9, 10, 11, 12],
+                               'D': [13, 14, 15, 16]})
+        scalar = 10
+        return df, scalar
+
+    def create_df_and_hierarchical_df(self, module):
+        df = module.DataFrame({'angles': [0, 3, 4],
+                               'degrees': [360, 180, 360]},
+                              index=['circle', 'triangle', 'rectangle'])
+        df_multindex = module.DataFrame({'angles': [0, 3, 4, 4, 5, 6],
+                                         'degrees': [360, 180, 360, 360, 540, 720]},
+                                        index=[['A', 'A', 'A', 'B', 'B', 'B'],
+                                               ['circle', 'triangle', 'rectangle',
+                                                'square', 'pentagon', 'hexagon']])
+
+        return df, df_multindex
 
     def create_series_range(self, module):
         ser = module.Series(range(1000))
@@ -316,7 +338,6 @@ class TestUtil:
                                          ['A', 'B', 'C', 'D', 'E'] * 10], names=['first', 'second'])
         ser = module.Series([0, 0, 0, 1, 1] * 10, index=idx)
         return ser
-
 
     def create_series_large(self, module):
         np.random.seed(100)

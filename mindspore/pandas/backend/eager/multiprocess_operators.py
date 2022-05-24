@@ -67,7 +67,9 @@ def injective_map(partitions, cond_partitions, other, inj_func, is_scalar):
     inj_func_id = Scheduler.put(inj_func)
     output_partitions = np.ndarray(partitions.shape, dtype=object)
     if cond_partitions is None:
-        if partitions.shape[1] > 0:
+        if not is_scalar and hasattr(other, "shape") and partitions.shape == other.shape:
+            is_broadcast = False
+        elif partitions.shape[1] > 0:
             is_broadcast = True
         else:
             is_broadcast = False
