@@ -77,6 +77,7 @@ from .array_func import (
     masked_select,
     meshgrid,
     fills,
+    broadcast_to,
 )
 from .parameter_func import (
     assign,
