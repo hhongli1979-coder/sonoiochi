@@ -388,6 +388,6 @@ class CSRSPMM(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize CSRSPMM"""
-        self.init_prim_io_names(inputs=['indptr', 'indices', 'values', 'dense_shape', 'dense_tensor'],
+        self.init_prim_io_names(inputs=['indptr', 'indices', 'values', 'dense_shape', 'dense'],
                                 outputs=['output'])
 

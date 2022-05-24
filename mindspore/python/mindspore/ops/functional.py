@@ -165,6 +165,22 @@ grad_by_position = _Grad(get_by_list=False, sens_param=False, get_by_position=Tr
 grad_by_position_with_sens = _Grad(get_by_list=False, sens_param=True, get_by_position=True)
 
 
+def csr_spmm(csr_tensor, dense):
+    """
+    Sparse matric multiplication
+
+    Args:
+        csr_tensor (CSRTensor): Sparse CSR Tensor.
+        dense (Tensor): Dense Tensor
+
+    Returns:
+        Dense Tensor, represents the non-zero values of the result.
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+    """
+    return _csr_ops.CSRSPMM()(csr_tensor.indptr, csr_tensor.indices, csr_tensor.values, csr_tensor.shape, dense)
+
 def grad(fn, grad_position=0, sens_param=False):
     r"""
     A wrapper function to generate the gradient function for the input function.
