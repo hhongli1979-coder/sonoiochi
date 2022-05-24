@@ -18,6 +18,7 @@ from ..._checkparam import Validator, Rel
 from ...common import dtype as mstype
 from ..primitive import PrimitiveWithInfer, prim_attr_register, Primitive
 from .._utils import get_broadcast_shape
+from .. import signature as sig
 
 
 class NonDeterministicInts(Primitive):
@@ -919,3 +920,53 @@ class LogUniformCandidateSampler(PrimitiveWithInfer):
         Validator.check_tensor_dtype_valid("true_classes_type", true_classes_type, valid_types, self.name)
         expected_type = mstype.float32
         return true_classes_type, expected_type, expected_type
+
+
+class GumbelSoftmax(Primitive):
+    r"""
+    Gumbel-Softmax distribution. If 'hard=True', the result will be one-hot, otherwise
+    it will be probability distributions that sum to 1 across `dim`.
+
+    Args:
+        tau (float): Non-negative scalar temperature. Default: 1.
+        hard (bool): If `True`, the returned samples will be discretized as one-hot vectors,
+          but it will be differentiated as if it is the soft sample in autograd. Default: False.
+        dim (int): A dimension along which softmax will be computed. Default: -1.
+
+    Inputs:
+        - **logits** (Tensor) - unnormalized log probabilities. With shape :math:`(..., num\_features)` .
+
+    Outputs:
+        - **y** (Tensor) - A Tensor with type float16
+          and the same shape as `logits`.
+
+    Raises:
+        TypeError: If `tau` is not a float.
+        TypeError: If `hard` is not a bool.
+        TypeError: If `dim` is not an int.
+        TypeError: If `logits` is not a Tensor.
+        ValueError: If `tau` is not positive.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> gumbel = ops.GumbelSoftmax()
+        >>> output = sampler(Tensor(np.randn(20, 32)))
+        >>> print(output.shape)
+        [20, 32]
+
+    """
+
+    #__mindspore_signature__ = (
+    #    sig.make_sig('logits', dtype=sig.sig_dtype.T)
+    #)
+
+    @prim_attr_register
+    def __init__(self, tau=1, hard=False, dim=-1):
+        """Initialize GumbelSoftmax"""
+        self.init_prim_io_names(inputs=['logits'], outputs=['y'])
+        Validator.check_value_type("tau", tau, [float], self.name)
+        Validator.check_value_type("hard", hard, [bool], self.name)
+        Validator.check_value_type("dim", dim, [int], self.name)
+        Validator.check_positive_float(tau, "tau", self.name)

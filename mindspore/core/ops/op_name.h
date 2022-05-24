@@ -277,6 +277,9 @@ constexpr auto kLambd = "lambd";
 constexpr auto kAffine = "affine";
 constexpr auto kNumGroups = "num_groups";
 constexpr auto kIndexing = "indexing";
+constexpr auto kTau = "tau";
+constexpr auto kHard = "hard";
+constexpr auto kDim = "dim";
 
 enum Index : size_t {
   kInputIndex0 = 0,
