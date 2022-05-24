@@ -388,7 +388,7 @@ class Gamma(PrimitiveWithInfer):
         return out
 
 
-class Poisson(PrimitiveWithInfer):
+class Poisson(Primitive):
     r"""
     Produces random non-negative integer values i, distributed according to discrete probability function:
 
@@ -414,7 +414,7 @@ class Poisson(PrimitiveWithInfer):
         TypeError: If `mean` is not a Tensor whose dtype is not float32.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> shape = (4, 1)
@@ -429,25 +429,11 @@ class Poisson(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, seed=0, seed2=0):
         """Initialize Poisson"""
+        self.add_prim_attr("max_length", 1000000)
         self.init_prim_io_names(inputs=['shape', 'mean'], outputs=['output'])
         self.add_prim_attr("side_effect_hidden", True)
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
-
-    def __infer__(self, shape, mean):
-        shape_v = shape["value"]
-        if shape_v is None:
-            raise ValueError(f"For '{self.name}', the 'shape' cannot be None.")
-        Validator.check_value_type("shape", shape_v, [tuple], self.name)
-        for i, shape_i in enumerate(shape_v):
-            Validator.check_positive_int(shape_i, f'shape[{i}]', self.name)
-        Validator.check_tensor_dtype_valid("mean", mean["dtype"], [mstype.float32], self.name)
-        broadcast_shape = get_broadcast_shape(mean['shape'], shape_v, self.name, arg_name1="mean", arg_name2="shape")
-        out = {
-            'shape': broadcast_shape,
-            'dtype': mstype.int32,
-            'value': None}
-        return out
 
 
 class RandomPoisson(Primitive):
