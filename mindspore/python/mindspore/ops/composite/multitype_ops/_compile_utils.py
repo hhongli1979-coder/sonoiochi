@@ -520,7 +520,7 @@ def _tensor_getitem_by_tuple_slice(data, tuple_index):
             begin_strides.append(const_utils.scalar_to_tensor(index))
             end_strides.append(const_utils.scalar_to_tensor(index + 1))
             step_strides.append(const_utils.scalar_to_tensor(1))
-            shrink_axis = shrink_axis + (1 << index_count)
+            shrink_axis = shrink_axis + (2 ** index_count)
             index_count = index_count + 1
         elif index is ...:
             ellipsis_count = ellipsis_count + 1
