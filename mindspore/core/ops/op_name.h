@@ -249,6 +249,7 @@ constexpr auto kDeviceType = "device_type";
 constexpr auto kExclusive = "exclusive";
 constexpr auto kReverse = "reverse";
 constexpr auto kSplitStride = "split_stride";
+constexpr auto kSwap = "swap";
 constexpr auto kExtendTop = "extend_top";
 constexpr auto kExtendBottom = "extend_bottom";
 constexpr auto kNumberSplit = "number_split";
