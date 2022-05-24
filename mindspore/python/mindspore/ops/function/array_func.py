@@ -19,6 +19,7 @@ import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
 from mindspore.ops.primitive import constexpr
 
+from ..operations.array_ops import UniqueConsecutive
 from ..operations.array_ops import NonZero, MatrixDiagV3
 from ...common import Tensor
 
@@ -462,6 +463,58 @@ def unique(x):
     return y, idx
 
 
+def unique_consecutive(x, return_idx=False, return_counts=False, axis=None):
+    """
+    Returns the elements that are unique in each consecutive group of equivalent elements in the input tensor.
+
+    Args:
+        x (Tensor): The input tensor.
+        return_idx (bool, optional): Whether to return the indices of the end position of each element in the
+            original input list in the returned unique list. Default: False.
+        return_counts (bool, optional): Whether to return the counts of each unique element. Default: False.
+        axis (int, optional): The dimension to apply unique. If None, the unique of the flattened input is
+            returned. If specified, it must be int32 or int64. Default: None.
+
+    Returns:
+        A tensor or a tuple of tensors containing tensor objects (`output`, `idx`, `counts`). `output` has the
+        same type as `x` and is used to represent the output list of unique scalar elements. If `return_idx` is
+        True, there will be an additional returned tensor, `idx`, which has the same shape as `x` and represents
+        the index of where the element in the original input maps to the position in the output. If `return_counts`
+        is True, there will be an additional returned tensor, `counts`, which represents the number of occurrences
+        for each unique value or tensor.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        RuntimeError: If `axis` is not in the range of :math:`[-ndim, ndim-1]`.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import ops
+        >>> from mindspore import Tensor
+        >>> from mindspore import dtype as mstype
+        >>> x = Tensor(np.array([1, 1, 2, 2, 3, 1, 1, 2]), mstype.int32)
+        >>> output, idx, counts = ops.unique_consecutive(x, True, True, None)
+        >>> print(output)
+        [1 2 3 1 2]
+        >>> print(idx)
+        [0 0 1 1 2 3 3 4]
+        >>> print(counts)
+        [2 2 1 2 1]
+    """
+    unique_consecutive_op = UniqueConsecutive(return_idx, return_counts, axis)
+    output, idx, counts = unique_consecutive_op(x)
+    if return_idx and return_counts:
+        return output, idx, counts
+    if return_idx:
+        return output, idx
+    if return_counts:
+        return output, counts
+    return output
+
+
 def ger(x1, x2):
     r"""
     Ger product of `x1` and `x2`. Calculate the outer product of two arrays. If `x1` is a 1D Tensor of
@@ -892,19 +945,18 @@ def scatter_max(input_x, indices, updates):
     This operation outputs the `input_x` after the update is done, which makes it convenient to use the updated value.
 
     Args:
-        - **input_x** (Parameter) - The target tensor, with data type of Parameter.
-          The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
-        - **indices** (Tensor) - The index to do max operation whose data type must be mindspore.int32.
-        - **updates** (Tensor) - The tensor doing the max operation with `input_x`,
-          the data type is same as `input_x`, the shape is `indices.shape + x.shape[1:]`.
+        input_x (Parameter) - The target tensor, with data type of Parameter.
+            The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
+        indices (Tensor) - The index to do max operation whose data type must be mindspore.int32.
+        updates (Tensor) - The tensor doing the max operation with `input_x`,
+            the data type is same as `input_x`, the shape is `indices.shape + x.shape[1:]`.
 
     Outputs:
         Tensor, the updated `input_x`, the type and shape same as `input_x`.
 
     Raises:
-        TypeError: If `use_locking` is not a bool.
-        TypeError: If `indices` is not an int32.
-        ValueError: If the shape of `updates` is not equal to `indices.shape + x.shape[1:]`.
+        TypeError: If `indices` is not an int32 or int64.
+        ValueError: If the shape of `updates` is not equal to `indices.shape + input_x.shape[1:]`.
         RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
                       is required when data type conversion of Parameter is not supported.
 
@@ -1374,7 +1426,8 @@ def gather_nd(input_x, indices):
         indices (Tensor): The index tensor, with int32 or int64 data type.
 
     Returns:
-        Tensor, has the same type as `input_x` and the shape is indices_shape[:-1] + x_shape[indices_shape[-1]:].
+        Tensor, has the same type as `input_x` and the shape is
+        :math:`indices\_shape[:-1] + input\_x\_shape[indices\_shape[-1]:]`.
 
     Raises:
         ValueError: If length of shape of `input_x` is less than the last dimension of `indices`.
@@ -1681,6 +1734,48 @@ def meshgrid(inputs, indexing='xy'):
     return meshgrid_op(inputs)
 
 
+def broadcast_to(x, shape):
+    """
+    Broadcasts input tensor to a given shape.
+    Input shape can be broadcast to target shape if for each dimension pair they are either equal or input is one or
+    the target dimension is -1. In case of -1 in target shape, it will be replaced by the input shape's value
+    in that dimension.
+    When input shape is broadcast to target shape, it starts with the trailing
+    dimensions. If there is a -1 in the target shape, the -1 cannot be in a leading,
+    non-existing dimension.
+    Args:
+        x (Tensor) - The input tensor. The data type should be one of the following types:
+          float16, float32, int32, int8, uint8, bool.
+          The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
+        shape (tuple): The target shape to broadcast. Can be fully specified, or have -1 in one position
+            where it will be substituted by the input tensor's shape in that position, see example.
+    Returns:
+        Tensor, with the given `shape` and the same data type as `x`.
+    Raises:
+        TypeError: If `shape` is not a tuple.
+        ValueError: if the target and input shapes are incompatible, or if a - 1 in the target shape is in an invalid
+                    location.
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    Examples:
+        >>> from mindspore.ops.function import broadcast_to
+        >>> from mindspore import Tensor
+        >>> shape = (2, 3)
+        >>> x = Tensor(np.array([1, 2, 3]).astype(np.float32))
+        >>> output = broadcast_to(x, shape)
+        >>> print(output)
+        [[1. 2. 3.]
+         [1. 2. 3.]]
+        >>> shape = (-1, 2)
+        >>> x = Tensor(np.array([[1], [2]]).astype(np.float32))
+        >>> output = broadcast_to(x, shape)
+        >>> print(output)
+        [[1. 1.]
+         [2. 2.]]
+    """
+    return P.BroadcastTo(shape)(x)
+
+
 ##############################
 # Type Conversion Functions.
 ##############################
@@ -1907,18 +2002,19 @@ def tuple_to_array(input_x):
 
 def masked_select(x, mask):
     """
-    Returns a new 1-D Tensor which indexes the input tensor according to the boolean mask.
-    The shapes of the mask tensor and the input tensor don't need to match, but they must be broadcastable.
+    Returns a new 1-D Tensor which indexes the `x` tensor according to the boolean `mask`.
+    The shapes of the `mask` tensor and the `x` tensor don't need to match, but they must be broadcastable.
 
     Args:
         x (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
         mask (Tensor[bool]): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
 
     Returns:
-        A 1-D Tensor, with the same type as x.
+        A 1-D Tensor, with the same type as `x`.
 
     Raises:
-        TypeError: If `x` is not a Tensor.
+        TypeError: If `x` or `mask` is not a Tensor.
+        TypeError: If dtype of `mask` is not bool.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -2009,6 +2105,7 @@ def diag(input_x):
 
 __all__ = [
     'unique',
+    'unique_consecutive',
     'eye',
     'matrix_band_part',
     'fill',
@@ -2053,6 +2150,7 @@ __all__ = [
     'nonzero',
     'matrix_diag',
     'diag',
-    'meshgrid'
+    'meshgrid',
+    'broadcast_to',
 ]
 __all__.sort()
