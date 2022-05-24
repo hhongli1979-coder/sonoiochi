@@ -188,7 +188,7 @@ class _Context:
             self._context_switches.push(True, None)
         elif mode == GRAPH_MODE:
             if self.enable_debug_runtime:
-                self.set_backend_policy("ge")
+                self.set_backend_policy("vm")
             self._context_switches.push(False, None)
         else:
             raise ValueError(f"For 'context.set_context', the argument 'mode' should be context.GRAPH_MODE (0) "
