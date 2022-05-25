@@ -105,7 +105,7 @@ inline __device__ void BlockSortSmallK(T *list_k, S *list_v) {
 
   __syncthreads();
 
-  _Pragma("unroll",2) for (int stride = L / 2; stride > 0; stride /= 2) {
+  _Pragma("unroll,2") for (int stride = L / 2; stride > 0; stride /= 2) {
     int pos = 2 * tid - (tid & (stride - 1));
 
     if (AllThreads || (static_cast<int>(threadIdx.x) < N * L)) {
@@ -121,7 +121,7 @@ template <int NumThreads, typename T, typename S, int L, bool is_descend, bool F
 inline __device__ void BlockSortBigK(T *list_k, S *list_v) {
   constexpr int kLoopPerThread = L / NumThreads;
 
-  _Pragma("unroll",2) for (int loop = 0; loop < kLoopPerThread; ++loop) {
+  _Pragma("unroll,2") for (int loop = 0; loop < kLoopPerThread; ++loop) {
     int tid = loop * NumThreads + threadIdx.x;
     int pos = L - 1 - tid;
     int stride = 2 * tid + 1;
@@ -133,8 +133,8 @@ inline __device__ void BlockSortBigK(T *list_k, S *list_v) {
 
   constexpr int kSecondLoopPerThread = FullMerge ? kLoopPerThread : kLoopPerThread / 2;
 
-  _Pragma("unroll",2) for (int stride = L / 2; stride > 0; stride /= 2) {
-    _Pragma("unroll",2) for (int loop = 0; loop < kSecondLoopPerThread; ++loop) {
+  _Pragma("unroll,2") for (int stride = L / 2; stride > 0; stride /= 2) {
+    _Pragma("unroll,2") for (int loop = 0; loop < kSecondLoopPerThread; ++loop) {
       int tid = loop * NumThreads + threadIdx.x;
       int pos = 2 * tid - (tid & (stride - 1));
       L2CompareAndSwap<T, S, is_descend>(list_k, list_v, pos, pos + stride);
@@ -153,13 +153,13 @@ inline __device__ void SortBlockStep(T *list_k, S *list_v) {
     if (N < kNumParallelMerges) {
       BlockSortSmallK<NumThreads, T, S, N, L, false, is_descend, FullMerge>(list_k, list_v);
     } else {
-      _Pragma("unroll",2) for (int i = 0; i < kNumIterations; ++i) {
+      _Pragma("unroll,2") for (int i = 0; i < kNumIterations; ++i) {
         int start = i * kNumParallelMerges * 2 * L;
         BlockSortSmallK<NumThreads, T, S, N, L, true, is_descend, FullMerge>(list_k + start, list_v + start);
       }
     }
   } else {
-    _Pragma("unroll",2) for (int i = 0; i < N; ++i) {
+    _Pragma("unroll,2") for (int i = 0; i < N; ++i) {
       int start = i * 2 * L;
       BlockSortBigK<NumThreads, T, S, L, is_descend, FullMerge>(list_k + start, list_v + start);
     }
@@ -211,7 +211,7 @@ inline __device__ void BitonicSortWarpLE16(T *k, S *v) {
     ConditionalAssign(small_compare_descend, v, other_V);
   }
 
-  _Pragma("unroll",2) for (int stride = IsBitonic ? L : L / 2; stride > 0; stride /= 2) {
+  _Pragma("unroll,2") for (int stride = IsBitonic ? L : L / 2; stride > 0; stride /= 2) {
     T other_K = shfl_xor((*k), stride);
     S other_V = shfl_xor((*v), stride);
 
@@ -236,20 +236,20 @@ struct MergeWarpStepBitonic<T, S, 1, is_descend, Low, true> {
 template <typename T, typename S, int N, bool is_descend, bool Low>
 struct MergeWarpStepBitonic<T, S, N, is_descend, Low, true> {
   static inline __device__ void merge(T k[N], S v[N]) {
-    _Pragma("unroll",2) for (int i = 0; i < N / 2; ++i) { L2CompareAndSwap<T, S, is_descend>(k, v, i, i + N / 2); }
+    _Pragma("unroll,2") for (int i = 0; i < N / 2; ++i) { L2CompareAndSwap<T, S, is_descend>(k, v, i, i + N / 2); }
 
     {
       T newK[N / 2];
       S newV[N / 2];
 
-      _Pragma("unroll",2) for (int i = 0; i < N / 2; ++i) {
+      _Pragma("unroll,2") for (int i = 0; i < N / 2; ++i) {
         newK[i] = k[i];
         newV[i] = v[i];
       }
 
       MergeWarpStepBitonic<T, S, N / 2, is_descend, true, true>::merge(newK, newV);
 
-      _Pragma("unroll",2) for (int i = 0; i < N / 2; ++i) {
+      _Pragma("unroll,2") for (int i = 0; i < N / 2; ++i) {
         k[i] = newK[i];
         v[i] = newV[i];
       }
@@ -259,14 +259,14 @@ struct MergeWarpStepBitonic<T, S, N, is_descend, Low, true> {
       T newK[N / 2];
       S newV[N / 2];
 
-      _Pragma("unroll",2) for (int i = 0; i < N / 2; ++i) {
+      _Pragma("unroll,2") for (int i = 0; i < N / 2; ++i) {
         newK[i] = k[i + N / 2];
         newV[i] = v[i + N / 2];
       }
 
       MergeWarpStepBitonic<T, S, N / 2, is_descend, false, true>::merge(newK, newV);
 
-      _Pragma("unroll",2) for (int i = 0; i < N / 2; ++i) {
+      _Pragma("unroll,2") for (int i = 0; i < N / 2; ++i) {
         k[i + N / 2] = newK[i];
         v[i + N / 2] = newV[i];
       }
@@ -280,7 +280,7 @@ struct MergeWarpStepBitonic<T, S, N, is_descend, true, false> {
   static inline __device__ void merge(T k[N], S v[N]) {
     constexpr int kNextHighestPowerOf2 = NextPow2(N);
 
-    _Pragma("unroll",2) for (int i = 0; i < N - kNextHighestPowerOf2 / 2; ++i) {
+    _Pragma("unroll,2") for (int i = 0; i < N - kNextHighestPowerOf2 / 2; ++i) {
       L2CompareAndSwap<T, S, is_descend>(k, v, i, i + kNextHighestPowerOf2 / 2);
     }
 
@@ -290,7 +290,7 @@ struct MergeWarpStepBitonic<T, S, N, is_descend, true, false> {
       T newK[kLowSize];
       S newV[kLowSize];
 
-      _Pragma("unroll",2) for (int i = 0; i < kLowSize; ++i) {
+      _Pragma("unroll,2") for (int i = 0; i < kLowSize; ++i) {
         newK[i] = k[i];
         newV[i] = v[i];
       }
@@ -298,7 +298,7 @@ struct MergeWarpStepBitonic<T, S, N, is_descend, true, false> {
       constexpr bool kLowIsPowerOf2 = IsPow2(N - kNextHighestPowerOf2 / 2);
       MergeWarpStepBitonic<T, S, kLowSize, is_descend, true, kLowIsPowerOf2>::merge(newK, newV);
 
-      _Pragma("unroll",2) for (int i = 0; i < kLowSize; ++i) {
+      _Pragma("unroll,2") for (int i = 0; i < kLowSize; ++i) {
         k[i] = newK[i];
         v[i] = newV[i];
       }
@@ -308,7 +308,7 @@ struct MergeWarpStepBitonic<T, S, N, is_descend, true, false> {
       T newK[kHighSize];
       S newV[kHighSize];
 
-      _Pragma("unroll",2) for (int i = 0; i < kHighSize; ++i) {
+      _Pragma("unroll,2") for (int i = 0; i < kHighSize; ++i) {
         newK[i] = k[i + kLowSize];
         newV[i] = v[i + kLowSize];
       }
@@ -316,7 +316,7 @@ struct MergeWarpStepBitonic<T, S, N, is_descend, true, false> {
       constexpr bool kHighIsPowerOf2 = IsPow2(kNextHighestPowerOf2 / 2);
       MergeWarpStepBitonic<T, S, kHighSize, is_descend, false, kHighIsPowerOf2>::merge(newK, newV);
 
-      _Pragma("unroll",2) for (int i = 0; i < kHighSize; ++i) {
+      _Pragma("unroll,2") for (int i = 0; i < kHighSize; ++i) {
         k[i + kLowSize] = newK[i];
         v[i + kLowSize] = newV[i];
       }
@@ -330,7 +330,7 @@ struct MergeWarpStepBitonic<T, S, N, is_descend, false, false> {
   static inline __device__ void merge(T k[N], S v[N]) {
     constexpr int kNextHighestPowerOf2 = NextPow2(N);
 
-    _Pragma("unroll",2) for (int i = 0; i < N - kNextHighestPowerOf2 / 2; ++i) {
+    _Pragma("unroll,2") for (int i = 0; i < N - kNextHighestPowerOf2 / 2; ++i) {
       L2CompareAndSwap<T, S, is_descend>(k, v, i, i + kNextHighestPowerOf2 / 2);
     }
 
@@ -340,7 +340,7 @@ struct MergeWarpStepBitonic<T, S, N, is_descend, false, false> {
       T newK[kLowSize];
       S newV[kLowSize];
 
-      _Pragma("unroll",2) for (int i = 0; i < kLowSize; ++i) {
+      _Pragma("unroll,2") for (int i = 0; i < kLowSize; ++i) {
         newK[i] = k[i];
         newV[i] = v[i];
       }
@@ -348,7 +348,7 @@ struct MergeWarpStepBitonic<T, S, N, is_descend, false, false> {
       constexpr bool kLowIsPowerOf2 = IsPow2(kNextHighestPowerOf2 / 2);
       MergeWarpStepBitonic<T, S, kLowSize, is_descend, true, kLowIsPowerOf2>::merge(newK, newV);
 
-      _Pragma("unroll",2) for (int i = 0; i < kLowSize; ++i) {
+      _Pragma("unroll,2") for (int i = 0; i < kLowSize; ++i) {
         k[i] = newK[i];
         v[i] = newV[i];
       }
@@ -358,7 +358,7 @@ struct MergeWarpStepBitonic<T, S, N, is_descend, false, false> {
       T newK[kHighSize];
       S newV[kHighSize];
 
-      _Pragma("unroll",2) for (int i = 0; i < kHighSize; ++i) {
+      _Pragma("unroll,2") for (int i = 0; i < kHighSize; ++i) {
         newK[i] = k[i + kLowSize];
         newV[i] = v[i + kLowSize];
       }
@@ -366,7 +366,7 @@ struct MergeWarpStepBitonic<T, S, N, is_descend, false, false> {
       constexpr bool kHighIsPowerOf2 = IsPow2(N - kNextHighestPowerOf2 / 2);
       MergeWarpStepBitonic<T, S, kHighSize, is_descend, false, kHighIsPowerOf2>::merge(newK, newV);
 
-      _Pragma("unroll",2) for (int i = 0; i < kHighSize; ++i) {
+      _Pragma("unroll,2") for (int i = 0; i < kHighSize; ++i) {
         k[i + kLowSize] = newK[i];
         v[i + kLowSize] = newV[i];
       }
@@ -379,7 +379,7 @@ template <typename T, typename S, int N1, int N2, bool is_descend, bool FullMerg
 inline __device__ void MergeWarpByRegister(T k1[N1], S v1[N1], T k2[N2], S v2[N2]) {
   constexpr int kSmallestN = N1 < N2 ? N1 : N2;
 
-  _Pragma("unroll",2) for (int i = 0; i < kSmallestN; ++i) {
+  _Pragma("unroll,2") for (int i = 0; i < kSmallestN; ++i) {
     T &ka = k1[N1 - 1 - i];
     S &va = v1[N1 - 1 - i];
 
@@ -425,7 +425,7 @@ struct SortWarpStepBitonic {
     T aK[kSizeA];
     S aV[kSizeA];
 
-    _Pragma("unroll",2) for (int i = 0; i < kSizeA; ++i) {
+    _Pragma("unroll,2") for (int i = 0; i < kSizeA; ++i) {
       aK[i] = k[i];
       aV[i] = v[i];
     }
@@ -436,7 +436,7 @@ struct SortWarpStepBitonic {
     T bK[kSizeB];
     S bV[kSizeB];
 
-    _Pragma("unroll",2) for (int i = 0; i < kSizeB; ++i) {
+    _Pragma("unroll,2") for (int i = 0; i < kSizeB; ++i) {
       bK[i] = k[i + kSizeA];
       bV[i] = v[i + kSizeA];
     }
@@ -446,12 +446,12 @@ struct SortWarpStepBitonic {
     // Merge halves
     MergeWarpByRegister<T, S, kSizeA, kSizeB, is_descend>(aK, aV, bK, bV);
 
-    _Pragma("unroll",2) for (int i = 0; i < kSizeA; ++i) {
+    _Pragma("unroll,2") for (int i = 0; i < kSizeA; ++i) {
       k[i] = aK[i];
       v[i] = aV[i];
     }
 
-    _Pragma("unroll",2) for (int i = 0; i < kSizeB; ++i) {
+    _Pragma("unroll,2") for (int i = 0; i < kSizeB; ++i) {
       k[i + kSizeA] = bK[i];
       v[i + kSizeA] = bV[i];
     }
@@ -483,14 +483,14 @@ inline __device__ void MergeWarpQueue(T *threadK, S *threadV, T *warp_K, S *warp
   constexpr int kWarpQueueRegisters = warp_queue / kWarpSize;
   T warp_KRegisters[kWarpQueueRegisters];
   S warp_VRegisters[kWarpQueueRegisters];
-  _Pragma("unroll",2) for (int i = 0; i < kWarpQueueRegisters; ++i) {
+  _Pragma("unroll,2") for (int i = 0; i < kWarpQueueRegisters; ++i) {
     warp_KRegisters[i] = warp_K[i * kWarpSize + laneId];
     warp_VRegisters[i] = warp_V[i * kWarpSize + laneId];
   }
   __syncwarp();
   MergeWarpByRegister<T, S, kWarpQueueRegisters, thread_queue, !is_descend, false>(warp_KRegisters, warp_VRegisters,
                                                                                    threadK, threadV);
-  _Pragma("unroll",2) for (int i = 0; i < kWarpQueueRegisters; ++i) {
+  _Pragma("unroll,2") for (int i = 0; i < kWarpQueueRegisters; ++i) {
     warp_K[i * kWarpSize + laneId] = warp_KRegisters[i];
     warp_V[i * kWarpSize + laneId] = warp_VRegisters[i];
   }
