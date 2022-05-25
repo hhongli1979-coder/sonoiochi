@@ -24,9 +24,9 @@
 const int kMaxQueue = 128;
 
 #define TOPK_HELPER(BLOCK, NUM_WARP_Q, NUM_THREAD_Q, IS_DESCEND)                                                   \
-  do {  
+  do {    
     int maxbytes = 65536; // 96 KB
-    cudaFuncSetAttribute(TopKBlock, cudaFuncAttributeMaxDynamicSharedMemorySize, maxbytes);                                                                                                           \
+    cudaFuncSetAttribute(TopKBlock<T, S, NUM_WARP_Q, NUM_THREAD_Q, BLOCK, IS_DESCEND>, cudaFuncAttributeMaxDynamicSharedMemorySize, maxbytes);                                                                                                         \
     TopKBlock<T, S, NUM_WARP_Q, NUM_THREAD_Q, BLOCK, IS_DESCEND>                                                   \
       <<<block_num_limit, BLOCK, 0, stream>>>(outer_size, inner_size, input, output, output_index, k_cut, init_K); \
   } while (0)
