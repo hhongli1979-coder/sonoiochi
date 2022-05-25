@@ -77,7 +77,7 @@ TypePtr SoftMaxInferType(const PrimitivePtr &primitive, const std::vector<Abstra
     MS_LOG(EXCEPTION) << "For '" << primitive->name()
                       << ", the input args used for infer shape and type is necessary, but missing it.";
   }
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64};
+  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
   return CheckAndConvertUtils::CheckTensorTypeValid("x", input_args[0]->BuildType(), valid_types, primitive->name());
 }
 }  // namespace

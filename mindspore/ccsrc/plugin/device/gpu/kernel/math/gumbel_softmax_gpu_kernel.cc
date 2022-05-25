@@ -209,14 +209,14 @@ bool GumbelSoftmaxGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inpu
         cudaMemcpyAsync(transpose_axis_device, &transpose_axis[0], shape_size_, cudaMemcpyHostToDevice,
                         reinterpret_cast<cudaStream_t>(cuda_stream_)),
         "cudaMemcpyAsync input_axis failed");
-      CalTranspose(count_, gumbels, input_shape_device, transpose_axis_device, shape_size_, transpose_input_addr,
-                   reinterpret_cast<cudaStream_t>(cuda_stream_));
+      CalTranspose(count_, gumbels, input_shape_device, transpose_axis_device, input_shape_.size(),
+                   transpose_input_addr, reinterpret_cast<cudaStream_t>(cuda_stream_));
       CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
         cudnnSoftmaxForward(cudnn_handle_, algo, mode, &alpha, input_descriptor_, transpose_input_addr, &beta,
                             output_descriptor_, transpose_output_addr),
         "cudnnSoftmaxForward failed");
-      CalTranspose(count_, transpose_output_addr, transpose_shape_device, transpose_axis_device, shape_size_, output,
-                   reinterpret_cast<cudaStream_t>(cuda_stream_));
+      CalTranspose(count_, transpose_output_addr, transpose_shape_device, transpose_axis_device, input_shape_.size(),
+                   output, reinterpret_cast<cudaStream_t>(cuda_stream_));
     }
   }
   return true;

@@ -76,16 +76,9 @@ void TransToOnehotForward(const T *input, const size_t bound, const size_t outer
 template CUDA_LIB_EXPORT void GumbelForward<float>(int seed, const float *logits, float tau,
                                                    curandState *globalState, size_t count, float *output,
                                                    uint32_t device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void GumbelForward<double>(int seed, const double *logits, double tau,
-                                                    curandState *globalState, size_t count, double *output,
-                                                    uint32_t device_id, cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void GumbelForward<half>(int seed, const half *logits, half tau,
                                                   curandState *globalState, size_t count, half *output,
                                                   uint32_t device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT void TransToOnehotForward<double>(const double *input, const size_t bound,
-                                                           const size_t outer_size, const size_t inner_size,
-                                                           double *output, int32_t device_id,
-                                                           cudaStream_t cuda_stream);
 template CUDA_LIB_EXPORT void TransToOnehotForward<float>(const float *input, const size_t bound,
                                                           const size_t outer_size, const size_t inner_size,
                                                           float *output, int32_t device_id,
