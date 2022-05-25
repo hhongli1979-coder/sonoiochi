@@ -21,7 +21,7 @@
 #include <vector>
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_class/helper_base.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cast_impl.cuh"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/topk_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/nth_element_impl.cuh"
 
 namespace mindspore {
 namespace cukernel {
@@ -122,7 +122,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
       Cast(outer_sort_size * inner_size, input_ptr, casted_float32_input, reinterpret_cast<cudaStream_t>(cuda_stream));
 
       // call FastTopK with workspace[n], workspace[n+1] as input, output
-      FastTopK(outer_sort_size, inner_size, casted_float32_input, n_, casted_float32_top_k_output, output_sort_indices_ptr, init_k,
+      NthElement(outer_sort_size, inner_size, casted_float32_input, n_, casted_float32_top_k_output, output_sort_indices_ptr, init_k,
                reinterpret_cast<cudaStream_t>(cuda_stream));
 
       // cast workspace[n+1] back to float16
@@ -130,7 +130,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     } else {
     T init_k = std::numeric_limits<T>::lowest();
     cudaDeviceSetCacheConfig(cudaFuncCachePreferShared);
-    FastTopK<T, int32_t>(outer_sort_size, inner_size, input_ptr, n_, output_sort_ptr, output_sort_indices_ptr, init_k,
+    NthElement<T, int32_t>(outer_sort_size, inner_size, input_ptr, n_, output_sort_ptr, output_sort_indices_ptr, init_k,
                          reinterpret_cast<cudaStream_t>(cuda_stream));
     }
     for(int i=0;i<outer_size;i++){

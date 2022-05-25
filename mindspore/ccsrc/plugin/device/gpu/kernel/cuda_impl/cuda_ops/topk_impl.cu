@@ -19,7 +19,6 @@
 #include <limits>
 #include <algorithm>
 #include "include/cuda_fp16.h"
-#include "mindspore/lite/src/common/log.h"
 #include <stdio.h>  
 
 
