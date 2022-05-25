@@ -17,9 +17,7 @@
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_ARRAYS_NTH_ELEMENT_GPU_KERNEL_H_
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_ARRAYS_NTH_ELEMENT_GPU_KERNEL_H_
 
-#include <vector>
-#include <string>
-#include <memory>
+
 #include <algorithm>
 #include <functional>
 #include <map>
