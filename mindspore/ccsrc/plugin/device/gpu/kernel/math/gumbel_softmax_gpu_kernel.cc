@@ -226,9 +226,7 @@ std::vector<std::pair<KernelAttr, GumbelSoftmaxGpuKernelMod::GumbelSoftmaxFunc>>
   {{KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
     &GumbelSoftmaxGpuKernelMod::LaunchKernel<half>},
    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-    &GumbelSoftmaxGpuKernelMod::LaunchKernel<float>},
-   {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
-    &GumbelSoftmaxGpuKernelMod::LaunchKernel<double>}};
+    &GumbelSoftmaxGpuKernelMod::LaunchKernel<float>}};
 
 std::vector<KernelAttr> GumbelSoftmaxGpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;
