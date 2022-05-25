@@ -16,7 +16,6 @@
 
 #include <limits>
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/histogram_fixed_width_impl.cuh"
-#include "include/cuda_fp16.h"
 #include <cub/cub.cuh>  
 
 template <typename T>
@@ -28,9 +27,6 @@ void HistogramFixedWidthKernel(int num_samples,const T* h_samples,const T* range
   h_levels[0]=std::numeric_limits<T>::lowest();
   for (int i = 1; i < num_bins; i++) {h_levels[i] =static_cast<T>(static_cast<double>(range[0]) + step * i);}
   h_levels[num_bins] = std::numeric_limits<T>::max();
-  // printf("\nRange:");
-  // for (int i = 0; i < num_levels; i++)
-  //   printf ("%f ", h_levels[i]);
   
   T *d_samples;
   T* d_levels;
@@ -46,17 +42,15 @@ void HistogramFixedWidthKernel(int num_samples,const T* h_samples,const T* range
   cub::DeviceHistogram::HistogramRange(d_temp_storage, temp_storage_bytes,d_samples, d_histogram, num_levels, d_levels, num_samples);
   cudaMalloc(&d_temp_storage, temp_storage_bytes);
   cub::DeviceHistogram::HistogramRange(d_temp_storage, temp_storage_bytes,d_samples, d_histogram, num_levels, d_levels, num_samples);  
-   
   cudaMemcpy (h_histogram, d_histogram, (num_bins) * sizeof(int32_t), cudaMemcpyDeviceToHost);
-  printf("\n结果:");
-  for (int i = 0; i<num_bins; i++)
-  printf("%d,", h_histogram[i]);
+  
   return;
 }
 
 template <typename T>
 void CalHistogramFixedWidth(int inputx_num,const T* inputx,const T* inputrange,int32_t* outputs,
                             const int32_t nbins, cudaStream_t cuda_stream) {
+  
   HistogramFixedWidthKernel(inputx_num,inputx,inputrange,outputs,nbins,cuda_stream);
   return;
 }
