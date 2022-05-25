@@ -24,9 +24,10 @@
 const int kMaxQueue = 128;
 
 #define TOPK_HELPER(BLOCK, NUM_WARP_Q, NUM_THREAD_Q, IS_DESCEND)                                                   \
-  do {    
-    int maxbytes = 65536; // 96 KB
-    cudaFuncSetAttribute(TopKBlock<T, S, NUM_WARP_Q, NUM_THREAD_Q, BLOCK, IS_DESCEND>, cudaFuncAttributeMaxDynamicSharedMemorySize, maxbytes);                                                                                                         \
+  do {                                                                                                             \
+    int maxbytes = 65536;                                                                                          \
+    cudaFuncSetAttribute(TopKBlock<T, S, NUM_WARP_Q, NUM_THREAD_Q, BLOCK, IS_DESCEND>,                             \
+    cudaFuncAttributeMaxDynamicSharedMemorySize, maxbytes);                                                        \                                                                                                
     TopKBlock<T, S, NUM_WARP_Q, NUM_THREAD_Q, BLOCK, IS_DESCEND>                                                   \
       <<<block_num_limit, BLOCK, 0, stream>>>(outer_size, inner_size, input, output, output_index, k_cut, init_K); \
   } while (0)
@@ -210,6 +211,8 @@ __global__ void TopKBlock(int outer_size, int inner_size, const T *input, T *out
 template <typename T,typename S>
 void NthElement(const int outer_size, const int inner_size, const T *input, S k_cut, T *output, S *output_index,
               const T init_K, cudaStream_t stream) {
+  //auto fun_pointer = static_cast<void (*)(T, S, NUM_WARP_Q, NUM_THREAD_Q, BLOCK, IS_DESCEND)>(&TopKBlock); 
+  //int maxbytes = 65536; // 64 KB
   int block_num_limit = outer_size < 128 ? outer_size : 128;
   if (k_cut > inner_size) k_cut = inner_size;
   if (k_cut <= 32) {
