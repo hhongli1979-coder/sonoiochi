@@ -1182,6 +1182,42 @@ __global__ void BroadcastToKernel(const size_t i0, const size_t i1, const size_t
   }
 }
 
+// MulDimBroadcastTo
+constexpr int max_dim = 7;
+__constant__ int64_t inp_vec_const[max_dim];
+__constant__ int64_t inp_stride_const[max_dim];
+__constant__ int64_t out_vec_const[max_dim];
+__constant__ int64_t out_stride_const[max_dim];
+template <typename T>
+__global__ void MulDimBroadcastToKernel(const size_t &size, const T *inp_addr, T *out_addr) {
+  for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < out_stride[0] * out_vec[0];
+       pos += blockDim.x * gridDim.x) {
+    size_t input_idx = 0;
+    for (size_t idx = 0; idx < size; ++idx) {
+      input_idx += Index(pos / out_stride_const[idx] % out_vec_const[idx], inp_vec_const[idx]) * inp_stride_const[idx];
+    }
+    output_addr[pos] = input_addr[input_idx];
+  }
+}
+template <typename T>
+void MulDimBroadcastTo(const size_t &vec_size, const int64_t *inp_vec, const int64_t *out_vec, const T *inp_addr,
+                       T *out_addr, cudaStream_t stream) {
+  std::vector<int64_t> inp_stride(vec_size, 1);
+  std::vector<int64_t> out_stride(vec_size, 1);
+  for (int64_t idx = static_cast<int64_t>(vec_size - 2); idx >= 0; --idx) {
+    inp_stride[idx] = inp_stride[idx + 1] * inp_vec[idx + 1];
+  }
+  for (int64_t idx = static_cast<int64_t>(vec_size - 2); idx >= 0; --idx) {
+    out_stride[idx] = out_stride[idx + 1] * out_vec[idx + 1];
+  }
+  cudaMemcpyToSymbol(inp_vec_const, inp_vec, sizeof(int64_t) * vec_size);
+  cudaMemcpyToSymbol(out_vec_const, out_vec, sizeof(int64_t) * vec_size);
+  cudaMemcpyToSymbol(inp_stride_const, inp_stride, sizeof(int64_t) * vec_size);
+  cudaMemcpyToSymbol(out_stride_const, out_stride, sizeof(int64_t) * vec_size);
+  size_t block_num = out_stride[0] * out_vec[0];
+  BroadcastToKernel<<<GET_BLOCKS(block_num), GET_THREADS, stream>>>(vec_size, input_addr, output_addr);
+}
+
 template <typename T>
 void BroadcastTo(const size_t &i0, const size_t &i1, const size_t &i2, const size_t &i3, const size_t &o0,
                  const size_t &o1, const size_t &o2, const size_t &o3, const T *input_addr, T *output_addr,
