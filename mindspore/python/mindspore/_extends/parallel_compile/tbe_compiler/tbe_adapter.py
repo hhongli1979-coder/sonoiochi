@@ -366,7 +366,14 @@ def get_op_info(job: TbeJob):
     :param job:
     :return:
     """
-    return call_func(job, "get_op_support_info")
+    try:
+        call_func(job, "get_op_support_info")
+    except RuntimeError:
+        job.result = ""
+        return False
+    finally:
+        pass
+    return True
 
 
 def parallel_pre_compile_op(job: TbeJob):

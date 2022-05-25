@@ -585,6 +585,7 @@ std::string TbeKernelCompileManager::ParseSelectAndCheckResult(const nlohmann::j
   auto job_type = GetJsonValue<std::string>(json, kJobType);
   auto json_name = GetJsonValue<std::string>(json, kFusionOpName);
   auto res = GetJsonValue<std::string>(json, kResult);
+  // check support
   if (job_type == kCheckSupport) {
     if (json.at(kStatus) == kFailed) {
       auto all_logs = GetJsonValue<std::vector<nlohmann::json>>(json, kProcessInfo);
@@ -595,7 +596,14 @@ std::string TbeKernelCompileManager::ParseSelectAndCheckResult(const nlohmann::j
     if (res != kFullySupported) {
       PrintProcessLog(json, static_cast<int>(DEBUG));
     }
-  } else if (json.at(kStatus) == kFailed) {
+    return res;
+  }
+  // get op info
+  if (job_type == kGetOpInfo) {
+    return res;
+  }
+  // others
+  if (json.at(kStatus) == kFailed) {
     auto all_logs = GetJsonValue<std::vector<nlohmann::json>>(json, kProcessInfo);
     auto except_msg = FilterExceptionMessage(all_logs);
     MS_LOG(EXCEPTION) << job_type << " running failed, op: " << json_name << "\nexception message:" << except_msg
