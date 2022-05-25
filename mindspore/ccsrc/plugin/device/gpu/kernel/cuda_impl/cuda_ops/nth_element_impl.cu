@@ -208,7 +208,7 @@ __global__ void TopKBlock(int outer_size, int inner_size, const T *input, T *out
 }
 
 template <typename T,typename S>
-void NthElement(const int outer_size, const int inner_size, const T *input, S k_cut, T *output, S *output_index,
+__host__ void NthElement(const int outer_size, const int inner_size, const T *input, S k_cut, T *output, S *output_index,
               const T init_K, cudaStream_t stream) {
   //auto fun_pointer = static_cast<void (*)(T, S, NUM_WARP_Q, NUM_THREAD_Q, BLOCK, IS_DESCEND)>(&TopKBlock); 
   //int maxbytes = 65536; // 64 KB
