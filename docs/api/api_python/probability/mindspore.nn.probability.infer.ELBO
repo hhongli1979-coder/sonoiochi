@@ -13,7 +13,7 @@ mindspore.nn.probability.infer.ELBO
     - **latent_prior** （str） - 潜在空间的先验分布。默认值：Normal。
       Normal : 潜在空间的先验分布是正态的。
     - **output_prior** （str） - 输出数据的分布。默认值：Normal。
-      Normal : 如果输出数据的分布是 Normal，那么 reconstruction loss 就是MSELoss。
+      Normal : 如果输出数据的分布是 Normal，那么 reconstruction loss 就是 MSELoss。
 
     **输入：**
 
