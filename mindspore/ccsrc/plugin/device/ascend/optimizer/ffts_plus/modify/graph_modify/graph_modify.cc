@@ -16,6 +16,9 @@
 
 #include "plugin/device/ascend/optimizer/ffts_plus/modify/graph_modify/graph_modify.h"
 #include <vector>
+#include <set>
+#include <string>
+#include <memory>
 #include "utils/anf_utils.h"
 #include "ir/graph_utils.h"
 #include "include/common/utils/anfalgo.h"
@@ -41,7 +44,7 @@ void GraphModify::SliceGraphNodes(const KernelGraphPtr &graph, const FFTSKnowled
   }
 }
 
-// TODO -- using pass elimanate phonysplit/phonyconcat
+// TODO(lqk/ycj): using pass elimanate phonysplit/phonyconcat
 void GraphModify::SliceNode(const CNodePtr &node, const KernelGraphPtr &graph,
                             const FFTSKnowledgeLibPtr &knowledge_lib) {
   MS_EXCEPTION_IF_NULL(node);
@@ -70,6 +73,7 @@ void GraphModify::SliceNode(const CNodePtr &node, const KernelGraphPtr &graph,
       auto slice_node = NewCNode(slice_node_inputs, graph, {node});
       SetAbstractAndScopeForSliceNode(node, slice_node, slice_info, slice_idx);
       KernelSelectForSliceNode(node, slice_node->cast<CNodePtr>());
+      SetPreCompileInfoForSliceNode(node, slice_node->cast<CNodePtr>());
       slice_nodes.push_back(slice_node);
     }
     SetThreadSliceInfoForSliceNodes(node, slice_nodes, slice_info, knowledge_lib, is_first_node);
@@ -99,7 +103,7 @@ bool GraphModify::GetInputSliceNodes(const CNodePtr &node, const KernelGraphPtr 
       if (cut_num == 1) {
         (void)input_slice_nodes->emplace_back(slice_num, innode_slice_nodes[0]);
       } else if (cut_num == slice_num) {
-        // TODO: Insert offset
+        // TODO(lqk/ycj): Insert offset
         auto get_item_list = CreatePhonySplitWithGetItemList(real_input, innode_slice_nodes[0], graph,
                                                              input_tensor_slice, slice_num, slice_info->scope_id());
         (void)input_slice_nodes->push_back(get_item_list);
@@ -182,6 +186,11 @@ void GraphModify::KernelSelectForSliceNode(const CNodePtr &orig_node, const CNod
     builder->SetOutputsDeviceType({AnfAlgo::GetOutputDeviceDataType(orig_node, 0)});
     AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), slice_node.get());
   }
+}
+
+void GraphModify::SetPreCompileInfoForSliceNode(const CNodePtr &orig_node, const CNodePtr &slice_node) {
+  AnfAlgo::SetCoreType(slice_node, AnfAlgo::GetCoreType(orig_node));
+  AnfAlgo::SetFusionType(slice_node, AnfAlgo::GetFusionType(orig_node));
 }
 
 void GraphModify::SetThreadSliceInfoForSliceNodes(const CNodePtr &node, const std::vector<AnfNodePtr> &slice_nodes,
