@@ -39,5 +39,5 @@ class BaseIO:
         return cls.io_module_.from_pandas(pandas_input)
 
     @classmethod
-    def create_backend_frame(cls, data, index, columns, container_type):
-        return cls.io_module_.create_backend_frame(data, index, columns, container_type)
+    def create_backend_frame(cls, data, index, columns, dtype, copy, container_type):
+        return cls.io_module_.create_backend_frame(data, index, columns, dtype, copy, container_type)

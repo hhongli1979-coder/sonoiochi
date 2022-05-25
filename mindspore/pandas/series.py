@@ -27,7 +27,7 @@ from .compiler.query_plan import PlanOpMixin
 
 
 class Series(PlanOpMixin):
-    def __init__(self, backend_frame=None, index=None, name=None):
+    def __init__(self, backend_frame=None, index=None, dtype=None, name=None, copy=False):
         super(Series, self).__init__()
         self.name = name
         if backend_frame is not None:
@@ -35,8 +35,7 @@ class Series(PlanOpMixin):
                 self.backend_frame = backend_frame
             else:
                 from .compiler.query_compiler import QueryCompiler as qc
-                self.backend_frame = qc.create_backend_frame(backend_frame, index=index, columns=None,
-                                                             container_type=pandas.Series)
+                self.backend_frame = qc.create_backend_frame(backend_frame, index=index, columns=None, dtype=dtype, copy=copy, container_type=pandas.Series)
 
         if config.mode == 'lazy':
             from .compiler.logicalplan_builder import LogicalPlanBuilder as qc

@@ -33,14 +33,14 @@ from .iterator import DataFrameIterator
 
 
 class DataFrame(PlanOpMixin):
-    def __init__(self, backend_frame=None, index=None, columns=None):
+    def __init__(self, backend_frame=None, index=None, columns=None, dtype=None, copy=None):
         super(DataFrame, self).__init__()
         # Materialize the input data into a DataFrame
         if isinstance(backend_frame, BaseFrame):
             self.backend_frame = backend_frame
         else:
             from .compiler.query_compiler import QueryCompiler as qc
-            self.backend_frame = qc.create_backend_frame(backend_frame, index=index, columns=columns)
+            self.backend_frame = qc.create_backend_frame(backend_frame, index=index, columns=columns, dtype=dtype, copy=copy)
 
         if config.mode == 'lazy':
             from .compiler.logicalplan_builder import LogicalPlanBuilder as qc
