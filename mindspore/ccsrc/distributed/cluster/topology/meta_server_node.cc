@@ -140,6 +140,7 @@ MessageBase *const MetaServerNode::ProcessRegister(MessageBase *const message) {
 
   // Add the compute graph node into registered nodes.
   const auto &node_id = registration.node_id();
+  MS_LOG(ERROR) << "---------------- handle reg msg from node: " << node_id;
   const auto &host_name = registration.host_name();
   std::unique_lock<std::shared_mutex> lock(nodes_mutex_);
   if (nodes_.find(node_id) == nodes_.end()) {
@@ -179,6 +180,7 @@ MessageBase *const MetaServerNode::ProcessUnregister(MessageBase *const message)
   unregistration.ParseFromArray(body.c_str(), body.length());
 
   const auto &node_id = unregistration.node_id();
+  MS_LOG(ERROR) << "---------------- handle unreg msg from node: " << node_id;
 
   if (topo_state_ != TopoState::kInitialized) {
     MS_LOG(ERROR) << "Unable to process unreg message from node " << node_id << " because the state of the topology is "
@@ -214,6 +216,7 @@ MessageBase *const MetaServerNode::ProcessHeartbeat(MessageBase *const message) 
 
   // Update the state(timestamp) of this node.
   const auto &node_id = heartbeat.node_id();
+  MS_LOG(ERROR) << "---------------- handle hb msg from node: " << node_id;
   std::shared_lock<std::shared_mutex> lock(nodes_mutex_);
   if (nodes_.find(node_id) != nodes_.end()) {
     auto &node = nodes_[node_id];
@@ -264,26 +267,27 @@ MessageBase *const MetaServerNode::ProcessReadMetadata(MessageBase *const messag
 }
 
 MessageBase *const MetaServerNode::ProcessGetHostNames(MessageBase *const message) {
-  nlohmann::json hostnames = nlohmann::json::array();
-
-  // Collect all the hostnames from nodes info.
-  std::shared_lock<std::shared_mutex> lock(nodes_mutex_);
-  for (auto iter = nodes_.begin(); iter != nodes_.end(); ++iter) {
-    auto node_info = iter->second;
-    MS_EXCEPTION_IF_NULL(node_info);
-
-    hostnames.push_back(node_info->host_name);
-  }
-
   // Convert result to the message.
-  nlohmann::json retval;
+  nlohmann::json hostnames = nlohmann::json::array();
+  nlohmann::json retval = nlohmann::json::object();
   MessageName result;
-  if (hostnames.size() != total_node_num_) {
+
+  if (nodes_.size() != total_node_num_) {
     result = MessageName::kInvalidMetadata;
   } else {
     result = MessageName::kValidMetadata;
+
+    // Collect all the hostnames from nodes info.
+    std::shared_lock<std::shared_mutex> lock(nodes_mutex_);
+    for (auto iter = nodes_.begin(); iter != nodes_.end(); ++iter) {
+      auto node_info = iter->second;
+      MS_EXCEPTION_IF_NULL(node_info);
+      hostnames.push_back(node_info->host_name);
+    }
   }
+
   retval[kHostNames] = hostnames;
+  MS_LOG(ERROR) << "-------- host name size: " << hostnames.size() << " message: " << retval.dump() << " node size: " << nodes_.size() << " expected: " << total_node_num_;
   auto response = CreateMessage(meta_server_addr_.GetUrl(), result, retval.dump());
   MS_EXCEPTION_IF_NULL(response);
   return response.release();

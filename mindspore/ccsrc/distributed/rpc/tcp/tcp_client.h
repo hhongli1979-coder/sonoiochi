@@ -20,6 +20,7 @@
 #include <string>
 #include <memory>
 #include <mutex>
+#include <queue>
 #include <condition_variable>
 
 #include "distributed/rpc/tcp/tcp_comm.h"
@@ -68,8 +69,12 @@ class TCPClient {
   std::mutex mutex_;
   std::condition_variable wait_msg_cond_;
 
-  // The received message from the meta server by calling the method `ReceiveSync`.
-  MessageBase *received_message_{nullptr};
+  std::queue<std::shared_ptr<std::condition_variable>> idle_cond_vars_;
+  std::queue<std::shared_ptr<std::condition_variable>> middle_cond_vars_;
+  std::queue<std::shared_ptr<std::condition_variable>> busy_cond_vars_;
+
+  // The received messages from the meta server by calling the method `ReceiveSync`.
+  std::map<std::shared_ptr<std::condition_variable>, MessageBase *> messages_;
 
   DISABLE_COPY_AND_ASSIGN(TCPClient);
 };

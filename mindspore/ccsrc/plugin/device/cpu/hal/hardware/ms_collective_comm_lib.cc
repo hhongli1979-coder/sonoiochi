@@ -65,11 +65,23 @@ bool MsCollectiveCommLib::CreateCommunicationGroup(const std::string &group_name
 bool MsCollectiveCommLib::AllGatherHostHashName(size_t host_hash_name, std::vector<size_t> *host_hash_names) const {
   CHECK_IF_NULL(host_hash_names);
 
-  auto hostnames = cgn_->GetHostNames();
-  for (auto hostname : hostnames) {
-    size_t host_hash = std::hash<std::string>()(hostname);
-    (*host_hash_names).push_back(host_hash);
+  bool success = false;
+  const size_t interval = 3;
+  while (!success) {
+    auto hostnames = cgn_->GetHostNames();
+    if (hostnames.size() == 0) {
+      sleep(interval);
+      continue;
+    }
+
+    for (auto hostname : hostnames) {
+      size_t host_hash = std::hash<std::string>()(hostname);
+      MS_LOG(ERROR) << "------ new hostname: " << hostname << " hash value: " << host_hash << " old hash: " << host_hash_name;
+      (*host_hash_names).push_back(host_hash);
+    }
+    success = true;
   }
+
   return true;
 }
 
@@ -98,6 +110,65 @@ bool MsCollectiveCommLib::BroadcastUniqueID(const std::string &group_name, size_
 
     std::this_thread::sleep_for(std::chrono::seconds(kWaitDuration));
   }
+  return true;
+}
+
+bool MsCollectiveCommLib::SendHostHashName(size_t host_hash_name) const {
+  CHECK_IF_NULL(node_);
+  CHECK_IF_NULL(cgn_);
+  ps::core::SendHostHashNameMessage send_host_name_msg;
+  send_host_name_msg.set_node_id(node_->node_id());
+  send_host_name_msg.set_rank_id(node_->rank_id());
+  send_host_name_msg.set_host_hash_name(host_hash_name);
+  std::shared_ptr<std::vector<unsigned char>> output = nullptr;
+  if (!node_->SendToScheduler(send_host_name_msg.SerializeAsString().data(),
+                              send_host_name_msg.SerializeAsString().size(), NodeCommand::SEND_HOST_NAME, &output)) {
+    MS_LOG(WARNING) << "Failed to send host hash name request to scheduler.";
+    return false;
+  }
+
+  ps::core::GeneralResponseMsg resp_msg;
+  CHECK_IF_NULL(output);
+  (void)resp_msg.ParseFromArray(output->data(), SizeToInt(output->size()));
+  if (!resp_msg.is_success()) {
+    MS_LOG(WARNING) << "Send host hash name to scheduler failed, error msg: " << resp_msg.error();
+    return false;
+  }
+  return true;
+}
+
+bool MsCollectiveCommLib::QueryHostHashNames(std::vector<size_t> *host_hash_names) const {
+  CHECK_IF_NULL(host_hash_names);
+  CHECK_IF_NULL(node_);
+  CHECK_IF_NULL(cgn_);
+  ps::core::GeneralQueryMessage general_query_msg;
+  general_query_msg.set_node_id(node_->node_id());
+  general_query_msg.set_rank_id(node_->rank_id());
+  std::shared_ptr<std::vector<unsigned char>> output = nullptr;
+  if (!node_->SendToScheduler(general_query_msg.SerializeAsString().data(),
+                              general_query_msg.SerializeAsString().size(), NodeCommand::QUERY_HOST_NAMES, &output)) {
+    MS_LOG(WARNING) << "Failed to send query host name request to scheduler.";
+    return false;
+  }
+
+  ps::core::QueryHostHashNameRespMessage resp_msg;
+  CHECK_IF_NULL(output);
+  (void)resp_msg.ParseFromArray(output->data(), SizeToInt(output->size()));
+  if (!resp_msg.is_success()) {
+    MS_LOG(INFO) << "Query host hash name from scheduer failed, maybe scheduler has not received all host names.";
+    return false;
+  }
+
+  if (host_hash_names->size() != IntToSize(resp_msg.host_hash_names_size())) {
+    MS_LOG(ERROR) << "The host_hash_names container size: " << host_hash_names->size()
+                  << ", but received size: " << resp_msg.host_hash_names_size();
+    return false;
+  }
+
+  for (size_t i = 0; i < host_hash_names->size(); i++) {
+    (*host_hash_names)[i] = resp_msg.host_hash_names()[i];
+  }
+
   return true;
 }
 

@@ -92,7 +92,7 @@ bool ComputeGraphNode::Register() {
     MS_LOG(ERROR) << "Failed to get local host name.";
     return false;
   }
-  reg_msg.set_host_name(std::string(host_name, MAX_HOSTNAME_LEN));
+  reg_msg.set_host_name(std::string(host_name));
 
   std::string content = reg_msg.SerializeAsString();
   auto message = CreateMessage(server_url, MessageName::kRegistration, content);
@@ -166,6 +166,8 @@ bool ComputeGraphNode::Heartbeat() {
       while (!Reconnect()) {
         continue;
       }
+    } else {
+      MS_LOG(ERROR) << "--- heartbeat got response: " << response->body;
     }
 
     sleep(interval);
@@ -264,7 +266,13 @@ std::vector<std::string> ComputeGraphNode::GetHostNames() {
   MS_EXCEPTION_IF_NULL(retval);
 
   nlohmann::json hostnames = nlohmann::json::parse(*retval);
-  return hostnames[kHostNames].get<std::vector<std::string>>();
+  MS_LOG(ERROR) << "-------------- got host name from meta server: " << hostnames;
+  auto val = hostnames.at(kHostNames).get<std::vector<std::string>>();
+  MS_LOG(ERROR) << "-------------- after got host name from meta server: " << hostnames;
+  for (size_t i = 0; i < val.size(); ++i) {
+    MS_LOG(ERROR) << "=============== got host name: " << val[i] << " " << val[i].length() << " total node: " << val.size();
+  }
+  return val;
 }
 }  // namespace topology
 }  // namespace cluster
