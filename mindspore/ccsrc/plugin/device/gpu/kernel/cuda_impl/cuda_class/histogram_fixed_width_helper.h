@@ -21,6 +21,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <limits>
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_class/helper_base.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/histogram_fixed_width_impl.cuh"
 
@@ -103,10 +104,10 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
     }
 
     d_levels_ = std::vector<T>(level_size_);
-    const double step = static_cast<double>(input_range_ptr[1]-input_range_ptr[0]) / static_cast<double>(nbins);
-    d_levels_[0]=std::numeric_limits<int>::lowest();
-    for (int i = 1; i < nbins; i++) {d_levels_[i] =static_cast<int>(static_cast<double>(input_range_ptr[0]) + step * i);}
-    d_levels_[nbins] = std::numeric_limits<int>::max();
+    const double step = static_cast<double>(input_range_ptr[1]-input_range_ptr[0]) / static_cast<double>(nbins_);
+    d_levels_[0]=std::numeric_limits<T>::lowest();
+    for (int i = 1; i < nbins_; i++) {d_levels_[i] =static_cast<T>(static_cast<double>(input_range_ptr[0]) + step * i);}
+    d_levels_[nbins_] = std::numeric_limits<T>::max();
 
 
     cudaMemcpyAsync(levels_ptr, &d_levels_[0], level_size_ * sizeof(T), cudaMemcpyHostToDevice,reinterpret_cast<cudaStream_t>(cuda_stream));
