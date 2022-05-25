@@ -136,25 +136,6 @@ public class StartFLJob {
         return updateFeatureName;
     }
 
-    private List<FeatureMap> parseFeatureMapList(ResponseFLJob flJob) {
-        List<FeatureMap> featureMaps;
-        byte compressType = flJob.downloadCompressType();
-        if (flJob.downloadCompressType() == mindspore.schema.CompressType.NO_COMPRESS) {
-            LOGGER.info("[parseFeatureMapList] create no compress feature map.");
-            featureMaps = new ArrayList<>();
-            for (int i = 0; i < flJob.featureMapLength(); i++) {
-                featureMaps.add(flJob.featureMap(i));
-            }
-        } else {
-            List<CompressFeatureMap> compressFeatureMapList = new ArrayList<>();
-            for (int i = 0; i < flJob.compressFeatureMapLength(); i++) {
-                compressFeatureMapList.add(flJob.compressFeatureMap(i));
-            }
-            featureMaps = DecodeExecutor.getInstance().deCompressWeight(compressType, compressFeatureMapList);
-        }
-        return featureMaps;
-    }
-
     private FLClientStatus hybridFeatures(ResponseFLJob flJob) {
         FLClientStatus status;
         Client client = ClientManager.getClient(flParameter.getFlName());
@@ -198,37 +179,37 @@ public class StartFLJob {
                         "inferWeightLength: " + feature.dataLength());
             }
         }
-        Status tag;
+
         LOGGER.info("[startFLJob] ----------------loading weight into inference " +
                 "model-----------------");
-        status = Common.initSession(flParameter.getInferModelPath());
-        if (status == FLClientStatus.FAILED) {
+        Status tag = client.initSessionAndInputs(flParameter.getInferModelPath(), flParameter.getInputShape());
+        if (!Status.SUCCESS.equals(tag)) {
+            LOGGER.severe("[startFLJob] unsolved error code in <initSessionAndInputs>.");
             retCode = ResponseCode.RequestError;
-            return status;
+            return FLClientStatus.FAILED;
         }
         tag = client.updateFeatures(flParameter.getInferModelPath(), inferFeatureMaps);
-        Common.freeSession();
         if (!Status.SUCCESS.equals(tag)) {
             LOGGER.severe("[startFLJob] unsolved error code in <Client.updateFeatures>");
             retCode = ResponseCode.RequestError;
             return FLClientStatus.FAILED;
         }
         LOGGER.info("[startFLJob] ----------------loading weight into train model-----------------");
-        status = Common.initSession(flParameter.getTrainModelPath());
-        if (status == FLClientStatus.FAILED) {
+        tag = client.initSessionAndInputs(flParameter.getTrainModelPath(), flParameter.getInputShape());
+        if (!Status.SUCCESS.equals(tag)) {
+            LOGGER.severe("[startFLJob] unsolved error code in <initSessionAndInputs>.");
             retCode = ResponseCode.RequestError;
-            return status;
+            return FLClientStatus.FAILED;
         }
         LOGGER.info("[startFLJob] set <batch size> for client: " + batchSize);
         client.setBatchSize(batchSize);
         tag = client.updateFeatures(flParameter.getTrainModelPath(), trainFeatureMaps);
-        Common.freeSession();
         if (!Status.SUCCESS.equals(tag)) {
             LOGGER.severe("[startFLJob] unsolved error code in <Client.updateFeatures>");
             retCode = ResponseCode.RequestError;
             return FLClientStatus.FAILED;
         }
-        return status;
+        return FLClientStatus.SUCCESS;
     }
 
     private FLClientStatus normalFeatures(ResponseFLJob flJob) {
@@ -266,24 +247,23 @@ public class StartFLJob {
             LOGGER.fine("[startFLJob] weightFullname: " + feature.weightFullname() + ", " +
                     "weightLength: " + feature.dataLength());
         }
-        Status tag;
         LOGGER.info("[startFLJob] ----------------loading weight into model-----------------");
-        status = Common.initSession(flParameter.getTrainModelPath());
-        if (status == FLClientStatus.FAILED) {
+        Status tag = client.initSessionAndInputs(flParameter.getTrainModelPath(), flParameter.getInputShape());
+        if (!Status.SUCCESS.equals(tag)) {
+            LOGGER.severe("[normalFeatures] unsolved error code in <initSessionAndInputs>.");
             retCode = ResponseCode.RequestError;
-            return status;
+            return FLClientStatus.FAILED;
         }
         LOGGER.info("[startFLJob] set <batch size> for client: " + batchSize);
         client.setBatchSize(batchSize);
         tag = client.updateFeatures(flParameter.getTrainModelPath(), featureMaps);
         LOGGER.info("[startFLJob] ===========free session=============");
-        Common.freeSession();
         if (!Status.SUCCESS.equals(tag)) {
             LOGGER.severe("[startFLJob] unsolved error code in <Client.updateFeatures>");
             retCode = ResponseCode.RequestError;
             return FLClientStatus.FAILED;
         }
-        return status;
+        return FLClientStatus.SUCCESS;
     }
 
     private FLClientStatus parseResponseFeatures(ResponseFLJob flJob) {

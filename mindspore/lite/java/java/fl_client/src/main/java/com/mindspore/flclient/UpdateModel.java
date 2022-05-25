@@ -146,15 +146,16 @@ public class UpdateModel {
 
     private Map<String, float[]> getFeatureMap() {
         Client client = ClientManager.getClient(flParameter.getFlName());
-        status = Common.initSession(flParameter.getTrainModelPath());
-        if (status == FLClientStatus.FAILED) {
+        Status tag = client.initSessionAndInputs(flParameter.getTrainModelPath(), flParameter.getInputShape());
+        if (!Status.SUCCESS.equals(tag)) {
+            LOGGER.severe("[getFeatureMap] unsolved error code in <initSessionAndInputs>.");
             retCode = ResponseCode.RequestError;
             throw new IllegalArgumentException();
         }
+
         List<MSTensor> features = client.getFeatures();
         Map<String, float[]> trainedMap = CommonUtils.convertTensorToFeatures(features);
         LOGGER.info("[updateModel] ===========free session=============");
-        Common.freeSession();
         if (trainedMap.isEmpty()) {
             LOGGER.severe("[updateModel] the return trainedMap is empty in <CommonUtils" +
                     ".convertTensorToFeatures>");

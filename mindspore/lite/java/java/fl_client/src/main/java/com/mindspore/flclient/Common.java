@@ -133,46 +133,6 @@ public class Common {
     }
 
     /**
-     * Store weight name of classifier to a list.
-     *
-     * @param classifierWeightName the list to store weight name of classifier.
-     */
-    public static void setClassifierWeightName(List<String> classifierWeightName) {
-        classifierWeightName.add("albert.pooler.weight");
-        classifierWeightName.add("albert.pooler.bias");
-        classifierWeightName.add("classifier.weight");
-        classifierWeightName.add("classifier.bias");
-        LOGGER.info("classifierWeightName size: " + classifierWeightName.size());
-    }
-
-    /**
-     * Store weight name of albert network to a list.
-     *
-     * @param albertWeightName the list to store weight name of albert network.
-     */
-    public static void setAlbertWeightName(List<String> albertWeightName) {
-        albertWeightName.add("albert.encoder.embedding_hidden_mapping_in.weight");
-        albertWeightName.add("albert.encoder.embedding_hidden_mapping_in.bias");
-        albertWeightName.add("albert.encoder.albert_layer_groups.0.albert_layers.0.attention.attention.query.weight");
-        albertWeightName.add("albert.encoder.albert_layer_groups.0.albert_layers.0.attention.attention.query.bias");
-        albertWeightName.add("albert.encoder.albert_layer_groups.0.albert_layers.0.attention.attention.key.weight");
-        albertWeightName.add("albert.encoder.albert_layer_groups.0.albert_layers.0.attention.attention.key.bias");
-        albertWeightName.add("albert.encoder.albert_layer_groups.0.albert_layers.0.attention.attention.value.weight");
-        albertWeightName.add("albert.encoder.albert_layer_groups.0.albert_layers.0.attention.attention.value.bias");
-        albertWeightName.add("albert.encoder.albert_layer_groups.0.albert_layers.0.attention.output.dense.weight");
-        albertWeightName.add("albert.encoder.albert_layer_groups.0.albert_layers.0.attention.output.dense.bias");
-        albertWeightName.add("albert.encoder.albert_layer_groups.0.albert_layers.0.attention.output.layernorm.gamma");
-        albertWeightName.add("albert.encoder.albert_layer_groups.0.albert_layers.0.attention.output.layernorm.beta");
-        albertWeightName.add("albert.encoder.albert_layer_groups.0.albert_layers.0.ffn.weight");
-        albertWeightName.add("albert.encoder.albert_layer_groups.0.albert_layers.0.ffn.bias");
-        albertWeightName.add("albert.encoder.albert_layer_groups.0.albert_layers.0.ffn_output.weight");
-        albertWeightName.add("albert.encoder.albert_layer_groups.0.albert_layers.0.ffn_output.bias");
-        albertWeightName.add("albert.encoder.albert_layer_groups.0.albert_layers.0.full_layer_layer_norm.gamma");
-        albertWeightName.add("albert.encoder.albert_layer_groups.0.albert_layers.0.full_layer_layer_norm.beta");
-        LOGGER.info("albertWeightName size: " + albertWeightName.size());
-    }
-
-    /**
      * Check if the deploy environment set by user is in the trust list.
      *
      * @param env the deploy environment for federated learning task set by user.
@@ -504,35 +464,6 @@ public class Common {
             LOGGER.info("The domain header set by the user is incorrect, please check");
             throw new IllegalArgumentException();
         }
-    }
-
-
-    /**
-     * Initialization session.
-     *
-     * @return the status code in client.
-     */
-    public static FLClientStatus initSession(String modelPath) {
-        FLParameter flParameter = FLParameter.getInstance();
-        LOGGER.info("==========Loading model, " + modelPath + " Create Session=============");
-        Client client = ClientManager.getClient(flParameter.getFlName());
-        Status tag = client.initSessionAndInputs(modelPath, flParameter.getInputShape());
-        if (!Status.SUCCESS.equals(tag)) {
-            LOGGER.severe("[initSession] unsolved error code in <initSessionAndInputs>: the return " +
-                    "is -1");
-            return FLClientStatus.FAILED;
-        }
-        return FLClientStatus.SUCCESS;
-    }
-
-    /**
-     * Free session.
-     */
-    protected static void freeSession() {
-        FLParameter flParameter = FLParameter.getInstance();
-        LOGGER.info("===========free session=============");
-        Client client = ClientManager.getClient(flParameter.getFlName());
-        client.free();
     }
 
     /**

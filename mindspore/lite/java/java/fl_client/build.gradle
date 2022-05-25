@@ -57,17 +57,18 @@ dependencies {
     testCompile('com.alibaba:fastjson:1.2.58')
     testCompile('commons-io:commons-io:2.0.1')
     // the module jar for test, need change to your local path while UTTest
-    testCompile(files('/ut_data/test_data/jar/quick_start_flclient.jar'))
-    testCompile(files('/ut_data/test_data/jar/flclient_models.jar'))
+    testCompile(files('/home/zhangzhaoju/ms_dev/mindspore_fl_test_data/ut_data/test_data/jar/quick_start_flclient.jar'))
+    testCompile(files('/home/zhangzhaoju/ms_dev/mindspore_fl_test_data/ut_data/test_data/jar/flclient_models.jar'))
 }
 
 test {
     // need add the frame lib path to LD_LIBRARY_PATH
     // ref to https://www.mindspore.cn/federated/docs/zh-CN/r1.6/deploy_federated_client.html#id7
-    environment "LD_LIBRARY_PATH", "../linux_x86/libs/"
+//    environment "LD_LIBRARY_PATH", "../linux_x86/libs/"
+    environment "LD_LIBRARY_PATH", "/home/zhangzhaoju/ms_dev/ms_zzj/output/mindspore-lite-1.7.0-linux-x64/runtime/lib"
     // need set MS_FL_UT_BASE_PATH the path of ut_data
     // now ut data on the private repository https://gitee.com/zhangzhaoju/mindspore_fl_test_data
-    environment "MS_FL_UT_BASE_PATH", "/ut_data"
+    environment "MS_FL_UT_BASE_PATH", "/home/zhangzhaoju/ms_dev/mindspore_fl_test_data/ut_data"
     // set MS_CATCH_MSG we can using real server to catch msg
     // environment "MS_CATCH_MSG", "True"
     jvmArgs "-javaagent:${project.configurations.testCompile.find { it.name.startsWith("jmockit") }}"

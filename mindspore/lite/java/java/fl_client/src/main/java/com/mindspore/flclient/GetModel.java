@@ -144,26 +144,26 @@ public class GetModel {
             Status tag;
             LOGGER.info("[getModel] ----------------loading weight into inference " +
                     "model-----------------");
-            status = Common.initSession(flParameter.getInferModelPath());
-            if (status == FLClientStatus.FAILED) {
+            tag = client.initSessionAndInputs(flParameter.getInferModelPath(), flParameter.getInputShape());
+            if (!Status.SUCCESS.equals(tag)) {
+                LOGGER.severe("[getModel] unsolved error code in <initSessionAndInputs>.");
                 retCode = ResponseCode.RequestError;
-                return status;
+                return FLClientStatus.FAILED;
             }
             tag = client.updateFeatures(flParameter.getInferModelPath(), inferFeatureMaps);
-            Common.freeSession();
             if (!Status.SUCCESS.equals(tag)) {
                 LOGGER.severe("[getModel] unsolved error code in <Client.updateFeatures>");
                 retCode = ResponseCode.RequestError;
                 return FLClientStatus.FAILED;
             }
             LOGGER.info("[getModel] ----------------loading weight into train model-----------------");
-            status = Common.initSession(flParameter.getTrainModelPath());
-            if (status == FLClientStatus.FAILED) {
+            tag = client.initSessionAndInputs(flParameter.getTrainModelPath(), flParameter.getInputShape());
+            if (!Status.SUCCESS.equals(tag)) {
+                LOGGER.severe("[getModel] unsolved error code in <initSessionAndInputs>.");
                 retCode = ResponseCode.RequestError;
-                return status;
+                return FLClientStatus.FAILED;
             }
             tag = client.updateFeatures(flParameter.getTrainModelPath(), trainFeatureMaps);
-            Common.freeSession();
             if (!Status.SUCCESS.equals(tag)) {
                 LOGGER.severe("[getModel] unsolved error code in <Client.updateFeatures>");
                 retCode = ResponseCode.RequestError;
@@ -186,14 +186,13 @@ public class GetModel {
             }
             Status tag;
             LOGGER.info("[getModel] ----------------loading weight into model-----------------");
-            status = Common.initSession(flParameter.getTrainModelPath());
-            if (status == FLClientStatus.FAILED) {
+            tag = client.initSessionAndInputs(flParameter.getTrainModelPath(), flParameter.getInputShape());
+            if (!Status.SUCCESS.equals(tag)) {
+                LOGGER.severe("[getModel] unsolved error code in <initSessionAndInputs>.");
                 retCode = ResponseCode.RequestError;
-                return status;
+                return FLClientStatus.FAILED;
             }
             tag = client.updateFeatures(flParameter.getTrainModelPath(), featureMaps);
-            LOGGER.info("[getModel] ===========free session=============");
-            Common.freeSession();
             if (!Status.SUCCESS.equals(tag)) {
                 LOGGER.severe("[getModel] unsolved error code in <Client.updateFeatures>");
                 retCode = ResponseCode.RequestError;

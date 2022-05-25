@@ -44,16 +44,18 @@ public abstract class Client {
     /**
      * Mindspore model object.
      */
-    public Model model;
+    protected Model model;
 
     /**
      * dataset map.
      */
-    public Map<RunType, DataSet> dataSets = new HashMap<>();
+    protected Map<RunType, DataSet> dataSets = new HashMap<>();
 
     private final List<ByteBuffer> inputsBuffer = new ArrayList<>();
 
     private float uploadLoss = 0.0f;
+
+    private String modelPath;
     /**
      * Get callback.
      *
@@ -99,8 +101,13 @@ public abstract class Client {
             logger.severe("session init failed");
             return Status.FAILED;
         }
+
+        if (modelPath.equals(this.modelPath) && model != null) {
+            return Status.SUCCESS;
+        }
+        this.modelPath = modelPath;
+        free();
         if (!initSession(modelPath)) {
-            free();
             return Status.FAILED;
         }
         inputsBuffer.clear();
