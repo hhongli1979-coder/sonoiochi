@@ -214,15 +214,15 @@ class EagerFrame(BaseFrame):
         except TypeError:
             print(f'type {type(indices)} is not a supported index type')
 
-    def map(self, map_func, fuse=False, pass_coord=False):
+    def map(self, map_func, fuse=False, pass_coord=False, **kwargs):
         if self.partitions.shape == (1,1):
             frame = self.repartition(mpd.config.partition_shape)
         else:
             frame = self
         if mpd.config.concurrency in ["multiprocess", "plasma", "ray"]:
-            output_partitions = frame.ops.map(frame.partitions, map_func, fuse, pass_coord=pass_coord)
+            output_partitions = frame.ops.map(frame.partitions, map_func, fuse, pass_coord=pass_coord, **kwargs)
         else:
-            output_partitions = frame.ops.map(frame.partitions, map_func, pass_coord)
+            output_partitions = frame.ops.map(frame.partitions, map_func, pass_coord, **kwargs)
         return EagerFrame(output_partitions)
 
     def injective_map(self, cond, other, func, is_scalar=False):
