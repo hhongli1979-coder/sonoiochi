@@ -21,7 +21,7 @@
 #include <vector>
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_class/helper_base.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cast_impl.cuh"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/nth_element_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/nth_element_impl.cu"
 
 namespace mindspore {
 namespace cukernel {
