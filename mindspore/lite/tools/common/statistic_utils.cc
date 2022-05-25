@@ -15,7 +15,7 @@
  */
 
 #include "tools/common/statistic_utils.h"
-#ifdef ENABLE_SSE
+#if defined(ENABLE_AVX) && defined(__linux__)
 #include "nnacl/intrinsics/ms_simd_cpu_info.h"
 #ifdef _MSC_VER
 #include <immintrin.h>
@@ -25,7 +25,7 @@
 #endif
 
 namespace mindspore::lite {
-#ifdef ENABLE_SSE
+#if defined(ENABLE_AVX) && defined(__linux__)
 std::pair<float, float> GetFloatMinMaxValueWithSSE(const float *data, int size) {
   MS_ASSERT(data != nullptr);
   MS_ASSERT(size > 0);
@@ -67,8 +67,8 @@ std::pair<float, float> GetFloatMinMaxValueWithSSE(const float *data, int size) 
 #endif
 
 std::pair<float, float> GetFloatMinMaxValue(const float *data, int size) {
-#ifdef ENABLE_SSE
-  if (IntelX86CpuInfoInit() == RET_OK && X86_Sse_Support()) {
+#if defined(ENABLE_AVX) && defined(__linux__)
+  if (IntelX86CpuInfoInit() == RET_OK && X86_Sse_Support() && size > 64) {
     return GetFloatMinMaxValueWithSSE(data, size);
   } else {
     return GetMinMaxValue(data, size);
