@@ -47,7 +47,6 @@ bool GumbelSoftmaxGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const
   }
 
   auto input_shape = inputs[0]->GetShapeVector();
-  (void)std::transform(input_shape.begin(), input_shape.end(), std::back_inserter(input_shape_), LongToSize);
 
   auto kernel_ptr = std::make_shared<ops::GumbelSoftmax>(base_operator->GetPrim());
   tau_ = kernel_ptr->get_tau();
@@ -77,7 +76,10 @@ bool GumbelSoftmaxGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const
   CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnCreateTensorDescriptor(&output_descriptor_),
                                       "create output_descriptor failed");
   auto ret = Resize(base_operator, inputs, outputs, {});
-  if (ret != KRET_OK) {
+  if (ret == KRET_UNKNOWN_SHAPE) {
+    MS_LOG(DEBUG) << "The node contains dynamic shape, skip resize in Init().";
+    reture true;
+  } else if (ret != KRET_OK) {
     return false;
   }
   return true;
@@ -97,19 +99,18 @@ int GumbelSoftmaxGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, cons
     return ret;
   }
   workspace_size_list_.clear();
-  input_shape_.clear();
   size_t type_size = GetTypeByte(TypeIdToType(inputs[0]->GetDtype()));
+  input_shape_.clear();
   auto input_shape = inputs[0]->GetShapeVector();
   (void)std::transform(input_shape.begin(), input_shape.end(), std::back_inserter(input_shape_), LongToSize);
-  size_t tensor_size = input_shape_.empty() ? type_size
-                                            : std::accumulate(input_shape_.begin(), input_shape_.end(), type_size,
-                                                              std::multiplies<size_t>());
+  auto count_ = std::accumulate(input_shape_.begin(), input_shape_.end(), 1, std::multiplies<size_t>());
+  size_t tensor_size = input_shape_.empty() ? type_size : count_ * type_size;
   tensor_size = std::max(tensor_size, type_size);
 
   shape_size_ = input_shape_.size() * sizeof(size_t);
 
   workspace_size_list_.emplace_back(tensor_size);
-  workspace_size_list_.emplace_back(sizeof(curandState));
+  workspace_size_list_.emplace_back(sizeof(curandState) * count_);
   if (!hard_ && dim_ != input_shape_.size() - 1) {
     workspace_size_list_.emplace_back(shape_size_);
     workspace_size_list_.emplace_back(shape_size_);
