@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_CLASS_HISTOGRAM_FIXED_WIDTH_HELPER_H_
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_CLASS_HISTOGRAM_FIXED_WIDTH_HELPER_H_
 
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <vector>
@@ -30,7 +31,6 @@ class HistogramFixedWidthAttr : public GpuKernelAttrBase {
   HistogramFixedWidthAttr() = default;
   ~HistogramFixedWidthAttr() override = default;
   int32_t nbins;
-  TypeId dtype = kNumberTypeInt32;
 };
 
 template <typename T>
@@ -38,7 +38,6 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
  public:
   explicit HistogramFixedWidthHelperGpuKernel(const std::string &kernel_name, const uint32_t &device_id)
       : GpuKernelHelperBase(kernel_name, device_id) {
-    nbins_ = 1;
     is_null_input_ = false;
   }
 
@@ -67,6 +66,9 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
         return -1;
       }
 
+    size_t work_size = level_size_ * sizeof(T);
+    work_size_list_.emplace_back(work_size);
+
     return CheckKernelParam();
 }
 
@@ -78,25 +80,36 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
     T *input_x_ptr = nullptr;
     T *input_range_ptr = nullptr;
     int32_t *output_ptr = nullptr;
+    T *levels_ptr = nullptr;
     int flag = GetDeviceAddress<T>(input_ptrs, 0, kernel_name_, &input_x_ptr);
     if (flag != 0) {
       return flag;
     }
-
     flag = GetDeviceAddress<T>(input_ptrs, 1, kernel_name_, &input_range_ptr);
     if (flag != 0) {
       return flag;
     }
-
     if(input_range_ptr[0]>=input_range_ptr[1]){
       MS_LOG(ERROR) << "Range does not satisfy range[0] < range[1].";
       return -1;      
     }
-    
     flag = GetDeviceAddress<int32_t>(output_ptrs, 0, kernel_name_, &output_ptr);
     if (flag != 0) {
       return flag;
     }
+    flag = GetDeviceAddress<T>(work_ptrs, 0, kernel_name_, &levels_ptr);
+    if (flag != 0) {
+      return flag;
+    }
+
+    d_levels_ = std::vector<T>(level_size_);
+    const double step = static_cast<double>(input_range_ptr[1]-input_range_ptr[0]) / static_cast<double>(nbins);
+    d_levels_[0]=std::numeric_limits<int>::lowest();
+    for (int i = 1; i < nbins; i++) {d_levels_[i] =static_cast<int>(static_cast<double>(input_range_ptr[0]) + step * i);}
+    d_levels_[nbins] = std::numeric_limits<int>::max();
+
+
+    cudaMemcpyAsync(levels_ptr, &d_levels_[0], level_size_ * sizeof(T), cudaMemcpyHostToDevice,reinterpret_cast<cudaStream_t>(cuda_stream));
 
     int inputx_num_ = 1;
     for (int64_t i = input_x_shape_.size() - 1; i >= 0; i--) {
@@ -104,30 +117,29 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
     }
 
     // call cuda kernel
-    CalHistogramFixedWidth(inputx_num_,input_x_ptr, input_range_ptr, output_ptr,nbins_,reinterpret_cast<cudaStream_t>(cuda_stream));
+    CalHistogramFixedWidth(inputx_num_,input_x_ptr,levels_ptr,output_ptr,level_size_,reinterpret_cast<cudaStream_t>(cuda_stream));
 
     return 0;
   }
 
   void SetKernelParam(const GpuKernelAttrBasePtr &kernel_attr) override {
     attr_ptr_ = std::dynamic_pointer_cast<HistogramFixedWidthAttr>(kernel_attr);
+    nbins_ = attr_ptr_->nbins;
+    level_size_ = nbins_+1;
   }
 
  protected:
   int CheckKernelParam() override {
-    nbins_ = attr_ptr_->nbins;
-    dtype_ = attr_ptr_->dtype;
     if (nbins_<1) {
       MS_LOG(ERROR) << "nbins cannot be less than 1 ! ";return -1;}
-    if (dtype_!=kNumberTypeInt32){
-      MS_LOG(ERROR) << "dtype only supports int32 ! ";return -1;}
     return 0;
   }
 
  private:
-  int32_t nbins_;
-  TypeId dtype_=kNumberTypeInt32;
   std::shared_ptr<HistogramFixedWidthAttr> attr_ptr_;
+  int32_t nbins_;
+  std::vector<T> d_levels_;
+  int64_t level_size_;
   bool is_null_input_;
   std::vector<int64_t> input_x_shape_;
   std::vector<int64_t> input_range_shape_;

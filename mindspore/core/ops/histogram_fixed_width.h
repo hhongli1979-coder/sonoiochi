@@ -16,9 +16,13 @@
 
 #ifndef MINDSPORE_CORE_OPS_HISTOGRAM_FIXED_WIDTH_H_
 #define MINDSPORE_CORE_OPS_HISTOGRAM_FIXED_WIDTH_H_
+
 #include <string>
 #include <vector>
 #include <memory>
+#include <algorithm>
+#include <set>
+
 #include "ops/base_operator.h"
 #include "mindapi/base/types.h"
 #include "mindapi/base/type_id.h"
@@ -26,11 +30,12 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameHistogramFixedWidth = "HistogramFixedWidth";
+/// Refer to Python API @ref mindspore.ops.HistogramFixedWidth for more details.
 class MIND_API HistogramFixedWidth : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(HistogramFixedWidth);
+
   HistogramFixedWidth() : BaseOperator(kNameHistogramFixedWidth) { InitIOName({"x","range"}, {"y"}); }
-  explicit HistogramFixedWidth(const std::string k_name) : BaseOperator(k_name) { InitIOName({"x","range"}, {"y"}); }
   
   void Init(const int32_t nbins,const TypeId dtype=kNumberTypeInt32);
 
