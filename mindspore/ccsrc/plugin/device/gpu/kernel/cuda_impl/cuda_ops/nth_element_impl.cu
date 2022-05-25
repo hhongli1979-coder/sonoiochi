@@ -14,11 +14,6 @@
  * limitations under the License.
  */
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/nth_element_impl.cuh"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/topk_impl.cu"
-#include <limits>
-#include <algorithm>
-#include "include/cuda_fp16.h"
-#include <stdio.h>  
 
 
 
