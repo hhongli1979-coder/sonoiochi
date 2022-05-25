@@ -10,7 +10,7 @@ mindspore.nn.probability.dpn.ConditionalVAE
 
     .. note::
              
-             定义编码器和解码器时，编码器的输出 Tensor 和解码器的输入 Tensor 的 shape 必须是(N, hidden_size). 潜在大小必须小于或等于隐藏大小。
+       定义编码器和解码器时，编码器的输出 Tensor 和解码器的输入 Tensor 的 shape 必须是(N, hidden_size). 潜在大小必须小于或等于隐藏大小。
 
     **参数：**
 
