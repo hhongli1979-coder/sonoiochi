@@ -72,7 +72,6 @@ class GraphPartition {
 
   void RemoveEndPld(const KernelGraphPtr &root_graph);
   void MergeAllNodes(const KernelGraphPtr &root_graph);
-  void MergeFftsGraphInfo(const KernelGraphPtr &root_graph);
 
   // utils
   ClusterType GetClusterType(const AnfNodePtr &node);
