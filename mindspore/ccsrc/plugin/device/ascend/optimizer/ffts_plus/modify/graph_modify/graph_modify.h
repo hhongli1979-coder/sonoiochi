@@ -42,6 +42,7 @@ class GraphModify {
   void SetAbstractAndScopeForSliceNode(const CNodePtr &orig_node, const AnfNodePtr &slice_node,
                                        const NodeSliceInfoPtr &slice_info, size_t slice_idx);
   void KernelSelectForSliceNode(const CNodePtr &orig_node, const CNodePtr &slice_node);
+  void SetPreCompileInfoForSliceNode(const CNodePtr &orig_node, const CNodePtr &slice_node);
   void SetThreadSliceInfoForSliceNodes(const CNodePtr &node, const std::vector<AnfNodePtr> &slice_nodes,
                                        const NodeSliceInfoPtr &slice_info, const FFTSKnowledgeLibPtr &knowledge_lib,
                                        bool is_first_node);

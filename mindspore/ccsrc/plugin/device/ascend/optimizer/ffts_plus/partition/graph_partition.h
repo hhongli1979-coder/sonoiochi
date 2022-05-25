@@ -16,10 +16,14 @@
 
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_FFTSPLUS_PARTITION_GRAPH_PARTITION_H
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_FFTSPLUS_PARTITION_GRAPH_PARTITION_H
-#include "backend/common/session/kernel_graph.h"
+#include <vector>
+#include <list>
 #include <set>
+#include <string>
+#include <memory>
 #include <unordered_map>
 #include <utility>
+#include "backend/common/session/kernel_graph.h"
 
 namespace mindspore {
 namespace opt {
@@ -68,6 +72,7 @@ class GraphPartition {
 
   void RemoveEndPld(const KernelGraphPtr &root_graph);
   void MergeAllNodes(const KernelGraphPtr &root_graph);
+  void MergeFftsGraphInfo(const KernelGraphPtr &root_graph);
 
   // utils
   ClusterType GetClusterType(const AnfNodePtr &node);
