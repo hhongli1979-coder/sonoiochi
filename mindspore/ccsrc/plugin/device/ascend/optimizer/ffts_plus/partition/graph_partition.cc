@@ -420,7 +420,6 @@ bool GraphPartition::MergeSubGraph(const KernelGraphPtr &root_graph) {
   MS_EXCEPTION_IF_NULL(root_graph);
   MS_LOG(INFO) << "Start MergeSubGraph, graph id: " << root_graph->graph_id();
   MergeAllNodes(root_graph);
-  MergeFftsGraphInfo(root_graph);
   RemoveEndPld(root_graph);
 #ifdef ENABLE_DUMP_IR
   DumpIR("hwopt_d_ffts_after_graph_merge_" + std::to_string(root_graph->graph_id()) + ".ir", root_graph, true);
@@ -484,17 +483,6 @@ void GraphPartition::MergeAllNodes(const KernelGraphPtr &root_graph) {
     }
   }
   MS_LOG(INFO) << "End MergeAllNodes.";
-}
-
-void GraphPartition::MergeFftsGraphInfo(const KernelGraphPtr &root_graph) {
-  MS_EXCEPTION_IF_NULL(root_graph);
-  for (const auto &sub_graph : graph_info_.sub_graphs_) {
-    auto ffts_subgraphs = sub_graph->ffts_sub_graphs();
-    std::for_each(ffts_subgraphs.begin(), ffts_subgraphs.end(),
-                  [&root_graph](const std::weak_ptr<session::KernelGraph> &ffts_subgraph) {
-                    root_graph->AddFftsSubGraph(ffts_subgraph);
-                  });
-  }
 }
 
 ClusterPtr GraphPartition::GetClusterByIndex(size_t index) {

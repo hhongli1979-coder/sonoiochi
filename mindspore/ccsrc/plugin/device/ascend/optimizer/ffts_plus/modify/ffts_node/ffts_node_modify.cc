@@ -257,7 +257,6 @@ void FFTSNodeModify::BuildAndReplaceWithFFTSNode(const KernelGraphPtr &graph) {
   MS_LOG(INFO) << "FFTSPlus BuildAndReplaceWithFFTSNode start for graph " << std::to_string(graph->graph_id());
   auto [sub_graph, orig_inputs, orig_outputs] = BuildFFTSSubGraphWithNodes(graph);
   auto ffts_node = CreateFFTSNode(graph, sub_graph, orig_inputs, orig_outputs);
-  graph->AddFftsSubGraph(sub_graph);
   ReplaceWithFFTSNode(graph, ffts_node, orig_outputs);
   MS_LOG(INFO) << "FFTSPlus BuildAndReplaceWithFFTSNode end for graph " << std::to_string(graph->graph_id());
 }
