@@ -168,6 +168,7 @@ f/**
 #include "plugin/device/ascend/optimizer/mindir/all_to_all_unify_mindir.h"
 #include "plugin/device/ascend/optimizer/mindir/neighbor_exchange_v2_unify_mindir.h"
 #include "plugin/device/ascend/optimizer/ffts_plus/ffts_plus_graph_optimizer.h"
+#include "plugin/device/ascend/optimizer/ascend_helper.h"
 #include "backend/common/pass/adjust_depend_for_parallel_optimizer_recompute_all_gather.h"
 #include "backend/common/pass/gradients_allreduce_depend_last_send.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_compile.h"
@@ -677,6 +678,10 @@ void AscendBackendUBFusionOptimization(const std::shared_ptr<session::KernelGrap
   optimizer->AddPassManager(ub_fusion_pm);
   (void)optimizer->Optimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
+  for (auto &ffts_subgraph : GetFftsSubgraphs(kernel_graph)) {
+    (void)optimizer->Optimize(ffts_subgraph);
+    ffts_subgraph->SetExecOrderByDefault();
+  }
 #ifdef ENABLE_DUMP_IR
   if (save_graphs) {
     std::string file_name = "hwopt_d_ub_fusion_after_graph_" + std::to_string(kernel_graph->graph_id()) + ".ir";

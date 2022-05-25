@@ -15,8 +15,10 @@
  */
 
 #include "plugin/device/ascend/optimizer/ffts_plus/partition/graph_partition.h"
-
 #include <vector>
+#include <string>
+#include <memory>
+#include <algorithm>
 #include <stack>
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
@@ -319,7 +321,6 @@ bool GraphPartition::SetKernelGraphOutput(const ClusterPtr &cluster, const Kerne
   std::vector<AnfNodePtr> output_nodes;
   auto manager = sub_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
-  std::set<AnfNodePtr> all_node_users;
   for (const auto &node : cluster->node_list_) {
     auto node_users = manager->node_users()[node];
 
@@ -354,7 +355,7 @@ bool GraphPartition::SetKernelGraphOutput(const ClusterPtr &cluster, const Kerne
 }
 
 KernelGraphPtr GraphPartition::GetOrCreateKernelGraphForCluster(const ClusterPtr &cluster) {
-  // TODO graph_id
+  // TODO(jr): graph_id
   static size_t graph_id = 100;
   if (graph_info_.cluster_to_subgraph_.find(cluster) != graph_info_.cluster_to_subgraph_.end()) {
     return graph_info_.cluster_to_subgraph_[cluster];
@@ -419,6 +420,7 @@ bool GraphPartition::MergeSubGraph(const KernelGraphPtr &root_graph) {
   MS_EXCEPTION_IF_NULL(root_graph);
   MS_LOG(INFO) << "Start MergeSubGraph, graph id: " << root_graph->graph_id();
   MergeAllNodes(root_graph);
+  MergeFftsGraphInfo(root_graph);
   RemoveEndPld(root_graph);
 #ifdef ENABLE_DUMP_IR
   DumpIR("hwopt_d_ffts_after_graph_merge_" + std::to_string(root_graph->graph_id()) + ".ir", root_graph, true);
@@ -448,6 +450,7 @@ void GraphPartition::RemoveEndPld(const KernelGraphPtr &root_graph) {
   }
   MS_LOG(INFO) << "End RemoveEndPld.";
 }
+
 void GraphPartition::MergeAllNodes(const KernelGraphPtr &root_graph) {
   MS_EXCEPTION_IF_NULL(root_graph);
   MS_LOG(INFO) << "Start MergeAllNodes: graph id: " << root_graph->graph_id();
@@ -481,6 +484,17 @@ void GraphPartition::MergeAllNodes(const KernelGraphPtr &root_graph) {
     }
   }
   MS_LOG(INFO) << "End MergeAllNodes.";
+}
+
+void GraphPartition::MergeFftsGraphInfo(const KernelGraphPtr &root_graph) {
+  MS_EXCEPTION_IF_NULL(root_graph);
+  for (const auto &sub_graph : graph_info_.sub_graphs_) {
+    auto ffts_subgraphs = sub_graph->ffts_sub_graphs();
+    std::for_each(ffts_subgraphs.begin(), ffts_subgraphs.end(),
+                  [&root_graph](const std::weak_ptr<session::KernelGraph> &ffts_subgraph) {
+                    root_graph->AddFftsSubGraph(ffts_subgraph);
+                  });
+  }
 }
 
 ClusterPtr GraphPartition::GetClusterByIndex(size_t index) {
@@ -528,21 +542,7 @@ void GraphPartition::DumpAllGraph(const KernelGraphPtr &root_graph) {
 
 std::string GraphPartition::DumpCluster(size_t cluster_index) {
   auto cluster = GetClusterByIndex(cluster_index);
-  std::string print_info = "";
-  print_info = "Cluster index: " + std::to_string(cluster_index) +
-               ", Cluster type:" + std::to_string(cluster->cluster_type_) + "\n\t node list:\n";
-  for (const auto &node : cluster->node_list_) {
-    print_info += "\t\t" + node->fullname_with_scope() + "\n";
-  }
-  print_info = print_info + "\tinput cluster: ";
-  for (auto in : cluster->in_cluster_) {
-    print_info += std::to_string(in) + " ";
-  }
-  print_info = print_info + "\n\toutput cluster: ";
-  for (auto out : cluster->out_cluster_) {
-    print_info += std::to_string(out) + " ";
-  }
-  return print_info;
+  return DumpCluster(cluster);
 }
 
 std::string GraphPartition::DumpCluster(const ClusterPtr &cluster) {
@@ -550,14 +550,14 @@ std::string GraphPartition::DumpCluster(const ClusterPtr &cluster) {
   std::string print_info = "";
   print_info = "Cluster index: " + std::to_string(cluster->index_) +
                ", Cluster type:" + std::to_string(cluster->cluster_type_) + "\n\t node list:\n";
-  for (const auto &node : cluster->node_list_) {
-    print_info += "\t\t" + node->fullname_with_scope() + "\n";
-  }
-  print_info = print_info + "\tinput cluster: ";
+  print_info = std::accumulate(
+    cluster->node_list_.begin(), cluster->node_list_.end(), print_info,
+    [](string info, const AnfNodePtr &node) { return std::move(info) + "\t\t" + node->fullname_with_scope() + "\n"; });
+  print_info += "\tinput cluster: ";
   for (auto in : cluster->in_cluster_) {
     print_info += std::to_string(in) + " ";
   }
-  print_info = print_info + "\n\toutput cluster: ";
+  print_info += "\n\toutput cluster: ";
   for (auto out : cluster->out_cluster_) {
     print_info += std::to_string(out) + " ";
   }

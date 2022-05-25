@@ -577,5 +577,17 @@ AnfNodePtr CreateTensorMoveOp(const FuncGraphPtr &graph, const AnfNodePtr &node)
   common::AnfAlgo::SetNodeAttr(kAttrDatadumpOriginalNames, MakeValue<std::vector<std::string>>({}), new_node);
   return new_node;
 }
+
+std::vector<KernelGraphPtr> GetFftsSubgraphs(const FuncGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  std::vector<KernelGraphPtr> ffts_subgraphs;
+  std::vector<AnfNodePtr> node_list = TopoSort(graph->get_return());
+  for (const auto &node : node_list) {
+    if (node->isa<CNode>() && common::AnfAlgo::HasNodeAttr(kAttrFftsGraph, node->cast<CNodePtr>())) {
+      ffts_subgraphs.push_back(common::AnfAlgo::GetNodeAttr<KernelGraphPtr>(node, kAttrFftsGraph));
+    }
+  }
+  return ffts_subgraphs;
+}
 }  // namespace opt
 }  // namespace mindspore

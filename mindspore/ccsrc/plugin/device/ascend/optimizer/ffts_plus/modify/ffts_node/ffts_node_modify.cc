@@ -59,7 +59,7 @@ AnfNodePtr FFTSNodeModify::RefSubGraphNodeInput(const AnfNodePtr &input_node, co
   MS_EXCEPTION_IF_NULL(sub_graph);
   MS_EXCEPTION_IF_NULL(orig_inputs);
 
-  // TODO: Don't skip monad node.
+  // TODO(ycj): Don't skip monad node.
   if (HasAbstractMonad(input_node)) {
     return nullptr;
   }
@@ -127,7 +127,7 @@ AnfNodePtrList FFTSNodeModify::GetSubGraphOutputList(const KernelGraphPtr &graph
       for (auto use_node : use_nodes) {
         // Do not think of updatestate as real output,
         // Ensuring normal fusion requires eliminating the node of the updatestate
-        // TODO keep updatestate?
+        // TODO(ycj): keep updatestate?
         if (common::AnfAlgo::CheckPrimitiveType(use_node.first, prim::kPrimUpdateState)) {
           auto new_updatestate = RemoveNodeFromUpdateState(graph, node, use_node.first);
           (void)manager->Replace(use_node.first, new_updatestate);
@@ -191,7 +191,7 @@ std::tuple<KernelGraphPtr, AnfNodePtrList, AnfNodePtrList> FFTSNodeModify::Build
   auto manager = graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
   manager->AddFuncGraph(sub_graph);
-  // TODO: root graph reuse?
+  // TODO(lqk): root graph reuse?
   subgraph_node_representation_.clear();
   return {sub_graph, orig_inputs, orig_outputs};
 }
@@ -257,6 +257,7 @@ void FFTSNodeModify::BuildAndReplaceWithFFTSNode(const KernelGraphPtr &graph) {
   MS_LOG(INFO) << "FFTSPlus BuildAndReplaceWithFFTSNode start for graph " << std::to_string(graph->graph_id());
   auto [sub_graph, orig_inputs, orig_outputs] = BuildFFTSSubGraphWithNodes(graph);
   auto ffts_node = CreateFFTSNode(graph, sub_graph, orig_inputs, orig_outputs);
+  graph->AddFftsSubGraph(sub_graph);
   ReplaceWithFFTSNode(graph, ffts_node, orig_outputs);
   MS_LOG(INFO) << "FFTSPlus BuildAndReplaceWithFFTSNode end for graph " << std::to_string(graph->graph_id());
 }
