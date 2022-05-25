@@ -3,7 +3,8 @@ set_property(SOURCE ${_CURRENT_SRC_FILES} PROPERTY COMPILE_DEFINITIONS SUBMODULE
 
 if(NOT (CMAKE_SYSTEM_NAME MATCHES "Windows"))
     set(FFMPEG_DEPEND_FILES
-            random_clip_sampler.cc)
+            random_clip_sampler.cc
+            uniform_clip_sampler.cc)
 endif()
 
 set(DATASET_ENGINE_DATASETOPS_SOURCE_SAMPLER_SRC_FILES
