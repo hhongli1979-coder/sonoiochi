@@ -14,12 +14,18 @@
  * limitations under the License.
  */
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/nth_element_impl.cuh"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/topk_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/topk_impl.cu"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/topk_lib.cuh"
 #include <limits>
 #include <algorithm>
 #include "include/cuda_fp16.h"
 #include <stdio.h>  
+
+// #define TOPK_HELPER(BLOCK, NUM_WARP_Q, NUM_THREAD_Q, IS_DESCEND)                                                   \
+//   do {                                                                                                             \
+//     TopKBlock<T, S, NUM_WARP_Q, NUM_THREAD_Q, BLOCK, IS_DESCEND>                                                   \
+//       <<<block_num_limit, BLOCK, 0, stream>>>(outer_size, inner_size, input, output, output_index, k_cut, init_K); \
+//   } while (0)
 
 
 template <typename T,typename S>
