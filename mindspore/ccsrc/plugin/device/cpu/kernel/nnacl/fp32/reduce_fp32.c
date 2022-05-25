@@ -111,6 +111,18 @@ RegReduceOp(ReduceProd, float);
 #define ReduceSumSquarePostDeal(block_size, block_num) MS_ST_F32(block_size, inner_dst, tmp);
 RegReduceOp(ReduceSumSquare, float);
 
+// ReduceL2Norm
+// (c style) ReduceL2NormPreDeal : float tmp = 0;
+#define ReduceL2NormPreDeal(block_size, block_num) MS_FLOAT_32xN(block_num) tmp = MS_MOVN_F32(block_size, 0);
+// (c style) ReduceL2NormMidCalc : float val = sqrt(*(inner_src + i * inner_size); tmp = tmp + val * val);
+#define ReduceL2NormMidCalc(block_size, block_num) \
+  tmp = MS_SQRT_F32(                               \
+    block_size,                                    \
+    MS_ADD_F32(block_size, tmp, MS_MUL_SQUARE_F32(block_size, MS_LD_F32(block_size, inner_src + i * inner_size))));
+// (c style) ReduceL2NormPostDeal : *inner_dst = tmp;
+#define ReduceL2NormPostDeal(block_size, block_num) MS_ST_F32(block_size, inner_dst, tmp);
+RegReduceOp(ReduceL2Norm, float);
+
 // IntReduceSum
 // (c style) IntReduceSumPreDeal : int tmp = 0;
 #define IntReduceSumPreDeal(block_size, block_num) MS_INT_32xN(block_num) tmp = MS_MOVN_EPI32(block_size, 0);
