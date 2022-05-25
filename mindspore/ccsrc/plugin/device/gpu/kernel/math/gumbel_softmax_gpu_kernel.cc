@@ -78,7 +78,7 @@ bool GumbelSoftmaxGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const
   auto ret = Resize(base_operator, inputs, outputs, {});
   if (ret == KRET_UNKNOWN_SHAPE) {
     MS_LOG(DEBUG) << "The node contains dynamic shape, skip resize in Init().";
-    reture true;
+    return true;
   } else if (ret != KRET_OK) {
     return false;
   }
@@ -103,7 +103,7 @@ int GumbelSoftmaxGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, cons
   input_shape_.clear();
   auto input_shape = inputs[0]->GetShapeVector();
   (void)std::transform(input_shape.begin(), input_shape.end(), std::back_inserter(input_shape_), LongToSize);
-  auto count_ = std::accumulate(input_shape_.begin(), input_shape_.end(), 1, std::multiplies<size_t>());
+  count_ = std::accumulate(input_shape_.begin(), input_shape_.end(), 1, std::multiplies<size_t>());
   size_t tensor_size = input_shape_.empty() ? type_size : count_ * type_size;
   tensor_size = std::max(tensor_size, type_size);
 
