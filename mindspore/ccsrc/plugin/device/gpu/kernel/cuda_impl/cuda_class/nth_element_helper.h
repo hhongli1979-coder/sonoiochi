@@ -44,7 +44,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
   int CalMemSize(const std::vector<std::vector<int64_t>> &input_shapes,
                  const std::vector<std::vector<int64_t>> &output_shapes) override {
     this->n_ = attr_ptr_->n;
-    cout << "=======================" << this->n_ <<endl;
+    cout << "=======================" << this->n_ << std::endl;
     constexpr int64_t INPUT_NUM = 1;
     constexpr int64_t OUTPUT_NUM = 1;
     ResetResource();
@@ -86,7 +86,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     int32_t *output_sort_indices_ptr = nullptr;
     int test_n;
     GetDeviceAddress<int32_t>(input_ptrs, 1, kernel_name_, &test_n);
-    cout << "==========test_n" << test_n <<endl;
+    cout << "==========test_n" << test_n << std::endl;
     int flag = GetDeviceAddress<T>(input_ptrs, 0, kernel_name_, &input_ptr);
     if (flag != 0) {
       return flag;
