@@ -82,6 +82,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
 
   int Process(const std::vector<void *> &input_ptrs, const std::vector<void *> &output_ptrs,
               const std::vector<void *> &work_ptrs, void *cuda_stream) override {
+    std::cout << "========== in process==================" << std::endl;            
     if (is_null_input_) {
       return 0;
     }
@@ -208,6 +209,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
                         << "but got " << input_shape_.size() << ".";
       return -1;
     }
+    std::cout << "========== in CheckKernelParam==================" << std::endl;
     return 0;
   }
 
