@@ -24,6 +24,7 @@ std::map<somas::TensorType, std::string> tensor_type_name_map = {{kCommon, "Comm
                                                                  {kWorkspace, "Workspace"},
                                                                  {kOutputOnly, "OutputOnly"},
                                                                  {kGraphOutput, "GraphOutput"},
+                                                                 {kGraphInput, "GraphInput"},
                                                                  {kSummaryInput, "SummaryInput"},
                                                                  {kUnion, "Union"},
                                                                  {kControl, "Control"},
