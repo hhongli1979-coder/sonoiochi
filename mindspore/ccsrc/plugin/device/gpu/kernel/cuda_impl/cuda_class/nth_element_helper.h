@@ -129,11 +129,11 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
       // cast to float32
       float *casted_float32_input = nullptr;
       float *casted_float32_top_k_output = nullptr;
-      flag = GetDeviceAddress<float>(work_ptrs, 3, kernel_name_, &casted_float32_input);
+      flag = GetDeviceAddress<float>(work_ptrs, 2, kernel_name_, &casted_float32_input);
       if (flag != 0) {
         return flag;
       }
-      flag = GetDeviceAddress<float>(work_ptrs, 4, kernel_name_, &casted_float32_top_k_output);
+      flag = GetDeviceAddress<float>(work_ptrs, 3, kernel_name_, &casted_float32_top_k_output);
       if (flag != 0) {
         return flag;
       }
