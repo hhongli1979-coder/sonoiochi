@@ -116,8 +116,8 @@ int NthElementGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const s
     return KRET_RESIZE_FAILED;
   }
   input_size_list_ = helper_ptr_->GetInputSizeList();
-  output_size_list_ = helper_ptr_->GetOutputSizeList1();
-  output_size_list_ = helper_ptr_->GetWorkSizeList1();
+  output_size_list_ = helper_ptr_->GetOutputSizeList();
+  output_size_list_ = helper_ptr_->GetWorkSizeList();
   return KRET_OK;
 }
 

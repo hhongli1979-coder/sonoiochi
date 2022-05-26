@@ -43,8 +43,14 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
   virtual ~NthElementHelperGpuKernel() = default;
   int CalMemSize(const std::vector<std::vector<int64_t>> &input_shapes,
                  const std::vector<std::vector<int64_t>> &output_shapes) override {
+    std::vector<int64_t> v= output_shapes.front();
+     std::cout << "======================print vector=========================== " << std::endl;
+    for(std::vector<int>::size_type i = 0; i != v.size(); i++)
+    {  std::cout << v[i] <<endl;}
+    
+    
     this->n_ = attr_ptr_->n;
-    std::cout << "=======================this->n= " << this->n_ << std::endl;
+   // std::cout << "=======================this->n= " << this->n_ << std::endl;
     constexpr int64_t INPUT_NUM = 2;
     constexpr int64_t OUTPUT_NUM = 1;
     ResetResource();
@@ -154,7 +160,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     attr_ptr_ = std::dynamic_pointer_cast<NthElementAttr>(kernel_attr);
   }
 
-  std::vector<size_t> GetWorkSizeList1() {
+  std::vector<size_t> GetWorkSizeList() {
     int64_t out_size = 1;
     for (int64_t i = 0; i < static_cast<int64_t>(input_shape_.size() - 1); i++) {
       out_size *= input_shape_[i];
@@ -168,14 +174,14 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     return work_size_list_;
   }
 
-  std::vector<size_t> GetOutputSizeList1() {
-    int64_t out_size = 1;
-    for (int64_t i = 0; i < static_cast<int64_t>(input_shape_.size() - 1); i++) {
-      out_size *= input_shape_[i];
-    }
-    output_size_list_.emplace_back(out_size * sizeof(T));
-    return output_size_list_;
-  }
+  // std::vector<size_t> GetOutputSizeList() {
+  //   int64_t out_size = 1;
+  //   for (int64_t i = 0; i < static_cast<int64_t>(input_shape_.size() - 1); i++) {
+  //     out_size *= input_shape_[i];
+  //   }
+  //   output_size_list_.emplace_back(out_size * sizeof(T));
+  //   return output_size_list_;
+  // }
 
  protected:
   int CheckKernelParam() override {
