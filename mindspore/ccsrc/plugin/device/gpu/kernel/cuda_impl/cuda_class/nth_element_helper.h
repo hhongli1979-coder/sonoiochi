@@ -46,7 +46,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
    // std::cout << "=======================this->n= " << this->n_ << std::endl;
     constexpr int64_t INPUT_NUM = 2;
     constexpr int64_t OUTPUT_NUM = 1;
-    constexpr int64_t WORKSPACE_NUM = 4;
+   // constexpr int64_t WORKSPACE_NUM = 4;
     ResetResource();
     int inp_flag = CalShapesSizeInBytes<T>(input_shapes, INPUT_NUM, kernel_name_, "input_shapes ", &input_size_list_);
     if (inp_flag == -1) {
