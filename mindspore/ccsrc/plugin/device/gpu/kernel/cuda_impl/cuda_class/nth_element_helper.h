@@ -101,11 +101,15 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     T *output_ptr = nullptr;
     T *output_sort_ptr = nullptr;
     int32_t *output_sort_indices_ptr = nullptr;
-    int *test_n;
-    GetDeviceAddress<int32_t>(input_ptrs, 1, kernel_name_, &test_n);
+    int32_t *test_n;
+    int flag = GetDeviceAddress<int32_t>(input_ptrs, 1, kernel_name_, &test_n);
+    if (flag != 0) {
+      std::cout << "==========get n failed= " << std::endl;
+      return flag;
+    }
     this->n_ = *test_n;
     std::cout << "==========test_n= " << *test_n << std::endl;
-    int flag = GetDeviceAddress<T>(input_ptrs, 0, kernel_name_, &input_ptr);
+    flag = GetDeviceAddress<T>(input_ptrs, 0, kernel_name_, &input_ptr);
     if (flag != 0) {
       return flag;
     }
