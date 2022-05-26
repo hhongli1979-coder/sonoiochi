@@ -267,6 +267,7 @@ Array Operation
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.broadcast_to
     mindspore.ops.diag
     mindspore.ops.expand_dims
     mindspore.ops.gather
