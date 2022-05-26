@@ -453,12 +453,12 @@ def _dtype_check(x_dtype, prim_name):
 
 class Hardtanh(Cell):
     r"""
-    HardTanh activation function.
+    Hardtanh activation function.
 
-    Applies the HardTanh function element-wise. The activation function is defined as:
+    Applies the Hardtanh function element-wise. The activation function is defined as:
 
     .. math::
-        \text{HardTanh}(x) = \begin{cases}
+        \text{Hardtanh}(x) = \begin{cases}
             1, & \text{ if } x > 1; \\
             -1, & \text{ if } x < -1; \\
             x, & \text{ otherwise. }
@@ -471,11 +471,10 @@ class Hardtanh(Cell):
         max_val (Union[int, float]): Maximum value of the linear region range. Default: 1.0.
 
     Inputs:
-        - **x** (Tensor) - The input of Hardtanh with data type of float16 or float32.
-          The shape is :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        - **x** (Tensor) - Tensor of any dimension, input with data type of float16 or float32.
 
     Outputs:
-        Tensor, which has the same type as `x`.
+        Tensor, with the same dtype and shape as `x`.
 
     Raises:
         TypeError: If dtype of `x` is neither float16 nor float32.
