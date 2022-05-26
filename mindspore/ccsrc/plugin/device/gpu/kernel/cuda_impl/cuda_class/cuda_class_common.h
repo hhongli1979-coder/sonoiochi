@@ -77,7 +77,9 @@ inline int GetDeviceAddress(const std::vector<void *> &addr_list, const size_t i
     MS_LOG(ERROR) << "The device address is empty, address index: " << index << ", op name is: " << kernel_name;
     return -1;
   }
+  std::cout << "==========in GetDeviceAddress before " << std::endl;
   *out_ptr = reinterpret_cast<T *>(addr_list[index]);
+  std::cout << "==========in GetDeviceAddress after " << std::endl;
   return 0;
 }
 }  // namespace cukernel
