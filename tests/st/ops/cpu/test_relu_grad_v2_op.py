@@ -55,3 +55,46 @@ def test_relu_grad_v2(dtype):
                          [0, 0, 0],
                          [1, 1, 0]]]], dtype=dtype)
     assert np.allclose(output.asnumpy(), expect)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('dtype', [np.float32, np.float16])
+def test_relu_grad_v2_vmap(dtype):
+    """
+    Feature: ReLUGradV2 cpu kernel
+    Description: test the rightness of ReLUGradV2 cpu kernel vmap feature.
+    Expectation: Success.
+    """
+
+    def fast_relu_grad_v2_func(x):
+        return G.ReluGradV2()(x)
+
+    @ms_function
+    def manually_batched(x1s):
+        """manually_batched"""
+        output = []
+        for i in range(x1s.shape[0]):
+            out, _ = fast_reluv2_func(x1s[i])
+            output.append(out)
+        return F.stack(output)
+
+    x1shape = (10, 3, 4, 5, 6)
+    prop = 100 if np.random.random() > 0.5 else -100
+    x1_np = (np.random.randn(*x1shape) * prop).astype(dtype)
+    x1 = Tensor(x1_np)
+
+    start_time = time.perf_counter()
+    output_vmap, _ = vmap(fast_reluv2_func, in_axes=(0))(x1)
+    vmap_time = time.perf_counter() - start_time
+
+    start_time_manually = time.perf_counter()
+    output_manually = manually_batched(x1)
+    manually_time = time.perf_counter() - start_time_manually
+
+    assert np_all_close_with_loss(
+        output_vmap.asnumpy(), output_manually.asnumpy())
+    print("vmap_time", vmap_time)
+    print("manually_time", manually_time)
+    assert vmap_time < manually_time
