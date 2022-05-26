@@ -57,7 +57,12 @@ bool NthElementGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const
   // n_ = *n_ptr;
   // std::cout << "=======================kernel.cc this->n= " << this->n_ << std::endl;
   // attr_ptr_->n = n_;
-  std::vector<void *> input_ptrs = ConvertPtrs(inputs);
+  //std::vector<void *> input_ptrs = ConvertPtrs(inputs);
+  void* input_0 = reinterpret_cast<void *>(inputs.at(kIndex0)->addr);
+  void* input_1 = reinterpret_cast<void *>(inputs.at(kIndex1)->addr);
+  std::vector<void *> input_ptrs;
+  input_ptrs.emplace_back(input_0);
+  input_ptrs.emplace_back(input_1);
   std::vector<void *> work_ptrs = ConvertPtrs(workspace);
   std::vector<void *> output_ptrs = ConvertPtrs(outputs);
   if (helper_ptr_->Process(input_ptrs, output_ptrs, work_ptrs, stream_ptr) != 0) {
