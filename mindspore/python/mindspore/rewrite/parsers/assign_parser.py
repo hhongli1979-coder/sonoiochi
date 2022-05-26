@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Parse ast.Assign in construct function to node of SymbolTree."""
+from __future__ import absolute_import
 from typing import Union
 import ast
 import astunparse

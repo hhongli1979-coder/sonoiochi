@@ -15,10 +15,19 @@
 
 """Defines nn operators with functional form."""
 
+from __future__ import absolute_import
 from mindspore.ops import operations as P
 
-
+#####################################
+# Private Operation Functions.
+#####################################
 fast_gelu_ = P.FastGeLU()
+
+
+#####################################
+# Activation Functions.
+#####################################
+
 def fast_gelu(x):
     r"""
     Fast Gaussian Error Linear Units activation function.

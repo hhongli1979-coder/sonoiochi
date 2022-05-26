@@ -113,6 +113,22 @@ class FlattenRecursiveStmt(ast.NodeTransformer):
                     results.append(new_node)
         return results
 
+    def _fill_in_single_target_name(self, target, target_names):
+        """Fill in single target name."""
+        if not isinstance(target, (ast.Name, ast.Tuple)):
+            raise RuntimeError("currently only support ast.Name targets")
+        if isinstance(target, ast.Name):
+            target_name = target.id
+            if target_name not in target_names:
+                target_names.append(target_name)
+        elif isinstance(target, ast.Tuple):
+            for elt in target.elts:
+                if not isinstance(elt, ast.Name):
+                    raise RuntimeError("currently only support ast.Name in ast.Tuple.")
+                target_name = elt.id
+                if target_name not in target_names:
+                    target_names.append(target_name)
+
     def _fill_in_original_target_names(self, target_names, node):
         """Fill in original target names before getting unique names."""
         for function_index in range(len(node.body)):
@@ -128,19 +144,7 @@ class FlattenRecursiveStmt(ast.NodeTransformer):
                 continue
             targets = child.targets
             for target in targets:
-                if not isinstance(target, (ast.Name, ast.Tuple)):
-                    raise RuntimeError("currently only support ast.Name targets")
-                if isinstance(target, ast.Name):
-                    target_name = target.id
-                    if target_name not in target_names:
-                        target_names.append(target_name)
-                elif isinstance(target, ast.Tuple):
-                    for elt in target.elts:
-                        if not isinstance(elt, ast.Name):
-                            raise RuntimeError("currently only support ast.Name in ast.Tuple.")
-                        target_name = elt.id
-                        if target_name not in target_names:
-                            target_names.append(target_name)
+                self._fill_in_single_target_name(target, target_names)
 
     def visit_FunctionDef(self, node: FunctionDef) -> Any:
         """Traverse construct node and flatten recursive nodes."""
