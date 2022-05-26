@@ -91,15 +91,15 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     T *output_ptr = nullptr;
     T *output_sort_ptr = nullptr;
     int32_t *output_sort_indices_ptr = nullptr;
-    int flag = GetDeviceAddress<int32_t>(input_ptrs, 1, kernel_name_, &input_n_ptr);
-    if (flag != 0) {
-      std::cout << "==========get n failed= " << std::endl;
-      return flag;
-    }
-    std::cout << "==========get n successful= " << std::endl;
-    this->n_ = *input_n_ptr;
-    std::cout << "==========test_n= " << *input_n_ptr << std::endl;
-    flag = GetDeviceAddress<T>(input_ptrs, 0, kernel_name_, &input_ptr);
+    // int flag = GetDeviceAddress<int32_t>(input_ptrs, 1, kernel_name_, &input_n_ptr);
+    // if (flag != 0) {
+    //   std::cout << "==========get n failed= " << std::endl;
+    //   return flag;
+    // }
+    // std::cout << "==========get n successful= " << std::endl;
+    // this->n_ = *input_n_ptr;
+    // std::cout << "==========test_n= " << *input_n_ptr << std::endl;
+    int flag = GetDeviceAddress<T>(input_ptrs, 0, kernel_name_, &input_ptr);
     if (flag != 0) {
       return flag;
     }
@@ -216,7 +216,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
   }
 
  private:
-  int32_t n_{0};
+  int32_t n_{1};
   int32_t bound_;
   bool reverse_{false};
   std::shared_ptr<NthElementAttr> attr_ptr_;
