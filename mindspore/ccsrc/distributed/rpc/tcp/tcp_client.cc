@@ -28,18 +28,32 @@ bool TCPClient::Initialize() {
     // This message handler is used to accept and maintain the received message from the tcp server.
     tcp_comm_->SetMessageHandler([this](MessageBase *const message) -> MessageBase *const {
       // Wait for the previous received message has been handled.
-      const int sleep_time = 10;
-      while (received_message_ != nullptr) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(sleep_time));
-      }
+      MS_LOG(ERROR) << "---------- 2.0 received message: " << message->body;
       std::unique_lock<std::mutex> lock(mutex_);
-      received_message_ = message;
-      wait_msg_cond_.notify_one();
+      MS_LOG(ERROR) << "---------- 2.1 received message: " << message->body;
+
+      // Nofity the sender according to the message sending order.
+      auto cond_var = busy_cond_vars_.front();
+      busy_cond_vars_.pop();
+      MS_EXCEPTION_IF_NULL(cond_var);
+
+      messages_[cond_var] = message;
+
+      cond_var->notify_one();
+      middle_cond_vars_.push(cond_var);
+
+      MS_LOG(ERROR) << "---------- 2.2 received message: " << message->body << " cond: " << cond_var;
       return NULL_MSG;
     });
     rt = tcp_comm_->Initialize();
   } else {
     rt = true;
+  }
+
+  const size_t capacity = 10;
+  for (size_t i = 0; i < capacity; ++i) {
+    auto cond_var = std::make_shared<std::condition_variable>();
+    idle_cond_vars_.push(cond_var);
   }
   return rt;
 }
@@ -98,20 +112,39 @@ int TCPClient::SendSync(std::unique_ptr<MessageBase> &&msg) { return tcp_comm_->
 void TCPClient::SendAsync(std::unique_ptr<MessageBase> &&msg) { (void)tcp_comm_->Send(msg.release(), false); }
 
 MessageBase *TCPClient::ReceiveSync(std::unique_ptr<MessageBase> &&msg, uint32_t timeout) {
+  std::unique_lock<std::mutex> lock(mutex_);
+  MessageBase *message = nullptr;
+  MS_LOG(ERROR) << "---------- 1. send message: " << msg->body;
+
+  if (idle_cond_vars_.size() == 0) {
+    return NULL_MSG;
+  }
+  MS_LOG(ERROR) << "--------------------- idle size: " << idle_cond_vars_.size() << " busy: " << busy_cond_vars_.size() << " middle: " << middle_cond_vars_.size();
+  auto cond_var = idle_cond_vars_.front(); 
+  idle_cond_vars_.pop();
+  busy_cond_vars_.push(cond_var);
+  MS_LOG(ERROR) << "--------------------- idle size: " << idle_cond_vars_.size() << " busy: " << busy_cond_vars_.size() << " middle: " << middle_cond_vars_.size() << " cond: " << cond_var;
+
   int retval = tcp_comm_->Send(msg.release(), true);
   if (retval > 0) {
-    std::unique_lock<std::mutex> lock(mutex_);
     bool res =
-      wait_msg_cond_.wait_for(lock, std::chrono::seconds(timeout), [this] { return received_message_ != nullptr; });
+      cond_var->wait_for(lock, std::chrono::seconds(timeout), [this, &cond_var] { return messages_[cond_var] != nullptr; });
+    MS_LOG(ERROR) << "---------- 3.0 handle message: " << messages_[cond_var]->body << " cond: " << cond_var;
     if (res) {
+      MS_LOG(ERROR) << "---------- 3.1 handle message: " << messages_[cond_var]->body << " cond: " << cond_var;
       // Clear the address of received message before returning this address to the caller, because the next
       // `ReceiveSync` call will block on the received message's condition variable.
-      MessageBase *message = received_message_;
-      received_message_ = nullptr;
-      return message;
+      message = messages_[cond_var];
+      messages_[cond_var] = nullptr;
+      MS_LOG(ERROR) << "---------- 3.2 handle message: " << message->body << " cond: " << cond_var;
     }
   }
-  return NULL_MSG;
+  auto middle_cond_var = middle_cond_vars_.front();
+  middle_cond_vars_.pop();
+  idle_cond_vars_.push(middle_cond_var);
+  MS_LOG(ERROR) << "+++++++++++++++++++++ idle size: " << idle_cond_vars_.size() << " busy: " << busy_cond_vars_.size() << " middle: " << middle_cond_vars_.size() << " cond: " << middle_cond_var << " " << cond_var;
+
+  return message;
 }
 
 bool TCPClient::Flush(const std::string &dst_url) { return tcp_comm_->Flush(dst_url); }

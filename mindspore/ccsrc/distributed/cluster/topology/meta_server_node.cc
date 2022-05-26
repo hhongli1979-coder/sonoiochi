@@ -32,6 +32,7 @@ namespace topology {
 constexpr char kComputeNodeStates[] = "compute_node_states";
 constexpr char kNodeId[] = "node_id";
 constexpr char kRecoveryFileName[] = "recovery.dat";
+constexpr char kHostName[] = "host_name";
 
 bool MetaServerNode::Initialize() {
   // Init the address of meta server node.
@@ -96,6 +97,8 @@ bool MetaServerNode::InitTCPServer() {
     std::bind(&MetaServerNode::ProcessWriteMetadata, this, std::placeholders::_1);
   system_msg_handlers_[MessageName::kReadMetadata] =
     std::bind(&MetaServerNode::ProcessReadMetadata, this, std::placeholders::_1);
+  system_msg_handlers_[MessageName::kGetHostNames] =
+    std::bind(&MetaServerNode::ProcessGetHostNames, this, std::placeholders::_1);
   return true;
 }
 
@@ -137,9 +140,12 @@ MessageBase *const MetaServerNode::ProcessRegister(MessageBase *const message) {
 
   // Add the compute graph node into registered nodes.
   const auto &node_id = registration.node_id();
+  MS_LOG(ERROR) << "---------------- handle reg msg from node: " << node_id;
+  const auto &host_name = registration.host_name();
   std::unique_lock<std::shared_mutex> lock(nodes_mutex_);
   if (nodes_.find(node_id) == nodes_.end()) {
     std::shared_ptr<NodeInfo> node_info = std::make_shared<NodeInfo>(node_id);
+    node_info->host_name = host_name;
     node_info->state = NodeState::kRegistered;
     time(&(node_info->last_update));
     nodes_[node_id] = node_info;
@@ -174,6 +180,7 @@ MessageBase *const MetaServerNode::ProcessUnregister(MessageBase *const message)
   unregistration.ParseFromArray(body.c_str(), body.length());
 
   const auto &node_id = unregistration.node_id();
+  MS_LOG(ERROR) << "---------------- handle unreg msg from node: " << node_id;
 
   if (topo_state_ != TopoState::kInitialized) {
     MS_LOG(ERROR) << "Unable to process unreg message from node " << node_id << " because the state of the topology is "
@@ -209,6 +216,7 @@ MessageBase *const MetaServerNode::ProcessHeartbeat(MessageBase *const message) 
 
   // Update the state(timestamp) of this node.
   const auto &node_id = heartbeat.node_id();
+  MS_LOG(ERROR) << "---------------- handle hb msg from node: " << node_id;
   std::shared_lock<std::shared_mutex> lock(nodes_mutex_);
   if (nodes_.find(node_id) != nodes_.end()) {
     auto &node = nodes_[node_id];
@@ -254,6 +262,33 @@ MessageBase *const MetaServerNode::ProcessReadMetadata(MessageBase *const messag
     meta_msg.set_value(meta_value);
   }
   response = CreateMessage(meta_server_addr_.GetUrl(), result, meta_msg.SerializeAsString());
+  MS_EXCEPTION_IF_NULL(response);
+  return response.release();
+}
+
+MessageBase *const MetaServerNode::ProcessGetHostNames(MessageBase *const message) {
+  // Convert result to the message.
+  nlohmann::json hostnames = nlohmann::json::array();
+  nlohmann::json retval = nlohmann::json::object();
+  MessageName result;
+
+  if (nodes_.size() != total_node_num_) {
+    result = MessageName::kInvalidMetadata;
+  } else {
+    result = MessageName::kValidMetadata;
+
+    // Collect all the hostnames from nodes info.
+    std::shared_lock<std::shared_mutex> lock(nodes_mutex_);
+    for (auto iter = nodes_.begin(); iter != nodes_.end(); ++iter) {
+      auto node_info = iter->second;
+      MS_EXCEPTION_IF_NULL(node_info);
+      hostnames.push_back(node_info->host_name);
+    }
+  }
+
+  retval[kHostNames] = hostnames;
+  MS_LOG(ERROR) << "-------- host name size: " << hostnames.size() << " message: " << retval.dump() << " node size: " << nodes_.size() << " expected: " << total_node_num_;
+  auto response = CreateMessage(meta_server_addr_.GetUrl(), result, retval.dump());
   MS_EXCEPTION_IF_NULL(response);
   return response.release();
 }
@@ -347,6 +382,7 @@ bool MetaServerNode::Recovery() {
       const auto &node_id = iter.key();
       std::shared_ptr<NodeInfo> node_info = std::make_shared<NodeInfo>(node_id);
       time(&(node_info->last_update));
+      node_info->host_name = iter.value()[kHostName];
       node_info->state = NodeState::kRegistered;
       nodes_[node_id] = node_info;
     }
@@ -372,6 +408,9 @@ bool MetaServerNode::Persist() {
     const auto &node_id = iter->first;
     nlohmann::json node_state;
     node_state[kNodeId] = node_id;
+
+    MS_EXCEPTION_IF_NULL(iter->second);
+    node_state[kHostName] = iter->second->host_name;
     node_states[node_id] = node_state.dump();
   }
 
