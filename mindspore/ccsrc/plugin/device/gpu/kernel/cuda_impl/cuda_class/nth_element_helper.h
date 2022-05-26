@@ -98,7 +98,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
       return 0;
     }
     T *input_ptr = nullptr;
-    // int32_t *input_n_ptr = nullptr;
+    int32_t *input_n_ptr = nullptr;
     T *output_ptr = nullptr;
     T *output_sort_ptr = nullptr;
     int32_t *output_sort_indices_ptr = nullptr;
@@ -129,6 +129,14 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     if (flag != 0) {
       return flag;
     }
+    flag = GetDeviceAddress<int32_t>(input_ptrs, 1, kernel_name_, &input_n_ptr);
+    if (flag != 0) {
+      std::cout << "==========get n failed= " << std::endl;
+      return flag;
+    }
+    std::cout << "========== GetDeviceAddress end==================" << std::endl;
+    std::cout << "========== ===================n " << n_ <<std::endl;
+    std::cout << "========== ===================input_n_ptr " << *input_n_ptr <<std::endl;
     int64_t outer_size = 1;
     for (int64_t i = 0; i < static_cast<int64_t>(input_shape_.size() - 1); i++) {
       outer_size *= input_shape_[i];
@@ -136,7 +144,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
 
     int64_t inner_size = input_shape_[input_shape_.size() - 1];
 
-    int64_t outer_sort_size = outer_size * n_;
+    //int64_t outer_sort_size = outer_size * n_;
     if (std::is_same<T, half>::value) {
       // remove later! urgent fix for bug: topk has incorrect output for float16
       float init_k = std::numeric_limits<float>::lowest();
@@ -155,17 +163,19 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
       Cast(outer_sort_size * inner_size, input_ptr, casted_float32_input, reinterpret_cast<cudaStream_t>(cuda_stream));
 
       // call FastTopK with workspace[n], workspace[n+1] as input, output
-      NthElement<float, int32_t>(outer_sort_size, inner_size, casted_float32_input, n_, casted_float32_top_k_output,
+      NthElement<float, int32_t>(outer_size, inner_size, casted_float32_input, n_, casted_float32_top_k_output,
                                  output_sort_indices_ptr, init_k, reinterpret_cast<cudaStream_t>(cuda_stream));
 
       // cast workspace[n+1] back to float16
       Cast(outer_sort_size * n_, casted_float32_top_k_output, output_sort_ptr,
            reinterpret_cast<cudaStream_t>(cuda_stream));
     } else {
+      std::cout << "========== brfore NthElement==================" << std::endl;
       T init_k = std::numeric_limits<T>::lowest();
       cudaDeviceSetCacheConfig(cudaFuncCachePreferShared);
-      NthElement<T, int32_t>(outer_sort_size, inner_size, input_ptr, n_, output_sort_ptr, output_sort_indices_ptr,
+      NthElement<T, int32_t>(outer_size, inner_size, input_ptr, n_, output_sort_ptr, output_sort_indices_ptr,
                              init_k, reinterpret_cast<cudaStream_t>(cuda_stream));
+      std::cout << "========== after NthElement==================" << std::endl;
     }
     for (int i = 0; i < outer_size; i++) {
       *(output_ptr + i) = *(output_ptr + (i * n_ + n_ - 1));
