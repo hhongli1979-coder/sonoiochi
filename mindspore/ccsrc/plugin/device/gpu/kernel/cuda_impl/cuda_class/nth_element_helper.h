@@ -116,6 +116,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     T *test_value_ptr = reinterpret_cast<T *>(test_ptr);
     std::cout << "========== nullptr *==================" << (test_value_ptr == nullptr) << std::endl;
     std::cout << "========== T *==================" << test_value_ptr << std::endl;
+    std::cout << "========== * ==================" << *test_value_ptr << std::endl;
     std::cout << "========== T0 *==================" << test_value_ptr[0] << std::endl;
     int flag = GetDeviceAddress<T>(input_ptrs, 0, kernel_name_, &input_ptr);
     if (flag != 0) {
