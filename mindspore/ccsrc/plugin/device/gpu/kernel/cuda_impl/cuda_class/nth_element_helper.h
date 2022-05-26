@@ -87,7 +87,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
       return 0;
     }
     T *input_ptr = nullptr;
-    int32_t *input_n_ptr = nullptr;
+    //int32_t *input_n_ptr = nullptr;
     T *output_ptr = nullptr;
     T *output_sort_ptr = nullptr;
     int32_t *output_sort_indices_ptr = nullptr;
