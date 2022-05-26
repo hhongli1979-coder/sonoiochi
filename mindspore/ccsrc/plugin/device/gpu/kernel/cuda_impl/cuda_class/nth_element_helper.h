@@ -46,7 +46,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     std::vector<int64_t> v= output_shapes.front();
      std::cout << "======================print vector=========================== " << std::endl;
     for(std::vector<int>::size_type i = 0; i != v.size(); i++)
-    {  std::cout << v[i] <<endl;}
+    {  std::cout << v[i] << std::endl;}
     
     
     this->n_ = attr_ptr_->n;
@@ -160,19 +160,19 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     attr_ptr_ = std::dynamic_pointer_cast<NthElementAttr>(kernel_attr);
   }
 
-  std::vector<size_t> GetWorkSizeList() {
-    int64_t out_size = 1;
-    for (int64_t i = 0; i < static_cast<int64_t>(input_shape_.size() - 1); i++) {
-      out_size *= input_shape_[i];
-    }
-    out_size *= n_;
-    work_size_list_.emplace_back(out_size * sizeof(T));
-    work_size_list_.emplace_back(out_size * sizeof(int32_t));
-    int64_t inner_size = out_size * input_shape_[static_cast<int64_t>(input_shape_.size())];
-    work_size_list_.emplace_back(inner_size * sizeof(float));
-    work_size_list_.emplace_back(out_size * sizeof(float));
-    return work_size_list_;
-  }
+  // std::vector<size_t> GetWorkSizeList() {
+  //   int64_t out_size = 1;
+  //   for (int64_t i = 0; i < static_cast<int64_t>(input_shape_.size() - 1); i++) {
+  //     out_size *= input_shape_[i];
+  //   }
+  //   out_size *= n_;
+  //   work_size_list_.emplace_back(out_size * sizeof(T));
+  //   work_size_list_.emplace_back(out_size * sizeof(int32_t));
+  //   int64_t inner_size = out_size * input_shape_[static_cast<int64_t>(input_shape_.size())];
+  //   work_size_list_.emplace_back(inner_size * sizeof(float));
+  //   work_size_list_.emplace_back(out_size * sizeof(float));
+  //   return work_size_list_;
+  // }
 
   // std::vector<size_t> GetOutputSizeList() {
   //   int64_t out_size = 1;
