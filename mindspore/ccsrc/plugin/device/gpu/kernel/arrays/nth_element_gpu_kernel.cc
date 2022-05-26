@@ -52,8 +52,8 @@ const std::vector<std::pair<KernelAttr, NthElementPtrCreatorFunc>> kernel_attr =
 
 bool NthElementGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                                     const std::vector<AddressPtr> &outputs, void *stream_ptr) {
-  int *p = &n_;
-  GetDeviceAddress<int32_t>(inputs, 1, kernel_name_, &p);
+  int *n_ptr = GetDeviceAddress<int32_t>(inputs, 1);
+  n_ = *n_ptr;
   std::cout << "=======================kernel.cc this->n= " << this->n_ << std::endl;
   attr_ptr_->n = n_;
   std::vector<void *> input_ptrs = ConvertPtrs(inputs);
