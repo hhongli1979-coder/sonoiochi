@@ -44,7 +44,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
   int CalMemSize(const std::vector<std::vector<int64_t>> &input_shapes,
                  const std::vector<std::vector<int64_t>> &output_shapes) override {
     std::vector<int64_t> v= output_shapes.front();
-     std::cout << "======================print vector=========================== " << std::endl;
+    std::cout << "======================print vector=========================== " << std::endl;
     for(std::vector<int>::size_type i = 0; i != v.size(); i++)
     {  std::cout << v[i] << std::endl;}
     
@@ -60,8 +60,10 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     }
     input_shape_ = input_shapes[0];
     input_n_shape_ = input_shapes[1];
-    int out_flag =
-      CalShapesSizeInBytes<T>(output_shapes, OUTPUT_NUM, kernel_name_, "output_shapes ", &output_size_list_);
+    int out_flag = CalShapesSizeInBytes<T>(output_shapes, OUTPUT_NUM, kernel_name_, "output_shapes ", &output_size_list_);
+    std::cout << "======================print output_size_list_=========================== " << std::endl;
+    for(std::vector<int>::size_type i = 0; i != output_size_list_.size(); i++)
+    {  std::cout << v[i] << std::endl;}
     if (out_flag == -1) {
       return out_flag;
     }
