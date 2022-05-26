@@ -254,7 +254,7 @@ def raise_not_impl_error(name):
 
 
 @constexpr
-def raise_not_implemented_util(func_name, obj, *args, **kwargs):
+def raise_not_implemented_util(func_name, obj):
     raise NotImplementedError(
         f"{func_name} is not implemented for {obj} distribution.")
 
