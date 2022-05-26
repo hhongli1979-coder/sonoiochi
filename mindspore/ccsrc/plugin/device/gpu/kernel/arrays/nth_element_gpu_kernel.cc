@@ -117,9 +117,6 @@ int NthElementGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const s
   }
   input_size_list_ = helper_ptr_->GetInputSizeList();
   output_size_list_ = helper_ptr_->GetOutputSizeList();
-  std::cout << "======================.cc print output_size_list_=========================== " << std::endl;
-    for(std::vector<int>::size_type i = 0; i != output_size_list_.size(); i++)
-    {  std::cout << output_size_list_[i] << std::endl;}
   workspace_size_list_ = helper_ptr_->GetWorkSizeList();
   return KRET_OK;
 }

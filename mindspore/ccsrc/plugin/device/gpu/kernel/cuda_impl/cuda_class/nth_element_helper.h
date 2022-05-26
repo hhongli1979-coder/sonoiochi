@@ -43,16 +43,10 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
   virtual ~NthElementHelperGpuKernel() = default;
   int CalMemSize(const std::vector<std::vector<int64_t>> &input_shapes,
                  const std::vector<std::vector<int64_t>> &output_shapes) override {
-    std::vector<int64_t> v= output_shapes.front();
-    std::cout << "======================print vector=========================== " << std::endl;
-    for(std::vector<int>::size_type i = 0; i != v.size(); i++)
-    {  std::cout << v[i] << std::endl;}
-    
-    
-    this->n_ = attr_ptr_->n;
    // std::cout << "=======================this->n= " << this->n_ << std::endl;
     constexpr int64_t INPUT_NUM = 2;
     constexpr int64_t OUTPUT_NUM = 1;
+    constexpr int64_t WORKSPACE_NUM = 4;
     ResetResource();
     int inp_flag = CalShapesSizeInBytes<T>(input_shapes, INPUT_NUM, kernel_name_, "input_shapes ", &input_size_list_);
     if (inp_flag == -1) {
@@ -61,9 +55,21 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     input_shape_ = input_shapes[0];
     input_n_shape_ = input_shapes[1];
     int out_flag = CalShapesSizeInBytes<T>(output_shapes, OUTPUT_NUM, kernel_name_, "output_shapes ", &output_size_list_);
-    std::cout << "======================print output_size_list_=========================== " << std::endl;
-    for(std::vector<int>::size_type i = 0; i != output_size_list_.size(); i++)
-    {  std::cout << output_size_list_[i] << std::endl;}
+    if (out_flag == -1) {
+      return out_flag;
+    }
+    int64_t out_size = 1;
+    for (int64_t i = 0; i < static_cast<int64_t>(input_shape_.size() - 1); i++) {
+      out_size *= input_shape_[i];
+    }
+    out_size *= n_;
+    std::vector<std::vector<int64_t>> workspace_shapes;
+    workspace_shapes.emplace_back(out_size * sizeof(T));
+    workspace_shapes.emplace_back(out_size * sizeof(int32_t));
+    int64_t inner_size = out_size * input_shape_[static_cast<int64_t>(input_shape_.size())];
+    workspace_shapes.emplace_back(inner_size * sizeof(float));
+    workspace_shapes.emplace_back(out_size * sizeof(float));
+    int out_flag = CalShapesSizeInBytes<T>(workspace_shapes, OUTPUT_NUM, kernel_name_, "workspace_shapes ", &work_size_list_);
     if (out_flag == -1) {
       return out_flag;
     }
@@ -74,6 +80,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
 
   int Process(const std::vector<void *> &input_ptrs, const std::vector<void *> &output_ptrs,
               const std::vector<void *> &work_ptrs, void *cuda_stream) override {
+
     if (is_null_input_) {
       return 0;
     }
@@ -94,6 +101,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     int32_t *output_sort_indices_ptr = nullptr;
     int* test_n;
     GetDeviceAddress<int32_t>(input_ptrs, 1, kernel_name_, &test_n);
+    this->n_ = *test_n;
     std::cout << "==========test_n= " << *test_n << std::endl;
     int flag = GetDeviceAddress<T>(input_ptrs, 0, kernel_name_, &input_ptr);
     if (flag != 0) {
