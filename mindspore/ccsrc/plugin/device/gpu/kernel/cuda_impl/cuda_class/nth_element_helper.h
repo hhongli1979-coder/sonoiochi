@@ -44,7 +44,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
   int CalMemSize(const std::vector<std::vector<int64_t>> &input_shapes,
                  const std::vector<std::vector<int64_t>> &output_shapes) override {
     // std::cout << "=======================this->n= " << this->n_ << std::endl;
-   // constexpr int64_t INPUT_NUM = 2;
+    // constexpr int64_t INPUT_NUM = 2;
     constexpr int64_t OUTPUT_NUM = 1;
     // constexpr int64_t WORKSPACE_NUM = 4;
     ResetResource();
@@ -86,7 +86,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     //   return work_flag;
     // }
     std::cout << "========== in CalMemSize==================" << std::endl;
-    //is_null_input_ = (inp_flag == 1 || out_flag == 1);
+    // is_null_input_ = (inp_flag == 1 || out_flag == 1);
 
     return CheckKernelParam();
   }
@@ -110,6 +110,13 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     // std::cout << "==========get n successful= " << std::endl;
     // this->n_ = *input_n_ptr;
     // std::cout << "==========test_n= " << *input_n_ptr << std::endl;
+    void *test_ptr = input_ptrs[0];
+    std::cout << "========== nullptr *==================" << (test_ptr == nullptr) << std::endl;
+    std::cout << "========== void *==================" << test_ptr << std::endl;
+    T *test_value_ptr = reinterpret_cast<T *>(test_ptr);
+    std::cout << "========== nullptr *==================" << (test_value_ptr == nullptr) << std::endl;
+    std::cout << "========== T *==================" << test_value_ptr << std::endl;
+    std::cout << "========== T0 *==================" << test_value_ptr[0] << std::endl;
     int flag = GetDeviceAddress<T>(input_ptrs, 0, kernel_name_, &input_ptr);
     if (flag != 0) {
       return flag;
@@ -135,8 +142,8 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
       return flag;
     }
     std::cout << "========== GetDeviceAddress end==================" << std::endl;
-    std::cout << "========== ===================n " << n_ <<std::endl;
-    std::cout << "========== ===================input_n_ptr " << *input_n_ptr <<std::endl;
+    std::cout << "========== ===================n " << n_ << std::endl;
+    std::cout << "========== ===================input_n_ptr " << *input_n_ptr << std::endl;
     int64_t outer_size = 1;
     for (int64_t i = 0; i < static_cast<int64_t>(input_shape_.size() - 1); i++) {
       outer_size *= input_shape_[i];
@@ -144,7 +151,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
 
     int64_t inner_size = input_shape_[input_shape_.size() - 1];
 
-    //int64_t outer_sort_size = outer_size * n_;
+    // int64_t outer_sort_size = outer_size * n_;
     if (std::is_same<T, half>::value) {
       // remove later! urgent fix for bug: topk has incorrect output for float16
       float init_k = std::numeric_limits<float>::lowest();
@@ -167,14 +174,13 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
                                  output_sort_indices_ptr, init_k, reinterpret_cast<cudaStream_t>(cuda_stream));
 
       // cast workspace[n+1] back to float16
-      Cast(outer_size * n_, casted_float32_top_k_output, output_sort_ptr,
-           reinterpret_cast<cudaStream_t>(cuda_stream));
+      Cast(outer_size * n_, casted_float32_top_k_output, output_sort_ptr, reinterpret_cast<cudaStream_t>(cuda_stream));
     } else {
       std::cout << "========== brfore NthElement==================" << std::endl;
       T init_k = std::numeric_limits<T>::lowest();
       cudaDeviceSetCacheConfig(cudaFuncCachePreferShared);
-      NthElement<T, int32_t>(outer_size, inner_size, input_ptr, n_, output_sort_ptr, output_sort_indices_ptr,
-                             init_k, reinterpret_cast<cudaStream_t>(cuda_stream));
+      NthElement<T, int32_t>(outer_size, inner_size, input_ptr, n_, output_sort_ptr, output_sort_indices_ptr, init_k,
+                             reinterpret_cast<cudaStream_t>(cuda_stream));
       std::cout << "========== after NthElement==================" << std::endl;
     }
     for (int i = 0; i < outer_size; i++) {
