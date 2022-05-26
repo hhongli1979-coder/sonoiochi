@@ -69,7 +69,7 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     int64_t inner_size = out_size * input_shape_[static_cast<int64_t>(input_shape_.size())];
     workspace_shapes.emplace_back(inner_size * sizeof(float));
     workspace_shapes.emplace_back(out_size * sizeof(float));
-    int out_flag = CalShapesSizeInBytes<T>(workspace_shapes, OUTPUT_NUM, kernel_name_, "workspace_shapes ", &work_size_list_);
+    int out_flag = CalShapesSizeInBytes<T>(workspace_shapes, WORKSPACE_NUM, kernel_name_, "workspace_shapes ", &work_size_list_);
     if (out_flag == -1) {
       return out_flag;
     }
