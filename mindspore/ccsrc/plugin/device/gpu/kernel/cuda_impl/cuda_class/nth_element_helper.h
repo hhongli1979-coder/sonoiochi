@@ -54,25 +54,25 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     }
     input_shape_ = input_shapes[0];
     input_n_shape_ = input_shapes[1];
-    int work_flag = CalShapesSizeInBytes<T>(output_shapes, OUTPUT_NUM, kernel_name_, "output_shapes ", &output_size_list_);
-    if (work_flag == -1) {
-      return work_flag;
+    int out_flag = CalShapesSizeInBytes<T>(output_shapes, OUTPUT_NUM, kernel_name_, "output_shapes ", &output_size_list_);
+    if (out_flag == -1) {
+      return out_flag;
     }
     int64_t out_size = 1;
     for (int64_t i = 0; i < static_cast<int64_t>(input_shape_.size() - 1); i++) {
       out_size *= input_shape_[i];
     }
     out_size *= n_;
-    std::vector<std::vector<int64_t>> workspace_shapes;
-    workspace_shapes.emplace_back(out_size * sizeof(T));
-    workspace_shapes.emplace_back(out_size * sizeof(int32_t));
+    //std::vector<std::vector<int64_t>> workspace_shapes;
+    work_size_list_.emplace_back(out_size * sizeof(T));
+    work_size_list_.emplace_back(out_size * sizeof(int32_t));
     int64_t inner_size = out_size * input_shape_[static_cast<int64_t>(input_shape_.size())];
-    workspace_shapes.emplace_back(inner_size * sizeof(float));
-    workspace_shapes.emplace_back(out_size * sizeof(float));
-    int out_flag = CalShapesSizeInBytes<T>(workspace_shapes, WORKSPACE_NUM, kernel_name_, "workspace_shapes ", &work_size_list_);
-    if (out_flag == -1) {
-      return out_flag;
-    }
+    work_size_list_.emplace_back(inner_size * sizeof(float));
+    work_size_list_.emplace_back(out_size * sizeof(float));
+    // int work_flag = CalShapesSizeInBytes<T>(workspace_shapes, WORKSPACE_NUM, kernel_name_, "workspace_shapes ", &work_size_list_);
+    // if (work_flag == -1) {
+    //   return work_flag;
+    // }
     is_null_input_ = (inp_flag == 1 || out_flag == 1);
 
     return CheckKernelParam();
