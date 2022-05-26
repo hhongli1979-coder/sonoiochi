@@ -63,10 +63,15 @@ bool NthElementGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const
   // std::vector<void *> input_ptrs;
   // input_ptrs.emplace_back(input_0);
   // input_ptrs.emplace_back(input_1);
+  auto input_ptr = reinterpret_cast<void *>(inputs.at(kIndex0)->addr);
+  // Both the lower and upper have done the type check in C++ primitive.
+  auto lower_ptr = reinterpret_cast<LU *>(inputs.at(kIndex1)->addr);
+  auto upper_ptr = reinterpret_cast<LU *>(inputs.at(kIndex2)->addr);
+  auto output_ptr = reinterpret_cast<T *>(outputs.at(kIndex0)->addr)
   std::vector<void *> input_ptrs = ConvertPtrs(inputs);
   std::vector<void *> work_ptrs = ConvertPtrs(workspace);
   std::vector<void *> output_ptrs = ConvertPtrs(outputs);
-  if (helper_ptr_->Process(input_ptrs, output_ptrs, work_ptrs, stream_ptr) != 0) {
+  if (helper_ptr_->Process(input_ptr, output_ptrs, work_ptrs, stream_ptr) != 0) {
     return false;
   }
   return true;
