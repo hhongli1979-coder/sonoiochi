@@ -208,7 +208,7 @@ __global__ void TopKBlock(int outer_size, int inner_size, const T *input, T *out
 }
 
 template <typename T,typename S>
-__host__ void NthElement(const int outer_size, const int inner_size, const T *input, S k_cut, T *output, S *output_index,
+void NthElement(const int outer_size, const int inner_size, const T *input, S k_cut, T *output, S *output_index,
               const T init_K, cudaStream_t stream) {
   //auto fun_pointer = static_cast<void (*)(T, S, NUM_WARP_Q, NUM_THREAD_Q, BLOCK, IS_DESCEND)>(&TopKBlock); 
   //int maxbytes = 65536; // 64 KB
@@ -225,6 +225,9 @@ __host__ void NthElement(const int outer_size, const int inner_size, const T *in
     TOPK_HELPER(1024, 128, 3, true);
   }
 }
+
+
+
 
 template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, const half *input, int k_cut,
                                        half *output, int *output_index, const half init_K, cudaStream_t stream);
@@ -243,7 +246,7 @@ template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_s
 template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, const int32_t *input, int k_cut,
                                        int32_t *output, int *output_index, const int32_t init_K, cudaStream_t stream);
 
-template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, const int64_t *input, int k_cut,
-                                       int64_t *output, int *output_index, const int64_t init_K, cudaStream_t stream);
-template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, const double *input, int k_cut,
-                                       double *output, int *output_index, const double init_K, cudaStream_t stream);
+// template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, const int64_t *input, int k_cut,
+//                                        int64_t *output, int *output_index, const int64_t init_K, cudaStream_t stream);
+// template CUDA_LIB_EXPORT void NthElement(const int outer_size, const int inner_size, const double *input, int k_cut,
+//                                        double *output, int *output_index, const double init_K, cudaStream_t stream);

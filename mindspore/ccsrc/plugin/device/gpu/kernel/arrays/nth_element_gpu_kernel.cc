@@ -41,11 +41,12 @@ const std::vector<std::pair<KernelAttr, NthElementPtrCreatorFunc>> kernel_attr =
   {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeUInt8),
    CreateNthElementKernelPtr<uint8_t>},
   {KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
-   CreateNthElementKernelPtr<int32_t>},
-  {KernelAttr().AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt64),
-   CreateNthElementKernelPtr<int64_t>},
-  {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat64),
-   CreateNthElementKernelPtr<double>},
+   CreateNthElementKernelPtr<int32_t>}
+  //  ,
+  // {KernelAttr().AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt64),
+  //  CreateNthElementKernelPtr<int64_t>},
+  // {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat64),
+  //  CreateNthElementKernelPtr<double>},
 };
 }  // namespace
 
