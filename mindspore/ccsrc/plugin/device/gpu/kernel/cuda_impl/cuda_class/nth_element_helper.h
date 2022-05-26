@@ -54,9 +54,9 @@ class NthElementHelperGpuKernel : public GpuKernelHelperBase {
     }
     input_shape_ = input_shapes[0];
     input_n_shape_ = input_shapes[1];
-    int out_flag = CalShapesSizeInBytes<T>(output_shapes, OUTPUT_NUM, kernel_name_, "output_shapes ", &output_size_list_);
-    if (out_flag == -1) {
-      return out_flag;
+    int work_flag = CalShapesSizeInBytes<T>(output_shapes, OUTPUT_NUM, kernel_name_, "output_shapes ", &output_size_list_);
+    if (work_flag == -1) {
+      return work_flag;
     }
     int64_t out_size = 1;
     for (int64_t i = 0; i < static_cast<int64_t>(input_shape_.size() - 1); i++) {
