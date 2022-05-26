@@ -745,19 +745,19 @@ class Tensor(Tensor_):
 
     def tensor_scatter_mul(self, indices, updates):
         """
-        Creates a new tensor by multiplying the values from the positions in `input_x` indicated by
+        Creates a new tensor by multiplying the values from the positions in self tensor indicated by
         `indices`, with values from `updates`. When divided values are provided for the same
         index, the result of the update will be to divided these values respectively. Except that
         the updates are applied on output `Tensor` instead of input `Parameter`.
 
         The last axis of `indices` is the depth of each index vectors. For each index vector,
         there must be a corresponding value in `updates`. The shape of `updates` should be
-        equal to the shape of `input_x[indices]`. For more details, see use cases.
+        equal to the shape of below `input_x[indices]`, the arg `input_x` refers to input tensor.
+        For more details, see use cases.
 
         Note:
-            - The arg `input_x` refers to self tensor.
             - If some values of the `indices` are out of bound, instead of raising an index error,
-              the corresponding `updates` will not be updated to `input_x`.
+              the corresponding `updates` will not be updated to input tensor.
             - The operator can't handle division by 0 exceptions, so the user needs to make sure
               there is no 0 value in `updates`.
 
@@ -765,14 +765,15 @@ class Tensor(Tensor_):
             indices (Tensor): The index of input tensor whose data type is int32 or int64.
                 The rank must be at least 2.
             updates (Tensor): The tensor to update the input tensor, has the same type as input,
-                and updates.shape should be equal to indices.shape[:-1] + input_x.shape[indices.shape[-1]:].
+                and updates.shape should be equal to indices.shape[:-1] + input_x.shape[indices.shape[-1]:],
+                the arg `input_x` refers to input tensor.
 
         Returns:
-            Tensor, has the same shape and type as `input_x`.
+            Tensor, has the same shape and type as input tensor.
 
         Raises:
             TypeError: If dtype of `indices` is neither int32 nor int64.
-            ValueError: If length of shape of `input_x` is less than the last dimension of shape of `indices`.
+            ValueError: If length of shape of input tensor is less than the last dimension of shape of `indices`.
 
         Supported Platforms:
             ``GPU`` ``CPU``
@@ -807,11 +808,12 @@ class Tensor(Tensor_):
 
         The last axis of `indices` is the depth of each index vectors. For each index vector,
         there must be a corresponding value in `updates`. The shape of `updates` should be
-        equal to the shape of `input_x[indices]`. For more details, see use cases.
+        equal to the shape of `input_x[indices]`, the arg `input_x` refers to input tensor.
+        For more details, see use cases.
 
         Note:
             - If some values of the `indices` are out of bound, instead of raising an index error,
-              the corresponding `updates` will not be updated to `input_x`.
+              the corresponding `updates` will not be updated to input tensor.
             - The operator can't handle division by 0 exceptions, so the user needs to make sure
               there is no 0 value in `updates`.
 
@@ -819,7 +821,8 @@ class Tensor(Tensor_):
             indices (Tensor): The index of input tensor whose data type is int32 or int64.
                 The rank must be at least 2.
             updates (Tensor): The tensor to update the input tensor, has the same type as input,
-                and updates.shape should be equal to indices.shape[:-1] + input_x.shape[indices.shape[-1]:].
+                and updates.shape should be equal to indices.shape[:-1] + input_x.shape[indices.shape[-1]:],
+                the arg `input_x` refers to input tensor.
 
         Returns:
             Tensor, has the same shape and type as self tensor.
@@ -1913,7 +1916,7 @@ class Tensor(Tensor_):
 
         Note:
             If some values of the `indices` are out of bound, instead of raising an index error,
-            the corresponding `updates` will not be updated to `input_x`.
+            the corresponding `updates` will not be updated to input tensor.
 
         Args:
             indices (Tensor): The index of input tensor whose data type is int32 or int64.
@@ -2754,8 +2757,8 @@ class Tensor(Tensor_):
         r"""
         Gathers slices from a input tensor by indices.
         Using given indices to gather slices from a input tensor with a specified shape.
-        input tensor's shape is :math:`(N,*)` where :math:`*` means any number of additional dimensions. For convenience
-        define it as `input_x`.
+        input tensor's shape is :math:`(N,*)` where :math:`*` means any number of additional dimensions.
+        the below arg `input_x` refers to input tensor.
         `indices` is an K-dimensional integer tensor. Suppose that it is a (K-1)-dimensional tensor and each element
         of it defines a slice of input tensor:
 
